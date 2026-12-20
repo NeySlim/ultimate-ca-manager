@@ -625,6 +625,15 @@ describe('SSO setup wizard, step 5', () => {
     expect(activateButton()).toBeDisabled()
   })
 
+  it('OIDC: a trial made after the rules and their sync were saved asks no box at activation', async () => {
+    const synced = { ...RULED, sync_role_on_login: true }
+    await atStep(3, { provider: synced, extra: { report: REPORT } })
+    await next()
+    expect(stepTitle()).toBe('sso.wizard.stepActivate')
+    expect(screen.queryByText('sso.wizard.confirmLdapSync')).toBeNull()
+    expect(resume.reportBeforeRoles).not.toBe(true)
+  })
+
   it('asks the box for LDAP with role sync, and with no rule when anyone would get in', async () => {
     const ldap = { id: 5, name: 'Corp LDAP', provider_type: 'ldap', enabled: false, role_mapping: { ops: 'operator' }, attribute_mapping: {},
       default_role: '', auto_create_users: true, sync_role_on_login: true }

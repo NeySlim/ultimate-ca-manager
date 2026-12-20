@@ -352,8 +352,10 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
     if (!same(payload.attribute_mapping, ssoPayload(savedForm).attribute_mapping)) body.attribute_mapping = payload.attribute_mapping
     const saved = dataOf(await ssoService.updateProvider(providerId, body))
     if (saved) setProvider(saved)
-    // Rules saved with their sync on: the warning only matters then, and a new trial lifts it
-    if (sso && report && form.sync_role_on_login) {
+    // Rules or their sync changed after the trial, sync on: the trial no longer tells the roles; a new trial lifts it
+    const rolesMoved = !savedForm?.sync_role_on_login || form.default_role !== savedForm?.default_role
+      || !same(payload.role_mapping, ssoPayload(savedForm).role_mapping)
+    if (sso && report && form.sync_role_on_login && rolesMoved) {
       setReportBeforeRoles(true)
       onResume?.({ reportBeforeRoles: true })
     }
