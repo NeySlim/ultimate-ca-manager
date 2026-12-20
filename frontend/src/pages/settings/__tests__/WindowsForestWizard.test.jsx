@@ -497,11 +497,14 @@ describe('step 4: keytab', () => {
       'ktpass /out ucm-CORP.EXAMPLE.keytab /princ HTTP/ucm.example.com@CORP.EXAMPLE /mapuser svc-pki@CORP.EXAMPLE +rndPass /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL')
     expect(screen.getByTestId('forest-wizard-cmd-setspn')).toHaveTextContent('setspn -S HTTP/ucm.example.com svc-pki')
     fireEvent.click(screen.getByRole('button', { name: `${P}tool_ktutil` }))
-    expect(screen.queryByTestId('forest-wizard-cmd-ktutil')).toBeNull()
+    expect(screen.queryByTestId('forest-wizard-cmd-addent')).toBeNull()
     type('forest-wizard-kvno', '3')
     type('forest-wizard-salt', 'CORP.EXAMPLEsvc-pki')
-    expect(screen.getByTestId('forest-wizard-cmd-ktutil').textContent).toBe(
-      'addent -password -p HTTP/ucm.example.com@CORP.EXAMPLE -k 3 -e aes256-cts-hmac-sha1-96 -s CORP.EXAMPLEsvc-pki\nwkt ucm-CORP.EXAMPLE.keytab\nquit')
+    expect(screen.getByText(`${P}ktutil.ktutilNote`, { exact: false })).toBeInTheDocument()
+    expect(screen.getByTestId('forest-wizard-cmd-addent').textContent).toBe(
+      'addent -password -p HTTP/ucm.example.com@CORP.EXAMPLE -k 3 -e aes256-cts-hmac-sha1-96 -s CORP.EXAMPLEsvc-pki')
+    expect(screen.getByTestId('forest-wizard-cmd-wkt').textContent).toBe('wkt ucm-CORP.EXAMPLE.keytab')
+    expect(screen.getByTestId('forest-wizard-cmd-quit').textContent).toBe('quit')
   })
 
   it('composes no command for an account it would not quote, or a realm it does not expect', async () => {

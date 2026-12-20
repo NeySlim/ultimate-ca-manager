@@ -33,8 +33,16 @@ describe('ktutil, an existing account, from a Linux host', () => {
     expect(texts(ktutilCommands({ ...BASE, kvno: '2', salt: 'CORP.EXAMPLEsvc-ucm' }))).toEqual([
       'setspn -S HTTP/ucm.example.com svc-ucm\nGet-ADUser svc-ucm -Properties msDS-KeyVersionNumber,msDS-SupportedEncryptionTypes,userPrincipalName',
       'KRB5_TRACE=/dev/stdout kinit svc-ucm@CORP.EXAMPLE < /dev/null | grep -o \'salt "[^"]*"\'',
-      'addent -password -p HTTP/ucm.example.com@CORP.EXAMPLE -k 2 -e aes256-cts-hmac-sha1-96 -s CORP.EXAMPLEsvc-ucm\nwkt ucm-CORP.EXAMPLE.keytab\nquit',
+      'addent -password -p HTTP/ucm.example.com@CORP.EXAMPLE -k 2 -e aes256-cts-hmac-sha1-96 -s CORP.EXAMPLEsvc-ucm',
+      'wkt ucm-CORP.EXAMPLE.keytab',
+      'quit',
     ])
+  })
+
+  it('gives each ktutil prompt its own block, so a copy never pastes the next line as the password', () => {
+    const blocks = ktutilCommands({ ...BASE, kvno: '2', salt: 'CORP.EXAMPLEsvc-ucm' })
+    expect(blocks.map((b) => b.id)).toEqual(['setspn', 'salt', 'addent', 'wkt', 'quit'])
+    for (const id of ['addent', 'wkt', 'quit']) expect(blocks.find((b) => b.id === id).text, id).not.toContain('\n')
   })
 
   it('leaves out the ktutil block until a kvno and a salt read are valid', () => {

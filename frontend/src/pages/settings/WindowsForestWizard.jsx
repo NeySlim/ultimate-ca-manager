@@ -608,9 +608,10 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
 
   const ktpassNotes = { account: [`${P}ktpass.accountNote`, `${P}ktpass.passwordRefused`], setspn: [`${P}ktpass.setspnNote`],
     ktpass: [`${P}ktpass.ktpassNote`, `${P}ktpass.secretOutput`, `${P}ktpass.lastFile`], check: [`${P}ktpass.checkNote`] }
-  const ktutilNotes = { setspn: [`${P}ktutil.setspnNote`], salt: [`${P}ktutil.saltNote`], ktutil: [`${P}ktutil.ktutilNote`] }
+  const ktutilNotes = { setspn: [`${P}ktutil.setspnNote`], salt: [`${P}ktutil.saltNote`], addent: [`${P}ktutil.ktutilNote`] }
   const notesOf = tool === 'ktpass' ? ktpassNotes : ktutilNotes
-  const whereOf = { account: 'dc', setspn: 'dc', ktpass: 'dc', check: 'dc', salt: 'linux', ktutil: 'linux' }
+  // wkt and quit follow addent in the same ktutil session: no place of their own
+  const whereOf = { account: 'dc', setspn: 'dc', ktpass: 'dc', check: 'dc', salt: 'linux', addent: 'linux' }
 
   const renderKeytab = () => (
     <div className="form-fields">
@@ -642,7 +643,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
         <div className="field full" data-testid="forest-wizard-commands">
           {commands.map((block) => (
             <div key={block.id} className="field full">
-              <p className="small"><strong>{t(`${P}where.${whereOf[block.id]}`)}</strong>{' '}{(notesOf[block.id] || []).map((k) => t(k, { account, realm: forestRealm })).join(' ')}</p>
+              {whereOf[block.id] && <p className="small"><strong>{t(`${P}where.${whereOf[block.id]}`)}</strong>{' '}{(notesOf[block.id] || []).map((k) => t(k, { account, realm: forestRealm })).join(' ')}</p>}
               <CommandBlock text={block.text} label={block.id} wrap testId={`forest-wizard-cmd-${block.id}`} />
             </div>
           ))}
