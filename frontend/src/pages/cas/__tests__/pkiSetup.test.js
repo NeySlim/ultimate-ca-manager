@@ -95,11 +95,19 @@ describe('pointersElsewhere', () => {
   it('names the active pointers published under another address', () => {
     expect(pointersElsewhere(PUBLISHING, 'http://pki.new.example')).toEqual(['cdp', 'ocsp', 'aia'])
     expect(pointersElsewhere({ ...PUBLISHING, ocsp_url: 'http://pki.new.example/ocsp' }, 'http://pki.new.example/')).toEqual(['cdp', 'aia'])
+    // A host that only starts like the address is another address
+    expect(pointersElsewhere(PUBLISHING, 'http://pki.ex')).toEqual(['cdp', 'ocsp', 'aia'])
   })
 
-  it('names none under the same address, a longer host, or for an inactive pointer', () => {
+  it('names an inactive pointer the setup turns on when its kept http URL is elsewhere', () => {
+    const off = { ...PUBLISHING, cdp_enabled: false, ocsp_enabled: false, aia_ca_issuers_enabled: false }
+    expect(pointersElsewhere(off, 'http://other', { cdp: true })).toEqual(['cdp'])
+    // An https URL is written again by the server under the address
+    expect(pointersElsewhere({ ...off, cdp_url: 'https://old.example/r.crl', cdp_urls: [] }, 'http://other', ALL)).toEqual(['ocsp', 'aia'])
+  })
+
+  it('names none under the same address, for an inactive pointer left off, or without an address', () => {
     expect(pointersElsewhere(PUBLISHING, `${BASE}/`)).toEqual([])
-    expect(pointersElsewhere(PUBLISHING, 'http://pki.ex')).toEqual(['cdp', 'ocsp', 'aia'])
     expect(pointersElsewhere({ ...PUBLISHING, cdp_enabled: false, ocsp_enabled: false, aia_ca_issuers_enabled: false }, 'http://other')).toEqual([])
     expect(pointersElsewhere(PUBLISHING, '')).toEqual([])
   })

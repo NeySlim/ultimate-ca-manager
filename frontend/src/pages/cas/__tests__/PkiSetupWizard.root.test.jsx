@@ -178,6 +178,12 @@ describe('step 2: an existing root', () => {
     expect(names(state)).not.toContain('update')
   })
 
+  it('says so too for a pointer it turns on whose kept http URL is under another address', async () => {
+    const old = 'http://old.example/cdp/ca1.crl'
+    await toRoot({ cas: [caRecord({ id: 1, pointers: ['ocsp', 'aia'], cdp_url: old, cdp_urls: [old] })] })
+    expect(screen.getByTestId('pki-wizard-root-elsewhere')).toHaveTextContent(old)
+  })
+
   it('says nothing of the address when the root publishes under it', async () => {
     await toRoot({ cas: [caRecord({ id: 1, pointers: ['cdp', 'ocsp', 'aia'] })] })
     expect(screen.queryByTestId('pki-wizard-root-elsewhere')).toBeNull()

@@ -451,7 +451,7 @@ export default function PkiSetupWizard({
     const creating = rootCreating
     const willSet = !creating && root ? POINTERS.filter((p) => rootTargets[p] && !pointerActive(root, p)) : []
     // Said, never rewritten: the root's own URLs are changed on the CRL and OCSP page
-    const elsewhere = !creating && root ? pointersElsewhere(root, effective) : []
+    const elsewhere = !creating && root ? pointersElsewhere(root, effective, rootTargets) : []
     return (
       <div className="form-fields">
         {rootFrozen ? summary(root) : (
