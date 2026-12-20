@@ -2442,6 +2442,8 @@ Binds the Kerberos-authenticated XCEP/WSTEP endpoints used for silent GPO autoen
 
 The Docker images ship this backend since v2.251.
 
+**Add a forest**: the button of the tab opens a wizard that sets up one Active Directory forest in five steps: the shared switches and the service name (the SPN \`HTTP/<host>\`, shared by every forest and read-only once a keytab is served), an AD connector tested before it is created, the profile of its realm, the keytab, then the GPO and the checks of a station. The domain controller commands (service account, SPN, keytab by \`ktpass\` on a new account or \`ktutil\` on an existing one) are composed from the service name, the realm and the account typed, so they are not repeated here; the keytab is dry run, then uploaded. Each step saves through the same routes as the tab, and closing keeps what is saved.
+
 ### Enrollment Policy URLs
 
 The same for every profile: Kerberos routes a client by realm, the Certificate URL by the certificate it presents.

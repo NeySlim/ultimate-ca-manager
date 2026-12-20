@@ -1243,6 +1243,8 @@ A **profile** is the enrollment setup of one Active Directory realm: its issuing
 
 #### Setting up a forest, step by step
 
+**Settings → Windows Autoenrollment → Add a forest** runs these steps in one wizard of five steps (shared settings, AD connector, profile, keytab, stations): it composes the domain controller commands from the service name, the realm and the service account typed, uploads the keytab after a dry run, and describes the GPO and the checks of a station. The steps below do the same by hand.
+
 Before the steps:
 
 - **The clients trust the HTTPS certificate of the server.** The enrollment URLs are built from the address the client used to reach UCM, so enroll over the HTTPS URL of the server and make the clients trust the CA that issued its certificate.
