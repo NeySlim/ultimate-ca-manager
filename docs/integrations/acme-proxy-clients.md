@@ -36,6 +36,12 @@ path of the CA account. The default URL
 The clients must trust the TLS certificate of UCM. Install the CA that issued
 it on the host, or use the client's own CA bundle option.
 
+**ACME → Set up the proxy** does these steps in one dialog: DNS provider, domains,
+upstream CA account (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA or
+another CA). It ends with the proxy directory URL and the certbot, acme.sh and
+Traefik configurations below, filled in. See
+[ADMIN_GUIDE.md](../ADMIN_GUIDE.md#acme-proxy-setup-dialog).
+
 ---
 
 ## Why a "no-op" DNS step is enough
@@ -150,8 +156,33 @@ lego --server https://ucm.example.com:8443/acme/proxy/<slug>/directory \
   and waits 60 seconds between them by default. Set `EXEC_SEQUENCE_INTERVAL`
   (seconds) to a lower value to shorten this.
 
-Traefik also uses lego. This guide does not cover Traefik, because its
-configuration is not part of the lego source that was checked.
+Traefik also uses lego: see [Traefik](#traefik).
+
+### Traefik
+
+Use lego's `exec` DNS provider with `/bin/true` as the program (set
+`EXEC_PATH=/bin/true` in the environment of the Traefik process), and switch off
+the propagation checks in the certificate resolver of the static configuration:
+
+```yaml
+certificatesResolvers:
+  ucm-proxy:
+    acme:
+      email: admin@example.com
+      storage: /data/ucm-proxy-acme.json
+      caServer: "https://ucm.example.com:8443/acme/proxy/<slug>/directory"
+      dnsChallenge:
+        provider: exec
+        propagation:
+          disableChecks: true
+```
+
+- `propagation.disableChecks` exists since Traefik v3.3. Before v3.3, write
+  `disablePropagationCheck: true` directly under `dnsChallenge`.
+- A router asks for its certificate with `tls.certResolver=ucm-proxy` and, for
+  example, `tls.domains[0].main=app.example.com`.
+- When the ACME server of UCM requires EAB, add `eab` with `kid` and
+  `hmacEncoded` under `acme`.
 
 ### cert-manager
 
@@ -336,6 +367,7 @@ Options for each client:
 | acme.sh | `--dnssleep <seconds>`. acme.sh only waits and does not check. |
 | lego | `--dns.propagation-wait <duration>` skips the checks and waits. `--dns.resolvers <host:port>` changes the resolvers used for zone and CNAME lookups. |
 | certbot | Nothing. The manual hooks do no check. |
+| Traefik | `propagation.disableChecks: true` (v3.3 and later), `disablePropagationCheck: true` before. |
 | win-acme | Set `Validation.PreValidateDns` to `false` in `settings.json`. |
 | Posh-ACME | Nothing. It only waits for `-DnsSleep` seconds. |
 

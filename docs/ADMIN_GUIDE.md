@@ -1068,6 +1068,15 @@ curl -k -X PATCH -H "Authorization: Bearer $UCM_API_KEY" -H "Content-Type: appli
   https://localhost:8443/api/v2/acme/client/accounts/<id>
 ```
 
+### ACME proxy: setup dialog
+
+**ACME → Set up the proxy** (any view of the ACME client, `write:acme`) sets up the proxy in four steps. Each step saves when you press **Next**, with the same API calls as the other ACME views, so closing the dialog keeps what was saved and opening it again picks it up.
+
+1. **DNS provider**: an existing provider, or a new one (created, then tested). The manual provider writes no TXT record and is not offered. On a failed test, **Fix** keeps the step and **Continue anyway** moves on.
+2. **Domains**: each new zone is tested with that provider, then added. A zone already served by another provider is kept and the proxy uses that provider for it. DuckDNS, Hurricane Electric and FreeDNS hold one TXT value per name: wildcards are off by default for them.
+3. **Upstream CA account**: an existing account, or a new one from a preset (Let's Encrypt production by default, Let's Encrypt staging, ZeroSSL, Google Trust Services, HARICA, another CA). The account is tested, created, registered with the CA (its terms of service must be accepted), then put on the proxy: on `/acme/proxy/directory` when no account holds that path, else on its own path `/acme/proxy/<slug>/directory`.
+4. **Clients**: the proxy directory URL and ready-to-copy configurations for certbot, acme.sh and Traefik. When the ACME server of UCM requires EAB, they carry `<EAB_KID>` and `<EAB_HMAC>`, to replace with credentials of the **EAB** view.
+
 ### ACME proxy: DNS UPDATE listener (RFC 2136)
 
 **Purpose.** DNS-01 clients such as cert-manager, lego, certbot, acme.sh, win-acme and Posh-ACME can use the ACME proxy without a DNS API token of their own. They send a TSIG-signed DNS UPDATE (RFC 2136) to UCM. UCM checks the TXT value against the pending proxy order. Per-client settings are in [integrations/acme-proxy-dns-update.md](integrations/acme-proxy-dns-update.md).

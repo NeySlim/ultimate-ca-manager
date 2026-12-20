@@ -914,6 +914,7 @@ export const helpContent = {
         title: 'ACME Proxy',
         icon: Globe,
         items: [
+          { label: 'Set up the proxy', text: 'Set up the proxy (any view of the ACME client) does it in four steps: a DNS provider (created, then tested), its zones (each tested, then added), an upstream CA account (existing, or created from a preset: Let\'s Encrypt by default, ZeroSSL, Google Trust Services, HARICA, another CA; tested, created, registered, then put on /acme/proxy/directory or on its own path), then the proxy URL and certbot, acme.sh and Traefik configurations to copy. Each step saves at Next: closing keeps what was saved and the next opening picks it up' },
           { label: 'Upstream CA account', text: 'Select one of the accounts in Certificate Authorities (CA): its directory URL (Let\'s Encrypt, ZeroSSL, any RFC 8555 CA) and EAB credentials are set on that account' },
           { label: 'Account Status', text: 'Shows whether UCM is registered with the upstream CA. Accounts are auto-registered on first proxy request' },
           { label: 'Test Connection', text: 'Verify connectivity to the upstream CA and check if EAB credentials are required' },
