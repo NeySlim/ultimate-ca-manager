@@ -609,7 +609,7 @@
 /* One line on a phone: the current step's label gives way (ellipsis) before the bar wraps */
 .atl ol.steps{flex-wrap:nowrap;gap:8px}.atl .steps .step{flex:none}.atl .steps .step.active{flex:0 1 auto;min-width:0}
 .atl .steps .step.active .step-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
-/* Proxy setup dialog (ProxySetupWizard): the step's intro sits apart from its first field as the fields do */
+/* Step dialogs (WizardDialog): the step's intro sits apart from its first field as the fields do */
 .atl .wizard-intro{margin:4px 0 18px}
 .atl .wizard-problem{display:grid;gap:10px;margin-bottom:18px}.atl .wizard-problem>.notice{margin:0}.atl .wizard-problem:focus{outline:none}
 /* The proxy URL wraps where it must rather than hide its end; the copy button stays beside it */

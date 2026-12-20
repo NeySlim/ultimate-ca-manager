@@ -69,7 +69,7 @@ describe('useWizardRun', () => {
 const LABELS = ['One', 'Two', 'Three']
 
 // A three-step assistant: Suivant runs `work` (a test-held promise), a refusal or a verdict shows as the problem
-function Wizard({ work = async () => {}, onClose = () => {}, onFinish = () => {}, startAt = 0 }) {
+function Wizard({ work = async () => {}, onClose = () => {}, onFinish = () => {}, finishWork = null, nextDisabled = false, startAt = 0 }) {
   const { busy, error, setError, run, requestClose } = useWizardRun()
   const [step, setStep] = useState(startAt)
   const [verdict, setVerdict] = useState(null)
@@ -82,7 +82,8 @@ function Wizard({ work = async () => {}, onClose = () => {}, onFinish = () => {}
       error={error} errorId="wiz-error" problemTestId="wiz-problem" problemKeys={[verdict]}
       problem={verdict && <div role="alert">{verdict.text}</div>}
       onPrevious={() => go(step - 1)} onNext={() => run(async () => { await work(step); go(step + 1) })}
-      nextId="wiz-next" finishId="wiz-finish" onFinish={onFinish}>
+      nextId="wiz-next" finishId="wiz-finish" nextDisabled={nextDisabled}
+      onFinish={finishWork ? () => run(finishWork) : onFinish}>
       <p>body {step}</p>
       <button type="button" onClick={() => setVerdict({ text: 'test failed' })}>verdict</button>
       <button type="button" id="elsewhere">elsewhere</button>
@@ -121,6 +122,29 @@ describe('WizardDialog', () => {
     expect(finish.id).toBe('wiz-finish')
     fireEvent.click(finish)
     expect(onFinish).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Suivant disabled while the step says it cannot go on', () => {
+    const work = vi.fn(async () => {})
+    render(<Wizard work={work} nextDisabled />)
+    const next = document.getElementById('wiz-next')
+    expect(next).toBeDisabled()
+    expect(next).not.toHaveAttribute('aria-busy')
+    fireEvent.click(next)
+    expect(work).not.toHaveBeenCalled()
+  })
+
+  it('marks Terminer busy and disables it while its call runs', async () => {
+    const held = deferred()
+    const finishWork = vi.fn(() => held.promise)
+    render(<Wizard startAt={2} finishWork={finishWork} />)
+    const finish = document.getElementById('wiz-finish')
+    fireEvent.click(finish)
+    expect(finish).toBeDisabled()
+    expect(finish).toHaveAttribute('aria-busy', 'true')
+    await act(async () => { held.resolve(); await held.promise })
+    expect(finish).not.toBeDisabled()
+    expect(finishWork).toHaveBeenCalledTimes(1)
   })
 
   it('focuses the step title when the step changes, not at the opening', async () => {
