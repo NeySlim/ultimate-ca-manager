@@ -84,6 +84,8 @@ Open **Certificates** in the top bar.
 
 **Certificates of a CA held without its key.** UCM signs no CRL or OCSP answer for a CA imported without its key (a public CA), nor for a certificate linked to no CA: **Delete** removes a valid certificate of such a CA without revoking it, and says so. A revocation made there was never published: an administrator lifts it with **Lift revocation** in the certificate's actions, after a confirmation, recorded in the audit log, and the certificate stays valid when it is imported again. A revocation recorded by an earlier release asks to acknowledge that it may have been published. Under a CA whose key UCM holds, an offline CA or one with a delegated OCSP responder, a revocation is never lifted, except a hold with **Remove Hold**.
 
+**Deploying to a server.** **Deploy to a server**, in the ⋯ menu of a certificate's details or beside **Attach target** in its **Deployment** section (administrators), links it to an SSH or HTTP target in four steps: the target, access (UCM's public key, the command that authorizes it and a connection test), the files, then the first delivery and whether automatic renewal will renew and redeploy it, with a box that turns that global setting on where it is off and would renew the certificate.
+
 ### Certificate Authorities
 
 Open **Authorities** in the top bar.
@@ -348,6 +350,7 @@ Open **Modules** > **Administration** > **Settings** (administrators), or **Sett
 - **Scheduler** shows the scheduled tasks, with their last run and a **Run now**.
 - **Windows Autoenrollment** holds the XCEP and WSTEP profiles described above.
 - **About** shows system information and, for administrators, **Check FIPS readiness** and **Check profile** (the compliance profile check), which list what would be refused and change nothing; **Default profile for new CAs** sets the profile a CA receives when none is chosen.
+- **Deployment** lists the deploy targets; **Deploy a certificate** opens the four-step deployment assistant, which asks for the certificate at its third step.
 
 ---
 

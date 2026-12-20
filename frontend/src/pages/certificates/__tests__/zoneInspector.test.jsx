@@ -190,6 +190,38 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
     expect(within(dialog).queryByText('common.delete')).toBeNull()
   })
 
+  it('3 entry rights: Déployer sur un serveur in the menu after Voir l’activité, for a writer of deployments and a live certificate', async () => {
+    const entry = async (name) => {
+      fireEvent.click(within(dock()).getByRole('button', { name: `inspector.moreActions:${name}` }))
+      const dialog = await screen.findByTestId('inspector-actions-dialog')
+      const items = within(dialog.querySelector('.columns-list')).getAllByRole('button').map((b) => b.textContent)
+      fireEvent.click(within(dialog).getByRole('button', { name: 'common.closeWindow' }))
+      await waitFor(() => expect(screen.queryByTestId('inspector-actions-dialog')).toBeNull())
+      return items
+    }
+    mount()
+    await open('open-7', 'web.example.com')
+    const items = await entry('web.example.com')
+    expect(items.indexOf('deploy.wizard.open')).toBeGreaterThan(items.indexOf('inspector.cert.viewActivity'))
+    await open('open-8', 'api.example.com')
+    expect(await entry('api.example.com')).not.toContain('deploy.wizard.open')
+  })
+
+  it('3 entry rights: no deployment entry without the write right, nor for an expired certificate', async () => {
+    env.write = false
+    const { unmount } = mount()
+    await open('open-7', 'web.example.com')
+    fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.moreActions:web.example.com' }))
+    expect(within(await screen.findByTestId('inspector-actions-dialog')).queryByText('deploy.wizard.open')).toBeNull()
+    unmount()
+    env.write = true
+    mocks.getById.mockImplementation(() => Promise.resolve({ data: { ...CERT, status: 'expired', valid_to: iso(-3) } }))
+    mount()
+    await open('open-7', 'web.example.com')
+    fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.moreActions:web.example.com' }))
+    expect(within(await screen.findByTestId('inspector-actions-dialog')).queryByText('deploy.wizard.open')).toBeNull()
+  })
+
   it('says why a revoked certificate offers no renewal', async () => {
     mount()
     await open('open-8', 'api.example.com')

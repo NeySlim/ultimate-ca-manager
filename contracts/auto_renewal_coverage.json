@@ -1,0 +1,67 @@
+{
+  "_comment": [
+    "Whether automatic renewal takes a certificate, one table for two sides.",
+    "frontend/src/lib/autoRenewalCoverage.js says it to the deployment assistant;",
+    "backend/services/auto_renewal_service.py decides it (get_certificates_for_renewal).",
+    "Read by frontend/src/lib/__tests__/autoRenewalCoverage.test.js (reason, date) and",
+    "backend/tests/test_auto_renewal_coverage_cases.py (renewable: the row is retained",
+    "or not, its expiry moved inside the renewal window; renewable_when_enabled: the",
+    "same with the setting turned on). A case without renewable is client-only.",
+    "certificate: what the certificate API answers; a null source is the stored value,",
+    "which the API reads as manual. settings: GET /settings/auto-renewal, null when unreadable.",
+    "drift: the two sides disagree today, said in words; the vitest skips its consistency check."
+  ],
+  "defaults": {
+    "certificate": {
+      "source": "manual", "has_private_key": true, "windows_profile_id": null, "no_expiry": false,
+      "valid_from": "2026-01-01T00:00:00Z", "valid_to": "2027-01-01T00:00:00Z"
+    },
+    "settings": {
+      "enabled": true, "days_before_expiry": 30, "renewal_sources": ["manual", "scep", "acme", "est"],
+      "min_lifetime_seconds": 129600
+    }
+  },
+  "cases": [
+    { "id": "covered", "reason": "covered", "renewable": true, "renew_from": "2026-12-02T00:00:00.000Z" },
+    { "id": "covered_window_a_third_of_life", "reason": "covered", "renewable": true,
+      "certificate": { "valid_from": "2026-03-01T00:00:00Z", "valid_to": "2026-03-31T00:00:00Z" },
+      "renew_from": "2026-03-21T00:00:00.000Z" },
+    { "id": "covered_scep_with_key", "reason": "covered", "renewable": true,
+      "certificate": { "source": "scep" }, "renew_from": "2026-12-02T00:00:00.000Z" },
+    { "id": "disabled", "reason": "disabled", "renewable": false, "renewable_when_enabled": true,
+      "settings": { "enabled": false } },
+    { "id": "acme_client", "reason": "acme_client", "renewable": false, "certificate": { "source": "acme_client" } },
+    { "id": "letsencrypt", "reason": "acme_client", "renewable": false, "certificate": { "source": "letsencrypt" } },
+    { "id": "acme_client_before_no_key", "reason": "acme_client", "renewable": false,
+      "certificate": { "source": "acme_client", "has_private_key": false } },
+    { "id": "windows", "reason": "windows", "renewable": false, "renewable_when_enabled": false,
+      "certificate": { "windows_profile_id": 7 } },
+    { "id": "windows_before_no_key", "reason": "windows", "renewable": false,
+      "certificate": { "windows_profile_id": 7, "has_private_key": false } },
+    { "id": "no_key", "reason": "no_key", "renewable": false, "certificate": { "has_private_key": false } },
+    { "id": "no_key_before_source", "reason": "no_key", "renewable": false,
+      "certificate": { "has_private_key": false, "source": "scep" }, "settings": { "renewal_sources": ["manual"] } },
+    { "id": "source_excluded", "reason": "source_excluded", "renewable": false,
+      "certificate": { "source": "scep" }, "settings": { "renewal_sources": ["manual"] } },
+    { "id": "source_excluded_disabled", "reason": "source_excluded", "renewable": false, "renewable_when_enabled": false,
+      "certificate": { "source": "scep" }, "settings": { "enabled": false, "renewal_sources": ["manual"] } },
+    { "id": "source_excluded_before_too_short", "reason": "source_excluded", "renewable": false,
+      "certificate": { "source": "scep", "valid_from": "2026-06-01T00:00:00Z", "valid_to": "2026-06-02T00:00:00Z" },
+      "settings": { "renewal_sources": ["manual"] } },
+    { "id": "too_short", "reason": "too_short", "renewable": false,
+      "certificate": { "valid_from": "2026-06-01T00:00:00Z", "valid_to": "2026-06-02T00:00:00Z" } },
+    { "id": "too_short_disabled", "reason": "too_short", "renewable": false, "renewable_when_enabled": false,
+      "certificate": { "valid_from": "2026-06-01T00:00:00Z", "valid_to": "2026-06-02T00:00:00Z" },
+      "settings": { "enabled": false } },
+    { "id": "lifetime_of_36_hours", "reason": "covered", "renewable": true,
+      "certificate": { "valid_from": "2026-06-01T00:00:00Z", "valid_to": "2026-06-02T12:00:00Z" },
+      "renew_from": "2026-06-02T00:00:00.000Z" },
+    { "id": "no_expiry", "reason": "no_expiry", "renewable": false, "renewable_when_enabled": false,
+      "certificate": { "no_expiry": true, "valid_to": "9999-12-31T23:59:59Z" } },
+    { "id": "unknown", "reason": "unknown", "settings": null },
+    { "id": "unknown_after_acme_client", "reason": "acme_client", "settings": null, "certificate": { "source": "acme_client" } },
+    { "id": "null_source", "reason": "covered", "renewable": false, "certificate": { "source": null },
+      "renew_from": "2026-12-02T00:00:00.000Z",
+      "drift": "The API reads a NULL source as manual, the renewal query leaves it out; a server change will read it as manual too." }
+  ]
+}

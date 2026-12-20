@@ -1342,6 +1342,13 @@ export default function SettingsPage() {
     }
   }
 
+  // The deployment assistant turned the setting on: merged into the loaded copy and the draft, so a
+  // later save of this section never writes back false, and a draft in progress is kept
+  const handleArEnabledElsewhere = () => {
+    setSavedAr((saved) => ({ ...saved, enabled: true }))
+    setArSettings((draft) => ({ ...draft, enabled: true }))
+  }
+
   const handleArSave = async ({ quiet = false } = {}) => {
     setArSaving(true)
     try {
@@ -2265,7 +2272,7 @@ export default function SettingsPage() {
           />
         )
       case 'deploy':
-        return <DeploySection />
+        return <DeploySection onAutoRenewalChanged={handleArEnabledElsewhere} />
       case 'autoRenewal':
         return (
           <AutoRenewalSection

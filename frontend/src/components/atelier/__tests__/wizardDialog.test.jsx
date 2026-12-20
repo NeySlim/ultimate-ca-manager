@@ -237,6 +237,14 @@ describe('WizardDialog options', () => {
   const carriedNote = () => screen.getByText('carried note').closest('.notice')
   const iconOf = (name) => render(<Icon name={name} />).container.querySelector('svg').innerHTML
 
+  it('names the object it works on under the title, and nothing without it', () => {
+    const { unmount } = render(<Bare subtitle="web.example.net" />)
+    expect(screen.getByTestId('wiz').querySelector('.modal-head p')).toHaveTextContent('web.example.net')
+    unmount()
+    render(<Bare />)
+    expect(screen.getByTestId('wiz').querySelector('.modal-head p')).toBeNull()
+  })
+
   it('leaves Terminer out of the write guard unless the last step writes', () => {
     const { unmount } = render(<Bare />)
     expect(document.getElementById('wiz-finish')).toHaveAttribute('data-write', 'false')

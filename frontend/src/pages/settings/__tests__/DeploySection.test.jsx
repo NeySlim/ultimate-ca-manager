@@ -22,6 +22,12 @@ vi.mock('../../../contexts', () => ({
   useMobile: () => ({ isMobile: false, isTablet: false, isDesktop: true, isTouch: false, isLargeScreen: true, screenWidth: 1440 }),
 }))
 
+// The deployment assistant's entry is for the holders of write:deploy
+const perms = vi.hoisted(() => ({ list: ['*'] }))
+vi.mock('../../../hooks', () => ({
+  usePermission: () => ({ hasPermission: (p) => perms.list.includes('*') || perms.list.includes(p) }),
+}))
+
 const getEffective = vi.hoisted(() => vi.fn())
 vi.mock('../../../services', () => ({
   deployService: {

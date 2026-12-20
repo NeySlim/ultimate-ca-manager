@@ -46,10 +46,11 @@ const sameKeys = (a, b) => !!a && a.length === b.length && a.every((k, i) => Obj
 /**
  * `steps`: the step labels; `onGo(i)` back to a step done, refused during a call. The problem zone shows
  * while `error` or `problem` is set, and comes into view focused whenever `error` or one of `problemKeys` changes.
- * `finishWrite` marks Terminer a write (as Suivant is); `carriedTone`: warn (default), success or info.
+ * `finishWrite` marks Terminer a write (as Suivant is); `carriedTone`: warn (default), success or info;
+ * `subtitle`: the object the assistant works on, under the title.
  */
 export function WizardDialog({
-  title, testId, steps, step, progressLabel, busy = false, onGo, onClose,
+  title, subtitle, testId, steps, step, progressLabel, busy = false, onGo, onClose,
   titleId, intro, carried, error, errorId, problem, problemKeys = [], problemTestId,
   keptNote = true, onPrevious, onNext, onFinish, nextId, finishId, nextDisabled = false, finishWrite = false,
   carriedTone = 'warn', children,
@@ -78,7 +79,7 @@ export function WizardDialog({
   })
 
   return (
-    <AtelierDialog title={title} size="wide" onClose={onClose} testId={testId}>
+    <AtelierDialog title={title} subtitle={subtitle} size="wide" onClose={onClose} testId={testId}>
       <Steps steps={steps.map((label, i) => ({ id: i, label }))} current={step} label={progressLabel}
         onGo={busy ? undefined : onGo} />
       <h3 className="section-title" id={titleId} tabIndex={-1} ref={titleRef}>{steps[step]}</h3>

@@ -8,44 +8,39 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Btn, ListView, Toolbar, SearchField, NoMatch, Pill, EmptyBlock, useClientList, useSortParam } from '../../components/atelier'
-import { Modal, Input, NumberInput, Select, Textarea, ToggleSwitch, ChoiceField, Notice } from '../../components/atelier/Form'
+import { Modal, Notice } from '../../components/atelier/Form'
+import { DeployTargetFields } from '../../components/deploy/DeployTargetFields'
+import { EMPTY_TARGET_FORM, targetForm, targetPayload } from '../../components/deploy/deployForms'
 import { deployService } from '../../services'
 import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks/useClipboard'
 import { extractData, formatDate } from '../../lib/utils'
 import { useFipsMode } from '../../lib/policyAlgorithms'
 import { useSectionLoad } from '../../hooks/useSectionLoad'
+import { usePermission } from '../../hooks'
+import DeployWizard from '../../components/deploy/DeployWizard'
 
-const EMPTY_FORM = {
-  kind: 'ssh', name: '', host: '', port: 22, username: '', private_key: '', enabled: true,
-  url: '', http_method: 'POST', http_headers: '', body_template: '', tls_ca_pem: '', allow_private_key: false,
-  clear_headers: false,
-}
-
-const HTTP_TEMPLATE_VARIABLES = [
-  'cert_pem', 'key_pem', 'chain_pem', 'fullchain_pem', 'name', 'cn', 'san_dns', 'serial', 'serial_hex',
-  'not_before', 'not_after', 'fingerprint_sha256', 'refid', 'certificate_id', 'event',
-]
-// Literal template syntax passed as values: a {{ }} inside a locale string would be interpolated
-const TEMPLATE_HINT_VARS = {
-  example: '{{name}}', jsonExample: '{{cert_pem|json}}', jsonstrExample: '{{cn|jsonstr}}', b64Example: '{{cert_pem|b64}}', urlExample: '{{cn|urlencode}}',
-}
 // The targets by name
 const BY_NAME = { key: 'name', asc: true }
 const SORT_KEYS = ['name', 'kind', 'connection', 'success', 'state']
-const HTTP_TEMPLATE_EXAMPLE = '{"name": {{name|json}}, "cert": {{cert_pem|json}}, "chain": {{chain_pem|json}}}'
 
-export default function DeploySection() {
+/** `onAutoRenewalChanged`: the deployment assistant turned automatic renewal on (a global setting). */
+export default function DeploySection({ onAutoRenewalChanged }) {
   const { t } = useTranslation()
+  const { hasPermission } = usePermission()
   const fips = useFipsMode()
   const { showSuccess, showError, showConfirm } = useNotification()
 
   const [targets, setTargets] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  // The assistant's progress outlives its dialog, until the page is left
+  const [wizardOpen, setWizardOpen] = useState(false)
+  const [wizardResume, setWizardResume] = useState({})
   const [testing, setTesting] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState(EMPTY_FORM)
+  const [form, setForm] = useState(EMPTY_TARGET_FORM)
   const [saving, setSaving] = useState(false)
   const [publicKeyFor, setPublicKeyFor] = useState(null)
   const { copy, isCopied } = useClipboard(1500)
@@ -68,7 +63,9 @@ export default function DeploySection() {
   const load = async () => {
     try {
       setTargets(extractData(await deployService.getTargets()) || [])
+      setLoadFailed(false)
     } catch (err) {
+      setLoadFailed(true)
       showError(err?.message || t('deploy.loadFailed'))
     } finally {
       setLoading(false)
@@ -79,48 +76,23 @@ export default function DeploySection() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(EMPTY_FORM)
+    setForm(EMPTY_TARGET_FORM)
     setFormOpen(true)
   }
 
   const openEdit = (target) => {
     setEditing(target)
-    setForm({
-      ...EMPTY_FORM,
-      kind: target.kind || 'ssh', name: target.name, host: target.host, port: target.port,
-      username: target.username, private_key: '', enabled: target.enabled,
-      url: target.url || '', http_method: target.http_method || 'POST', http_headers: '',
-      body_template: target.body_template || '', tls_ca_pem: target.tls_ca_pem || '',
-      allow_private_key: Boolean(target.allow_private_key),
-    })
+    setForm(targetForm(target))
     setFormOpen(true)
   }
 
   const isHttp = form.kind === 'http'
 
-  const httpPayload = () => {
-    const payload = {
-      name: form.name.trim(), url: form.url.trim(), http_method: form.http_method,
-      body_template: form.body_template, tls_ca_pem: form.tls_ca_pem.trim(),
-      allow_private_key: form.allow_private_key, enabled: form.enabled,
-    }
-    // Header values are never read back: an empty box keeps the stored ones, {} removes them
-    if (form.http_headers.trim()) payload.http_headers = form.http_headers
-    else if (form.clear_headers) payload.http_headers = {}
-    if (!editing) payload.kind = 'http'
-    return payload
-  }
-
   const handleSubmit = async (e) => {
     e?.preventDefault?.()
     setSaving(true)
     try {
-      const payload = isHttp ? httpPayload() : {
-        name: form.name.trim(), host: form.host.trim(),
-        port: Number(form.port) || 22, username: form.username.trim(),
-        enabled: form.enabled,
-      }
-      if (!isHttp && form.private_key.trim()) payload.private_key = form.private_key
+      const payload = targetPayload(form, { editing: Boolean(editing) })
       if (editing) {
         await deployService.updateTarget(editing.id, payload)
         showSuccess(t('deploy.targetUpdated'))
@@ -185,15 +157,6 @@ export default function DeploySection() {
 
   const copyPublicKey = () => copy(publicKeyFor?.public_key || '')
 
-  const field = (key) => (e) => setForm({ ...form, [key]: e.target.value })
-  const clearHeaders = () => setForm({ ...form, http_headers: '', clear_headers: false })
-  const removeStoredHeaders = () => setForm({ ...form, http_headers: '', clear_headers: true })
-  const applySameHostPreset = () => setForm(current => ({
-    ...current,
-    host: '127.0.0.1',
-    username: 'ucm-deploy',
-  }))
-
   const closeForm = () => { if (!saving) setFormOpen(false) }
   // The module list of the Active Directory section: the name opens the form, the row holds the actions
   const connection = (target) => (target.kind === 'http' ? `${target.http_method} ${target.url}` : `${target.username}@${target.host}:${target.port}`)
@@ -208,9 +171,11 @@ export default function DeploySection() {
     { icon: 'settings', label: t('common.edit'), onClick: () => openEdit(target) },
     { icon: 'close', label: t('common.delete'), write: true, onClick: () => handleDelete(target) },
   ]
+  const canDeploy = hasPermission('write:deploy')
+  const wizardAction = { label: t('deploy.wizard.openSettings'), icon: 'upload', onClick: () => setWizardOpen(true), primary: true, write: false, disabled: loadFailed }
   const empty = (
     <EmptyBlock id="deploy" icon="upload" title={t('deploy.noTargets')} text={t('deploy.noTargetsDescription')}
-      action={{ label: t('deploy.addTarget'), icon: 'plus', onClick: openCreate, primary: true }} />
+      action={[...(canDeploy ? [wizardAction] : []), { label: t('deploy.addTarget'), icon: 'plus', onClick: openCreate, primary: !canDeploy }]} />
   )
   // Without any target the section keeps its empty block alone, the table comes with the first one
   const list = !loading && targets.length === 0 ? empty : (
@@ -244,6 +209,9 @@ export default function DeploySection() {
         footer={targetList.paged ? { range: t('table.range', { start: targetList.start, end: targetList.end, total: targetList.total }) } : undefined} />
       {targets.length > 0 && (
         <div className="settings-actions">
+          {canDeploy && (
+            <Btn icon="upload" data-action="deploy-wizard" disabled={loading || loadFailed || undefined} onClick={() => setWizardOpen(true)}>{t('deploy.wizard.openSettings')}</Btn>
+          )}
           <Btn tone="primary" icon="plus" onClick={openCreate}>{t('deploy.addTarget')}</Btn>
         </div>
       )}
@@ -259,56 +227,7 @@ export default function DeploySection() {
       <Modal open={formOpen} onClose={closeForm} title={editing ? t('deploy.editTarget') : t('deploy.addTarget')}>
         <form onSubmit={handleSubmit}>
           <div className="form-fields">
-            {!editing && (
-              <ChoiceField name="deploy-kind" legend={t('deploy.kind')} value={form.kind} onChange={(kind) => setForm({ ...form, kind })}
-                options={['ssh', 'http'].map(kind => ({ value: kind, label: t(`deploy.kind_${kind}`), hint: t(`deploy.kind_${kind}Hint`) }))} />
-            )}
-            <Input id="deploy-name" label={t('common.name')} value={form.name} onChange={field('name')} required maxLength={120} data-autofocus="" />
-            {!isHttp && (
-              <Input id="deploy-user" label={t('deploy.sshUser')} value={form.username} onChange={field('username')} required maxLength={120} />
-            )}
-            {isHttp && (
-              <>
-                <Select id="deploy-method" label={t('deploy.httpMethod')} value={form.http_method} onChange={(v) => setForm({ ...form, http_method: v })}
-                  options={['POST', 'PUT', 'PATCH'].map(m => ({ value: m, label: m }))} />
-                <Input id="deploy-url" full mono label={t('deploy.httpUrl')} type="url" placeholder="https://firewall.example.net/api/trust/cert/add"
-                  value={form.url} onChange={field('url')} required maxLength={2048} />
-                <Textarea id="deploy-headers" mono rows={3} spellCheck={false}
-                  label={editing ? t('deploy.httpHeadersRotate', { count: editing.http_header_names?.length || 0 }) : t('deploy.httpHeaders')}
-                  placeholder={'Authorization: Bearer ...\nX-Api-Key: ...'} value={form.http_headers} onChange={field('http_headers')}
-                  hint={editing?.http_header_names?.length > 0 ? (
-                    <>
-                      {form.clear_headers
-                        ? t('deploy.httpHeadersRemoved')
-                        : t('deploy.httpHeadersStored', { names: editing.http_header_names.join(', ') })}
-                      {' '}
-                      <button type="button" className="text-link" onClick={form.clear_headers ? clearHeaders : removeStoredHeaders}>
-                        {form.clear_headers ? t('deploy.httpHeadersKeep') : t('common.remove')}
-                      </button>
-                    </>
-                  ) : undefined} />
-                <Textarea id="deploy-body" mono rows={6} spellCheck={false} required label={t('deploy.bodyTemplate')}
-                  placeholder={HTTP_TEMPLATE_EXAMPLE} value={form.body_template} onChange={field('body_template')}
-                  hint={<>{t('deploy.bodyTemplateHint', TEMPLATE_HINT_VARS)}{' '}<span className="mono">{HTTP_TEMPLATE_VARIABLES.map(v => `{{${v}}}`).join(' ')}</span></>} />
-                <ToggleSwitch checked={form.allow_private_key} onChange={(v) => setForm({ ...form, allow_private_key: v })}
-                  label={t('deploy.allowPrivateKey')} description={t('deploy.allowPrivateKeyHint', { keyVariable: '{{key_pem}}' })} />
-                <Textarea id="deploy-tls-ca" mono rows={3} spellCheck={false} label={t('deploy.tlsCaPem')} placeholder="-----BEGIN CERTIFICATE-----"
-                  value={form.tls_ca_pem} onChange={field('tls_ca_pem')} hint={t('deploy.tlsCaPemHint')} />
-              </>
-            )}
-            {!isHttp && (
-              <>
-                <Input id="deploy-host" mono label={t('deploy.host')} value={form.host} onChange={field('host')} required maxLength={255}
-                  hint={<><button type="button" className="text-link" onClick={applySameHostPreset}>{t('deploy.sameHost')}</button>{' '}{t('deploy.sameHostHint')}</>} />
-                <NumberInput id="deploy-port" label={t('deploy.port')} value={form.port} onChange={field('port')} />
-                <Textarea id="deploy-key" mono rows={4} spellCheck={false}
-                  label={editing ? t('deploy.privateKeyRotate') : t(fips ? 'deploy.privateKeyOptionalFips' : 'deploy.privateKeyOptional')}
-                  placeholder={t('deploy.privateKeyPlaceholder')} value={form.private_key} onChange={field('private_key')} />
-              </>
-            )}
-            {editing && (
-              <ToggleSwitch checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} label={t('common.enabled')} />
-            )}
+            <DeployTargetFields form={form} setForm={setForm} editing={editing} fips={fips} />
           </div>
           <div className="modal-actions">
             {!isHttp && editing?.host_key_pinned && (
@@ -319,6 +238,13 @@ export default function DeploySection() {
           </div>
         </form>
       </Modal>
+
+      {wizardOpen && (
+        <DeployWizard resume={wizardResume} onResume={(patch) => setWizardResume((r) => ({ ...r, ...patch }))}
+          onClose={() => { setWizardOpen(false); load() }}
+          onFinish={() => { setWizardResume({}); setWizardOpen(false); load() }}
+          onAutoRenewalChanged={onAutoRenewalChanged} />
+      )}
 
       {/* Public key: install it in the target's authorized_keys */}
       <Modal open={!!publicKeyFor} onClose={() => setPublicKeyFor(null)} title={t('deploy.publicKeyTitle')}>
