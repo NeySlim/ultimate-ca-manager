@@ -174,6 +174,14 @@ export default function ScepSetupWizard({
   const keepApp = (saved) => setApps((list) => (list.some((a) => sameId(a.id, saved.id))
     ? list.map((a) => (sameId(a.id, saved.id) ? { ...a, ...saved } : a)) : [...list, saved]))
   // The resume holds the setup's own challenge: one regenerated from a profile's dock stays in this dialog
+  // After a generation the expiry is the server's: the profile read again, never this browser's clock
+  const reloadProfile = async (prior) => {
+    try {
+      const fresh = (dataOf(await scepService.getProfiles()) || []).find((p) => sameId(p.id, prior.id))
+      if (fresh) { keepProfile(fresh); return }
+    } catch { /* the expiry is left out rather than guessed */ }
+    keepProfile({ ...prior, challenge_set: true, challenge_generated_at: null })
+  }
   const keepChallenge = (value) => { setChallenge(value); if (!sheet) tell({ challenge: value }) }
 
   // ── Client ──
@@ -339,7 +347,7 @@ export default function ScepSetupWizard({
       const res = await scepService.regenerateProfileChallenge(saved.id)
       const value = res?.data?.challenge ?? res?.challenge ?? null
       keepChallenge({ profileId: saved.id, value })
-      keepProfile({ ...saved, challenge_set: true, challenge_generated_at: new Date().toISOString() })
+      await reloadProfile(saved)
     } else if (own && typed) {
       keepChallenge({ profileId: saved.id, value: typed })
     }
@@ -409,7 +417,7 @@ export default function ScepSetupWizard({
     run(async () => {
       const res = await scepService.regenerateProfileChallenge(valuesProfile.id)
       keepChallenge({ profileId: valuesProfile.id, value: res?.data?.challenge ?? res?.challenge ?? null })
-      keepProfile({ ...valuesProfile, challenge_set: true, challenge_generated_at: new Date().toISOString() })
+      await reloadProfile(valuesProfile)
     })
   }
 

@@ -30,6 +30,7 @@ vi.mock('../../../lib/exportDownload', () => download)
 
 import ScepSetupWizard from '../ScepSetupWizard'
 import { CONNECTION_TEST_FAILED } from '../../../services/connectionTest'
+import { dateTimeOf } from '../../admin/adminDates'
 
 const P = 'scep.wizard.'
 const ORIGIN = window.location.origin
@@ -433,7 +434,7 @@ describe('the challenge', () => {
     await toProfile('mdm')
     next()
     await atStep('values')
-    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge'])
+    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'getProfiles'])
     expect(calls.find((c) => c[0] === 'createProfile')[1]).not.toHaveProperty('challenge_password')
     expect(calls.find((c) => c[0] === 'regenerateProfileChallenge')[1]).toBe(40)
     expect(screen.getByTestId('scep-wizard-challenge-value')).toHaveTextContent('GEN-SECRET-1')
@@ -471,8 +472,37 @@ describe('the challenge', () => {
     api.regenerateProfileChallenge = record('regenerateProfileChallenge', () => ({ data: { challenge: 'SECOND' } }))
     next()
     await atStep('values')
-    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'updateProfile', 'regenerateProfileChallenge'])
+    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'updateProfile', 'regenerateProfileChallenge', 'getProfiles'])
     expect(screen.getByTestId('scep-wizard-challenge-value')).toHaveTextContent('SECOND')
+  })
+})
+
+describe('challenge expiry is the server\'s', () => {
+  const AT = '2026-01-02T03:00:00Z'
+  const ENDS = `${P}challengeEnds ${JSON.stringify({ date: dateTimeOf(new Date(Date.parse(AT) + 24 * 3600 * 1000).toISOString(), 'en') })}`
+  const generatedAt = (profile) => record('regenerateProfileChallenge', () => {
+    server.profiles = [{ ...profile, challenge_set: true, challenge_generated_at: AT }]
+    return { data: { challenge: 'GEN-SECRET-1' } }
+  })
+
+  it('the setup reads the profile again after the generation', async () => {
+    api.regenerateProfileChallenge = generatedAt({ id: 40, name: 'R', url_slug: 'r', ca_refid: 'r3', intune_enabled: false, auto_approve: true })
+    await open()
+    await toProfile('mdm')
+    next()
+    await atStep('values')
+    expect(screen.getByTestId('scep-wizard-challenge')).toHaveTextContent(ENDS)
+  })
+
+  it('the dock reads the profile again after a regeneration', async () => {
+    const DEVICE = { id: 51, name: 'Routers', url_slug: 'routers', ca_refid: 'r3', intune_enabled: false, auto_approve: true,
+      challenge_set: true, challenge_generated_at: '2025-06-01T10:00:00Z' }
+    server.profiles = [DEVICE]
+    api.regenerateProfileChallenge = generatedAt(DEVICE)
+    await open({ sheetId: 51 })
+    fireEvent.click(screen.getByRole('button', { name: 'scep.regenerate' }))
+    await screen.findByTestId('scep-wizard-challenge-value')
+    await waitFor(() => expect(screen.getByTestId('scep-wizard-challenge')).toHaveTextContent(ENDS))
   })
 })
 
@@ -603,7 +633,7 @@ describe('global challenge validity change: PATCH on fresh read, said as global'
     next()
     await atStep('values')
     const steps = names().filter((n) => n !== 'getById')
-    expect(steps.slice(-4)).toEqual(['createProfile', 'regenerateProfileChallenge', 'getConfig', 'updateConfig'])
+    expect(steps.slice(-5)).toEqual(['createProfile', 'regenerateProfileChallenge', 'getProfiles', 'getConfig', 'updateConfig'])
     expect(calls.find((c) => c[0] === 'updateConfig')).toEqual(['updateConfig', { challenge_validity: 12 }])
   })
 
