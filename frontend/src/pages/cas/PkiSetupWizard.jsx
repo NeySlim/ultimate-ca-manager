@@ -83,14 +83,15 @@ export default function PkiSetupWizard({
   const roots = eligibleRoots(list)
   const firstRoot = () => (roots.find((c) => sameId(c.id, resume.rootId)) || roots[0])?.id ?? null
   const [rootId, setRootId] = useState(firstRoot)
-  const [createdRootId, setCreatedRootId] = useState(() => (sameId(resume.createdRootId, resume.rootId) && byId(resume.rootId) ? resume.rootId : null))
+  // What the dialog created is restored only if it is still the pre-choice: an ineligible or foreign one is forgotten
+  const [createdRootId, setCreatedRootId] = useState(() => (sameId(resume.createdRootId, rootId) ? rootId : null))
   const children = eligibleIssuing(list, rootId)
   const firstIssuing = (under = rootId) => {
     const kids = eligibleIssuing(list, under)
     return (kids.find((c) => sameId(c.id, resume.issuingId)) || kids[0])?.id ?? null
   }
   const [issuingId, setIssuingId] = useState(() => firstIssuing())
-  const [createdIssuingId, setCreatedIssuingId] = useState(() => (sameId(resume.createdIssuingId, resume.issuingId) && byId(resume.issuingId) ? resume.issuingId : null))
+  const [createdIssuingId, setCreatedIssuingId] = useState(() => (sameId(resume.createdIssuingId, issuingId) ? issuingId : null))
 
   // Never past a step whose prerequisites are missing
   const [step, setStep] = useState(() => {
@@ -204,7 +205,9 @@ export default function PkiSetupWizard({
       setRootId(current.id)
       setRootMode('existing')
       setIssuingId(null)
-      onResume?.({ rootId: current.id, createdRootId: current.id, issuingId: null })
+      setIssuingMode('new')
+      setCreatedIssuingId(null)
+      onResume?.({ rootId: current.id, createdRootId: current.id, issuingId: null, createdIssuingId: null })
     } else if (!current) { setError(t(`${P}rootChoose`)); return }
     const patch = pointerPatch(current, rootTargets)
     if (Object.keys(patch).length) keep(dataOf(await casService.update(current.id, patch)) || { id: current.id })
@@ -234,12 +237,14 @@ export default function PkiSetupWizard({
   const rootEnd = root?.valid_to && !root.no_expiry ? Date.parse(root.valid_to) : NaN
   const boundByRoot = issuingCreating && Number.isFinite(rootEnd) && Date.now() + yearsMs(issuingYears) > rootEnd
 
-  // A root chosen anew brings its own children and their pre-choice
+  // A root chosen anew brings its own children and their pre-choice; an issuing CA created under another is forgotten
   const pickRoot = (id) => {
     setRootId(id)
     const kid = firstIssuing(id)
     setIssuingId(kid)
     setIssuingMode(kid != null ? 'existing' : 'new')
+    setCreatedIssuingId(null)
+    onResume?.({ issuingId: kid, createdIssuingId: null })
     setError('')
   }
 

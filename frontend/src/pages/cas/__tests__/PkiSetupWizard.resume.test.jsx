@@ -113,3 +113,77 @@ describe('reopening the PKI setup', () => {
     expect(names(state).filter((n) => n === 'create')).toHaveLength(2)
   })
 })
+
+describe('a root chosen anew after an issuing CA was created', () => {
+  const twoRoots = () => [
+    caRecord({ id: 1, created_at: '2026-01-01T00:00:00Z', pointers: ['cdp', 'ocsp', 'aia'] }),
+    caRecord({ id: 2, created_at: '2026-06-01T00:00:00Z', pointers: ['cdp', 'ocsp', 'aia'] }),
+  ]
+  const toCheckUnder = async (state) => {
+    next()
+    await atStep('stepIssuing')
+    type('common.commonName (CN)', 'Acme Issuing')
+    next()
+    await atStep('stepCheck')
+    fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.previous' }))
+    await atStep('stepIssuing')
+    fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.previous' }))
+    await atStep('stepRoot')
+    return state
+  }
+
+  it('offers the creation under the other root and creates there', async () => {
+    const page = pageResume()
+    const state = serve(api, { cas: twoRoots() })
+    mount(PkiSetupWizard, state, { onResume: page.onResume })
+    await loaded()
+    next()
+    await atStep('stepRoot')
+    await toCheckUnder(state)
+    fireEvent.change(screen.getByLabelText(`${P}rootPick`), { target: { value: '1' } })
+    expect(page.get()).toMatchObject({ issuingId: null, createdIssuingId: null })
+    next()
+    await atStep('stepIssuing')
+    type('common.commonName (CN)', 'Acme Issuing 2')
+    next()
+    await atStep('stepCheck')
+    const creates = state.calls.filter((c) => c[0] === 'create').map((c) => c[1].parentCAId)
+    expect(creates).toEqual([2, 1])
+  })
+
+  it('offers the creation under a root created after it', async () => {
+    const state = serve(api, { cas: twoRoots() })
+    mount(PkiSetupWizard, state)
+    await loaded()
+    next()
+    await atStep('stepRoot')
+    await toCheckUnder(state)
+    fireEvent.click(screen.getByLabelText(`${P}rootNew`))
+    type('common.commonName (CN)', 'Acme Root 3')
+    next()
+    await atStep('stepIssuing')
+    type('common.commonName (CN)', 'Acme Issuing 3')
+    next()
+    await atStep('stepCheck')
+    expect(state.calls.filter((c) => c[0] === 'create').map((c) => c[1].type)).toEqual(['intermediate', 'root', 'intermediate'])
+  })
+
+  it('on a reopening, forgets an issuing CA created under another root', async () => {
+    const state = serve(api, { cas: [...twoRoots(), caRecord({ id: 100, root: false, parent: 2, created_at: '2026-12-01T00:00:00Z' })] })
+    mount(PkiSetupWizard, state, { resume: { step: 2, rootId: 1, issuingId: 100, createdIssuingId: 100 } })
+    await atStep('stepIssuing')
+    expect(screen.queryByTestId('pki-wizard-summary')).toBeNull()
+    type('common.commonName (CN)', 'Acme Issuing 1')
+    next()
+    await atStep('stepCheck')
+    expect(state.calls.find((c) => c[0] === 'create')[1]).toMatchObject({ parentCAId: 1 })
+  })
+
+  it('on a reopening, shows the creation form when the created root is no longer eligible', async () => {
+    const state = serve(api, { cas: [caRecord({ id: 5, status: 'Revoked', has_private_key: false })] })
+    mount(PkiSetupWizard, state, { resume: { step: 1, rootId: 5, createdRootId: 5 } })
+    await atStep('stepRoot')
+    expect(screen.getByLabelText('common.commonName (CN)')).toBeInTheDocument()
+    expect(screen.queryByLabelText(`${P}rootPick`)).toBeNull()
+  })
+})
