@@ -3432,6 +3432,7 @@
       "raRefusedKept": "Il profilo non è stato modificato. Può restare senza il certificato RA.",
       "raWithout": "Senza il certificato RA",
       "rootOutside": "CA radice esterna a UCM",
+      "caHidden": "CA non visibile qui: vedi la pagina delle CA",
       "challengeGenerate": "Genera una password di sfida",
       "challengeOwn": "Inserisci la mia",
       "challengeOwnLabel": "Password di sfida da usare",

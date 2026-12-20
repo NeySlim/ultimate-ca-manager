@@ -301,6 +301,8 @@ export default function ScepSetupWizard({
   const hours = Number(config.challenge_validity) || 24
   const typedHours = validity.trim() === '' ? null : Number(validity)
   const usesChallenge = type !== 'intune'
+  // Missing from this operator's list is not outside UCM: only a chain whose top has no parent leaves it
+  const missingCa = (upTo) => t(upTo.length && upTo[0].parent_id == null ? `${P}rootOutside` : `${P}caHidden`)
   // The preview takes the form of the value to report: Intune Windows without /pkiclient.exe
   const previewPlatform = type === 'intune' && platforms.windows ? 'windows' : 'device'
 
@@ -506,7 +508,7 @@ export default function ScepSetupWizard({
   }
 
   const renderProfile = () => {
-    const rootName = root ? caLabel(root) : t(`${P}rootOutside`)
+    const rootName = root ? caLabel(root) : missingCa(chain)
     return (
       <div className="form-fields">
         <Input id="scep-wizard-name" label={t('common.name')} required value={shownName} maxLength={NAME_MAX} disabled={busy}
@@ -573,12 +575,12 @@ export default function ScepSetupWizard({
     )
   }
 
-  // A CA's thumbprint, or where to read it when its detail was refused
+  // A CA's thumbprint, or where to read it when its detail was refused or the CA is not in the list
   const thumb = (c, kind) => {
-    if (!c) return { label: kind === 'sha1' ? t(`${P}sha1`) : t(`${P}sha256`), absent: t(`${P}rootOutside`) }
+    const label = kind === 'sha1' ? t(`${P}sha1`) : t(`${P}sha256`)
+    if (!c) return { label, absent: missingCa(vChain.chain) }
     const d = details[c.id]
     const value = d?.[kind === 'sha1' ? 'thumbprint_sha1' : 'thumbprint_sha256']
-    const label = kind === 'sha1' ? t(`${P}sha1`) : t(`${P}sha256`)
     if (value) return copyRow(label, value, 'hex')
     return { label, absent: d?.refused ? t(`${P}seeCasPage`) : '…' }
   }
@@ -597,7 +599,7 @@ export default function ScepSetupWizard({
         {trustedCertificates({ platform, chain: vChain.chain, complete: vChain.complete }).map((e, i) => (
           <li key={e.ca?.id ?? `outside-${i}`}>
             <div className="rl-main">
-              <strong>{e.ca ? caLabel(e.ca) : t(`${P}rootOutside`)}</strong>
+              <strong>{e.ca ? caLabel(e.ca) : missingCa(vChain.chain)}</strong>
               <span className="rl-meta">{e.store ? t(`${P}store`, { store: e.store }) : t(`${P}role_${e.role}`)}</span>
             </div>
             {e.ca && (
@@ -625,9 +627,9 @@ export default function ScepSetupWizard({
         </div>
         <div className="field full">
           <Facts items={[
-            { label: INTUNE_FIELDS.rootCertificate, value: rc.ca ? caLabel(rc.ca) : t(`${P}rootOutside`),
+            { label: INTUNE_FIELDS.rootCertificate, value: rc.ca ? caLabel(rc.ca) : missingCa(vChain.chain),
               sub: t(rc.role === 'root' ? `${P}rootCertIsRoot` : `${P}rootCertIsIssuing`) },
-            rc.ca ? thumb(rc.ca, 'sha1') : { label: t(`${P}sha1`), absent: t(`${P}rootOutside`) },
+            thumb(rc.ca, 'sha1'),
             [INTUNE_FIELDS.certificateType, INTUNE_VALUES.certificateType],
             copyRow(INTUNE_FIELDS.subjectName, INTUNE_VALUES.subjectName),
             { label: INTUNE_FIELDS.san, value: <>{INTUNE_VALUES.sanType} = <span className="mono">{INTUNE_VALUES.sanValue}</span></> },
@@ -703,7 +705,7 @@ export default function ScepSetupWizard({
         </div>
         <div className="field full">
           <Facts items={[
-            [t(`${P}caToDeclare`), vCa ? caLabel(vCa) : '—'],
+            [t(`${P}caToDeclare`), vCa ? caLabel(vCa) : missingCa(vChain.chain)],
             vCa && thumb(vCa, 'sha1'),
             vCa && thumb(vCa, 'sha256'),
             ...(templateRows({ keyUsage: t(`${P}keyUsage`), eku: t(`${P}eku`), validity: t(`${P}validity`) }) || []),

@@ -3586,6 +3586,7 @@
       "raRefusedKept": "Профиль не изменён. Он может остаться без сертификата RA.",
       "raWithout": "Без сертификата RA",
       "rootOutside": "Корневой ЦС вне UCM",
+      "caHidden": "ЦС здесь не виден: см. страницу ЦС",
       "challengeGenerate": "Создать пароль проверки",
       "challengeOwn": "Ввести свой",
       "challengeOwnLabel": "Пароль проверки",

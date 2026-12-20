@@ -3432,6 +3432,7 @@
       "raRefusedKept": "配置文件未更改。可以保持不使用 RA 证书。",
       "raWithout": "不使用 RA 证书",
       "rootOutside": "UCM 之外的根 CA",
+      "caHidden": "此处不可见的 CA：参见 CA 页面",
       "challengeGenerate": "生成挑战密码",
       "challengeOwn": "自行输入",
       "challengeOwnLabel": "要使用的挑战密码",

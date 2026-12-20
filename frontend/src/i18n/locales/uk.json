@@ -3586,6 +3586,7 @@
       "raRefusedKept": "Профіль не змінено. Він може лишитися без сертифіката RA.",
       "raWithout": "Без сертифіката RA",
       "rootOutside": "Кореневий ЦС поза UCM",
+      "caHidden": "ЦС тут не видно: див. сторінку ЦС",
       "challengeGenerate": "Створити пароль виклику",
       "challengeOwn": "Ввести власний",
       "challengeOwnLabel": "Пароль виклику",

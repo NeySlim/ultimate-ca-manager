@@ -3432,6 +3432,7 @@
       "raRefusedKept": "プロファイルは変更されませんでした。RA 証明書なしのままにできます。",
       "raWithout": "RA 証明書なし",
       "rootOutside": "UCM 外のルート CA",
+      "caHidden": "ここでは表示されない CA: CA のページを参照",
       "challengeGenerate": "チャレンジパスワードを生成する",
       "challengeOwn": "自分で入力する",
       "challengeOwnLabel": "使用するチャレンジパスワード",

@@ -3432,6 +3432,7 @@
       "raRefusedKept": "Das Profil wurde nicht geändert. Es kann ohne das RA-Zertifikat bleiben.",
       "raWithout": "Ohne das RA-Zertifikat",
       "rootOutside": "Stamm-CA außerhalb von UCM",
+      "caHidden": "CA hier nicht sichtbar: siehe Seite der CAs",
       "challengeGenerate": "Ein Challenge-Passwort erzeugen",
       "challengeOwn": "Eigenes eingeben",
       "challengeOwnLabel": "Zu verwendendes Challenge-Passwort",

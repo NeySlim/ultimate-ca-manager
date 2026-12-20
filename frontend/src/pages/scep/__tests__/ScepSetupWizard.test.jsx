@@ -869,6 +869,32 @@ describe('opened from the dock', () => {
   })
 })
 
+describe('a CA this operator does not see is not called outside UCM', () => {
+  it('the issuing CA missing from the list: not visible here', async () => {
+    server.profiles = [{ id: 60, name: 'Win', url_slug: 'win', ca_refid: 'r9', template_id: 11, intune_enabled: true, intune_app_id: 7, auto_approve: true, enabled: true }]
+    await open({ sheetId: 60 })
+    const facts = await screen.findByTestId('scep-wizard-facts-windows')
+    expect(facts).toHaveTextContent(`${P}caHidden`)
+    expect(facts).not.toHaveTextContent(`${P}rootOutside`)
+  })
+
+  it('the device CA missing from the list: not visible here', async () => {
+    server.profiles = [{ id: 61, name: 'Routers', url_slug: 'routers', ca_refid: 'r9', intune_enabled: false, challenge_set: true }]
+    await open({ sheetId: 61 })
+    expect(screen.getByTestId('scep-wizard-facts-device')).toHaveTextContent(`${P}caHidden`)
+  })
+
+  it('a parent missing from the list: not visible here; a chain without parent: outside UCM', async () => {
+    server.profiles = [{ id: 51, name: 'Routers', url_slug: 'routers', ca_refid: 'r3', intune_enabled: false, challenge_set: true }]
+    const first = await open({ sheetId: 51, cas: [CAS[1]] })
+    expect(screen.getByTestId('scep-wizard-trusted-device')).toHaveTextContent(`${P}caHidden`)
+    expect(screen.getByTestId('scep-wizard-trusted-device')).not.toHaveTextContent(`${P}rootOutside`)
+    first.unmount()
+    await open({ sheetId: 51, cas: [{ ...CAS[1], parent_id: null }] })
+    expect(screen.getByTestId('scep-wizard-trusted-device')).toHaveTextContent(`${P}rootOutside`)
+  })
+})
+
 describe('.cer download asks the DER export', () => {
   it('per CA of the chain, saved as <name>.cer', async () => {
     server.profiles = [{ id: 51, name: 'Routers', url_slug: 'routers', ca_refid: 'r3', intune_enabled: false, challenge_set: true }]

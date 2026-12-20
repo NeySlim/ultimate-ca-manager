@@ -4166,6 +4166,7 @@
       "raRefusedKept": "Le profil n’a pas été modifié. Il peut rester sans le certificat RA.",
       "raWithout": "Sans le certificat RA",
       "rootOutside": "AC racine hors d’UCM",
+      "caHidden": "AC non visible ici : voir la page des AC",
       "challengeGenerate": "Générer un mot de passe de défi",
       "challengeOwn": "Saisir le mien",
       "challengeOwnLabel": "Mot de passe de défi à utiliser",
