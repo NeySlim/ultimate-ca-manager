@@ -124,6 +124,15 @@ describe('wizard button needs write:scep and a finished first load', () => {
     await waitFor(() => expect(document.getElementById('scep-wizard-step-title')).toHaveTextContent('scep.wizard.step_client'))
   })
 
+  it('is disabled in the empty list too while the configuration view holds a draft', async () => {
+    scep.getProfiles.mockResolvedValue({ data: [] })
+    at('/scep-config?tab=config')
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'scep.enableScep' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^scep\.profiles/ }))
+    const block = await waitFor(() => { const b = document.getElementById('empty-scep'); expect(b).not.toBeNull(); return b })
+    expect(within(block).getByRole('button', { name: 'scep.wizard.open' })).toBeDisabled()
+  })
+
   it('opens the setup, whose close reads the page again', async () => {
     at('/scep-config')
     await waitFor(() => expect(head()).not.toBeDisabled())
