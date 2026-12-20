@@ -771,6 +771,31 @@ describe('reopening after a failed test of the app it created', () => {
   })
 })
 
+describe('reopening after a new app whose test failed, past one that passed', () => {
+  it('pre-selects the app created last, not the one tested before', async () => {
+    const first = await open()
+    next()
+    await atStep('app')
+    next()
+    await atStep('profile')
+    fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.previous' }))
+    await atStep('app')
+    pick(`${P}appNew`)
+    type('scep.intuneTenantId', 'new.onmicrosoft.com')
+    type('scep.intuneClientId', 'c-new')
+    type('scep.intuneClientSecret', 's')
+    api.testIntuneApp = record('testIntuneApp', () => { throw verdict('no consent') })
+    next()
+    await screen.findByRole('button', { name: 'atelier.wizard.fix' })
+    const resume = resumeOf(first.onResume)
+    first.unmount()
+    server.apps = [CORP, LAB, { id: 9, name: 'Intune', tenant_id: 'new.onmicrosoft.com', client_id: 'c-new', profile_count: 0, client_secret_set: true }]
+    await open({ resume })
+    await atStep('app')
+    expect(screen.getByLabelText('scep.intuneApp')).toHaveValue('9')
+  })
+})
+
 describe('opened from the dock', () => {
   const RA_PROFILE = { id: 50, name: 'Windows RA', url_slug: 'win-ra', ca_refid: 'r3', template_id: 11, intune_enabled: true,
     intune_app_id: 7, auto_approve: true, ra_enabled: true, enabled: true }

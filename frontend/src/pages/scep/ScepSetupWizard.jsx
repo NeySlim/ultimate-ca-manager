@@ -250,7 +250,7 @@ export default function ScepSetupWizard({
         const saved = dataOf(await scepService.createIntuneApp({ ...form, client_secret: secret }))
         keepApp(saved)
         setCreatedApp(saved)
-        tell({ createdAppId: saved.id })
+        tell({ createdAppId: saved.id, appId: null })
         id = saved.id
       }
     }
