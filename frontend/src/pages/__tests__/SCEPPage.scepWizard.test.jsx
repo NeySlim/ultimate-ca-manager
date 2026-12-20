@@ -93,6 +93,13 @@ describe('wizard button needs write:scep and a finished first load', () => {
     expect(head()).toBeNull()
   })
 
+  it('leaves no empty actions box in the head when neither button is there', async () => {
+    perms.write = false
+    at('/scep-config')
+    await screen.findByRole('button', { name: 'Routers' })
+    expect(document.querySelector('.page-head .actions')).toBeNull()
+  })
+
   it('is disabled while the first read runs, and after it failed', async () => {
     let answer
     scep.getConfig.mockReturnValue(new Promise((resolve, reject) => { answer = { resolve, reject } }))
