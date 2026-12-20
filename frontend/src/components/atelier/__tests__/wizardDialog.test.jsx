@@ -9,6 +9,7 @@ import { render, screen, fireEvent, act, renderHook, within } from '@testing-lib
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k) => k, i18n: { language: 'en' } }) }))
 
 import { WizardDialog, useWizardRun } from '../WizardDialog'
+import { Icon } from '../Icon'
 import { WizardDialog as Exported, useWizardRun as ExportedRun } from '..'
 
 const deferred = () => {
@@ -223,5 +224,40 @@ describe('WizardDialog', () => {
     } finally {
       Element.prototype.scrollIntoView = before
     }
+  })
+})
+
+describe('WizardDialog options', () => {
+  const Bare = (props) => (
+    <WizardDialog title="W" testId="wiz" steps={LABELS} step={2} progressLabel="P" titleId="wiz-title"
+      onGo={() => {}} onClose={() => {}} onPrevious={() => {}} onFinish={() => {}} finishId="wiz-finish" {...props}>
+      <p>body</p>
+    </WizardDialog>
+  )
+  const carriedNote = () => screen.getByText('carried note').closest('.notice')
+  const iconOf = (name) => render(<Icon name={name} />).container.querySelector('svg').innerHTML
+
+  it('leaves Terminer out of the write guard unless the last step writes', () => {
+    const { unmount } = render(<Bare />)
+    expect(document.getElementById('wiz-finish')).toHaveAttribute('data-write', 'false')
+    unmount()
+    render(<Bare finishWrite />)
+    expect(document.getElementById('wiz-finish')).toHaveAttribute('data-write', '')
+  })
+
+  it('shows the carried notes as a warning by default, or in the tone asked', () => {
+    const { rerender } = render(<Bare carried={<span>carried note</span>} />)
+    expect(carriedNote()).toHaveClass('notice', 'warn')
+    expect(carriedNote()).toHaveAttribute('role', 'status')
+    rerender(<Bare carried={<span>carried note</span>} carriedTone="success" />)
+    expect(carriedNote()).toHaveClass('notice', 'success')
+    expect(carriedNote()).not.toHaveClass('warn')
+    const success = carriedNote().querySelector('svg').innerHTML
+    rerender(<Bare carried={<span>carried note</span>} carriedTone="info" />)
+    expect(carriedNote().className).toBe('notice')
+    expect(carriedNote()).toHaveAttribute('role', 'status')
+    const info = carriedNote().querySelector('svg').innerHTML
+    expect(success).toBe(iconOf('check'))
+    expect(info).toBe(iconOf('help'))
   })
 })

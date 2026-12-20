@@ -611,4 +611,5 @@
 .atl .steps .step.active .step-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 /* Step dialogs (WizardDialog): the step's intro sits apart from its first field as the fields do */
 .atl .wizard-intro{margin:4px 0 18px}
+.atl .notice.success{color:var(--good);background:var(--goodbg)}
 .atl .wizard-problem{display:grid;gap:10px;margin-bottom:18px}.atl .wizard-problem>.notice{margin:0}.atl .wizard-problem:focus{outline:none}

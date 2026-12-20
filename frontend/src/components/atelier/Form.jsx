@@ -321,7 +321,7 @@ export function ModalActions({ children }) {
 
 /** The mockup's `.notice`, `warn` or `bad` with the warning icon, else the help icon; `role` announces it (a `bad` one is an alert). */
 export function Notice({ tone, children, id, role }) {
-  return <div className={join('notice', tone)} id={id} role={role ?? (tone === 'bad' ? 'alert' : undefined)}><Icon name={tone ? 'warning' : 'help'} /><span>{children}</span></div>
+  return <div className={join('notice', tone)} id={id} role={role ?? (tone === 'bad' ? 'alert' : undefined)}><Icon name={tone === 'success' ? 'check' : tone ? 'warning' : 'help'} /><span>{children}</span></div>
 }
 
 const SIZES = { sm: 'narrow', md: '', lg: 'wide', xl: 'wide' }

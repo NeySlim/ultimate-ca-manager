@@ -38,16 +38,21 @@ export function useWizardRun() {
   return { busy, busyRef, error, setError, run, requestClose }
 }
 
+// The tones a step's carried notes take: `info` is the plain notice
+const CARRIED_TONES = { warn: 'warn', success: 'success', info: undefined }
+
 const sameKeys = (a, b) => !!a && a.length === b.length && a.every((k, i) => Object.is(k, b[i]))
 
 /**
  * `steps`: the step labels; `onGo(i)` back to a step done, refused during a call. The problem zone shows
  * while `error` or `problem` is set, and comes into view focused whenever `error` or one of `problemKeys` changes.
+ * `finishWrite` marks Terminer a write (as Suivant is); `carriedTone`: warn (default), success or info.
  */
 export function WizardDialog({
   title, testId, steps, step, progressLabel, busy = false, onGo, onClose,
   titleId, intro, carried, error, errorId, problem, problemKeys = [], problemTestId,
-  keptNote = true, onPrevious, onNext, onFinish, nextId, finishId, nextDisabled = false, children,
+  keptNote = true, onPrevious, onNext, onFinish, nextId, finishId, nextDisabled = false, finishWrite = false,
+  carriedTone = 'warn', children,
 }) {
   const { t } = useTranslation()
   const last = step >= steps.length - 1
@@ -78,7 +83,7 @@ export function WizardDialog({
         onGo={busy ? undefined : onGo} />
       <h3 className="section-title" id={titleId} tabIndex={-1} ref={titleRef}>{steps[step]}</h3>
       {intro && <p className="small muted wizard-intro">{intro}</p>}
-      {carried && <Notice tone="warn" role="status">{carried}</Notice>}
+      {carried && <Notice tone={Object.hasOwn(CARRIED_TONES, carriedTone) ? CARRIED_TONES[carriedTone] : 'warn'} role="status">{carried}</Notice>}
       {(error || problem) && (
         <div className="wizard-problem" ref={problemRef} tabIndex={-1} data-testid={problemTestId}>
           {error && <Notice tone="bad" role="alert" id={errorId}>{error}</Notice>}
@@ -92,7 +97,7 @@ export function WizardDialog({
         {step > 0 && <Btn icon="left" onClick={onPrevious} disabled={busy || undefined}>{t('atelier.wizard.previous')}</Btn>}
         {!last
           ? <Btn tone="primary" write icon="right" id={nextId} onClick={onNext} disabled={busy || nextDisabled || undefined} aria-busy={busy || undefined}>{t('atelier.wizard.next')}</Btn>
-          : <Btn tone="primary" write={false} icon="check" id={finishId} onClick={onFinish} disabled={busy || undefined} aria-busy={busy || undefined}>{t('atelier.wizard.finish')}</Btn>}
+          : <Btn tone="primary" write={finishWrite} icon="check" id={finishId} onClick={onFinish} disabled={busy || undefined} aria-busy={busy || undefined}>{t('atelier.wizard.finish')}</Btn>}
       </div>
     </AtelierDialog>
   )
