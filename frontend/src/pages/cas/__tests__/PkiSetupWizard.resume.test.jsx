@@ -52,6 +52,8 @@ describe('reopening the PKI setup', () => {
     await atStep('stepRoot')
     expect(screen.getByTestId('pki-wizard-summary')).toHaveTextContent('Acme Root')
     expect(screen.queryByLabelText('common.commonName (CN)')).toBeNull()
+    // What it now publishes is shown on and cannot be unticked
+    for (const p of ['cdp', 'ocsp', 'aia']) expect(document.getElementById(`pki-wizard-root-${p}`)).toBeDisabled()
     next()
     await atStep('stepIssuing')
     expect(names(state)).not.toContain('create')

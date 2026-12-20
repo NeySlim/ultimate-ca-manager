@@ -375,7 +375,8 @@ export default function PkiSetupWizard({
       <legend>{legend}</legend>
       {POINTERS.map((p) => {
         const forced = p === 'cdp' && created
-        const active = !created && !!ca && pointerActive(ca, p)
+        // What the CA already publishes is shown on and fixed: the dialog never turns a pointer off
+        const active = !!ca && pointerActive(ca, p)
         const checked = forced || active || !!wanted[p]
         return (
           <div key={p}>
