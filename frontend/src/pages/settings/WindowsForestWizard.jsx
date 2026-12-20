@@ -516,7 +516,9 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       if (offerDefault && form.isDefault) body.is_default = true
       res = Object.keys(body).length ? await windowsProfilesService.update(profile.id, body) : { data: profile }
     }
+    // Held before the next read: a read that fails must leave a profile to put, never a second POST
     const saved = dataOf(res)
+    setProfile(saved)
     setProfileId(saved.id)
     onResume?.({ profileId: saved.id })
     await prepare(3, { profileId: saved.id })

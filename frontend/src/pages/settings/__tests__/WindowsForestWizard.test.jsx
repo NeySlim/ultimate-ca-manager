@@ -452,6 +452,24 @@ describe('step 3: profile', () => {
     expect(document.getElementById('forest-wizard-profile-realm')).toHaveValue('CORP.EXAMPLE')
   })
 
+  it('a read failing after the creation leaves one profile, put on the next Suivant', async () => {
+    await toProfile()
+    const get = api.windows.get
+    let fail = true
+    api.windows.get = record('getProfile', (id) => {
+      if (fail && callsOf('createProfile').length) { fail = false; throw refusal(503, 'Service unavailable') }
+      return get(id)
+    })
+    fireEvent.change(document.getElementById('forest-wizard-profile-ca'), { target: { value: 'ca1' } })
+    next()
+    expect(await screen.findByText('Service unavailable')).toBeInTheDocument()
+    await idle()
+    expect(title()).toBe(`${P}stepProfile`)
+    next()
+    await atStep('stepKeytab')
+    expect(callsOf('createProfile')).toHaveLength(1)
+  })
+
   it('shows the server refusal in the step', async () => {
     await toProfile()
     api.windows.create = record('createProfile', () => { throw refusal(409, 'realm CORP.EXAMPLE is already served') })
