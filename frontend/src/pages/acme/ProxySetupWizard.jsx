@@ -636,7 +636,7 @@ export default function ProxySetupWizard({
       <Steps steps={stepLabels.map((l, i) => ({ id: i, label: l }))} current={step} label={t(`${P}progress`)}
         onGo={busy ? undefined : (i) => goTo(i)} />
       <h3 className="section-title" id="proxy-wizard-step-title" tabIndex={-1} ref={titleRef}>{stepLabels[step]}</h3>
-      <p className="small muted">{t(`${P}intro${step}`)}</p>
+      <p className="small muted wizard-intro">{t(`${P}intro${step}`)}</p>
       {carried.length > 0 && (
         <Notice tone="warn" role="status">
           {carried.map((n) => <span key={n.zone} style={{ display: 'block' }}>{`${n.zone}: ${n.message}`}</span>)}
