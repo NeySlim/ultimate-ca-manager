@@ -5,14 +5,14 @@
 import { useTranslation } from 'react-i18next'
 import { useClipboard } from '../../hooks/useClipboard'
 import { Btn } from './Btn'
-import { useNotificationIfAny } from './Detail'
+import { useNotificationIfAny } from '../../hooks/useNotificationIfAny'
 
 // Inline, so no stylesheet (a fold's max-height, a nowrap code rule) can clip or scroll the text
 const PRE_STYLE = { margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minWidth: 0, maxHeight: 'none' }
 
 export function CommandBlock({ text, label, showLabel = false, testId }) {
   const { t } = useTranslation()
-  const { copy } = useClipboard()
+  const { copy, isCopied } = useClipboard()
   const notify = useNotificationIfAny()
   const value = String(text ?? '')
   return (
@@ -21,7 +21,9 @@ export function CommandBlock({ text, label, showLabel = false, testId }) {
       <pre className="code-preview" data-testid={testId} style={PRE_STYLE}>{value}</pre>
       <div className="actions">
         <Btn icon="copy" aria-label={t('protocols.copyValue', { name: label })}
-          onClick={async () => { if (await copy(value)) notify?.showSuccess(t('common.copied')) }}>{t('common.copy')}</Btn>
+          onClick={async () => { if (await copy(value)) notify?.showSuccess(t('common.copied')) }}>
+          {!notify && isCopied() ? t('common.copied') : t('common.copy')}
+        </Btn>
       </div>
     </div>
   )

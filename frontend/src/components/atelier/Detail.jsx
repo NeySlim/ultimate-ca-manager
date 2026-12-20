@@ -6,7 +6,7 @@
  */
 import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNotification } from '../../contexts/NotificationContext'
+import { useNotificationIfAny } from '../../hooks/useNotificationIfAny'
 import { useClipboard } from '../../hooks/useClipboard'
 import { Icon } from './Icon'
 import { Pill } from './Pill'
@@ -22,14 +22,6 @@ export function Props({ items }) {
   return <dl className="props">{items.filter(Boolean).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
 }
 
-// Outside a NotificationProvider (a test, a page drawn alone) the copy still happens, its button says so
-export function useNotificationIfAny() {
-  try {
-    return useNotification()
-  } catch {
-    return null
-  }
-}
 
 // The last characters of a URL stay in view when it is cut in its middle
 const URL_TAIL = 14

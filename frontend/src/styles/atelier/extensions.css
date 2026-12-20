@@ -613,3 +613,5 @@
 .atl .wizard-intro{margin:4px 0 18px}
 .atl .notice.success{color:var(--good);background:var(--goodbg)}
 .atl .wizard-problem{display:grid;gap:10px;margin-bottom:18px}.atl .wizard-problem>.notice{margin:0}.atl .wizard-problem:focus{outline:none}
+/* A long URL inline in a step wraps where it must rather than hide its end (CommandBlock does the same for a text to copy) */
+.atl .wizard-url code{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:visible}

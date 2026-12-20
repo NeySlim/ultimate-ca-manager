@@ -8,17 +8,20 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), i18n: { language: 'en' } }),
 }))
-const clip = vi.hoisted(() => ({ copy: vi.fn() }))
+const clip = vi.hoisted(() => ({ copy: vi.fn(), isCopied: vi.fn(() => false) }))
 vi.mock('../../../hooks/useClipboard', () => ({ useClipboard: () => clip }))
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn() }))
-vi.mock('../../../contexts/NotificationContext', () => ({ useNotification: () => notify }))
+const ctx = vi.hoisted(() => ({ provider: true }))
+vi.mock('../../../contexts/NotificationContext', () => ({
+  useNotification: () => { if (!ctx.provider) throw new Error('no provider'); return notify },
+}))
 
 import { CommandBlock } from '../CommandBlock'
 import { CommandBlock as Exported } from '..'
 
 const TEXT = 'certbot certonly \\\n  --server https://ucm.example.com/acme/proxy/directory   -d example.com'
 
-beforeEach(() => { vi.clearAllMocks() })
+beforeEach(() => { vi.clearAllMocks(); ctx.provider = true; clip.isCopied.mockReturnValue(false) })
 
 describe('CommandBlock', () => {
   it('draws the exact text in a pre that wraps, with no fixed height and room to shrink', () => {
@@ -49,6 +52,20 @@ describe('CommandBlock', () => {
     fireEvent.click(screen.getByRole('button', { name: /protocols\.copyValue/ }))
     await waitFor(() => expect(clip.copy).toHaveBeenCalled())
     expect(notify.showSuccess).not.toHaveBeenCalled()
+  })
+
+  it('says Copied on its button when no notification can say it', () => {
+    ctx.provider = false
+    clip.isCopied.mockReturnValue(true)
+    render(<CommandBlock text={TEXT} label="certbot" />)
+    expect(screen.getByRole('button', { name: /protocols\.copyValue/ })).toHaveTextContent('common.copied')
+    ctx.provider = true
+  })
+
+  it('keeps Copier on its button when a notification says it', () => {
+    clip.isCopied.mockReturnValue(true)
+    render(<CommandBlock text={TEXT} label="certbot" />)
+    expect(screen.getByRole('button', { name: /protocols\.copyValue/ })).toHaveTextContent('common.copy')
   })
 
   it('shows its label only when asked', () => {
