@@ -685,6 +685,19 @@ describe('reopening resumes the app step', () => {
   })
 })
 
+describe('reopening after a failed test of the app it created', () => {
+  it('pre-selects that app over the most used one, and tests it', async () => {
+    const MADE = { id: 9, name: 'Intune', tenant_id: 'new.onmicrosoft.com', client_id: 'c-new', profile_count: 0, client_secret_set: true }
+    server.apps = [CORP, LAB, MADE]
+    await open({ resume: { type: 'intune', platforms: { windows: true }, step: 1, createdAppId: 9 } })
+    await atStep('app')
+    expect(screen.getByLabelText('scep.intuneApp')).toHaveValue('9')
+    next()
+    await atStep('profile')
+    expect(calls.find((c) => c[0] === 'testIntuneApp')).toEqual(['testIntuneApp', { app_id: 9 }])
+  })
+})
+
 describe('opened from the dock', () => {
   const RA_PROFILE = { id: 50, name: 'Windows RA', url_slug: 'win-ra', ca_refid: 'r3', template_id: 11, intune_enabled: true,
     intune_app_id: 7, auto_approve: true, ra_enabled: true, enabled: true }

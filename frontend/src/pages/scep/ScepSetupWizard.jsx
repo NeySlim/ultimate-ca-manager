@@ -124,11 +124,12 @@ export default function ScepSetupWizard({
       setCaId(defaultScepCa(scepPickerCas(cas, cfg.ca_id), cfg.ca_id)?.id ?? null)
     }
     setType(kind)
-    const pick = appList.find((a) => sameId(a.id, resume.appId)) || appList.find((a) => sameId(a.id, kept?.intune_app_id))
+    // The app chosen before, then the one created (its test may have failed), the profile's, the most used
+    const made = appList.find((a) => sameId(a.id, resume.createdAppId)) || null
+    const pick = appList.find((a) => sameId(a.id, resume.appId)) || made || appList.find((a) => sameId(a.id, kept?.intune_app_id))
       || [...appList].sort((a, b) => (b.profile_count || 0) - (a.profile_count || 0))[0]
     setAppId(pick?.id ?? null)
     setAppMode(appList.length ? 'existing' : 'new')
-    const made = appList.find((a) => sameId(a.id, resume.createdAppId)) || null
     setCreatedApp(made)
     if (made) setAppForm({ name: made.name, tenant_id: made.tenant_id, client_id: made.client_id, client_secret: '' })
     else setAppForm({ ...EMPTY_APP, name: uniqueLabel('Intune', appList.map((a) => a.name)) })
