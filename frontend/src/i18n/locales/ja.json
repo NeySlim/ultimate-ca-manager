@@ -1923,6 +1923,8 @@
       "crlServer": "作成時にサーバーが有効化",
       "unchecked": "チェックを外すと、このポインターは発行CAの証明書に含まれず、新しい発行CAでしか含めることができません。",
       "willTurnOn": "{{name}} で次のポインターが有効になります ({{pointers}}): 今後発行する証明書に含まれます。",
+      "rootElsewhere": "{{name}} は別のアドレス ({{url}}) でポインターを公開しています。発行CAはステップ1のアドレスではなく、こちらを引き継ぎます。アシスタントはこれを変更しません。CRLとOCSPのページでルートのURLを変更してから戻ってください。",
+      "rootElsewhereLink": "ルートのURLを編集",
       "created": "作成済み: {{name}}、{{key}}、{{date}} まで有効。",
       "issuingMode": "使用する発行CA",
       "issuingExisting": "既存の発行CAを使用",

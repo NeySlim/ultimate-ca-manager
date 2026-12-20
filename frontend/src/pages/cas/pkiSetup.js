@@ -44,6 +44,16 @@ export function pointerPatch(ca, wanted) {
   return patch
 }
 
+/** The active pointers of `ca` whose URL lies outside `base`: an issuing CA signed now would copy that other address. */
+export function pointersElsewhere(ca, base) {
+  const root = String(base || '').replace(/\/+$/, '')
+  if (!root) return []
+  return POINTERS.filter((p) => {
+    const url = primaryUrl(ca, p)
+    return pointerActive(ca, p) && url !== root && !url.startsWith(`${root}/`)
+  })
+}
+
 const certUrls = (detail, pointer) => {
   const ext = detail?.extensions || {}
   if (pointer === 'cdp') return ext.crl_distribution_points?.urls || []

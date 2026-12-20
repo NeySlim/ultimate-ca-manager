@@ -1923,6 +1923,8 @@
       "crlServer": "turned on by the server at the creation",
       "unchecked": "Unchecked, this pointer will be missing from the issuing CA's certificate, and only a new issuing CA can carry it.",
       "willTurnOn": "These pointers will be turned on for {{name}} ({{pointers}}): the certificates it issues from now on will carry them.",
+      "rootElsewhere": "{{name}} publishes its pointers under another address ({{url}}): the issuing CA will copy that one, not the address of step 1. The assistant does not change it: edit the root's URLs on the CRL and OCSP page, then come back.",
+      "rootElsewhereLink": "Edit the root's URLs",
       "created": "Created: {{name}}, {{key}}, valid until {{date}}.",
       "issuingMode": "Issuing CA to use",
       "issuingExisting": "Use an existing issuing CA",

@@ -21,7 +21,8 @@ import { algorithmForKeyType, algorithmName, findAlgorithm, isBrainpool } from '
 import { VALIDITY_YEAR_PRESETS, allowedCaKeys, caSchemeChoices, pastProfileHorizon, rsaShortPastHorizon } from '../../lib/caKeyChoices'
 import { nameOfCA } from './caTree'
 import {
-  POINTERS, cabfRoots, eligibleIssuing, eligibleRoots, pointerActive, pointerPatch, pointerReport, subjectProblem,
+  POINTERS, cabfRoots, eligibleIssuing, eligibleRoots, pointerActive, pointerPatch, pointerReport, pointersElsewhere, primaryUrl,
+  subjectProblem,
 } from './pkiSetup'
 
 const P = 'cas.pkiWizard.'
@@ -444,6 +445,8 @@ export default function PkiSetupWizard({
     const cabf = cabfRoots(list)
     const creating = rootCreating
     const willSet = !creating && root ? POINTERS.filter((p) => rootTargets[p] && !pointerActive(root, p)) : []
+    // Said, never rewritten: the root's own URLs are changed on the CRL and OCSP page
+    const elsewhere = !creating && root ? pointersElsewhere(root, effective) : []
     return (
       <div className="form-fields">
         {rootFrozen ? summary(root) : (
@@ -478,6 +481,14 @@ export default function PkiSetupWizard({
           </>
         )}
         {pointerBoxes({ id: 'pki-wizard-root', ca: creating ? null : root, created: creating || rootFrozen, wanted: rootWanted, setWanted: setRootWanted, legend: t(`${P}pointers`) })}
+        {elsewhere.length > 0 && (
+          <div className="field full" data-testid="pki-wizard-root-elsewhere">
+            <Notice tone="warn" role="status">
+              {t(`${P}rootElsewhere`, { name: nameOfCA(root), url: primaryUrl(root, elsewhere[0]) })}{' '}
+              <TextLink to={`/crl-ocsp?item=${root.id}&section=distribution`} onClick={close}>{t(`${P}rootElsewhereLink`)}</TextLink>
+            </Notice>
+          </div>
+        )}
         {willSet.length > 0 && !rootFrozen && root && (
           <div className="field full"><Notice role="status">{t(`${P}willTurnOn`, { name: nameOfCA(root), pointers: willSet.map(pointerName).join(', ') })}</Notice></div>
         )}

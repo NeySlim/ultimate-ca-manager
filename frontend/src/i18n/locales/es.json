@@ -1923,6 +1923,8 @@
       "crlServer": "activada por el servidor al crearla",
       "unchecked": "Desmarcado, este puntero faltará en el certificado de la CA emisora, y solo una nueva CA emisora podrá llevarlo.",
       "willTurnOn": "Estos punteros se activarán en {{name}} ({{pointers}}): los certificados que emita a partir de ahora los llevarán.",
+      "rootElsewhere": "{{name}} publica sus punteros en otra dirección ({{url}}): la CA emisora copiará esa, no la dirección del paso 1. El asistente no la cambia: modifique las URL de la raíz en la página CRL y OCSP y vuelva después.",
+      "rootElsewhereLink": "Editar las URL de la raíz",
       "created": "Creada: {{name}}, {{key}}, válida hasta el {{date}}.",
       "issuingMode": "CA emisora que se usará",
       "issuingExisting": "Usar una CA emisora existente",

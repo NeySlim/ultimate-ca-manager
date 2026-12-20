@@ -1827,6 +1827,8 @@
       "crlServer": "activée par le serveur à la création",
       "unchecked": "Décoché, ce pointeur manquera dans le certificat de l’AC émettrice, et seule une nouvelle AC émettrice pourra le porter.",
       "willTurnOn": "Ces pointeurs seront activés sur {{name}} ({{pointers}}) : les certificats qu’elle émettra ensuite les porteront.",
+      "rootElsewhere": "{{name}} publie ses pointeurs sous une autre adresse ({{url}}) : l’AC émettrice copiera celle-ci, pas l’adresse de l’étape 1. L’assistant ne la modifie pas : changez les URL de la racine dans la page CRL et OCSP, puis revenez.",
+      "rootElsewhereLink": "Modifier les URL de la racine",
       "created": "Créée : {{name}}, {{key}}, valide jusqu’au {{date}}.",
       "issuingMode": "AC émettrice à utiliser",
       "issuingExisting": "Utiliser une AC émettrice existante",

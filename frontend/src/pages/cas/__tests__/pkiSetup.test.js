@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
-  POINTERS, cabfRoots, eligibleIssuing, eligibleRoots, pointerActive, pointerPatch, pointerReport, subjectProblem,
+  POINTERS, cabfRoots, eligibleIssuing, eligibleRoots, pointerActive, pointerPatch, pointerReport, pointersElsewhere, subjectProblem,
 } from '../pkiSetup'
 
 const root = (over = {}) => ({
@@ -88,6 +88,20 @@ describe('pointerPatch', () => {
     expect(pointerActive(PUBLISHING, 'ocsp')).toBe(true)
     expect(pointerActive({ ...PUBLISHING, ocsp_enabled: false }, 'ocsp')).toBe(false)
     expect(POINTERS).toEqual(['cdp', 'ocsp', 'aia'])
+  })
+})
+
+describe('pointersElsewhere', () => {
+  it('names the active pointers published under another address', () => {
+    expect(pointersElsewhere(PUBLISHING, 'http://pki.new.example')).toEqual(['cdp', 'ocsp', 'aia'])
+    expect(pointersElsewhere({ ...PUBLISHING, ocsp_url: 'http://pki.new.example/ocsp' }, 'http://pki.new.example/')).toEqual(['cdp', 'aia'])
+  })
+
+  it('names none under the same address, a longer host, or for an inactive pointer', () => {
+    expect(pointersElsewhere(PUBLISHING, `${BASE}/`)).toEqual([])
+    expect(pointersElsewhere(PUBLISHING, 'http://pki.ex')).toEqual(['cdp', 'ocsp', 'aia'])
+    expect(pointersElsewhere({ ...PUBLISHING, cdp_enabled: false, ocsp_enabled: false, aia_ca_issuers_enabled: false }, 'http://other')).toEqual([])
+    expect(pointersElsewhere(PUBLISHING, '')).toEqual([])
   })
 })
 
