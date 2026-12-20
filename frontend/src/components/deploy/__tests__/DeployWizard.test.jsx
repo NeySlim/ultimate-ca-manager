@@ -671,6 +671,14 @@ describe('13 renewal state read fresh', () => {
     expect(screen.getByTestId('deploy-wizard-renewal')).toHaveTextContent('deploy.wizard.coverage.unknown|Internal error')
     expect(document.getElementById('deploy-wizard-enable-renewal')).toBeNull()
   })
+  it('13 renewal state read fresh: a server message already closed by a period is not given a second one', async () => {
+    m.settings.getAutoRenewalSettings.mockRejectedValue(refusal(500, 'Internal error.'))
+    mine = [BINDING]
+    open({ resume: { step: 3, targetId: 1, bindingId: 5 } })
+    await waitFor(() => expect(screen.getByTestId('deploy-wizard-renewal')).toHaveAttribute('data-reason', 'unknown'))
+    // The key closes the sentence itself
+    expect(screen.getByTestId('deploy-wizard-renewal').textContent).toBe('deploy.wizard.coverage.unknown|Internal error')
+  })
 })
 
 describe('15 resume', () => {

@@ -488,7 +488,8 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
       case 'disabled': return t(`${P}coverage.disabled`, { date: date(c.expires) })
       case 'source_excluded': return t(c.enabled ? `${P}coverage.source_excluded` : `${P}coverage.source_excluded_disabled`, { source: c.source })
       case 'too_short': return t(`${P}coverage.too_short`, { hours: Math.round((renewal.settings?.min_lifetime_seconds ?? 129600) / 3600) })
-      case 'unknown': return t(`${P}coverage.unknown`, { message: renewal.message || '' })
+      // The key closes the sentence: the server's own final period is dropped
+      case 'unknown': return t(`${P}coverage.unknown`, { message: (renewal.message || '').replace(/[.。]\s*$/, '') })
       default: return t(`${P}coverage.${c.reason}`)
     }
   }
