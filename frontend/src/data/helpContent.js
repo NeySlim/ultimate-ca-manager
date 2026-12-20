@@ -1416,7 +1416,7 @@ export const helpContent = {
           { label: 'Bindings', text: 'Certificates are attached from the certificate detail view; CRLs are attached under CRL & OCSP. Each binding owns its paths, file options and reload command' },
           { label: 'Delivery', text: 'Pushes run asynchronously through a durable queue with retries and backoff; per-delivery status, manual deploy-now and retry, full audit trail' },
           { label: 'Least privilege', text: 'Use a dedicated SSH account on each target: write access to the certificate paths and permission to reload the service, nothing more' },
-          { label: "Assistant", text: "Deploy a certificate opens the same four-step assistant from here; its third step asks for the certificate. What each step saved stays saved if the dialog is closed, and a reopening picks up where it stopped" },
+          { label: "Assistant", text: "Deploy a certificate opens the same four-step assistant from here; its third step asks for the certificate. What each step saved stays saved if the dialog is closed, and a reopening picks up where it stopped while the page stays open; opened here again after that, without a certificate, it starts at step 1" },
         ]
       },
       {
