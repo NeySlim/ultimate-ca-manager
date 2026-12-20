@@ -1923,6 +1923,8 @@
       "crlServer": "attivata dal server alla creazione",
       "unchecked": "Deselezionato, questo puntatore mancherà nel certificato della CA emittente, e solo una nuova CA emittente potrà contenerlo.",
       "willTurnOn": "Questi puntatori saranno attivati su {{name}} ({{pointers}}): i certificati che emetterà da ora li conterranno.",
+      "rootElsewhere": "{{name}} pubblica i suoi puntatori a un altro indirizzo ({{url}}): la CA emittente copierà quello, non l'indirizzo del passaggio 1. L'assistente non lo modifica: cambia gli URL della radice nella pagina CRL e OCSP, poi torna qui.",
+      "rootElsewhereLink": "Modifica gli URL della radice",
       "created": "Creata: {{name}}, {{key}}, valida fino al {{date}}.",
       "issuingMode": "CA emittente da usare",
       "issuingExisting": "Usa una CA emittente esistente",

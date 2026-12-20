@@ -1923,6 +1923,8 @@
       "crlServer": "ativada pelo servidor na criação",
       "unchecked": "Desmarcado, este ponteiro faltará no certificado da CA emissora, e só uma nova CA emissora o poderá conter.",
       "willTurnOn": "Estes ponteiros serão ativados em {{name}} ({{pointers}}): os certificados que emitir a partir de agora vão contê-los.",
+      "rootElsewhere": "{{name}} publica os seus ponteiros noutro endereço ({{url}}): a CA emissora copiará esse, não o endereço do passo 1. O assistente não o altera: altere os URL da raiz na página CRL e OCSP e depois volte.",
+      "rootElsewhereLink": "Editar os URL da raiz",
       "created": "Criada: {{name}}, {{key}}, válida até {{date}}.",
       "issuingMode": "CA emissora a utilizar",
       "issuingExisting": "Utilizar uma CA emissora existente",

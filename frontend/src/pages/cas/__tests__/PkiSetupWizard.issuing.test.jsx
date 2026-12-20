@@ -121,9 +121,20 @@ describe('step 3: the issuing CA', () => {
     expect(state.calls.filter((c) => c[0] === 'regenerate').map((c) => c[1])).toEqual([1])
   })
 
-  it('sends to the full form as an intermediate under the root', async () => {
+  it('sends to the full form as an intermediate under the root, read again first', async () => {
     const view = await toIssuing()
     fireEvent.click(screen.getByRole('button', { name: `${P}openFullForm` }))
-    expect(view.onOpenFull).toHaveBeenCalledWith({ type: 'intermediate', parentId: 1 })
+    await waitFor(() => expect(view.onOpenFull).toHaveBeenCalledWith({ type: 'intermediate', parentId: 1 }))
+    expect(names(state)).toEqual(['getById'])
+  })
+
+  it('opens no full form when the root read again no longer publishes a pointer asked', async () => {
+    const view = await toIssuing()
+    state.cas.set(1, caRecord({ id: 1, name: 'Acme Root', pointers: ['cdp', 'aia'], compliance_profile: 'anssi' }))
+    fireEvent.click(screen.getByRole('button', { name: `${P}openFullForm` }))
+    await waitFor(() => expect(screen.getByTestId('pki-wizard-problem')).toHaveTextContent(`${P}rootLost`))
+    expect(view.onOpenFull).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: `${P}backToRoot` }))
+    await atStep('stepRoot')
   })
 })

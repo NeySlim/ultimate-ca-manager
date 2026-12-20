@@ -44,6 +44,20 @@ export function pointerPatch(ca, wanted) {
   return patch
 }
 
+/**
+ * The pointers of `ca`, active or turned on by `wanted`, whose kept http URL lies outside `base`: the server
+ * keeps such a URL when the flag goes on, and an issuing CA signed now would copy that other address.
+ */
+export function pointersElsewhere(ca, base, wanted) {
+  const root = String(base || '').replace(/\/+$/, '')
+  if (!root) return []
+  return POINTERS.filter((p) => {
+    const url = primaryUrl(ca, p)
+    const kept = !!url && !url.startsWith('https://') && (!!ca?.[FLAG[p]] || !!wanted?.[p])
+    return kept && url !== root && !url.startsWith(`${root}/`)
+  })
+}
+
 const certUrls = (detail, pointer) => {
   const ext = detail?.extensions || {}
   if (pointer === 'cdp') return ext.crl_distribution_points?.urls || []

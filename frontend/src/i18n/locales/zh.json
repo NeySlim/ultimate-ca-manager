@@ -1923,6 +1923,8 @@
       "crlServer": "由服务器在创建时启用",
       "unchecked": "取消勾选后，颁发 CA 的证书将缺少此指针，只有新的颁发 CA 才能包含它。",
       "willTurnOn": "将在 {{name}} 上启用这些指针（{{pointers}}）：其此后颁发的证书将包含它们。",
+      "rootElsewhere": "{{name}} 在另一个地址（{{url}}）发布其指针：颁发 CA 将沿用该地址，而不是第 1 步的地址。向导不会更改它：请在 CRL 和 OCSP 页面修改根 CA 的 URL，然后返回。",
+      "rootElsewhereLink": "编辑根 CA 的 URL",
       "created": "已创建：{{name}}，{{key}}，有效期至 {{date}}。",
       "issuingMode": "要使用的颁发 CA",
       "issuingExisting": "使用现有颁发 CA",

@@ -22,7 +22,7 @@ vi.mock('../../../hooks', () => ({
 }))
 
 import PkiSetupWizard from '../PkiSetupWizard'
-import { ALL_PERMS, P, atStep, caRecord, loaded, mount, names, next, nextButton, serve, type } from './pkiWizardKit'
+import { ALL_PERMS, BASE, P, atStep, caRecord, endpoints, loaded, mount, names, next, nextButton, serve, type } from './pkiWizardKit'
 
 let state
 beforeEach(() => { perms.list = [...ALL_PERMS]; ws.muteToasts.mockClear() })
@@ -165,6 +165,36 @@ describe('step 2: an existing root', () => {
     expect(screen.getByLabelText(`${P}rootPick`)).toHaveValue('2')
     const cabf = within(screen.getByLabelText(`${P}rootPick`)).getAllByRole('option').find((o) => o.value === '3')
     expect(cabf.disabled).toBe(true)
+  })
+
+  it('says a root publishing under another address keeps it, and where to change it, without a PATCH', async () => {
+    await toRoot({ cas: [caRecord({ id: 1, pointers: ['cdp', 'ocsp', 'aia'] })], address: endpoints('http://pki.new.example') })
+    const notice = screen.getByTestId('pki-wizard-root-elsewhere')
+    expect(notice).toHaveTextContent(`${P}rootElsewhere`)
+    expect(notice).toHaveTextContent(BASE)
+    expect(within(notice).getByRole('link', { name: `${P}rootElsewhereLink` })).toHaveAttribute('href', '/crl-ocsp?item=1&section=distribution')
+    next()
+    await atStep('stepIssuing')
+    expect(names(state)).not.toContain('update')
+  })
+
+  it('says so too for a pointer it turns on whose kept http URL is under another address', async () => {
+    const old = 'http://old.example/cdp/ca1.crl'
+    await toRoot({ cas: [caRecord({ id: 1, pointers: ['ocsp', 'aia'], cdp_url: old, cdp_urls: [old] })] })
+    expect(screen.getByTestId('pki-wizard-root-elsewhere')).toHaveTextContent(old)
+  })
+
+  it('says nothing of the address when the root publishes under it', async () => {
+    await toRoot({ cas: [caRecord({ id: 1, pointers: ['cdp', 'ocsp', 'aia'] })] })
+    expect(screen.queryByTestId('pki-wizard-root-elsewhere')).toBeNull()
+  })
+
+  it('with only roots in CA/Browser Forum mode, creates a new one and still lists them with the reason', async () => {
+    await toRoot({ cas: [caRecord({ id: 3, name: 'Web Root', cabf_mode: true })] })
+    expect(screen.getByLabelText('common.commonName (CN)')).toBeInTheDocument()
+    const cabf = screen.getByTestId('pki-wizard-cabf')
+    expect(cabf).toHaveTextContent(`${P}cabfListed {"name":"Web Root"}`)
+    expect(cabf).toHaveTextContent(`${P}cabfHint`)
   })
 
   it('offers the import when the page allows it, and hands it over', async () => {

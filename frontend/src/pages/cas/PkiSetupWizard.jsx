@@ -21,7 +21,8 @@ import { algorithmForKeyType, algorithmName, findAlgorithm, isBrainpool } from '
 import { VALIDITY_YEAR_PRESETS, allowedCaKeys, caSchemeChoices, pastProfileHorizon, rsaShortPastHorizon } from '../../lib/caKeyChoices'
 import { nameOfCA } from './caTree'
 import {
-  POINTERS, cabfRoots, eligibleIssuing, eligibleRoots, pointerActive, pointerPatch, pointerReport, subjectProblem,
+  POINTERS, cabfRoots, eligibleIssuing, eligibleRoots, pointerActive, pointerPatch, pointerReport, pointersElsewhere, primaryUrl,
+  subjectProblem,
 } from './pkiSetup'
 
 const P = 'cas.pkiWizard.'
@@ -83,14 +84,15 @@ export default function PkiSetupWizard({
   const roots = eligibleRoots(list)
   const firstRoot = () => (roots.find((c) => sameId(c.id, resume.rootId)) || roots[0])?.id ?? null
   const [rootId, setRootId] = useState(firstRoot)
-  const [createdRootId, setCreatedRootId] = useState(() => (sameId(resume.createdRootId, resume.rootId) && byId(resume.rootId) ? resume.rootId : null))
+  // What the dialog created is restored only if it is still the pre-choice: an ineligible or foreign one is forgotten
+  const [createdRootId, setCreatedRootId] = useState(() => (sameId(resume.createdRootId, rootId) ? rootId : null))
   const children = eligibleIssuing(list, rootId)
   const firstIssuing = (under = rootId) => {
     const kids = eligibleIssuing(list, under)
     return (kids.find((c) => sameId(c.id, resume.issuingId)) || kids[0])?.id ?? null
   }
   const [issuingId, setIssuingId] = useState(() => firstIssuing())
-  const [createdIssuingId, setCreatedIssuingId] = useState(() => (sameId(resume.createdIssuingId, resume.issuingId) && byId(resume.issuingId) ? resume.issuingId : null))
+  const [createdIssuingId, setCreatedIssuingId] = useState(() => (sameId(resume.createdIssuingId, issuingId) ? issuingId : null))
 
   // Never past a step whose prerequisites are missing
   const [step, setStep] = useState(() => {
@@ -204,7 +206,9 @@ export default function PkiSetupWizard({
       setRootId(current.id)
       setRootMode('existing')
       setIssuingId(null)
-      onResume?.({ rootId: current.id, createdRootId: current.id, issuingId: null })
+      setIssuingMode('new')
+      setCreatedIssuingId(null)
+      onResume?.({ rootId: current.id, createdRootId: current.id, issuingId: null, createdIssuingId: null })
     } else if (!current) { setError(t(`${P}rootChoose`)); return }
     const patch = pointerPatch(current, rootTargets)
     if (Object.keys(patch).length) keep(dataOf(await casService.update(current.id, patch)) || { id: current.id })
@@ -234,12 +238,14 @@ export default function PkiSetupWizard({
   const rootEnd = root?.valid_to && !root.no_expiry ? Date.parse(root.valid_to) : NaN
   const boundByRoot = issuingCreating && Number.isFinite(rootEnd) && Date.now() + yearsMs(issuingYears) > rootEnd
 
-  // A root chosen anew brings its own children and their pre-choice
+  // A root chosen anew brings its own children and their pre-choice; an issuing CA created under another is forgotten
   const pickRoot = (id) => {
     setRootId(id)
     const kid = firstIssuing(id)
     setIssuingId(kid)
     setIssuingMode(kid != null ? 'existing' : 'new')
+    setCreatedIssuingId(null)
+    onResume?.({ issuingId: kid, createdIssuingId: null })
     setError('')
   }
 
@@ -256,14 +262,19 @@ export default function PkiSetupWizard({
     return notes
   }
 
-  const nextIssuing = () => run(async () => {
-    if (!root) { setError(t(`${P}rootChoose`)); return }
-    // 1. The root as the server holds it now, never the copy of the step before
+  // The root as the server holds it now, never the copy of the step before; null when a pointer asked is gone
+  const rootStillPublishing = async () => {
     const fresh = dataOf(await casService.getById(root.id)) || {}
     keep(fresh)
     const gone = POINTERS.filter((p) => rootTargets[p] && !pointerActive(fresh, p))
-    if (gone.length) { setLost(gone); return }
-    setLost(null)
+    setLost(gone.length ? gone : null)
+    return gone.length ? null : fresh
+  }
+
+  const nextIssuing = () => run(async () => {
+    if (!root) { setError(t(`${P}rootChoose`)); return }
+    const fresh = await rootStillPublishing()
+    if (!fresh) return
     let current = issuing
     let detail = null
     const created = issuingCreating || issuingFrozen
@@ -419,11 +430,11 @@ export default function PkiSetupWizard({
     )
   }
 
-  const fullForm = (sentence, blocked, args) => (
+  const fullForm = (sentence, blocked, args, open = () => onOpenFull?.(args)) => (
     <div className="field full">
       {blocked && <Notice tone="warn" role="status">{t(`${P}${blocked}`)}</Notice>}
       <small>{t(sentence)}</small>{' '}
-      <Btn icon="right" onClick={() => onOpenFull?.(args)} disabled={busy || undefined} data-action="pki-wizard-full-form">{t(`${P}openFullForm`)}</Btn>
+      <Btn icon="right" onClick={open} disabled={busy || undefined} data-action="pki-wizard-full-form">{t(`${P}openFullForm`)}</Btn>
     </div>
   )
 
@@ -439,6 +450,8 @@ export default function PkiSetupWizard({
     const cabf = cabfRoots(list)
     const creating = rootCreating
     const willSet = !creating && root ? POINTERS.filter((p) => rootTargets[p] && !pointerActive(root, p)) : []
+    // Said, never rewritten: the root's own URLs are changed on the CRL and OCSP page
+    const elsewhere = !creating && root ? pointersElsewhere(root, effective, rootTargets) : []
     return (
       <div className="form-fields">
         {rootFrozen ? summary(root) : (
@@ -466,13 +479,27 @@ export default function PkiSetupWizard({
               </>
             )}
             {creating && fullForm(`${P}fullFormRoot`, rootPlan.blocked, { type: 'root' })}
-            {!creating && cabf.length > 0 && <div className="field full"><small>{t(`${P}cabfHint`)}</small></div>}
+            {cabf.length > 0 && (
+              <div className="field full" data-testid="pki-wizard-cabf">
+                {/* The existing-root Select lists them disabled; a creation lists them here */}
+                {creating && <ul className="wizard-forms">{cabf.map((c) => <li key={c.id}>{t(`${P}cabfListed`, { name: nameOfCA(c) })}</li>)}</ul>}
+                <small>{t(`${P}cabfHint`)}</small>
+              </div>
+            )}
             {canImport && (
               <div className="field full"><TextLink icon="upload" iconFirst onClick={onOpenImport} data-action="pki-wizard-import">{t(`${P}importCa`)}</TextLink></div>
             )}
           </>
         )}
         {pointerBoxes({ id: 'pki-wizard-root', ca: creating ? null : root, created: creating || rootFrozen, wanted: rootWanted, setWanted: setRootWanted, legend: t(`${P}pointers`) })}
+        {elsewhere.length > 0 && (
+          <div className="field full" data-testid="pki-wizard-root-elsewhere">
+            <Notice tone="warn" role="status">
+              {t(`${P}rootElsewhere`, { name: nameOfCA(root), url: primaryUrl(root, elsewhere[0]) })}{' '}
+              <TextLink to={`/crl-ocsp?item=${root.id}&section=distribution`} onClick={close}>{t(`${P}rootElsewhereLink`)}</TextLink>
+            </Notice>
+          </div>
+        )}
         {willSet.length > 0 && !rootFrozen && root && (
           <div className="field full"><Notice role="status">{t(`${P}willTurnOn`, { name: nameOfCA(root), pointers: willSet.map(pointerName).join(', ') })}</Notice></div>
         )}
@@ -483,6 +510,7 @@ export default function PkiSetupWizard({
   const renderIssuing = () => {
     const creating = issuingCreating
     const setForm = (patch) => setIssuingForm((f) => ({ ...f, ...patch }))
+    const fullArgs = { type: 'intermediate', parentId: rootId }
     return (
       <div className="form-fields">
         {issuingFrozen ? summary(issuing) : (
@@ -507,7 +535,8 @@ export default function PkiSetupWizard({
                 {warnings(issuingPlan, issuingYears, issuingLimits)}
               </>
             )}
-            {creating && fullForm(`${P}fullFormIssuing`, issuingPlan.blocked, { type: 'intermediate', parentId: rootId })}
+            {creating && fullForm(`${P}fullFormIssuing`, issuingPlan.blocked, fullArgs,
+              () => run(async () => { if (root && await rootStillPublishing()) onOpenFull?.(fullArgs) }))}
           </>
         )}
         {pointerBoxes({ id: 'pki-wizard-issuing', ca: creating ? null : issuing, created: creating || issuingFrozen, wanted: issuingWanted, setWanted: setIssuingWanted, legend: t(`${P}pointersIssuing`) })}

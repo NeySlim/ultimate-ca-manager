@@ -1923,6 +1923,8 @@
       "crlServer": "vom Server bei der Erstellung aktiviert",
       "unchecked": "Abgewählt fehlt dieser Verweis im Zertifikat der ausstellenden CA, und nur eine neue ausstellende CA kann ihn tragen.",
       "willTurnOn": "Diese Verweise werden für {{name}} aktiviert ({{pointers}}): Die danach ausgestellten Zertifikate enthalten sie.",
+      "rootElsewhere": "{{name}} veröffentlicht seine Verweise unter einer anderen Adresse ({{url}}): Die ausstellende CA übernimmt diese, nicht die Adresse aus Schritt 1. Der Assistent ändert sie nicht: Ändern Sie die URLs der Root auf der Seite CRL und OCSP und kehren Sie dann zurück.",
+      "rootElsewhereLink": "URLs der Root bearbeiten",
       "created": "Erstellt: {{name}}, {{key}}, gültig bis {{date}}.",
       "issuingMode": "Zu verwendende ausstellende CA",
       "issuingExisting": "Vorhandene ausstellende CA verwenden",
