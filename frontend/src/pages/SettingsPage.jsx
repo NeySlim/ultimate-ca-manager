@@ -26,6 +26,7 @@ import { expiryCheckOutcome } from './settings/expiryCheck'
 import { addCtLogUrl, removeCtLogUrl } from './settings/ctLogUrls'
 import AppearanceSettings from './settings/AppearanceSettings'
 import SsoProviderForm from './settings/SsoProviderForm'
+import SsoSetupWizard from './settings/sso/SsoSetupWizard'
 import WebhookForm from './settings/WebhookForm'
 import MscaConnectionForm from './settings/MscaConnectionForm'
 import MscaCaControlModal from '../components/MscaCaControlModal'
@@ -379,6 +380,10 @@ export default function SettingsPage() {
   const [editingSsoType, setEditingSsoType] = useState(null) // for creating new: 'ldap' | 'oauth2' | 'saml'
   const [ssoTesting, setSsoTesting] = useState(false)
   const [ssoConfirmDelete, setSsoConfirmDelete] = useState(null)
+  // The setup wizard, and where it stood when closed: { type, providerId, step, report, untested… }
+  const [ssoWizardOpen, setSsoWizardOpen] = useState(false)
+  const [ssoResume, setSsoResume] = useState({})
+  const [ssoListRead, setSsoListRead] = useState(false)
 
   // Webhook states
   const [webhooks, setWebhooks] = useState([])
@@ -748,7 +753,12 @@ export default function SettingsPage() {
     try {
       const response = await ssoService.getProviders()
       setSsoProviders(response.data || [])
-    } catch (error) { reportSilentFailure('loadSsoProviders', error) } finally {
+      setSsoListRead(true)
+    } catch (error) {
+      // An unread list shows no provider: the wizard waits for a good read rather than create a second one
+      setSsoListRead(false)
+      reportSilentFailure('loadSsoProviders', error)
+    } finally {
       setSsoLoading(false)
     }
   }
@@ -757,6 +767,27 @@ export default function SettingsPage() {
     setEditingSsoProvider(null)
     setEditingSsoType(providerType)
     setShowSsoModal(true)
+  }
+
+  // Reprendre keeps where the wizard stood for this provider, else starts at the exchange step
+  const handleSsoWizard = (type, provider = null) => {
+    setSsoResume((r) => {
+      if (provider) return Number(r.providerId) === Number(provider.id) ? r : { type, providerId: provider.id, step: 1 }
+      return r.type === type && r.providerId == null ? r : { type, step: 0 }
+    })
+    setSsoWizardOpen(true)
+  }
+
+  const closeSsoWizard = () => {
+    setSsoWizardOpen(false)
+    loadSsoProviders()
+  }
+
+  // The full form for what the wizard does not carry: the provider it saved, else a new one of the type
+  const ssoFullForm = (type, provider) => {
+    closeSsoWizard()
+    if (provider) handleSsoEdit(provider)
+    else handleSsoCreate(type)
   }
 
   const handleSsoEdit = (provider) => {
@@ -2151,8 +2182,9 @@ export default function SettingsPage() {
           <SsoSection
             ssoProviders={ssoProviders}
             ssoLoading={ssoLoading}
+            ssoReady={ssoListRead && !ssoLoading}
             ssoTesting={ssoTesting}
-            handleSsoCreate={handleSsoCreate}
+            handleSsoWizard={handleSsoWizard}
             handleSsoEdit={handleSsoEdit}
             handleSsoToggle={handleSsoToggle}
             handleSsoTest={handleSsoTest}
@@ -2435,6 +2467,11 @@ export default function SettingsPage() {
           onCancel={() => { setShowSsoModal(false); setEditingSsoProvider(null); setEditingSsoType(null) }}
         />
       </AtlModal>
+
+      {ssoWizardOpen && (
+        <SsoSetupWizard type={ssoResume.type} providers={ssoProviders} resume={ssoResume}
+          onResume={(patch) => setSsoResume((r) => ({ ...r, ...patch }))} onClose={closeSsoWizard} onFullForm={ssoFullForm} />
+      )}
 
       {/* SSO Delete Confirmation */}
       <AtlConfirmModal

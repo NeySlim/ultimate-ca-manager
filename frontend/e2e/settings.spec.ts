@@ -12,15 +12,22 @@ test('a general setting saved on screen is read back', async ({ page, api }) => 
 })
 
 test('a checkbox of a dialog form sits beside its words', async ({ page, api }) => {
-  void api
-  await page.goto('/settings?tab=sso')
-  await page.locator('#set-sec-sso li').first().getByRole('button', { name: /^(Configure|Edit)$/ }).click()
-  const box = page.locator('dialog[open]').getByRole('checkbox', { name: 'Enable provider' })
-  await expect(box).toBeVisible()
-  const [b, l] = await box.evaluate((el) => [el.getBoundingClientRect().toJSON(), el.closest('label')!.getBoundingClientRect().toJSON()])
-  // One line: the box on the label's row, the words to its right
-  expect(l.height).toBeLessThan(44)
-  expect(b.left - l.left).toBeLessThan(2)
-  expect(b.top + b.height / 2).toBeGreaterThan(l.top)
-  expect(b.top + b.height / 2).toBeLessThan(l.bottom)
+  // Configure opens the setup wizard: the full form is Edit's, on a provider made through the API
+  const made = (await api.get('/sso/providers')).some((p) => p.provider_type === 'ldap') ? null
+    : await api.post('/sso/providers', { name: uid('ldap'), provider_type: 'ldap', enabled: false,
+      ldap_server: 'ldap.example.test', ldap_base_dn: 'dc=example,dc=test' })
+  try {
+    await page.goto('/settings?tab=sso')
+    await page.locator('#set-sec-sso li').filter({ hasText: 'LDAP / Active Directory' }).getByRole('button', { name: 'Edit', exact: true }).click()
+    const box = page.locator('dialog[open]').getByRole('checkbox', { name: 'Enable provider' })
+    await expect(box).toBeVisible()
+    const [b, l] = await box.evaluate((el) => [el.getBoundingClientRect().toJSON(), el.closest('label')!.getBoundingClientRect().toJSON()])
+    // One line: the box on the label's row, the words to its right
+    expect(l.height).toBeLessThan(44)
+    expect(b.left - l.left).toBeLessThan(2)
+    expect(b.top + b.height / 2).toBeGreaterThan(l.top)
+    expect(b.top + b.height / 2).toBeLessThan(l.bottom)
+  } finally {
+    if (made) await api.del(`/sso/providers/${made.id}`)
+  }
 })

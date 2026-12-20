@@ -70,7 +70,7 @@ describe('useWizardRun', () => {
 const LABELS = ['One', 'Two', 'Three']
 
 // A three-step assistant: Suivant runs `work` (a test-held promise), a refusal or a verdict shows as the problem
-function Wizard({ work = async () => {}, onClose = () => {}, onFinish = () => {}, finishWork = null, nextDisabled = false, startAt = 0 }) {
+function Wizard({ work = async () => {}, onClose = () => {}, onFinish = () => {}, finishWork = null, nextDisabled = false, finishDisabled = false, startAt = 0 }) {
   const { busy, error, setError, run, requestClose } = useWizardRun()
   const [step, setStep] = useState(startAt)
   const [verdict, setVerdict] = useState(null)
@@ -83,7 +83,7 @@ function Wizard({ work = async () => {}, onClose = () => {}, onFinish = () => {}
       error={error} errorId="wiz-error" problemTestId="wiz-problem" problemKeys={[verdict]}
       problem={verdict && <div role="alert">{verdict.text}</div>}
       onPrevious={() => go(step - 1)} onNext={() => run(async () => { await work(step); go(step + 1) })}
-      nextId="wiz-next" finishId="wiz-finish" nextDisabled={nextDisabled}
+      nextId="wiz-next" finishId="wiz-finish" nextDisabled={nextDisabled} finishDisabled={finishDisabled}
       onFinish={finishWork ? () => run(finishWork) : onFinish}>
       <p>body {step}</p>
       <button type="button" onClick={() => setVerdict({ text: 'test failed' })}>verdict</button>
@@ -133,6 +133,16 @@ describe('WizardDialog', () => {
     expect(next).not.toHaveAttribute('aria-busy')
     fireEvent.click(next)
     expect(work).not.toHaveBeenCalled()
+  })
+
+  it('keeps Terminer disabled while the last step says it is not done', () => {
+    const onFinish = vi.fn()
+    render(<Wizard startAt={2} onFinish={onFinish} finishDisabled />)
+    const finish = document.getElementById('wiz-finish')
+    expect(finish).toBeDisabled()
+    expect(finish).not.toHaveAttribute('aria-busy')
+    fireEvent.click(finish)
+    expect(onFinish).not.toHaveBeenCalled()
   })
 
   it('marks Terminer busy and disables it while its call runs', async () => {

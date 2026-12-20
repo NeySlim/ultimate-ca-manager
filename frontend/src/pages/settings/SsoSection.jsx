@@ -11,8 +11,9 @@ const TYPES = [
 /**
  * The mockup's SSO section holds one OpenID Connect provider; the product has one per protocol,
  * listed as the mockup's records: the protocol and its provider, its state, then its actions.
+ * Configurer and Reprendre open the setup wizard; both wait for a list read without error (`ssoReady`).
  */
-export default function SsoSection({ ssoProviders, ssoLoading, ssoTesting, handleSsoCreate, handleSsoEdit, handleSsoToggle, handleSsoTest, setSsoConfirmDelete, hasPermission }) {
+export default function SsoSection({ ssoProviders, ssoLoading, ssoReady = false, ssoTesting, handleSsoWizard, handleSsoEdit, handleSsoToggle, handleSsoTest, setSsoConfirmDelete, hasPermission }) {
   const { t } = useTranslation()
   // Test, enable and edit write a provider (write:sso), deleting one is delete:sso
   const canWrite = hasPermission('write:sso')
@@ -31,13 +32,16 @@ export default function SsoSection({ ssoProviders, ssoLoading, ssoTesting, handl
                   <IconBtn icon="send" label={t('sso.testConnection')} disabled={ssoTesting || undefined} onClick={() => handleSsoTest(provider)} />
                   <IconBtn icon={provider.enabled ? 'block' : 'check'} write label={provider.enabled ? t('sso.disable') : t('sso.enable')}
                     onClick={() => handleSsoToggle(provider)} />
+                  {!provider.enabled && (
+                    <IconBtn icon="right" label={t('sso.wizard.resume')} disabled={!ssoReady || undefined} onClick={() => handleSsoWizard(type, provider)} />
+                  )}
                   <IconBtn icon="settings" label={t('common.edit')} onClick={() => handleSsoEdit(provider)} />
                 </>
               )}
               {canDelete && <IconBtn icon="close" write label={t('common.delete')} onClick={() => setSsoConfirmDelete(provider)} />}
             </>
           ) : hasPermission('admin:system') && (
-            <Btn icon="plus" onClick={() => handleSsoCreate(type)}>{t('sso.configure')}</Btn>
+            <Btn icon="plus" onClick={() => handleSsoWizard(type)} disabled={!ssoReady || undefined}>{t('sso.configure')}</Btn>
           )
           return (
             <RecordRow key={type} title={label}
