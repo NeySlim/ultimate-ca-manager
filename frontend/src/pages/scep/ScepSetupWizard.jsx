@@ -342,7 +342,7 @@ export default function ScepSetupWizard({
     } else if (own && typed) {
       keepChallenge({ profileId: saved.id, value: typed })
     }
-    if (usesChallenge && typedHours != null && typedHours !== hours) {
+    if (usesChallenge && typedHours != null) {
       // A global setting: decided on the settings read again now
       let fresh
       try {
@@ -350,7 +350,10 @@ export default function ScepSetupWizard({
       } catch (e) {
         setError(t(`${P}configReadFailed`, { message: e?.message || '' })); return
       }
-      await scepService.updateConfig({ challenge_validity: typedHours })
+      const freshHours = Number(fresh.challenge_validity) || 24
+      // Shorter than the value now in force, the warning not yet shown for it: shown, nothing changed
+      if (typedHours < freshHours && !(typedHours < hours)) { setConfig(fresh); return }
+      if (typedHours !== freshHours) await scepService.updateConfig({ challenge_validity: typedHours })
       setConfig({ ...fresh, challenge_validity: typedHours })
       setValidity('')
     }

@@ -617,6 +617,32 @@ describe('global challenge validity change: PATCH on fresh read, said as global'
     expect(names()).not.toContain('updateConfig')
   })
 
+  it('decides on the fresh value: shorter than it, the warning shows first and nothing changes', async () => {
+    await open()
+    await toProfile('device')
+    type(`${P}validityChange`, '48')
+    expect(screen.queryByText(`${P}validityLower {"hours":48}`)).toBeNull()
+    server.config = { ...server.config, challenge_validity: 720 }
+    next()
+    expect(await screen.findByText(`${P}validityLower {"hours":48}`)).toBeInTheDocument()
+    expect(screen.getByText(`${P}validityNow {"hours":720}`)).toBeInTheDocument()
+    expect(title()).toBe(`${P}step_profile`)
+    expect(names()).not.toContain('updateConfig')
+    next()
+    await atStep('values')
+    expect(calls.find((c) => c[0] === 'updateConfig')).toEqual(['updateConfig', { challenge_validity: 48 }])
+  })
+
+  it('changes nothing when the fresh value already is the one typed', async () => {
+    await open()
+    await toProfile('device')
+    type(`${P}validityChange`, '48')
+    server.config = { ...server.config, challenge_validity: 48 }
+    next()
+    await atStep('values')
+    expect(names()).not.toContain('updateConfig')
+  })
+
   it('refuses a duration out of its range', async () => {
     await open()
     await toProfile('device')
