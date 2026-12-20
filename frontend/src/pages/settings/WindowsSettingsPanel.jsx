@@ -22,8 +22,11 @@ function KeytabStatus({ settings, t }) {
   )
 }
 
-/** Switches and SPN shared by every profile, the served keytab, and the URLs given once to all of them. */
-export default function WindowsSettingsPanel({ hasPermission, onLoaded }) {
+/**
+ * Switches and SPN shared by every profile, the served keytab, and the URLs given once to all of them.
+ * `reloadKey` reads them again; `onPending` hears how many changes the save bar holds.
+ */
+export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPending, reloadKey }) {
   const { t } = useTranslation()
   const { showWarning, showError } = useNotification()
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
@@ -52,7 +55,7 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded }) {
   }, [onLoaded, showError, t])
 
   const track = useSectionLoad()
-  useEffect(() => { track(load()) }, [track, load])
+  useEffect(() => { track(load()) }, [track, load, reloadKey])
 
   // null while unknown (not readable by this account, or not answered): no notice is drawn then
   const [mtlsEnabled, setMtlsEnabled] = useState(null)
@@ -94,9 +97,11 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded }) {
     }
   }
 
+  const pending = settings ? Object.keys(loaded).filter((k) => draft[k] !== loaded[k]).length : 0
+  useEffect(() => { onPending?.(pending) }, [onPending, pending])
   useSavePart('xcepWstep:shared', {
     section: 'xcepWstep',
-    count: settings ? Object.keys(loaded).filter((k) => draft[k] !== loaded[k]).length : 0,
+    count: pending,
     draft: settings ? draft : undefined,
     save: handleSave,
     reset: () => setDraft(loaded),
