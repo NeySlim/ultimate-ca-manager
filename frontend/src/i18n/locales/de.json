@@ -8038,7 +8038,8 @@
         "required": "Geben Sie den Kontonamen ein.",
         "length": "Höchstens 20 Zeichen.",
         "chars": "Nur Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich.",
-        "dot": "Der Name darf nicht mit einem Punkt enden."
+        "dot": "Der Name darf nicht mit einem Punkt enden.",
+        "dash": "Der Name darf nicht mit einem Bindestrich beginnen."
       },
       "kvno": "kvno des Kontos",
       "kvnoHint": "msDS-KeyVersionNumber, vom ersten Befehl gelesen.",

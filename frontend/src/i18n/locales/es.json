@@ -8039,7 +8039,8 @@
         "required": "Escriba el nombre de la cuenta.",
         "length": "20 caracteres como máximo.",
         "chars": "Solo letras, cifras, punto, guion bajo y guion.",
-        "dot": "El nombre no puede terminar en punto."
+        "dot": "El nombre no puede terminar en punto.",
+        "dash": "El nombre no puede empezar por un guion."
       },
       "kvno": "kvno de la cuenta",
       "kvnoHint": "msDS-KeyVersionNumber, leído por el primer comando.",

@@ -8038,7 +8038,8 @@
         "required": "Type the account name.",
         "length": "20 characters at most.",
         "chars": "Letters, digits, dot, underscore and hyphen only.",
-        "dot": "The name cannot end with a dot."
+        "dot": "The name cannot end with a dot.",
+        "dash": "The name cannot start with a hyphen."
       },
       "kvno": "kvno of the account",
       "kvnoHint": "msDS-KeyVersionNumber, read by the first command.",

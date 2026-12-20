@@ -105,6 +105,7 @@ describe('what the commands inject', () => {
     }
     expect(ktpassCommands({ ...BASE, host: 'ucm.example.com;calc' })).toBeNull()
     expect(ktpassCommands({ ...BASE, account: 'svc ucm' })).toBeNull()
+    expect(ktpassCommands({ ...BASE, account: '-svc' })).toBeNull()
     expect(ktpassCommands({ ...BASE, service: 'HTTP;x' })).toBeNull()
     expect(stationCommands({ service: 'HTTP', host: 'ucm example.com', url: URL, template: 'Machine' })).toBeNull()
   })

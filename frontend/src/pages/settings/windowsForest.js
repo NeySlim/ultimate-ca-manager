@@ -58,6 +58,8 @@ export function accountNameProblem(name) {
   if (!value) return 'required'
   if (value.length > 20) return 'length'
   if (!ACCOUNT_CHARS.test(value)) return 'chars'
+  // PowerShell would read a leading hyphen as a parameter name
+  if (value.startsWith('-')) return 'dash'
   if (value.endsWith('.')) return 'dot'
   return null
 }

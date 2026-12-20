@@ -8038,7 +8038,8 @@
         "required": "请输入账户名称。",
         "length": "最多 20 个字符。",
         "chars": "仅限字母、数字、点、下划线和连字符。",
-        "dot": "名称不能以点结尾。"
+        "dot": "名称不能以点结尾。",
+        "dash": "名称不能以连字符开头。"
       },
       "kvno": "账户的 kvno",
       "kvnoHint": "msDS-KeyVersionNumber，由第一条命令读取。",

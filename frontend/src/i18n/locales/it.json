@@ -8038,7 +8038,8 @@
         "required": "Inserisci il nome dell’account.",
         "length": "Al massimo 20 caratteri.",
         "chars": "Solo lettere, cifre, punto, trattino basso e trattino.",
-        "dot": "Il nome non può finire con un punto."
+        "dot": "Il nome non può finire con un punto.",
+        "dash": "Il nome non può iniziare con un trattino."
       },
       "kvno": "kvno dell’account",
       "kvnoHint": "msDS-KeyVersionNumber, letto dal primo comando.",
