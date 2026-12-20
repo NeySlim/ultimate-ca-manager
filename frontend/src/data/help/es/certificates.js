@@ -110,6 +110,7 @@ export default {
           { label: "Archivos", text: "Se escriben de forma atómica en las rutas exactas configuradas (el directorio padre debe existir): clave 0600, certificado/cadena 0644" },
           { label: "Desplegar ahora", text: "Envío manual desde la vista de detalle, con el estado de entrega y el último error mostrados por destino" },
           { label: "Renovación sin la clave", text: "Una renovación EST, SCEP o WSTEP mueve los despliegues al nuevo certificado, salvo uno que envía la clave privada cuando UCM no posee la clave nueva: muestra No sigue la renovación, aparece en la campana y en el resumen, y ofrece Vincular al certificado renovado cuando UCM posea la clave o el despliegue deje de enviarla. Importar la clave lo mueve por sí solo" },
+          { label: "Asistente", text: "Desplegar en un servidor, en el menú ⋯ del certificado o junto a Vincular destino en su sección Despliegue, lo vincula a un servidor en cuatro pasos: el destino (existente o nuevo), el acceso (la clave pública de UCM y el comando que la autoriza, luego una prueba de conexión), los archivos y, por último, el primer envío y si la renovación automática lo renovará y lo volverá a desplegar. Cuando ese ajuste global está desactivado y renovaría este certificado, una casilla lo activa para todos los certificados cuya clave guarda UCM" },
         ]
       },
     ],

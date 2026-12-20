@@ -110,6 +110,7 @@ export default {
           { label: 'Fichiers', text: "Écrits de façon atomique aux chemins exacts configurés (le répertoire parent doit exister) : clé 0600, certificat/chaîne 0644" },
           { label: 'Déployer maintenant', text: "Envoi manuel depuis le panneau de détails, avec le statut de livraison et la dernière erreur affichés par cible" },
           { label: 'Renouvellement sans la clé', text: "Un renouvellement EST, SCEP ou WSTEP déplace les déploiements vers le nouveau certificat, sauf celui qui envoie la clé privée quand UCM ne détient pas la nouvelle clé : il affiche Ne suit pas le renouvellement, apparaît dans la cloche et la vue d’ensemble, et propose Rattacher au certificat renouvelé dès qu’UCM détient la clé ou que le déploiement cesse de l’envoyer. Importer la clé le déplace de lui-même" },
+          { label: "Assistant", text: "Déployer sur un serveur, dans le menu ⋯ du certificat ou à côté de Attacher une cible dans sa section Déploiement, le relie à un serveur en quatre étapes : la cible (existante ou nouvelle), l’accès (la clé publique d’UCM et la commande qui l’autorise, puis un test de connexion), les fichiers, puis le premier envoi et ce que fera le renouvellement automatique. Quand ce réglage global est désactivé et renouvellerait ce certificat, une case l’active pour tous les certificats dont UCM détient la clé" },
         ]
       },
 

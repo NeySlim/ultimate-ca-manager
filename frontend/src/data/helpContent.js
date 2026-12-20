@@ -441,6 +441,7 @@ export const helpContent = {
           { label: 'Files', text: 'Written atomically at the exact configured paths (parent directory must exist): key 0600, certificate/chain 0644' },
           { label: 'Deploy now', text: 'Manual push from the detail view, with the delivery status and last error shown per target' },
           { label: 'Renewal without the key', text: 'An EST, SCEP or WSTEP renewal moves deployments to the new certificate, except one that sends the private key when UCM does not hold the new key: it shows Not following the renewal, appears in the bell and the overview, and offers Reattach to the renewed certificate once UCM holds the key or the deployment stops sending it. Importing the key moves it on its own' },
+          { label: "Assistant", text: "Deploy to a server, in the ⋯ menu of the certificate or beside Attach target in its Deployment section, links it to a server in four steps: the target (existing or new), access (UCM's public key and the command that authorizes it, then a connection test), the files, then the first delivery and whether automatic renewal will renew and redeploy it. Where that global setting is off and would renew this certificate, a box turns it on for every certificate whose key UCM holds" },
         ]
       },
     ],
@@ -1413,6 +1414,7 @@ export const helpContent = {
           { label: 'Bindings', text: 'Certificates are attached from the certificate detail view; CRLs are attached under CRL & OCSP. Each binding owns its paths, file options and reload command' },
           { label: 'Delivery', text: 'Pushes run asynchronously through a durable queue with retries and backoff; per-delivery status, manual deploy-now and retry, full audit trail' },
           { label: 'Least privilege', text: 'Use a dedicated SSH account on each target: write access to the certificate paths and permission to reload the service, nothing more' },
+          { label: "Assistant", text: "Deploy a certificate opens the same four-step assistant from here; its third step asks for the certificate. What each step saved stays saved if the dialog is closed, and a reopening picks up where it stopped" },
         ]
       },
       {
