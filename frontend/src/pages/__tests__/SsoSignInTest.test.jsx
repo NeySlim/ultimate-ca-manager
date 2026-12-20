@@ -264,6 +264,21 @@ describe('Test sign-in panel', () => {
     expect(screen.getByText('sso.signInTestAccepted')).toBeTruthy()
   })
 
+  it('hands each report to onReport as it arrives, and marks a map-to-groups click a write only when asked', async () => {
+    const onReport = vi.fn()
+    renderPanel({ onReport, mapWrites: true })
+    await runUntilReport({ state: 'done', report: REFUSED })
+    expect(onReport).toHaveBeenCalledTimes(1)
+    expect(onReport).toHaveBeenCalledWith(REFUSED)
+    expect(screen.getByText(/sso.signInTestMapToGroups.*"member"/)).toHaveAttribute('data-write', '')
+  })
+
+  it('leaves the map-to-groups button out of the write guard by default', async () => {
+    renderPanel()
+    await runUntilReport({ state: 'done', report: REFUSED })
+    expect(screen.getByText(/sso.signInTestMapToGroups.*"member"/)).not.toHaveAttribute('data-write')
+  })
+
   it('is not offered before the provider is saved', () => {
     render(<SignInTestPanel provider={null} dirty={false} formData={{}} handleChange={vi.fn()} />)
     expect(screen.queryByText('sso.signInTest')).toBeNull()

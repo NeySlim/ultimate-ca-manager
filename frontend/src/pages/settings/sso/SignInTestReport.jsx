@@ -24,7 +24,7 @@ const attributeName = (candidate) => candidate.replace(/ \([^()]*\)$/, '')
 const ROLE_TONE = { admin: 'bad', operator: 'warn' }
 
 /** What the login would have done with the identity the IdP returned to a sign-in test, as the mockup's props. */
-export default function SignInTestReport({ report, formData, handleChange }) {
+export default function SignInTestReport({ report, formData, handleChange, mapWrites = false }) {
   const { t } = useTranslation()
   const accepted = report.verdict === 'accepted'
   const account = report.account || {}
@@ -89,7 +89,8 @@ export default function SignInTestReport({ report, formData, handleChange }) {
             {report.candidates.map(name => {
               const attribute = attributeName(name)
               return (
-                <button key={name} type="button" className="btn" disabled={mapped[attribute] === 'groups' || undefined} onClick={() => mapToGroups(attribute)}>
+                <button key={name} type="button" className="btn" data-write={mapWrites ? '' : undefined}
+                  disabled={mapped[attribute] === 'groups' || undefined} onClick={() => mapToGroups(attribute)}>
                   {t('sso.signInTestMapToGroups', { name })}
                 </button>
               )

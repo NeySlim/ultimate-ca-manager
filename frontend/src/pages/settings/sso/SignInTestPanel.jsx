@@ -14,9 +14,10 @@ const OPEN_FEATURES = 'noopener,noreferrer'
 /**
  * OIDC and SAML "Test sign-in": the IdP opens in a new window and this panel shows what the
  * login would have done once the IdP answered. The test runs on the SAVED provider: unsaved
- * changes are announced first, never sent.
+ * changes are announced first, never sent. `onReport` hears each report as it arrives; `mapWrites`
+ * marks the report's « map to groups » buttons as writes (the caller saves at the click).
  */
-export default function SignInTestPanel({ provider, dirty, formData, handleChange }) {
+export default function SignInTestPanel({ provider, dirty, formData, handleChange, onReport, mapWrites = false }) {
   const { t } = useTranslation()
   const [phase, setPhase] = useState('idle') // idle | confirm | opening | waiting | done | expired | failed | blocked
   const [report, setReport] = useState(null)
@@ -59,6 +60,7 @@ export default function SignInTestPanel({ provider, dirty, formData, handleChang
           stop()
           setReport(data.report)
           setPhase('done')
+          onReport?.(data.report)
           return
         }
         poll(r, POLL_MS)
@@ -154,7 +156,7 @@ export default function SignInTestPanel({ provider, dirty, formData, handleChang
           <p className="test-result muted"><Icon name="help" /><span>{t('sso.signInTestDesc')}</span></p>
         )}
       </div>
-      {phase === 'done' && report && <SignInTestReport report={report} formData={formData} handleChange={handleChange} />}
+      {phase === 'done' && report && <SignInTestReport report={report} formData={formData} handleChange={handleChange} mapWrites={mapWrites} />}
     </>
   )
 }

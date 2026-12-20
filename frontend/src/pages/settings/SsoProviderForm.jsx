@@ -6,140 +6,16 @@ import { ssoService, rolesService } from '../../services'
 import { ssoTestPassed } from './sso/ssoTestVerdict'
 import { useNotification } from '../../contexts'
 import { secretInputProps, secretRequiredForTarget } from '../../lib/secretTarget'
-
-// The saved client secret or bind password stays with these fields (as on the server)
-const SECRET_TARGETS = {
-  oauth2: ['oauth2_client_secret', ['oauth2_client_id', 'oauth2_auth_url', 'oauth2_token_url',
-    'oauth2_userinfo_url', 'oauth2_issuer', 'oauth2_jwks_uri', 'oauth2_verify_ssl', 'oauth2_ca_bundle']],
-  ldap: ['ldap_bind_password', ['ldap_server', 'ldap_port', 'ldap_use_ssl', 'ldap_start_tls',
-    'ldap_bind_dn', 'ldap_verify_ssl', 'ldap_ca_bundle']],
-}
 import SsoLdapFields from './sso/SsoLdapFields'
 import SsoOAuth2Fields from './sso/SsoOAuth2Fields'
-import SsoSamlFields, { NAMEID_UNSPECIFIED } from './sso/SsoSamlFields'
-
-// Entra keeps {tenant} in its URLs and issuer for the administrator to replace (the server
-// refuses it left in). GitHub is not an OpenID Connect provider: no ID token to verify.
-const OAUTH2_PRESETS = {
-  azure: { fields: {
-    oauth2_auth_url: 'https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize',
-    oauth2_token_url: 'https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token',
-    oauth2_userinfo_url: 'https://graph.microsoft.com/oidc/userinfo',
-    oauth2_scopes: 'openid profile email',
-    oauth2_issuer: 'https://login.microsoftonline.com/{tenant}/v2.0',
-    id_token_verify: true,
-  } },
-  google: { fields: {
-    oauth2_auth_url: 'https://accounts.google.com/o/oauth2/v2/auth',
-    oauth2_token_url: 'https://oauth2.googleapis.com/token',
-    oauth2_userinfo_url: 'https://openidconnect.googleapis.com/v1/userinfo',
-    oauth2_scopes: 'openid profile email',
-    oauth2_issuer: 'https://accounts.google.com',
-    id_token_verify: true,
-  } },
-  github: { fields: {
-    oauth2_auth_url: 'https://github.com/login/oauth/authorize',
-    oauth2_token_url: 'https://github.com/login/oauth/access_token',
-    oauth2_userinfo_url: 'https://api.github.com/user',
-    oauth2_scopes: 'read:user user:email',
-    oauth2_issuer: '',
-    id_token_verify: false,
-  }, mapping: { login: 'username' } },
-}
-// What a field a preset set goes back to when another preset is chosen
-const PRESET_RESET = { oauth2_issuer: '', id_token_verify: true }
-
-const mapsUsername = (mapping) => Object.entries(mapping || {}).some(([k, v]) => k === 'username' || v === 'username')
-const withPresetRows = (mapping, rows) => (rows && !mapsUsername(mapping) ? { ...mapping, ...rows } : mapping)
-const withoutPresetRows = (mapping, rows) => {
-  if (!rows) return mapping
-  const kept = { ...mapping }
-  for (const [key, value] of Object.entries(rows)) if (kept[key] === value) delete kept[key]
-  return kept
-}
-
-// Stored as JSON array string in DB — display as comma-separated text
-const requiredGroupsToText = (raw) => {
-  if (!raw) return ''
-  if (Array.isArray(raw)) return raw.join(', ')
-  try {
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) return parsed.join(', ')
-  } catch { /* legacy plain-text value */ }
-  return raw
-}
-
-// A stored list one per line; a value the server could not read is shown as it is
-const tenantLines = (value) => (Array.isArray(value) ? value.join('\n') : (value || ''))
+import SsoSamlFields from './sso/SsoSamlFields'
+import { initialSsoForm, ssoPayload, SSO_SECRET_TARGETS } from './sso/ssoProviderPayload'
+import { applyOAuth2Preset as withOAuth2Preset } from './sso/ssoPresets'
 
 export default function SsoProviderForm({ provider, forcedType, onSave, onCancel }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
-  const providerType = provider?.provider_type || forcedType || 'ldap'
-  const [formData, setFormData] = useState({
-    name: provider?.name || '',
-    display_name: provider?.display_name || '',
-    provider_type: providerType,
-    enabled: provider?.enabled ?? false,
-    is_default: provider?.is_default ?? false,
-    // Empty: users no mapping rule matches are refused.
-    default_role: provider ? (provider.default_role ?? '') : 'viewer',
-    auto_create_users: provider?.auto_create_users ?? true,
-    auto_update_users: provider?.auto_update_users ?? true,
-    sync_role_on_login: provider?.sync_role_on_login ?? false,
-    enforce_2fa: provider?.enforce_2fa ?? false,
-    attribute_mapping: provider?.attribute_mapping || {},
-    role_mapping: provider?.role_mapping || {},
-    // LDAP
-    ldap_server: provider?.ldap_server || '',
-    ldap_port: provider?.ldap_port || 389,
-    ldap_use_ssl: provider?.ldap_use_ssl ?? false,
-    // RFC 4513 §6.3.3: a new provider never sends a clear text password by default.
-    ldap_start_tls: provider ? (provider.ldap_start_tls ?? false) : true,
-    ldap_verify_ssl: provider?.ldap_verify_ssl ?? true,
-    ldap_ca_bundle: '',
-    ldap_bind_dn: provider?.ldap_bind_dn || '',
-    ldap_bind_password: '',
-    ldap_base_dn: provider?.ldap_base_dn || '',
-    ldap_user_filter: provider?.ldap_user_filter || '(uid={username})',
-    ldap_group_filter: provider?.ldap_group_filter || '',
-    ldap_group_member_attr: provider?.ldap_group_member_attr || 'member',
-    ldap_group_base_dn: provider?.ldap_group_base_dn || '',
-    ldap_nested_groups: provider?.ldap_nested_groups === true,
-    ldap_username_attr: provider?.ldap_username_attr || 'uid',
-    ldap_email_attr: provider?.ldap_email_attr || 'mail',
-    ldap_fullname_attr: provider?.ldap_fullname_attr || 'cn',
-    ldap_uid_attr: provider?.ldap_uid_attr || '',
-    ldap_required_groups: requiredGroupsToText(provider?.ldap_required_groups),
-    account_status_attr: provider?.account_status_attr || '',
-    // OAuth2
-    oauth2_client_id: provider?.oauth2_client_id || '',
-    oauth2_client_secret: '',
-    oauth2_auth_url: provider?.oauth2_auth_url || '',
-    oauth2_token_url: provider?.oauth2_token_url || '',
-    oauth2_userinfo_url: provider?.oauth2_userinfo_url || '',
-    oauth2_scopes: provider?.oauth2_scopes?.join(' ') || 'openid profile email',
-    oauth2_verify_ssl: provider?.oauth2_verify_ssl ?? true,
-    oauth2_ca_bundle: '',
-    oauth2_issuer: provider?.oauth2_issuer || '',
-    oauth2_jwks_uri: provider?.oauth2_jwks_uri || '',
-    // Entra multi-tenant: accepted tenant ids, and those whose roles are honoured, one per line
-    oauth2_tenants: tenantLines(provider?.oauth2_tenants),
-    oauth2_role_tenants: tenantLines(provider?.oauth2_role_tenants),
-    id_token_verify: provider?.id_token_verify ?? true,
-    // SAML
-    saml_metadata_url: provider?.saml_metadata_url || '',
-    saml_entity_id: provider?.saml_entity_id || '',
-    saml_sso_url: provider?.saml_sso_url || '',
-    saml_slo_url: provider?.saml_slo_url || '',
-    saml_certificate: provider?.saml_certificate || '',
-    saml_sign_requests: provider?.saml_sign_requests ?? false,
-    saml_sp_cert_source: provider?.saml_sp_cert_source || 'https',
-    saml_allow_idp_initiated: provider?.saml_allow_idp_initiated ?? false,
-    saml_name_id_format: provider?.saml_name_id_format || NAMEID_UNSPECIFIED,
-    saml_verify_ssl: provider?.saml_verify_ssl ?? true,
-    saml_ca_bundle: '',
-  })
+  const [formData, setFormData] = useState(() => initialSsoForm(provider, forcedType))
   // The form as loaded: what the saved secret was saved for
   const [savedForm] = useState(formData)
   const [fetchingMetadata, setFetchingMetadata] = useState(false)
@@ -241,7 +117,7 @@ export default function SsoProviderForm({ provider, forcedType, onSave, onCancel
     }
   }
 
-  const [secretKey, targetFields] = SECRET_TARGETS[formData.provider_type] || []
+  const [secretKey, targetFields] = SSO_SECRET_TARGETS[formData.provider_type] || []
   // The CA bundle loads empty and is sent only when typed, so typing it is the change
   const secretTarget = secretKey && provider ? {
     saved: savedForm, current: formData, fields: targetFields,
@@ -254,55 +130,14 @@ export default function SsoProviderForm({ provider, forcedType, onSave, onCancel
       showError(t('common.secretRequiredForTarget'))
       return
     }
-    const data = { ...formData }
-    delete data._directoryType
-    if (!data.oauth2_ca_bundle) delete data.oauth2_ca_bundle
-    if (!data.saml_ca_bundle) delete data.saml_ca_bundle
-    if (!data.ldap_ca_bundle) delete data.ldap_ca_bundle
-    if (data.provider_type === 'oauth2') {
-      data.oauth2_scopes = data.oauth2_scopes.split(/\s+/).filter(Boolean)
-      data.oauth2_tenants = (data.oauth2_tenants || '').split(/[\s,;]+/).filter(Boolean)
-      data.oauth2_role_tenants = (data.oauth2_role_tenants || '').split(/[\s,;]+/).filter(Boolean)
-    } else {
-      delete data.oauth2_tenants
-      delete data.oauth2_role_tenants
-    }
-    if (data.provider_type === 'ldap') {
-      const groups = (data.ldap_required_groups || '').split(',').map(s => s.trim()).filter(Boolean)
-      data.ldap_required_groups = groups.length ? groups : null
-    }
-    if (data.attribute_mapping) {
-      data.attribute_mapping = Object.fromEntries(
-        Object.entries(data.attribute_mapping).filter(([k, v]) => k && v)
-      )
-    }
-    if (data.role_mapping) {
-      data.role_mapping = Object.fromEntries(
-        Object.entries(data.role_mapping).filter(([k, v]) => k && v)
-      )
-    }
-    onSave(data)
+    onSave(ssoPayload(formData))
   }
 
   // Switching preset first puts back what the previous one set and nobody changed since
   const applyOAuth2Preset = (preset) => {
-    const previous = OAUTH2_PRESETS[oauth2Preset]
-    const next = OAUTH2_PRESETS[preset]
+    const previous = oauth2Preset
     setOauth2Preset(preset)
-    setFormData(prev => {
-      const data = { ...prev }
-      if (previous) {
-        for (const [field, value] of Object.entries(PRESET_RESET)) {
-          if (data[field] === previous.fields[field]) data[field] = value
-        }
-        data.attribute_mapping = withoutPresetRows(data.attribute_mapping, previous.mapping)
-      }
-      if (next) {
-        Object.assign(data, next.fields)
-        data.attribute_mapping = withPresetRows(data.attribute_mapping, next.mapping)
-      }
-      return data
-    })
+    setFormData(prev => withOAuth2Preset(prev, previous, preset))
   }
 
   const baseUrl = window.location.origin
