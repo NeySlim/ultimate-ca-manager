@@ -133,6 +133,8 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
     setError('')
     setVerdict(null)
     setCarried(note)
+    // The trial panel comes back empty: a report still valid is shown by the wizard
+    setLiveReport(false)
     setStep(next)
     onResume?.({ step: next })
   }
@@ -242,6 +244,11 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
     setProvider(current)
     setSavedForm(form)
     setFoundNote('')
+    // A trial proves the values it ran on: once they are saved again, it no longer counts
+    setReport(null)
+    setLdapResult(null)
+    setLiveReport(false)
+    onResume?.({ report: null, ldapResult: null })
     try {
       await ssoService.testProvider(current.id)
     } catch (e) {
