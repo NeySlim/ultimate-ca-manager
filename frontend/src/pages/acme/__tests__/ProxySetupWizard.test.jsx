@@ -257,6 +257,10 @@ describe('step 2: domains', () => {
     next()
     await atStep('stepAccount')
     expect(screen.getByText('taken.org: Domain taken.org is already registered')).toBeInTheDocument()
+    expect(calls.filter((c) => c[0] === 'createDomain').map((c) => c[1].domain)).toEqual(['taken.org', 'free.org'])
+    fireEvent.click(screen.getByRole('button', { name: /acme\.proxyWizard\.stepDomains/ }))
+    expect(screen.getByRole('checkbox', { name: 'free.org' })).toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: 'taken.org' })).toBeNull()
   })
 
   it('refuses Next with no zone at all', async () => {
@@ -644,13 +648,18 @@ describe('reopening', () => {
     expect(screen.getByLabelText(`${P}dnsProvider`)).toHaveValue('2')
   })
 
-  it('after a reload, pre-selects the default provider and the account of the default path', () => {
-    open({ resume: {}, caAccounts: [{ id: 5, label: 'A', is_default: true }, { id: 6, label: 'B' }], clientSettings: { ...SETTINGS, proxy_acme_account_id: 6 } })
+  it('after a reload, pre-selects the default provider and the account of the default path', async () => {
+    open({
+      resume: {}, acmeDomains: [{ id: 7, domain: 'example.com', dns_provider_id: 3 }],
+      caAccounts: [{ id: 5, label: 'A', is_default: true, is_registered: true }, { id: 6, label: 'B', is_registered: true }],
+      clientSettings: { ...SETTINGS, proxy_acme_account_id: 6 },
+    })
     expect(screen.getByLabelText(`${P}dnsProvider`)).toHaveValue('3')
     next()
-    return atStep('stepDomains').then(() => {
-      fireEvent.click(screen.getByRole('button', { name: /acme\.proxyWizard\.stepDns/ }))
-    })
+    await atStep('stepDomains')
+    next()
+    await atStep('stepAccount')
+    expect(screen.getByLabelText(`${P}account`)).toHaveValue('6')
   })
 
   it('after a reload with no default-path account, pre-selects the default account', () => {
