@@ -286,6 +286,38 @@ describe('twin tenant and client picks the existing app without POST', () => {
   })
 })
 
+describe('the app the setup stands on is the one it resumes on', () => {
+  it('a twin found by its tenant and client, even with a failed test', async () => {
+    const first = await open()
+    next()
+    await atStep('app')
+    pick(`${P}appNew`)
+    type('scep.intuneTenantId', 'lab.onmicrosoft.com')
+    type('scep.intuneClientId', 'c-8')
+    type('scep.intuneClientSecret', 'whatever')
+    api.testIntuneApp = record('testIntuneApp', () => { throw verdict('no consent') })
+    next()
+    await screen.findByRole('button', { name: 'atelier.wizard.fix' })
+    const resume = resumeOf(first.onResume)
+    first.unmount()
+    await open({ resume })
+    await atStep('app')
+    expect(screen.getByLabelText('scep.intuneApp')).toHaveValue('8')
+  })
+
+  it('a registration picked in the list, even with a failed test', async () => {
+    const first = await open()
+    next()
+    await atStep('app')
+    fireEvent.change(screen.getByLabelText('scep.intuneApp'), { target: { value: '8' } })
+    const resume = resumeOf(first.onResume)
+    first.unmount()
+    await open({ resume })
+    await atStep('app')
+    expect(screen.getByLabelText('scep.intuneApp')).toHaveValue('8')
+  })
+})
+
 describe('Fix / Continue anyway only on a test verdict', () => {
   it('a verdict offers both, Continue anyway goes on', async () => {
     api.testIntuneApp = record('testIntuneApp', () => { throw verdict('Unauthorized') })
@@ -701,6 +733,10 @@ describe('global challenge validity change: PATCH on fresh read, said as global'
     next()
     expect(await screen.findByText(`${P}validityMoved {"hours":720}`)).toBeInTheDocument()
     expect(title()).toBe(`${P}step_profile`)
+    // A new duration typed drops the line that spoke of the old one
+    type(`${P}validityChange`, '1000')
+    expect(screen.queryByText(`${P}validityMoved {"hours":720}`)).toBeNull()
+    type(`${P}validityChange`, '12')
     expect(names()).not.toContain('updateConfig')
     next()
     await atStep('values')

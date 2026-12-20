@@ -525,7 +525,7 @@ crypto ca enroll UCM-CA`}</pre>
           </Btn>
           {!opened.intune_enabled && <Btn icon="refresh" id="scep-rotate" write onClick={() => setRotate(opened)}>{t('scep.rotate')}</Btn>}
           <Btn icon="settings" id="scep-edit" write onClick={() => setProfileForm({ profile: opened })}>{t('common.edit')}</Btn>
-          <Btn icon="file" id="scep-values" disabled={wizardBlocked || undefined} onClick={() => setWizard({ sheetId: opened.id })}>{t('scep.wizard.valuesAction')}</Btn>
+          <Btn icon="file" id="scep-values" disabled={wizardBlocked || undefined} aria-describedby={changed.length ? 'scep-wizard-draft' : undefined} onClick={() => setWizard({ sheetId: opened.id })}>{t('scep.wizard.valuesAction')}</Btn>
           <Btn icon="close" tone="danger" id="scep-delete" onClick={() => deleteProfile(opened)}>{t('common.delete')}</Btn>
         </>}>
         <div className="module-detail">

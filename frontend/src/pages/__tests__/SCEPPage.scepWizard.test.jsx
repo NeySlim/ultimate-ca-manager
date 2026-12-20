@@ -167,6 +167,19 @@ describe('profile dock opens the values of that profile', () => {
     expect(within(dialog).queryByRole('button', { name: 'atelier.wizard.previous' })).toBeNull()
   })
 
+  it('is held, with the reason, while the configuration view holds a draft', async () => {
+    at('/scep-config?item=1')
+    await screen.findByRole('complementary', { name: /atelier.detailOf/ })
+    fireEvent.click(screen.getByRole('tab', { name: 'common.config' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'scep.enableScep' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^scep\.profiles/ }))
+    fireEvent.click(await screen.findByText('Routers'))
+    const dock = await screen.findByRole('complementary', { name: /atelier.detailOf/ })
+    const values = within(dock).getByRole('button', { name: 'scep.wizard.valuesAction' })
+    expect(values).toBeDisabled()
+    expect(values).toHaveAttribute('aria-describedby', 'scep-wizard-draft')
+  })
+
   it('is not offered without write:scep', async () => {
     perms.write = false
     at('/scep-config?item=1')

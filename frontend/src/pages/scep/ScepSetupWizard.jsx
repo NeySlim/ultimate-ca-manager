@@ -241,6 +241,7 @@ export default function ScepSetupWizard({
         twinSaid = t(`${P}appTwin`, { name: twin.name })
         setAppMode('existing')
         setAppId(twin.id)
+        tell({ appId: twin.id, createdAppId: null })
         id = twin.id
       } else if (createdApp) {
         // Corriger after the creation: the same registration, every value sent again (its secret with its target)
@@ -501,7 +502,7 @@ export default function ScepSetupWizard({
             secretTarget={appSecretTarget} help={null} idPrefix="scep-wizard-app" autoFocus={false} disabled={busy} />
         ) : (
           <Select id="scep-wizard-app" label={t('scep.intuneApp')} full value={appId == null ? '' : String(appId)}
-            onChange={(v) => { setAppId(v ? Number(v) : null); setAppVerdict(null); setError('') }} hint={lastTest(appOf(appId))}
+            onChange={(v) => { setAppId(v ? Number(v) : null); tell({ appId: v ? Number(v) : null }); setAppVerdict(null); setError('') }} hint={lastTest(appOf(appId))}
             options={apps.map((a) => ({ value: String(a.id), label: `${a.name} (${a.tenant_id})` }))} />
         )}
         {twinNote && <div className="field full"><Notice role="status">{twinNote}</Notice></div>}
@@ -522,7 +523,7 @@ export default function ScepSetupWizard({
           onChange={(e) => { setSlug(e.target.value.toLowerCase()); setSlugTouched(true) }}
           hint={previewForms.map((p) => (
             <span key={p} className="wizard-url">
-              {previewForms.length > 1 && <>{t(`${P}platform_${p}`)} </>}<code>{scepUrl(base, shownSlug || '…', p)}</code>
+              {previewForms.length > 1 && <><strong>{t(`${P}platform_${p}`)}</strong> </>}<code>{scepUrl(base, shownSlug || '…', p)}</code>
             </span>
           ))} />
         {listed.length ? (
@@ -572,7 +573,7 @@ export default function ScepSetupWizard({
               <p className="small">{t(`${P}validityNow`, { hours })}</p>
             </div>
             <Input id="scep-wizard-validity" type="number" inputMode="numeric" short min={range[0]} max={range[1]} value={validity} disabled={busy}
-              label={t(`${P}validityChange`)} onChange={(e) => setValidity(e.target.value)}
+              label={t(`${P}validityChange`)} onChange={(e) => { setValidity(e.target.value); setValidityMoved(null) }}
               hint={t(`${P}validityApplies`, { min: range[0], max: range[1] })} />
             {validityMoved != null && (
               <div className="field full"><Notice tone="warn" role="status">{t(`${P}validityMoved`, { hours: validityMoved })}</Notice></div>
