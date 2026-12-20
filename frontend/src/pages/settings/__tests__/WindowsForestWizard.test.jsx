@@ -455,6 +455,15 @@ describe('step 3: profile', () => {
     expect(document.getElementById('forest-wizard-profile-name')).toHaveValue('CORP.EXAMPLE')
   })
 
+  it('shows another failure to read the templates as it is, not as a matter of rights', async () => {
+    api.templates.getAll = record('getTemplates', () => { throw refusal(500, 'Internal error') })
+    server.connectors = [CORP]
+    await toConnectors()
+    next()
+    expect(await screen.findByText('Internal error')).toBeInTheDocument()
+    expect(screen.queryByText(`${P}templatesUnreadable`)).toBeNull()
+  })
+
   it('a reopening at the profile step without a profile names it after the realm', async () => {
     server.settings = { ...ON }
     server.connectors = [CORP]
@@ -680,6 +689,15 @@ describe('step 5: stations', () => {
     const row = within(list).getByText(`${P}ready.realmKey`).closest('li')
     expect(within(row).getByText(`${P}todo`)).toBeInTheDocument()
     expect(within(within(list).getByText(`${P}ready.xcep`).closest('li')).getByText('common.ok')).toBeInTheDocument()
+  })
+
+  it('says the templates are unknown, not to do, when they cannot be read', async () => {
+    api.templates.getAll = record('getTemplates', () => { throw refusal(403, 'Permission denied') })
+    await atStations()
+    const row = within(screen.getByTestId('forest-wizard-readiness')).getByText(`${P}ready.templates`).closest('li')
+    expect(within(row).getByText('common.unknown')).toBeInTheDocument()
+    expect(within(row).queryByText(`${P}todo`)).toBeNull()
+    expect(screen.getByText(`${P}templatesUnreadable`)).toBeInTheDocument()
   })
 
   it('keeps WSTEP off in À faire', async () => {

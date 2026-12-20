@@ -149,10 +149,14 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
     setProfile(p)
     return p
   }
-  // Templates unreadable with the user's rights leave the step open, with none to choose
+  // Templates refused to the user's rights (403) leave the step open, with none to choose; another failure is shown
   const loadTemplates = async () => {
     let unreadable = false
-    const list = dataOf(await templatesService.getAll().catch(() => { unreadable = true; return { data: [] } })) || []
+    const list = dataOf(await templatesService.getAll().catch((e) => {
+      if (e?.status !== 403) throw e
+      unreadable = true
+      return { data: [] }
+    })) || []
     setTemplates(list)
     setTemplatesUnreadable(unreadable)
     return list
@@ -247,7 +251,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       else if (reload && res.message) notes.push({ tone: 'info', text: res.message })
       await loadSettings()
     }
-    onResume?.({ host })
+    if (!spnLocked) onResume?.({ host })
     await prepare(1)
     goTo(1, notes)
   })
@@ -688,7 +692,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
     // Without read:ad_connector, the profile's own view of its connector
     return profile?.connector_id ? { enabled: profile.connector_enabled, health_fresh: true, health: { state: profile.connector_health } } : null
   }, [connectors, profile])
-  const readiness = forestReadiness(settings, profile, profileConnector, templates)
+  const readiness = forestReadiness(settings, profile, profileConnector, templates, { templatesUnknown: templatesUnreadable })
   const offered = profile?.template_ids?.length ? autoenrollTemplates.filter((tpl) => profile.template_ids.includes(tpl.id)) : autoenrollTemplates
   const station = spn ? stationCommands({ service: spn.service, host: spn.host, url: policyUrl.trim(), template: offered[0]?.name }) : null
   const issuingCa = cas.find((ca) => ca.refid === profile?.issuing_ca_refid)
@@ -704,10 +708,12 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           <RecordList>
             {readiness.map((item) => (
               <RecordRow key={item.key} title={t(`${P}ready.${item.key}`)}
-                badge={item.ok ? <Pill tone="good" label={t('common.ok')} /> : <Pill tone="warn" label={t(`${P}todo`)} />} />
+                badge={item.ok ? <Pill tone="good" label={t('common.ok')} />
+                  : item.unknown ? <Pill label={t('common.unknown')} /> : <Pill tone="warn" label={t(`${P}todo`)} />} />
             ))}
           </RecordList>
         </div>
+        {templatesUnreadable && <p className="muted small">{t(`${P}templatesUnreadable`)}</p>}
         <div className="actions"><Btn icon="refresh" id="forest-wizard-recheck-stations" onClick={() => run(() => prepare(LAST))} disabled={busy || undefined}>{t(`${P}checkAgain`)}</Btn></div>
       </fieldset>
       <div className="field full">

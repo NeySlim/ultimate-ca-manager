@@ -76,8 +76,8 @@ const autoenrollOffered = (profile, templates) => {
     && (!offered.length || offered.includes(tpl.id)))
 }
 
-/** What the forest of *profile* lacks, item by item, in the order the wizard lists them. */
-export function forestReadiness(settings, profile, connector, templates) {
+/** What the forest of *profile* lacks, item by item, in the order the wizard lists them; `templatesUnknown`: unreadable templates make that item unknown. */
+export function forestReadiness(settings, profile, connector, templates, { templatesUnknown = false } = {}) {
   const s = settings || {}
   return [
     { key: 'xcep', ok: Boolean(s.xcep_enabled) },
@@ -87,7 +87,7 @@ export function forestReadiness(settings, profile, connector, templates) {
     { key: 'spn', ok: Boolean(parseSpn(s.kerberos_spn)) },
     { key: 'realmKey', ok: Boolean(profile?.realm) && (s.keytab_entries || []).some((e) => e.realm === profile.realm) },
     { key: 'connector', ok: Boolean(connector?.enabled && connector.health_fresh && connector.health?.state === 'up') },
-    { key: 'templates', ok: autoenrollOffered(profile, templates) },
+    templatesUnknown ? { key: 'templates', ok: false, unknown: true } : { key: 'templates', ok: autoenrollOffered(profile, templates) },
     { key: 'enabled', ok: Boolean(profile?.enabled) },
     { key: 'served', ok: Boolean(profile) && profile.kerberos_refusal == null },
   ]
