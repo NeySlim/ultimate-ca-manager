@@ -452,6 +452,39 @@ describe('step 3: upstream account', () => {
   })
 })
 
+describe('step 3: an account left behind', () => {
+  it('is told once, after its replacement is created, however many tries failed before', async () => {
+    let creations = 0
+    api.createCaAccount = record('createCaAccount', (body) => {
+      creations += 1
+      if (creations === 2 || creations === 3) throw refusal(400, 'CA refused')
+      return { data: { id: 19 + creations, is_registered: false, proxy_enabled: false, proxy_slug: null, ...body } }
+    })
+    let registrations = 0
+    api.registerCaAccount = record('registerCaAccount', (id) => { registrations += 1; if (registrations === 1) throw refusal(400, 'Contact refused'); return { data: { account: { id, is_registered: true } } } })
+    open({ resume: { step: 2, providerId: 3 }, acmeDomains: [{ id: 7, domain: 'example.com', dns_provider_id: 3 }] })
+    type(`${P}email`, 'ops@example.com')
+    fireEvent.click(await screen.findByLabelText(/acme\.proxyWizard\.tosAccept/))
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contact refused')
+    fireEvent.click(screen.getByRole('radio', { name: "Let's Encrypt (staging)" }))
+    const notices = () => screen.queryAllByText(new RegExp(`^${P.replace(/\./g, '\\.')}abandoned `))
+    for (let i = 0; i < 2; i++) {
+      await waitFor(() => expect(screen.getByLabelText(/acme\.proxyWizard\.tosAccept/)).not.toBeDisabled())
+      if (!screen.getByLabelText(/acme\.proxyWizard\.tosAccept/).checked) fireEvent.click(screen.getByLabelText(/acme\.proxyWizard\.tosAccept/))
+      next()
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('CA refused'))
+      await waitFor(() => expect(screen.getByRole('button', { name: `${P}next` })).not.toBeDisabled())
+    }
+    expect(notices()).toHaveLength(0)
+    next()
+    await atStep('stepClients')
+    fireEvent.click(screen.getByRole('button', { name: /acme\.proxyWizard\.stepAccount/ }))
+    expect(notices()).toHaveLength(1)
+    expect(notices()[0]).toHaveTextContent('"label":"Let\'s Encrypt (production)"')
+  })
+})
+
 describe('step 4: clients', () => {
   const at4 = (props = {}) => open({
     resume: { step: 3, providerId: 3, accountId: 5 }, acmeDomains: [{ id: 7, domain: 'example.com', dns_provider_id: 3 }],

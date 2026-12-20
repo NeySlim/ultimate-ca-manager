@@ -341,8 +341,10 @@ export default function ProxySetupWizard({
         const body = { email: contactEmail, ...eab, ...(label.trim() !== createdAccount.label ? { label: label.trim() } : {}) }
         acct = dataOf(await acmeService.updateCaAccount(createdAccount.id, body))
       } else {
-        if (createdAccount) setAbandoned((list) => [...list, createdAccount])
         acct = dataOf(await acmeService.createCaAccount({ directory_url: directoryUrl, label: label.trim(), email: contactEmail, ...eab }))
+        // The account left behind is told once, and only once its replacement exists
+        const left = createdAccount
+        if (left) setAbandoned((list) => (list.some((a) => sameId(a.id, left.id)) ? list : [...list, left]))
         onResume?.({ accountId: acct.id })
       }
       setCreatedAccount(acct)
