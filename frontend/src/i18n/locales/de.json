@@ -9627,7 +9627,8 @@
     "pageActions": "Weitere Aktionen für {{name}}",
     "pageActionsTitle": "Seitenaktionen",
     "tableView": "Tabellenansicht",
-    "chartView": "Diagrammansicht"
+    "chartView": "Diagrammansicht",
+    "stepDone": "erledigt"
   },
   "protocols": {
     "copyValue": "{{name}} kopieren",

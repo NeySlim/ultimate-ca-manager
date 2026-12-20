@@ -10259,7 +10259,8 @@
     "pageActions": "Другие действия страницы {{name}}",
     "pageActionsTitle": "Действия страницы",
     "tableView": "Таблица",
-    "chartView": "График"
+    "chartView": "График",
+    "stepDone": "выполнен"
   },
   "protocols": {
     "copyValue": "Копировать: {{name}}",

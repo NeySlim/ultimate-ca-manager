@@ -9627,7 +9627,8 @@
     "pageActions": "{{name}} のその他の操作",
     "pageActionsTitle": "ページの操作",
     "tableView": "表表示",
-    "chartView": "グラフ表示"
+    "chartView": "グラフ表示",
+    "stepDone": "完了"
   },
   "protocols": {
     "copyValue": "{{name}} をコピー",

@@ -9627,7 +9627,8 @@
     "pageActions": "{{name}} 页面的其他操作",
     "pageActionsTitle": "页面操作",
     "tableView": "表格视图",
-    "chartView": "图表视图"
+    "chartView": "图表视图",
+    "stepDone": "已完成"
   },
   "protocols": {
     "copyValue": "复制{{name}}",

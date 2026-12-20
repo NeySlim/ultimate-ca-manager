@@ -9627,7 +9627,8 @@
     "pageActions": "Outras ações de {{name}}",
     "pageActionsTitle": "Ações da página",
     "tableView": "Vista em tabela",
-    "chartView": "Vista em gráfico"
+    "chartView": "Vista em gráfico",
+    "stepDone": "concluído"
   },
   "protocols": {
     "copyValue": "Copiar {{name}}",

@@ -10259,7 +10259,8 @@
     "pageActions": "Інші дії {{name}}",
     "pageActionsTitle": "Дії сторінки",
     "tableView": "Таблиця",
-    "chartView": "Діаграма"
+    "chartView": "Діаграма",
+    "stepDone": "виконано"
   },
   "protocols": {
     "copyValue": "Копіювати {{name}}",

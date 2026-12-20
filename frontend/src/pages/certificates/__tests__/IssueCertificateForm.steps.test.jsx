@@ -71,6 +71,18 @@ describe('IssueCertificateForm steps', () => {
     expect(field(LABEL.ca).value).toBe('3')
   })
 
+  it('marks the current step on the step bar, and goes back to Configure from it', async () => {
+    renderForm()
+    const bar = () => screen.getByRole('list', { name: `${P}stepsLabel` })
+    expect(within(bar()).getAllByRole('listitem').map((li) => li.getAttribute('aria-current'))).toEqual(['step', null])
+    fill()
+    await toReview()
+    expect(within(bar()).getAllByRole('listitem').map((li) => li.getAttribute('aria-current'))).toEqual([null, 'step'])
+    fireEvent.click(within(bar()).getByRole('button', { name: new RegExp(`${P}stepConfigure`) }))
+    expect(field(LABEL.cn).value).toBe('service.example.com')
+    expect(within(bar()).getAllByRole('listitem').map((li) => li.getAttribute('aria-current'))).toEqual(['step', null])
+  })
+
   it('names in the Review step every field of the request it sends', async () => {
     mocks.templates = [TEMPLATE]
     const { onSubmit } = renderForm()

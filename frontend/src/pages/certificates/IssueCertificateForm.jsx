@@ -5,6 +5,7 @@
  */
 import { Fragment, useState, useEffect, useMemo, useRef, useId } from 'react'
 import { Icon } from '../../components/atelier/Icon'
+import { Steps as StepBar } from '../../components/atelier/Steps'
 import { Facts } from '../../components/atelier/Detail'
 import { DurationHint, DurationInputs } from '../../components/atelier/DurationField'
 import { HelpTip } from '../../components/atelier/HelpTip'
@@ -149,17 +150,11 @@ function FieldError({ id, message }) {
   return <p className="field-error" id={id}><Icon name="warning" /><span>{message}</span></p>
 }
 
-export function Steps({ step, t }) {
+// The Configure and Review steps on the shared step bar: Configure, once done, goes back to it
+export function Steps({ step, t, onBack }) {
   return (
-    <div className="steps" aria-label={step === 1 ? t(`${P}stepsLabel`) : undefined}>
-      <div className={`step${step === 1 ? ' active' : ''}`} aria-current={step === 1 ? 'step' : undefined}>
-        <span>{step === 1 ? '1' : <Icon name="check" />}</span>{t(`${P}stepConfigure`)}
-      </div>
-      <Icon name="right" />
-      <div className={`step${step === 2 ? ' active' : ''}`} aria-current={step === 2 ? 'step' : undefined}>
-        <span>2</span>{t(`${P}stepReview`)}
-      </div>
-    </div>
+    <StepBar steps={[{ id: 'configure', label: t(`${P}stepConfigure`) }, { id: 'review', label: t(`${P}stepReview`) }]}
+      current={step - 1} onGo={onBack} label={t(`${P}stepsLabel`)} />
   )
 }
 
@@ -1442,7 +1437,7 @@ export function IssueCertificateForm({
 
   return (
     <>
-      <Steps step={step} t={t} />
+      <Steps step={step} t={t} onBack={issuing ? undefined : back} />
       {step === 1 || !request ? renderConfigure() : renderReview()}
     </>
   )
