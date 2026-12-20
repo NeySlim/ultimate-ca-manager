@@ -151,7 +151,7 @@ export default {
           { label: 'Liaisons', text: "Les certificats sont attachés depuis le panneau de détails du certificat, les CRL depuis CRL & OCSP. Chaque liaison possède ses chemins, ses options de fichier et sa commande de rechargement" },
           { label: 'Livraison', text: "Les envois s’exécutent de façon asynchrone via une file durable avec réessais et backoff ; statut par livraison, « Déployer maintenant » et réessai manuels, piste d’audit complète" },
           { label: 'Moindre privilège', text: "Utilisez un compte SSH dédié sur chaque cible : accès en écriture aux chemins des certificats et permission de recharger le service, rien de plus" },
-          { label: "Assistant", text: "Déployer un certificat ouvre ici le même assistant en quatre étapes ; sa troisième étape demande le certificat. Ce que chaque étape a enregistré le reste si la fenêtre est fermée, et une réouverture reprend où elle s’était arrêtée tant que la page reste ouverte ; rouvert ici ensuite, sans certificat, l’assistant repart de l’étape 1" },
+          { label: "Assistant", text: "Déployer un certificat ouvre ici le même assistant en quatre étapes ; sa troisième étape demande le certificat. Ce que chaque étape a enregistré le reste si la fenêtre est fermée, et une réouverture reprend où elle s’était arrêtée tant que vous restez sur cet onglet ; une fois l’onglet quitté (y compris pour un autre onglet des Paramètres), l’assistant repart de l’étape 1" },
         ]
       },
       {

@@ -151,7 +151,7 @@ export default {
           { label: 'Vinculaciones', text: 'Los certificados se asocian desde la vista de detalle del certificado; las CRL, desde CRL y OCSP. Cada vinculación tiene sus propias rutas, opciones de archivo y comando de recarga' },
           { label: 'Entrega', text: 'Los envíos se ejecutan de forma asíncrona mediante una cola duradera con reintentos y backoff; estado por entrega, despliegue manual inmediato y reintento, traza de auditoría completa' },
           { label: 'Privilegio mínimo', text: 'Use una cuenta SSH dedicada en cada destino: acceso de escritura a las rutas de los certificados y permiso para recargar el servicio, nada más' },
-          { label: "Asistente", text: "Desplegar un certificado abre aquí el mismo asistente de cuatro pasos; su tercer paso pide el certificado. Lo que cada paso guardó se conserva si se cierra la ventana, y al volver a abrirla continúa donde se quedó mientras la página siga abierta; abierto aquí de nuevo después, sin certificado, el asistente vuelve a empezar en el paso 1" },
+          { label: "Asistente", text: "Desplegar un certificado abre aquí el mismo asistente de cuatro pasos; su tercer paso pide el certificado. Lo que cada paso guardó se conserva si se cierra la ventana, y al volver a abrirla continúa donde se quedó mientras permanezca en esta pestaña; una vez que salga de la pestaña (también hacia otra pestaña de Configuración), el asistente vuelve a empezar en el paso 1" },
         ]
       },
       {
