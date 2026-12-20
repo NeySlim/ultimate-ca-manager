@@ -108,6 +108,13 @@ describe('step 1: DNS provider', () => {
     expect(manual.textContent).toContain(`${P}dnsManualUnusable`)
   })
 
+  it('names the existing-or-new choice for assistive technology only, under a title that says the same', () => {
+    open()
+    const group = screen.getByRole('group', { name: `${P}dnsMode` })
+    expect(group.querySelector('legend').textContent).toBe(`${P}dnsMode`)
+    expect(group.querySelector('legend > .sr-only')).not.toBeNull()
+  })
+
   it('pre-chooses the first usable provider when none is the default', () => {
     open({ dnsProviders: PROVIDERS.map((p) => ({ ...p, is_default: false })) })
     expect(screen.getByLabelText(`${P}dnsProvider`)).toHaveValue('2')

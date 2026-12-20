@@ -437,7 +437,8 @@ export default function ProxySetupWizard({
   const renderDns = () => (
     <div className="form-fields">
       {usableProviders.length > 0 && (
-        <ChoiceField name="proxy-wizard-dns-mode" legend={t(`${P}dnsMode`)} value={dnsMode} onChange={(v) => { setDnsMode(v); setDnsVerdict(null) }}
+        // The step's title already says « DNS provider »: the choice keeps its name for assistive technology only
+        <ChoiceField name="proxy-wizard-dns-mode" legend={<span className="sr-only">{t(`${P}dnsMode`)}</span>} value={dnsMode} onChange={(v) => { setDnsMode(v); setDnsVerdict(null) }}
           options={[{ value: 'existing', label: t(`${P}dnsExisting`) }, { value: 'new', label: t(`${P}dnsNew`) }]} disabled={busy} />
       )}
       {dnsMode === 'existing' && usableProviders.length > 0 ? (
