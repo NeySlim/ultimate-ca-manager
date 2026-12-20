@@ -525,7 +525,7 @@ crypto ca enroll UCM-CA`}</pre>
           </Btn>
           {!opened.intune_enabled && <Btn icon="refresh" id="scep-rotate" write onClick={() => setRotate(opened)}>{t('scep.rotate')}</Btn>}
           <Btn icon="settings" id="scep-edit" write onClick={() => setProfileForm({ profile: opened })}>{t('common.edit')}</Btn>
-          <Btn icon="file" id="scep-values" disabled={wizardBlocked || undefined} onClick={() => setWizard({ sheetId: opened.id })}>{t('scep.wizard.valuesAction')}</Btn>
+          <Btn icon="file" id="scep-values" disabled={wizardBlocked || undefined} aria-describedby={changed.length ? 'scep-wizard-draft' : undefined} onClick={() => setWizard({ sheetId: opened.id })}>{t('scep.wizard.valuesAction')}</Btn>
           <Btn icon="close" tone="danger" id="scep-delete" onClick={() => deleteProfile(opened)}>{t('common.delete')}</Btn>
         </>}>
         <div className="module-detail">
@@ -695,7 +695,8 @@ crypto ca enroll UCM-CA`}</pre>
       ) : (
         // Secondary: the head's « Nouveau profil » is the primary action
         <SetupEmptyBlock id="scep" icon="globe" title={t('scep.noProfiles')} text={t('scep.emptyProfilesText')}
-          action={canEdit ? { label: t('scep.wizard.open'), icon: 'settings', onClick: () => setWizard({}) } : undefined} />
+          action={canEdit ? { label: t('scep.wizard.open'), icon: 'settings', onClick: () => setWizard({}), disabled: wizardBlocked,
+            describedBy: changed.length ? 'scep-wizard-draft' : undefined } : undefined} />
       )}
       footer={{ range: t('scep.range', profileList.counts(profiles.length)) }} />
   )
@@ -818,6 +819,7 @@ crypto ca enroll UCM-CA`}</pre>
     <Btn icon="settings" id={id} onClick={() => setWizard({})} disabled={wizardBlocked || undefined}
       aria-describedby={changed.length ? 'scep-wizard-draft' : undefined}>{t('scep.wizard.open')}</Btn>
   )
+  const headWizard = wizardButton('scep-wizard-open')
   const closeWizard = () => { setWizard(null); loadData() }
   const create = canEdit && (view === 'profiles'
     ? <Btn tone="primary" icon="plus" id="scep-new" onClick={() => setProfileForm({ profile: null })}>{t('scep.newProfile')}</Btn>
@@ -881,7 +883,7 @@ crypto ca enroll UCM-CA`}</pre>
       )}
     </>}>
       <PageHead title="SCEP" total={totals[view]} intent={t('shell.moduleDesc.scep')}
-        actions={<>{wizardButton('scep-wizard-open') || null}{create || null}</>} />
+        actions={(headWizard || create) ? <>{headWizard || null}{create || null}</> : undefined} />
       <ViewSwitch id="scep-view" label={t('protocols.view')} value={view} onChange={setView}
         options={[
           { value: 'profiles', label: t('scep.profiles'), count: loading ? null : profiles.length },

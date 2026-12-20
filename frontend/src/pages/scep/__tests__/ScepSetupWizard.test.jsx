@@ -30,6 +30,7 @@ vi.mock('../../../lib/exportDownload', () => download)
 
 import ScepSetupWizard from '../ScepSetupWizard'
 import { CONNECTION_TEST_FAILED } from '../../../services/connectionTest'
+import { dateTimeOf } from '../../admin/adminDates'
 
 const P = 'scep.wizard.'
 const ORIGIN = window.location.origin
@@ -285,6 +286,38 @@ describe('twin tenant and client picks the existing app without POST', () => {
   })
 })
 
+describe('the app the setup stands on is the one it resumes on', () => {
+  it('a twin found by its tenant and client, even with a failed test', async () => {
+    const first = await open()
+    next()
+    await atStep('app')
+    pick(`${P}appNew`)
+    type('scep.intuneTenantId', 'lab.onmicrosoft.com')
+    type('scep.intuneClientId', 'c-8')
+    type('scep.intuneClientSecret', 'whatever')
+    api.testIntuneApp = record('testIntuneApp', () => { throw verdict('no consent') })
+    next()
+    await screen.findByRole('button', { name: 'atelier.wizard.fix' })
+    const resume = resumeOf(first.onResume)
+    first.unmount()
+    await open({ resume })
+    await atStep('app')
+    expect(screen.getByLabelText('scep.intuneApp')).toHaveValue('8')
+  })
+
+  it('a registration picked in the list, even with a failed test', async () => {
+    const first = await open()
+    next()
+    await atStep('app')
+    fireEvent.change(screen.getByLabelText('scep.intuneApp'), { target: { value: '8' } })
+    const resume = resumeOf(first.onResume)
+    first.unmount()
+    await open({ resume })
+    await atStep('app')
+    expect(screen.getByLabelText('scep.intuneApp')).toHaveValue('8')
+  })
+})
+
 describe('Fix / Continue anyway only on a test verdict', () => {
   it('a verdict offers both, Continue anyway goes on', async () => {
     api.testIntuneApp = record('testIntuneApp', () => { throw verdict('Unauthorized') })
@@ -433,7 +466,7 @@ describe('the challenge', () => {
     await toProfile('mdm')
     next()
     await atStep('values')
-    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge'])
+    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'getProfiles'])
     expect(calls.find((c) => c[0] === 'createProfile')[1]).not.toHaveProperty('challenge_password')
     expect(calls.find((c) => c[0] === 'regenerateProfileChallenge')[1]).toBe(40)
     expect(screen.getByTestId('scep-wizard-challenge-value')).toHaveTextContent('GEN-SECRET-1')
@@ -471,8 +504,37 @@ describe('the challenge', () => {
     api.regenerateProfileChallenge = record('regenerateProfileChallenge', () => ({ data: { challenge: 'SECOND' } }))
     next()
     await atStep('values')
-    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'updateProfile', 'regenerateProfileChallenge'])
+    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'updateProfile', 'regenerateProfileChallenge', 'getProfiles'])
     expect(screen.getByTestId('scep-wizard-challenge-value')).toHaveTextContent('SECOND')
+  })
+})
+
+describe('challenge expiry is the server\'s', () => {
+  const AT = '2026-01-02T03:00:00Z'
+  const ENDS = `${P}challengeEnds ${JSON.stringify({ date: dateTimeOf(new Date(Date.parse(AT) + 24 * 3600 * 1000).toISOString(), 'en') })}`
+  const generatedAt = (profile) => record('regenerateProfileChallenge', () => {
+    server.profiles = [{ ...profile, challenge_set: true, challenge_generated_at: AT }]
+    return { data: { challenge: 'GEN-SECRET-1' } }
+  })
+
+  it('the setup reads the profile again after the generation', async () => {
+    api.regenerateProfileChallenge = generatedAt({ id: 40, name: 'R', url_slug: 'r', ca_refid: 'r3', intune_enabled: false, auto_approve: true })
+    await open()
+    await toProfile('mdm')
+    next()
+    await atStep('values')
+    expect(screen.getByTestId('scep-wizard-challenge')).toHaveTextContent(ENDS)
+  })
+
+  it('the dock reads the profile again after a regeneration', async () => {
+    const DEVICE = { id: 51, name: 'Routers', url_slug: 'routers', ca_refid: 'r3', intune_enabled: false, auto_approve: true,
+      challenge_set: true, challenge_generated_at: '2025-06-01T10:00:00Z' }
+    server.profiles = [DEVICE]
+    api.regenerateProfileChallenge = generatedAt(DEVICE)
+    await open({ sheetId: 51 })
+    fireEvent.click(screen.getByRole('button', { name: 'scep.regenerate' }))
+    await screen.findByTestId('scep-wizard-challenge-value')
+    await waitFor(() => expect(screen.getByTestId('scep-wizard-challenge')).toHaveTextContent(ENDS))
   })
 })
 
@@ -593,6 +655,34 @@ describe('Intune requires a template, defaulting to the system client_auth one',
   })
 })
 
+describe('URL preview under the URL segment', () => {
+  const preview = () => document.querySelector('.wizard-url code')
+  it('in a code element, without /pkiclient.exe for Intune Windows as the value to report', async () => {
+    await open()
+    await toProfile('intune')
+    type('scep.profileSlug', 'corp')
+    expect(preview()).toHaveTextContent(/^.*\/scep\/corp$/)
+  })
+
+  it('Intune on Windows and iOS: both forms, each named by its platform', async () => {
+    await open()
+    await toProfile('intune', { ios: true })
+    type('scep.profileSlug', 'corp')
+    const forms = [...document.querySelectorAll('.wizard-url')]
+    expect(forms.map((f) => f.textContent)).toEqual([
+      `${P}platform_windows ${ORIGIN}/scep/corp`,
+      `${P}platform_ios ${ORIGIN}/scep/corp/pkiclient.exe`,
+    ])
+  })
+
+  it('with /pkiclient.exe for a device', async () => {
+    await open()
+    await toProfile('device')
+    type('scep.profileSlug', 'routers')
+    expect(preview()).toHaveTextContent(/\/scep\/routers\/pkiclient\.exe$/)
+  })
+})
+
 describe('global challenge validity change: PATCH on fresh read, said as global', () => {
   it('warns before a shorter duration, then reads the settings again and changes them', async () => {
     await open()
@@ -603,7 +693,7 @@ describe('global challenge validity change: PATCH on fresh read, said as global'
     next()
     await atStep('values')
     const steps = names().filter((n) => n !== 'getById')
-    expect(steps.slice(-4)).toEqual(['createProfile', 'regenerateProfileChallenge', 'getConfig', 'updateConfig'])
+    expect(steps.slice(-5)).toEqual(['createProfile', 'regenerateProfileChallenge', 'getProfiles', 'getConfig', 'updateConfig'])
     expect(calls.find((c) => c[0] === 'updateConfig')).toEqual(['updateConfig', { challenge_validity: 12 }])
   })
 
@@ -614,6 +704,52 @@ describe('global challenge validity change: PATCH on fresh read, said as global'
     api.getConfig = record('getConfig', () => { throw refusal(500, 'down') })
     next()
     expect(await screen.findByRole('alert')).toHaveTextContent(`${P}configReadFailed {"message":"down"}`)
+    expect(names()).not.toContain('updateConfig')
+  })
+
+  it('decides on the fresh value: shorter than it, the warning shows first and nothing changes', async () => {
+    await open()
+    await toProfile('device')
+    type(`${P}validityChange`, '48')
+    expect(screen.queryByText(`${P}validityLower {"hours":48}`)).toBeNull()
+    server.config = { ...server.config, challenge_validity: 720 }
+    next()
+    expect(await screen.findByText(`${P}validityLower {"hours":48}`)).toBeInTheDocument()
+    expect(screen.getByText(`${P}validityNow {"hours":720}`)).toBeInTheDocument()
+    expect(screen.getByText(`${P}validityMoved {"hours":720}`)).toBeInTheDocument()
+    expect(title()).toBe(`${P}step_profile`)
+    expect(names()).not.toContain('updateConfig')
+    next()
+    await atStep('values')
+    expect(calls.find((c) => c[0] === 'updateConfig')).toEqual(['updateConfig', { challenge_validity: 48 }])
+  })
+
+  it('a warning shown against the old value does not stand for the new one', async () => {
+    await open()
+    await toProfile('device')
+    type(`${P}validityChange`, '12')
+    expect(screen.getByText(`${P}validityLower {"hours":12}`)).toBeInTheDocument()
+    server.config = { ...server.config, challenge_validity: 720 }
+    next()
+    expect(await screen.findByText(`${P}validityMoved {"hours":720}`)).toBeInTheDocument()
+    expect(title()).toBe(`${P}step_profile`)
+    // A new duration typed drops the line that spoke of the old one
+    type(`${P}validityChange`, '1000')
+    expect(screen.queryByText(`${P}validityMoved {"hours":720}`)).toBeNull()
+    type(`${P}validityChange`, '12')
+    expect(names()).not.toContain('updateConfig')
+    next()
+    await atStep('values')
+    expect(calls.find((c) => c[0] === 'updateConfig')).toEqual(['updateConfig', { challenge_validity: 12 }])
+  })
+
+  it('changes nothing when the fresh value already is the one typed', async () => {
+    await open()
+    await toProfile('device')
+    type(`${P}validityChange`, '48')
+    server.config = { ...server.config, challenge_validity: 48 }
+    next()
+    await atStep('values')
     expect(names()).not.toContain('updateConfig')
   })
 
@@ -685,6 +821,44 @@ describe('reopening resumes the app step', () => {
   })
 })
 
+describe('reopening after a failed test of the app it created', () => {
+  it('pre-selects that app over the most used one, and tests it', async () => {
+    const MADE = { id: 9, name: 'Intune', tenant_id: 'new.onmicrosoft.com', client_id: 'c-new', profile_count: 0, client_secret_set: true }
+    server.apps = [CORP, LAB, MADE]
+    await open({ resume: { type: 'intune', platforms: { windows: true }, step: 1, createdAppId: 9 } })
+    await atStep('app')
+    expect(screen.getByLabelText('scep.intuneApp')).toHaveValue('9')
+    next()
+    await atStep('profile')
+    expect(calls.find((c) => c[0] === 'testIntuneApp')).toEqual(['testIntuneApp', { app_id: 9 }])
+  })
+})
+
+describe('reopening after a new app whose test failed, past one that passed', () => {
+  it('pre-selects the app created last, not the one tested before', async () => {
+    const first = await open()
+    next()
+    await atStep('app')
+    next()
+    await atStep('profile')
+    fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.previous' }))
+    await atStep('app')
+    pick(`${P}appNew`)
+    type('scep.intuneTenantId', 'new.onmicrosoft.com')
+    type('scep.intuneClientId', 'c-new')
+    type('scep.intuneClientSecret', 's')
+    api.testIntuneApp = record('testIntuneApp', () => { throw verdict('no consent') })
+    next()
+    await screen.findByRole('button', { name: 'atelier.wizard.fix' })
+    const resume = resumeOf(first.onResume)
+    first.unmount()
+    server.apps = [CORP, LAB, { id: 9, name: 'Intune', tenant_id: 'new.onmicrosoft.com', client_id: 'c-new', profile_count: 0, client_secret_set: true }]
+    await open({ resume })
+    await atStep('app')
+    expect(screen.getByLabelText('scep.intuneApp')).toHaveValue('9')
+  })
+})
+
 describe('opened from the dock', () => {
   const RA_PROFILE = { id: 50, name: 'Windows RA', url_slug: 'win-ra', ca_refid: 'r3', template_id: 11, intune_enabled: true,
     intune_app_id: 7, auto_approve: true, ra_enabled: true, enabled: true }
@@ -736,6 +910,14 @@ describe('opened from the dock', () => {
     expect(screen.getByTestId('scep-wizard-challenge-value')).toHaveTextContent('GEN-SECRET-1')
   })
 
+  it('a regeneration from the dock leaves the challenge the setup keeps for its own profile', async () => {
+    server.profiles = [DEVICE_PROFILE]
+    const { onResume } = await open({ sheetId: 51, resume: { profileId: 40, challenge: { profileId: 40, value: 'X' } } })
+    fireEvent.click(screen.getByRole('button', { name: 'scep.regenerate' }))
+    await screen.findByTestId('scep-wizard-challenge-value')
+    expect(onResume.mock.calls.filter(([patch]) => 'challenge' in patch)).toEqual([])
+  })
+
   it('a device: the Cisco snippet on the HTTP address when SCEP serves over HTTP', async () => {
     server.config.plain_http = true
     server.profiles = [DEVICE_PROFILE]
@@ -775,6 +957,53 @@ describe('opened from the dock', () => {
   })
 })
 
+describe('a CA this operator does not see is not called outside UCM', () => {
+  it('the issuing CA missing from the list: not visible here', async () => {
+    server.profiles = [{ id: 60, name: 'Win', url_slug: 'win', ca_refid: 'r9', template_id: 11, intune_enabled: true, intune_app_id: 7, auto_approve: true, enabled: true }]
+    await open({ sheetId: 60 })
+    const facts = await screen.findByTestId('scep-wizard-facts-windows')
+    expect(facts).toHaveTextContent(`${P}caHidden`)
+    expect(facts).not.toHaveTextContent(`${P}rootOutside`)
+  })
+
+  it('the device CA missing from the list: not visible here', async () => {
+    server.profiles = [{ id: 61, name: 'Routers', url_slug: 'routers', ca_refid: 'r9', intune_enabled: false, challenge_set: true }]
+    await open({ sheetId: 61 })
+    expect(screen.getByTestId('scep-wizard-facts-device')).toHaveTextContent(`${P}caHidden`)
+  })
+
+  it('a parent missing from the list: not visible here; a chain without parent: outside UCM', async () => {
+    server.profiles = [{ id: 51, name: 'Routers', url_slug: 'routers', ca_refid: 'r3', intune_enabled: false, challenge_set: true }]
+    const first = await open({ sheetId: 51, cas: [CAS[1]] })
+    expect(screen.getByTestId('scep-wizard-trusted-device')).toHaveTextContent(`${P}caHidden`)
+    expect(screen.getByTestId('scep-wizard-trusted-device')).not.toHaveTextContent(`${P}rootOutside`)
+    first.unmount()
+    await open({ sheetId: 51, cas: [{ ...CAS[1], parent_id: null }] })
+    expect(screen.getByTestId('scep-wizard-trusted-device')).toHaveTextContent(`${P}rootOutside`)
+  })
+})
+
+describe('the RA choice names a root this operator does not see in a sentence of its own', () => {
+  const rootLabel = () => screen.getByRole('radio', { name: new RegExp(`${P.replace(/\./g, '\\.')}rootCertRoot`) }).closest('label').textContent
+  it('a hidden root: its own text, the hidden-CA words not spliced in as a name', async () => {
+    await open({ cas: [CAS[1]] })
+    await toProfile('intune')
+    expect(rootLabel()).toBe(`${P}rootCertRootHidden`)
+  })
+
+  it('a root outside UCM: its own text', async () => {
+    await open({ cas: [{ ...CAS[1], parent_id: null }] })
+    await toProfile('intune')
+    expect(rootLabel()).toBe(`${P}rootCertRootOutside`)
+  })
+
+  it('a root in the list is named', async () => {
+    await open()
+    await toProfile('intune')
+    expect(rootLabel()).toBe(`${P}rootCertRoot {"name":"Root CA"}`)
+  })
+})
+
 describe('.cer download asks the DER export', () => {
   it('per CA of the chain, saved as <name>.cer', async () => {
     server.profiles = [{ id: 51, name: 'Routers', url_slug: 'routers', ca_refid: 'r3', intune_enabled: false, challenge_set: true }]
@@ -803,6 +1032,21 @@ describe('its texts', () => {
       expect(text, key).not.toMatch(/'/)
     }
     expect(fr.title).toBe('Configurer SCEP')
+  })
+
+  it('name the challenge password and the URL segment as the SCEP page does', () => {
+    const fr = tree('fr')
+    const en = tree('en')
+    const zh = tree('zh')
+    for (const [key, text] of Object.entries(fr)) {
+      expect(text, key).not.toMatch(/\bchallenge\b/i)
+      expect(text, key).not.toMatch(/\b[Ll]’adresse prend|son adresse/)
+    }
+    for (const [key, text] of Object.entries(en)) {
+      expect(text, key).not.toMatch(/\bchallenges?\b(?! passwords?)/i)
+      expect(text, key).not.toMatch(/The address takes|its address/)
+    }
+    for (const [key, text] of Object.entries(zh)) expect(text, key).not.toMatch(/质询/)
   })
 
   it('exist in the ten languages, translated', () => {

@@ -93,6 +93,13 @@ describe('wizard button needs write:scep and a finished first load', () => {
     expect(head()).toBeNull()
   })
 
+  it('leaves no empty actions box in the head when neither button is there', async () => {
+    perms.write = false
+    at('/scep-config')
+    await screen.findByRole('button', { name: 'Routers' })
+    expect(document.querySelector('.page-head .actions')).toBeNull()
+  })
+
   it('is disabled while the first read runs, and after it failed', async () => {
     let answer
     scep.getConfig.mockReturnValue(new Promise((resolve, reject) => { answer = { resolve, reject } }))
@@ -124,6 +131,18 @@ describe('wizard button needs write:scep and a finished first load', () => {
     await waitFor(() => expect(document.getElementById('scep-wizard-step-title')).toHaveTextContent('scep.wizard.step_client'))
   })
 
+  it('is disabled in the empty list too while the configuration view holds a draft', async () => {
+    scep.getProfiles.mockResolvedValue({ data: [] })
+    at('/scep-config?tab=config')
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'scep.enableScep' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^scep\.profiles/ }))
+    const block = await waitFor(() => { const b = document.getElementById('empty-scep'); expect(b).not.toBeNull(); return b })
+    const button = within(block).getByRole('button', { name: 'scep.wizard.open' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-describedby', 'scep-wizard-draft')
+    expect(document.getElementById('scep-wizard-draft')).toHaveTextContent('scep.wizard.draftPending')
+  })
+
   it('opens the setup, whose close reads the page again', async () => {
     at('/scep-config')
     await waitFor(() => expect(head()).not.toBeDisabled())
@@ -146,6 +165,19 @@ describe('profile dock opens the values of that profile', () => {
     await waitFor(() => expect(document.getElementById('scep-wizard-step-title')).toHaveTextContent('scep.wizard.step_values'))
     expect(within(dialog).getByTestId('scep-wizard-url-device')).toHaveTextContent(`${window.location.origin}/scep/routers/pkiclient.exe`)
     expect(within(dialog).queryByRole('button', { name: 'atelier.wizard.previous' })).toBeNull()
+  })
+
+  it('is held, with the reason, while the configuration view holds a draft', async () => {
+    at('/scep-config?item=1')
+    await screen.findByRole('complementary', { name: /atelier.detailOf/ })
+    fireEvent.click(screen.getByRole('tab', { name: 'common.config' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'scep.enableScep' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^scep\.profiles/ }))
+    fireEvent.click(await screen.findByText('Routers'))
+    const dock = await screen.findByRole('complementary', { name: /atelier.detailOf/ })
+    const values = within(dock).getByRole('button', { name: 'scep.wizard.valuesAction' })
+    expect(values).toBeDisabled()
+    expect(values).toHaveAttribute('aria-describedby', 'scep-wizard-draft')
   })
 
   it('is not offered without write:scep', async () => {

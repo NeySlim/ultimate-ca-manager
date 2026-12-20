@@ -70,7 +70,8 @@ test.describe('on a phone', () => {
         const r = n.getBoundingClientRect()
         return r.right > window.innerWidth + 1 || n.scrollWidth > n.clientWidth + 1
       }).map((n) => n.textContent))
-    await expect(dialog.getByTestId('scep-wizard-facts-device')).toContainText('SHA-1')
+    // The thumbprints themselves, not their labels, before anything is measured
+    await expect(dialog.getByTestId('scep-wizard-facts-device')).toContainText(/[0-9A-F]{2}(?::?[0-9A-F]{2}){19}/i)
     expect(await overflowing(dialog.locator('[data-testid^="scep-wizard-url-"], [data-testid="scep-wizard-challenge-value"]'))).toEqual([])
     expect(await overflowing(dialog.locator('[data-testid="scep-wizard-facts-device"] dd'))).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)

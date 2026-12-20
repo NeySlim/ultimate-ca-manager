@@ -92,6 +92,7 @@ export default function ScepSetupWizard({
   const [ownChallenge, setOwnChallenge] = useState('')
   const [autoApprove, setAutoApprove] = useState(true)
   const [validity, setValidity] = useState('')
+  const [validityMoved, setValidityMoved] = useState(null)
 
   // Values
   const [challenge, setChallenge] = useState(resume.challenge || null)
@@ -124,11 +125,12 @@ export default function ScepSetupWizard({
       setCaId(defaultScepCa(scepPickerCas(cas, cfg.ca_id), cfg.ca_id)?.id ?? null)
     }
     setType(kind)
-    const pick = appList.find((a) => sameId(a.id, resume.appId)) || appList.find((a) => sameId(a.id, kept?.intune_app_id))
+    // The app chosen before, then the one created (its test may have failed), the profile's, the most used
+    const made = appList.find((a) => sameId(a.id, resume.createdAppId)) || null
+    const pick = appList.find((a) => sameId(a.id, resume.appId)) || made || appList.find((a) => sameId(a.id, kept?.intune_app_id))
       || [...appList].sort((a, b) => (b.profile_count || 0) - (a.profile_count || 0))[0]
     setAppId(pick?.id ?? null)
     setAppMode(appList.length ? 'existing' : 'new')
-    const made = appList.find((a) => sameId(a.id, resume.createdAppId)) || null
     setCreatedApp(made)
     if (made) setAppForm({ name: made.name, tenant_id: made.tenant_id, client_id: made.client_id, client_secret: '' })
     else setAppForm({ ...EMPTY_APP, name: uniqueLabel('Intune', appList.map((a) => a.name)) })
@@ -163,6 +165,7 @@ export default function ScepSetupWizard({
     setCarried(notes)
     setAppVerdict(null)
     setRaRefused(false)
+    setValidityMoved(null)
     setStep(next)
     tell({ step: next })
   }
@@ -172,7 +175,16 @@ export default function ScepSetupWizard({
     ? list.map((p) => (sameId(p.id, saved.id) ? { ...p, ...saved } : p)) : [...list, saved]))
   const keepApp = (saved) => setApps((list) => (list.some((a) => sameId(a.id, saved.id))
     ? list.map((a) => (sameId(a.id, saved.id) ? { ...a, ...saved } : a)) : [...list, saved]))
-  const keepChallenge = (value) => { setChallenge(value); tell({ challenge: value }) }
+  // After a generation the expiry is the server's: the profile read again, never this browser's clock
+  const reloadProfile = async (prior) => {
+    try {
+      const fresh = (dataOf(await scepService.getProfiles()) || []).find((p) => sameId(p.id, prior.id))
+      if (fresh) { keepProfile(fresh); return }
+    } catch { /* the expiry is left out rather than guessed */ }
+    keepProfile({ ...prior, challenge_set: true, challenge_generated_at: null })
+  }
+  // The resume holds the setup's own challenge: one regenerated from a profile's dock stays in this dialog
+  const keepChallenge = (value) => { setChallenge(value); if (!sheet) tell({ challenge: value }) }
 
   // ── Client ──
   const enableScep = () => run(async () => {
@@ -229,6 +241,7 @@ export default function ScepSetupWizard({
         twinSaid = t(`${P}appTwin`, { name: twin.name })
         setAppMode('existing')
         setAppId(twin.id)
+        tell({ appId: twin.id, createdAppId: null })
         id = twin.id
       } else if (createdApp) {
         // Corriger after the creation: the same registration, every value sent again (its secret with its target)
@@ -240,7 +253,7 @@ export default function ScepSetupWizard({
         const saved = dataOf(await scepService.createIntuneApp({ ...form, client_secret: secret }))
         keepApp(saved)
         setCreatedApp(saved)
-        tell({ createdAppId: saved.id })
+        tell({ createdAppId: saved.id, appId: null })
         id = saved.id
       }
     }
@@ -291,6 +304,11 @@ export default function ScepSetupWizard({
   const hours = Number(config.challenge_validity) || 24
   const typedHours = validity.trim() === '' ? null : Number(validity)
   const usesChallenge = type !== 'intune'
+  // Missing from this operator's list is not outside UCM: only a chain whose top has no parent leaves it
+  const missingCa = (upTo) => t(upTo.length && upTo[0].parent_id == null ? `${P}rootOutside` : `${P}caHidden`)
+  // The preview takes the form of each value to report (Intune Windows without /pkiclient.exe), named when two
+  const intunePlatforms = PLATFORMS.filter((p) => platforms[p])
+  const previewForms = type === 'intune' && intunePlatforms.length ? intunePlatforms : ['device']
 
   const nextProfile = () => run(async () => {
     setRaRefused(false)
@@ -337,11 +355,11 @@ export default function ScepSetupWizard({
       const res = await scepService.regenerateProfileChallenge(saved.id)
       const value = res?.data?.challenge ?? res?.challenge ?? null
       keepChallenge({ profileId: saved.id, value })
-      keepProfile({ ...saved, challenge_set: true, challenge_generated_at: new Date().toISOString() })
+      await reloadProfile(saved)
     } else if (own && typed) {
       keepChallenge({ profileId: saved.id, value: typed })
     }
-    if (usesChallenge && typedHours != null && typedHours !== hours) {
+    if (usesChallenge && typedHours != null) {
       // A global setting: decided on the settings read again now
       let fresh
       try {
@@ -349,7 +367,10 @@ export default function ScepSetupWizard({
       } catch (e) {
         setError(t(`${P}configReadFailed`, { message: e?.message || '' })); return
       }
-      await scepService.updateConfig({ challenge_validity: typedHours })
+      const freshHours = Number(fresh.challenge_validity) || 24
+      // The warning stands only for the value it was shown against: another one is shown first, nothing changed
+      if (typedHours < freshHours && freshHours !== hours) { setConfig(fresh); setValidityMoved(freshHours); return }
+      if (typedHours !== freshHours) await scepService.updateConfig({ challenge_validity: typedHours })
       setConfig({ ...fresh, challenge_validity: typedHours })
       setValidity('')
     }
@@ -404,7 +425,7 @@ export default function ScepSetupWizard({
     run(async () => {
       const res = await scepService.regenerateProfileChallenge(valuesProfile.id)
       keepChallenge({ profileId: valuesProfile.id, value: res?.data?.challenge ?? res?.challenge ?? null })
-      keepProfile({ ...valuesProfile, challenge_set: true, challenge_generated_at: new Date().toISOString() })
+      await reloadProfile(valuesProfile)
     })
   }
 
@@ -481,7 +502,7 @@ export default function ScepSetupWizard({
             secretTarget={appSecretTarget} help={null} idPrefix="scep-wizard-app" autoFocus={false} disabled={busy} />
         ) : (
           <Select id="scep-wizard-app" label={t('scep.intuneApp')} full value={appId == null ? '' : String(appId)}
-            onChange={(v) => { setAppId(v ? Number(v) : null); setAppVerdict(null); setError('') }} hint={lastTest(appOf(appId))}
+            onChange={(v) => { setAppId(v ? Number(v) : null); tell({ appId: v ? Number(v) : null }); setAppVerdict(null); setError('') }} hint={lastTest(appOf(appId))}
             options={apps.map((a) => ({ value: String(a.id), label: `${a.name} (${a.tenant_id})` }))} />
         )}
         {twinNote && <div className="field full"><Notice role="status">{twinNote}</Notice></div>}
@@ -491,14 +512,20 @@ export default function ScepSetupWizard({
   }
 
   const renderProfile = () => {
-    const rootName = root ? caLabel(root) : t(`${P}rootOutside`)
+    // A root this operator cannot name has a sentence of its own, never the hidden-CA words as its name
+    const rootChoice = root ? t(`${P}rootCertRoot`, { name: caLabel(root) })
+      : chain.length && chain[0].parent_id == null ? t(`${P}rootCertRootOutside`) : t(`${P}rootCertRootHidden`)
     return (
       <div className="form-fields">
         <Input id="scep-wizard-name" label={t('common.name')} required value={shownName} maxLength={NAME_MAX} disabled={busy}
           onChange={(e) => { setName(e.target.value); setNameTouched(true) }} />
         <Input id="scep-wizard-slug" label={t('scep.profileSlug')} required value={shownSlug} disabled={busy} mono
           onChange={(e) => { setSlug(e.target.value.toLowerCase()); setSlugTouched(true) }}
-          hint={<span className="wizard-url">{scepUrl(base, shownSlug || '…', 'device')}</span>} />
+          hint={previewForms.map((p) => (
+            <span key={p} className="wizard-url">
+              {previewForms.length > 1 && <><strong>{t(`${P}platform_${p}`)}</strong> </>}<code>{scepUrl(base, shownSlug || '…', p)}</code>
+            </span>
+          ))} />
         {listed.length ? (
           <Select id="scep-wizard-ca" label={t('common.certificateAuthority')} full value={caId == null ? '' : String(caId)} disabled={busy}
             placeholder={t('certificates.selectCA')} onChange={(v) => { setCaId(v ? Number(v) : null); setRaRefused(false) }}
@@ -520,7 +547,7 @@ export default function ScepSetupWizard({
             onChange={(v) => { setRaOn(v === 'root'); setRaRefused(false) }}
             options={[
               { value: 'issuing', label: t(`${P}rootCertIssuing`, { name: caLabel(ca) }) },
-              { value: 'root', label: t(`${P}rootCertRoot`, { name: rootName }), disabled: !!ca?.cabf_mode,
+              { value: 'root', label: rootChoice, disabled: !!ca?.cabf_mode,
                 hint: ca?.cabf_mode ? t(`${P}raCabf`, { name: caLabel(ca) }) : undefined },
             ]} />
         )}
@@ -546,8 +573,11 @@ export default function ScepSetupWizard({
               <p className="small">{t(`${P}validityNow`, { hours })}</p>
             </div>
             <Input id="scep-wizard-validity" type="number" inputMode="numeric" short min={range[0]} max={range[1]} value={validity} disabled={busy}
-              label={t(`${P}validityChange`)} onChange={(e) => setValidity(e.target.value)}
+              label={t(`${P}validityChange`)} onChange={(e) => { setValidity(e.target.value); setValidityMoved(null) }}
               hint={t(`${P}validityApplies`, { min: range[0], max: range[1] })} />
+            {validityMoved != null && (
+              <div className="field full"><Notice tone="warn" role="status">{t(`${P}validityMoved`, { hours: validityMoved })}</Notice></div>
+            )}
             {typedHours != null && typedHours < hours && (
               <div className="field full"><Notice tone="warn" role="status">{t(`${P}validityLower`, { hours: typedHours })}</Notice></div>
             )}
@@ -558,12 +588,12 @@ export default function ScepSetupWizard({
     )
   }
 
-  // A CA's thumbprint, or where to read it when its detail was refused
+  // A CA's thumbprint, or where to read it when its detail was refused or the CA is not in the list
   const thumb = (c, kind) => {
-    if (!c) return { label: kind === 'sha1' ? t(`${P}sha1`) : t(`${P}sha256`), absent: t(`${P}rootOutside`) }
+    const label = kind === 'sha1' ? t(`${P}sha1`) : t(`${P}sha256`)
+    if (!c) return { label, absent: missingCa(vChain.chain) }
     const d = details[c.id]
     const value = d?.[kind === 'sha1' ? 'thumbprint_sha1' : 'thumbprint_sha256']
-    const label = kind === 'sha1' ? t(`${P}sha1`) : t(`${P}sha256`)
     if (value) return copyRow(label, value, 'hex')
     return { label, absent: d?.refused ? t(`${P}seeCasPage`) : '…' }
   }
@@ -582,7 +612,7 @@ export default function ScepSetupWizard({
         {trustedCertificates({ platform, chain: vChain.chain, complete: vChain.complete }).map((e, i) => (
           <li key={e.ca?.id ?? `outside-${i}`}>
             <div className="rl-main">
-              <strong>{e.ca ? caLabel(e.ca) : t(`${P}rootOutside`)}</strong>
+              <strong>{e.ca ? caLabel(e.ca) : missingCa(vChain.chain)}</strong>
               <span className="rl-meta">{e.store ? t(`${P}store`, { store: e.store }) : t(`${P}role_${e.role}`)}</span>
             </div>
             {e.ca && (
@@ -610,9 +640,9 @@ export default function ScepSetupWizard({
         </div>
         <div className="field full">
           <Facts items={[
-            { label: INTUNE_FIELDS.rootCertificate, value: rc.ca ? caLabel(rc.ca) : t(`${P}rootOutside`),
+            { label: INTUNE_FIELDS.rootCertificate, value: rc.ca ? caLabel(rc.ca) : missingCa(vChain.chain),
               sub: t(rc.role === 'root' ? `${P}rootCertIsRoot` : `${P}rootCertIsIssuing`) },
-            rc.ca ? thumb(rc.ca, 'sha1') : { label: t(`${P}sha1`), absent: t(`${P}rootOutside`) },
+            thumb(rc.ca, 'sha1'),
             [INTUNE_FIELDS.certificateType, INTUNE_VALUES.certificateType],
             copyRow(INTUNE_FIELDS.subjectName, INTUNE_VALUES.subjectName),
             { label: INTUNE_FIELDS.san, value: <>{INTUNE_VALUES.sanType} = <span className="mono">{INTUNE_VALUES.sanValue}</span></> },
@@ -688,7 +718,7 @@ export default function ScepSetupWizard({
         </div>
         <div className="field full">
           <Facts items={[
-            [t(`${P}caToDeclare`), vCa ? caLabel(vCa) : '—'],
+            [t(`${P}caToDeclare`), vCa ? caLabel(vCa) : missingCa(vChain.chain)],
             vCa && thumb(vCa, 'sha1'),
             vCa && thumb(vCa, 'sha256'),
             ...(templateRows({ keyUsage: t(`${P}keyUsage`), eku: t(`${P}eku`), validity: t(`${P}validity`) }) || []),
