@@ -584,7 +584,7 @@ export default function ProxySetupWizard({
     <div className="form-fields">
       <div className="field full">
         <span>{t(`${P}proxyUrl`)}</span>
-        <div className="command-line" style={{ margin: 0 }}>
+        <div className="command-line wizard-url" style={{ margin: 0 }}>
           <code className="mono" data-testid="proxy-wizard-url">{proxyUrl}</code>
           <IconBtn icon="copy" label={t(`${P}copyUrl`)} onClick={() => copyText(proxyUrl)} />
         </div>
