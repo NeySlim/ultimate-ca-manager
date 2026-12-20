@@ -54,6 +54,14 @@ export default {
           { label: 'Grupos', text: 'Con memberOf, se leen de la propia entrada del usuario; con member o uniqueMember, se buscan bajo la Base de búsqueda de grupos cuando está definida; si no, bajo el padre del Base DN cuando el directorio lo contiene, luego bajo el Base DN si esa búsqueda falla, y en otro caso bajo el Base DN; el filtro de grupo es por defecto (objectClass=*). Solo pertenencia directa, salvo que la opción Grupos anidados y grupo primario esté activada: en Active Directory añade todos los grupos por encima de los del usuario, a cualquier profundidad, buscados bajo las mismas bases que una búsqueda de miembros (también con memberOf), y el grupo primario (normalmente RID 513, Domain Users en un dominio en inglés), cuyo propio nombre cuenta solo bajo esa base y a través del filtro de grupo; cuando existen reglas o grupos requeridos, en otro directorio, o cuando esa búsqueda falla o supera los 1000 grupos, el inicio de sesión se rechaza. Los nombres se comparan con las reglas y los grupos requeridos sin distinguir mayúsculas, espacios en los extremos ni la longitud de las series de espacios interiores. Cuando existen reglas o grupos requeridos y los grupos no pueden leerse, el inicio de sesión se rechaza indicándolo. Probar mapeo lee los grupos y decide como lo hace el inicio de sesión.' },
         ]
       },
+      {
+        title: 'Asistente de configuración',
+        items: [
+          { label: 'Configurar y Reanudar la configuración', text: 'Configurar, en un protocolo sin proveedor, abre un asistente de cinco pasos: tipo y preajuste, intercambio, prueba, roles, activación. Cada paso guarda al pulsar Siguiente: el proveedor se guarda desactivado en el paso de intercambio, y cerrar conserva lo guardado. Reanudar la configuración, en un proveedor desactivado, vuelve a abrir el asistente. El formulario completo (Usar el formulario completo, o Editar) conserva la firma de solicitudes, varios inquilinos de Entra, la 2FA obligatoria y el proveedor predeterminado.' },
+          { label: 'Qué demuestra cada prueba', text: 'OIDC y SAML: un inicio de sesión real en el proveedor sobre el proveedor guardado y desactivado, el recorrido completo, sin crear cuenta ni abrir sesión. LDAP: la cuenta de servicio se vincula y el directorio lee un usuario indicado y sus grupos; la contraseña de ese usuario no se prueba.' },
+          { label: 'Activación', text: 'Activar habilita el proveedor tras volver a leerlo. Se pide una confirmación cuando ninguna prueba tuvo éxito, cuando no hay ninguna regla de rol, cuando un proveedor LDAP sincroniza el rol en cada inicio de sesión y cuando la prueba muestra que un administrador perdería ese rol: Sincronizar el rol en cada inicio de sesión puede quitar su rol a un administrador, y nada protege al último administrador.' },
+        ]
+      },
     ],
     tips: [
       'Pruebe SSO primero con una cuenta que no sea de administrador para evitar bloqueos',

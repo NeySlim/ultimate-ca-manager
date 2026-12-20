@@ -1829,6 +1829,15 @@ export const helpContent = {
           { label: 'Groups', text: 'With memberOf, read from the user\'s own entry; with member or uniqueMember, searched under the Group Search Base when set, else under the parent of the Base DN when the directory holds it, then under the Base DN if that search fails, otherwise under the Base DN; the group filter defaulting to (objectClass=*). Direct membership only, unless the Nested groups and primary group option is on: on Active Directory it adds every group above the user\'s groups, at any depth, searched under the same bases as a member search (with memberOf too), and the primary group (usually RID 513, Domain Users on an English-language domain), whose own name counts only under that base and through the group filter; when rules or required groups exist, on another directory, or when that search fails or passes 1000 groups, the sign-in is refused. Names compare with rules and required groups ignoring case, edge spaces and the length of inner space runs. When rules or required groups exist and the groups cannot be read, the sign-in is refused saying so. Test Mapping reads the groups and decides as the sign-in does.' },
         ]
       },
+      {
+        title: 'Setup wizard',
+        icon: ListChecks,
+        items: [
+          { label: 'Configure and Resume setup', text: 'Configure, on a protocol without a provider, opens a wizard in five steps: type and preset, exchange, trial, roles, activation. Each step saves when you click Next: the provider is saved disabled at the exchange step, and closing keeps what was saved. Resume setup, on a disabled provider, reopens the wizard. The full form (Use the full form, or Edit) keeps request signing, several Entra tenants, enforced 2FA and the default provider.' },
+          { label: 'What each trial proves', text: 'OIDC and SAML: a real sign-in at the provider on the saved, disabled provider, the whole round trip, with no account created and no session opened. LDAP: the service account binds, then the directory reads a named user and their groups; that user\'s password is not tried.' },
+          { label: 'Activation', text: 'Activate sets the provider enabled after reading it again. A confirmation is asked when no trial succeeded, when there is no role rule, when an LDAP provider syncs the role at each sign-in, and when the trial shows an administrator losing that role: Sync the role at each sign-in can take an administrator\'s role away, and nothing keeps the last administrator.' },
+        ]
+      },
     ],
     tips: [
       'Test SSO with a non-admin account first to avoid lockouts',
