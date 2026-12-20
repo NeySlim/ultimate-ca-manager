@@ -746,9 +746,10 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
     </div>
   )
 
-  // A failed connector test shows at the head of the step, its choices with it
+  // A failed connector test shows at the head of the step, its choices with it; going on past an
+  // untested draft creates the connector, a write for the write guard
   const verdict = step === 1 && connVerdict ? (
-    <TestVerdict message={connVerdict.message} busy={busy} onFix={() => setConnVerdict(null)} onContinue={forceConnector}>
+    <TestVerdict message={connVerdict.message} busy={busy} continueWrite={connVerdict.kind === 'values'} onFix={() => setConnVerdict(null)} onContinue={forceConnector}>
       {connVerdict.kind === 'existing' && <>{' '}<Link className="text-link" to="/settings?tab=adConnector">{t(`${P}connectorFixLink`)}</Link></>}
     </TestVerdict>
   ) : null

@@ -282,6 +282,8 @@ describe('step 2: AD connector', () => {
     expect(title()).toBe(`${P}stepConnector`)
     next()
     const again = await screen.findByTestId('forest-wizard-problem')
+    // Going on creates the connector: a write for the write guard
+    expect(within(again).getByRole('button', { name: 'atelier.wizard.continueAnyway' })).toHaveAttribute('data-write', '')
     fireEvent.click(within(again).getByRole('button', { name: 'atelier.wizard.continueAnyway' }))
     await atStep('stepProfile')
     expect(callsOf('createConnector')).toHaveLength(1)
@@ -370,6 +372,7 @@ describe('step 2: AD connector', () => {
     next()
     const problem = await screen.findByTestId('forest-wizard-problem')
     expect(within(problem).getByRole('link', { name: `${P}connectorFixLink` })).toHaveAttribute('href', '/settings?tab=adConnector')
+    expect(within(problem).getByRole('button', { name: 'atelier.wizard.continueAnyway' })).not.toHaveAttribute('data-write')
     fireEvent.click(within(problem).getByRole('button', { name: 'atelier.wizard.continueAnyway' }))
     await atStep('stepProfile')
   })
