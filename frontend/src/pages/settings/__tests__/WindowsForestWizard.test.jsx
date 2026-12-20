@@ -519,6 +519,19 @@ describe('step 4: keytab', () => {
     expect(document.getElementById('forest-wizard-keytab')).toBeInTheDocument()
   })
 
+  it('says a saved SPN outside the rules leaves the commands uncomposed', async () => {
+    for (const spn of ['HTTP/ucm', 'HTTP/ucm.example.com:8443']) {
+      server.settings = { ...ON, kerberos_spn: spn }
+      server.profile = { ...PROFILE }
+      const { unmount } = open({ resume: { step: 3, connectorId: 4, profileId: 9 } })
+      await atStep('stepKeytab')
+      await idle()
+      expect(screen.queryByTestId('forest-wizard-commands'), spn).toBeNull()
+      expect(screen.getByText(`${P}spnUnexpected ${JSON.stringify({ spn })}`).closest('.notice')).toHaveClass('warn')
+      unmount()
+    }
+  })
+
   it('a picked keytab is dry run and its entries listed', async () => {
     await atKeytab()
     const file = new File(['x'], 'ucm-CORP.EXAMPLE.keytab')
@@ -618,6 +631,17 @@ describe('step 5: stations', () => {
       "Get-Certificate -Url https://pki.example.com/ADPolicyProvider_CEP_Kerberos/service.svc -Template 'Machine' -CertStoreLocation Cert:\\LocalMachine\\My")
     expect(screen.getByTestId('forest-wizard-station-klist')).toHaveTextContent('klist get HTTP/ucm.example.com')
     expect(callsOf('updateSettings')).toEqual([])
+  })
+
+  it('says a saved SPN outside the rules leaves the station commands uncomposed', async () => {
+    server.settings = { ...ON, kerberos_spn: 'HTTP/ucm' }
+    server.profile = { ...PROFILE }
+    server.connectors = [CORP]
+    open({ resume: { step: 4, connectorId: 4, profileId: 9 } })
+    await atStep('stepStations')
+    await idle()
+    expect(screen.queryByTestId('forest-wizard-station')).toBeNull()
+    expect(screen.getByText(`${P}spnUnexpected {"spn":"HTTP/ucm"}`).closest('.notice')).toHaveClass('warn')
   })
 
   it('lists what the forest lacks', async () => {

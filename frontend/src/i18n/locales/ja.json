@@ -8067,6 +8067,7 @@
       },
       "spnMissing": "SPN が保存されていません。最初の手順でサービスのホスト名を設定してください。",
       "realmUnexpected": "想定外のレルム {{realm}}: コマンドは作成されません。keytab のアップロードは可能です。",
+      "spnUnexpected": "保存された SPN {{spn}} は想定外です: コマンドは作成されません。",
       "keytabReplace": "keytab を置き換える (任意)",
       "keytabNoAes": "AES256 の鍵 (enctype 18) がないエントリがあります。端末は AES を要求します。",
       "keytabRequired": "コマンドで作成した keytab ファイルを選択してください。",

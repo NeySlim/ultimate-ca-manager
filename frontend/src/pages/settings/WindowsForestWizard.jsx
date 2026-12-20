@@ -575,6 +575,11 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
 
   // ── Step 4: keytab ──
   const spn = parseSpn(settings?.kerberos_spn)
+  // A saved SPN the commands would not carry (short host, port): said, never composed
+  const spnUnexpected = Boolean(spn) && !stationCommands({ service: spn.service, host: spn.host })
+  const spnUnexpectedNotice = spnUnexpected && (
+    <div className="field full"><Notice tone="warn" role="status">{t(`${P}spnUnexpected`, { spn: settings.kerberos_spn })}</Notice></div>
+  )
   const forestRealm = profile?.realm || ''
   const realmBad = Boolean(realmProblem(forestRealm))
   const accountProblem = accountNameProblem(account)
@@ -639,6 +644,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       )}
       {!spn && <div className="field full"><Notice tone="warn" role="status">{t(`${P}spnMissing`)}</Notice></div>}
       {spn && realmBad && <div className="field full"><Notice tone="warn" role="status">{t(`${P}realmUnexpected`, { realm: forestRealm })}</Notice></div>}
+      {spnUnexpectedNotice}
       {commands && (
         <div className="field full" data-testid="forest-wizard-commands">
           {commands.map((block) => (
@@ -721,6 +727,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           </li>
         </ol>
       </fieldset>
+      {spnUnexpectedNotice}
       {station && (
         <fieldset className="field full" data-testid="forest-wizard-station">
           <legend>{t(`${P}stationCheck`)}</legend>

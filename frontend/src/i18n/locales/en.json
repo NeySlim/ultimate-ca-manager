@@ -8067,6 +8067,7 @@
       },
       "spnMissing": "No SPN is saved: set the service host name at the first step.",
       "realmUnexpected": "Unexpected realm {{realm}}: commands not composed. The keytab can still be uploaded.",
+      "spnUnexpected": "Unexpected saved SPN {{spn}}: commands not composed.",
       "keytabReplace": "Replace the keytab (optional)",
       "keytabNoAes": "An entry has no AES256 key (enctype 18): the stations ask for AES.",
       "keytabRequired": "Choose the keytab file the commands produced.",

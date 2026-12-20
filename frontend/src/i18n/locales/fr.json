@@ -8067,6 +8067,7 @@
       },
       "spnMissing": "Aucun SPN n’est enregistré : renseignez le nom d’hôte du service à la première étape.",
       "realmUnexpected": "Realm inattendu {{realm}} : commandes non composées. Le keytab peut toujours être téléversé.",
+      "spnUnexpected": "SPN enregistré inattendu {{spn}} : commandes non composées.",
       "keytabReplace": "Remplacer le keytab (facultatif)",
       "keytabNoAes": "Une entrée n’a pas de clé AES256 (enctype 18) : les postes demandent AES.",
       "keytabRequired": "Choisissez le fichier keytab produit par les commandes.",

@@ -8067,6 +8067,7 @@
       },
       "spnMissing": "Nessun SPN è salvato: indica il nome host del servizio al primo passo.",
       "realmUnexpected": "Realm inatteso {{realm}}: comandi non composti. Il keytab può comunque essere caricato.",
+      "spnUnexpected": "SPN salvato inatteso {{spn}}: comandi non composti.",
       "keytabReplace": "Sostituisci il keytab (facoltativo)",
       "keytabNoAes": "Una voce non ha una chiave AES256 (enctype 18): le postazioni chiedono AES.",
       "keytabRequired": "Scegli il file keytab prodotto dai comandi.",

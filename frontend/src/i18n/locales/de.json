@@ -8067,6 +8067,7 @@
       },
       "spnMissing": "Kein SPN ist gespeichert: Legen Sie im ersten Schritt den Hostnamen des Dienstes fest.",
       "realmUnexpected": "Unerwarteter Realm {{realm}}: Befehle nicht erstellt. Die Keytab kann trotzdem hochgeladen werden.",
+      "spnUnexpected": "Unerwarteter gespeicherter SPN {{spn}}: Befehle nicht erstellt.",
       "keytabReplace": "Keytab ersetzen (optional)",
       "keytabNoAes": "Ein Eintrag hat keinen AES256-Schlüssel (enctype 18): Die Arbeitsplätze fragen AES an.",
       "keytabRequired": "Wählen Sie die von den Befehlen erzeugte Keytab-Datei.",

@@ -8067,6 +8067,7 @@
       },
       "spnMissing": "尚未保存 SPN：请在第一步设置服务主机名。",
       "realmUnexpected": "意外的域 {{realm}}：未生成命令。仍可上传 keytab。",
+      "spnUnexpected": "已保存的 SPN {{spn}} 不符合预期：未生成命令。",
       "keytabReplace": "替换 keytab（可选）",
       "keytabNoAes": "有条目没有 AES256 密钥（enctype 18）：终端会请求 AES。",
       "keytabRequired": "请选择命令生成的 keytab 文件。",
