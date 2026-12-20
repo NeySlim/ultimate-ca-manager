@@ -62,6 +62,16 @@ describe('TestVerdict', () => {
     expect(alert).not.toHaveTextContent('atelier.wizard.testFailed')
   })
 
+  it('marks Continue anyway as a write only when it writes', () => {
+    const { unmount } = render(<TestVerdict message="x" onFix={() => {}} onContinue={() => {}} />)
+    expect(screen.getByRole('button', { name: 'atelier.wizard.continueAnyway' })).not.toHaveAttribute('data-write')
+    expect(screen.getByRole('button', { name: 'atelier.wizard.fix' })).not.toHaveAttribute('data-write')
+    unmount()
+    render(<TestVerdict message="x" continueWrite onFix={() => {}} onContinue={() => {}} />)
+    expect(screen.getByRole('button', { name: 'atelier.wizard.continueAnyway' })).toHaveAttribute('data-write', '')
+    expect(screen.getByRole('button', { name: 'atelier.wizard.fix' })).not.toHaveAttribute('data-write')
+  })
+
   it('is exported from the atelier index', () => {
     expect(Exported).toBe(TestVerdict)
   })
