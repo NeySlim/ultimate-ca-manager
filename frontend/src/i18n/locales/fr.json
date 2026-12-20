@@ -8050,6 +8050,20 @@
         "dc": "Sur un contrôleur de domaine de la forêt, PowerShell en administrateur du domaine.",
         "linux": "Sur un poste Linux avec MIT Kerberos qui joint le realm."
       },
+      "blockLabel": {
+        "account": "Nouveau compte de service",
+        "setspn": "SPN sur le compte",
+        "ktpass": "Keytab par ktpass",
+        "check": "Vérification du compte",
+        "salt": "Lecture du sel",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "Ticket du service",
+        "gpupdate": "Mise à jour de la stratégie",
+        "pulse": "Lancement de l’autoinscription",
+        "getCertificate": "Demande directe"
+      },
       "ktpass": {
         "accountNote": "Crée le compte dédié. Son premier mot de passe ne sert qu’à le créer : ktpass le remplace par un mot de passe aléatoire que personne n’a besoin de connaître.",
         "passwordRefused": "Si le mot de passe est refusé, le compte est créé désactivé : supprimez-le (Remove-ADUser {{account}}) avant de relancer la commande.",

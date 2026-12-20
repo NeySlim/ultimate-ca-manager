@@ -190,6 +190,13 @@ describe('step 1: shared settings', () => {
     expect(callsOf('updateSettings')).toEqual([])
   })
 
+  it('a locked SPN shows its own host, not the one a reopening carried', async () => {
+    server.settings = { ...ON, kerberos_spn: 'HTTP/old.example.com', keytab_set: true }
+    open({ resume: { host: 'stale.example.com' } })
+    await idle()
+    expect(document.getElementById('forest-wizard-host')).toHaveValue('old.example.com')
+  })
+
   it('warns of an SPN whose service is not HTTP and keeps its service', async () => {
     server.settings = { ...ON, kerberos_spn: 'host/ucm.example.com' }
     open()
@@ -507,6 +514,16 @@ describe('step 4: keytab', () => {
     expect(screen.getByTestId('forest-wizard-cmd-quit').textContent).toBe('quit')
   })
 
+  it('names each copy button after its block, translated', async () => {
+    await atKeytab()
+    const copyOf = (id) => `protocols.copyValue {"name":"${P}blockLabel.${id}"}`
+    for (const id of ['account', 'setspn', 'ktpass', 'check']) expect(screen.getByRole('button', { name: copyOf(id) }), id).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: `${P}tool_ktutil` }))
+    type('forest-wizard-kvno', '3')
+    type('forest-wizard-salt', 'CORP.EXAMPLEsvc-ucm')
+    for (const id of ['setspn', 'salt', 'addent', 'wkt', 'quit']) expect(screen.getByRole('button', { name: copyOf(id) }), id).toBeInTheDocument()
+  })
+
   it('composes no command for an account it would not quote, or a realm it does not expect', async () => {
     const { unmount } = await atKeytab()
     type('forest-wizard-account', 'svc pki')
@@ -642,6 +659,13 @@ describe('step 5: stations', () => {
     await idle()
     expect(screen.queryByTestId('forest-wizard-station')).toBeNull()
     expect(screen.getByText(`${P}spnUnexpected {"spn":"HTTP/ucm"}`).closest('.notice')).toHaveClass('warn')
+  })
+
+  it('names each station copy button after its block, translated', async () => {
+    await atStations()
+    for (const id of ['klist', 'gpupdate', 'pulse', 'getCertificate']) {
+      expect(screen.getByRole('button', { name: `protocols.copyValue {"name":"${P}blockLabel.${id}"}` }), id).toBeInTheDocument()
+    }
   })
 
   it('lists what the forest lacks', async () => {

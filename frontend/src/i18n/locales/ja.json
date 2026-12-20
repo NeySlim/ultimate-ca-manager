@@ -8050,6 +8050,20 @@
         "dc": "フォレストのドメインコントローラーで、ドメイン管理者として PowerShell を実行します。",
         "linux": "レルムに到達できる MIT Kerberos 入りの Linux ホストで実行します。"
       },
+      "blockLabel": {
+        "account": "新しいサービス アカウント",
+        "setspn": "アカウントの SPN",
+        "ktpass": "ktpass による keytab",
+        "check": "アカウントの確認",
+        "salt": "ソルトの読み取り",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "サービス チケット",
+        "gpupdate": "ポリシーの更新",
+        "pulse": "自動登録の開始",
+        "getCertificate": "直接要求"
+      },
       "ktpass": {
         "accountNote": "専用アカウントを作成します。最初のパスワードは作成にのみ使われ、ktpass が誰も知る必要のないランダムなものに置き換えます。",
         "passwordRefused": "パスワードが拒否されると、アカウントは無効の状態で作成されます。コマンドを再実行する前に削除してください (Remove-ADUser {{account}})。",

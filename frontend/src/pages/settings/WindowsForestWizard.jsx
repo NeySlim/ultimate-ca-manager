@@ -293,7 +293,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           {wstepBlocked && <Notice tone="warn" role="status">{t(`${P}wstepPermission`)}</Notice>}
           {switchRow('forest-wizard-kerberos', 'kerberos_enabled', 'xcepWstep.kerberosTitle', kerberosOn, setKerberosOn)}
         </fieldset>
-        <Input id="forest-wizard-host" full label={t(`${P}serviceHost`)} value={host} readOnly={spnLocked || undefined} disabled={busy}
+        <Input id="forest-wizard-host" full label={t(`${P}serviceHost`)} value={spnLocked ? (savedSpn?.host ?? '') : host} readOnly={spnLocked || undefined} disabled={busy}
           onChange={(e) => setHost(e.target.value)} placeholder="ucm.example.com" spellCheck={false} autoComplete="off"
           hint={spnLocked ? t(`${P}hostShared`) : t(`${P}hostHint`, { spn: spnOf(host || 'ucm.example.com', spnService) })}
           error={host && hostProblem ? t(`${P}hostProblem.${hostProblem}`) : undefined} />
@@ -650,7 +650,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           {commands.map((block) => (
             <div key={block.id} className="field full">
               {whereOf[block.id] && <p className="small"><strong>{t(`${P}where.${whereOf[block.id]}`)}</strong>{' '}{(notesOf[block.id] || []).map((k) => t(k, { account, realm: forestRealm })).join(' ')}</p>}
-              <CommandBlock text={block.text} label={block.id} wrap testId={`forest-wizard-cmd-${block.id}`} />
+              <CommandBlock text={block.text} label={t(`${P}blockLabel.${block.id}`)} wrap testId={`forest-wizard-cmd-${block.id}`} />
             </div>
           ))}
           {tool === 'ktutil' && commands.length < 3 && <p className="small muted">{t(`${P}ktutil.waiting`)}</p>}
@@ -734,7 +734,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           {station.map((block) => (
             <div key={block.id} className="field full">
               <p className="small">{t(`${P}station.${block.id}`)}</p>
-              <CommandBlock text={block.text} label={block.id} wrap testId={`forest-wizard-station-${block.id}`} />
+              <CommandBlock text={block.text} label={t(`${P}blockLabel.${block.id}`)} wrap testId={`forest-wizard-station-${block.id}`} />
             </div>
           ))}
         </fieldset>

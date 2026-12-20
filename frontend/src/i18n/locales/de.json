@@ -8050,6 +8050,20 @@
         "dc": "Auf einem Domänencontroller der Gesamtstruktur, PowerShell als Domänenadministrator.",
         "linux": "Auf einem Linux-Host mit MIT Kerberos, der den Realm erreicht."
       },
+      "blockLabel": {
+        "account": "Neues Dienstkonto",
+        "setspn": "SPN am Konto",
+        "ktpass": "Keytab per ktpass",
+        "check": "Kontoprüfung",
+        "salt": "Salt auslesen",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "Dienstticket",
+        "gpupdate": "Richtlinienaktualisierung",
+        "pulse": "Auslösen der automatischen Registrierung",
+        "getCertificate": "Direkte Anforderung"
+      },
       "ktpass": {
         "accountNote": "Legt das dedizierte Konto an. Sein erstes Passwort dient nur zum Anlegen: ktpass ersetzt es durch ein zufälliges, das niemand kennen muss.",
         "passwordRefused": "Wird das Passwort abgelehnt, wird das Konto deaktiviert angelegt: Entfernen Sie es (Remove-ADUser {{account}}), bevor Sie den Befehl erneut ausführen.",

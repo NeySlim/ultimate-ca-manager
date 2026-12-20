@@ -8050,6 +8050,20 @@
         "dc": "在该林的域控制器上，以域管理员身份运行 PowerShell。",
         "linux": "在能访问该域、装有 MIT Kerberos 的 Linux 主机上。"
       },
+      "blockLabel": {
+        "account": "新服务帐户",
+        "setspn": "帐户上的 SPN",
+        "ktpass": "通过 ktpass 生成 keytab",
+        "check": "帐户检查",
+        "salt": "读取盐值",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "服务票据",
+        "gpupdate": "策略更新",
+        "pulse": "触发自动注册",
+        "getCertificate": "直接请求"
+      },
       "ktpass": {
         "accountNote": "创建专用账户。它的初始密码只用于创建：ktpass 会将其替换为无人需要知道的随机密码。",
         "passwordRefused": "如果密码被拒绝，账户会以禁用状态创建：请先删除它（Remove-ADUser {{account}}）再重新运行命令。",

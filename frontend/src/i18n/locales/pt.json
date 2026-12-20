@@ -8050,6 +8050,20 @@
         "dc": "Num controlador de domínio da floresta, PowerShell como administrador do domínio.",
         "linux": "Num anfitrião Linux com MIT Kerberos que chega ao realm."
       },
+      "blockLabel": {
+        "account": "Nova conta de serviço",
+        "setspn": "SPN na conta",
+        "ktpass": "Keytab com ktpass",
+        "check": "Verificação da conta",
+        "salt": "Leitura do salt",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "Ticket do serviço",
+        "gpupdate": "Atualização da política",
+        "pulse": "Arranque da inscrição automática",
+        "getCertificate": "Pedido direto"
+      },
       "ktpass": {
         "accountNote": "Cria a conta dedicada. A sua primeira palavra-passe só serve para a criar: o ktpass substitui-a por uma aleatória que ninguém precisa de conhecer.",
         "passwordRefused": "Se a palavra-passe for recusada, a conta é criada desativada: remova-a (Remove-ADUser {{account}}) antes de voltar a executar o comando.",

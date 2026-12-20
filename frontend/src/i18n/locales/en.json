@@ -8050,6 +8050,20 @@
         "dc": "On a domain controller of the forest, PowerShell as a domain administrator.",
         "linux": "On a Linux host with MIT Kerberos that reaches the realm."
       },
+      "blockLabel": {
+        "account": "New service account",
+        "setspn": "SPN on the account",
+        "ktpass": "ktpass keytab",
+        "check": "Account check",
+        "salt": "Salt read",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "Service ticket",
+        "gpupdate": "Policy update",
+        "pulse": "Autoenrollment pulse",
+        "getCertificate": "Direct request"
+      },
       "ktpass": {
         "accountNote": "Creates the dedicated account. Its first password only serves to create it: ktpass replaces it by a random one nobody needs to know.",
         "passwordRefused": "If the password is refused, the account is created disabled: remove it (Remove-ADUser {{account}}) before running the command again.",
