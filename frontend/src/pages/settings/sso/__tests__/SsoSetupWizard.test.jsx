@@ -602,6 +602,29 @@ describe('SSO setup wizard, step 5', () => {
     expect(sso.updateProvider).toHaveBeenCalledWith(7, { enabled: true })
   })
 
+  it('OIDC: role sync turned on at step 4 after the trial asks the box until a new trial', async () => {
+    await atStep(3, { extra: { report: REPORT } })
+    fireEvent.click(screen.getByRole('button', { name: 'sso.wizard.addRuleFor {"group":"pki-admins"}' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'sso.wizard.syncRole' }))
+    await next()
+    expect(stepTitle()).toBe('sso.wizard.stepActivate')
+    expect(screen.getByText('sso.wizard.confirmLdapSync')).toBeInTheDocument()
+    expect(activateButton()).toBeDisabled()
+    expect(resume.reportBeforeRoles).toBe(true)
+    await deliver({ ...REPORT })
+    expect(screen.queryByText('sso.wizard.confirmLdapSync')).toBeNull()
+    expect(document.getElementById('sso-wizard-confirm')).toBeNull()
+    expect(activateButton()).not.toBeDisabled()
+    expect(resume.reportBeforeRoles).toBe(false)
+
+    // Kept across a close: the wizard resumed at step 5 still asks
+    cleanup()
+    const synced = { ...RULED, sync_role_on_login: true }
+    await atStep(4, { provider: synced, extra: { report: REPORT, reportBeforeRoles: true } })
+    expect(screen.getByText('sso.wizard.confirmLdapSync')).toBeInTheDocument()
+    expect(activateButton()).toBeDisabled()
+  })
+
   it('asks the box for LDAP with role sync, and with no rule when anyone would get in', async () => {
     const ldap = { id: 5, name: 'Corp LDAP', provider_type: 'ldap', enabled: false, role_mapping: { ops: 'operator' }, attribute_mapping: {},
       default_role: '', auto_create_users: true, sync_role_on_login: true }
