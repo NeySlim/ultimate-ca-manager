@@ -3130,10 +3130,6 @@
       "intro1": "Die Zonen, für deren Namen Ihre Clients Zertifikate anfordern.",
       "intro2": "Das Konto, das UCM bei der öffentlichen CA hält und für die Aufträge Ihrer Clients nutzt.",
       "intro3": "Geben Sie Ihren Clients dieses Verzeichnis und eine dieser Konfigurationen.",
-      "keptNote": "Was jeder Schritt gespeichert hat, bleibt beim Schließen gespeichert.",
-      "previous": "Zurück",
-      "next": "Weiter",
-      "finish": "Fertig",
       "fix": "Korrigieren",
       "continueAnyway": "Trotzdem fortfahren",
       "testFailed": "Der Test ist fehlgeschlagen: {{message}}",
@@ -9706,7 +9702,14 @@
     "pageActionsTitle": "Seitenaktionen",
     "tableView": "Tabellenansicht",
     "chartView": "Diagrammansicht",
-    "stepDone": "erledigt"
+    "stepDone": "erledigt",
+    "wizard": {
+      "close": "Schließen",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "finish": "Fertig",
+      "keptNote": "Was jeder Schritt gespeichert hat, bleibt beim Schließen gespeichert."
+    }
   },
   "protocols": {
     "copyValue": "{{name}} kopieren",

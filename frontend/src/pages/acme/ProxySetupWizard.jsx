@@ -6,8 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AtelierDialog } from '../../components/atelier/AtelierDialog'
-import { Steps } from '../../components/atelier/Steps'
+import { WizardDialog, useWizardRun } from '../../components/atelier/WizardDialog'
 import { Btn, IconBtn } from '../../components/atelier/Btn'
 import { ChoiceField, Input, Notice, Select, Textarea } from '../../components/atelier/Form'
 import { acmeService } from '../../services'
@@ -18,7 +17,8 @@ import { publicBaseUrl } from '../../lib/utils'
 import { DnsProviderFields } from './DnsProviderForm'
 import { dnsProviderProblem, emptyDnsProvider } from './dnsProviderEntry'
 import { ACME_CA_PRESETS, DEFAULT_CA_PRESET, caPreset, presetDirectoryUrl } from './caPresets'
-import { NO_TXT_TYPES, SINGLE_TXT_VALUE_TYPES, bareZone, contactEmailProblem, normalizeZones, proxyActivation, proxyDirectoryUrl, slugifyLabel, uniqueLabel } from './proxySetup'
+import { NO_TXT_TYPES, SINGLE_TXT_VALUE_TYPES, bareZone, contactEmailProblem, normalizeZones, proxyActivation, proxyDirectoryUrl, slugifyLabel } from './proxySetup'
+import { uniqueLabel } from '../../lib/uniqueLabel'
 import { PROXY_SNIPPET_IDS, buildProxySnippets } from './proxySnippets'
 
 const P = 'acme.proxyWizard.'
@@ -67,9 +67,7 @@ export default function ProxySetupWizard({
     if (s >= LAST && accountId == null) s = 2
     return s
   })
-  const [busy, setBusy] = useState(false)
-  const busyRef = useRef(false)
-  const [error, setError] = useState('')
+  const { busy, error, setError, run, requestClose } = useWizardRun()
   const [carried, setCarried] = useState([])
 
   // Step 1: DNS provider
@@ -106,35 +104,6 @@ export default function ProxySetupWizard({
   // Step 4: clients
   const [snippetId, setSnippetId] = useState(PROXY_SNIPPET_IDS[0])
 
-  const titleRef = useRef(null)
-  const mounted = useRef(false)
-  useEffect(() => {
-    if (mounted.current) titleRef.current?.focus()
-    mounted.current = true
-  }, [step])
-  const problemRef = useRef(null)
-  useEffect(() => {
-    const box = problemRef.current
-    if (!box) return
-    box.scrollIntoView?.({ block: 'nearest' })
-    box.focus({ preventScroll: true })
-  }, [error, dnsVerdict, zoneVerdict])
-
-  const run = async (work) => {
-    if (busyRef.current) return
-    busyRef.current = true
-    setBusy(true)
-    setError('')
-    try {
-      await work()
-    } catch (e) {
-      setError(e?.message || t('messages.errors.saveFailed.generic'))
-    } finally {
-      busyRef.current = false
-      setBusy(false)
-    }
-  }
-
   const goTo = (next, notes = []) => {
     setError('')
     setCarried(notes)
@@ -144,8 +113,7 @@ export default function ProxySetupWizard({
     onResume?.({ step: next })
   }
 
-  // A call in flight keeps the dialog open: closing then would leave its answer nowhere
-  const requestClose = () => { if (!busyRef.current) onClose?.() }
+  const close = () => requestClose(onClose)
 
   // ── Step 1 ──
   const passDns = (id) => {
@@ -632,10 +600,9 @@ export default function ProxySetupWizard({
     </div>
   )
 
-  // A refusal or a failed test shows at the head of the step, in view and focused, its choices with it
-  const problem = () => (
-    <div className="wizard-problem" ref={problemRef} tabIndex={-1} data-testid="proxy-wizard-problem">
-      {error && <Notice tone="bad" role="alert" id="proxy-wizard-error">{error}</Notice>}
+  // A failed test shows at the head of the step, after the refusal if any, its choices with it
+  const verdict = () => (
+    <>
       {step === 0 && dnsVerdict && (
         <>
           <Notice tone="bad" role="alert">{t(`${P}testFailed`, { message: dnsVerdict.message })}{verdictReason(dnsVerdict)}</Notice>
@@ -657,34 +624,21 @@ export default function ProxySetupWizard({
           </div>
         </>
       )}
-    </div>
+    </>
   )
-  const problemShown = !!error || (step === 0 && !!dnsVerdict) || (step === 1 && !!zoneVerdict)
+  const verdictShown = (step === 0 && !!dnsVerdict) || (step === 1 && !!zoneVerdict)
 
   const bodies = [renderDns, renderDomains, renderAccount, renderClients]
   const nexts = [nextDns, nextZones, nextAccount]
 
   return (
-    <AtelierDialog title={t(`${P}title`)} size="wide" onClose={requestClose} testId="acme-proxy-wizard">
-      <Steps steps={stepLabels.map((l, i) => ({ id: i, label: l }))} current={step} label={t(`${P}progress`)}
-        onGo={busy ? undefined : (i) => goTo(i)} />
-      <h3 className="section-title" id="proxy-wizard-step-title" tabIndex={-1} ref={titleRef}>{stepLabels[step]}</h3>
-      <p className="small muted wizard-intro">{t(`${P}intro${step}`)}</p>
-      {carried.length > 0 && (
-        <Notice tone="warn" role="status">
-          {carried.map((n) => <span key={n.zone} style={{ display: 'block' }}>{zoneLine(n)}</span>)}
-        </Notice>
-      )}
-      {problemShown && problem()}
+    <WizardDialog title={t(`${P}title`)} testId="acme-proxy-wizard" steps={stepLabels} step={step} progressLabel={t(`${P}progress`)}
+      busy={busy} onGo={(i) => goTo(i)} onClose={close} titleId="proxy-wizard-step-title" intro={t(`${P}intro${step}`)}
+      carried={carried.length > 0 && carried.map((n) => <span key={n.zone} style={{ display: 'block' }}>{zoneLine(n)}</span>)}
+      error={error} errorId="proxy-wizard-error" problem={verdictShown && verdict()} problemKeys={[dnsVerdict, zoneVerdict]}
+      problemTestId="proxy-wizard-problem" onPrevious={() => goTo(step - 1)} onNext={nexts[step]} nextId="proxy-wizard-next"
+      onFinish={onFinish} finishId="proxy-wizard-finish">
       {bodies[step]()}
-      <div className="modal-actions">
-        <small className="muted" style={{ marginRight: 'auto' }}>{t(`${P}keptNote`)}</small>
-        <button type="button" className="btn" data-action="close-modal" onClick={requestClose} disabled={busy || undefined}>{t('common.close')}</button>
-        {step > 0 && <Btn icon="left" onClick={() => goTo(step - 1)} disabled={busy || undefined}>{t(`${P}previous`)}</Btn>}
-        {step < LAST
-          ? <Btn tone="primary" write icon="right" id="proxy-wizard-next" onClick={nexts[step]} disabled={busy || undefined} aria-busy={busy || undefined}>{t(`${P}next`)}</Btn>
-          : <Btn tone="primary" write={false} icon="check" id="proxy-wizard-finish" onClick={onFinish}>{t(`${P}finish`)}</Btn>}
-      </div>
-    </AtelierDialog>
+    </WizardDialog>
   )
 }

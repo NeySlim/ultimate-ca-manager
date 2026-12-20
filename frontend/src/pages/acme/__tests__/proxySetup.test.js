@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { ACME_CA_PRESETS, DEFAULT_CA_PRESET, LE_PRODUCTION_URL, LE_STAGING_URL, caPreset, haricaDirectoryUrl, presetDirectoryUrl } from '../caPresets'
-import { SINGLE_TXT_VALUE_TYPES, normalizeZones, slugifyLabel, uniqueLabel, contactEmailProblem, proxyActivation, proxyDirectoryUrl } from '../proxySetup'
+import { SINGLE_TXT_VALUE_TYPES, normalizeZones, slugifyLabel, contactEmailProblem, proxyActivation, proxyDirectoryUrl } from '../proxySetup'
 
 const BACKEND = join(__dirname, '..', '..', '..', '..', '..', 'backend')
 
@@ -58,13 +58,7 @@ describe('the zones typed', () => {
   })
 })
 
-describe('labels and slugs', () => {
-  it('makes a label unique with (2), (3)…', () => {
-    expect(uniqueLabel('ZeroSSL', ['Other'])).toBe('ZeroSSL')
-    expect(uniqueLabel('ZeroSSL', ['ZeroSSL'])).toBe('ZeroSSL (2)')
-    expect(uniqueLabel('ZeroSSL', ['zerossl', 'ZeroSSL (2)'])).toBe('ZeroSSL (3)')
-  })
-
+describe('slugs', () => {
   it('derives the slug as the server does', () => {
     expect(slugifyLabel("Let's Encrypt (production)")).toBe('let-s-encrypt-production')
     expect(slugifyLabel('Directory')).toBe('directory-ca')

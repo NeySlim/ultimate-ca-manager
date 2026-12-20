@@ -3130,10 +3130,6 @@
       "intro1": "客户端为其名称申请证书的区域。",
       "intro2": "UCM 在公共 CA 持有、用于客户端订单的账户。",
       "intro3": "将此目录和以下任一配置交给客户端。",
-      "keptNote": "关闭后，每个步骤已保存的内容仍会保留。",
-      "previous": "上一步",
-      "next": "下一步",
-      "finish": "完成",
       "fix": "修改",
       "continueAnyway": "仍然继续",
       "testFailed": "测试失败：{{message}}",
@@ -9706,7 +9702,14 @@
     "pageActionsTitle": "页面操作",
     "tableView": "表格视图",
     "chartView": "图表视图",
-    "stepDone": "已完成"
+    "stepDone": "已完成",
+    "wizard": {
+      "close": "关闭",
+      "previous": "上一步",
+      "next": "下一步",
+      "finish": "完成",
+      "keptNote": "关闭后，每个步骤已保存的内容仍会保留。"
+    }
   },
   "protocols": {
     "copyValue": "复制{{name}}",

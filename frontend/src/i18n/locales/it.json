@@ -3130,10 +3130,6 @@
       "intro1": "Le zone per i cui nomi i tuoi client richiedono certificati.",
       "intro2": "L'account che UCM detiene presso la CA pubblica e usa per gli ordini dei tuoi client.",
       "intro3": "Dai ai tuoi client questa directory e una di queste configurazioni.",
-      "keptNote": "Quanto salvato da ogni passaggio resta salvato se chiudi.",
-      "previous": "Indietro",
-      "next": "Avanti",
-      "finish": "Fine",
       "fix": "Correggi",
       "continueAnyway": "Continua comunque",
       "testFailed": "Il test non è riuscito: {{message}}",
@@ -9706,7 +9702,14 @@
     "pageActionsTitle": "Azioni della pagina",
     "tableView": "Vista tabella",
     "chartView": "Vista grafico",
-    "stepDone": "completato"
+    "stepDone": "completato",
+    "wizard": {
+      "close": "Chiudi",
+      "previous": "Indietro",
+      "next": "Avanti",
+      "finish": "Fine",
+      "keptNote": "Quanto salvato da ogni passaggio resta salvato se chiudi."
+    }
   },
   "protocols": {
     "copyValue": "Copia {{name}}",

@@ -862,10 +862,6 @@
       "intro1": "Les zones dont vos clients demandent des certificats.",
       "intro2": "Le compte qu’UCM détient auprès de l’AC publique et utilise pour les commandes de vos clients.",
       "intro3": "Donnez à vos clients ce répertoire et l’une de ces configurations.",
-      "keptNote": "Ce que chaque étape a enregistré reste enregistré si vous fermez.",
-      "previous": "Précédent",
-      "next": "Suivant",
-      "finish": "Terminer",
       "fix": "Corriger",
       "continueAnyway": "Continuer quand même",
       "testFailed": "Le test a échoué : {{message}}",
@@ -9706,7 +9702,14 @@
     "pageActionsTitle": "Actions de la page",
     "tableView": "Vue en tableau",
     "chartView": "Vue graphique",
-    "stepDone": "terminée"
+    "stepDone": "terminée",
+    "wizard": {
+      "close": "Fermer",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "finish": "Terminer",
+      "keptNote": "Ce que chaque étape a enregistré reste enregistré si vous fermez."
+    }
   },
   "protocols": {
     "copyValue": "Copier {{name}}",

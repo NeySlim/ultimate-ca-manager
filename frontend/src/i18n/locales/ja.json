@@ -3130,10 +3130,6 @@
       "intro1": "クライアントが証明書を要求する名前のゾーンです。",
       "intro2": "UCM が公開 CA に持ち、クライアントの注文に使うアカウントです。",
       "intro3": "このディレクトリと、以下のいずれかの設定をクライアントに渡してください。",
-      "keptNote": "各手順で保存した内容は、閉じても保存されたままです。",
-      "previous": "前へ",
-      "next": "次へ",
-      "finish": "完了",
       "fix": "修正",
       "continueAnyway": "このまま続行",
       "testFailed": "テストに失敗しました: {{message}}",
@@ -9706,7 +9702,14 @@
     "pageActionsTitle": "ページの操作",
     "tableView": "表表示",
     "chartView": "グラフ表示",
-    "stepDone": "完了"
+    "stepDone": "完了",
+    "wizard": {
+      "close": "閉じる",
+      "previous": "前へ",
+      "next": "次へ",
+      "finish": "完了",
+      "keptNote": "各手順で保存した内容は、閉じても保存されたままです。"
+    }
   },
   "protocols": {
     "copyValue": "{{name}} をコピー",

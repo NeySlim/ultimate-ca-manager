@@ -73,9 +73,9 @@ describe('Set up the proxy', () => {
     fireEvent.click(head())
     const dialog = await screen.findByTestId('acme-proxy-wizard')
     const loads = acmeService.getCaAccounts.mock.calls.length
-    fireEvent.click(within(dialog).getByRole('button', { name: 'acme.proxyWizard.next' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'atelier.wizard.next' }))
     await waitFor(() => expect(document.getElementById('proxy-wizard-step-title')).toHaveTextContent('acme.proxyWizard.stepDomains'))
-    fireEvent.click(within(dialog).getByRole('button', { name: 'common.close' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'atelier.wizard.close' }))
     await waitFor(() => expect(screen.queryByTestId('acme-proxy-wizard')).toBeNull())
     await waitFor(() => expect(acmeService.getCaAccounts.mock.calls.length).toBeGreaterThan(loads))
     fireEvent.click(head())

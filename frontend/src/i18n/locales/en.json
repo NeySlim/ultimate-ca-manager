@@ -3130,10 +3130,6 @@
       "intro1": "The zones whose names your clients request certificates for.",
       "intro2": "The account UCM holds at the public CA and uses for your clients' orders.",
       "intro3": "Give your clients this directory and one of these configurations.",
-      "keptNote": "What each step saved stays saved if you close.",
-      "previous": "Previous",
-      "next": "Next",
-      "finish": "Finish",
       "fix": "Fix",
       "continueAnyway": "Continue anyway",
       "testFailed": "The test failed: {{message}}",
@@ -9706,7 +9702,14 @@
     "pageActionsTitle": "Page actions",
     "tableView": "Table view",
     "chartView": "Chart view",
-    "stepDone": "done"
+    "stepDone": "done",
+    "wizard": {
+      "close": "Close",
+      "previous": "Previous",
+      "next": "Next",
+      "finish": "Finish",
+      "keptNote": "What each step saved stays saved if you close."
+    }
   },
   "protocols": {
     "copyValue": "Copy {{name}}",

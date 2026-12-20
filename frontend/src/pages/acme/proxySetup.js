@@ -37,16 +37,6 @@ export function slugifyLabel(label) {
   return slug
 }
 
-/** `base`, or `base (2)`, `base (3)`… the first one no account holds (labels are unique). */
-export function uniqueLabel(base, taken) {
-  const used = new Set(taken.map((l) => String(l).trim().toLowerCase()))
-  if (!used.has(base.trim().toLowerCase())) return base
-  for (let n = 2; ; n++) {
-    const candidate = `${base} (${n})`
-    if (!used.has(candidate.toLowerCase())) return candidate
-  }
-}
-
 /** Why the contact e-mail is refused (`format`, `private`), or null: the public CA needs a public domain. */
 export function contactEmailProblem(email) {
   const value = String(email || '').trim()

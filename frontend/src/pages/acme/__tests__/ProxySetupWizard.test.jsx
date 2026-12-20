@@ -78,7 +78,7 @@ function open(props = {}) {
   return { ...view, ...handlers }
 }
 
-const next = () => fireEvent.click(screen.getByRole('button', { name: `${P}next` }))
+const next = () => fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.next' }))
 const title = () => document.getElementById('proxy-wizard-step-title').textContent
 const atStep = (key) => waitFor(() => expect(title()).toBe(`${P}${key}`))
 const names = () => calls.map((c) => c[0])
@@ -93,8 +93,8 @@ describe('the proxy setup dialog', () => {
     const items = within(screen.getByRole('list', { name: `${P}progress` })).getAllByRole('listitem')
     expect(items.map((li) => li.getAttribute('aria-current'))).toEqual(['step', null, null, null])
     expect(title()).toBe(`${P}stepDns`)
-    expect(screen.getByRole('button', { name: 'common.close' })).toBeInTheDocument()
-    expect(screen.getByText(`${P}keptNote`)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'atelier.wizard.close' })).toBeInTheDocument()
+    expect(screen.getByText('atelier.wizard.keptNote')).toBeInTheDocument()
   })
 })
 
@@ -208,7 +208,7 @@ describe('step 1: DNS provider', () => {
     const { onClose } = open()
     next()
     next()
-    expect(screen.getByRole('button', { name: `${P}next` })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'atelier.wizard.next' })).toBeDisabled()
     // The dialog stays open while a call is in flight
     fireEvent.click(screen.getByRole('button', { name: 'common.closeWindow' }))
     expect(onClose).not.toHaveBeenCalled()
@@ -640,7 +640,7 @@ describe('step 3: an account left behind', () => {
       if (!screen.getByLabelText(/acme\.proxyWizard\.tosAccept/).checked) fireEvent.click(screen.getByLabelText(/acme\.proxyWizard\.tosAccept/))
       next()
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('CA refused'))
-      await waitFor(() => expect(screen.getByRole('button', { name: `${P}next` })).not.toBeDisabled())
+      await waitFor(() => expect(screen.getByRole('button', { name: 'atelier.wizard.next' })).not.toBeDisabled())
     }
     expect(notices()).toHaveLength(0)
     next()
@@ -702,7 +702,7 @@ describe('step 4: clients', () => {
 
   it('finishes', () => {
     const { onFinish } = at4()
-    fireEvent.click(screen.getByRole('button', { name: `${P}finish` }))
+    fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.finish' }))
     expect(onFinish).toHaveBeenCalled()
   })
 })
