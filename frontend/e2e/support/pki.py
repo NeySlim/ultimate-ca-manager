@@ -3,7 +3,9 @@ UCM, their PKCS#12, CSRs and SCEP PKCSReq messages. One JSON object on stdout pe
 
     pki.py leaf <cn> <password>         a leaf of a throwaway root: cert_pem, p12 (base64)
     pki.py csr <cn>                     an EC P-256 CSR naming <cn> in its CN and SAN: csr_der (base64)
-    pki.py scep <ca_pem_file> <cn>      a PKCSReq to the CA (RFC 8894 §3.3.1): message (base64), transaction_id
+    pki.py scep <ca_pem_file> <cn> [challenge]
+                                        a PKCSReq to the CA (RFC 8894 §3.3.1), its CSR carrying the
+                                        challengePassword when given: message (base64), transaction_id
     pki.py p521root <cn>                a P-521 root signed with SHA-512, no SKI nor AKI: cert_pem, key_pem (SEC1)
     pki.py fullchain <cn>               <cn> under an intermediate and a root made here: leaf_pem, inter_pem, root_pem
 """
@@ -19,7 +21,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
-from cryptography.x509.oid import NameOID
+from cryptography.x509.oid import AttributeOID, NameOID
 
 NOW = datetime.datetime.now(datetime.timezone.utc)
 
@@ -69,12 +71,16 @@ SCEP_SENDER_NONCE = '2.16.840.1.113733.1.9.5'
 SCEP_TRANSACTION_ID = '2.16.840.1.113733.1.9.7'
 
 
-def scep(ca_pem_file, cn):
+def scep(ca_pem_file, cn, challenge=None):
     with open(ca_pem_file, 'rb') as f:
         ca = x509.load_pem_x509_certificate(f.read())
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     signer = self_signed(key, cn)
-    request = x509.CertificateSigningRequestBuilder().subject_name(name(cn)).sign(key, hashes.SHA256())
+    builder = x509.CertificateSigningRequestBuilder().subject_name(name(cn))
+    if challenge:
+        # PKCS#9 challengePassword (1.2.840.113549.1.9.7), the secret the profile checks
+        builder = builder.add_attribute(AttributeOID.CHALLENGE_PASSWORD, challenge.encode())
+    request = builder.sign(key, hashes.SHA256())
     # messageData: the CSR enveloped for the CA's RSA key (AES-128-CBC, the RFC's default)
     enveloped = (pkcs7.PKCS7EnvelopeBuilder().set_data(request.public_bytes(serialization.Encoding.DER))
                  .add_recipient(ca).encrypt(serialization.Encoding.DER, [pkcs7.PKCS7Options.Binary]))
