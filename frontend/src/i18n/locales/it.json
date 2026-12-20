@@ -3445,6 +3445,7 @@
       "validityChange": "Validità della password di sfida (ore, impostazione globale)",
       "validityApplies": "Facoltativo, tra {{min}} e {{max}}. La nuova durata si applica subito alle password di sfida in uso.",
       "validityLower": "Le password di sfida in uso più vecchie di {{hours}} h smettono subito di essere accettate, su tutti i profili e le CA.",
+      "validityMoved": "La durata salvata è cambiata nel frattempo: ora è di {{hours}} h. Leggi l’avviso qui sotto, poi premi di nuovo Avanti.",
       "validityRange": "La durata è un numero intero di ore tra {{min}} e {{max}}.",
       "publicBase": "Indirizzo pubblico di UCM per i dispositivi",
       "publicBaseHint": "Non salvato. I dispositivi devono raggiungere questo indirizzo in HTTPS (guida, passo 4).",

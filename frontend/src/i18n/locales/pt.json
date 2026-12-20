@@ -3445,6 +3445,7 @@
       "validityChange": "Validade da senha de desafio (horas, configuração global)",
       "validityApplies": "Opcional, entre {{min}} e {{max}}. A nova duração vale na hora para as senhas de desafio em uso.",
       "validityLower": "As senhas de desafio em uso com mais de {{hours}} h deixam na hora de ser aceitas, em todos os perfis e CAs.",
+      "validityMoved": "A duração salva foi alterada nesse meio tempo: agora é de {{hours}} h. Leia o aviso abaixo e clique em Próximo novamente.",
       "validityRange": "A duração é um número inteiro de horas entre {{min}} e {{max}}.",
       "publicBase": "Endereço público do UCM para os dispositivos",
       "publicBaseHint": "Não é salvo. Os dispositivos devem alcançar este endereço por HTTPS (guia, etapa 4).",

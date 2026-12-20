@@ -3445,6 +3445,7 @@
       "validityChange": "Challenge-Passwort-Gültigkeit (Stunden, globale Einstellung)",
       "validityApplies": "Optional, zwischen {{min}} und {{max}}. Die neue Dauer gilt sofort für die Challenge-Passwörter im Einsatz.",
       "validityLower": "Challenge-Passwörter im Einsatz, die älter als {{hours}} h sind, werden sofort nicht mehr angenommen, für alle Profile und CAs.",
+      "validityMoved": "Die gespeicherte Dauer wurde inzwischen geändert: Sie beträgt jetzt {{hours}} h. Lesen Sie die Warnung unten und klicken Sie dann erneut auf Weiter.",
       "validityRange": "Die Dauer ist eine ganze Zahl von Stunden zwischen {{min}} und {{max}}.",
       "publicBase": "Öffentliche Adresse von UCM für die Geräte",
       "publicBaseHint": "Nicht gespeichert. Die Geräte müssen diese Adresse über HTTPS erreichen (Anleitung, Schritt 4).",

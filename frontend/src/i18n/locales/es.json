@@ -3445,6 +3445,7 @@
       "validityChange": "Validez de la contraseña de desafío (horas, ajuste global)",
       "validityApplies": "Opcional, entre {{min}} y {{max}}. La nueva duración se aplica de inmediato a las contraseñas de desafío en servicio.",
       "validityLower": "Las contraseñas de desafío en servicio con más de {{hours}} h dejan de aceptarse de inmediato, en todos los perfiles y CA.",
+      "validityMoved": "La duración guardada ha cambiado mientras tanto: ahora es de {{hours}} h. Lea el aviso de abajo y pulse Siguiente de nuevo.",
       "validityRange": "La duración es un número entero de horas entre {{min}} y {{max}}.",
       "publicBase": "Dirección pública de UCM para los dispositivos",
       "publicBaseHint": "No se guarda. Los dispositivos deben llegar a esta dirección por HTTPS (guía, paso 4).",

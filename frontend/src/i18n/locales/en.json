@@ -3445,6 +3445,7 @@
       "validityChange": "Challenge Password Validity (hours, global setting)",
       "validityApplies": "Optional, between {{min}} and {{max}}. The new duration applies at once to the challenge passwords in service.",
       "validityLower": "Challenge passwords in service older than {{hours}} h stop being accepted at once, on every profile and CA.",
+      "validityMoved": "The saved duration was changed in the meantime: it is now {{hours}} h. Read the warning below, then press Next again.",
       "validityRange": "The duration is a whole number of hours between {{min}} and {{max}}.",
       "publicBase": "UCM's public address for the devices",
       "publicBaseHint": "Not saved. Devices must reach this address over HTTPS (guide, step 4).",

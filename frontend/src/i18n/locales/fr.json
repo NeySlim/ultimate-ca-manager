@@ -4179,6 +4179,7 @@
       "validityChange": "Validité du mot de passe de défi (heures, réglage global)",
       "validityApplies": "Facultatif, entre {{min}} et {{max}}. La nouvelle durée s’applique aussitôt aux mots de passe de défi en service.",
       "validityLower": "Les mots de passe de défi en service plus anciens que {{hours}} h cessent aussitôt d’être acceptés, sur tous les profils et les AC.",
+      "validityMoved": "La durée enregistrée a changé entre-temps : elle est maintenant de {{hours}} h. Lisez l’avertissement ci-dessous, puis appuyez de nouveau sur Suivant.",
       "validityRange": "La durée est un nombre entier d’heures entre {{min}} et {{max}}.",
       "publicBase": "Adresse publique d’UCM pour les appareils",
       "publicBaseHint": "Non enregistrée. Les appareils doivent joindre cette adresse en HTTPS (guide, étape 4).",

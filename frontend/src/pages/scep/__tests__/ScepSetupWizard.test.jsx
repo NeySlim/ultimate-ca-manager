@@ -673,11 +673,27 @@ describe('global challenge validity change: PATCH on fresh read, said as global'
     next()
     expect(await screen.findByText(`${P}validityLower {"hours":48}`)).toBeInTheDocument()
     expect(screen.getByText(`${P}validityNow {"hours":720}`)).toBeInTheDocument()
+    expect(screen.getByText(`${P}validityMoved {"hours":720}`)).toBeInTheDocument()
     expect(title()).toBe(`${P}step_profile`)
     expect(names()).not.toContain('updateConfig')
     next()
     await atStep('values')
     expect(calls.find((c) => c[0] === 'updateConfig')).toEqual(['updateConfig', { challenge_validity: 48 }])
+  })
+
+  it('a warning shown against the old value does not stand for the new one', async () => {
+    await open()
+    await toProfile('device')
+    type(`${P}validityChange`, '12')
+    expect(screen.getByText(`${P}validityLower {"hours":12}`)).toBeInTheDocument()
+    server.config = { ...server.config, challenge_validity: 720 }
+    next()
+    expect(await screen.findByText(`${P}validityMoved {"hours":720}`)).toBeInTheDocument()
+    expect(title()).toBe(`${P}step_profile`)
+    expect(names()).not.toContain('updateConfig')
+    next()
+    await atStep('values')
+    expect(calls.find((c) => c[0] === 'updateConfig')).toEqual(['updateConfig', { challenge_validity: 12 }])
   })
 
   it('changes nothing when the fresh value already is the one typed', async () => {

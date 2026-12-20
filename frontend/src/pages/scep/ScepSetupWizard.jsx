@@ -92,6 +92,7 @@ export default function ScepSetupWizard({
   const [ownChallenge, setOwnChallenge] = useState('')
   const [autoApprove, setAutoApprove] = useState(true)
   const [validity, setValidity] = useState('')
+  const [validityMoved, setValidityMoved] = useState(null)
 
   // Values
   const [challenge, setChallenge] = useState(resume.challenge || null)
@@ -164,6 +165,7 @@ export default function ScepSetupWizard({
     setCarried(notes)
     setAppVerdict(null)
     setRaRefused(false)
+    setValidityMoved(null)
     setStep(next)
     tell({ step: next })
   }
@@ -364,8 +366,8 @@ export default function ScepSetupWizard({
         setError(t(`${P}configReadFailed`, { message: e?.message || '' })); return
       }
       const freshHours = Number(fresh.challenge_validity) || 24
-      // Shorter than the value now in force, the warning not yet shown for it: shown, nothing changed
-      if (typedHours < freshHours && !(typedHours < hours)) { setConfig(fresh); return }
+      // The warning stands only for the value it was shown against: another one is shown first, nothing changed
+      if (typedHours < freshHours && freshHours !== hours) { setConfig(fresh); setValidityMoved(freshHours); return }
       if (typedHours !== freshHours) await scepService.updateConfig({ challenge_validity: typedHours })
       setConfig({ ...fresh, challenge_validity: typedHours })
       setValidity('')
@@ -565,6 +567,9 @@ export default function ScepSetupWizard({
             <Input id="scep-wizard-validity" type="number" inputMode="numeric" short min={range[0]} max={range[1]} value={validity} disabled={busy}
               label={t(`${P}validityChange`)} onChange={(e) => setValidity(e.target.value)}
               hint={t(`${P}validityApplies`, { min: range[0], max: range[1] })} />
+            {validityMoved != null && (
+              <div className="field full"><Notice tone="warn" role="status">{t(`${P}validityMoved`, { hours: validityMoved })}</Notice></div>
+            )}
             {typedHours != null && typedHours < hours && (
               <div className="field full"><Notice tone="warn" role="status">{t(`${P}validityLower`, { hours: typedHours })}</Notice></div>
             )}
