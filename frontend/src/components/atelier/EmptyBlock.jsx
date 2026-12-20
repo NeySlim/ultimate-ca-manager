@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { Btn } from './Btn'
 
 /**
- * action: { label, icon, onClick | to, primary, write } (`write`: held by the write guard).
+ * action: { label, icon, onClick | to, primary, write, disabled } (`write`: held by the write guard).
  * id: the zone, as empty-<id>.
  */
 export function EmptyBlock({ id, icon = 'file', title, text, action }) {
@@ -20,8 +20,8 @@ export function EmptyBlock({ id, icon = 'file', title, text, action }) {
   )
 }
 
-export function EmptyAction({ label, icon, onClick, to, primary = false, write }) {
-  return <Btn tone={primary ? 'primary' : undefined} icon={icon} to={to} onClick={onClick} write={write}>{label}</Btn>
+export function EmptyAction({ label, icon, onClick, to, primary = false, write, disabled }) {
+  return <Btn tone={primary ? 'primary' : undefined} icon={icon} to={to} onClick={onClick} write={write} disabled={disabled}>{label}</Btn>
 }
 
 /** Nothing matches the search or the filters: `onReset` puts them back. `icon` false leaves it out. */

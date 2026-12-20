@@ -103,8 +103,9 @@ export function useSetup({ admin = false, share }) {
   // 'done' here means finished during this visit: the state was read before it was written
   const eligible = !!state && state.certificates === 0 && (state.cas === 0 || pref === 'started' || pref === 'done')
   const steps = state ? [
-    { id: 'root', done: state.root, to: '/cas?action=create' },
-    { id: 'issuing', done: state.issuing, to: '/cas?action=create' },
+    // The root and the issuing CA are set up together, pointers first, by the PKI setup of the CA page
+    { id: 'root', done: state.root, to: '/cas?action=setup-pki' },
+    { id: 'issuing', done: state.issuing, to: '/cas?action=setup-pki' },
     { id: 'protocol', done: state.protocol, to: '/acme?tab=config' },
   ] : []
   const n = steps.filter(s => s.done).length

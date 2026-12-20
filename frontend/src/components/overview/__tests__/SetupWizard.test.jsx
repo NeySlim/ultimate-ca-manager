@@ -63,7 +63,7 @@ describe('SetupWizard', () => {
     expect(steps.map((s) => s.id)).toEqual(['setup-step-root', 'setup-step-issuing', 'setup-step-protocol'])
     const go = document.getElementById('setup-go-root')
     expect(go.tagName).toBe('A')
-    expect(go.getAttribute('href')).toBe('/cas?action=create')
+    expect(go.getAttribute('href')).toBe('/cas?action=setup-pki')
     expect(go.className).toBe('btn primary')
     expect(document.getElementById('setup-go-issuing').disabled).toBe(true)
     expect(steps[1].querySelector('.setup-state').textContent).toBe('shell.setup.stateAfter|1')

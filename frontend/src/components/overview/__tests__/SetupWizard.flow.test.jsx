@@ -62,7 +62,7 @@ describe('SetupWizard: the first-run course', () => {
     await waitFor(() => expect(card()).not.toBeNull())
     const steps = within(card()).getAllByRole('listitem')
     expect(steps).toHaveLength(3)
-    expect(within(steps[0]).getByRole('link', { name: 'shell.setup.steps.root.action' })).toHaveAttribute('href', '/cas?action=create')
+    expect(within(steps[0]).getByRole('link', { name: 'shell.setup.steps.root.action' })).toHaveAttribute('href', '/cas?action=setup-pki')
     expect(steps[0]).toHaveAttribute('aria-current', 'step')
     // Later steps wait for the first one
     expect(within(steps[1]).getByRole('button', { name: 'shell.setup.steps.issuing.action' })).toBeDisabled()
@@ -83,7 +83,7 @@ describe('SetupWizard: the first-run course', () => {
     await waitFor(() => expect(card()).not.toBeNull())
     const steps = within(card()).getAllByRole('listitem')
     expect(steps[0]).toHaveClass('done')
-    expect(within(steps[1]).getByRole('link', { name: 'shell.setup.steps.issuing.action' })).toHaveAttribute('href', '/cas?action=create')
+    expect(within(steps[1]).getByRole('link', { name: 'shell.setup.steps.issuing.action' })).toHaveAttribute('href', '/cas?action=setup-pki')
   })
 
   it('is not shown once a certificate exists, nor to a non-administrator', async () => {
