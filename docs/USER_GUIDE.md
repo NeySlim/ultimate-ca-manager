@@ -357,7 +357,7 @@ UCM supports external identity providers for authentication:
 - **OAuth2**: Google, GitHub, Azure AD, or any OpenID Connect provider
 - **SAML 2.0**: Enterprise identity providers (Okta, Azure AD, ADFS)
 
-Configure SSO in **Settings** > **SSO** (administrators only). Each provider type supports automatic role mapping based on group membership.
+Configure SSO in **Settings** > **SSO** (administrators only). Each provider type supports automatic role mapping based on group membership. **Configure** opens a five-step wizard that saves the provider disabled, tries a real sign-in (for LDAP, a read of a named user) and sets the role rules from the groups received before it activates the provider; **Resume setup** reopens it on a provider still disabled.
 
 ---
 
