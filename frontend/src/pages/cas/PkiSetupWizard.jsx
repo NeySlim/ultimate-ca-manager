@@ -262,14 +262,19 @@ export default function PkiSetupWizard({
     return notes
   }
 
-  const nextIssuing = () => run(async () => {
-    if (!root) { setError(t(`${P}rootChoose`)); return }
-    // 1. The root as the server holds it now, never the copy of the step before
+  // The root as the server holds it now, never the copy of the step before; null when a pointer asked is gone
+  const rootStillPublishing = async () => {
     const fresh = dataOf(await casService.getById(root.id)) || {}
     keep(fresh)
     const gone = POINTERS.filter((p) => rootTargets[p] && !pointerActive(fresh, p))
-    if (gone.length) { setLost(gone); return }
-    setLost(null)
+    setLost(gone.length ? gone : null)
+    return gone.length ? null : fresh
+  }
+
+  const nextIssuing = () => run(async () => {
+    if (!root) { setError(t(`${P}rootChoose`)); return }
+    const fresh = await rootStillPublishing()
+    if (!fresh) return
     let current = issuing
     let detail = null
     const created = issuingCreating || issuingFrozen
@@ -425,11 +430,11 @@ export default function PkiSetupWizard({
     )
   }
 
-  const fullForm = (sentence, blocked, args) => (
+  const fullForm = (sentence, blocked, args, open = () => onOpenFull?.(args)) => (
     <div className="field full">
       {blocked && <Notice tone="warn" role="status">{t(`${P}${blocked}`)}</Notice>}
       <small>{t(sentence)}</small>{' '}
-      <Btn icon="right" onClick={() => onOpenFull?.(args)} disabled={busy || undefined} data-action="pki-wizard-full-form">{t(`${P}openFullForm`)}</Btn>
+      <Btn icon="right" onClick={open} disabled={busy || undefined} data-action="pki-wizard-full-form">{t(`${P}openFullForm`)}</Btn>
     </div>
   )
 
@@ -505,6 +510,7 @@ export default function PkiSetupWizard({
   const renderIssuing = () => {
     const creating = issuingCreating
     const setForm = (patch) => setIssuingForm((f) => ({ ...f, ...patch }))
+    const fullArgs = { type: 'intermediate', parentId: rootId }
     return (
       <div className="form-fields">
         {issuingFrozen ? summary(issuing) : (
@@ -529,7 +535,8 @@ export default function PkiSetupWizard({
                 {warnings(issuingPlan, issuingYears, issuingLimits)}
               </>
             )}
-            {creating && fullForm(`${P}fullFormIssuing`, issuingPlan.blocked, { type: 'intermediate', parentId: rootId })}
+            {creating && fullForm(`${P}fullFormIssuing`, issuingPlan.blocked, fullArgs,
+              () => run(async () => { if (root && await rootStillPublishing()) onOpenFull?.(fullArgs) }))}
           </>
         )}
         {pointerBoxes({ id: 'pki-wizard-issuing', ca: creating ? null : issuing, created: creating || issuingFrozen, wanted: issuingWanted, setWanted: setIssuingWanted, legend: t(`${P}pointersIssuing`) })}
