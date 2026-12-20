@@ -27,6 +27,7 @@ import { useDetached } from '../components/detached/useDetached'
 import { ManageTemplatePinsModal } from '../components/cas/ManageTemplatePinsModal'
 import { ChainRepairBar } from './cas/ChainRepairBar'
 import { CreateCAModal } from './cas/CreateCAModal'
+import PkiSetupWizard from './cas/PkiSetupWizard'
 import { RestorePrimaryModal } from '../components/cas/RestorePrimaryModal'
 import { IssueCertificateDialog } from './certificates/IssueCertificateDialog'
 import { soleImported } from '../lib/importResult'
@@ -47,14 +48,18 @@ const REQUEST = 'GET /api/v2/cas'
 const REPAIR_POLL_MS = 5000
 const REPAIR_POLLS = 120
 
-/** No authority yet: while the first-run steps remain, the way to the assistant, else Create a CA (the mockup's emptyAction). */
-function CAsEmpty({ onCreate }) {
+/**
+ * No authority yet: Set up a PKI for who may open it; else, while the first-run steps remain, the way
+ * to the assistant, else Create a CA (the mockup's emptyAction).
+ */
+function CAsEmpty({ onCreate, onSetup, setupReady = true }) {
   const { t } = useTranslation()
   const { hasPermission } = usePermission()
   // Mounted only on an empty page: the first-run state is read then, not on every visit
-  const setup = useSetup({ admin: hasPermission('*') })
-  const action = setupPending(setup) ? openSetupAction(t)
-    : onCreate ? { label: t('common.createCA'), icon: 'plus', primary: true, onClick: onCreate } : undefined
+  const setup = useSetup({ admin: hasPermission('*') && !onSetup })
+  const action = onSetup ? { label: t('cas.pkiWizard.open'), icon: 'layers', primary: true, onClick: onSetup, disabled: !setupReady || undefined }
+    : setupPending(setup) ? openSetupAction(t)
+      : onCreate ? { label: t('common.createCA'), icon: 'plus', primary: true, onClick: onCreate } : undefined
   return <EmptyBlock id="cas" icon="shield" title={t('cas.empty.title')} text={t('cas.empty.text')} action={action} />
 }
 
@@ -78,6 +83,12 @@ export default function CAsPage() {
   const [showPinsModal, setShowPinsModal] = useState(false)
   const [pinsModalCA, setPinsModalCA] = useState(null)
   const [createOpen, setCreateOpen] = useState(false)
+  // The full form opened from the PKI setup, on its type and parent: a new key mounts it with them
+  const [createSeed, setCreateSeed] = useState({ n: 0 })
+  const [pkiOpen, setPkiOpen] = useState(false)
+  // Once shown, the PKI setup stays mounted while the page reads its list again (its own creations do)
+  const [pkiShown, setPkiShown] = useState(false)
+  const [pkiResume, setPkiResume] = useState({})
   const [showImportModal, setShowImportModal] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   // On a phone the mockup hides the head's secondary buttons: they stay one tap away under « ⋯ »
@@ -107,6 +118,8 @@ export default function CAsPage() {
   const canWriteCAs = canWrite('cas')
   // Import opens Smart Import, whose routes are global: read and write:certificates on every CA
   const canImport = canWriteCAs && hasPermission('read:certificates') && hasPermission('write:certificates')
+  // The PKI setup reads the protocol address first: without read:settings its entries open the full form
+  const canSetupPki = canWriteCAs && hasPermission('read:settings')
   const loadCAs = useCallback(async () => {
     // What the tab last read, shown while the list is read again
     const memory = remembered(() => casService.peekAll())
@@ -139,11 +152,13 @@ export default function CAsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // `?action=create` (setup steps, the palette) opens the form, the page already open or not, then leaves the URL
+  // `?action=create` (the palette) and `?action=setup-pki` (setup steps) open their dialog, the page
+  // already open or not, then leave the URL; the PKI setup falls back to the form without read:settings
   const askedAction = searchParams.get('action')
   useEffect(() => {
-    if (askedAction !== 'create') return
-    if (canWriteCAs) setCreateOpen(true)
+    if (askedAction !== 'create' && askedAction !== 'setup-pki') return
+    if (askedAction === 'setup-pki' && canSetupPki) setPkiOpen(true)
+    else if (canWriteCAs) openCreate()
     const next = new URLSearchParams(searchParams)
     next.delete('action')
     setSearchParams(next, { replace: true })
@@ -327,6 +342,22 @@ export default function CAsPage() {
     requestAnimationFrame(() => document.getElementById(`ca-node-${id}`)?.focus())
   }
 
+  // The PKI setup works on the list: it opens once the first read is done and succeeded
+  const listReady = loaded && !loading && !loadError
+  const openCreate = (seed = null) => {
+    setCreateSeed((prev) => ({ n: prev.n + 1, ...(seed || {}) }))
+    setCreateOpen(true)
+  }
+  useEffect(() => { if (pkiOpen && listReady) setPkiShown(true) }, [pkiOpen, listReady])
+  const closePki = () => { setPkiOpen(false); setPkiShown(false); loadCAs() }
+  const pkiDialog = pkiOpen && (listReady || pkiShown) && (
+    <PkiSetupWizard cas={cas} resume={pkiResume} onResume={(patch) => setPkiResume((r) => ({ ...r, ...patch }))}
+      canImport={canImport} onClose={closePki}
+      onFinish={(issuingId) => { setPkiResume({}); closePki(); if (issuingId != null) select(issuingId) }}
+      onOpenFull={({ type, parentId } = {}) => { closePki(); openCreate({ type, parentId }) }}
+      onOpenImport={() => { closePki(); setShowImportModal(true) }} />
+  )
+
   const repairRunning = chainRepairRunning || !!chainRepair?.running
   const repairNeeded = chainNeedsAttention(chainRepair, crossFindings, repairRunning)
   const showRepair = !!chainRepair && (repairNeeded || repairOpen)
@@ -350,7 +381,8 @@ export default function CAsPage() {
     body = (
       <div className="scroll-view" id="view-scroll">
         <div className="panel">
-          <CAsEmpty onCreate={canWriteCAs ? () => setCreateOpen(true) : undefined} />
+          <CAsEmpty onCreate={canWriteCAs ? () => openCreate() : undefined} onSetup={canSetupPki ? () => setPkiOpen(true) : undefined}
+            setupReady={listReady} />
         </div>
       </div>
     )
@@ -408,6 +440,10 @@ export default function CAsPage() {
               {canImport && (
                 <button type="button" className="btn" data-write="" onClick={() => { setPageMenu(false); setShowImportModal(true) }}><Icon name="upload" />{t('common.import')}</button>
               )}
+              {canSetupPki && (
+                <button type="button" className="btn" data-write="" data-action="setup-pki" disabled={!listReady || undefined}
+                  onClick={() => { setPageMenu(false); setPkiOpen(true) }}><Icon name="layers" />{t('cas.pkiWizard.open')}</button>
+              )}
               {chainRepair && (
                 <button type="button" className="btn" onClick={() => { setPageMenu(false); setRepairOpen(true) }}><Icon name="link" />{t('dashboard.chainRepair')}</button>
               )}
@@ -439,7 +475,10 @@ export default function CAsPage() {
             {canWriteCAs && (
               <>
                 {canImport && <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>}
-                <Btn tone="primary" icon="plus" data-action="create-ca" onClick={() => setCreateOpen(true)}>{t('common.createCA')}</Btn>
+                {canSetupPki && (
+                  <Btn icon="layers" write data-action="setup-pki" disabled={!listReady || undefined} onClick={() => setPkiOpen(true)}>{t('cas.pkiWizard.open')}</Btn>
+                )}
+                <Btn tone="primary" icon="plus" data-action="create-ca" onClick={() => openCreate()}>{t('common.createCA')}</Btn>
               </>
             )}
           </>
@@ -469,7 +508,11 @@ export default function CAsPage() {
       )}
       {body}
 
+      {pkiDialog}
       <CreateCAModal
+        key={createSeed.n}
+        initialType={createSeed.type}
+        initialParentId={createSeed.parentId}
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         cas={cas}

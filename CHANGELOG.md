@@ -12,6 +12,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Added
 
 - ACME: **Set up the proxy** sets up the ACME proxy in one four-step dialog (DNS provider, domains, upstream CA account from a preset such as Let's Encrypt, ZeroSSL, Google Trust Services or HARICA, clients) and ends with the proxy directory URL and certbot, acme.sh and Traefik configurations to copy.
+- Certificate Authorities: **Set up a PKI** creates a root and an issuing CA in one four-step dialog, turns on CRL, OCSP and AIA on the root before the issuing CA is signed, and shows the pointers its certificate actually carries.
 
 ## [3.10] - 2026-12-18
 

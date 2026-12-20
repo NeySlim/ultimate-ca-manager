@@ -7,6 +7,7 @@
  *   cas        — array of existing CAs (for parent CA select dropdown)
  *   onSuccess  — called with the new CA after it is created
  *   initialData — a duplicate's prefill (lib/duplicateCertificate duplicateCA), read once on mount
+ *   initialType, initialParentId — 'root' | 'intermediate' and its parent's id, read once on mount
  */
 import { Fragment, cloneElement, isValidElement, useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,7 +24,8 @@ import { useWebSocket } from '../../hooks'
 import { extractData, downloadBlob } from '../../lib/utils'
 import { dnLabel } from '../../lib/dnLabel'
 import { signingCas, unlistedSigningCas, withLevels } from '../../lib/caSelection'
-import { CA_KEY_CHOICES, POLICY_DIGESTS, caKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
+import { POLICY_DIGESTS, caKeyLabel, isAllowed, useEffectiveAlgorithms } from '../../lib/policyAlgorithms'
+import { VALIDITY_YEAR_PRESETS, allowedCaKeys, caSchemeChoices, pastProfileHorizon as pastHorizon, rsaShortPastHorizon } from '../../lib/caKeyChoices'
 import { PSS_HSM_TYPES } from '../../lib/signatureName'
 import {
   CA_DEFAULT_LABELS, KEY_ALGORITHMS, algorithmForKeyType, algorithmName, defaultDigestFor, defaultKeyChoice, findAlgorithm,
@@ -39,11 +41,7 @@ import { maxDurationSeconds } from '../../lib/expiry'
 
 const CA_FAMILY_OPTIONS = keyFamilyOptions('ca')
 const [DEFAULT_KEY_ALGO, DEFAULT_KEY_SIZE] = findAlgorithm(CA_DEFAULT_LABELS[0]).ca
-const VALIDITY_YEAR_PRESETS = [1, 2, 3, 5, 10, 15, 20]
 const CUSTOM_VALIDITY = 'custom'
-// ANSSI PG-083 accepts RSA below 3072 bits until the end of 2030, ETSI TS 119 312 until the end of 2026
-const SHORT_RSA_BITS = 3072
-const SHORT_RSA_HORIZON = Date.UTC(2031, 0, 1)
 // Without expiry (#497): notAfter 99991231235959Z, a root or an intermediate under a parent without expiry
 const NO_EXPIRY_VALIDITY = 'never'
 // serverAuth and anyExtendedKeyUsage: a CA certificate with either may issue TLS server certificates
@@ -122,7 +120,7 @@ export function CreateCAModal(props) {
     onPrefillFile={prefillFile} />
 }
 
-function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPrefillFile }) {
+function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initialType = null, initialParentId = null, onPrefillFile }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const { muteToasts } = useWebSocket()
@@ -144,8 +142,11 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
   const addDupNote = (n) => setDupNotes((all) => (all.some((x) => noteId(x) === noteId(n)) ? all : [...all, n]))
   const carried = dup?.carried || {}
 
-  const [createFormType, setCreateFormType] = useState(dup?.type || 'root')
-  const [createFormParentCAId, setCreateFormParentCAId] = useState(seed?.parentId ?? null)
+  // The PKI setup assistant hands its type and parent over, read at the mount as a duplicate is
+  const handed = !dup && ['root', 'intermediate'].includes(initialType) ? initialType : null
+  const [createFormType, setCreateFormType] = useState(dup?.type || handed || 'root')
+  const [createFormParentCAId, setCreateFormParentCAId] = useState(
+    seed?.parentId ?? (handed === 'intermediate' && initialParentId != null ? String(initialParentId) : null))
   const [createFormKeyAlgo, setCreateFormKeyAlgo] = useState(dup?.key?.keyAlgo ?? DEFAULT_KEY_ALGO)
   const [createFormKeySize, setCreateFormKeySize] = useState(dup?.key?.keySize ?? DEFAULT_KEY_SIZE)
   const [createFormValidity, setCreateFormValidity] = useState(
@@ -312,9 +313,7 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
   }, [createFormType, mldsaKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const { fips, fipsKeys, mldsa } = policyLimits
   const allowedLocalKeys = useMemo(
-    () => CA_KEY_CHOICES.filter(([algo, size]) => isAllowed(allowedKeyTypes, caKeyLabel(algo, size))
-      && isUsable(findAlgorithm(caKeyLabel(algo, size)), { fips, fipsKeys, mldsa })
-      && !(pqStandalone && isPostQuantum(caKeyLabel(algo, size)))),
+    () => allowedCaKeys({ allowedKeyTypes, fips, fipsKeys, mldsa, pqStandalone }),
     [allowedKeyTypes, fips, fipsKeys, mldsa, pqStandalone],
   )
   const allowedDigestChoices = useMemo(
@@ -364,10 +363,7 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
   const horizonLabel = keyStorage === 'local'
     ? caKeyLabel(createFormKeyAlgo, createFormKeySize)
     : createFormHsmKeyMode === 'generate' ? createFormHsmKeyAlgorithm : null
-  const horizonRow = findAlgorithm(horizonLabel)
-  const usesShortRsa = horizonRow?.family === 'RSA' && horizonRow.bits < SHORT_RSA_BITS
-  const rsa2048PastHorizon = createFormType !== 'external' && usesShortRsa
-    && Number.isFinite(validityDaysValue) && Date.now() + validityDaysValue * 86400000 >= SHORT_RSA_HORIZON
+  const rsa2048PastHorizon = createFormType !== 'external' && rsaShortPastHorizon(horizonLabel, validityDaysValue)
   const hsmProviderType = hsmProviders.find(p => String(p.id) === createFormHsmProviderId)?.provider_type
   // Brainpool only on a PKCS#11 provider; none shown until a provider is chosen. An HSM key
   // signs outside the loaded module: in FIPS mode only what every module approves (no fipsKeys)
@@ -386,14 +382,10 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, onPre
   const keyIsRsa = keyRow?.family === 'RSA' || /^RSA-\d+$/.test(keyLabel ?? '')
   const pssAvailable = keyIsRsa && (keyStorage === 'local' || PSS_HSM_TYPES.includes(hsmProviderType))
   // The schemes the profile leaves: PSS imposed under bsi
-  const schemeChoices = [
-    ...(isAllowed(allowedSchemes, 'rsa_pkcs1v15') ? ['pkcs1v15'] : []),
-    ...(pssAvailable && isAllowed(allowedSchemes, 'rsa_pss') ? ['pss'] : []),
-  ]
+  const schemeChoices = caSchemeChoices({ pssAvailable, allowedSchemes })
   const noSchemeAllowed = keyIsRsa && schemeChoices.length === 0
   const profileHorizon = createFormType !== 'external' ? horizons[horizonLabel] : null
-  const pastProfileHorizon = Boolean(profileHorizon) && Number.isFinite(validityDaysValue)
-    && Date.now() + validityDaysValue * 86400000 > Date.parse(profileHorizon) + 86400000
+  const pastProfileHorizon = pastHorizon(profileHorizon, validityDaysValue)
   // An intermediate is signed by a parent: without one the server refuses it
   const missingParent = createFormType === 'intermediate' && !createFormParentCAId
   const parentCa = createFormType === 'intermediate' && createFormParentCAId

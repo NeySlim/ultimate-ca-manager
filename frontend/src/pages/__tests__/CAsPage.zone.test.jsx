@@ -340,7 +340,9 @@ describe('CAsPage: list', () => {
 })
 
 describe('CAsPage: states', () => {
+  // Without read:settings the PKI setup is not offered: the empty page keeps these ways (CAsPage.pkiWizard.test.jsx)
   it('leads the empty page to the setup assistant while its steps remain, as the mockup emptyAction(setup)', async () => {
+    mockGlobal = ['write:cas']
     mockSetup = { visible: true, complete: false }
     getAll.mockResolvedValue({ data: [] })
     try {
@@ -355,6 +357,7 @@ describe('CAsPage: states', () => {
   })
 
   it('offers to create the first authority when there is none', async () => {
+    mockGlobal = ['write:cas']
     getAll.mockResolvedValue({ data: [] })
     renderAt()
     await loaded()
