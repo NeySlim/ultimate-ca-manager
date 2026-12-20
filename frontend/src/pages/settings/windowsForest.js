@@ -44,12 +44,6 @@ export function sameSpn(saved, host, service = 'HTTP') {
   return Boolean(parsed) && parsed.service === service && parsed.host.toLowerCase() === normalizeServiceHost(host)
 }
 
-/** The principal of the forest's key: the shared SPN's service and host (lower case), at the forest's realm. */
-export function kerberosPrincipal(parsed, realm) {
-  if (!parsed) return null
-  return `${parsed.service}/${parsed.host.toLowerCase()}@${realm}`
-}
-
 /** The host the field opens with: the SPN's, else the page's when it is a DNS name with a dot. */
 export function defaultServiceHost(spn, pageHost) {
   const parsed = parseSpn(spn)
