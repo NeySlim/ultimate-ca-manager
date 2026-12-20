@@ -311,13 +311,14 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
 
   const last = deliveries?.[0] || null
 
-  // Past a failed test, the host key was pinned by the first delivery: read it from the target then
-  const askedPin = useRef(false)
+  // Past a failed test, the host key was pinned by the first delivery: read it from the target then,
+  // once per target (the ref holds the id of the target already read)
+  const askedPin = useRef(null)
   useEffect(() => {
-    if (step !== LAST || !continued || isHttp || last?.status !== 'delivered' || askedPin.current) return
-    askedPin.current = true
+    if (step !== LAST || !continued || isHttp || last?.status !== 'delivered' || !target || sameId(askedPin.current, target.id)) return
+    askedPin.current = target.id
     deployService.getTarget(target.id).then((res) => setPinnedAtDelivery(dataOf(res)?.host_key_fingerprint || null)).catch(() => {})
-  }, [step, continued, isHttp, last?.status]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [step, continued, isHttp, last?.status, target?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The renewal state is read on arrival, never a copy the page holds
   useEffect(() => {
