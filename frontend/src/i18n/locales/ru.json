@@ -3322,6 +3322,7 @@
       "defaultPathFallback": "Эта учётная запись будет обслуживать /acme/proxy/directory: клиенты, обращавшиеся по этому URL через другую учётную запись (учётную запись по умолчанию, прежнюю настройку или staging), будут работать через эту.",
       "ownPath": "{{name}} уже обслуживает /acme/proxy/directory: эта учётная запись получает собственный путь, путь по умолчанию не меняется.",
       "slugExhausted": "Для этой метки не найден свободный путь прокси: измените метку.",
+      "settingsReadFailed": "The proxy settings could not be read again: {{message}}. Nothing was activated; try again.",
       "abandoned": "Учётная запись {{label}}, созданная для {{url}}, не используется.",
       "abandonedDeleteConfirm": "Удалить учётную запись {{label}}?",
       "proxyUrl": "URL каталога прокси",

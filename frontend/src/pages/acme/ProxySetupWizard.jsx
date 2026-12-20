@@ -355,8 +355,17 @@ export default function ProxySetupWizard({
       acct = { ...acct, ...(res?.account || {}), is_registered: true }
       keepAccount(acct)
     }
-    // 4. Activation: the default path when free, else the account's own path
-    const kind = proxyActivation(acct, settings)
+    // 4. Activation: decided on the settings read again now, never on the copy the page had (empty if its read failed)
+    let current = settings
+    if (proxyActivation(acct, settings) !== 'slug') {
+      try {
+        current = dataOf(await acmeService.getClientSettings()) || {}
+      } catch (e) {
+        setError(t(`${P}settingsReadFailed`, { message: e?.message || '' })); return
+      }
+      setSettings(current)
+    }
+    const kind = proxyActivation(acct, current)
     if (kind === 'free') {
       await acmeService.updateClientSettings({ proxy_acme_account_id: acct.id })
       setSettings((s) => ({ ...s, proxy_acme_account_id: acct.id }))

@@ -148,6 +148,8 @@ export default function ACMEPage() {
   const [connectionResult, setConnectionResult] = useState(null)
   // The proxy setup: what it created survives its close (a reopening picks it up), not a reload of the page
   const [proxyWizardOpen, setProxyWizardOpen] = useState(false)
+  // The setup decides on the page's lists and client settings: closed until a load has read them all
+  const [proxyReady, setProxyReady] = useState(false)
   const [proxyResume, setProxyResume] = useState({})
 
   // History filters
@@ -290,7 +292,7 @@ export default function ACMEPage() {
         fetchPages((page) => acmeService.getClientOrders(undefined, undefined, page), { max: CLIENT_ORDERS_MAX })
           .then(({ rows, total, complete }) => ({ data: rows, partial: complete ? null : { loaded: rows.length, total } }))
           .catch(() => ({ data: [] })),
-        acmeService.getClientSettings().catch(() => ({ data: {} })),
+        acmeService.getClientSettings().catch(() => ({ data: {}, failed: true })),
         acmeService.getDnsProviders().catch(() => ({ data: [] })),
         acmeService.getDnsProviderTypes().catch(() => ({ data: [] })),
         acmeService.getDomains().catch(() => ({ data: [] })),
@@ -320,8 +322,10 @@ export default function ACMEPage() {
       setDnsProviderTypes(dnsTypesRes.data || [])
       setAcmeDomains(domainsRes.data || [])
       setLocalDomains(localDomainsRes.data || [])
+      setProxyReady(!clientSettingsRes.failed)
       if (history) loadHistoryRef.current()
     } catch (error) {
+      setProxyReady(false)
       setLoadError(error)
       showError(error.message || t('messages.errors.loadFailed.acme'))
     } finally {
@@ -1036,7 +1040,7 @@ export default function ACMEPage() {
     ),
     letsencrypt: loading ? <SkeletonPanel label={t('common.loading')} /> : (
       <LetsEncryptTab clientSettings={clientSettings} caAccounts={caAccounts} canWrite={canWrite('acme')} onSaved={(saved = {}) => { setConnectionResult(null); if ('restartRequired' in saved) setDnsRestartRequired(saved.restartRequired); return loadData() }}
-        restartRequired={dnsRestartRequired} onSetupProxy={() => setProxyWizardOpen(true)}
+        restartRequired={dnsRestartRequired} onSetupProxy={() => setProxyWizardOpen(true)} setupProxyDisabled={!proxyReady}
         onRegisterProxy={handleRegisterProxy} onUnregisterProxy={handleUnregisterProxy}
         onResetProxyAccount={handleResetProxyAccount} onTestConnection={handleTestConnection} testingConnection={testingConnection} connectionResult={connectionResult} />
     ),
@@ -1091,7 +1095,7 @@ export default function ACMEPage() {
   }
   const w = canWrite('acme')
   const proxySetup = (id) => w && CLIENT_VIEWS.includes(activeTab) && (
-    <Btn icon="settings" id={id} onClick={() => setProxyWizardOpen(true)}>{t('acme.proxyWizard.open')}</Btn>
+    <Btn icon="settings" id={id} onClick={() => setProxyWizardOpen(true)} disabled={!proxyReady || undefined}>{t('acme.proxyWizard.open')}</Btn>
   )
   const create = {
     accounts: w && <Btn tone="primary" icon="plus" id="acme-new-account" onClick={() => setShowCreateModal(true)}>{t('acme.newAccount')}</Btn>,

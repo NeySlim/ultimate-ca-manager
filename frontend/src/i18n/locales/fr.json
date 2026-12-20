@@ -914,6 +914,7 @@
       "defaultPathFallback": "Ce compte servira /acme/proxy/directory : les clients qui utilisaient cette URL par un autre compte (le compte par défaut, un ancien réglage ou le staging) passeront par celui-ci.",
       "ownPath": "{{name}} sert déjà /acme/proxy/directory : ce compte reçoit son propre chemin, le chemin par défaut ne change pas.",
       "slugExhausted": "Aucun chemin de proxy libre n’a été trouvé pour ce libellé : changez le libellé.",
+      "settingsReadFailed": "Les réglages du proxy n’ont pas pu être relus : {{message}}. Rien n’a été activé ; réessayez.",
       "abandoned": "Le compte {{label}} créé pour {{url}} n’est pas utilisé.",
       "abandonedDeleteConfirm": "Supprimer le compte {{label}} ?",
       "proxyUrl": "URL du répertoire du proxy",

@@ -3182,6 +3182,7 @@
       "defaultPathFallback": "This account will serve /acme/proxy/directory: clients that used that URL through another account (the default account, a former setting or staging) will go through this one.",
       "ownPath": "{{name}} already serves /acme/proxy/directory: this account gets its own path, the default path does not change.",
       "slugExhausted": "No free proxy path was found for this label: change the label.",
+      "settingsReadFailed": "The proxy settings could not be read again: {{message}}. Nothing was activated; try again.",
       "abandoned": "The account {{label}} created for {{url}} is not used.",
       "abandonedDeleteConfirm": "Delete the account {{label}}?",
       "proxyUrl": "Proxy directory URL",

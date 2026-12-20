@@ -3182,6 +3182,7 @@
       "defaultPathFallback": "此账户将服务 /acme/proxy/directory：此前通过其他账户（默认账户、旧设置或 staging）使用该 URL 的客户端将改经此账户。",
       "ownPath": "{{name}} 已在服务 /acme/proxy/directory：此账户将获得自己的路径，默认路径不变。",
       "slugExhausted": "未找到此标签可用的代理路径：请更改标签。",
+      "settingsReadFailed": "The proxy settings could not be read again: {{message}}. Nothing was activated; try again.",
       "abandoned": "为 {{url}} 创建的账户 {{label}} 未被使用。",
       "abandonedDeleteConfirm": "删除账户 {{label}}？",
       "proxyUrl": "代理目录 URL",

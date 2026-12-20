@@ -3182,6 +3182,7 @@
       "defaultPathFallback": "Esta cuenta servirá /acme/proxy/directory: los clientes que usaban esa URL mediante otra cuenta (la cuenta predeterminada, un ajuste anterior o staging) pasarán por esta.",
       "ownPath": "{{name}} ya sirve /acme/proxy/directory: esta cuenta recibe su propia ruta, la ruta predeterminada no cambia.",
       "slugExhausted": "No se encontró ninguna ruta de proxy libre para esta etiqueta: cambie la etiqueta.",
+      "settingsReadFailed": "The proxy settings could not be read again: {{message}}. Nothing was activated; try again.",
       "abandoned": "La cuenta {{label}} creada para {{url}} no se usa.",
       "abandonedDeleteConfirm": "¿Eliminar la cuenta {{label}}?",
       "proxyUrl": "URL del directorio del proxy",

@@ -69,7 +69,7 @@ describe('Set up the proxy', () => {
 
   it('reads the page again at every close and picks up what it saved when it opens again', async () => {
     at('/acme?tab=dns')
-    await waitFor(() => expect(head()).not.toBeNull())
+    await waitFor(() => expect(head()).not.toBeDisabled())
     fireEvent.click(head())
     const dialog = await screen.findByTestId('acme-proxy-wizard')
     const loads = acmeService.getCaAccounts.mock.calls.length
@@ -84,10 +84,34 @@ describe('Set up the proxy', () => {
     expect(location.search).toBe('?tab=dns')
   })
 
+  it('is disabled until the page has read its lists and client settings', async () => {
+    let release
+    acmeService.getClientSettings = vi.fn(() => new Promise((r) => { release = r }))
+    at('/acme?tab=letsencryptorders')
+    await waitFor(() => expect(head()).not.toBeNull())
+    expect(head()).toBeDisabled()
+    expect(phone()).toBeDisabled()
+    release({ data: { acme_proxy_public_base_url: 'https://ucm.example.com/acme/proxy', environment: 'staging' } })
+    await waitFor(() => expect(head()).not.toBeDisabled())
+    expect(phone()).not.toBeDisabled()
+  })
+
+  it('stays disabled, in the head and the client settings, when the client settings could not be read', async () => {
+    acmeService.getClientSettings = vi.fn().mockRejectedValue(new Error('Database unavailable'))
+    at('/acme?tab=letsencrypt')
+    const tab = await waitFor(() => { const b = document.getElementById('acme-proxy-setup-tab'); if (!b) throw new Error('none'); return b })
+    expect(tab).toBeDisabled()
+    expect(head()).toBeDisabled()
+    expect(phone()).toBeDisabled()
+    fireEvent.click(head())
+    expect(screen.queryByTestId('acme-proxy-wizard')).toBeNull()
+  })
+
   it('opens from the client settings when no account serves the proxy', async () => {
     at('/acme?tab=letsencrypt')
     const button = await waitFor(() => { const b = document.getElementById('acme-proxy-setup-tab'); if (!b) throw new Error('none'); return b })
     expect(button).toHaveClass('primary')
+    await waitFor(() => expect(button).not.toBeDisabled())
     fireEvent.click(button)
     expect(await screen.findByTestId('acme-proxy-wizard')).toBeInTheDocument()
   })

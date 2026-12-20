@@ -40,11 +40,14 @@ const verdict = (message, reason = 'failed') => Object.assign(new Error(message)
 const refusal = (status, message) => Object.assign(new Error(message), { status, data: {} })
 
 let calls
+// What GET /acme/client/settings answers when the step reads it again (the page's copy unless a test says otherwise)
+let serverSettings
 const record = (name, impl) => vi.fn(async (...args) => { calls.push([name, ...args]); return impl(...args) })
 
 beforeEach(() => {
   vi.clearAllMocks()
   calls = []
+  serverSettings = undefined
   Object.keys(api).forEach((k) => delete api[k])
   Object.assign(api, {
     createDnsProvider: record('createDnsProvider', (body) => ({ data: { id: 9, ...body } })),
@@ -59,11 +62,13 @@ beforeEach(() => {
     updateClientSettings: record('updateClientSettings', () => ({ data: {} })),
     deleteCaAccount: record('deleteCaAccount', () => ({})),
     registerProxy: record('registerProxy', () => ({})),
+    getClientSettings: record('getClientSettings', () => ({ data: serverSettings })),
   })
 })
 
 function open(props = {}) {
   const handlers = { onResume: vi.fn(), onClose: vi.fn(), onFinish: vi.fn(), onOpenEab: vi.fn() }
+  if (serverSettings === undefined) serverSettings = props.clientSettings || SETTINGS
   const view = render(
     <div className="atl">
       <ProxySetupWizard dnsProviders={PROVIDERS} dnsProviderTypes={TYPES} acmeDomains={[]} caAccounts={[]} clientSettings={SETTINGS}
@@ -319,10 +324,10 @@ describe('step 3: upstream account', () => {
     calls = []
     next()
     await atStep('stepClients')
-    expect(names()).toEqual(['testProxyConnection', 'createCaAccount', 'registerCaAccount', 'updateClientSettings'])
+    expect(names()).toEqual(['testProxyConnection', 'createCaAccount', 'registerCaAccount', 'getClientSettings', 'updateClientSettings'])
     expect(calls[1][1]).toEqual({ directory_url: LE_PRODUCTION_URL, label: "Let's Encrypt (production)", email: 'ops@example.com' })
     expect(calls[2]).toEqual(['registerCaAccount', 20, 'ops@example.com'])
-    expect(calls[3]).toEqual(['updateClientSettings', { proxy_acme_account_id: 20 }])
+    expect(calls[4]).toEqual(['updateClientSettings', { proxy_acme_account_id: 20 }])
     expect(api.registerProxy).not.toHaveBeenCalled()
     expect(onResume).toHaveBeenCalledWith({ accountId: 20 })
     expect(screen.getByTestId('proxy-wizard-url')).toHaveTextContent(`${BASE}/directory`)
@@ -371,18 +376,43 @@ describe('step 3: upstream account', () => {
     calls = []
     next()
     await atStep('stepClients')
-    expect(names()).toEqual(['testProxyConnection', 'createCaAccount', 'registerCaAccount', 'updateCaAccount', 'updateCaAccount'])
-    expect(calls[3]).toEqual(['updateCaAccount', 20, { proxy_enabled: true }])
-    expect(calls[4]).toEqual(['updateCaAccount', 20, { proxy_enabled: true, proxy_slug: 'let-s-encrypt-production-2' }])
+    expect(names()).toEqual(['testProxyConnection', 'createCaAccount', 'registerCaAccount', 'getClientSettings', 'updateCaAccount', 'updateCaAccount'])
+    expect(calls[4]).toEqual(['updateCaAccount', 20, { proxy_enabled: true }])
+    expect(calls[5]).toEqual(['updateCaAccount', 20, { proxy_enabled: true, proxy_slug: 'let-s-encrypt-production-2' }])
     expect(names()).not.toContain('updateClientSettings')
     expect(screen.getByTestId('proxy-wizard-url')).toHaveTextContent(`${BASE}/let-s-encrypt-production-2/directory`)
+  })
+
+  it('decides on the settings read again: a holder the page did not know keeps the default path', async () => {
+    // The page's read failed: its copy says the default path is free, the server says account 1 holds it
+    serverSettings = { ...SETTINGS, proxy_acme_account_id: 1 }
+    at3({ clientSettings: {}, caAccounts: [{ id: 1, label: 'Old', is_registered: true }] })
+    fireEvent.click(screen.getByRole('radio', { name: `${P}accountNew` }))
+    fillNew()
+    calls = []
+    next()
+    await atStep('stepClients')
+    expect(names()).toEqual(['testProxyConnection', 'createCaAccount', 'registerCaAccount', 'getClientSettings', 'updateCaAccount'])
+    expect(calls[4]).toEqual(['updateCaAccount', 20, { proxy_enabled: true }])
+    expect(names()).not.toContain('updateClientSettings')
+  })
+
+  it('activates nothing when the settings cannot be read again', async () => {
+    api.getClientSettings = record('getClientSettings', () => { throw refusal(500, 'Database unavailable') })
+    at3()
+    fillNew()
+    calls = []
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${P}settingsReadFailed {"message":"Database unavailable"}`)
+    expect(names()).toEqual(['testProxyConnection', 'createCaAccount', 'registerCaAccount', 'getClientSettings'])
+    expect(title()).toBe(`${P}stepAccount`)
   })
 
   it('changes nothing for the account that holds the default path already', async () => {
     at3({ clientSettings: { ...SETTINGS, proxy_acme_account_id: 1 }, caAccounts: [{ id: 1, label: 'LE', is_registered: true }] })
     next()
     await atStep('stepClients')
-    expect(calls).toEqual([['testProxyConnection', { acmeAccountId: 1 }]])
+    expect(calls).toEqual([['testProxyConnection', { acmeAccountId: 1 }], ['getClientSettings']])
     expect(screen.getByTestId('proxy-wizard-url')).toHaveTextContent(`${BASE}/directory`)
   })
 
@@ -417,7 +447,7 @@ describe('step 3: upstream account', () => {
     calls = []
     next()
     await atStep('stepClients')
-    expect(names()).toEqual(['testProxyConnection', 'updateCaAccount', 'registerCaAccount', 'updateClientSettings'])
+    expect(names()).toEqual(['testProxyConnection', 'updateCaAccount', 'registerCaAccount', 'getClientSettings', 'updateClientSettings'])
     expect(calls[1]).toEqual(['updateCaAccount', 20, { email: 'pki@example.com' }])
   })
 })

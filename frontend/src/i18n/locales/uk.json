@@ -3322,6 +3322,7 @@
       "defaultPathFallback": "Цей обліковий запис обслуговуватиме /acme/proxy/directory: клієнти, які зверталися за цим URL через інший обліковий запис (типовий, попереднє налаштування або staging), працюватимуть через цей.",
       "ownPath": "{{name}} уже обслуговує /acme/proxy/directory: цей обліковий запис отримує власний шлях, типовий шлях не змінюється.",
       "slugExhausted": "Для цієї мітки не знайдено вільного шляху проксі: змініть мітку.",
+      "settingsReadFailed": "The proxy settings could not be read again: {{message}}. Nothing was activated; try again.",
       "abandoned": "Обліковий запис {{label}}, створений для {{url}}, не використовується.",
       "abandonedDeleteConfirm": "Видалити обліковий запис {{label}}?",
       "proxyUrl": "URL каталогу проксі",

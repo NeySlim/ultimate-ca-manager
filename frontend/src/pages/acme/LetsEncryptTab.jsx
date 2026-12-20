@@ -32,7 +32,7 @@ const clientDraft = (s) => ({
 })
 
 export default function LetsEncryptTab({ clientSettings, caAccounts = [], canWrite, onSaved, restartRequired = false, onRegisterProxy, onUnregisterProxy,
-  onResetProxyAccount, onTestConnection, testingConnection, connectionResult, onSetupProxy }) {
+  onResetProxyAccount, onTestConnection, testingConnection, connectionResult, onSetupProxy, setupProxyDisabled = false }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const platform = useKeyPlatform()
@@ -146,7 +146,7 @@ export default function LetsEncryptTab({ clientSettings, caAccounts = [], canWri
           {canWrite && proxyUnset && onSetupProxy && (
             <Notice icon="settings">
               {t('acme.proxyWizard.unsetHint')}{' '}
-              <Btn tone="primary" icon="settings" id="acme-proxy-setup-tab" write={false} onClick={onSetupProxy}>{t('acme.proxyWizard.open')}</Btn>
+              <Btn tone="primary" icon="settings" id="acme-proxy-setup-tab" write={false} onClick={onSetupProxy} disabled={setupProxyDisabled || undefined}>{t('acme.proxyWizard.open')}</Btn>
             </Notice>
           )}
           {draft.proxy_verify_ssl === false && <Notice tone="warn">{t('sso.sslWarning')}</Notice>}
