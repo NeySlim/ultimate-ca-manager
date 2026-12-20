@@ -615,3 +615,6 @@
 .atl .wizard-problem{display:grid;gap:10px;margin-bottom:18px}.atl .wizard-problem>.notice{margin:0}.atl .wizard-problem:focus{outline:none}
 /* A long URL inline in a step wraps where it must rather than hide its end (CommandBlock does the same for a text to copy) */
 .atl .wizard-url code{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:visible}
+/* SSO setup wizard: a block title spans the step's fields; the groups received are chips, one action each */
+.atl .form-fields>.wizard-block{grid-column:1/-1;margin:6px 0 0;font-size:13px;font-weight:600}
+.atl ul.wizard-groups{list-style:none;padding:0;margin:6px 0 0}
