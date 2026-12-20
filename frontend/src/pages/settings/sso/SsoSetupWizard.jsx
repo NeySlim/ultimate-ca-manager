@@ -380,7 +380,7 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
   const rules = Object.entries(shown.role_mapping || {}).filter(([k, v]) => k && v).length
   const demoted = sso && report?.role_change?.[0] === 'admin' && report.role_change[1] !== 'admin'
   const reasons = [
-    demoted && { tone: 'bad', text: t(`${P}demote`, { username: report.account?.username || report.identity?.username || '', role: report.role_change[1] }) },
+    demoted && { tone: 'bad', text: t(`${P}demote`, { username: report.account?.username || report.identity?.username || '', from: roleName(report.role_change[0]), role: roleName(report.role_change[1]) }) },
     !tested && { tone: 'warn', text: t(`${P}confirmUntested`) },
     (sso ? reportBeforeRoles : true) && shown.sync_role_on_login && { tone: 'warn', text: t(`${P}confirmLdapSync`) },
     rules === 0 && { tone: 'warn', text: shown.default_role && shown.auto_create_users

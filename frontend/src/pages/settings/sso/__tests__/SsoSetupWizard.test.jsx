@@ -577,7 +577,7 @@ describe('SSO setup wizard, step 5', () => {
   it('step 5 requires the confirmation box when role_change demotes an admin or the test was skipped ; the box resets when the report changes', async () => {
     const demoting = { ...REPORT, account: { outcome: 'open', username: 'root' }, role: 'viewer', role_change: ['admin', 'viewer'] }
     await atStep(4, { provider: RULED, extra: { report: demoting } })
-    expect(screen.getByText('sso.wizard.demote {"username":"root","role":"viewer"}')).toBeInTheDocument()
+    expect(screen.getByText('sso.wizard.demote {"username":"root","from":"common.admin","role":"common.viewer"}')).toBeInTheDocument()
     expect(activateButton()).toBeDisabled()
     const box = document.getElementById('sso-wizard-confirm')
     fireEvent.click(box)

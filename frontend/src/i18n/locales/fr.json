@@ -5466,7 +5466,7 @@
       "proofAccepted": "Le fournisseur a rendu {{username}}, accepté",
       "proofAccount": "Le fournisseur a rendu {{username}}, refusé à l’étape du compte",
       "retryTrial": "Refaites l’essai avec ces rôles (recommandé) : il montre le rôle que chaque compte recevra.",
-      "demote": "Le compte {{username}} passerait de admin à {{role}} à sa prochaine connexion.",
+      "demote": "Le compte {{username}} passerait du rôle {{from}} au rôle {{role}} à sa prochaine connexion.",
       "confirmUntested": "Aucun essai n’a réussi : rien ne montre que la connexion fonctionne.",
       "confirmLdapSync": "L’essai ne dit pas si le rôle d’un compte existant changera à sa prochaine connexion.",
       "confirmAnyone": "Tout compte que {{name}} authentifie entrera comme {{role}}.",

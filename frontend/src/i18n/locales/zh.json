@@ -5902,7 +5902,7 @@
       "proofAccepted": "提供方返回了 {{username}}，已接受",
       "proofAccount": "提供方返回了 {{username}}，在账户步骤被拒绝",
       "retryTrial": "请用这些角色重新试用（推荐）：它会显示每个账户将获得的角色。",
-      "demote": "账户 {{username}} 将在下次登录时从 admin 变为 {{role}}。",
+      "demote": "账户 {{username}} 将在下次登录时从 {{from}} 变为 {{role}}。",
       "confirmUntested": "没有成功的试用：没有任何迹象表明登录可用。",
       "confirmLdapSync": "试用无法说明现有账户的角色是否会在其下次登录时改变。",
       "confirmAnyone": "{{name}} 认证的任何账户都将以 {{role}} 身份进入。",
