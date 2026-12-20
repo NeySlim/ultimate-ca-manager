@@ -3137,6 +3137,8 @@
       "fix": "修正",
       "continueAnyway": "このまま続行",
       "testFailed": "テストに失敗しました: {{message}}",
+      "testFailedZones": "The test failed:",
+      "zoneMessage": "{{zone}}: {{message}}",
       "dnsMode": "DNS プロバイダー",
       "dnsExisting": "既存のプロバイダーを使用",
       "dnsNew": "プロバイダーを追加",

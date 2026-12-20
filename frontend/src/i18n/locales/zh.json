@@ -3137,6 +3137,8 @@
       "fix": "修改",
       "continueAnyway": "仍然继续",
       "testFailed": "测试失败：{{message}}",
+      "testFailedZones": "The test failed:",
+      "zoneMessage": "{{zone}}: {{message}}",
       "dnsMode": "DNS 提供商",
       "dnsExisting": "使用现有提供商",
       "dnsNew": "添加提供商",

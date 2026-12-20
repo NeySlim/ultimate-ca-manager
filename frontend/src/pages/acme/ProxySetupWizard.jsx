@@ -191,6 +191,8 @@ export default function ProxySetupWizard({
   })
 
   // ── Step 2 ──
+  // One zone's outcome, as the locale writes « zone: reason »; the server's reason is shown as it came
+  const zoneLine = (n) => t(`${P}zoneMessage`, { zone: n.zone, message: n.message })
   const sameProvider = domains.filter((d) => sameId(d.dns_provider_id, providerId))
   const typed = normalizeZones(zonesText)
   const sameZones = new Set(sameProvider.map((d) => bareZone(d.domain)))
@@ -220,7 +222,7 @@ export default function ProxySetupWizard({
 
   const finishZones = (made, notes) => {
     const usable = sameProvider.length + elsewhere.length + made
-    if (!usable) { setError(notes.length ? notes.map((n) => `${n.zone}: ${n.message}`).join(' ') : t(`${P}zonesRequired`)); return }
+    if (!usable) { setError(notes.length ? notes.map((n) => zoneLine(n)).join(' ') : t(`${P}zonesRequired`)); return }
     goTo(2, notes)
   }
 
@@ -632,7 +634,8 @@ export default function ProxySetupWizard({
       {step === 1 && zoneVerdict && (
         <>
           <Notice tone="bad" role="alert">
-            {zoneVerdict.failed.map((f) => <span key={f.zone} style={{ display: 'block' }}>{`${f.zone}: ${f.message}`}</span>)}
+            <span style={{ display: 'block' }}>{t(`${P}testFailedZones`)}</span>
+            {zoneVerdict.failed.map((f) => <span key={f.zone} style={{ display: 'block' }}>{zoneLine(f)}</span>)}
           </Notice>
           <div className="actions">
             <Btn icon="left" onClick={() => setZoneVerdict(null)}>{t(`${P}fix`)}</Btn>
@@ -655,7 +658,7 @@ export default function ProxySetupWizard({
       <p className="small muted wizard-intro">{t(`${P}intro${step}`)}</p>
       {carried.length > 0 && (
         <Notice tone="warn" role="status">
-          {carried.map((n) => <span key={n.zone} style={{ display: 'block' }}>{`${n.zone}: ${n.message}`}</span>)}
+          {carried.map((n) => <span key={n.zone} style={{ display: 'block' }}>{zoneLine(n)}</span>)}
         </Notice>
       )}
       {problemShown && problem()}

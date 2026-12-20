@@ -263,7 +263,7 @@ describe('step 2: domains', () => {
     type(`${P}zonesAdd`, 'taken.org, free.org')
     next()
     await atStep('stepAccount')
-    expect(screen.getByText('taken.org: Domain taken.org is already registered')).toBeInTheDocument()
+    expect(screen.getByText(`${P}zoneMessage {"zone":"taken.org","message":"Domain taken.org is already registered"}`)).toBeInTheDocument()
     expect(calls.filter((c) => c[0] === 'createDomain').map((c) => c[1].domain)).toEqual(['taken.org', 'free.org'])
     fireEvent.click(screen.getByRole('button', { name: /acme\.proxyWizard\.stepDomains/ }))
     expect(screen.getByRole('checkbox', { name: 'free.org' })).toBeChecked()
@@ -660,6 +660,20 @@ describe('a refusal or a failed test', () => {
     await waitFor(() => expect(problem()).toHaveFocus())
   })
 
+  it('says it as step 1 does, then one line per zone with the server\'s reason as it came', async () => {
+    api.testDomainAccess = record('testDomainAccess', (zone) => { throw verdict(`No zone ${zone} at the provider`) })
+    open({ resume: { step: 1, providerId: 3 } })
+    type(`${P}zonesAdd`, 'a.org, b.org')
+    next()
+    await screen.findByRole('button', { name: `${P}continueAnyway` })
+    const lines = [...screen.getByRole('alert').querySelectorAll('span > span')].map((l) => l.textContent)
+    expect(lines).toEqual([
+      `${P}testFailedZones`,
+      `${P}zoneMessage {"zone":"a.org","message":"No zone a.org at the provider"}`,
+      `${P}zoneMessage {"zone":"b.org","message":"No zone b.org at the provider"}`,
+    ])
+  })
+
   it('shows at the head of step 2, focused', async () => {
     api.testDomainAccess = record('testDomainAccess', () => { throw verdict('Could not create the test record') })
     open({ resume: { step: 1, providerId: 3 } })
@@ -717,6 +731,13 @@ describe('reopening', () => {
 })
 
 describe('its texts', () => {
+  it('keep the French non-breaking space before a colon in the failure lines', () => {
+    const fr = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'i18n', 'locales', 'fr.json'), 'utf8')).acme.proxyWizard
+    expect(fr.testFailed).toBe('Le test a échoué\u00a0: {{message}}')
+    expect(fr.testFailedZones).toBe('Le test a échoué\u00a0:')
+    expect(fr.zoneMessage).toBe('{{zone}}\u00a0: {{message}}')
+  })
+
   it('exist in the ten languages', () => {
     const src = readFileSync(join(__dirname, '..', 'ProxySetupWizard.jsx'), 'utf8')
     const keys = [...new Set([...src.matchAll(/\$\{P\}([A-Za-z0-9]+)/g)].map((m) => m[1]))]

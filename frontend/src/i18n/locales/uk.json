@@ -3277,6 +3277,8 @@
       "fix": "Виправити",
       "continueAnyway": "Однаково продовжити",
       "testFailed": "Перевірка не пройшла: {{message}}",
+      "testFailedZones": "The test failed:",
+      "zoneMessage": "{{zone}}: {{message}}",
       "dnsMode": "DNS-провайдер",
       "dnsExisting": "Використати наявного провайдера",
       "dnsNew": "Додати провайдера",
