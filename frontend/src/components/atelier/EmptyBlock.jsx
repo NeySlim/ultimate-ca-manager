@@ -6,8 +6,8 @@ import { Icon } from './Icon'
 import { Btn } from './Btn'
 
 /**
- * action: { label, icon, onClick | to, primary, write } (`write`: held by the write guard).
- * id: the zone, as empty-<id>.
+ * action: { label, icon, onClick | to, primary, write } (`write`: held by the write guard), or a list of
+ * them drawn in their order; other keys go to the button. id: the zone, as empty-<id>.
  */
 export function EmptyBlock({ id, icon = 'file', title, text, action }) {
   return (
@@ -15,13 +15,15 @@ export function EmptyBlock({ id, icon = 'file', title, text, action }) {
       <Icon name={icon} />
       <h3>{title}</h3>
       {text && <p>{text}</p>}
-      {action && <EmptyAction {...action} />}
+      {Array.isArray(action)
+        ? <div className="actions">{action.filter(Boolean).map((a) => <EmptyAction key={a.label} {...a} />)}</div>
+        : action && <EmptyAction {...action} />}
     </div>
   )
 }
 
-export function EmptyAction({ label, icon, onClick, to, primary = false, write }) {
-  return <Btn tone={primary ? 'primary' : undefined} icon={icon} to={to} onClick={onClick} write={write}>{label}</Btn>
+export function EmptyAction({ label, icon, onClick, to, primary = false, write, ...rest }) {
+  return <Btn tone={primary ? 'primary' : undefined} icon={icon} to={to} onClick={onClick} write={write} {...rest}>{label}</Btn>
 }
 
 /** Nothing matches the search or the filters: `onReset` puts them back. `icon` false leaves it out. */
