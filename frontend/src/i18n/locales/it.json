@@ -3182,7 +3182,6 @@
       "abandoned": "L'account {{label}} creato per {{url}} non è usato.",
       "abandonedDeleteConfirm": "Eliminare l'account {{label}}?",
       "proxyUrl": "URL della directory del proxy",
-      "copyUrl": "Copia l'URL della directory del proxy",
       "trustUcm": "I tuoi client devono considerare attendibile il certificato HTTPS di UCM.",
       "eabUcm": "Il server ACME di UCM richiede EAB: in queste configurazioni, <EAB_KID> e <EAB_HMAC> sono credenziali della vista EAB di UCM, non quelle della CA upstream.",
       "eabUcmLink": "Apri la vista EAB",

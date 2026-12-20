@@ -671,6 +671,17 @@ describe('step 4: clients', () => {
     expect(screen.getByText(`${P}trustUcm`)).toBeInTheDocument()
   })
 
+  it('names each Copy button after what it copies, the acme.sh file by its path', () => {
+    at4()
+    const copyOf = (name) => screen.getByRole('button', { name: `protocols.copyValue ${JSON.stringify({ name })}` })
+    expect(copyOf(`${P}proxyUrl`)).toBeInTheDocument()
+    expect(copyOf('certbot')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'acme.sh' }))
+    expect(copyOf('~/.acme.sh/dnsapi/dns_ucmproxy.sh')).toBeInTheDocument()
+    expect(copyOf('acme.sh')).toBeInTheDocument()
+    expect(screen.getByText('~/.acme.sh/dnsapi/dns_ucmproxy.sh')).toBeInTheDocument()
+  })
+
   it('says UCM requires EAB only when it does, with placeholders in the snippets', () => {
     const { unmount } = at4()
     expect(screen.queryAllByText(`${P}eabUcm`, { exact: false })).toHaveLength(0)

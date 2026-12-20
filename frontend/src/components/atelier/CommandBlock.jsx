@@ -1,0 +1,30 @@
+/**
+ * An exact text to copy (a command, a file, a URL): whole in a `pre` that wraps on a phone rather
+ * than scroll or clip, its Copier button named after `label`, shown above it when `showLabel`.
+ */
+import { useTranslation } from 'react-i18next'
+import { useClipboard } from '../../hooks/useClipboard'
+import { Btn } from './Btn'
+import { useNotificationIfAny } from './Detail'
+
+// Inline, so no stylesheet (a fold's max-height, a nowrap code rule) can clip or scroll the text
+const PRE_STYLE = { margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minWidth: 0, maxHeight: 'none' }
+
+export function CommandBlock({ text, label, showLabel = false, testId }) {
+  const { t } = useTranslation()
+  const { copy } = useClipboard()
+  const notify = useNotificationIfAny()
+  const value = String(text ?? '')
+  return (
+    <div className="command-block" style={{ display: 'grid', gap: 7, minWidth: 0 }}>
+      {showLabel && <small className="mono">{label}</small>}
+      <pre className="code-preview" data-testid={testId} style={PRE_STYLE}>{value}</pre>
+      <div className="actions">
+        <Btn icon="copy" aria-label={t('protocols.copyValue', { name: label })}
+          onClick={async () => { if (await copy(value)) notify?.showSuccess(t('common.copied')) }}>{t('common.copy')}</Btn>
+      </div>
+    </div>
+  )
+}
+
+export default CommandBlock

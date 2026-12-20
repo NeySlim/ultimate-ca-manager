@@ -8,12 +8,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WizardDialog, useWizardRun } from '../../components/atelier/WizardDialog'
 import { TestVerdict } from '../../components/atelier/TestVerdict'
-import { Btn, IconBtn } from '../../components/atelier/Btn'
+import { CommandBlock } from '../../components/atelier/CommandBlock'
+import { Btn } from '../../components/atelier/Btn'
 import { ChoiceField, Input, Notice, Select, Textarea } from '../../components/atelier/Form'
 import { acmeService } from '../../services'
 import { isConnectionTestFailure, testFailureReason } from '../../services/connectionTest'
 import { useNotification } from '../../contexts'
-import { useClipboard } from '../../hooks'
 import { publicBaseUrl } from '../../lib/utils'
 import { DnsProviderFields } from './DnsProviderForm'
 import { dnsProviderProblem, emptyDnsProvider } from './dnsProviderEntry'
@@ -39,8 +39,7 @@ export default function ProxySetupWizard({
   resume = {}, onResume, onClose, onFinish, onOpenEab, canDelete = false,
 }) {
   const { t } = useTranslation()
-  const { showSuccess, showConfirm } = useNotification()
-  const { copy } = useClipboard()
+  const { showConfirm } = useNotification()
 
   // What the wizard created joins the lists the page gave, until the page reads them again at the close
   const [providers, setProviders] = useState(dnsProviders)
@@ -421,7 +420,6 @@ export default function ProxySetupWizard({
   const snippets = useMemo(() => buildProxySnippets({ directoryUrl: proxyUrl, domain: firstZone, email: snippetEmail, eab: eabRequired }),
     [proxyUrl, firstZone, snippetEmail, eabRequired])
   const snippet = snippets.find((s) => s.id === snippetId) || snippets[0]
-  const copyText = async (value) => { if (await copy(value)) showSuccess(t('common.copied')) }
 
   const stepLabels = [t(`${P}stepDns`), t(`${P}stepDomains`), t(`${P}stepAccount`), t(`${P}stepClients`)]
   const verdictReason = (v) => (v.reason && v.reason !== 'failed' ? ` (${v.reason})` : '')
@@ -567,10 +565,7 @@ export default function ProxySetupWizard({
     <div className="form-fields">
       <div className="field full">
         <span>{t(`${P}proxyUrl`)}</span>
-        <div className="command-line wizard-url" style={{ margin: 0 }}>
-          <code className="mono" data-testid="proxy-wizard-url">{proxyUrl}</code>
-          <IconBtn icon="copy" label={t(`${P}copyUrl`)} onClick={() => copyText(proxyUrl)} />
-        </div>
+        <CommandBlock text={proxyUrl} label={t(`${P}proxyUrl`)} testId="proxy-wizard-url" />
         <small>{t(`${P}trustUcm`)}</small>
       </div>
       {eabRequired && (
@@ -590,11 +585,8 @@ export default function ProxySetupWizard({
         </div>
         {snippet.parts.map((part) => (
           <div key={part.id} className="field full">
-            {part.path && <small className="mono">{part.path}</small>}
-            <pre className="code-preview" data-testid={`proxy-wizard-snippet-${snippet.id}-${part.id}`} style={{ margin: 0, whiteSpace: 'pre', overflowX: 'auto' }}>{part.code}</pre>
-            <div className="actions">
-              <Btn icon="copy" onClick={() => copyText(part.code)}>{t('common.copy')}</Btn>
-            </div>
+            <CommandBlock text={part.code} label={part.path || SNIPPET_LABELS[snippet.id]} showLabel={!!part.path}
+              testId={`proxy-wizard-snippet-${snippet.id}-${part.id}`} />
           </div>
         ))}
       </fieldset>

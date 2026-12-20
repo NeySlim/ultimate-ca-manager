@@ -612,5 +612,3 @@
 /* Step dialogs (WizardDialog): the step's intro sits apart from its first field as the fields do */
 .atl .wizard-intro{margin:4px 0 18px}
 .atl .wizard-problem{display:grid;gap:10px;margin-bottom:18px}.atl .wizard-problem>.notice{margin:0}.atl .wizard-problem:focus{outline:none}
-/* The proxy URL wraps where it must rather than hide its end; the copy button stays beside it */
-.atl .wizard-url code{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:visible}

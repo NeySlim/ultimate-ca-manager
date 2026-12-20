@@ -23,7 +23,7 @@ export function Props({ items }) {
 }
 
 // Outside a NotificationProvider (a test, a page drawn alone) the copy still happens, its button says so
-function useNotificationIfAny() {
+export function useNotificationIfAny() {
   try {
     return useNotification()
   } catch {

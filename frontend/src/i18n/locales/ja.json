@@ -3182,7 +3182,6 @@
       "abandoned": "{{url}} 用に作成したアカウント {{label}} は使われていません。",
       "abandonedDeleteConfirm": "アカウント {{label}} を削除しますか?",
       "proxyUrl": "プロキシのディレクトリ URL",
-      "copyUrl": "プロキシのディレクトリ URL をコピー",
       "trustUcm": "クライアントは UCM の HTTPS 証明書を信頼している必要があります。",
       "eabUcm": "UCM の ACME サーバーは EAB を必要とします。これらの設定の <EAB_KID> と <EAB_HMAC> は UCM の EAB ビューの認証情報であり、上位 CA のものではありません。",
       "eabUcmLink": "EAB ビューを開く",

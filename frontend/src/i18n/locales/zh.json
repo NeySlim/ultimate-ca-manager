@@ -3182,7 +3182,6 @@
       "abandoned": "为 {{url}} 创建的账户 {{label}} 未被使用。",
       "abandonedDeleteConfirm": "删除账户 {{label}}？",
       "proxyUrl": "代理目录 URL",
-      "copyUrl": "复制代理目录 URL",
       "trustUcm": "客户端必须信任 UCM 的 HTTPS 证书。",
       "eabUcm": "UCM 的 ACME 服务器需要 EAB：在这些配置中，<EAB_KID> 和 <EAB_HMAC> 是 UCM 的 EAB 视图中的凭据，而不是上游 CA 的凭据。",
       "eabUcmLink": "打开 EAB 视图",
