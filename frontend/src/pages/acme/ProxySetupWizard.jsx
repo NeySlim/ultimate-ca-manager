@@ -112,6 +112,13 @@ export default function ProxySetupWizard({
     if (mounted.current) titleRef.current?.focus()
     mounted.current = true
   }, [step])
+  const problemRef = useRef(null)
+  useEffect(() => {
+    const box = problemRef.current
+    if (!box) return
+    box.scrollIntoView?.({ block: 'nearest' })
+    box.focus({ preventScroll: true })
+  }, [error, dnsVerdict, zoneVerdict])
 
   const run = async (work) => {
     if (busyRef.current) return
@@ -451,15 +458,6 @@ export default function ProxySetupWizard({
         <DnsProviderFields formData={dnsForm} setFormData={setDnsForm} provider={null} providerTypes={providerTypes}
           idPrefix="proxy-wizard-dns" prefillName autoFocus={false} lockType={!!createdProviderId} />
       )}
-      {dnsVerdict && (
-        <div className="field full">
-          <Notice tone="bad" role="alert">{t(`${P}testFailed`, { message: dnsVerdict.message })}{verdictReason(dnsVerdict)}</Notice>
-          <div className="actions">
-            <Btn icon="left" onClick={() => setDnsVerdict(null)}>{t(`${P}fix`)}</Btn>
-            <Btn icon="right" onClick={() => passDns(dnsVerdict.id)}>{t(`${P}continueAnyway`)}</Btn>
-          </div>
-        </div>
-      )}
     </div>
   )
 
@@ -483,17 +481,6 @@ export default function ProxySetupWizard({
         {t(`${P}wildcard`)}
       </label>
       {singleTxt && <div className="field full"><Notice tone="warn">{t(`${P}singleTxt`, { name: provider?.name || '' })}</Notice></div>}
-      {zoneVerdict && (
-        <div className="field full">
-          <Notice tone="bad" role="alert">
-            {zoneVerdict.failed.map((f) => <span key={f.zone} style={{ display: 'block' }}>{`${f.zone}: ${f.message}`}</span>)}
-          </Notice>
-          <div className="actions">
-            <Btn icon="left" onClick={() => setZoneVerdict(null)}>{t(`${P}fix`)}</Btn>
-            <Btn icon="right" onClick={forceZones} disabled={busy}>{t(`${P}continueAnyway`)}</Btn>
-          </div>
-        </div>
-      )}
     </div>
   )
 
@@ -629,6 +616,34 @@ export default function ProxySetupWizard({
     </div>
   )
 
+  // A refusal or a failed test shows at the head of the step, in view and focused, its choices with it
+  const problem = () => (
+    <div className="wizard-problem" ref={problemRef} tabIndex={-1} data-testid="proxy-wizard-problem">
+      {error && <Notice tone="bad" role="alert" id="proxy-wizard-error">{error}</Notice>}
+      {step === 0 && dnsVerdict && (
+        <>
+          <Notice tone="bad" role="alert">{t(`${P}testFailed`, { message: dnsVerdict.message })}{verdictReason(dnsVerdict)}</Notice>
+          <div className="actions">
+            <Btn icon="left" onClick={() => setDnsVerdict(null)}>{t(`${P}fix`)}</Btn>
+            <Btn icon="right" onClick={() => passDns(dnsVerdict.id)}>{t(`${P}continueAnyway`)}</Btn>
+          </div>
+        </>
+      )}
+      {step === 1 && zoneVerdict && (
+        <>
+          <Notice tone="bad" role="alert">
+            {zoneVerdict.failed.map((f) => <span key={f.zone} style={{ display: 'block' }}>{`${f.zone}: ${f.message}`}</span>)}
+          </Notice>
+          <div className="actions">
+            <Btn icon="left" onClick={() => setZoneVerdict(null)}>{t(`${P}fix`)}</Btn>
+            <Btn icon="right" onClick={forceZones} disabled={busy}>{t(`${P}continueAnyway`)}</Btn>
+          </div>
+        </>
+      )}
+    </div>
+  )
+  const problemShown = !!error || (step === 0 && !!dnsVerdict) || (step === 1 && !!zoneVerdict)
+
   const bodies = [renderDns, renderDomains, renderAccount, renderClients]
   const nexts = [nextDns, nextZones, nextAccount]
 
@@ -643,8 +658,8 @@ export default function ProxySetupWizard({
           {carried.map((n) => <span key={n.zone} style={{ display: 'block' }}>{`${n.zone}: ${n.message}`}</span>)}
         </Notice>
       )}
+      {problemShown && problem()}
       {bodies[step]()}
-      {error && <Notice tone="bad" role="alert" id="proxy-wizard-error">{error}</Notice>}
       <div className="modal-actions">
         <small className="muted" style={{ marginRight: 'auto' }}>{t(`${P}keptNote`)}</small>
         <button type="button" className="btn" data-action="close-modal" onClick={requestClose} disabled={busy || undefined}>{t('common.close')}</button>

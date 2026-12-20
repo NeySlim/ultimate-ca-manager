@@ -646,6 +646,42 @@ describe('step 4: clients', () => {
   })
 })
 
+describe('a refusal or a failed test', () => {
+  const before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const problem = () => screen.getByTestId('proxy-wizard-problem')
+
+  it('shows at the head of step 1, focused, with Fix and Continue anyway', async () => {
+    api.testDnsProvider = record('testDnsProvider', () => { throw verdict('Bad token', 'auth') })
+    open()
+    next()
+    await screen.findByRole('button', { name: `${P}continueAnyway` })
+    expect(problem()).toContainElement(screen.getByRole('button', { name: `${P}fix` }))
+    expect(before(problem(), screen.getByLabelText(`${P}dnsProvider`))).toBe(true)
+    await waitFor(() => expect(problem()).toHaveFocus())
+  })
+
+  it('shows at the head of step 2, focused', async () => {
+    api.testDomainAccess = record('testDomainAccess', () => { throw verdict('Could not create the test record') })
+    open({ resume: { step: 1, providerId: 3 } })
+    type(`${P}zonesAdd`, 'bad.org')
+    next()
+    await screen.findByRole('button', { name: `${P}continueAnyway` })
+    expect(problem()).toContainElement(screen.getByRole('button', { name: `${P}continueAnyway` }))
+    expect(before(problem(), screen.getByLabelText(`${P}zonesAdd`))).toBe(true)
+    await waitFor(() => expect(problem()).toHaveFocus())
+  })
+
+  it('shows at the head of step 3, focused', async () => {
+    open({ resume: { step: 2, providerId: 3 }, acmeDomains: [{ id: 7, domain: 'example.com', dns_provider_id: 3 }] })
+    await screen.findByTestId('proxy-wizard-tos')
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${P}emailInvalid`)
+    expect(problem()).toContainElement(screen.getByRole('alert'))
+    expect(before(problem(), screen.getByRole('radio', { name: "Let's Encrypt (production)" }))).toBe(true)
+    await waitFor(() => expect(problem()).toHaveFocus())
+  })
+})
+
 describe('reopening', () => {
   it('pre-selects what the setup created before its close', () => {
     open({ resume: { step: 2, providerId: 2, accountId: 6 }, caAccounts: [{ id: 5, label: 'A', is_default: true }, { id: 6, label: 'B' }] })
