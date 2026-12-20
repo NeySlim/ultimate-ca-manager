@@ -1,0 +1,28 @@
+{
+  "_comment": [
+    "One corpus, two implementations. backend/services/kerberos/negotiate_auth.py _parse_spn",
+    "decides which service and host the keytab upload accepts; frontend/src/pages/settings/windowsForest.js",
+    "parseSpn mirrors it, and the forest wizard composes its Kerberos principal from that answer.",
+    "Every parse_spn row was produced by running _parse_spn, not written by hand.",
+    "Read by backend/tests/test_windows_forest_wizard_contract.py and",
+    "frontend/src/lib/__tests__/windowsSpnContract.test.js."
+  ],
+  "parse_spn": [
+    { "spn": "HTTP/ucm.example.com", "parsed": ["HTTP", "ucm.example.com"] },
+    { "spn": "HTTP/ucm.example.com@CORP.EXAMPLE", "parsed": ["HTTP", "ucm.example.com"] },
+    { "spn": "HTTP/UCM.Example.com", "parsed": ["HTTP", "UCM.Example.com"] },
+    { "spn": "host/ucm.example.com", "parsed": ["host", "ucm.example.com"] },
+    { "spn": "HTTP/a/b", "parsed": ["HTTP", "a/b"] },
+    { "spn": "HTTP/ucm.example.com@A@B", "parsed": ["HTTP", "ucm.example.com"] },
+    { "spn": "HTTP", "parsed": null },
+    { "spn": "/x", "parsed": null },
+    { "spn": "HTTP/", "parsed": null },
+    { "spn": "@CORP.EXAMPLE", "parsed": null },
+    { "spn": "", "parsed": null }
+  ],
+  "principals": [
+    { "spn": "HTTP/ucm.example.com", "realm": "CORP.EXAMPLE", "principal": "HTTP/ucm.example.com@CORP.EXAMPLE" },
+    { "spn": "HTTP/ucm.example.com@OTHER.EXAMPLE", "realm": "CORP.EXAMPLE", "principal": "HTTP/ucm.example.com@CORP.EXAMPLE" },
+    { "spn": "HTTP/UCM.Example.com", "realm": "LAB2.EXAMPLE", "principal": "HTTP/ucm.example.com@LAB2.EXAMPLE" }
+  ]
+}
