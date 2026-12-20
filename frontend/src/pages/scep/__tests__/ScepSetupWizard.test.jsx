@@ -882,6 +882,21 @@ describe('its texts', () => {
     expect(fr.title).toBe('Configurer SCEP')
   })
 
+  it('name the challenge password and the URL segment as the SCEP page does', () => {
+    const fr = tree('fr')
+    const en = tree('en')
+    const zh = tree('zh')
+    for (const [key, text] of Object.entries(fr)) {
+      expect(text, key).not.toMatch(/\bchallenge\b/i)
+      expect(text, key).not.toMatch(/\b[Ll]’adresse prend|son adresse/)
+    }
+    for (const [key, text] of Object.entries(en)) {
+      expect(text, key).not.toMatch(/\bchallenges?\b(?! passwords?)/i)
+      expect(text, key).not.toMatch(/The address takes|its address/)
+    }
+    for (const [key, text] of Object.entries(zh)) expect(text, key).not.toMatch(/质询/)
+  })
+
   it('exist in the ten languages, translated', () => {
     const src = readFileSync(join(__dirname, '..', 'ScepSetupWizard.jsx'), 'utf8')
     const en = tree('en')
