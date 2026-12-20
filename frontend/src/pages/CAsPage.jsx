@@ -86,6 +86,8 @@ export default function CAsPage() {
   // The full form opened from the PKI setup, on its type and parent: a new key mounts it with them
   const [createSeed, setCreateSeed] = useState({ n: 0 })
   const [pkiOpen, setPkiOpen] = useState(false)
+  // Once shown, the PKI setup stays mounted while the page reads its list again (its own creations do)
+  const [pkiShown, setPkiShown] = useState(false)
   const [pkiResume, setPkiResume] = useState({})
   const [showImportModal, setShowImportModal] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -346,8 +348,9 @@ export default function CAsPage() {
     setCreateSeed((prev) => ({ n: prev.n + 1, ...(seed || {}) }))
     setCreateOpen(true)
   }
-  const closePki = () => { setPkiOpen(false); loadCAs() }
-  const pkiDialog = pkiOpen && listReady && (
+  useEffect(() => { if (pkiOpen && listReady) setPkiShown(true) }, [pkiOpen, listReady])
+  const closePki = () => { setPkiOpen(false); setPkiShown(false); loadCAs() }
+  const pkiDialog = pkiOpen && (listReady || pkiShown) && (
     <PkiSetupWizard cas={cas} resume={pkiResume} onResume={(patch) => setPkiResume((r) => ({ ...r, ...patch }))}
       canImport={canImport} onClose={closePki}
       onFinish={(issuingId) => { setPkiResume({}); closePki(); if (issuingId != null) select(issuingId) }}

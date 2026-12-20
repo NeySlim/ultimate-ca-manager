@@ -53,17 +53,23 @@ vi.mock('../cas/CreateCAModal', () => ({
 }))
 vi.mock('../../components/SmartImport', () => ({ SmartImportModal: ({ isOpen }) => (isOpen ? <div data-testid="import-modal" /> : null) }))
 // The assistant has its own tests: here it says what the page gave it and hands back its exits
-vi.mock('../cas/PkiSetupWizard', () => ({
-  default: ({ cas, resume, onClose, onFinish, onOpenFull, onOpenImport, onResume }) => (
-    <div data-testid="pki-wizard" data-count={cas.length} data-resume={JSON.stringify(resume)}>
+vi.mock('../cas/PkiSetupWizard', async () => {
+  const { useState } = await import('react')
+  return { default: function Stub({ cas, resume, onClose, onFinish, onOpenFull, onOpenImport, onResume }) {
+    // State of its own: lost if the page unmounts it
+    const [typed, setTyped] = useState(0)
+    return (
+    <div data-testid="pki-wizard" data-count={cas.length} data-resume={JSON.stringify(resume)} data-typed={typed}>
+      <button type="button" onClick={() => setTyped((n) => n + 1)}>wizard-type</button>
       <button type="button" onClick={() => onResume({ step: 2, rootId: 1 })}>wizard-resume</button>
       <button type="button" onClick={onClose}>wizard-close</button>
       <button type="button" onClick={() => onFinish(3)}>wizard-finish</button>
       <button type="button" onClick={() => onOpenFull({ type: 'intermediate', parentId: 1 })}>wizard-full</button>
       <button type="button" onClick={onOpenImport}>wizard-import</button>
     </div>
-  ),
-}))
+    )
+  } }
+})
 
 import CAsPage from '../CAsPage'
 
@@ -192,6 +198,21 @@ describe('CAsPage: what the PKI setup hands back', () => {
     await waitFor(() => expect(where()).toContain('authority=3'))
     fireEvent.click(screen.getByRole('button', { name: 'cas.pkiWizard.open' }))
     expect(JSON.parse(screen.getByTestId('pki-wizard').dataset.resume)).toEqual({})
+  })
+
+  it('keeps the dialog mounted, what was typed with it, while the page reads its list again', async () => {
+    renderAt()
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: 'cas.pkiWizard.open' }))
+    fireEvent.click(screen.getByRole('button', { name: 'wizard-type' }))
+    let finish
+    getAll.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca' } }))
+    await waitFor(() => expect(getAll).toHaveBeenCalledTimes(2))
+    expect(screen.getByTestId('pki-wizard').dataset.typed).toBe('1')
+    finish({ data: smallHierarchy() })
+    await waitFor(() => expect(screen.getByRole('tree')).toBeInTheDocument())
+    expect(screen.getByTestId('pki-wizard').dataset.typed).toBe('1')
   })
 
   it('hands the import over to Smart Import', async () => {
