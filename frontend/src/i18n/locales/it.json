@@ -3844,6 +3844,7 @@
       "certificateRequired": "Scegli il certificato da distribuire.",
       "bindingExists": "Questo certificato è già distribuito su questa destinazione: le tue modifiche cambiano questa distribuzione.",
       "bindingRaced": "Questa distribuzione è appena stata creata altrove: le tue modifiche ora la modificano. Controlla i campi, poi premi Avanti.",
+      "bindingDisabled": "Questa distribuzione è disattivata: salvarla non invia nulla alla destinazione.",
       "foldersHint": "La cartella di ogni percorso deve già esistere sul server.",
       "firstDelivery": "Prima consegna",
       "renewal": "Rinnovo",

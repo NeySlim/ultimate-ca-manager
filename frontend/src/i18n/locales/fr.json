@@ -3252,6 +3252,7 @@
       "certificateRequired": "Choisissez le certificat à déployer.",
       "bindingExists": "Ce certificat est déjà déployé sur cette cible : vos changements modifient ce déploiement.",
       "bindingRaced": "Ce déploiement vient d’être créé ailleurs : vos changements le modifient désormais. Vérifiez les champs, puis cliquez sur Suivant.",
+      "bindingDisabled": "Ce déploiement est désactivé : l’enregistrer n’envoie rien à la cible.",
       "foldersHint": "Le dossier de chaque chemin doit déjà exister sur le serveur.",
       "firstDelivery": "Premier envoi",
       "renewal": "Renouvellement",

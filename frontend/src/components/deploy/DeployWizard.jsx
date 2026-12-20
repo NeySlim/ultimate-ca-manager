@@ -252,8 +252,9 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
       const changed = changedBindingFields(bindingPayload(form, { httpTarget: isHttp, editing: binding }), binding)
       // This PATCH delivers at once: nothing changed, nothing sent
       if (Object.keys(changed).length) {
-        const saved = dataOf(await deployService.updateBinding(binding.id, changed))
-        setBinding((b) => ({ ...b, ...saved }))
+        const updated = await deployService.updateBinding(binding.id, changed)
+        setBinding((b) => ({ ...b, ...dataOf(updated) }))
+        setQueuedNone(/no deployment queued/i.test(updated?.message || ''))
       }
       setDeliveries(null)
       goTo(3)
@@ -419,6 +420,9 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
         {bindingNote && (
           <div className="field full"><Notice role="status">{t(bindingNote === 'raced' ? `${P}bindingRaced` : `${P}bindingExists`)}</Notice></div>
         )}
+        {binding?.enabled === false && (
+          <div className="field full"><Notice tone="warn" role="status">{t(`${P}bindingDisabled`)}</Notice></div>
+        )}
       </div>
       {cert && pair && checkedPair === pair && (
         <>
@@ -436,11 +440,12 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
     const detail = last?.detail || {}
     return (
       <div className="settings-stack" data-testid="deploy-wizard-delivery">
-        {!last && <Notice tone="warn" role="status">{t(queuedNone ? `${P}noneQueued` : `${P}noDelivery`)}</Notice>}
+        {(!last || queuedNone) && <Notice tone="warn" role="status">{t(queuedNone ? `${P}noneQueued` : `${P}noDelivery`)}</Notice>}
         {last?.status === 'pending' && !last.last_error && (
           <Notice tone={stalled ? 'warn' : undefined} role="status">{t(stalled ? `${P}stalled` : `${P}waiting`)}</Notice>
         )}
-        {last?.status === 'delivered' && (
+        {/* Nothing was queued by this save: the delivery before it is not shown as its outcome */}
+        {last?.status === 'delivered' && !queuedNone && (
           <Notice tone="success" role="status">
             <span style={{ display: 'block' }}>{t(`${P}delivered`, { date: formatDate(last.delivered_at, { time: true }) })}</span>
             {Array.isArray(detail.pushed) && detail.pushed.length > 0 && (
@@ -450,7 +455,7 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
             {detail.reload_exit != null && <span style={{ display: 'block' }}>{t(`${P}reloadExit`, { code: detail.reload_exit })}</span>}
           </Notice>
         )}
-        {last?.status === 'delivered' && pinnedAtDelivery && (
+        {last?.status === 'delivered' && !queuedNone && pinnedAtDelivery && (
           <Notice tone="warn" role="status">{t(`${P}pinnedAtDelivery`, { fingerprint: pinnedAtDelivery })}</Notice>
         )}
         {last && last.status !== 'delivered' && last.last_error && (

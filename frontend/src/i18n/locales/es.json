@@ -3844,6 +3844,7 @@
       "certificateRequired": "Elija el certificado que desplegar.",
       "bindingExists": "Este certificado ya está desplegado en este destino: sus cambios modifican este despliegue.",
       "bindingRaced": "Este despliegue acaba de crearse en otro lugar: sus cambios ahora lo modifican. Revise los campos y pulse Siguiente.",
+      "bindingDisabled": "Este despliegue está desactivado: guardarlo no envía nada al destino.",
       "foldersHint": "La carpeta de cada ruta debe existir ya en el servidor.",
       "firstDelivery": "Primer envío",
       "renewal": "Renovación",

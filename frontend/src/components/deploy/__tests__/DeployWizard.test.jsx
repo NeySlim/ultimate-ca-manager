@@ -324,6 +324,28 @@ describe('7 binding post or patch', () => {
     expect(m.deploy.createBinding).not.toHaveBeenCalled()
   })
 
+  it('7 binding post or patch: a PATCH with nothing queued says so, not the delivery before it', async () => {
+    pairs['42:1'] = [{ ...BINDING, enabled: false }]
+    m.deploy.updateBinding.mockResolvedValue({ data: { ...BINDING, enabled: false, reload_command: 'systemctl reload nginx' }, message: 'Deploy binding updated, no deployment queued' })
+    m.deploy.getDeliveries.mockResolvedValue({ data: [{ id: 11, status: 'delivered', delivered_at: '2026-12-01T10:00:00Z', detail: {} }] })
+    await toFiles()
+    await screen.findByText('deploy.wizard.bindingExists')
+    expect(screen.getByText('deploy.wizard.bindingDisabled')).toBeInTheDocument()
+    fireEvent.change(document.getElementById('deploy-wizard-reload'), { target: { value: 'systemctl reload nginx' } })
+    next()
+    await waitFor(() => expect(stepTitle()).toBe('deploy.wizard.stepSend'))
+    const block = await screen.findByTestId('deploy-wizard-delivery')
+    expect(block).toHaveTextContent('deploy.wizard.noneQueued')
+    expect(block).not.toHaveTextContent('deploy.wizard.delivered|')
+  })
+
+  it('7 binding post or patch: an enabled deployment carries no disabled note', async () => {
+    pairs['42:1'] = [BINDING]
+    await toFiles()
+    await screen.findByText('deploy.wizard.bindingExists')
+    expect(screen.queryByText('deploy.wizard.bindingDisabled')).toBeNull()
+  })
+
   it('7 binding post or patch: nothing changed, nothing sent (the PATCH would deliver at once)', async () => {
     pairs['42:1'] = [BINDING]
     await toFiles()

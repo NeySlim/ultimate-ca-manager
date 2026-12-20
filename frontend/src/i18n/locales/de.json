@@ -3844,6 +3844,7 @@
       "certificateRequired": "Wählen Sie das bereitzustellende Zertifikat.",
       "bindingExists": "Dieses Zertifikat ist auf diesem Ziel bereits bereitgestellt: Ihre Änderungen ändern diese Bereitstellung.",
       "bindingRaced": "Diese Bereitstellung wurde gerade an anderer Stelle erstellt: Ihre Änderungen ändern sie jetzt. Prüfen Sie die Felder und klicken Sie dann auf Weiter.",
+      "bindingDisabled": "Diese Bereitstellung ist deaktiviert: Beim Speichern wird nichts an das Ziel gesendet.",
       "foldersHint": "Der Ordner jedes Pfads muss auf dem Server bereits vorhanden sein.",
       "firstDelivery": "Erste Übertragung",
       "renewal": "Erneuerung",

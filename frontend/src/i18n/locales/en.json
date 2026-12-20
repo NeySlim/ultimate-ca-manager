@@ -3844,6 +3844,7 @@
       "certificateRequired": "Choose the certificate to deploy.",
       "bindingExists": "This certificate is already deployed on this target: your changes modify this deployment.",
       "bindingRaced": "This deployment has just been created elsewhere: your changes now modify it. Check the fields, then press Next.",
+      "bindingDisabled": "This deployment is disabled: saving it sends nothing to the target.",
       "foldersHint": "The folder of each path must already exist on the server.",
       "firstDelivery": "First delivery",
       "renewal": "Renewal",

@@ -3844,6 +3844,7 @@
       "certificateRequired": "请选择要部署的证书。",
       "bindingExists": "此证书已部署到该目标：您的更改将修改此部署。",
       "bindingRaced": "此部署刚刚在别处创建：您的更改现在将修改它。请检查各字段，然后点击“下一步”。",
+      "bindingDisabled": "此部署已禁用：保存后不会向目标发送任何内容。",
       "foldersHint": "每个路径所在的文件夹必须已存在于服务器上。",
       "firstDelivery": "首次交付",
       "renewal": "续期",

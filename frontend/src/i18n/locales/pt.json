@@ -3844,6 +3844,7 @@
       "certificateRequired": "Escolha o certificado a implantar.",
       "bindingExists": "Este certificado já está implantado neste alvo: suas alterações modificam esta implantação.",
       "bindingRaced": "Esta implantação acabou de ser criada em outro lugar: suas alterações agora a modificam. Verifique os campos e pressione Próximo.",
+      "bindingDisabled": "Esta implantação está desativada: salvá-la não envia nada ao destino.",
       "foldersHint": "A pasta de cada caminho já deve existir no servidor.",
       "firstDelivery": "Primeira entrega",
       "renewal": "Renovação",
