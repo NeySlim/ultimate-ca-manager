@@ -623,6 +623,23 @@ describe('Intune requires a template, defaulting to the system client_auth one',
   })
 })
 
+describe('URL preview under the URL segment', () => {
+  const preview = () => document.querySelector('.wizard-url code')
+  it('in a code element, without /pkiclient.exe for Intune Windows as the value to report', async () => {
+    await open()
+    await toProfile('intune')
+    type('scep.profileSlug', 'corp')
+    expect(preview()).toHaveTextContent(/^.*\/scep\/corp$/)
+  })
+
+  it('with /pkiclient.exe for a device', async () => {
+    await open()
+    await toProfile('device')
+    type('scep.profileSlug', 'routers')
+    expect(preview()).toHaveTextContent(/\/scep\/routers\/pkiclient\.exe$/)
+  })
+})
+
 describe('global challenge validity change: PATCH on fresh read, said as global', () => {
   it('warns before a shorter duration, then reads the settings again and changes them', async () => {
     await open()

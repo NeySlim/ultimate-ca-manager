@@ -301,6 +301,8 @@ export default function ScepSetupWizard({
   const hours = Number(config.challenge_validity) || 24
   const typedHours = validity.trim() === '' ? null : Number(validity)
   const usesChallenge = type !== 'intune'
+  // The preview takes the form of the value to report: Intune Windows without /pkiclient.exe
+  const previewPlatform = type === 'intune' && platforms.windows ? 'windows' : 'device'
 
   const nextProfile = () => run(async () => {
     setRaRefused(false)
@@ -511,7 +513,7 @@ export default function ScepSetupWizard({
           onChange={(e) => { setName(e.target.value); setNameTouched(true) }} />
         <Input id="scep-wizard-slug" label={t('scep.profileSlug')} required value={shownSlug} disabled={busy} mono
           onChange={(e) => { setSlug(e.target.value.toLowerCase()); setSlugTouched(true) }}
-          hint={<span className="wizard-url">{scepUrl(base, shownSlug || '…', 'device')}</span>} />
+          hint={<span className="wizard-url"><code>{scepUrl(base, shownSlug || '…', previewPlatform)}</code></span>} />
         {listed.length ? (
           <Select id="scep-wizard-ca" label={t('common.certificateAuthority')} full value={caId == null ? '' : String(caId)} disabled={busy}
             placeholder={t('certificates.selectCA')} onChange={(v) => { setCaId(v ? Number(v) : null); setRaRefused(false) }}
