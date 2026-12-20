@@ -46,12 +46,13 @@ const sameKeys = (a, b) => !!a && a.length === b.length && a.every((k, i) => Obj
 /**
  * `steps`: the step labels; `onGo(i)` back to a step done, refused during a call. The problem zone shows
  * while `error` or `problem` is set, and comes into view focused whenever `error` or one of `problemKeys` changes.
- * `finishWrite` marks Terminer a write (as Suivant is); `carriedTone`: warn (default), success or info.
+ * `finishWrite` marks Terminer a write (as Suivant is); `finishDisabled` holds it as `nextDisabled` holds Suivant;
+ * `carriedTone`: warn (default), success or info.
  */
 export function WizardDialog({
   title, testId, steps, step, progressLabel, busy = false, onGo, onClose,
   titleId, intro, carried, error, errorId, problem, problemKeys = [], problemTestId,
-  keptNote = true, onPrevious, onNext, onFinish, nextId, finishId, nextDisabled = false, finishWrite = false,
+  keptNote = true, onPrevious, onNext, onFinish, nextId, finishId, nextDisabled = false, finishWrite = false, finishDisabled = false,
   carriedTone = 'warn', children,
 }) {
   const { t } = useTranslation()
@@ -97,7 +98,7 @@ export function WizardDialog({
         {step > 0 && <Btn icon="left" onClick={onPrevious} disabled={busy || undefined}>{t('atelier.wizard.previous')}</Btn>}
         {!last
           ? <Btn tone="primary" write icon="right" id={nextId} onClick={onNext} disabled={busy || nextDisabled || undefined} aria-busy={busy || undefined}>{t('atelier.wizard.next')}</Btn>
-          : <Btn tone="primary" write={finishWrite} icon="check" id={finishId} onClick={onFinish} disabled={busy || undefined} aria-busy={busy || undefined}>{t('atelier.wizard.finish')}</Btn>}
+          : <Btn tone="primary" write={finishWrite} icon="check" id={finishId} onClick={onFinish} disabled={busy || finishDisabled || undefined} aria-busy={busy || undefined}>{t('atelier.wizard.finish')}</Btn>}
       </div>
     </AtelierDialog>
   )
