@@ -24,12 +24,15 @@ const TEXT = 'certbot certonly \\\n  --server https://ucm.example.com/acme/proxy
 beforeEach(() => { vi.clearAllMocks(); ctx.provider = true; clip.isCopied.mockReturnValue(false) })
 
 describe('CommandBlock', () => {
-  it('draws the exact text in a pre that wraps, with no fixed height and room to shrink', () => {
+  it('keeps code lines whole in a pre that scrolls in its frame, and wraps a URL when asked', () => {
+    const { unmount } = render(<CommandBlock text={TEXT} label="url" wrap testId="url" />)
+    expect(screen.getByTestId('url')).toHaveStyle({ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minWidth: '0px' })
+    unmount()
     render(<CommandBlock text={TEXT} label="certbot" testId="cmd" />)
     const pre = screen.getByTestId('cmd')
     expect(pre.tagName).toBe('PRE')
     expect(pre.textContent).toBe(TEXT)
-    expect(pre).toHaveStyle({ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minWidth: '0px' })
+    expect(pre).toHaveStyle({ whiteSpace: 'pre', overflowX: 'auto', minWidth: '0px' })
     // Set on the element itself: a stylesheet's max-height (a fold) cannot cut the text
     expect(pre.style.maxHeight).toBe('none')
     expect(pre.style.height).toBe('')

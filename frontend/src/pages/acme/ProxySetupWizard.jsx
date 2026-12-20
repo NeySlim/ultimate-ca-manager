@@ -263,7 +263,7 @@ export default function ProxySetupWizard({
 
   // EAB credentials belong to one CA: typed for one, never sent to another
   const clearEab = () => { setEabKid(''); setEabHmac('') }
-  const chooseMode = (mode) => { setAcctMode(mode); clearEab() }
+  const chooseMode = (mode) => { setAcctMode(mode); clearEab(); setError('') }
   const chooseAccount = (id) => { setAccountId(id); clearEab() }
 
   const pickPreset = (id) => {
@@ -483,7 +483,7 @@ export default function ProxySetupWizard({
         {tosNeeded && (
           <a className="text-link" href={probed.terms_of_service} target="_blank" rel="noopener noreferrer" data-testid="proxy-wizard-tos">{t(`${P}tosLink`, { ca: caName })}</a>
         )}
-        {probeOk && !tosNeeded ? <small data-testid="proxy-wizard-tos-none">{t(`${P}tosNone`, { ca: caName })}</small> : (
+        {probed?.error ? null : probeOk && !tosNeeded ? <small data-testid="proxy-wizard-tos-none">{t(`${P}tosNone`, { ca: caName })}</small> : (
           <label className="checkbox-line">
             <input type="checkbox" id="proxy-wizard-tos-accept" checked={tosAccepted} disabled={!tosNeeded || busy}
               onChange={(e) => setTosAccepted(e.target.checked)} />
@@ -565,7 +565,7 @@ export default function ProxySetupWizard({
     <div className="form-fields">
       <div className="field full">
         <span>{t(`${P}proxyUrl`)}</span>
-        <CommandBlock text={proxyUrl} label={t(`${P}proxyUrl`)} testId="proxy-wizard-url" />
+        <CommandBlock text={proxyUrl} label={t(`${P}proxyUrl`)} wrap testId="proxy-wizard-url" />
         <small>{t(`${P}trustUcm`)}</small>
       </div>
       {eabRequired && (

@@ -375,7 +375,8 @@ describe('step 3: upstream account', () => {
     at3()
     type(`${P}email`, 'ops@example.com')
     await screen.findByText(/acme\.proxyWizard\.caUnreachable/)
-    expect(tosBox()).toBeDisabled()
+    // An unreachable CA has shown no terms: no box to tick yet
+    expect(screen.queryByLabelText(/acme\.proxyWizard\.tosAccept/)).toBeNull()
     calls = []
     next()
     expect(await screen.findByRole('alert')).toHaveTextContent(`${P}tosRequired`)
@@ -384,6 +385,19 @@ describe('step 3: upstream account', () => {
     next()
     await atStep('stepClients')
     expect(names()).toContain('createCaAccount')
+  })
+
+  it('drops the refusal of a new account when an existing one is chosen instead', async () => {
+    api.createCaAccount = record('createCaAccount', () => { throw refusal(400, 'URL cannot target cloud metadata or loopback') })
+    at3({ caAccounts: [{ id: 5, label: 'LE', is_registered: true, email: 'ops@example.com', directory_url: LE_PRODUCTION_URL }] })
+    fireEvent.click(screen.getByRole('radio', { name: `${P}accountNew` }))
+    type(`${P}email`, 'ops@example.com')
+    await waitFor(() => expect(tosBox()).not.toBeDisabled())
+    fireEvent.click(tosBox())
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('loopback')
+    fireEvent.click(screen.getByRole('radio', { name: `${P}accountExisting` }))
+    expect(screen.queryByText(/loopback/)).toBeNull()
   })
 
   it('clears the agreement when the directory URL changes', async () => {
