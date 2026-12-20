@@ -401,6 +401,38 @@ describe('step 3: upstream account', () => {
     expect(names()).toContain('createCaAccount')
   })
 
+  it('registers an existing account only once its CA\'s terms are agreed', async () => {
+    at3({ caAccounts: [{ id: 5, label: 'Z', is_registered: false, email: 'ops@example.com', directory_url: 'https://acme.z.example/directory' }] })
+    expect(await screen.findByTestId('proxy-wizard-tos')).toHaveAttribute('href', 'https://ca.example/tos.pdf')
+    expect(calls[0]).toEqual(['testProxyConnection', { acmeAccountId: 5 }])
+    calls = []
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${P}tosRequired`)
+    expect(calls).toEqual([])
+    fireEvent.click(tosBox())
+    next()
+    await atStep('stepClients')
+    expect(names()).toEqual(['testProxyConnection', 'registerCaAccount', 'getClientSettings', 'updateClientSettings'])
+    expect(calls[1]).toEqual(['registerCaAccount', 5, 'ops@example.com'])
+  })
+
+  it('puts the EAB its CA requires on an existing account before registering it', async () => {
+    api.testProxyConnection = record('testProxyConnection', () => ({ data: { connected: true, terms_of_service: 'https://ca.example/tos.pdf', eab_required: true } }))
+    at3({ caAccounts: [{ id: 5, label: 'Z', is_registered: false, email: 'ops@example.com', directory_url: 'https://acme.z.example/directory' }] })
+    await waitFor(() => expect(tosBox()).not.toBeDisabled())
+    fireEvent.click(tosBox())
+    calls = []
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${P}eabFieldsRequired`)
+    expect(calls).toEqual([])
+    type(`${P}eabKid`, 'kid-1')
+    type(`${P}eabHmac`, 'hmac-1')
+    next()
+    await atStep('stepClients')
+    expect(names()).toEqual(['testProxyConnection', 'updateCaAccount', 'registerCaAccount', 'getClientSettings', 'updateClientSettings'])
+    expect(calls[1]).toEqual(['updateCaAccount', 5, { eab_kid: 'kid-1', eab_hmac_key: 'hmac-1' }])
+  })
+
   it('refuses a private contact domain before anything is sent', async () => {
     at3()
     await fillNew()

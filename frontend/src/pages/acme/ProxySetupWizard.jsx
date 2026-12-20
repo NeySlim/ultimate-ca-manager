@@ -249,26 +249,31 @@ export default function ProxySetupWizard({
   // ── Step 3 ──
   const account = accounts.find((a) => sameId(a.id, accountId))
   const directoryUrl = presetDirectoryUrl(preset, { token, url: customUrl })
-  const probed = probe && probe.url === directoryUrl ? probe : null
+  const creating = acctMode === 'new' || !accounts.length
+  // An existing account not yet registered agrees to its CA's terms (and binds its EAB) here too
+  const unregistered = !creating && !!account && !account.is_registered
+  const probeKey = creating ? directoryUrl : unregistered ? `account:${account.id}` : null
+  const probed = probe && probeKey && probe.url === probeKey ? probe : null
   // The terms are agreed for the directory whose answer showed them: none to agree before it answered
   const probeOk = !!probed && !probed.error
   const tosNeeded = probeOk && !!probed.terms_of_service
-  useEffect(() => { setTosAccepted(false) }, [directoryUrl])
-  const eabShown = preset.eab || !!probed?.eab_required
+  useEffect(() => { setTosAccepted(false) }, [probeKey])
+  const eabShown = creating ? preset.eab || !!probed?.eab_required : unregistered && !!probed?.eab_required && !account.eab_hmac_key_set
   const holder = accounts.find((a) => sameId(a.id, settings.proxy_acme_account_id))
   const plannedActivation = acctMode === 'existing' && account ? proxyActivation(account, settings)
     : settings.proxy_acme_account_id == null ? 'free' : 'other'
   const othersExist = accounts.some((a) => acctMode === 'new' || !sameId(a.id, accountId))
   const needsEmail = acctMode === 'new' || (account && !account.is_registered)
-  const caName = probed?.ca_name || preset.name || hostOf(directoryUrl)
+  const caName = probed?.ca_name || (creating ? preset.name || hostOf(directoryUrl) : hostOf(account?.directory_url))
   // An existing account keeps its own contact unless another one is typed
   const contactEmail = acctMode === 'existing' && account && !email.trim() ? (account.email || '') : email.trim()
 
-  const probeUrl = async (url) => {
+  // `url` keys the answer: a directory URL, or `account:<id>` for an existing account's own directory
+  const probeUrl = async (url, body = { url }) => {
     const seq = ++probeSeq.current
     if (!url) { setProbe(null); return }
     try {
-      const data = dataOf(await acmeService.testProxyConnection({ url }))
+      const data = dataOf(await acmeService.testProxyConnection(body))
       if (seq === probeSeq.current) setProbe({ url, ...data })
     } catch (e) {
       if (seq === probeSeq.current) setProbe({ url, error: e.message })
@@ -290,8 +295,10 @@ export default function ProxySetupWizard({
 
   // The preset chosen at the opening is probed too: its terms and EAB show before anything is created
   useEffect(() => {
-    if (step === 2 && acctMode === 'new' && !probe) probeUrl(directoryUrl)
-  }, [step, acctMode]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (step !== 2 || !probeKey || probe?.url === probeKey) return
+    if (creating) probeUrl(directoryUrl)
+    else probeUrl(probeKey, { acmeAccountId: account.id })
+  }, [step, acctMode, unregistered ? account.id : null]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const enableOwnPath = async (acct) => {
     try {
@@ -322,6 +329,11 @@ export default function ProxySetupWizard({
       if (problem) { setError(t(problem === 'private' ? `${P}emailPrivate` : `${P}emailInvalid`)); return }
     }
     let acct = account
+    const eabTyped = eabKid.trim() && eabHmac.trim() ? { eab_kid: eabKid.trim(), eab_hmac_key: eabHmac.trim() } : null
+    if (unregistered) {
+      if (eabShown && !eabTyped) { setError(t(`${P}eabFieldsRequired`)); return }
+      if (tosNeeded && !tosAccepted) { setError(t(`${P}tosRequired`)); return }
+    }
     if (isNew) {
       if (!directoryUrl) { setError(t(preset.token ? `${P}haricaTokenRequired` : `${P}urlRequired`)); return }
       if (!label.trim()) { setError(t(`${P}labelRequired`)); return }
@@ -334,6 +346,16 @@ export default function ProxySetupWizard({
     const tested = dataOf(await acmeService.testProxyConnection(isNew ? { url: directoryUrl } : { acmeAccountId: acct.id }).catch((e) => {
       throw new Error(isConnectionTestFailure(e) ? t(`${P}caUnreachable`, { message: e.message }) : e.message)
     }))
+    if (unregistered) {
+      setProbe({ url: probeKey, ...tested })
+      if (tested?.terms_of_service && !tosAccepted) { setError(t(`${P}tosRequired`)); return }
+      if (tested?.eab_required && !acct.eab_hmac_key_set && !eabTyped) { setError(t(`${P}eabFieldsRequired`)); return }
+      // The EAB goes on the account before newAccount, which sends it
+      if (eabTyped) {
+        acct = { ...acct, ...dataOf(await acmeService.updateCaAccount(acct.id, eabTyped)) }
+        keepAccount(acct)
+      }
+    }
     if (isNew) {
       setProbe({ url: directoryUrl, ...tested })
       if (tested?.terms_of_service && !tosAccepted) { setError(t(`${P}tosRequired`)); return }
@@ -471,8 +493,35 @@ export default function ProxySetupWizard({
     </div>
   )
 
+  const eabFields = () => eabShown && (
+    <>
+      <Input id="proxy-wizard-eab-kid" label={t(`${P}eabKid`)} value={eabKid} onChange={(e) => setEabKid(e.target.value)}
+        hint={creating && preset.id === 'gts' ? t(`${P}gtsEabHint`) : t(`${P}eabHint`)} />
+      <Input id="proxy-wizard-eab-hmac" label={t(`${P}eabHmac`)} type="password" autoComplete="new-password" value={eabHmac}
+        onChange={(e) => setEabHmac(e.target.value)} />
+    </>
+  )
+
+  const termsBlock = () => (
+    <>
+      {probed?.error && <div className="field full"><Notice tone="warn" role="status">{t(`${P}caUnreachable`, { message: probed.error })}</Notice></div>}
+      <div className="field full">
+        {tosNeeded && (
+          <a className="text-link" href={probed.terms_of_service} target="_blank" rel="noopener noreferrer" data-testid="proxy-wizard-tos">{t(`${P}tosLink`, { ca: caName })}</a>
+        )}
+        {probeOk && !tosNeeded ? <small data-testid="proxy-wizard-tos-none">{t(`${P}tosNone`, { ca: caName })}</small> : (
+          <label className="checkbox-line">
+            <input type="checkbox" id="proxy-wizard-tos-accept" checked={tosAccepted} disabled={!tosNeeded || busy}
+              onChange={(e) => setTosAccepted(e.target.checked)} />
+            {t(`${P}tosAccept`, { ca: caName })}
+          </label>
+        )}
+      </div>
+    </>
+  )
+
   const renderAccount = () => {
-    const isNew = acctMode === 'new' || !accounts.length
+    const isNew = creating
     return (
       <div className="form-fields">
         {accounts.length > 0 && (
@@ -484,9 +533,13 @@ export default function ProxySetupWizard({
             <Select id="proxy-wizard-account" label={t(`${P}account`)} full value={accountId == null ? '' : String(accountId)}
               onChange={(v) => setAccountId(v ? Number(v) : null)} hint={account?.directory_url}
               options={accounts.map((a) => ({ value: String(a.id), label: `${a.label}${a.is_registered ? '' : `: ${t('acme.notRegistered')}`}` }))} />
-            {account && !account.is_registered && (
-              <Input id="proxy-wizard-email" label={t(`${P}email`)} type="email" full required value={email} placeholder={account.email || ''}
-                hint={t(`${P}emailHint`)} onChange={(e) => setEmail(e.target.value)} />
+            {unregistered && (
+              <>
+                <Input id="proxy-wizard-email" label={t(`${P}email`)} type="email" full required value={email} placeholder={account.email || ''}
+                  hint={t(`${P}emailHint`)} onChange={(e) => setEmail(e.target.value)} />
+                {eabFields()}
+                {termsBlock()}
+              </>
             )}
           </>
         ) : (
@@ -510,27 +563,8 @@ export default function ProxySetupWizard({
               onChange={(e) => setEmail(e.target.value)} />
             <Input id="proxy-wizard-label" label={t(`${P}label`)} required value={label}
               onChange={(e) => { setLabel(e.target.value); setLabelTouched(true) }} />
-            {eabShown && (
-              <>
-                <Input id="proxy-wizard-eab-kid" label={t(`${P}eabKid`)} value={eabKid} onChange={(e) => setEabKid(e.target.value)}
-                  hint={preset.id === 'gts' ? t(`${P}gtsEabHint`) : t(`${P}eabHint`)} />
-                <Input id="proxy-wizard-eab-hmac" label={t(`${P}eabHmac`)} type="password" autoComplete="new-password" value={eabHmac}
-                  onChange={(e) => setEabHmac(e.target.value)} />
-              </>
-            )}
-            {probe?.url === directoryUrl && probe.error && <div className="field full"><Notice tone="warn" role="status">{t(`${P}caUnreachable`, { message: probe.error })}</Notice></div>}
-            <div className="field full">
-              {tosNeeded && (
-                <a className="text-link" href={probed.terms_of_service} target="_blank" rel="noopener noreferrer" data-testid="proxy-wizard-tos">{t(`${P}tosLink`, { ca: caName })}</a>
-              )}
-              {probeOk && !tosNeeded ? <small data-testid="proxy-wizard-tos-none">{t(`${P}tosNone`, { ca: caName })}</small> : (
-                <label className="checkbox-line">
-                  <input type="checkbox" id="proxy-wizard-tos-accept" checked={tosAccepted} disabled={!tosNeeded || busy}
-                    onChange={(e) => setTosAccepted(e.target.checked)} />
-                  {t(`${P}tosAccept`, { ca: caName })}
-                </label>
-              )}
-            </div>
+            {eabFields()}
+            {termsBlock()}
           </>
         )}
         {plannedActivation === 'free' && othersExist && (
