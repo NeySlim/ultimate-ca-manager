@@ -3,14 +3,16 @@
  * the mockup's detail vocabulary (section title, record rows, badges, buttons): each binding's target,
  * paths and last delivery, and to who may write them, attach a target, deploy now, edit or detach.
  * An HTTP target (#428) takes no paths: its body template decides what is sent.
- * Renders nothing without the right to read deployments.
+ * Renders nothing without the right to read deployments. `wizard` ({ open, reload }): the deployment
+ * assistant held by the inspector; without it the section holds its own.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Btn, Icon, IconBtn, Pill, RecordList, RecordRow } from '../atelier'
 import { variantLabel } from '../ChainVariantSelect'
 import { DeployBindingFields } from './DeployBindingFields'
-import { EMPTY_BINDING_FORM, bindingForm, bindingHasPath, bindingPayload } from './deployForms'
+import { EMPTY_BINDING_FORM, bindingForm, bindingHasPath, bindingPayload, deployWizardOffered } from './deployForms'
+import DeployWizard from './DeployWizard'
 import { fetchChainVariants } from '../../lib/crossCertificates'
 import { deployService } from '../../services'
 import { useNotification } from '../../contexts'
@@ -19,12 +21,15 @@ import { extractData, formatDate } from '../../lib/utils'
 
 const STATUS_TONE = { delivered: 'good', pending: 'warn', failed: 'bad' }
 
-export function CertDeploySection({ certificate }) {
+export function CertDeploySection({ certificate, wizard }) {
   const { t } = useTranslation()
   const { hasPermission } = usePermission()
   const { showSuccess, showError, showConfirm } = useNotification()
 
   const [bindings, setBindings] = useState(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [ownWizard, setOwnWizard] = useState(false)
+  const [resume, setResume] = useState({})
   const [targets, setTargets] = useState([])
   const [addOpen, setAddOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -40,13 +45,23 @@ export function CertDeploySection({ certificate }) {
   const load = async () => {
     try {
       setBindings(extractData(await deployService.getBindings({ certificate_id: certificate.id })) || [])
-    } catch { setBindings([]) }
+      setLoadFailed(false)
+    } catch { setBindings([]); setLoadFailed(true) }
   }
 
   useEffect(() => {
     setBindings(null)
+    setLoadFailed(false)
     if (eligible) load()
   }, [certificate?.id, eligible])
+
+  // The inspector's assistant closed: what it saved shows here
+  const reloadSeen = useRef(wizard?.reload)
+  useEffect(() => {
+    if (reloadSeen.current === wizard?.reload) return
+    reloadSeen.current = wizard?.reload
+    if (eligible) load()
+  }, [wizard?.reload]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Chains a cross-certificate makes possible (#400); a binding may pin one
   useEffect(() => {
@@ -233,6 +248,10 @@ export function CertDeploySection({ certificate }) {
         {canWriteDeploy && (
           <div className="rl-action">
             <Btn icon="plus" data-action="attach-target" onClick={openAdd}>{t('deploy.attachTarget')}</Btn>
+            {deployWizardOffered(certificate) && (
+              <Btn icon="upload" data-action="deploy-wizard" disabled={loadFailed || undefined}
+                onClick={() => (wizard?.open ? wizard.open() : setOwnWizard(true))}>{t('deploy.wizard.open')}</Btn>
+            )}
           </div>
         )}
       </section>
@@ -271,6 +290,12 @@ export function CertDeploySection({ certificate }) {
             </div>
           </form>
         </AtelierDialog>
+      )}
+
+      {ownWizard && (
+        <DeployWizard certificate={certificate} resume={resume} onResume={(patch) => setResume((r) => ({ ...r, ...patch }))}
+          onClose={() => { setOwnWizard(false); load() }}
+          onFinish={() => { setResume({}); setOwnWizard(false); load() }} />
       )}
     </>
   )

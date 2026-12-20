@@ -213,7 +213,7 @@ function Identity({ cert, onOpenRelated, onChanged, idPrefix = '' }) {
   )
 }
 
-function MoreDetails({ cert }) {
+function MoreDetails({ cert, deploy }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   // A fact the certificate has, else no row; a DN wraps after its separators on a long row
@@ -272,13 +272,13 @@ function MoreDetails({ cert }) {
           ]} />
         </section>
         {/* Deployment targets: the product's own section, drawn as the others */}
-        <CertDeploySection certificate={cert} />
+        <CertDeploySection certificate={cert} wizard={deploy} />
       </div>
     </div>
   )
 }
 
-export function OverviewPanel({ cert, title, openCa, onOpenRelated, onChanged, idPrefix }) {
+export function OverviewPanel({ cert, title, openCa, onOpenRelated, onChanged, idPrefix, deploy }) {
   const { t } = useTranslation()
   return (
     <>
@@ -293,7 +293,7 @@ export function OverviewPanel({ cert, title, openCa, onOpenRelated, onChanged, i
           )}
         </section>
       </div>
-      <MoreDetails cert={cert} />
+      <MoreDetails cert={cert} deploy={deploy} />
     </>
   )
 }

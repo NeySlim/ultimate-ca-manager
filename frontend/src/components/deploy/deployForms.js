@@ -90,3 +90,10 @@ export function changedBindingFields(payload, binding) {
   }
   return changed
 }
+
+/** Whether the deployment assistant is offered for a certificate: issued (not a CSR alone), neither revoked, archived nor expired. */
+export function deployWizardOffered(cert, now = Date.now()) {
+  if (!cert || !cert.pem || cert.revoked || cert.archived || cert.status === 'revoked' || cert.status === 'expired') return false
+  const end = cert.valid_to ? Date.parse(cert.valid_to) : NaN
+  return cert.no_expiry || Number.isNaN(end) || end > now
+}

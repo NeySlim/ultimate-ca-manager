@@ -31,6 +31,8 @@ import { HistoryPanel } from './HistoryPanel'
 import { PemPanel } from './PemPanel'
 import { CertMenu } from './CertMenu'
 import { SECTIONS } from './certificateSections'
+import DeployWizard from '../../../components/deploy/DeployWizard'
+import { deployWizardOffered } from '../../../components/deploy/deployForms'
 
 const DIALOGS = { Export: ExportDialog, Revoke: RevokeDialog, Issue: IssueCertificateDialog }
 // The menu icons of the product's own actions, after the mockup's three
@@ -57,6 +59,10 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
   const [loading, setLoading] = useState(!entry.data)
   const [failed, setFailed] = useState(false)
   const [menu, setMenu] = useState(false)
+  // The deployment assistant is held here, out of the folded section, so the menu and the section open the same one
+  const [deployWizard, setDeployWizard] = useState(false)
+  const [deployResume, setDeployResume] = useState({})
+  const [deployReload, setDeployReload] = useState(0)
 
   useEffect(() => {
     if (cert) return undefined
@@ -126,6 +132,7 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
     // The journal searches its entries' text: the common name finds this certificate's
     hasPermission('read:audit') && { id: 'activity', icon: 'activity', label: t('inspector.cert.viewActivity'), onClick: () => navigate(`/audit?search=${encodeURIComponent(commonName)}`) },
     revoke && { id: 'revoke', icon: 'block', label: t('inspector.cert.revokeAction'), danger: true, write: true, onClick: revoke.onClick },
+    hasPermission('write:deploy') && deployWizardOffered(cert) && { id: 'deploy', icon: 'upload', label: t('deploy.wizard.open'), write: true, onClick: () => setDeployWizard(true) },
     ...others.filter((a) => !a.danger).sort((a, b) => menuRank(a.id) - menuRank(b.id))
       .map((a) => ({ id: a.id, icon: MENU_ICONS[a.id] || 'cert', label: a.label, onClick: a.onClick, write: a.id !== 'lint' })),
     { id: 'favorite', icon: 'pin', label: favorite ? t('inspector.cert.unfavorite') : t('inspector.cert.favorite'),
@@ -146,7 +153,8 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
         )}
         sections={SECTIONS.map((s) => [s, t(`inspector.sections.${s}`)])} section={section} onSection={setSection} sectionsLabel={t('inspector.certificateSections')}
         idPrefix={idPrefix}>
-        {section === 'overview' && <OverviewPanel cert={cert} title={title} openCa={openCa} onOpenRelated={(id) => openEntity('certificate', id)} onChanged={setCert} idPrefix={idPrefix} />}
+        {section === 'overview' && <OverviewPanel cert={cert} title={title} openCa={openCa} onOpenRelated={(id) => openEntity('certificate', id)} onChanged={setCert} idPrefix={idPrefix}
+          deploy={{ open: () => setDeployWizard(true), reload: deployReload }} />}
         {section === 'chain' && <ChainPanel cert={cert} title={title} openCa={openCa} onChanged={setCert} />}
         {section === 'extensions' && <ExtensionsPanel cert={cert} />}
         {section === 'history' && <HistoryPanel cert={cert} />}
@@ -154,6 +162,11 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
       </DockBody>
       {menu && <CertMenu name={commonName} items={items} revoked={revoked} onClose={() => setMenu(false)} />}
       {modals}
+      {deployWizard && (
+        <DeployWizard certificate={cert} resume={deployResume} onResume={(patch) => setDeployResume((r) => ({ ...r, ...patch }))}
+          onClose={() => { setDeployWizard(false); setDeployReload((n) => n + 1) }}
+          onFinish={() => { setDeployResume({}); setDeployWizard(false); setDeployReload((n) => n + 1) }} />
+      )}
     </>
   )
 }

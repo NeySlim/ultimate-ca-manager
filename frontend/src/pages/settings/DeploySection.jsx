@@ -17,18 +17,26 @@ import { useClipboard } from '../../hooks/useClipboard'
 import { extractData, formatDate } from '../../lib/utils'
 import { useFipsMode } from '../../lib/policyAlgorithms'
 import { useSectionLoad } from '../../hooks/useSectionLoad'
+import { usePermission } from '../../hooks'
+import DeployWizard from '../../components/deploy/DeployWizard'
 
 // The targets by name
 const BY_NAME = { key: 'name', asc: true }
 const SORT_KEYS = ['name', 'kind', 'connection', 'success', 'state']
 
-export default function DeploySection() {
+/** `onAutoRenewalChanged`: the deployment assistant turned automatic renewal on (a global setting). */
+export default function DeploySection({ onAutoRenewalChanged }) {
   const { t } = useTranslation()
+  const { hasPermission } = usePermission()
   const fips = useFipsMode()
   const { showSuccess, showError, showConfirm } = useNotification()
 
   const [targets, setTargets] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  // The assistant's progress outlives its dialog, until the page is left
+  const [wizardOpen, setWizardOpen] = useState(false)
+  const [wizardResume, setWizardResume] = useState({})
   const [testing, setTesting] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -55,7 +63,9 @@ export default function DeploySection() {
   const load = async () => {
     try {
       setTargets(extractData(await deployService.getTargets()) || [])
+      setLoadFailed(false)
     } catch (err) {
+      setLoadFailed(true)
       showError(err?.message || t('deploy.loadFailed'))
     } finally {
       setLoading(false)
@@ -161,9 +171,11 @@ export default function DeploySection() {
     { icon: 'settings', label: t('common.edit'), onClick: () => openEdit(target) },
     { icon: 'close', label: t('common.delete'), write: true, onClick: () => handleDelete(target) },
   ]
+  const canDeploy = hasPermission('write:deploy')
+  const wizardAction = { label: t('deploy.wizard.openSettings'), icon: 'upload', onClick: () => setWizardOpen(true), primary: true, write: false, disabled: loadFailed }
   const empty = (
     <EmptyBlock id="deploy" icon="upload" title={t('deploy.noTargets')} text={t('deploy.noTargetsDescription')}
-      action={{ label: t('deploy.addTarget'), icon: 'plus', onClick: openCreate, primary: true }} />
+      action={[...(canDeploy ? [wizardAction] : []), { label: t('deploy.addTarget'), icon: 'plus', onClick: openCreate, primary: !canDeploy }]} />
   )
   // Without any target the section keeps its empty block alone, the table comes with the first one
   const list = !loading && targets.length === 0 ? empty : (
@@ -197,6 +209,9 @@ export default function DeploySection() {
         footer={targetList.paged ? { range: t('table.range', { start: targetList.start, end: targetList.end, total: targetList.total }) } : undefined} />
       {targets.length > 0 && (
         <div className="settings-actions">
+          {canDeploy && (
+            <Btn icon="upload" data-action="deploy-wizard" disabled={loading || loadFailed || undefined} onClick={() => setWizardOpen(true)}>{t('deploy.wizard.openSettings')}</Btn>
+          )}
           <Btn tone="primary" icon="plus" onClick={openCreate}>{t('deploy.addTarget')}</Btn>
         </div>
       )}
@@ -223,6 +238,13 @@ export default function DeploySection() {
           </div>
         </form>
       </Modal>
+
+      {wizardOpen && (
+        <DeployWizard resume={wizardResume} onResume={(patch) => setWizardResume((r) => ({ ...r, ...patch }))}
+          onClose={() => { setWizardOpen(false); load() }}
+          onFinish={() => { setWizardResume({}); setWizardOpen(false); load() }}
+          onAutoRenewalChanged={onAutoRenewalChanged} />
+      )}
 
       {/* Public key: install it in the target's authorized_keys */}
       <Modal open={!!publicKeyFor} onClose={() => setPublicKeyFor(null)} title={t('deploy.publicKeyTitle')}>
