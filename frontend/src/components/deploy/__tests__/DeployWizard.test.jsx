@@ -621,6 +621,13 @@ describe('12 auto-renewal checkbox', () => {
     await waitFor(() => expect(screen.getByTestId('deploy-wizard-renewal')).toHaveAttribute('data-reason', 'covered'))
     expect(screen.getByTestId('deploy-wizard-renewal')).toHaveTextContent(/deploy\.wizard\.coverage\.covered\|.+\|web/)
   })
+  it('12 auto-renewal checkbox: a window already open says the next pass, not a past date', async () => {
+    m.settings.getAutoRenewalSettings.mockResolvedValue({ data: { ...AR_OFF, enabled: true } })
+    const near = { ...CERT, valid_from: new Date(Date.now() - 345 * DAY).toISOString(), valid_to: new Date(Date.now() + 20 * DAY).toISOString() }
+    open({ resume: RESUMED, certificate: near })
+    await waitFor(() => expect(screen.getByTestId('deploy-wizard-renewal')).toHaveAttribute('data-reason', 'covered'))
+    expect(screen.getByTestId('deploy-wizard-renewal')).toHaveTextContent('deploy.wizard.coverage.coveredDue|web')
+  })
 })
 
 describe('13 renewal state read fresh', () => {

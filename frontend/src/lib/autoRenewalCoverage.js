@@ -16,10 +16,11 @@ const instant = (value) => {
 
 /**
  * `settings`: the answer of GET /settings/auto-renewal, or null when it could not be read.
- * Returns { reason, source, enabled, expires, renewFrom }; `renewFrom` is valid_to minus the shorter
- * of days_before_expiry and a third of the lifetime, as the scheduler's window.
+ * Returns { reason, source, enabled, expires, renewFrom, due }; `renewFrom` is valid_to minus the shorter
+ * of days_before_expiry and a third of the lifetime, as the scheduler's window; `due`: that window is
+ * already open at `now`, so the next pass takes it.
  */
-export function autoRenewalCoverage(certificate, settings) {
+export function autoRenewalCoverage(certificate, settings, now = Date.now()) {
   const cert = certificate || {}
   // The certificate API reads a stored NULL source as manual
   const source = cert.source || 'manual'
@@ -44,7 +45,7 @@ export function autoRenewalCoverage(certificate, settings) {
   let window = (Number(settings.days_before_expiry) || 0) * DAY_MS
   if (lifetime != null && lifetime > 0) window = Math.min(window, lifetime / 3)
   const renewFrom = new Date(validTo - window)
-  return out(settings.enabled ? 'covered' : 'disabled', { renewFrom })
+  return out(settings.enabled ? 'covered' : 'disabled', { renewFrom, due: renewFrom.getTime() <= now })
 }
 
 export default autoRenewalCoverage

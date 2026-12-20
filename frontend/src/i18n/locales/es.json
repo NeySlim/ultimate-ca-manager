@@ -3866,6 +3866,7 @@
         "too_short": "Este certificado dura menos de {{hours}} horas: se renueva por su protocolo, no por la renovación automática.",
         "no_expiry": "Este certificado no caduca.",
         "covered": "La renovación automática lo tomará a partir del {{date}} (una pasada cada 12 horas); si tiene éxito, el certificado se vuelve a desplegar en {{target}}.",
+        "coveredDue": "La renovación automática lo tomará en su próxima pasada (cada 12 horas); si tiene éxito, el certificado se vuelve a desplegar en {{target}}.",
         "disabled": "La renovación automática está deshabilitada: este certificado no se renovará ni se volverá a desplegar antes de que caduque el {{date}}.",
         "unknown": "Estado de la renovación automática ilegible: {{message}}."
       },

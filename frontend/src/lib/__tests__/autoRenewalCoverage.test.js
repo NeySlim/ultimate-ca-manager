@@ -47,4 +47,13 @@ describe('10 autoRenewalCoverage', () => {
     const out = autoRenewalCoverage(s.certificate, s.settings)
     expect(out).toMatchObject({ source: 'scep', enabled: false })
   })
+
+  it('10 says a renewal window already open is due, not a date in the past', () => {
+    const DAY = 86400000
+    const now = Date.now()
+    const settings = { enabled: true, days_before_expiry: 30, renewal_sources: ['manual'], min_lifetime_seconds: 129600 }
+    const cert = (daysLeft) => ({ has_private_key: true, source: 'manual', valid_from: new Date(now - 345 * DAY).toISOString(), valid_to: new Date(now + daysLeft * DAY).toISOString() })
+    expect(autoRenewalCoverage(cert(20), settings, now)).toMatchObject({ reason: 'covered', due: true })
+    expect(autoRenewalCoverage(cert(265), settings, now)).toMatchObject({ reason: 'covered', due: false })
+  })
 })

@@ -3866,6 +3866,7 @@
         "too_short": "Questo certificato dura meno di {{hours}} ore: si rinnova tramite il suo protocollo, non con il rinnovo automatico.",
         "no_expiry": "Questo certificato non scade.",
         "covered": "Il rinnovo automatico lo prenderà in carico dal {{date}} (un passaggio ogni 12 ore); se riesce, il certificato viene ridistribuito su {{target}}.",
+        "coveredDue": "Il rinnovo automatico lo prenderà in carico al prossimo passaggio (ogni 12 ore); se riesce, il certificato viene ridistribuito su {{target}}.",
         "disabled": "Il rinnovo automatico è disattivato: questo certificato non verrà né rinnovato né ridistribuito prima della scadenza del {{date}}.",
         "unknown": "Stato del rinnovo automatico non leggibile: {{message}}."
       },

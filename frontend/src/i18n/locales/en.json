@@ -3866,6 +3866,7 @@
         "too_short": "This certificate lives less than {{hours}} hours: it renews through its protocol, not through automatic renewal.",
         "no_expiry": "This certificate does not expire.",
         "covered": "Automatic renewal will take it from {{date}} (a pass every 12 hours); if it succeeds, the certificate is redeployed to {{target}}.",
+        "coveredDue": "Automatic renewal will take it at its next pass (one every 12 hours); if it succeeds, the certificate is redeployed to {{target}}.",
         "disabled": "Automatic renewal is disabled: this certificate will be neither renewed nor redeployed before it expires on {{date}}.",
         "unknown": "Automatic renewal state unreadable: {{message}}."
       },

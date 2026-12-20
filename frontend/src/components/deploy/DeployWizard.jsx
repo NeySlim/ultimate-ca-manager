@@ -477,7 +477,9 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
     const c = coverage
     const date = (d) => (d ? formatDate(d.toISOString()) : '-')
     switch (c.reason) {
-      case 'covered': return t(`${P}coverage.covered`, { date: date(c.renewFrom), target: target?.name || '' })
+      case 'covered': return c.due
+        ? t(`${P}coverage.coveredDue`, { target: target?.name || '' })
+        : t(`${P}coverage.covered`, { date: date(c.renewFrom), target: target?.name || '' })
       case 'disabled': return t(`${P}coverage.disabled`, { date: date(c.expires) })
       case 'source_excluded': return t(c.enabled ? `${P}coverage.source_excluded` : `${P}coverage.source_excluded_disabled`, { source: c.source })
       case 'too_short': return t(`${P}coverage.too_short`, { hours: Math.round((renewal.settings?.min_lifetime_seconds ?? 129600) / 3600) })

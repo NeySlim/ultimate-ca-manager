@@ -3866,6 +3866,7 @@
         "too_short": "Este certificado vive menos de {{hours}} horas: ele é renovado pelo seu protocolo, não pela renovação automática.",
         "no_expiry": "Este certificado não expira.",
         "covered": "A renovação automática o tratará a partir de {{date}} (uma passagem a cada 12 horas); se for bem-sucedida, o certificado é reimplantado em {{target}}.",
+        "coveredDue": "A renovação automática o tratará na próxima passagem (a cada 12 horas); se for bem-sucedida, o certificado é reimplantado em {{target}}.",
         "disabled": "A renovação automática está desativada: este certificado não será renovado nem reimplantado antes de expirar em {{date}}.",
         "unknown": "Estado da renovação automática ilegível: {{message}}."
       },

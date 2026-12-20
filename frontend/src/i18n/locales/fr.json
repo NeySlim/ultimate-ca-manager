@@ -3274,6 +3274,7 @@
         "too_short": "Ce certificat vit moins de {{hours}} heures : il se renouvelle par son protocole, pas par le renouvellement automatique.",
         "no_expiry": "Ce certificat n’expire pas.",
         "covered": "Le renouvellement automatique le prendra à partir du {{date}} (passe toutes les 12 heures) ; s’il réussit, le certificat est redéployé sur {{target}}.",
+        "coveredDue": "Le renouvellement automatique le prendra à sa prochaine passe (toutes les 12 heures) ; s’il réussit, le certificat est redéployé sur {{target}}.",
         "disabled": "Le renouvellement automatique est désactivé : ce certificat ne sera ni renouvelé ni redéployé avant son expiration le {{date}}.",
         "unknown": "État du renouvellement automatique illisible : {{message}}."
       },

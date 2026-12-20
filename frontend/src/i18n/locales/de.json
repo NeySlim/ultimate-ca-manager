@@ -3866,6 +3866,7 @@
         "too_short": "Dieses Zertifikat ist weniger als {{hours}} Stunden gültig: Es wird über sein Protokoll erneuert, nicht über die automatische Erneuerung.",
         "no_expiry": "Dieses Zertifikat läuft nicht ab.",
         "covered": "Die automatische Erneuerung erfasst es ab dem {{date}} (ein Durchlauf alle 12 Stunden); bei Erfolg wird das Zertifikat erneut auf {{target}} bereitgestellt.",
+        "coveredDue": "Die automatische Erneuerung erfasst es beim nächsten Durchlauf (alle 12 Stunden); bei Erfolg wird das Zertifikat erneut auf {{target}} bereitgestellt.",
         "disabled": "Die automatische Erneuerung ist deaktiviert: Dieses Zertifikat wird vor seinem Ablauf am {{date}} weder erneuert noch erneut bereitgestellt.",
         "unknown": "Status der automatischen Erneuerung nicht lesbar: {{message}}."
       },
