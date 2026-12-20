@@ -289,16 +289,23 @@ export default function ProxySetupWizard({
     }
   }
 
-  // The account this dialog created keeps its own label: not counted as taken by another
-  const takenLabels = () => accounts.filter((a) => !sameId(a.id, createdAccount?.id)).map((a) => a.label)
+  // The account this dialog created keeps its label only for its own URL; for another URL it is a new account's rival
+  const takenLabels = (url) => accounts
+    .filter((a) => !(sameId(a.id, createdAccount?.id) && createdAccount?.directory_url === url)).map((a) => a.label)
+
+  // EAB credentials belong to one CA: typed for one, never sent to another
+  const clearEab = () => { setEabKid(''); setEabHmac('') }
+  const chooseMode = (mode) => { setAcctMode(mode); clearEab() }
+  const chooseAccount = (id) => { setAccountId(id); clearEab() }
 
   const pickPreset = (id) => {
     const next = caPreset(id)
     setPresetId(id)
     setTosAccepted(false)
+    if (id !== presetId) clearEab()
     if (!labelTouched) {
       const base = next.name || hostOf(customUrl)
-      setLabel(base ? uniqueLabel(base, takenLabels()) : '')
+      setLabel(base ? uniqueLabel(base, takenLabels(presetDirectoryUrl(next, { token, url: customUrl }))) : '')
     }
     if (!next.custom && !next.token) probeUrl(next.directoryUrl)
     else if (next.token) probeUrl(presetDirectoryUrl(next, { token }))
@@ -341,7 +348,8 @@ export default function ProxySetupWizard({
       if (problem) { setError(t(problem === 'private' ? `${P}emailPrivate` : `${P}emailInvalid`)); return }
     }
     let acct = account
-    const eabTyped = eabKid.trim() && eabHmac.trim() ? { eab_kid: eabKid.trim(), eab_hmac_key: eabHmac.trim() } : null
+    const typed = eabKid.trim() && eabHmac.trim() ? { eab_kid: eabKid.trim(), eab_hmac_key: eabHmac.trim() } : null
+    const eabTyped = eabShown ? typed : null
     if (unregistered) {
       if (eabShown && !eabTyped) { setError(t(`${P}eabFieldsRequired`)); return }
       if (tosNeeded && !tosAccepted) { setError(t(`${P}tosRequired`)); return }
@@ -361,7 +369,11 @@ export default function ProxySetupWizard({
     if (unregistered) {
       setProbe({ url: probeKey, ...tested })
       if (tested?.terms_of_service && !tosAccepted) { setError(t(`${P}tosRequired`)); return }
-      if (tested?.eab_required && !acct.eab_hmac_key_set && !eabTyped) { setError(t(`${P}eabFieldsRequired`)); return }
+      if (tested?.eab_required && !acct.eab_hmac_key_set && !eabTyped) {
+        // The CA asks EAB only now: the fields show, and what was typed for another CA is not reused
+        if (!eabShown) clearEab()
+        setError(t(`${P}eabFieldsRequired`)); return
+      }
       // The EAB goes on the account before newAccount, which sends it
       if (eabTyped) {
         acct = { ...acct, ...dataOf(await acmeService.updateCaAccount(acct.id, eabTyped)) }
@@ -374,7 +386,7 @@ export default function ProxySetupWizard({
       if (tested?.eab_required && (!eabKid.trim() || !eabHmac.trim()) && !(createdAccount?.directory_url === directoryUrl && createdAccount.eab_hmac_key_set)) {
         setError(t(`${P}eabFieldsRequired`)); return
       }
-      const eab = eabKid.trim() && eabHmac.trim() ? { eab_kid: eabKid.trim(), eab_hmac_key: eabHmac.trim() } : {}
+      const eab = (eabShown || tested?.eab_required) && typed ? typed : {}
       // 2. The account: created once; after a failed registration the same one is corrected (its URL cannot change)
       if (createdAccount && createdAccount.directory_url === directoryUrl) {
         const body = { email: contactEmail, ...eab, ...(label.trim() !== createdAccount.label ? { label: label.trim() } : {}) }
@@ -520,13 +532,13 @@ export default function ProxySetupWizard({
     return (
       <div className="form-fields">
         {accounts.length > 0 && (
-          <ChoiceField name="proxy-wizard-account-mode" legend={t(`${P}accountMode`)} value={acctMode} onChange={setAcctMode} disabled={busy}
+          <ChoiceField name="proxy-wizard-account-mode" legend={t(`${P}accountMode`)} value={acctMode} onChange={chooseMode} disabled={busy}
             options={[{ value: 'existing', label: t(`${P}accountExisting`) }, { value: 'new', label: t(`${P}accountNew`) }]} />
         )}
         {!isNew ? (
           <>
             <Select id="proxy-wizard-account" label={t(`${P}account`)} full value={accountId == null ? '' : String(accountId)}
-              onChange={(v) => setAccountId(v ? Number(v) : null)} hint={account?.directory_url}
+              onChange={(v) => chooseAccount(v ? Number(v) : null)} hint={account?.directory_url}
               options={accounts.map((a) => ({ value: String(a.id), label: `${a.label}${a.is_registered ? '' : `: ${t('acme.notRegistered')}`}` }))} />
             {unregistered && (
               <>
@@ -550,7 +562,7 @@ export default function ProxySetupWizard({
                 onChange={(e) => setCustomUrl(e.target.value)}
                 onBlur={() => {
                   probeUrl(presetDirectoryUrl(preset, { url: customUrl }))
-                  if (!labelTouched && hostOf(customUrl)) setLabel(uniqueLabel(hostOf(customUrl), takenLabels()))
+                  if (!labelTouched && hostOf(customUrl)) setLabel(uniqueLabel(hostOf(customUrl), takenLabels(presetDirectoryUrl(preset, { url: customUrl }))))
                 }} />
             )}
             {directoryUrl && !preset.custom && <p className="field full small muted mono" data-testid="proxy-wizard-directory">{directoryUrl}</p>}

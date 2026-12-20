@@ -462,6 +462,50 @@ describe('step 3: upstream account', () => {
     expect(calls[1]).toEqual(['updateCaAccount', 20, { email: 'ops@example.com' }])
   })
 
+  it('gives a new label when the account it created is left for another directory', async () => {
+    api.registerCaAccount = record('registerCaAccount', () => { throw refusal(400, 'Contact refused') })
+    at3()
+    fireEvent.click(screen.getByRole('radio', { name: `${P}presetOther` }))
+    type(`${P}directoryUrl`, 'https://acme.corp.example/one/directory')
+    fireEvent.blur(screen.getByLabelText(`${P}directoryUrl`))
+    await fillNew()
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contact refused')
+    type(`${P}directoryUrl`, 'https://acme.corp.example/two/directory')
+    fireEvent.blur(screen.getByLabelText(`${P}directoryUrl`))
+    // The account left behind keeps 'acme.corp.example' on the server: the new one cannot take it
+    expect(screen.getByLabelText(`${P}label`)).toHaveValue('acme.corp.example (2)')
+  })
+
+  it('never sends the EAB typed for one CA to another', async () => {
+    at3({ caAccounts: [{ id: 5, label: 'LE', is_registered: false, email: 'ops@example.com', directory_url: LE_PRODUCTION_URL }] })
+    fireEvent.click(screen.getByRole('radio', { name: `${P}accountNew` }))
+    fireEvent.click(screen.getByRole('radio', { name: 'ZeroSSL' }))
+    type(`${P}eabKid`, 'zerossl-kid')
+    type(`${P}eabHmac`, 'zerossl-hmac')
+    fireEvent.click(screen.getByRole('radio', { name: `${P}accountExisting` }))
+    await waitFor(() => expect(tosBox()).not.toBeDisabled())
+    fireEvent.click(tosBox())
+    calls = []
+    next()
+    await atStep('stepClients')
+    expect(names()).not.toContain('updateCaAccount')
+    expect(JSON.stringify(calls)).not.toContain('zerossl-')
+  })
+
+  it('does not carry the EAB of a preset to a preset without EAB', async () => {
+    at3()
+    fireEvent.click(screen.getByRole('radio', { name: 'ZeroSSL' }))
+    type(`${P}eabKid`, 'zerossl-kid')
+    type(`${P}eabHmac`, 'zerossl-hmac')
+    fireEvent.click(screen.getByRole('radio', { name: "Let's Encrypt (production)" }))
+    await fillNew()
+    calls = []
+    next()
+    await atStep('stepClients')
+    expect(calls.find((c) => c[0] === 'createCaAccount')[1]).not.toHaveProperty('eab_kid')
+  })
+
   it('refuses a private contact domain before anything is sent', async () => {
     at3()
     await fillNew()
