@@ -662,6 +662,29 @@ describe('reopening resumes', () => {
   })
 })
 
+describe('reopening resumes the app step', () => {
+  it('pre-selects the app created before the close, over the most used one', async () => {
+    server.apps = [CORP]
+    const first = await open()
+    next()
+    await atStep('app')
+    pick(`${P}appNew`)
+    type('scep.intuneTenantId', 'new.onmicrosoft.com')
+    type('scep.intuneClientId', 'c-new')
+    type('scep.intuneClientSecret', 's')
+    next()
+    await atStep('profile')
+    const resume = resumeOf(first.onResume)
+    first.unmount()
+    server.apps = [CORP, { id: 9, name: 'Intune', tenant_id: 'new.onmicrosoft.com', client_id: 'c-new', profile_count: 0, client_secret_set: true }]
+    await open({ resume })
+    await atStep('profile')
+    fireEvent.click(screen.getByRole('button', { name: /step_app/ }))
+    await atStep('app')
+    expect(screen.getByLabelText('scep.intuneApp')).toHaveValue('9')
+  })
+})
+
 describe('opened from the dock', () => {
   const RA_PROFILE = { id: 50, name: 'Windows RA', url_slug: 'win-ra', ca_refid: 'r3', template_id: 11, intune_enabled: true,
     intune_app_id: 7, auto_approve: true, ra_enabled: true, enabled: true }
