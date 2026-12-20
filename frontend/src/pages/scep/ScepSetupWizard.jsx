@@ -305,8 +305,9 @@ export default function ScepSetupWizard({
   const usesChallenge = type !== 'intune'
   // Missing from this operator's list is not outside UCM: only a chain whose top has no parent leaves it
   const missingCa = (upTo) => t(upTo.length && upTo[0].parent_id == null ? `${P}rootOutside` : `${P}caHidden`)
-  // The preview takes the form of the value to report: Intune Windows without /pkiclient.exe
-  const previewPlatform = type === 'intune' && platforms.windows ? 'windows' : 'device'
+  // The preview takes the form of each value to report (Intune Windows without /pkiclient.exe), named when two
+  const intunePlatforms = PLATFORMS.filter((p) => platforms[p])
+  const previewForms = type === 'intune' && intunePlatforms.length ? intunePlatforms : ['device']
 
   const nextProfile = () => run(async () => {
     setRaRefused(false)
@@ -517,7 +518,11 @@ export default function ScepSetupWizard({
           onChange={(e) => { setName(e.target.value); setNameTouched(true) }} />
         <Input id="scep-wizard-slug" label={t('scep.profileSlug')} required value={shownSlug} disabled={busy} mono
           onChange={(e) => { setSlug(e.target.value.toLowerCase()); setSlugTouched(true) }}
-          hint={<span className="wizard-url"><code>{scepUrl(base, shownSlug || '…', previewPlatform)}</code></span>} />
+          hint={previewForms.map((p) => (
+            <span key={p} className="wizard-url">
+              {previewForms.length > 1 && <>{t(`${P}platform_${p}`)} </>}<code>{scepUrl(base, shownSlug || '…', p)}</code>
+            </span>
+          ))} />
         {listed.length ? (
           <Select id="scep-wizard-ca" label={t('common.certificateAuthority')} full value={caId == null ? '' : String(caId)} disabled={busy}
             placeholder={t('certificates.selectCA')} onChange={(v) => { setCaId(v ? Number(v) : null); setRaRefused(false) }}

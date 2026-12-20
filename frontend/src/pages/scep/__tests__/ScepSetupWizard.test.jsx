@@ -632,6 +632,17 @@ describe('URL preview under the URL segment', () => {
     expect(preview()).toHaveTextContent(/^.*\/scep\/corp$/)
   })
 
+  it('Intune on Windows and iOS: both forms, each named by its platform', async () => {
+    await open()
+    await toProfile('intune', { ios: true })
+    type('scep.profileSlug', 'corp')
+    const forms = [...document.querySelectorAll('.wizard-url')]
+    expect(forms.map((f) => f.textContent)).toEqual([
+      `${P}platform_windows ${ORIGIN}/scep/corp`,
+      `${P}platform_ios ${ORIGIN}/scep/corp/pkiclient.exe`,
+    ])
+  })
+
   it('with /pkiclient.exe for a device', async () => {
     await open()
     await toProfile('device')
