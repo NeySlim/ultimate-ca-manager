@@ -433,6 +433,24 @@ describe('step 3: upstream account', () => {
     expect(calls[1]).toEqual(['updateCaAccount', 5, { eab_kid: 'kid-1', eab_hmac_key: 'hmac-1' }])
   })
 
+  it('keeps the label of the account it created when the same CA is chosen again', async () => {
+    let first = true
+    api.registerCaAccount = record('registerCaAccount', (id) => { if (first) { first = false; throw refusal(400, 'Contact refused') } return { data: { account: { id, is_registered: true } } } })
+    at3()
+    await fillNew()
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contact refused')
+    fireEvent.click(screen.getByRole('radio', { name: "Let's Encrypt (staging)" }))
+    fireEvent.click(screen.getByRole('radio', { name: "Let's Encrypt (production)" }))
+    expect(screen.getByLabelText(`${P}label`)).toHaveValue("Let's Encrypt (production)")
+    await waitFor(() => expect(tosBox()).not.toBeDisabled())
+    fireEvent.click(tosBox())
+    calls = []
+    next()
+    await atStep('stepClients')
+    expect(calls[1]).toEqual(['updateCaAccount', 20, { email: 'ops@example.com' }])
+  })
+
   it('refuses a private contact domain before anything is sent', async () => {
     at3()
     await fillNew()

@@ -280,13 +280,16 @@ export default function ProxySetupWizard({
     }
   }
 
+  // The account this dialog created keeps its own label: not counted as taken by another
+  const takenLabels = () => accounts.filter((a) => !sameId(a.id, createdAccount?.id)).map((a) => a.label)
+
   const pickPreset = (id) => {
     const next = caPreset(id)
     setPresetId(id)
     setTosAccepted(false)
     if (!labelTouched) {
       const base = next.name || hostOf(customUrl)
-      setLabel(base ? uniqueLabel(base, accounts.map((a) => a.label)) : '')
+      setLabel(base ? uniqueLabel(base, takenLabels()) : '')
     }
     if (!next.custom && !next.token) probeUrl(next.directoryUrl)
     else if (next.token) probeUrl(presetDirectoryUrl(next, { token }))
@@ -555,7 +558,7 @@ export default function ProxySetupWizard({
                 onChange={(e) => setCustomUrl(e.target.value)}
                 onBlur={() => {
                   probeUrl(presetDirectoryUrl(preset, { url: customUrl }))
-                  if (!labelTouched && hostOf(customUrl)) setLabel(uniqueLabel(hostOf(customUrl), accounts.map((a) => a.label)))
+                  if (!labelTouched && hostOf(customUrl)) setLabel(uniqueLabel(hostOf(customUrl), takenLabels()))
                 }} />
             )}
             {directoryUrl && !preset.custom && <p className="field full small muted mono" data-testid="proxy-wizard-directory">{directoryUrl}</p>}
