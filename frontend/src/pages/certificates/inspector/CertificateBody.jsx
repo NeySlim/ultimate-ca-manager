@@ -132,7 +132,8 @@ export function CertificateBody({ entry, onOpenCa, section, onSection: setSectio
     // The journal searches its entries' text: the common name finds this certificate's
     hasPermission('read:audit') && { id: 'activity', icon: 'activity', label: t('inspector.cert.viewActivity'), onClick: () => navigate(`/audit?search=${encodeURIComponent(commonName)}`) },
     revoke && { id: 'revoke', icon: 'block', label: t('inspector.cert.revokeAction'), danger: true, write: true, onClick: revoke.onClick },
-    hasPermission('write:deploy') && deployWizardOffered(cert) && { id: 'deploy', icon: 'upload', label: t('deploy.wizard.open'), write: true, onClick: () => setDeployWizard(true) },
+    // As the ACME proxy assistant: offered to a writer, its opening is no write (each step's Suivant is)
+    hasPermission('write:deploy') && deployWizardOffered(cert) && { id: 'deploy', icon: 'upload', label: t('deploy.wizard.open'), onClick: () => setDeployWizard(true) },
     ...others.filter((a) => !a.danger).sort((a, b) => menuRank(a.id) - menuRank(b.id))
       .map((a) => ({ id: a.id, icon: MENU_ICONS[a.id] || 'cert', label: a.label, onClick: a.onClick, write: a.id !== 'lint' })),
     { id: 'favorite', icon: 'pin', label: favorite ? t('inspector.cert.unfavorite') : t('inspector.cert.favorite'),

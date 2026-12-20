@@ -175,7 +175,7 @@ export default function DeploySection({ onAutoRenewalChanged }) {
   const wizardAction = { label: t('deploy.wizard.openSettings'), icon: 'upload', onClick: () => setWizardOpen(true), primary: true, write: false, disabled: loadFailed }
   const empty = (
     <EmptyBlock id="deploy" icon="upload" title={t('deploy.noTargets')} text={t('deploy.noTargetsDescription')}
-      action={[...(canDeploy ? [wizardAction] : []), { label: t('deploy.addTarget'), icon: 'plus', onClick: openCreate, primary: !canDeploy }]} />
+      action={[...(canDeploy ? [wizardAction] : []), { label: t('deploy.addTarget'), icon: 'plus', onClick: openCreate, primary: !canDeploy, write: true }]} />
   )
   // Without any target the section keeps its empty block alone, the table comes with the first one
   const list = !loading && targets.length === 0 ? empty : (

@@ -113,6 +113,7 @@ describe('3 entry rights', () => {
     await screen.findByText('web')
     expect(wizardButton()).toHaveTextContent('deploy.wizard.open')
     expect(wizardButton()).not.toBeDisabled()
+    expect(wizardButton()).not.toHaveAttribute('data-write')
     unmount()
     for (const other of [{ revoked: true, status: 'revoked' }, { archived: true }, { status: 'expired', valid_to: new Date(Date.now() - DAY).toISOString() }, { pem: null }]) {
       const view = section({ ...CERT, ...other })
@@ -140,6 +141,7 @@ describe('3 entry rights', () => {
     await act(async () => { answer({ data: [SSH] }) })
     const button = await screen.findByRole('button', { name: 'deploy.wizard.openSettings' })
     expect(button).not.toBeDisabled()
+    expect(button).not.toHaveAttribute('data-write')
     expect(button.closest('.settings-actions')).toContainElement(screen.getByRole('button', { name: 'deploy.addTarget' }))
     unmount()
 
@@ -149,6 +151,9 @@ describe('3 entry rights', () => {
     const actions = within(empty).getAllByRole('button')
     expect(actions.map((b) => b.textContent)).toEqual(['deploy.wizard.openSettings', 'deploy.addTarget'])
     expect(actions[0]).toBeDisabled()
+    // Opening the assistant writes nothing (each step's Suivant does); adding a target is a write
+    expect(actions[0].getAttribute('data-write')).not.toBe('')
+    expect(actions[1]).toHaveAttribute('data-write', '')
     failed.unmount()
 
     m.perms = ['read:deploy']
