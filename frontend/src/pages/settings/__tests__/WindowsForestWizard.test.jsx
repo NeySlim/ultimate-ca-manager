@@ -442,6 +442,16 @@ describe('step 3: profile', () => {
     expect(document.getElementById('forest-wizard-profile-name')).toHaveValue('CORP.EXAMPLE')
   })
 
+  it('a reopening at the profile step without a profile names it after the realm', async () => {
+    server.settings = { ...ON }
+    server.connectors = [CORP]
+    open({ resume: { step: 2, connectorId: 4, profileId: null } })
+    await atStep('stepProfile')
+    await idle()
+    expect(document.getElementById('forest-wizard-profile-name')).toHaveValue('CORP.EXAMPLE')
+    expect(document.getElementById('forest-wizard-profile-realm')).toHaveValue('CORP.EXAMPLE')
+  })
+
   it('shows the server refusal in the step', async () => {
     await toProfile()
     api.windows.create = record('createProfile', () => { throw refusal(409, 'realm CORP.EXAMPLE is already served') })

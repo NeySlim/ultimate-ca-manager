@@ -174,8 +174,9 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       setConnMode(list.length ? 'existing' : 'new')
     }
     if (i === 2) {
-      const [, profs, p] = await Promise.all([connectors.length ? null : loadConnectors(), loadProfiles(), loadProfile(pid), loadTemplates()])
-      const realm = realmOf(connectorOf(ids.connector))
+      const [read, profs, p] = await Promise.all([connectors.length ? null : loadConnectors(), loadProfiles(), loadProfile(pid), loadTemplates()])
+      // The connector from what was just read: the state still holds the list of before
+      const realm = realmOf(ids.connector || (read ? read.find((c) => sameId(c.id, connectorId)) : connectorOf()))
       setForm(p ? {
         name: p.name, ca: p.issuing_ca_refid || '', templateIds: p.template_ids || [],
         group: p.allowed_ad_group || '', isDefault: false,
