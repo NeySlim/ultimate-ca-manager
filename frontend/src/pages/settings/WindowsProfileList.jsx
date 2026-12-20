@@ -16,9 +16,10 @@ const BY_NAME = { key: 'name', asc: true }
 /**
  * The profiles, one server page at a time: the name or realm search, the CA and the state go to
  * the server, so 150 profiles cost one page. `reloadKey` makes the list read again. Drawn as the
- * mockup's module list: the name opens the profile, the footer pages the server's list.
+ * mockup's module list: the name opens the profile, the footer pages the server's list. `forest`
+ * ({ onClick, disabled, reason }) offers the forest wizard first, Add a profile then secondary.
  */
-export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, reloadKey }) {
+export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, reloadKey, forest }) {
   const { t, i18n } = useTranslation()
   const { showSuccess, showError, showConfirm } = useNotification()
   const [rows, setRows] = useState([])
@@ -102,6 +103,11 @@ export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, re
   const number = new Intl.NumberFormat(i18n?.language || undefined)
   const filtered = Boolean(query || ca || state)
   const resetFilters = () => { clearTimeout(timer.current); setSearch(''); setQuery(''); setCa(''); setState(''); setPage(1) }
+  const forestWait = forest?.disabled && forest.reason ? 'windows-forest-wait' : undefined
+  const forestAction = forest ? {
+    label: t('xcepWstep.forestWizard.open'), icon: 'plus', primary: true, onClick: forest.onClick, disabled: forest.disabled,
+  } : null
+  const profileAction = canWrite ? { label: t('xcepWstep.addProfile'), icon: 'plus', onClick: onCreate, primary: !forest } : null
 
   return (
     <>
@@ -138,7 +144,7 @@ export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, re
           <NoMatch title={t('common.noResults')} resetLabel={t('table.clearFilters')} onReset={resetFilters} />
         ) : (
           <EmptyBlock id="windows-profiles" icon="monitor" title={t('xcepWstep.noProfiles')} text={t('xcepWstep.noProfilesDesc')}
-            action={canWrite ? { label: t('xcepWstep.addProfile'), icon: 'plus', onClick: onCreate, primary: true } : undefined} />
+            action={[forestAction, profileAction].filter(Boolean)} />
         )}
         footer={total > 0 ? {
           range: t('table.range', { start: number.format((page - 1) * perPage + 1), end: number.format(Math.min(page * perPage, total)), total }),
@@ -147,9 +153,13 @@ export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, re
       {/* An empty list without filters offers Add in its empty block, not twice */}
       {canWrite && (loading || filtered || rows.length > 0) && (
         <div className="settings-actions">
-          <Btn tone="primary" icon="plus" onClick={onCreate}>{t('xcepWstep.addProfile')}</Btn>
+          {forestAction && (
+            <Btn tone="primary" icon="plus" onClick={forestAction.onClick} disabled={forestAction.disabled} aria-describedby={forestWait}>{forestAction.label}</Btn>
+          )}
+          <Btn tone={forest ? undefined : 'primary'} icon="plus" onClick={onCreate}>{t('xcepWstep.addProfile')}</Btn>
         </div>
       )}
+      {forestWait && <p className="small muted" id={forestWait}>{forest.reason}</p>}
     </>
   )
 }
