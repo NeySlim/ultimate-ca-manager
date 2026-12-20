@@ -137,7 +137,10 @@ describe('wizard button needs write:scep and a finished first load', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'scep.enableScep' }))
     fireEvent.click(screen.getByRole('tab', { name: /^scep\.profiles/ }))
     const block = await waitFor(() => { const b = document.getElementById('empty-scep'); expect(b).not.toBeNull(); return b })
-    expect(within(block).getByRole('button', { name: 'scep.wizard.open' })).toBeDisabled()
+    const button = within(block).getByRole('button', { name: 'scep.wizard.open' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-describedby', 'scep-wizard-draft')
+    expect(document.getElementById('scep-wizard-draft')).toHaveTextContent('scep.wizard.draftPending')
   })
 
   it('opens the setup, whose close reads the page again', async () => {

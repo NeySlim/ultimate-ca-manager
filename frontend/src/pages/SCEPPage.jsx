@@ -695,7 +695,8 @@ crypto ca enroll UCM-CA`}</pre>
       ) : (
         // Secondary: the head's « Nouveau profil » is the primary action
         <SetupEmptyBlock id="scep" icon="globe" title={t('scep.noProfiles')} text={t('scep.emptyProfilesText')}
-          action={canEdit ? { label: t('scep.wizard.open'), icon: 'settings', onClick: () => setWizard({}), disabled: wizardBlocked } : undefined} />
+          action={canEdit ? { label: t('scep.wizard.open'), icon: 'settings', onClick: () => setWizard({}), disabled: wizardBlocked,
+            describedBy: changed.length ? 'scep-wizard-draft' : undefined } : undefined} />
       )}
       footer={{ range: t('scep.range', profileList.counts(profiles.length)) }} />
   )

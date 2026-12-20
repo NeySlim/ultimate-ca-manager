@@ -6,7 +6,8 @@ import { Icon } from './Icon'
 import { Btn } from './Btn'
 
 /**
- * action: { label, icon, onClick | to, primary, write, disabled } (`write`: held by the write guard).
+ * action: { label, icon, onClick | to, primary, write, disabled, describedBy } (`write`: held by the write guard;
+ * `describedBy`: the id of the text that says why it is disabled).
  * id: the zone, as empty-<id>.
  */
 export function EmptyBlock({ id, icon = 'file', title, text, action }) {
@@ -20,8 +21,11 @@ export function EmptyBlock({ id, icon = 'file', title, text, action }) {
   )
 }
 
-export function EmptyAction({ label, icon, onClick, to, primary = false, write, disabled }) {
-  return <Btn tone={primary ? 'primary' : undefined} icon={icon} to={to} onClick={onClick} write={write} disabled={disabled || undefined}>{label}</Btn>
+export function EmptyAction({ label, icon, onClick, to, primary = false, write, disabled, describedBy }) {
+  return (
+    <Btn tone={primary ? 'primary' : undefined} icon={icon} to={to} onClick={onClick} write={write} disabled={disabled || undefined}
+      aria-describedby={describedBy}>{label}</Btn>
+  )
 }
 
 /** Nothing matches the search or the filters: `onReset` puts them back. `icon` false leaves it out. */
