@@ -32,6 +32,7 @@ import { copyRow, fact, yesNoState } from '../components/atelier/facts'
 import { parseDN } from './protocols/protocolStates'
 import ScepProfileForm from './scep/ScepProfileForm'
 import IntuneAppForm from './scep/IntuneAppForm'
+import ScepSetupWizard from './scep/ScepSetupWizard'
 
 const VIEWS = ['profiles', 'requests', 'challenges', 'intune', 'config']
 // The former tab names of /scep-config?tab=… keep their place
@@ -119,6 +120,9 @@ export default function SCEPPage() {
   const openApp = itemOf('intune')
   const setOpenApp = openIn
   const [appForm, setAppForm] = useState(null)
+  // The SCEP setup: open (`sheetId`: the values of one profile), and what it created, kept while the page lives
+  const [wizard, setWizard] = useState(null)
+  const [scepWizardResume, setScepWizardResume] = useState({})
   // Configuration form
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState({})
@@ -407,6 +411,7 @@ export default function SCEPPage() {
   // ── Configuration ──
   const savedDraft = configDraft(config)
   const changed = CONFIG_FIELDS.filter((k) => String(draft[k]) !== String(savedDraft[k]))
+  const wizardBlocked = loading || !!loadError || changed.length > 0
   const range = config.challenge_validity_range
   const validate = () => {
     const e = {}
@@ -520,6 +525,7 @@ crypto ca enroll UCM-CA`}</pre>
           </Btn>
           {!opened.intune_enabled && <Btn icon="refresh" id="scep-rotate" write onClick={() => setRotate(opened)}>{t('scep.rotate')}</Btn>}
           <Btn icon="settings" id="scep-edit" write onClick={() => setProfileForm({ profile: opened })}>{t('common.edit')}</Btn>
+          <Btn icon="file" id="scep-values" disabled={wizardBlocked || undefined} onClick={() => setWizard({ sheetId: opened.id })}>{t('scep.wizard.valuesAction')}</Btn>
           <Btn icon="close" tone="danger" id="scep-delete" onClick={() => deleteProfile(opened)}>{t('common.delete')}</Btn>
         </>}>
         <div className="module-detail">
@@ -689,7 +695,7 @@ crypto ca enroll UCM-CA`}</pre>
       ) : (
         // Secondary: the head's « Nouveau profil » is the primary action
         <SetupEmptyBlock id="scep" icon="globe" title={t('scep.noProfiles')} text={t('scep.emptyProfilesText')}
-          action={canEdit ? { label: t('scep.newProfile'), icon: 'plus', onClick: () => setProfileForm({ profile: null }) } : undefined} />
+          action={canEdit ? { label: t('scep.wizard.open'), icon: 'settings', onClick: () => setWizard({}) } : undefined} />
       )}
       footer={{ range: t('scep.range', profileList.counts(profiles.length)) }} />
   )
@@ -807,6 +813,12 @@ crypto ca enroll UCM-CA`}</pre>
     intune: t('scep.intuneUnit', { count: (apps || []).length }),
     config: t('protocols.sections', { count: sections.length }),
   }
+  // Its close reads the page again: not while the first read is pending or failed, nor over a configuration draft
+  const wizardButton = (id) => canEdit && view === 'profiles' && (
+    <Btn icon="settings" id={id} onClick={() => setWizard({})} disabled={wizardBlocked || undefined}
+      aria-describedby={changed.length ? 'scep-wizard-draft' : undefined}>{t('scep.wizard.open')}</Btn>
+  )
+  const closeWizard = () => { setWizard(null); loadData() }
   const create = canEdit && (view === 'profiles'
     ? <Btn tone="primary" icon="plus" id="scep-new" onClick={() => setProfileForm({ profile: null })}>{t('scep.newProfile')}</Btn>
     : view === 'intune' ? <Btn tone="primary" icon="plus" id="scep-app-new" onClick={() => setAppForm({ app: null })}>{t('scep.newIntuneAppShort')}</Btn> : null)
@@ -816,6 +828,17 @@ crypto ca enroll UCM-CA`}</pre>
       {profileForm && (
         <ScepProfileForm profile={profileForm.profile} cas={cas} templates={templates} onClose={() => setProfileForm(null)}
           onSaved={() => { setProfileForm(null); loadData() }} onManageIntuneApps={() => setView('intune')} />
+      )}
+      {wizard && (
+        <ScepSetupWizard cas={cas} templates={templates} sheetId={wizard.sheetId ?? null} resume={scepWizardResume}
+          onResume={(patch) => setScepWizardResume((r) => ({ ...r, ...patch }))} onClose={closeWizard}
+          onFinish={(id) => {
+            if (wizard.sheetId == null) setScepWizardResume({})
+            closeWizard()
+            if (id != null) setOpenProfile(id)
+          }}
+          onEditProfile={(p) => { closeWizard(); setProfileForm({ profile: p }) }}
+          onOpenConfig={() => { closeWizard(); setView('config') }} />
       )}
       {appForm && (
         <IntuneAppForm app={appForm.app} onClose={() => setAppForm(null)}
@@ -858,7 +881,7 @@ crypto ca enroll UCM-CA`}</pre>
       )}
     </>}>
       <PageHead title="SCEP" total={totals[view]} intent={t('shell.moduleDesc.scep')}
-        actions={create} />
+        actions={<>{wizardButton('scep-wizard-open') || null}{create || null}</>} />
       <ViewSwitch id="scep-view" label={t('protocols.view')} value={view} onChange={setView}
         options={[
           { value: 'profiles', label: t('scep.profiles'), count: loading ? null : profiles.length },
@@ -868,6 +891,9 @@ crypto ca enroll UCM-CA`}</pre>
         ]}>
         {{ profiles: profilesView, requests: requestsView, challenges: challengesView, intune: intuneView, config: configView }[view]}
       </ViewSwitch>
+      {canEdit && view === 'profiles' && changed.length > 0 && <p className="small muted" id="scep-wizard-draft">{t('scep.wizard.draftPending')}</p>}
+      {/* The phone hides the head's secondary buttons: the setup stays one tap away under the view */}
+      {canEdit && view === 'profiles' && <p className="phone-only">{wizardButton('scep-wizard-open-phone')}</p>}
     </Zone>
   )
 }
