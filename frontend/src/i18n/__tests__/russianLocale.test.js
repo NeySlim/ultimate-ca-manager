@@ -113,6 +113,8 @@ describe('locale file guards', () => {
   // Identical to English only where the text is a protocol, product or token name (measured: 3.5%
   // of the keys, ukrainian 3.8%). Placeholders carry examples and commands and are left alone.
   const SAME_AS_ENGLISH = new Set([
+    // Assistants: protocol and product names
+    "HTTP", "OCSP", "CRL", "Microsoft Intune", "Windows", "iOS/iPadOS", "Intune Windows", "Intune iOS", "MDM",
   // Templates with no word of their own (#491, #492)
   "{{name}} ({{kind}})", "{{label}} #{{id}}", "{{type}}: {{usage}}",
   "ACL", "ACME", "AD", "AES", "API", "AWS CloudHSM", "Active Directory", "Active Directory, OpenLDAP",
