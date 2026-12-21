@@ -83,7 +83,7 @@ python -m pytest tests/ -n 4 --dist loadfile
 
 ## CI
 
-The `test-backend-postgres-app` job ("Backend Tests (PostgreSQL app k/3)") runs,
+The `test-backend-postgres-app` job ("Backend Tests (PostgreSQL app k/4)") runs,
 in this mode and as a non-superuser role, the files listed in
 `scripts/ci/pg-app-tests.txt`, `test_postgres_schema_of_its_own.py` and
 `test_db_error_parameters_hidden.py` included, whose PostgreSQL cases only run

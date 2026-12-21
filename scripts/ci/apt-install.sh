@@ -4,16 +4,37 @@
 # Packages stay verified by apt against the archive signing keys, whichever mirror serves them.
 set -u
 
-[ "$#" -gt 0 ] || { echo "usage: $0 <package>..." >&2; exit 2; }
-
 MIRRORS="${UCM_APT_FALLBACK_MIRRORS:-https://mirrors.kernel.org/ubuntu https://mirror.math.princeton.edu/pub/ubuntu https://mirror.csclub.uwaterloo.ca/ubuntu https://ftp.halifax.rwth-aachen.de/ubuntu}"
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO="sudo"
 APT="$SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20"
 
-install() {
-  # Error-Mode=any: an index that could not be fetched fails the update instead of a warning.
-  $APT -o APT::Update::Error-Mode=any update && $APT install -y "$@"
+# Links into $2 the files of $1 (sources.list.d) that point at the Ubuntu archive or the
+# runner mirror list; third-party sources (e.g. a preinstalled vendor repo) are left out.
+distro_sourceparts() {
+  local f
+  mkdir -p "$2"
+  for f in "$1"/*; do
+    [ -f "$f" ] || continue
+    grep -qE '(archive|security|ports)\.ubuntu\.com|apt-mirrors\.txt|mirrors?\.[a-z0-9.-]+/ubuntu' "$f" && ln -sf "$f" "$2/$(basename "$f")"
+  done
+  return 0
 }
+
+install() {
+  # Only the distribution sources count: a dead third-party source must not fail the update.
+  local parts; parts="$(mktemp -d)"
+  distro_sourceparts "${UCM_APT_SOURCEPARTS:-/etc/apt/sources.list.d}" "$parts"
+  # Error-Mode=any: an index that could not be fetched fails the update instead of a warning.
+  $APT -o Dir::Etc::sourceparts="$parts" -o APT::Update::Error-Mode=any update && $APT install -y "$@"
+  local rc=$?
+  rm -rf "$parts"
+  return $rc
+}
+
+# Sourced by the tests: the functions above only.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
+
+[ "$#" -gt 0 ] || { echo "usage: $0 <package>..." >&2; exit 2; }
 
 install "$@" && exit 0
 

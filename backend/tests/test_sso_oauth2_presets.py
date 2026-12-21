@@ -9,6 +9,7 @@ import pytest
 from models import db, User
 from models.sso import SSOProvider, SSOSession
 
+GITHUB_ADDRESS = '140.82.112.5'
 ENTRA = 'https://login.microsoftonline.com/{tenant}'
 
 
@@ -91,6 +92,13 @@ def github(app, monkeypatch):
         db.session.add(row)
         db.session.commit()
         pid = row.id
+
+    # The SSRF guard resolves the host: pin it to a public address, whatever the runner's DNS says
+    import socket
+    real = socket.getaddrinfo
+    monkeypatch.setattr(socket, 'getaddrinfo', lambda host, *a, **k: (
+        [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (GITHUB_ADDRESS, 0))]
+        if host in ('api.github.com', 'github.com') else real(host, *a, **k)))
 
     state = {}
     monkeypatch.setattr(login_routes, 'safe_request_post',
