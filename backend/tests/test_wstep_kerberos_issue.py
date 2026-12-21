@@ -1063,3 +1063,93 @@ def test_an_enabled_connector_that_cannot_resolve_the_requester_faults(
             clear_connectors()
     assert r.status_code == status
     assert _fault_text_and_code(r.data) == (text, code)
+
+
+class TestDirectoryValuesStrictReaders:
+    """Directory values a certificate cannot carry as IA5String: a non-ASCII mail is
+    left out (logged, issue and renewal alike), a non-ASCII DC refuses the enrollment."""
+
+    def _post(self, client, app, ca_id, monkeypatch, identity):
+        _configure_ad_connector(app)
+        _configure_ad_derived_user_template(app, ca_id)
+        monkeypatch.setattr(negotiate_auth, 'is_library_available', lambda: True)
+        monkeypatch.setattr(negotiate_auth, 'is_configured', lambda: True)
+        monkeypatch.setattr(
+            negotiate_auth, 'authenticate_negotiate',
+            lambda auth_header, connection_key: negotiate_auth.NegotiateResult(
+                status='authenticated', client_principal='roy.hagland@HAGLAND.DOMAIN'))
+        monkeypatch.setattr(ad_lookup, 'lookup_user_ad_identity', lambda _config, sam_account_name: identity)
+        monkeypatch.setattr(ad_lookup, 'lookup_object_sid', lambda _config, sam_account_name: 'S-1-5-21-1-2-3-1000')
+        csr, _key = _make_naked_csr()
+        return client.post(ISSUE_URL, data=_build_rst(csr), headers={
+            'Authorization': 'Negotiate dG9rZW4=', 'Content-Type': 'application/soap+xml'})
+
+    def test_a_non_ascii_mail_is_left_out_and_logged(self, client, app, wstep_kerberos_config,
+                                                     monkeypatch, caplog):
+        identity = {'dn_components': TestNakedCsrSubjectDerivation._GOLDEN_USER_DN_COMPONENTS,
+                    'upn': 'roy.hagland@hagland.domain', 'mail': 'rené@hagland.domain'}
+        with caplog.at_level('WARNING'):
+            r = self._post(client, app, wstep_kerberos_config['id'], monkeypatch, identity)
+        assert r.status_code == 200, r.data
+        cert = _issued_cert_from_rstr(r.data)
+        assert cert.subject.get_attributes_for_oid(NameOID.EMAIL_ADDRESS) == []
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        assert san.get_values_for_type(x509.RFC822Name) == []
+        assert 'rené@hagland.domain' in caplog.text
+
+    def test_the_mail_is_trimmed(self, client, app, wstep_kerberos_config, monkeypatch):
+        identity = {'dn_components': TestNakedCsrSubjectDerivation._GOLDEN_USER_DN_COMPONENTS,
+                    'upn': 'roy.hagland@hagland.domain', 'mail': ' roy@hagland.domain '}
+        r = self._post(client, app, wstep_kerberos_config['id'], monkeypatch, identity)
+        assert r.status_code == 200, r.data
+        cert = _issued_cert_from_rstr(r.data)
+        assert [a.value for a in cert.subject.get_attributes_for_oid(NameOID.EMAIL_ADDRESS)] == \
+            ['roy@hagland.domain']
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        assert san.get_values_for_type(x509.RFC822Name) == ['roy@hagland.domain']
+
+    def test_a_non_ascii_domain_component_refuses_and_logs(self, client, app, wstep_kerberos_config,
+                                                           monkeypatch, caplog):
+        identity = {'dn_components': [('CN', 'Roy Hagland'), ('CN', 'Users'), ('DC', 'hägland'),
+                                      ('DC', 'domain')],
+                    'upn': 'roy.hagland@hagland.domain'}
+        with app.app_context():
+            before = Certificate.query.count()
+        with caplog.at_level('WARNING'):
+            r = self._post(client, app, wstep_kerberos_config['id'], monkeypatch, identity)
+        assert r.status_code == 400, r.data
+        assert b'domainComponent must be ASCII (IA5String)' in r.data
+        assert "'roy.hagland'" in caplog.text and 'domainComponent' in caplog.text
+        with app.app_context():
+            assert Certificate.query.count() == before
+
+    @pytest.mark.parametrize('mail,expected,logged', [
+        ('rené@hagland.domain', [], True), (' roy@hagland.domain ', ['roy@hagland.domain'], False)])
+    def test_renewal_reads_the_mail_the_same_way(self, monkeypatch, caplog, mail, expected, logged):
+        from types import SimpleNamespace
+        from services.wstep import wstep_service
+        monkeypatch.setattr(wstep_service, '_subject_source', lambda template: 'directory')
+        monkeypatch.setattr(ad_lookup, 'lookup_user_ad_identity', lambda _config, account: {
+            'dn_components': TestNakedCsrSubjectDerivation._GOLDEN_USER_DN_COMPONENTS,
+            'upn': 'roy.hagland@hagland.domain', 'mail': mail, 'sam_account_name': 'roy.hagland'})
+        template = SimpleNamespace(name='T', subject_cn_pattern='{username}', subject_cn_keep_path=True)
+        with caplog.at_level('WARNING'):
+            subject, refusal = wstep_service._renewal_pattern_subject(
+                template, {'account': 'roy.hagland', 'connector': None}, profile=SimpleNamespace(realm=None))
+        assert refusal is None
+        assert [a.value for a in subject.get_attributes_for_oid(NameOID.EMAIL_ADDRESS)] == expected
+        assert (mail in caplog.text) is logged
+
+    def test_renewal_refuses_a_non_ascii_domain_component(self, monkeypatch, caplog):
+        from types import SimpleNamespace
+        from services.wstep import wstep_service
+        monkeypatch.setattr(wstep_service, '_subject_source', lambda template: 'directory')
+        monkeypatch.setattr(ad_lookup, 'lookup_user_ad_identity', lambda _config, account: {
+            'dn_components': [('CN', 'Roy'), ('DC', 'hägland')], 'upn': 'roy@hagland.domain',
+            'sam_account_name': 'roy'})
+        template = SimpleNamespace(name='T', subject_cn_pattern='{username}', subject_cn_keep_path=True)
+        with caplog.at_level('WARNING'):
+            subject, refusal = wstep_service._renewal_pattern_subject(
+                template, {'account': 'roy', 'connector': None}, profile=SimpleNamespace(realm=None))
+        assert subject is None and 'domainComponent must be ASCII' in refusal
+        assert 'domainComponent' in caplog.text

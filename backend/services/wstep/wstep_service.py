@@ -1005,6 +1005,31 @@ class _PatternRefusal(str):
     """The requester's directory object cannot fill the template's common name pattern."""
 
 
+class _DirectoryRefusal(_PatternRefusal):
+    """A directory value the certificate subject cannot carry (a non-ASCII domainComponent)."""
+
+
+def _directory_mail(identity, account):
+    """The account's mail, trimmed, when an ASCII address (rfc822Name, IA5String); else None,
+    logged: AD's mail attribute is untrusted directory data and optional."""
+    email = identity.get('mail')
+    email = email.strip() if isinstance(email, str) else email
+    if email and not is_valid_san_email(email):
+        logger.warning("AD Connector: ignoring malformed mail attribute %r for %r", email, account)
+        return None
+    return email or None
+
+
+def _directory_subject_refusal(subject, account):
+    """Refusal of a subject built from the directory that strict readers would refuse, logged."""
+    from utils.request_names import subject_encoding_error
+    err = subject_encoding_error(subject) if isinstance(subject, x509.Name) else None
+    if err:
+        logger.warning("AD Connector: the directory subject of %r is refused: %s", account, err)
+        return _DirectoryRefusal(err)
+    return None
+
+
 class SubjectHeldByAnother(str):
     """A subject a certificate of another account of the CA carries: the requester's fault, naming
     no account; *template* is the one whose pattern built it, None when no pattern applied.
@@ -1092,13 +1117,7 @@ def _user_directory_subject(connector, sam_account_name, patterned=None, *, prof
         return identity, None
     if not identity:
         return None, None
-    # AD's mail attribute is optional -- validated (not just truthy) before use,
-    # since it's untrusted directory data reaching a certificate subject/SAN.
-    email = identity.get('mail')
-    if email and not is_valid_san_email(email):
-        logger.warning("AD Connector: ignoring malformed mail attribute %r for %r",
-                       email, sam_account_name)
-        email = None
+    email = _directory_mail(identity, sam_account_name)
     if patterned is not None:
         subject, refusal = _user_pattern_subject(patterned, identity, email, profile=profile)
         if refusal:
@@ -1107,6 +1126,9 @@ def _user_directory_subject(connector, sam_account_name, patterned=None, *, prof
         subject = _x509_name_from_dn_components(identity['dn_components'], email=email)
     if subject is None:
         return _UNUSABLE_DN, None
+    refusal = _directory_subject_refusal(subject, sam_account_name)
+    if refusal:
+        return refusal, None
     san = [build_upn_other_name(identity['upn'])]
     if email:
         san.append(x509.RFC822Name(email))
@@ -1787,10 +1809,12 @@ def _renewal_pattern_subject(template, found, *, profile):
     if not identity:
         return None, renewal_identity.NOT_FOUND_MESSAGE
     if machine:
-        return _machine_pattern_subject(template, identity, profile=profile)
-    email = identity.get('mail')
-    return _user_pattern_subject(template, identity, email if email and is_valid_san_email(email) else None,
-                                 profile=profile)
+        subject, refusal = _machine_pattern_subject(template, identity, profile=profile)
+    else:
+        subject, refusal = _user_pattern_subject(template, identity, _directory_mail(identity, account),
+                                                 profile=profile)
+    refusal = refusal or _directory_subject_refusal(subject, account)
+    return (None, refusal) if refusal else (subject, None)
 
 
 def _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require_pop, gate=None,
