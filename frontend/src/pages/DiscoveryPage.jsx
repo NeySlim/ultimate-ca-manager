@@ -231,7 +231,7 @@ export default function DiscoveryPage() {
   const { job: dnsJob, running: dnsRunning, follow: followDns, resume: resumeDns } = useJob()
   const [dnsStarting, setDnsStarting] = useState(false)
   const dnsEnd = (job) => {
-    loadFound().catch(() => {})
+    reload.current()
     const data = job?.result?.data
     if (job?.state === 'succeeded' && data) showSuccess(t('discovery.dns.done', { updated: data.updated ?? 0, total: data.total ?? 0 }))
     else showError(job?.result?.message || t('discovery.dns.failed'))

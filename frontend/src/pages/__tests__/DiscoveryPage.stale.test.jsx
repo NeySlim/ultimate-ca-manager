@@ -35,6 +35,8 @@ const svc = vi.hoisted(() => ({
   createProfile: vi.fn(), updateProfile: vi.fn(), deleteProfile: vi.fn(), bulkResolveDns: vi.fn(), export: vi.fn(),
 }))
 vi.mock('../../services', () => ({ discoveryService: svc }))
+const jobsApi = vi.hoisted(() => ({ get: vi.fn(), list: vi.fn(), cancel: vi.fn() }))
+vi.mock('../../services/jobs.service', async (importOriginal) => ({ ...(await importOriginal()), default: jobsApi }))
 
 import DiscoveryPage from '../DiscoveryPage'
 
@@ -73,5 +75,29 @@ describe('DiscoveryPage stale answers', () => {
     await act(async () => first.reject(new Error('slow and failed')))
     expect(screen.queryByText('discovery.errors.loadFailed')).not.toBeInTheDocument()
     expect(screen.getAllByText(/wanted\.example\.com/).length).toBeGreaterThan(0)
+  })
+
+  // A resolution already ended when the page opens: its reload meets the opening load in flight
+  describe('a DNS resolution ending during the opening load', () => {
+    const open = async () => {
+      jobsApi.list.mockResolvedValue({ data: [{ id: 'j1', kind: 'discovery_dns', state: 'succeeded', result: { data: { updated: 1, total: 1 } } }] })
+      render(<MemoryRouter initialEntries={['/discovery?tab=discovered']}><DiscoveryPage /></MemoryRouter>)
+      await waitFor(() => expect(calls.length).toBe(2))
+    }
+
+    it('shows the failure, not an empty list, when the reload fails and the opening load succeeds', async () => {
+      await open()
+      await act(async () => calls[1].reject(new Error('reload failed')))
+      await act(async () => calls[0].resolve(found('wanted.example.com')))
+      expect(await screen.findByText('discovery.errors.loadFailed')).toBeInTheDocument()
+    })
+
+    it('keeps the reloaded list when the opening load fails after it', async () => {
+      await open()
+      await act(async () => calls[1].resolve(found('wanted.example.com')))
+      await act(async () => calls[0].reject(new Error('slow and failed')))
+      expect(screen.queryByText('discovery.errors.loadFailed')).not.toBeInTheDocument()
+      expect(screen.getAllByText(/wanted\.example\.com/).length).toBeGreaterThan(0)
+    })
   })
 })
