@@ -559,6 +559,21 @@ Les images Docker embarquent ce backend depuis la v2.251.
 
 **Ajouter une forêt** : le bouton de l’onglet ouvre un assistant qui met en place une forêt Active Directory en cinq étapes : les bascules partagées et le nom du service (le SPN \`HTTP/<hôte>\`, partagé par toutes les forêts et en lecture seule dès qu’un keytab est servi), un connecteur AD testé avant d’être créé, le profil de son realm, le keytab, puis la GPO et les vérifications d’un poste. Les commandes du contrôleur de domaine (compte de service, SPN, keytab par \`ktpass\` sur un compte neuf ou \`ktutil\` sur un compte existant) sont composées à partir du nom du service, du realm et du compte saisis, c’est pourquoi elles ne sont pas reprises ici ; le keytab passe un essai à blanc, puis est téléversé. Chaque étape enregistre par les mêmes routes que l’onglet, et fermer garde ce qui est enregistré.
 
+Sur un Windows en français : l’assistant nomme la GPO avec les libellés de Windows en anglais ; la console les affiche ainsi (Windows Server 2025) :
+- **Group Policy Management** : Gestion de stratégie de groupe
+- **Computer Configuration > Policies > Windows Settings > Security Settings > Public Key Policies** : Configuration ordinateur > Stratégies > Paramètres Windows > Paramètres de sécurité > Stratégies de clé publique
+- **User Configuration** : Configuration utilisateur
+- **Certificate Services Client - Certificate Enrollment Policy** : Client des services de certificats - Stratégie d’inscription des certificats
+- **Certificate Services Client - Auto-Enrollment** : Client des services de certificats - Inscription automatique
+- **Configuration Model** et **Enabled** : Modèle de configuration et Activé
+- **Windows integrated** : Intégrée Windows
+- **Validate Server** : Valider le serveur
+- **Enable for automatic enrollment and renewal** : Activer pour l’inscription et le renouvellement automatiques
+- **Active Directory Enrollment Policy** : Stratégie d’inscription à Active Directory
+- **Renew expired certificates, update pending certificates, and remove revoked certificates** : Renouveler les certificats expirés, mettre à jour les certificats en attente et supprimer les certificats révoqués
+- **Update certificates that use certificate templates** : Mettre à jour les certificats qui utilisent les modèles de certificats
+- **Trusted Root Certification Authorities** : Autorités de certification racines de confiance
+
 ### URL de stratégie d’inscription
 
 Les mêmes pour tous les profils : Kerberos oriente un client d’après son realm, l’URL Certificat d’après le certificat qu’il présente.

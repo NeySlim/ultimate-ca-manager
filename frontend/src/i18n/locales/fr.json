@@ -8467,7 +8467,7 @@
       "policyUrl": "Adresse vue par les postes",
       "policyUrlHint": "L’adresse de la stratégie Kerberos, sur l’hôte du SPN. Changez-la quand les postes passent par un mandataire ; elle n’est pas enregistrée.",
       "gpo": "Stratégie de groupe",
-      "gpoWhere": "Dans {{gpmc}}, modifiez une GPO liée aux ordinateurs de la forêt, sous {{computer}} (et sous {{user}} pour les certificats d’utilisateur).",
+      "gpoWhere": "Dans {{gpmc}}, modifiez une GPO liée aux ordinateurs de la forêt, sous {{computer}} (et sous {{user}} pour les certificats d’utilisateur). Sur un Windows en français, ces noms sont traduits : l’aide de cette page donne leurs libellés.",
       "gpoPolicy": "{{enrollPolicy}} : {{model}} {{enabled}} ; ajoutez l’adresse ci-dessus avec l’authentification {{auth}}, puis {{validate}}, et cochez {{autoFlag}}. Gardez {{adPolicy}} si la forêt a sa propre AC d’entreprise, sinon l’autoinscription vers elle s’arrête.",
       "gpoAuto": "{{autoEnroll}} : {{model}} {{enabled}}, cochez {{renew}} et {{update}}. Sans elle, Windows ne demande rien : aucune requête n’atteint UCM, et aucune erreur d’un côté ni de l’autre.",
       "gpoRoots": "La racine de l’AC émettrice et celle du certificat HTTPS d’UCM dans {{roots}}.",

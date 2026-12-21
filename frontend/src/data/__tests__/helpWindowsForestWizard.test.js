@@ -9,6 +9,7 @@ import es from '../help/es/settings'
 import fr from '../help/fr/settings'
 import ru from '../help/ru/settings'
 import zh from '../help/zh/settings'
+import frLocale from '../../i18n/locales/fr.json'
 
 const LANGS = [
   ['en', helpContent.settings, helpGuides.settings.content],
@@ -34,5 +35,35 @@ describe('the forest wizard in the help', () => {
     expect(section, lang).toContain(`**${windowsItems(content).at(-1).label}**`)
     expect(section, lang).toContain('`HTTP/<')
     for (const command of COMMANDS) expect(section, lang).not.toContain(command)
+  })
+
+  // Labels read in the fr-FR resources of Windows Server 2025, the GPO box of the UCM entry included
+  const FRENCH_WINDOWS = [
+    'Gestion de stratégie de groupe',
+    'Configuration ordinateur > Stratégies > Paramètres Windows > Paramètres de sécurité > Stratégies de clé publique',
+    'Client des services de certificats - Stratégie d’inscription des certificats',
+    'Client des services de certificats - Inscription automatique',
+    'Modèle de configuration', 'Activé', 'Intégrée Windows', 'Valider le serveur',
+    'Activer pour l’inscription et le renouvellement automatiques',
+    'Stratégie d’inscription à Active Directory',
+    'Renouveler les certificats expirés, mettre à jour les certificats en attente et supprimer les certificats révoqués',
+    'Mettre à jour les certificats qui utilisent les modèles de certificats',
+    'Autorités de certification racines de confiance',
+  ]
+
+  it('fr: the guide gives the labels of a French Windows next to the English names', () => {
+    const guide = fr.helpGuides.content
+    const start = guide.indexOf('### Kerberos / SPNEGO')
+    const section = guide.slice(start, guide.indexOf('\n### ', start + 1))
+    const at = section.indexOf('Sur un Windows en français')
+    expect(at).toBeGreaterThan(section.indexOf('**Ajouter une forêt**'))
+    const block = section.slice(at)
+    for (const label of FRENCH_WINDOWS) expect(block).toContain(label)
+    for (const name of ['Group Policy Management', 'Enable for automatic enrollment and renewal', 'Validate Server']) expect(block).toContain(name)
+    expect(block).not.toContain('—')
+  })
+
+  it('fr: the GPO step of the wizard points a French Windows to those labels', () => {
+    expect(frLocale.xcepWstep.forestWizard.gpoWhere).toContain('Windows en français')
   })
 })
