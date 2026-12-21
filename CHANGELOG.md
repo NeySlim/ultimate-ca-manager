@@ -19,6 +19,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Windows enrollment: **Add a forest** sets up one Active Directory forest in five steps (shared settings, AD connector, profile, keytab, stations), gives the domain controller commands composed from the service name, the realm and the account, and describes the GPO.
 - SCEP: **SCEP setup** connects Microsoft Intune (Windows, iOS/iPadOS), another MDM or a network device in one dialog (Entra app registration, profile with its CA, template and challenge password) and ends with the values to report, the Windows URL without `/pkiclient.exe`, the Root Certificate with its SHA-1 thumbprint and the trusted certificates to download; each profile's **Values to report** shows them again.
 
+### Fixed
+
+- Windows enrollment: with the `gssapi` module but without `krb5` (both come with `pyspnego[kerberos]`), the Kerberos library read as present while every Kerberos request was refused with 401; it now reads as missing, and the settings and the forest wizard say so.
+
 ## [3.10] - 2026-12-18
 
 ### Added

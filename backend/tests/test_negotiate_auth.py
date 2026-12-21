@@ -10,6 +10,8 @@ monkeypatched, and everything else here is pure.
 """
 import base64
 import builtins
+import sys
+import types
 
 import pytest
 
@@ -98,3 +100,25 @@ def test_is_library_available_requires_gssapi_not_just_spnego(monkeypatch):
         assert negotiate_auth.is_library_available() is False
     finally:
         negotiate_auth.is_library_available.cache_clear()
+
+
+def _library_with(monkeypatch, **modules):
+    """is_library_available() with each named module importable (a stub) or missing (None)."""
+    for name, present in modules.items():
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name) if present else None)
+    negotiate_auth.is_library_available.cache_clear()
+    try:
+        return negotiate_auth.is_library_available()
+    finally:
+        negotiate_auth.is_library_available.cache_clear()
+
+
+def test_is_library_available_requires_krb5_as_pyspnego_does(monkeypatch):
+    """gssapi without the krb5 package: pyspnego's GSSAPI proxy fails every request
+    ('No module named krb5'), so the library must read as missing."""
+    assert _library_with(monkeypatch, gssapi=True, krb5=False) is False
+
+
+def test_is_library_available_with_gssapi_and_krb5(monkeypatch):
+    assert _library_with(monkeypatch, gssapi=True, krb5=True) is True
+
