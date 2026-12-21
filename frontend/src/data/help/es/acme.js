@@ -337,6 +337,13 @@ El proxy ACME permite a los clientes internos solicitar certificados de una CA p
 - Gestión centralizada de desafíos DNS-01 a través de los proveedores DNS configurados en UCM
 - Auditoría y seguimiento de todas las emisiones de certificados públicos
 
+### Diálogo de configuración
+**Configurar el proxy**, en cualquier vista del cliente ACME, configura el proxy en cuatro pasos; cada uno guarda al pulsar **Siguiente**, así que cerrar conserva lo guardado:
+1. **Proveedor DNS**: un proveedor existente, o uno nuevo, creado y luego probado
+2. **Dominios**: cada zona nueva se prueba con ese proveedor y luego se añade
+3. **Cuenta de la CA de origen**: una cuenta existente, o una nueva desde un preajuste (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA u otra CA), probada, registrada en la CA y puesta en el proxy
+4. **Clientes**: la URL del directorio del proxy y configuraciones para copiar de certbot, acme.sh y Traefik
+
 ### Configuración
 1. Abra **ACME**, vista **Ajustes del cliente**
 2. Desplácese hasta la sección **Proxy ACME**

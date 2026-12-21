@@ -184,6 +184,15 @@ Tableau plat avec colonnes triables, à côté du panneau latéral, 25 autorité
 
 ## Créer une AC
 
+### Mettre en place une PKI
+**Mettre en place une PKI**, dans l’en-tête de la page et sur la page vide, construit une première hiérarchie dans une boîte de dialogue en quatre étapes :
+1. **Adresse** : l’adresse de protocole par laquelle commence chaque pointeur CRL, OCSP et AIA, en HTTP simple et joignable par les clients (un réglage global)
+2. **Racine** : une racine existante, ou une nouvelle avec ses pointeurs CRL, OCSP et AIA activés
+3. **AC émettrice** : une AC émettrice existante sous cette racine, ou une nouvelle ; les premières CRL sont produites
+4. **Vérification** : les pointeurs que porte réellement le certificat de l’AC émettrice, et ceux des certificats qu’elle émettra
+
+Le certificat d’une AC intermédiaire copie les pointeurs de son parent au moment où il est signé, et rien ne les ajoute ensuite : c’est pourquoi ceux de la racine sont activés d’abord. Chaque étape enregistre sur **Suivant** ; fermer garde ce qui a été créé, et une réouverture le reprend. Une clé HSM, une AC signée par une AC externe ou les réglages avancés passent par **Créer une AC**.
+
 ### Créer une AC racine
 1. Cliquez sur **Créer une AC** et choisissez le type racine dans la boîte de dialogue
 2. Remplissez les champs du sujet (CN, O, OU, C, ST, L)

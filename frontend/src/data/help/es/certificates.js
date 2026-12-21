@@ -229,6 +229,15 @@ Formatos de exportación:
 
 > ⚠ Exportar la **clave privada** (PKCS#12/PFX, JKS o archivo de clave) requiere el permiso **read:private_keys**, reservado a administradores. Los roles que no lo tienen, incluido el rol Operador integrado, deben recuperar las claves archivadas mediante el flujo de **Recuperación de claves**, sujeto a aprobación.
 
+## Desplegar en un servidor
+**Desplegar en un servidor**, en el menú ⋯ del detalle de un certificado o junto a **Vincular destino** en su sección **Despliegue** (administradores), vincula el certificado a un destino SSH o HTTP en cuatro pasos:
+1. **Destino**: un destino existente, o uno nuevo
+2. **Acceso**: para SSH, la clave pública de UCM y el comando que la autoriza en el servidor, y luego una prueba de conexión; para HTTP, una prueba de la API
+3. **Archivos**: dónde recibe el servidor los archivos; **Siguiente** guarda el despliegue y pone en cola el primer envío
+4. **Envío y renovación**: el primer envío, y lo que hará la renovación automática con este certificado; cuando ese ajuste global está desactivado y lo renovaría, una casilla lo activa para todos los certificados cuya clave guarda UCM
+
+**Desplegar un certificado**, en Configuración › Despliegue, abre el mismo asistente, que pide el certificado en su tercer paso.
+
 ## Pares de certificados híbridos (RFC 9763)
 
 Un par híbrido vincula un certificado clásico (**A**, RSA o EC) y uno poscuántico (**B**, ML-DSA) para el mismo sujeto. B incluye la extensión no crítica **relatedCertificate**, que nombra a A por su hash, de modo que una parte confiante pueda exigir ambos.

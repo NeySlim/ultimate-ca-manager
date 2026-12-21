@@ -184,6 +184,15 @@ Tabla plana con columnas ordenables, junto al panel lateral, 25 autoridades por 
 
 ## Crear una CA
 
+### Configurar una PKI
+**Configurar una PKI**, en la cabecera de la página y en la página vacía, construye una primera jerarquía en un solo diálogo de cuatro pasos:
+1. **Dirección**: la dirección de los protocolos con la que empieza cada puntero CRL, OCSP y AIA, en HTTP simple y accesible para los clientes (un ajuste global)
+2. **Raíz**: una raíz existente, o una nueva con sus punteros CRL, OCSP y AIA activados
+3. **CA emisora**: una CA emisora existente bajo esa raíz, o una nueva; se generan las primeras CRL
+4. **Verificación**: los punteros que lleva realmente el certificado de la CA emisora, y los de los certificados que emitirá
+
+El certificado de una CA intermedia copia los punteros de su superior al firmarse, y nada los añade después: por eso se activan primero los de la raíz. Cada paso se guarda al pulsar **Siguiente**; cerrar conserva lo creado y volver a abrir lo retoma. Una clave en HSM, una CA firmada por una CA externa o los ajustes avanzados pasan por **Crear CA**.
+
 ### Crear una CA raíz
 1. Haga clic en **Crear CA** y elija el tipo raíz en el diálogo
 2. Complete los campos del sujeto (CN, O, OU, C, ST, L)

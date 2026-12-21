@@ -16,7 +16,7 @@ export const helpGuides = {
 The Overview is the home page: a strip of four figures and three counts under it, then the cards of the overview over the live data of your PKI. Each card loads on its own and shows its own loading, empty, error or missing-permission state.
 
 ## First steps
-On an instance without any certificate, an administrator sees three steps above the figures: create a root CA, then an issuing CA, then set up a protocol (ACME, SCEP or EST). Each step leads to the screen that does it; a step waits for the one before. **Later** folds the steps into one line that keeps the progress, **Resume** brings them back. Once the three are done, **Issue a first certificate** opens the certificate form and **Hide** closes the steps for good.
+On an instance without any certificate, an administrator sees three steps above the figures: create a root CA, then an issuing CA, then set up a protocol (ACME, SCEP or EST). Each step leads to the screen that does it (the first two open **Set up a PKI**); a step waits for the one before. **Later** folds the steps into one line that keeps the progress, **Resume** brings them back. Once the three are done, **Issue a first certificate** opens the certificate form and **Hide** closes the steps for good.
 
 ## Figures
 Four figures head the page, each with what situates it. **Certificates**: the full inventory, a curve of the certificates issued per day over 30 days, how many were issued and how many are active (valid or expiring). **To handle**: the items to handle, split in a bar into critical, to do and to watch. **Expiring within 30 days**: the certificates that expire in the coming 30 days, the next 30 UTC days in weekly columns with the busiest day named, and those already expired under it. **Failures today**: the ACME, SCEP and EST failures of the current UTC day, 14 days in columns and the gap with yesterday, a rise in red. Pointing at a figure, or focusing it, shows its details. Certificates and Expiring open the certificate list; To handle shows the To handle card, bringing it back if you had hidden it; the failures show the Automation health card, one row per protocol. A figure the server did not give reads as a dash. Under the figures, one line counts the pending signing requests, the revoked certificates and the SSH certificates; each count opens its list (the pending requests, the certificates filtered on Revoked, the SSH certificates for who may read them).
@@ -103,6 +103,15 @@ Beside the tree (under it on a phone) the selected CA shows its identity, its ke
 Flat table with sortable columns, beside the side panel, 25 authorities a page (10, 50 or 100 on choice). A row carries one action (download the certificate) and a chevron that shows the CA in the panel. On a phone each CA is a card with the same facts and its chevron; a tap anywhere on it shows the CA.
 
 ## Creating a CA
+
+### Set up a PKI
+**Set up a PKI**, in the page head and on the empty page, builds a first hierarchy in one dialog of four steps:
+1. **Address**: the protocol address every CRL, OCSP and AIA pointer starts with, in plain HTTP and reachable by the clients (a global setting)
+2. **Root**: an existing root, or a new one with its CRL, OCSP and AIA pointers turned on
+3. **Issuing CA**: an existing issuing CA under that root, or a new one; the first CRLs are produced
+4. **Check**: the pointers the issuing CA's certificate actually carries, and those of the certificates it will issue
+
+An intermediate's certificate copies its parent's pointers when it is signed, and nothing adds them afterwards: this is why the root's are turned on first. Each step saves on **Next**; closing keeps what was created, and a reopening picks it up. An HSM key, a CA signed by an external CA or advanced settings go to **Create CA**.
 
 ### Create Root CA
 1. Click **Create CA** and choose the root type in the dialog
@@ -431,6 +440,15 @@ Export formats:
 - **PKCS#12**: Certificate + key + chain, password-protected
 
 > ⚠ Exporting the **private key** (PKCS#12/PFX, JKS, or key file) requires the admin-only **read:private_keys** permission. Roles without it, including the built-in Operator role, must retrieve archived keys through the approval-gated **Key Recovery** workflow instead.
+
+## Deploying to a Server
+**Deploy to a server**, in the ⋯ menu of a certificate's details or beside **Attach target** in its **Deployment** section (administrators), links the certificate to an SSH or HTTP target in four steps:
+1. **Target**: an existing target, or a new one
+2. **Access**: for SSH, UCM's public key and the command that authorizes it on the server, then a connection test; for HTTP, a test of the API
+3. **Files**: where the server receives the files; **Next** saves the deployment and queues the first delivery
+4. **Delivery and renewal**: the first delivery, and what automatic renewal will do for this certificate; where that global setting is off and would renew it, a box turns it on for every certificate whose key UCM holds
+
+**Deploy a certificate**, in Settings › Deployment, opens the same assistant, which asks for the certificate at its third step.
 
 ## Hybrid Certificate Pairs (RFC 9763)
 
@@ -1195,6 +1213,13 @@ ACME Proxy lets internal clients request certificates from a public CA (Let's En
 - Internal servers that cannot reach the internet directly
 - Centralized DNS-01 challenge handling through UCM's configured DNS providers
 - Audit and tracking of all public certificate issuance
+
+### Setup dialog
+**Set up the proxy**, in any view of the ACME client, sets up the proxy in four steps; each saves on **Next**, so closing keeps what was saved:
+1. **DNS provider**: an existing provider, or a new one, created then tested
+2. **Domains**: each new zone is tested with that provider, then added
+3. **Upstream CA account**: an existing account, or a new one from a preset (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA or another CA), tested, registered with the CA and put on the proxy
+4. **Clients**: the proxy directory URL and configurations to copy for certbot, acme.sh and Traefik
 
 ### Configuration
 1. Open **ACME**, view **Client settings**
@@ -2936,6 +2961,9 @@ An HSM key backs one authority, X.509 or SSH. Creating a CA on an HSM key needs 
 ## Overview
 
 SSO allows users to authenticate using their organization's Identity Provider (IDP), eliminating the need for separate UCM credentials. UCM supports **SAML 2.0**, **OAuth2/OIDC**, and **LDAP**.
+
+## Setup wizard
+**Configure**, on a protocol without a provider, opens a wizard in five steps: **Type** (a preset: Microsoft Entra ID, Google, GitHub or another OpenID Connect provider; SAML by metadata URL or by hand; Active Directory, OpenLDAP or another directory), **Exchange** (the values to declare at the provider and to copy from it; the provider is saved disabled), **Trial** (a real sign-in on that saved provider; for LDAP, a read of a named user and their groups), **Roles** (rules from the groups the trial received, the default role and account creation) and **Activation**. Each step saves on **Next**. **Resume setup**, on a disabled provider, reopens the wizard where it stood. Options the wizard does not carry stay in the full form (**Edit**).
 
 ## SAML 2.0
 

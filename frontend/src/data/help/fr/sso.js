@@ -81,6 +81,9 @@ export default {
 
 SSO permet aux utilisateurs de s’authentifier en utilisant le fournisseur d’identité (IDP) de leur organisation, éliminant le besoin d’identifiants UCM séparés. UCM prend en charge **SAML 2.0**, **OAuth2/OIDC** et **LDAP**.
 
+## Assistant de mise en place
+**Configurer**, sur un protocole sans fournisseur, ouvre un assistant en cinq étapes : **Type** (un préréglage : Microsoft Entra ID, Google, GitHub ou un autre fournisseur OpenID Connect ; SAML par URL de métadonnées ou à la main ; Active Directory, OpenLDAP ou un autre annuaire), **Échange** (les valeurs à déclarer chez le fournisseur et à copier depuis lui ; le fournisseur est enregistré désactivé), **Essai** (une vraie connexion sur ce fournisseur enregistré ; pour LDAP, la lecture d’un utilisateur nommé et de ses groupes), **Rôles** (règles tirées des groupes reçus par l’essai, rôle par défaut et création des comptes) et **Activation**. Chaque étape enregistre sur **Suivant**. **Reprendre la mise en place**, sur un fournisseur désactivé, rouvre l’assistant là où il en était. Les options que l’assistant ne porte pas restent dans le formulaire complet (**Modifier**).
+
 ## SAML 2.0
 
 ### URL de métadonnées SP

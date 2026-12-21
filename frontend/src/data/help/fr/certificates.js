@@ -228,6 +228,15 @@ Formats d’exportation :
 - **PKCS#12** : Certificat + clé + chaîne, protégé par mot de passe
 > ⚠ L’export de la **clé privée** (PKCS#12/PFX, JKS ou fichier de clé) exige la permission **read:private_keys**, réservée aux admins. Les rôles qui ne la détiennent pas, y compris le rôle Opérateur intégré, doivent récupérer les clés archivées par le flux **Récupération de clés**, soumis à approbation.
 
+## Déployer sur un serveur
+**Déployer sur un serveur**, dans le menu ⋯ du détail d’un certificat ou à côté de **Attacher une cible** dans sa section **Déploiement** (administrateurs), relie le certificat à une cible SSH ou HTTP en quatre étapes :
+1. **Cible** : une cible existante, ou une nouvelle
+2. **Accès** : pour SSH, la clé publique d’UCM et la commande qui l’autorise sur le serveur, puis un test de connexion ; pour HTTP, un test de l’API
+3. **Fichiers** : où le serveur reçoit les fichiers ; **Suivant** enregistre le déploiement et met en file le premier envoi
+4. **Envoi et renouvellement** : le premier envoi, et ce que fera le renouvellement automatique pour ce certificat ; quand ce réglage global est désactivé et renouvellerait le certificat, une case l’active pour tout certificat dont UCM détient la clé
+
+**Déployer un certificat**, dans Paramètres › Déploiement, ouvre le même assistant, qui demande le certificat à sa troisième étape.
+
 ## Paires de certificats hybrides (RFC 9763)
 
 Une paire hybride lie un certificat classique (**A**, RSA ou EC) et un certificat post-quantique (**B**, ML-DSA) pour le même sujet. B porte l’extension non critique **relatedCertificate**, qui désigne A par son empreinte, afin qu’une partie utilisatrice puisse exiger les deux.
