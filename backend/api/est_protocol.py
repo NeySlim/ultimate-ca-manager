@@ -1234,6 +1234,26 @@ def server_keygen(label=None):
         if held is not None:
             return held
 
+        # The key generator first: a CA subject it cannot copy refuses before any key is generated
+        if recipient_cert is not None:
+            try:
+                from services.est_key_generator import key_generator
+                ca_cert = _ca_certificate(ca)
+                signer_key, signer_cert = key_generator(ca, ca_cert)
+            except DelegateRenewedMeanwhile:
+                _release_claim(approved)
+                return Response('The EST key generator certificate was renewed meanwhile; '
+                                'retry the request', status=409)
+            except RequestRejected as e:
+                return _key_generator_refused(e, approved, subject_cn, auth_method, username, remote_ip)
+            except Exception as e:
+                logger.error(f"EST serverkeygen: the key generator could not be issued: {e}")
+                _release_claim(approved)
+                return Response(
+                    'Server key generation failed: the key package could not be signed',
+                    status=500,
+                )
+
         # Audit BEFORE issuing — keeps a record even if signing fails
         # mid-flight or the response is dropped on the wire.
         AuditService.log_action(
@@ -1275,19 +1295,10 @@ def server_keygen(label=None):
             key_content_type = 'application/pkcs8'
         else:
             try:
-                from services.est_key_generator import key_generator
-                ca_cert = _ca_certificate(ca)
-                signer_key, signer_cert = key_generator(ca, ca_cert)
                 key_der = build_server_generated_key_cms(
                     key, signer_key, signer_cert, recipient_cert, chain=(ca_cert,),
                     key_encryption=key_encryption,
                 )
-            except DelegateRenewedMeanwhile:
-                _release_claim(approved)
-                return Response('The EST key generator certificate was renewed meanwhile; '
-                                'retry the request', status=409)
-            except RequestRejected as e:  # the CA subject cannot be copied into the key generator
-                return _key_generator_refused(e, approved, subject_cn, auth_method, username, remote_ip)
             except Exception as e:
                 logger.error(f"EST serverkeygen: the key package could not be signed: {e}")
                 _release_claim(approved)

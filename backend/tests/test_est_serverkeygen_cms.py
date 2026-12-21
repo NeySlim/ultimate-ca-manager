@@ -319,6 +319,7 @@ class TestKeyPackage:
         with caplog.at_level(logging.WARNING):
             r = _post_csr(client, 'serverkeygen', csr, client_cert_pem=client_pem)
         assert r.status_code == 400, (r.status_code, r.data)
+        assert generated == []
         assert any(rec.levelno == logging.WARNING and 'EST serverkeygen refused: The CA subject'
                    in rec.getMessage() for rec in caplog.records), caplog.text
         with app.app_context():
@@ -326,6 +327,8 @@ class TestKeyPackage:
                                            AuditLog.details.contains(cn)).all()
             assert [e.success for e in denied] == [False]
             assert 'The CA subject cannot be copied' in denied[0].details
+            assert AuditLog.query.filter(AuditLog.action == 'est_serverkeygen_request',
+                                         AuditLog.resource_name == cn).count() == 0
 
     def test_an_approved_key_generation_the_key_generator_refuses_closes_the_request(
             self, app, client, auth_client, est_ca, est_cas, monkeypatch):
