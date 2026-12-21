@@ -18,14 +18,15 @@ def addresses(recipients) -> list:
 
 
 def recipients_refusal(was_enabled: bool, was_recipients, enabled=None, recipients=None):
-    """(message, details) when a save that names `enabled` or `recipients` leaves the alerts on with no address.
+    """(message, details) when a save that CHANGES `enabled` or the addresses leaves the alerts on with none.
 
-    None for a save that names neither: a row already stored that way passes.
+    A save that sends the stored values back unchanged passes, so a row already stored that way
+    does not block the other settings (the screen sends the whole object).
     """
-    if enabled is None and recipients is None:
-        return None
+    before = addresses(was_recipients)
+    after = before if recipients is None else addresses(recipients)
     will_enable = was_enabled if enabled is None else bool(enabled)
-    after = addresses(was_recipients if recipients is None else recipients)
-    if will_enable and not after:
+    changes = (enabled is not None and bool(enabled) != bool(was_enabled)) or after != before
+    if changes and will_enable and not after:
         return RECIPIENTS_REQUIRED, {'reason': 'recipients_required', 'field': 'recipients'}
     return None

@@ -3764,7 +3764,7 @@ GET /api/v2/settings/notifications
 PATCH /api/v2/settings/notifications
 GET /api/v2/settings/notifications/logs?type=cert_expiring&page=1&per_page=50
 ```
-All need `read:settings` (`write:settings` for `PATCH`). `GET` returns `configs`, each with `id`, `notification_type`, `enabled`, `recipients`, `threshold_days`, `alert_days` (expiry notifications only), `cooldown_hours` and `description`. `PATCH` identifies a config by `id` (`404` when unknown) or by `notification_type` (created when it does not exist; `400` when neither is sent) and changes `enabled`, `recipients`, `threshold_days` (an integer) and `cooldown_hours` (an integer from 0 to 8760). On `cert_expiring` it keeps the rule of `PUT /api/v2/system/alerts/expiry`: a change of `enabled` or `recipients` that leaves the alerts on without a recipient answers `400`, `details.reason` `recipients_required`. `logs` returns `logs` (`notification_type`, `recipient`, `subject`, `sent_at`, `status`, `error_message`, `retry_count`) and `pagination`.
+All need `read:settings` (`write:settings` for `PATCH`). `GET` returns `configs`, each with `id`, `notification_type`, `enabled`, `recipients`, `threshold_days`, `alert_days` (expiry notifications only), `cooldown_hours` and `description`. `PATCH` identifies a config by `id` (`404` when unknown) or by `notification_type` (created when it does not exist; `400` when neither is sent) and changes `enabled`, `recipients`, `threshold_days` (an integer) and `cooldown_hours` (an integer from 0 to 8760). On `cert_expiring` it keeps the rule of `PUT /api/v2/system/alerts/expiry`: a change of `enabled` or of the addresses that leaves the alerts on without a recipient answers `400`, `details.reason` `recipients_required`. `logs` returns `logs` (`notification_type`, `recipient`, `subject`, `sent_at`, `status`, `error_message`, `retry_count`) and `pagination`.
 
 ### Email Templates and SMTP OAuth
 ```http
@@ -4380,7 +4380,7 @@ Content-Type: application/json
 POST /api/v2/system/alerts/expiry/check
 ```
 
-A `PUT` that names `enabled` or `recipients` and leaves the alerts on without a recipient (blank addresses count for nothing) answers `400` with `details.reason` `recipients_required` (`details.field` `recipients`) and changes nothing; a `PUT` that names neither passes on a row already stored that way. While the alerts are on without a recipient, the check (manual or scheduled) sends nothing and its `cert_expiring` result carries `skipped: "no_recipients"`.
+A `PUT` that changes `enabled` or the addresses and leaves the alerts on without a recipient (blank addresses count for nothing) answers `400` with `details.reason` `recipients_required` (`details.field` `recipients`) and changes nothing; a `PUT` that sends them back unchanged passes on a row already stored that way, so the whole object read by `GET` can be sent back with a new threshold. While the alerts are on without a recipient, the check (manual or scheduled) sends nothing and its `cert_expiring` result carries `skipped: "no_recipients"`.
 
 ### Updates
 ```http

@@ -123,3 +123,66 @@ def test_check_reports_no_skip_when_alerts_are_off(auth_client, expiry_row):
     r = auth_client.post('/api/v2/system/alerts/expiry/check')
     assert r.status_code == 200, r.data
     assert 'skipped' not in r.get_json()['data']['cert_expiring']
+
+
+def test_screen_payload_on_default_state_passes(auth_client, expiry_row):
+    """The settings screen sends the whole object back: a threshold change on a fresh install passes."""
+    expiry_row(True, [])
+    payload = auth_client.get(URL).get_json()['data']
+    payload['alert_days'] = [45, 7]
+    r = auth_client.put(URL, json=payload)
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['alert_days'] == [45, 7]
+    assert expiry_row.read() == (True, [])
+
+
+def test_notifications_route_passes_unchanged_state(auth_client, expiry_row):
+    expiry_row(True, [])
+    r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring', 'enabled': True,
+                                               'recipients': [], 'threshold_days': 20})
+    assert r.status_code == 200, r.data
+
+
+def test_removing_the_last_recipient_is_refused(auth_client, expiry_row):
+    expiry_row(True, ['a@example.org'])
+    payload = auth_client.get(URL).get_json()['data']
+    payload['recipients'] = []
+    r = auth_client.put(URL, json=payload)
+    assert r.status_code == 400, r.data
+    assert _reason(r) == 'recipients_required'
+
+
+@pytest.fixture
+def no_expiry_row(app):
+    """No cert_expiring row; the stored one is put back afterwards."""
+    with app.app_context():
+        row = NotificationConfig.query.filter_by(type='cert_expiring').first()
+        snapshot = None
+        if row:
+            snapshot = {c.name: getattr(row, c.name) for c in NotificationConfig.__table__.columns}
+            db.session.delete(row)
+            db.session.commit()
+    yield
+    with app.app_context():
+        row = NotificationConfig.query.filter_by(type='cert_expiring').first()
+        if row:
+            db.session.delete(row)
+            db.session.commit()
+        if snapshot:
+            db.session.add(NotificationConfig(**snapshot))
+            db.session.commit()
+
+
+def test_new_row_takes_the_model_default(auth_client, no_expiry_row):
+    """A row created by the save starts enabled (model default): no recipient means a refusal."""
+    r = auth_client.put(URL, json={'recipients': []})
+    assert r.status_code == 400, r.data
+    assert _reason(r) == 'recipients_required'
+
+
+def test_new_row_through_notifications_route(auth_client, no_expiry_row):
+    r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring', 'recipients': []})
+    assert r.status_code == 400, r.data
+    assert _reason(r) == 'recipients_required'
+    r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring', 'enabled': False})
+    assert r.status_code == 200, r.data
