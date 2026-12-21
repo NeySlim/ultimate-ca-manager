@@ -559,7 +559,7 @@ Les images Docker embarquent ce backend depuis la v2.251.
 
 **Ajouter une forêt** : le bouton de l’onglet ouvre un assistant qui met en place une forêt Active Directory en cinq étapes : les bascules partagées et le nom du service (le SPN \`HTTP/<hôte>\`, partagé par toutes les forêts et en lecture seule dès qu’un keytab est servi), un connecteur AD testé avant d’être créé, le profil de son realm, le keytab, puis la GPO et les vérifications d’un poste. Les commandes du contrôleur de domaine (compte de service, SPN, keytab par \`ktpass\` sur un compte neuf ou \`ktutil\` sur un compte existant) sont composées à partir du nom du service, du realm et du compte saisis, c’est pourquoi elles ne sont pas reprises ici ; le keytab passe un essai à blanc, puis est téléversé. Chaque étape enregistre par les mêmes routes que l’onglet, et fermer garde ce qui est enregistré.
 
-Sur un Windows en français : l’assistant nomme la GPO avec les libellés de Windows en anglais ; la console les affiche ainsi (Windows Server 2025) :
+Sur un Windows en français : l’assistant nomme la GPO avec les libellés de Windows en anglais ; la console les affiche ainsi (Windows Server 2025) :
 - **Group Policy Management** : Gestion de stratégie de groupe
 - **Computer Configuration > Policies > Windows Settings > Security Settings > Public Key Policies** : Configuration ordinateur > Stratégies > Paramètres Windows > Paramètres de sécurité > Stratégies de clé publique
 - **User Configuration** : Configuration utilisateur

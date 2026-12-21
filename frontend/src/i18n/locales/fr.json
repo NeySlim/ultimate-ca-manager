@@ -8469,7 +8469,7 @@
       "gpo": "Stratégie de groupe",
       "gpoWhere": "Dans {{gpmc}}, modifiez une GPO liée aux ordinateurs de la forêt, sous {{computer}} (et sous {{user}} pour les certificats d’utilisateur). Sur un Windows en français, ces noms sont traduits : l’aide de cette page donne leurs libellés.",
       "gpoPolicy": "{{enrollPolicy}} : {{model}} {{enabled}} ; ajoutez l’adresse ci-dessus avec l’authentification {{auth}}, puis {{validate}}, et cochez {{autoFlag}}. Gardez {{adPolicy}} si la forêt a sa propre AC d’entreprise, sinon l’autoinscription vers elle s’arrête.",
-      "gpoAuto": "{{autoEnroll}} : {{model}} {{enabled}}, cochez {{renew}} et {{update}}. Sans elle, Windows ne demande rien : aucune requête n’atteint UCM, et aucune erreur d’un côté ni de l’autre.",
+      "gpoAuto": "{{autoEnroll}} : {{model}} {{enabled}}, cochez {{renew}} et {{update}}. Sans elle, Windows ne demande rien : aucune requête n’atteint UCM, et aucune erreur d’un côté ni de l’autre.",
       "gpoRoots": "La racine de l’AC émettrice et celle du certificat HTTPS d’UCM dans {{roots}}.",
       "stationCheck": "Vérifier un poste",
       "station": {
@@ -8478,7 +8478,7 @@
         "pulse": "Lance l’autoinscription tout de suite.",
         "getCertificate": "Une demande directe sans la GPO, avec le premier modèle d’autoinscription proposé."
       },
-      "stationErrors": "0x803d0005 sur le poste : la clé ne correspond pas (keytab ancien, autre realm, SPN absent), et UCM n’écrit rien dans l’audit. 0x803d0013 : le serveur a refusé la demande, et l’audit dit pourquoi. Sous l’autoinscription, ouvrez l’Observateur d’événements > Journaux Windows > Application, sources CertificateServicesClient-AutoEnrollment (événement 6) et CertificateServicesClient-CertEnroll (événements 13 et 82) : un refus d’UCM y apparaît en 0x80090022 (NTE_SILENT_CONTEXT).",
+      "stationErrors": "0x803d0005 sur le poste : la clé ne correspond pas (keytab ancien, autre realm, SPN absent), et UCM n’écrit rien dans l’audit. 0x803d0013 : le serveur a refusé la demande, et l’audit dit pourquoi. Sous l’autoinscription, ouvrez l’Observateur d’événements > Journaux Windows > Application, sources CertificateServicesClient-AutoEnrollment (événement 6) et CertificateServicesClient-CertEnroll (événements 13 et 82) : un refus d’UCM y apparaît en 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Voir les refus dans l’audit"
     }
   },
