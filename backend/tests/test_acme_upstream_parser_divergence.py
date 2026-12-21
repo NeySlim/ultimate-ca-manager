@@ -140,6 +140,7 @@ def test_a_door_refuses_an_authority_read_two_ways(app, auth_client, door, url, 
     _set(app, SETTING, 'true' if loopback else 'false')
     r = DOORS[door](app, auth_client, url)
     assert r.status_code == 400, r.data
+    assert r.get_json()['details']['reason'] == 'invalid', r.data
     assert fetched == []
 
 
