@@ -96,6 +96,10 @@ export const systemService = {
     return apiClient.post('/system/https/apply', certData)
   },
 
+  async getHttpsNameCheck(certId) {
+    return apiClient.get(`/system/https/name-check?cert_id=${encodeURIComponent(certId)}`)
+  },
+
   // Logs
   async getLogs(limit = 100) {
     return apiClient.get(`/system/logs?lines=${limit}`)

@@ -92,7 +92,9 @@ describe('SettingsPage: a one-off action keeps the pending drafts', { timeout: 2
   it('after clearing the backup password', async () => {
     await withPendingDrafts()
     await act(async () => { fireEvent.click(screen.getByText('clear-backup-password')) })
-    expect(settingsService.updateBulk).toHaveBeenCalledWith({ clear_backup_password: true })
+    // The schedule never stays on without a password: it is turned off in the same request
+    expect(notificationSpies.showConfirm).toHaveBeenCalledWith('settings.clearBackupPasswordScheduleOff', expect.anything())
+    expect(settingsService.updateBulk).toHaveBeenCalledWith({ clear_backup_password: true, auto_backup_enabled: false })
     await act(async () => {})
     expectDraftsKept()
   })

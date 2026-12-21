@@ -20,6 +20,27 @@ def _set(key, value):
     db.session.commit()
 
 
+@pytest.fixture
+def schedule_rows_restored(app):
+    """Puts the schedule switch and the backup password back: the suite shares one database."""
+    from models import db, SystemConfig
+    keys = ('auto_backup_enabled', 'backup_password')
+    with app.app_context():
+        before = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None) for k in keys}
+    yield
+    with app.app_context():
+        for key, value in before.items():
+            row = SystemConfig.query.filter_by(key=key).first()
+            if value is None:
+                if row:
+                    db.session.delete(row)
+            elif row:
+                row.value = value
+            else:
+                db.session.add(SystemConfig(key=key, value=value))
+        db.session.commit()
+
+
 class TestScheduleReadsGeneralSettings:
     def test_get_schedule_reflects_general_keys(self, app):
         with app.app_context():
@@ -170,7 +191,11 @@ class TestScheduledTaskGating:
 
 
 class TestScheduleEndpoints:
-    def test_patch_persists_to_general_and_get_reflects(self, auth_client):
+    def test_patch_persists_to_general_and_get_reflects(self, auth_client, schedule_rows_restored):
+        # The schedule route turns backups on only over a stored password
+        auth_client.patch('/api/v2/settings/general',
+                          data=json.dumps({'backup_password': 'Persist-Pass-2026!'}),
+                          content_type='application/json')
         r = auth_client.patch('/api/v2/settings/backup/schedule',
                               data=json.dumps({'enabled': True, 'frequency': 'monthly',
                                                'retention_days': 7}),
@@ -179,10 +204,6 @@ class TestScheduleEndpoints:
         data = json.loads(r.data)['data']
         assert data['enabled'] is True and data['frequency'] == 'monthly'
         assert data['retention_days'] == 7
-        # cleanup
-        auth_client.patch('/api/v2/settings/backup/schedule',
-                          data=json.dumps({'enabled': False}),
-                          content_type='application/json')
 
     def test_history_not_hardcoded_fake(self, auth_client):
         r = auth_client.get('/api/v2/settings/backup/history')

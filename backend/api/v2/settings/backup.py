@@ -22,6 +22,7 @@ from services.database_admin.lock import (
 )
 from services.backup.settings_contract import (
     BackupSettingError,
+    schedule_password_refusal,
     validate_backup_kdf,
     validate_backup_password,
     validate_frequency,
@@ -328,6 +329,15 @@ def update_backup_schedule():
             data['kdf'] = validate_backup_kdf(data['kdf'], 'kdf')
     except BackupSettingError as e:
         return error_response(str(e), 400)
+
+    # This route takes no password: turning the schedule on needs one stored
+    if 'enabled' in data:
+        from . import get_config
+        refusal = schedule_password_refusal(
+            get_config('auto_backup_enabled', 'false') == 'true', bool(data['enabled']),
+            bool(get_config('backup_password', '')))
+        if refusal:
+            return error_response(refusal[0], 400, details=refusal[1])
 
     if 'enabled' in data:
         set_config('auto_backup_enabled', 'true' if data['enabled'] else 'false')

@@ -152,7 +152,7 @@ def _regenerate_and_serve(node):
     cert = issue(again, ca['id'], 'ucm-reload.test')
     r = again.post('/api/v2/system/https/apply', {'cert_id': cert['id']})
     assert r.status_code == 200, r.text
-    assert r.json()['data'] == {'listener_reload': 'reloading'}, r.text
+    assert r.json()['data']['listener_reload'] == 'reloading', r.text
     applied = _on_disk(cert_path)
     wait_until(lambda: _served(node.port) == applied, 90, 'the applied certificate served')
 

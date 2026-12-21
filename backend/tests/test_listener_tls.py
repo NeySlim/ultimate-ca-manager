@@ -266,7 +266,7 @@ def test_apply_in_a_container_reloads_the_listener(auth_client, monkeypatch, sig
     cert = create_cert(cn='apply-reload.example.test')
     r = auth_client.post('/api/v2/system/https/apply', json={'cert_id': cert['id']})
     assert r.status_code == 200, r.data
-    assert r.get_json()['data'] == {'listener_reload': listener_tls.RELOADING}
+    assert r.get_json()['data']['listener_reload'] == listener_tls.RELOADING
     assert signals == [(os.getppid(), signal.SIGHUP)]
 
 

@@ -18,6 +18,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - SSO: **Configure** connects an OIDC, SAML or LDAP provider in five steps: presets, the values exchanged with the provider, a real trial on the saved provider while it is still disabled, role rules from the groups the trial received, and the activation last; **Resume setup** takes a disabled provider back where it stood.
 - Windows enrollment: **Add a forest** sets up one Active Directory forest in five steps (shared settings, AD connector, profile, keytab, stations), gives the domain controller commands composed from the service name, the realm and the account, and describes the GPO.
 - SSO: the sign-in test on the provider page says when the last active administrator keeps the role the rule would have changed, and names that role.
+- HTTPS: choosing a certificate checks its names against the address of the interface, the Base URL and `UCM_FQDN`; a name not covered is named under the selector and the apply asks a second confirmation, which warns when HSTS is on. `GET /api/v2/system/https/name-check` gives the same answer and `POST /api/v2/system/https/apply` returns it as `name_check`.
 
 ### Fixed
 
@@ -26,6 +27,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Windows enrollment: with the `gssapi` module but without `krb5` (both come with `pyspnego[kerberos]`), or with a `gssapi` build lacking a function pyspnego uses, the Kerberos library read as present while every Kerberos request was refused with 401; it now reads as missing, and the settings and the forest wizard say so.
 - Windows enrollment: a Kerberos ticket under a key version the keytab lacks (keytab made before the last password reset of the account) was logged as an unexpected error; it is now a warning that names both key versions and says the keytab is older than the key of the KDC; a ticket for a principal the keytab lacks, or of an older key held by the client, gets its own warning.
 - Auto-renewal: a certificate without a stored source, shown as `manual`, was never renewed automatically; it now renews as a manual one, and the dashboard follows.
+- Backup: scheduled backups could be turned on, or their password cleared, with no backup password, and every run then failed; both are now refused, and **Clear** turns the schedule off with the password.
+- E-mail: certificate expiry alerts could be on without a recipient, and **Check now** said 0 alerts sent; turning them on without a recipient is now refused, and the screen and the check say no e-mail is sent.
 
 ### Security
 

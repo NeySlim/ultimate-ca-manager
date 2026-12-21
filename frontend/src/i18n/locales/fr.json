@@ -4720,7 +4720,6 @@
     "backupPasswordNotSet": "Aucun mot de passe défini",
     "backupPasswordKeepHelper": "Laisser vide pour conserver le mot de passe actuel",
     "clearBackupPassword": "Effacer le mot de passe",
-    "clearBackupPasswordConfirm": "Effacer le mot de passe des sauvegardes automatiques ? Les sauvegardes planifiées échoueront jusqu’à ce qu’un nouveau soit défini.",
     "backupPasswordCleared": "Mot de passe de sauvegarde effacé",
     "retentionPeriod": "Conservation (jours)",
     "backupRetentionGroup": "Conservation des sauvegardes",
@@ -5376,7 +5375,9 @@
       "required": "Saisissez une valeur.",
       "host": "Nom d’hôte invalide, par exemple smtp.example.com ou 192.0.2.25.",
       "email": "Adresse invalide : par exemple pki@example.com.",
-      "url": "URL invalide : adresse complète, par exemple https://pki.example.com."
+      "url": "URL invalide : adresse complète, par exemple https://pki.example.com.",
+      "backupPasswordRequired": "Définissez un mot de passe de sauvegarde pour activer les sauvegardes planifiées.",
+      "expiryRecipientsRequired": "Ajoutez au moins un destinataire, ou désactivez les alertes."
     },
     "history": {
       "general": "Général modifié",
@@ -5411,7 +5412,18 @@
       "family": "Thème",
       "mode": "Mode",
       "following": "Thème de l’instance ({{theme}})"
-    }
+    },
+    "backupScheduleActive": "Les sauvegardes planifiées sont activées : désactivez-les, ou définissez un nouveau mot de passe au lieu de l’effacer.",
+    "backupScheduleNoPassword": "Les sauvegardes planifiées sont activées mais aucun mot de passe n’est défini : rien n’est sauvegardé tant que vous n’en définissez pas un.",
+    "clearBackupPasswordScheduleOff": "Effacer le mot de passe de sauvegarde ? Les sauvegardes planifiées sont désactivées jusqu’à ce qu’un nouveau mot de passe soit défini.",
+    "expiryAlertsNoRecipient": "Les alertes d’expiration sont activées mais n’ont aucun destinataire : aucun e-mail n’est envoyé.",
+    "expiryCheckNoRecipient": "Aucun e-mail envoyé : les alertes d’expiration n’ont aucun destinataire.",
+    "httpsNameMismatchTitle": "Le certificat ne correspond pas au nom de ce serveur",
+    "httpsNameMismatchBody": "Le certificat couvre {{names}} mais cette interface est atteinte par {{hosts}}. Les navigateurs afficheront une erreur de certificat.",
+    "httpsNameMismatchNoSan": "Le certificat n’a aucun nom alternatif du sujet : les navigateurs le refusent pour toute adresse.",
+    "httpsNameMismatchHsts": "HSTS est activé : les navigateurs refuseront la connexion sans possibilité de continuer.",
+    "httpsNameMismatchApply": "Appliquer quand même",
+    "httpsNameNotCovered": "Ce certificat ne couvre pas {{hosts}}."
   },
   "sso": {
     "subtitle": "Configurez des fournisseurs LDAP, OAuth2 ou SAML pour une authentification centralisée.",

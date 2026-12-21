@@ -12,8 +12,8 @@ vi.mock('../EmailTemplateDialog', () => ({ default: () => null }))
 
 import EmailSection from '../EmailSection'
 
-const draw = (enabled) => render(
-  <EmailSection settings={{ smtp_host: 'mail.example', smtp_auth_method: 'none' }} savedEmail={{}} updateSetting={vi.fn()} canWrite={() => true}
+const draw = (enabled, extra = {}) => render(
+  <EmailSection {...extra} settings={{ smtp_host: 'mail.example', smtp_auth_method: 'none' }} savedEmail={{}} updateSetting={vi.fn()} canWrite={() => true}
     isMobile={false} expiryAlerts={{ enabled, alert_days: [30], recipients: [], include_revoked: false, exclude_acme: false }}
     setExpiryAlerts={vi.fn()} triggerExpiryCheck={vi.fn()} showTemplateEditor={false} setShowTemplateEditor={vi.fn()}
     handleTestEmail={vi.fn()} applyOAuthProviderPreset={vi.fn()} handleSmtpOAuthAuthorize={vi.fn()} handleSmtpOAuthRevoke={vi.fn()} />,
@@ -36,5 +36,23 @@ describe('EmailSection', () => {
     draw(true)
     expect(document.getElementById('set-expiry_recipients')).toBeEnabled()
     expect(document.getElementById('set-expiry_include_revoked')).toBeEnabled()
+  })
+})
+
+describe('EmailSection: expiry alerts with no recipient', () => {
+  it('says no e-mail is sent while the stored alerts are on without a recipient', () => {
+    draw(true, { expiryWithoutRecipient: true })
+    expect(screen.getByText('settings.expiryAlertsNoRecipient')).toBeInTheDocument()
+  })
+
+  it('says nothing when the stored alerts have a recipient', () => {
+    draw(true, { expiryWithoutRecipient: false })
+    expect(screen.queryByText('settings.expiryAlertsNoRecipient')).not.toBeInTheDocument()
+  })
+
+  it('marks the recipients the save check refused', () => {
+    draw(true, { fieldErrors: { 'expiry.recipients': 'add one' } })
+    expect(screen.getByText('add one')).toBeInTheDocument()
+    expect(document.getElementById('set-expiry_recipients')).toHaveAttribute('aria-invalid', 'true')
   })
 })

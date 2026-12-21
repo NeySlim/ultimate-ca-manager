@@ -4,9 +4,9 @@
  * checked once changed; syslog fields only while syslog is on.
  */
 import { describe, expect, it } from 'vitest'
-import { fieldBounds, fieldProblems, fieldSection } from '../fieldChecks'
+import { fieldBounds, fieldProblems, fieldSection, refusalMessage } from '../fieldChecks'
 
-const draft = (settings, syslog = { enabled: false }, ar = {}) => ({ settings, syslog, ar })
+const draft = (settings, syslog = { enabled: false }, ar = {}, expiry = {}) => ({ settings, syslog, ar, expiry })
 const keyOf = (out, field) => out[field]?.key
 
 describe('fieldProblems', () => {
@@ -70,5 +70,41 @@ describe('fieldProblems', () => {
     expect(fieldBounds('session_timeout')).toEqual({ min: 5, max: 1440 })
     expect(fieldBounds('hsts_max_age')).toEqual({ min: 0 })
     expect(fieldBounds('base_url')).toEqual({})
+  })
+})
+
+describe('states a save may not enter', () => {
+  it('turning scheduled backups on needs a password stored or typed', () => {
+    const on = (extra) => fieldProblems(draft({ auto_backup_enabled: true, ...extra }), ['auto_backup_enabled'])
+    expect(keyOf(on({}), 'backup_password')).toBe('settings.check.backupPasswordRequired')
+    expect(fieldSection('backup_password')).toBe('backup')
+    expect(on({ backup_password: 'Typed-Pass-2026!' })).toEqual({})
+    expect(on({ backup_password_set: true })).toEqual({})
+    expect(fieldProblems(draft({ auto_backup_enabled: false }), ['auto_backup_enabled'])).toEqual({})
+  })
+
+  it('a schedule already stored on without a password does not block other saves', () => {
+    expect(fieldProblems(draft({ auto_backup_enabled: true, system_name: 'x' }), ['system_name'])).toEqual({})
+  })
+
+  it('expiry alerts switched on need one recipient, blank entries counted for nothing', () => {
+    const alerts = (expiry, changed) => fieldProblems(draft({}, undefined, {}, expiry), changed)
+    expect(keyOf(alerts({ enabled: true, recipients: [] }, ['expiry.enabled']), 'expiry.recipients')).toBe('settings.check.expiryRecipientsRequired')
+    expect(keyOf(alerts({ enabled: true, recipients: ['  '] }, ['expiry.recipients']), 'expiry.recipients')).toBe('settings.check.expiryRecipientsRequired')
+    expect(fieldSection('expiry.recipients')).toBe('email')
+    expect(alerts({ enabled: true, recipients: ['ops@example.org'] }, ['expiry.enabled'])).toEqual({})
+    expect(alerts({ enabled: false, recipients: [] }, ['expiry.enabled'])).toEqual({})
+    // Stored that way and left alone: a threshold change passes
+    expect(alerts({ enabled: true, recipients: [] }, ['expiry.alert_days'])).toEqual({})
+  })
+
+  it('a refusal the server explains by its reason is said in the reader language', () => {
+    const t = (key) => `t:${key}`
+    const refused = (reason) => Object.assign(new Error('server words'), { data: { details: { reason } } })
+    expect(refusalMessage(refused('backup_password_required'), t, 'x')).toBe('t:settings.check.backupPasswordRequired')
+    expect(refusalMessage(refused('backup_schedule_active'), t, 'x')).toBe('t:settings.backupScheduleActive')
+    expect(refusalMessage(refused('recipients_required'), t, 'x')).toBe('t:settings.check.expiryRecipientsRequired')
+    expect(refusalMessage(refused('something_else'), t, 'x')).toBe('server words')
+    expect(refusalMessage({}, t, 'fallback')).toBe('fallback')
   })
 })

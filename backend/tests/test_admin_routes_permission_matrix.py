@@ -130,6 +130,7 @@ ROUTES = {
     # api.v2.system.https
     'GET /api/v2/system/https/cert-info': READ_SETTINGS,
     'POST /api/v2/system/https/apply': ADMIN_SYSTEM,
+    'GET /api/v2/system/https/name-check': ADMIN_SYSTEM,
     'POST /api/v2/system/https/regenerate': ADMIN_SYSTEM,
     'POST /api/v2/system/https/unbind': ADMIN_SYSTEM,
     # api.v2.system.instance

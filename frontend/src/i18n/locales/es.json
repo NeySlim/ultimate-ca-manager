@@ -4547,7 +4547,6 @@
     "backupPasswordNotSet": "No hay contraseña establecida",
     "backupPasswordKeepHelper": "Déjelo en blanco para conservar la contraseña actual",
     "clearBackupPassword": "Borrar contraseña",
-    "clearBackupPasswordConfirm": "¿Borrar la contraseña de las copias automáticas? Las copias programadas fallarán hasta que se establezca una nueva.",
     "backupPasswordCleared": "Contraseña de copia de seguridad borrada",
     "autoBackupsDesc": "Copias de seguridad diarias cifradas guardadas en /opt/ucm/data/backups",
     "automaticBackups": "Respaldos automáticos",
@@ -5444,7 +5443,9 @@
       "required": "Introduzca un valor.",
       "host": "Nombre de host no válido, por ejemplo smtp.example.com o 192.0.2.25.",
       "email": "Dirección no válida: por ejemplo pki@example.com.",
-      "url": "URL no válida: una dirección completa, por ejemplo https://pki.example.com."
+      "url": "URL no válida: una dirección completa, por ejemplo https://pki.example.com.",
+      "backupPasswordRequired": "Set a backup password to turn scheduled backups on.",
+      "expiryRecipientsRequired": "Add at least one recipient, or turn the alerts off."
     },
     "history": {
       "general": "General modificado",
@@ -5479,7 +5480,18 @@
       "family": "Tema",
       "mode": "Modo",
       "following": "Tema de la instancia ({{theme}})"
-    }
+    },
+    "backupScheduleActive": "Scheduled backups are on: turn them off, or set a new password instead of clearing it.",
+    "backupScheduleNoPassword": "Scheduled backups are on but no password is set: nothing is backed up until you set one.",
+    "clearBackupPasswordScheduleOff": "Clear the backup password? Scheduled backups are turned off until a new password is set.",
+    "expiryAlertsNoRecipient": "Expiry alerts are on but have no recipient: no e-mail is sent.",
+    "expiryCheckNoRecipient": "No e-mail sent: expiry alerts have no recipient.",
+    "httpsNameMismatchTitle": "Certificate does not match this server's name",
+    "httpsNameMismatchBody": "The certificate covers {{names}} but this interface is reached as {{hosts}}. Browsers will show a certificate error.",
+    "httpsNameMismatchNoSan": "The certificate has no subject alternative name: browsers refuse it for every address.",
+    "httpsNameMismatchHsts": "HSTS is on: browsers will refuse the connection with no option to continue.",
+    "httpsNameMismatchApply": "Apply anyway",
+    "httpsNameNotCovered": "This certificate does not cover {{hosts}}."
   },
   "account": {
     "profile": "Perfil",

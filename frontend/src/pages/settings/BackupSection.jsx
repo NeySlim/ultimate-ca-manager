@@ -27,7 +27,7 @@ const sortOf = (value = 'created_desc') => {
 }
 
 export default function BackupSection({
-  settings, fieldErrors = {}, updateSetting, saving, hasPermission,
+  settings, scheduleWithoutPassword = false, fieldErrors = {}, updateSetting, saving, hasPermission,
   backups, backupMeta = {}, backupSchedule = {}, backupQuery = {}, updateBackupQuery,
   selectedBackups = [], toggleSelectBackup, toggleSelectAllBackups,
   handleBulkDeleteBackups, handleRunRetention, backupBusy,
@@ -108,6 +108,8 @@ export default function BackupSection({
   return (
     <>
       <SettingsGroup legend={t('settings.backupScheduleGroup')} wide>
+        {/* The stored state, left as it is: no archive is made until a password is set */}
+        {scheduleWithoutPassword && <Notice tone="bad">{t('settings.backupScheduleNoPassword')}</Notice>}
         <Select id="set-backup_frequency" label={t('settings.backupFrequency')} disabled={locked}
           value={enabled ? (settings.backup_frequency || 'daily') : 'off'} onChange={pickFrequency} hint={t('settings.backupCadenceNote')}
           options={[
@@ -131,10 +133,12 @@ export default function BackupSection({
                 { value: 'pbkdf2', label: 'PBKDF2-HMAC-SHA256' },
                 { value: 'argon2id', label: 'Argon2id' },
               ]} />
-            <Field id="set-backup_password" label={lockedLabel('settings.autoBackupPassword')}
+            <Field id="set-backup_password" label={lockedLabel('settings.autoBackupPassword')} error={fieldErrors.backup_password}
               hint={settings.backup_password_set ? t('settings.backupPasswordKeepHelper') : t('settings.autoBackupPasswordHelper')}>
               <input id="set-backup_password" type="password" autoComplete="new-password" spellCheck={false} disabled={locked}
-                value={settings.backup_password || ''} placeholder={t('settings.min12Characters')} aria-describedby="hint-set-backup_password"
+                value={settings.backup_password || ''} placeholder={t('settings.min12Characters')}
+                aria-invalid={fieldErrors.backup_password ? 'true' : undefined}
+                aria-describedby={fieldErrors.backup_password ? 'hint-set-backup_password err-set-backup_password' : 'hint-set-backup_password'}
                 onChange={(e) => updateSetting('backup_password', e.target.value)} />
               <PasswordMeter password={settings.backup_password || ''} />
             </Field>

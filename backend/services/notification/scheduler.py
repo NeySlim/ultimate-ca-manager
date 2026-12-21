@@ -10,6 +10,7 @@ from utils.days_remaining import days_remaining as compute_days_remaining
 from .config import NotificationConfigMixin
 from .sender import NotificationSenderMixin
 from ._constants import CERT_EXPIRING, CRL_EXPIRING
+from .expiry_rule import addresses
 
 logger = logging.getLogger(__name__)
 
@@ -214,8 +215,10 @@ class NotificationSchedulerMixin:
         }
 
         config = NotificationConfigMixin.get_config(CERT_EXPIRING)
-        cert_recipients = json.loads(config.recipients) if config and config.recipients else []
+        cert_recipients = addresses(config.recipients) if config else []
         if config and config.enabled and not cert_recipients:
+            # Said in the result, so "Check now" does not read as "0 alerts sent"
+            results['cert_expiring']['skipped'] = 'no_recipients'
             logger.warning(
                 "Certificate expiry alerts are enabled but have no recipients; "
                 "add recipients under Settings > Email > Certificate Expiry Alerts"

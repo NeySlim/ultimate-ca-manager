@@ -3621,6 +3621,8 @@ Content-Type: application/json
 
 Some keys need `admin:settings`: `enforce_2fa`, `session_timeout`, `session_max_lifetime`, `max_login_attempts`, `lockout_duration`, `metrics_token`, `key_recovery_dual_control`, the password policy (`min_password_length`, `max_password_length`, `password_require_uppercase`, `password_require_lowercase`, `password_require_numbers`, `password_require_special`), `hsts_enabled`, `hsts_include_subdomains`, `hsts_max_age`, the public addresses (`base_url`, `protocol_base_url`, `acme_public_vhost`, `acme_public_port`, `acme_public_tls_cert_id`), the whole backup schedule (`auto_backup_enabled`, `backup_frequency`, `backup_retention_days`, `backup_max_total_mb`, `backup_password`, `backup_kdf`, `clear_backup_password`), OCSP responder renewal (`ocsp_responder_auto_renew`, `ocsp_responder_renew_days`), the CRL housekeeping (`crl_auto_delete_expired_revoked`, `crl_auto_purge_stale_serials`), `audit_retention_days`, `admin_allowed_networks` and `compliance_profile_default`. Without it they are dropped, and the response lists them in `data.ignored_keys` (empty when nothing was dropped); a body made only of such keys is refused with 403. `base_url` changes only in a signed-in session: an API key that sends a value other than the stored one gets 403 naming it, whatever its scopes.
 
+Scheduled backups never run without a backup password: turning `auto_backup_enabled` on with no password stored or sent in the same body answers `400` with `details.reason` `backup_password_required` (`details.field` `backup_password`), and `clear_backup_password` while the schedule stays on answers `400` with `details.reason` `backup_schedule_active`; send `auto_backup_enabled: false` with it. A schedule already stored on without a password does not block a save that leaves both unchanged.
+
 ### Instance Theme
 ```http
 # Public, no session: the sign-in page reads it
@@ -3703,6 +3705,8 @@ Content-Type: application/json
   "max_total_mb": 0,              # size ceiling of all archives in MiB, 0 = none (400 when negative, above 1048576 or not a whole number)
   "kdf": "pbkdf2"                 # auto (default), pbkdf2 or argon2id; argon2id refused in FIPS mode
 }
+# enabled: true over a schedule that was off, with no backup password stored (this route takes none):
+#   400, details.reason backup_password_required; set the password through PATCH /api/v2/settings/general
 
 # Create backup ("kdf": "pbkdf2" writes an archive a FIPS-mode instance can restore)
 # Removes nothing for the ceiling: "warning" is set when the archives are then above it, null otherwise
@@ -3754,7 +3758,7 @@ GET /api/v2/settings/notifications
 PATCH /api/v2/settings/notifications
 GET /api/v2/settings/notifications/logs?type=cert_expiring&page=1&per_page=50
 ```
-All need `read:settings` (`write:settings` for `PATCH`). `GET` returns `configs`, each with `id`, `notification_type`, `enabled`, `recipients`, `threshold_days`, `alert_days` (expiry notifications only), `cooldown_hours` and `description`. `PATCH` identifies a config by `id` (`404` when unknown) or by `notification_type` (created when it does not exist; `400` when neither is sent) and changes `enabled`, `recipients`, `threshold_days` (an integer) and `cooldown_hours` (an integer from 0 to 8760). `logs` returns `logs` (`notification_type`, `recipient`, `subject`, `sent_at`, `status`, `error_message`, `retry_count`) and `pagination`.
+All need `read:settings` (`write:settings` for `PATCH`). `GET` returns `configs`, each with `id`, `notification_type`, `enabled`, `recipients`, `threshold_days`, `alert_days` (expiry notifications only), `cooldown_hours` and `description`. `PATCH` identifies a config by `id` (`404` when unknown) or by `notification_type` (created when it does not exist; `400` when neither is sent) and changes `enabled`, `recipients`, `threshold_days` (an integer) and `cooldown_hours` (an integer from 0 to 8760). On `cert_expiring` it keeps the rule of `PUT /api/v2/system/alerts/expiry`: a change of `enabled` or `recipients` that leaves the alerts on without a recipient answers `400`, `details.reason` `recipients_required`. `logs` returns `logs` (`notification_type`, `recipient`, `subject`, `sent_at`, `status`, `error_message`, `retry_count`) and `pagination`.
 
 ### Email Templates and SMTP OAuth
 ```http
@@ -4028,6 +4032,9 @@ Content-Type: application/json
   "validity_days": 365
 }
 
+# Whether a managed certificate covers the names this interface is reached by (admin:system, read only)
+GET /api/v2/system/https/name-check?cert_id=42
+
 # Apply a managed certificate (with its private key) to HTTPS
 POST /api/v2/system/https/apply
 Content-Type: application/json
@@ -4036,6 +4043,8 @@ Content-Type: application/json
   "cert_id": 42
 }
 ```
+
+`name-check` answers `names` (the `dNSName` and `iPAddress` entries of the certificate's subject alternative name; the CN is never read), `references` (each `host`, its `source`: `request` for the host of the request, `base_url`, or `fqdn` for `UCM_FQDN` unless it is `localhost`, `ucm.local` or `ucm.example.com`, and `covered`), `covered` (every reference covered), `hsts` (an HSTS header is sent) and `skipped`. Matching follows RFC 9525: no case, no final dot, internationalized names in A-labels, a wildcard only as the whole left-most label for exactly one label, and an address only against an equal `iPAddress` entry. Behind a trusted proxy (`UCM_BEHIND_PROXY` or `UCM_TRUSTED_PROXY_HOPS`) the browser sees the proxy's certificate: `skipped` is `behind_proxy`, `references` is empty and `covered` is `null`. `400` without `cert_id` or for a certificate not issued, `404` for an unknown one. `apply` never refuses a certificate for its names: its answer carries the same object as `name_check`, and the audit entry lists the hosts not covered.
 
 ### Backup Operations
 ```http
@@ -4364,6 +4373,8 @@ Content-Type: application/json
 # Trigger expiry check
 POST /api/v2/system/alerts/expiry/check
 ```
+
+A `PUT` that names `enabled` or `recipients` and leaves the alerts on without a recipient (blank addresses count for nothing) answers `400` with `details.reason` `recipients_required` (`details.field` `recipients`) and changes nothing; a `PUT` that names neither passes on a row already stored that way. While the alerts are on without a recipient, the check (manual or scheduled) sends nothing and its `cert_expiring` result carries `skipped: "no_recipients"`.
 
 ### Updates
 ```http
