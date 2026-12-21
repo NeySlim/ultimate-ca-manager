@@ -8527,6 +8527,7 @@
       "templatesIntro": "Estas plantillas aún tienen un indicador de inscripción de Windows. Las marcadas pierden ambos indicadores; desmarque una plantilla para conservar los suyos.",
       "templatesNeedWrite": "Borrar los indicadores de las plantillas requiere el permiso de escritura sobre plantillas: cada plantilla conserva sus indicadores.",
       "noTemplates": "Ninguna plantilla tiene un indicador de inscripción de Windows.",
+      "losesCnPattern": "Pierde su patrón de nombre común",
       "templatesLeft_one": "{{count}} plantilla aún tiene un indicador de inscripción de Windows (Permitir autoinscripción o Crear sujeto desde Active Directory).",
       "templatesLeft_other": "{{count}} plantillas aún tienen un indicador de inscripción de Windows (Permitir autoinscripción o Crear sujeto desde Active Directory).",
       "done": "Inscripción de Windows retirada",

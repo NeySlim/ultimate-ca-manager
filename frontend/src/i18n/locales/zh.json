@@ -8526,6 +8526,7 @@
       "templatesIntro": "以下模板仍带有 Windows 注册标志。勾选的模板将失去这两个标志；取消勾选可保留其标志。",
       "templatesNeedWrite": "清除模板标志需要模板的写入权限：所有模板都将保留其标志。",
       "noTemplates": "没有模板带有 Windows 注册标志。",
+      "losesCnPattern": "将失去其通用名称模式",
       "templatesLeft_one": "{{count}} 个模板仍带有 Windows 注册标志（允许自动注册或从 Active Directory 构建主体）。",
       "templatesLeft_other": "{{count}} 个模板仍带有 Windows 注册标志（允许自动注册或从 Active Directory 构建主体）。",
       "done": "已撤除 Windows 注册",

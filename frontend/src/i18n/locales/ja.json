@@ -8526,6 +8526,7 @@
       "templatesIntro": "次のテンプレートにはまだ Windows 登録のフラグがあります。チェックしたテンプレートは両方のフラグを失います。フラグを残すテンプレートはチェックを外してください。",
       "templatesNeedWrite": "テンプレートのフラグを消去するにはテンプレートへの書き込み権限が必要です。すべてのテンプレートがフラグを保持します。",
       "noTemplates": "Windows 登録のフラグを持つテンプレートはありません。",
+      "losesCnPattern": "共通名パターンが削除されます",
       "templatesLeft_one": "{{count}} 件のテンプレートにまだ Windows 登録のフラグがあります (自動登録を許可、または Active Directory からサブジェクトを構築)。",
       "templatesLeft_other": "{{count}} 件のテンプレートにまだ Windows 登録のフラグがあります (自動登録を許可、または Active Directory からサブジェクトを構築)。",
       "done": "Windows 登録を撤去しました",

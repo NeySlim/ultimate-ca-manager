@@ -8526,6 +8526,7 @@
       "templatesIntro": "Diese Vorlagen tragen noch ein Kennzeichen der Windows-Registrierung. Die markierten verlieren beide Kennzeichen; entfernen Sie die Markierung einer Vorlage, um ihre Kennzeichen zu behalten.",
       "templatesNeedWrite": "Das Löschen der Vorlagenkennzeichen erfordert die Schreibberechtigung für Vorlagen: Jede Vorlage behält ihre Kennzeichen.",
       "noTemplates": "Keine Vorlage trägt ein Kennzeichen der Windows-Registrierung.",
+      "losesCnPattern": "Verliert sein Common-Name-Muster",
       "templatesLeft_one": "{{count}} Vorlage trägt noch ein Kennzeichen der Windows-Registrierung (Autoregistrierung zulassen oder Betreff aus Active Directory erstellen).",
       "templatesLeft_other": "{{count}} Vorlagen tragen noch ein Kennzeichen der Windows-Registrierung (Autoregistrierung zulassen oder Betreff aus Active Directory erstellen).",
       "done": "Windows-Registrierung zurückgezogen",

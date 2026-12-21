@@ -8526,6 +8526,7 @@
       "templatesIntro": "Ces modèles portent encore un indicateur d’inscription Windows. Les modèles cochés perdent leurs deux indicateurs ; décochez un modèle pour garder les siens.",
       "templatesNeedWrite": "Effacer les indicateurs des modèles demande l’autorisation d’écriture sur les modèles : chaque modèle garde ses indicateurs.",
       "noTemplates": "Aucun modèle ne porte d’indicateur d’inscription Windows.",
+      "losesCnPattern": "Perd son motif de CN",
       "templatesLeft_one": "{{count}} modèle porte encore un indicateur d’inscription Windows (Autoriser l’auto-inscription ou Construire le sujet depuis Active Directory).",
       "templatesLeft_other": "{{count}} modèles portent encore un indicateur d’inscription Windows (Autoriser l’auto-inscription ou Construire le sujet depuis Active Directory).",
       "done": "Inscription Windows retirée",

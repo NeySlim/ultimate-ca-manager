@@ -314,3 +314,42 @@ def test_the_health_probe_is_skipped_without_a_connector(app):
             status = app.scheduler.run_task_now('ad_connector_health')
         assert status['last_status'] == 'skipped'
         assert status['last_reason'] == 'no AD connector'
+
+
+def test_a_cn_pattern_left_invalid_by_the_withdrawal_goes_with_its_flag(app, auth_client, no_profile):
+    """A user template loses "subject from AD": its CN pattern would block every later save."""
+    ticked = _template(app, autoenroll=True, ad_subject=True)
+    with app.app_context():
+        db.session.get(CertificateTemplate, ticked).subject_cn_pattern = '{username}'
+        db.session.commit()
+        last = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+    listed = {t['id']: t for t in auth_client.get(WITHDRAWAL).get_json()['data']['templates']}
+    assert listed[ticked]['loses_cn_pattern'] is True
+    r = auth_client.post(WITHDRAWAL, json={'template_ids': [ticked]})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()['data']['cn_patterns_cleared'] == [db_name(app, ticked)]
+    with app.app_context():
+        assert db.session.get(CertificateTemplate, ticked).subject_cn_pattern is None
+        row = AuditLog.query.filter(AuditLog.id > last, AuditLog.resource_id == str(ticked)).one()
+        assert 'subject_cn_pattern {username} cleared' in row.details
+    r = auth_client.put(f'/api/v2/templates/{ticked}', json={'description': 'after the withdrawal'})
+    assert r.status_code == 200, r.get_json()
+
+
+def test_a_cn_pattern_still_valid_after_the_withdrawal_is_kept(app, auth_client, no_profile):
+    ticked = _template(app, ad_subject=True)
+    with app.app_context():
+        t = db.session.get(CertificateTemplate, ticked)
+        t.template_type, t.subject_cn_pattern = 'web_server', '{hostname}'
+        db.session.commit()
+    listed = {t['id']: t for t in auth_client.get(WITHDRAWAL).get_json()['data']['templates']}
+    assert listed[ticked]['loses_cn_pattern'] is False
+    r = auth_client.post(WITHDRAWAL, json={'template_ids': [ticked]})
+    assert r.status_code == 200 and r.get_json()['data']['cn_patterns_cleared'] == []
+    with app.app_context():
+        assert db.session.get(CertificateTemplate, ticked).subject_cn_pattern == '{hostname}'
+
+
+def db_name(app, template_id):
+    with app.app_context():
+        return db.session.get(CertificateTemplate, template_id).name

@@ -8526,6 +8526,7 @@
       "templatesIntro": "Questi modelli portano ancora un indicatore di iscrizione Windows. Quelli selezionati perdono entrambi gli indicatori; deseleziona un modello per conservare i suoi.",
       "templatesNeedWrite": "Cancellare gli indicatori dei modelli richiede l’autorizzazione di scrittura sui modelli: ogni modello conserva i suoi indicatori.",
       "noTemplates": "Nessun modello porta un indicatore di iscrizione Windows.",
+      "losesCnPattern": "Perde il suo modello di nome comune",
       "templatesLeft_one": "{{count}} modello porta ancora un indicatore di iscrizione Windows (Consenti iscrizione automatica o Crea soggetto da Active Directory).",
       "templatesLeft_other": "{{count}} modelli portano ancora un indicatore di iscrizione Windows (Consenti iscrizione automatica o Crea soggetto da Active Directory).",
       "done": "Iscrizione Windows ritirata",

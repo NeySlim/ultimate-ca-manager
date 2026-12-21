@@ -8526,6 +8526,7 @@
       "templatesIntro": "Estes modelos ainda têm um sinalizador de inscrição do Windows. Os marcados perdem os dois sinalizadores; desmarque um modelo para manter os seus.",
       "templatesNeedWrite": "Apagar os sinalizadores dos modelos requer a permissão de escrita em modelos: cada modelo mantém os seus sinalizadores.",
       "noTemplates": "Nenhum modelo tem um sinalizador de inscrição do Windows.",
+      "losesCnPattern": "Perde o seu padrão de nome comum",
       "templatesLeft_one": "{{count}} modelo ainda tem um sinalizador de inscrição do Windows (Permitir autoinscrição ou Criar assunto a partir do Active Directory).",
       "templatesLeft_other": "{{count}} modelos ainda têm um sinalizador de inscrição do Windows (Permitir autoinscrição ou Criar assunto a partir do Active Directory).",
       "done": "Inscrição do Windows retirada",

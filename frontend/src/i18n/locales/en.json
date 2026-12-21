@@ -8526,6 +8526,7 @@
       "templatesIntro": "These templates still carry a Windows enrollment flag. The ticked ones lose both flags; untick a template to keep its flags.",
       "templatesNeedWrite": "Clearing template flags needs the write permission on templates: every template keeps its flags.",
       "noTemplates": "No template carries a Windows enrollment flag.",
+      "losesCnPattern": "Loses its common name pattern",
       "templatesLeft_one": "{{count}} template still carries a Windows enrollment flag (Allow autoenrollment or Build subject from Active Directory).",
       "templatesLeft_other": "{{count}} templates still carry a Windows enrollment flag (Allow autoenrollment or Build subject from Active Directory).",
       "done": "Windows enrollment withdrawn",

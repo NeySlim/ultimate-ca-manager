@@ -24,7 +24,7 @@ import WindowsWithdrawal from '../WindowsWithdrawal'
 
 const TEMPLATES = [
   { id: 3, name: 'Computer', autoenroll_enabled: true, ad_derived_subject: true },
-  { id: 8, name: 'User', autoenroll_enabled: false, ad_derived_subject: true },
+  { id: 8, name: 'User', autoenroll_enabled: false, ad_derived_subject: true, loses_cn_pattern: true },
 ]
 const ALL = ['read:xcep', 'write:xcep', 'write:wstep', 'write:kerberos', 'write:templates']
 const ACTION = 'xcepWstep.withdraw.action'
@@ -101,5 +101,14 @@ describe('WindowsWithdrawal', () => {
     expect(within(dialog).getByText('xcepWstep.withdraw.templatesNeedWrite')).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'xcepWstep.withdraw.confirm' }))
     await waitFor(() => expect(mocks.withdraw).toHaveBeenCalledWith([]))
+  })
+
+  it('says which ticked template loses its common name pattern', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: ACTION }))
+    const dialog = await screen.findByTestId('windows-withdrawal')
+    expect(within(dialog).getAllByText('xcepWstep.withdraw.losesCnPattern')).toHaveLength(1)
+    fireEvent.click(within(dialog).getByLabelText(/User/))
+    expect(within(dialog).queryByText('xcepWstep.withdraw.losesCnPattern')).not.toBeInTheDocument()
   })
 })

@@ -929,6 +929,13 @@ def _flagged_templates():
         CertificateTemplate.ad_derived_subject.is_(True))).order_by(CertificateTemplate.name).all()
 
 
+def _loses_cn_pattern(template):
+    """Whether clearing the flags leaves a CN pattern the template editor refuses: it goes too."""
+    from services.wstep import cn_pattern
+    return bool(template.subject_cn_pattern) and cn_pattern.template_error(
+        template.template_type, False, template.subject_cn_pattern) is not None
+
+
 @bp.route('/api/v2/windows-profiles/withdrawal', methods=['GET'])
 @require_auth(['read:xcep'])
 def get_windows_withdrawal():
@@ -942,7 +949,8 @@ def get_windows_withdrawal():
         'settings_left': any(_flag(k) for k in WITHDRAWN_SWITCHES) or bool(spn and spn.value),
         'templates_flagged': len(flagged),
         'templates': [{'id': t.id, 'name': t.name, 'autoenroll_enabled': bool(t.autoenroll_enabled),
-                       'ad_derived_subject': bool(t.ad_derived_subject)} for t in flagged],
+                       'ad_derived_subject': bool(t.ad_derived_subject),
+                       'loses_cn_pattern': _loses_cn_pattern(t)} for t in flagged],
     })
 
 
@@ -986,11 +994,17 @@ def withdraw_windows_enrollment():
         effects.append((None, f'Kerberos SPN {spn_row.value} cleared'))
         spn_row.value = ''
     actor = _actor()
+    patterns_cleared = []
     for template in sorted(templates, key=lambda t: t.name):
         cleared = [f for f in ('autoenroll_enabled', 'ad_derived_subject') if getattr(template, f)]
         if cleared:
+            if _loses_cn_pattern(template):
+                cleared.append(f'subject_cn_pattern {template.subject_cn_pattern}')
+                patterns_cleared.append(template.name)
+                template.subject_cn_pattern = None
             for flag in cleared:
-                setattr(template, flag, False)
+                if flag in ('autoenroll_enabled', 'ad_derived_subject'):
+                    setattr(template, flag, False)
             template.updated_by, template.updated_at = actor, utc_now()
             effects.append((template, f"Template {template.name}: {' and '.join(cleared)} cleared"))
     rolling = _queue_wstep_restart(wstep_was_on)
@@ -1006,4 +1020,4 @@ def withdraw_windows_enrollment():
             details=f'Windows enrollment withdrawn: {details}', success=True)
     flagged = len(_flagged_templates())
     return _listener_answer('Windows enrollment withdrawn', wstep_was_on, rolling,
-                            data={'templates_flagged': flagged})
+                            data={'templates_flagged': flagged, 'cn_patterns_cleared': patterns_cleared})

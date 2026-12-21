@@ -86,6 +86,7 @@ export default function WindowsWithdrawal({ hasPermission, reloadKey, onWithdraw
                   {tpl.name}
                   {tpl.autoenroll_enabled && <> <Pill label={t('templates.autoenrollBadge')} /></>}
                   {tpl.ad_derived_subject && <> <Pill label={t('templates.adDerivedBadge')} /></>}
+                  {tpl.loses_cn_pattern && ticked.includes(tpl.id) && <> <Pill tone="warn" label={t('xcepWstep.withdraw.losesCnPattern')} /></>}
                 </label>
               ))}
             </div>
