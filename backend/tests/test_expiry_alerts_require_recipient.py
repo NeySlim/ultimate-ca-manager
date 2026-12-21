@@ -1,0 +1,124 @@
+"""Certificate expiry alerts are never switched on without a recipient.
+
+The two routes that write the `cert_expiring` row refuse the transition into
+"on, no recipient" (400, details.reason); a row already stored that way is left
+as it is, and the check reports it was skipped instead of "0 alerts sent".
+"""
+import json
+
+import pytest
+
+from models import db
+from models.email_notification import NotificationConfig
+
+URL = '/api/v2/system/alerts/expiry'
+NOTIFICATIONS = '/api/v2/settings/notifications'
+
+
+@pytest.fixture
+def expiry_row(app):
+    """The cert_expiring row, put back after the test; returns a setter."""
+    with app.app_context():
+        config = NotificationConfig.query.filter_by(type='cert_expiring').first()
+        snapshot = None
+        if config:
+            snapshot = (config.enabled, config.alert_days, config.recipients)
+        else:
+            db.session.add(NotificationConfig(type='cert_expiring'))
+            db.session.commit()
+
+    def set_row(enabled, recipients):
+        with app.app_context():
+            row = NotificationConfig.query.filter_by(type='cert_expiring').first()
+            row.enabled = enabled
+            row.recipients = json.dumps(recipients)
+            db.session.commit()
+
+    def read_row():
+        with app.app_context():
+            db.session.expire_all()
+            row = NotificationConfig.query.filter_by(type='cert_expiring').first()
+            return row.enabled, json.loads(row.recipients or '[]')
+
+    set_row.read = read_row
+    yield set_row
+    with app.app_context():
+        row = NotificationConfig.query.filter_by(type='cert_expiring').first()
+        if snapshot is None:
+            db.session.delete(row)
+        else:
+            row.enabled, row.alert_days, row.recipients = snapshot
+        db.session.commit()
+
+
+def _reason(response):
+    return ((response.get_json() or {}).get('details') or {}).get('reason')
+
+
+def test_enable_with_empty_recipients_is_refused(auth_client, expiry_row):
+    expiry_row(False, [])
+    r = auth_client.put(URL, json={'enabled': True, 'recipients': []})
+    assert r.status_code == 400, r.data
+    assert r.get_json()['details'] == {'reason': 'recipients_required', 'field': 'recipients'}
+    assert expiry_row.read() == (False, [])
+
+
+def test_enable_on_row_without_recipient_is_refused(auth_client, expiry_row):
+    expiry_row(False, [])
+    r = auth_client.put(URL, json={'enabled': True})
+    assert r.status_code == 400, r.data
+    assert _reason(r) == 'recipients_required'
+
+
+def test_blank_recipients_count_for_nothing(auth_client, expiry_row):
+    expiry_row(True, ['ops@example.org'])
+    r = auth_client.put(URL, json={'recipients': ['  ']})
+    assert r.status_code == 400, r.data
+    assert _reason(r) == 'recipients_required'
+    assert expiry_row.read() == (True, ['ops@example.org'])
+
+
+def test_enable_with_a_recipient(auth_client, expiry_row):
+    expiry_row(False, [])
+    r = auth_client.put(URL, json={'enabled': True, 'recipients': ['a@example.org']})
+    assert r.status_code == 200, r.data
+    assert expiry_row.read() == (True, ['a@example.org'])
+
+
+def test_disable_with_no_recipient(auth_client, expiry_row):
+    expiry_row(True, ['a@example.org'])
+    r = auth_client.put(URL, json={'enabled': False, 'recipients': []})
+    assert r.status_code == 200, r.data
+    assert expiry_row.read() == (False, [])
+
+
+def test_inherited_state_does_not_block_thresholds(auth_client, expiry_row):
+    expiry_row(True, [])
+    r = auth_client.put(URL, json={'alert_days': [30]})
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['alert_days'] == [30]
+
+
+def test_notifications_route_keeps_the_same_rule(auth_client, expiry_row):
+    expiry_row(False, [])
+    r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring', 'enabled': True})
+    assert r.status_code == 400, r.data
+    assert _reason(r) == 'recipients_required'
+    assert expiry_row.read() == (False, [])
+    r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring',
+                                               'enabled': True, 'recipients': ['b@example.org']})
+    assert r.status_code == 200, r.data
+
+
+def test_check_reports_skipped_without_recipient(auth_client, expiry_row):
+    expiry_row(True, [])
+    r = auth_client.post('/api/v2/system/alerts/expiry/check')
+    assert r.status_code == 200, r.data
+    assert r.get_json()['data']['cert_expiring']['skipped'] == 'no_recipients'
+
+
+def test_check_reports_no_skip_when_alerts_are_off(auth_client, expiry_row):
+    expiry_row(False, [])
+    r = auth_client.post('/api/v2/system/alerts/expiry/check')
+    assert r.status_code == 200, r.data
+    assert 'skipped' not in r.get_json()['data']['cert_expiring']

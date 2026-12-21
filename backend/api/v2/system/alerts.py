@@ -10,6 +10,7 @@ from utils.db_transaction import safe_commit
 from models import db
 from services.audit_service import AuditService
 from services.notification_service import NotificationService
+from services.notification.expiry_rule import recipients_refusal
 import logging
 import json as _json
 
@@ -89,6 +90,11 @@ def update_expiry_alert_settings():
             recipients = None
 
         config = NotificationConfig.query.filter_by(type='cert_expiring').first()
+        refusal = recipients_refusal(
+            bool(config.enabled) if config else False, config.recipients if config else '[]',
+            data.get('enabled'), recipients)
+        if refusal:
+            return error_response(refusal[0], 400, details=refusal[1])
         if not config:
             config = NotificationConfig(type='cert_expiring')
             db.session.add(config)
