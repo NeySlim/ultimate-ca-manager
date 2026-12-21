@@ -806,7 +806,7 @@
     "sanEmailInvalid": "无效的电子邮件地址：{{value}}",
     "sanUriUseUri": "{{value}} 是 URI：请使用带方案的 URI 类型（https://…）",
     "sanUriInvalid": "URI 必须包含方案，例如 https://example.com（收到：{{value}}）",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "URI 必须为 ASCII：请对路径进行百分号编码，并以 A-label 形式 (xn--) 书写主机名（收到：{{value}}）",
     "sanUpnInvalid": "无效的 UPN：{{value}}（应为 user@domain）",
     "keySizeRsa2048": "2048 位",
     "keySizeRsa3072": "3072 位",
@@ -2025,7 +2025,7 @@
     "sanEmailInvalid": "无效的电子邮件地址：{{value}}",
     "sanUriUseUri": "{{value}} 是 URI：请使用带方案的 URI 类型（https://…）",
     "sanUriInvalid": "URI 必须包含方案，例如 https://example.com（收到：{{value}}）",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "URI 必须为 ASCII：请对路径进行百分号编码，并以 A-label 形式 (xn--) 书写主机名（收到：{{value}}）",
     "sanUpnInvalid": "无效的 UPN：{{value}}（应为 user@domain）",
     "certTypeForSign": "证书类型",
     "generateFailed": "CSR 生成失败",
@@ -9817,7 +9817,7 @@
       "smtp": "邮件",
       "webhooks": "Webhooks",
       "auto_renewal": "自动续期",
-      "strict_readers": "Strict X.509 readers",
+      "strict_readers": "严格的 X.509 解析器",
       "witness": {
         "smtp": {
           "not_configured": "未配置",
@@ -9837,9 +9837,9 @@
           "disabled": "已禁用"
         },
         "strict_readers": {
-          "ok": "No stored certificate refused",
-          "found_one": "{{count}} stored certificate to renew or reissue",
-          "found_other": "{{count}} stored certificates to renew or reissue"
+          "ok": "没有被拒绝的已存储证书",
+          "found_one": "{{count}} 个已存储证书需要续期或重新签发",
+          "found_other": "{{count}} 个已存储证书需要续期或重新签发"
         },
         "unavailable": "状态不可用"
       },

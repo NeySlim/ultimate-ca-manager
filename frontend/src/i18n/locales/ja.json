@@ -806,7 +806,7 @@
     "sanEmailInvalid": "無効なメールアドレス: {{value}}",
     "sanUriUseUri": "{{value}} はURIです: スキーマ付きURIタイプを使用 (https://…)",
     "sanUriInvalid": "URIにはスキーマが必要です (例: https://example.com): 入力: {{value}}",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "URI は ASCII である必要があります。パスをパーセントエンコードし、ホストを A ラベル形式 (xn--) で記述してください (入力: {{value}})",
     "sanUpnInvalid": "無効なUPN: {{value}} (形式: user@domain)",
     "keySizeRsa2048": "2048ビット",
     "keySizeRsa3072": "3072ビット",
@@ -2025,7 +2025,7 @@
     "sanEmailInvalid": "無効なメールアドレス: {{value}}",
     "sanUriUseUri": "{{value}} はURIです: スキーマ付きURIタイプを使用 (https://…)",
     "sanUriInvalid": "URIにはスキーマが必要です (例: https://example.com): 入力: {{value}}",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "URI は ASCII である必要があります。パスをパーセントエンコードし、ホストを A ラベル形式 (xn--) で記述してください (入力: {{value}})",
     "sanUpnInvalid": "無効なUPN: {{value}} (形式: user@domain)",
     "certTypeForSign": "証明書タイプ",
     "generateFailed": "CSRの生成に失敗しました",
@@ -9817,7 +9817,7 @@
       "smtp": "メール",
       "webhooks": "Webhook",
       "auto_renewal": "自動更新",
-      "strict_readers": "Strict X.509 readers",
+      "strict_readers": "厳格な X.509 リーダー",
       "witness": {
         "smtp": {
           "not_configured": "未設定",
@@ -9837,9 +9837,9 @@
           "disabled": "無効"
         },
         "strict_readers": {
-          "ok": "No stored certificate refused",
-          "found_one": "{{count}} stored certificate to renew or reissue",
-          "found_other": "{{count}} stored certificates to renew or reissue"
+          "ok": "拒否される保存済み証明書はありません",
+          "found_one": "更新または再発行が必要な保存済み証明書: {{count}} 件",
+          "found_other": "更新または再発行が必要な保存済み証明書: {{count}} 件"
         },
         "unavailable": "状態を取得できません"
       },

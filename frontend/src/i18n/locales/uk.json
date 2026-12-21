@@ -812,7 +812,7 @@
     "sanEmailInvalid": "Недійсна email-адреса: {{value}}",
     "sanUriUseUri": "{{value}}: URI, використовуйте тип URI зі схемою (https://…)",
     "sanUriInvalid": "URI має містити схему, напр. https://example.com (отримано: {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "URI має бути в ASCII: закодуйте шлях відсотковим кодуванням і запишіть хост у формі A-label, xn-- (отримано: {{value}})",
     "sanUpnInvalid": "Недійсний UPN: {{value}} (очікується: user@domain)",
     "keySizeRsa2048": "2048 біт",
     "keySizeRsa3072": "3072 біт",
@@ -2107,7 +2107,7 @@
     "sanEmailInvalid": "Недійсна email-адреса: {{value}}",
     "sanUriUseUri": "{{value}}: URI, використовуйте тип URI зі схемою (https://…)",
     "sanUriInvalid": "URI має містити схему, напр. https://example.com (отримано: {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "URI має бути в ASCII: закодуйте шлях відсотковим кодуванням і запишіть хост у формі A-label, xn-- (отримано: {{value}})",
     "sanUpnInvalid": "Недійсний UPN: {{value}} (очікується: user@domain)",
     "certTypeForSign": "Тип сертифіката",
     "generateFailed": "Не вдалося згенерувати CSR",
@@ -10321,7 +10321,7 @@
       "smtp": "Пошта",
       "webhooks": "Вебхуки",
       "auto_renewal": "Авто-поновлення",
-      "strict_readers": "Strict X.509 readers",
+      "strict_readers": "Суворі парсери X.509",
       "witness": {
         "smtp": {
           "not_configured": "Не налаштовано",
@@ -10345,11 +10345,11 @@
           "disabled": "Вимкнено"
         },
         "strict_readers": {
-          "ok": "No stored certificate refused",
-          "found_one": "{{count}} stored certificate to renew or reissue",
-          "found_few": "{{count}} stored certificates to renew or reissue",
-          "found_many": "{{count}} stored certificates to renew or reissue",
-          "found_other": "{{count}} stored certificates to renew or reissue"
+          "ok": "Немає відхилених збережених сертифікатів",
+          "found_one": "{{count}} збережений сертифікат потрібно поновити або перевипустити",
+          "found_few": "{{count}} збережені сертифікати потрібно поновити або перевипустити",
+          "found_many": "{{count}} збережених сертифікатів потрібно поновити або перевипустити",
+          "found_other": "{{count}} збереженого сертифіката потрібно поновити або перевипустити"
         },
         "unavailable": "Стан недоступний"
       },

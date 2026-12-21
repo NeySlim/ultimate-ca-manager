@@ -812,7 +812,7 @@
     "sanEmailInvalid": "Недопустимый адрес электронной почты: {{value}}",
     "sanUriUseUri": "{{value}} является URI: используйте тип URI со схемой (https://…)",
     "sanUriInvalid": "URI должен содержать схему, например https://example.com (получено: {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "URI должен быть в ASCII: закодируйте путь процентной кодировкой и запишите хост в форме A-label, xn-- (получено: {{value}})",
     "sanUpnInvalid": "Недопустимый UPN: {{value}} (ожидается user@domain)",
     "keySizeRsa2048": "2048 бит",
     "keySizeRsa3072": "3072 бита",
@@ -2107,7 +2107,7 @@
     "sanEmailInvalid": "Недопустимый адрес электронной почты: {{value}}",
     "sanUriUseUri": "{{value}} является URI: используйте тип URI со схемой (https://…)",
     "sanUriInvalid": "URI должен содержать схему, например https://example.com (получено: {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "URI должен быть в ASCII: закодируйте путь процентной кодировкой и запишите хост в форме A-label, xn-- (получено: {{value}})",
     "sanUpnInvalid": "Недопустимый UPN: {{value}} (ожидается user@domain)",
     "certTypeForSign": "Тип сертификата",
     "generateFailed": "Не удалось сформировать CSR",
@@ -10321,7 +10321,7 @@
       "smtp": "Почта",
       "webhooks": "Вебхуки",
       "auto_renewal": "Автопродление",
-      "strict_readers": "Strict X.509 readers",
+      "strict_readers": "Строгие парсеры X.509",
       "witness": {
         "smtp": {
           "not_configured": "Не настроено",
@@ -10345,11 +10345,11 @@
           "disabled": "Отключено"
         },
         "strict_readers": {
-          "ok": "No stored certificate refused",
-          "found_one": "{{count}} stored certificate to renew or reissue",
-          "found_few": "{{count}} stored certificates to renew or reissue",
-          "found_many": "{{count}} stored certificates to renew or reissue",
-          "found_other": "{{count}} stored certificates to renew or reissue"
+          "ok": "Нет отклоняемых сохранённых сертификатов",
+          "found_one": "{{count}} сохранённый сертификат нужно продлить или перевыпустить",
+          "found_few": "{{count}} сохранённых сертификата нужно продлить или перевыпустить",
+          "found_many": "{{count}} сохранённых сертификатов нужно продлить или перевыпустить",
+          "found_other": "{{count}} сохранённого сертификата нужно продлить или перевыпустить"
         },
         "unavailable": "Состояние недоступно"
       },

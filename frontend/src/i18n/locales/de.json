@@ -806,7 +806,7 @@
     "sanEmailInvalid": "Ungültige E-Mail-Adresse: {{value}}",
     "sanUriUseUri": "{{value}} ist eine URI: URI-Typ mit Schema (https://…) verwenden",
     "sanUriInvalid": "URI muss ein Schema haben, z. B. https://example.com (erhalten: {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "Die URI muss ASCII sein: Pfad prozentkodieren und Host in A-Label-Form schreiben, xn-- (erhalten: {{value}})",
     "sanUpnInvalid": "Ungültiger UPN: {{value}} (erwartet: user@domain)",
     "keySizeRsa2048": "2048 Bit",
     "keySizeRsa3072": "3072 Bit",
@@ -2025,7 +2025,7 @@
     "sanEmailInvalid": "Ungültige E-Mail-Adresse: {{value}}",
     "sanUriUseUri": "{{value}} ist eine URI: URI-Typ mit Schema (https://…) verwenden",
     "sanUriInvalid": "URI muss ein Schema haben, z. B. https://example.com (erhalten: {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "Die URI muss ASCII sein: Pfad prozentkodieren und Host in A-Label-Form schreiben, xn-- (erhalten: {{value}})",
     "sanUpnInvalid": "Ungültiger UPN: {{value}} (erwartet: user@domain)",
     "certTypeForSign": "Zertifikatstyp",
     "generateFailed": "CSR-Generierung fehlgeschlagen",
@@ -9817,7 +9817,7 @@
       "smtp": "E-Mail",
       "webhooks": "Webhooks",
       "auto_renewal": "Auto-Erneuerung",
-      "strict_readers": "Strict X.509 readers",
+      "strict_readers": "Strenge X.509-Leser",
       "witness": {
         "smtp": {
           "not_configured": "Nicht konfiguriert",
@@ -9837,9 +9837,9 @@
           "disabled": "Deaktiviert"
         },
         "strict_readers": {
-          "ok": "No stored certificate refused",
-          "found_one": "{{count}} stored certificate to renew or reissue",
-          "found_other": "{{count}} stored certificates to renew or reissue"
+          "ok": "Kein gespeichertes Zertifikat abgelehnt",
+          "found_one": "{{count}} gespeichertes Zertifikat erneuern oder neu ausstellen",
+          "found_other": "{{count}} gespeicherte Zertifikate erneuern oder neu ausstellen"
         },
         "unavailable": "Status nicht verfügbar"
       },

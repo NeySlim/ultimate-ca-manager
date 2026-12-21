@@ -806,7 +806,7 @@
     "sanEmailInvalid": "Correo electrónico no válido: {{value}}",
     "sanUriUseUri": "{{value}} es una URI: use tipo URI con esquema (https://…)",
     "sanUriInvalid": "La URI debe incluir esquema, p. ej. https://example.com (recibido: {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "La URI debe ser ASCII: codifique su ruta con porcentajes y escriba su host en forma A-label, xn-- (recibido: {{value}})",
     "sanUpnInvalid": "UPN no válido: {{value}} (esperado: usuario@dominio)",
     "keySizeRsa2048": "2048 bits",
     "keySizeRsa3072": "3072 bits",
@@ -2025,7 +2025,7 @@
     "sanEmailInvalid": "Correo electrónico no válido: {{value}}",
     "sanUriUseUri": "{{value}} es una URI: use tipo URI con esquema (https://…)",
     "sanUriInvalid": "La URI debe incluir esquema, p. ej. https://example.com (recibido: {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "La URI debe ser ASCII: codifique su ruta con porcentajes y escriba su host en forma A-label, xn-- (recibido: {{value}})",
     "sanUpnInvalid": "UPN no válido: {{value}} (esperado: usuario@dominio)",
     "certTypeForSign": "Tipo de certificado",
     "generateFailed": "Error al generar el CSR",
@@ -9818,7 +9818,7 @@
       "smtp": "Correo",
       "webhooks": "Webhooks",
       "auto_renewal": "Auto-renovación",
-      "strict_readers": "Strict X.509 readers",
+      "strict_readers": "Lectores X.509 estrictos",
       "witness": {
         "smtp": {
           "not_configured": "No configurado",
@@ -9838,9 +9838,9 @@
           "disabled": "Desactivada"
         },
         "strict_readers": {
-          "ok": "No stored certificate refused",
-          "found_one": "{{count}} stored certificate to renew or reissue",
-          "found_other": "{{count}} stored certificates to renew or reissue"
+          "ok": "Ningún certificado almacenado rechazado",
+          "found_one": "{{count}} certificado almacenado que renovar o reemitir",
+          "found_other": "{{count}} certificados almacenados que renovar o reemitir"
         },
         "unavailable": "Estado no disponible"
       },

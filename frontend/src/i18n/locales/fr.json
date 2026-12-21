@@ -1970,7 +1970,7 @@
     "sanEmailInvalid": "Adresse e-mail invalide : {{value}}",
     "sanUriUseUri": "{{value}} est une URI : utilisez le type URI avec un schéma (https://…)",
     "sanUriInvalid": "L’URI doit inclure un schéma, ex. https://example.com (reçu : {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "L’URI doit être en ASCII : encodez son chemin en pourcentage et écrivez son hôte sous forme A-label, xn-- (reçu : {{value}})",
     "sanUpnInvalid": "UPN invalide : {{value}} (attendu : utilisateur@domaine)",
     "keySizeRsa2048": "2048 bits",
     "keySizeRsa3072": "3072 bits",
@@ -3347,7 +3347,7 @@
     "sanEmailInvalid": "Adresse e-mail invalide : {{value}}",
     "sanUriUseUri": "{{value}} est une URI : utilisez le type URI avec un schéma (https://…)",
     "sanUriInvalid": "L’URI doit inclure un schéma, ex. https://example.com (reçu : {{value}})",
-    "sanUriNotAscii": "URI must be ASCII: percent-encode its path and write its host in A-label form, xn-- (got: {{value}})",
+    "sanUriNotAscii": "L’URI doit être en ASCII : encodez son chemin en pourcentage et écrivez son hôte sous forme A-label, xn-- (reçu : {{value}})",
     "sanUpnInvalid": "UPN invalide : {{value}} (attendu : utilisateur@domaine)",
     "certTypeForSign": "Type de certificat",
     "generateFailed": "Échec de la génération de la CSR",
@@ -9817,7 +9817,7 @@
       "smtp": "E-mail",
       "webhooks": "Webhooks",
       "auto_renewal": "Renouvellement auto",
-      "strict_readers": "Strict X.509 readers",
+      "strict_readers": "Lecteurs X.509 stricts",
       "witness": {
         "smtp": {
           "not_configured": "Non configuré",
@@ -9837,9 +9837,9 @@
           "disabled": "Désactivé"
         },
         "strict_readers": {
-          "ok": "No stored certificate refused",
-          "found_one": "{{count}} stored certificate to renew or reissue",
-          "found_other": "{{count}} stored certificates to renew or reissue"
+          "ok": "Aucun certificat stocké refusé",
+          "found_one": "{{count}} certificat stocké à renouveler ou réémettre",
+          "found_other": "{{count}} certificats stockés à renouveler ou réémettre"
         },
         "unavailable": "État indisponible"
       },
