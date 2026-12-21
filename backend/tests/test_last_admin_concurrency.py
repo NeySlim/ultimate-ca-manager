@@ -218,3 +218,24 @@ def test_two_admins_demoted_by_the_sso_sync_at_once_keep_one(app, bound, monkeyp
         ra, rb = _together(login('sso-a'), login('sso-b'))
     assert (ra.status_code, rb.status_code) == (200, 200), (ra.data, rb.data)
     assert len(_active_admins(app)) == 1
+
+
+@pytest.mark.parametrize('change', [{}, {'role': 'operator'}, {'active': False}])
+def test_an_update_beaten_to_an_email_gets_409_with_a_role_change_too(app, auth_client, monkeypatch, change):
+    """The read under the administrators' lock must not flush the new e-mail ahead of the commit."""
+    import uuid
+    import api.v2.users.crud as crud
+    email = f'race-{uuid.uuid4().hex[:8]}@corp.example'
+    body = dict(password='Race-Condition-42!', role='viewer')
+    holder = auth_client.post('/api/v2/users', json=dict(body, username=f'h-{uuid.uuid4().hex[:6]}', email=email))
+    mover = auth_client.post('/api/v2/users', json=dict(body, username=f'm-{uuid.uuid4().hex[:6]}',
+                                                        email=f'm-{uuid.uuid4().hex[:8]}@corp.example'))
+    assert holder.status_code == 201 and mover.status_code == 201
+    try:
+        monkeypatch.setattr(crud, 'local_email_holder', lambda *a, **k: None)
+        r = auth_client.put(f"/api/v2/users/{mover.get_json()['data']['id']}", json=dict(change, email=email))
+        assert r.status_code == 409, r.get_json()
+    finally:
+        monkeypatch.undo()
+        for created in (holder, mover):
+            auth_client.delete(f"/api/v2/users/{created.get_json()['data']['id']}")

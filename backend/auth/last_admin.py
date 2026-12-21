@@ -16,11 +16,13 @@ def is_last_active_admin(user):
     """True iff this user is the only remaining active admin."""
     if not user or user.role != 'admin' or not user.active:
         return False
-    others = User.query.filter(
-        User.id != user.id,
-        User.role == 'admin',
-        User.active.is_(True),
-    ).count()
+    # No autoflush: a pending change (an e-mail) is written at the caller's commit, where its conflict is handled
+    with db.session.no_autoflush:
+        others = User.query.filter(
+            User.id != user.id,
+            User.role == 'admin',
+            User.active.is_(True),
+        ).count()
     return others == 0
 
 
@@ -48,5 +50,6 @@ def reread_under_lock(user):
     """``user`` with its role and active flag read again under :func:`lock_admin_set`; other
     pending changes of it are kept."""
     lock_admin_set()
-    db.session.refresh(user, attribute_names=['role', 'active'])
+    with db.session.no_autoflush:
+        db.session.refresh(user, attribute_names=['role', 'active'])
     return user
