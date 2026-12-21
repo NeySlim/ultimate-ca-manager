@@ -19,7 +19,7 @@ const OAUTH_CONSOLES = {
 const ALERT_DAYS = [90, 60, 30, 14, 7, 3, 1]
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
-export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, saving, canWrite, isMobile, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, setOauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
+export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, saving, canWrite, isMobile, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, setOauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryWithoutRecipient = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
   const { t } = useTranslation()
   const testButton = useRef(null)
   useRefocusAfter(emailTesting, testButton)
@@ -163,6 +163,8 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
           <Notice tone="warn">{t('settings.smtpRequiredForAlerts')}</Notice>
         ) : (
           <>
+            {/* The stored state, not the draft: on with no address sends nothing */}
+            {expiryWithoutRecipient && <Notice tone="warn">{t('settings.expiryAlertsNoRecipient')}</Notice>}
             <ToggleSwitch id="set-expiry_enabled" checked={expiryAlerts.enabled}
               onChange={(val) => setExpiryAlerts((prev) => ({ ...prev, enabled: val }))} label={t('settings.enableExpiryAlerts')} />
             {/* Alerts off: their thresholds, recipients and options wait, greyed, for the switch */}
@@ -176,7 +178,8 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
             <ListInput id="set-expiry_recipients" full label={t('settings.alertRecipients')} value={expiryAlerts.recipients || []} disabled={!expiryAlerts.enabled}
               onChange={(list) => setExpiryAlerts((prev) => ({ ...prev, recipients: list }))} validate={isEmail}
               invalidMessage={(bad) => t('settings.alertRecipientsInvalid', { list: bad.join(', ') })}
-              placeholder={t('settings.alertRecipientsPlaceholder')} hint={t('settings.alertRecipientsHint')} />
+              placeholder={t('settings.alertRecipientsPlaceholder')} hint={t('settings.alertRecipientsHint')}
+              {...(fieldErrors['expiry.recipients'] && { error: fieldErrors['expiry.recipients'] })} />
             <ToggleSwitch id="set-expiry_include_revoked" checked={expiryAlerts.include_revoked} disabled={!expiryAlerts.enabled}
               onChange={(val) => setExpiryAlerts((prev) => ({ ...prev, include_revoked: val }))} label={t('settings.includeRevoked')} />
             <ToggleSwitch id="set-expiry_exclude_acme" checked={!!expiryAlerts.exclude_acme} disabled={!expiryAlerts.enabled}

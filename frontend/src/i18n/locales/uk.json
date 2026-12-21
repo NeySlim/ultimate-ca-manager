@@ -4754,7 +4754,6 @@
     "backupPasswordNotSet": "Пароль не встановлено",
     "backupPasswordKeepHelper": "Залиште порожнім, щоб зберегти поточний пароль",
     "clearBackupPassword": "Очистити пароль",
-    "clearBackupPasswordConfirm": "Очистити пароль автоматичних резервних копій? Заплановані копії не створюватимуться, доки не буде встановлено новий.",
     "backupPasswordCleared": "Пароль резервних копій очищено",
     "autoBackupsDesc": "Щоденні зашифровані резервні копії зберігаються в /opt/ucm/data/backups",
     "automaticBackups": "Автоматичне резервування",
@@ -5663,7 +5662,9 @@
       "required": "Введіть значення.",
       "host": "Недійсне ім'я хоста, наприклад smtp.example.com або 192.0.2.25.",
       "email": "Недійсна адреса: наприклад, pki@example.com.",
-      "url": "Недійсний URL: повна адреса, наприклад https://pki.example.com."
+      "url": "Недійсний URL: повна адреса, наприклад https://pki.example.com.",
+      "backupPasswordRequired": "Set a backup password to turn scheduled backups on.",
+      "expiryRecipientsRequired": "Add at least one recipient, or turn the alerts off."
     },
     "history": {
       "general": "Загальні змінено",
@@ -5698,7 +5699,12 @@
       "family": "Тема",
       "mode": "Режим",
       "following": "Тема екземпляра ({{theme}})"
-    }
+    },
+    "backupScheduleActive": "Scheduled backups are on: turn them off, or set a new password instead of clearing it.",
+    "backupScheduleNoPassword": "Scheduled backups are on but no password is set: nothing is backed up until you set one.",
+    "clearBackupPasswordScheduleOff": "Clear the backup password? Scheduled backups are turned off until a new password is set.",
+    "expiryAlertsNoRecipient": "Expiry alerts are on but have no recipient: no e-mail is sent.",
+    "expiryCheckNoRecipient": "No e-mail sent: expiry alerts have no recipient."
   },
   "account": {
     "profile": "Профіль",

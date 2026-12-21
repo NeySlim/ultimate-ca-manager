@@ -4546,7 +4546,6 @@
     "backupPasswordNotSet": "Nenhuma senha definida",
     "backupPasswordKeepHelper": "Deixe em branco para manter a senha atual",
     "clearBackupPassword": "Limpar senha",
-    "clearBackupPasswordConfirm": "Limpar a senha dos backups automáticos? Os backups agendados falharão até que uma nova seja definida.",
     "backupPasswordCleared": "Senha de backup removida",
     "autoBackupsDesc": "Backups diários criptografados salvos em /opt/ucm/data/backups",
     "automaticBackups": "Backups automáticos",
@@ -5443,7 +5442,9 @@
       "required": "Insira um valor.",
       "host": "Nome de host inválido, por exemplo smtp.example.com ou 192.0.2.25.",
       "email": "Endereço inválido: por exemplo pki@example.com.",
-      "url": "URL inválido: um endereço completo, por exemplo https://pki.example.com."
+      "url": "URL inválido: um endereço completo, por exemplo https://pki.example.com.",
+      "backupPasswordRequired": "Set a backup password to turn scheduled backups on.",
+      "expiryRecipientsRequired": "Add at least one recipient, or turn the alerts off."
     },
     "history": {
       "general": "Configurações gerais alteradas",
@@ -5478,7 +5479,12 @@
       "family": "Tema",
       "mode": "Modo",
       "following": "Tema da instância ({{theme}})"
-    }
+    },
+    "backupScheduleActive": "Scheduled backups are on: turn them off, or set a new password instead of clearing it.",
+    "backupScheduleNoPassword": "Scheduled backups are on but no password is set: nothing is backed up until you set one.",
+    "clearBackupPasswordScheduleOff": "Clear the backup password? Scheduled backups are turned off until a new password is set.",
+    "expiryAlertsNoRecipient": "Expiry alerts are on but have no recipient: no e-mail is sent.",
+    "expiryCheckNoRecipient": "No e-mail sent: expiry alerts have no recipient."
   },
   "account": {
     "profile": "Perfil",

@@ -53,6 +53,11 @@ const CHECKS = {
   // Sauvegarde
   backup_retention_days: { section: 'backup', read: (d) => d.settings.backup_retention_days, ...range(1, 3650, 'days') },
   backup_max_total_mb: { section: 'backup', read: (d) => d.settings.backup_max_total_mb, ...range(0, 1048576) },
+  // Turning the schedule on needs a stored password or one typed now
+  backup_password: {
+    section: 'backup', read: (d) => d.settings, also: ['auto_backup_enabled'], applies: (d) => Boolean(d.settings.auto_backup_enabled),
+    problem: (s) => (text(s.backup_password) || s.backup_password_set ? null : { key: 'settings.check.backupPasswordRequired' }),
+  },
   // Audit: 0 keeps everything, else 7 to 1825 days
   audit_retention_days: {
     section: 'audit', read: (d) => d.settings.audit_retention_days, min: 0, max: 1825,
@@ -66,6 +71,27 @@ const CHECKS = {
   'syslog.port': { section: 'audit', read: (d) => d.syslog.port, applies: (d) => Boolean(d.syslog?.enabled), ...port },
   // Renouvellement automatique
   'ar.days_before_expiry': { section: 'autoRenewal', read: (d) => d.ar?.days_before_expiry, ...range(1, 365, 'days') },
+  // Expiry alerts switched on need at least one recipient
+  'expiry.recipients': {
+    section: 'email', read: (d) => d.expiry, also: ['expiry.enabled'], applies: (d) => Boolean(d.expiry?.enabled),
+    problem: (e) => (hasRecipient(e) ? null : { key: 'settings.check.expiryRecipientsRequired' }),
+  },
+}
+
+/** Whether a set of expiry alerts names at least one address that is not blank. */
+export const hasRecipient = (alerts) => (Array.isArray(alerts?.recipients) ? alerts.recipients : []).some((r) => text(r))
+
+// The server's refusal codes (details.reason) the interface says in its own words
+const REASONS = {
+  backup_password_required: 'settings.check.backupPasswordRequired',
+  backup_schedule_active: 'settings.backupScheduleActive',
+  recipients_required: 'settings.check.expiryRecipientsRequired',
+}
+
+/** A refused save in the reader's language when its reason is known, else the server's message. */
+export const refusalMessage = (error, t, fallback) => {
+  const key = REASONS[error?.data?.details?.reason]
+  return key ? t(key) : (error?.message || fallback)
 }
 
 export const fieldSection = (key) => CHECKS[key]?.section
@@ -82,7 +108,10 @@ export const fieldBounds = (key) => {
  */
 export function fieldProblems(draft, changed) {
   const out = {}
-  for (const key of changed) {
+  // A check also runs when a key it depends on (`also`) changed
+  const keys = new Set(changed)
+  for (const [key, check] of Object.entries(CHECKS)) if (check.also?.some((k) => keys.has(k))) keys.add(key)
+  for (const key of keys) {
     const check = CHECKS[key]
     if (!check || (check.applies && !check.applies(draft))) continue
     const problem = check.problem(check.read(draft))

@@ -45,3 +45,21 @@ describe('BackupSection scheduled-backup password status', () => {
     expect(screen.queryByText('settings.clearBackupPassword')).not.toBeInTheDocument()
   })
 })
+
+describe('BackupSection: schedule stored on without a password', () => {
+  it('says nothing is backed up, at the head of the schedule group', () => {
+    renderSection({ backup_password_set: false }, { scheduleWithoutPassword: true })
+    expect(screen.getByText('settings.backupScheduleNoPassword')).toBeInTheDocument()
+  })
+
+  it('says nothing once the stored state has a password', () => {
+    renderSection({ backup_password_set: true }, { scheduleWithoutPassword: false })
+    expect(screen.queryByText('settings.backupScheduleNoPassword')).not.toBeInTheDocument()
+  })
+
+  it('marks the password field the save check refused', () => {
+    renderSection({ backup_password_set: false }, { fieldErrors: { backup_password: 'needs a password' } })
+    expect(screen.getByText('needs a password')).toBeInTheDocument()
+    expect(document.getElementById('set-backup_password')).toHaveAttribute('aria-invalid', 'true')
+  })
+})
