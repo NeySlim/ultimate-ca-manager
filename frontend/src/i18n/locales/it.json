@@ -10266,6 +10266,23 @@
       "continueAnyway": "Continua comunque"
     }
   },
+  "connectionTest": {
+    "reasons": {
+      "unreachable": "The server could not be reached.",
+      "timeout": "The server did not answer in time.",
+      "tls": "The TLS connection failed (certificate or protocol).",
+      "auth": "The credentials were refused.",
+      "secret_unreadable": "A saved secret cannot be read on this node.",
+      "record_create_failed": "The provider refused to create the test record.",
+      "record_delete_failed": "The test record was created but could not be deleted.",
+      "loopback_blocked": "This address is on this machine (loopback). Turn on \"Allow loopback ACME CA\" in the ACME client settings to use a CA hosted here.",
+      "forbidden_target": "This address is a cloud metadata endpoint and cannot be used.",
+      "not_https": "The directory URL must start with https://.",
+      "unresolvable": "The server name does not resolve.",
+      "failed": "The test failed."
+    },
+    "answer": "Answer: {{message}}"
+  },
   "protocols": {
     "copyValue": "Copia {{name}}",
     "removeUrl": "Rimuovi {{url}}",

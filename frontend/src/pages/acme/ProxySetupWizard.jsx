@@ -12,7 +12,7 @@ import { CommandBlock } from '../../components/atelier/CommandBlock'
 import { Btn } from '../../components/atelier/Btn'
 import { ChoiceField, Input, Notice, Select, Textarea } from '../../components/atelier/Form'
 import { acmeService } from '../../services'
-import { isConnectionTestFailure, testFailureReason } from '../../services/connectionTest'
+import { failureText, isConnectionTestFailure, testFailureReason } from '../../services/connectionTest'
 import { useNotification } from '../../contexts'
 import { publicBaseUrl } from '../../lib/utils'
 import { DnsProviderFields } from './DnsProviderForm'
@@ -151,7 +151,7 @@ export default function ProxySetupWizard({
       if (!isConnectionTestFailure(e)) throw e
       const reason = testFailureReason(e)
       // A secret this node cannot read is not fixed by retrying: no way past it here
-      if (reason === 'secret_unreadable') { setError(e.message); return }
+      if (reason === 'secret_unreadable') { setError(failureText(t, e)); return }
       setDnsVerdict({ id, message: e.message, reason })
       return
     }
@@ -179,7 +179,7 @@ export default function ProxySetupWizard({
         made += 1
         gone.push(zone)
       } catch (e) {
-        notes.push({ zone, message: e.message })
+        notes.push({ zone, message: failureText(t, e) })
         // Already registered (here or elsewhere): out of the list, the other zones go on
         if (e?.status === 409) gone.push(zone)
       }
@@ -206,8 +206,8 @@ export default function ProxySetupWizard({
         await acmeService.testDomainAccess(zone, providerId)
         passed.push(zone)
       } catch (e) {
-        if (isConnectionTestFailure(e) && testFailureReason(e) !== 'secret_unreadable') failed.push({ zone, message: e.message })
-        else notes.push({ zone, message: e.message })
+        if (isConnectionTestFailure(e) && testFailureReason(e) !== 'secret_unreadable') failed.push({ zone, message: failureText(t, e) })
+        else notes.push({ zone, message: failureText(t, e) })
       }
     }
     const made = await createZones(passed, notes)
@@ -253,7 +253,8 @@ export default function ProxySetupWizard({
       const data = dataOf(await acmeService.testProxyConnection(body))
       if (seq === probeSeq.current) setProbe({ url, ...data })
     } catch (e) {
-      if (seq === probeSeq.current) setProbe({ url, error: e.message })
+      // A failed test is the CA not answering; a refusal (loopback, metadata, not https) is said as itself
+      if (seq === probeSeq.current) setProbe({ url, error: failureText(t, e), unanswered: isConnectionTestFailure(e) })
     }
   }
 
@@ -313,7 +314,12 @@ export default function ProxySetupWizard({
     setAccounts((list) => (list.some((a) => sameId(a.id, acct.id)) ? list.map((a) => (sameId(a.id, acct.id) ? { ...a, ...acct } : a)) : [...list, acct]))
   }
 
-  const nextAccount = () => run(async () => {
+  // A refusal that names its reason (loopback_blocked, forbidden_target…) is said in the reader's language
+  const nextAccount = () => run(() => accountStep().catch((e) => {
+    throw e?.data?.details?.reason ? new Error(failureText(t, e)) : e
+  }))
+
+  const accountStep = async () => {
     const isNew = acctMode === 'new' || !accounts.length
     if (!isNew && !account) { setError(t(`${P}accountChoose`)); return }
     if (needsEmail || isNew) {
@@ -337,7 +343,7 @@ export default function ProxySetupWizard({
     }
     // 1. The CA answers, and says whether it binds accounts to EAB
     const tested = dataOf(await acmeService.testProxyConnection(isNew ? { url: directoryUrl } : { acmeAccountId: acct.id }).catch((e) => {
-      throw new Error(isConnectionTestFailure(e) ? t(`${P}caUnreachable`, { message: e.message }) : e.message)
+      throw new Error(isConnectionTestFailure(e) ? t(`${P}caUnreachable`, { message: failureText(t, e) }) : failureText(t, e))
     }))
     if (unregistered) {
       setProbe({ url: probeKey, ...tested })
@@ -403,7 +409,7 @@ export default function ProxySetupWizard({
     setAcctMode('existing')
     onResume?.({ accountId: acct.id })
     goTo(3)
-  })
+  }
 
   const deleteAbandoned = async (acct) => {
     const confirmed = await showConfirm(t(`${P}abandonedDeleteConfirm`, { label: acct.label }), {
@@ -427,7 +433,6 @@ export default function ProxySetupWizard({
   const snippet = snippets.find((s) => s.id === snippetId) || snippets[0]
 
   const stepLabels = [t(`${P}stepDns`), t(`${P}stepDomains`), t(`${P}stepAccount`), t(`${P}stepClients`)]
-  const verdictReason = (v) => (v.reason && v.reason !== 'failed' ? ` (${v.reason})` : '')
 
   const renderDns = () => (
     <div className="form-fields">
@@ -483,7 +488,7 @@ export default function ProxySetupWizard({
 
   const termsBlock = () => (
     <>
-      {probed?.error && <div className="field full"><Notice tone="warn" role="status">{t(`${P}caUnreachable`, { message: probed.error })}</Notice></div>}
+      {probed?.error && <div className="field full"><Notice tone="warn" role="status">{probed.unanswered ? t(`${P}caUnreachable`, { message: probed.error }) : probed.error}</Notice></div>}
       <div className="field full">
         {tosNeeded && (
           <a className="text-link" href={probed.terms_of_service} target="_blank" rel="noopener noreferrer" data-testid="proxy-wizard-tos">{t(`${P}tosLink`, { ca: caName })}</a>
@@ -602,9 +607,8 @@ export default function ProxySetupWizard({
   const verdict = () => (
     <>
       {step === 0 && dnsVerdict && (
-        <TestVerdict message={dnsVerdict.message} busy={busy} onFix={() => setDnsVerdict(null)} onContinue={() => passDns(dnsVerdict.id)}>
-          {verdictReason(dnsVerdict)}
-        </TestVerdict>
+        <TestVerdict message={dnsVerdict.message} reason={dnsVerdict.reason} busy={busy} onFix={() => setDnsVerdict(null)}
+          onContinue={() => passDns(dnsVerdict.id)} />
       )}
       {step === 1 && zoneVerdict && (
         <TestVerdict heading={<span style={{ display: 'block' }}>{t(`${P}testFailedZones`)}</span>} busy={busy}

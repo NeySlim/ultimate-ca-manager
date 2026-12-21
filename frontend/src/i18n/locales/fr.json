@@ -299,8 +299,8 @@
     "dnsPropagationDelayHelper": "Secondes d’attente supplémentaires une fois le TXT visible, avant la validation AC. Les fournisseurs DNS avec des serveurs de noms anycast peuvent mettre quelques secondes à mettre à jour chaque nœud. 0 = aucune attente ; la vérification manuelle attend 30 s max.",
     "debugLogging": "Logs ACME/DNS détaillés",
     "debugLoggingDesc": "Émet les diagnostics de polling DNS en INFO dans les logs UCM. Désactiver après diagnostic.",
-    "allowLoopbackUpstream": "Autoriser une AC ACME sur loopback",
-    "allowLoopbackUpstreamDesc": "Autorise le trafic ACME vers 127.0.0.1 pour un Pebble/step-ca colocalisé. Les métadonnées cloud restent bloquées.",
+    "allowLoopbackUpstream": "Autoriser une AC ACME en boucle locale",
+    "allowLoopbackUpstreamDesc": "Autorise le trafic ACME vers 127.0.0.1 (boucle locale) pour un Pebble/step-ca hébergé sur cette machine. Les métadonnées cloud restent bloquées.",
     "revokeOnRenewal": "Révoquer l’ancien certificat après renouvellement",
     "revokeOnRenewalDesc": "Révoquer automatiquement le certificat précédent avec la raison 'superseded' lors de l’émission d’un nouveau",
     "renewalPolicy": "Politique de renouvellement",
@@ -10265,6 +10265,23 @@
       "fix": "Corriger",
       "continueAnyway": "Continuer quand même"
     }
+  },
+  "connectionTest": {
+    "reasons": {
+      "unreachable": "Le serveur est injoignable.",
+      "timeout": "Le serveur n’a pas répondu à temps.",
+      "tls": "La connexion TLS a échoué (certificat ou protocole).",
+      "auth": "Les identifiants ont été refusés.",
+      "secret_unreadable": "Un secret enregistré ne peut pas être lu sur ce nœud.",
+      "record_create_failed": "Le fournisseur a refusé de créer l’enregistrement de test.",
+      "record_delete_failed": "L’enregistrement de test a été créé mais n’a pas pu être supprimé.",
+      "loopback_blocked": "Cette adresse est sur cette machine (boucle locale). Activez « Autoriser une AC ACME en boucle locale » dans les paramètres du client ACME pour utiliser une AC hébergée ici.",
+      "forbidden_target": "Cette adresse est un point d’accès de métadonnées cloud et ne peut pas être utilisée.",
+      "not_https": "L’URL d’annuaire doit commencer par https://.",
+      "unresolvable": "Le nom du serveur ne se résout pas.",
+      "failed": "Le test a échoué."
+    },
+    "answer": "Réponse : {{message}}"
   },
   "protocols": {
     "copyValue": "Copier {{name}}",

@@ -32,6 +32,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - EST: a username, or the empty username allowed, could be saved without a password, which leaves HTTP Basic off; the configuration now refuses it, and a username with a colon, and shows a configuration saved so before.
 - SCEP: auto-approval could be saved without a challenge password on a profile or on the default endpoint, so that every enrollment was refused; it is now refused at save, and a profile or configuration saved so before is shown as refusing enrollments.
 - Policies: the API accepted any `min_approvers` (0, 500, text), an unknown approval group, and a policy needing more approvals than users can give, whose requests then waited until they expired; these are now refused with a `400`, a policy needing every approver it has is saved with a warning, and the list marks **Cannot be approved** on a stored policy no request can pass.
+- ACME: with **Allow loopback ACME CA** on, a CA on this machine was still refused by the connection test, the creation and registration of its account and the directory and proxy upstream URLs of the settings; they now follow the setting, and a refusal says which setting lifts it.
+- Connection tests: the ACME proxy setup and SSO setup dialogs and the ACME page showed a failed test as a raw code in parentheses or the server's English text; they now say the reason in the reader's language, with the server's or provider's own answer after it, and the domain test names a record the provider refused to create or delete.
 
 ### Security
 

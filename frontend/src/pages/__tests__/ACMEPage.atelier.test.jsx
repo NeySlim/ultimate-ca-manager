@@ -278,12 +278,13 @@ describe('a DNS provider test', () => {
     fireEvent.click(buttons[buttons.length - 1])
   }
 
-  it('shows a failed test answered 400 as an error with the server\'s message', async () => {
+  // This file's `t` returns the key alone: the server's message goes in the `answer` parameter
+  it('shows a failed test answered 400 as an error, its reason in words', async () => {
     apiClient.post.mockRejectedValueOnce(Object.assign(new Error('Invalid API token'), {
       status: 400, data: { type: 'urn:ucm:problem:connection-test-failed', details: { reason: 'auth' } },
     }))
     await testProvider()
-    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('Invalid API token'))
+    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('connectionTest.reasons.auth connectionTest.answer'))
     expect(apiClient.post).toHaveBeenCalledWith('/dns-providers/3/test')
     expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
   })
@@ -291,7 +292,7 @@ describe('a DNS provider test', () => {
   it('shows a 200 that says success: false (an older node) as an error, never a pass', async () => {
     apiClient.post.mockResolvedValueOnce({ data: { success: false, message: 'Invalid API token' } })
     await testProvider()
-    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('Invalid API token'))
+    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('connectionTest.reasons.failed connectionTest.answer'))
     expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
     expect(notificationSpies.showWarning).not.toHaveBeenCalled()
   })

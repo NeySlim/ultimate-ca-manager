@@ -98,7 +98,7 @@ The other paged lists keep a fixed order and ignore `sort_by`: `/api/v2/cas`, `/
 
 ### Connection tests
 
-Every route that tests a connection answers `200` only when the test passed, with `data.success` `true` and `data.message` beside the route's own fields. A test that ran and failed answers `400` as a problem of type `urn:ucm:problem:connection-test-failed` (title `Connection test failed`), with `data.success` `false`, `data.message` (the same text as `message`) and `details.reason`: `unreachable`, `timeout`, `tls`, `auth`, `host_key_mismatch`, `not_configured`, `secret_unreadable` or `failed`. The list may grow: read an unknown reason as `failed`. A body refused before any attempt (a missing field, an e-mail address or database URL scheme no test could use, a URL that resolves to loopback or cloud metadata) stays a plain `400` (`about:blank`); a host the DNS does not resolve is a failed test with `details.reason` `unreachable`; `403`, `404` and the FIPS refusal are unchanged, and a `500` is a fault of UCM, never a verdict.
+Every route that tests a connection answers `200` only when the test passed, with `data.success` `true` and `data.message` beside the route's own fields. A test that ran and failed answers `400` as a problem of type `urn:ucm:problem:connection-test-failed` (title `Connection test failed`), with `data.success` `false`, `data.message` (the same text as `message`) and `details.reason`: `unreachable`, `timeout`, `tls`, `auth`, `host_key_mismatch`, `not_configured`, `secret_unreadable`, `record_create_failed`, `record_delete_failed`, `loopback_blocked`, `forbidden_target` or `failed`. The list may grow: read an unknown reason as `failed`. A body refused before any attempt (a missing field, an e-mail address or database URL scheme no test could use, a URL that resolves to loopback or cloud metadata) stays a plain `400` (`about:blank`), some with their own `details.reason` (the [upstream ACME directory](#upstream-acme-directory-urls) refusals); a host the DNS does not resolve is a failed test with `details.reason` `unreachable`; `403`, `404` and the FIPS refusal are unchanged, and a `500` is a fault of UCM, never a verdict.
 
 ```json
 {
@@ -2369,7 +2369,7 @@ Permission `write:acme`. Body `acme_account_id` optional. Clears the upstream re
 ```http
 POST /api/v2/acme/client/proxy/test-connection
 ```
-Permission `write:acme`. Body `acme_account_id` or `url` optional (otherwise the proxy account's directory). The URL must be HTTPS and not target loopback or cloud metadata (`400`). Returns `connected`, `ca_name`, `directory_url`, `terms_of_service`, `website`, `eab_required` and `endpoints`; a directory that cannot be fetched is a failed [connection test](#connection-tests) (`400`).
+Permission `write:acme`. Body `acme_account_id` or `url` optional (otherwise the proxy account's directory). The URL passes the [upstream ACME directory](#upstream-acme-directory-urls) check (`400`, `details.field` `url`); a host the DNS does not resolve is a failed test with `details.reason` `unreachable`, and a redirect to a refused address one with `loopback_blocked` or `forbidden_target`. Returns `connected`, `ca_name`, `directory_url`, `terms_of_service`, `website`, `eab_required` and `endpoints`; a directory that cannot be fetched is a failed [connection test](#connection-tests) (`400`).
 
 ### ACME Server Accounts
 `{account_id}` is the numeric id or the RFC 8555 account id. Unknown accounts answer `404`.
@@ -5196,6 +5196,20 @@ Content-Type: application/json
 { "dns_update_port": 8053 }
 ```
 
+### Upstream ACME directory URLs
+
+The directory URL of an upstream ACME CA is checked the same way by `POST /api/v2/acme/client/accounts`, `POST /api/v2/acme/client/accounts/{account_id}/register`, `POST /api/v2/acme/client/proxy/test-connection` and the `directory_url` and `proxy_upstream_url` fields of `PATCH /api/v2/acme/client/settings`. A refusal is a `400` with `details.reason` and `details.field`:
+
+| `details.reason` | When |
+|------------------|------|
+| `not_https` | The URL does not start with `https://` (RFC 8555 section 6.1) |
+| `loopback_blocked` | The host is or resolves to a loopback or unspecified address while `allow_loopback_upstream` is `false` (the default) |
+| `forbidden_target` | The host is or resolves to a cloud metadata endpoint, refused whatever `allow_loopback_upstream` says |
+| `unresolvable` | The DNS does not resolve the host (the connection test answers a failed test with `unreachable` instead) |
+| `invalid` | The URL has no host |
+
+`allow_loopback_upstream` (`PATCH /api/v2/acme/client/settings`, boolean) is read after the rest of the same request is applied: one `PATCH` that turns it on and sets a loopback URL is accepted.
+
 ### List Orders
 ```http
 GET /api/v2/acme/client/orders
@@ -5395,7 +5409,7 @@ Content-Type: application/json
   "eab_hmac_key": "..."
 }
 ```
-`GET` needs `read:acme`; `POST` needs `write:acme` and answers `201`. Required: `directory_url` (HTTPS, 500 characters at most), `label` (100 at most, unique: `409`) and `email` (254 at most). `account_key_algorithm` defaults to `ES256`; `account_key_pem` imports an existing key (64 KB at most, `413` above).
+`GET` needs `read:acme`; `POST` needs `write:acme` and answers `201`. Required: `directory_url` (500 characters at most, passing the [upstream ACME directory](#upstream-acme-directory-urls) check), `label` (100 at most, unique: `409`) and `email` (254 at most). `account_key_algorithm` defaults to `ES256`; `account_key_pem` imports an existing key (64 KB at most, `413` above).
 
 ```http
 GET /api/v2/acme/client/accounts/{account_id}
@@ -5405,7 +5419,7 @@ POST /api/v2/acme/client/accounts/{account_id}/deactivate
 POST /api/v2/acme/client/accounts/{account_id}/default
 POST /api/v2/acme/client/accounts/{account_id}/register
 ```
-`PATCH` (`write:acme`) updates `label`, `email`, `account_key_algorithm`, `eab_kid`, `eab_hmac_key` and `is_default`. `is_default: true` makes the account the default; `is_default: false` on the default account answers `400` (make another account the default instead). `account_key_algorithm` answers `400` when it differs from the algorithm of the key the account already holds, and is applied only while the account has no key. `DELETE` (`delete:acme`) answers `409` while issued orders still renew through the account. `deactivate` (`delete:acme`) deactivates the account at the CA (RFC 8555 section 7.3.6), then removes it; `502` when the CA refuses. `default` (`write:acme`) makes it the account used when a request names none. `register` (`write:acme`) registers or re-registers it with its CA; optional `email`, `400` without a valid contact.
+`PATCH` (`write:acme`) updates `label`, `email`, `account_key_algorithm`, `eab_kid`, `eab_hmac_key` and `is_default`. `is_default: true` makes the account the default; `is_default: false` on the default account answers `400` (make another account the default instead). `account_key_algorithm` answers `400` when it differs from the algorithm of the key the account already holds, and is applied only while the account has no key. `DELETE` (`delete:acme`) answers `409` while issued orders still renew through the account. `deactivate` (`delete:acme`) deactivates the account at the CA (RFC 8555 section 7.3.6), then removes it; `502` when the CA refuses. `default` (`write:acme`) makes it the account used when a request names none. `register` (`write:acme`) registers or re-registers it with its CA; optional `email`, `400` without a valid contact, and `400` when its `directory_url` fails the [upstream ACME directory](#upstream-acme-directory-urls) check.
 
 ### ACME Client Preflight
 ```http
@@ -5476,7 +5490,7 @@ Content-Type: application/json
 }
 ```
 
-Creates and deletes a TXT record. Follows the [connection test](#connection-tests) contract: a record the provider refuses fails the test.
+Creates and deletes a TXT record. Follows the [connection test](#connection-tests) contract: a record the provider refuses to create fails the test with `details.reason` `record_create_failed`, one it refuses to delete with `record_delete_failed`; both carry the provider's own answer in `details.provider_message`.
 
 ### Local Domains
 Maps a domain to the local CA that signs for it when UCM answers ACME requests itself.

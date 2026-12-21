@@ -25,6 +25,14 @@ describe('TestVerdict', () => {
     expect(alert).toHaveTextContent('atelier.wizard.testFailed {"message":"Bad token"}')
   })
 
+  it('says its reason in words, the server\'s message after Answer:, never the raw code', () => {
+    render(<TestVerdict message="HEAD refused" reason="unreachable" onFix={() => {}} onContinue={() => {}} />)
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('connectionTest.reasons.unreachable connectionTest.answer {"message":"HEAD refused"}')
+    expect(alert).not.toHaveTextContent('(unreachable)')
+    expect(alert).not.toHaveTextContent('atelier.wizard.testFailed')
+  })
+
   it('offers Fix and Continue anyway, each calling its own callback', () => {
     const onFix = vi.fn()
     const onContinue = vi.fn()

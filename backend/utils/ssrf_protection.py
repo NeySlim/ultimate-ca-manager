@@ -14,6 +14,23 @@ class HostUnresolvable(ValueError):
     """The name did not resolve: nothing can be reached, so a guard refuses it all the same."""
 
 
+METADATA_REASON = "cloud metadata IP"
+LOOPBACK_REASON = "loopback/unspecified address"
+
+
+class ForbiddenTarget(ValueError):
+    """A URL refused for where it leads; `reason` is METADATA_REASON or LOOPBACK_REASON,
+    so a caller tells the two apart without reading the message."""
+
+    def __init__(self, message, reason):
+        super().__init__(message)
+        self.reason = reason
+
+    @property
+    def is_loopback(self):
+        return self.reason == LOOPBACK_REASON
+
+
 def validate_url_not_private(url: str) -> None:
     """Validate that a URL doesn't resolve to a private/reserved IP.
     
@@ -273,9 +290,9 @@ def _forbidden_ip_reason(ip, allow_loopback: bool = False):
         # Judged on every address the encoding carries, not only on the one
         # this happens to recognise first.
         if carried in _CLOUD_METADATA_IP_OBJS:
-            return "cloud metadata IP"
+            return METADATA_REASON
         if (carried.is_loopback or carried.is_unspecified) and not allow_loopback:
-            return "loopback/unspecified address"
+            return LOOPBACK_REASON
 
     speculative = _speculative_ipv4_forms(ip)
     if speculative:
@@ -285,16 +302,16 @@ def _forbidden_ip_reason(ip, allow_loopback: bool = False):
         # loopback behind a translator open, which is the translator's own.
         for carried in speculative:
             if carried in _CLOUD_METADATA_IP_OBJS:
-                return "cloud metadata IP"
+                return METADATA_REASON
         if all(c.is_unspecified for c in speculative) and not allow_loopback:
             # Every layout agrees, so this is the prefix's own base address
             # and it carries nothing.
-            return "loopback/unspecified address"
+            return LOOPBACK_REASON
 
     if ip in _CLOUD_METADATA_IP_OBJS:
-        return "cloud metadata IP"
+        return METADATA_REASON
     if (ip.is_loopback or ip.is_unspecified) and not allow_loopback:
-        return "loopback/unspecified address"
+        return LOOPBACK_REASON
     return None
 
 
@@ -323,7 +340,7 @@ def validate_url_not_cloud_metadata(url: str, allow_loopback: bool = False) -> N
 
     # Short-circuit: explicit bad hostnames
     if host_l in _CLOUD_METADATA_HOSTS:
-        raise ValueError(f"Host {host} is a cloud metadata endpoint")
+        raise ForbiddenTarget(f"Host {host} is a cloud metadata endpoint", METADATA_REASON)
 
     # Check literal IP (host_l has any trailing root dot stripped — "127.0.0.1."
     # reaches the same address wherever the resolver accepts it). Parsing and
@@ -338,7 +355,7 @@ def validate_url_not_cloud_metadata(url: str, allow_loopback: bool = False) -> N
     if ip is not None:
         reason = _forbidden_ip_reason(ip, allow_loopback)
         if reason:
-            raise ValueError(f"Host {host} is a {reason}")
+            raise ForbiddenTarget(f"Host {host} is a {reason}", reason)
         return
 
     # Resolve hostname and check all returned IPs. Fail CLOSED when the host
@@ -355,7 +372,7 @@ def validate_url_not_cloud_metadata(url: str, allow_loopback: bool = False) -> N
         ip = ipaddress.ip_address(sockaddr[0])
         reason = _forbidden_ip_reason(ip, allow_loopback)
         if reason:
-            raise ValueError(f"Host {host} resolves to {reason} {ip}")
+            raise ForbiddenTarget(f"Host {host} resolves to {reason} {ip}", reason)
 
 
 # ---------------------------------------------------------------------------
@@ -504,7 +521,7 @@ def _resolve_and_validate(url: str, allow_loopback: bool = False) -> tuple:
     if ip_obj is not None:
         reason = _forbidden_ip_reason(ip_obj, allow_loopback)
         if reason:
-            raise ValueError(f"Host {host} is a {reason}")
+            raise ForbiddenTarget(f"Host {host} is a {reason}", reason)
         return host, [str(ip_obj)]
 
     try:
@@ -517,7 +534,7 @@ def _resolve_and_validate(url: str, allow_loopback: bool = False) -> tuple:
         ip = ipaddress.ip_address(sockaddr[0])
         reason = _forbidden_ip_reason(ip, allow_loopback)
         if reason:
-            raise ValueError(f"Host {host} resolves to {reason} {ip}")
+            raise ForbiddenTarget(f"Host {host} resolves to {reason} {ip}", reason)
         if str(ip) not in chosen:
             chosen.append(str(ip))
 

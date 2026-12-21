@@ -144,7 +144,7 @@ export default {
         content: 'La validation HTTP-01 et TLS-ALPN-01 fonctionne nativement pour les cibles RFC1918, loopback, .lan / .local / .corp, le mode de déploiement principal de UCM.',
         items: [
           { label: 'Bascule', text: 'ACME → ACME Local → Autoriser les adresses privées et internes (par défaut : activé)' },
-          { label: 'Bascule', text: 'Réglages du client → Autoriser une AC ACME sur loopback, pour une AC colocalisée sur 127.0.0.1 (par défaut : désactivé)' },
+          { label: 'Bascule', text: 'Réglages du client → Autoriser une AC ACME en boucle locale, pour une AC hébergée sur 127.0.0.1 (par défaut : désactivé) ; elle vaut aussi pour le test de connexion, la création et l’enregistrement d’un compte d’AC, et les URL d’annuaire et d’amont du proxy des réglages' },
           { label: 'Toujours bloqué', text: 'Les IP de métadonnées cloud (169.254.169.254, fd00:ec2::254, etc.) sont bloquées inconditionnellement' },
         ]
       },

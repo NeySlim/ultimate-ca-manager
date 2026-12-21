@@ -15,7 +15,8 @@ import requests
 
 PROBLEM = 'urn:ucm:problem:connection-test-failed'
 REASONS = {'unreachable', 'timeout', 'tls', 'auth', 'host_key_mismatch', 'not_configured',
-           'secret_unreadable', 'failed'}
+           'secret_unreadable', 'record_create_failed', 'record_delete_failed', 'loopback_blocked',
+           'forbidden_target', 'failed'}
 
 
 def _uid():
@@ -510,10 +511,26 @@ def test_an_unknown_microsoft_ca_is_404(ctx):
 
 
 def test_a_dns_record_the_provider_refused_fails_the_domain_test(ctx):
-    """create_txt_record answers (False, why): the test did not pass."""
+    """create_txt_record answers (False, why): the test did not pass, named, the provider's words kept."""
     url, body = _acme_domain(ctx, False)
     p = _problem(ctx.post(url, body))
     assert p['type'] == PROBLEM and 'Record refused' in p['message']
+    assert p['details']['reason'] == 'record_create_failed'
+    assert p['details']['provider_message'] == 'Record refused'
+
+
+def test_a_test_record_left_behind_is_its_own_reason(ctx):
+    import services.acme.dns_providers as dns
+
+    class _Sticky(_FakeDns):
+        def delete_txt_record(self, domain, name, value):
+            return False, 'Record locked'
+    url, body = _acme_domain(ctx, True)
+    ctx.mp.setattr(dns, 'create_provider', lambda ptype, creds: _Sticky(True))
+    p = _problem(ctx.post(url, body))
+    assert p['type'] == PROBLEM
+    assert p['details']['reason'] == 'record_delete_failed'
+    assert p['details']['provider_message'] == 'Record locked'
 
 
 def test_a_passed_sso_test_keeps_its_status(ctx):

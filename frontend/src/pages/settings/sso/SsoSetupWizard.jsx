@@ -12,7 +12,7 @@ import { Btn } from '../../../components/atelier/Btn'
 import { Facts, RecordList } from '../../../components/atelier/Detail'
 import { ChoiceField, Input, Notice, Select, ToggleSwitch } from '../../../components/atelier/Form'
 import { ssoService, rolesService } from '../../../services'
-import { isConnectionTestFailure, testFailureReason } from '../../../services/connectionTest'
+import { failureText, isConnectionTestFailure, testFailureReason } from '../../../services/connectionTest'
 import { secretInputProps, secretRequiredForTarget } from '../../../lib/secretTarget'
 import { uniqueLabel } from '../../../lib/uniqueLabel'
 import CopyableUrl from '../CopyableUrl'
@@ -257,7 +257,7 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
       if (!isConnectionTestFailure(e)) throw e
       const reason = testFailureReason(e)
       // A secret this node cannot read is not fixed by going on: no way past it here
-      if (reason === 'secret_unreadable') { setError(e.message); return }
+      if (reason === 'secret_unreadable') { setError(failureText(t, e)); return }
       setVerdict({ message: e.message, reason })
       return
     }
@@ -312,8 +312,7 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
       await ssoService.testProvider(providerId)
     } catch (e) {
       if (!isConnectionTestFailure(e)) throw e
-      const reason = testFailureReason(e)
-      setError(t('atelier.wizard.testFailed', { message: e.message }) + (reason && reason !== 'failed' ? ` (${reason})` : ''))
+      setError(failureText(t, e))
       return
     }
     const result = dataOf(await ssoService.testMapping(providerId, user))
@@ -598,9 +597,7 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
   )
 
   const problem = step === 1 && verdict && (
-    <TestVerdict message={verdict.message} busy={busy} onFix={() => setVerdict(null)} onContinue={() => goTo(2)}>
-      {verdict.reason && verdict.reason !== 'failed' ? ` (${verdict.reason})` : ''}
-    </TestVerdict>
+    <TestVerdict message={verdict.message} reason={verdict.reason} busy={busy} onFix={() => setVerdict(null)} onContinue={() => goTo(2)} />
   )
 
   const bodies = [renderType, renderExchange, renderTrial, renderRoles, renderActivate]
