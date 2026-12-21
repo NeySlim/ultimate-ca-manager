@@ -1223,23 +1223,25 @@ def _approval_fields_refusal(data, policy=None):
 
 
 def _approval_feasibility(state, policy=None, data=None):
-    """``(refusal, warnings)`` for the approval state a save leaves: refused when an active policy
+    """``(refusal, warnings, pool)`` for the approval state a save leaves: refused when an active policy
     needs more approvals than users can give; checked only when the save changes one of
-    _APPROVAL_STATE (R0, a stored state is not refused for itself)."""
+    _APPROVAL_STATE (R0, a stored state is not refused for itself). *pool*: the approver_pool() read,
+    None when none was, for the to_dict() of the answer."""
     if policy is not None and data is not None and not any(
             f in data and not _as_stored(data, policy, f) for f in _APPROVAL_STATE):
-        return None, []
+        return None, [], None
     if not (state['requires_approval'] and state['is_active']):
-        return None, []
-    from services.policy_notifications import eligible_approvers
-    eligible = eligible_approvers(state['ca_id'], state['approval_group_id'])
+        return None, [], None
+    from services.policy_notifications import approver_pool, eligible_approvers
+    pool = approver_pool()
+    eligible = eligible_approvers(state['ca_id'], state['approval_group_id'], pool)
     needed = state['min_approvers'] or 1  # the count a request is given (policy_service)
     if eligible < needed:
         return _refusal(f'This policy needs {needed} approvals but only {eligible} user(s) can approve its '
                         'requests: add approvers or lower the number.', 'not_enough_approvers', 'min_approvers',
-                        eligible=eligible, min_approvers=needed), []
+                        eligible=eligible, min_approvers=needed), [], pool
     # Nobody approves their own request: one of them asking leaves one vote short
-    return None, (['approver_may_be_requester'] if eligible == needed else [])
+    return None, (['approver_may_be_requester'] if eligible == needed else []), pool
 
 
 def _approval_state(data, policy=None):
@@ -1291,7 +1293,7 @@ def create_policy():
     refused = _approval_fields_refusal(data)
     if refused:
         return refused
-    refused, warnings = _approval_feasibility(_approval_state(data))
+    refused, warnings, pool = _approval_feasibility(_approval_state(data))
     if refused:
         return refused
 
@@ -1336,7 +1338,7 @@ def create_policy():
         success=True
     )
     
-    return success_response(data={**policy.to_dict(), 'warnings': warnings}, message="Policy created")
+    return success_response(data={**policy.to_dict(pool), 'warnings': warnings}, message="Policy created")
 
 
 @bp.route('/api/v2/policies/<int:policy_id>', methods=['PUT'])
@@ -1358,7 +1360,7 @@ def update_policy(policy_id):
     refused = _approval_fields_refusal(data, policy)
     if refused:
         return refused
-    refused, warnings = _approval_feasibility(_approval_state(data, policy), policy, data)
+    refused, warnings, pool = _approval_feasibility(_approval_state(data, policy), policy, data)
     if refused:
         return refused
 
@@ -1407,7 +1409,7 @@ def update_policy(policy_id):
         success=True
     )
     
-    return success_response(data={**policy.to_dict(), 'warnings': warnings}, message="Policy updated")
+    return success_response(data={**policy.to_dict(pool), 'warnings': warnings}, message="Policy updated")
 
 
 @bp.route('/api/v2/policies/<int:policy_id>', methods=['DELETE'])
@@ -1471,15 +1473,15 @@ def delete_policy(policy_id):
 def toggle_policy(policy_id):
     """Enable/disable policy"""
     policy = db.get_or_404(CertificatePolicy, policy_id)
-    refused, warnings = _approval_feasibility({**_approval_state({}, policy), 'is_active': not policy.is_active},
-                                              policy, {'is_active': not policy.is_active})
+    refused, warnings, pool = _approval_feasibility(
+        {**_approval_state({}, policy), 'is_active': not policy.is_active}, policy, {'is_active': not policy.is_active})
     if refused:
         return refused
     policy.is_active = not policy.is_active
     try:
         db.session.commit()
         status = "enabled" if policy.is_active else "disabled"
-        return success_response(data={**policy.to_dict(), 'warnings': warnings}, message=f"Policy {status}")
+        return success_response(data={**policy.to_dict(pool), 'warnings': warnings}, message=f"Policy {status}")
     except Exception as e:
         db.session.rollback()
         logger.error(f"Failed to toggle policy {policy_id}: {e}")

@@ -90,13 +90,11 @@ def recipients(policy, ca_ids=None) -> list:
 def approver_pool() -> list:
     """Every active user who may vote on some request, read once: ``(admin, holds write:approvals
     on every CA, CA ids it holds it on, group ids)``."""
-    from auth.permissions import get_access
+    from auth.permissions import access_prefetch, get_access
     from auth.unified import has_permission
-    from models import User, db
-    from models.group import GroupMember
-    groups = {}
-    for user_id, group_id in db.session.query(GroupMember.user_id, GroupMember.group_id).all():
-        groups.setdefault(user_id, set()).add(group_id)
+    from models import User
+    # A bounded number of queries whatever the number of accounts
+    prefetched = access_prefetch()
     pool = []
     for user in User.query.all():
         if not user.active:
@@ -104,11 +102,12 @@ def approver_pool() -> list:
         if user.role == 'admin':
             pool.append((True, True, frozenset(), frozenset()))
             continue
-        access = get_access(user)
+        access = get_access(user, prefetched)
+        groups = frozenset(group_id for group_id, _, _ in prefetched.group_rows.get(user.id, ()))
         everywhere = has_permission('write:approvals', access.global_perms)
         cas = access.scoped.get('write:approvals', frozenset())
         if everywhere or cas:
-            pool.append((False, everywhere, frozenset(cas), frozenset(groups.get(user.id, ()))))
+            pool.append((False, everywhere, frozenset(cas), groups))
     return pool
 
 

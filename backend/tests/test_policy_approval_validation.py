@@ -230,3 +230,66 @@ def test_turning_a_policy_off_is_never_refused(app, auth_client, made, team):
     r = auth_client.post(f'/api/v2/policies/{pid}/toggle')
     assert r.status_code == 200, r.data
     assert _stored(app, pid).is_active is False
+
+
+def _list_queries(app, client):
+    """SQL statements GET /policies runs, settings reads left out (their cache expires on a clock)."""
+    from sqlalchemy import event
+    count = [0]
+
+    def seen(_conn, _cursor, statement, *_args):
+        if 'system_config' not in statement:
+            count[0] += 1
+    with app.app_context():
+        engine = db.engine
+    event.listen(engine, 'before_cursor_execute', seen)
+    try:
+        r = client.get('/api/v2/policies')
+    finally:
+        event.remove(engine, 'before_cursor_execute', seen)
+    assert r.status_code == 200, r.data
+    return count[0]
+
+
+def test_listing_reads_the_voters_in_a_bounded_number_of_queries(app, auth_client, made, world):  # noqa: F811
+    """The approver count of a list costs the same whatever the number of accounts."""
+    ca = world.ca()
+    _direct(app, made, requires_approval=True, min_approvers=1, ca_id=ca)
+    scoped_group = world.group(scoped=['write:approvals'], ca_ids=[ca])
+    global_group = world.group(permissions=['write:approvals'])
+    role = world.role(scoped=['write:approvals'], ca_ids=[ca])
+
+    def add_accounts():
+        world.user(role='operator')
+        world.user(role='viewer', groups=[scoped_group])
+        world.user(role='viewer', groups=[global_group])
+        world.user(role='viewer', custom_role=role)
+    add_accounts()
+    _list_queries(app, auth_client)  # warm caches
+    before = _list_queries(app, auth_client)
+    for _ in range(5):
+        add_accounts()
+    assert _list_queries(app, auth_client) == before
+
+
+def test_a_save_reads_the_voters_once(app, auth_client, made, team, monkeypatch):
+    """The check and the answer's eligible_approvers share one read of the voters."""
+    import services.policy_notifications as notifications
+    real, calls = notifications.approver_pool, []
+
+    def counted():
+        calls.append(1)
+        return real()
+    monkeypatch.setattr(notifications, 'approver_pool', counted)
+    r = _create(auth_client, requires_approval=True, min_approvers=1)
+    assert r.status_code in (200, 201), r.data
+    made.append(r.get_json()['data']['id'])
+    assert 'eligible_approvers' in r.get_json()['data']
+    assert len(calls) == 1
+    calls.clear()
+    r = auth_client.post(f"/api/v2/policies/{made[-1]}/toggle")
+    assert r.status_code == 200, r.data
+    calls.clear()
+    r = auth_client.post(f"/api/v2/policies/{made[-1]}/toggle")
+    assert r.status_code == 200, r.data
+    assert len(calls) == 1
