@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { casService, hsmService } from '../../services'
 import { useNotification } from '../../contexts'
 import { extractData } from '../../lib/utils'
+import { hsmConnected, hsmProviderLabel } from '../../lib/hsmProviders'
 import { AtelierDialog, Icon } from '../atelier'
+import { HsmNoProviders, HsmProviderState } from './HsmProviderState'
 
 /** Attach to a CA that holds only its certificate the key an HSM provider still holds (#458). */
 export function AttachHsmKeyModal({ open, onClose, ca, onSuccess, t }) {
@@ -15,18 +17,24 @@ export function AttachHsmKeyModal({ open, onClose, ca, onSuccess, t }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  // Every provider is listed, its state beside it: one not connected says why rather than vanishing
+  const loadProviders = useCallback((isLive = () => true) => hsmService.getProviders()
+    .then((res) => { if (isLive()) setProviders(extractData(res) || []) })
+    .catch((error) => { if (isLive()) { setProviders([]); setListError(error?.message || t('common.operationFailed')) } }), [t])
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    hsmService.getProviders()
-      .then((res) => { if (!cancelled) setProviders((extractData(res) || []).filter((p) => p.enabled)) })
-      .catch((error) => { if (!cancelled) { setProviders([]); setListError(error?.message || t('common.operationFailed')) } })
+    loadProviders(() => !cancelled)
     return () => { cancelled = true }
-  }, [open, t])
+  }, [open, loadProviders])
 
-  // The token is read again for each provider: what it holds now is what can be attached
+  const provider = (providers || []).find((p) => String(p.id) === providerId)
+  const connected = hsmConnected(provider)
+
+  // The token is read again for each provider: what it holds now is what can be attached; nothing
+  // is read from a provider that is not connected
   useEffect(() => {
-    if (!open || !providerId) return
+    if (!open || !providerId || !connected) return
     let cancelled = false
     setKeys(null)
     setChosen('')
@@ -35,7 +43,7 @@ export function AttachHsmKeyModal({ open, onClose, ca, onSuccess, t }) {
       .then((res) => { if (!cancelled) setKeys(extractData(res)?.keys || []) })
       .catch((error) => { if (!cancelled) { setKeys([]); setListError(error?.message || t('common.operationFailed')) } })
     return () => { cancelled = true }
-  }, [open, providerId, ca?.id, t])
+  }, [open, providerId, connected, ca?.id, t])
 
   const reset = () => {
     setProviders(null)
@@ -51,7 +59,7 @@ export function AttachHsmKeyModal({ open, onClose, ca, onSuccess, t }) {
     onClose()
   }
 
-  const selected = (keys || []).find((k) => k.key_identifier === chosen)
+  const selected = connected ? (keys || []).find((k) => k.key_identifier === chosen) : undefined
 
   const handleAttach = async () => {
     if (!selected) return
@@ -78,24 +86,23 @@ export function AttachHsmKeyModal({ open, onClose, ca, onSuccess, t }) {
         <>
           <p className="notice"><Icon name="key" /><span>{t('cas.attachHsmKey.intro')}</span></p>
           <div className="form-fields">
-            {providers && providers.length === 0 && !listError && (
-              <p className="notice warn" role="note"><Icon name="warning" /><span>{t('cas.attachHsmKey.noProviders')}</span></p>
-            )}
+            {providers && providers.length === 0 && !listError && <HsmNoProviders />}
             {providers && providers.length > 0 && (
               <div className="field full">
                 <label htmlFor="attach-hsm-provider">{t('cas.attachHsmKey.provider')}</label>
-                <select id="attach-hsm-provider" value={providerId} data-autofocus="" onChange={(e) => setProviderId(e.target.value)}>
+                <select id="attach-hsm-provider" value={providerId} data-autofocus="" onChange={(e) => { setProviderId(e.target.value); setKeys(null); setChosen(''); setListError('') }}>
                   <option value="" disabled hidden>{t('cas.create.choose')}</option>
-                  {providers.map((p) => <option key={p.id} value={String(p.id)}>{`${p.name} (${p.provider_type})`}</option>)}
+                  {providers.map((p) => <option key={p.id} value={String(p.id)}>{hsmProviderLabel(p, t)}</option>)}
                 </select>
               </div>
             )}
+            <HsmProviderState provider={provider} onTested={loadProviders} />
             {listError && <p className="field-error" role="alert"><Icon name="warning" /><span>{listError}</span></p>}
-            {providerId && keys === null && !listError && <p className="small muted">{t('cas.attachHsmKey.reading')}</p>}
-            {providerId && keys && keys.length === 0 && !listError && (
+            {connected && keys === null && !listError && <p className="small muted">{t('cas.attachHsmKey.reading')}</p>}
+            {connected && keys && keys.length === 0 && !listError && (
               <p className="notice warn" role="note"><Icon name="warning" /><span>{t('cas.attachHsmKey.noMatch')}</span></p>
             )}
-            {keys && keys.length > 0 && (
+            {connected && keys && keys.length > 0 && (
               <fieldset className="field full">
                 <legend>{t('cas.attachHsmKey.keys')}</legend>
                 <div className="choice-grid">

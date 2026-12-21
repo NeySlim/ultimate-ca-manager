@@ -1,20 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 
 const mocks = vi.hoisted(() => ({
-  getProviders: vi.fn(), listMatchingHsmKeys: vi.fn(), attachHsmKey: vi.fn(),
-  showSuccess: vi.fn(), showError: vi.fn(),
+  getProviders: vi.fn(), testProvider: vi.fn(), listMatchingHsmKeys: vi.fn(), attachHsmKey: vi.fn(),
+  showSuccess: vi.fn(), showError: vi.fn(), perms: { hsmWrite: true },
+}))
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key, o) => (o && o.error !== undefined ? `${key}:${o.error}` : key) }),
+  Trans: ({ i18nKey, components }) => <span data-i18n={i18nKey}>{i18nKey}{components?.link}</span>,
+}))
+vi.mock('../../../hooks', () => ({
+  usePermission: () => ({ hasPermission: (p) => p !== 'write:hsm' || mocks.perms.hsmWrite }),
 }))
 
 vi.mock('../../../contexts', () => ({
   useNotification: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }),
 }))
 vi.mock('../../../services', () => ({
-  hsmService: { getProviders: mocks.getProviders },
+  hsmService: { getProviders: mocks.getProviders, testProvider: mocks.testProvider },
   casService: { listMatchingHsmKeys: mocks.listMatchingHsmKeys, attachHsmKey: mocks.attachHsmKey },
 }))
 
 import { AttachHsmKeyModal } from '../AttachHsmKeyModal'
+
+const render = (ui) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
 
 const t = (key, vars) => (vars ? `${key} ${JSON.stringify(vars)}` : key)
 const CA = { id: 12, descr: 'Imported Root' }
@@ -36,7 +47,7 @@ const openOn = async () => {
 }
 
 describe('AttachHsmKeyModal', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => { vi.clearAllMocks(); mocks.perms.hsmWrite = true })
 
   it('lists the matching keys of the chosen provider and attaches the confirmed one', async () => {
     const { onSuccess, onClose } = await openOn()
@@ -85,20 +96,48 @@ describe('AttachHsmKeyModal', () => {
     expect(screen.getByTestId('attach-hsm-key-dialog')).toBeInTheDocument()
   })
 
-  it('offers only the enabled providers', async () => {
-    mocks.getProviders.mockResolvedValue({ data: [
-      { id: 3, name: 'Token', provider_type: 'pkcs11', enabled: true },
-      { id: 4, name: 'Off', provider_type: 'openbao', enabled: false },
-    ] })
+  it('offers every provider with its state; one not connected is tested on the spot before its keys are read', async () => {
+    const untested = { id: 4, name: 'Off', provider_type: 'openbao', status: 'unknown', enabled: false, error_message: null }
+    mocks.getProviders.mockResolvedValue({ data: [{ id: 3, name: 'Token', provider_type: 'pkcs11', status: 'connected', enabled: true }, untested] })
+    mocks.listMatchingHsmKeys.mockResolvedValue({ data: { keys: KEYS } })
     render(<AttachHsmKeyModal open ca={CA} onClose={vi.fn()} t={t} />)
     const select = await screen.findByLabelText('cas.attachHsmKey.provider')
-    expect([...select.options].filter((o) => o.value).map((o) => o.value)).toEqual(['3'])
+    expect([...select.options].filter((o) => o.value).map((o) => [o.value, o.textContent])).toEqual([
+      ['3', 'Token (pkcs11)'],
+      ['4', 'cas.create.hsmProviderNotTestedOption {"name":"Off","type":"openbao"}'],
+    ])
+    fireEvent.change(select, { target: { value: '4' } })
+    expect(await screen.findByTestId('hsm-provider-state')).toHaveTextContent('cas.create.hsmProviderUntested')
+    expect(mocks.listMatchingHsmKeys).not.toHaveBeenCalled()
+    expect(screen.getByText('common.continue')).toBeDisabled()
+    // The test connects it: the list read again, then its keys
+    mocks.testProvider.mockResolvedValue({ data: { success: true } })
+    mocks.getProviders.mockResolvedValue({ data: [{ ...untested, status: 'connected', enabled: true }] })
+    fireEvent.click(screen.getByText('common.testConnection'))
+    await waitFor(() => expect(mocks.testProvider).toHaveBeenCalledWith(4))
+    await screen.findByText('root-key')
+    expect(mocks.listMatchingHsmKeys).toHaveBeenCalledWith(12, '4')
+    expect(screen.queryByTestId('hsm-provider-state')).toBeNull()
   })
 
-  it('says when no provider is enabled', async () => {
-    mocks.getProviders.mockResolvedValue({ data: [{ id: 4, name: 'Off', provider_type: 'openbao', enabled: false }] })
+  it('a failed provider says its last error, and asks an administrator without write:hsm', async () => {
+    mocks.perms.hsmWrite = false
+    mocks.getProviders.mockResolvedValue({ data: [
+      { id: 5, name: 'broken', provider_type: 'openbao', status: 'error', enabled: false, error_message: 'PIN incorrect' },
+    ] })
     render(<AttachHsmKeyModal open ca={CA} onClose={vi.fn()} t={t} />)
-    expect(await screen.findByText('cas.attachHsmKey.noProviders')).toBeInTheDocument()
+    fireEvent.change(await screen.findByLabelText('cas.attachHsmKey.provider'), { target: { value: '5' } })
+    const state = await screen.findByTestId('hsm-provider-state')
+    expect(state).toHaveTextContent('cas.create.hsmProviderLastTestFailed:PIN incorrect')
+    expect(state).toHaveTextContent('cas.create.hsmAskAdmin')
+    expect(screen.queryByText('common.testConnection')).toBeNull()
+    expect(mocks.listMatchingHsmKeys).not.toHaveBeenCalled()
+  })
+
+  it('says where to add a provider when there is none', async () => {
+    mocks.getProviders.mockResolvedValue({ data: [] })
+    render(<AttachHsmKeyModal open ca={CA} onClose={vi.fn()} t={t} />)
+    expect(await screen.findByText('cas.create.hsmNoProviderConfigured')).toBeInTheDocument()
   })
 
   it('says when the provider cannot be read', async () => {
