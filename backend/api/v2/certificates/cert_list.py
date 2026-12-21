@@ -81,8 +81,8 @@ def _sort_columns():
         # An empty comment is stored as NULL, so it comes last in both directions
         'comment': Certificate.comment,
         'key_algo': Certificate.key_algo,
-        # A legacy row without a source is a manual one, as the source filter reads it
-        'source': func.coalesce(Certificate.source, 'manual'),
+        # A legacy row without a source (NULL or empty) is a manual one, as the source filter reads it
+        'source': func.coalesce(func.nullif(Certificate.source, ''), 'manual'),
         'status': _status_order,
         'compliance_grade': _compliance_order,
     }
@@ -167,18 +167,10 @@ def list_certificates():
     if template_modified:
         query = query.filter(Certificate.template_overrides.isnot(None))
 
-    # Apply source filter (supports multi-select). Legacy rows may have NULL
-    # source; treat those as 'manual' so the manual filter still finds them.
+    # Apply source filter (supports multi-select); a row without a source reads as manual
     if source_list:
-        source_conditions = []
-        non_manual = [s for s in source_list if s != 'manual']
-        if non_manual:
-            source_conditions.append(Certificate.source.in_(non_manual))
-        if 'manual' in source_list:
-            source_conditions.append(
-                or_(Certificate.source == 'manual', Certificate.source.is_(None))
-            )
-        query = query.filter(or_(*source_conditions))
+        from services.auto_renewal_service import stored_source_in
+        query = query.filter(stored_source_in(source_list))
 
     # Apply search filter (escape LIKE wildcards)
     if search:

@@ -8,8 +8,7 @@
     "or not, its expiry moved inside the renewal window; renewable_when_enabled: the",
     "same with the setting turned on). A case without renewable is client-only.",
     "certificate: what the certificate API answers; a null source is the stored value,",
-    "which the API reads as manual. settings: GET /settings/auto-renewal, null when unreadable.",
-    "drift: the two sides disagree today, said in words; the vitest skips its consistency check."
+    "which the API reads as manual. settings: GET /settings/auto-renewal, null when unreadable."
   ],
   "defaults": {
     "certificate": {
@@ -60,8 +59,7 @@
       "certificate": { "no_expiry": true, "valid_to": "9999-12-31T23:59:59Z" } },
     { "id": "unknown", "reason": "unknown", "settings": null },
     { "id": "unknown_after_acme_client", "reason": "acme_client", "settings": null, "certificate": { "source": "acme_client" } },
-    { "id": "null_source", "reason": "covered", "renewable": false, "certificate": { "source": null },
-      "renew_from": "2026-12-02T00:00:00.000Z",
-      "drift": "The API reads a NULL source as manual, the renewal query leaves it out; a server change will read it as manual too." }
+    { "id": "null_source", "reason": "covered", "renewable": true, "certificate": { "source": null },
+      "renew_from": "2026-12-02T00:00:00.000Z" }
   ]
 }

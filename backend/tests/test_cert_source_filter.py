@@ -78,23 +78,25 @@ class TestSourceFilter:
         cns = [(c.get('common_name') or c.get('subject_cn')) for c in get_json(r)['data']]
         assert 'srcflt-manual-2.test' not in cns
 
-    def test_filter_manual_includes_null_source(self, app, auth_client):
-        # Legacy row with NULL source must be found under the 'manual' filter.
-        ids = _seed(app, [('srcflt-legacy-null.test', 'manual')])
+    @pytest.mark.parametrize('stored', [None, ''])
+    def test_filter_manual_includes_null_source(self, app, auth_client, stored):
+        # A row without a source (NULL or empty) reads as manual, and the 'manual' filter finds it.
+        name = 'srcflt-legacy-null' if stored is None else 'srcflt-legacy-empty'
+        ids = _seed(app, [(f'{name}.test', 'manual')])
         with app.app_context():
             from models import Certificate, db
             c = db.session.get(Certificate, ids[0])
-            c.source = None
+            c.source = stored
             db.session.commit()
         # Narrowed by name, not by page. The suite shares one database and
         # the page is capped at a hundred rows, so looking for this row in
         # the first page of every manual certificate made the assertion
         # depend on how many other tests had run first.
         r = auth_client.get(
-            f'{BASE}?source=manual&search=srcflt-legacy-null&per_page=100')
+            f'{BASE}?source=manual&search={name}&per_page=100')
         assert r.status_code == 200
         cns = [(c.get('common_name') or c.get('subject_cn')) for c in get_json(r)['data']]
-        assert 'srcflt-legacy-null.test' in cns
+        assert f'{name}.test' in cns
 
     def test_no_source_filter_spans_multiple_sources(self, app, auth_client):
         # Filter to just the two seeded sources (deterministic on a shared DB):
@@ -124,3 +126,17 @@ class TestSourceFilter:
         assert 'srcflt-adv-acme_client.test' in cns
         assert 'srcflt-adv-msca.test' not in cns
         assert _sources_in(r) <= {'acme_client'}
+
+
+def test_an_empty_source_sorts_as_manual(app, auth_client):
+    """Sorting by source places a row without one among the manual rows, as it is shown."""
+    ids = _seed(app, [('srcsort-empty.test', 'manual'), ('srcsort-ima.test', 'import'),
+                      ('srcsort-msca.test', 'msca')])
+    with app.app_context():
+        from models import Certificate, db
+        db.session.get(Certificate, ids[0]).source = ''
+        db.session.commit()
+    r = auth_client.get(f'{BASE}?search=srcsort-&sort_by=source&sort_order=asc&per_page=100')
+    assert r.status_code == 200
+    cns = [(c.get('common_name') or c.get('subject_cn')) for c in get_json(r)['data']]
+    assert cns == ['srcsort-ima.test', 'srcsort-empty.test', 'srcsort-msca.test']

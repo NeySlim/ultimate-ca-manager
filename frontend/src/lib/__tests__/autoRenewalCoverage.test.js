@@ -31,7 +31,7 @@ describe('10 autoRenewalCoverage', () => {
   })
 
   it('10 says covered exactly where the scheduler retains the certificate', () => {
-    for (const c of cases.filter((x) => 'renewable' in x && !x.drift)) {
+    for (const c of cases.filter((x) => 'renewable' in x)) {
       expect(c.reason === 'covered', c.id).toBe(c.renewable)
     }
     // The checkbox is offered where turning the setting on would renew this certificate
