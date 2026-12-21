@@ -623,10 +623,14 @@ export default function SettingsPage() {
     } catch (error) { reportSilentFailure('loadBackupSchedule', error) }
   }
 
+  // Only the latest request's answer is applied: a slower earlier search must not replace it
+  const latestBackups = useRef(0)
   const loadBackups = async (query = backupQuery, { withSchedule = true } = {}) => {
+    const request = ++latestBackups.current
     if (withSchedule) loadBackupSchedule()
     try {
       const res = await systemService.listBackups(query)
+      if (request !== latestBackups.current) return
       const data = res.data || res
       // New shape {items, meta}; tolerate the old flat array for safety.
       if (Array.isArray(data)) {
@@ -637,7 +641,7 @@ export default function SettingsPage() {
         setBackupMeta(data.meta || { total: 0, pages: 1, page: 1 })
       }
       setSelectedBackups([])
-    } catch (error) { reportSilentFailure('loadBackups', error) }
+    } catch (error) { if (request === latestBackups.current) reportSilentFailure('loadBackups', error) }
   }
 
   const updateBackupQuery = (patch) => {
