@@ -6173,7 +6173,7 @@
       "proofAccepted": "Il provider ha restituito {{username}}, accettato",
       "proofAccount": "Il provider ha restituito {{username}}, rifiutato al passo dell'account",
       "retryTrial": "Ripeti la prova con questi ruoli (consigliato): mostra il ruolo che ogni account riceverà.",
-      "demote": "L'account {{username}} passerebbe da admin a {{role}} al suo prossimo accesso.",
+      "demote": "L'account {{username}} passerebbe dal ruolo {{from}} al ruolo {{role}} al suo prossimo accesso.",
       "confirmUntested": "Nessuna prova è riuscita: nulla mostra che l'accesso funzioni.",
       "confirmLdapSync": "La prova non dice se il ruolo di un account esistente cambierà al suo prossimo accesso.",
       "confirmAnyone": "Ogni account che {{name}} autentica entrerà come {{role}}.",

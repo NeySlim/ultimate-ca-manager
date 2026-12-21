@@ -6173,7 +6173,7 @@
       "proofAccepted": "O provedor devolveu {{username}}, aceito",
       "proofAccount": "O provedor devolveu {{username}}, recusado na etapa da conta",
       "retryTrial": "Refaça o teste com estas funções (recomendado): ele mostra a função que cada conta vai receber.",
-      "demote": "A conta {{username}} passaria de admin para {{role}} no próximo login.",
+      "demote": "A conta {{username}} passaria da função {{from}} para a função {{role}} no próximo login.",
       "confirmUntested": "Nenhum teste foi bem-sucedido: nada mostra que o login funciona.",
       "confirmLdapSync": "O teste não diz se a função de uma conta existente vai mudar no próximo login dela.",
       "confirmAnyone": "Toda conta que {{name}} autenticar entrará como {{role}}.",

@@ -374,6 +374,69 @@ describe('SSO setup wizard, step 3', () => {
     expect(resume.untested).toBe(false)
   })
 
+  it('a trial made before the exchange is saved again no longer counts', async () => {
+    await toOidcExchange()
+    await next()
+    await deliver(REPORT)
+    fireEvent.click(screen.getByText('sso.wizard.stepExchange'))
+    sso.getProviders.mockImplementation(() => ok([{ ...CREATED }]))
+    type('sso-oauth2-client-id', 'other')
+    type('sso-oauth2-client-secret', 'other-secret')
+    await next()
+    expect(sso.updateProvider).toHaveBeenCalledTimes(1)
+    expect(stepTitle()).toBe('sso.wizard.stepTrial')
+    expect(resume.report).toBeNull()
+    await next()
+    expect(problem()).toHaveTextContent('sso.wizard.trialNeeded_sso')
+    expect(stepTitle()).toBe('sso.wizard.stepTrial')
+    fireEvent.click(document.getElementById('sso-wizard-skip'))
+    await next()
+    expect(stepTitle()).toBe('sso.wizard.stepActivate')
+    expect(screen.queryByText(/sso\.wizard\.proofAccepted/)).toBeNull()
+    expect(document.getElementById('sso-wizard-confirm')).not.toBeNull()
+    expect(activateButton()).toBeDisabled()
+
+    // Same after Continue anyway on a failed test of the exchange saved again
+    cleanup()
+    sso.updateProvider.mockClear()
+    sso.getProviders.mockImplementation(() => ok([]))
+    await toOidcExchange()
+    await next()
+    await deliver(REPORT)
+    fireEvent.click(screen.getByText('sso.wizard.stepExchange'))
+    sso.getProviders.mockImplementation(() => ok([{ ...CREATED }]))
+    sso.testProvider.mockImplementationOnce(() => Promise.reject(failed('HEAD refused', 'unreachable')))
+    type('sso-oauth2-client-id', 'other')
+    await next()
+    fireEvent.click(within(screen.getByTestId('sso-wizard-problem')).getByRole('button', { name: 'atelier.wizard.continueAnyway' }))
+    expect(stepTitle()).toBe('sso.wizard.stepTrial')
+    await next()
+    expect(problem()).toHaveTextContent('sso.wizard.trialNeeded_sso')
+
+    // LDAP: the user found before is no proof for the connection saved again
+    cleanup()
+    const ldap = { id: 5, name: 'LDAP', provider_type: 'ldap', enabled: false, ldap_server: 'ldap.example', role_mapping: {}, attribute_mapping: {} }
+    await atStep(1, { provider: ldap, extra: { ldapUser: 'alice', ldapResult: { found: true, groups: ['ops'] } } })
+    await next()
+    expect(stepTitle()).toBe('sso.wizard.stepTrial')
+    expect(resume.ldapResult).toBeNull()
+    expect(screen.getByText('sso.testMappingNotChecked')).toBeInTheDocument()
+    await next()
+    expect(problem()).toHaveTextContent('sso.wizard.trialNeeded_ldap')
+  })
+
+  it('back at step 3 without a new exchange, the trial report is still shown and counts', async () => {
+    await atStep(2)
+    await deliver(REPORT)
+    await next()
+    expect(stepTitle()).toBe('sso.wizard.stepRoles')
+    fireEvent.click(screen.getByText('sso.wizard.stepTrial'))
+    expect(stepTitle()).toBe('sso.wizard.stepTrial')
+    expect(screen.getAllByText('pki-admins').length).toBeGreaterThan(0)
+    await next()
+    expect(stepTitle()).toBe('sso.wizard.stepRoles')
+  })
+
   it('a candidate mapped to groups is saved at once by PUT attribute_mapping', async () => {
     await atStep(2)
     await deliver({ ...REPORT, verdict: 'refused', stage: 'account', groups: [], candidates: ['memberOf'] })
@@ -514,7 +577,7 @@ describe('SSO setup wizard, step 5', () => {
   it('step 5 requires the confirmation box when role_change demotes an admin or the test was skipped ; the box resets when the report changes', async () => {
     const demoting = { ...REPORT, account: { outcome: 'open', username: 'root' }, role: 'viewer', role_change: ['admin', 'viewer'] }
     await atStep(4, { provider: RULED, extra: { report: demoting } })
-    expect(screen.getByText('sso.wizard.demote {"username":"root","role":"viewer"}')).toBeInTheDocument()
+    expect(screen.getByText('sso.wizard.demote {"username":"root","from":"common.admin","role":"common.viewer"}')).toBeInTheDocument()
     expect(activateButton()).toBeDisabled()
     const box = document.getElementById('sso-wizard-confirm')
     fireEvent.click(box)
@@ -537,6 +600,38 @@ describe('SSO setup wizard, step 5', () => {
     fireEvent.click(document.getElementById('sso-wizard-confirm'))
     await activateClick()
     expect(sso.updateProvider).toHaveBeenCalledWith(7, { enabled: true })
+  })
+
+  it('OIDC: role sync turned on at step 4 after the trial asks the box until a new trial', async () => {
+    await atStep(3, { extra: { report: REPORT } })
+    fireEvent.click(screen.getByRole('button', { name: 'sso.wizard.addRuleFor {"group":"pki-admins"}' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'sso.wizard.syncRole' }))
+    await next()
+    expect(stepTitle()).toBe('sso.wizard.stepActivate')
+    expect(screen.getByText('sso.wizard.confirmLdapSync')).toBeInTheDocument()
+    expect(activateButton()).toBeDisabled()
+    expect(resume.reportBeforeRoles).toBe(true)
+    await deliver({ ...REPORT })
+    expect(screen.queryByText('sso.wizard.confirmLdapSync')).toBeNull()
+    expect(document.getElementById('sso-wizard-confirm')).toBeNull()
+    expect(activateButton()).not.toBeDisabled()
+    expect(resume.reportBeforeRoles).toBe(false)
+
+    // Kept across a close: the wizard resumed at step 5 still asks
+    cleanup()
+    const synced = { ...RULED, sync_role_on_login: true }
+    await atStep(4, { provider: synced, extra: { report: REPORT, reportBeforeRoles: true } })
+    expect(screen.getByText('sso.wizard.confirmLdapSync')).toBeInTheDocument()
+    expect(activateButton()).toBeDisabled()
+  })
+
+  it('OIDC: a trial made after the rules and their sync were saved asks no box at activation', async () => {
+    const synced = { ...RULED, sync_role_on_login: true }
+    await atStep(3, { provider: synced, extra: { report: REPORT } })
+    await next()
+    expect(stepTitle()).toBe('sso.wizard.stepActivate')
+    expect(screen.queryByText('sso.wizard.confirmLdapSync')).toBeNull()
+    expect(resume.reportBeforeRoles).not.toBe(true)
   })
 
   it('asks the box for LDAP with role sync, and with no rule when anyone would get in', async () => {

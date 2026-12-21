@@ -6173,7 +6173,7 @@
       "proofAccepted": "The provider returned {{username}}, accepted",
       "proofAccount": "The provider returned {{username}}, refused at the account step",
       "retryTrial": "Run the trial again with these roles (recommended): it shows the role each account will get.",
-      "demote": "The account {{username}} would go from admin to {{role}} at its next sign-in.",
+      "demote": "The account {{username}} would go from {{from}} to {{role}} at its next sign-in.",
       "confirmUntested": "No trial succeeded: nothing shows that sign-in works.",
       "confirmLdapSync": "The trial does not tell whether the role of an existing account will change at its next sign-in.",
       "confirmAnyone": "Any account that {{name}} authenticates will get in as {{role}}.",

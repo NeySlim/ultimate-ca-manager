@@ -6174,7 +6174,7 @@
       "proofAccepted": "El proveedor devolvió a {{username}}, aceptado",
       "proofAccount": "El proveedor devolvió a {{username}}, rechazado en el paso de la cuenta",
       "retryTrial": "Repita la prueba con estos roles (recomendado): muestra el rol que recibirá cada cuenta.",
-      "demote": "La cuenta {{username}} pasaría de admin a {{role}} en su próximo inicio de sesión.",
+      "demote": "La cuenta {{username}} pasaría del rol {{from}} al rol {{role}} en su próximo inicio de sesión.",
       "confirmUntested": "Ninguna prueba ha sido superada: nada demuestra que el inicio de sesión funcione.",
       "confirmLdapSync": "La prueba no indica si el rol de una cuenta existente cambiará en su próximo inicio de sesión.",
       "confirmAnyone": "Toda cuenta que {{name}} autentique entrará como {{role}}.",

@@ -6173,7 +6173,7 @@
       "proofAccepted": "Der Anbieter hat {{username}} zurückgegeben, angenommen",
       "proofAccount": "Der Anbieter hat {{username}} zurückgegeben, beim Kontoschritt abgelehnt",
       "retryTrial": "Wiederholen Sie die Probe mit diesen Rollen (empfohlen): Sie zeigt die Rolle, die jedes Konto erhält.",
-      "demote": "Das Konto {{username}} würde bei seiner nächsten Anmeldung von admin zu {{role}} wechseln.",
+      "demote": "Das Konto {{username}} würde bei seiner nächsten Anmeldung von der Rolle {{from}} zur Rolle {{role}} wechseln.",
       "confirmUntested": "Keine Probe war erfolgreich: Nichts zeigt, dass die Anmeldung funktioniert.",
       "confirmLdapSync": "Die Probe sagt nicht, ob sich die Rolle eines bestehenden Kontos bei seiner nächsten Anmeldung ändert.",
       "confirmAnyone": "Jedes Konto, das {{name}} authentifiziert, erhält Zugang als {{role}}.",

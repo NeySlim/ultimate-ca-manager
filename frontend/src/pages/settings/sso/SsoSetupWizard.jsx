@@ -98,6 +98,8 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
   const [spInfo, setSpInfo] = useState(null)
   const [report, setReport] = useState(resume.report || null)
   const [liveReport, setLiveReport] = useState(false)
+  // The report predates the role rules or their sync: it cannot show a role change they bring
+  const [reportBeforeRoles, setReportBeforeRoles] = useState(!!resume.reportBeforeRoles)
   const [untested, setUntested] = useState(!!resume.untested)
   const [ldapUser, setLdapUser] = useState(resume.ldapUser || '')
   const [ldapResult, setLdapResult] = useState(resume.ldapResult || null)
@@ -133,6 +135,8 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
     setError('')
     setVerdict(null)
     setCarried(note)
+    // The trial panel comes back empty: a report still valid is shown by the wizard
+    setLiveReport(false)
     setStep(next)
     onResume?.({ step: next })
   }
@@ -242,6 +246,11 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
     setProvider(current)
     setSavedForm(form)
     setFoundNote('')
+    // A trial proves the values it ran on: once they are saved again, it no longer counts
+    setReport(null)
+    setLdapResult(null)
+    setLiveReport(false)
+    onResume?.({ report: null, ldapResult: null })
     try {
       await ssoService.testProvider(current.id)
     } catch (e) {
@@ -278,8 +287,9 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
   const takeReport = (r) => {
     setReport(r)
     setLiveReport(true)
+    setReportBeforeRoles(false)
     if (passes(r)) setUntested(false)
-    onResume?.({ report: r, ...(passes(r) ? { untested: false } : {}) })
+    onResume?.({ report: r, reportBeforeRoles: false, ...(passes(r) ? { untested: false } : {}) })
   }
 
   // A candidate read as groups is saved at once, the whole mapping merged: the trial runs on the saved provider
@@ -342,6 +352,13 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
     if (!same(payload.attribute_mapping, ssoPayload(savedForm).attribute_mapping)) body.attribute_mapping = payload.attribute_mapping
     const saved = dataOf(await ssoService.updateProvider(providerId, body))
     if (saved) setProvider(saved)
+    // Rules or their sync changed after the trial, sync on: the trial no longer tells the roles; a new trial lifts it
+    const rolesMoved = !savedForm?.sync_role_on_login || form.default_role !== savedForm?.default_role
+      || !same(payload.role_mapping, ssoPayload(savedForm).role_mapping)
+    if (sso && report && form.sync_role_on_login && rolesMoved) {
+      setReportBeforeRoles(true)
+      onResume?.({ reportBeforeRoles: true })
+    }
     setSavedForm(form)
     let note = null
     // LDAP: the same user read again under these rules, its verdict shown at the activation
@@ -365,9 +382,9 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
   const rules = Object.entries(shown.role_mapping || {}).filter(([k, v]) => k && v).length
   const demoted = sso && report?.role_change?.[0] === 'admin' && report.role_change[1] !== 'admin'
   const reasons = [
-    demoted && { tone: 'bad', text: t(`${P}demote`, { username: report.account?.username || report.identity?.username || '', role: report.role_change[1] }) },
+    demoted && { tone: 'bad', text: t(`${P}demote`, { username: report.account?.username || report.identity?.username || '', from: roleName(report.role_change[0]), role: roleName(report.role_change[1]) }) },
     !tested && { tone: 'warn', text: t(`${P}confirmUntested`) },
-    !sso && shown.sync_role_on_login && { tone: 'warn', text: t(`${P}confirmLdapSync`) },
+    (sso ? reportBeforeRoles : true) && shown.sync_role_on_login && { tone: 'warn', text: t(`${P}confirmLdapSync`) },
     rules === 0 && { tone: 'warn', text: shown.default_role && shown.auto_create_users
       ? t(`${P}confirmAnyone`, { name: shown.name || form?.name || '', role: roleName(shown.default_role) })
       : t(`${P}confirmNoRules`) },
