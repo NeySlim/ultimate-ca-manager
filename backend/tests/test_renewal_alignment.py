@@ -450,12 +450,17 @@ class TestWaitingCertificates:
                 previous = dict(AutoRenewalService.get_renewal_config())
                 try:
                     for sources, picked in ((['manual'], True), (['acme'], False)):
+                        Certificate.query.filter_by(id=rid).update({'revoked': True}, synchronize_session=False)
+                        before = AutoRenewalService.waiting_certificates({**previous, 'days_before_expiry': 14,
+                                                                          'renewal_sources': sources})
+                        Certificate.query.filter_by(id=rid).update({'revoked': False}, synchronize_session=False)
+                        db.session.commit()
                         config = {**previous, 'enabled': True, 'days_before_expiry': 14,
                                   'renewal_sources': sources}
                         AutoRenewalService.set_renewal_config(config)
                         assert (rid in [c.id for c in AutoRenewalService.get_certificates_for_renewal()]) is picked
                         waiting = AutoRenewalService.waiting_certificates(config)
-                        assert (waiting['source_excluded'] == 0) is picked, (sources, waiting)
+                        assert waiting['source_excluded'] - before['source_excluded'] == (0 if picked else 1)
                 finally:
                     AutoRenewalService.set_renewal_config(previous)
         finally:

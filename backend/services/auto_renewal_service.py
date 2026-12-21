@@ -46,11 +46,10 @@ def _json_list(key: str, raw):
     return value
 
 
-
 def renewal_source_condition(sources):
-    """The certificates whose source the pass renews; a NULL source is a manual one, as the API reads it.
-    Null-safe, so its negation is the certificates it skips."""
-    return func.coalesce(Certificate.source, 'manual').in_(list(sources or []) or [''])
+    """The certificates whose source the pass renews; an empty source is a manual one, as the API reads it.
+    Never NULL, so its negation is the certificates it skips."""
+    return func.coalesce(func.nullif(Certificate.source, ''), 'manual').in_(list(sources or []))
 
 class AutoRenewalService:
     """Service for automatic certificate renewal"""

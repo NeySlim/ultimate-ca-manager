@@ -181,7 +181,7 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.11
 
-- **Certificates without a source renew as manual ones.** A certificate whose stored source is empty, which the API already showed as `manual`, was left out of automatic renewal; it now renews when `manual` is among the renewal sources, and the dashboard's manual-renewal queue lists it only when `manual` is not.
+- **Certificates without a source renew as manual ones.** A certificate whose stored source is empty, which the API already showed as `manual`, was left out of automatic renewal; it now renews when `manual` is among the renewal sources, and the dashboard's manual-renewal queue lists it as it lists a manual one.
 
 ### Upgrading to v3.10
 
