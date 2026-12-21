@@ -789,6 +789,21 @@ def _refuse_claim(approval):
         protocol_approval.close_withdrawn(approval, protocol_approval.REFUSED_AT_ISSUANCE)
 
 
+def _key_generator_refused(error, approval, subject_cn, auth_method, username, remote_ip):
+    """A CA subject the key generator cannot copy refuses the request for good: logged, audited."""
+    logger.warning(f"EST serverkeygen refused: {error}")
+    _release_claim(approval)
+    AuditService.log_action(
+        action='est_serverkeygen_denied',
+        resource_type='est',
+        resource_name=subject_cn,
+        details=(f'EST /serverkeygen subject_cn={subject_cn} refused: {error} '
+                 f'(auth={auth_method}, user={username}, ip={remote_ip})'),
+        success=False,
+    )
+    return Response(str(error), status=400)
+
+
 def _link_issued(approval, cert, ca):
     """Link an approved server key generation to the certificate issued for it."""
     from models import Certificate
@@ -1272,8 +1287,7 @@ def server_keygen(label=None):
                 return Response('The EST key generator certificate was renewed meanwhile; '
                                 'retry the request', status=409)
             except RequestRejected as e:  # the CA subject cannot be copied into the key generator
-                _release_claim(approved)
-                return Response(str(e), status=400)
+                return _key_generator_refused(e, approved, subject_cn, auth_method, username, remote_ip)
             except Exception as e:
                 logger.error(f"EST serverkeygen: the key package could not be signed: {e}")
                 _release_claim(approved)

@@ -299,6 +299,34 @@ class TestKeyPackage:
         with app.app_context():
             assert Certificate.query.filter(Certificate.subject_cn == cn).count() == 0
 
+    def test_a_ca_subject_refused_for_the_key_generator_is_logged_audited_and_generates_no_key(
+            self, app, client, est_ca, monkeypatch, caplog):
+        import logging
+        import utils.request_names as request_names
+        from models.audit_log import AuditLog
+        est_ca('nosign')
+        transport, _, client_pem = _enrol_transport(client, 'transport-denied.keygen.test')
+
+        def refuse(_subject, what):
+            raise request_names.RequestRejected(f'{what} cannot be copied: not ASCII')
+        monkeypatch.setattr(request_names, 'refuse_copied_subject', refuse)
+        generated = []
+        real_generate = key_algorithms.generate
+        monkeypatch.setattr(key_algorithms, 'generate',
+                            lambda *a, **k: generated.append(a) or real_generate(*a, **k))
+        cn = 'denied.keygen.test'
+        csr, _ = _make_csr(common_name=cn, extra_attributes=((ASYMMETRIC_ID, _ski(transport)),))
+        with caplog.at_level(logging.WARNING):
+            r = _post_csr(client, 'serverkeygen', csr, client_cert_pem=client_pem)
+        assert r.status_code == 400, (r.status_code, r.data)
+        assert any(rec.levelno == logging.WARNING and 'EST serverkeygen refused: The CA subject'
+                   in rec.getMessage() for rec in caplog.records), caplog.text
+        with app.app_context():
+            denied = AuditLog.query.filter(AuditLog.action == 'est_serverkeygen_denied',
+                                           AuditLog.details.contains(cn)).all()
+            assert [e.success for e in denied] == [False]
+            assert 'The CA subject cannot be copied' in denied[0].details
+
     def test_a_root_without_digital_signature_delivers_through_its_key_generator(
             self, client, est_ca):
         """The CA only issues the delegate (keyCertSign); the delegate signs the package."""
