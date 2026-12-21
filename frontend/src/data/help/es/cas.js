@@ -78,7 +78,7 @@ export default {
           { label: "Generar clave nueva", text: "Crea una clave de firma nueva en el proveedor HSM seleccionado" },
           { label: "Usar clave existente", text: "Vincula la CA a una clave de firma no utilizada ya presente en el HSM" },
           { label: "Sin exportación de clave privada", text: "Las claves respaldadas por HSM nunca salen del HSM; las exportaciones PKCS#12, JKS y solo clave están desactivadas" },
-          { label: "Requisito previo", text: "Configure y conecte primero un proveedor HSM en Gestión HSM" },
+          { label: "Requisito previo", text: "Configure y conecte primero un proveedor HSM en Gestión HSM. El formulario lista todos los proveedores con su estado; uno no conectado indica el motivo (nunca probado desde su creación o última modificación, o el mensaje de su última prueba fallida) con Probar conexión para quien tenga write:hsm, y la CA no se puede crear en él hasta que se conecte" },
           { label: "Una autoridad por clave", text: "La lista de claves existentes ofrece solo claves no utilizadas: una clave HSM respalda una sola autoridad, X.509 o SSH. Una clave que ya tiene una CA se rechaza (409) con el nombre de esa CA" },
           { label: "Permiso", text: "Crear una CA en una clave HSM requiere read:hsm además de write:cas; la opción HSM está desactivada sin él" },
         ]

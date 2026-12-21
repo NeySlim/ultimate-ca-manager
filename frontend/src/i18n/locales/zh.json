@@ -1466,12 +1466,12 @@
       "keyStorageHsm": "HSM",
       "hsmProvider": "HSM 提供商",
       "hsmProviderRequired": "选择 HSM 提供商",
-      "hsmNoProviderConfigured": "No HSM provider is configured. Add one in <link>HSM Management</link>.",
-      "hsmProviderNotTestedOption": "{{name}} ({{type}}): not tested",
-      "hsmProviderTestFailedOption": "{{name}} ({{type}}): last test failed",
-      "hsmProviderUntested": "This provider has not been tested since it was created or last changed. Test the connection to use it.",
-      "hsmProviderLastTestFailed": "The last connection test of this provider failed: {{error}}",
-      "hsmAskAdmin": "Ask an administrator with HSM rights to test it in HSM Management.",
+      "hsmNoProviderConfigured": "尚未配置 HSM 提供商。请在 <link>HSM 管理</link>中添加。",
+      "hsmProviderNotTestedOption": "{{name}}（{{type}}）：未测试",
+      "hsmProviderTestFailedOption": "{{name}}（{{type}}）：上次测试失败",
+      "hsmProviderUntested": "此提供商自创建或上次更改后尚未测试。请先测试连接再使用。",
+      "hsmProviderLastTestFailed": "此提供商上次连接测试失败：{{error}}",
+      "hsmAskAdmin": "请让具有 HSM 权限的管理员在 HSM 管理中进行测试。",
       "hsmKeyMode": "HSM 密钥",
       "hsmKeyModeGenerate": "生成新密钥",
       "hsmKeyModeExisting": "使用现有密钥",
@@ -3578,10 +3578,10 @@
       "editProfile": "编辑配置文件",
       "profileGone": "此配置文件已不存在。"
     },
-    "enrollmentRefused": "Enrollment refused",
-    "enrollmentRefusedNotice": "Auto-approval is on without a challenge password: every new enrollment is refused. Set a challenge or turn auto-approval off.",
-    "autoApproveNeedsChallenge": "Auto-approval needs a challenge password: set one, or turn auto-approval off so that requests wait for manual approval.",
-    "autoApproveNeedsCaChallenge": "Auto-approval needs a challenge for the CA {{name}}: generate one under Challenges first."
+    "enrollmentRefused": "注册被拒绝",
+    "enrollmentRefusedNotice": "已启用自动批准但没有挑战密码：所有新的注册都会被拒绝。请设置挑战密码，或关闭自动批准。",
+    "autoApproveNeedsChallenge": "自动批准需要挑战密码：请设置一个，或关闭自动批准，让请求等待手动审批。",
+    "autoApproveNeedsCaChallenge": "自动批准需要 CA {{name}} 的挑战密码：请先在“挑战”下生成。"
   },
   "crlOcsp": {
     "crl": "证书吊销列表",
@@ -5452,8 +5452,8 @@
       "host": "主机名无效，例如 smtp.example.com 或 192.0.2.25。",
       "email": "地址无效：例如 pki@example.com。",
       "url": "URL 无效：完整地址，例如 https://pki.example.com。",
-      "backupPasswordRequired": "Set a backup password to turn scheduled backups on.",
-      "expiryRecipientsRequired": "Add at least one recipient, or turn the alerts off."
+      "backupPasswordRequired": "请设置备份密码以启用定时备份。",
+      "expiryRecipientsRequired": "请至少添加一个收件人，或关闭提醒。"
     },
     "history": {
       "general": "常规已修改",
@@ -5489,17 +5489,17 @@
       "mode": "模式",
       "following": "实例主题（{{theme}}）"
     },
-    "backupScheduleActive": "Scheduled backups are on: turn them off, or set a new password instead of clearing it.",
-    "backupScheduleNoPassword": "Scheduled backups are on but no password is set: nothing is backed up until you set one.",
-    "clearBackupPasswordScheduleOff": "Clear the backup password? Scheduled backups are turned off until a new password is set.",
-    "expiryAlertsNoRecipient": "Expiry alerts are on but have no recipient: no e-mail is sent.",
-    "expiryCheckNoRecipient": "No e-mail sent: expiry alerts have no recipient.",
-    "httpsNameMismatchTitle": "Certificate does not match this server's name",
-    "httpsNameMismatchBody": "The certificate covers {{names}} but this interface is reached as {{hosts}}. Browsers will show a certificate error.",
-    "httpsNameMismatchNoSan": "The certificate has no subject alternative name: browsers refuse it for every address.",
-    "httpsNameMismatchHsts": "HSTS is on: browsers will refuse the connection with no option to continue.",
-    "httpsNameMismatchApply": "Apply anyway",
-    "httpsNameNotCovered": "This certificate does not cover {{hosts}}."
+    "backupScheduleActive": "定时备份已启用：请先将其关闭，或设置新密码而不是清除。",
+    "backupScheduleNoPassword": "定时备份已启用但未设置密码：设置密码之前不会备份任何内容。",
+    "clearBackupPasswordScheduleOff": "清除备份密码？在设置新密码之前，定时备份将被关闭。",
+    "expiryAlertsNoRecipient": "到期提醒已启用但没有收件人：不会发送电子邮件。",
+    "expiryCheckNoRecipient": "未发送电子邮件：到期提醒没有收件人。",
+    "httpsNameMismatchTitle": "证书与此服务器的名称不匹配",
+    "httpsNameMismatchBody": "该证书涵盖 {{names}}，但此界面是通过 {{hosts}} 访问的。浏览器将显示证书错误。",
+    "httpsNameMismatchNoSan": "该证书没有使用者可选名称：浏览器会对所有地址拒绝它。",
+    "httpsNameMismatchHsts": "HSTS 已启用：浏览器将拒绝连接，且无法选择继续。",
+    "httpsNameMismatchApply": "仍然应用",
+    "httpsNameNotCovered": "此证书不涵盖 {{hosts}}。"
   },
   "account": {
     "profile": "个人资料",
@@ -7400,16 +7400,14 @@
     "saveFailed": "保存策略失败",
     "scope": "范围",
     "searchPlaceholder": "搜索策略…",
-    "anyApprover": "Anyone allowed to approve (no group)",
-    "approvalGroupHelp": "Without a group, every user holding the approval permission votes. Administrators can always vote.",
-    "minApproversRange": "Enter a whole number from 1 to 10.",
-    "eligibleApprovers": "Users who can approve",
-    "cannotBeApproved": "Cannot be approved",
-    "approverMayBeRequester_one": "Only {{count}} user can approve: a request they make can never get {{count}} approval, since nobody approves their own request.",
-    "approverMayBeRequester_other": "Only {{count}} users can approve: a request made by one of them can never get {{count}} approvals, since nobody approves their own request.",
-    "notEnoughApprovers_one": "This policy needs {{min}} approvals but only {{count}} user can approve its requests: add approvers or lower the number.",
-    "notEnoughApprovers_other": "This policy needs {{min}} approvals but only {{count}} users can approve its requests: add approvers or lower the number.",
-    "approvalGroupNotFound": "This approval group no longer exists: choose another one.",
+    "anyApprover": "任何有权审批的人（无组）",
+    "approvalGroupHelp": "未选择组时，所有拥有审批权限的用户都可投票。管理员始终可以投票。",
+    "minApproversRange": "请输入 1 到 10 之间的整数。",
+    "eligibleApprovers": "可审批的用户",
+    "cannotBeApproved": "无法审批",
+    "approverMayBeRequester_other": "只有 {{count}} 名用户可以审批：其中任何一人提出的请求永远无法获得 {{count}} 个审批，因为任何人都不能审批自己的请求。",
+    "notEnoughApprovers_other": "此策略需要 {{min}} 个审批，但只有 {{count}} 名用户可以审批其请求：请添加审批人或降低数量。",
+    "approvalGroupNotFound": "此审批组已不存在：请选择其他审批组。",
     "unit_one": "{{count}} 条策略",
     "unit_other": "{{count}} 条策略",
     "range_one": "{{shown}} / 共 {{count}} 条策略",
@@ -7446,7 +7444,9 @@
     "state": {
       "applied": "已应用",
       "inactive": "已停用"
-    }
+    },
+    "approverMayBeRequester_one": "只有 {{count}} 名用户可以审批：其中任何一人提出的请求永远无法获得 {{count}} 个审批，因为任何人都不能审批自己的请求。",
+    "notEnoughApprovers_one": "此策略需要 {{min}} 个审批，但只有 {{count}} 名用户可以审批其请求：请添加审批人或降低数量。"
   },
   "reports": {
     "daily": "每日",
@@ -7847,10 +7847,10 @@
     },
     "emptyTitle": "未配置 EST 端点",
     "emptyText": "EST 通过 HTTPS 使用客户端证书注册设备，需要一个签发 CA。",
-    "passwordRequired": "Enter a password, or clear the username.",
-    "usernameColon": "The username cannot contain a colon (:).",
-    "usernameHint": "Leave empty to accept client certificates only.",
-    "basicWithoutPassword": "A username is saved without a password: password authentication is off."
+    "passwordRequired": "请输入密码，或清空用户名。",
+    "usernameColon": "用户名不能包含冒号（:）。",
+    "usernameHint": "留空则仅接受客户端证书。",
+    "basicWithoutPassword": "已保存用户名但没有密码：密码认证处于关闭状态。"
   },
   "discovery": {
     "adHocScan": "临时扫描",
@@ -10273,20 +10273,20 @@
   },
   "connectionTest": {
     "reasons": {
-      "unreachable": "The server could not be reached.",
-      "timeout": "The server did not answer in time.",
-      "tls": "The TLS connection failed (certificate or protocol).",
-      "auth": "The credentials were refused.",
-      "secret_unreadable": "A saved secret cannot be read on this node.",
-      "record_create_failed": "The provider refused to create the test record.",
-      "record_delete_failed": "The test record was created but could not be deleted.",
-      "loopback_blocked": "This address is on this machine (loopback). Turn on \"Allow loopback ACME CA\" in the ACME client settings to use a CA hosted here.",
-      "forbidden_target": "This address is a cloud metadata endpoint and cannot be used.",
-      "not_https": "The directory URL must start with https://.",
-      "unresolvable": "The server name does not resolve.",
-      "failed": "The test failed."
+      "unreachable": "无法连接到服务器。",
+      "timeout": "服务器未在规定时间内应答。",
+      "tls": "TLS 连接失败（证书或协议）。",
+      "auth": "凭据被拒绝。",
+      "secret_unreadable": "此节点无法读取已保存的密钥。",
+      "record_create_failed": "提供商拒绝创建测试记录。",
+      "record_delete_failed": "测试记录已创建，但无法删除。",
+      "loopback_blocked": "此地址位于本机（环回）。要使用托管在本机的 CA，请在 ACME 客户端设置中启用“允许回环 ACME CA”。",
+      "forbidden_target": "此地址是云元数据端点，无法使用。",
+      "not_https": "目录 URL 必须以 https:// 开头。",
+      "unresolvable": "无法解析服务器名称。",
+      "failed": "测试失败。"
     },
-    "answer": "Answer: {{message}}"
+    "answer": "应答：{{message}}"
   },
   "protocols": {
     "copyValue": "复制{{name}}",
@@ -10451,18 +10451,18 @@
   "dnsProviderFields": {
     "custom_command": {
       "create_command": {
-        "label": "Create TXT record command",
-        "help": "Name of a hook in /etc/ucm/dns-hooks, then its arguments, e.g. ucm-dns.sh --zone example.com: the record arrives in $RECORD_NAME / $RECORD_VALUE env vars."
+        "label": "创建 TXT 记录的命令",
+        "help": "/etc/ucm/dns-hooks 中某个钩子的名称，后跟其参数，例如 ucm-dns.sh --zone example.com：记录通过环境变量 $RECORD_NAME / $RECORD_VALUE 传入。"
       },
       "delete_command": {
-        "label": "Delete TXT record command (optional)",
-        "help": "A hook of the same directory, same env vars; skip cleanup if empty."
+        "label": "删除 TXT 记录的命令（可选）",
+        "help": "同一目录中的钩子，环境变量相同；留空则跳过清理。"
       },
       "timeout_seconds": {
-        "label": "Command timeout (seconds)"
+        "label": "命令超时（秒）"
       },
       "working_directory": {
-        "label": "Working directory (optional)"
+        "label": "工作目录（可选）"
       }
     },
     "ovh": {
@@ -10476,166 +10476,166 @@
         "label": "Consumer Key"
       },
       "endpoint": {
-        "label": "Endpoint"
+        "label": "端点"
       }
     },
     "hetzner": {
       "api_token": {
-        "label": "API Token",
+        "label": "API 令牌",
         "help": "console.hetzner.cloud > Project > Security > API Tokens"
       }
     },
     "gandi": {
       "api_key": {
-        "label": "API Key / PAT",
-        "help": "Personal Access Token from account.gandi.net"
+        "label": "API 密钥 / PAT",
+        "help": "来自 account.gandi.net 的个人访问令牌"
       }
     },
     "infomaniak": {
       "api_token": {
-        "label": "API Token",
-        "help": "Get at manager.infomaniak.com/v3/ng/accounts/token"
+        "label": "API 令牌",
+        "help": "获取地址：manager.infomaniak.com/v3/ng/accounts/token"
       }
     },
     "scaleway": {
       "api_token": {
-        "label": "API Secret Key",
+        "label": "API 密钥（Secret Key）",
         "help": "console.scaleway.com > IAM > API Keys > Secret Key"
       }
     },
     "ionos": {
       "public_prefix": {
-        "label": "Public Prefix",
-        "help": "IONOS API Public Prefix (e.g., abc123)"
+        "label": "公共前缀",
+        "help": "IONOS API 公共前缀（例如 abc123）"
       },
       "api_key": {
         "label": "API Secret",
-        "help": "IONOS API Secret Key"
+        "help": "IONOS API 密钥（Secret Key）"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "Customer Number",
-        "help": "Netcup customer number"
+        "label": "客户编号",
+        "help": "Netcup 客户编号"
       },
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "customercontrolpanel.de > Stammdaten > API"
       },
       "api_password": {
-        "label": "API Password",
-        "help": "API Password (not your login password)"
+        "label": "API 密码",
+        "help": "API 密码（不是登录密码）"
       }
     },
     "inwx": {
       "username": {
-        "label": "Username",
-        "help": "INWX username"
+        "label": "用户名",
+        "help": "INWX 用户名"
       },
       "password": {
-        "label": "Password",
-        "help": "INWX password"
+        "label": "密码",
+        "help": "INWX 密码"
       },
       "shared_secret": {
-        "label": "2FA Shared Secret",
-        "help": "TOTP shared secret for 2FA (optional)"
+        "label": "2FA 共享密钥",
+        "help": "用于 2FA 的 TOTP 共享密钥（可选）"
       },
       "sandbox": {
-        "label": "Use Sandbox",
-        "help": "Use sandbox environment for testing"
+        "label": "使用沙盒",
+        "help": "使用沙盒环境进行测试"
       }
     },
     "bookmyname": {
       "username": {
         "label": "Handle",
-        "help": "Your BookMyName handle (e.g., HANDLE-FREE)"
+        "help": "您的 BookMyName handle（例如 HANDLE-FREE）"
       },
       "password": {
-        "label": "Password",
-        "help": "Handle password or domain Authinfo"
+        "label": "密码",
+        "help": "Handle 密码或域名 Authinfo"
       }
     },
     "cloudflare": {
       "api_token": {
-        "label": "API Token",
-        "help": "Recommended. Create at dash.cloudflare.com/profile/api-tokens"
+        "label": "API 令牌",
+        "help": "推荐。在 dash.cloudflare.com/profile/api-tokens 创建"
       },
       "api_key": {
-        "label": "Global API Key (legacy)",
-        "help": "Use only if not using API Token"
+        "label": "全局 API 密钥（旧版）",
+        "help": "仅在不使用 API 令牌时使用"
       },
       "email": {
-        "label": "Email (legacy)",
-        "help": "Required with Global API Key"
+        "label": "电子邮件（旧版）",
+        "help": "使用全局 API 密钥时必填"
       }
     },
     "digitalocean": {
       "api_token": {
-        "label": "Personal Access Token",
-        "help": "Get at cloud.digitalocean.com/account/api/tokens"
+        "label": "个人访问令牌",
+        "help": "获取地址：cloud.digitalocean.com/account/api/tokens"
       }
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "Access Key ID",
-        "help": "AWS IAM Access Key ID"
+        "label": "访问密钥 ID",
+        "help": "AWS IAM 访问密钥 ID"
       },
       "aws_secret_access_key": {
-        "label": "Secret Access Key",
-        "help": "AWS IAM Secret Access Key"
+        "label": "秘密访问密钥",
+        "help": "AWS IAM 秘密访问密钥"
       },
       "aws_region": {
-        "label": "Region",
-        "help": "AWS Region (default: us-east-1)"
+        "label": "区域",
+        "help": "AWS 区域（默认：us-east-1）"
       }
     },
     "gcloud": {
       "project_id": {
-        "label": "Project ID",
-        "help": "Google Cloud project ID"
+        "label": "项目 ID",
+        "help": "Google Cloud 项目 ID"
       },
       "service_account_json": {
-        "label": "Service Account JSON",
-        "help": "Paste the full service account JSON key file content"
+        "label": "服务账号 JSON",
+        "help": "粘贴完整的服务账号 JSON 密钥文件内容"
       }
     },
     "azure": {
       "tenant_id": {
-        "label": "Tenant ID",
-        "help": "Azure AD Tenant ID (Directory ID) from Azure Portal > Azure Active Directory > Overview"
+        "label": "租户 ID",
+        "help": "Azure 门户 > Azure Active Directory > 概述 中的 Azure AD 租户 ID（目录 ID）"
       },
       "client_id": {
-        "label": "Client ID",
-        "help": "Application (Client) ID from Azure Portal > App registrations"
+        "label": "客户端 ID",
+        "help": "Azure 门户 > 应用注册 中的应用程序（客户端）ID"
       },
       "client_secret": {
-        "label": "Client Secret",
-        "help": "Client secret from App registrations > Certificates & secrets"
+        "label": "客户端密码",
+        "help": "应用注册 > 证书和密码 中的客户端密码"
       },
       "subscription_id": {
-        "label": "Subscription ID",
-        "help": "Azure Subscription ID from Azure Portal > Subscriptions"
+        "label": "订阅 ID",
+        "help": "Azure 门户 > 订阅 中的 Azure 订阅 ID"
       },
       "resource_group": {
-        "label": "Resource Group",
-        "help": "Resource group containing the DNS zones"
+        "label": "资源组",
+        "help": "包含 DNS 区域的资源组"
       }
     },
     "linode": {
       "api_token": {
-        "label": "Personal Access Token",
-        "help": "cloud.linode.com > Account > API Tokens (requires domains:read_write)"
+        "label": "个人访问令牌",
+        "help": "cloud.linode.com > Account > API Tokens（需要 domains:read_write）"
       }
     },
     "vultr": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "my.vultr.com > Account > API"
       }
     },
     "godaddy": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
@@ -10645,187 +10645,187 @@
     },
     "namecheap": {
       "api_user": {
-        "label": "API User",
-        "help": "Namecheap username"
+        "label": "API 用户",
+        "help": "Namecheap 用户名"
       },
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "namecheap.com > Profile > Tools > API Access"
       },
       "client_ip": {
-        "label": "Client IP",
-        "help": "Your whitelisted IP address"
+        "label": "客户端 IP",
+        "help": "已加入白名单的 IP 地址"
       },
       "sandbox": {
-        "label": "Use Sandbox",
-        "help": "Use sandbox environment for testing"
+        "label": "使用沙盒",
+        "help": "使用沙盒环境进行测试"
       }
     },
     "desec": {
       "api_token": {
-        "label": "API Token",
+        "label": "API 令牌",
         "help": "desec.io > Account > Token Management"
       }
     },
     "tencentcloud": {
       "secret_id": {
         "label": "SecretId",
-        "help": "Tencent Cloud API SecretId"
+        "help": "腾讯云 API SecretId"
       },
       "secret_key": {
         "label": "SecretKey",
-        "help": "Tencent Cloud API SecretKey"
+        "help": "腾讯云 API SecretKey"
       }
     },
     "duckdns": {
       "token": {
-        "label": "Token",
-        "help": "Your DuckDNS token (shown on duckdns.org after login)"
+        "label": "令牌",
+        "help": "您的 DuckDNS 令牌（登录 duckdns.org 后显示）"
       }
     },
     "freedns": {
       "username": {
-        "label": "Username/Email",
-        "help": "FreeDNS afraid.org username or email"
+        "label": "用户名/电子邮件",
+        "help": "FreeDNS afraid.org 用户名或电子邮件"
       },
       "password": {
-        "label": "Password",
-        "help": "FreeDNS afraid.org password"
+        "label": "密码",
+        "help": "FreeDNS afraid.org 密码"
       }
     },
     "dynu": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "Dynu Control Panel > API Credentials"
       }
     },
     "dnsimple": {
       "api_token": {
-        "label": "API Token",
+        "label": "API 令牌",
         "help": "dnsimple.com > Account > Access Tokens"
       },
       "account_id": {
-        "label": "Account ID",
-        "help": "Numeric account ID from URL or API"
+        "label": "账号 ID",
+        "help": "来自 URL 或 API 的数字账号 ID"
       }
     },
     "dnsmadeeasy": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
         "label": "Secret Key",
-        "help": "HMAC secret key"
+        "help": "HMAC 密钥"
       }
     },
     "easydns": {
       "api_token": {
-        "label": "API Token",
+        "label": "API 令牌",
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "EasyDNS API Key"
+        "label": "API 密钥",
+        "help": "EasyDNS API 密钥"
       }
     },
     "dreamhost": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "panel.dreamhost.com > Web Panel API"
       }
     },
     "cloudns": {
       "auth_id": {
         "label": "Auth ID",
-        "help": "ClouDNS API user auth-id"
+        "help": "ClouDNS API 用户 auth-id"
       },
       "auth_password": {
-        "label": "Auth Password",
+        "label": "Auth 密码",
         "help": "ClouDNS API auth-password"
       },
       "sub_auth_id": {
         "label": "Sub Auth ID",
-        "help": "Optional: sub-auth-id instead of auth-id"
+        "help": "可选：使用 sub-auth-id 代替 auth-id"
       }
     },
     "domeneshop": {
       "api_token": {
-        "label": "API Token",
+        "label": "API 令牌",
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
         "label": "API Secret",
-        "help": "API Secret from Domeneshop"
+        "help": "来自 Domeneshop 的 API Secret"
       }
     },
     "porkbun": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Secret API Key",
-        "help": "Porkbun Secret API Key"
+        "label": "Secret API 密钥",
+        "help": "Porkbun Secret API 密钥"
       }
     },
     "vercel": {
       "api_token": {
-        "label": "API Token",
+        "label": "API 令牌",
         "help": "vercel.com > Settings > Tokens"
       },
       "team_id": {
-        "label": "Team ID",
-        "help": "Only for domains owned by a team: the team ID from its settings (team_...)"
+        "label": "团队 ID",
+        "help": "仅适用于团队拥有的域名：设置中的团队 ID（team_...）"
       }
     },
     "bunny": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "bunny.net > Account Settings > API Key"
       }
     },
     "alwaysdata": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "admin.alwaysdata.com > Profile > API Keys"
       },
       "account": {
-        "label": "Account Name",
-        "help": "Only for a token of another account: its account name"
+        "label": "账号名称",
+        "help": "仅适用于其他账号的令牌：该账号的名称"
       }
     },
     "corenetworks": {
       "username": {
-        "label": "Username",
-        "help": "Core-Networks account username"
+        "label": "用户名",
+        "help": "Core-Networks 账号用户名"
       },
       "password": {
-        "label": "Password",
-        "help": "Core-Networks account password"
+        "label": "密码",
+        "help": "Core-Networks 账号密码"
       }
     },
     "checkdomain": {
       "api_token": {
-        "label": "API Token",
+        "label": "API 令牌",
         "help": "checkdomain.de > API Access"
       }
     },
     "netlify": {
       "api_token": {
-        "label": "Personal Access Token",
+        "label": "个人访问令牌",
         "help": "app.netlify.com > User Settings > Applications > Personal access tokens"
       }
     },
     "ns1": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "my.nsone.net > Account Settings > API Keys"
       }
     },
     "constellix": {
       "api_key": {
-        "label": "API Key"
+        "label": "API 密钥"
       },
       "secret_key": {
         "label": "Secret Key",
@@ -10834,61 +10834,61 @@
     },
     "rackspace": {
       "username": {
-        "label": "Username"
+        "label": "用户名"
       },
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "Account Settings > Rackspace API Key"
       }
     },
     "powerdns": {
       "server_url": {
-        "label": "Server URL",
-        "help": "e.g. http://pdns.example.com:8081"
+        "label": "服务器 URL",
+        "help": "例如 http://pdns.example.com:8081"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "Set in pdns.conf: api-key=your-key"
+        "label": "API 密钥",
+        "help": "在 pdns.conf 中设置：api-key=your-key"
       }
     },
     "hostinger": {
       "api_token": {
-        "label": "API Token",
+        "label": "API 令牌",
         "help": "hPanel > Account > API Token"
       }
     },
     "hover": {
       "username": {
-        "label": "Username/Email"
+        "label": "用户名/电子邮件"
       },
       "password": {
-        "label": "Password"
+        "label": "密码"
       }
     },
     "namecom": {
       "username": {
-        "label": "Username"
+        "label": "用户名"
       },
       "api_token": {
-        "label": "API Token",
+        "label": "API 令牌",
         "help": "name.com > Account > API Token"
       }
     },
     "epik": {
       "api_key": {
-        "label": "API Key",
+        "label": "API 密钥",
         "help": "Epik > Account > API key"
       }
     },
     "hurricane": {
       "password": {
-        "label": "DDNS Key",
-        "help": "dns.he.net > Edit Zone > Enable DDNS on the TXT record > copy the generated key"
+        "label": "DDNS 密钥",
+        "help": "dns.he.net > Edit Zone > 在 TXT 记录上启用 DDNS > 复制生成的密钥"
       }
     },
     "mythicbeasts": {
       "api_key": {
-        "label": "API Key"
+        "label": "API 密钥"
       },
       "api_secret": {
         "label": "API Secret",
@@ -10897,50 +10897,50 @@
     },
     "rcodezero": {
       "api_token": {
-        "label": "API Token",
-        "help": "my.rcodezero.at > API Tokens: a token with zone read and write access, not one limited to the ACME permission"
+        "label": "API 令牌",
+        "help": "my.rcodezero.at > API Tokens：具有区域读写权限的令牌，而不是仅限 ACME 权限的令牌"
       }
     },
     "rfc2136": {
       "server": {
-        "label": "DNS Server",
-        "help": "IP or hostname of the authoritative DNS server"
+        "label": "DNS 服务器",
+        "help": "权威 DNS 服务器的 IP 或主机名"
       },
       "port": {
-        "label": "Port"
+        "label": "端口"
       },
       "zone": {
-        "label": "Zone",
-        "help": "DNS zone (auto-detected if empty)"
+        "label": "区域",
+        "help": "DNS 区域（留空则自动检测）"
       },
       "tsig_key_name": {
-        "label": "TSIG Key Name",
-        "help": "e.g. acme-update.example.com"
+        "label": "TSIG 密钥名称",
+        "help": "例如 acme-update.example.com"
       },
       "tsig_key_secret": {
-        "label": "TSIG Key Secret",
-        "help": "Base64-encoded TSIG secret"
+        "label": "TSIG 密钥 Secret",
+        "help": "Base64 编码的 TSIG Secret"
       },
       "tsig_algorithm": {
-        "label": "TSIG Algorithm"
+        "label": "TSIG 算法"
       }
     },
     "plesk": {
       "server_url": {
-        "label": "Plesk Server URL",
-        "help": "Plesk panel URL, for example https://plesk.example.com:8443"
+        "label": "Plesk 服务器 URL",
+        "help": "Plesk 面板 URL，例如 https://plesk.example.com:8443"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "Plesk secret key with permission to manage the hosted DNS zones"
+        "label": "API 密钥",
+        "help": "有权管理托管 DNS 区域的 Plesk 密钥"
       },
       "verify_ssl": {
-        "label": "Verify TLS Certificate",
-        "help": "Disable only when the Plesk server uses an untrusted self-signed certificate"
+        "label": "验证 TLS 证书",
+        "help": "仅当 Plesk 服务器使用不受信任的自签名证书时才禁用"
       },
       "propagation_delay_seconds": {
-        "label": "DNS Propagation Delay (seconds)",
-        "help": "Wait this long after creating the TXT record before starting ACME validation"
+        "label": "DNS 传播延迟（秒）",
+        "help": "创建 TXT 记录后，等待这么久再开始 ACME 验证"
       }
     }
   }

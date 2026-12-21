@@ -19,7 +19,7 @@ export default {
         title: 'Configuración',
         items: [
           { label: 'CA firmante', text: 'Seleccionar qué CA firma los certificados inscritos por SCEP. Los dispositivos cifran su solicitud para esta CA, por lo que debe tener una clave RSA en software: las CA EC, con HSM, sin clave, sin conexión y revocadas no aparecen en la lista (v2.248)' },
-          { label: 'Auto-aprobar solicitudes', text: 'Aprobar automáticamente solicitudes con contraseñas de desafío válidas, o renovaciones firmadas por un certificado que emitió el mismo endpoint' },
+          { label: 'Auto-aprobar solicitudes', text: 'Aprobar automáticamente solicitudes con contraseñas de desafío válidas, o renovaciones firmadas por un certificado que emitió el mismo endpoint. La aprobación automática requiere una contraseña de desafío, o la validación de Intune en un perfil: sin ella se rechaza toda inscripción nueva, por lo que no se guarda; un perfil o un ajuste guardado así antes muestra Inscripción rechazada' },
           { label: 'Servir también en HTTP sin cifrar', text: 'Desactivado por defecto. Responde también a SCEP en el puerto del protocolo HTTP (8080 por defecto), en http://su-servidor:8080/scep/pkiclient.exe y las URL de perfil, para clientes como sscep que no pueden usar HTTPS. RFC 8894 §7.10: los mensajes SCEP ya están protegidos, el sobre CMS mantiene privada la contraseña de desafío' },
           { label: 'Contraseña de desafío', text: 'Secreto compartido que los dispositivos usan para autenticar la inscripción. Una renovación (RenewalReq) firmada por un certificado que emitió el mismo endpoint (perfil o global) se autentica con ese certificado, por lo que su desafío no se comprueba y rotar el secreto no impide renovar a los dispositivos inscritos (RFC 8894 §2.4). Cualquier otro certificado sigue necesitando el desafío del endpoint' },
           { label: 'Claves del dispositivo (v2.248)', text: 'Un dispositivo firma su solicitud con una clave RSA, ECDSA, Ed25519 o ML-DSA; una firma ML-DSA sigue la RFC 9882 (resumen SHA-512). Ed448 se rechaza, y ML-DSA también en modo FIPS cuando el módulo FIPS no lo aprueba' },
@@ -71,7 +71,7 @@ Ver todas las solicitudes de inscripción SCEP:
 Configurar el servidor SCEP:
 - **Activar/Desactivar**: habilitar o deshabilitar el servicio SCEP
 - **CA firmante**: seleccionar qué CA firma los certificados inscritos por SCEP. Los dispositivos cifran su solicitud para esta CA, por lo que debe tener una clave RSA en software: las CA EC, con HSM, sin clave, sin conexión y revocadas no aparecen en la lista (v2.248)
-- **Auto-aprobar solicitudes**: aprobar automáticamente solicitudes con contraseñas de desafío válidas, o renovaciones firmadas por un certificado que emitió el mismo endpoint
+- **Auto-aprobar solicitudes**: aprobar automáticamente solicitudes con contraseñas de desafío válidas, o renovaciones firmadas por un certificado que emitió el mismo endpoint. La aprobación automática requiere una contraseña de desafío, o la validación de Intune en un perfil: sin ella se rechaza toda inscripción nueva, por lo que no se guarda; un perfil o un ajuste guardado así antes muestra Inscripción rechazada
 - **Servir también en HTTP sin cifrar**: desactivado por defecto. Responde también a SCEP en el puerto del protocolo HTTP (8080 por defecto) para clientes que no pueden usar HTTPS, como sscep. RFC 8894 §7.10: los mensajes SCEP ya están protegidos, por lo que TLS no es obligatorio; el sobre CMS mantiene privada la contraseña de desafío
 
 ### Perfiles

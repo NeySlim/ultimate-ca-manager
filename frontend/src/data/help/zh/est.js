@@ -15,7 +15,7 @@ export default {
         title: '认证方式',
         items: [
           { label: 'mTLS（双向 TLS）', text: '客户端在 TLS 握手期间提供证书，最强的认证方式' },
-          { label: 'HTTP Basic Auth', text: '在 mTLS 不可用时的用户名/密码回退方式。通过 PATCH /api/v2/est/config 设置 allow_empty_username 后，客户端也可以发送空用户名加密码（RFC 7030 §3.2.3，v2.252）' },
+          { label: 'HTTP Basic Auth', text: '在 mTLS 不可用时的用户名/密码回退方式。通过 PATCH /api/v2/est/config 设置 allow_empty_username 后，客户端也可以发送空用户名加密码（RFC 7030 §3.2.3，v2.252）。用户名只能与密码一起保存，且不能包含冒号（:）；留空则仅接受客户端证书。此前保存的没有密码的用户名会显示提示：在保存密码之前 Basic 保持关闭' },
           { label: '出示的证书', text: '对于通过 mTLS 访问的 /simpleenroll 和 /serverkeygen，由 EST CA 签发的证书必须是该 CA 仍持有的证书：已吊销、已被取代或已删除的证书会被拒绝（RFC 7030 §3.3.2）；由本服务器的其他 CA 签发的证书，在其自身或其上级 CA 被吊销或已过期后会被拒绝（v2.252）；来自本服务器未持有的颁发机构的证书则交由 TLS 层处理' },
           { label: 'tls-unique 绑定', text: '带有 challengePassword 的 CSR 必须携带其到 UCM 的 TLS 1.2 连接的 tls-unique 值（RFC 7030 §3.5）；该值不同或无法验证（TLS 1.3、前置代理）时以 400 拒绝。/csrattrs 不要求该值。通过 PATCH /api/v2/est/config 设置的 ignore_challenge_password 会为在此处放入密码的客户端跳过该检查（v2.252）' },
           { label: '已泄露的密钥', text: '密钥已因泄露（keyCompromise）而吊销的 CSR 会以 400 拒绝（v2.252）' },
@@ -88,6 +88,7 @@ EST 支持两种认证方式：
 - **安全性较低**: 凭据在每次请求中传输（由 HTTPS 保护）
 - **使用场景**: mTLS 基础设施不可用时
 - **仅密码**: 通过 \`PATCH /api/v2/est/config\` 设置 \`allow_empty_username\` 后，客户端可以发送空用户名加密码（RFC 7030 §3.2.3，v2.252）
+- **必须有密码**: 用户名只能与密码一起保存，且不能包含冒号（:）；留空则仅接受客户端证书。此前保存的没有密码的用户名会显示提示：在保存密码之前 Basic 保持关闭
 
 密钥已因泄露而吊销的 CSR 会以 400 拒绝；每一次注册拒绝（包括速率限制）都会以纯文本消息说明原因（RFC 8951 §5，v2.252）。
 

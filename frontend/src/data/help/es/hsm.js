@@ -139,7 +139,7 @@ Tipos de clave compatibles:
 5. Pulse **Probar** en el nuevo proveedor para verificar la conexión
 
 ### Probar la conexión
-Pruebe siempre la conexión tras crear o modificar un proveedor. UCM verifica que puede comunicarse con el HSM y autenticarse. Para un módulo PKCS#11, la prueba registra además lo que el módulo informa (biblioteca, fabricante, versiones de la biblioteca y del firmware), que se muestra en la página del proveedor.
+Pruebe siempre la conexión tras crear o modificar un proveedor. UCM verifica que puede comunicarse con el HSM y autenticarse. Mientras no se conecte, el proveedor aparece con su estado en los formularios de creación de CA y de CA SSH, y no se puede crear ninguna CA en él; el formulario ofrece la prueba a quien tenga \`write:hsm\`. Para un módulo PKCS#11, la prueba registra además lo que el módulo informa (biblioteca, fabricante, versiones de la biblioteca y del firmware), que se muestra en la página del proveedor.
 
 ### Estado del proveedor
 Cada proveedor muestra un indicador del estado de la conexión:

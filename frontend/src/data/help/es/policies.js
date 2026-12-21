@@ -26,8 +26,8 @@ export default {
       {
         title: 'Flujos de aprobación',
         items: [
-          { label: 'Grupos de aprobación', text: 'Asignar un grupo de usuarios responsable de aprobar las solicitudes' },
-          { label: 'Aprobadores mínimos', text: 'Número de aprobaciones requeridas antes de la emisión' },
+          { label: 'Grupos de aprobación', text: 'Asignar un grupo de usuarios responsable de aprobar las solicitudes; sin grupo, vota todo usuario que tenga el permiso de aprobación. Los administradores siempre pueden votar' },
+          { label: 'Aprobadores mínimos', text: 'Número de aprobaciones requeridas antes de la emisión, de 1 a 10, y nunca más que los usuarios que pueden aprobar; una política que se quede con menos muestra No se puede aprobar' },
           { label: 'Notificaciones', text: 'Correo cuando la política rechaza una operación o retiene una para su aprobación; a las direcciones indicadas, y si no a sus aprobadores. Un rechazo repetido se notifica una vez por hora' },
         ]
       },
@@ -96,8 +96,8 @@ La regla \`allowed_signature_schemes\`, que solo se define por la API (el formul
 Cuando **Requerir aprobación antes de la emisión** está activado, la emisión del certificado queda en pausa hasta que el número requerido de aprobadores del grupo asignado haya aprobado la solicitud.
 
 ### Configuración
-- **Grupo de aprobación**: seleccionar un grupo de usuarios responsable de las aprobaciones
-- **Aprobadores mínimos**: número de aprobaciones requeridas (por ejemplo 2 de 3 miembros del grupo)
+- **Grupo de aprobación**: seleccionar un grupo de usuarios responsable de las aprobaciones. **Cualquiera con permiso para aprobar (sin grupo)** hace que vote todo usuario que tenga el permiso de aprobación; los administradores siempre pueden votar
+- **Aprobadores mínimos**: número de aprobaciones requeridas, de 1 a 10 (por ejemplo 2 de 3 miembros del grupo). No puede superar el número de usuarios que pueden aprobar: los administradores activos y los usuarios activos con write:approvals en todas las CA o en la CA de la política, miembros del grupo si hay uno. Una política activa que exija más se rechaza al guardarla; cuando son exactamente tantos, se guarda con una advertencia, ya que nadie aprueba su propia solicitud. Una política ya guardada que ya no se puede aprobar (por ejemplo, con su grupo vaciado desde entonces) muestra **No se puede aprobar** en la lista y en el inspector, con el número de usuarios que pueden aprobar
 - **Notificaciones**: correo cuando la política rechaza una operación (una regla incumplida) o retiene una para su aprobación. Van a las direcciones de notificación de la política, y si no a sus aprobadores (los miembros de su grupo de aprobación, o todo usuario que pueda aprobar). Cada solicitud retenida se notifica una vez, con un enlace a ella; el mismo rechazo repetido, por un cliente ACME que reintenta por ejemplo, una vez por hora. Debe estar configurado SMTP
 
 > 💡 Usar flujos de aprobación para certificados de alto valor, como la firma de código y los certificados comodín.

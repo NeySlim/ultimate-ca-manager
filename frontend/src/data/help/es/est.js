@@ -15,7 +15,7 @@ export default {
         title: 'Autenticación',
         items: [
           { label: 'mTLS (TLS mutuo)', text: 'El cliente presenta un certificado durante el handshake TLS, el método de autenticación más fuerte' },
-          { label: 'HTTP Basic Auth', text: 'Alternativa con usuario y contraseña cuando mTLS no está disponible. Con allow_empty_username establecido mediante PATCH /api/v2/est/config, un cliente también puede enviar un nombre de usuario vacío con la contraseña (RFC 7030 §3.2.3, v2.252)' },
+          { label: 'HTTP Basic Auth', text: 'Alternativa con usuario y contraseña cuando mTLS no está disponible. Con allow_empty_username establecido mediante PATCH /api/v2/est/config, un cliente también puede enviar un nombre de usuario vacío con la contraseña (RFC 7030 §3.2.3, v2.252). Un nombre de usuario solo se guarda con contraseña y sin dos puntos (:); déjelo vacío para aceptar solo certificados de cliente. Un nombre de usuario guardado antes sin contraseña muestra un aviso: Basic sigue desactivado hasta que se guarde una contraseña' },
           { label: 'Certificado presentado', text: 'Para /simpleenroll y /serverkeygen con mTLS, un certificado firmado por la CA de EST debe ser uno que esta aún conserva: los certificados revocados, sustituidos o eliminados se rechazan (RFC 7030 §3.3.2). Un certificado que emitió otra CA de este servidor se rechaza en cuanto él o una CA superior se revoca, o una vez caducado (v2.252); el de una autoridad que este servidor no conserva se deja a la capa TLS' },
           { label: 'Vinculación tls-unique', text: 'Una CSR con un challengePassword debe llevar el valor tls-unique de su conexión TLS 1.2 con UCM (RFC 7030 §3.5); se rechaza con 400 cuando el valor difiere o no puede verificarse (TLS 1.3, un proxy delante). /csrattrs no lo pide. ignore_challenge_password, establecido mediante PATCH /api/v2/est/config, omite la comprobación para un cliente que pone ahí una contraseña (v2.252)' },
           { label: 'Claves comprometidas', text: 'Una CSR cuya clave se revocó como comprometida (keyCompromise) se rechaza con 400 (v2.252)' },
@@ -88,6 +88,7 @@ Autenticación con usuario y contraseña sobre HTTPS. Se configura en los ajuste
 - **Menos seguro**: las credenciales se transmiten en cada solicitud (protegidas por HTTPS)
 - **Úselo cuando** no haya infraestructura mTLS disponible
 - **Solo contraseña**: con \`allow_empty_username\` establecido mediante \`PATCH /api/v2/est/config\`, un cliente puede enviar un nombre de usuario vacío con la contraseña (RFC 7030 §3.2.3, v2.252)
+- **Contraseña obligatoria**: un nombre de usuario solo se guarda con contraseña y sin dos puntos (:); déjelo vacío para aceptar solo certificados de cliente. Un nombre de usuario guardado antes sin contraseña muestra un aviso: Basic sigue desactivado hasta que se guarde una contraseña
 
 Una CSR cuya clave se revocó como comprometida se rechaza con 400, y todo rechazo de inscripción, incluida la limitación de frecuencia, llega como un mensaje de texto plano que indica el motivo (RFC 8951 §5, v2.252).
 

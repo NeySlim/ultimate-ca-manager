@@ -144,7 +144,7 @@ export default {
         content: 'La validación HTTP-01 y TLS-ALPN-01 funciona de forma nativa para destinos RFC1918, loopback, .lan / .local / .corp, el modelo de despliegue principal de UCM.',
         items: [
           { label: 'Conmutador', text: 'ACME → ACME Local → Permitir direcciones privadas e internas (predeterminado: activado)' },
-          { label: 'Conmutador', text: 'Ajustes del cliente → Permitir CA ACME en loopback, para una CA coubicada en 127.0.0.1 (predeterminado: desactivado)' },
+          { label: 'Conmutador', text: 'Ajustes del cliente → Permitir CA ACME en loopback, para una CA alojada en 127.0.0.1 (predeterminado: desactivado); también rige la prueba de conexión, la creación y el registro de una cuenta de CA, y las URL de directorio y de origen del proxy de los ajustes' },
           { label: 'Siempre bloqueado', text: 'Las IP de metadatos cloud (169.254.169.254, fd00:ec2::254, etc.) se bloquean incondicionalmente' },
         ]
       },

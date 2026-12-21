@@ -1506,12 +1506,12 @@
       "keyStorageHsm": "HSM",
       "hsmProvider": "Постачальник HSM",
       "hsmProviderRequired": "Виберіть постачальника HSM",
-      "hsmNoProviderConfigured": "No HSM provider is configured. Add one in <link>HSM Management</link>.",
-      "hsmProviderNotTestedOption": "{{name}} ({{type}}): not tested",
-      "hsmProviderTestFailedOption": "{{name}} ({{type}}): last test failed",
-      "hsmProviderUntested": "This provider has not been tested since it was created or last changed. Test the connection to use it.",
-      "hsmProviderLastTestFailed": "The last connection test of this provider failed: {{error}}",
-      "hsmAskAdmin": "Ask an administrator with HSM rights to test it in HSM Management.",
+      "hsmNoProviderConfigured": "Постачальника HSM не налаштовано. Додайте його в розділі <link>Керування HSM</link>.",
+      "hsmProviderNotTestedOption": "{{name}} ({{type}}): не перевірено",
+      "hsmProviderTestFailedOption": "{{name}} ({{type}}): остання перевірка не вдалася",
+      "hsmProviderUntested": "Цього постачальника не перевіряли після створення або останньої зміни. Перевірте з’єднання, щоб його використовувати.",
+      "hsmProviderLastTestFailed": "Остання перевірка з’єднання з цим постачальником не вдалася: {{error}}",
+      "hsmAskAdmin": "Попросіть адміністратора з правами на HSM перевірити його в розділі «Керування HSM».",
       "hsmKeyMode": "Ключ HSM",
       "hsmKeyModeGenerate": "Згенерувати новий ключ",
       "hsmKeyModeExisting": "Використати наявний ключ",
@@ -3732,10 +3732,10 @@
       "editProfile": "Змінити профіль",
       "profileGone": "Цей профіль більше не існує."
     },
-    "enrollmentRefused": "Enrollment refused",
-    "enrollmentRefusedNotice": "Auto-approval is on without a challenge password: every new enrollment is refused. Set a challenge or turn auto-approval off.",
-    "autoApproveNeedsChallenge": "Auto-approval needs a challenge password: set one, or turn auto-approval off so that requests wait for manual approval.",
-    "autoApproveNeedsCaChallenge": "Auto-approval needs a challenge for the CA {{name}}: generate one under Challenges first."
+    "enrollmentRefused": "Реєстрацію відхилено",
+    "enrollmentRefusedNotice": "Автосхвалення ввімкнено без пароля виклику: кожну нову реєстрацію відхиляють. Задайте пароль виклику або вимкніть автосхвалення.",
+    "autoApproveNeedsChallenge": "Автосхвалення потребує пароля виклику: задайте його або вимкніть автосхвалення, щоб запити очікували ручного схвалення.",
+    "autoApproveNeedsCaChallenge": "Автосхвалення потребує пароля виклику для ЦС {{name}}: спершу створіть його в розділі «Виклики»."
   },
   "crlOcsp": {
     "crl": "Список відкликаних сертифікатів",
@@ -5672,8 +5672,8 @@
       "host": "Недійсне ім'я хоста, наприклад smtp.example.com або 192.0.2.25.",
       "email": "Недійсна адреса: наприклад, pki@example.com.",
       "url": "Недійсний URL: повна адреса, наприклад https://pki.example.com.",
-      "backupPasswordRequired": "Set a backup password to turn scheduled backups on.",
-      "expiryRecipientsRequired": "Add at least one recipient, or turn the alerts off."
+      "backupPasswordRequired": "Задайте пароль резервних копій, щоб увімкнути заплановане резервне копіювання.",
+      "expiryRecipientsRequired": "Додайте принаймні одного одержувача або вимкніть сповіщення."
     },
     "history": {
       "general": "Загальні змінено",
@@ -5709,17 +5709,17 @@
       "mode": "Режим",
       "following": "Тема екземпляра ({{theme}})"
     },
-    "backupScheduleActive": "Scheduled backups are on: turn them off, or set a new password instead of clearing it.",
-    "backupScheduleNoPassword": "Scheduled backups are on but no password is set: nothing is backed up until you set one.",
-    "clearBackupPasswordScheduleOff": "Clear the backup password? Scheduled backups are turned off until a new password is set.",
-    "expiryAlertsNoRecipient": "Expiry alerts are on but have no recipient: no e-mail is sent.",
-    "expiryCheckNoRecipient": "No e-mail sent: expiry alerts have no recipient.",
-    "httpsNameMismatchTitle": "Certificate does not match this server's name",
-    "httpsNameMismatchBody": "The certificate covers {{names}} but this interface is reached as {{hosts}}. Browsers will show a certificate error.",
-    "httpsNameMismatchNoSan": "The certificate has no subject alternative name: browsers refuse it for every address.",
-    "httpsNameMismatchHsts": "HSTS is on: browsers will refuse the connection with no option to continue.",
-    "httpsNameMismatchApply": "Apply anyway",
-    "httpsNameNotCovered": "This certificate does not cover {{hosts}}."
+    "backupScheduleActive": "Заплановане резервне копіювання ввімкнено: вимкніть його або задайте новий пароль замість очищення.",
+    "backupScheduleNoPassword": "Заплановане резервне копіювання ввімкнено, але пароль не задано: резервні копії не створюватимуться, доки ви його не задасте.",
+    "clearBackupPasswordScheduleOff": "Очистити пароль резервних копій? Заплановане резервне копіювання буде вимкнено, доки не буде задано новий пароль.",
+    "expiryAlertsNoRecipient": "Сповіщення про завершення строку дії ввімкнено, але одержувача немає: листи не надсилаються.",
+    "expiryCheckNoRecipient": "Лист не надіслано: у сповіщень про завершення строку дії немає одержувача.",
+    "httpsNameMismatchTitle": "Сертифікат не відповідає імені цього сервера",
+    "httpsNameMismatchBody": "Сертифікат охоплює {{names}}, але до цього інтерфейсу звертаються як до {{hosts}}. Браузери показуватимуть помилку сертифіката.",
+    "httpsNameMismatchNoSan": "У сертифікаті немає альтернативного імені суб’єкта (SAN): браузери відхиляють його для будь-якої адреси.",
+    "httpsNameMismatchHsts": "HSTS увімкнено: браузери відмовлятимуть у з’єднанні без можливості продовжити.",
+    "httpsNameMismatchApply": "Застосувати попри це",
+    "httpsNameNotCovered": "Цей сертифікат не охоплює {{hosts}}."
   },
   "account": {
     "profile": "Профіль",
@@ -7740,20 +7740,20 @@
     "saveFailed": "Не вдалося зберегти політику",
     "scope": "Область дії",
     "searchPlaceholder": "Пошук політик...",
-    "anyApprover": "Anyone allowed to approve (no group)",
-    "approvalGroupHelp": "Without a group, every user holding the approval permission votes. Administrators can always vote.",
-    "minApproversRange": "Enter a whole number from 1 to 10.",
-    "eligibleApprovers": "Users who can approve",
-    "cannotBeApproved": "Cannot be approved",
-    "approverMayBeRequester_one": "Only {{count}} user can approve: a request they make can never get {{count}} approval, since nobody approves their own request.",
-    "approverMayBeRequester_other": "Only {{count}} users can approve: a request made by one of them can never get {{count}} approvals, since nobody approves their own request.",
+    "anyApprover": "Будь-хто з правом затвердження (без групи)",
+    "approvalGroupHelp": "Без групи голосує кожен користувач із правом затвердження. Адміністратори можуть голосувати завжди.",
+    "minApproversRange": "Введіть ціле число від 1 до 10.",
+    "eligibleApprovers": "Користувачі, які можуть затверджувати",
+    "cannotBeApproved": "Затвердити неможливо",
+    "approverMayBeRequester_one": "Затверджувати може лише {{count}} користувач: його запит ніколи не отримає {{count}} затвердження, бо ніхто не затверджує власний запит.",
+    "approverMayBeRequester_other": "Затверджувати можуть лише {{count}} користувача: запит одного з них ніколи не отримає {{count}} затверджень, бо ніхто не затверджує власний запит.",
     "approverMayBeRequester_few": "Only {{count}} users can approve: a request made by one of them can never get {{count}} approvals, since nobody approves their own request.",
     "approverMayBeRequester_many": "Only {{count}} users can approve: a request made by one of them can never get {{count}} approvals, since nobody approves their own request.",
-    "notEnoughApprovers_one": "This policy needs {{min}} approvals but only {{count}} user can approve its requests: add approvers or lower the number.",
-    "notEnoughApprovers_other": "This policy needs {{min}} approvals but only {{count}} users can approve its requests: add approvers or lower the number.",
+    "notEnoughApprovers_one": "Ця політика вимагає затверджень: {{min}}, але її запити може затверджувати лише {{count}} користувач: додайте затверджувачів або зменште кількість.",
+    "notEnoughApprovers_other": "Ця політика вимагає затверджень: {{min}}, але її запити можуть затверджувати лише {{count}} користувача: додайте затверджувачів або зменште кількість.",
     "notEnoughApprovers_few": "This policy needs {{min}} approvals but only {{count}} users can approve its requests: add approvers or lower the number.",
     "notEnoughApprovers_many": "This policy needs {{min}} approvals but only {{count}} users can approve its requests: add approvers or lower the number.",
-    "approvalGroupNotFound": "This approval group no longer exists: choose another one.",
+    "approvalGroupNotFound": "Цієї групи затвердження більше не існує: виберіть іншу.",
     "unit_one": "{{count}} політика",
     "unit_few": "{{count}} політики",
     "unit_many": "{{count}} політик",
@@ -8223,10 +8223,10 @@
     },
     "emptyTitle": "Кінцеву точку EST не налаштовано",
     "emptyText": "EST реєструє пристрої через HTTPS із сертифікатом клієнта; потрібен ЦС-видавець.",
-    "passwordRequired": "Enter a password, or clear the username.",
-    "usernameColon": "The username cannot contain a colon (:).",
-    "usernameHint": "Leave empty to accept client certificates only.",
-    "basicWithoutPassword": "A username is saved without a password: password authentication is off."
+    "passwordRequired": "Введіть пароль або очистіть ім’я користувача.",
+    "usernameColon": "Ім’я користувача не може містити двокрапку (:).",
+    "usernameHint": "Залиште порожнім, щоб приймати лише клієнтські сертифікати.",
+    "basicWithoutPassword": "Ім’я користувача збережено без пароля: автентифікацію за паролем вимкнено."
   },
   "discovery": {
     "adHocScan": "Разове сканування",
@@ -10909,20 +10909,20 @@
   },
   "connectionTest": {
     "reasons": {
-      "unreachable": "The server could not be reached.",
-      "timeout": "The server did not answer in time.",
-      "tls": "The TLS connection failed (certificate or protocol).",
-      "auth": "The credentials were refused.",
-      "secret_unreadable": "A saved secret cannot be read on this node.",
-      "record_create_failed": "The provider refused to create the test record.",
-      "record_delete_failed": "The test record was created but could not be deleted.",
-      "loopback_blocked": "This address is on this machine (loopback). Turn on \"Allow loopback ACME CA\" in the ACME client settings to use a CA hosted here.",
-      "forbidden_target": "This address is a cloud metadata endpoint and cannot be used.",
-      "not_https": "The directory URL must start with https://.",
-      "unresolvable": "The server name does not resolve.",
-      "failed": "The test failed."
+      "unreachable": "Сервер недоступний.",
+      "timeout": "Сервер не відповів вчасно.",
+      "tls": "Не вдалося встановити TLS-з’єднання (сертифікат або протокол).",
+      "auth": "Облікові дані відхилено.",
+      "secret_unreadable": "Збережений секрет неможливо прочитати на цьому вузлі.",
+      "record_create_failed": "Постачальник відмовився створити тестовий запис.",
+      "record_delete_failed": "Тестовий запис створено, але видалити його не вдалося.",
+      "loopback_blocked": "Ця адреса розташована на цій машині (loopback). Щоб використовувати ЦС, розміщений тут, увімкніть «Дозволити ЦС ACME на loopback» у налаштуваннях клієнта ACME.",
+      "forbidden_target": "Ця адреса є кінцевою точкою метаданих хмари, її не можна використовувати.",
+      "not_https": "URL каталогу має починатися з https://.",
+      "unresolvable": "Ім’я сервера не розпізнається.",
+      "failed": "Перевірка не вдалася."
     },
-    "answer": "Answer: {{message}}"
+    "answer": "Відповідь: {{message}}"
   },
   "protocols": {
     "copyValue": "Копіювати {{name}}",
@@ -11091,18 +11091,18 @@
   "dnsProviderFields": {
     "custom_command": {
       "create_command": {
-        "label": "Create TXT record command",
-        "help": "Name of a hook in /etc/ucm/dns-hooks, then its arguments, e.g. ucm-dns.sh --zone example.com: the record arrives in $RECORD_NAME / $RECORD_VALUE env vars."
+        "label": "Команда створення запису TXT",
+        "help": "Назва хука з /etc/ucm/dns-hooks, далі його аргументи, наприклад ucm-dns.sh --zone example.com: запис надходить у змінних середовища $RECORD_NAME / $RECORD_VALUE."
       },
       "delete_command": {
-        "label": "Delete TXT record command (optional)",
-        "help": "A hook of the same directory, same env vars; skip cleanup if empty."
+        "label": "Команда видалення запису TXT (необов’язково)",
+        "help": "Хук із того самого каталогу, ті самі змінні середовища; якщо порожньо, очищення пропускається."
       },
       "timeout_seconds": {
-        "label": "Command timeout (seconds)"
+        "label": "Тайм-аут команди (секунди)"
       },
       "working_directory": {
-        "label": "Working directory (optional)"
+        "label": "Робочий каталог (необов’язково)"
       }
     },
     "ovh": {
@@ -11116,338 +11116,338 @@
         "label": "Consumer Key"
       },
       "endpoint": {
-        "label": "Endpoint"
+        "label": "Кінцева точка"
       }
     },
     "hetzner": {
       "api_token": {
-        "label": "API Token",
+        "label": "API-токен",
         "help": "console.hetzner.cloud > Project > Security > API Tokens"
       }
     },
     "gandi": {
       "api_key": {
-        "label": "API Key / PAT",
-        "help": "Personal Access Token from account.gandi.net"
+        "label": "API-ключ / PAT",
+        "help": "Personal Access Token з account.gandi.net"
       }
     },
     "infomaniak": {
       "api_token": {
-        "label": "API Token",
-        "help": "Get at manager.infomaniak.com/v3/ng/accounts/token"
+        "label": "API-токен",
+        "help": "Отримайте на manager.infomaniak.com/v3/ng/accounts/token"
       }
     },
     "scaleway": {
       "api_token": {
-        "label": "API Secret Key",
+        "label": "Секретний ключ API",
         "help": "console.scaleway.com > IAM > API Keys > Secret Key"
       }
     },
     "ionos": {
       "public_prefix": {
-        "label": "Public Prefix",
-        "help": "IONOS API Public Prefix (e.g., abc123)"
+        "label": "Публічний префікс",
+        "help": "Публічний префікс API IONOS (наприклад, abc123)"
       },
       "api_key": {
-        "label": "API Secret",
-        "help": "IONOS API Secret Key"
+        "label": "Секрет API",
+        "help": "Секретний ключ API IONOS"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "Customer Number",
-        "help": "Netcup customer number"
+        "label": "Номер клієнта",
+        "help": "Номер клієнта Netcup"
       },
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "customercontrolpanel.de > Stammdaten > API"
       },
       "api_password": {
-        "label": "API Password",
-        "help": "API Password (not your login password)"
+        "label": "Пароль API",
+        "help": "Пароль API (не пароль для входу)"
       }
     },
     "inwx": {
       "username": {
-        "label": "Username",
-        "help": "INWX username"
+        "label": "Ім’я користувача",
+        "help": "Ім’я користувача INWX"
       },
       "password": {
-        "label": "Password",
-        "help": "INWX password"
+        "label": "Пароль",
+        "help": "Пароль INWX"
       },
       "shared_secret": {
-        "label": "2FA Shared Secret",
-        "help": "TOTP shared secret for 2FA (optional)"
+        "label": "Спільний секрет 2FA",
+        "help": "Спільний секрет TOTP для 2FA (необов’язково)"
       },
       "sandbox": {
-        "label": "Use Sandbox",
-        "help": "Use sandbox environment for testing"
+        "label": "Використовувати пісочницю",
+        "help": "Використовувати середовище пісочниці для тестування"
       }
     },
     "bookmyname": {
       "username": {
         "label": "Handle",
-        "help": "Your BookMyName handle (e.g., HANDLE-FREE)"
+        "help": "Ваш handle BookMyName (наприклад, HANDLE-FREE)"
       },
       "password": {
-        "label": "Password",
-        "help": "Handle password or domain Authinfo"
+        "label": "Пароль",
+        "help": "Пароль handle або Authinfo домену"
       }
     },
     "cloudflare": {
       "api_token": {
-        "label": "API Token",
-        "help": "Recommended. Create at dash.cloudflare.com/profile/api-tokens"
+        "label": "API-токен",
+        "help": "Рекомендовано. Створіть на dash.cloudflare.com/profile/api-tokens"
       },
       "api_key": {
-        "label": "Global API Key (legacy)",
-        "help": "Use only if not using API Token"
+        "label": "Глобальний API-ключ (застарілий)",
+        "help": "Використовуйте лише якщо не користуєтеся API-токеном"
       },
       "email": {
-        "label": "Email (legacy)",
-        "help": "Required with Global API Key"
+        "label": "E-mail (застарілий)",
+        "help": "Потрібен разом із глобальним API-ключем"
       }
     },
     "digitalocean": {
       "api_token": {
         "label": "Personal Access Token",
-        "help": "Get at cloud.digitalocean.com/account/api/tokens"
+        "help": "Отримайте на cloud.digitalocean.com/account/api/tokens"
       }
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "Access Key ID",
-        "help": "AWS IAM Access Key ID"
+        "label": "ID ключа доступу",
+        "help": "ID ключа доступу AWS IAM"
       },
       "aws_secret_access_key": {
-        "label": "Secret Access Key",
-        "help": "AWS IAM Secret Access Key"
+        "label": "Секретний ключ доступу",
+        "help": "Секретний ключ доступу AWS IAM"
       },
       "aws_region": {
-        "label": "Region",
-        "help": "AWS Region (default: us-east-1)"
+        "label": "Регіон",
+        "help": "Регіон AWS (за замовчуванням: us-east-1)"
       }
     },
     "gcloud": {
       "project_id": {
-        "label": "Project ID",
-        "help": "Google Cloud project ID"
+        "label": "ID проєкту",
+        "help": "ID проєкту Google Cloud"
       },
       "service_account_json": {
-        "label": "Service Account JSON",
-        "help": "Paste the full service account JSON key file content"
+        "label": "JSON службового облікового запису",
+        "help": "Вставте весь вміст JSON-файлу ключа службового облікового запису"
       }
     },
     "azure": {
       "tenant_id": {
-        "label": "Tenant ID",
-        "help": "Azure AD Tenant ID (Directory ID) from Azure Portal > Azure Active Directory > Overview"
+        "label": "ID тенанта",
+        "help": "ID тенанта Azure AD (ID каталогу) з Azure Portal > Azure Active Directory > Overview"
       },
       "client_id": {
-        "label": "Client ID",
-        "help": "Application (Client) ID from Azure Portal > App registrations"
+        "label": "ID клієнта",
+        "help": "ID застосунку (клієнта) з Azure Portal > App registrations"
       },
       "client_secret": {
-        "label": "Client Secret",
-        "help": "Client secret from App registrations > Certificates & secrets"
+        "label": "Секрет клієнта",
+        "help": "Секрет клієнта з App registrations > Certificates & secrets"
       },
       "subscription_id": {
-        "label": "Subscription ID",
-        "help": "Azure Subscription ID from Azure Portal > Subscriptions"
+        "label": "ID підписки",
+        "help": "ID підписки Azure з Azure Portal > Subscriptions"
       },
       "resource_group": {
-        "label": "Resource Group",
-        "help": "Resource group containing the DNS zones"
+        "label": "Група ресурсів",
+        "help": "Група ресурсів, що містить DNS-зони"
       }
     },
     "linode": {
       "api_token": {
         "label": "Personal Access Token",
-        "help": "cloud.linode.com > Account > API Tokens (requires domains:read_write)"
+        "help": "cloud.linode.com > Account > API Tokens (потрібен domains:read_write)"
       }
     },
     "vultr": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "my.vultr.com > Account > API"
       }
     },
     "godaddy": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "API Secret",
-        "help": "GoDaddy API Secret"
+        "label": "Секрет API",
+        "help": "Секрет API GoDaddy"
       }
     },
     "namecheap": {
       "api_user": {
-        "label": "API User",
-        "help": "Namecheap username"
+        "label": "Користувач API",
+        "help": "Ім’я користувача Namecheap"
       },
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "namecheap.com > Profile > Tools > API Access"
       },
       "client_ip": {
-        "label": "Client IP",
-        "help": "Your whitelisted IP address"
+        "label": "IP клієнта",
+        "help": "Ваша IP-адреса зі списку дозволених"
       },
       "sandbox": {
-        "label": "Use Sandbox",
-        "help": "Use sandbox environment for testing"
+        "label": "Використовувати пісочницю",
+        "help": "Використовувати середовище пісочниці для тестування"
       }
     },
     "desec": {
       "api_token": {
-        "label": "API Token",
+        "label": "API-токен",
         "help": "desec.io > Account > Token Management"
       }
     },
     "tencentcloud": {
       "secret_id": {
         "label": "SecretId",
-        "help": "Tencent Cloud API SecretId"
+        "help": "SecretId API Tencent Cloud"
       },
       "secret_key": {
         "label": "SecretKey",
-        "help": "Tencent Cloud API SecretKey"
+        "help": "SecretKey API Tencent Cloud"
       }
     },
     "duckdns": {
       "token": {
-        "label": "Token",
-        "help": "Your DuckDNS token (shown on duckdns.org after login)"
+        "label": "Токен",
+        "help": "Ваш токен DuckDNS (відображається на duckdns.org після входу)"
       }
     },
     "freedns": {
       "username": {
-        "label": "Username/Email",
-        "help": "FreeDNS afraid.org username or email"
+        "label": "Ім’я користувача / e-mail",
+        "help": "Ім’я користувача або e-mail FreeDNS afraid.org"
       },
       "password": {
-        "label": "Password",
-        "help": "FreeDNS afraid.org password"
+        "label": "Пароль",
+        "help": "Пароль FreeDNS afraid.org"
       }
     },
     "dynu": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "Dynu Control Panel > API Credentials"
       }
     },
     "dnsimple": {
       "api_token": {
-        "label": "API Token",
+        "label": "API-токен",
         "help": "dnsimple.com > Account > Access Tokens"
       },
       "account_id": {
-        "label": "Account ID",
-        "help": "Numeric account ID from URL or API"
+        "label": "ID облікового запису",
+        "help": "Числовий ID облікового запису з URL або API"
       }
     },
     "dnsmadeeasy": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "Secret Key",
-        "help": "HMAC secret key"
+        "label": "Секретний ключ",
+        "help": "Секретний ключ HMAC"
       }
     },
     "easydns": {
       "api_token": {
-        "label": "API Token",
+        "label": "API-токен",
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "EasyDNS API Key"
+        "label": "API-ключ",
+        "help": "API-ключ EasyDNS"
       }
     },
     "dreamhost": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "panel.dreamhost.com > Web Panel API"
       }
     },
     "cloudns": {
       "auth_id": {
         "label": "Auth ID",
-        "help": "ClouDNS API user auth-id"
+        "help": "auth-id користувача API ClouDNS"
       },
       "auth_password": {
-        "label": "Auth Password",
-        "help": "ClouDNS API auth-password"
+        "label": "Auth-пароль",
+        "help": "auth-password API ClouDNS"
       },
       "sub_auth_id": {
         "label": "Sub Auth ID",
-        "help": "Optional: sub-auth-id instead of auth-id"
+        "help": "Необов’язково: sub-auth-id замість auth-id"
       }
     },
     "domeneshop": {
       "api_token": {
-        "label": "API Token",
+        "label": "API-токен",
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "API Secret",
-        "help": "API Secret from Domeneshop"
+        "label": "Секрет API",
+        "help": "Секрет API з Domeneshop"
       }
     },
     "porkbun": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Secret API Key",
-        "help": "Porkbun Secret API Key"
+        "label": "Секретний API-ключ",
+        "help": "Секретний API-ключ Porkbun"
       }
     },
     "vercel": {
       "api_token": {
-        "label": "API Token",
+        "label": "API-токен",
         "help": "vercel.com > Settings > Tokens"
       },
       "team_id": {
-        "label": "Team ID",
-        "help": "Only for domains owned by a team: the team ID from its settings (team_...)"
+        "label": "ID команди",
+        "help": "Лише для доменів, що належать команді: ID команди з її налаштувань (team_...)"
       }
     },
     "bunny": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "bunny.net > Account Settings > API Key"
       }
     },
     "alwaysdata": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "admin.alwaysdata.com > Profile > API Keys"
       },
       "account": {
-        "label": "Account Name",
-        "help": "Only for a token of another account: its account name"
+        "label": "Назва облікового запису",
+        "help": "Лише для токена іншого облікового запису: назва цього облікового запису"
       }
     },
     "corenetworks": {
       "username": {
-        "label": "Username",
-        "help": "Core-Networks account username"
+        "label": "Ім’я користувача",
+        "help": "Ім’я користувача облікового запису Core-Networks"
       },
       "password": {
-        "label": "Password",
-        "help": "Core-Networks account password"
+        "label": "Пароль",
+        "help": "Пароль облікового запису Core-Networks"
       }
     },
     "checkdomain": {
       "api_token": {
-        "label": "API Token",
+        "label": "API-токен",
         "help": "checkdomain.de > API Access"
       }
     },
@@ -11459,128 +11459,128 @@
     },
     "ns1": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "my.nsone.net > Account Settings > API Keys"
       }
     },
     "constellix": {
       "api_key": {
-        "label": "API Key"
+        "label": "API-ключ"
       },
       "secret_key": {
-        "label": "Secret Key",
+        "label": "Секретний ключ",
         "help": "Constellix portal > User Administration > API"
       }
     },
     "rackspace": {
       "username": {
-        "label": "Username"
+        "label": "Ім’я користувача"
       },
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "Account Settings > Rackspace API Key"
       }
     },
     "powerdns": {
       "server_url": {
-        "label": "Server URL",
-        "help": "e.g. http://pdns.example.com:8081"
+        "label": "URL сервера",
+        "help": "наприклад, http://pdns.example.com:8081"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "Set in pdns.conf: api-key=your-key"
+        "label": "API-ключ",
+        "help": "Задається в pdns.conf: api-key=your-key"
       }
     },
     "hostinger": {
       "api_token": {
-        "label": "API Token",
+        "label": "API-токен",
         "help": "hPanel > Account > API Token"
       }
     },
     "hover": {
       "username": {
-        "label": "Username/Email"
+        "label": "Ім’я користувача / e-mail"
       },
       "password": {
-        "label": "Password"
+        "label": "Пароль"
       }
     },
     "namecom": {
       "username": {
-        "label": "Username"
+        "label": "Ім’я користувача"
       },
       "api_token": {
-        "label": "API Token",
+        "label": "API-токен",
         "help": "name.com > Account > API Token"
       }
     },
     "epik": {
       "api_key": {
-        "label": "API Key",
+        "label": "API-ключ",
         "help": "Epik > Account > API key"
       }
     },
     "hurricane": {
       "password": {
-        "label": "DDNS Key",
-        "help": "dns.he.net > Edit Zone > Enable DDNS on the TXT record > copy the generated key"
+        "label": "Ключ DDNS",
+        "help": "dns.he.net > Edit Zone > Enable DDNS on the TXT record > скопіюйте згенерований ключ"
       }
     },
     "mythicbeasts": {
       "api_key": {
-        "label": "API Key"
+        "label": "API-ключ"
       },
       "api_secret": {
-        "label": "API Secret",
+        "label": "Секрет API",
         "help": "mythic-beasts.com > API Keys"
       }
     },
     "rcodezero": {
       "api_token": {
-        "label": "API Token",
-        "help": "my.rcodezero.at > API Tokens: a token with zone read and write access, not one limited to the ACME permission"
+        "label": "API-токен",
+        "help": "my.rcodezero.at > API Tokens: токен із доступом до зон на читання й запис, а не обмежений дозволом ACME"
       }
     },
     "rfc2136": {
       "server": {
-        "label": "DNS Server",
-        "help": "IP or hostname of the authoritative DNS server"
+        "label": "DNS-сервер",
+        "help": "IP або ім’я хоста авторитетного DNS-сервера"
       },
       "port": {
-        "label": "Port"
+        "label": "Порт"
       },
       "zone": {
-        "label": "Zone",
-        "help": "DNS zone (auto-detected if empty)"
+        "label": "Зона",
+        "help": "DNS-зона (визначається автоматично, якщо порожньо)"
       },
       "tsig_key_name": {
-        "label": "TSIG Key Name",
-        "help": "e.g. acme-update.example.com"
+        "label": "Назва ключа TSIG",
+        "help": "наприклад, acme-update.example.com"
       },
       "tsig_key_secret": {
-        "label": "TSIG Key Secret",
-        "help": "Base64-encoded TSIG secret"
+        "label": "Секрет ключа TSIG",
+        "help": "Секрет TSIG у кодуванні Base64"
       },
       "tsig_algorithm": {
-        "label": "TSIG Algorithm"
+        "label": "Алгоритм TSIG"
       }
     },
     "plesk": {
       "server_url": {
-        "label": "Plesk Server URL",
-        "help": "Plesk panel URL, for example https://plesk.example.com:8443"
+        "label": "URL сервера Plesk",
+        "help": "URL панелі Plesk, наприклад https://plesk.example.com:8443"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "Plesk secret key with permission to manage the hosted DNS zones"
+        "label": "API-ключ",
+        "help": "Секретний ключ Plesk із правом керувати розміщеними DNS-зонами"
       },
       "verify_ssl": {
-        "label": "Verify TLS Certificate",
-        "help": "Disable only when the Plesk server uses an untrusted self-signed certificate"
+        "label": "Перевіряти сертифікат TLS",
+        "help": "Вимикайте лише якщо сервер Plesk використовує недовірений самопідписаний сертифікат"
       },
       "propagation_delay_seconds": {
-        "label": "DNS Propagation Delay (seconds)",
-        "help": "Wait this long after creating the TXT record before starting ACME validation"
+        "label": "Затримка поширення DNS (секунди)",
+        "help": "Стільки чекати після створення запису TXT, перш ніж розпочинати перевірку ACME"
       }
     }
   }

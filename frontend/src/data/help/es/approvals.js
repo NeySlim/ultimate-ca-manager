@@ -77,6 +77,10 @@ Además del formulario de emisión, una política que exige aprobación también
 
 Los administradores saltan la cola en todas las vías.
 
+## Quién decide
+
+Un administrador siempre puede votar. Si no, vota un usuario que tenga write:approvals, en todas las CA o en la CA de la solicitud; cuando la política nombra un grupo de aprobación, solo votan sus miembros. Nadie aprueba su propia solicitud. Una política que menos usuarios pueden aprobar de lo que exige se rechaza al guardarla; una ya guardada en ese estado muestra **No se puede aprobar** en la página Políticas.
+
 ## Solicitudes cerradas automáticamente
 - Una solicitud en cola cuyo objetivo un administrador **firmó o renovó directamente** entretanto se cierra como aprobada por esa acción y se vincula al certificado
 - Una solicitud cuyo objetivo fue **eliminado o revocado** se cierra como rechazada; una suspensión de certificado mantiene la solicitud de renovación en espera hasta que se levante

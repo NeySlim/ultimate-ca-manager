@@ -1506,12 +1506,12 @@
       "keyStorageHsm": "HSM",
       "hsmProvider": "Провайдер HSM",
       "hsmProviderRequired": "Выберите провайдера HSM",
-      "hsmNoProviderConfigured": "No HSM provider is configured. Add one in <link>HSM Management</link>.",
-      "hsmProviderNotTestedOption": "{{name}} ({{type}}): not tested",
-      "hsmProviderTestFailedOption": "{{name}} ({{type}}): last test failed",
-      "hsmProviderUntested": "This provider has not been tested since it was created or last changed. Test the connection to use it.",
-      "hsmProviderLastTestFailed": "The last connection test of this provider failed: {{error}}",
-      "hsmAskAdmin": "Ask an administrator with HSM rights to test it in HSM Management.",
+      "hsmNoProviderConfigured": "Провайдер HSM не настроен. Добавьте его в разделе <link>Управление HSM</link>.",
+      "hsmProviderNotTestedOption": "{{name}} ({{type}}): не проверен",
+      "hsmProviderTestFailedOption": "{{name}} ({{type}}): последняя проверка не пройдена",
+      "hsmProviderUntested": "Этот провайдер не проверялся с момента создания или последнего изменения. Проверьте подключение, чтобы использовать его.",
+      "hsmProviderLastTestFailed": "Последняя проверка подключения к этому провайдеру не пройдена: {{error}}",
+      "hsmAskAdmin": "Попросите администратора с правами на HSM проверить его в разделе «Управление HSM».",
       "hsmKeyMode": "Ключ HSM",
       "hsmKeyModeGenerate": "Сформировать новый ключ",
       "hsmKeyModeExisting": "Использовать существующий ключ",
@@ -3732,10 +3732,10 @@
       "editProfile": "Изменить профиль",
       "profileGone": "Этот профиль больше не существует."
     },
-    "enrollmentRefused": "Enrollment refused",
-    "enrollmentRefusedNotice": "Auto-approval is on without a challenge password: every new enrollment is refused. Set a challenge or turn auto-approval off.",
-    "autoApproveNeedsChallenge": "Auto-approval needs a challenge password: set one, or turn auto-approval off so that requests wait for manual approval.",
-    "autoApproveNeedsCaChallenge": "Auto-approval needs a challenge for the CA {{name}}: generate one under Challenges first."
+    "enrollmentRefused": "Регистрация отклонена",
+    "enrollmentRefusedNotice": "Автоутверждение включено без пароля проверки: каждая новая регистрация отклоняется. Задайте пароль проверки или отключите автоутверждение.",
+    "autoApproveNeedsChallenge": "Автоутверждению нужен пароль проверки: задайте его или отключите автоутверждение, чтобы запросы ждали ручного утверждения.",
+    "autoApproveNeedsCaChallenge": "Автоутверждению нужен пароль проверки для ЦС {{name}}: сначала создайте его в разделе «Пароли центров»."
   },
   "crlOcsp": {
     "crl": "Список отозванных сертификатов",
@@ -5672,8 +5672,8 @@
       "host": "Недопустимое имя узла, например smtp.example.com или 192.0.2.25.",
       "email": "Недопустимый адрес: например pki@example.com.",
       "url": "Недопустимый URL: полный адрес, например https://pki.example.com.",
-      "backupPasswordRequired": "Set a backup password to turn scheduled backups on.",
-      "expiryRecipientsRequired": "Add at least one recipient, or turn the alerts off."
+      "backupPasswordRequired": "Задайте пароль резервных копий, чтобы включить копирование по расписанию.",
+      "expiryRecipientsRequired": "Добавьте хотя бы одного получателя или отключите оповещения."
     },
     "history": {
       "general": "Общие изменены",
@@ -5709,17 +5709,17 @@
       "mode": "Режим",
       "following": "Тема экземпляра ({{theme}})"
     },
-    "backupScheduleActive": "Scheduled backups are on: turn them off, or set a new password instead of clearing it.",
-    "backupScheduleNoPassword": "Scheduled backups are on but no password is set: nothing is backed up until you set one.",
-    "clearBackupPasswordScheduleOff": "Clear the backup password? Scheduled backups are turned off until a new password is set.",
-    "expiryAlertsNoRecipient": "Expiry alerts are on but have no recipient: no e-mail is sent.",
-    "expiryCheckNoRecipient": "No e-mail sent: expiry alerts have no recipient.",
-    "httpsNameMismatchTitle": "Certificate does not match this server's name",
-    "httpsNameMismatchBody": "The certificate covers {{names}} but this interface is reached as {{hosts}}. Browsers will show a certificate error.",
-    "httpsNameMismatchNoSan": "The certificate has no subject alternative name: browsers refuse it for every address.",
-    "httpsNameMismatchHsts": "HSTS is on: browsers will refuse the connection with no option to continue.",
-    "httpsNameMismatchApply": "Apply anyway",
-    "httpsNameNotCovered": "This certificate does not cover {{hosts}}."
+    "backupScheduleActive": "Копирование по расписанию включено: отключите его или задайте новый пароль вместо очистки.",
+    "backupScheduleNoPassword": "Копирование по расписанию включено, но пароль не задан: ничего не сохраняется, пока вы его не зададите.",
+    "clearBackupPasswordScheduleOff": "Очистить пароль резервных копий? Копирование по расписанию будет отключено, пока не задан новый пароль.",
+    "expiryAlertsNoRecipient": "Оповещения об истечении включены, но получателей нет: письма не отправляются.",
+    "expiryCheckNoRecipient": "Письмо не отправлено: у оповещений об истечении нет получателей.",
+    "httpsNameMismatchTitle": "Сертификат не соответствует имени этого сервера",
+    "httpsNameMismatchBody": "Сертификат выдан для {{names}}, но к этому интерфейсу обращаются как к {{hosts}}. Браузеры покажут ошибку сертификата.",
+    "httpsNameMismatchNoSan": "В сертификате нет альтернативного имени субъекта: браузеры отклонят его для любого адреса.",
+    "httpsNameMismatchHsts": "HSTS включён: браузеры откажутся от соединения без возможности продолжить.",
+    "httpsNameMismatchApply": "Всё равно применить",
+    "httpsNameNotCovered": "Этот сертификат не охватывает {{hosts}}."
   },
   "account": {
     "profile": "Профиль",
@@ -7252,20 +7252,20 @@
     "approval": "Утверждение",
     "requireApproval": "Требовать утверждение перед выпуском",
     "approvalGroup": "Группа утверждающих",
-    "anyApprover": "Anyone allowed to approve (no group)",
-    "approvalGroupHelp": "Without a group, every user holding the approval permission votes. Administrators can always vote.",
-    "minApproversRange": "Enter a whole number from 1 to 10.",
-    "eligibleApprovers": "Users who can approve",
-    "cannotBeApproved": "Cannot be approved",
-    "approverMayBeRequester_one": "Only {{count}} user can approve: a request they make can never get {{count}} approval, since nobody approves their own request.",
-    "approverMayBeRequester_other": "Only {{count}} users can approve: a request made by one of them can never get {{count}} approvals, since nobody approves their own request.",
-    "approverMayBeRequester_few": "Only {{count}} users can approve: a request made by one of them can never get {{count}} approvals, since nobody approves their own request.",
-    "approverMayBeRequester_many": "Only {{count}} users can approve: a request made by one of them can never get {{count}} approvals, since nobody approves their own request.",
-    "notEnoughApprovers_one": "This policy needs {{min}} approvals but only {{count}} user can approve its requests: add approvers or lower the number.",
-    "notEnoughApprovers_other": "This policy needs {{min}} approvals but only {{count}} users can approve its requests: add approvers or lower the number.",
-    "notEnoughApprovers_few": "This policy needs {{min}} approvals but only {{count}} users can approve its requests: add approvers or lower the number.",
-    "notEnoughApprovers_many": "This policy needs {{min}} approvals but only {{count}} users can approve its requests: add approvers or lower the number.",
-    "approvalGroupNotFound": "This approval group no longer exists: choose another one.",
+    "anyApprover": "Любой, кому разрешено утверждать (без группы)",
+    "approvalGroupHelp": "Без группы голосует каждый пользователь с правом утверждения. Администраторы могут голосовать всегда.",
+    "minApproversRange": "Введите целое число от 1 до 10.",
+    "eligibleApprovers": "Пользователи, которые могут утверждать",
+    "cannotBeApproved": "Утвердить невозможно",
+    "approverMayBeRequester_one": "Утверждать может только {{count}} пользователь: запрос одного из них не наберёт нужного числа утверждений ({{count}}), потому что никто не утверждает собственный запрос.",
+    "approverMayBeRequester_other": "Утверждать могут только {{count}} пользователей: запрос одного из них не наберёт нужного числа утверждений ({{count}}), потому что никто не утверждает собственный запрос.",
+    "approverMayBeRequester_few": "Утверждать могут только {{count}} пользователя: запрос одного из них не наберёт нужного числа утверждений ({{count}}), потому что никто не утверждает собственный запрос.",
+    "approverMayBeRequester_many": "Утверждать могут только {{count}} пользователей: запрос одного из них не наберёт нужного числа утверждений ({{count}}), потому что никто не утверждает собственный запрос.",
+    "notEnoughApprovers_one": "Для этой политики нужно утверждений: {{min}}, но её запросы могут утверждать только {{count}} пользователь: добавьте утверждающих или уменьшите число.",
+    "notEnoughApprovers_other": "Для этой политики нужно утверждений: {{min}}, но её запросы могут утверждать только {{count}} пользователей: добавьте утверждающих или уменьшите число.",
+    "notEnoughApprovers_few": "Для этой политики нужно утверждений: {{min}}, но её запросы могут утверждать только {{count}} пользователя: добавьте утверждающих или уменьшите число.",
+    "notEnoughApprovers_many": "Для этой политики нужно утверждений: {{min}}, но её запросы могут утверждать только {{count}} пользователей: добавьте утверждающих или уменьшите число.",
+    "approvalGroupNotFound": "Эта группа утверждающих больше не существует: выберите другую.",
     "minApprovers": "Минимум утверждающих",
     "notifyOnViolation": "Уведомлять о нарушении политики",
     "notifyHelp": "Письмо, когда эта политика отклоняет операцию или задерживает её до утверждения",
@@ -8223,10 +8223,10 @@
     },
     "emptyTitle": "Нет настроенной точки EST",
     "emptyText": "EST регистрирует устройства по HTTPS с клиентским сертификатом; ему нужен выдающий ЦС.",
-    "passwordRequired": "Enter a password, or clear the username.",
-    "usernameColon": "The username cannot contain a colon (:).",
-    "usernameHint": "Leave empty to accept client certificates only.",
-    "basicWithoutPassword": "A username is saved without a password: password authentication is off."
+    "passwordRequired": "Введите пароль или очистите имя пользователя.",
+    "usernameColon": "Имя пользователя не может содержать двоеточие (:).",
+    "usernameHint": "Оставьте пустым, чтобы принимать только клиентские сертификаты.",
+    "basicWithoutPassword": "Имя пользователя сохранено без пароля: аутентификация по паролю отключена."
   },
   "discovery": {
     "adHocScan": "Разовое сканирование",
@@ -10909,20 +10909,20 @@
   },
   "connectionTest": {
     "reasons": {
-      "unreachable": "The server could not be reached.",
-      "timeout": "The server did not answer in time.",
-      "tls": "The TLS connection failed (certificate or protocol).",
-      "auth": "The credentials were refused.",
-      "secret_unreadable": "A saved secret cannot be read on this node.",
-      "record_create_failed": "The provider refused to create the test record.",
-      "record_delete_failed": "The test record was created but could not be deleted.",
-      "loopback_blocked": "This address is on this machine (loopback). Turn on \"Allow loopback ACME CA\" in the ACME client settings to use a CA hosted here.",
-      "forbidden_target": "This address is a cloud metadata endpoint and cannot be used.",
-      "not_https": "The directory URL must start with https://.",
-      "unresolvable": "The server name does not resolve.",
-      "failed": "The test failed."
+      "unreachable": "Сервер недоступен.",
+      "timeout": "Сервер не ответил вовремя.",
+      "tls": "Не удалось установить TLS-соединение (сертификат или протокол).",
+      "auth": "Учётные данные отклонены.",
+      "secret_unreadable": "Сохранённый секрет не удаётся прочитать на этом узле.",
+      "record_create_failed": "Провайдер отказался создать тестовую запись.",
+      "record_delete_failed": "Тестовая запись создана, но удалить её не удалось.",
+      "loopback_blocked": "Этот адрес находится на этой же машине (loopback). Чтобы использовать ЦС, размещённый здесь, включите «Разрешить ЦС ACME на loopback» в настройках клиента ACME.",
+      "forbidden_target": "Этот адрес является конечной точкой метаданных облака и не может использоваться.",
+      "not_https": "URL каталога должен начинаться с https://.",
+      "unresolvable": "Имя сервера не разрешается.",
+      "failed": "Проверка не пройдена."
     },
-    "answer": "Answer: {{message}}"
+    "answer": "Ответ: {{message}}"
   },
   "protocols": {
     "copyValue": "Копировать: {{name}}",
@@ -11091,496 +11091,496 @@
   "dnsProviderFields": {
     "custom_command": {
       "create_command": {
-        "label": "Create TXT record command",
-        "help": "Name of a hook in /etc/ucm/dns-hooks, then its arguments, e.g. ucm-dns.sh --zone example.com: the record arrives in $RECORD_NAME / $RECORD_VALUE env vars."
+        "label": "Команда создания записи TXT",
+        "help": "Имя хука из /etc/ucm/dns-hooks, затем его аргументы, например ucm-dns.sh --zone example.com: запись передаётся в переменных окружения $RECORD_NAME / $RECORD_VALUE."
       },
       "delete_command": {
-        "label": "Delete TXT record command (optional)",
-        "help": "A hook of the same directory, same env vars; skip cleanup if empty."
+        "label": "Команда удаления записи TXT (необязательно)",
+        "help": "Хук из того же каталога с теми же переменными окружения; если пусто, очистка пропускается."
       },
       "timeout_seconds": {
-        "label": "Command timeout (seconds)"
+        "label": "Тайм-аут команды (секунды)"
       },
       "working_directory": {
-        "label": "Working directory (optional)"
+        "label": "Рабочий каталог (необязательно)"
       }
     },
     "ovh": {
       "application_key": {
-        "label": "Application Key"
+        "label": "Ключ приложения"
       },
       "application_secret": {
-        "label": "Application Secret"
+        "label": "Секрет приложения"
       },
       "consumer_key": {
-        "label": "Consumer Key"
+        "label": "Ключ потребителя"
       },
       "endpoint": {
-        "label": "Endpoint"
+        "label": "Конечная точка"
       }
     },
     "hetzner": {
       "api_token": {
-        "label": "API Token",
-        "help": "console.hetzner.cloud > Project > Security > API Tokens"
+        "label": "Токен API",
+        "help": "Где найти: console.hetzner.cloud > Project > Security > API Tokens"
       }
     },
     "gandi": {
       "api_key": {
-        "label": "API Key / PAT",
-        "help": "Personal Access Token from account.gandi.net"
+        "label": "Ключ API / PAT",
+        "help": "Персональный токен доступа из account.gandi.net"
       }
     },
     "infomaniak": {
       "api_token": {
-        "label": "API Token",
-        "help": "Get at manager.infomaniak.com/v3/ng/accounts/token"
+        "label": "Токен API",
+        "help": "Получите на manager.infomaniak.com/v3/ng/accounts/token"
       }
     },
     "scaleway": {
       "api_token": {
-        "label": "API Secret Key",
-        "help": "console.scaleway.com > IAM > API Keys > Secret Key"
+        "label": "Секретный ключ API",
+        "help": "Где найти: console.scaleway.com > IAM > API Keys > Secret Key"
       }
     },
     "ionos": {
       "public_prefix": {
-        "label": "Public Prefix",
-        "help": "IONOS API Public Prefix (e.g., abc123)"
+        "label": "Публичный префикс",
+        "help": "Публичный префикс API IONOS (например, abc123)"
       },
       "api_key": {
-        "label": "API Secret",
-        "help": "IONOS API Secret Key"
+        "label": "Секрет API",
+        "help": "Секретный ключ API IONOS"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "Customer Number",
-        "help": "Netcup customer number"
+        "label": "Номер клиента",
+        "help": "Номер клиента Netcup"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "customercontrolpanel.de > Stammdaten > API"
+        "label": "Ключ API",
+        "help": "Где найти: customercontrolpanel.de > Stammdaten > API"
       },
       "api_password": {
-        "label": "API Password",
-        "help": "API Password (not your login password)"
+        "label": "Пароль API",
+        "help": "Пароль API (не пароль для входа)"
       }
     },
     "inwx": {
       "username": {
-        "label": "Username",
-        "help": "INWX username"
+        "label": "Имя пользователя",
+        "help": "Имя пользователя INWX"
       },
       "password": {
-        "label": "Password",
-        "help": "INWX password"
+        "label": "Пароль",
+        "help": "Пароль INWX"
       },
       "shared_secret": {
-        "label": "2FA Shared Secret",
-        "help": "TOTP shared secret for 2FA (optional)"
+        "label": "Общий секрет 2FA",
+        "help": "Общий секрет TOTP для 2FA (необязательно)"
       },
       "sandbox": {
-        "label": "Use Sandbox",
-        "help": "Use sandbox environment for testing"
+        "label": "Использовать песочницу",
+        "help": "Использовать тестовую среду (песочницу)"
       }
     },
     "bookmyname": {
       "username": {
-        "label": "Handle",
-        "help": "Your BookMyName handle (e.g., HANDLE-FREE)"
+        "label": "Идентификатор (handle)",
+        "help": "Ваш идентификатор BookMyName (например, HANDLE-FREE)"
       },
       "password": {
-        "label": "Password",
-        "help": "Handle password or domain Authinfo"
+        "label": "Пароль",
+        "help": "Пароль идентификатора или Authinfo домена"
       }
     },
     "cloudflare": {
       "api_token": {
-        "label": "API Token",
-        "help": "Recommended. Create at dash.cloudflare.com/profile/api-tokens"
+        "label": "Токен API",
+        "help": "Рекомендуется. Создайте на dash.cloudflare.com/profile/api-tokens"
       },
       "api_key": {
-        "label": "Global API Key (legacy)",
-        "help": "Use only if not using API Token"
+        "label": "Глобальный ключ API (устаревший)",
+        "help": "Используйте, только если не используете токен API"
       },
       "email": {
-        "label": "Email (legacy)",
-        "help": "Required with Global API Key"
+        "label": "E-mail (устаревший)",
+        "help": "Требуется вместе с глобальным ключом API"
       }
     },
     "digitalocean": {
       "api_token": {
-        "label": "Personal Access Token",
-        "help": "Get at cloud.digitalocean.com/account/api/tokens"
+        "label": "Персональный токен доступа",
+        "help": "Получите на cloud.digitalocean.com/account/api/tokens"
       }
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "Access Key ID",
-        "help": "AWS IAM Access Key ID"
+        "label": "Идентификатор ключа доступа",
+        "help": "Идентификатор ключа доступа AWS IAM"
       },
       "aws_secret_access_key": {
-        "label": "Secret Access Key",
-        "help": "AWS IAM Secret Access Key"
+        "label": "Секретный ключ доступа",
+        "help": "Секретный ключ доступа AWS IAM"
       },
       "aws_region": {
-        "label": "Region",
-        "help": "AWS Region (default: us-east-1)"
+        "label": "Регион",
+        "help": "Регион AWS (по умолчанию us-east-1)"
       }
     },
     "gcloud": {
       "project_id": {
-        "label": "Project ID",
-        "help": "Google Cloud project ID"
+        "label": "Идентификатор проекта",
+        "help": "Идентификатор проекта Google Cloud"
       },
       "service_account_json": {
-        "label": "Service Account JSON",
-        "help": "Paste the full service account JSON key file content"
+        "label": "JSON сервисного аккаунта",
+        "help": "Вставьте полное содержимое файла ключа сервисного аккаунта в формате JSON"
       }
     },
     "azure": {
       "tenant_id": {
-        "label": "Tenant ID",
-        "help": "Azure AD Tenant ID (Directory ID) from Azure Portal > Azure Active Directory > Overview"
+        "label": "Идентификатор арендатора",
+        "help": "Идентификатор арендатора Azure AD (идентификатор каталога): Azure Portal > Azure Active Directory > Обзор"
       },
       "client_id": {
-        "label": "Client ID",
-        "help": "Application (Client) ID from Azure Portal > App registrations"
+        "label": "Идентификатор клиента",
+        "help": "Идентификатор приложения (клиента): Azure Portal > Регистрация приложений"
       },
       "client_secret": {
-        "label": "Client Secret",
-        "help": "Client secret from App registrations > Certificates & secrets"
+        "label": "Секрет клиента",
+        "help": "Секрет клиента: Регистрация приложений > Сертификаты и секреты"
       },
       "subscription_id": {
-        "label": "Subscription ID",
-        "help": "Azure Subscription ID from Azure Portal > Subscriptions"
+        "label": "Идентификатор подписки",
+        "help": "Идентификатор подписки Azure: Azure Portal > Подписки"
       },
       "resource_group": {
-        "label": "Resource Group",
-        "help": "Resource group containing the DNS zones"
+        "label": "Группа ресурсов",
+        "help": "Группа ресурсов, содержащая зоны DNS"
       }
     },
     "linode": {
       "api_token": {
-        "label": "Personal Access Token",
-        "help": "cloud.linode.com > Account > API Tokens (requires domains:read_write)"
+        "label": "Персональный токен доступа",
+        "help": "cloud.linode.com > Account > API Tokens (нужно право domains:read_write)"
       }
     },
     "vultr": {
       "api_key": {
-        "label": "API Key",
-        "help": "my.vultr.com > Account > API"
+        "label": "Ключ API",
+        "help": "Где найти: my.vultr.com > Account > API"
       }
     },
     "godaddy": {
       "api_key": {
-        "label": "API Key",
-        "help": "developer.godaddy.com > API Keys"
+        "label": "Ключ API",
+        "help": "Где найти: developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "API Secret",
-        "help": "GoDaddy API Secret"
+        "label": "Секрет API",
+        "help": "Секрет API GoDaddy"
       }
     },
     "namecheap": {
       "api_user": {
-        "label": "API User",
-        "help": "Namecheap username"
+        "label": "Пользователь API",
+        "help": "Имя пользователя Namecheap"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "namecheap.com > Profile > Tools > API Access"
+        "label": "Ключ API",
+        "help": "Где найти: namecheap.com > Profile > Tools > API Access"
       },
       "client_ip": {
-        "label": "Client IP",
-        "help": "Your whitelisted IP address"
+        "label": "IP-адрес клиента",
+        "help": "Ваш IP-адрес из белого списка"
       },
       "sandbox": {
-        "label": "Use Sandbox",
-        "help": "Use sandbox environment for testing"
+        "label": "Использовать песочницу",
+        "help": "Использовать тестовую среду (песочницу)"
       }
     },
     "desec": {
       "api_token": {
-        "label": "API Token",
-        "help": "desec.io > Account > Token Management"
+        "label": "Токен API",
+        "help": "Где найти: desec.io > Account > Token Management"
       }
     },
     "tencentcloud": {
       "secret_id": {
-        "label": "SecretId",
-        "help": "Tencent Cloud API SecretId"
+        "label": "Ключ SecretId",
+        "help": "SecretId API Tencent Cloud"
       },
       "secret_key": {
-        "label": "SecretKey",
-        "help": "Tencent Cloud API SecretKey"
+        "label": "Ключ SecretKey",
+        "help": "SecretKey API Tencent Cloud"
       }
     },
     "duckdns": {
       "token": {
-        "label": "Token",
-        "help": "Your DuckDNS token (shown on duckdns.org after login)"
+        "label": "Токен",
+        "help": "Ваш токен DuckDNS (показан на duckdns.org после входа)"
       }
     },
     "freedns": {
       "username": {
-        "label": "Username/Email",
-        "help": "FreeDNS afraid.org username or email"
+        "label": "Имя пользователя / e-mail",
+        "help": "Имя пользователя или e-mail FreeDNS afraid.org"
       },
       "password": {
-        "label": "Password",
-        "help": "FreeDNS afraid.org password"
+        "label": "Пароль",
+        "help": "Пароль FreeDNS afraid.org"
       }
     },
     "dynu": {
       "api_key": {
-        "label": "API Key",
-        "help": "Dynu Control Panel > API Credentials"
+        "label": "Ключ API",
+        "help": "Панель управления Dynu > API Credentials"
       }
     },
     "dnsimple": {
       "api_token": {
-        "label": "API Token",
-        "help": "dnsimple.com > Account > Access Tokens"
+        "label": "Токен API",
+        "help": "Где найти: dnsimple.com > Account > Access Tokens"
       },
       "account_id": {
-        "label": "Account ID",
-        "help": "Numeric account ID from URL or API"
+        "label": "Идентификатор аккаунта",
+        "help": "Числовой идентификатор аккаунта из URL или API"
       }
     },
     "dnsmadeeasy": {
       "api_key": {
-        "label": "API Key",
-        "help": "dnsmadeeasy.com > Config > Account Info"
+        "label": "Ключ API",
+        "help": "Где найти: dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "Secret Key",
-        "help": "HMAC secret key"
+        "label": "Секретный ключ",
+        "help": "Секретный ключ HMAC"
       }
     },
     "easydns": {
       "api_token": {
-        "label": "API Token",
-        "help": "cp.easydns.com > User > API Keys"
+        "label": "Токен API",
+        "help": "Где найти: cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "EasyDNS API Key"
+        "label": "Ключ API",
+        "help": "Ключ API EasyDNS"
       }
     },
     "dreamhost": {
       "api_key": {
-        "label": "API Key",
-        "help": "panel.dreamhost.com > Web Panel API"
+        "label": "Ключ API",
+        "help": "Где найти: panel.dreamhost.com > Web Panel API"
       }
     },
     "cloudns": {
       "auth_id": {
-        "label": "Auth ID",
-        "help": "ClouDNS API user auth-id"
+        "label": "Идентификатор Auth ID",
+        "help": "auth-id пользователя API ClouDNS"
       },
       "auth_password": {
-        "label": "Auth Password",
-        "help": "ClouDNS API auth-password"
+        "label": "Пароль Auth",
+        "help": "auth-password API ClouDNS"
       },
       "sub_auth_id": {
-        "label": "Sub Auth ID",
-        "help": "Optional: sub-auth-id instead of auth-id"
+        "label": "Идентификатор Sub Auth ID",
+        "help": "Необязательно: sub-auth-id вместо auth-id"
       }
     },
     "domeneshop": {
       "api_token": {
-        "label": "API Token",
-        "help": "domeneshop.no > My Pages > API"
+        "label": "Токен API",
+        "help": "Где найти: domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "API Secret",
-        "help": "API Secret from Domeneshop"
+        "label": "Секрет API",
+        "help": "Секрет API Domeneshop"
       }
     },
     "porkbun": {
       "api_key": {
-        "label": "API Key",
-        "help": "porkbun.com > Account > API Access"
+        "label": "Ключ API",
+        "help": "Где найти: porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Secret API Key",
-        "help": "Porkbun Secret API Key"
+        "label": "Секретный ключ API",
+        "help": "Секретный ключ API Porkbun"
       }
     },
     "vercel": {
       "api_token": {
-        "label": "API Token",
-        "help": "vercel.com > Settings > Tokens"
+        "label": "Токен API",
+        "help": "Где найти: vercel.com > Settings > Tokens"
       },
       "team_id": {
-        "label": "Team ID",
-        "help": "Only for domains owned by a team: the team ID from its settings (team_...)"
+        "label": "Идентификатор команды",
+        "help": "Только для доменов, принадлежащих команде: идентификатор команды из её настроек (team_...)"
       }
     },
     "bunny": {
       "api_key": {
-        "label": "API Key",
-        "help": "bunny.net > Account Settings > API Key"
+        "label": "Ключ API",
+        "help": "Где найти: bunny.net > Account Settings > API Key"
       }
     },
     "alwaysdata": {
       "api_key": {
-        "label": "API Key",
-        "help": "admin.alwaysdata.com > Profile > API Keys"
+        "label": "Ключ API",
+        "help": "Где найти: admin.alwaysdata.com > Profile > API Keys"
       },
       "account": {
-        "label": "Account Name",
-        "help": "Only for a token of another account: its account name"
+        "label": "Имя аккаунта",
+        "help": "Только для токена другого аккаунта: имя этого аккаунта"
       }
     },
     "corenetworks": {
       "username": {
-        "label": "Username",
-        "help": "Core-Networks account username"
+        "label": "Имя пользователя",
+        "help": "Имя пользователя аккаунта Core-Networks"
       },
       "password": {
-        "label": "Password",
-        "help": "Core-Networks account password"
+        "label": "Пароль",
+        "help": "Пароль аккаунта Core-Networks"
       }
     },
     "checkdomain": {
       "api_token": {
-        "label": "API Token",
-        "help": "checkdomain.de > API Access"
+        "label": "Токен API",
+        "help": "Где найти: checkdomain.de > API Access"
       }
     },
     "netlify": {
       "api_token": {
-        "label": "Personal Access Token",
-        "help": "app.netlify.com > User Settings > Applications > Personal access tokens"
+        "label": "Персональный токен доступа",
+        "help": "Где найти: app.netlify.com > User Settings > Applications > Personal access tokens"
       }
     },
     "ns1": {
       "api_key": {
-        "label": "API Key",
-        "help": "my.nsone.net > Account Settings > API Keys"
+        "label": "Ключ API",
+        "help": "Где найти: my.nsone.net > Account Settings > API Keys"
       }
     },
     "constellix": {
       "api_key": {
-        "label": "API Key"
+        "label": "Ключ API"
       },
       "secret_key": {
-        "label": "Secret Key",
-        "help": "Constellix portal > User Administration > API"
+        "label": "Секретный ключ",
+        "help": "Портал Constellix > User Administration > API"
       }
     },
     "rackspace": {
       "username": {
-        "label": "Username"
+        "label": "Имя пользователя"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "Account Settings > Rackspace API Key"
+        "label": "Ключ API",
+        "help": "Где найти: Account Settings > Rackspace API Key"
       }
     },
     "powerdns": {
       "server_url": {
-        "label": "Server URL",
-        "help": "e.g. http://pdns.example.com:8081"
+        "label": "URL сервера",
+        "help": "например, http://pdns.example.com:8081"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "Set in pdns.conf: api-key=your-key"
+        "label": "Ключ API",
+        "help": "Задаётся в pdns.conf: api-key=ваш-ключ"
       }
     },
     "hostinger": {
       "api_token": {
-        "label": "API Token",
-        "help": "hPanel > Account > API Token"
+        "label": "Токен API",
+        "help": "Где найти: hPanel > Account > API Token"
       }
     },
     "hover": {
       "username": {
-        "label": "Username/Email"
+        "label": "Имя пользователя / e-mail"
       },
       "password": {
-        "label": "Password"
+        "label": "Пароль"
       }
     },
     "namecom": {
       "username": {
-        "label": "Username"
+        "label": "Имя пользователя"
       },
       "api_token": {
-        "label": "API Token",
-        "help": "name.com > Account > API Token"
+        "label": "Токен API",
+        "help": "Где найти: name.com > Account > API Token"
       }
     },
     "epik": {
       "api_key": {
-        "label": "API Key",
-        "help": "Epik > Account > API key"
+        "label": "Ключ API",
+        "help": "Где найти: Epik > Account > API key"
       }
     },
     "hurricane": {
       "password": {
-        "label": "DDNS Key",
-        "help": "dns.he.net > Edit Zone > Enable DDNS on the TXT record > copy the generated key"
+        "label": "Ключ DDNS",
+        "help": "dns.he.net > Edit Zone > включите DDNS для записи TXT > скопируйте созданный ключ"
       }
     },
     "mythicbeasts": {
       "api_key": {
-        "label": "API Key"
+        "label": "Ключ API"
       },
       "api_secret": {
-        "label": "API Secret",
-        "help": "mythic-beasts.com > API Keys"
+        "label": "Секрет API",
+        "help": "Где найти: mythic-beasts.com > API Keys"
       }
     },
     "rcodezero": {
       "api_token": {
-        "label": "API Token",
-        "help": "my.rcodezero.at > API Tokens: a token with zone read and write access, not one limited to the ACME permission"
+        "label": "Токен API",
+        "help": "my.rcodezero.at > API Tokens: токен с правом чтения и записи зон, а не только с правом ACME"
       }
     },
     "rfc2136": {
       "server": {
-        "label": "DNS Server",
-        "help": "IP or hostname of the authoritative DNS server"
+        "label": "DNS-сервер",
+        "help": "IP-адрес или имя хоста авторитетного DNS-сервера"
       },
       "port": {
-        "label": "Port"
+        "label": "Порт"
       },
       "zone": {
-        "label": "Zone",
-        "help": "DNS zone (auto-detected if empty)"
+        "label": "Зона",
+        "help": "Зона DNS (определяется автоматически, если пусто)"
       },
       "tsig_key_name": {
-        "label": "TSIG Key Name",
-        "help": "e.g. acme-update.example.com"
+        "label": "Имя ключа TSIG",
+        "help": "например, acme-update.example.com"
       },
       "tsig_key_secret": {
-        "label": "TSIG Key Secret",
-        "help": "Base64-encoded TSIG secret"
+        "label": "Секрет ключа TSIG",
+        "help": "Секрет TSIG в кодировке Base64"
       },
       "tsig_algorithm": {
-        "label": "TSIG Algorithm"
+        "label": "Алгоритм TSIG"
       }
     },
     "plesk": {
       "server_url": {
-        "label": "Plesk Server URL",
-        "help": "Plesk panel URL, for example https://plesk.example.com:8443"
+        "label": "URL сервера Plesk",
+        "help": "URL панели Plesk, например https://plesk.example.com:8443"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "Plesk secret key with permission to manage the hosted DNS zones"
+        "label": "Ключ API",
+        "help": "Секретный ключ Plesk с правом управлять размещёнными зонами DNS"
       },
       "verify_ssl": {
-        "label": "Verify TLS Certificate",
-        "help": "Disable only when the Plesk server uses an untrusted self-signed certificate"
+        "label": "Проверять сертификат TLS",
+        "help": "Отключайте, только если сервер Plesk использует недоверенный самоподписанный сертификат"
       },
       "propagation_delay_seconds": {
-        "label": "DNS Propagation Delay (seconds)",
-        "help": "Wait this long after creating the TXT record before starting ACME validation"
+        "label": "Задержка распространения DNS (секунды)",
+        "help": "Столько ждать после создания записи TXT до начала проверки ACME"
       }
     }
   }

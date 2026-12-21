@@ -1466,12 +1466,12 @@
       "keyStorageHsm": "HSM",
       "hsmProvider": "Provider HSM",
       "hsmProviderRequired": "Seleziona un provider HSM",
-      "hsmNoProviderConfigured": "No HSM provider is configured. Add one in <link>HSM Management</link>.",
-      "hsmProviderNotTestedOption": "{{name}} ({{type}}): not tested",
-      "hsmProviderTestFailedOption": "{{name}} ({{type}}): last test failed",
-      "hsmProviderUntested": "This provider has not been tested since it was created or last changed. Test the connection to use it.",
-      "hsmProviderLastTestFailed": "The last connection test of this provider failed: {{error}}",
-      "hsmAskAdmin": "Ask an administrator with HSM rights to test it in HSM Management.",
+      "hsmNoProviderConfigured": "Nessun provider HSM configurato. Aggiungine uno in <link>Gestione HSM</link>.",
+      "hsmProviderNotTestedOption": "{{name}} ({{type}}): non testato",
+      "hsmProviderTestFailedOption": "{{name}} ({{type}}): ultimo test non riuscito",
+      "hsmProviderUntested": "Questo provider non è stato testato dopo la creazione o l'ultima modifica. Testa la connessione per usarlo.",
+      "hsmProviderLastTestFailed": "L'ultimo test di connessione di questo provider non è riuscito: {{error}}",
+      "hsmAskAdmin": "Chiedi a un amministratore con diritti HSM di testarlo in Gestione HSM.",
       "hsmKeyMode": "Chiave HSM",
       "hsmKeyModeGenerate": "Genera nuova chiave",
       "hsmKeyModeExisting": "Usa chiave esistente",
@@ -3578,10 +3578,10 @@
       "editProfile": "Modifica il profilo",
       "profileGone": "Questo profilo non esiste più."
     },
-    "enrollmentRefused": "Enrollment refused",
-    "enrollmentRefusedNotice": "Auto-approval is on without a challenge password: every new enrollment is refused. Set a challenge or turn auto-approval off.",
-    "autoApproveNeedsChallenge": "Auto-approval needs a challenge password: set one, or turn auto-approval off so that requests wait for manual approval.",
-    "autoApproveNeedsCaChallenge": "Auto-approval needs a challenge for the CA {{name}}: generate one under Challenges first."
+    "enrollmentRefused": "Registrazione rifiutata",
+    "enrollmentRefusedNotice": "L'approvazione automatica è attiva senza password di sfida: ogni nuova registrazione viene rifiutata. Imposta una sfida o disattiva l'approvazione automatica.",
+    "autoApproveNeedsChallenge": "L'approvazione automatica richiede una password di sfida: impostane una, oppure disattiva l'approvazione automatica in modo che le richieste attendano l'approvazione manuale.",
+    "autoApproveNeedsCaChallenge": "L'approvazione automatica richiede una sfida per la CA {{name}}: generane prima una in Sfide."
   },
   "crlOcsp": {
     "crl": "Elenco di revoche di certificati (CRL)",
@@ -5452,8 +5452,8 @@
       "host": "Nome host non valido, ad esempio smtp.example.com o 192.0.2.25.",
       "email": "Indirizzo non valido: ad esempio pki@example.com.",
       "url": "URL non valido: un indirizzo completo, ad esempio https://pki.example.com.",
-      "backupPasswordRequired": "Set a backup password to turn scheduled backups on.",
-      "expiryRecipientsRequired": "Add at least one recipient, or turn the alerts off."
+      "backupPasswordRequired": "Imposta una password di backup per attivare i backup pianificati.",
+      "expiryRecipientsRequired": "Aggiungi almeno un destinatario, oppure disattiva gli avvisi."
     },
     "history": {
       "general": "Generali modificate",
@@ -5489,17 +5489,17 @@
       "mode": "Modalità",
       "following": "Tema dell'istanza ({{theme}})"
     },
-    "backupScheduleActive": "Scheduled backups are on: turn them off, or set a new password instead of clearing it.",
-    "backupScheduleNoPassword": "Scheduled backups are on but no password is set: nothing is backed up until you set one.",
-    "clearBackupPasswordScheduleOff": "Clear the backup password? Scheduled backups are turned off until a new password is set.",
-    "expiryAlertsNoRecipient": "Expiry alerts are on but have no recipient: no e-mail is sent.",
-    "expiryCheckNoRecipient": "No e-mail sent: expiry alerts have no recipient.",
-    "httpsNameMismatchTitle": "Certificate does not match this server's name",
-    "httpsNameMismatchBody": "The certificate covers {{names}} but this interface is reached as {{hosts}}. Browsers will show a certificate error.",
-    "httpsNameMismatchNoSan": "The certificate has no subject alternative name: browsers refuse it for every address.",
-    "httpsNameMismatchHsts": "HSTS is on: browsers will refuse the connection with no option to continue.",
-    "httpsNameMismatchApply": "Apply anyway",
-    "httpsNameNotCovered": "This certificate does not cover {{hosts}}."
+    "backupScheduleActive": "I backup pianificati sono attivi: disattivali, oppure imposta una nuova password invece di cancellarla.",
+    "backupScheduleNoPassword": "I backup pianificati sono attivi ma non è impostata alcuna password: non viene salvato nulla finché non ne imposti una.",
+    "clearBackupPasswordScheduleOff": "Cancellare la password di backup? I backup pianificati vengono disattivati finché non viene impostata una nuova password.",
+    "expiryAlertsNoRecipient": "Gli avvisi di scadenza sono attivi ma senza destinatario: non viene inviata nessuna email.",
+    "expiryCheckNoRecipient": "Nessuna email inviata: gli avvisi di scadenza non hanno destinatario.",
+    "httpsNameMismatchTitle": "Il certificato non corrisponde al nome di questo server",
+    "httpsNameMismatchBody": "Il certificato copre {{names}} ma a questa interfaccia si accede come {{hosts}}. I browser mostreranno un errore del certificato.",
+    "httpsNameMismatchNoSan": "Il certificato non ha un nome alternativo del soggetto (SAN): i browser lo rifiutano per qualsiasi indirizzo.",
+    "httpsNameMismatchHsts": "HSTS è attivo: i browser rifiuteranno la connessione senza possibilità di continuare.",
+    "httpsNameMismatchApply": "Applica comunque",
+    "httpsNameNotCovered": "Questo certificato non copre {{hosts}}."
   },
   "account": {
     "profile": "Profilo",
@@ -7400,16 +7400,16 @@
     "saveFailed": "Impossibile salvare la policy",
     "scope": "Ambito",
     "searchPlaceholder": "Cerca policy...",
-    "anyApprover": "Anyone allowed to approve (no group)",
-    "approvalGroupHelp": "Without a group, every user holding the approval permission votes. Administrators can always vote.",
-    "minApproversRange": "Enter a whole number from 1 to 10.",
-    "eligibleApprovers": "Users who can approve",
-    "cannotBeApproved": "Cannot be approved",
-    "approverMayBeRequester_one": "Only {{count}} user can approve: a request they make can never get {{count}} approval, since nobody approves their own request.",
-    "approverMayBeRequester_other": "Only {{count}} users can approve: a request made by one of them can never get {{count}} approvals, since nobody approves their own request.",
-    "notEnoughApprovers_one": "This policy needs {{min}} approvals but only {{count}} user can approve its requests: add approvers or lower the number.",
-    "notEnoughApprovers_other": "This policy needs {{min}} approvals but only {{count}} users can approve its requests: add approvers or lower the number.",
-    "approvalGroupNotFound": "This approval group no longer exists: choose another one.",
+    "anyApprover": "Chiunque abbia il permesso di approvare (nessun gruppo)",
+    "approvalGroupHelp": "Senza gruppo, votano tutti gli utenti con il permesso di approvazione. Gli amministratori possono sempre votare.",
+    "minApproversRange": "Inserisci un numero intero da 1 a 10.",
+    "eligibleApprovers": "Utenti che possono approvare",
+    "cannotBeApproved": "Non può essere approvata",
+    "approverMayBeRequester_one": "Solo {{count}} utente può approvare: una richiesta da lui effettuata non potrà mai ottenere {{count}} approvazione, perché nessuno approva la propria richiesta.",
+    "approverMayBeRequester_other": "Solo {{count}} utenti possono approvare: una richiesta effettuata da uno di loro non potrà mai ottenere {{count}} approvazioni, perché nessuno approva la propria richiesta.",
+    "notEnoughApprovers_one": "Questa policy richiede {{min}} approvazioni ma solo {{count}} utente può approvarne le richieste: aggiungi approvatori o riduci il numero.",
+    "notEnoughApprovers_other": "Questa policy richiede {{min}} approvazioni ma solo {{count}} utenti possono approvarne le richieste: aggiungi approvatori o riduci il numero.",
+    "approvalGroupNotFound": "Questo gruppo di approvazione non esiste più: sceglierne un altro.",
     "unit_one": "{{count}} criterio",
     "unit_other": "{{count}} policy",
     "range_one": "{{shown}} di {{count}} policy",
@@ -7847,10 +7847,10 @@
     },
     "emptyTitle": "Nessun endpoint EST configurato",
     "emptyText": "EST iscrive i dispositivi tramite HTTPS con un certificato client; richiede una CA emittente.",
-    "passwordRequired": "Enter a password, or clear the username.",
-    "usernameColon": "The username cannot contain a colon (:).",
-    "usernameHint": "Leave empty to accept client certificates only.",
-    "basicWithoutPassword": "A username is saved without a password: password authentication is off."
+    "passwordRequired": "Inserisci una password, oppure cancella il nome utente.",
+    "usernameColon": "Il nome utente non può contenere i due punti (:).",
+    "usernameHint": "Lascia vuoto per accettare solo i certificati client.",
+    "basicWithoutPassword": "Un nome utente è salvato senza password: l'autenticazione con password è disattivata."
   },
   "discovery": {
     "adHocScan": "Scansione ad-hoc",
@@ -10273,20 +10273,20 @@
   },
   "connectionTest": {
     "reasons": {
-      "unreachable": "The server could not be reached.",
-      "timeout": "The server did not answer in time.",
-      "tls": "The TLS connection failed (certificate or protocol).",
-      "auth": "The credentials were refused.",
-      "secret_unreadable": "A saved secret cannot be read on this node.",
-      "record_create_failed": "The provider refused to create the test record.",
-      "record_delete_failed": "The test record was created but could not be deleted.",
-      "loopback_blocked": "This address is on this machine (loopback). Turn on \"Allow loopback ACME CA\" in the ACME client settings to use a CA hosted here.",
-      "forbidden_target": "This address is a cloud metadata endpoint and cannot be used.",
-      "not_https": "The directory URL must start with https://.",
-      "unresolvable": "The server name does not resolve.",
-      "failed": "The test failed."
+      "unreachable": "Impossibile raggiungere il server.",
+      "timeout": "Il server non ha risposto in tempo.",
+      "tls": "Connessione TLS non riuscita (certificato o protocollo).",
+      "auth": "Le credenziali sono state rifiutate.",
+      "secret_unreadable": "Un segreto salvato non può essere letto su questo nodo.",
+      "record_create_failed": "Il provider ha rifiutato di creare il record di prova.",
+      "record_delete_failed": "Il record di prova è stato creato ma non è stato possibile eliminarlo.",
+      "loopback_blocked": "Questo indirizzo è su questa macchina (loopback). Attiva «Consenti CA ACME su loopback» nelle impostazioni del client ACME per usare una CA ospitata qui.",
+      "forbidden_target": "Questo indirizzo è un endpoint dei metadati cloud e non può essere usato.",
+      "not_https": "L'URL della directory deve iniziare con https://.",
+      "unresolvable": "Il nome del server non viene risolto.",
+      "failed": "Il test non è riuscito."
     },
-    "answer": "Answer: {{message}}"
+    "answer": "Risposta: {{message}}"
   },
   "protocols": {
     "copyValue": "Copia {{name}}",
@@ -10451,29 +10451,29 @@
   "dnsProviderFields": {
     "custom_command": {
       "create_command": {
-        "label": "Create TXT record command",
-        "help": "Name of a hook in /etc/ucm/dns-hooks, then its arguments, e.g. ucm-dns.sh --zone example.com: the record arrives in $RECORD_NAME / $RECORD_VALUE env vars."
+        "label": "Comando di creazione del record TXT",
+        "help": "Nome di un hook in /etc/ucm/dns-hooks, seguito dai suoi argomenti, ad es. ucm-dns.sh --zone example.com: il record arriva nelle variabili d'ambiente $RECORD_NAME / $RECORD_VALUE."
       },
       "delete_command": {
-        "label": "Delete TXT record command (optional)",
-        "help": "A hook of the same directory, same env vars; skip cleanup if empty."
+        "label": "Comando di eliminazione del record TXT (facoltativo)",
+        "help": "Un hook della stessa directory, stesse variabili d'ambiente; la pulizia viene saltata se vuoto."
       },
       "timeout_seconds": {
-        "label": "Command timeout (seconds)"
+        "label": "Timeout del comando (secondi)"
       },
       "working_directory": {
-        "label": "Working directory (optional)"
+        "label": "Directory di lavoro (facoltativa)"
       }
     },
     "ovh": {
       "application_key": {
-        "label": "Application Key"
+        "label": "Chiave applicazione"
       },
       "application_secret": {
-        "label": "Application Secret"
+        "label": "Segreto applicazione"
       },
       "consumer_key": {
-        "label": "Consumer Key"
+        "label": "Chiave consumer"
       },
       "endpoint": {
         "label": "Endpoint"
@@ -10481,385 +10481,385 @@
     },
     "hetzner": {
       "api_token": {
-        "label": "API Token",
+        "label": "Token API",
         "help": "console.hetzner.cloud > Project > Security > API Tokens"
       }
     },
     "gandi": {
       "api_key": {
-        "label": "API Key / PAT",
-        "help": "Personal Access Token from account.gandi.net"
+        "label": "Chiave API / token di accesso personale",
+        "help": "Token di accesso personale da account.gandi.net"
       }
     },
     "infomaniak": {
       "api_token": {
-        "label": "API Token",
-        "help": "Get at manager.infomaniak.com/v3/ng/accounts/token"
+        "label": "Token API",
+        "help": "Da ottenere su manager.infomaniak.com/v3/ng/accounts/token"
       }
     },
     "scaleway": {
       "api_token": {
-        "label": "API Secret Key",
+        "label": "Chiave segreta API",
         "help": "console.scaleway.com > IAM > API Keys > Secret Key"
       }
     },
     "ionos": {
       "public_prefix": {
-        "label": "Public Prefix",
-        "help": "IONOS API Public Prefix (e.g., abc123)"
+        "label": "Prefisso pubblico",
+        "help": "Prefisso pubblico dell'API IONOS (ad es. abc123)"
       },
       "api_key": {
-        "label": "API Secret",
-        "help": "IONOS API Secret Key"
+        "label": "Segreto API",
+        "help": "Chiave segreta dell'API IONOS"
       }
     },
     "netcup": {
       "customer_number": {
-        "label": "Customer Number",
-        "help": "Netcup customer number"
+        "label": "Numero cliente",
+        "help": "Numero cliente Netcup"
       },
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "customercontrolpanel.de > Stammdaten > API"
       },
       "api_password": {
-        "label": "API Password",
-        "help": "API Password (not your login password)"
+        "label": "Password API",
+        "help": "Password API (non quella di accesso)"
       }
     },
     "inwx": {
       "username": {
-        "label": "Username",
-        "help": "INWX username"
+        "label": "Nome utente",
+        "help": "Nome utente INWX"
       },
       "password": {
         "label": "Password",
-        "help": "INWX password"
+        "help": "Password INWX"
       },
       "shared_secret": {
-        "label": "2FA Shared Secret",
-        "help": "TOTP shared secret for 2FA (optional)"
+        "label": "Segreto condiviso 2FA",
+        "help": "Segreto condiviso TOTP per la 2FA (facoltativo)"
       },
       "sandbox": {
-        "label": "Use Sandbox",
-        "help": "Use sandbox environment for testing"
+        "label": "Usa la sandbox",
+        "help": "Usa l'ambiente sandbox per i test"
       }
     },
     "bookmyname": {
       "username": {
         "label": "Handle",
-        "help": "Your BookMyName handle (e.g., HANDLE-FREE)"
+        "help": "Il tuo handle BookMyName (ad es. HANDLE-FREE)"
       },
       "password": {
         "label": "Password",
-        "help": "Handle password or domain Authinfo"
+        "help": "Password dell'handle o Authinfo del dominio"
       }
     },
     "cloudflare": {
       "api_token": {
-        "label": "API Token",
-        "help": "Recommended. Create at dash.cloudflare.com/profile/api-tokens"
+        "label": "Token API",
+        "help": "Consigliato. Da creare su dash.cloudflare.com/profile/api-tokens"
       },
       "api_key": {
-        "label": "Global API Key (legacy)",
-        "help": "Use only if not using API Token"
+        "label": "Chiave API globale (legacy)",
+        "help": "Da usare solo senza token API"
       },
       "email": {
         "label": "Email (legacy)",
-        "help": "Required with Global API Key"
+        "help": "Obbligatoria con la chiave API globale"
       }
     },
     "digitalocean": {
       "api_token": {
-        "label": "Personal Access Token",
-        "help": "Get at cloud.digitalocean.com/account/api/tokens"
+        "label": "Token di accesso personale",
+        "help": "Da ottenere su cloud.digitalocean.com/account/api/tokens"
       }
     },
     "route53": {
       "aws_access_key_id": {
-        "label": "Access Key ID",
-        "help": "AWS IAM Access Key ID"
+        "label": "ID chiave di accesso",
+        "help": "ID chiave di accesso AWS IAM"
       },
       "aws_secret_access_key": {
-        "label": "Secret Access Key",
-        "help": "AWS IAM Secret Access Key"
+        "label": "Chiave di accesso segreta",
+        "help": "Chiave di accesso segreta AWS IAM"
       },
       "aws_region": {
-        "label": "Region",
-        "help": "AWS Region (default: us-east-1)"
+        "label": "Regione",
+        "help": "Regione AWS (predefinita: us-east-1)"
       }
     },
     "gcloud": {
       "project_id": {
-        "label": "Project ID",
-        "help": "Google Cloud project ID"
+        "label": "ID progetto",
+        "help": "ID del progetto Google Cloud"
       },
       "service_account_json": {
-        "label": "Service Account JSON",
-        "help": "Paste the full service account JSON key file content"
+        "label": "JSON dell'account di servizio",
+        "help": "Incolla l'intero contenuto del file di chiave JSON dell'account di servizio"
       }
     },
     "azure": {
       "tenant_id": {
-        "label": "Tenant ID",
-        "help": "Azure AD Tenant ID (Directory ID) from Azure Portal > Azure Active Directory > Overview"
+        "label": "ID tenant",
+        "help": "ID tenant di Azure AD (ID directory) dal portale Azure > Azure Active Directory > Overview"
       },
       "client_id": {
-        "label": "Client ID",
-        "help": "Application (Client) ID from Azure Portal > App registrations"
+        "label": "ID client",
+        "help": "ID applicazione (client) dal portale Azure > App registrations"
       },
       "client_secret": {
-        "label": "Client Secret",
-        "help": "Client secret from App registrations > Certificates & secrets"
+        "label": "Segreto client",
+        "help": "Segreto client da App registrations > Certificates & secrets"
       },
       "subscription_id": {
-        "label": "Subscription ID",
-        "help": "Azure Subscription ID from Azure Portal > Subscriptions"
+        "label": "ID sottoscrizione",
+        "help": "ID sottoscrizione Azure dal portale Azure > Subscriptions"
       },
       "resource_group": {
-        "label": "Resource Group",
-        "help": "Resource group containing the DNS zones"
+        "label": "Gruppo di risorse",
+        "help": "Gruppo di risorse che contiene le zone DNS"
       }
     },
     "linode": {
       "api_token": {
-        "label": "Personal Access Token",
-        "help": "cloud.linode.com > Account > API Tokens (requires domains:read_write)"
+        "label": "Token di accesso personale",
+        "help": "cloud.linode.com > Account > API Tokens (richiede domains:read_write)"
       }
     },
     "vultr": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "my.vultr.com > Account > API"
       }
     },
     "godaddy": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "developer.godaddy.com > API Keys"
       },
       "api_secret": {
-        "label": "API Secret",
-        "help": "GoDaddy API Secret"
+        "label": "Segreto API",
+        "help": "Segreto API GoDaddy"
       }
     },
     "namecheap": {
       "api_user": {
-        "label": "API User",
-        "help": "Namecheap username"
+        "label": "Utente API",
+        "help": "Nome utente Namecheap"
       },
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "namecheap.com > Profile > Tools > API Access"
       },
       "client_ip": {
-        "label": "Client IP",
-        "help": "Your whitelisted IP address"
+        "label": "IP client",
+        "help": "Il tuo indirizzo IP in whitelist"
       },
       "sandbox": {
-        "label": "Use Sandbox",
-        "help": "Use sandbox environment for testing"
+        "label": "Usa la sandbox",
+        "help": "Usa l'ambiente sandbox per i test"
       }
     },
     "desec": {
       "api_token": {
-        "label": "API Token",
+        "label": "Token API",
         "help": "desec.io > Account > Token Management"
       }
     },
     "tencentcloud": {
       "secret_id": {
         "label": "SecretId",
-        "help": "Tencent Cloud API SecretId"
+        "help": "SecretId dell'API Tencent Cloud"
       },
       "secret_key": {
         "label": "SecretKey",
-        "help": "Tencent Cloud API SecretKey"
+        "help": "SecretKey dell'API Tencent Cloud"
       }
     },
     "duckdns": {
       "token": {
         "label": "Token",
-        "help": "Your DuckDNS token (shown on duckdns.org after login)"
+        "help": "Il tuo token DuckDNS (mostrato su duckdns.org dopo l'accesso)"
       }
     },
     "freedns": {
       "username": {
-        "label": "Username/Email",
-        "help": "FreeDNS afraid.org username or email"
+        "label": "Nome utente o email",
+        "help": "Nome utente o email FreeDNS afraid.org"
       },
       "password": {
         "label": "Password",
-        "help": "FreeDNS afraid.org password"
+        "help": "Password FreeDNS afraid.org"
       }
     },
     "dynu": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "Dynu Control Panel > API Credentials"
       }
     },
     "dnsimple": {
       "api_token": {
-        "label": "API Token",
+        "label": "Token API",
         "help": "dnsimple.com > Account > Access Tokens"
       },
       "account_id": {
-        "label": "Account ID",
-        "help": "Numeric account ID from URL or API"
+        "label": "ID account",
+        "help": "ID numerico dell'account, ricavato dall'URL o dall'API"
       }
     },
     "dnsmadeeasy": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "dnsmadeeasy.com > Config > Account Info"
       },
       "secret_key": {
-        "label": "Secret Key",
-        "help": "HMAC secret key"
+        "label": "Chiave segreta",
+        "help": "Chiave segreta HMAC"
       }
     },
     "easydns": {
       "api_token": {
-        "label": "API Token",
+        "label": "Token API",
         "help": "cp.easydns.com > User > API Keys"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "EasyDNS API Key"
+        "label": "Chiave API",
+        "help": "Chiave API EasyDNS"
       }
     },
     "dreamhost": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "panel.dreamhost.com > Web Panel API"
       }
     },
     "cloudns": {
       "auth_id": {
-        "label": "Auth ID",
-        "help": "ClouDNS API user auth-id"
+        "label": "ID di autenticazione",
+        "help": "auth-id dell'utente API ClouDNS"
       },
       "auth_password": {
-        "label": "Auth Password",
-        "help": "ClouDNS API auth-password"
+        "label": "Password di autenticazione",
+        "help": "auth-password dell'API ClouDNS"
       },
       "sub_auth_id": {
-        "label": "Sub Auth ID",
-        "help": "Optional: sub-auth-id instead of auth-id"
+        "label": "ID di autenticazione secondario",
+        "help": "Facoltativo: sub-auth-id al posto di auth-id"
       }
     },
     "domeneshop": {
       "api_token": {
-        "label": "API Token",
+        "label": "Token API",
         "help": "domeneshop.no > My Pages > API"
       },
       "api_secret": {
-        "label": "API Secret",
-        "help": "API Secret from Domeneshop"
+        "label": "Segreto API",
+        "help": "Segreto API di Domeneshop"
       }
     },
     "porkbun": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "porkbun.com > Account > API Access"
       },
       "secret_api_key": {
-        "label": "Secret API Key",
-        "help": "Porkbun Secret API Key"
+        "label": "Chiave API segreta",
+        "help": "Chiave API segreta Porkbun"
       }
     },
     "vercel": {
       "api_token": {
-        "label": "API Token",
+        "label": "Token API",
         "help": "vercel.com > Settings > Tokens"
       },
       "team_id": {
-        "label": "Team ID",
-        "help": "Only for domains owned by a team: the team ID from its settings (team_...)"
+        "label": "ID team",
+        "help": "Solo per i domini di un team: l'ID del team, nelle sue impostazioni (team_...)"
       }
     },
     "bunny": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "bunny.net > Account Settings > API Key"
       }
     },
     "alwaysdata": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "admin.alwaysdata.com > Profile > API Keys"
       },
       "account": {
-        "label": "Account Name",
-        "help": "Only for a token of another account: its account name"
+        "label": "Nome account",
+        "help": "Solo per un token di un altro account: il nome di quell'account"
       }
     },
     "corenetworks": {
       "username": {
-        "label": "Username",
-        "help": "Core-Networks account username"
+        "label": "Nome utente",
+        "help": "Nome utente dell'account Core-Networks"
       },
       "password": {
         "label": "Password",
-        "help": "Core-Networks account password"
+        "help": "Password dell'account Core-Networks"
       }
     },
     "checkdomain": {
       "api_token": {
-        "label": "API Token",
+        "label": "Token API",
         "help": "checkdomain.de > API Access"
       }
     },
     "netlify": {
       "api_token": {
-        "label": "Personal Access Token",
+        "label": "Token di accesso personale",
         "help": "app.netlify.com > User Settings > Applications > Personal access tokens"
       }
     },
     "ns1": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "my.nsone.net > Account Settings > API Keys"
       }
     },
     "constellix": {
       "api_key": {
-        "label": "API Key"
+        "label": "Chiave API"
       },
       "secret_key": {
-        "label": "Secret Key",
+        "label": "Chiave segreta",
         "help": "Constellix portal > User Administration > API"
       }
     },
     "rackspace": {
       "username": {
-        "label": "Username"
+        "label": "Nome utente"
       },
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "Account Settings > Rackspace API Key"
       }
     },
     "powerdns": {
       "server_url": {
-        "label": "Server URL",
-        "help": "e.g. http://pdns.example.com:8081"
+        "label": "URL del server",
+        "help": "ad es. http://pdns.example.com:8081"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "Set in pdns.conf: api-key=your-key"
+        "label": "Chiave API",
+        "help": "Impostata in pdns.conf: api-key=tua-chiave"
       }
     },
     "hostinger": {
       "api_token": {
-        "label": "API Token",
+        "label": "Token API",
         "help": "hPanel > Account > API Token"
       }
     },
     "hover": {
       "username": {
-        "label": "Username/Email"
+        "label": "Nome utente o email"
       },
       "password": {
         "label": "Password"
@@ -10867,80 +10867,80 @@
     },
     "namecom": {
       "username": {
-        "label": "Username"
+        "label": "Nome utente"
       },
       "api_token": {
-        "label": "API Token",
+        "label": "Token API",
         "help": "name.com > Account > API Token"
       }
     },
     "epik": {
       "api_key": {
-        "label": "API Key",
+        "label": "Chiave API",
         "help": "Epik > Account > API key"
       }
     },
     "hurricane": {
       "password": {
-        "label": "DDNS Key",
-        "help": "dns.he.net > Edit Zone > Enable DDNS on the TXT record > copy the generated key"
+        "label": "Chiave DDNS",
+        "help": "dns.he.net > Edit Zone > Enable DDNS on the TXT record > copia la chiave generata"
       }
     },
     "mythicbeasts": {
       "api_key": {
-        "label": "API Key"
+        "label": "Chiave API"
       },
       "api_secret": {
-        "label": "API Secret",
+        "label": "Segreto API",
         "help": "mythic-beasts.com > API Keys"
       }
     },
     "rcodezero": {
       "api_token": {
-        "label": "API Token",
-        "help": "my.rcodezero.at > API Tokens: a token with zone read and write access, not one limited to the ACME permission"
+        "label": "Token API",
+        "help": "my.rcodezero.at > API Tokens: un token con accesso in lettura e scrittura alle zone, non uno limitato al permesso ACME"
       }
     },
     "rfc2136": {
       "server": {
-        "label": "DNS Server",
-        "help": "IP or hostname of the authoritative DNS server"
+        "label": "Server DNS",
+        "help": "IP o nome host del server DNS autoritativo"
       },
       "port": {
-        "label": "Port"
+        "label": "Porta"
       },
       "zone": {
-        "label": "Zone",
-        "help": "DNS zone (auto-detected if empty)"
+        "label": "Zona",
+        "help": "Zona DNS (rilevata automaticamente se vuota)"
       },
       "tsig_key_name": {
-        "label": "TSIG Key Name",
-        "help": "e.g. acme-update.example.com"
+        "label": "Nome della chiave TSIG",
+        "help": "ad es. acme-update.example.com"
       },
       "tsig_key_secret": {
-        "label": "TSIG Key Secret",
-        "help": "Base64-encoded TSIG secret"
+        "label": "Segreto della chiave TSIG",
+        "help": "Segreto TSIG codificato in Base64"
       },
       "tsig_algorithm": {
-        "label": "TSIG Algorithm"
+        "label": "Algoritmo TSIG"
       }
     },
     "plesk": {
       "server_url": {
-        "label": "Plesk Server URL",
-        "help": "Plesk panel URL, for example https://plesk.example.com:8443"
+        "label": "URL del server Plesk",
+        "help": "URL del pannello Plesk, ad esempio https://plesk.example.com:8443"
       },
       "api_key": {
-        "label": "API Key",
-        "help": "Plesk secret key with permission to manage the hosted DNS zones"
+        "label": "Chiave API",
+        "help": "Chiave segreta Plesk con il permesso di gestire le zone DNS ospitate"
       },
       "verify_ssl": {
-        "label": "Verify TLS Certificate",
-        "help": "Disable only when the Plesk server uses an untrusted self-signed certificate"
+        "label": "Verifica il certificato TLS",
+        "help": "Da disattivare solo se il server Plesk usa un certificato autofirmato non attendibile"
       },
       "propagation_delay_seconds": {
-        "label": "DNS Propagation Delay (seconds)",
-        "help": "Wait this long after creating the TXT record before starting ACME validation"
+        "label": "Ritardo di propagazione DNS (secondi)",
+        "help": "Attesa dopo la creazione del record TXT, prima di avviare la convalida ACME"
       }
     }
   }
