@@ -367,6 +367,9 @@ def _decision_report(d):
             'role': d.role, 'custom_role': d.custom_role_name,
             'role_change': list(d.role_change) if d.role_change else None,
             'custom_role_change': list(d.custom_change) if d.custom_change else None,
+            # The last active administrator keeps the role: the sync skips the demotion
+            'role_change_skipped': d.role_change_skipped[0] if d.role_change_skipped else None,
+            'mapped_role': d.role_change_skipped[1] if d.role_change_skipped else None,
         }
     if d.outcome == CREATE:
         return {

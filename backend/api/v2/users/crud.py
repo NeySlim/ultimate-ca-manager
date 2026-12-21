@@ -10,6 +10,7 @@ from auth.unified import refuse_api_key_on_own_account, require_auth
 from auth.session_reverify import check_session_password
 from auth.session_start import keep_own_session
 from auth.twofa_enforcement import lock_user
+from auth.last_admin import is_last_active_admin, locked_user, reread_under_lock
 from utils.response import success_response, error_response, created_response
 from auth.permissions import BUILTIN_ROLES
 from utils.db_transaction import safe_commit
@@ -21,18 +22,6 @@ from services.audit_service import AuditService
 from services.deletion_blockers import parse_bulk_ids
 
 logger = logging.getLogger(__name__)
-
-
-def _is_last_active_admin(user):
-    """True iff this user is the only remaining active admin."""
-    if not user or user.role != 'admin' or not user.active:
-        return False
-    others = User.query.filter(
-        User.id != user.id,
-        User.role == 'admin',
-        User.active.is_(True),
-    ).count()
-    return others == 0
 
 
 def _pending_approvals_count(user_id):
@@ -460,6 +449,11 @@ def update_user(user_id):
     if 'full_name' in data:
         user.full_name = data['full_name']
 
+    # Read again under the administrators' lock, after the proofs above (they commit)
+    if (('role' in data and data['role'] != 'admin')
+            or ('active' in data and not bool(data['active']))):
+        reread_under_lock(user)
+
     # SECURITY: Only admins can change roles
     if 'role' in data:
         if g.current_user.role != 'admin':
@@ -471,7 +465,7 @@ def update_user(user_id):
         if g.current_user.id == user_id and user.role == 'admin' and data['role'] != 'admin':
             return error_response('Cannot demote your own admin account', 403)
         # Preserve at least one active admin
-        if user.role == 'admin' and data['role'] != 'admin' and _is_last_active_admin(user):
+        if user.role == 'admin' and data['role'] != 'admin' and is_last_active_admin(user):
             return error_response('Cannot demote the last active admin', 409)
         user.role = data['role']
 
@@ -501,7 +495,7 @@ def update_user(user_id):
         if g.current_user.id == user_id and not new_active:
             return error_response('Cannot disable your own account', 403)
         # Preserve at least one active admin
-        if not new_active and _is_last_active_admin(user):
+        if not new_active and is_last_active_admin(user):
             return error_response('Cannot disable the last active admin', 409)
         user.active = new_active
 
@@ -575,8 +569,9 @@ def delete_user(user_id):
     if not user:
         return error_response('User not found', 404)
 
-    # Preserve at least one active admin (deleting last admin = lockout)
-    if _is_last_active_admin(user):
+    # Preserve at least one active admin (deleting last admin = lockout); read again under
+    # the lock before the deletion, as the withdrawal below commits
+    if is_last_active_admin(user):
         return error_response('Cannot delete the last active admin', 409)
 
     # Block if the user still owns pending approval requests
@@ -598,7 +593,11 @@ def delete_user(user_id):
     # Revocations already made stand: a failure past them still says what the CA was not told
     acme_meta, acme_note = _acme_untold(upstream)
     try:
-        # The account row first, as a factor change takes it: the two never lock in reverse
+        # The administrators' lock, then the account row, as a factor change takes it: never in reverse
+        if is_last_active_admin(locked_user(user_id)):
+            db.session.rollback()
+            return error_response('Cannot delete the last active admin' + _revoked_note(revoked, kept),
+                                  409, meta=acme_meta)
         user = lock_user(user_id)
         if user is None:
             db.session.rollback()
@@ -677,7 +676,7 @@ def bulk_delete_users():
         if not user:
             results['failed'].append({'id': user_id, 'error': 'Not found'})
             continue
-        if _is_last_active_admin(user):
+        if is_last_active_admin(user):
             results['failed'].append({'id': user_id, 'error': 'Cannot delete the last active admin'})
             continue
         if _pending_approvals_count(user_id) > 0:
@@ -694,7 +693,13 @@ def bulk_delete_users():
             results['failed'].append({'id': user_id, 'error': refusal[0]})
             continue
         try:
-            user = db.session.get(User, user_id)
+            # Each deletion commits: the lock is taken again for each, in its own transaction
+            user = locked_user(user_id)
+            if is_last_active_admin(user):
+                db.session.rollback()
+                results['failed'].append({'id': user_id, 'error': 'Cannot delete the last active admin'
+                                          + _revoked_note(revoked, kept)})
+                continue
             sessions_deleted = _purge_user_dependencies(user_id)
             db.session.delete(user)
         except Exception as e:

@@ -9,6 +9,11 @@ from models import db, User, UserSSOIdentity
 from models.sso import SSOProvider, SSOSession
 from services.audit_service import AuditService
 from utils.datetime_utils import utc_now
+from auth import last_admin
+from auth.last_admin import LAST_ACTIVE_ADMIN, is_last_active_admin
+
+# Audit action of a role sync that would have demoted the last active administrator
+ROLE_CHANGE_SKIPPED = 'role_change_skipped'
 
 # Import limiter for rate limiting login attempts
 try:
@@ -649,6 +654,7 @@ class AccountDecision:
     custom_role_name: str = None  # OPEN, CREATE: the custom role after the sign-in
     role_change: tuple = None
     custom_change: tuple = None
+    role_change_skipped: tuple = None  # OPEN: (reason, mapped role) of a demotion not made
 
 
 def decide_sso_account(provider, username, email, fullname, external_data, group_source=None):
@@ -692,8 +698,9 @@ def decide_sso_account(provider, username, email, fullname, external_data, group
         if provider.sync_role_on_login:
             mapped_role, mapped_custom = _resolve_mapped_roles(provider, external_data)
             if mapped_role is not None and user.role != mapped_role:
-                decision.role_change = (user.role, mapped_role)
-                decision.role = mapped_role
+                decision.role_change, decision.role_change_skipped = _role_sync(user, mapped_role)
+                if decision.role_change:
+                    decision.role = mapped_role
             # A custom role set by hand (source NULL) is never replaced nor removed.
             by_hand = user.custom_role_id is not None and user.custom_role_source != 'sso'
             if mapped_custom is not None and not by_hand:
@@ -729,6 +736,32 @@ def decide_sso_account(provider, username, email, fullname, external_data, group
         custom_role=mapped_custom, custom_role_name=mapped_custom.name if mapped_custom else None)
 
 
+def _role_sync(user, mapped_role):
+    """``(role_change, skipped)`` of syncing ``user`` to ``mapped_role``: the last active
+    administrator is never demoted, the sign-in keeps the role and says why."""
+    if user.role == mapped_role:
+        return None, None
+    if user.role == 'admin' and is_last_active_admin(user):
+        return None, (LAST_ACTIVE_ADMIN, mapped_role)
+    return (user.role, mapped_role), None
+
+
+def _role_sync_under_lock(user, decision):
+    """The role sync decided again under the administrators' lock: the decision read the
+    account and the count before it. A failed lock keeps the role."""
+    planned = decision.role_change or decision.role_change_skipped
+    if not planned:
+        return None, None
+    mapped_role = planned[1]
+    try:
+        last_admin.reread_under_lock(user)
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"SSO role sync of {decision.username} not applied, lock failed: {e}")
+        return None, None
+    return _role_sync(user, mapped_role)
+
+
 def apply_sso_account(provider, decision):
     """Carry out ``decision`` as the login does. Returns (user, error_code): the account, or
     None and the refusal code; a disabled account is returned for the caller to refuse."""
@@ -746,6 +779,8 @@ def apply_sso_account(provider, decision):
 
     if d.outcome == OPEN:
         user, row = d.user, d.row
+        # First, before any write: the lock is taken ahead of the account's row
+        role_change, skipped = _role_sync_under_lock(user, d)
         if row is None:
             # An SSO account from before migration 024: the first provider to open it records itself.
             row = UserSSOIdentity(provider_id=provider.id)
@@ -766,7 +801,7 @@ def apply_sso_account(provider, decision):
             user.email = d.email
         if d.fullname:
             user.full_name = d.fullname
-        role_change, custom_change = d.role_change, d.custom_change
+        custom_change = d.custom_change
         if role_change:
             logger.info(f"SSO role sync: user {username} role changed "
                         f"{role_change[0]} → {role_change[1]} (mapping match)")
@@ -793,6 +828,21 @@ def apply_sso_account(provider, decision):
                 details=(
                     f"SSO role sync: role changed from {role_change[0]} to "
                     f"{role_change[1]} (role_mapping match)"
+                ),
+                success=True
+            )
+        if skipped:
+            logger.warning(f"SSO role sync: user {username} keeps role admin, mapping gives "
+                           f"{skipped[1]}: the last active administrator is never demoted")
+            AuditService.log_action(
+                action=ROLE_CHANGE_SKIPPED,
+                resource_type='user',
+                resource_id=str(user.id),
+                resource_name=username,
+                username=username,
+                details=(
+                    f"SSO role sync of provider {provider.name!r}: role {skipped[1]} not applied, "
+                    f"admin kept ({skipped[0]}: the last active administrator)"
                 ),
                 success=True
             )

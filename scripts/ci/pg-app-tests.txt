@@ -237,3 +237,4 @@ tests/test_cabf_scep_ra.py
 tests/test_migration_190*.py
 tests/test_scep_ra_cert*.py
 tests/test_ca_parent_gone_routes.py
+tests/test_last_admin_concurrency.py

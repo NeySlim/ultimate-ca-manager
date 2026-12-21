@@ -9,6 +9,7 @@ import io
 import logging
 
 from auth.unified import refuse_api_key_on_own_account, require_auth
+from auth.last_admin import is_last_active_admin, locked_user
 from auth.session_reverify import check_session_password
 from auth.session_start import (
     closed_sessions_note, end_sessions_on_commit, keep_own_session, other_sessions_closed,
@@ -21,18 +22,6 @@ from models.user import local_email_holder, local_email_taken
 from services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
-
-
-def _is_last_active_admin(user):
-    """True iff this user is the only remaining active admin."""
-    if not user or user.role != 'admin' or not user.active:
-        return False
-    others = User.query.filter(
-        User.id != user.id,
-        User.role == 'admin',
-        User.active.is_(True),
-    ).count()
-    return others == 0
 
 
 @bp.route('/api/v2/users/<int:user_id>/reset-password', methods=['POST'])
@@ -176,12 +165,13 @@ def toggle_user_status(user_id):
     if g.current_user.id == user_id:
         return error_response('Cannot toggle your own account status', 403)
 
-    user = db.session.get(User, user_id)
+    # Read under the administrators' lock: the flip and the guard see the committed state
+    user = locked_user(user_id)
     if not user:
         return error_response('User not found', 404)
 
     # Preserve at least one active admin (toggling the last admin off = lockout)
-    if user.active and _is_last_active_admin(user):
+    if user.active and is_last_active_admin(user):
         return error_response('Cannot deactivate the last active admin', 409)
 
     # Toggle status
