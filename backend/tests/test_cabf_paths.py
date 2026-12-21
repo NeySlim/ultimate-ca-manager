@@ -224,6 +224,22 @@ def test_d2_a_renewal_is_capped_under_the_should(app, auth_client, create_ca):
     assert any('6.3.2' in n for n in outcome.get('notices') or ()), outcome
 
 
+
+def test_d2_both_ends_of_a_renewal_come_from_one_clock(app, auth_client, create_ca, monkeypatch):
+    """A second passing between the two reads of the clock never shortens the granted span."""
+    from datetime import timedelta
+    import services.cert.renewal as renewal
+    import utils.datetime_utils as datetime_utils
+    ca = _issuing_ca(app, auth_client, create_ca)
+    cert_id = _signed_leaf(app, ca)
+    start = datetime_utils.utc_now().replace(microsecond=0)
+    monkeypatch.setattr(renewal, 'utc_now', lambda: start)
+    monkeypatch.setattr(datetime_utils, 'utc_now', lambda: start + timedelta(seconds=1))
+    with app.app_context():
+        renewal.renew_certificate_in_place(db.session.get(Certificate, cert_id), rekey=False, trigger='manual',
+                                           validity_days=300)
+    assert _period_seconds(_issued(app, cert_id)) == 199 * 86400
+
 # ---- EST ----------------------------------------------------------------------------------
 
 EST_USER, EST_PASSWORD = 'cabf-est', 'cabf-est-password'

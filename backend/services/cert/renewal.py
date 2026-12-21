@@ -627,7 +627,7 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
 
     builder = _builder(original, ca, ca_cert, public_key, not_after,
                        _template_policy_oids(getattr(cert, 'template_id', None)), related_to,
-                       _template_custom_extensions(getattr(cert, 'template_id', None)))
+                       _template_custom_extensions(getattr(cert, 'template_id', None)), now=now)
     # A key UCM generated, now or at creation: a CA in CA/Browser Forum mode refuses it for TLS (BR 6.1.1.3)
     generated = ((new_key.public_key(),) if new_key is not None
                  else (public_key,) if cert.imported_from in ('generated', 'csr_generated') else ())
@@ -894,7 +894,7 @@ def _is_ca_certificate(certificate) -> bool:
 
 
 def _builder(original, ca, ca_cert, public_key, not_after, template_oids=(),
-             related_to=None, template_extensions=()) -> x509.CertificateBuilder:
+             related_to=None, template_extensions=(), now=None) -> x509.CertificateBuilder:
     """The original's subject and extensions; the issuer's own rebuilt from the CA,
     and the link to *related_to* (A) from A as it is now. The template's custom
     extensions replace the original's of the same OID and join the others."""
@@ -908,7 +908,7 @@ def _builder(original, ca, ca_cert, public_key, not_after, template_oids=(),
         .issuer_name(ca_cert.subject)
         .public_key(public_key)
         .serial_number(x509.random_serial_number())
-        .not_valid_before(cert_not_before())
+        .not_valid_before(cert_not_before(now))  # the clock of not_after: the span is exact
         .not_valid_after(not_after)
     )
     ekus = []
