@@ -8469,7 +8469,7 @@
       "gpo": "Group Policy",
       "gpoWhere": "In {{gpmc}}, edit a GPO linked to the computers of the forest, under {{computer}} (and under {{user}} for user certificates).",
       "gpoPolicy": "{{enrollPolicy}}: {{model}} {{enabled}}; add the address above with the {{auth}} authentication, then {{validate}}, and tick {{autoFlag}}. Keep {{adPolicy}} if the forest has its own enterprise CA, or autoenrollment to it stops.",
-      "gpoAuto": "{{autoEnroll}}: {{model}} {{enabled}}, tick {{renew}} and {{update}}. Without it Windows reads the policy and asks for nothing, with no error on either side.",
+      "gpoAuto": "{{autoEnroll}}: {{model}} {{enabled}}, tick {{renew}} and {{update}}. Without it Windows asks for nothing: no request reaches UCM, and no error on either side.",
       "gpoRoots": "The root of the issuing CA and the root of the HTTPS certificate of UCM in {{roots}}.",
       "stationCheck": "Check a station",
       "station": {

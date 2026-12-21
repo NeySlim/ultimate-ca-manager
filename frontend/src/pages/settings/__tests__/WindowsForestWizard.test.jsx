@@ -748,6 +748,15 @@ describe('step 5: stations', () => {
     })
   })
 
+  it('says no request reaches UCM without the autoenrollment policy', async () => {
+    await withEnglishGpo(async () => {
+      await atStations()
+      const auto = within(screen.getByTestId('forest-wizard-gpo')).getAllByRole('listitem')[1]
+      expect(auto.textContent).toContain('Without it Windows asks for nothing: no request reaches UCM, and no error on either side.')
+      expect(auto.textContent).not.toContain('reads the policy')
+    })
+  })
+
   it('every language names the same Windows labels in its GPO sentences', () => {
     const locales = import.meta.glob('../../../i18n/locales/*.json', { eager: true, import: 'default' })
     const names = (text) => [...text.matchAll(/{{(\w+)}}/g)].map((m) => m[1]).sort()

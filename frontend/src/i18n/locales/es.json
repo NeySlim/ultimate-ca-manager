@@ -8470,7 +8470,7 @@
       "gpo": "Directiva de grupo",
       "gpoWhere": "En {{gpmc}}, edite una GPO vinculada a los equipos del bosque, en {{computer}} (y en {{user}} para los certificados de usuario).",
       "gpoPolicy": "{{enrollPolicy}}: {{model}} {{enabled}}; añada la dirección de arriba con la autenticación {{auth}}, luego {{validate}}, y marque {{autoFlag}}. Conserve {{adPolicy}} si el bosque tiene su propia CA empresarial; si no, la autoinscripción hacia ella se detiene.",
-      "gpoAuto": "{{autoEnroll}}: {{model}} {{enabled}}, marque {{renew}} y {{update}}. Sin ella, Windows lee la directiva y no pide nada, sin error en ninguno de los lados.",
+      "gpoAuto": "{{autoEnroll}}: {{model}} {{enabled}}, marque {{renew}} y {{update}}. Sin ella, Windows no pide nada: ninguna solicitud llega a UCM, y no hay error en ninguno de los lados.",
       "gpoRoots": "La raíz de la CA emisora y la del certificado HTTPS de UCM en {{roots}}.",
       "stationCheck": "Comprobar un equipo",
       "station": {

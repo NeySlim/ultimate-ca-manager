@@ -8469,7 +8469,7 @@
       "gpo": "Política de grupo",
       "gpoWhere": "Em {{gpmc}}, edite uma GPO ligada aos computadores da floresta, em {{computer}} (e em {{user}} para os certificados de utilizador).",
       "gpoPolicy": "{{enrollPolicy}}: {{model}} {{enabled}}; adicione o endereço acima com a autenticação {{auth}}, depois {{validate}}, e marque {{autoFlag}}. Mantenha {{adPolicy}} se a floresta tiver a sua própria CA empresarial, senão a inscrição automática para ela para.",
-      "gpoAuto": "{{autoEnroll}}: {{model}} {{enabled}}, marque {{renew}} e {{update}}. Sem ela, o Windows lê a política e não pede nada, sem erro de nenhum dos lados.",
+      "gpoAuto": "{{autoEnroll}}: {{model}} {{enabled}}, marque {{renew}} e {{update}}. Sem ela, o Windows não pede nada: nenhum pedido chega ao UCM, e não há erro de nenhum dos lados.",
       "gpoRoots": "A raiz da CA emissora e a do certificado HTTPS do UCM em {{roots}}.",
       "stationCheck": "Verificar um posto",
       "station": {

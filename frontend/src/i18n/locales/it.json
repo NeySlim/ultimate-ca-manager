@@ -8469,7 +8469,7 @@
       "gpo": "Criteri di gruppo",
       "gpoWhere": "In {{gpmc}}, modifica una GPO collegata ai computer della foresta, sotto {{computer}} (e sotto {{user}} per i certificati utente).",
       "gpoPolicy": "{{enrollPolicy}}: {{model}} {{enabled}}; aggiungi l’indirizzo qui sopra con l’autenticazione {{auth}}, poi {{validate}}, e spunta {{autoFlag}}. Mantieni {{adPolicy}} se la foresta ha una propria CA aziendale, altrimenti la registrazione automatica verso di essa si ferma.",
-      "gpoAuto": "{{autoEnroll}}: {{model}} {{enabled}}, spunta {{renew}} e {{update}}. Senza di essa Windows legge il criterio e non chiede nulla, senza errori da nessuna delle due parti.",
+      "gpoAuto": "{{autoEnroll}}: {{model}} {{enabled}}, spunta {{renew}} e {{update}}. Senza di essa Windows non chiede nulla: nessuna richiesta raggiunge UCM, e nessun errore da nessuna delle due parti.",
       "gpoRoots": "La radice della CA emittente e quella del certificato HTTPS di UCM in {{roots}}.",
       "stationCheck": "Verifica una postazione",
       "station": {
