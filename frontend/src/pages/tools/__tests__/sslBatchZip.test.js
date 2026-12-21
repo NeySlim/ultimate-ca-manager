@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { unzipSync, strFromU8 } from 'fflate'
 import { apiContract } from '../../../test/apiContract'
-import { buildZip, importPlan, zipFiles } from '../sslBatchSave'
+import { buildZip, importPlan, zipFiles } from '../sslBatchZip'
 
 const CHECK = apiContract('tools_check_ssl')
 const [LEAF, INTER, ROOT] = CHECK.chain

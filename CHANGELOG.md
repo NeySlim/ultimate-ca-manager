@@ -49,6 +49,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Renewal: a certificate with an empty subjectAltName is renewed without it; one carrying a non-ASCII value in its subjectAltName or subject is refused with the reason, also by auto-renewal, which reports it, instead of being reproduced or answered with a misleading `409`. Such a subject copied from a stored CA or responder (CA CSR renewal, serial reissue, SCEP RA and EST key generator certificates, OCSP responder renewal) is refused the same way.
 - Windows enrollment: the directory mail is trimmed before use and a non-ASCII one is logged and left out on renewal too; a non-ASCII domainComponent read from the directory refuses the enrollment and is logged.
 - ACME proxy: an order, authorization or certificate URL is matched to the upstream on its full origin, port included, and a redirect within one origin written with and without the default port keeps its credentials.
+- Build: the frontend builds on Windows and macOS again; the helper of the list save was named `sslBatchSave.js` beside the component `SslBatchSave.jsx`, and on a case-insensitive filesystem the import of the component read the helper (`MISSING_EXPORT`). The helper is now `sslBatchZip.js`, and a test fails when two source files differ only by case, by @Hemsby.
 
 ### Security
 
