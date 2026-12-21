@@ -19,7 +19,7 @@ const BY_NAME = { key: 'name', asc: true }
  * mockup's module list: the name opens the profile, the footer pages the server's list. `forest`
  * ({ onClick, disabled, reason }) offers the forest wizard first, Add a profile then secondary.
  */
-export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, reloadKey, forest }) {
+export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, reloadKey, forest, onRemoved }) {
   const { t, i18n } = useTranslation()
   const { showSuccess, showError, showConfirm } = useNotification()
   const [rows, setRows] = useState([])
@@ -86,15 +86,18 @@ export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, re
       await windowsProfilesService.remove(profile.id)
       showSuccess(t('xcepWstep.deleted', { name: profile.name }))
       reload()
+      onRemoved?.()
     } catch (error) {
       // The server says why: the default profile, or valid certificates issued through it
       showError(error.message || t('xcepWstep.deleteFailed'))
     }
   }
 
+  // The default is deleted only as the last profile (#511): offered when the unfiltered list holds one
+  const lastProfile = !query && !ca && !state && total === 1
   const rowActions = (row) => canWrite ? [
     { icon: row.enabled ? 'block' : 'check', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => toggle(row) },
-    ...(row.is_default ? [] : [{ icon: 'close', label: t('common.delete'), write: true, onClick: () => remove(row) }]),
+    ...(row.is_default && !lastProfile ? [] : [{ icon: 'close', label: t('common.delete'), write: true, onClick: () => remove(row) }]),
   ] : []
 
   const caOptions = withLevels(t, cas, (cas || []).filter(c => c.refid), (c) => c.descr || c.common_name)

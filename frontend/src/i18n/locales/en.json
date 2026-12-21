@@ -8515,6 +8515,20 @@
       },
       "stationErrors": "0x803d0005 on the station: the key does not match (old keytab, other realm, SPN missing), and UCM writes no audit entry. 0x803d0013: the server refused the request, and the audit log says why. Under autoenrollment, open Event Viewer > Windows Logs > Application, sources CertificateServicesClient-AutoEnrollment (event 6) and CertificateServicesClient-CertEnroll (events 13 and 82): a refusal by UCM shows there as 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "See the refusals in the audit log"
+    },
+    "withdraw": {
+      "title": "Withdraw Windows enrollment",
+      "description": "No enrollment profile remains. Withdrawing turns off XCEP, WSTEP and Kerberos and clears the service principal name.",
+      "effects": "XCEP, WSTEP and Kerberos are turned off and the service principal name is cleared. Turning WSTEP off lifts the TLS 1.2 cap of the listener, which reloads.",
+      "action": "Withdraw Windows enrollment",
+      "confirm": "Withdraw",
+      "templatesIntro": "These templates still carry a Windows enrollment flag. The ticked ones lose both flags; untick a template to keep its flags.",
+      "templatesNeedWrite": "Clearing template flags needs the write permission on templates: every template keeps its flags.",
+      "noTemplates": "No template carries a Windows enrollment flag.",
+      "templatesLeft_one": "{{count}} template still carries a Windows enrollment flag (Allow autoenrollment or Build subject from Active Directory).",
+      "templatesLeft_other": "{{count}} templates still carry a Windows enrollment flag (Allow autoenrollment or Build subject from Active Directory).",
+      "done": "Windows enrollment withdrawn",
+      "failed": "Windows enrollment was not withdrawn"
     }
   },
   "adConnector": {

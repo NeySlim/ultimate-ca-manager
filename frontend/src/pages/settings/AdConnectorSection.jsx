@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Btn, ListView, Toolbar, SearchField, EmptyBlock, NoMatch, Pill, RecordList, RecordRow, useClientList, useSortParam } from '../../components/atelier'
 import { Modal, Notice } from '../../components/atelier/Form'
 import { adConnectorsService } from '../../services'
@@ -216,7 +217,11 @@ export default function AdConnectorSection({ hasPermission }) {
           <>
             <p>{t('adConnector.deleteRefused', { count: refusal.total })}</p>
             <div data-testid="refusal-profiles">
-              <RecordList>{refusal.profiles.map(profile => <RecordRow key={profile.id} title={profile.name} />)}</RecordList>
+              <RecordList>{refusal.profiles.map(profile => (
+                <RecordRow key={profile.id} title={(
+                  <Link className="text-link" to={`/settings?tab=xcepWstep&profile=${profile.id}`} onClick={() => setRefusal(null)}>{profile.name}</Link>
+                )} />
+              ))}</RecordList>
             </div>
             {refusal.total > refusal.profiles.length && (
               <p className="small muted">{t('adConnector.deleteRefusedMore', { count: refusal.total - refusal.profiles.length })}</p>

@@ -80,6 +80,20 @@ describe('AdConnectorSection', () => {
     expect(mocks.notify.showError).not.toHaveBeenCalled()
   })
 
+  it('links each profile of a refusal to its editor, and the link closes the refusal', async () => {
+    mocks.remove.mockRejectedValue(Object.assign(new Error('in use'), {
+      status: 409, data: { details: { profiles: [{ id: 4, name: 'corp' }, { id: 5, name: 'branch' }], total: 2 } },
+    }))
+    render(<AdConnectorSection hasPermission={() => true} />)
+    await screen.findByText('forest-a')
+    fireEvent.click(screen.getAllByTitle('common.delete')[0])
+    const list = await screen.findByTestId('refusal-profiles')
+    expect(within(list).getByRole('link', { name: 'corp' })).toHaveAttribute('href', '/settings?tab=xcepWstep&profile=4')
+    expect(within(list).getByRole('link', { name: 'branch' })).toHaveAttribute('href', '/settings?tab=xcepWstep&profile=5')
+    fireEvent.click(within(list).getByRole('link', { name: 'corp' }))
+    await waitFor(() => expect(screen.queryByTestId('refusal-profiles')).not.toBeInTheDocument())
+  })
+
   it('counts every profile that uses the connector, not only the ones listed', async () => {
     const listed = Array.from({ length: 50 }, (_, i) => ({ id: i + 1, name: `p${i}` }))
     mocks.remove.mockRejectedValue(Object.assign(new Error('in use'), {

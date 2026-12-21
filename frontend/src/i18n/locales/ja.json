@@ -8515,6 +8515,20 @@
       },
       "stationErrors": "端末で 0x803d0005: 鍵が一致しません (古い keytab、別のレルム、SPN なし)。UCM は監査に何も記録しません。0x803d0013: サーバーが要求を拒否しました。理由は監査ログにあります。自動登録では、イベント ビューアー > Windows ログ > アプリケーション を開き、ソース CertificateServicesClient-AutoEnrollment (イベント 6) と CertificateServicesClient-CertEnroll (イベント 13 と 82) を見てください。UCM による拒否はそこに 0x80090022 (NTE_SILENT_CONTEXT) として表示されます。",
       "auditLink": "監査ログで拒否を見る"
+    },
+    "withdraw": {
+      "title": "Windows 登録を撤去",
+      "description": "登録プロファイルは残っていません。撤去すると XCEP、WSTEP、Kerberos がオフになり、サービスプリンシパル名が消去されます。",
+      "effects": "XCEP、WSTEP、Kerberos がオフになり、サービスプリンシパル名が消去されます。WSTEP をオフにするとリスナーの TLS 1.2 上限が解除され、リスナーが再読み込みされます。",
+      "action": "Windows 登録を撤去",
+      "confirm": "撤去",
+      "templatesIntro": "次のテンプレートにはまだ Windows 登録のフラグがあります。チェックしたテンプレートは両方のフラグを失います。フラグを残すテンプレートはチェックを外してください。",
+      "templatesNeedWrite": "テンプレートのフラグを消去するにはテンプレートへの書き込み権限が必要です。すべてのテンプレートがフラグを保持します。",
+      "noTemplates": "Windows 登録のフラグを持つテンプレートはありません。",
+      "templatesLeft_one": "{{count}} 件のテンプレートにまだ Windows 登録のフラグがあります (自動登録を許可、または Active Directory からサブジェクトを構築)。",
+      "templatesLeft_other": "{{count}} 件のテンプレートにまだ Windows 登録のフラグがあります (自動登録を許可、または Active Directory からサブジェクトを構築)。",
+      "done": "Windows 登録を撤去しました",
+      "failed": "Windows 登録は撤去されませんでした"
     }
   },
   "adConnector": {

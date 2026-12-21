@@ -8515,6 +8515,20 @@
       },
       "stationErrors": "终端上出现 0x803d0005：密钥不匹配（旧 keytab、其他域、缺少 SPN），UCM 不会写入审计。0x803d0013：服务器拒绝了请求，审计日志会说明原因。在自动注册下，打开 事件查看器 > Windows 日志 > 应用程序，查看来源 CertificateServicesClient-AutoEnrollment（事件 6）和 CertificateServicesClient-CertEnroll（事件 13 和 82）：UCM 的拒绝在那里显示为 0x80090022 (NTE_SILENT_CONTEXT)。",
       "auditLink": "在审计日志中查看拒绝记录"
+    },
+    "withdraw": {
+      "title": "撤除 Windows 注册",
+      "description": "已没有任何注册配置文件。撤除将关闭 XCEP、WSTEP 和 Kerberos，并清除服务主体名称。",
+      "effects": "将关闭 XCEP、WSTEP 和 Kerberos，并清除服务主体名称。关闭 WSTEP 会解除监听器的 TLS 1.2 上限，监听器随之重新加载。",
+      "action": "撤除 Windows 注册",
+      "confirm": "撤除",
+      "templatesIntro": "以下模板仍带有 Windows 注册标志。勾选的模板将失去这两个标志；取消勾选可保留其标志。",
+      "templatesNeedWrite": "清除模板标志需要模板的写入权限：所有模板都将保留其标志。",
+      "noTemplates": "没有模板带有 Windows 注册标志。",
+      "templatesLeft_one": "{{count}} 个模板仍带有 Windows 注册标志（允许自动注册或从 Active Directory 构建主体）。",
+      "templatesLeft_other": "{{count}} 个模板仍带有 Windows 注册标志（允许自动注册或从 Active Directory 构建主体）。",
+      "done": "已撤除 Windows 注册",
+      "failed": "未能撤除 Windows 注册"
     }
   },
   "adConnector": {
