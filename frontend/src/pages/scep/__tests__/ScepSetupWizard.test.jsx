@@ -523,6 +523,39 @@ describe('the challenge', () => {
   })
 })
 
+describe('deferred auto-approval', () => {
+  it('a failed activation after the generation is replayed by the next pass', async () => {
+    // The server's profile: generation sets the challenge, the first activation is refused
+    const stored = {}
+    let refuseActivation = true
+    api.createProfile = record('createProfile', (body) => {
+      const { challenge_password: _secret, ca_id: caId, ...rest } = body
+      Object.assign(stored, { id: 40, ...rest, ca_refid: CAS.find((c) => c.id === caId)?.refid, challenge_set: false })
+      return { data: { ...stored } }
+    })
+    api.regenerateProfileChallenge = record('regenerateProfileChallenge', () => {
+      stored.challenge_set = true
+      return { data: { challenge: 'GEN-SECRET-1' } }
+    })
+    api.updateProfile = record('updateProfile', (id, body) => {
+      if (body.auto_approve === true && refuseActivation) { refuseActivation = false; throw refusal(500, 'database locked') }
+      const { challenge_password: _secret, ca_id: caId, ...rest } = body
+      Object.assign(stored, rest, caId ? { ca_refid: CAS.find((c) => c.id === caId)?.refid } : {})
+      return { data: { ...stored } }
+    })
+    await open()
+    await toProfile('device')
+    expect(screen.getByLabelText(`${P}autoApprove`)).toBeChecked()
+    next()
+    expect(await screen.findByRole('alert')).toHaveTextContent('database locked')
+    next()
+    await atStep('values')
+    expect(names().filter((n) => n === 'regenerateProfileChallenge')).toHaveLength(1)
+    expect(calls.filter((c) => c[0] === 'updateProfile').at(-1)).toEqual(['updateProfile', 40, { auto_approve: true }])
+    expect(stored.auto_approve).toBe(true)
+  })
+})
+
 describe('challenge expiry is the server\'s', () => {
   const AT = '2026-01-02T03:00:00Z'
   const ENDS = `${P}challengeEnds ${JSON.stringify({ date: dateTimeOf(new Date(Date.parse(AT) + 24 * 3600 * 1000).toISOString(), 'en') })}`

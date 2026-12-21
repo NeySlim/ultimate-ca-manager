@@ -353,15 +353,19 @@ export default function ScepSetupWizard({
     setSlugTouched(true)
     setOwnChallenge('')
     tell({ profileId: saved.id })
+    let generated = false
     if (usesChallenge && challengeMode === 'generate' && !saved.challenge_set) {
       const res = await scepService.regenerateProfileChallenge(saved.id)
       const value = res?.data?.challenge ?? res?.challenge ?? null
       keepChallenge({ profileId: saved.id, value })
-      if (deferAuto) await scepService.updateProfile(saved.id, { auto_approve: true })
-      await reloadProfile(saved)
+      generated = true
     } else if (own && typed) {
       keepChallenge({ profileId: saved.id, value: typed })
     }
+    // Deferred auto-approval, also replayed when an earlier pass generated the challenge but failed to turn it on
+    const activate = usesChallenge && autoApprove && !saved.auto_approve && (generated || saved.challenge_set)
+    if (activate) await scepService.updateProfile(saved.id, { auto_approve: true })
+    if (generated || activate) await reloadProfile(saved)
     if (usesChallenge && typedHours != null) {
       // A global setting: decided on the settings read again now
       let fresh
