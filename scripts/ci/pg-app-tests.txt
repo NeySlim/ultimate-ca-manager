@@ -44,6 +44,7 @@ tests/test_session_end_cuts_sockets.py
 tests/test_websocket_periodic_revalidation.py
 tests/test_dashboard*.py
 tests/test_null_source_renewal.py
+tests/test_cert_source_filter.py
 tests/test_protocol_approval_*.py
 tests/test_approval_decision_rights.py
 tests/test_approval_legacy_hex_serial.py
