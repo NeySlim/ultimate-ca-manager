@@ -8380,6 +8380,7 @@
       "savedTestFailed": "Il connettore è salvato, ma il suo test non è riuscito: {{message}}",
       "connectorFixLink": "Correggilo nella scheda Active Directory",
       "templatesNone": "Nessuno spuntato: vengono offerti i modelli della CA.",
+      "templatesUnreadable": "I suoi permessi non consentono di leggere i modelli: non possono essere scelti qui.",
       "autoenroll": "registrazione automatica",
       "noAutoenroll": "Nessun modello attivo ha la registrazione automatica: la registrazione automatica via GPO non chiederà nulla.",
       "templatesLink": "Apri i modelli",
@@ -8397,7 +8398,8 @@
         "required": "Inserisci il nome dell’account.",
         "length": "Al massimo 20 caratteri.",
         "chars": "Solo lettere, cifre, punto, trattino basso e trattino.",
-        "dot": "Il nome non può finire con un punto."
+        "dot": "Il nome non può finire con un punto.",
+        "dash": "Il nome non può iniziare con un trattino."
       },
       "kvno": "kvno dell’account",
       "kvnoHint": "msDS-KeyVersionNumber, letto dal primo comando.",
@@ -8408,6 +8410,20 @@
       "where": {
         "dc": "Su un controller di dominio della foresta, PowerShell come amministratore del dominio.",
         "linux": "Su un host Linux con MIT Kerberos che raggiunge il realm."
+      },
+      "blockLabel": {
+        "account": "Nuovo account di servizio",
+        "setspn": "SPN sull’account",
+        "ktpass": "Keytab con ktpass",
+        "check": "Verifica dell’account",
+        "salt": "Lettura del salt",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "Ticket del servizio",
+        "gpupdate": "Aggiornamento dei criteri",
+        "pulse": "Avvio della registrazione automatica",
+        "getCertificate": "Richiesta diretta"
       },
       "ktpass": {
         "accountNote": "Crea l’account dedicato. La sua prima password serve solo a crearlo: ktpass la sostituisce con una casuale che nessuno deve conoscere.",
@@ -8426,6 +8442,7 @@
       },
       "spnMissing": "Nessun SPN è salvato: indica il nome host del servizio al primo passo.",
       "realmUnexpected": "Realm inatteso {{realm}}: comandi non composti. Il keytab può comunque essere caricato.",
+      "spnUnexpected": "SPN salvato inatteso {{spn}}: comandi non composti.",
       "keytabReplace": "Sostituisci il keytab (facoltativo)",
       "keytabNoAes": "Una voce non ha una chiave AES256 (enctype 18): le postazioni chiedono AES.",
       "keytabRequired": "Scegli il file keytab prodotto dai comandi.",

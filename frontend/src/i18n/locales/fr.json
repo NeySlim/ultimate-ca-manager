@@ -8380,6 +8380,7 @@
       "savedTestFailed": "Le connecteur est enregistré, mais son test a échoué : {{message}}",
       "connectorFixLink": "Le corriger dans l’onglet Active Directory",
       "templatesNone": "Aucun coché : les modèles de l’AC sont proposés.",
+      "templatesUnreadable": "Vos droits ne permettent pas de lire les modèles : ils ne peuvent pas être choisis ici.",
       "autoenroll": "autoinscription",
       "noAutoenroll": "Aucun modèle actif n’a l’autoinscription : l’autoinscription par GPO ne demandera rien.",
       "templatesLink": "Ouvrir les modèles",
@@ -8397,7 +8398,8 @@
         "required": "Saisissez le nom du compte.",
         "length": "20 caractères au plus.",
         "chars": "Lettres, chiffres, point, tiret bas et tiret seulement.",
-        "dot": "Le nom ne peut pas finir par un point."
+        "dot": "Le nom ne peut pas finir par un point.",
+        "dash": "Le nom ne peut pas commencer par un tiret."
       },
       "kvno": "kvno du compte",
       "kvnoHint": "msDS-KeyVersionNumber, lu par la première commande.",
@@ -8408,6 +8410,20 @@
       "where": {
         "dc": "Sur un contrôleur de domaine de la forêt, PowerShell en administrateur du domaine.",
         "linux": "Sur un poste Linux avec MIT Kerberos qui joint le realm."
+      },
+      "blockLabel": {
+        "account": "Nouveau compte de service",
+        "setspn": "SPN sur le compte",
+        "ktpass": "Keytab par ktpass",
+        "check": "Vérification du compte",
+        "salt": "Lecture du sel",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "Ticket du service",
+        "gpupdate": "Mise à jour de la stratégie",
+        "pulse": "Lancement de l’autoinscription",
+        "getCertificate": "Demande directe"
       },
       "ktpass": {
         "accountNote": "Crée le compte dédié. Son premier mot de passe ne sert qu’à le créer : ktpass le remplace par un mot de passe aléatoire que personne n’a besoin de connaître.",
@@ -8426,6 +8442,7 @@
       },
       "spnMissing": "Aucun SPN n’est enregistré : renseignez le nom d’hôte du service à la première étape.",
       "realmUnexpected": "Realm inattendu {{realm}} : commandes non composées. Le keytab peut toujours être téléversé.",
+      "spnUnexpected": "SPN enregistré inattendu {{spn}} : commandes non composées.",
       "keytabReplace": "Remplacer le keytab (facultatif)",
       "keytabNoAes": "Une entrée n’a pas de clé AES256 (enctype 18) : les postes demandent AES.",
       "keytabRequired": "Choisissez le fichier keytab produit par les commandes.",

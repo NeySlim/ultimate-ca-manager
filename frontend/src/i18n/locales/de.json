@@ -8380,6 +8380,7 @@
       "savedTestFailed": "Der Connector ist gespeichert, aber sein Test ist fehlgeschlagen: {{message}}",
       "connectorFixLink": "Im Reiter Active Directory korrigieren",
       "templatesNone": "Keine angehakt: Die Vorlagen der CA werden angeboten.",
+      "templatesUnreadable": "Ihre Berechtigungen erlauben das Lesen der Vorlagen nicht: Sie können hier nicht ausgewählt werden.",
       "autoenroll": "Autoregistrierung",
       "noAutoenroll": "Keine aktive Vorlage hat die Autoregistrierung: Die Autoregistrierung per GPO wird nichts anfragen.",
       "templatesLink": "Vorlagen öffnen",
@@ -8397,7 +8398,8 @@
         "required": "Geben Sie den Kontonamen ein.",
         "length": "Höchstens 20 Zeichen.",
         "chars": "Nur Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich.",
-        "dot": "Der Name darf nicht mit einem Punkt enden."
+        "dot": "Der Name darf nicht mit einem Punkt enden.",
+        "dash": "Der Name darf nicht mit einem Bindestrich beginnen."
       },
       "kvno": "kvno des Kontos",
       "kvnoHint": "msDS-KeyVersionNumber, vom ersten Befehl gelesen.",
@@ -8408,6 +8410,20 @@
       "where": {
         "dc": "Auf einem Domänencontroller der Gesamtstruktur, PowerShell als Domänenadministrator.",
         "linux": "Auf einem Linux-Host mit MIT Kerberos, der den Realm erreicht."
+      },
+      "blockLabel": {
+        "account": "Neues Dienstkonto",
+        "setspn": "SPN am Konto",
+        "ktpass": "Keytab per ktpass",
+        "check": "Kontoprüfung",
+        "salt": "Salt auslesen",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "Dienstticket",
+        "gpupdate": "Richtlinienaktualisierung",
+        "pulse": "Auslösen der automatischen Registrierung",
+        "getCertificate": "Direkte Anforderung"
       },
       "ktpass": {
         "accountNote": "Legt das dedizierte Konto an. Sein erstes Passwort dient nur zum Anlegen: ktpass ersetzt es durch ein zufälliges, das niemand kennen muss.",
@@ -8426,6 +8442,7 @@
       },
       "spnMissing": "Kein SPN ist gespeichert: Legen Sie im ersten Schritt den Hostnamen des Dienstes fest.",
       "realmUnexpected": "Unerwarteter Realm {{realm}}: Befehle nicht erstellt. Die Keytab kann trotzdem hochgeladen werden.",
+      "spnUnexpected": "Unerwarteter gespeicherter SPN {{spn}}: Befehle nicht erstellt.",
       "keytabReplace": "Keytab ersetzen (optional)",
       "keytabNoAes": "Ein Eintrag hat keinen AES256-Schlüssel (enctype 18): Die Arbeitsplätze fragen AES an.",
       "keytabRequired": "Wählen Sie die von den Befehlen erzeugte Keytab-Datei.",

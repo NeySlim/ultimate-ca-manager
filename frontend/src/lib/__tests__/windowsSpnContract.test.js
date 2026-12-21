@@ -8,7 +8,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { kerberosPrincipal, parseSpn } from '../../pages/settings/windowsForest'
+import { parseSpn } from '../../pages/settings/windowsForest'
+import { ktpassCommands } from '../../pages/settings/windowsForestCommands'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const contract = JSON.parse(readFileSync(join(here, '..', '..', '..', '..', 'contracts', 'windows_spn_contract.json'), 'utf8'))
@@ -23,9 +24,11 @@ describe('Windows SPN contract', () => {
     }
   })
 
-  it('composes the principal of each contract row', () => {
+  it('the ktpass command carries the principal of each contract row', () => {
     for (const { spn, realm, principal } of contract.principals) {
-      expect(kerberosPrincipal(parseSpn(spn), realm), spn).toBe(principal)
+      const { service, host } = parseSpn(spn)
+      const ktpass = ktpassCommands({ service, host, realm, account: 'svc-ucm' }).find((b) => b.id === 'ktpass')
+      expect(ktpass.text.match(/\/princ (\S+)/)[1], spn).toBe(principal)
     }
   })
 })

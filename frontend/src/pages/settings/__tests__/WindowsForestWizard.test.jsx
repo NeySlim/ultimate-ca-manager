@@ -190,6 +190,13 @@ describe('step 1: shared settings', () => {
     expect(callsOf('updateSettings')).toEqual([])
   })
 
+  it('a locked SPN shows its own host, not the one a reopening carried', async () => {
+    server.settings = { ...ON, kerberos_spn: 'HTTP/old.example.com', keytab_set: true }
+    open({ resume: { host: 'stale.example.com' } })
+    await idle()
+    expect(document.getElementById('forest-wizard-host')).toHaveValue('old.example.com')
+  })
+
   it('warns of an SPN whose service is not HTTP and keeps its service', async () => {
     server.settings = { ...ON, kerberos_spn: 'host/ucm.example.com' }
     open()
@@ -201,13 +208,16 @@ describe('step 1: shared settings', () => {
     expect(callsOf('updateSettings')).toEqual([['updateSettings', { kerberos_spn: 'host/pki.example.com' }]])
   })
 
-  it('WSTEP off without write:wstep blocks with the permission named', async () => {
-    server.settings = { ...ON, wstep_enabled: false }
+  it('WSTEP off without write:wstep: the box disabled, the permission named, the step passes without it', async () => {
+    server.settings = { ...ON, wstep_enabled: false, xcep_enabled: false }
     open({ granted: ALL.filter((p) => p !== 'write:wstep') })
     await idle()
     expect(screen.getByText(`${P}wstepPermission`)).toBeInTheDocument()
     expect(document.getElementById('forest-wizard-wstep')).toBeDisabled()
-    expect(nextButton()).toBeDisabled()
+    expect(nextButton()).toBeEnabled()
+    next()
+    await atStep('stepConnector')
+    expect(callsOf('updateSettings')).toEqual([['updateSettings', { xcep_enabled: true }]])
   })
 
   it('passes with WSTEP unreadable, sending nothing for it', async () => {
@@ -275,6 +285,8 @@ describe('step 2: AD connector', () => {
     expect(title()).toBe(`${P}stepConnector`)
     next()
     const again = await screen.findByTestId('forest-wizard-problem')
+    // Going on creates the connector: a write for the write guard
+    expect(within(again).getByRole('button', { name: 'atelier.wizard.continueAnyway' })).toHaveAttribute('data-write', '')
     fireEvent.click(within(again).getByRole('button', { name: 'atelier.wizard.continueAnyway' }))
     await atStep('stepProfile')
     expect(callsOf('createConnector')).toHaveLength(1)
@@ -363,6 +375,7 @@ describe('step 2: AD connector', () => {
     next()
     const problem = await screen.findByTestId('forest-wizard-problem')
     expect(within(problem).getByRole('link', { name: `${P}connectorFixLink` })).toHaveAttribute('href', '/settings?tab=adConnector')
+    expect(within(problem).getByRole('button', { name: 'atelier.wizard.continueAnyway' })).not.toHaveAttribute('data-write')
     fireEvent.click(within(problem).getByRole('button', { name: 'atelier.wizard.continueAnyway' }))
     await atStep('stepProfile')
   })
@@ -433,6 +446,52 @@ describe('step 3: profile', () => {
     expect(document.getElementById('forest-wizard-default')).toBeNull()
   })
 
+  it('passes to the profile step when the templates are not readable, and says so', async () => {
+    api.templates.getAll = record('getTemplates', () => { throw refusal(403, 'Permission denied') })
+    await toProfile()
+    expect(screen.getByText(`${P}templatesUnreadable`)).toBeInTheDocument()
+    expect(screen.queryByText('Permission denied')).toBeNull()
+    expect(screen.queryByTestId('forest-wizard-no-autoenroll')).toBeNull()
+    expect(document.getElementById('forest-wizard-profile-name')).toHaveValue('CORP.EXAMPLE')
+  })
+
+  it('shows another failure to read the templates as it is, not as a matter of rights', async () => {
+    api.templates.getAll = record('getTemplates', () => { throw refusal(500, 'Internal error') })
+    server.connectors = [CORP]
+    await toConnectors()
+    next()
+    expect(await screen.findByText('Internal error')).toBeInTheDocument()
+    expect(screen.queryByText(`${P}templatesUnreadable`)).toBeNull()
+  })
+
+  it('a reopening at the profile step without a profile names it after the realm', async () => {
+    server.settings = { ...ON }
+    server.connectors = [CORP]
+    open({ resume: { step: 2, connectorId: 4, profileId: null } })
+    await atStep('stepProfile')
+    await idle()
+    expect(document.getElementById('forest-wizard-profile-name')).toHaveValue('CORP.EXAMPLE')
+    expect(document.getElementById('forest-wizard-profile-realm')).toHaveValue('CORP.EXAMPLE')
+  })
+
+  it('a read failing after the creation leaves one profile, put on the next Suivant', async () => {
+    await toProfile()
+    const get = api.windows.get
+    let fail = true
+    api.windows.get = record('getProfile', (id) => {
+      if (fail && callsOf('createProfile').length) { fail = false; throw refusal(503, 'Service unavailable') }
+      return get(id)
+    })
+    fireEvent.change(document.getElementById('forest-wizard-profile-ca'), { target: { value: 'ca1' } })
+    next()
+    expect(await screen.findByText('Service unavailable')).toBeInTheDocument()
+    await idle()
+    expect(title()).toBe(`${P}stepProfile`)
+    next()
+    await atStep('stepKeytab')
+    expect(callsOf('createProfile')).toHaveLength(1)
+  })
+
   it('shows the server refusal in the step', async () => {
     await toProfile()
     api.windows.create = record('createProfile', () => { throw refusal(409, 'realm CORP.EXAMPLE is already served') })
@@ -460,11 +519,24 @@ describe('step 4: keytab', () => {
       'ktpass /out ucm-CORP.EXAMPLE.keytab /princ HTTP/ucm.example.com@CORP.EXAMPLE /mapuser svc-pki@CORP.EXAMPLE +rndPass /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL')
     expect(screen.getByTestId('forest-wizard-cmd-setspn')).toHaveTextContent('setspn -S HTTP/ucm.example.com svc-pki')
     fireEvent.click(screen.getByRole('button', { name: `${P}tool_ktutil` }))
-    expect(screen.queryByTestId('forest-wizard-cmd-ktutil')).toBeNull()
+    expect(screen.queryByTestId('forest-wizard-cmd-addent')).toBeNull()
     type('forest-wizard-kvno', '3')
     type('forest-wizard-salt', 'CORP.EXAMPLEsvc-pki')
-    expect(screen.getByTestId('forest-wizard-cmd-ktutil').textContent).toBe(
-      'addent -password -p HTTP/ucm.example.com@CORP.EXAMPLE -k 3 -e aes256-cts-hmac-sha1-96 -s CORP.EXAMPLEsvc-pki\nwkt ucm-CORP.EXAMPLE.keytab\nquit')
+    expect(screen.getByText(`${P}ktutil.ktutilNote`, { exact: false })).toBeInTheDocument()
+    expect(screen.getByTestId('forest-wizard-cmd-addent').textContent).toBe(
+      'addent -password -p HTTP/ucm.example.com@CORP.EXAMPLE -k 3 -e aes256-cts-hmac-sha1-96 -s CORP.EXAMPLEsvc-pki')
+    expect(screen.getByTestId('forest-wizard-cmd-wkt').textContent).toBe('wkt ucm-CORP.EXAMPLE.keytab')
+    expect(screen.getByTestId('forest-wizard-cmd-quit').textContent).toBe('quit')
+  })
+
+  it('names each copy button after its block, translated', async () => {
+    await atKeytab()
+    const copyOf = (id) => `protocols.copyValue {"name":"${P}blockLabel.${id}"}`
+    for (const id of ['account', 'setspn', 'ktpass', 'check']) expect(screen.getByRole('button', { name: copyOf(id) }), id).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: `${P}tool_ktutil` }))
+    type('forest-wizard-kvno', '3')
+    type('forest-wizard-salt', 'CORP.EXAMPLEsvc-ucm')
+    for (const id of ['setspn', 'salt', 'addent', 'wkt', 'quit']) expect(screen.getByRole('button', { name: copyOf(id) }), id).toBeInTheDocument()
   })
 
   it('composes no command for an account it would not quote, or a realm it does not expect', async () => {
@@ -477,6 +549,19 @@ describe('step 4: keytab', () => {
     expect(screen.queryByTestId('forest-wizard-commands')).toBeNull()
     expect(screen.getByText(`${P}realmUnexpected {"realm":"CORP;EXAMPLE"}`)).toBeInTheDocument()
     expect(document.getElementById('forest-wizard-keytab')).toBeInTheDocument()
+  })
+
+  it('says a saved SPN outside the rules leaves the commands uncomposed', async () => {
+    for (const spn of ['HTTP/ucm', 'HTTP/ucm.example.com:8443']) {
+      server.settings = { ...ON, kerberos_spn: spn }
+      server.profile = { ...PROFILE }
+      const { unmount } = open({ resume: { step: 3, connectorId: 4, profileId: 9 } })
+      await atStep('stepKeytab')
+      await idle()
+      expect(screen.queryByTestId('forest-wizard-commands'), spn).toBeNull()
+      expect(screen.getByText(`${P}spnUnexpected ${JSON.stringify({ spn })}`).closest('.notice')).toHaveClass('warn')
+      unmount()
+    }
   })
 
   it('a picked keytab is dry run and its entries listed', async () => {
@@ -580,12 +665,50 @@ describe('step 5: stations', () => {
     expect(callsOf('updateSettings')).toEqual([])
   })
 
+  it('says a saved SPN outside the rules leaves the station commands uncomposed', async () => {
+    server.settings = { ...ON, kerberos_spn: 'HTTP/ucm' }
+    server.profile = { ...PROFILE }
+    server.connectors = [CORP]
+    open({ resume: { step: 4, connectorId: 4, profileId: 9 } })
+    await atStep('stepStations')
+    await idle()
+    expect(screen.queryByTestId('forest-wizard-station')).toBeNull()
+    expect(screen.getByText(`${P}spnUnexpected {"spn":"HTTP/ucm"}`).closest('.notice')).toHaveClass('warn')
+  })
+
+  it('names each station copy button after its block, translated', async () => {
+    await atStations()
+    for (const id of ['klist', 'gpupdate', 'pulse', 'getCertificate']) {
+      expect(screen.getByRole('button', { name: `protocols.copyValue {"name":"${P}blockLabel.${id}"}` }), id).toBeInTheDocument()
+    }
+  })
+
   it('lists what the forest lacks', async () => {
     await atStations()
     const list = screen.getByTestId('forest-wizard-readiness')
     const row = within(list).getByText(`${P}ready.realmKey`).closest('li')
     expect(within(row).getByText(`${P}todo`)).toBeInTheDocument()
     expect(within(within(list).getByText(`${P}ready.xcep`).closest('li')).getByText('common.ok')).toBeInTheDocument()
+  })
+
+  it('says the templates are unknown, not to do, when they cannot be read', async () => {
+    api.templates.getAll = record('getTemplates', () => { throw refusal(403, 'Permission denied') })
+    await atStations()
+    const row = within(screen.getByTestId('forest-wizard-readiness')).getByText(`${P}ready.templates`).closest('li')
+    expect(within(row).getByText('common.unknown')).toBeInTheDocument()
+    expect(within(row).queryByText(`${P}todo`)).toBeNull()
+    expect(screen.getByText(`${P}templatesUnreadable`)).toBeInTheDocument()
+  })
+
+  it('keeps WSTEP off in À faire', async () => {
+    server.settings = { ...ON, wstep_enabled: false }
+    server.profile = { ...PROFILE }
+    server.connectors = [CORP]
+    open({ granted: ALL.filter((p) => p !== 'write:wstep'), resume: { step: 4, connectorId: 4, profileId: 9 } })
+    await atStep('stepStations')
+    await idle()
+    const row = within(screen.getByTestId('forest-wizard-readiness')).getByText(`${P}ready.wstep`).closest('li')
+    expect(within(row).getByText(`${P}todo`)).toBeInTheDocument()
   })
 
   it('Vérifier à nouveau reads the profile and the settings again', async () => {

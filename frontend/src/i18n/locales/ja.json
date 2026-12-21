@@ -8380,6 +8380,7 @@
       "savedTestFailed": "コネクタは保存されましたが、テストに失敗しました: {{message}}",
       "connectorFixLink": "Active Directory タブで修正",
       "templatesNone": "チェックなし: CA のテンプレートが提供されます。",
+      "templatesUnreadable": "権限によりテンプレートを読み取れないため、ここでは選択できません。",
       "autoenroll": "自動登録",
       "noAutoenroll": "自動登録が有効な有効テンプレートがありません。GPO による自動登録は何も要求しません。",
       "templatesLink": "テンプレートを開く",
@@ -8397,7 +8398,8 @@
         "required": "アカウント名を入力してください。",
         "length": "20 文字以内です。",
         "chars": "英字、数字、ドット、アンダースコア、ハイフンのみです。",
-        "dot": "名前はドットで終われません。"
+        "dot": "名前はドットで終われません。",
+        "dash": "名前はハイフンで始められません。"
       },
       "kvno": "アカウントの kvno",
       "kvnoHint": "msDS-KeyVersionNumber。最初のコマンドで読み取ります。",
@@ -8408,6 +8410,20 @@
       "where": {
         "dc": "フォレストのドメインコントローラーで、ドメイン管理者として PowerShell を実行します。",
         "linux": "レルムに到達できる MIT Kerberos 入りの Linux ホストで実行します。"
+      },
+      "blockLabel": {
+        "account": "新しいサービス アカウント",
+        "setspn": "アカウントの SPN",
+        "ktpass": "ktpass による keytab",
+        "check": "アカウントの確認",
+        "salt": "ソルトの読み取り",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "サービス チケット",
+        "gpupdate": "ポリシーの更新",
+        "pulse": "自動登録の開始",
+        "getCertificate": "直接要求"
       },
       "ktpass": {
         "accountNote": "専用アカウントを作成します。最初のパスワードは作成にのみ使われ、ktpass が誰も知る必要のないランダムなものに置き換えます。",
@@ -8426,6 +8442,7 @@
       },
       "spnMissing": "SPN が保存されていません。最初の手順でサービスのホスト名を設定してください。",
       "realmUnexpected": "想定外のレルム {{realm}}: コマンドは作成されません。keytab のアップロードは可能です。",
+      "spnUnexpected": "保存された SPN {{spn}} は想定外です: コマンドは作成されません。",
       "keytabReplace": "keytab を置き換える (任意)",
       "keytabNoAes": "AES256 の鍵 (enctype 18) がないエントリがあります。端末は AES を要求します。",
       "keytabRequired": "コマンドで作成した keytab ファイルを選択してください。",

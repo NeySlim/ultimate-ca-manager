@@ -90,6 +90,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
   const [settings, setSettings] = useState(null)
   const [connectors, setConnectors] = useState([])
   const [templates, setTemplates] = useState([])
+  const [templatesUnreadable, setTemplatesUnreadable] = useState(false)
   const [defaultDetail, setDefaultDetail] = useState(null)
   const [profile, setProfile] = useState(null)
 
@@ -148,9 +149,16 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
     setProfile(p)
     return p
   }
+  // Templates refused to the user's rights (403) leave the step open, with none to choose; another failure is shown
   const loadTemplates = async () => {
-    const list = dataOf(await templatesService.getAll()) || []
+    let unreadable = false
+    const list = dataOf(await templatesService.getAll().catch((e) => {
+      if (e?.status !== 403) throw e
+      unreadable = true
+      return { data: [] }
+    })) || []
     setTemplates(list)
+    setTemplatesUnreadable(unreadable)
     return list
   }
 
@@ -170,8 +178,9 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       setConnMode(list.length ? 'existing' : 'new')
     }
     if (i === 2) {
-      const [, profs, p] = await Promise.all([connectors.length ? null : loadConnectors(), loadProfiles(), loadProfile(pid), loadTemplates()])
-      const realm = realmOf(connectorOf(ids.connector))
+      const [read, profs, p] = await Promise.all([connectors.length ? null : loadConnectors(), loadProfiles(), loadProfile(pid), loadTemplates()])
+      // The connector from what was just read: the state still holds the list of before
+      const realm = realmOf(ids.connector || (read ? read.find((c) => sameId(c.id, connectorId)) : connectorOf()))
       setForm(p ? {
         name: p.name, ca: p.issuing_ca_refid || '', templateIds: p.template_ids || [],
         group: p.allowed_ad_group || '', isDefault: false,
@@ -215,19 +224,19 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
   const savedSpn = parseSpn(settings?.kerberos_spn)
   const spnLocked = Boolean(settings?.kerberos_spn && settings?.keytab_set)
   const spnService = savedSpn?.service || 'HTTP'
-  const wstepBlocked = hasWstep && !settings.wstep_enabled && !canWstep
+  // WSTEP is the operator's to tick: without write:wstep the box is held and the step passes without it
+  const wstepLocked = hasWstep && !settings.wstep_enabled && !canWstep
   const hostProblem = spnLocked ? null : serviceHostProblem(host)
 
   const nextSettings = () => run(async () => {
     const s = await loadSettings()
     if (s.library_available === false) { setError(t(`${P}libraryMissing`)); return }
     const readable = 'wstep_enabled' in s
-    if (readable && !s.wstep_enabled && !canWstep) { setError(t(`${P}wstepPermission`)); return }
     const locked = Boolean(s.kerberos_spn && s.keytab_set)
     const service = parseSpn(s.kerberos_spn)?.service || 'HTTP'
     const patch = {}
     if (!s.xcep_enabled && xcepOn) patch.xcep_enabled = true
-    if (readable && !s.wstep_enabled && wstepOn) patch.wstep_enabled = true
+    if (readable && !s.wstep_enabled && wstepOn && canWstep) patch.wstep_enabled = true
     if (!s.kerberos_enabled && kerberosOn) patch.kerberos_enabled = true
     if (!locked) {
       const problem = serviceHostProblem(host)
@@ -242,7 +251,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       else if (reload && res.message) notes.push({ tone: 'info', text: res.message })
       await loadSettings()
     }
-    onResume?.({ host })
+    if (!spnLocked) onResume?.({ host })
     await prepare(1)
     goTo(1, notes)
   })
@@ -285,10 +294,10 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
             ? switchRow('forest-wizard-wstep', 'wstep_enabled', 'xcepWstep.wstepTitle', wstepOn, setWstepOn,
               !settings.wstep_enabled && <small>{t(`${P}wstepTls`)}</small>)
             : <p className="small muted" data-testid="forest-wizard-wstep-unreadable">{t(`${P}wstepUnreadable`)}</p>}
-          {wstepBlocked && <Notice tone="warn" role="status">{t(`${P}wstepPermission`)}</Notice>}
+          {wstepLocked && <Notice role="status">{t(`${P}wstepPermission`)}</Notice>}
           {switchRow('forest-wizard-kerberos', 'kerberos_enabled', 'xcepWstep.kerberosTitle', kerberosOn, setKerberosOn)}
         </fieldset>
-        <Input id="forest-wizard-host" full label={t(`${P}serviceHost`)} value={host} readOnly={spnLocked || undefined} disabled={busy}
+        <Input id="forest-wizard-host" full label={t(`${P}serviceHost`)} value={spnLocked ? (savedSpn?.host ?? '') : host} readOnly={spnLocked || undefined} disabled={busy}
           onChange={(e) => setHost(e.target.value)} placeholder="ucm.example.com" spellCheck={false} autoComplete="off"
           hint={spnLocked ? t(`${P}hostShared`) : t(`${P}hostHint`, { spn: spnOf(host || 'ucm.example.com', spnService) })}
           error={host && hostProblem ? t(`${P}hostProblem.${hostProblem}`) : undefined} />
@@ -511,7 +520,9 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       if (offerDefault && form.isDefault) body.is_default = true
       res = Object.keys(body).length ? await windowsProfilesService.update(profile.id, body) : { data: profile }
     }
+    // Held before the next read: a read that fails must leave a profile to put, never a second POST
     const saved = dataOf(res)
+    setProfile(saved)
     setProfileId(saved.id)
     onResume?.({ profileId: saved.id })
     await prepare(3, { profileId: saved.id })
@@ -531,7 +542,8 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       <fieldset className="field full">
         <legend>{t('xcepWstep.templates')}</legend>
         <small>{t(`${P}templatesNone`)}</small>
-        {activeTemplates.length === 0 ? <p className="muted small">{t('xcepWstep.noTemplates')}</p> : (
+        {templatesUnreadable ? <p className="muted small">{t(`${P}templatesUnreadable`)}</p>
+          : activeTemplates.length === 0 ? <p className="muted small">{t('xcepWstep.noTemplates')}</p> : (
           <div className="columns-list">
             {activeTemplates.map((tpl) => (
               <label key={tpl.id} className="checkbox-line">
@@ -544,7 +556,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           </div>
         )}
       </fieldset>
-      {autoenrollTemplates.length === 0 && (
+      {!templatesUnreadable && autoenrollTemplates.length === 0 && (
         <div className="field full" data-testid="forest-wizard-no-autoenroll">
           <Notice tone="warn" role="status">
             {t(`${P}noAutoenroll`)}{' '}<Link className="text-link" to="/templates">{t(`${P}templatesLink`)}</Link>
@@ -567,6 +579,11 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
 
   // ── Step 4: keytab ──
   const spn = parseSpn(settings?.kerberos_spn)
+  // A saved SPN the commands would not carry (short host, port): said, never composed
+  const spnUnexpected = Boolean(spn) && !stationCommands({ service: spn.service, host: spn.host })
+  const spnUnexpectedNotice = spnUnexpected && (
+    <div className="field full"><Notice tone="warn" role="status">{t(`${P}spnUnexpected`, { spn: settings.kerberos_spn })}</Notice></div>
+  )
   const forestRealm = profile?.realm || ''
   const realmBad = Boolean(realmProblem(forestRealm))
   const accountProblem = accountNameProblem(account)
@@ -600,9 +617,10 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
 
   const ktpassNotes = { account: [`${P}ktpass.accountNote`, `${P}ktpass.passwordRefused`], setspn: [`${P}ktpass.setspnNote`],
     ktpass: [`${P}ktpass.ktpassNote`, `${P}ktpass.secretOutput`, `${P}ktpass.lastFile`], check: [`${P}ktpass.checkNote`] }
-  const ktutilNotes = { setspn: [`${P}ktutil.setspnNote`], salt: [`${P}ktutil.saltNote`], ktutil: [`${P}ktutil.ktutilNote`] }
+  const ktutilNotes = { setspn: [`${P}ktutil.setspnNote`], salt: [`${P}ktutil.saltNote`], addent: [`${P}ktutil.ktutilNote`] }
   const notesOf = tool === 'ktpass' ? ktpassNotes : ktutilNotes
-  const whereOf = { account: 'dc', setspn: 'dc', ktpass: 'dc', check: 'dc', salt: 'linux', ktutil: 'linux' }
+  // wkt and quit follow addent in the same ktutil session: no place of their own
+  const whereOf = { account: 'dc', setspn: 'dc', ktpass: 'dc', check: 'dc', salt: 'linux', addent: 'linux' }
 
   const renderKeytab = () => (
     <div className="form-fields">
@@ -630,12 +648,13 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       )}
       {!spn && <div className="field full"><Notice tone="warn" role="status">{t(`${P}spnMissing`)}</Notice></div>}
       {spn && realmBad && <div className="field full"><Notice tone="warn" role="status">{t(`${P}realmUnexpected`, { realm: forestRealm })}</Notice></div>}
+      {spnUnexpectedNotice}
       {commands && (
         <div className="field full" data-testid="forest-wizard-commands">
           {commands.map((block) => (
             <div key={block.id} className="field full">
-              <p className="small"><strong>{t(`${P}where.${whereOf[block.id]}`)}</strong>{' '}{(notesOf[block.id] || []).map((k) => t(k, { account, realm: forestRealm })).join(' ')}</p>
-              <CommandBlock text={block.text} label={block.id} wrap testId={`forest-wizard-cmd-${block.id}`} />
+              {whereOf[block.id] && <p className="small"><strong>{t(`${P}where.${whereOf[block.id]}`)}</strong>{' '}{(notesOf[block.id] || []).map((k) => t(k, { account, realm: forestRealm })).join(' ')}</p>}
+              <CommandBlock text={block.text} label={t(`${P}blockLabel.${block.id}`)} wrap testId={`forest-wizard-cmd-${block.id}`} />
             </div>
           ))}
           {tool === 'ktutil' && commands.length < 3 && <p className="small muted">{t(`${P}ktutil.waiting`)}</p>}
@@ -673,7 +692,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
     // Without read:ad_connector, the profile's own view of its connector
     return profile?.connector_id ? { enabled: profile.connector_enabled, health_fresh: true, health: { state: profile.connector_health } } : null
   }, [connectors, profile])
-  const readiness = forestReadiness(settings, profile, profileConnector, templates)
+  const readiness = forestReadiness(settings, profile, profileConnector, templates, { templatesUnknown: templatesUnreadable })
   const offered = profile?.template_ids?.length ? autoenrollTemplates.filter((tpl) => profile.template_ids.includes(tpl.id)) : autoenrollTemplates
   const station = spn ? stationCommands({ service: spn.service, host: spn.host, url: policyUrl.trim(), template: offered[0]?.name }) : null
   const issuingCa = cas.find((ca) => ca.refid === profile?.issuing_ca_refid)
@@ -689,10 +708,12 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           <RecordList>
             {readiness.map((item) => (
               <RecordRow key={item.key} title={t(`${P}ready.${item.key}`)}
-                badge={item.ok ? <Pill tone="good" label={t('common.ok')} /> : <Pill tone="warn" label={t(`${P}todo`)} />} />
+                badge={item.ok ? <Pill tone="good" label={t('common.ok')} />
+                  : item.unknown ? <Pill label={t('common.unknown')} /> : <Pill tone="warn" label={t(`${P}todo`)} />} />
             ))}
           </RecordList>
         </div>
+        {templatesUnreadable && <p className="muted small">{t(`${P}templatesUnreadable`)}</p>}
         <div className="actions"><Btn icon="refresh" id="forest-wizard-recheck-stations" onClick={() => run(() => prepare(LAST))} disabled={busy || undefined}>{t(`${P}checkAgain`)}</Btn></div>
       </fieldset>
       <div className="field full">
@@ -712,13 +733,14 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           </li>
         </ol>
       </fieldset>
+      {spnUnexpectedNotice}
       {station && (
         <fieldset className="field full" data-testid="forest-wizard-station">
           <legend>{t(`${P}stationCheck`)}</legend>
           {station.map((block) => (
             <div key={block.id} className="field full">
               <p className="small">{t(`${P}station.${block.id}`)}</p>
-              <CommandBlock text={block.text} label={block.id} wrap testId={`forest-wizard-station-${block.id}`} />
+              <CommandBlock text={block.text} label={t(`${P}blockLabel.${block.id}`)} wrap testId={`forest-wizard-station-${block.id}`} />
             </div>
           ))}
         </fieldset>
@@ -730,9 +752,10 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
     </div>
   )
 
-  // A failed connector test shows at the head of the step, its choices with it
+  // A failed connector test shows at the head of the step, its choices with it; going on past an
+  // untested draft creates the connector, a write for the write guard
   const verdict = step === 1 && connVerdict ? (
-    <TestVerdict message={connVerdict.message} busy={busy} onFix={() => setConnVerdict(null)} onContinue={forceConnector}>
+    <TestVerdict message={connVerdict.message} busy={busy} continueWrite={connVerdict.kind === 'values'} onFix={() => setConnVerdict(null)} onContinue={forceConnector}>
       {connVerdict.kind === 'existing' && <>{' '}<Link className="text-link" to="/settings?tab=adConnector">{t(`${P}connectorFixLink`)}</Link></>}
     </TestVerdict>
   ) : null
@@ -740,7 +763,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
   const stepLabels = [t(`${P}stepSettings`), t(`${P}stepConnector`), t(`${P}stepProfile`), t(`${P}stepKeytab`), t(`${P}stepStations`)]
   const bodies = [renderSettings, renderConnector, renderProfile, renderKeytab, renderStations]
   const nexts = [nextSettings, nextConnector, nextProfile, nextKeytab]
-  const nextDisabled = (step === 0 && (!settings || libraryMissing || wstepBlocked))
+  const nextDisabled = (step === 0 && (!settings || libraryMissing))
     || (step === 1 && !choosable)
     || (step === 3 && (!profile || foreign.length > 0))
 

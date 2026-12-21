@@ -45,7 +45,7 @@ export function ktpassCommands(values) {
 
 /**
  * An existing account: its SPN on the controller, its salt read from the KDC on a Linux host, then
- * its key by ktutil; the ktutil block only once a kvno and a salt are valid. Null when a value fails.
+ * its key by ktutil; the ktutil blocks only once a kvno and a salt are valid. Null when a value fails.
  */
 export function ktutilCommands({ kvno, salt, ...values }) {
   const v = checked(values)
@@ -55,7 +55,12 @@ export function ktutilCommands({ kvno, salt, ...values }) {
     { id: 'salt', text: `KRB5_TRACE=/dev/stdout kinit ${v.account}@${v.realm} < /dev/null | grep -o 'salt "[^"]*"'` },
   ]
   if (!kvnoProblem(kvno) && !saltProblem(salt)) {
-    blocks.push({ id: 'ktutil', text: `addent -password -p ${v.principal} -k ${String(kvno).trim()} -e aes256-cts-hmac-sha1-96 -s ${String(salt).trim()}\nwkt ucm-${v.realm}.keytab\nquit` })
+    // One block per ktutil prompt: a single copy would hand addent the next line as its password
+    blocks.push(
+      { id: 'addent', text: `addent -password -p ${v.principal} -k ${String(kvno).trim()} -e aes256-cts-hmac-sha1-96 -s ${String(salt).trim()}` },
+      { id: 'wkt', text: `wkt ucm-${v.realm}.keytab` },
+      { id: 'quit', text: 'quit' },
+    )
   }
   return blocks
 }

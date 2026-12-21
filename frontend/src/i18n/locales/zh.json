@@ -8380,6 +8380,7 @@
       "savedTestFailed": "连接器已保存，但测试失败：{{message}}",
       "connectorFixLink": "在 Active Directory 选项卡中更正",
       "templatesNone": "未勾选任何项：将提供该 CA 的模板。",
+      "templatesUnreadable": "您的权限无法读取模板：此处无法选择模板。",
       "autoenroll": "自动注册",
       "noAutoenroll": "没有启用自动注册的活动模板：通过 GPO 的自动注册将不会请求任何内容。",
       "templatesLink": "打开模板",
@@ -8397,7 +8398,8 @@
         "required": "请输入账户名称。",
         "length": "最多 20 个字符。",
         "chars": "仅限字母、数字、点、下划线和连字符。",
-        "dot": "名称不能以点结尾。"
+        "dot": "名称不能以点结尾。",
+        "dash": "名称不能以连字符开头。"
       },
       "kvno": "账户的 kvno",
       "kvnoHint": "msDS-KeyVersionNumber，由第一条命令读取。",
@@ -8408,6 +8410,20 @@
       "where": {
         "dc": "在该林的域控制器上，以域管理员身份运行 PowerShell。",
         "linux": "在能访问该域、装有 MIT Kerberos 的 Linux 主机上。"
+      },
+      "blockLabel": {
+        "account": "新服务帐户",
+        "setspn": "帐户上的 SPN",
+        "ktpass": "通过 ktpass 生成 keytab",
+        "check": "帐户检查",
+        "salt": "读取盐值",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "服务票据",
+        "gpupdate": "策略更新",
+        "pulse": "触发自动注册",
+        "getCertificate": "直接请求"
       },
       "ktpass": {
         "accountNote": "创建专用账户。它的初始密码只用于创建：ktpass 会将其替换为无人需要知道的随机密码。",
@@ -8426,6 +8442,7 @@
       },
       "spnMissing": "尚未保存 SPN：请在第一步设置服务主机名。",
       "realmUnexpected": "意外的域 {{realm}}：未生成命令。仍可上传 keytab。",
+      "spnUnexpected": "已保存的 SPN {{spn}} 不符合预期：未生成命令。",
       "keytabReplace": "替换 keytab（可选）",
       "keytabNoAes": "有条目没有 AES256 密钥（enctype 18）：终端会请求 AES。",
       "keytabRequired": "请选择命令生成的 keytab 文件。",

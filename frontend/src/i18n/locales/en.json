@@ -8380,6 +8380,7 @@
       "savedTestFailed": "The connector is saved, but its test failed: {{message}}",
       "connectorFixLink": "Correct it in the Active Directory tab",
       "templatesNone": "None ticked: the templates of the CA are offered.",
+      "templatesUnreadable": "Your permissions do not let you read the templates: they cannot be chosen here.",
       "autoenroll": "autoenrollment",
       "noAutoenroll": "No active template has autoenrollment on: GPO autoenrollment will ask for nothing.",
       "templatesLink": "Open the templates",
@@ -8397,7 +8398,8 @@
         "required": "Type the account name.",
         "length": "20 characters at most.",
         "chars": "Letters, digits, dot, underscore and hyphen only.",
-        "dot": "The name cannot end with a dot."
+        "dot": "The name cannot end with a dot.",
+        "dash": "The name cannot start with a hyphen."
       },
       "kvno": "kvno of the account",
       "kvnoHint": "msDS-KeyVersionNumber, read by the first command.",
@@ -8408,6 +8410,20 @@
       "where": {
         "dc": "On a domain controller of the forest, PowerShell as a domain administrator.",
         "linux": "On a Linux host with MIT Kerberos that reaches the realm."
+      },
+      "blockLabel": {
+        "account": "New service account",
+        "setspn": "SPN on the account",
+        "ktpass": "ktpass keytab",
+        "check": "Account check",
+        "salt": "Salt read",
+        "addent": "ktutil addent",
+        "wkt": "ktutil wkt",
+        "quit": "ktutil quit",
+        "klist": "Service ticket",
+        "gpupdate": "Policy update",
+        "pulse": "Autoenrollment pulse",
+        "getCertificate": "Direct request"
       },
       "ktpass": {
         "accountNote": "Creates the dedicated account. Its first password only serves to create it: ktpass replaces it by a random one nobody needs to know.",
@@ -8426,6 +8442,7 @@
       },
       "spnMissing": "No SPN is saved: set the service host name at the first step.",
       "realmUnexpected": "Unexpected realm {{realm}}: commands not composed. The keytab can still be uploaded.",
+      "spnUnexpected": "Unexpected saved SPN {{spn}}: commands not composed.",
       "keytabReplace": "Replace the keytab (optional)",
       "keytabNoAes": "An entry has no AES256 key (enctype 18): the stations ask for AES.",
       "keytabRequired": "Choose the keytab file the commands produced.",

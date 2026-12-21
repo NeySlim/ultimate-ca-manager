@@ -50,6 +50,10 @@ describe('the account name', () => {
     expect(accountNameProblem('svc$ucm')).toBe('chars')
     expect(accountNameProblem('CORP\\svc')).toBe('chars')
     expect(accountNameProblem('svc-ucm.')).toBe('dot')
+    // PowerShell reads a leading hyphen as a parameter name
+    expect(accountNameProblem('-x')).toBe('dash')
+    expect(accountNameProblem('-Enabled')).toBe('dash')
+    expect(accountNameProblem('x-')).toBeNull()
   })
 })
 
