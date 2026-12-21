@@ -68,10 +68,11 @@ def update_notification_settings():
 
     # Same rule as PUT /system/alerts/expiry: the expiry alerts never turn on without a recipient
     if config.type == 'cert_expiring':
-        from services.notification.expiry_rule import recipients_refusal
+        from services.notification.expiry_rule import default_enabled, recipients_refusal
+        new = config.id is None
         refusal = recipients_refusal(
-            bool(config.enabled), config.recipients,
-            data.get('enabled'), data.get('recipients') if 'recipients' in data else None)
+            default_enabled() if new else bool(config.enabled), config.recipients,
+            data.get('enabled'), data.get('recipients') if 'recipients' in data else None, new=new)
         if refusal:
             return error_response(refusal[0], 400, details=refusal[1])
 
