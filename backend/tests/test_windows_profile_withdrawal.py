@@ -187,7 +187,20 @@ def test_the_withdrawal_waits_for_the_last_profile(app, auth_client, no_profile)
     with app.app_context():
         assert _get('xcep_enabled') == 'true' and _get('kerberos_spn') == SPN
     assert auth_client.delete(f'{URL}/{pid}').status_code == 200
-    assert auth_client.get(WITHDRAWAL).get_json()['data']['profiles'] == 0
+    data = auth_client.get(WITHDRAWAL).get_json()['data']
+    assert data['profiles'] == 0 and data['settings_left'] is True
+
+
+@pytest.mark.parametrize('key, value', [(None, None), ('xcep_enabled', 'true'), ('wstep_enabled', 'true'),
+                                        ('kerberos_enabled', 'true'), ('kerberos_spn', SPN)])
+def test_the_withdrawal_says_whether_a_shared_setting_is_left(app, auth_client, no_profile, key, value):
+    with app.app_context():
+        for k in SHARED:
+            _set(k, '' if k == 'kerberos_spn' else 'false')
+        if key:
+            _set(key, value)
+        db.session.commit()
+    assert auth_client.get(WITHDRAWAL).get_json()['data']['settings_left'] is bool(key)
 
 
 def test_the_withdrawal_lists_the_flagged_templates(app, auth_client, no_profile):

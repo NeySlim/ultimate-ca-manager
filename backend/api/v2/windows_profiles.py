@@ -918,6 +918,9 @@ def _listener_answer(saved, changed, rolling, data=None):
     return success_response(message=saved, data=data or None)
 
 
+WITHDRAWN_SWITCHES = ('xcep_enabled', 'wstep_enabled', 'kerberos_enabled')
+
+
 def _flagged_templates():
     """The templates that still carry a Windows enrollment flag, by name."""
     from models import CertificateTemplate
@@ -930,10 +933,13 @@ def _flagged_templates():
 @require_auth(['read:xcep'])
 def get_windows_withdrawal():
     """What withdrawing Windows enrollment depends on: the profiles left (none for it to be offered)
-    and the templates still flagged (their names are already in the XCEP policy)."""
+    and the templates still flagged (their names are already in the XCEP policy). ``settings_left``:
+    a switch still on or an SPN still set, without saying which (their reads have their own scopes)."""
     flagged = _flagged_templates()
+    spn = SystemConfig.query.filter_by(key='kerberos_spn').first()
     return success_response(data={
         'profiles': WindowsEnrollmentProfile.query.count(),
+        'settings_left': any(_flag(k) for k in WITHDRAWN_SWITCHES) or bool(spn and spn.value),
         'templates_flagged': len(flagged),
         'templates': [{'id': t.id, 'name': t.name, 'autoenroll_enabled': bool(t.autoenroll_enabled),
                        'ad_derived_subject': bool(t.ad_derived_subject)} for t in flagged],
@@ -971,7 +977,7 @@ def withdraw_windows_enrollment():
 
     effects = []
     wstep_was_on = _flag('wstep_enabled')
-    for key, label in (('xcep_enabled', 'XCEP'), ('wstep_enabled', 'WSTEP'), ('kerberos_enabled', 'Kerberos')):
+    for key, label in zip(WITHDRAWN_SWITCHES, ('XCEP', 'WSTEP', 'Kerberos')):
         if _flag(key):
             effects.append((None, f'{label} turned off'))
         _put_setting(key, 'false')
