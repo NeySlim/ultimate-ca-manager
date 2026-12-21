@@ -111,4 +111,24 @@ describe('WindowsWithdrawal', () => {
     fireEvent.click(within(dialog).getByLabelText(/User/))
     expect(within(dialog).queryByText('xcepWstep.withdraw.losesCnPattern')).not.toBeInTheDocument()
   })
+
+  it('is not offered when only template flags are left and they cannot be cleared', async () => {
+    mocks.get.mockResolvedValue({ data: { profiles: 0, settings_left: false, templates_flagged: 2 } })
+    show(ALL.filter((p) => p !== 'write:templates'))
+    expect(await screen.findByText('xcepWstep.withdraw.templatesLeft|count=2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: ACTION })).not.toBeInTheDocument()
+  })
+
+  it('needs only the count of the flagged templates to offer the action', async () => {
+    mocks.get.mockResolvedValue({ data: { profiles: 0, settings_left: true, templates_flagged: 2 } })
+    show(ALL.filter((p) => p !== 'write:templates'))
+    fireEvent.click(await screen.findByRole('button', { name: ACTION }))
+    const dialog = await screen.findByTestId('windows-withdrawal')
+    expect(within(dialog).queryAllByRole('checkbox')).toHaveLength(0)
+    // Unnamed is not absent: the dialog keeps the count, never "no template carries a flag"
+    expect(within(dialog).queryByText('xcepWstep.withdraw.noTemplates')).not.toBeInTheDocument()
+    expect(within(dialog).getByText('xcepWstep.withdraw.templatesLeft|count=2')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'xcepWstep.withdraw.confirm' }))
+    await waitFor(() => expect(mocks.withdraw).toHaveBeenCalledWith([]))
+  })
 })

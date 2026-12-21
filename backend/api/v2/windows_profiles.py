@@ -940,18 +940,21 @@ def _loses_cn_pattern(template):
 @require_auth(['read:xcep'])
 def get_windows_withdrawal():
     """What withdrawing Windows enrollment depends on: the profiles left (none for it to be offered)
-    and the templates still flagged (their names are already in the XCEP policy). ``settings_left``:
+    and the templates still flagged (listed with ``read:templates``). ``settings_left``:
     a switch still on or an SPN still set, without saying which (their reads have their own scopes)."""
     flagged = _flagged_templates()
     spn = SystemConfig.query.filter_by(key='kerberos_spn').first()
-    return success_response(data={
+    data = {
         'profiles': WindowsEnrollmentProfile.query.count(),
         'settings_left': any(_flag(k) for k in WITHDRAWN_SWITCHES) or bool(spn and spn.value),
         'templates_flagged': len(flagged),
-        'templates': [{'id': t.id, 'name': t.name, 'autoenroll_enabled': bool(t.autoenroll_enabled),
-                       'ad_derived_subject': bool(t.ad_derived_subject),
-                       'loses_cn_pattern': _loses_cn_pattern(t)} for t in flagged],
-    })
+    }
+    # The templates are named and described only to whom may read them; the others get the count
+    if has_permission('read:templates', getattr(g, 'permissions', None) or []):
+        data['templates'] = [{'id': t.id, 'name': t.name, 'autoenroll_enabled': bool(t.autoenroll_enabled),
+                              'ad_derived_subject': bool(t.ad_derived_subject),
+                              'loses_cn_pattern': _loses_cn_pattern(t)} for t in flagged]
+    return success_response(data=data)
 
 
 @bp.route('/api/v2/windows-profiles/withdrawal', methods=['POST'])

@@ -9,6 +9,7 @@ import { useNotification } from '../../contexts'
 /**
  * Withdraw Windows enrollment (#511): offered once no profile remains and a switch, the SPN or a
  * template flag is left. The flagged templates come ticked; only the ticked ones are cleared.
+ * Not offered when only template flags are left and the account cannot clear them.
  * `reloadKey` reads the state again; `onWithdrawn` hears that the shared settings changed.
  */
 export default function WindowsWithdrawal({ hasPermission, reloadKey, onWithdrawn }) {
@@ -35,6 +36,7 @@ export default function WindowsWithdrawal({ hasPermission, reloadKey, onWithdraw
 
   if (!info || info.profiles > 0) return null
   if (!info.settings_left && !info.templates_flagged) return null
+  // Named only with read:templates; without it the API gives their count alone
   const templates = info.templates || []
 
   const start = () => {
@@ -65,7 +67,7 @@ export default function WindowsWithdrawal({ hasPermission, reloadKey, onWithdraw
         {info.templates_flagged > 0 && (
           <Notice tone="warn">{t('xcepWstep.withdraw.templatesLeft', { count: info.templates_flagged })}</Notice>
         )}
-        {canWithdraw && (
+        {canWithdraw && (info.settings_left || canClearTemplates) && (
           <div className="settings-actions">
             <Btn tone="danger" icon="close" onClick={start}>{t('xcepWstep.withdraw.action')}</Btn>
           </div>
@@ -91,6 +93,8 @@ export default function WindowsWithdrawal({ hasPermission, reloadKey, onWithdraw
               ))}
             </div>
           </>
+        ) : info.templates_flagged > 0 ? (
+          <Notice tone="warn">{t('xcepWstep.withdraw.templatesLeft', { count: info.templates_flagged })}</Notice>
         ) : (
           <p className="small muted">{t('xcepWstep.withdraw.noTemplates')}</p>
         )}

@@ -100,12 +100,12 @@ def _profile(app, name='wd-only', default=True, **fields):
         return row.id
 
 
-def _client_with(app, auth_client, name, permissions):
+def _client_with(app, auth_client, name, permissions, base='viewer'):
     r = auth_client.post('/api/v2/rbac/roles', json={'name': name, 'permissions': permissions})
     assert r.status_code == 200, r.data
     role_id = r.get_json()['data']['id']
     body = {'username': name.replace('-', '_'), 'password': 'TestPass123!', 'email': f'{name}@test.local',
-            'role': 'viewer', 'custom_role_id': role_id}
+            'role': base, 'custom_role_id': role_id}
     assert auth_client.post('/api/v2/users', json=body).status_code in (200, 201)
     c = app.test_client()
     assert c.post('/api/v2/auth/login', json={'username': body['username'],
@@ -118,9 +118,9 @@ def limited(app, auth_client):
     """Clients holding part of what the withdrawal needs, removed afterwards."""
     made = []
 
-    def make(permissions):
+    def make(permissions, base='viewer'):
         name = f'wd-{uuid.uuid4().hex[:6]}'
-        client, username, role_id = _client_with(app, auth_client, name, permissions)
+        client, username, role_id = _client_with(app, auth_client, name, permissions, base)
         made.append((username, role_id))
         return client
     yield make
@@ -370,3 +370,14 @@ def test_a_keytab_file_left_after_the_last_profile_is_removed_at_start(app, no_p
         assert shared_files.read_file(shared_files.KERBEROS_KEYTAB) is None
     assert 'no Windows enrollment profile remains' in caplog.text
     assert 'upload it again' not in caplog.text
+
+
+@pytest.mark.parametrize('permissions, listed', [(['read:xcep'], False), (['read:xcep', 'read:templates'], True)])
+def test_the_flagged_templates_are_named_only_to_who_reads_templates(app, limited, no_profile, permissions, listed):
+    flagged = _template(app, autoenroll=True)
+    # Built-in role 'none': the custom role alone says what the account reads
+    data = limited(permissions, base='none').get(WITHDRAWAL).get_json()['data']
+    assert data['templates_flagged'] >= 1
+    assert ('templates' in data) is listed
+    if listed:
+        assert flagged in {t['id'] for t in data['templates']}
