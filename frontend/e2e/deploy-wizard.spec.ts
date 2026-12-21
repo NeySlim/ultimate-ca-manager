@@ -48,7 +48,8 @@ test('the deployment assistant from the settings: verdict, picker above it, file
 
     await wizard.getByRole('button', { name: 'Choose' }).click()
     await picker.getByRole('searchbox').fill(cert.cn ?? cert.common_name)
-    await picker.locator('.command-result').first().click()
+    // The shared database holds other certificates: wait for the search to narrow the list to this one
+    await picker.locator('.command-result', { hasText: cert.cn ?? cert.common_name }).first().click()
     await expect(picker).toBeHidden()
     await expect(wizard.getByTestId('deploy-wizard-certificate')).toContainText(cert.cn ?? cert.common_name)
 
