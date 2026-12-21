@@ -113,3 +113,40 @@ def test_the_cached_inventory_follows_a_new_row(app, create_ca):
             assert refid in {i['refid'] for i in strict_reader_inventory.cached_inventory()}
     finally:
         _drop_rows(app, cid)
+
+
+def test_a_renewal_in_place_clears_its_row_from_the_witness(app, auth_client, create_ca):
+    """crt rewritten in the same row (renewal, a pending CA signed, a reissued serial): the
+    cached inventory reads that row again, with no row added or removed."""
+    ca = create_ca(cn='Strict inventory renew CA')
+    cid = _cert_row(app, ca['id'], 'renewed.inventory.test')
+    try:
+        _respoil(app, cid, san=EMPTY_SAN)
+        with app.app_context():
+            from models import Certificate
+            refid = db.session.get(Certificate, cid).refid
+            assert refid in {i['refid'] for i in strict_reader_inventory.cached_inventory()}
+        r = auth_client.post(f'/api/v2/certificates/{cid}/renew', json={})
+        assert r.status_code == 200, r.get_json()
+        with app.app_context():
+            assert refid not in {i['refid'] for i in strict_reader_inventory.cached_inventory()}
+    finally:
+        _drop_rows(app, cid)
+
+
+def test_the_cached_inventory_reads_only_the_rows_that_changed(app, create_ca, monkeypatch):
+    ca = create_ca(cn='Strict inventory incremental CA')
+    cid = _cert_row(app, ca['id'], 'incremental.inventory.test')
+    try:
+        with app.app_context():
+            strict_reader_inventory.cached_inventory()
+        _respoil(app, cid, san=EMPTY_SAN)
+        read = []
+        scan = strict_reader_inventory._scan
+        monkeypatch.setattr(strict_reader_inventory, '_scan',
+                            lambda model, kind, ids=None: read.append((kind, ids)) or scan(model, kind, ids))
+        with app.app_context():
+            strict_reader_inventory.cached_inventory()
+        assert read == [('certificate', [cid])]
+    finally:
+        _drop_rows(app, cid)

@@ -6,14 +6,14 @@ import base64
 import logging
 import threading
 
-from sqlalchemy import func, select
+from sqlalchemy import func
 
 from models import CA, Certificate, db
 from utils.strict_readers import certificate_defects
 
 logger = logging.getLogger(__name__)
 
-_cache = {'key': None, 'items': None}
+_cache = {'marks': {}, 'items': {}}
 _lock = threading.Lock()
 
 
@@ -37,13 +37,22 @@ def describe(defects) -> list:
     return words
 
 
-def _scan(model, kind):
-    for row_id, refid, name, crt in (db.session.query(model.id, model.refid, model.descr, model.crt)
-                                     .filter(model.crt.isnot(None)).order_by(model.id).yield_per(500)):
-        der = _der(crt)
-        defects = certificate_defects(der) if der else None
-        if defects:
-            yield {'type': kind, 'id': row_id, 'refid': refid, 'name': name, 'defects': describe(defects)}
+def _item(kind, row_id, refid, name, crt):
+    der = _der(crt)
+    defects = certificate_defects(der) if der else None
+    if defects:
+        return {'type': kind, 'id': row_id, 'refid': refid, 'name': name, 'defects': describe(defects)}
+    return None
+
+
+def _scan(model, kind, ids=None):
+    query = db.session.query(model.id, model.refid, model.descr, model.crt).filter(model.crt.isnot(None))
+    if ids is not None:
+        query = query.filter(model.id.in_(sorted(ids)))
+    for row in query.order_by(model.id).yield_per(500):
+        item = _item(kind, *row)
+        if item:
+            yield item
 
 
 def inventory() -> list:
@@ -51,24 +60,41 @@ def inventory() -> list:
     return list(_scan(CA, 'ca')) + list(_scan(Certificate, 'certificate'))
 
 
-def _fingerprint():
-    """Changes when a row is added or removed, read in one statement; issuance and renewal
-    no longer write a defect."""
-    columns = [select(aggregate).scalar_subquery() for model in (CA, Certificate)
-               for aggregate in (func.count(model.id), func.max(model.id))]
-    return tuple(db.session.query(*columns).one())
+_MODELS = (('ca', CA), ('certificate', Certificate))
+# Base64 characters of crt read as its mark: they hold the end of the signature, which
+# ends the DER, so a new certificate written in place changes them
+_MARK_TAIL = 128
+
+
+def _marks(model):
+    """{id: mark} of the stored rows; the mark changes with every write of crt, its name or refid.
+    Read from the database, so a write by another node shows as well."""
+    length = func.length(model.crt)
+    rows = (db.session.query(model.id, model.refid, model.descr, length,
+                             func.substr(model.crt, length - (_MARK_TAIL - 1)))
+            .filter(model.crt.isnot(None)))
+    return {row_id: mark for row_id, *mark in rows}
 
 
 def cached_inventory() -> list:
-    """inventory(), read again only when the rows have changed since the last read."""
-    key = _fingerprint()
+    """inventory(), reading again only the rows whose mark changed since the last read."""
     with _lock:
-        if _cache['key'] == key:
-            return _cache['items']
-    items = inventory()
-    with _lock:
-        _cache['key'], _cache['items'] = key, items
-    return items
+        for kind, model in _MODELS:
+            marks, known = _marks(model), _cache['marks'].setdefault(kind, {})
+            items = _cache['items'].setdefault(kind, {})
+            changed = [row_id for row_id, mark in marks.items() if known.get(row_id) != tuple(mark)]
+            for row_id in set(known) - set(marks):
+                known.pop(row_id)
+                items.pop(row_id, None)
+            for start in range(0, len(changed), 500):
+                chunk = changed[start:start + 500]
+                for row_id in chunk:
+                    items.pop(row_id, None)
+                for item in _scan(model, kind, chunk):
+                    items[item['id']] = item
+            for row_id in changed:
+                known[row_id] = tuple(marks[row_id])
+        return [_cache['items'][kind][i] for kind, _model in _MODELS for i in sorted(_cache['items'][kind])]
 
 
 def log_at_startup():
