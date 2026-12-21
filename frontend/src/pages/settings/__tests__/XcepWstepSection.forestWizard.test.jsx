@@ -19,7 +19,7 @@ vi.mock('../../../hooks/useSaveParts', () => ({ useSavePart: () => {}, keptPartD
 const api = vi.hoisted(() => ({ settings: vi.fn(), list: vi.fn() }))
 vi.mock('../../../services', () => ({
   casService: { getAll: () => Promise.resolve({ data: [] }) },
-  windowsProfilesService: { getSettings: api.settings, list: api.list },
+  windowsProfilesService: { getSettings: api.settings, list: api.list, getWithdrawal: () => Promise.resolve({ data: { profiles: 1 } }) },
   mtlsService: { getSettings: () => Promise.resolve({ data: { enabled: true } }) },
 }))
 const wizard = vi.hoisted(() => ({ props: null }))

@@ -20,9 +20,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - SSO: the sign-in test on the provider page says when the last active administrator keeps the role the rule would have changed, and names that role.
 - HTTPS: choosing a certificate checks its names against the address of the interface, the Base URL, `UCM_FQDN` and `FQDN`; a name not covered is named under the selector and the apply asks a second confirmation, which warns when HSTS is on. `GET /api/v2/system/https/name-check` gives the same answer and `POST /api/v2/system/https/apply` returns it as `name_check`.
 - Command palette: **Set up a PKI** opens the PKI assistant, listed before **Create New CA** for whoever holds `write:cas` and `read:settings`.
+- Windows enrollment: **Withdraw Windows enrollment**, once no profile remains, turns off XCEP, WSTEP and Kerberos, clears the SPN and clears the flags of the templates left ticked, saying how many templates keep one; a refused connector deletion links each profile that uses it (#511).
 
 ### Fixed
 
+- Windows enrollment: the default profile could not be deleted even as the last one, so the profile and its connector stayed for good; the last profile is now deleted when no valid certificate depends on it (#511).
 - ACME: DNS provider credential labels and help texts are translated; the server keeps the English text for API clients.
 - Searched lists: user certificates, discovered certificates, the bulk actions list, the command palette and the backup list could show a slower earlier answer over the latest one (the bulk list could show another resource type's rows); only the latest request now applies its data, loading state and error, as do the SSH certificate and host lists.
 - Certificate picker: on a large database the list asked on opening could arrive after the search results and replace them, so the certificate searched for never showed; only the latest answer is shown now.

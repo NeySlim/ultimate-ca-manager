@@ -136,6 +136,19 @@ describe('WindowsProfileList', () => {
     expect(screen.getAllByTitle('common.delete')).toHaveLength(24)
   })
 
+  it('offers to delete the default profile when it is the last one, and says a profile went', async () => {
+    const { windowsProfilesService } = await import('../../../services')
+    windowsProfilesService.remove.mockResolvedValue({})
+    mocks.notify.showConfirm.mockResolvedValue(true)
+    mocks.list.mockImplementation(async () => ({ data: [PROFILES[0]], meta: { total: 1 } }))
+    const onRemoved = vi.fn()
+    renderList({ onRemoved })
+    await screen.findByText('profile-001')
+    fireEvent.click(screen.getByTitle('common.delete'))
+    await waitFor(() => expect(windowsProfilesService.remove).toHaveBeenCalledWith(1))
+    await waitFor(() => expect(onRemoved).toHaveBeenCalled())
+  })
+
   it('offers one Add button: the empty block holds it, the list keeps it under the rows', async () => {
     mocks.list.mockImplementation(async () => ({ data: [], meta: { total: 0 } }))
     const { unmount } = renderList()

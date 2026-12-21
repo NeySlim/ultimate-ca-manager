@@ -8517,6 +8517,20 @@
       },
       "stationErrors": "0x803d0005 en el equipo: la clave no coincide (keytab antiguo, otro realm, SPN ausente) y UCM no escribe nada en la auditoría. 0x803d0013: el servidor rechazó la solicitud, y la auditoría dice por qué. Con la inscripción automática, abra el Visor de eventos > Registros de Windows > Aplicación, orígenes CertificateServicesClient-AutoEnrollment (evento 6) y CertificateServicesClient-CertEnroll (eventos 13 y 82): un rechazo de UCM aparece allí como 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Ver los rechazos en la auditoría"
+    },
+    "withdraw": {
+      "title": "Retirar la inscripción de Windows",
+      "description": "No queda ningún perfil de inscripción. Retirarla desactiva XCEP, WSTEP y Kerberos y borra el nombre de entidad de servicio.",
+      "effects": "XCEP, WSTEP y Kerberos se desactivan y se borra el nombre de entidad de servicio. Desactivar WSTEP levanta el límite TLS 1.2 del agente de escucha, que se recarga.",
+      "action": "Retirar la inscripción de Windows",
+      "confirm": "Retirar",
+      "templatesIntro": "Estas plantillas aún tienen un indicador de inscripción de Windows. Las marcadas pierden ambos indicadores; desmarque una plantilla para conservar los suyos.",
+      "templatesNeedWrite": "Borrar los indicadores de las plantillas requiere el permiso de escritura sobre plantillas: cada plantilla conserva sus indicadores.",
+      "noTemplates": "Ninguna plantilla tiene un indicador de inscripción de Windows.",
+      "templatesLeft_one": "{{count}} plantilla aún tiene un indicador de inscripción de Windows (Permitir autoinscripción o Crear sujeto desde Active Directory).",
+      "templatesLeft_other": "{{count}} plantillas aún tienen un indicador de inscripción de Windows (Permitir autoinscripción o Crear sujeto desde Active Directory).",
+      "done": "Inscripción de Windows retirada",
+      "failed": "No se retiró la inscripción de Windows"
     }
   },
   "adConnector": {

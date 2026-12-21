@@ -18,7 +18,7 @@ from services import windows_profiles
 from services.audit_service import AuditService
 from services.ad_connector import lookup
 from services.deletion_blockers import first_blocker, windows_profile_deletion_blockers
-from utils.datetime_utils import utc_isoformat
+from utils.datetime_utils import utc_isoformat, utc_now
 from utils.db_transaction import safe_commit
 from utils.pagination import parse_request_pagination, parse_request_sort
 from utils.response import error_response, success_response
@@ -874,11 +874,7 @@ def update_windows_settings():
             db.session.flush()
             windows_profiles.fill_realm(default)
 
-    from utils.ha import ha_enabled
-    rolling = enabled_changed and ha_enabled()
-    if rolling:
-        from services.cluster_commands import RESTART, emit
-        emit(RESTART)
+    rolling = _queue_wstep_restart(enabled_changed)
     ok, err = safe_commit(logger, 'Failed to save the Windows enrollment settings')
     if not ok:
         return err
@@ -886,21 +882,128 @@ def update_windows_settings():
                             resource_name='Windows enrollment settings',
                             details=f"Updated Windows enrollment settings: {', '.join(sorted(data))}",
                             success=True)
+    return _listener_answer('Settings saved', enabled_changed, rolling)
+
+
+def _queue_wstep_restart(changed):
+    """HA: the rolling restart a change of the WSTEP switch needs, queued in the caller's transaction."""
+    from utils.ha import ha_enabled
+    rolling = changed and ha_enabled()
+    if rolling:
+        from services.cluster_commands import RESTART, emit
+        emit(RESTART)
+    return rolling
+
+
+def _listener_answer(saved, changed, rolling, data=None):
+    """The answer after a commit; a change of the WSTEP switch reloads the listener, which reads
+    the TLS 1.2 cap of WSTEP as it loads."""
+    data = dict(data or {})
     if rolling:
         from utils.listener_tls import ROLLING
-        return success_response(message='Settings saved. Rolling restart requested: '
+        return success_response(message=f'{saved}. Rolling restart requested: '
                                         'the nodes restart one at a time.',
-                                data={'listener_reload': ROLLING})
-    if enabled_changed:
-        # The TLS 1.2 cap of WSTEP is read by the listener at its (re)load
+                                data={**data, 'listener_reload': ROLLING})
+    if changed:
         from utils.listener_tls import FAILED, RELOADING, reload_or_restart
         outcome, msg = reload_or_restart()
         if outcome == FAILED:
             return success_response(
-                message=f'Settings saved, but the TLS behavior change is not applied yet: {msg}',
-                data={'listener_reload': outcome, 'error': msg})
+                message=f'{saved}, but the TLS behavior change is not applied yet: {msg}',
+                data={**data, 'listener_reload': outcome, 'error': msg})
         return success_response(
-            message=('Settings saved. The TLS listener reloads to apply the TLS behavior change.'
-                     if outcome == RELOADING else 'Settings saved. Service restarting...'),
-            data={'listener_reload': outcome})
-    return success_response(message='Settings saved')
+            message=(f'{saved}. The TLS listener reloads to apply the TLS behavior change.'
+                     if outcome == RELOADING else f'{saved}. Service restarting...'),
+            data={**data, 'listener_reload': outcome})
+    return success_response(message=saved, data=data or None)
+
+
+WITHDRAWN_SWITCHES = ('xcep_enabled', 'wstep_enabled', 'kerberos_enabled')
+
+
+def _flagged_templates():
+    """The templates that still carry a Windows enrollment flag, by name."""
+    from models import CertificateTemplate
+    return CertificateTemplate.query.filter(db.or_(
+        CertificateTemplate.autoenroll_enabled.is_(True),
+        CertificateTemplate.ad_derived_subject.is_(True))).order_by(CertificateTemplate.name).all()
+
+
+@bp.route('/api/v2/windows-profiles/withdrawal', methods=['GET'])
+@require_auth(['read:xcep'])
+def get_windows_withdrawal():
+    """What withdrawing Windows enrollment depends on: the profiles left (none for it to be offered)
+    and the templates still flagged (their names are already in the XCEP policy). ``settings_left``:
+    a switch still on or an SPN still set, without saying which (their reads have their own scopes)."""
+    flagged = _flagged_templates()
+    spn = SystemConfig.query.filter_by(key='kerberos_spn').first()
+    return success_response(data={
+        'profiles': WindowsEnrollmentProfile.query.count(),
+        'settings_left': any(_flag(k) for k in WITHDRAWN_SWITCHES) or bool(spn and spn.value),
+        'templates_flagged': len(flagged),
+        'templates': [{'id': t.id, 'name': t.name, 'autoenroll_enabled': bool(t.autoenroll_enabled),
+                       'ad_derived_subject': bool(t.ad_derived_subject)} for t in flagged],
+    })
+
+
+@bp.route('/api/v2/windows-profiles/withdrawal', methods=['POST'])
+@require_auth(['write:xcep'])
+def withdraw_windows_enrollment():
+    """Once no profile remains: XCEP, WSTEP and Kerberos off, the SPN cleared, and both template
+    flags cleared on the templates named in ``template_ids`` (none by default), in one transaction."""
+    from models import CertificateTemplate
+    data = request.get_json(silent=True)
+    if data is None and not request.get_data():
+        data = {}
+    if not isinstance(data, dict):
+        return error_response('A JSON object is required', 400)
+    ids = data.get('template_ids', [])
+    if not isinstance(ids, list) or any(type(i) is not int for i in ids):
+        return error_response('template_ids must be a list of template ids', 400)
+    perms = getattr(g, 'permissions', None) or []
+    # The scopes of the shared settings for what it turns off, and of templates for what it clears
+    if not (has_permission('write:wstep', perms) and has_permission('write:kerberos', perms)):
+        return error_response('Insufficient permissions', 403)
+    if ids and not has_permission('write:templates', perms):
+        return error_response('Insufficient permissions', 403)
+    left = WindowsEnrollmentProfile.query.count()
+    if left:
+        return error_response(f'Windows enrollment is withdrawn once no profile remains: delete the '
+                              f'{left} remaining profile(s) first', 409)
+    templates = CertificateTemplate.query.filter(CertificateTemplate.id.in_(ids)).all() if ids else []
+    missing = sorted(set(ids) - {t.id for t in templates})
+    if missing:
+        return error_response(f"Template(s) not found: {', '.join(map(str, missing))}", 404)
+
+    effects = []
+    wstep_was_on = _flag('wstep_enabled')
+    for key, label in zip(WITHDRAWN_SWITCHES, ('XCEP', 'WSTEP', 'Kerberos')):
+        if _flag(key):
+            effects.append((None, f'{label} turned off'))
+        _put_setting(key, 'false')
+    spn_row = SystemConfig.query.filter_by(key='kerberos_spn').first()
+    if spn_row is not None and spn_row.value:
+        effects.append((None, f'Kerberos SPN {spn_row.value} cleared'))
+        spn_row.value = ''
+    actor = _actor()
+    for template in sorted(templates, key=lambda t: t.name):
+        cleared = [f for f in ('autoenroll_enabled', 'ad_derived_subject') if getattr(template, f)]
+        if cleared:
+            for flag in cleared:
+                setattr(template, flag, False)
+            template.updated_by, template.updated_at = actor, utc_now()
+            effects.append((template, f"Template {template.name}: {' and '.join(cleared)} cleared"))
+    rolling = _queue_wstep_restart(wstep_was_on)
+    ok, err = safe_commit(logger, 'Failed to withdraw Windows enrollment')
+    if not ok:
+        return err
+    for template, details in effects:
+        AuditService.log_action(
+            action='windows_enrollment_withdraw',
+            resource_type='template' if template is not None else 'windows_profile',
+            resource_id=str(template.id) if template is not None else None,
+            resource_name=template.name if template is not None else 'Windows enrollment settings',
+            details=f'Windows enrollment withdrawn: {details}', success=True)
+    flagged = len(_flagged_templates())
+    return _listener_answer('Windows enrollment withdrawn', wstep_was_on, rolling,
+                            data={'templates_flagged': flagged})

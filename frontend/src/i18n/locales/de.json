@@ -8516,6 +8516,20 @@
       },
       "stationErrors": "0x803d0005 auf dem Arbeitsplatz: Der Schlüssel passt nicht (alte Keytab, anderer Realm, SPN fehlt), und UCM schreibt keinen Audit-Eintrag. 0x803d0013: Der Server hat die Anfrage abgelehnt, und das Audit-Protokoll nennt den Grund. Bei der Autoregistrierung öffnen Sie Ereignisanzeige > Windows-Protokolle > Anwendung, Quellen CertificateServicesClient-AutoEnrollment (Ereignis 6) und CertificateServicesClient-CertEnroll (Ereignisse 13 und 82): Eine Ablehnung durch UCM erscheint dort als 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Ablehnungen im Audit-Protokoll ansehen"
+    },
+    "withdraw": {
+      "title": "Windows-Registrierung zurückziehen",
+      "description": "Es bleibt kein Registrierungsprofil. Das Zurückziehen schaltet XCEP, WSTEP und Kerberos aus und löscht den Dienstprinzipalnamen.",
+      "effects": "XCEP, WSTEP und Kerberos werden ausgeschaltet und der Dienstprinzipalname wird gelöscht. Das Ausschalten von WSTEP hebt die TLS-1.2-Begrenzung des Listeners auf, der neu lädt.",
+      "action": "Windows-Registrierung zurückziehen",
+      "confirm": "Zurückziehen",
+      "templatesIntro": "Diese Vorlagen tragen noch ein Kennzeichen der Windows-Registrierung. Die markierten verlieren beide Kennzeichen; entfernen Sie die Markierung einer Vorlage, um ihre Kennzeichen zu behalten.",
+      "templatesNeedWrite": "Das Löschen der Vorlagenkennzeichen erfordert die Schreibberechtigung für Vorlagen: Jede Vorlage behält ihre Kennzeichen.",
+      "noTemplates": "Keine Vorlage trägt ein Kennzeichen der Windows-Registrierung.",
+      "templatesLeft_one": "{{count}} Vorlage trägt noch ein Kennzeichen der Windows-Registrierung (Autoregistrierung zulassen oder Betreff aus Active Directory erstellen).",
+      "templatesLeft_other": "{{count}} Vorlagen tragen noch ein Kennzeichen der Windows-Registrierung (Autoregistrierung zulassen oder Betreff aus Active Directory erstellen).",
+      "done": "Windows-Registrierung zurückgezogen",
+      "failed": "Die Windows-Registrierung wurde nicht zurückgezogen"
     }
   },
   "adConnector": {

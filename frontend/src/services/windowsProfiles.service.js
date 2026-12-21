@@ -34,4 +34,12 @@ export const windowsProfilesService = {
 
   updateSettings: (data) =>
     apiClient.patch('/windows-profiles/settings', data),
+
+  // What withdrawing Windows enrollment depends on: the profiles left, the templates still flagged
+  getWithdrawal: () =>
+    apiClient.get('/windows-profiles/withdrawal'),
+
+  // The switches off and the SPN cleared; only the templates named lose their flags
+  withdraw: (templateIds = []) =>
+    apiClient.post('/windows-profiles/withdrawal', { template_ids: templateIds }),
 }

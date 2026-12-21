@@ -1,6 +1,9 @@
 /** The keytab upload needs write:kerberos as well as write:xcep: the section passes that down. */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+// The section reads a profile named in the address
+const render = (ui) => rtlRender(ui, { wrapper: MemoryRouter })
 
 const mocks = vi.hoisted(() => ({ editorProps: null }))
 
@@ -9,10 +12,12 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 vi.mock('../../../services', () => ({ casService: { getAll: () => Promise.resolve({ data: [] }) } }))
+vi.mock('../../../contexts', () => ({ useNotification: () => ({ showError: vi.fn() }) }))
 vi.mock('../../../components', () => ({
   Modal: ({ open, children }) => (open ? <div>{children}</div> : null),
 }))
 vi.mock('../WindowsSettingsPanel', () => ({ default: () => null }))
+vi.mock('../WindowsWithdrawal', () => ({ default: () => null }))
 vi.mock('../WindowsProfileList', () => ({
   default: ({ onEdit }) => <button type="button" onClick={() => onEdit({ id: 7, name: 'corp' })}>edit</button>,
 }))

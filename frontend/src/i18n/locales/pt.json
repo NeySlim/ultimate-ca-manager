@@ -8516,6 +8516,20 @@
       },
       "stationErrors": "0x803d0005 no posto: a chave não corresponde (keytab antigo, outro realm, SPN ausente), e o UCM não escreve nada na auditoria. 0x803d0013: o servidor recusou o pedido, e a auditoria diz porquê. Com a inscrição automática, abra o Visualizador de Eventos > Registos do Windows > Aplicação, origens CertificateServicesClient-AutoEnrollment (evento 6) e CertificateServicesClient-CertEnroll (eventos 13 e 82): uma recusa do UCM aparece aí como 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Ver as recusas na auditoria"
+    },
+    "withdraw": {
+      "title": "Retirar a inscrição do Windows",
+      "description": "Não resta nenhum perfil de inscrição. Retirar desativa XCEP, WSTEP e Kerberos e apaga o nome da entidade de serviço.",
+      "effects": "XCEP, WSTEP e Kerberos são desativados e o nome da entidade de serviço é apagado. Desativar o WSTEP remove o limite TLS 1.2 do listener, que é recarregado.",
+      "action": "Retirar a inscrição do Windows",
+      "confirm": "Retirar",
+      "templatesIntro": "Estes modelos ainda têm um sinalizador de inscrição do Windows. Os marcados perdem os dois sinalizadores; desmarque um modelo para manter os seus.",
+      "templatesNeedWrite": "Apagar os sinalizadores dos modelos requer a permissão de escrita em modelos: cada modelo mantém os seus sinalizadores.",
+      "noTemplates": "Nenhum modelo tem um sinalizador de inscrição do Windows.",
+      "templatesLeft_one": "{{count}} modelo ainda tem um sinalizador de inscrição do Windows (Permitir autoinscrição ou Criar assunto a partir do Active Directory).",
+      "templatesLeft_other": "{{count}} modelos ainda têm um sinalizador de inscrição do Windows (Permitir autoinscrição ou Criar assunto a partir do Active Directory).",
+      "done": "Inscrição do Windows retirada",
+      "failed": "A inscrição do Windows não foi retirada"
     }
   },
   "adConnector": {

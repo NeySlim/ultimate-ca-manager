@@ -521,10 +521,14 @@ def connector_deletion_blockers(connector) -> Iterator[DeletionBlocker]:
 
 def windows_profile_deletion_blockers(profile) -> Iterator[DeletionBlocker]:
     """Why this Windows enrollment profile may not be deleted."""
-    if profile.is_default:
+    from models import WindowsEnrollmentProfile
+    # The last profile goes even as the default, so that Windows enrollment can be withdrawn (#511)
+    if profile.is_default and WindowsEnrollmentProfile.query.filter(
+            WindowsEnrollmentProfile.id != profile.id).first() is not None:
         yield DeletionBlocker(
             409,
-            'Cannot delete the default profile. Disable it instead.',
+            'Cannot delete the default profile while other profiles remain: delete them first, '
+            'or disable it instead.',
             'it is the default profile',
         )
     now = utc_now()

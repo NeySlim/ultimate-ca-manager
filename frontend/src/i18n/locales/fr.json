@@ -8516,6 +8516,20 @@
       },
       "stationErrors": "0x803d0005 sur le poste : la clé ne correspond pas (keytab ancien, autre realm, SPN absent), et UCM n’écrit rien dans l’audit. 0x803d0013 : le serveur a refusé la demande, et l’audit dit pourquoi. Sous l’autoinscription, ouvrez l’Observateur d’événements > Journaux Windows > Application, sources CertificateServicesClient-AutoEnrollment (événement 6) et CertificateServicesClient-CertEnroll (événements 13 et 82) : un refus d’UCM y apparaît en 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Voir les refus dans l’audit"
+    },
+    "withdraw": {
+      "title": "Retirer l’inscription Windows",
+      "description": "Aucun profil d’inscription ne reste. Le retrait éteint XCEP, WSTEP et Kerberos et efface le nom de principal de service.",
+      "effects": "XCEP, WSTEP et Kerberos sont éteints et le nom de principal de service est effacé. Éteindre WSTEP lève la limite TLS 1.2 de l’écoute, qui se recharge.",
+      "action": "Retirer l’inscription Windows",
+      "confirm": "Retirer",
+      "templatesIntro": "Ces modèles portent encore un indicateur d’inscription Windows. Les modèles cochés perdent leurs deux indicateurs ; décochez un modèle pour garder les siens.",
+      "templatesNeedWrite": "Effacer les indicateurs des modèles demande l’autorisation d’écriture sur les modèles : chaque modèle garde ses indicateurs.",
+      "noTemplates": "Aucun modèle ne porte d’indicateur d’inscription Windows.",
+      "templatesLeft_one": "{{count}} modèle porte encore un indicateur d’inscription Windows (Autoriser l’auto-inscription ou Construire le sujet depuis Active Directory).",
+      "templatesLeft_other": "{{count}} modèles portent encore un indicateur d’inscription Windows (Autoriser l’auto-inscription ou Construire le sujet depuis Active Directory).",
+      "done": "Inscription Windows retirée",
+      "failed": "L’inscription Windows n’a pas été retirée"
     }
   },
   "adConnector": {
