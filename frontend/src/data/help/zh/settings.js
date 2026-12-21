@@ -551,7 +551,7 @@ WSTEP 仅提供 Issue 请求类型（续期也包括在内），并拒绝 \`wsu:
 - **服务主体名称 (SPN)**: 例如 \`HTTP/ucm.example.com@EXAMPLE.COM\`，与 XCEP、WSTEP 和 Kerberos 开关一样由所有配置文件共用
 - **Keytab**: 每个配置文件一个，在其领域的域控制器上使用 \`ktpass\` 或 \`ktutil\` 生成。每个条目都必须是 \`HTTP/<host>@<realm of the profile>\`；表单按领域列出所选文件的条目，并标出不属于该配置文件的领域。所有配置文件的 keytab 合并为一个文件提供
 
-> ⚠ Kerberos 需要服务器端的 **\`gssapi\` 后端**（Python 的 \`gssapi\` 库加系统 Kerberos 库）：仅有基础 SPNEGO 包是不够的。没有它，即使在此处启用，Kerberos 身份验证也无法工作，且不会公布 Kerberos 绑定；该标签页会显示警告。
+> ⚠ Kerberos 需要服务器端的 **\`gssapi\` 后端**（Python 的 \`gssapi\` 和 \`krb5\` 模块，均由 \`pyspnego[kerberos]\` 安装，加系统 Kerberos 库）：仅有基础 SPNEGO 包是不够的。没有它，即使在此处启用，Kerberos 身份验证也无法工作，且不会公布 Kerberos 绑定；该标签页会显示警告。
 
 Docker 镜像自 v2.251 起包含此后端。
 

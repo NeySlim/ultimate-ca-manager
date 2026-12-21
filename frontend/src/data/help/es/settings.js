@@ -549,7 +549,7 @@ Vincula los endpoints XCEP/WSTEP autenticados por Kerberos usados para la autoin
 - **Service Principal Name (SPN)**: p. ej. \`HTTP/ucm.example.com@EXAMPLE.COM\`, compartido por todos los perfiles con los interruptores XCEP, WSTEP y Kerberos
 - **Keytab**: Uno por perfil, generado con \`ktpass\` o \`ktutil\` en el controlador de dominio de su realm. Cada entrada debe ser \`HTTP/<host>@<realm del perfil>\`; el formulario lista las entradas del archivo elegido por realm y señala un realm que no es el del perfil. Los keytabs de todos los perfiles se sirven como un solo archivo
 
-> ⚠ Kerberos requiere el **backend \`gssapi\`** del lado del servidor (la biblioteca Python \`gssapi\` más las bibliotecas Kerberos del sistema): el paquete SPNEGO base por sí solo no basta. Sin él, la autenticación Kerberos no funcionará aunque se active aquí, y la vinculación Kerberos no se anuncia; la pestaña muestra un aviso.
+> ⚠ Kerberos requiere el **backend \`gssapi\`** del lado del servidor (los módulos Python \`gssapi\` y \`krb5\`, ambos instalados por \`pyspnego[kerberos]\`, más las bibliotecas Kerberos del sistema): el paquete SPNEGO base por sí solo no basta. Sin él, la autenticación Kerberos no funcionará aunque se active aquí, y la vinculación Kerberos no se anuncia; la pestaña muestra un aviso.
 
 Las imágenes Docker incluyen este backend desde la v2.251.
 

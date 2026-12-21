@@ -1226,7 +1226,7 @@ systemctl restart ucm
 
 In FIPS mode the binding follows the rule of the Microsoft CA connections below: the service key decrypts each client ticket in the Kerberos library, so both Kerberos endpoints (XCEP and WSTEP) answer `503` and the policy stops offering the binding unless UCM accepts that library: on RHEL only with the `FIPS:AD-SUPPORT` crypto subpolicy (Red Hat asks you to consult your FIPS auditor before enabling it), and a recent krb5 there computes its HMACs in a private OpenSSL context outside the module, so the choice rests on what your auditor accepts. With the Docker images, whose library does its own cryptography, renew certificates through the Certificate policy (`/ADPolicyProvider_CEP_Certificate/service.svc`, mutual TLS against the profile's CA) and enroll the first time over the UsernamePassword binding; the profiles show the reason, and the FIPS readiness check lists the profiles the binding serves (enabled, with a realm and a key for it, in their own keytab or the served file) under `kerberos.acceptor_outside_fips`.
 
-Once installed, `gssapi`/`spnego` are importable and the warning clears without any further configuration. The same extra serves the Kerberos authentication of a Microsoft CA connection (certsrv and the WinRM admin channel); `requests-kerberos` and `pykerberos` are no longer used.
+Once installed, `gssapi`, `krb5` and `spnego` are importable (the check requires all three: `gssapi` alone is not enough) and the warning clears without any further configuration. The same extra serves the Kerberos authentication of a Microsoft CA connection (certsrv and the WinRM admin channel); `requests-kerberos` and `pykerberos` are no longer used.
 
 ### Microsoft CA connections: Kerberos
 
