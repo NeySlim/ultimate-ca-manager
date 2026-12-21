@@ -87,13 +87,14 @@ _clients = {}
 
 def _on(app, host):
     """A client signed in on *host*: the Host header the browser sends, the cookie kept for it."""
-    if host not in _clients:
+    key = (id(app), host)
+    if key not in _clients:
         client = app.test_client()
         r = client.post('/api/v2/auth/login', json={'username': 'admin', 'password': 'changeme123'},
                         base_url=f'https://{host}')
         assert r.status_code == 200, r.data
-        _clients[host] = client
-    return _clients[host]
+        _clients[key] = client
+    return _clients[key]
 
 
 def _check(app, cert_id, host):
