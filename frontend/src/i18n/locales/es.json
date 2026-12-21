@@ -6073,6 +6073,7 @@
     "signInTestGroupSource": "Leído de",
     "signInTestRole": "Rol asignado",
     "signInTestRoleChange": "(cambiado de {{from}} a {{to}})",
+    "signInTestRoleKept": "(conservado: último administrador activo, la regla da {{role}})",
     "signInTestAccount": "Cuenta",
     "signInTestAccountOpen": "abre la cuenta existente {{username}}",
     "signInTestAccountCreate": "crea la cuenta {{username}}",

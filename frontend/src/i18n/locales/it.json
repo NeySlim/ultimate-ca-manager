@@ -6072,6 +6072,7 @@
     "signInTestGroupSource": "Letti da",
     "signInTestRole": "Ruolo assegnato",
     "signInTestRoleChange": "(cambiato da {{from}} a {{to}})",
+    "signInTestRoleKept": "(mantenuto: ultimo amministratore attivo, la regola dà {{role}})",
     "signInTestAccount": "Account",
     "signInTestAccountOpen": "apre l'account esistente {{username}}",
     "signInTestAccountCreate": "crea l'account {{username}}",

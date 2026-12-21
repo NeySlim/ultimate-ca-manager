@@ -6072,6 +6072,7 @@
     "signInTestGroupSource": "読み取り元",
     "signInTestRole": "付与されるロール",
     "signInTestRoleChange": "（{{from}} から {{to}} に変更）",
+    "signInTestRoleKept": "（維持: 最後の有効な管理者、ルールでは {{role}}）",
     "signInTestAccount": "アカウント",
     "signInTestAccountOpen": "既存のアカウント {{username}} を開きます",
     "signInTestAccountCreate": "アカウント {{username}} を作成します",

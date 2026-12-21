@@ -6304,6 +6304,7 @@
     "signInTestGroupSource": "Прочитано з",
     "signInTestRole": "Призначена роль",
     "signInTestRoleChange": "(змінено з {{from}} на {{to}})",
+    "signInTestRoleKept": "(збережено: останній активний адміністратор, правило дає {{role}})",
     "signInTestAccount": "Обліковий запис",
     "signInTestAccountOpen": "відкриває наявний обліковий запис {{username}}",
     "signInTestAccountCreate": "створює обліковий запис {{username}}",

@@ -77,6 +77,10 @@ export default function SignInTestReport({ report, formData, handleChange, mapWr
           {report.role_change && (
             <> <span className="muted">{t('sso.signInTestRoleChange', { from: report.role_change[0], to: report.role_change[1] })}</span></>
           )}
+          {/* The sync never demotes the last active administrator: the rule's role is said, not applied */}
+          {report.role_change_skipped === 'last_active_admin' && (
+            <> <span className="muted">{t('sso.signInTestRoleKept', { role: report.mapped_role })}</span></>
+          )}
         </>],
         accountLine && [t('sso.signInTestAccount'), accountLine],
         report.diagnosis && { label: t('sso.signInTestDiagnosis'), value: report.diagnosis, long: true },

@@ -6304,6 +6304,7 @@
     "signInTestGroupSource": "Источник",
     "signInTestRole": "Назначаемая роль",
     "signInTestRoleChange": "(изменена с {{from}} на {{to}})",
+    "signInTestRoleKept": "(сохранена: последний активный администратор, правило даёт {{role}})",
     "signInTestAccount": "Учётная запись",
     "signInTestAccountOpen": "открывает существующую учётную запись {{username}}",
     "signInTestAccountCreate": "создаёт учётную запись {{username}}",

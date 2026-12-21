@@ -6072,6 +6072,7 @@
     "signInTestGroupSource": "读取自",
     "signInTestRole": "授予的角色",
     "signInTestRoleChange": "（由 {{from}} 变为 {{to}}）",
+    "signInTestRoleKept": "（保留：最后一个活跃管理员，规则给出 {{role}}）",
     "signInTestAccount": "账户",
     "signInTestAccountOpen": "将打开现有账户 {{username}}",
     "signInTestAccountCreate": "将创建账户 {{username}}",

@@ -5636,6 +5636,7 @@
     "signInTestGroupSource": "Lus dans",
     "signInTestRole": "Rôle donné",
     "signInTestRoleChange": "(changé de {{from}} en {{to}})",
+    "signInTestRoleKept": "(gardé : dernier administrateur actif, la règle donne {{role}})",
     "signInTestAccount": "Compte",
     "signInTestAccountOpen": "ouvre le compte existant {{username}}",
     "signInTestAccountCreate": "crée le compte {{username}}",
