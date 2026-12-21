@@ -578,9 +578,9 @@ def certificate_names(csr, cert_type='server_cert', *, csr_exts=None, override_s
         allowed = allowed_san_types(san_template)
         if allowed is not None and override_san is None and not has_csr_san:
             effective_sans = [n for n in effective_sans if san_type_of(n) in allowed]
-    # Subject bounds and the syntax of the names that land; an override subject is the caller's
-    refuse_malformed_request(subject if override_subject is None else None,
-                             effective_sans, renewal_of)
+    # Subject bounds and the syntax of the names that land; an override subject's bounds are the caller's
+    refuse_malformed_request(subject, effective_sans, renewal_of,
+                             caller_subject=override_subject is not None)
     return CertificateNames(subject, effective_sans, san_rebuilt, has_csr_san, override_san)
 
 

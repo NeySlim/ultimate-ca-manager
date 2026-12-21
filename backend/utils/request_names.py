@@ -50,6 +50,44 @@ def subject_bounds_error(subject: x509.Name) -> str | None:
     return None
 
 
+# X.680 PrintableString alphabet
+_PRINTABLE_RE = re.compile(r"[A-Za-z0-9 '()+,\-./:=?]*")
+_A_LABEL_HINT = 'write the domain in its A-label form (xn--)'
+
+
+def ia5_email_error(value: str, where: str = 'subject e-mail address') -> str | None:
+    """Refusal of a non-ASCII address in an IA5String (emailAddress, rfc822Name);
+    the A-label hint when the local part alone would fit."""
+    if not isinstance(value, str) or value.isascii():
+        return None
+    message = (f'The {where} must be ASCII (IA5String); '
+               'internationalized addresses (RFC 9598) are not supported')
+    local, at, _domain = value.rpartition('@')
+    return f'{message}; {_A_LABEL_HINT}' if at and local.isascii() else message
+
+
+def subject_encoding_error(subject: x509.Name) -> str | None:
+    """First attribute its ASN.1 string type cannot hold: emailAddress and domainComponent
+    are IA5String (RFC 2985 §5.2.1, RFC 4519 §2.4), serialNumber and any PrintableString
+    take the PrintableString alphabet (RFC 5280 annex A); strict readers refuse the rest."""
+    for attr in subject:
+        value = attr.value if isinstance(attr.value, str) else ''
+        if attr.oid == NameOID.EMAIL_ADDRESS:
+            err = ia5_email_error(value)
+            if err:
+                return err
+        elif attr.oid == NameOID.DOMAIN_COMPONENT or attr._type == _ASN1Type.IA5String:
+            if not value.isascii():
+                label = 'domainComponent' if attr.oid == NameOID.DOMAIN_COMPONENT else attr.oid._name
+                return (f'The subject {label} must be ASCII (IA5String); internationalized '
+                        'domain names are not supported; write the label in its A-label form (xn--)')
+        elif attr.oid == NameOID.SERIAL_NUMBER or attr._type == _ASN1Type.PrintableString:
+            if not _PRINTABLE_RE.fullmatch(value):
+                return (f'The subject {attr.oid._name} must use the PrintableString alphabet '
+                        "(letters, digits, space and ' ( ) + , - . / : = ?)")
+    return None
+
+
 def subject_email_names(subject: x509.Name) -> list:
     """rfc822Names of the subject's emailAddress values (RFC 5280 §4.1.2.6); an
     address off the ASCII mailbox syntax is left out (RFC 8398 is not rfc822Name)."""
@@ -161,10 +199,18 @@ def malformed_dns_names(names) -> list:
             if isinstance(n, x509.DNSName) and dns_name_syntax_error(n.value)]
 
 
-def refuse_malformed_request(subject, names, renewal_of=None) -> None:
+def refuse_malformed_request(subject, names, renewal_of=None, *, caller_subject=False) -> None:
     """Refuse a subject past RFC 5280 annex A (``subject`` None: not checked) or
-    a dNSName off the preferred syntax; what a renewed certificate holds stays."""
-    if subject is not None and not (renewal_of is not None and renewal_of.subject == subject):
+    a dNSName off the preferred syntax; what a renewed certificate holds stays.
+    ``caller_subject``: built by the caller (WSTEP), its bounds are not re-checked."""
+    # A content deviation in a readable encoding is kept on renewal; a violation of
+    # the ASN.1 type (SIZE 1..MAX, IA5 or Printable alphabet) is never reproduced.
+    if subject is not None:
+        err = subject_encoding_error(subject)
+        if err:
+            raise RequestRejected(err)
+    if (subject is not None and not caller_subject
+            and not (renewal_of is not None and renewal_of.subject == subject)):
         err = subject_bounds_error(subject)
         if err:
             raise RequestRejected(f'CSR subject rejected: {err}')

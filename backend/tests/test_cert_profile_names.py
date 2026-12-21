@@ -550,9 +550,10 @@ class TestSubjectEmailInTheSan:
         assert _san(_cert(app, csr_id)) == [x509.DNSName('box.example.test'),
                                             x509.RFC822Name('box@example.test')]
 
-    @pytest.mark.parametrize('email', ['not-an-email', 'jöe@exämple.com'])
+    @pytest.mark.parametrize('email', ['not-an-email'])
     def test_an_address_off_the_syntax_is_not_added(self, app, auth_client, create_ca, email):
-        """Only a valid ASCII address is an rfc822Name (RFC 5280 §4.2.1.6, RFC 8398)."""
+        """Only a valid ASCII address is an rfc822Name (RFC 5280 §4.2.1.6, RFC 8398);
+        a non-ASCII one is refused (tests/test_subject_string_types.py)."""
         ca = create_ca(cn=f'Profile email bad CA {len(email)}')
         attrs = _cn('bad-mail.example.test') + [
             x509.NameAttribute(NameOID.EMAIL_ADDRESS, email, _type=x509.name._ASN1Type.UTF8String)]

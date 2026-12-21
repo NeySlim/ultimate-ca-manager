@@ -707,6 +707,11 @@ def _issue_approved_certificate(approval):
             subject_attrs.append(x509.NameAttribute(oid, val))
     
     subject = x509.Name(subject_attrs)
+    # Queued before the IA5 check: no vote can ever issue it
+    from utils.request_names import subject_encoding_error
+    subject_err = subject_encoding_error(subject)
+    if subject_err:
+        raise UnissuableRequest(f'The stored request cannot be issued: {subject_err}')
     now = utc_now()
     from utils.validity import NO_EXPIRY_NOT_AFTER
     from utils.validity import end_after  # stored, checked when queued: refused if it now reaches 9999

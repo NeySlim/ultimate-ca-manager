@@ -92,6 +92,12 @@ def create_certificate():
         if not is_valid:
             return error_response(error, 400)
 
+    # emailAddress is an IA5String: refused here, before an approval is queued
+    from utils.request_names import ia5_email_error
+    email_err = ia5_email_error(data.get('email'))
+    if email_err:
+        return error_response(email_err, 400)
+
     from utils.san_parse import cn_dns_name_error, parse_cert_san_payload
 
     san_buckets, san_err = parse_cert_san_payload(data)

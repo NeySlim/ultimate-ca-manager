@@ -37,4 +37,9 @@ class SubjectBuildingMixin:
                     x509.NameAttribute(oid_map[field], str(dn_dict[field]))
                 )
 
-        return x509.Name(attributes)
+        name = x509.Name(attributes)
+        from utils.request_names import RequestRejected, subject_encoding_error
+        err = subject_encoding_error(name)
+        if err:
+            raise RequestRejected(err)
+        return name
