@@ -60,8 +60,7 @@
       "certificate": { "no_expiry": true, "valid_to": "9999-12-31T23:59:59Z" } },
     { "id": "unknown", "reason": "unknown", "settings": null },
     { "id": "unknown_after_acme_client", "reason": "acme_client", "settings": null, "certificate": { "source": "acme_client" } },
-    { "id": "null_source", "reason": "covered", "renewable": false, "certificate": { "source": null },
-      "renew_from": "2026-12-02T00:00:00.000Z",
-      "drift": "The API reads a NULL source as manual, the renewal query leaves it out; a server change will read it as manual too." }
+    { "id": "null_source", "reason": "covered", "renewable": true, "certificate": { "source": null },
+      "renew_from": "2026-12-02T00:00:00.000Z" }
   ]
 }

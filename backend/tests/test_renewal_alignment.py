@@ -433,6 +433,34 @@ class TestWaitingCertificates:
         finally:
             _drop(app, *rows)
 
+    def test_a_null_source_is_a_manual_one(self, app, create_ca):
+        """A NULL source reads as manual, as the API shows it: picked and not counted as excluded,
+        unless manual itself is excluded."""
+        from services.auto_renewal_service import AutoRenewalService
+        ca = create_ca(cn='Renewal null source CA')
+        rid = _craft_row(app, ca['id'], rsa.generate_private_key(65537, 2048), 'wait-null.example.test',
+                         key_usage=_ku(digital_signature=True, key_encipherment=True),
+                         days=5, issued_days_ago=300)
+        try:
+            with app.app_context():
+                # The model fills a None source with its default at insert: write the NULL after
+                Certificate.query.filter_by(id=rid).update({'source': None}, synchronize_session=False)
+                db.session.commit()
+                assert db.session.get(Certificate, rid).source is None
+                previous = dict(AutoRenewalService.get_renewal_config())
+                try:
+                    for sources, picked in ((['manual'], True), (['acme'], False)):
+                        config = {**previous, 'enabled': True, 'days_before_expiry': 14,
+                                  'renewal_sources': sources}
+                        AutoRenewalService.set_renewal_config(config)
+                        assert (rid in [c.id for c in AutoRenewalService.get_certificates_for_renewal()]) is picked
+                        waiting = AutoRenewalService.waiting_certificates(config)
+                        assert (waiting['source_excluded'] == 0) is picked, (sources, waiting)
+                finally:
+                    AutoRenewalService.set_renewal_config(previous)
+        finally:
+            _drop(app, rid)
+
     def test_a_lifetime_under_three_passes_is_left_to_its_protocol(self, app, create_ca, monkeypatch):
         """#477: the pass runs every 12 hours, so only a lifetime of 36 hours or more is sure
         to meet one in its last third; a shorter certificate is never renewed by it, and said so."""

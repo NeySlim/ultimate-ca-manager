@@ -179,6 +179,10 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.11
+
+- **Certificates without a source renew as manual ones.** A certificate whose stored source is empty, which the API already showed as `manual`, was left out of automatic renewal; it now renews when `manual` is among the renewal sources, and the dashboard's manual-renewal queue lists it only when `manual` is not.
+
 ### Upgrading to v3.10
 
 - **Migration 197: the certificates table is rebuilt once on SQLite (#503).** A certificate id is never handed out again, as user, CA and template ids already were. The first start of 3.10 copies the certificates table (about 7 seconds for 100,000 certificates, a 490 MB table, on an SSD; it depends on the hardware). Check before upgrading that the disk holds free space of about twice the size of that table: the database file grows by that size, space SQLite reuses afterwards (`VACUUM` gives it back), and in WAL mode the `-wal` file grows as much until its next checkpoint. If the disk fills up during the copy, the step is rolled back and 3.10 refuses to start: free some space and start it again. Once the step is done, the `-wal` file is written back into the database at the next checkpoint, which needs the same free space. PostgreSQL never reused an id: its sequence is only moved above any id another table still names.
