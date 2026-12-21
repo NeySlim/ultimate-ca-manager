@@ -450,10 +450,11 @@ export function resolveDuplicateParent(duplicate, cas) {
   return { parentId: null, note: canote(duplicate.file ? 'parentFromFile' : 'parent', { name: duplicate.parent_name || '' }) }
 }
 
-/** `{ providerId, algorithm }` when the duplicate's HSM provider is still offered, else `{ providerId: null, note }`. */
+/** `{ providerId, algorithm }` when the duplicate's HSM provider is still listed, else `{ providerId: null, note }`.
+ * One not connected is kept: the form shows its state and holds the creation, never a silent local key. */
 export function resolveDuplicateHsm(hsm, providers) {
   const provider = hsm?.provider_id != null
-    ? (providers || []).find((p) => String(p.id) === String(hsm.provider_id) && p.enabled !== false) : null
+    ? (providers || []).find((p) => String(p.id) === String(hsm.provider_id)) : null
   if (provider) return { providerId: String(provider.id), algorithm: hsm.algorithm }
   return { providerId: null, note: canote('hsmProvider', { name: hsm?.provider_name || '' }) }
 }

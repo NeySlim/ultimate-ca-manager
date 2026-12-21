@@ -46,6 +46,7 @@ vi.mock('../../../lib/utils', () => ({
 }))
 
 import { CreateCAModal } from '../CreateCAModal'
+import { duplicateCA } from '../../../lib/duplicateCertificate'
 
 const UNTESTED = { id: 4, name: 'fresh', provider_type: 'pkcs11', status: 'unknown', enabled: false, error_message: null }
 const FAILED = { id: 5, name: 'broken', provider_type: 'openbao', status: 'error', enabled: false, error_message: 'PIN incorrect' }
@@ -123,6 +124,23 @@ describe('CreateCAModal, HSM provider states', () => {
     const line = document.querySelector('[data-i18n="cas.create.hsmNoProviderConfigured"]')
     expect(line).toBeTruthy()
     expect(line.querySelector('a').getAttribute('href')).toBe('/hsm')
+    expect(createButton().disabled).toBe(true)
+  })
+
+  it('a duplicate whose provider is not connected stays on it, says why and keeps the creation off', async () => {
+    mocks.getProviders.mockResolvedValue({ data: [UNTESTED] })
+    const source = {
+      id: 12, name: 'HSM Root', type: 'root', is_root: true, subject: 'O=Example,CN=HSM Root', issuer: 'O=Example,CN=HSM Root',
+      imported_from: 'generated', key_type: 'EC-P256', valid_from: '2026-01-01T00:00:00Z', valid_to: '2030-12-31T00:00:00Z',
+      hash_algorithm: 'SHA-256', uses_hsm: true, hsm_provider_id: 4, hsm_provider_name: 'fresh',
+    }
+    render(<MemoryRouter><CreateCAModal open onClose={vi.fn()} cas={[]} onSuccess={vi.fn()}
+      initialData={duplicateCA(source).initialData} /></MemoryRouter>)
+    await waitFor(() => expect(screen.getByLabelText('cas.create.keyStorageHsm')).toBeChecked())
+    expect(providerSelect().value).toBe('4')
+    expect(screen.getByText('cas.create.hsmProviderUntested')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('common.commonName (CN)'), { target: { value: 'HSM Root 2' } })
+    fireEvent.change(screen.getByLabelText('cas.create.hsmKeyLabel'), { target: { value: 'k2' } })
     expect(createButton().disabled).toBe(true)
   })
 })

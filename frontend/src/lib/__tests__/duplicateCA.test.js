@@ -321,6 +321,13 @@ describe('resolving the parent and the HSM provider once the lists are loaded', 
     expect(resolveDuplicateHsm(hsm, [{ id: 5, enabled: true }]))
       .toEqual({ providerId: null, note: { key: 'cas.duplicate.notes.hsmProvider', params: { name: 'Token' } } })
   })
+
+  it('a provider listed but not connected is kept: the form shows its state, never a silent local key', () => {
+    const hsm = { provider_id: 4, provider_name: 'Token', algorithm: 'EC-P256' }
+    for (const status of ['unknown', 'error']) {
+      expect(resolveDuplicateHsm(hsm, [{ id: 4, enabled: false, status }])).toEqual({ providerId: '4', algorithm: 'EC-P256' })
+    }
+  })
 })
 
 // #474: a file read by POST /cas/prefill: no row settings, the parent named by the server or none
