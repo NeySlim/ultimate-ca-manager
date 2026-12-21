@@ -62,13 +62,17 @@ MS_KRB5_OID = '1.2.840.48018.1.2.2'
 SPNEGO_OID = '1.3.6.1.5.5.2'
 
 
-def ap_req(realm, service='HTTP', host='ucm.example.test'):
-    """An AP-REQ whose ticket names ``service/host@realm``; its encrypted parts are filler."""
+def ap_req(realm, service='HTTP', host='ucm.example.test', kvno=None):
+    """An AP-REQ whose ticket names ``service/host@realm``, encrypted under key version *kvno* when
+    given; its encrypted parts are filler."""
     sname = _der(0x30, _der(0xa0, _der(0x02, b'\x02'))
                  + _der(0xa1, _der(0x30, _der(0x1b, service.encode()) + _der(0x1b, host.encode()))))
     enc = _der(0x30, _der(0xa0, _der(0x02, bytes([AES256]))) + _der(0xa2, _der(0x04, b'\x00' * 48)))
+    ticket_enc = enc if kvno is None else _der(0x30, (
+        _der(0xa0, _der(0x02, bytes([AES256]))) + _der(0xa1, _der(0x02, kvno.to_bytes(kvno.bit_length() // 8 + 1, 'big')))
+        + _der(0xa2, _der(0x04, b'\x00' * 48))))
     ticket = _der(0x61, _der(0x30, _der(0xa0, _der(0x02, b'\x05')) + _der(0xa1, _der(0x1b, realm.encode()))
-                              + _der(0xa2, sname) + _der(0xa3, enc)))
+                              + _der(0xa2, sname) + _der(0xa3, ticket_enc)))
     body = (_der(0xa0, _der(0x02, b'\x05')) + _der(0xa1, _der(0x02, b'\x0e'))
             + _der(0xa2, _der(0x03, b'\x00\x00\x00\x00\x00')) + _der(0xa3, ticket) + _der(0xa4, enc))
     return _der(0x6e, _der(0x30, body))

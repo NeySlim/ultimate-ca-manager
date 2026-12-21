@@ -377,9 +377,9 @@ def _new_acceptor(hostname, service):
     return server
 
 
-def _ticket_realm(token):
-    """The realm of the service ticket in a NegTokenInit (or raw Kerberos token), else None.
-    Read from the clear part of the AP-REQ, only to say which realm has no key."""
+def _ticket_key(token):
+    """(realm, key version) of the service ticket in a NegTokenInit (or raw Kerberos token), each None
+    when unread. Read from the clear part of the AP-REQ, only to say which key the keytab lacks."""
     def tlv(data, pos):
         tag, length = data[pos], data[pos + 1]
         pos += 2
@@ -401,32 +401,44 @@ def _ticket_realm(token):
     try:
         tag, body, _ = tlv(token, 0)
         if tag != 0x60:
-            return None
+            return None, None
         oid_tag, oid, pos = tlv(body, 0)
         if oid == b'\x2b\x06\x01\x05\x05\x02':   # SPNEGO: NegTokenInit, its mechToken
             _, init, _ = tlv(body, pos)
             _, seq, _ = tlv(init, 0)
             mech_token = fields(seq).get(0xa2)
             if mech_token is None:
-                return None
+                return None, None
             _, inner, _ = tlv(mech_token, 0)
-            return _ticket_realm(inner)
+            return _ticket_key(inner)
         if oid_tag != 0x06 or body[pos:pos + 2] != b'\x01\x00':   # Kerberos: AP-REQ only
-            return None
+            return None, None
         _, ap_req, _ = tlv(body, pos + 2)
         _, ap_seq, _ = tlv(ap_req, 0)
         _, ticket, _ = tlv(fields(ap_seq)[0xa3], 0)
         _, ticket_seq, _ = tlv(ticket, 0)
-        _, realm, _ = tlv(fields(ticket_seq)[0xa1], 0)
+        ticket_fields = fields(ticket_seq)
+        _, realm, _ = tlv(ticket_fields[0xa1], 0)
         text = realm.decode('ascii')
-        return text if text.isprintable() and 0 < len(text) <= 255 else None
+        if not (text.isprintable() and 0 < len(text) <= 255):
+            return None, None
+        # EncryptedData: kvno [1] UInt32 OPTIONAL
+        _, enc_part, _ = tlv(ticket_fields[0xa3], 0)
+        kvno_field = fields(enc_part).get(0xa1)
+        kvno = None
+        if kvno_field is not None:
+            kvno_tag, kvno_bytes, _ = tlv(kvno_field, 0)
+            if kvno_tag == 0x02 and 0 < len(kvno_bytes) <= 5:
+                kvno = int.from_bytes(kvno_bytes, 'big', signed=True)
+        return text, kvno
     except (IndexError, KeyError, UnicodeDecodeError):
-        return None
+        return None, None
 
 
-def _realm_without_key(token):
-    """The ticket's realm when the composed keytab holds no entry of it, else None."""
-    realm = _ticket_realm(token)
+def _missing_key(token):
+    """Why the composed keytab cannot decrypt the ticket (no key of its realm, or of its key
+    version), else None."""
+    realm, kvno = _ticket_key(token)
     if realm is None:
         return None
     from services.kerberos.keytab_format import read_entries
@@ -434,7 +446,19 @@ def _realm_without_key(token):
         entries = read_entries(KEYTAB_PATH.read_bytes())
     except OSError:
         entries = None
-    return realm if entries is not None and realm not in {e.realm for e in entries} else None
+    if entries is None:
+        return None
+    held = sorted({e.kvno for e in entries if e.realm == realm})
+    if not held:
+        return f"Kerberos: no key for this realm ({realm}) in the keytab"
+    if kvno is None or kvno in held:
+        return None
+    versions = ', '.join(str(v) for v in held)
+    if kvno > held[-1]:
+        # The account's password was reset after the keytab was made (ktpass again, rotation)
+        return (f"Kerberos: the ticket of {realm} uses key version {kvno}, newer than the keytab ({versions}): "
+                "the keytab is older than the key of the KDC, upload a new one")
+    return f"Kerberos: no key of version {kvno} for {realm} in the keytab ({versions})"
 
 
 def _accepted_target(server):
@@ -574,10 +598,10 @@ def authenticate_negotiate(auth_header, connection_key):
     try:
         out_token = server.step(token)
     except Exception as e:
-        # A realm the keytab lacks is a client of an unserved forest, not a fault of UCM
-        realm = _realm_without_key(token)
-        if realm is not None:
-            logger.warning("Kerberos: no key for this realm (%s) in the keytab", realm)
+        # A key the keytab lacks (realm of an unserved forest, older key version) is not a fault of UCM
+        missing = _missing_key(token)
+        if missing is not None:
+            logger.warning(missing)
         elif isinstance(e, spnego.exceptions.SpnegoError):
             logger.warning("Kerberos/SPNEGO authentication failed: %s", e)
         else:

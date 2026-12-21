@@ -284,3 +284,43 @@ def test_the_start_never_gives_the_default_the_keytab_of_another_profile(app, pr
     with app.app_context():
         assert db.session.get(WindowsEnrollmentProfile, profiles.default).keytab is None
     assert negotiate_auth.KEYTAB_PATH.read_bytes() == TWO
+
+
+class _StaleKeyAcceptor:
+    """What python-gssapi raises under pyspnego for a ticket whose key version the keytab lacks."""
+    complete, client_principal = False, None
+
+    def step(self, token):
+        raise RuntimeError('Cannot read flags from a security context whose establishment has not yet been started.')
+
+
+@pytest.mark.parametrize('kvno, held, message', [
+    (4, 3, 'Kerberos: the ticket of ONE.TEST uses key version 4, newer than the keytab (3): '
+           'the keytab is older than the key of the KDC, upload a new one'),
+    (2, 3, 'Kerberos: no key of version 2 for ONE.TEST in the keytab (3)'),
+    (4, None, 'Kerberos: no key for this realm (ONE.TEST) in the keytab'),
+])
+def test_a_ticket_of_a_key_version_the_keytab_lacks_is_an_explicit_warning(monkeypatch, tmp_path, caplog,
+                                                                            kvno, held, message):
+    monkeypatch.setattr(negotiate_auth, 'KEYTAB_PATH', tmp_path / 'kerberos.keytab')
+    principal = f'HTTP/{HOST}@ONE.TEST' if held else f'HTTP/{HOST}@TWO.TEST'
+    negotiate_auth.KEYTAB_PATH.write_bytes(keytab((principal, held or 3)))
+    monkeypatch.setattr(negotiate_auth, 'get_spn', lambda: f'HTTP/{HOST}@ONE.TEST')
+    monkeypatch.setattr(negotiate_auth, '_new_acceptor', lambda hostname, service: _StaleKeyAcceptor())
+    negotiate_auth._pending_contexts.clear()
+    with caplog.at_level(logging.DEBUG, logger=negotiate_auth.logger.name):
+        result = negotiate_auth.authenticate_negotiate(negotiate_header('ONE.TEST', kvno=kvno), '192.0.2.5')
+    assert result.status == 'failed'
+    mine = [r for r in caplog.records if r.name == negotiate_auth.logger.name]
+    assert [(r.levelno, r.getMessage()) for r in mine] == [(logging.WARNING, message)]
+
+
+def test_a_ticket_of_a_key_version_the_keytab_holds_keeps_its_error(monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(negotiate_auth, 'KEYTAB_PATH', tmp_path / 'kerberos.keytab')
+    negotiate_auth.KEYTAB_PATH.write_bytes(keytab((f'HTTP/{HOST}@ONE.TEST', 3)))
+    monkeypatch.setattr(negotiate_auth, 'get_spn', lambda: f'HTTP/{HOST}@ONE.TEST')
+    monkeypatch.setattr(negotiate_auth, '_new_acceptor', lambda hostname, service: _StaleKeyAcceptor())
+    negotiate_auth._pending_contexts.clear()
+    with caplog.at_level(logging.DEBUG, logger=negotiate_auth.logger.name):
+        negotiate_auth.authenticate_negotiate(negotiate_header('ONE.TEST', kvno=3), '192.0.2.6')
+    assert [r.levelno for r in caplog.records if r.name == negotiate_auth.logger.name] == [logging.ERROR]
