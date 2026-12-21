@@ -1250,7 +1250,7 @@ def server_keygen(label=None):
                 logger.error(f"EST serverkeygen: the key generator could not be issued: {e}")
                 _release_claim(approved)
                 return Response(
-                    'Server key generation failed: the key package could not be signed',
+                    'Server key generation failed: the key generator certificate could not be issued',
                     status=500,
                 )
 

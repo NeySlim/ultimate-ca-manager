@@ -282,6 +282,20 @@ class TestKeyPackage:
         with app.app_context():
             assert Certificate.query.filter(Certificate.subject_cn == cn).count() == 0
 
+    def test_a_key_generator_that_cannot_be_issued_says_so(self, app, client, est_ca, monkeypatch):
+        import services.est_key_generator as est_key_generator
+        est_ca('nosign')
+        transport, _, client_pem = _enrol_transport(client, 'transport-unissued.keygen.test')
+
+        def offline(_ca, _ca_cert):
+            raise ValueError('the CA is offline')
+        monkeypatch.setattr(est_key_generator, 'key_generator', offline)
+        csr, _ = _make_csr(common_name='unissued.keygen.test',
+                           extra_attributes=((ASYMMETRIC_ID, _ski(transport)),))
+        r = _post_csr(client, 'serverkeygen', csr, client_cert_pem=client_pem)
+        assert r.status_code == 500, (r.status_code, r.data)
+        assert b'the key generator certificate could not be issued' in r.data
+
     def test_a_ca_subject_the_key_generator_cannot_copy_answers_400_with_the_reason(
             self, app, client, est_ca, monkeypatch):
         import utils.request_names as request_names

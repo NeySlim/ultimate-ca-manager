@@ -1789,8 +1789,9 @@ def init_database(app):
             cert_builder = cert_builder.issuer_name(issuer)
             cert_builder = cert_builder.public_key(private_key.public_key())
             cert_builder = cert_builder.serial_number(x509.random_serial_number())
-            cert_builder = cert_builder.not_valid_before(utc_now())
-            cert_builder = cert_builder.not_valid_after(utc_now() + timedelta(days=3650))
+            now = utc_now()
+            cert_builder = cert_builder.not_valid_before(now)
+            cert_builder = cert_builder.not_valid_after(now + timedelta(days=3650))
             
             # Add Subject Alternative Names
             san_list = [

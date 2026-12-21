@@ -99,3 +99,24 @@ def test_the_tsa_signer_spans_its_days_and_the_skew(app, create_ca, two_clocks):
         row = tsa_signer_cert.issue_tsa_signer_certificate(ca=db.session.get(CA, ca_id), validity_days=30)
         cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
     assert _span(cert) == 30 * 86400 + SKEW
+
+
+def test_the_renewed_ocsp_responder_spans_its_lifetime_and_the_skew(app, create_ca, two_clocks):
+    import services.ocsp_responder_renewal as responder
+    from services.ocsp_responder_renewal import _renew_responder_cert
+    from tests.test_approval_on_sign_and_renew import _cert_row, _drop_rows
+    ca = create_ca(cn='One clock responder CA')
+    cid = _cert_row(app, ca['id'], 'responder.one-clock.test')
+    new_id = None
+    try:
+        with app.app_context():
+            old = db.session.get(Certificate, cid)
+            days = max(1, (old.valid_to - old.valid_from).days)
+            two_clocks(responder)
+            renewed = _renew_responder_cert(db.session.get(CA, ca['id']), old)
+            db.session.commit()
+            new_id = renewed.id
+            cert = x509.load_pem_x509_certificate(base64.b64decode(renewed.crt))
+            assert _span(cert) == days * 86400 + SKEW
+    finally:
+        _drop_rows(app, *(i for i in (cid, new_id) if i is not None))
