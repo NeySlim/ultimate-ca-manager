@@ -2,12 +2,65 @@
 
 import ipaddress
 import logging
+import re
 import socket
 import threading
+import unicodedata
 from contextlib import contextmanager
-from urllib.parse import urlparse, urljoin
+from urllib.parse import urljoin, urlparse
 
 logger = logging.getLogger(__name__)
+
+METADATA_REASON = "cloud metadata IP"
+LOOPBACK_REASON = "loopback/unspecified address"
+
+# The authority as `urlparse` delimits it: the widest reading, so a character
+# another parser treats as the end of the authority is still seen inside it.
+_AUTHORITY_RE = re.compile(r'^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*)')
+
+
+def _refuse_ambiguous(url: str) -> None:
+    """Refuse what two URL parsers read differently: a control character anywhere
+    (`urlparse` deletes tab, CR and LF, requests percent-encodes them), a backslash
+    or white space in the authority (urllib3 ends the authority at a backslash)."""
+    if any(unicodedata.category(ch) == 'Cc' for ch in url):
+        raise ValueError("URL contains a control character")
+    match = _AUTHORITY_RE.match(url.lstrip())
+    if match and any(ch == '\\' or ch.isspace() for ch in match.group(1)):
+        raise ValueError("URL authority contains a backslash or white space")
+
+
+def request_host_port(url: str) -> tuple:
+    """The host and port requests connects to for `url` (port None when default).
+
+    Read on the URL requests prepares, by urllib3's parser and by the `urlparse` that
+    requests' adapter uses to pick the connection pool; a URL the two read differently
+    is refused, since a guard that reads another host than the one joined guards
+    nothing. Raises ValueError when there is no host."""
+    import requests
+    from urllib3.util import parse_url
+
+    if not isinstance(url, str):
+        raise ValueError("URL must be a string")
+    _refuse_ambiguous(url)
+    try:
+        prepared = requests.Request('GET', url).prepare().url
+        parsed = parse_url(prepared)
+    except (requests.RequestException, ValueError) as exc:
+        raise ValueError(f"URL is not usable: {exc}") from exc
+    host = parsed.host
+    if host and host.startswith('[') and host.endswith(']'):
+        host = host[1:-1]
+    if not host:
+        raise ValueError("URL has no hostname")
+    pool = urlparse(prepared)
+    try:
+        pool_port = pool.port
+    except ValueError as exc:
+        raise ValueError(f"URL is not usable: {exc}") from exc
+    if (pool.hostname or '').lower() != host.lower() or pool_port != parsed.port:
+        raise ValueError("URL is read differently by the request's two parsers")
+    return host, parsed.port
 
 
 def validate_url_not_private(url: str) -> None:
@@ -16,10 +69,7 @@ def validate_url_not_private(url: str) -> None:
     Raises ValueError if the URL host resolves to private, loopback,
     reserved, or link-local addresses.
     """
-    parsed = urlparse(url)
-    host = parsed.hostname
-    if not host:
-        raise ValueError("URL has no hostname")
+    host, _port = request_host_port(url)
     validate_host_not_private(host)
 
 
@@ -265,33 +315,42 @@ def _forbidden_ip_reason(ip, allow_loopback: bool = False):
 
     allow_loopback=True permits loopback/unspecified (for a colocated ACME upstream
     such as Pebble/step-ca on 127.0.0.1); cloud metadata stays blocked regardless."""
-    for carried in _ipv4_forms(ip):
-        # Judged on every address the encoding carries, not only on the one
-        # this happens to recognise first.
-        if carried in _CLOUD_METADATA_IP_OBJS:
-            return "cloud metadata IP"
-        if (carried.is_loopback or carried.is_unspecified) and not allow_loopback:
-            return "loopback/unspecified address"
-
+    # An IPv6 zone (fe80::1%eth0) is no part of the address judged: IPv6Address compares it
+    if getattr(ip, 'scope_id', None):
+        ip = ipaddress.ip_address(str(ip).split('%', 1)[0])
+    certain = _ipv4_forms(ip)
     speculative = _speculative_ipv4_forms(ip)
-    if speculative:
-        # Only one layout is the operator's and the address does not say which.
-        # Metadata endpoints are worth the guess; loopback and 0.0.0.0 are
-        # not, since a wrong layout lands on them readily. This leaves a
-        # loopback behind a translator open, which is the translator's own.
-        for carried in speculative:
-            if carried in _CLOUD_METADATA_IP_OBJS:
-                return "cloud metadata IP"
-        if all(c.is_unspecified for c in speculative) and not allow_loopback:
-            # Every layout agrees, so this is the prefix's own base address
-            # and it carries nothing.
-            return "loopback/unspecified address"
+    # Metadata is judged on every reading before loopback, so a target that is
+    # metadata is never reported as loopback, a refusal allow_loopback would lift.
+    if ip in _CLOUD_METADATA_IP_OBJS or any(
+            carried in _CLOUD_METADATA_IP_OBJS for carried in (*certain, *speculative)):
+        return METADATA_REASON
+    if allow_loopback:
+        return None
 
-    if ip in _CLOUD_METADATA_IP_OBJS:
-        return "cloud metadata IP"
-    if (ip.is_loopback or ip.is_unspecified) and not allow_loopback:
-        return "loopback/unspecified address"
+    if any(carried.is_loopback or carried.is_unspecified for carried in certain):
+        return LOOPBACK_REASON
+    # Under an unknown layout only metadata is worth the guess: a wrong layout
+    # lands on loopback readily. When every layout agrees on 0.0.0.0 this is the
+    # prefix's own base address and it carries nothing.
+    if speculative and all(c.is_unspecified for c in speculative):
+        return LOOPBACK_REASON
+    if ip.is_loopback or ip.is_unspecified:
+        return LOOPBACK_REASON
     return None
+
+
+def _first_forbidden(addresses, allow_loopback: bool):
+    """(reason, ip) of the worst forbidden address among `addresses`, or None:
+    every address is judged, and metadata wins over loopback."""
+    found = None
+    for ip in addresses:
+        reason = _forbidden_ip_reason(ip, allow_loopback)
+        if reason == METADATA_REASON:
+            return reason, ip
+        if reason and found is None:
+            found = (reason, ip)
+    return found
 
 
 def validate_url_not_cloud_metadata(url: str, allow_loopback: bool = False) -> None:
@@ -310,11 +369,7 @@ def validate_url_not_cloud_metadata(url: str, allow_loopback: bool = False) -> N
 
     Raises ValueError if the URL targets a forbidden endpoint.
     """
-    parsed = urlparse(url)
-    host = parsed.hostname
-    if not host:
-        raise ValueError("URL has no hostname")
-
+    host, _port = request_host_port(url)
     host_l = host.lower().rstrip('.')
 
     # Short-circuit: explicit bad hostnames
@@ -347,11 +402,11 @@ def validate_url_not_cloud_metadata(url: str, allow_loopback: bool = False) -> N
         addrs = socket.getaddrinfo(host, None)
     except socket.gaierror as e:
         raise ValueError(f"Cannot resolve host {host}: {e}")
-    for _, _, _, _, sockaddr in addrs:
-        ip = ipaddress.ip_address(sockaddr[0])
-        reason = _forbidden_ip_reason(ip, allow_loopback)
-        if reason:
-            raise ValueError(f"Host {host} resolves to {reason} {ip}")
+    forbidden = _first_forbidden(
+        (ipaddress.ip_address(sockaddr[0]) for *_, sockaddr in addrs), allow_loopback)
+    if forbidden:
+        reason, ip = forbidden
+        raise ValueError(f"Host {host} resolves to {reason} {ip}")
 
 
 # ---------------------------------------------------------------------------
@@ -405,7 +460,36 @@ def _patched_create_connection(address, *args, **kwargs):
                 except OSError as e:
                     err = e
             raise err
+        # A pin is held on this thread and this host is not in it: nobody vetted
+        # it, so no connection, except to the operator's own proxy.
+        if host.lower().rstrip('.') not in _environment_proxy_hosts():
+            raise UnvettedConnection(
+                f"Connection to {host} refused: it is not the host that was vetted")
     return _orig_create_connection(address, *args, **kwargs)
+
+
+class UnvettedConnection(ValueError):
+    """A connection attempted, under a pin, to a host the guard never judged."""
+
+
+def _environment_proxy_hosts() -> set:
+    """Hosts of the proxies the service's environment names (HTTP_PROXY, HTTPS_PROXY,
+    ALL_PROXY); never NO_PROXY, which lists hosts reached directly, not proxies."""
+    from urllib.request import getproxies
+    from urllib3.util import parse_url
+
+    hosts = set()
+    proxies = getproxies()
+    for value in (proxies.get(k) for k in ('http', 'https', 'all')):
+        if not value:
+            continue
+        try:
+            host = parse_url(value if '://' in value else f'http://{value}').host
+        except ValueError:
+            continue
+        if host:
+            hosts.add(host.strip('[]').lower().rstrip('.'))
+    return hosts
 
 
 # Lazy import & patch — only when a caller actually wants safe outbound HTTP.
@@ -459,10 +543,7 @@ def _resolve_and_validate(url: str, allow_loopback: bool = False) -> tuple:
 
     Raises ValueError if the URL has no hostname, fails to resolve,
     or any resolved IP is forbidden (cloud metadata / loopback)."""
-    parsed = urlparse(url)
-    host = parsed.hostname
-    if not host:
-        raise ValueError("URL has no hostname")
+    host, _port = request_host_port(url)
 
     # Already a literal IP — validate and pin to itself. Parse failure must
     # not be conflated with the policy raise: ip_address() embeds the
@@ -483,12 +564,13 @@ def _resolve_and_validate(url: str, allow_loopback: bool = False) -> tuple:
     except socket.gaierror as e:
         raise ValueError(f"Cannot resolve {host}: {e}")
 
+    resolved = [ipaddress.ip_address(sockaddr[0]) for *_, sockaddr in addrs]
+    forbidden = _first_forbidden(resolved, allow_loopback)
+    if forbidden:
+        reason, ip = forbidden
+        raise ValueError(f"Host {host} resolves to {reason} {ip}")
     chosen = []
-    for _, _, _, _, sockaddr in addrs:
-        ip = ipaddress.ip_address(sockaddr[0])
-        reason = _forbidden_ip_reason(ip, allow_loopback)
-        if reason:
-            raise ValueError(f"Host {host} resolves to {reason} {ip}")
+    for ip in resolved:
         if str(ip) not in chosen:
             chosen.append(str(ip))
 
@@ -526,8 +608,10 @@ _BODY_HEADERS = ('content-type', 'content-length', 'transfer-encoding')
 
 
 def _same_origin(first: str, second: str) -> bool:
+    """Origins compared on the host and port requests joins, the guard's reading."""
     one, two = urlparse(first), urlparse(second)
-    return (one.scheme, one.hostname, one.port) == (two.scheme, two.hostname, two.port)
+    return ((one.scheme.lower(), *request_host_port(first))
+            == (two.scheme.lower(), *request_host_port(second)))
 
 
 # Headers that may cross to another origin. An allowlist, not a denylist: a
@@ -557,14 +641,19 @@ def _strip_credentials(kwargs: dict) -> None:
                              if name.lower() in _PORTABLE_HEADERS}
 
 
+class InsecureRedirect(ValueError):
+    """A redirect that leaves https where the protocol requires it."""
+
+
 def safe_request(method: str, url: str, *, allow_loopback: bool = False,
-                 max_redirects: int = MAX_REDIRECTS, **kwargs):
+                 max_redirects: int = MAX_REDIRECTS, keep_https: bool = False, **kwargs):
     """`requests` with every hop resolved, vetted and pinned, not just the first.
 
     Stricter than requests at an origin change: the hop becomes a bare GET,
     without credentials, body or query, whatever its status. Within one
     origin it follows requests, where a 303 (and a 301/302 on POST) becomes a
     GET without its body. `allow_redirects=False` returns the 3xx itself.
+    `keep_https=True` refuses a redirect from https to http (ACME, RFC 8555 §6.1).
     """
     import requests
 
@@ -594,6 +683,9 @@ def safe_request(method: str, url: str, *, allow_loopback: bool = False,
         response.close()
 
         next_url = urljoin(current_url, location)
+        if (keep_https and urlparse(current_url).scheme.lower() == 'https'
+                and urlparse(next_url).scheme.lower() != 'https'):
+            raise InsecureRedirect(f"Redirect from https to {next_url} refused")
         crossed_origin = not _same_origin(current_url, next_url)
         if crossed_origin:
             _strip_credentials(kwargs)
