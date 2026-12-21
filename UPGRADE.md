@@ -181,6 +181,7 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.11
 
+- **The SSO role sync no longer demotes the last active administrator (#227).** With *Sync role on each login*, a sign-in whose rule would take the admin role from the only active administrator succeeds and keeps that role; each such sign-in records `role_change_skipped` in the audit log, with the provider, the mapped role and the reason `last_active_admin`. An administrator removed from the admin group at the IdP stays an administrator of UCM while they are the only one: create a second administrator and the rule applies at their next sign-in. The sign-in test of the SSO wizard reports the case as `role_change_skipped`.
 - **Certificates without a source renew as manual ones.** A certificate whose stored source is empty, which the API already showed as `manual`, was left out of automatic renewal; it now renews when `manual` is among the renewal sources, and the dashboard's manual-renewal queue lists it as it lists a manual one.
 
 ### Upgrading to v3.10

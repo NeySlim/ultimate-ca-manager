@@ -24,6 +24,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Windows enrollment: a Kerberos ticket under a key version the keytab lacks (keytab made before the last password reset of the account) was logged as an unexpected error; it is now a warning that names both key versions and says the keytab is older than the key of the KDC; a ticket for a principal the keytab lacks, or of an older key held by the client, gets its own warning.
 - Auto-renewal: a certificate without a stored source, shown as `manual`, was never renewed automatically; it now renews as a manual one, and the dashboard follows.
 
+### Security
+
+- SSO: the role sync at sign-in could demote the last active administrator and leave the installation without one; it now keeps that account's admin role, lets the sign-in through and records `role_change_skipped` in the audit log (#227).
+- Users: two administrators demoting, deactivating or deleting each other at the same moment could leave no active administrator; these changes now run one at a time and one of the two is refused (#227).
+
 ## [3.10] - 2026-12-18
 
 ### Added
