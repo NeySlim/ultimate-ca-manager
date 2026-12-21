@@ -17,6 +17,7 @@ import os
 from . import bp, get_config, set_config
 from services.backup.settings_contract import (
     BackupSettingError,
+    schedule_password_refusal,
     validate_backup_kdf,
     validate_backup_password,
     validate_frequency,
@@ -533,11 +534,23 @@ def update_general_settings():
     clear_backup_password = data.pop('clear_backup_password', False)
     if not isinstance(clear_backup_password, bool):
         return error_response('clear_backup_password must be a boolean', 400)
+    if clear_backup_password and data.get('backup_password'):
+        return error_response(
+            'Send either a new backup_password or clear_backup_password, '
+            'not both', 400)
+    # Scheduled backups on imply a stored password (or one in this request)
+    was_on = get_config('auto_backup_enabled', 'false') == 'true'
+    will_be_on = was_on
+    if 'auto_backup_enabled' in data:
+        will_be_on = data['auto_backup_enabled'] in (True, 'true')
+    refusal = schedule_password_refusal(
+        was_on, will_be_on,
+        bool(data.get('backup_password'))
+        or (not clear_backup_password and bool(get_config('backup_password', ''))),
+        clearing=clear_backup_password)
+    if refusal:
+        return error_response(refusal[0], 400, details=refusal[1])
     if clear_backup_password:
-        if data.get('backup_password'):
-            return error_response(
-                'Send either a new backup_password or clear_backup_password, '
-                'not both', 400)
         data.pop('backup_password', None)
         set_config('backup_password', '')
 

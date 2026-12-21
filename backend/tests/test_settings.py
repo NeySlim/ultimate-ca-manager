@@ -30,6 +30,27 @@ def patch_json(client, url, data):
     return client.patch(url, data=json.dumps(data), content_type=CONTENT_JSON)
 
 
+@pytest.fixture
+def schedule_rows_restored(app):
+    """Puts the schedule switch and the backup password back: the suite shares one database."""
+    from models import db, SystemConfig
+    keys = ('auto_backup_enabled', 'backup_password')
+    with app.app_context():
+        before = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None) for k in keys}
+    yield
+    with app.app_context():
+        for key, value in before.items():
+            row = SystemConfig.query.filter_by(key=key).first()
+            if value is None:
+                if row:
+                    db.session.delete(row)
+            elif row:
+                row.value = value
+            else:
+                db.session.add(SystemConfig(key=key, value=value))
+        db.session.commit()
+
+
 # ============================================================
 # Auth Required — all 28 endpoints must reject unauthenticated
 # ============================================================
@@ -193,8 +214,10 @@ class TestGeneralSettings:
         data = assert_success(auth_client.get('/api/v2/settings/general'))
         assert data['max_login_attempts'] == before
 
-    def test_patch_general_boolean_field(self, auth_client):
-        r = patch_json(auth_client, '/api/v2/settings/general', {'auto_backup_enabled': True})
+    def test_patch_general_boolean_field(self, auth_client, schedule_rows_restored):
+        # Turning the schedule on takes a backup password in the same request
+        r = patch_json(auth_client, '/api/v2/settings/general',
+                       {'auto_backup_enabled': True, 'backup_password': 'Bool-Field-Pass-2026!'})
         assert_success(r)
         r = auth_client.get('/api/v2/settings/general')
         data = assert_success(r)
@@ -320,15 +343,15 @@ class TestBackupSettings:
         assert 'frequency' in data
         assert 'retention_days' in data
 
-    def test_patch_backup_schedule(self, auth_client):
+    def test_patch_backup_schedule(self, auth_client, schedule_rows_restored):
+        assert_success(patch_json(auth_client, '/api/v2/settings/general',
+                                  {'backup_password': 'Schedule-Pass-2026!'}))
         r = patch_json(auth_client, '/api/v2/settings/backup/schedule', {
             'enabled': True,
             'frequency': 'weekly',
             'retention_days': 14,
         })
         assert_success(r)
-        # cleanup — don't leave auto-backups enabled for other tests
-        patch_json(auth_client, '/api/v2/settings/backup/schedule', {'enabled': False})
 
     def test_patch_backup_schedule_empty_body(self, auth_client):
         r = patch_json(auth_client, '/api/v2/settings/backup/schedule', {})

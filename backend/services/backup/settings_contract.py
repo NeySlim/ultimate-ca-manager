@@ -110,6 +110,32 @@ def validate_backup_password(value) -> str:
     return value
 
 
+BACKUP_PASSWORD_REQUIRED = (
+    'Scheduled backups need a backup password: set one (12 characters or more) '
+    'before turning them on.')
+BACKUP_SCHEDULE_ACTIVE = (
+    'Scheduled backups are on: turn them off in the same request, or set a new '
+    'password instead of clearing it.')
+
+
+def schedule_password_refusal(was_on: bool, will_be_on: bool, password_after: bool,
+                              clearing: bool = False):
+    """(message, details) when this save puts or keeps the schedule on without a password.
+
+    Only the transition is refused: a schedule already stored on without one
+    passes unless this save turns it on or clears the password.
+    """
+    if not will_be_on or password_after:
+        return None
+    if clearing:
+        return BACKUP_SCHEDULE_ACTIVE, {'reason': 'backup_schedule_active',
+                                        'field': 'backup_password'}
+    if not was_on:
+        return BACKUP_PASSWORD_REQUIRED, {'reason': 'backup_password_required',
+                                          'field': 'backup_password'}
+    return None
+
+
 BACKUP_KDFS = ('auto', 'pbkdf2', 'argon2id')
 
 
