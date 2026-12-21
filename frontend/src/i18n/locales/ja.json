@@ -8478,7 +8478,7 @@
         "pulse": "自動登録をすぐに開始します。",
         "getCertificate": "GPO を使わない直接の要求。最初に提供される自動登録テンプレートを使います。"
       },
-      "stationErrors": "端末で 0x803d0005: 鍵が一致しません (古い keytab、別のレルム、SPN なし)。UCM は監査に何も記録しません。0x803d0013: サーバーが要求を拒否しました。理由は監査ログにあります。",
+      "stationErrors": "端末で 0x803d0005: 鍵が一致しません (古い keytab、別のレルム、SPN なし)。UCM は監査に何も記録しません。0x803d0013: サーバーが要求を拒否しました。理由は監査ログにあります。自動登録では、イベント ビューアー > Windows ログ > アプリケーション を開き、ソース CertificateServicesClient-AutoEnrollment (イベント 6) と CertificateServicesClient-CertEnroll (イベント 13 と 82) を見てください。UCM による拒否はそこに 0x80090022 (NTE_SILENT_CONTEXT) として表示されます。",
       "auditLink": "監査ログで拒否を見る"
     }
   },

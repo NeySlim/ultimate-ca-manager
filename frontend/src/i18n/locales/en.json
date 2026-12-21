@@ -8478,7 +8478,7 @@
         "pulse": "Starts autoenrollment now.",
         "getCertificate": "A direct request without the GPO, with the first autoenrollment template offered."
       },
-      "stationErrors": "0x803d0005 on the station: the key does not match (old keytab, other realm, SPN missing), and UCM writes no audit entry. 0x803d0013: the server refused the request, and the audit log says why.",
+      "stationErrors": "0x803d0005 on the station: the key does not match (old keytab, other realm, SPN missing), and UCM writes no audit entry. 0x803d0013: the server refused the request, and the audit log says why. Under autoenrollment, open Event Viewer > Windows Logs > Application, sources CertificateServicesClient-AutoEnrollment (event 6) and CertificateServicesClient-CertEnroll (events 13 and 82): a refusal by UCM shows there as 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "See the refusals in the audit log"
     }
   },

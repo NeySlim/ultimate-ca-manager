@@ -8478,7 +8478,7 @@
         "pulse": "Avvia subito la registrazione automatica.",
         "getCertificate": "Una richiesta diretta senza la GPO, con il primo modello con registrazione automatica offerto."
       },
-      "stationErrors": "0x803d0005 sulla postazione: la chiave non corrisponde (keytab vecchio, altro realm, SPN assente), e UCM non scrive nulla nell’audit. 0x803d0013: il server ha rifiutato la richiesta, e l’audit dice perché.",
+      "stationErrors": "0x803d0005 sulla postazione: la chiave non corrisponde (keytab vecchio, altro realm, SPN assente), e UCM non scrive nulla nell’audit. 0x803d0013: il server ha rifiutato la richiesta, e l’audit dice perché. Con la registrazione automatica, apri Visualizzatore eventi > Registri di Windows > Applicazione, origini CertificateServicesClient-AutoEnrollment (evento 6) e CertificateServicesClient-CertEnroll (eventi 13 e 82): un rifiuto di UCM vi compare come 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Vedi i rifiuti nell’audit"
     }
   },

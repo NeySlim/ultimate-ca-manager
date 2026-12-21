@@ -8478,7 +8478,7 @@
         "pulse": "立即启动自动注册。",
         "getCertificate": "不经 GPO 的直接请求，使用第一个提供的自动注册模板。"
       },
-      "stationErrors": "终端上出现 0x803d0005：密钥不匹配（旧 keytab、其他域、缺少 SPN），UCM 不会写入审计。0x803d0013：服务器拒绝了请求，审计日志会说明原因。",
+      "stationErrors": "终端上出现 0x803d0005：密钥不匹配（旧 keytab、其他域、缺少 SPN），UCM 不会写入审计。0x803d0013：服务器拒绝了请求，审计日志会说明原因。在自动注册下，打开 事件查看器 > Windows 日志 > 应用程序，查看来源 CertificateServicesClient-AutoEnrollment（事件 6）和 CertificateServicesClient-CertEnroll（事件 13 和 82）：UCM 的拒绝在那里显示为 0x80090022 (NTE_SILENT_CONTEXT)。",
       "auditLink": "在审计日志中查看拒绝记录"
     }
   },

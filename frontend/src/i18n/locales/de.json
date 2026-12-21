@@ -8478,7 +8478,7 @@
         "pulse": "Startet die Autoregistrierung sofort.",
         "getCertificate": "Eine direkte Anfrage ohne die GPO, mit der ersten angebotenen Vorlage mit Autoregistrierung."
       },
-      "stationErrors": "0x803d0005 auf dem Arbeitsplatz: Der Schlüssel passt nicht (alte Keytab, anderer Realm, SPN fehlt), und UCM schreibt keinen Audit-Eintrag. 0x803d0013: Der Server hat die Anfrage abgelehnt, und das Audit-Protokoll nennt den Grund.",
+      "stationErrors": "0x803d0005 auf dem Arbeitsplatz: Der Schlüssel passt nicht (alte Keytab, anderer Realm, SPN fehlt), und UCM schreibt keinen Audit-Eintrag. 0x803d0013: Der Server hat die Anfrage abgelehnt, und das Audit-Protokoll nennt den Grund. Bei der Autoregistrierung öffnen Sie Ereignisanzeige > Windows-Protokolle > Anwendung, Quellen CertificateServicesClient-AutoEnrollment (Ereignis 6) und CertificateServicesClient-CertEnroll (Ereignisse 13 und 82): Eine Ablehnung durch UCM erscheint dort als 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Ablehnungen im Audit-Protokoll ansehen"
     }
   },

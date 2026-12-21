@@ -8479,7 +8479,7 @@
         "pulse": "Lanza la autoinscripción ahora.",
         "getCertificate": "Una solicitud directa sin la GPO, con la primera plantilla de autoinscripción ofrecida."
       },
-      "stationErrors": "0x803d0005 en el equipo: la clave no coincide (keytab antiguo, otro realm, SPN ausente) y UCM no escribe nada en la auditoría. 0x803d0013: el servidor rechazó la solicitud, y la auditoría dice por qué.",
+      "stationErrors": "0x803d0005 en el equipo: la clave no coincide (keytab antiguo, otro realm, SPN ausente) y UCM no escribe nada en la auditoría. 0x803d0013: el servidor rechazó la solicitud, y la auditoría dice por qué. Con la inscripción automática, abra el Visor de eventos > Registros de Windows > Aplicación, orígenes CertificateServicesClient-AutoEnrollment (evento 6) y CertificateServicesClient-CertEnroll (eventos 13 y 82): un rechazo de UCM aparece allí como 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Ver los rechazos en la auditoría"
     }
   },

@@ -8478,7 +8478,7 @@
         "pulse": "Inicia a inscrição automática agora.",
         "getCertificate": "Um pedido direto sem a GPO, com o primeiro modelo de inscrição automática proposto."
       },
-      "stationErrors": "0x803d0005 no posto: a chave não corresponde (keytab antigo, outro realm, SPN ausente), e o UCM não escreve nada na auditoria. 0x803d0013: o servidor recusou o pedido, e a auditoria diz porquê.",
+      "stationErrors": "0x803d0005 no posto: a chave não corresponde (keytab antigo, outro realm, SPN ausente), e o UCM não escreve nada na auditoria. 0x803d0013: o servidor recusou o pedido, e a auditoria diz porquê. Com a inscrição automática, abra o Visualizador de Eventos > Registos do Windows > Aplicação, origens CertificateServicesClient-AutoEnrollment (evento 6) e CertificateServicesClient-CertEnroll (eventos 13 e 82): uma recusa do UCM aparece aí como 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Ver as recusas na auditoria"
     }
   },

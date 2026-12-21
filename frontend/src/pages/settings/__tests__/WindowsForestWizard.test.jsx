@@ -730,11 +730,11 @@ describe('step 5: stations', () => {
     expect(document.getElementById('forest-wizard-audit')).toBeNull()
   })
 
-  // The real English GPO sentences, so a name a sentence asks for and the wizard lacks shows up
+  // The real English GPO and station sentences, so a name a sentence asks for and the wizard lacks shows up
   const withEnglishGpo = async (fn) => {
     const mocked = i18n.t
     const english = (k) => k.split('.').reduce((o, part) => o?.[part], en)
-    i18n.t = (k, p) => (k.startsWith(`${P}gpo`) ? english(k).replace(/{{(\w+)}}/g, (_, n) => p?.[n] ?? `{{${n}}}`) : mocked(k, p))
+    i18n.t = (k, p) => (k.startsWith(`${P}gpo`) || k === `${P}stationErrors` ? english(k).replace(/{{(\w+)}}/g, (_, n) => p?.[n] ?? `{{${n}}}`) : mocked(k, p))
     try { await fn() } finally { i18n.t = mocked }
   }
 
@@ -755,6 +755,20 @@ describe('step 5: stations', () => {
       expect(auto.textContent).toContain('Without it Windows asks for nothing: no request reaches UCM, and no error on either side.')
       expect(auto.textContent).not.toContain('reads the policy')
     })
+  })
+
+  it('says where autoenrollment logs a refusal by UCM, in every language', async () => {
+    await withEnglishGpo(async () => {
+      await atStations()
+      expect(screen.getByText(/0x803d0005/)).toHaveTextContent(
+        'Under autoenrollment, open Event Viewer > Windows Logs > Application, sources CertificateServicesClient-AutoEnrollment (event 6) and CertificateServicesClient-CertEnroll (events 13 and 82): a refusal by UCM shows there as 0x80090022 (NTE_SILENT_CONTEXT).')
+    })
+    const locales = import.meta.glob('../../../i18n/locales/*.json', { eager: true, import: 'default' })
+    for (const [file, locale] of Object.entries(locales)) {
+      const text = locale.xcepWstep.forestWizard.stationErrors
+      for (const part of ['CertificateServicesClient-AutoEnrollment', 'CertificateServicesClient-CertEnroll', '0x80090022 (NTE_SILENT_CONTEXT)']) expect(text, file).toContain(part)
+      expect(text, file).not.toContain('\u2014')
+    }
   })
 
   it('every language names the same Windows labels in its GPO sentences', () => {

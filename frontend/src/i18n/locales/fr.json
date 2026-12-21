@@ -8478,7 +8478,7 @@
         "pulse": "Lance l’autoinscription tout de suite.",
         "getCertificate": "Une demande directe sans la GPO, avec le premier modèle d’autoinscription proposé."
       },
-      "stationErrors": "0x803d0005 sur le poste : la clé ne correspond pas (keytab ancien, autre realm, SPN absent), et UCM n’écrit rien dans l’audit. 0x803d0013 : le serveur a refusé la demande, et l’audit dit pourquoi.",
+      "stationErrors": "0x803d0005 sur le poste : la clé ne correspond pas (keytab ancien, autre realm, SPN absent), et UCM n’écrit rien dans l’audit. 0x803d0013 : le serveur a refusé la demande, et l’audit dit pourquoi. Sous l’autoinscription, ouvrez l’Observateur d’événements > Journaux Windows > Application, sources CertificateServicesClient-AutoEnrollment (événement 6) et CertificateServicesClient-CertEnroll (événements 13 et 82) : un refus d’UCM y apparaît en 0x80090022 (NTE_SILENT_CONTEXT).",
       "auditLink": "Voir les refus dans l’audit"
     }
   },
