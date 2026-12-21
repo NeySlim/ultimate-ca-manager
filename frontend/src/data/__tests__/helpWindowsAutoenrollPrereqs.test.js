@@ -24,6 +24,8 @@ const NO_MINIMUM = {
   en: /at least 2 days/i, es: /al menos 2 d[ií]as/i, fr: /au moins 2 jours/i, ru: /(не менее|минимум)\s*2\s*дн/i, zh: /至少.{0,4}2\s*天/,
 }
 const textOf = (guide) => (typeof guide === 'string' ? guide : guide.content)
+// The paragraphs on autoenrollment, not the list of the labels a French Windows shows
+const autoenrollParagraphs = (text) => text.split('\n\n').filter((p) => p.includes(GPO) && !p.includes('- **Group Policy Management**'))
 // Without the autoenrollment policy the bench saw no request at UCM: Windows does not read the policy.
 const NO_REQUEST = {
   en: 'no request reaches UCM', es: 'ninguna solicitud llega a UCM', fr: 'aucune requête n’atteint UCM',
@@ -37,7 +39,7 @@ const READS_POLICY = {
 describe('the autoenrollment behaviour of the Certificate policy URL', () => {
   it.each(LANGS)('%s: one paragraph names the GPO, its boxes, the renewal window, events and certreq', (lang, guide) => {
     const text = textOf(guide)
-    const paragraphs = text.split('\n\n').filter((p) => p.includes(GPO))
+    const paragraphs = autoenrollParagraphs(text)
     expect(paragraphs, lang).toHaveLength(1)
     const [p] = paragraphs
     for (const box of BOXES) expect(p, lang).toContain(box)
@@ -52,7 +54,7 @@ describe('the autoenrollment behaviour of the Certificate policy URL', () => {
   })
 
   it.each(LANGS)('%s: without the autoenrollment policy no request reaches UCM', (lang, guide) => {
-    const [p] = textOf(guide).split('\n\n').filter((x) => x.includes(GPO))
+    const [p] = autoenrollParagraphs(textOf(guide))
     expect(p, lang).toContain(NO_REQUEST[lang])
     expect(p, lang).not.toMatch(READS_POLICY[lang])
   })
