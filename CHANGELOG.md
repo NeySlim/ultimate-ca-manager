@@ -43,6 +43,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME: a redirect from https to http on a request to an upstream CA is now refused (RFC 8555 section 6.1); the proxy connection test names `acme_account_id` in `details.field` when the refused URL is an account's, and no field when it comes from the settings.
 - Phone: the Ko-fi card floated over the bottom of every page, covering the settings save bar, the selection bar and the pagination; at 800 px and less it now shows only in the overview's flow.
 - Dialogs: the sticky actions at the foot of a long dialog left the scrolled content visible in the side margins and could hide the field just focused; they now span the dialog's width and a focused field stops above them.
+- PKCS#12: a bf-cbc (Blowfish) layer written under the OID OpenSSL 3.5.10 uses opens when the OpenSSL under UCM reads that OID (the 4.1.1 in the cryptography wheels does); on one that does not, the layer is still refused by name, by @Hemsby.
 
 ### Security
 

@@ -4,6 +4,7 @@ their keys. As in OpenSSL, the MAC is verified first and picks the one secret th
 layers are opened with. PBES2 (PBKDF2 or scrypt, with the ciphers of _PBES2_CIPHERS),
 PBES1 (RFC 8018 §6.1) and the six PKCS#12 PBE schemes of RFC 7292 Appendix C are
 opened; anything else is refused, never handed on unseen."""
+import base64
 import hashlib
 import hmac
 from collections import namedtuple
@@ -16,6 +17,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+from cryptography.hazmat.primitives.serialization import pkcs12
 
 # SafeContents nested in safeContentsBags deeper than this are refused
 MAX_NESTING = 4
@@ -54,6 +56,32 @@ _PBES2_CIPHERS = {
     '1.3.6.1.4.1.3029.1.2': ('bf-cbc', decrepit.Blowfish, 16, _CBC),
     '1.2.840.113533.7.66.10': ('cast5-cbc', decrepit.CAST5, 16, _CBC),
 }
+# OpenSSL 3.5.10 writes bf-cbc under this OID. pyca reads it only on an OpenSSL that knows it, and a layer it
+# cannot read is refused by name: the OID joins the table when a certificate-only PKCS#12 sealed under it opens.
+_BF_CBC_3_5_10 = '1.3.6.1.4.1.3029.1.1.2'
+_BF_CBC_PROBE = (
+    'MIICDgIBAzCCAdQGCSqGSIb3DQEHAaCCAcUEggHBMIIBvTCCAbkGCSqGSIb3DQEHBqCCAaowggGmAgEAMIIBnwYJ'
+    'KoZIhvcNAQcBME4GCSqGSIb3DQEFDTBBMCcGCSqGSIb3DQEFDDAaBAiwwixCc7k4eQICCAAwCgYIKoZIhvcNAgkw'
+    'FgYKKwYBBAGXVQEBAgQIK5jZhZw1xT2AggFARBZLhRSLcf+xPXkpN98Jg+z6BryaTALY+7fFo4U0RIoBS95wwyiU'
+    'OeJhT1J3RYSlaLzCh1YWca1/qlyl1uEPEChD1FD+bGgA6XjcUbRN3qSPZX/370M5G1ifT8bHpCSbHtopVMH9vybi'
+    'jreDDeR0CGsPcc+q0cb5bFC9SydWQRdhk2/4oA6/Zh6bSEt2iA3Hms6n/JD+g37XjI7ioJpeytvhbrqO9Lt+hs2K'
+    '7GMsfOJdgzjLmpqnNHld9U6bHcjJXRv79Nv+mMMpXgqkhIHQgPp4HVkFYBPmbOX+cDyZhfpWSJhZVY6NzVMH6W+1'
+    'C+DnbIafrpFrSzDkLUkXkSx5FZCicmvIOzV2YoG8fry1u9YgNn6M5u7jpMmDprw5Io4ruk3Gb+ReKh+9sh/o7Gel'
+    'xrTY4cCSItIxjMYiXWjderQwMTAhMAkGBSsOAwIaBQAEFCcIwOBiDSeNp78w+ral0P1tTsi1BAjJtX1b/6aVOAIC'
+    'CAA='
+)
+
+
+def _pyca_opens_bf_cbc_3_5_10():
+    try:
+        pkcs12.load_key_and_certificates(base64.b64decode(_BF_CBC_PROBE), b'probe')
+    except ValueError:
+        return False
+    return True
+
+
+if _pyca_opens_bf_cbc_3_5_10():
+    _PBES2_CIPHERS[_BF_CBC_3_5_10] = ('bf-cbc', decrepit.Blowfish, 16, _CBC)
 _RC2_CBC = '1.2.840.113549.3.2'
 _RC2_VERSIONS = {160: 40, 120: 64, 58: 128}  # RFC 8018 B.2.3; OpenSSL reads these three only
 _ARIA_ARC = '1.2.410.200046.1.1.'
