@@ -89,6 +89,14 @@ def subject_encoding_error(subject: x509.Name, kept: bool = False) -> str | None
     return None
 
 
+def refuse_copied_subject(subject: x509.Name, what: str) -> None:
+    """Refuse a subject copied from a stored certificate (*what* names it) that strict readers
+    would refuse; a value kept in its own readable type stays, as on renewal."""
+    err = subject_encoding_error(subject, kept=True)
+    if err:
+        raise RequestRejected(f'{what} cannot be copied: {err}')
+
+
 def san_encoding_error(names) -> str | None:
     """First dNSName, rfc822Name or URI that is not ASCII: each is an IA5String (RFC 5280 §4.2.1.6)."""
     for name in names or ():

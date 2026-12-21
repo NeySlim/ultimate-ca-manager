@@ -95,6 +95,8 @@ def _renew_responder_cert(ca: CA, cert: Certificate):
     not_before = cert_not_before()
     not_after = clamp_not_after(utc_now() + timedelta(days=lifetime_days), ca_cert)
 
+    from utils.request_names import refuse_copied_subject
+    refuse_copied_subject(old_cert.subject, 'The OCSP responder subject')
     builder = (
         x509.CertificateBuilder()
         .subject_name(old_cert.subject)

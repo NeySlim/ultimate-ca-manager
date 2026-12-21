@@ -1133,6 +1133,8 @@ class CACreationMixin:
             ).subject
         if subject is None:
             raise ValueError("CA has neither a certificate nor a CSR to derive the subject from")
+        from utils.request_names import refuse_copied_subject
+        refuse_copied_subject(subject, 'The CA subject')
 
         csr_pem = TrustStoreService.generate_ca_csr(
             subject, private_key, digest=digest or _key_default_digest(private_key),

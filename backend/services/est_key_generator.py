@@ -48,7 +48,10 @@ def delegate_key_label(ca_public_key):
 
 
 def delegate_subject(ca_subject, common_name=SUBJECT_CN):
-    """Every RDN of the CA subject but its CN, in order, then the CN: dirName constraints hold."""
+    """Every RDN of the CA subject but its CN, in order, then the CN: dirName constraints hold.
+    A CA subject strict readers refuse is refused (RequestRejected), never copied."""
+    from utils.request_names import refuse_copied_subject
+    refuse_copied_subject(ca_subject, 'The CA subject')
     rdns = []
     for rdn in ca_subject.rdns:
         kept = [a for a in rdn if a.oid != NameOID.COMMON_NAME]
