@@ -651,11 +651,21 @@ _BODY_KEYS = ('data', 'json', 'files')
 _BODY_HEADERS = ('content-type', 'content-length', 'transfer-encoding')
 
 
+_DEFAULT_PORTS = {'http': 80, 'https': 443}
+
+
+def request_origin(url: str) -> tuple:
+    """(scheme, host, port) of the origin `url` reaches (RFC 6454 §4): the host requests
+    joins, the scheme's default port when the URL names none. Raises ValueError as
+    request_host_port does."""
+    scheme = urlparse(url).scheme.lower()
+    host, port = request_host_port(url)
+    return scheme, host.lower(), port if port is not None else _DEFAULT_PORTS.get(scheme)
+
+
 def _same_origin(first: str, second: str) -> bool:
     """Origins compared on the host and port requests joins, the guard's reading."""
-    one, two = urlparse(first), urlparse(second)
-    return ((one.scheme.lower(), *request_host_port(first))
-            == (two.scheme.lower(), *request_host_port(second)))
+    return request_origin(first) == request_origin(second)
 
 
 # Headers that may cross to another origin. An allowlist, not a denylist: a

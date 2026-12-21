@@ -542,10 +542,10 @@ class AcmeProxyService:
         parsed = urlparse(url)
         if parsed.scheme not in ('https',):
             raise ValueError("Proxy ID does not target https")
-        # Both hosts read as the request will join them, not as urlparse reads them
+        # Both origins read as the request will join them, the default port made explicit
         try:
-            host = ssrf_protection.request_host_port(url)[0].lower()
-            upstream_host = ssrf_protection.request_host_port(self.upstream_directory_url)[0].lower()
+            _scheme, host, port = ssrf_protection.request_origin(url)
+            _scheme, upstream_host, upstream_port = ssrf_protection.request_origin(self.upstream_directory_url)
         except ValueError:
             raise ValueError("Proxy ID host does not match upstream ACME server")
         if host != upstream_host:
@@ -554,6 +554,10 @@ class AcmeProxyService:
                 host, upstream_host
             )
             raise ValueError("Proxy ID host does not match upstream ACME server")
+        if port != upstream_port:
+            logger.warning("ACME proxy: rejected ID on port %s of %s (upstream port %s)",
+                           port, host, upstream_port)
+            raise ValueError("Proxy ID port does not match upstream ACME server")
         return url
 
     @staticmethod
