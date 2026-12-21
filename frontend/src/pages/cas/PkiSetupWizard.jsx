@@ -321,7 +321,8 @@ export default function PkiSetupWizard({
     return () => { alive = false }
   }, [step, issuingId, rootId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const stepLabels = [t(`${P}stepAddress`), t(`${P}stepRoot`), t(`${P}stepIssuing`), t(`${P}stepCheck`)]
+  // Keys written whole: the guide's check of bold labels finds them in the source
+  const stepLabels = [t('cas.pkiWizard.stepAddress'), t('cas.pkiWizard.stepRoot'), t('cas.pkiWizard.stepIssuing'), t('cas.pkiWizard.stepCheck')]
   const pointerName = (p) => t(`${P}${POINTER_KEYS[p]}`)
   const yearOptions = VALIDITY_YEAR_PRESETS.map((y) => ({ value: String(y), label: t('cas.yearsValidity', { count: y }) }))
   const dateOf = (iso) => formatDate(iso, { time: false })
