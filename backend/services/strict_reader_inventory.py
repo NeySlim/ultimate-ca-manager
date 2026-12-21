@@ -86,12 +86,15 @@ def cached_inventory() -> list:
             for row_id in set(known) - set(marks):
                 known.pop(row_id)
                 items.pop(row_id, None)
-            for start in range(0, len(changed), 500):
-                chunk = changed[start:start + 500]
-                for row_id in chunk:
-                    items.pop(row_id, None)
-                for item in _scan(model, kind, chunk):
-                    items[item['id']] = item
+            for row_id in changed:
+                items.pop(row_id, None)
+            # Past one batch, one streamed read of every row costs fewer statements than id lists
+            batches = [changed[i:i + 500] for i in range(0, len(changed), 500)] if len(changed) <= 500 else [None]
+            wanted = set(changed)
+            for batch in batches:
+                for item in _scan(model, kind, batch):
+                    if item['id'] in wanted:
+                        items[item['id']] = item
             for row_id in changed:
                 known[row_id] = tuple(marks[row_id])
         return [_cache['items'][kind][i] for kind, _model in _MODELS for i in sorted(_cache['items'][kind])]
