@@ -1,7 +1,8 @@
 /**
  * A certificate picked from the server's list, in the mockup's dialog: the command palette's
  * search and results (`.command-search`, `.command-result`), a click picks, then the table
- * footer pages the list the server holds. Used by Settings (the HTTPS certificate).
+ * footer pages the list the server holds. Used by Settings (the HTTPS certificate) and the
+ * deployment assistant.
  */
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
