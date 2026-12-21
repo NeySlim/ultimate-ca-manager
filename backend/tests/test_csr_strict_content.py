@@ -236,3 +236,13 @@ class TestProtocols:
         assert r.status_code == 400, r.data
         assert etree.fromstring(r.data).find('.//{http://www.w3.org/2003/05/soap-envelope}Fault') is not None
         assert needle.encode() in r.data
+
+
+@pytest.mark.parametrize('ext,needle', [(EMPTY_SAN_RAW, EMPTY_SAN),
+                                        (EMPTY_EKU_RAW, 'extendedKeyUsage extension cannot be read')])
+def test_upload_and_import_refuse_a_request_no_ca_could_sign(auth_client, ext, needle):
+    pem = _csr('stored.strict.test', ext).public_bytes(serialization.Encoding.PEM).decode()
+    r = auth_client.post('/api/v2/csrs/upload', json={'pem': pem})
+    assert r.status_code == 400 and needle in r.get_json()['message'], r.get_json()
+    r = auth_client.post('/api/v2/csrs/import', data={'pem_content': pem})
+    assert r.status_code == 400 and needle in r.get_json()['message'], r.get_json()
