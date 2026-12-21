@@ -92,6 +92,7 @@ export default function SSHHostsPage() {
       setTokens(tokensRes.data || [])
       setCas((casRes.data || []).filter((ca) => ca.ca_type === 'host'))
     } catch (error) {
+      if (mine !== seq.current) return
       showError(error.message || t('sshHosts.loadFailed'))
     } finally {
       if (mine === seq.current) setLoading(false)
