@@ -26,6 +26,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Windows enrollment: with the `gssapi` module but without `krb5` (both come with `pyspnego[kerberos]`), or with a `gssapi` build lacking a function pyspnego uses, the Kerberos library read as present while every Kerberos request was refused with 401; it now reads as missing, and the settings and the forest wizard say so.
 - Windows enrollment: a Kerberos ticket under a key version the keytab lacks (keytab made before the last password reset of the account) was logged as an unexpected error; it is now a warning that names both key versions and says the keytab is older than the key of the KDC; a ticket for a principal the keytab lacks, or of an older key held by the client, gets its own warning.
 - Auto-renewal: a certificate without a stored source, shown as `manual`, was never renewed automatically; it now renews as a manual one, and the dashboard follows.
+- ACME: with **Allow loopback ACME CA** on, a CA on this machine was still refused by the connection test, the creation and registration of its account and the directory and proxy upstream URLs of the settings; they now follow the setting, and a refusal says which setting lifts it.
+- Connection tests: the ACME proxy setup and SSO setup dialogs and the ACME page showed a failed test as a raw code in parentheses or the server's English text; they now say the reason in the reader's language, with the server's or provider's own answer after it, and the domain test names a record the provider refused to create or delete.
 
 ### Security
 

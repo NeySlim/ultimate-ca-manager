@@ -268,6 +268,8 @@ Two guards, because the two jobs have different answers.
 
 **User-supplied outbound URLs** (webhooks, SSO, ACME, imports) use `validate_url_not_cloud_metadata`, which blocks cloud metadata and loopback while deliberately allowing the LAN. UCM is deployed on premises: an RFC1918 webhook or an internal SSO endpoint is the primary use case, not an attack.
 
+An upstream ACME directory URL goes through one check (`validate_upstream_directory_url`) wherever it enters: the CA account's creation and registration, the proxy connection test and the two URL fields of the ACME client settings. It requires `https://` and lets loopback through only when **Allow loopback ACME CA** (`acme.client.allow_loopback_upstream`, off by default) is on, the rule the ACME client and proxy transport already follow, redirects included; cloud metadata stays refused. The setting and these routes need the same `write:acme` permission.
+
 - Cloud metadata endpoints always blocked: the link-local address every major provider answers on, plus the ones that sit elsewhere (Oracle Cloud, Scaleway, and Google's and Alibaba's named forms)
 - An IPv4 address written as IPv6 is read back and judged the same way, in each of the six forms that reach the same host: mapped, the deprecated compatible form, 6to4, Teredo, ISATAP and NAT64. For NAT64's local-use prefix, where the specification allows several layouts and the address does not say which is in use, every layout is read and judged against the metadata endpoints
 
