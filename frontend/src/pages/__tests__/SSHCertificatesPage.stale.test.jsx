@@ -2,7 +2,7 @@
  * SSH certificates: a request superseded by a later one reports no failure and applies nothing.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 // Stable across renders: t and showError are loader dependencies, a fresh one reloads in a loop
