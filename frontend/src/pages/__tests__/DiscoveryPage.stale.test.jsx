@@ -87,7 +87,7 @@ describe('DiscoveryPage stale answers', () => {
   // A resolution already ended when the page opens: its reload meets the opening load in flight
   describe('a DNS resolution ending during the opening load', () => {
     const open = async () => {
-      jobsApi.list.mockResolvedValue({ data: [{ id: 'j1', kind: 'discovery_dns', state: 'succeeded', result: { data: { updated: 1, total: 1 } } }] })
+      jobsApi.list.mockResolvedValueOnce({ data: [{ id: 'j1', kind: 'discovery_dns', state: 'succeeded', result: { data: { updated: 1, total: 1 } } }] })
       render(<MemoryRouter initialEntries={['/discovery?tab=discovered']}><DiscoveryPage /></MemoryRouter>)
       await waitFor(() => expect(calls.length).toBe(2))
     }
