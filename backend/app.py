@@ -665,8 +665,8 @@ def create_app(config_name=None):
         except Exception as e:
             app.logger.error(f"FIPS readiness check at startup failed: {type(e).__name__}: {e}")
 
-    # Under gunicorn the scheduler process does this before its loop: the master
-    # leaves the database alone once the workers are forked
+    # Under gunicorn the scheduler process does this before its loop (the strict readers
+    # inventory, in a thread once it runs): the master leaves the database alone once forked
     from services.scheduler_service import supervised
     if not supervised():
         run_startup_housekeeping(app)

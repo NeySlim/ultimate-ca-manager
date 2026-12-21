@@ -85,3 +85,57 @@ def test_the_ocsp_responder_renewal_is_refused(app, create_ca):
                 _renew_responder_cert(db.session.get(CA, ca['id']), db.session.get(Certificate, cid))
     finally:
         _drop_rows(app, cid)
+
+
+def _no_key_generation(monkeypatch):
+    """Records each key generation; a refusal must come before any."""
+    from utils import key_algorithms
+    calls = []
+    real = key_algorithms.generate
+    monkeypatch.setattr(key_algorithms, 'generate', lambda *a, **k: calls.append(a) or real(*a, **k))
+    return calls
+
+
+def test_the_scep_ra_is_refused_before_its_key_is_generated(app, spoiled_ca, monkeypatch):
+    import base64
+    import uuid
+    from models.scep import ScepProfile
+    from services.scep import ra_cert
+    calls = _no_key_generation(monkeypatch)
+    with app.app_context():
+        ca = db.session.get(CA, spoiled_ca)
+        tag = uuid.uuid4().hex[:8]
+        profile = ScepProfile(name=f'strict-{tag}', url_slug=f'strict-{tag}', ca_refid=ca.refid,
+                              ra_enabled=True)
+        db.session.add(profile)
+        db.session.commit()
+        try:
+            ra_cert.ra_for_profile(profile)
+        except Exception:
+            pass
+        assert calls == []
+        db.session.rollback()
+
+
+def test_the_est_key_generator_is_refused_before_its_key_is_generated(app, spoiled_ca, monkeypatch):
+    import base64
+    from services.est_key_generator import key_generator
+    calls = _no_key_generation(monkeypatch)
+    with app.app_context():
+        ca = db.session.get(CA, spoiled_ca)
+        ca_cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
+        with pytest.raises(RequestRejected, match=NEEDLE):
+            key_generator(ca, ca_cert)
+        assert calls == []
+        db.session.rollback()
+
+
+def test_cross_signing_a_ca_whose_subject_cannot_be_copied_is_refused(app, create_ca, spoiled_ca):
+    from services.ca.cross_certs import CrossCertError
+    from services.ca.cross_signing import cross_sign
+    issuer = create_ca(cn='Strict cross issuer')
+    with app.app_context():
+        with pytest.raises(CrossCertError, match=NEEDLE) as caught:
+            cross_sign(db.session.get(CA, issuer['id']), db.session.get(CA, spoiled_ca), 30)
+        assert caught.value.status == 400
+        db.session.rollback()

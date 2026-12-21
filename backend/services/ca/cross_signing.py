@@ -160,6 +160,10 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     except x509.ExtensionNotFound:
         subject_length = None
 
+    from utils.request_names import subject_encoding_error
+    err = subject_encoding_error(subject_cert.subject, kept=True)
+    if err:
+        raise CrossCertError(f'The subject CA subject cannot be copied: {err}', 400, 'subject_unreadable')
     try:
         CASigningMixin._check_ca_offline(issuer)
     except CAOfflineError as e:

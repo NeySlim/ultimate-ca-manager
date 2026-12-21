@@ -186,6 +186,8 @@ def key_generator(ca, ca_cert):
     current = _usable(link, ca, fingerprint, ca_cert)
     if current is not None:
         return current
+    from utils.request_names import refuse_copied_subject
+    refuse_copied_subject(ca_cert.subject, 'The CA subject')  # before the key is generated
     key = key_algorithms.generate(delegate_key_label(ca_cert.public_key()))
     from models.generated_key import remember_generated_key
     remember_generated_key(key.public_key())  # a key pair UCM generated (BR 6.1.1.3)

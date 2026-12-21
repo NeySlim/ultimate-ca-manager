@@ -1271,6 +1271,9 @@ def server_keygen(label=None):
                 _release_claim(approved)
                 return Response('The EST key generator certificate was renewed meanwhile; '
                                 'retry the request', status=409)
+            except RequestRejected as e:  # the CA subject cannot be copied into the key generator
+                _release_claim(approved)
+                return Response(str(e), status=400)
             except Exception as e:
                 logger.error(f"EST serverkeygen: the key package could not be signed: {e}")
                 _release_claim(approved)

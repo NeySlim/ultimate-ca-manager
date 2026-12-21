@@ -260,7 +260,9 @@ def ra_for_profile(profile, *, force=False, username=None):
             return pair
     common_name = subject_cn(profile)
     try:
-        # A CA that cannot sign costs no RSA-3072 key generation per request
+        # A CA that cannot sign, or whose subject cannot be copied, costs no RSA-3072 key generation
+        from utils.request_names import refuse_copied_subject
+        refuse_copied_subject(ca_cert.subject, 'The CA subject')
         ca_key = _signer(ca, ca_cert)
         key = key_algorithms.generate(KEY_LABEL)
         cert, not_after = _issue(ca, ca_cert, key, common_name, ca_key=ca_key)

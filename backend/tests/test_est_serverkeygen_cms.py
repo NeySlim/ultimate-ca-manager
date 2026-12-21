@@ -282,6 +282,23 @@ class TestKeyPackage:
         with app.app_context():
             assert Certificate.query.filter(Certificate.subject_cn == cn).count() == 0
 
+    def test_a_ca_subject_the_key_generator_cannot_copy_answers_400_with_the_reason(
+            self, app, client, est_ca, monkeypatch):
+        import utils.request_names as request_names
+        est_ca('nosign')
+        transport, _, client_pem = _enrol_transport(client, 'transport-copied.keygen.test')
+
+        def refuse(_subject, what):
+            raise request_names.RequestRejected(f'{what} cannot be copied: not ASCII')
+        monkeypatch.setattr(request_names, 'refuse_copied_subject', refuse)
+        cn = 'copied.keygen.test'
+        csr, _ = _make_csr(common_name=cn, extra_attributes=((ASYMMETRIC_ID, _ski(transport)),))
+        r = _post_csr(client, 'serverkeygen', csr, client_cert_pem=client_pem)
+        assert r.status_code == 400, (r.status_code, r.data)
+        assert b'The CA subject cannot be copied' in r.data
+        with app.app_context():
+            assert Certificate.query.filter(Certificate.subject_cn == cn).count() == 0
+
     def test_a_root_without_digital_signature_delivers_through_its_key_generator(
             self, client, est_ca):
         """The CA only issues the delegate (keyCertSign); the delegate signs the package."""
