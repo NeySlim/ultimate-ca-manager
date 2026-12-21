@@ -75,7 +75,8 @@ def _rate_limit_lan_exempt():
 
 
 def run_startup_housekeeping(app):
-    """Files reconciled with the database, a restored HTTPS pair settled, ACME orders reset."""
+    """Files reconciled with the database, a restored HTTPS pair settled, the certificates strict
+    readers refuse logged, ACME orders reset."""
     try:
         with app.app_context():
             from services.file_regen_service import reconcile_files
@@ -90,6 +91,13 @@ def run_startup_housekeeping(app):
             settle_restored_https()
     except Exception as e:
         app.logger.warning(f"Restored HTTPS certificate not settled (non-fatal): {e}")
+
+    try:
+        with app.app_context():
+            from services.strict_reader_inventory import log_at_startup
+            log_at_startup()
+    except Exception as e:
+        app.logger.warning(f"Certificates strict readers refuse not inventoried (non-fatal): {e}")
 
     # No auto-poll thread survives a restart: its orders go back to pending
     try:

@@ -11,8 +11,9 @@ from sqlalchemy import event, insert
 from models import Certificate, db
 from utils.datetime_utils import utc_now
 
-# Constant whatever the table sizes; the health overview's three setting witnesses cost one statement each
-BUDGET = 14
+# Constant whatever the table sizes; the health overview's three setting witnesses cost one statement each,
+# the strict readers witness three when the certificate and CA rows changed since its last read
+BUDGET = 17
 ROUTES = ('/api/v2/dashboard/queue', '/api/v2/dashboard/health?days=30',
           '/api/v2/dashboard/compliance', '/api/v2/dashboard/issuance?days=90',
           '/api/v2/dashboard/expirations?days=365', '/api/v2/dashboard/revocation?limit=100',

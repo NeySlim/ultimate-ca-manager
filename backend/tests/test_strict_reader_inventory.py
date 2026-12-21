@@ -1,0 +1,115 @@
+"""Inventory of the stored certificates and CAs strict readers refuse: shown as a witness
+of the dashboard health, and logged once at startup with the count and the refids."""
+import base64
+import logging
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.x509.oid import ExtensionOID, NameOID
+
+from models import CA, db
+from services import strict_reader_inventory
+from tests.test_approval_on_sign_and_renew import _cert_row, _drop_rows
+from tests.test_renewal_strict_readers import _respoil
+
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_users')
+
+EMPTY_SAN = x509.UnrecognizedExtension(ExtensionOID.SUBJECT_ALTERNATIVE_NAME, b'\x30\x00')
+
+
+def _spoil_ca(app, ca_id):
+    """The CA's stored certificate re-signed by its key with a non-ASCII DC in its subject."""
+    from services.hsm.ca_key_loader import get_ca_signing_key
+    with app.app_context():
+        ca = db.session.get(CA, ca_id)
+        key = get_ca_signing_key(ca)
+        name = x509.Name([x509.NameAttribute(NameOID.DOMAIN_COMPONENT, 'exämple'),
+                          x509.NameAttribute(NameOID.COMMON_NAME, 'Strict inventory CA')])
+        now = datetime.now(timezone.utc)
+        cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+                .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=30))
+                .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+                .sign(key, hashes.SHA256()))
+        ca.crt = base64.b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode()
+        db.session.commit()
+        return ca.refid
+
+
+@pytest.fixture
+def spoiled(app, create_ca):
+    """(CA refid, refids of the certificates strict readers refuse, refid of a clean one)."""
+    ca = create_ca(cn='Strict inventory CA')
+    mail = _cert_row(app, ca['id'], 'mail.inventory.test')
+    empty = _cert_row(app, ca['id'], 'empty.inventory.test')
+    clean = _cert_row(app, ca['id'], 'clean.inventory.test')
+    _respoil(app, mail, subject=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'mail.inventory.test'),
+                                           x509.NameAttribute(NameOID.EMAIL_ADDRESS, 'rené@example.com')]))
+    _respoil(app, empty, san=EMPTY_SAN)
+    ca_refid = _spoil_ca(app, ca['id'])
+    with app.app_context():
+        from models import Certificate
+        refids = {i: db.session.get(Certificate, i).refid for i in (mail, empty, clean)}
+    yield ca_refid, {refids[mail], refids[empty]}, refids[clean]
+    _drop_rows(app, mail, empty, clean)
+
+
+def test_the_inventory_names_each_row_and_its_defects(app, spoiled):
+    ca_refid, bad, clean = spoiled
+    with app.app_context():
+        items = {i['refid']: i for i in strict_reader_inventory.inventory()}
+    assert items[ca_refid]['type'] == 'ca'
+    assert items[ca_refid]['defects'] == ['subject domainComponent (IA5String)',
+                                          'issuer domainComponent (IA5String)']
+    assert bad <= set(items) and clean not in items
+    assert {tuple(items[r]['defects']) for r in bad} == {
+        ('subject emailAddress (IA5String)',), ('empty subjectAltName',)}
+
+
+def test_the_health_witness_counts_them_for_who_reads_the_settings(app, auth_client, spoiled):
+    ca_refid, bad, _clean = spoiled
+    r = auth_client.get('/api/v2/dashboard/health?days=1')
+    assert r.status_code == 200, r.get_json()
+    witness = r.get_json()['data']['protocols']['strict_readers']
+    assert witness['state'] == 'found' and witness['alert'] is True
+    assert witness['count'] >= 3
+    assert {ca_refid, *bad} <= {i['refid'] for i in witness['items']}
+    from services.dashboard_aggregates import protocol_health
+    with app.app_context():
+        protocols = protocol_health(db.session, 1, permissions=['read:dashboard'])['protocols']
+    assert 'strict_readers' not in protocols
+
+
+def test_startup_logs_the_count_and_the_refids_once(app, spoiled, caplog):
+    import app as app_module
+    ca_refid, bad, clean = spoiled
+    with caplog.at_level(logging.WARNING, logger='services.strict_reader_inventory'):
+        app_module.run_startup_housekeeping(app)
+    lines = [r.getMessage() for r in caplog.records if r.name == 'services.strict_reader_inventory']
+    assert len(lines) == 1, lines
+    assert all(refid in lines[0] for refid in {ca_refid, *bad}) and clean not in lines[0]
+    assert 'strict X.509 readers refuse' in lines[0]
+
+
+def test_the_historical_status_route_says_it_too(auth_client, spoiled):
+    r = auth_client.get('/api/v2/dashboard/system-status')
+    assert r.status_code == 200, r.get_json()
+    status = r.get_json()['data']['strict_readers']
+    assert status['status'] == 'warning' and 'refused by strict readers' in status['message']
+
+
+def test_the_cached_inventory_follows_a_new_row(app, create_ca):
+    ca = create_ca(cn='Strict inventory cache CA')
+    with app.app_context():
+        strict_reader_inventory.cached_inventory()
+    cid = _cert_row(app, ca['id'], 'late.inventory.test')
+    try:
+        _respoil(app, cid, san=EMPTY_SAN)
+        with app.app_context():
+            from models import Certificate
+            refid = db.session.get(Certificate, cid).refid
+            assert refid in {i['refid'] for i in strict_reader_inventory.cached_inventory()}
+    finally:
+        _drop_rows(app, cid)

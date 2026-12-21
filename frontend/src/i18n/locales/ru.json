@@ -10321,6 +10321,7 @@
       "smtp": "Почта",
       "webhooks": "Вебхуки",
       "auto_renewal": "Автопродление",
+      "strict_readers": "Strict X.509 readers",
       "witness": {
         "smtp": {
           "not_configured": "Не настроено",
@@ -10342,6 +10343,13 @@
         "auto_renewal": {
           "enabled": "Включено",
           "disabled": "Отключено"
+        },
+        "strict_readers": {
+          "ok": "No stored certificate refused",
+          "found_one": "{{count}} stored certificate to renew or reissue",
+          "found_few": "{{count}} stored certificates to renew or reissue",
+          "found_many": "{{count}} stored certificates to renew or reissue",
+          "found_other": "{{count}} stored certificates to renew or reissue"
         },
         "unavailable": "Состояние недоступно"
       },

@@ -128,6 +128,8 @@ describe('mail, webhook and auto-renewal witnesses', () => {
     ['smtp', 'unavailable', { alert: true }, true, 'overview.health.witness.unavailable'],
     ['webhooks', 'unavailable', { alert: true }, true, 'overview.health.witness.unavailable'],
     ['auto_renewal', 'unavailable', { alert: true }, true, 'overview.health.witness.unavailable'],
+    ['strict_readers', 'ok', { count: 0 }, false, 'overview.health.witness.strict_readers.ok'],
+    ['strict_readers', 'found', { count: 2, alert: true }, true, 'overview.health.witness.strict_readers.found:2'],
   ])('%s %s reads %s', async (name, state, over, alert, text) => {
     const card = await show({ [name]: witness(state, over) })
     const line = row(card, name)

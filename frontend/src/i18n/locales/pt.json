@@ -9817,6 +9817,7 @@
       "smtp": "E-mail",
       "webhooks": "Webhooks",
       "auto_renewal": "Renovação auto",
+      "strict_readers": "Strict X.509 readers",
       "witness": {
         "smtp": {
           "not_configured": "Não configurado",
@@ -9834,6 +9835,11 @@
         "auto_renewal": {
           "enabled": "Ativada",
           "disabled": "Desativada"
+        },
+        "strict_readers": {
+          "ok": "No stored certificate refused",
+          "found_one": "{{count}} stored certificate to renew or reissue",
+          "found_other": "{{count}} stored certificates to renew or reissue"
         },
         "unavailable": "Estado indisponível"
       },

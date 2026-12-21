@@ -19,9 +19,9 @@ import { MirrorBars } from './viz'
 
 // Protocols with a daily series, then the services that only report a state
 const SERIES = ['acme', 'scep', 'est']
-const SERVICES = ['tsa', 'scheduler', 'smtp', 'webhooks', 'auto_renewal']
-// Settings witnesses: a state of a setting, no series and no last operation
-const WITNESSES = ['smtp', 'webhooks', 'auto_renewal']
+const SERVICES = ['tsa', 'scheduler', 'smtp', 'webhooks', 'auto_renewal', 'strict_readers']
+// Witnesses: a state (of a setting, or of the stored certificates), no series and no last operation
+const WITNESSES = ['smtp', 'webhooks', 'auto_renewal', 'strict_readers']
 const GOOD_STATES = ['ok', 'success', 'ready', 'active', 'enabled', 'dedicated']
 const ROW_LINKS = {
   tsa: '/tsa-config', scheduler: '/settings?tab=scheduler', smtp: '/settings?tab=email',

@@ -9817,6 +9817,7 @@
       "smtp": "邮件",
       "webhooks": "Webhooks",
       "auto_renewal": "自动续期",
+      "strict_readers": "Strict X.509 readers",
       "witness": {
         "smtp": {
           "not_configured": "未配置",
@@ -9834,6 +9835,11 @@
         "auto_renewal": {
           "enabled": "已启用",
           "disabled": "已禁用"
+        },
+        "strict_readers": {
+          "ok": "No stored certificate refused",
+          "found_one": "{{count}} stored certificate to renew or reissue",
+          "found_other": "{{count}} stored certificates to renew or reissue"
         },
         "unavailable": "状态不可用"
       },

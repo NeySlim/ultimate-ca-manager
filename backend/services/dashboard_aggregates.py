@@ -61,7 +61,10 @@ KIND_SCOPE = {
     'deploy_binding_left_behind': 'read:certificates', 'https_binding_left_behind': 'read:certificates',
     'truststore_expiring': 'read:truststore',
 }
-WITNESS_PERMISSION = {'smtp': 'read:settings', 'webhooks': 'read:settings', 'auto_renewal': 'read:settings'}
+WITNESS_PERMISSION = {'smtp': 'read:settings', 'webhooks': 'read:settings', 'auto_renewal': 'read:settings',
+                      'strict_readers': 'read:settings'}
+# Rows of the strict readers witness the API lists; its count covers them all
+STRICT_READERS_MAX_ITEMS = 50
 # A protocol series counts over every CA: for who reads that protocol everywhere (#464)
 PROTOCOL_PERMISSION = {'acme': 'read:acme', 'scep': 'read:scep', 'est': 'read:est'}
 # Python's compliance grade calls a lifetime long from 399 whole days on
@@ -826,7 +829,17 @@ def _auto_renewal_witness():
     return _witness('enabled' if _renewal_config()['enabled'] else 'disabled')
 
 
-_WITNESSES = {'smtp': _smtp_witness, 'webhooks': _webhooks_witness, 'auto_renewal': _auto_renewal_witness}
+def _strict_readers_witness():
+    """Stored certificates and CAs strict X.509 readers refuse (services.strict_reader_inventory)."""
+    from services.strict_reader_inventory import cached_inventory
+    items = cached_inventory()
+    witness = _witness('found' if items else 'ok', bool(items), len(items))
+    witness['items'] = items[:STRICT_READERS_MAX_ITEMS]
+    return witness
+
+
+_WITNESSES = {'smtp': _smtp_witness, 'webhooks': _webhooks_witness, 'auto_renewal': _auto_renewal_witness,
+              'strict_readers': _strict_readers_witness}
 
 
 def witness_health(name, session):

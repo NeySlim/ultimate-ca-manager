@@ -86,6 +86,7 @@ _LEGACY_WITNESS = {
     ('webhooks', 'not_configured'): ('offline', 'No endpoints'),
     ('auto_renewal', 'enabled'): ('online', 'Scheduled'),
     ('auto_renewal', 'disabled'): ('offline', 'Disabled'),
+    ('strict_readers', 'ok'): ('online', 'No stored certificate refused by strict readers'),
 }
 
 
@@ -112,6 +113,8 @@ def _legacy_witness(name, witness):
         return {'status': 'online', 'message': f'{count} active endpoint(s)'}
     if name == 'webhooks' and state == 'none_active':
         return {'status': 'warning', 'message': f'{count} endpoint(s), none active'}
+    if name == 'strict_readers' and state == 'found':
+        return {'status': 'warning', 'message': f'{count} stored certificate(s) refused by strict readers'}
     if name == 'auto_renewal' and state == 'enabled':
         now_dt = utc_now()
         # Counted over the CAs whose certificates the caller reads (#464)
