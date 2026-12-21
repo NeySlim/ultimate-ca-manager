@@ -47,6 +47,7 @@ tests/test_null_source_renewal.py
 tests/test_cert_source_filter.py
 tests/test_protocol_approval_*.py
 tests/test_approval_decision_rights.py
+tests/test_policy_approval_validation.py
 tests/test_approval_legacy_hex_serial.py
 tests/test_serial*.py
 tests/test_scheduled_claims_pg.py
