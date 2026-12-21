@@ -62,18 +62,83 @@ def _served(recorded):
     return {'fingerprint': _colons(served), 'matches': served == recorded}
 
 
-def _served_answer(done):
+def _served_answer(done, extra=None):
     """The answer once the HTTPS files changed: whether the listener reload left (#452)."""
     from utils.listener_tls import FAILED, RELOADING
     outcome, msg = restart_to_serve()
     if outcome == FAILED:
         return success_response(message=f"{done}, but the TLS listener was not reloaded: {msg}",
-                                data={'listener_reload': outcome, 'error': msg})
+                                data={'listener_reload': outcome, 'error': msg, **(extra or {})})
     if outcome == RELOADING:
         message = f"{done}. The TLS listener reloads and serves it in a few seconds."
     else:
         message = f"{done}. {msg}"
-    return success_response(message=message, data={'listener_reload': outcome})
+    return success_response(message=message, data={'listener_reload': outcome, **(extra or {})})
+
+
+# Names an installation carries by default, which say nothing of how it is reached
+_DEFAULT_LOCAL_NAMES = ('localhost', 'ucm.local', 'ucm.example.com')
+
+
+def _name_check(cert):
+    """Whether *cert* covers the names this interface is reached by: a warning, never a refusal.
+
+    The references are the request host, the host of base_url and UCM_FQDN; behind a
+    trusted proxy the browser sees the proxy's certificate, so no verdict is given.
+    """
+    from urllib.parse import urlsplit
+    from services.https_binding import _decode
+    from utils.hsts import build_hsts_header
+    from utils.tls_names import host_matches, presented_names, reference_host
+
+    leaf = x509.load_pem_x509_certificate(_decode(cert.crt).encode('utf-8'))
+    dns, ips = presented_names(leaf)
+    answer = {'names': list(dns) + [str(ip) for ip in ips], 'references': [], 'covered': None,
+              'hsts': build_hsts_header() is not None, 'skipped': None}
+    if (current_app.config.get('TRUSTED_PROXY_HOPS') or 0) > 0:
+        answer['skipped'] = 'behind_proxy'
+        return answer
+    row = SystemConfig.query.filter_by(key='base_url').first()
+    try:
+        base_host = urlsplit(row.value).hostname if row and row.value else None
+    except ValueError:
+        base_host = None
+    fqdn = (os.environ.get('UCM_FQDN') or '').strip()
+    if fqdn.lower().rstrip('.') in _DEFAULT_LOCAL_NAMES:
+        fqdn = ''
+    seen = set()
+    for host, source in ((reference_host(request.host), 'request'), (base_host, 'base_url'),
+                         (fqdn, 'fqdn')):
+        if not host or host.lower().rstrip('.') in seen:
+            continue
+        seen.add(host.lower().rstrip('.'))
+        answer['references'].append(
+            {'host': host, 'source': source, 'covered': host_matches(host, dns, ips)})
+    answer['covered'] = all(ref['covered'] for ref in answer['references'])
+    return answer
+
+
+def _uncovered(check):
+    return [ref['host'] for ref in check.get('references', []) if not ref['covered']]
+
+
+@bp.route('/api/v2/system/https/name-check', methods=['GET'])
+@require_auth(['admin:system'])
+def https_name_check():
+    """Whether a managed certificate covers the names this interface is reached by (read only)."""
+    cert_id = request.args.get('cert_id', type=int)
+    if not cert_id:
+        return error_response("Certificate ID required", 400)
+    cert = db.session.get(Certificate, cert_id)
+    if not cert:
+        return error_response("Certificate not found", 404)
+    if not cert.crt:
+        return error_response("Certificate has not been issued - cannot use for HTTPS", 400)
+    try:
+        return success_response(data=_name_check(cert))
+    except ValueError as exc:
+        logger.warning(f"HTTPS name check: certificate {cert.refid} unreadable: {exc}")
+        return error_response("The certificate could not be read", 400)
 
 
 @bp.route('/api/v2/system/https/cert-info', methods=['GET'])
@@ -356,6 +421,11 @@ def apply_https_cert():
                 "The private key of this certificate could not be read. "
                 "The certificate and key in use were not replaced", 400)
 
+        # Told, never refused: UCM cannot know every name it is reached by
+        try:
+            name_check = _name_check(cert)
+        except ValueError:
+            name_check = None
         # Leaf, chain and key, written whole or not at all (also how every node writes it at start)
         full_cert = materialize_https_cert(cert)
         current_app.logger.info(f"Applied certificate {cert.refid} as HTTPS cert")
@@ -382,11 +452,13 @@ def apply_https_cert():
             resource_type='system',
             resource_id=str(cert_id),
             resource_name=cert.descr or cert.refid,
-            details=f'Applied certificate {cert.refid} as HTTPS certificate',
+            details=f'Applied certificate {cert.refid} as HTTPS certificate'
+            + (f"; names not covered: {', '.join(_uncovered(name_check))}"
+               if name_check and _uncovered(name_check) else ''),
             success=True
         )
 
-        return _served_answer("Certificate applied")
+        return _served_answer("Certificate applied", {'name_check': name_check})
 
     except Exception as e:
         current_app.logger.error(f"Failed to apply HTTPS cert: {e}")
