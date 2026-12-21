@@ -138,6 +138,7 @@ export default function SSHCertificatesPage() {
       const lastPage = Math.max(1, Math.ceil(totalCount / perPage))
       if (page > lastPage) setPage(lastPage)
     } catch (error) {
+      if (seq !== requestSeq.current) return
       showError(error.message || t('messages.errors.loadFailed.sshCertificates'))
     } finally {
       if (seq === requestSeq.current) setLoading(false)
