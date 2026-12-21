@@ -20,6 +20,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - SSO: the sign-in test on the provider page says when the last active administrator keeps the role the rule would have changed, and names that role.
 - HTTPS: choosing a certificate checks its names against the address of the interface, the Base URL, `UCM_FQDN` and `FQDN`; a name not covered is named under the selector and the apply asks a second confirmation, which warns when HSTS is on. `GET /api/v2/system/https/name-check` gives the same answer and `POST /api/v2/system/https/apply` returns it as `name_check`.
 - Command palette: **Set up a PKI** opens the PKI assistant, listed before **Create New CA** for whoever holds `write:cas` and `read:settings`.
+- Dashboard: the health card lists, for holders of `read:settings`, the stored certificates and CAs that strict X.509 readers refuse (non-ASCII e-mail address or domainComponent, empty or non-ASCII subjectAltName); the start of the service logs their count and refids once.
 - Windows enrollment: **Withdraw Windows enrollment**, once no profile remains, turns off XCEP, WSTEP and Kerberos, clears the SPN and clears the flags of the templates left ticked (with a common name pattern that needs **Build subject from Active Directory**), saying how many templates keep one; a refused connector deletion links each profile that uses it (#511).
 
 ### Fixed
@@ -43,6 +44,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME: a redirect from https to http on a request to an upstream CA is now refused (RFC 8555 section 6.1); the proxy connection test names `acme_account_id` in `details.field` when the refused URL is an account's, and no field when it comes from the settings.
 - Phone: the Ko-fi card floated over the bottom of every page, covering the settings save bar, the selection bar and the pagination; at 800 px and less it now shows only in the overview's flow.
 - Dialogs: the sticky actions at the foot of a long dialog left the scrolled content visible in the side margins and could hide the field just focused; they now span the dialog's width and a focused field stops above them.
+- Issuance: a non-ASCII subject e-mail address or domainComponent, and a serialNumber off the PrintableString alphabet, were written into certificates that Go and newer cryptography releases refuse to read; they are now refused with a `400` on every path, a request already waiting for approval included.
+- CSR signing (Sign CSR, ACME, EST, SCEP, WSTEP): an empty subjectAltName, a non-ASCII e-mail address, URI or DNS name in it, and an extension that cannot be read were signed as sent or failed with a server error; they are now refused with the protocol's own error and a readable reason.
+- Renewal: a certificate with an empty subjectAltName is renewed without it; one carrying a non-ASCII value in its subjectAltName or subject is refused with the reason, also by auto-renewal, which reports it, instead of being reproduced or answered with a misleading `409`.
+- Windows enrollment: the directory mail is trimmed before use and a non-ASCII one is logged and left out on renewal too; a non-ASCII domainComponent read from the directory refuses the enrollment and is logged.
+- ACME proxy: an order, authorization or certificate URL is matched to the upstream on its full origin, port included, and a redirect within one origin written with and without the default port keeps its credentials.
 
 ### Security
 
