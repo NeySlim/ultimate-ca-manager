@@ -309,3 +309,31 @@ class TestMalformedRequests:
         r = _post_csr(client, 'simpleenroll', _malformed(kind), headers=_basic_auth())
         assert r.status_code == 400, r.data
         assert needle.encode() in r.data
+
+
+class TestSerialNumberOnRenewal:
+    """A content deviation in a readable encoding is kept on renewal: a serialNumber the
+    renewed certificate holds as a UTF8String keeps its value; a PrintableString one does not."""
+
+    @staticmethod
+    def _subject(value, string_type):
+        from cryptography.x509.name import _ASN1Type
+        return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'serial.strict.test'),
+                          x509.NameAttribute(NameOID.SERIAL_NUMBER, value, _type=getattr(_ASN1Type, string_type))])
+
+    def _renewed(self, subject):
+        class Renewed:
+            extensions = x509.Extensions([])
+        Renewed.subject = subject
+        return Renewed()
+
+    def test_a_utf8string_serial_number_is_renewed(self):
+        subject = self._subject('AB_12', 'UTF8String')
+        refuse_malformed_request(subject, [], self._renewed(subject))
+        with pytest.raises(RequestRejected, match='PrintableString alphabet'):
+            refuse_malformed_request(subject, [])
+
+    def test_a_printablestring_serial_number_off_its_alphabet_is_not(self):
+        subject = self._subject('AB_12', 'PrintableString')
+        with pytest.raises(RequestRejected, match='PrintableString alphabet'):
+            refuse_malformed_request(subject, [], self._renewed(subject))

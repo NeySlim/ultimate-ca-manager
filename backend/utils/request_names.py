@@ -66,10 +66,11 @@ def ia5_email_error(value: str, where: str = 'subject e-mail address') -> str | 
     return f'{message}; {_A_LABEL_HINT}' if at and local.isascii() else message
 
 
-def subject_encoding_error(subject: x509.Name) -> str | None:
+def subject_encoding_error(subject: x509.Name, kept: bool = False) -> str | None:
     """First attribute its ASN.1 string type cannot hold: emailAddress and domainComponent
     are IA5String (RFC 2985 §5.2.1, RFC 4519 §2.4), serialNumber and any PrintableString
-    take the PrintableString alphabet (RFC 5280 annex A); strict readers refuse the rest."""
+    take the PrintableString alphabet (RFC 5280 annex A); strict readers refuse the rest.
+    ``kept``: the subject of the certificate renewed, whose serialNumber keeps its own type."""
     for attr in subject:
         value = attr.value if isinstance(attr.value, str) else ''
         if attr.oid == NameOID.EMAIL_ADDRESS:
@@ -81,7 +82,7 @@ def subject_encoding_error(subject: x509.Name) -> str | None:
                 label = 'domainComponent' if attr.oid == NameOID.DOMAIN_COMPONENT else attr.oid._name
                 return (f'The subject {label} must be ASCII (IA5String); internationalized '
                         'domain names are not supported; write the label in its A-label form (xn--)')
-        elif attr.oid == NameOID.SERIAL_NUMBER or attr._type == _ASN1Type.PrintableString:
+        elif (attr.oid == NameOID.SERIAL_NUMBER and not kept) or attr._type == _ASN1Type.PrintableString:
             if not _PRINTABLE_RE.fullmatch(value):
                 return (f'The subject {attr.oid._name} must use the PrintableString alphabet '
                         "(letters, digits, space and ' ( ) + , - . / : = ?)")
@@ -223,7 +224,8 @@ def refuse_malformed_request(subject, names, renewal_of=None, *, caller_subject=
     # A content deviation in a readable encoding is kept on renewal; a violation of
     # the ASN.1 type (SIZE 1..MAX, IA5 or Printable alphabet) is never reproduced.
     if subject is not None:
-        err = subject_encoding_error(subject)
+        # A serialNumber the renewed certificate holds in a readable type (UTF8String) stays
+        err = subject_encoding_error(subject, kept=renewal_of is not None and renewal_of.subject == subject)
         if err:
             raise RequestRejected(err)
     if (subject is not None and not caller_subject
