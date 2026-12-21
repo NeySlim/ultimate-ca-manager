@@ -171,6 +171,19 @@ def test_the_operator_proxy_is_still_reached_under_a_pin(local_server, monkeypat
     assert local_server['requests'][0].startswith(b'GET http://upstream.example.test/dir')
 
 
+def test_no_proxy_hosts_are_not_proxies_and_stay_refused_under_a_pin(local_server, monkeypatch):
+    monkeypatch.setenv('NO_PROXY', '127.0.0.1')
+    with pin_host('203.0.113.10', ['203.0.113.10']):
+        with pytest.raises(ValueError):
+            requests.get(f"http://127.0.0.1:{local_server['port']}/", timeout=3)
+    assert local_server['accepted'] == 0
+
+
+def test_an_ipv6_zone_does_not_hide_a_metadata_address():
+    import ipaddress
+    assert ssrf_protection._forbidden_ip_reason(ipaddress.ip_address('fd00:ec2::254%eth0')) == METADATA_REASON
+
+
 def test_without_a_pin_connections_are_untouched(local_server):
     assert requests.get(f"http://127.0.0.1:{local_server['port']}/", timeout=3).text == 'ok'
 

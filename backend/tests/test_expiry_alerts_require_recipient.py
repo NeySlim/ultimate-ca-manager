@@ -205,3 +205,27 @@ def test_new_row_through_notifications_route(app, auth_client, no_expiry_row):
     r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring', 'enabled': True})
     assert r.status_code == 400, r.data
     assert _reason(r) == 'recipients_required'
+
+
+def test_other_notification_rows_created_by_patch_keep_the_model_default(app, auth_client):
+    """Only the expiry row starts off when a save creates it; the others keep the model default."""
+    with app.app_context():
+        row = NotificationConfig.query.filter_by(type='cert_revoked').first()
+        snapshot = {c.name: getattr(row, c.name) for c in NotificationConfig.__table__.columns} if row else None
+        if row:
+            db.session.delete(row)
+            db.session.commit()
+    try:
+        r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_revoked', 'recipients': ['ops@example.test']})
+        assert r.status_code == 200, r.data
+        with app.app_context():
+            assert NotificationConfig.query.filter_by(type='cert_revoked').first().enabled is True
+    finally:
+        with app.app_context():
+            row = NotificationConfig.query.filter_by(type='cert_revoked').first()
+            if row:
+                db.session.delete(row)
+                db.session.commit()
+            if snapshot:
+                db.session.add(NotificationConfig(**snapshot))
+                db.session.commit()

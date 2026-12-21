@@ -100,7 +100,8 @@ def validate_upstream_directory_url(url: str, label: str = 'Directory URL') -> N
         raise UpstreamUrlRefused(f'{label} cannot target a cloud metadata endpoint ({exc})', reason) from exc
     except ValueError as exc:
         # A URL without a host: nothing to reach, refused as it is
-        raise UpstreamUrlRefused(f'{label} is not usable: {exc}', 'invalid') from exc
+        raise UpstreamUrlRefused(
+            f'{label} is not usable: {str(exc).removeprefix("URL is not usable: ")}', 'invalid') from exc
 
 
 def nonce_pool_pop(directory_url: str) -> Optional[str]:

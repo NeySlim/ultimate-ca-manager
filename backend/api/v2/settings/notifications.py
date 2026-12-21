@@ -63,8 +63,10 @@ def update_notification_settings():
             return error_response('notification_type required', 400)
         config = NotificationConfig.query.filter_by(type=notification_type).first()  # Model uses 'type'
         if not config:
-            # A missing row reads as off: a row created here starts off, not at the model default
-            config = NotificationConfig(type=notification_type, enabled=False)
+            config = NotificationConfig(type=notification_type)
+            if notification_type == 'cert_expiring':
+                # A missing expiry row reads as off: the row created here starts off, as it read
+                config.enabled = False
             db.session.add(config)
 
     # Same rule as PUT /system/alerts/expiry: the expiry alerts never turn on without a recipient

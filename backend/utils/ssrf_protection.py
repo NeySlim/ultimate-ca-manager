@@ -52,9 +52,10 @@ def _refuse_ambiguous(url: str) -> None:
 def request_host_port(url: str) -> tuple:
     """The host and port requests connects to for `url` (port None when default).
 
-    Read by the parser the request goes through, urllib3 on the URL requests
-    prepares, never by `urlparse`: a guard that reads another host than the one
-    joined guards nothing. Raises ValueError when there is no host."""
+    Read on the URL requests prepares, by urllib3's parser and by the `urlparse` that
+    requests' adapter uses to pick the connection pool; a URL the two read differently
+    is refused, since a guard that reads another host than the one joined guards
+    nothing. Raises ValueError when there is no host."""
     import requests
     from urllib3.util import parse_url
 
@@ -71,6 +72,13 @@ def request_host_port(url: str) -> tuple:
         host = host[1:-1]
     if not host:
         raise ValueError("URL has no hostname")
+    pool = urlparse(prepared)
+    try:
+        pool_port = pool.port
+    except ValueError as exc:
+        raise ValueError(f"URL is not usable: {exc}") from exc
+    if (pool.hostname or '').lower() != host.lower() or pool_port != parsed.port:
+        raise ValueError("URL is read differently by the request's two parsers")
     return host, parsed.port
 
 
@@ -326,6 +334,9 @@ def _forbidden_ip_reason(ip, allow_loopback: bool = False):
 
     allow_loopback=True permits loopback/unspecified (for a colocated ACME upstream
     such as Pebble/step-ca on 127.0.0.1); cloud metadata stays blocked regardless."""
+    # An IPv6 zone (fe80::1%eth0) is no part of the address judged: IPv6Address compares it
+    if getattr(ip, 'scope_id', None):
+        ip = ipaddress.ip_address(str(ip).split('%', 1)[0])
     certain = _ipv4_forms(ip)
     speculative = _speculative_ipv4_forms(ip)
     # Metadata is judged on every reading before loopback, so a target that is
@@ -493,12 +504,16 @@ class UnvettedConnection(ValueError):
 
 
 def _environment_proxy_hosts() -> set:
-    """Hosts of the proxies the service's environment names (HTTPS_PROXY, ...)."""
+    """Hosts of the proxies the service's environment names (HTTP_PROXY, HTTPS_PROXY,
+    ALL_PROXY); never NO_PROXY, which lists hosts reached directly, not proxies."""
     from urllib.request import getproxies
     from urllib3.util import parse_url
 
     hosts = set()
-    for value in getproxies().values():
+    proxies = getproxies()
+    for value in (proxies.get(k) for k in ('http', 'https', 'all')):
+        if not value:
+            continue
         try:
             host = parse_url(value if '://' in value else f'http://{value}').host
         except ValueError:
