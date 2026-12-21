@@ -263,7 +263,10 @@ export default function OperationsPage() {
     return { sort_by: SERVER_SORT[type][key], sort_order: key === sort.key && !sort.asc ? 'desc' : 'asc' }
   }
 
+  // Only the latest request's answer is applied: a slower earlier one may be of another type
+  const latestBulk = useRef(0)
   const loadBulkData = async () => {
+    const request = ++latestBulk.current
     setBulkLoading(true)
     try {
       let response
@@ -292,14 +295,15 @@ export default function OperationsPage() {
           response = await usersService.getAll()
           break
       }
+      if (request !== latestBulk.current) return
       const items = response?.data || []
       setBulkData(items)
       setBulkTotal(response?.meta?.total ?? items.length)
       items.forEach(item => { if (item?.id != null) seenItemsRef.current.set(item.id, item) })
     } catch (e) {
-      showError(t('operations.loadFailed', 'Failed to load data'))
+      if (request === latestBulk.current) showError(t('operations.loadFailed', 'Failed to load data'))
     } finally {
-      setBulkLoading(false)
+      if (request === latestBulk.current) setBulkLoading(false)
     }
   }
 
