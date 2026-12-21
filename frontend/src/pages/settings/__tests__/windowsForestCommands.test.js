@@ -2,6 +2,8 @@
  * The commands the forest wizard gives for the domain controller, a Linux host and a domain member,
  * at the byte: the text played on a Windows Server 2025 controller (WINWIZ pre-bench, section 10).
  */
+import fs from 'fs'
+import path from 'path'
 import { describe, it, expect } from 'vitest'
 import { ktpassCommands, ktutilCommands, psQuote, stationCommands } from '../windowsForestCommands'
 
@@ -108,5 +110,14 @@ describe('what the commands inject', () => {
     expect(ktpassCommands({ ...BASE, account: '-svc' })).toBeNull()
     expect(ktpassCommands({ ...BASE, service: 'HTTP;x' })).toBeNull()
     expect(stationCommands({ service: 'HTTP', host: 'ucm example.com', url: URL, template: 'Machine' })).toBeNull()
+  })
+})
+
+describe('the admin guide', () => {
+  it('step 3 of a forest gives the ktpass commands of the wizard, at the byte', () => {
+    const guide = fs.readFileSync(path.resolve(__dirname, '../../../../../docs/ADMIN_GUIDE.md'), 'utf8')
+    const step3 = guide.split('\n').find((l) => l.startsWith('3. **Create the service account and register the SPN**'))
+    for (const block of ktpassCommands(BASE).filter((b) => b.id !== 'check')) expect(step3, block.id).toContain(`\`${block.text}\``)
+    expect(step3).not.toContain('—')
   })
 })
