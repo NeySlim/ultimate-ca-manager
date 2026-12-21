@@ -39,6 +39,15 @@ describe('section test zones', () => {
     expect(screen.getByRole('button', { name: /settings.autoRenewalSource_acme/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: /settings.autoRenewalSource_est/ })).toHaveAttribute('aria-pressed', 'false')
   })
+
+  it('offers approved requests as a renewal source the administrator ticks (#510)', () => {
+    const setArSettings = vi.fn()
+    render(<AutoRenewalSection arSettings={ar} setArSettings={setArSettings} arRunResult={null} handleArRunNow={vi.fn()} />)
+    const approval = screen.getByRole('button', { name: /settings.autoRenewalSource_approval/ })
+    expect(approval).toHaveAttribute('aria-pressed', 'false')
+    approval.click()
+    expect(setArSettings.mock.calls[0][0](ar).renewal_sources).toEqual(['acme', 'approval'])
+  })
 })
 
 describe('AutoRenewalSection focus', () => {

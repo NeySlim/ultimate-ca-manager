@@ -5315,6 +5315,7 @@
     "autoRenewalSource_scep": "SCEP",
     "autoRenewalSource_acme": "ACME",
     "autoRenewalSource_est": "EST",
+    "autoRenewalSource_approval": "Одобренные запросы",
     "autoRenewalNotifications": "Уведомления",
     "autoRenewalNotifyOnRenewal": "Присылать письмо об успешных продлениях",
     "autoRenewalNotifyOnFailure": "Присылать письмо о неудачных продлениях",

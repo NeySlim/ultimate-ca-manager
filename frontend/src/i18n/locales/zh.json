@@ -5107,6 +5107,7 @@
     "autoRenewalSource_scep": "SCEP",
     "autoRenewalSource_acme": "ACME",
     "autoRenewalSource_est": "EST",
+    "autoRenewalSource_approval": "已批准的请求",
     "autoRenewalNotifications": "通知",
     "autoRenewalNotifyOnRenewal": "续期成功时发送邮件通知",
     "autoRenewalNotifyOnFailure": "续期失败时发送邮件通知",

@@ -22,7 +22,8 @@ from . import bp, get_config, set_config
 
 logger = logging.getLogger(__name__)
 
-ALLOWED_SOURCES = {'scep', 'acme', 'est', 'manual', 'webui', 'api'}
+# 'approval' is the source of a certificate an approval issued (#510); never selected by default
+ALLOWED_SOURCES = {'scep', 'acme', 'est', 'manual', 'webui', 'api', 'approval'}
 MIN_DAYS = 1
 MAX_DAYS = 365
 

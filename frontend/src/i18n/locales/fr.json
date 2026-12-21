@@ -5040,6 +5040,7 @@
     "autoRenewalSource_scep": "SCEP",
     "autoRenewalSource_acme": "ACME",
     "autoRenewalSource_est": "EST",
+    "autoRenewalSource_approval": "Demandes approuvées",
     "autoRenewalNotifications": "Notifications",
     "autoRenewalNotifyOnRenewal": "Me notifier sur renouvellement réussi",
     "autoRenewalNotifyOnFailure": "Me notifier sur échec de renouvellement",

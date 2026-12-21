@@ -5107,6 +5107,7 @@
     "autoRenewalSource_scep": "SCEP",
     "autoRenewalSource_acme": "ACME",
     "autoRenewalSource_est": "EST",
+    "autoRenewalSource_approval": "Approved requests",
     "autoRenewalNotifications": "Notifications",
     "autoRenewalNotifyOnRenewal": "Email me on successful renewals",
     "autoRenewalNotifyOnFailure": "Email me on failed renewals",
