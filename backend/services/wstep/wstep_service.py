@@ -27,7 +27,7 @@ from services.cert.unique_subject import applies as applies_unique_subject, sid_
 from services.ca_service import CAService
 from services.policy_service import PolicyViolation
 from services.protocol_approval import RENEWED_REVOKED, AlreadyIssued
-from utils.csr_extensions import extensions_of
+from utils.csr_extensions import extensions_of, requested_extensions
 from utils.datetime_utils import utc_now
 from utils.validity import SECONDS_PER_DAY, stored_validity
 from utils import key_algorithms
@@ -196,6 +196,10 @@ def _validate_csr(csr, require_pop=True, allow_naked_subject=False):
             from utils.csr_diagnostics import weak_csr_hash_error
             return weak_csr_hash_error(csr) or 'CSR signature invalid (proof of possession failed)'
 
+    try:
+        requested_extensions(csr)
+    except RequestRejected as e:  # an empty SAN, an extension that cannot be read
+        return str(e)
     if not allow_naked_subject and _is_naked_csr(csr):
         return 'CSR subject must include a non-empty CN or a SubjectAltName'
 

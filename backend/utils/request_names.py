@@ -88,6 +88,23 @@ def subject_encoding_error(subject: x509.Name) -> str | None:
     return None
 
 
+def san_encoding_error(names) -> str | None:
+    """First dNSName, rfc822Name or URI that is not ASCII: each is an IA5String (RFC 5280 §4.2.1.6)."""
+    for name in names or ():
+        value = name.value if isinstance(name.value, str) else ''
+        if value.isascii():
+            continue
+        if isinstance(name, x509.RFC822Name):
+            return ia5_email_error(value, f'subjectAltName e-mail address {value!r}')
+        if isinstance(name, x509.UniformResourceIdentifier):
+            return (f'The subjectAltName URI {value!r} must be ASCII (IA5String); '
+                    'percent-encode its path and write its host in A-label form (xn--)')
+        if isinstance(name, x509.DNSName):
+            return (f'The subjectAltName DNS name {value!r} must be ASCII (IA5String); '
+                    'write it in its A-label form (xn--)')
+    return None
+
+
 def subject_email_names(subject: x509.Name) -> list:
     """rfc822Names of the subject's emailAddress values (RFC 5280 §4.1.2.6); an
     address off the ASCII mailbox syntax is left out (RFC 8398 is not rfc822Name)."""
@@ -214,6 +231,9 @@ def refuse_malformed_request(subject, names, renewal_of=None, *, caller_subject=
         err = subject_bounds_error(subject)
         if err:
             raise RequestRejected(f'CSR subject rejected: {err}')
+    err = san_encoding_error(names)
+    if err:
+        raise RequestRejected(err)
     prior = set()
     if renewal_of is not None:
         try:

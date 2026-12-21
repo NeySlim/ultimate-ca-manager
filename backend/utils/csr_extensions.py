@@ -57,6 +57,57 @@ def csr_extensions(csr: x509.CertificateSigningRequest) -> x509.Extensions:
     return x509.load_der_x509_csr(request.dump()).extensions
 
 
+EMPTY_SAN = 'The CSR asks for an empty subjectAltName, which RFC 5280 section 4.2.1.6 forbids'
+_SAN_OID = '2.5.29.17'
+
+
+def _requested_raw(request) -> list:
+    """The extensions a CSR requests, as asn1crypto reads them (no value parsed)."""
+    found = []
+    for attribute in request['certification_request_info']['attributes']:
+        if attribute['type'].native not in _EXTENSION_ATTRIBUTES:
+            continue
+        sets = attribute['values']
+        if isinstance(sets, asn1crypto.core.Any):
+            sets = _ExtensionSets.load(sets.dump())
+        for extension_set in sets:
+            found.extend(extension_set)
+    return found
+
+
+def _unreadable_name(request, raw) -> str:
+    """Name of the first requested extension pyca cannot read on its own."""
+    for extension in raw:
+        if extension['extn_id'].dotted == '2.5.29.19':
+            continue  # read the tolerant way by csr_extensions
+        alone = asn1crypto.csr.CertificationRequest.load(request.dump())
+        info = alone['certification_request_info']
+        info['attributes'] = asn1crypto.csr.CRIAttributes([asn1crypto.csr.CRIAttribute({
+            'type': 'extension_request', 'values': [asn1crypto.x509.Extensions([extension])]})])
+        try:
+            x509.load_der_x509_csr(alone.dump(force=True)).extensions
+        except ValueError:
+            oid = x509.ObjectIdentifier(extension['extn_id'].dotted)
+            return getattr(oid, '_name', None) or oid.dotted_string
+    return 'requested'
+
+
+def requested_extensions(csr: x509.CertificateSigningRequest) -> x509.Extensions:
+    """csr_extensions for an issuance: an empty subjectAltName, read on the raw
+    value, or an extension that cannot be read is refused (RequestRejected)."""
+    from utils.request_names import RequestRejected
+    request = asn1crypto.csr.CertificationRequest.load(csr.public_bytes(serialization.Encoding.DER))
+    raw = _requested_raw(request)
+    if any(e['extn_id'].dotted == _SAN_OID and e['extn_value'].contents == b'\x30\x00' for e in raw):
+        raise RequestRejected(EMPTY_SAN)
+    try:
+        return csr_extensions(csr)
+    except ValueError:
+        name = _unreadable_name(request, raw)
+    raise RequestRejected(f"The CSR's {name} extension cannot be read: "
+                          'its encoding does not follow RFC 5280 section 4.2')
+
+
 def extensions_of(cert_or_csr) -> x509.Extensions:
     """Extensions of a certificate, or of a CSR read the tolerant way."""
     if isinstance(cert_or_csr, x509.CertificateSigningRequest):

@@ -7,7 +7,7 @@ from typing import Optional, Tuple, List
 from models import db
 from models.acme_models import AcmeOrder
 from utils.datetime_utils import utc_now
-from utils.csr_extensions import csr_extensions
+from utils.csr_extensions import csr_extensions, requested_extensions
 from utils.signing_ca import chain_refusal, hold_refusal
 from utils import caa_checker
 
@@ -506,12 +506,15 @@ class IssuanceMixin:
         """
         from cryptography import x509
 
+        from utils.request_names import RequestRejected
         try:
-            san_ext = csr_extensions(csr).get_extension_for_oid(
+            san_ext = requested_extensions(csr).get_extension_for_oid(
                 x509.oid.ExtensionOID.SUBJECT_ALTERNATIVE_NAME
             )
         except x509.ExtensionNotFound:
             return True, None
+        except RequestRejected as exc:  # an empty SAN, an extension that cannot be read
+            return False, str(exc)
         except Exception as exc:
             return False, f"Unable to parse CSR SubjectAlternativeName: {exc}"
 

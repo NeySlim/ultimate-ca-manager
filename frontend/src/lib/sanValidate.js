@@ -347,6 +347,10 @@ export function getSanValidationError(type, value, options = {}) {
       }
       return null
     case 'URI':
+      // uniformResourceIdentifier is an IA5String (RFC 5280 §4.2.1.6)
+      if ([...v].some((c) => c.charCodeAt(0) > 127)) {
+        return { key: key('sanUriNotAscii'), params: { value: v } }
+      }
       if (!isValidUri(v)) {
         return { key: key('sanUriInvalid'), params: { value: v } }
       }

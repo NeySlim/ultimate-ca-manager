@@ -132,6 +132,10 @@ def validate_email_san(value: str) -> str | None:
 
 
 def validate_uri_san(value: str) -> str | None:
+    if not value.isascii():
+        # uniformResourceIdentifier is an IA5String (RFC 5280 §4.2.1.6)
+        return (f'URI SAN must be ASCII (IA5String): {value}; percent-encode its path '
+                'and write its host in A-label form (xn--)')
     if is_valid_san_uri(value):
         return None
     if '@' in value and is_valid_san_email(value):

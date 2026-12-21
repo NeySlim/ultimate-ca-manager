@@ -34,7 +34,7 @@ from services.cert_service import CertificateService
 from services.cert.mixins.csr import RelatedSignerError
 from services.deletion_blockers import parse_bulk_ids
 from services.policy_service import PolicyViolation
-from utils.csr_extensions import csr_extensions
+from utils.csr_extensions import csr_extensions, requested_extensions
 from utils.custom_extensions import TemplateConfigError
 from fips_mode import FipsRestricted
 from utils import key_algorithms
@@ -199,7 +199,7 @@ def _csr_identity(cert):
     cn_attrs = csr_obj.subject.get_attributes_for_oid(_NameOID.COMMON_NAME)
     csr_cn = cn_attrs[0].value if cn_attrs else None
     try:
-        csr_dns = list(csr_extensions(csr_obj).get_extension_for_oid(
+        csr_dns = list(requested_extensions(csr_obj).get_extension_for_oid(
             _ExtOID.SUBJECT_ALTERNATIVE_NAME).value.get_values_for_type(_x509.DNSName))
     except _x509.ExtensionNotFound:
         csr_dns = []
@@ -218,10 +218,12 @@ def _san_type_refusal(cert, template_id, extra_san=None):
     from cryptography import x509 as _x509
     raw = cert.csr if cert.csr.startswith('-----BEGIN') else base64.b64decode(cert.csr).decode()
     try:
-        names = list(csr_extensions(_x509.load_pem_x509_csr(raw.encode())).get_extension_for_class(
+        names = list(requested_extensions(_x509.load_pem_x509_csr(raw.encode())).get_extension_for_class(
             _x509.SubjectAlternativeName).value)
     except _x509.ExtensionNotFound:
         names = []
+    except RequestRejected as e:
+        return str(e)
     types = [san_type_of(n) for n in names]
     types += [t for t, key in SAN_TYPE_BUCKETS.items() if (extra_san or {}).get(key)]
     return san_type_refusal(allowed, types, template.name)
@@ -650,10 +652,14 @@ def upload_csr():
             subject_parts.append(f"OU={ou}")
         subject_str = ", ".join(subject_parts) if subject_parts else "Unknown"
         
-        # Extract SANs from CSR
+        # Extract SANs from CSR; a request no CA could sign is refused here
         san_dns, san_ip, san_email, san_uri = [], [], [], []
         try:
-            san_ext = csr_extensions(csr).get_extension_for_oid(x509.oid.ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
+            requested = requested_extensions(csr)
+        except RequestRejected as e:
+            return error_response(str(e), 400)
+        try:
+            san_ext = requested.get_extension_for_oid(x509.oid.ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
             for name_entry in san_ext.value:
                 if isinstance(name_entry, x509.DNSName):
                     san_dns.append(name_entry.value)
@@ -780,7 +786,11 @@ def import_csr():
         san_email = []
         san_uri = []
         try:
-            san_ext = csr_extensions(csr).get_extension_for_oid(x509.oid.ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
+            requested = requested_extensions(csr)
+        except RequestRejected as e:
+            return error_response(str(e), 400)
+        try:
+            san_ext = requested.get_extension_for_oid(x509.oid.ExtensionOID.SUBJECT_ALTERNATIVE_NAME)
             for name_entry in san_ext.value:
                 if isinstance(name_entry, x509.DNSName):
                     san_dns.append(name_entry.value)

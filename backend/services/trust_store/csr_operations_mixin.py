@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import List, NamedTuple, Optional, Tuple
 
 from cryptography import x509
-from utils.csr_extensions import csr_extensions
+from utils.csr_extensions import requested_extensions
 from utils.request_names import (RequestRejected, cn_implied_names, cn_may_name_host,
                                  cn_without_name_notice, refuse_malformed_request,
                                  subject_email_names)
@@ -508,7 +508,7 @@ def certificate_names(csr, cert_type='server_cert', *, csr_exts=None, override_s
     """Subject and SAN entries of the certificate *csr* is signed into (see sign_csr's arguments),
     template SAN types and name syntax checked; the one rule of the signature and its preview."""
     if csr_exts is None:
-        csr_exts = csr_extensions(csr)
+        csr_exts = requested_extensions(csr)
     # Effective subject: an override (if any) wins outright; otherwise
     # fall back to populating CN from the CSR's own first SAN DNS name
     # or IP address if the CSR's subject is empty.
@@ -810,7 +810,7 @@ class CSROperationsMixin:
 
         # Load CSR
         csr = x509.load_pem_x509_csr(csr_pem, default_backend())
-        csr_exts = csr_extensions(csr)
+        csr_exts = requested_extensions(csr)
 
         # Key-strength floor. Enforced here rather than at each caller so every
         # issuance path (admin sign-CSR, ACME finalize, EST/SCEP, renewal)

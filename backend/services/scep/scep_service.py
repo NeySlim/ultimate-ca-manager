@@ -29,7 +29,7 @@ from utils.dn_parse import subject_common_name
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.leaf_key_usage import constrain_builder_key_usage
 from utils.key_codec import refuse_eddsa_key
-from utils.csr_extensions import csr_extensions
+from utils.csr_extensions import csr_extensions, requested_extensions
 from utils.ca_serial_counter import next_ca_serial
 from services.cert.unique_subject import SubjectTaken, refuse_taken_subject, successor_holder
 from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, utc_now
@@ -119,7 +119,7 @@ def _csr_challenge_password(csr_der: bytes):
 def _csr_san_names(csr):
     """The CSR's SAN entries as sent, or None without the extension."""
     try:
-        return list(csr_extensions(csr).get_extension_for_oid(
+        return list(requested_extensions(csr).get_extension_for_oid(
             ExtensionOID.SUBJECT_ALTERNATIVE_NAME).value)
     except x509.ExtensionNotFound:
         return None
@@ -1192,10 +1192,14 @@ class SCEPService:
 
     def _content_refusal(self, csr, renewal_of):
         """Why issuance would refuse the request's key, hash, subject or names, else None."""
+        from utils.request_names import RequestRejected, refuse_malformed_request
+        try:
+            requested_extensions(csr)  # an empty SAN, an extension that cannot be read
+        except RequestRejected as e:
+            return str(e)
         _, policy_violations = self._policy_signing_hash(csr)
         if policy_violations:
             return 'Policy violation: ' + '; '.join(policy_violations)
-        from utils.request_names import RequestRejected, refuse_malformed_request
         try:
             refuse_malformed_request(csr.subject, _csr_san_names(csr), renewal_of)
         except RequestRejected as e:

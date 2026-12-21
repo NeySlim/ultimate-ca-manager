@@ -22,7 +22,7 @@ from utils.est_key_encryption import (
     UnsupportedCapabilities, choose_key_encryption, recipient_refusal, smime_capabilities,
 )
 from utils.csr_diagnostics import WEAK_CSR_HASH_ALGORITHMS, weak_csr_hash_algorithm
-from utils.csr_extensions import csr_extensions, extensions_of
+from utils.csr_extensions import extensions_of, requested_extensions
 import base64
 import hmac
 import json
@@ -265,7 +265,7 @@ def _reenroll_san_matches(client_cert_obj, csr):
 
 def _copy_csr_extensions(builder, csr):
     """Copy requested extensions while replacing the ignored CSR public key."""
-    for extension in csr_extensions(csr):
+    for extension in requested_extensions(csr):
         builder = builder.add_extension(extension.value, extension.critical)
     return builder
 
@@ -612,6 +612,10 @@ def _validate_est_csr(csr):
     cn_attrs = csr.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
     if not cn_attrs or not str(cn_attrs[0].value).strip():
         return False, Response('CSR subject must include a non-empty CN', status=400)
+    try:
+        requested_extensions(csr)
+    except RequestRejected as e:  # an empty SAN, an extension that cannot be read
+        return False, Response(str(e), status=400)
 
     linking = _tls_unique_refusal(csr)
     if linking is not None:
@@ -1135,6 +1139,10 @@ def server_keygen(label=None):
         linking = _tls_unique_refusal(csr)
         if linking is not None:
             return linking
+        try:
+            requested_extensions(csr)
+        except RequestRejected as e:
+            return Response(str(e), status=400)
         key_identifiers = _server_keygen_identifiers(csr)
         mtls_cert_obj = None
         if auth_method == 'mtls':
