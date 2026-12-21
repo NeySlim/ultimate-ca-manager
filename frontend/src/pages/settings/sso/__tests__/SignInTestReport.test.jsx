@@ -31,6 +31,11 @@ describe('SignInTestReport role line', () => {
     expect(screen.queryByText(/sso\.signInTestRoleKept/)).toBeNull()
   })
 
+  it('says nothing for a skip with another reason', () => {
+    render(<SignInTestReport report={{ ...ACCEPTED, role_change_skipped: 'other', mapped_role: 'viewer' }} formData={{}} />)
+    expect(screen.queryByText(/sso\.signInTestRoleKept/)).toBeNull()
+  })
+
   it('still shows a role change', () => {
     render(<SignInTestReport report={{ ...ACCEPTED, role: 'operator', role_change: ['viewer', 'operator'] }} formData={{}} />)
     expect(screen.getByText('sso.signInTestRoleChange {"from":"viewer","to":"operator"}')).toHaveClass('muted')
