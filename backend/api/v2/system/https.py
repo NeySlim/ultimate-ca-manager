@@ -83,7 +83,7 @@ _DEFAULT_LOCAL_NAMES = ('localhost', 'ucm.local', 'ucm.example.com')
 def _name_check(cert):
     """Whether *cert* covers the names this interface is reached by: a warning, never a refusal.
 
-    The references are the request host, the host of base_url and UCM_FQDN; behind a
+    The references are the request host, the host of base_url, UCM_FQDN and FQDN; behind a
     trusted proxy the browser sees the proxy's certificate, so no verdict is given.
     """
     from urllib.parse import urlsplit
@@ -103,12 +103,12 @@ def _name_check(cert):
         base_host = urlsplit(row.value).hostname if row and row.value else None
     except ValueError:
         base_host = None
-    fqdn = (os.environ.get('UCM_FQDN') or '').strip()
-    if fqdn.lower().rstrip('.') in _DEFAULT_LOCAL_NAMES:
-        fqdn = ''
+    # UCM_FQDN (Docker) and FQDN (DEB, RPM), a local default name counted for nothing
+    fqdns = [name for name in ((os.environ.get(var) or '').strip() for var in ('UCM_FQDN', 'FQDN'))
+             if name.lower().rstrip('.') not in _DEFAULT_LOCAL_NAMES]
     seen = set()
     for host, source in ((reference_host(request.host), 'request'), (base_host, 'base_url'),
-                         (fqdn, 'fqdn')):
+                         *((name, 'fqdn') for name in fqdns)):
         if not host or host.lower().rstrip('.') in seen:
             continue
         seen.add(host.lower().rstrip('.'))

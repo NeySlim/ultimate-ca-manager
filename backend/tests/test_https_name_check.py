@@ -77,6 +77,7 @@ def direct(app, monkeypatch, base_url):
     """No proxy, no FQDN from the environment, no base_url: the request host alone."""
     monkeypatch.setitem(app.config, 'TRUSTED_PROXY_HOPS', 0)
     monkeypatch.delenv('UCM_FQDN', raising=False)
+    monkeypatch.delenv('FQDN', raising=False)
     # Reached by an address: no redirect to the configured name
     monkeypatch.setenv('UCM_DISABLE_CANONICAL_REDIRECT', '1')
     base_url('')
@@ -141,6 +142,19 @@ def test_fqdn_from_the_environment(app, stored_cert, monkeypatch):
     monkeypatch.setenv('UCM_FQDN', 'other.example')
     refs = _check(app, cert_id, 'a.example')['references']
     assert {'host': 'other.example', 'source': 'fqdn', 'covered': False} in refs
+
+
+def test_fqdn_of_a_package_installation(app, stored_cert, monkeypatch):
+    """DEB and RPM set FQDN, not UCM_FQDN: it is a reference too, the local default names ignored."""
+    cert_id = stored_cert([x509.DNSName('a.example')])
+    monkeypatch.setenv('FQDN', 'ucm.example.com')
+    assert [r['source'] for r in _check(app, cert_id, 'a.example')['references']] == ['request']
+    monkeypatch.setenv('FQDN', 'pkg.example')
+    refs = _check(app, cert_id, 'a.example')['references']
+    assert {'host': 'pkg.example', 'source': 'fqdn', 'covered': False} in refs
+    monkeypatch.setenv('UCM_FQDN', 'localhost')
+    refs = _check(app, cert_id, 'a.example')['references']
+    assert {'host': 'pkg.example', 'source': 'fqdn', 'covered': False} in refs
 
 
 def test_address_host_needs_an_ip_entry(app, stored_cert):
