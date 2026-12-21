@@ -118,7 +118,6 @@
 :root .session-banner.kofi-card p > span { color: var(--text); font-size: 13px; }
 :root .session-banner.kofi-card .kofi-button { background: var(--kofi-coral-strong); border-color: var(--kofi-coral-strong); color: var(--paper); }
 :root .session-banner.kofi-card .kofi-button:hover { background: var(--kofi-coral-hover); filter: none; }
-@media (max-width: 800px) { :root .session-banner.kofi-card:not(.kofi-inline) { left: 16px; right: 16px; bottom: 12px; width: auto; } }
 
 /* The activity summary of the bar, the product's addition: each part has the look of the mockup's approvals link */
 :root .statusbar .status-activity { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; min-width: 0; }

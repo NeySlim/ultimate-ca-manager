@@ -28,6 +28,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Windows enrollment: a Kerberos ticket under a key version the keytab lacks (keytab made before the last password reset of the account) was logged as an unexpected error; it is now a warning that names both key versions and says the keytab is older than the key of the KDC; a ticket for a principal the keytab lacks, or of an older key held by the client, gets its own warning.
 - Auto-renewal: a certificate without a stored source, shown as `manual`, was never renewed automatically; it now renews as a manual one, and the dashboard follows.
 - Certificate Authorities and SSH CAs: an HSM provider never tested since its creation or last change, or whose last test failed, was left out of the creation form, which then said no provider was connected; every provider is now listed with its state, and one not connected says why and can be tested from the form.
+- Phone: the Ko-fi card floated over the bottom of every page, covering the settings save bar, the selection bar and the pagination; at 800 px and less it now shows only in the overview's flow.
 
 ### Security
 

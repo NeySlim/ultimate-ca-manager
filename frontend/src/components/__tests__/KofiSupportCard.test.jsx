@@ -25,6 +25,7 @@ vi.mock('../../hooks/usePermission', () => ({
 
 import { KofiSupportCard } from '../KofiSupportCard'
 import { applyServerPreferences, setAuthenticated } from '../../stores/userPreferencesStore'
+import { phoneScreen } from '../../test/phoneScreen'
 
 const renderCard = (version) => render(
   <MemoryRouter><KofiSupportCard version={version} /></MemoryRouter>,
@@ -156,5 +157,36 @@ describe('KofiSupportCard', () => {
     renderCard('2.242')
     await settle()
     expect(screen.queryByText('kofi.message')).not.toBeInTheDocument()
+  })
+
+  describe('on a phone (800 px and less)', () => {
+    let screenWidth
+    afterEach(() => screenWidth?.restore())
+
+    it('does not float over the page, and is not marked seen', async () => {
+      screenWidth = phoneScreen(true)
+      await loadServerPrefs({})
+      renderCard('2.242')
+      await settle()
+      expect(document.querySelector('.kofi-card')).toBeNull()
+      expect(mocks.updatePreferences).not.toHaveBeenCalled()
+    })
+
+    it('shows in the overview flow (inline)', async () => {
+      screenWidth = phoneScreen(true)
+      await loadServerPrefs({})
+      render(<MemoryRouter><KofiSupportCard version="2.242" inline /></MemoryRouter>)
+      expect(document.querySelector('.kofi-card.kofi-inline')).not.toBeNull()
+    })
+
+    it('floats again on a desktop width', async () => {
+      screenWidth = phoneScreen(true)
+      await loadServerPrefs({})
+      renderCard('2.242')
+      await settle()
+      expect(document.querySelector('.kofi-card')).toBeNull()
+      screenWidth.resize(false)
+      expect(document.querySelector('.atl-island .kofi-card')).not.toBeNull()
+    })
   })
 })
