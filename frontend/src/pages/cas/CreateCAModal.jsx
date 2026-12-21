@@ -35,6 +35,8 @@ import {
 import { COMPLIANCE_PROFILE_NAMES, limitsWithProfile, useComplianceDefault, useComplianceProfiles } from '../../lib/complianceProfiles'
 import { duplicateCA, resolveDuplicateDigest, resolveDuplicateHsm, resolveDuplicateParent } from '../../lib/duplicateCertificate'
 import { PrefillFromFile } from '../../components/PrefillFromFile'
+import { HsmNoProviders, HsmProviderState } from '../../components/cas/HsmProviderState'
+import { hsmConnected, hsmProviderLabel, initialHsmProviderId } from '../../lib/hsmProviders'
 import { VALIDATION_TYPES, cabfRefusalOf } from '../../lib/cabf'
 import { CabfRefusal } from '../../components/cabf/CabfRefusal'
 import { maxDurationSeconds } from '../../lib/expiry'
@@ -195,26 +197,28 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
   const [hsmDenied, setHsmDenied] = useState(false)
   const [hsmRefusal, setHsmRefusal] = useState('')
 
-  // Load HSM providers when modal opens
+  // Every provider is listed, its state beside it: one not connected says why rather than vanishing
+  const loadHsmProviders = useCallback((isLive = () => true) => hsmService.getProviders()
+    .then(res => {
+      if (!isLive()) return
+      const list = extractData(res) || []
+      setHsmProviders(list)
+      setCreateFormHsmProviderId((current) => current || initialHsmProviderId(list))
+      setHsmDenied(false)
+    })
+    .catch((error) => {
+      if (!isLive()) return
+      setHsmProviders([])
+      setHsmDenied(error?.status === 403)
+    }), [])
   useEffect(() => {
     if (!open) return
     let cancelled = false
     setHsmLoading(true)
-    hsmService.getProviders()
-      .then(res => {
-        if (cancelled) return
-        const list = extractData(res) || []
-        setHsmProviders(list.filter(p => p.enabled))
-        setHsmDenied(false)
-      })
-      .catch((error) => {
-        if (cancelled) return
-        setHsmProviders([])
-        setHsmDenied(error?.status === 403)
-      })
+    loadHsmProviders(() => !cancelled)
       .finally(() => { if (!cancelled) { setHsmLoading(false); setHsmLoaded(true) } })
     return () => { cancelled = true }
-  }, [open])
+  }, [open, loadHsmProviders])
 
   // A duplicate's HSM key is generated anew on the same provider while it is offered, else locally
   const hsmSeeded = useRef(false)
@@ -364,7 +368,8 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
     ? caKeyLabel(createFormKeyAlgo, createFormKeySize)
     : createFormHsmKeyMode === 'generate' ? createFormHsmKeyAlgorithm : null
   const rsa2048PastHorizon = createFormType !== 'external' && rsaShortPastHorizon(horizonLabel, validityDaysValue)
-  const hsmProviderType = hsmProviders.find(p => String(p.id) === createFormHsmProviderId)?.provider_type
+  const hsmProvider = hsmProviders.find(p => String(p.id) === createFormHsmProviderId)
+  const hsmProviderType = hsmProvider?.provider_type
   // Brainpool only on a PKCS#11 provider; none shown until a provider is chosen. An HSM key
   // signs outside the loaded module: in FIPS mode only what every module approves (no fipsKeys)
   const hsmAlgorithms = useMemo(
@@ -709,11 +714,12 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
           {rsa2048PastHorizon && warn(t('cas.create.rsa2048Horizon'), undefined)}
 
           {keyStorage === 'hsm' && (
-            !hsmLoading && hsmProviders.length === 0 ? warn(t('cas.create.hsmNoProviders'), undefined) : (
+            !hsmLoading && hsmProviders.length === 0 ? <HsmNoProviders /> : (
               <>
                 {field('ca-hsm-provider', t('cas.create.hsmProvider'), select('ca-hsm-provider', createFormHsmProviderId,
                   (v) => { setCreateFormHsmProviderId(v); setCreateFormHsmKeyId('') },
-                  hsmProviders.map((p) => ({ value: p.id.toString(), label: `${p.name} (${p.provider_type})` })), { required: true }))}
+                  hsmProviders.map((p) => ({ value: p.id.toString(), label: hsmProviderLabel(p, t) })), { required: true }))}
+                <HsmProviderState provider={hsmProvider} onTested={loadHsmProviders} />
                 <fieldset className="field">
                   <legend>{t('cas.create.hsmKeyMode')}</legend>
                   <div className="choice-grid">
@@ -827,6 +833,8 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
               creating || policyBlocksCreate || missingParent || (
                 keyStorage === 'hsm' && (
                   hsmProviders.length === 0
+                  // Nothing is created on a provider that is not connected
+                  || (!!hsmProvider && !hsmConnected(hsmProvider))
                   || (createFormHsmKeyMode === 'existing' && !!createFormHsmProviderId && usableHsmKeys.length === 0)
                 )
               )

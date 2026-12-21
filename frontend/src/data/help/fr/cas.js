@@ -78,7 +78,7 @@ export default {
           { label: 'Générer une nouvelle clé', text: 'Créer une nouvelle clé de signature sur le fournisseur HSM sélectionné' },
           { label: 'Utiliser une clé existante', text: 'Lier l’AC à une clé de signature inutilisée déjà présente sur le HSM' },
           { label: 'Pas d’export de clé privée', text: 'Les clés adossées HSM ne quittent jamais le HSM, les exports PKCS#12, JKS et clé seule sont désactivés' },
-          { label: 'Prérequis', text: 'Configurer et connecter un fournisseur HSM dans la gestion HSM au préalable' },
+          { label: 'Prérequis', text: 'Configurer et connecter un fournisseur HSM dans la gestion HSM au préalable. Le formulaire liste tous les fournisseurs avec leur état ; un fournisseur non connecté dit pourquoi (jamais testé depuis sa création ou sa dernière modification, ou le message de son dernier test en échec) avec Tester la connexion pour qui a write:hsm, et l’AC ne peut pas être créée dessus tant qu’il n’est pas connecté' },
           { label: 'Une autorité par clé', text: 'La liste des clés existantes ne propose que des clés inutilisées : une clé HSM sert une seule autorité, X.509 ou SSH. Une clé qu’une AC tient déjà est refusée (409) avec le nom de cette AC' },
           { label: 'Droit requis', text: 'Créer une AC sur une clé HSM exige read:hsm en plus de write:cas ; sans lui, le choix HSM est désactivé' },
         ]

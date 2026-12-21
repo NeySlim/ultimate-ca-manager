@@ -2879,7 +2879,7 @@ Supported key types:
 5. Click **Test** on the new provider to verify the connection
 
 ### Testing Connection
-Always test the connection after creating or modifying a provider. UCM verifies it can communicate with the HSM and authenticate. For a PKCS#11 module, the test also records what the module reports (library, manufacturer, library and firmware versions), shown on the provider's page.
+Always test the connection after creating or modifying a provider. UCM verifies it can communicate with the HSM and authenticate. Until it connects, the provider is listed in the CA and SSH CA creation forms with its state, and no CA can be created on it; the form offers the test to whoever holds \`write:hsm\`. For a PKCS#11 module, the test also records what the module reports (library, manufacturer, library and firmware versions), shown on the provider's page.
 
 ### Provider Status
 Each provider shows a connection status indicator:

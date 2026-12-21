@@ -139,7 +139,7 @@ Types de clés pris en charge :
 5. Cliquez sur **Tester** sur le nouveau fournisseur pour vérifier la connexion
 
 ### Tester la connexion
-Testez toujours la connexion après avoir créé ou modifié un fournisseur. UCM vérifie qu’il peut communiquer avec le HSM et s’authentifier. Pour un module PKCS#11, le test enregistre aussi ce que le module déclare (bibliothèque, fabricant, versions de la bibliothèque et du firmware), affiché sur la page du fournisseur.
+Testez toujours la connexion après avoir créé ou modifié un fournisseur. UCM vérifie qu’il peut communiquer avec le HSM et s’authentifier. Tant qu’il n’est pas connecté, le fournisseur est listé avec son état dans les formulaires de création d’AC et d’AC SSH, et aucune AC ne peut être créée dessus ; le formulaire propose le test à qui a \`write:hsm\`. Pour un module PKCS#11, le test enregistre aussi ce que le module déclare (bibliothèque, fabricant, versions de la bibliothèque et du firmware), affiché sur la page du fournisseur.
 
 ### Statut du fournisseur
 Chaque fournisseur affiche un indicateur de statut de connexion :

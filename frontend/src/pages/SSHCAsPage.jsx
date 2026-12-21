@@ -24,6 +24,8 @@ import { formatDate, downloadBlob, extractData } from '../lib/utils'
 import { SSH_EDDSA_KEY_TYPES, SSH_FIPS_DEFAULT_KEY_TYPE, sshEddsaRefused, sshKeyOptions, useKeyPlatform } from '../lib/policyAlgorithms'
 import { findAlgorithm, isUsable, GROUP_RSA, GROUP_NIST } from '../lib/keyAlgorithms'
 import { sanitizeFilename } from '../lib/exportDownload'
+import { HsmNoProviders, HsmProviderState } from '../components/cas/HsmProviderState'
+import { hsmConnected, hsmProviderLabel, initialHsmProviderId } from '../lib/hsmProviders'
 
 const KEY_ALGORITHM_OPTIONS = [
   { value: 'ed25519', label: 'Ed25519' },
@@ -470,17 +472,24 @@ function SSHCAModal({ ca, onSave, onClose }) {
     setFormData((prev) => (SSH_EDDSA_KEY_TYPES.includes(prev.key_algorithm) ? { ...prev, key_algorithm: SSH_FIPS_DEFAULT_KEY_TYPE } : prev))
   }, [eddsaRefused, ca])
 
+  // Every provider is listed with its state: one not connected says why rather than vanishing
+  const loadHsmProviders = useCallback((isLive = () => true) => hsmService.getProviders()
+    .then((res) => {
+      if (!isLive()) return
+      const list = extractData(res) || []
+      setHsmProviders(list)
+      setHsmProviderId((current) => current || initialHsmProviderId(list))
+    })
+    .catch(() => { if (isLive()) setHsmProviders([]) }), [])
   // Providers and keys exist only to pick a key for a NEW CA: an existing one already names its key
   useEffect(() => {
     if (ca || keySource !== 'hsm') return undefined
     let live = true
     setHsmProvidersLoading(true)
-    hsmService.getProviders()
-      .then((res) => { if (live) setHsmProviders((extractData(res) || []).filter((p) => p.enabled)) })
-      .catch(() => { if (live) setHsmProviders([]) })
+    loadHsmProviders(() => live)
       .finally(() => { if (live) setHsmProvidersLoading(false) })
     return () => { live = false }
-  }, [ca, keySource])
+  }, [ca, keySource, loadHsmProviders])
 
   useEffect(() => {
     if (ca || keySource !== 'hsm' || !hsmProviderId) return undefined
@@ -497,6 +506,7 @@ function SSHCAModal({ ca, onSave, onClose }) {
   const usableHsmKeys = useMemo(() => hsmKeys.filter((k) => k.key_type === 'asymmetric' && ['signing', 'all'].includes(k.purpose)
     && isUsable(findAlgorithm(k.algorithm), { fips, fipsKeys }) && hsmSshKeyType(k.algorithm) !== null), [hsmKeys, fips, fipsKeys])
   const selectedHsmKey = usableHsmKeys.find((k) => String(k.id) === hsmKeyId)
+  const hsmProvider = hsmProviders.find((p) => String(p.id) === hsmProviderId)
 
   const toggleExtension = (ext) => setFormData((prev) => ({
     ...prev,
@@ -537,7 +547,8 @@ function SSHCAModal({ ca, onSave, onClose }) {
   return (
     <FormModal open onClose={onClose} title={ca ? t('sshCas.editCA') : t('sshCas.createCA')} size="lg" onSubmit={handleSubmit}
       submitLabel={ca ? t('common.save') : t('common.create')} loading={loading}
-      disabled={loading || !formData.description.trim() || (!ca && keySource === 'hsm' && (hsmProvidersLoading || hsmKeysLoading || !hsmProviderId || !hsmKeyId))}>
+      disabled={loading || !formData.description.trim() || (!ca && keySource === 'hsm' && (hsmProvidersLoading || hsmKeysLoading || !hsmProviderId || !hsmKeyId
+        || (!!hsmProvider && !hsmConnected(hsmProvider))))}>
       <Input label={t('sshCas.description')} value={formData.description} onChange={(e) => handleChange('description', e.target.value)}
         placeholder={t('sshCas.modal.descriptionPlaceholder')} required full data-autofocus />
 
@@ -552,17 +563,20 @@ function SSHCAModal({ ca, onSave, onClose }) {
         options={[{ value: 'user', label: t('sshCas.typeUser') }, { value: 'host', label: t('sshCas.typeHost') }]} disabled={!!ca} />
       {keySource === 'hsm' && !ca ? (
         <Select label={t('cas.create.hsmProvider')} value={hsmProviderId} onChange={(value) => { setHsmProviderId(value); setHsmKeyId(''); setFieldErrors({}) }}
-          options={hsmProviders.map((p) => ({ value: String(p.id), label: `${p.name} (${p.provider_type})` }))}
+          options={hsmProviders.map((p) => ({ value: String(p.id), label: hsmProviderLabel(p, t) }))}
           placeholder={hsmProvidersLoading ? t('common.loading') : undefined} disabled={hsmProvidersLoading} />
       ) : (
         <Select label={t('sshCas.keyAlgorithm')} value={formData.key_algorithm} onChange={(value) => handleChange('key_algorithm', value)}
           options={ca ? editKeyOptions(ca) : sshKeyOptions(KEY_ALGORITHM_OPTIONS, fips, fipsKeys)} disabled={!!ca} />
       )}
 
+      {keySource === 'hsm' && !ca && hsmProvider && !hsmConnected(hsmProvider) && (
+        <div className="field full"><HsmProviderState provider={hsmProvider} onTested={loadHsmProviders} /></div>
+      )}
       {/* An HSM-backed CA names the key it signs with; nothing here generates one */}
       {keySource === 'hsm' && !ca && (
         !hsmProvidersLoading && hsmProviders.length === 0 ? (
-          <div className="field full"><Notice tone="warn">{t('cas.create.hsmNoProviders')}</Notice></div>
+          <div className="field full"><HsmNoProviders /></div>
         ) : hsmProviderId && !hsmKeysLoading && usableHsmKeys.length === 0 ? (
           <div className="field full"><Notice tone="warn">{t('sshCas.modal.hsmNoUsableKeys')}</Notice></div>
         ) : (
