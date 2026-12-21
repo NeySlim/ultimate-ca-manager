@@ -16,15 +16,24 @@ class FakeResizeObserver {
   constructor(callback) { this.callback = callback; this.targets = new Set(); observers.push(this) }
   observe(el) { this.targets.add(el); this.fire() }
   unobserve(el) { this.targets.delete(el) }
-  disconnect() { this.targets.clear() }
+  disconnect() { this.targets.clear(); this.disconnected = true }
   fire() { this.callback([...this.targets].map((target) => ({ target })), this) }
 }
 const resize = () => act(() => { for (const o of observers) o.fire() })
+
+// The tree observers made, each marked when it is disconnected
+const trees = []
+const RealMutationObserver = global.MutationObserver
+class RecordingMutationObserver extends RealMutationObserver {
+  constructor(callback) { super(callback); this.disconnected = false; trees.push(this) }
+  disconnect() { this.disconnected = true; super.disconnect() }
+}
 
 let previous
 beforeEach(() => {
   previous = global.ResizeObserver
   global.ResizeObserver = FakeResizeObserver
+  global.MutationObserver = RecordingMutationObserver
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
     const h = Number(this.dataset?.h || 0)
     return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: h, width: 0, height: h, toJSON() {} }
@@ -32,7 +41,9 @@ beforeEach(() => {
 })
 afterEach(() => {
   global.ResizeObserver = previous
+  global.MutationObserver = RealMutationObserver
   observers.length = 0
+  trees.length = 0
   vi.restoreAllMocks()
 })
 
@@ -80,5 +91,19 @@ describe('the dialog foot', () => {
       </AtelierDialog>,
     )
     expect(foot()).toBe('')
+  })
+
+  it('stops both observers when the dialog goes', () => {
+    const { unmount } = render(
+      <AtelierDialog title="D" onClose={() => {}}>
+        <div className="modal-actions" data-h="40"><button type="button">OK</button></div>
+      </AtelierDialog>,
+    )
+    expect(observers).toHaveLength(1)
+    expect(trees.length).toBeGreaterThan(0)
+    expect(observers[0].disconnected).toBeUndefined()
+    unmount()
+    expect(observers[0].disconnected).toBe(true)
+    expect(trees.every((tree) => tree.disconnected)).toBe(true)
   })
 })
