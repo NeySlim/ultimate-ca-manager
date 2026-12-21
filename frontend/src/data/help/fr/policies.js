@@ -26,8 +26,8 @@ export default {
       {
         title: 'Flux d’approbation',
         items: [
-          { label: 'Groupes d’approbation', text: 'Assigner un groupe d’utilisateurs responsable de l’approbation des demandes' },
-          { label: 'Approbateurs min', text: 'Nombre d’approbations requises avant l’émission' },
+          { label: 'Groupes d’approbation', text: 'Assigner un groupe d’utilisateurs responsable de l’approbation des demandes ; sans groupe, tout utilisateur qui détient la permission d’approuver vote. Les administrateurs peuvent toujours voter' },
+          { label: 'Approbateurs min', text: 'Nombre d’approbations requises avant l’émission, de 1 à 10, et jamais plus que les utilisateurs qui peuvent approuver ; une politique qui en compte moins affiche Approbation impossible' },
           { label: 'Notifications', text: "E-mail lorsque la politique refuse une opération ou en retient une pour approbation ; envoyé aux adresses listées, sinon à ses approbateurs. Un refus répété n’est signalé qu’une fois par heure" },
         ]
       },
@@ -96,8 +96,8 @@ La règle \`allowed_signature_schemes\`, définie par l’API seulement (le form
 Lorsque **Approbation requise** est activé, l’émission de certificat est suspendue jusqu’à ce que le nombre requis d’approbateurs du groupe assigné aient approuvé la demande.
 
 ### Configuration
-- **Groupe d’approbation** : Sélectionner un groupe d’utilisateurs responsable des approbations
-- **Approbateurs min** : Nombre d’approbations requises (par ex. 2 sur 3 membres du groupe)
+- **Groupe d’approbation** : Sélectionner un groupe d’utilisateurs responsable des approbations. **Toute personne autorisée à approuver (aucun groupe)** fait voter tout utilisateur qui détient la permission d’approuver ; les administrateurs peuvent toujours voter
+- **Approbateurs min** : Nombre d’approbations requises, de 1 à 10 (par ex. 2 sur 3 membres du groupe). Il ne peut dépasser le nombre d’utilisateurs qui peuvent approuver : les administrateurs actifs, et les utilisateurs actifs qui détiennent write:approvals sur toutes les AC ou sur l’AC de la politique, membres du groupe s’il y en a un. Une politique active qui en exige davantage est refusée à l’enregistrement ; quand ils sont exactement aussi nombreux, elle est enregistrée avec un avertissement, puisque personne n’approuve sa propre demande. Une politique déjà enregistrée qui ne peut plus être approuvée (son groupe vidé depuis, par exemple) affiche **Approbation impossible** dans la liste et l’inspecteur, avec le nombre d’utilisateurs qui peuvent approuver
 - **Notifications** : e-mail lorsque la politique refuse une opération (règle enfreinte) ou en retient une pour approbation. Il est envoyé aux adresses de notification de la politique, sinon à ses approbateurs (les membres de son groupe d’approbation, ou tous les utilisateurs pouvant approuver). Chaque demande retenue est signalée une fois, avec un lien vers elle ; un même refus répété, par exemple par un client ACME qui réessaie, une fois par heure. SMTP doit être configuré
 
 > 💡 Utilisez les flux d’approbation pour les certificats de haute valeur comme la signature de code et les certificats génériques.

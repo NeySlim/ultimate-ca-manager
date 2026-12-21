@@ -3237,8 +3237,8 @@ The \`allowed_signature_schemes\` rule, set through the API only (the policy for
 When **Require Approval** is enabled, certificate issuance is paused until the required number of approvers from the assigned group have approved the request.
 
 ### Configuration
-- **Approval Group**: Select a user group responsible for approvals
-- **Min Approvers**: Number of approvals required (e.g. 2 of 3 group members)
+- **Approval Group**: Select a user group responsible for approvals. **Anyone allowed to approve (no group)** lets every user holding the approval permission vote; administrators can always vote
+- **Min Approvers**: Number of approvals required, from 1 to 10 (e.g. 2 of 3 group members). It cannot exceed the users who can approve: the active administrators, and the active users holding write:approvals on every CA or on the policy's CA, members of the group when one is chosen. An active policy needing more is refused when saved; when they are exactly as many, it is saved with a warning, since nobody approves their own request. A policy already stored that can no longer be approved (its group emptied since, for instance) shows **Cannot be approved** in the list and the inspector, with the number of users who can approve
 - **Notifications**: e-mail when the policy refuses an operation (a rule broken) or holds one for approval. They go to the policy's notification addresses, else to its approvers (the members of its approval group, or every user who may approve). Each held request is reported once, with a link to it; the same refusal repeated, by an ACME client retrying for instance, once per hour. SMTP must be configured
 
 > 💡 Use approval workflows for high-value certificates like code signing and wildcard certificates.
@@ -3298,6 +3298,10 @@ Beyond the issue form, a policy that requires approval also queues:
 - The **renewal scheduler**, under a renewal policy: it queues the renewal once, and the approval performs it as the scheduler would have
 
 Administrators bypass the queue on every path.
+
+## Who decides
+
+An administrator can always vote. Otherwise a user holding write:approvals, on every CA or on the CA of the request, votes; when the policy names an approval group, only its members do. Nobody approves their own request. A policy that fewer users can approve than it needs is refused when saved; one already stored that way shows **Cannot be approved** on the Policies page.
 
 ## Requests closed for you
 - A queued request whose target an administrator **signed or renewed directly** meanwhile is closed as approved by that action and linked to the certificate
