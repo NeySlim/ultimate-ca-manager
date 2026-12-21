@@ -32,6 +32,8 @@ import {
 import { ktpassCommands, ktutilCommands, kvnoProblem, realmProblem, saltProblem, stationCommands } from './windowsForestCommands'
 
 const P = 'xcepWstep.forestWizard.'
+// Each command with its sentence stands apart from the next one
+const BLOCKS_STYLE = { display: 'grid', gap: 18 }
 const LAST = 4
 const KEYTAB_MAX = 256 * 1024
 const AES256 = 18
@@ -650,7 +652,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       {spn && realmBad && <div className="field full"><Notice tone="warn" role="status">{t(`${P}realmUnexpected`, { realm: forestRealm })}</Notice></div>}
       {spnUnexpectedNotice}
       {commands && (
-        <div className="field full" data-testid="forest-wizard-commands">
+        <div className="field full" data-testid="forest-wizard-commands" style={BLOCKS_STYLE}>
           {commands.map((block) => (
             <div key={block.id} className="field full">
               {whereOf[block.id] && <p className="small"><strong>{t(`${P}where.${whereOf[block.id]}`)}</strong>{' '}{(notesOf[block.id] || []).map((k) => t(k, { account, realm: forestRealm })).join(' ')}</p>}
@@ -735,7 +737,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
       </fieldset>
       {spnUnexpectedNotice}
       {station && (
-        <fieldset className="field full" data-testid="forest-wizard-station">
+        <fieldset className="field full" data-testid="forest-wizard-station" style={BLOCKS_STYLE}>
           <legend>{t(`${P}stationCheck`)}</legend>
           {station.map((block) => (
             <div key={block.id} className="field full">
