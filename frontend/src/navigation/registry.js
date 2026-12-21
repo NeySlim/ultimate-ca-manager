@@ -111,6 +111,8 @@ export const REDIRECTS = [
 // Palette actions: the page opens the form its `?action=` names (M:1437 Émettre opens the issue form)
 const PALETTE_ACTIONS = [
   { id: 'new-cert', labelKey: 'commands.actions.newCertificate', moduleId: 'certificates', action: 'new', query: 'action=create', guard: { permission: 'write:certificates', scoped: true } },
+  // The PKI assistant first, guarded as the page's button (write:cas and read:settings); the full form after it
+  { id: 'setup-pki', labelKey: 'cas.pkiWizard.open', moduleId: 'cas', action: 'new', query: 'action=setup-pki', guard: { permission: 'write:cas', all: ['read:settings'] } },
   { id: 'new-ca', labelKey: 'commands.actions.newCA', moduleId: 'cas', action: 'new', query: 'action=create', guard: { permission: 'write:cas' } },
   { id: 'upload-csr', labelKey: 'commands.actions.uploadCSR', moduleId: 'csrs', action: 'upload', query: 'action=upload', guard: { permission: 'write:csrs', scoped: true } },
 ]
@@ -121,7 +123,8 @@ export function isVisible(mod, can) {
   if (!can) return true
   const { guard } = mod
   if (guard === 'admin') return !!can.isAdmin()
-  if (guard && guard.permission) return !!(can.isAdmin() || holds(can, guard))
+  // `all`: permissions also needed, each held on every CA
+  if (guard && guard.permission) return !!(can.isAdmin() || (holds(can, guard) && (guard.all || []).every(p => can.hasPermission(p))))
   return guard === 'auth'
 }
 

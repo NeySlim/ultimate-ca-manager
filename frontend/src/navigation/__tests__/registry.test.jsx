@@ -341,7 +341,7 @@ describe('palette', () => {
       'ssh-cas /ssh/cas', 'ssh-certificates /ssh/certificates', 'ssh-hosts /ssh/hosts', 'import /operations', 'users /users', 'rbac /rbac', 'hsm /hsm',
       'logs /logs', 'settings /settings',
       'account /account', 'groups /users?tab=groups', 'sso /sso',
-      'new-cert /certificates?action=create', 'new-ca /cas?action=create', 'upload-csr /csrs?action=upload',
+      'new-cert /certificates?action=create', 'setup-pki /cas?action=setup-pki', 'new-ca /cas?action=create', 'upload-csr /csrs?action=upload',
     ])
     expect(paletteCommands().filter(c => c.pro).map(c => c.id)).toEqual(['rbac', 'hsm', 'sso'])
   })
@@ -379,6 +379,13 @@ describe('palette', () => {
       expect.arrayContaining(['acme', 'discovery', 'new-cert']))
     expect(ids(makeCan(['read:certificates', 'write:certificates']))).not.toContain('new-ca')
     expect(ids(makeCan(['read:csrs', 'write:csrs']))).toContain('upload-csr')
+    // The PKI assistant takes read:settings beside write:cas (CAsPage canSetupPki), first of the two
+    const withSettings = paletteCommands(makeCan(['read:cas', 'write:cas', 'read:settings']))
+    expect(withSettings.filter(c => ['setup-pki', 'new-ca'].includes(c.id)).map(c => `${c.id} ${c.path} ${c.labelKey}`)).toEqual([
+      'setup-pki /cas?action=setup-pki cas.pkiWizard.open', 'new-ca /cas?action=create commands.actions.newCA'])
+    expect(ids(makeCan(['read:cas', 'write:cas']))).toContain('new-ca')
+    expect(ids(makeCan(['read:cas', 'write:cas']))).not.toContain('setup-pki')
+    expect(ids(makeCan(['read:cas', 'read:settings']))).not.toContain('setup-pki')
     // The admin-only pages and their aliases (groups, SSO) go with the admin guard
     expect(ids(makeCan(['read:certificates']))).not.toEqual(expect.arrayContaining(['logs']))
     expect(ids(makeCan(['read:certificates'])).some(id => ['groups', 'sso', 'logs', 'users'].includes(id))).toBe(false)
