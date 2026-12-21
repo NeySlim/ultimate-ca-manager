@@ -293,7 +293,9 @@ def test_domain_access():
         # The provider answers (ok, why): a refused record is a failed test, not a pass
         created, why = dns_client.create_txt_record(base_domain, test_record, test_value)
         if not created:
-            return test_verdict_response(f'Could not create the test record: {why}')
+            return test_verdict_response(f'Could not create the test record: {why}',
+                                         reason='record_create_failed',
+                                         details={'provider_message': why})
 
         # Wait a moment
         import time
@@ -301,7 +303,9 @@ def test_domain_access():
 
         deleted, why = dns_client.delete_txt_record(base_domain, test_record, test_value)
         if not deleted:
-            return test_verdict_response(f'Could not delete the test record: {why}')
+            return test_verdict_response(f'Could not delete the test record: {why}',
+                                         reason='record_delete_failed',
+                                         details={'provider_message': why})
 
         return test_passed_response(
             f'DNS access test successful for {domain} via {provider.name}',

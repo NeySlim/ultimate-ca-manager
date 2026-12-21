@@ -10396,5 +10396,514 @@
       "validity_too_long": "un certificat de ce type est valide au plus {{limit}} jours, celui-ci {{days}} jours",
       "validity_too_short": "un certificat de ce type est valide au moins {{limit}} jours, celui-ci {{days}} jours"
     }
+  },
+  "dnsProviderFields": {
+    "custom_command": {
+      "create_command": {
+        "label": "Commande de création de l’enregistrement TXT",
+        "help": "Nom d’un hook de /etc/ucm/dns-hooks, puis ses arguments, par exemple ucm-dns.sh --zone example.com : l’enregistrement arrive dans les variables d’environnement $RECORD_NAME / $RECORD_VALUE."
+      },
+      "delete_command": {
+        "label": "Commande de suppression de l’enregistrement TXT (facultatif)",
+        "help": "Un hook du même répertoire, mêmes variables d’environnement ; le nettoyage est ignoré si vide."
+      },
+      "timeout_seconds": {
+        "label": "Délai de la commande (secondes)"
+      },
+      "working_directory": {
+        "label": "Répertoire de travail (facultatif)"
+      }
+    },
+    "ovh": {
+      "application_key": {
+        "label": "Clé d’application"
+      },
+      "application_secret": {
+        "label": "Secret d’application"
+      },
+      "consumer_key": {
+        "label": "Clé consommateur"
+      },
+      "endpoint": {
+        "label": "Point d’accès"
+      }
+    },
+    "hetzner": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "console.hetzner.cloud > Project > Security > API Tokens"
+      }
+    },
+    "gandi": {
+      "api_key": {
+        "label": "Clé d’API / jeton d’accès personnel",
+        "help": "Jeton d’accès personnel de account.gandi.net"
+      }
+    },
+    "infomaniak": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "À obtenir sur manager.infomaniak.com/v3/ng/accounts/token"
+      }
+    },
+    "scaleway": {
+      "api_token": {
+        "label": "Clé secrète d’API",
+        "help": "console.scaleway.com > IAM > API Keys > Secret Key"
+      }
+    },
+    "ionos": {
+      "public_prefix": {
+        "label": "Préfixe public",
+        "help": "Préfixe public de l’API IONOS (par exemple abc123)"
+      },
+      "api_key": {
+        "label": "Secret d’API",
+        "help": "Clé secrète de l’API IONOS"
+      }
+    },
+    "netcup": {
+      "customer_number": {
+        "label": "Numéro client",
+        "help": "Numéro client Netcup"
+      },
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "customercontrolpanel.de > Stammdaten > API"
+      },
+      "api_password": {
+        "label": "Mot de passe d’API",
+        "help": "Mot de passe d’API (pas celui de votre connexion)"
+      }
+    },
+    "inwx": {
+      "username": {
+        "label": "Nom d’utilisateur",
+        "help": "Nom d’utilisateur INWX"
+      },
+      "password": {
+        "label": "Mot de passe",
+        "help": "Mot de passe INWX"
+      },
+      "shared_secret": {
+        "label": "Secret partagé 2FA",
+        "help": "Secret partagé TOTP pour la 2FA (facultatif)"
+      },
+      "sandbox": {
+        "label": "Utiliser le bac à sable",
+        "help": "Utiliser l’environnement de bac à sable pour les tests"
+      }
+    },
+    "bookmyname": {
+      "username": {
+        "label": "Identifiant (handle)",
+        "help": "Votre handle BookMyName (par exemple HANDLE-FREE)"
+      },
+      "password": {
+        "label": "Mot de passe",
+        "help": "Mot de passe du handle ou Authinfo du domaine"
+      }
+    },
+    "cloudflare": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "Recommandé. À créer sur dash.cloudflare.com/profile/api-tokens"
+      },
+      "api_key": {
+        "label": "Clé d’API globale (ancien mode)",
+        "help": "À utiliser seulement sans jeton d’API"
+      },
+      "email": {
+        "label": "E-mail (ancien mode)",
+        "help": "Requis avec la clé d’API globale"
+      }
+    },
+    "digitalocean": {
+      "api_token": {
+        "label": "Jeton d’accès personnel",
+        "help": "À obtenir sur cloud.digitalocean.com/account/api/tokens"
+      }
+    },
+    "route53": {
+      "aws_access_key_id": {
+        "label": "ID de clé d’accès",
+        "help": "ID de clé d’accès AWS IAM"
+      },
+      "aws_secret_access_key": {
+        "label": "Clé d’accès secrète",
+        "help": "Clé d’accès secrète AWS IAM"
+      },
+      "aws_region": {
+        "label": "Région",
+        "help": "Région AWS (par défaut : us-east-1)"
+      }
+    },
+    "gcloud": {
+      "project_id": {
+        "label": "ID du projet",
+        "help": "ID du projet Google Cloud"
+      },
+      "service_account_json": {
+        "label": "JSON du compte de service",
+        "help": "Collez le contenu complet du fichier de clé JSON du compte de service"
+      }
+    },
+    "azure": {
+      "tenant_id": {
+        "label": "ID du locataire",
+        "help": "ID de locataire Azure AD (ID de répertoire) du portail Azure > Azure Active Directory > Overview"
+      },
+      "client_id": {
+        "label": "ID client",
+        "help": "ID de l’application (client) du portail Azure > App registrations"
+      },
+      "client_secret": {
+        "label": "Secret client",
+        "help": "Secret client de App registrations > Certificates & secrets"
+      },
+      "subscription_id": {
+        "label": "ID d’abonnement",
+        "help": "ID d’abonnement Azure du portail Azure > Subscriptions"
+      },
+      "resource_group": {
+        "label": "Groupe de ressources",
+        "help": "Groupe de ressources contenant les zones DNS"
+      }
+    },
+    "linode": {
+      "api_token": {
+        "label": "Jeton d’accès personnel",
+        "help": "cloud.linode.com > Account > API Tokens (requiert domains:read_write)"
+      }
+    },
+    "vultr": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "my.vultr.com > Account > API"
+      }
+    },
+    "godaddy": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "developer.godaddy.com > API Keys"
+      },
+      "api_secret": {
+        "label": "Secret d’API",
+        "help": "Secret d’API GoDaddy"
+      }
+    },
+    "namecheap": {
+      "api_user": {
+        "label": "Utilisateur d’API",
+        "help": "Nom d’utilisateur Namecheap"
+      },
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "namecheap.com > Profile > Tools > API Access"
+      },
+      "client_ip": {
+        "label": "IP du client",
+        "help": "Votre adresse IP autorisée"
+      },
+      "sandbox": {
+        "label": "Utiliser le bac à sable",
+        "help": "Utiliser l’environnement de bac à sable pour les tests"
+      }
+    },
+    "desec": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "desec.io > Account > Token Management"
+      }
+    },
+    "tencentcloud": {
+      "secret_id": {
+        "label": "SecretId",
+        "help": "SecretId de l’API Tencent Cloud"
+      },
+      "secret_key": {
+        "label": "SecretKey",
+        "help": "SecretKey de l’API Tencent Cloud"
+      }
+    },
+    "duckdns": {
+      "token": {
+        "label": "Jeton",
+        "help": "Votre jeton DuckDNS (affiché sur duckdns.org après connexion)"
+      }
+    },
+    "freedns": {
+      "username": {
+        "label": "Nom d’utilisateur ou E-mail",
+        "help": "Nom d’utilisateur ou E-mail FreeDNS afraid.org"
+      },
+      "password": {
+        "label": "Mot de passe",
+        "help": "Mot de passe FreeDNS afraid.org"
+      }
+    },
+    "dynu": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "Dynu Control Panel > API Credentials"
+      }
+    },
+    "dnsimple": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "dnsimple.com > Account > Access Tokens"
+      },
+      "account_id": {
+        "label": "ID du compte",
+        "help": "ID numérique du compte, lu dans l’URL ou l’API"
+      }
+    },
+    "dnsmadeeasy": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "dnsmadeeasy.com > Config > Account Info"
+      },
+      "secret_key": {
+        "label": "Clé secrète",
+        "help": "Clé secrète HMAC"
+      }
+    },
+    "easydns": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "cp.easydns.com > User > API Keys"
+      },
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "Clé d’API EasyDNS"
+      }
+    },
+    "dreamhost": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "panel.dreamhost.com > Web Panel API"
+      }
+    },
+    "cloudns": {
+      "auth_id": {
+        "label": "ID d’authentification",
+        "help": "ID d’authentification de l’utilisateur d’API ClouDNS"
+      },
+      "auth_password": {
+        "label": "Mot de passe d’authentification",
+        "help": "Mot de passe d’authentification de l’API ClouDNS"
+      },
+      "sub_auth_id": {
+        "label": "ID d’authentification secondaire",
+        "help": "Facultatif : sub-auth-id à la place de auth-id"
+      }
+    },
+    "domeneshop": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "domeneshop.no > My Pages > API"
+      },
+      "api_secret": {
+        "label": "Secret d’API",
+        "help": "Secret d’API de Domeneshop"
+      }
+    },
+    "porkbun": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "porkbun.com > Account > API Access"
+      },
+      "secret_api_key": {
+        "label": "Clé d’API secrète",
+        "help": "Clé d’API secrète Porkbun"
+      }
+    },
+    "vercel": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "vercel.com > Settings > Tokens"
+      },
+      "team_id": {
+        "label": "ID de l’équipe",
+        "help": "Seulement pour les domaines d’une équipe : l’ID de l’équipe, dans ses réglages (team_...)"
+      }
+    },
+    "bunny": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "bunny.net > Account Settings > API Key"
+      }
+    },
+    "alwaysdata": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "admin.alwaysdata.com > Profile > API Keys"
+      },
+      "account": {
+        "label": "Nom du compte",
+        "help": "Seulement pour un jeton d’un autre compte : le nom de ce compte"
+      }
+    },
+    "corenetworks": {
+      "username": {
+        "label": "Nom d’utilisateur",
+        "help": "Nom d’utilisateur du compte Core-Networks"
+      },
+      "password": {
+        "label": "Mot de passe",
+        "help": "Mot de passe du compte Core-Networks"
+      }
+    },
+    "checkdomain": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "checkdomain.de > API Access"
+      }
+    },
+    "netlify": {
+      "api_token": {
+        "label": "Jeton d’accès personnel",
+        "help": "app.netlify.com > User Settings > Applications > Personal access tokens"
+      }
+    },
+    "ns1": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "my.nsone.net > Account Settings > API Keys"
+      }
+    },
+    "constellix": {
+      "api_key": {
+        "label": "Clé d’API"
+      },
+      "secret_key": {
+        "label": "Clé secrète",
+        "help": "Constellix portal > User Administration > API"
+      }
+    },
+    "rackspace": {
+      "username": {
+        "label": "Nom d’utilisateur"
+      },
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "Account Settings > Rackspace API Key"
+      }
+    },
+    "powerdns": {
+      "server_url": {
+        "label": "URL du serveur",
+        "help": "par exemple http://pdns.example.com:8081"
+      },
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "Défini dans pdns.conf : api-key=votre-clé"
+      }
+    },
+    "hostinger": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "hPanel > Account > API Token"
+      }
+    },
+    "hover": {
+      "username": {
+        "label": "Nom d’utilisateur ou E-mail"
+      },
+      "password": {
+        "label": "Mot de passe"
+      }
+    },
+    "namecom": {
+      "username": {
+        "label": "Nom d’utilisateur"
+      },
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "name.com > Account > API Token"
+      }
+    },
+    "epik": {
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "Epik > Account > API key"
+      }
+    },
+    "hurricane": {
+      "password": {
+        "label": "Clé DDNS",
+        "help": "dns.he.net > Edit Zone > Enable DDNS on the TXT record > copiez la clé générée"
+      }
+    },
+    "mythicbeasts": {
+      "api_key": {
+        "label": "Clé d’API"
+      },
+      "api_secret": {
+        "label": "Secret d’API",
+        "help": "mythic-beasts.com > API Keys"
+      }
+    },
+    "rcodezero": {
+      "api_token": {
+        "label": "Jeton d’API",
+        "help": "my.rcodezero.at > API Tokens : un jeton avec accès en lecture et écriture aux zones, pas un jeton limité à la permission ACME"
+      }
+    },
+    "rfc2136": {
+      "server": {
+        "label": "Serveur DNS",
+        "help": "IP ou nom d’hôte du serveur DNS faisant autorité"
+      },
+      "port": {
+        "label": "Port"
+      },
+      "zone": {
+        "label": "Zone",
+        "help": "Zone DNS (détectée automatiquement si vide)"
+      },
+      "tsig_key_name": {
+        "label": "Nom de la clé TSIG",
+        "help": "par exemple acme-update.example.com"
+      },
+      "tsig_key_secret": {
+        "label": "Secret de la clé TSIG",
+        "help": "Secret TSIG encodé en Base64"
+      },
+      "tsig_algorithm": {
+        "label": "Algorithme TSIG"
+      }
+    },
+    "plesk": {
+      "server_url": {
+        "label": "URL du serveur Plesk",
+        "help": "URL du panneau Plesk, par exemple https://plesk.example.com:8443"
+      },
+      "api_key": {
+        "label": "Clé d’API",
+        "help": "Clé secrète Plesk autorisée à gérer les zones DNS hébergées"
+      },
+      "verify_ssl": {
+        "label": "Vérifier le certificat TLS",
+        "help": "À désactiver seulement si le serveur Plesk utilise un certificat auto-signé non approuvé"
+      },
+      "propagation_delay_seconds": {
+        "label": "Délai de propagation DNS (secondes)",
+        "help": "Durée d’attente après la création de l’enregistrement TXT, avant de lancer la validation ACME"
+      }
+    }
+  },
+  "connectionTest": {
+    "reasons": {
+      "unreachable": "Le serveur est injoignable.",
+      "timeout": "Le serveur n’a pas répondu à temps.",
+      "tls": "La connexion TLS a échoué (certificat ou protocole).",
+      "auth": "Les identifiants ont été refusés.",
+      "secret_unreadable": "Un secret enregistré est illisible sur ce nœud.",
+      "record_create_failed": "Le fournisseur a refusé de créer l’enregistrement de test.",
+      "record_delete_failed": "L’enregistrement de test a été créé mais n’a pas pu être supprimé.",
+      "failed": "Le test a échoué."
+    },
+    "answer": "Réponse : {{message}}"
   }
 }

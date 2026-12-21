@@ -10396,5 +10396,514 @@
       "validity_too_long": "um certificado deste tipo é válido no máximo {{limit}} dias, este {{days}} dias",
       "validity_too_short": "um certificado deste tipo é válido pelo menos {{limit}} dias, este {{days}} dias"
     }
+  },
+  "dnsProviderFields": {
+    "custom_command": {
+      "create_command": {
+        "label": "Create TXT record command",
+        "help": "Name of a hook in /etc/ucm/dns-hooks, then its arguments, e.g. ucm-dns.sh --zone example.com: the record arrives in $RECORD_NAME / $RECORD_VALUE env vars."
+      },
+      "delete_command": {
+        "label": "Delete TXT record command (optional)",
+        "help": "A hook of the same directory, same env vars; skip cleanup if empty."
+      },
+      "timeout_seconds": {
+        "label": "Command timeout (seconds)"
+      },
+      "working_directory": {
+        "label": "Working directory (optional)"
+      }
+    },
+    "ovh": {
+      "application_key": {
+        "label": "Application Key"
+      },
+      "application_secret": {
+        "label": "Application Secret"
+      },
+      "consumer_key": {
+        "label": "Consumer Key"
+      },
+      "endpoint": {
+        "label": "Endpoint"
+      }
+    },
+    "hetzner": {
+      "api_token": {
+        "label": "API Token",
+        "help": "console.hetzner.cloud > Project > Security > API Tokens"
+      }
+    },
+    "gandi": {
+      "api_key": {
+        "label": "API Key / PAT",
+        "help": "Personal Access Token from account.gandi.net"
+      }
+    },
+    "infomaniak": {
+      "api_token": {
+        "label": "API Token",
+        "help": "Get at manager.infomaniak.com/v3/ng/accounts/token"
+      }
+    },
+    "scaleway": {
+      "api_token": {
+        "label": "API Secret Key",
+        "help": "console.scaleway.com > IAM > API Keys > Secret Key"
+      }
+    },
+    "ionos": {
+      "public_prefix": {
+        "label": "Public Prefix",
+        "help": "IONOS API Public Prefix (e.g., abc123)"
+      },
+      "api_key": {
+        "label": "API Secret",
+        "help": "IONOS API Secret Key"
+      }
+    },
+    "netcup": {
+      "customer_number": {
+        "label": "Customer Number",
+        "help": "Netcup customer number"
+      },
+      "api_key": {
+        "label": "API Key",
+        "help": "customercontrolpanel.de > Stammdaten > API"
+      },
+      "api_password": {
+        "label": "API Password",
+        "help": "API Password (not your login password)"
+      }
+    },
+    "inwx": {
+      "username": {
+        "label": "Username",
+        "help": "INWX username"
+      },
+      "password": {
+        "label": "Password",
+        "help": "INWX password"
+      },
+      "shared_secret": {
+        "label": "2FA Shared Secret",
+        "help": "TOTP shared secret for 2FA (optional)"
+      },
+      "sandbox": {
+        "label": "Use Sandbox",
+        "help": "Use sandbox environment for testing"
+      }
+    },
+    "bookmyname": {
+      "username": {
+        "label": "Handle",
+        "help": "Your BookMyName handle (e.g., HANDLE-FREE)"
+      },
+      "password": {
+        "label": "Password",
+        "help": "Handle password or domain Authinfo"
+      }
+    },
+    "cloudflare": {
+      "api_token": {
+        "label": "API Token",
+        "help": "Recommended. Create at dash.cloudflare.com/profile/api-tokens"
+      },
+      "api_key": {
+        "label": "Global API Key (legacy)",
+        "help": "Use only if not using API Token"
+      },
+      "email": {
+        "label": "Email (legacy)",
+        "help": "Required with Global API Key"
+      }
+    },
+    "digitalocean": {
+      "api_token": {
+        "label": "Personal Access Token",
+        "help": "Get at cloud.digitalocean.com/account/api/tokens"
+      }
+    },
+    "route53": {
+      "aws_access_key_id": {
+        "label": "Access Key ID",
+        "help": "AWS IAM Access Key ID"
+      },
+      "aws_secret_access_key": {
+        "label": "Secret Access Key",
+        "help": "AWS IAM Secret Access Key"
+      },
+      "aws_region": {
+        "label": "Region",
+        "help": "AWS Region (default: us-east-1)"
+      }
+    },
+    "gcloud": {
+      "project_id": {
+        "label": "Project ID",
+        "help": "Google Cloud project ID"
+      },
+      "service_account_json": {
+        "label": "Service Account JSON",
+        "help": "Paste the full service account JSON key file content"
+      }
+    },
+    "azure": {
+      "tenant_id": {
+        "label": "Tenant ID",
+        "help": "Azure AD Tenant ID (Directory ID) from Azure Portal > Azure Active Directory > Overview"
+      },
+      "client_id": {
+        "label": "Client ID",
+        "help": "Application (Client) ID from Azure Portal > App registrations"
+      },
+      "client_secret": {
+        "label": "Client Secret",
+        "help": "Client secret from App registrations > Certificates & secrets"
+      },
+      "subscription_id": {
+        "label": "Subscription ID",
+        "help": "Azure Subscription ID from Azure Portal > Subscriptions"
+      },
+      "resource_group": {
+        "label": "Resource Group",
+        "help": "Resource group containing the DNS zones"
+      }
+    },
+    "linode": {
+      "api_token": {
+        "label": "Personal Access Token",
+        "help": "cloud.linode.com > Account > API Tokens (requires domains:read_write)"
+      }
+    },
+    "vultr": {
+      "api_key": {
+        "label": "API Key",
+        "help": "my.vultr.com > Account > API"
+      }
+    },
+    "godaddy": {
+      "api_key": {
+        "label": "API Key",
+        "help": "developer.godaddy.com > API Keys"
+      },
+      "api_secret": {
+        "label": "API Secret",
+        "help": "GoDaddy API Secret"
+      }
+    },
+    "namecheap": {
+      "api_user": {
+        "label": "API User",
+        "help": "Namecheap username"
+      },
+      "api_key": {
+        "label": "API Key",
+        "help": "namecheap.com > Profile > Tools > API Access"
+      },
+      "client_ip": {
+        "label": "Client IP",
+        "help": "Your whitelisted IP address"
+      },
+      "sandbox": {
+        "label": "Use Sandbox",
+        "help": "Use sandbox environment for testing"
+      }
+    },
+    "desec": {
+      "api_token": {
+        "label": "API Token",
+        "help": "desec.io > Account > Token Management"
+      }
+    },
+    "tencentcloud": {
+      "secret_id": {
+        "label": "SecretId",
+        "help": "Tencent Cloud API SecretId"
+      },
+      "secret_key": {
+        "label": "SecretKey",
+        "help": "Tencent Cloud API SecretKey"
+      }
+    },
+    "duckdns": {
+      "token": {
+        "label": "Token",
+        "help": "Your DuckDNS token (shown on duckdns.org after login)"
+      }
+    },
+    "freedns": {
+      "username": {
+        "label": "Username/Email",
+        "help": "FreeDNS afraid.org username or email"
+      },
+      "password": {
+        "label": "Password",
+        "help": "FreeDNS afraid.org password"
+      }
+    },
+    "dynu": {
+      "api_key": {
+        "label": "API Key",
+        "help": "Dynu Control Panel > API Credentials"
+      }
+    },
+    "dnsimple": {
+      "api_token": {
+        "label": "API Token",
+        "help": "dnsimple.com > Account > Access Tokens"
+      },
+      "account_id": {
+        "label": "Account ID",
+        "help": "Numeric account ID from URL or API"
+      }
+    },
+    "dnsmadeeasy": {
+      "api_key": {
+        "label": "API Key",
+        "help": "dnsmadeeasy.com > Config > Account Info"
+      },
+      "secret_key": {
+        "label": "Secret Key",
+        "help": "HMAC secret key"
+      }
+    },
+    "easydns": {
+      "api_token": {
+        "label": "API Token",
+        "help": "cp.easydns.com > User > API Keys"
+      },
+      "api_key": {
+        "label": "API Key",
+        "help": "EasyDNS API Key"
+      }
+    },
+    "dreamhost": {
+      "api_key": {
+        "label": "API Key",
+        "help": "panel.dreamhost.com > Web Panel API"
+      }
+    },
+    "cloudns": {
+      "auth_id": {
+        "label": "Auth ID",
+        "help": "ClouDNS API user auth-id"
+      },
+      "auth_password": {
+        "label": "Auth Password",
+        "help": "ClouDNS API auth-password"
+      },
+      "sub_auth_id": {
+        "label": "Sub Auth ID",
+        "help": "Optional: sub-auth-id instead of auth-id"
+      }
+    },
+    "domeneshop": {
+      "api_token": {
+        "label": "API Token",
+        "help": "domeneshop.no > My Pages > API"
+      },
+      "api_secret": {
+        "label": "API Secret",
+        "help": "API Secret from Domeneshop"
+      }
+    },
+    "porkbun": {
+      "api_key": {
+        "label": "API Key",
+        "help": "porkbun.com > Account > API Access"
+      },
+      "secret_api_key": {
+        "label": "Secret API Key",
+        "help": "Porkbun Secret API Key"
+      }
+    },
+    "vercel": {
+      "api_token": {
+        "label": "API Token",
+        "help": "vercel.com > Settings > Tokens"
+      },
+      "team_id": {
+        "label": "Team ID",
+        "help": "Only for domains owned by a team: the team ID from its settings (team_...)"
+      }
+    },
+    "bunny": {
+      "api_key": {
+        "label": "API Key",
+        "help": "bunny.net > Account Settings > API Key"
+      }
+    },
+    "alwaysdata": {
+      "api_key": {
+        "label": "API Key",
+        "help": "admin.alwaysdata.com > Profile > API Keys"
+      },
+      "account": {
+        "label": "Account Name",
+        "help": "Only for a token of another account: its account name"
+      }
+    },
+    "corenetworks": {
+      "username": {
+        "label": "Username",
+        "help": "Core-Networks account username"
+      },
+      "password": {
+        "label": "Password",
+        "help": "Core-Networks account password"
+      }
+    },
+    "checkdomain": {
+      "api_token": {
+        "label": "API Token",
+        "help": "checkdomain.de > API Access"
+      }
+    },
+    "netlify": {
+      "api_token": {
+        "label": "Personal Access Token",
+        "help": "app.netlify.com > User Settings > Applications > Personal access tokens"
+      }
+    },
+    "ns1": {
+      "api_key": {
+        "label": "API Key",
+        "help": "my.nsone.net > Account Settings > API Keys"
+      }
+    },
+    "constellix": {
+      "api_key": {
+        "label": "API Key"
+      },
+      "secret_key": {
+        "label": "Secret Key",
+        "help": "Constellix portal > User Administration > API"
+      }
+    },
+    "rackspace": {
+      "username": {
+        "label": "Username"
+      },
+      "api_key": {
+        "label": "API Key",
+        "help": "Account Settings > Rackspace API Key"
+      }
+    },
+    "powerdns": {
+      "server_url": {
+        "label": "Server URL",
+        "help": "e.g. http://pdns.example.com:8081"
+      },
+      "api_key": {
+        "label": "API Key",
+        "help": "Set in pdns.conf: api-key=your-key"
+      }
+    },
+    "hostinger": {
+      "api_token": {
+        "label": "API Token",
+        "help": "hPanel > Account > API Token"
+      }
+    },
+    "hover": {
+      "username": {
+        "label": "Username/Email"
+      },
+      "password": {
+        "label": "Password"
+      }
+    },
+    "namecom": {
+      "username": {
+        "label": "Username"
+      },
+      "api_token": {
+        "label": "API Token",
+        "help": "name.com > Account > API Token"
+      }
+    },
+    "epik": {
+      "api_key": {
+        "label": "API Key",
+        "help": "Epik > Account > API key"
+      }
+    },
+    "hurricane": {
+      "password": {
+        "label": "DDNS Key",
+        "help": "dns.he.net > Edit Zone > Enable DDNS on the TXT record > copy the generated key"
+      }
+    },
+    "mythicbeasts": {
+      "api_key": {
+        "label": "API Key"
+      },
+      "api_secret": {
+        "label": "API Secret",
+        "help": "mythic-beasts.com > API Keys"
+      }
+    },
+    "rcodezero": {
+      "api_token": {
+        "label": "API Token",
+        "help": "my.rcodezero.at > API Tokens: a token with zone read and write access, not one limited to the ACME permission"
+      }
+    },
+    "rfc2136": {
+      "server": {
+        "label": "DNS Server",
+        "help": "IP or hostname of the authoritative DNS server"
+      },
+      "port": {
+        "label": "Port"
+      },
+      "zone": {
+        "label": "Zone",
+        "help": "DNS zone (auto-detected if empty)"
+      },
+      "tsig_key_name": {
+        "label": "TSIG Key Name",
+        "help": "e.g. acme-update.example.com"
+      },
+      "tsig_key_secret": {
+        "label": "TSIG Key Secret",
+        "help": "Base64-encoded TSIG secret"
+      },
+      "tsig_algorithm": {
+        "label": "TSIG Algorithm"
+      }
+    },
+    "plesk": {
+      "server_url": {
+        "label": "Plesk Server URL",
+        "help": "Plesk panel URL, for example https://plesk.example.com:8443"
+      },
+      "api_key": {
+        "label": "API Key",
+        "help": "Plesk secret key with permission to manage the hosted DNS zones"
+      },
+      "verify_ssl": {
+        "label": "Verify TLS Certificate",
+        "help": "Disable only when the Plesk server uses an untrusted self-signed certificate"
+      },
+      "propagation_delay_seconds": {
+        "label": "DNS Propagation Delay (seconds)",
+        "help": "Wait this long after creating the TXT record before starting ACME validation"
+      }
+    }
+  },
+  "connectionTest": {
+    "reasons": {
+      "unreachable": "The server could not be reached.",
+      "timeout": "The server did not answer in time.",
+      "tls": "The TLS connection failed (certificate or protocol).",
+      "auth": "The credentials were refused.",
+      "secret_unreadable": "A saved secret cannot be read on this node.",
+      "record_create_failed": "The provider refused to create the test record.",
+      "record_delete_failed": "The test record was created but could not be deleted.",
+      "failed": "The test failed."
+    },
+    "answer": "Answer: {{message}}"
   }
 }
