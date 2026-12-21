@@ -1901,6 +1901,7 @@
       "check": "Check the address",
       "checkDns": "DNS",
       "checkHttp": "HTTP",
+      "checkSkipped": "Not tested",
       "checkNote": "Checked from the server: a failure does not stop the next step.",
       "rootMode": "Root to use",
       "rootExisting": "Use an existing root",

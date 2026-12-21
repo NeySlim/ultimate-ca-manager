@@ -1901,6 +1901,7 @@
       "check": "检查地址",
       "checkDns": "DNS",
       "checkHttp": "HTTP",
+      "checkSkipped": "未检测",
       "checkNote": "从服务器检查：失败不会阻止下一步。",
       "rootMode": "要使用的根 CA",
       "rootExisting": "使用现有根 CA",

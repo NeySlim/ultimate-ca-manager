@@ -368,11 +368,13 @@ export default function PkiSetupWizard({
           <div className="field full">
             <Btn icon="search" write onClick={runCheck} disabled={busy || undefined} data-action="pki-wizard-check">{t(`${P}check`)}</Btn>
             {check && (
-              <p className="small" data-testid="pki-wizard-check">
-                {t(`${P}checkDns`)} <StatusPill status={check.dns} t={t} />{' '}
-                {t(`${P}checkHttp`)} <StatusPill status={check.tls} t={t} />
-                {check.detail && <span className="muted wizard-url"> {check.detail}</span>}
-              </p>
+              <div className="small" data-testid="pki-wizard-check" style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+                <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                  <span>{t(`${P}checkDns`)}</span> <StatusPill status={check.dns} t={t} />{' '}
+                  <span>{t(`${P}checkHttp`)}</span> <StatusPill status={check.tls} t={t} />
+                </span>
+                {check.detail && <span className="muted wizard-url">{check.detail}</span>}
+              </div>
             )}
             <small>{t(`${P}checkNote`)}</small>
           </div>
@@ -630,6 +632,8 @@ export default function PkiSetupWizard({
 
 const STATUS = { ok: ['good', 'statusOk'], fail: ['bad', 'statusFail'], warn: ['warn', 'statusWarn'] }
 function StatusPill({ status, t }) {
-  const [tone, key] = STATUS[status] || ['muted', 'statusSkip']
+  // A check not run says so: the settings page's own skip label is an icon alone
+  if (!STATUS[status]) return <Pill tone="muted" label={t(`${P}checkSkipped`)} />
+  const [tone, key] = STATUS[status]
   return <Pill tone={tone} label={t(`settings.publicEndpoints.${key}`)} />
 }

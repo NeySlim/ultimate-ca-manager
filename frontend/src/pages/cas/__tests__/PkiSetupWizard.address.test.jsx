@@ -95,6 +95,16 @@ describe('step 1: the protocol address', () => {
     expect(document.getElementById('pki-wizard-step-title').textContent).toBe(`${P}stepAddress`)
   })
 
+  it('names a check the server did not run instead of an empty badge', async () => {
+    state = serve(api)
+    api.settings.preflightPublicEndpoints = vi.fn(async () => ({ data: { checks: [
+      { label: 'protocol', host: 'pki.example', dns: 'fail', tls: 'skip', detail: 'NXDOMAIN' }] } }))
+    mount(PkiSetupWizard, state)
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: `${P}check` }))
+    await waitFor(() => expect(screen.getByTestId('pki-wizard-check')).toHaveTextContent(`${P}checkSkipped`))
+  })
+
   it('offers the check only for a stored address, and shows the protocol entry without blocking', async () => {
     state = serve(api, { address: endpoints('', 'http://derived.example:8080', 8080) })
     const view = mount(PkiSetupWizard, state)

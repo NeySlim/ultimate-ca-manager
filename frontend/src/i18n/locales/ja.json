@@ -1901,6 +1901,7 @@
       "check": "アドレスを確認",
       "checkDns": "DNS",
       "checkHttp": "HTTP",
+      "checkSkipped": "未確認",
       "checkNote": "サーバーから確認します: 失敗しても次の手順には進めます。",
       "rootMode": "使用するルート",
       "rootExisting": "既存のルートを使用",

@@ -1805,6 +1805,7 @@
       "check": "Vérifier l’adresse",
       "checkDns": "DNS",
       "checkHttp": "HTTP",
+      "checkSkipped": "Non testé",
       "checkNote": "Vérifiée depuis le serveur : un échec n’empêche pas l’étape suivante.",
       "rootMode": "Racine à utiliser",
       "rootExisting": "Utiliser une racine existante",

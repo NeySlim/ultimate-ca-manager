@@ -1901,6 +1901,7 @@
       "check": "Verifica l'indirizzo",
       "checkDns": "DNS",
       "checkHttp": "HTTP",
+      "checkSkipped": "Non verificato",
       "checkNote": "Verificato dal server: un errore non blocca il passaggio successivo.",
       "rootMode": "Radice da usare",
       "rootExisting": "Usa una radice esistente",
