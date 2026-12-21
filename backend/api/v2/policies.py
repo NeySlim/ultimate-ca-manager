@@ -712,6 +712,12 @@ def _issue_approved_certificate(approval):
     subject_err = subject_encoding_error(subject)
     if subject_err:
         raise UnissuableRequest(f'The stored request cannot be issued: {subject_err}')
+    # A URI SAN queued before the ASCII check: refused here, not by UniformResourceIdentifier
+    from utils.san_parse import validate_uri_san
+    for uri in data.get('san_uri', []) or []:
+        uri_err = validate_uri_san(uri)
+        if uri_err:
+            raise UnissuableRequest(f'The stored request cannot be issued: {uri_err}')
     now = utc_now()
     from utils.validity import NO_EXPIRY_NOT_AFTER
     from utils.validity import end_after  # stored, checked when queued: refused if it now reaches 9999

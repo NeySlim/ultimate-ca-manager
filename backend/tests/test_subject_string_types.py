@@ -146,3 +146,15 @@ class TestIssueForm:
         with app.app_context():
             with pytest.raises(UnissuableRequest, match=r'IA5String'):
                 _issue_approved_certificate(db.session.get(ApprovalRequest, approval_id))
+
+    def test_a_non_ascii_uri_already_queued_is_unissuable(self, app, create_ca):
+        """Not a bare ValueError: the vote closes the request instead of failing each time."""
+        from api.v2.policies import UnissuableRequest, _issue_approved_certificate
+        from models import ApprovalRequest
+        from tests.test_approval_template_issuance import _mk_approval_id, _requester_id
+        ca = create_ca(cn='URI approval replay CA')
+        approval_id = _mk_approval_id(app, _requester_id(app), {
+            'cn': 'replay.uri.test', 'ca_id': ca['id'], 'san_uri': ['https://bücher.example/é']})
+        with app.app_context():
+            with pytest.raises(UnissuableRequest, match=r'ASCII'):
+                _issue_approved_certificate(db.session.get(ApprovalRequest, approval_id))
