@@ -102,4 +102,11 @@ describe('user certificates: stale answers', () => {
     expect(stable.notify.showError).not.toHaveBeenCalled()
     expect(screen.getAllByText('wanted-cert').length).toBeGreaterThan(0)
   })
+
+  it('stays loading while the latest request is in flight, whatever an earlier one does', async () => {
+    typeSearch()
+    await act(async () => calls[0].resolve(answer('other-cert')))
+    expect(screen.getByText('table.loadingRows')).toBeInTheDocument()
+    expect(screen.queryByText('other-cert')).not.toBeInTheDocument()
+  })
 })

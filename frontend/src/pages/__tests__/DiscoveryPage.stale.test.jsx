@@ -77,6 +77,13 @@ describe('DiscoveryPage stale answers', () => {
     expect(screen.getAllByText(/wanted\.example\.com/).length).toBeGreaterThan(0)
   })
 
+  it('stays loading while the latest request is in flight, whatever an earlier one does', async () => {
+    await typeSearch()
+    await act(async () => calls[0].resolve(found('other.example.com')))
+    expect(screen.getByText('table.loadingRows')).toBeInTheDocument()
+    expect(screen.queryByText(/other\.example\.com/)).not.toBeInTheDocument()
+  })
+
   // A resolution already ended when the page opens: its reload meets the opening load in flight
   describe('a DNS resolution ending during the opening load', () => {
     const open = async () => {

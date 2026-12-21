@@ -57,4 +57,22 @@ describe('CommandPalette stale answers', () => {
     await act(async () => calls[0].resolve(hit('ab-result')))
     expect(screen.queryByText('ab-result')).not.toBeInTheDocument()
   })
+
+  it('keeps the results of the latest query when an earlier one fails after it', async () => {
+    open()
+    await type('ab')
+    await type('abc')
+    await act(async () => calls[1].resolve(hit('abc-result')))
+    await act(async () => calls[0].reject(new Error('slow and failed')))
+    expect(screen.getAllByText('abc-result').length).toBeGreaterThan(0)
+  })
+
+  it('stays busy while the latest query is in flight, whatever an earlier one does', async () => {
+    open()
+    await type('ab')
+    await type('abc')
+    await act(async () => calls[0].resolve(hit('ab-result')))
+    expect(document.getElementById('command-results')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByText('ab-result')).not.toBeInTheDocument()
+  })
 })
