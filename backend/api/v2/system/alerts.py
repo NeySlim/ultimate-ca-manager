@@ -129,6 +129,9 @@ def trigger_expiry_check():
         if result.get('status') == 'skipped':
             return success_response(message="Check not run: another node is running it", data=result)
         total_sent = sum(v.get('notified', 0) for v in result.values() if isinstance(v, dict))
+        if (result.get('cert_expiring') or {}).get('skipped') == 'no_recipients' and not total_sent:
+            return success_response(message="No e-mail sent: expiry alerts have no recipient",
+                                    data=result)
         return success_response(
             message=f"Check complete: {total_sent} alerts sent",
             data=result

@@ -115,6 +115,7 @@ def test_check_reports_skipped_without_recipient(auth_client, expiry_row):
     r = auth_client.post('/api/v2/system/alerts/expiry/check')
     assert r.status_code == 200, r.data
     assert r.get_json()['data']['cert_expiring']['skipped'] == 'no_recipients'
+    assert r.get_json()['message'] == 'No e-mail sent: expiry alerts have no recipient'
 
 
 def test_check_reports_no_skip_when_alerts_are_off(auth_client, expiry_row):
