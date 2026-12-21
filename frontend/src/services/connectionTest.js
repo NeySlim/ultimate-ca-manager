@@ -3,10 +3,12 @@
  * a 2xx whose data says success: false (an older node during an HA upgrade) is raised the same way.
  */
 export const CONNECTION_TEST_FAILED = 'urn:ucm:problem:connection-test-failed'
+// The label the server (test_verdict_response) and this client give a verdict with no words of its own
+const DEFAULT_FAILURE = 'Connection test failed'
 
 function verdictError(response) {
   const verdict = response.data
-  const message = verdict.message || response.message || 'Connection test failed'
+  const message = verdict.message || response.message || DEFAULT_FAILURE
   const error = new Error(message)
   error.data = {
     type: CONNECTION_TEST_FAILED, error: true, message,
@@ -50,7 +52,8 @@ export function reasonText(t, reason, message = '', { test = true } = {}) {
   const code = REASON_CODES.includes(reason) ? reason : (test ? 'failed' : null)
   if (!code) return message
   const text = t(`connectionTest.reasons.${code}`)
-  return message ? `${text} ${t('connectionTest.answer', { message })}` : text
+  // The default label adds nothing to the code in words
+  return message && message !== DEFAULT_FAILURE ? `${text} ${t('connectionTest.answer', { message })}` : text
 }
 
 // The text of a failed test or of a refusal that names its details.reason, else the refusal's message

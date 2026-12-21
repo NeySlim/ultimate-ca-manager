@@ -167,6 +167,12 @@ describe('failureText', () => {
     expect(failureText(t, failedTest('', 'timeout'))).toBe('The server did not answer in time.')
   })
 
+  it('adds no Answer: for the server\'s default label, which says nothing more', async () => {
+    const t = await translator('en')
+    expect(failureText(t, failedTest('Connection test failed', 'timeout'))).toBe('The server did not answer in time.')
+    expect(failureText(t, failedTest('Connection test failed'))).toBe('The test failed.')
+  })
+
   it('puts a typed refusal in words, and leaves any other refusal as the server wrote it', async () => {
     const t = await translator('en')
     expect(failureText(t, refused('URL is on this machine', { reason: 'loopback_blocked', field: 'url' })))
