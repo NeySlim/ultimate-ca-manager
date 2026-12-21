@@ -92,8 +92,9 @@ def _renew_responder_cert(ca: CA, cert: Certificate):
     lifetime_days = max(1, (cert.valid_to - cert.valid_from).days) \
         if cert.valid_from and cert.valid_to else 90
 
-    not_before = cert_not_before()
-    not_after = clamp_not_after(utc_now() + timedelta(days=lifetime_days), ca_cert)
+    now = utc_now()  # one clock for both ends: the span is exact
+    not_before = cert_not_before(now)
+    not_after = clamp_not_after(now + timedelta(days=lifetime_days), ca_cert)
 
     from utils.request_names import refuse_copied_subject
     refuse_copied_subject(old_cert.subject, 'The OCSP responder subject')

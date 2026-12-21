@@ -240,6 +240,20 @@ def test_d2_both_ends_of_a_renewal_come_from_one_clock(app, auth_client, create_
                                            validity_days=300)
     assert _period_seconds(_issued(app, cert_id)) == 199 * 86400
 
+
+def test_d2_both_ends_of_a_signed_csr_come_from_one_clock(app, auth_client, create_ca, monkeypatch):
+    """A second passing between the two reads of the clock never lengthens the granted span past the SHOULD."""
+    from datetime import timedelta
+    import services.trust_store.csr_operations_mixin as trunk
+    import utils.datetime_utils as datetime_utils
+    ca = _issuing_ca(app, auth_client, create_ca)
+    cert_id = _csr_row(app, ec.generate_private_key(ec.SECP256R1()), ['www.example.com'])
+    start = datetime_utils.utc_now().replace(microsecond=0)
+    monkeypatch.setattr(datetime_utils, 'utc_now', lambda: start)
+    monkeypatch.setattr(trunk, 'utc_now', lambda: start + timedelta(seconds=1))
+    cert, _ = _sign(app, ca, cert_id, validity_days=300)
+    assert _period_seconds(cert) == 199 * 86400
+
 # ---- EST ----------------------------------------------------------------------------------
 
 EST_USER, EST_PASSWORD = 'cabf-est', 'cabf-est-password'

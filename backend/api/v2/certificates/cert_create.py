@@ -390,7 +390,7 @@ def create_certificate():
         notices += advisories
 
         now = utc_now()
-        not_before = cert_not_before()
+        not_before = cert_not_before(now)  # one clock: the span is exact
         try:
             not_after = no_expiry_mod.NO_EXPIRY_NOT_AFTER if no_expiry else end_after(now, validity_seconds)
         except ValidityOutOfRange as e:

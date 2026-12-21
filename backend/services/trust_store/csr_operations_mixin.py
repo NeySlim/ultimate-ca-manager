@@ -909,12 +909,13 @@ class CSROperationsMixin:
         builder = builder.issuer_name(ca_cert.subject)
         builder = builder.public_key(csr.public_key())
         builder = builder.serial_number(x509.random_serial_number())
-        start = not_before or cert_not_before()
+        now = utc_now()  # one clock for both ends: the span is exact
+        start = not_before or cert_not_before(now)
         if not_after is not None and clamp_not_after(not_after, ca_cert) != not_after:
             raise ValueError('The requested notAfter is later than the issuing CA certificate expires')
         builder = builder.not_valid_before(start)
         builder = builder.not_valid_after(not_after if not_after is not None else granted_not_after(
-            (not_before or utc_now()), duration, ca_cert))
+            (not_before or now), duration, ca_cert))
 
         # Copy only extensions appropriate for the requested certificate role.
         # CA-only constraints from an enrollee CSR must never reach a leaf.

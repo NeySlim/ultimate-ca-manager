@@ -70,9 +70,10 @@ class CertificateCreationMixin:
         builder = builder.issuer_name(ca_cert.subject)
         builder = builder.public_key(private_key.public_key())
         builder = builder.serial_number(x509.random_serial_number())
-        builder = builder.not_valid_before(cert_not_before())
+        now = utc_now()  # one clock for both ends: the span is exact
+        builder = builder.not_valid_before(cert_not_before(now))
         builder = builder.not_valid_after(granted_not_after(
-            utc_now(), validity_seconds if validity_seconds is not None else validity_days * SECONDS_PER_DAY, ca_cert))
+            now, validity_seconds if validity_seconds is not None else validity_days * SECONDS_PER_DAY, ca_cert))
 
         # Basic Constraints
         is_ca = (cert_type == 'ca_cert')

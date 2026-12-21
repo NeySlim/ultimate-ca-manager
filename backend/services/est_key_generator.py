@@ -73,14 +73,15 @@ def _issue(ca, ca_cert, key):
     CASigningMixin._check_ca_offline(ca)
     check_issuer_window(ca_cert)
     ca_key = get_ca_signing_key(ca)
-    not_after = clamp_not_after(utc_now() + timedelta(days=LIFETIME_DAYS), ca_cert)
+    now = utc_now()  # one clock for both ends: the span is exact
+    not_after = clamp_not_after(now + timedelta(days=LIFETIME_DAYS), ca_cert)
     builder = (
         x509.CertificateBuilder()
         .subject_name(delegate_subject(ca_cert.subject))
         .issuer_name(ca_cert.subject)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(cert_not_before())
+        .not_valid_before(cert_not_before(now))
         .not_valid_after(not_after)
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
         .add_extension(x509.KeyUsage(

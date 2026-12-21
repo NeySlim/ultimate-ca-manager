@@ -136,7 +136,7 @@ def issue_tsa_signer_certificate(*, ca, cn=None, validity_days=None,
     ca_cert = x509.load_pem_x509_certificate(
         base64.b64decode(ca.crt), default_backend())
     now = utc_now()
-    not_before = cert_not_before()
+    not_before = cert_not_before(now)  # one clock: the span is exact
     from utils.ca_signing_window import check_issuer_window, granted_not_after
     from utils.validity import SECONDS_PER_DAY
     try:

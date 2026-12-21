@@ -224,7 +224,7 @@ def reissue(ca: CA, username: str = 'system', *, validity_days: Optional[int] = 
     new_serial = x509.random_serial_number()
     builder = (x509.CertificateBuilder()
                .subject_name(old.subject).issuer_name(old.subject).public_key(old.public_key())
-               .serial_number(new_serial).not_valid_before(cert_not_before()).not_valid_after(not_after))
+               .serial_number(new_serial).not_valid_before(cert_not_before(now)).not_valid_after(not_after))
     for value, critical in _rebuilt_extensions(old, new_serial):
         builder = builder.add_extension(value, critical=critical)
     key = _signing_key(ca, old)

@@ -734,7 +734,7 @@ def _issue_approved_certificate(approval):
     builder = builder.issuer_name(ca_cert.subject)
     builder = builder.public_key(new_key.public_key())
     builder = builder.serial_number(x509.random_serial_number())
-    builder = builder.not_valid_before(cert_not_before())
+    builder = builder.not_valid_before(cert_not_before(now))  # one clock: the span is exact
     builder = builder.not_valid_after(not_after)
     
     builder = builder.add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
