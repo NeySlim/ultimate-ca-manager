@@ -102,10 +102,27 @@ def test_is_library_available_requires_gssapi_not_just_spnego(monkeypatch):
         negotiate_auth.is_library_available.cache_clear()
 
 
-def _library_with(monkeypatch, **modules):
+# What pyspnego 0.12.4 (spnego/_gss.py) imports from gssapi.raw before it enables its GSSAPI proxy
+_GSSAPI_RAW_NAMES = ('ChannelBindings', 'GSSError', 'inquire_sec_context_by_oid', 'set_cred_option')
+
+
+def _stub_gssapi(monkeypatch, raw_missing=()):
+    gssapi, raw, exceptions = (types.ModuleType(n) for n in ('gssapi', 'gssapi.raw', 'gssapi.raw.exceptions'))
+    for name in _GSSAPI_RAW_NAMES:
+        if name not in raw_missing:
+            setattr(raw, name, object())
+    raw.exceptions, gssapi.raw = exceptions, raw
+    for module in (gssapi, raw, exceptions):
+        monkeypatch.setitem(sys.modules, module.__name__, module)
+
+
+def _library_with(monkeypatch, raw_missing=(), **modules):
     """is_library_available() with each named module importable (a stub) or missing (None)."""
     for name, present in modules.items():
-        monkeypatch.setitem(sys.modules, name, types.ModuleType(name) if present else None)
+        if name == 'gssapi' and present:
+            _stub_gssapi(monkeypatch, raw_missing)
+        else:
+            monkeypatch.setitem(sys.modules, name, types.ModuleType(name) if present else None)
     negotiate_auth.is_library_available.cache_clear()
     try:
         return negotiate_auth.is_library_available()
@@ -122,3 +139,9 @@ def test_is_library_available_requires_krb5_as_pyspnego_does(monkeypatch):
 def test_is_library_available_with_gssapi_and_krb5(monkeypatch):
     assert _library_with(monkeypatch, gssapi=True, krb5=True) is True
 
+
+@pytest.mark.parametrize('name', _GSSAPI_RAW_NAMES)
+def test_is_library_available_requires_what_pyspnego_imports_from_gssapi_raw(monkeypatch, name):
+    """A gssapi build without one of these (set_cred_option is an extension some builds lack) leaves
+    pyspnego's GSSAPI proxy disabled: the library must read as missing."""
+    assert _library_with(monkeypatch, gssapi=True, krb5=True, raw_missing=(name,)) is False

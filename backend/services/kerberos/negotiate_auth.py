@@ -88,7 +88,7 @@ def _cleanup_expired_contexts():
 
 @functools.lru_cache(maxsize=1)
 def is_library_available():
-    """Whether pyspnego and its GSSAPI backend (gssapi and krb5) are importable.
+    """Whether pyspnego and its GSSAPI backend (gssapi with the raw functions it uses, and krb5) are importable.
 
     Checks ``gssapi`` explicitly, not just ``spnego``: the base ``spnego``
     package is importable even without it (it ends up installed anyway as a
@@ -107,10 +107,12 @@ def is_library_available():
     kept out of the default requirement set (see ``requirements.txt``).
     """
     try:
-        # pyspnego's GSSAPI proxy needs both gssapi and krb5 (pyspnego[kerberos]); gssapi
-        # alone leaves every request answered 401 "No module named 'krb5'"
+        # The imports pyspnego's GSSAPI proxy needs (spnego/_gss.py): one missing, such as the
+        # set_cred_option extension of some gssapi builds, leaves every request answered 401
         import gssapi  # noqa: F401
         import krb5  # noqa: F401
+        from gssapi.raw import ChannelBindings, GSSError, inquire_sec_context_by_oid, set_cred_option  # noqa: F401
+        from gssapi.raw import exceptions as gss_errors  # noqa: F401
         import spnego  # noqa: F401
     except ImportError:
         return False
