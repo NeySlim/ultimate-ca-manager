@@ -414,16 +414,16 @@ jobs:
           # Skipped without the two variables above, hence this job
           pytest --tb=short ${{ matrix.tests }}
 
-  # The application suite on PostgreSQL, in three shards of scripts/ci/pg-app-tests.txt,
+  # The application suite on PostgreSQL, in four shards of scripts/ci/pg-app-tests.txt,
   # each with a PostgreSQL service of its own.
   test-backend-postgres-app:
-    name: Backend Tests (PostgreSQL app ${{ matrix.shard }}/3)
+    name: Backend Tests (PostgreSQL app ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.full)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
 
     services:
       postgres:
@@ -497,7 +497,7 @@ jobs:
           UCM_TEST_APP_PG_URL: postgresql://ucm_migtest:ucm_migtest_ci@localhost:5432/ucm_migtest
         run: |
           cd backend
-          files=$(../scripts/ci/shard-tests.sh ${{ matrix.shard }} 3 ../scripts/ci/pg-app-tests.txt)
+          files=$(../scripts/ci/shard-tests.sh ${{ matrix.shard }} 4 ../scripts/ci/pg-app-tests.txt)
           [ -n "$files" ]
           pytest --tb=short $files
 

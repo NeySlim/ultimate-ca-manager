@@ -318,3 +318,18 @@ def test_the_regenerated_weights_keep_the_deselected_ha_files(tmp_path):
     (backend / 'tests' / 'ha' / 'test_plain.py').write_text('pytestmark = pytest.mark.ha\n')
     (backend / 'tests' / 'ha' / 'test_unit.py').write_text('def test_x(): pass\n')
     assert module.deselected_files(backend) == {'tests/ha/test_marked.py': 0.0, 'tests/ha/test_plain.py': 0.0}
+
+
+APT_INSTALL = ROOT / 'scripts' / 'ci' / 'apt-install.sh'
+
+
+def test_apt_install_keeps_only_distribution_sources(tmp_path):
+    src = tmp_path / 'sources.list.d'
+    src.mkdir()
+    (src / 'ubuntu.sources').write_text('Types: deb\nURIs: mirror+file:///etc/apt/apt-mirrors.txt\n')
+    (src / 'old.list').write_text('deb http://archive.ubuntu.com/ubuntu noble main\n')
+    (src / 'microsoft-prod.list').write_text('deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n')
+    out = tmp_path / 'parts'
+    subprocess.run(['bash', '-c', f'source {APT_INSTALL}; distro_sourceparts {src} {out}'],
+                   check=True, capture_output=True)
+    assert sorted(p.name for p in out.iterdir()) == ['old.list', 'ubuntu.sources']
