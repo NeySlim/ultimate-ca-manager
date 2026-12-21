@@ -56,6 +56,19 @@ class TestRequestedExtensions:
         with pytest.raises(RequestRejected, match='extendedKeyUsage extension cannot be read'):
             requested_extensions(_csr('x.example.test', EMPTY_EKU_RAW))
 
+    @pytest.mark.parametrize('ext,name', [
+        (x509.UnrecognizedExtension(ExtensionOID.EXTENDED_KEY_USAGE,
+                                    b'\x30\x0a\x06\x08\x2b\x06\x01\x05\x05\x07\x03\x01\x00\x00'),
+         'extendedKeyUsage'),
+        (x509.UnrecognizedExtension(ExtensionOID.KEY_USAGE, b'\x03\x02\x05\xa0\x00'), 'keyUsage'),
+        (x509.UnrecognizedExtension(ExtensionOID.SUBJECT_ALTERNATIVE_NAME, b'\x30\x03\x82\x01a\x00'),
+         'subjectAltName'),
+    ])
+    def test_trailing_bytes_name_their_extension(self, ext, name):
+        """A re-encoding would drop the bytes pyca refuses: the extension is named all the same."""
+        with pytest.raises(RequestRejected, match=f"The CSR's {name} extension cannot be read"):
+            requested_extensions(_csr('x.example.test', ext))
+
     def test_readable_extensions_pass(self):
         exts = requested_extensions(_csr('x.example.test', x509.SubjectAlternativeName(
             [x509.DNSName('x.example.test')])))

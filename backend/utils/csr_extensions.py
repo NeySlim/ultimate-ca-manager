@@ -78,18 +78,34 @@ def _requested_raw(request) -> list:
     return found
 
 
+def _tlv(tag: int, body: bytes) -> bytes:
+    n = len(body)
+    length = bytes([n]) if n < 0x80 else bytes([0x80 | ((n.bit_length() + 7) // 8)]) + n.to_bytes(
+        (n.bit_length() + 7) // 8, 'big')
+    return bytes([tag]) + length + body
+
+
+_EXTENSION_REQUEST_OID = asn1crypto.core.ObjectIdentifier('1.2.840.113549.1.9.14').dump()
+
+
+def _alone(request, extension) -> bytes:
+    """The request with *extension* alone in its extensionRequest, every byte as sent:
+    a re-encoding would drop what pyca refuses (trailing bytes, a long-form length)."""
+    info = request['certification_request_info']
+    attribute = _tlv(0x30, _EXTENSION_REQUEST_OID + _tlv(0x31, _tlv(0x30, extension.dump())))
+    body = (info['version'].dump() + info['subject'].dump() + info['subject_pk_info'].dump()
+            + _tlv(0xa0, attribute))
+    return _tlv(0x30, _tlv(0x30, body) + request['signature_algorithm'].dump() + request['signature'].dump())
+
+
 def _unreadable_name(request, raw) -> str:
     """Name of the first requested extension pyca cannot read on its own."""
     for extension in raw:
         if extension['extn_id'].dotted == '2.5.29.19':
             continue  # read the tolerant way by csr_extensions
-        alone = asn1crypto.csr.CertificationRequest.load(request.dump())
-        info = alone['certification_request_info']
-        info['attributes'] = asn1crypto.csr.CRIAttributes([asn1crypto.csr.CRIAttribute({
-            'type': 'extension_request', 'values': [asn1crypto.x509.Extensions([extension])]})])
         try:
-            x509.load_der_x509_csr(alone.dump(force=True)).extensions
-        except ValueError:
+            x509.load_der_x509_csr(_alone(request, extension)).extensions
+        except (ValueError, x509.DuplicateExtension, x509.UnsupportedGeneralNameType):
             oid = x509.ObjectIdentifier(extension['extn_id'].dotted)
             return getattr(oid, '_name', None) or oid.dotted_string
     return 'requested'
