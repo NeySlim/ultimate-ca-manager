@@ -1222,7 +1222,7 @@ dnf install -y krb5-devel gcc python3-devel
 pip install pyspnego[kerberos]
 ```
 
-For a DEB/RPM install, run `pip install` inside `/opt/ucm/venv` (e.g. `/opt/ucm/venv/bin/pip install pyspnego[kerberos]`) as the `ucm` user; a package upgrade reinstalls it, and also installs it in place of a `requests-kerberos` or `pykerberos` (from `pywinrm[kerberos]`) added by hand to a 2.x venv. The Docker images ship it.
+For a DEB/RPM install, run `pip install` inside `/opt/ucm/venv`, which belongs to root (e.g. `sudo /opt/ucm/venv/bin/pip install pyspnego[kerberos]`); a package upgrade reinstalls it, and also installs it in place of a `requests-kerberos` or `pykerberos` (from `pywinrm[kerberos]`) added by hand to a 2.x venv. The Docker images ship it.
 
 ```bash
 systemctl restart ucm
@@ -1346,11 +1346,11 @@ To remove Windows enrollment entirely:
 
 The AD connector health probe stays in the scheduler's task list; while no connector exists, each wake is skipped (`not configured or disabled`).
 
-The Kerberos library stays installed. On a DEB or RPM install, a package upgrade reinstalls `pyspnego[kerberos]` in `/opt/ucm/venv` whenever `gssapi` is there (or `requests-kerberos` or `pykerberos`, from a 2.x venv). To remove it, which also ends Kerberos authentication to a Microsoft CA connection, uninstall the packages of the extra as the `ucm` user, then restart the service:
+The Kerberos library stays installed. On a DEB or RPM install, a package upgrade reinstalls `pyspnego[kerberos]` in `/opt/ucm/venv` whenever `gssapi` is there (or `requests-kerberos` or `pykerberos`, from a 2.x venv). To remove it, which also ends Kerberos authentication to a Microsoft CA connection, uninstall the packages of the extra from the venv, which belongs to root, then restart the service:
 
 ```bash
-/opt/ucm/venv/bin/pip uninstall -y gssapi krb5
-systemctl restart ucm
+sudo /opt/ucm/venv/bin/pip uninstall -y gssapi krb5
+sudo systemctl restart ucm
 ```
 
 `pyspnego` itself stays: the WinRM client depends on it. The system packages installed to build the extra (`libkrb5-dev`, `build-essential` and `python3-dev` on Debian or Ubuntu; `krb5-devel`, `gcc` and `python3-devel` on RHEL) can be removed with the system package manager if nothing else needs them. `/etc/krb5.conf` belongs to the operating system and is left alone. The Docker images ship the extra.
