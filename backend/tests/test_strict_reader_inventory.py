@@ -234,3 +234,15 @@ def test_past_a_batch_only_the_changed_rows_are_decoded(app, past_a_batch, monke
     with app.app_context():
         strict_reader_inventory.cached_inventory()
     assert len(decoded) == len(added)
+
+
+def test_past_a_batch_the_inventory_lists_the_changed_rows_then_drops_them(app, past_a_batch):
+    from models import Certificate
+    spoiled_ids, added = past_a_batch
+    with app.app_context():
+        listed = {i['id'] for i in strict_reader_inventory.cached_inventory() if i['type'] == 'certificate'}
+        assert listed & set(added) == spoiled_ids
+        Certificate.query.filter(Certificate.id.in_(added)).delete(synchronize_session=False)
+        db.session.commit()
+        listed = {i['id'] for i in strict_reader_inventory.cached_inventory() if i['type'] == 'certificate'}
+        assert listed & set(added) == set()
