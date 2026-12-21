@@ -327,6 +327,29 @@ class TestKeyPackage:
             assert [e.success for e in denied] == [False]
             assert 'The CA subject cannot be copied' in denied[0].details
 
+    def test_an_approved_key_generation_the_key_generator_refuses_closes_the_request(
+            self, app, client, auth_client, est_ca, est_cas, monkeypatch):
+        import utils.request_names as request_names
+        from tests.protocol_approval_support import approval_policy, requests_of
+        est_ca('nosign')
+        transport, _, client_pem = _enrol_transport(client, 'transport-closed.keygen.test')
+        cn = 'closed.keygen.test'
+        csr, _ = _make_csr(common_name=cn, extra_attributes=((ASYMMETRIC_ID, _ski(transport)),))
+        with approval_policy(app, est_cas['nosign']['id'], 'est-keygen-ca-subject') as pid:
+            held = _post_csr(client, 'serverkeygen', csr, client_cert_pem=client_pem)
+            assert held.status_code == 202, held.data
+            (approval_id, *_), = requests_of(app, pid, 'est_enroll')
+            approved = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={'comment': 'ok'})
+            assert approved.status_code == 200, approved.get_json()
+
+            def refuse(_subject, what):
+                raise request_names.RequestRejected(f'{what} cannot be copied: not ASCII')
+            monkeypatch.setattr(request_names, 'refuse_copied_subject', refuse)
+            r = _post_csr(client, 'serverkeygen', csr, client_cert_pem=client_pem)
+            assert r.status_code == 400, (r.status_code, r.data)
+            (_id, status, data, _cert), = requests_of(app, pid, 'est_enroll')
+            assert status == 'rejected' and data['closed_reason'] == 'Refused at issuance'
+
     def test_a_root_without_digital_signature_delivers_through_its_key_generator(
             self, client, est_ca):
         """The CA only issues the delegate (keyCertSign); the delegate signs the package."""

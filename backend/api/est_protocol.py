@@ -792,7 +792,7 @@ def _refuse_claim(approval):
 def _key_generator_refused(error, approval, subject_cn, auth_method, username, remote_ip):
     """A CA subject the key generator cannot copy refuses the request for good: logged, audited."""
     logger.warning(f"EST serverkeygen refused: {error}")
-    _release_claim(approval)
+    _refuse_claim(approval)
     AuditService.log_action(
         action='est_serverkeygen_denied',
         resource_type='est',
