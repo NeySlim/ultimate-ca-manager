@@ -13,7 +13,6 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - ACME: **Set up the proxy** sets up the ACME proxy in one four-step dialog (DNS provider, domains, upstream CA account from a preset such as Let's Encrypt, ZeroSSL, Google Trust Services or HARICA, clients) and ends with the proxy directory URL and certbot, acme.sh and Traefik configurations to copy.
 - Certificate Authorities: **Set up a PKI** creates a root and an issuing CA in one four-step dialog, turns on CRL, OCSP and AIA on the root before the issuing CA is signed, and shows the pointers its certificate actually carries.
-- SCEP: **SCEP setup** connects Microsoft Intune (Windows, iOS/iPadOS), another MDM or a network device in one dialog (Entra app registration, profile with its CA, template and challenge) and ends with the values to report, the Windows URL without `/pkiclient.exe`, the Root Certificate with its SHA-1 thumbprint and the trusted certificates to download; each profile's **Values to report** shows them again.
 - Deployment: **Deploy to a server** links a certificate to an SSH or HTTP target in one four-step dialog (target, access with the key to authorize and a test, files, first delivery) and says whether automatic renewal will renew and redeploy it, with an option to turn it on.
 - SSO: **Configure** connects an OIDC, SAML or LDAP provider in five steps: presets, the values exchanged with the provider, a real trial on the saved provider while it is still disabled, role rules from the groups the trial received, and the activation last; **Resume setup** takes a disabled provider back where it stood.
 - Windows enrollment: **Add a forest** sets up one Active Directory forest in five steps (shared settings, AD connector, profile, keytab, stations), gives the domain controller commands composed from the service name, the realm and the account, and describes the GPO.
@@ -22,7 +21,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - Windows enrollment: with the `gssapi` module but without `krb5` (both come with `pyspnego[kerberos]`), or with a `gssapi` build lacking a function pyspnego uses, the Kerberos library read as present while every Kerberos request was refused with 401; it now reads as missing, and the settings and the forest wizard say so.
-- Windows enrollment: a Kerberos ticket under a key version the keytab lacks (keytab made before the last password reset of the account) was logged as an unexpected error; it is now a warning that names both key versions and says the keytab is older than the key of the KDC.
+- Windows enrollment: a Kerberos ticket under a key version the keytab lacks (keytab made before the last password reset of the account) was logged as an unexpected error; it is now a warning that names both key versions and says the keytab is older than the key of the KDC; a ticket for a principal the keytab lacks, or of an older key held by the client, gets its own warning.
 
 ## [3.10] - 2026-12-18
 

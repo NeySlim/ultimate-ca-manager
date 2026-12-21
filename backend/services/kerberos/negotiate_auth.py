@@ -452,8 +452,8 @@ def _sname(field, tlv, fields):
 
 
 def _missing_key(token):
-    """Why the composed keytab cannot decrypt the ticket (no key of its realm, or of its key
-    version), else None."""
+    """Why the composed keytab cannot decrypt the ticket (no key of its realm, of its principal,
+    or of its key version), else None."""
     realm, kvno, sname = _ticket_key(token)
     if realm is None:
         return None
