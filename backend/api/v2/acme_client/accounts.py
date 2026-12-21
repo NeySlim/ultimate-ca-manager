@@ -25,12 +25,12 @@ from api.v2.acme_client import bp
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
-from utils.ssrf_protection import validate_url_not_cloud_metadata
 from models import db
 from models.acme_client_account import AcmeClientAccount
 from models.acme_dns_update import AcmeDnsUpdateKey
 from models.acme_models import AcmeClientOrder
 from services.acme.acme_client_service import AcmeClientService, ACCOUNT_KEY_TYPES
+from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from services.acme.dns_update import records as dns_update_records
 from services.acme.dns_update.keys import invalidate_keys
 from services.audit_service import AuditService
@@ -70,12 +70,13 @@ def _validate_imported_account_key(pem: str) -> str:
     raise ValueError('Unsupported key type: RSA and ECDSA (P-256/P-384) only')
 
 
-def _validate_directory_url(url: str) -> None:
-    """Reject loopback/cloud-metadata targets for outbound ACME directory fetches."""
+def _directory_url_refusal(url: str):
+    """The 400 of a directory URL the upstream door refuses, or None."""
     try:
-        validate_url_not_cloud_metadata(url)
-    except ValueError:
-        raise ValueError('directory_url cannot target cloud metadata or loopback')
+        validate_upstream_directory_url(url, label='directory_url')
+    except UpstreamUrlRefused as exc:
+        return error_response(str(exc), 400, details={'reason': exc.reason, 'field': 'directory_url'})
+    return None
 
 
 def _ensure_unique_proxy_slug(slug: str, except_id: int = None) -> str:
@@ -206,8 +207,6 @@ def create_ca_account():
     # Empty URL defaults to Let's Encrypt Production (matches the UI helper).
     if not directory_url:
         directory_url = AcmeClientAccount.LE_PRODUCTION_URL
-    if not directory_url.startswith('https://'):
-        return error_response('directory_url must be an https:// URL', 400)
     if len(directory_url) > 500:
         return error_response('directory_url too long (max 500 chars)', 400)
     if not label:
@@ -221,10 +220,9 @@ def create_ca_account():
     if len(email) > 254:
         return error_response('email too long (max 254 chars)', 400)
 
-    try:
-        _validate_directory_url(directory_url)
-    except ValueError as exc:
-        return error_response(str(exc), 400)
+    refusal = _directory_url_refusal(directory_url)
+    if refusal:
+        return refusal
 
     # Multiple accounts per directory URL are explicitly allowed (#276) — the
     # row id is the account identity.
@@ -526,10 +524,9 @@ def register_ca_account(account_id):
     if not email or len(email) > 254:
         return error_response('A valid contact email is required', 400)
 
-    try:
-        _validate_directory_url(acct.directory_url)
-    except ValueError as exc:
-        return error_response(str(exc), 400)
+    refusal = _directory_url_refusal(acct.directory_url)
+    if refusal:
+        return refusal
 
     try:
         client = AcmeClientService(account=acct)

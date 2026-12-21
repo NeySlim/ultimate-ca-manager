@@ -11,7 +11,6 @@ from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils import issuance_defaults
 from utils.db_transaction import safe_commit
-from utils.ssrf_protection import validate_url_not_cloud_metadata
 from utils.acme_public_url import get_acme_public_base, get_acme_proxy_public_base
 from models import db, SystemConfig
 from utils.acme_debug import clear_acme_debug_cache
@@ -20,6 +19,7 @@ from services.acme.acme_client_service import (
     ACCOUNT_KEY_TYPES, CERT_KEY_TYPES, fips_key_type_refusal, get_stored_tls_alpn_port,
 )
 from services.acme.dns_selfcheck import DNS_PROPAGATION_MAX_DELAY, dns_propagation_delay
+from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from security.encryption import encrypt_text
 from utils.dns_txt_lookup import (
     RESOLVER_MODES,
@@ -153,6 +153,18 @@ def get_settings():
         'dns_update_port_env': dns_update_status.get_dns_update_port_env(),
         'dns_update_listening': dns_update_status.is_listening(),
     })
+
+
+def _upstream_url_refusal(url: str, label: str, field: str):
+    """The 400 of an upstream URL the door refuses (an empty one clears the setting), or None.
+    Judged after allow_loopback_upstream of the same request is written: the result counts."""
+    if not url:
+        return None
+    try:
+        validate_upstream_directory_url(url, label=label)
+    except UpstreamUrlRefused as exc:
+        return error_response(str(exc), 400, details={'reason': exc.reason, 'field': field})
+    return None
 
 
 @bp.route('/api/v2/acme/client/settings', methods=['PATCH'])
@@ -378,13 +390,9 @@ def update_settings():
 
     if 'directory_url' in data:
         url_val = (data['directory_url'] or '').strip()
-        if url_val and not url_val.startswith('https://'):
-            return error_response('Directory URL must use HTTPS', 400)
-        if url_val:
-            try:
-                validate_url_not_cloud_metadata(url_val)
-            except ValueError:
-                return error_response('Directory URL cannot target cloud metadata or loopback', 400)
+        refusal = _upstream_url_refusal(url_val, 'Directory URL', 'directory_url')
+        if refusal:
+            return refusal
         # Clear stale client account credentials when CA changes
         old_dir = SystemConfig.query.filter_by(key='acme.client.directory_url').first()
         old_val = old_dir.value if old_dir else ''
@@ -473,13 +481,9 @@ def update_settings():
 
     if 'proxy_upstream_url' in data:
         url_val = (data['proxy_upstream_url'] or '').strip()
-        if url_val and not url_val.startswith('https://'):
-            return error_response('Proxy upstream URL must use HTTPS', 400)
-        if url_val:
-            try:
-                validate_url_not_cloud_metadata(url_val)
-            except ValueError:
-                return error_response('Proxy upstream URL cannot target cloud metadata or loopback', 400)
+        refusal = _upstream_url_refusal(url_val, 'Proxy upstream URL', 'proxy_upstream_url')
+        if refusal:
+            return refusal
         _set_config('acme.proxy.upstream_url', url_val, 'ACME proxy upstream directory URL')
         updates.append('proxy_upstream_url')
 

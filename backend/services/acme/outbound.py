@@ -67,6 +67,42 @@ def validate_outbound_acme_url(url: str) -> None:
         raise ValueError(f'ACME outbound URL blocked: {exc}') from exc
 
 
+class UpstreamUrlRefused(ValueError):
+    """An upstream directory URL refused before any request; `reason` is the API's details.reason
+    (not_https, loopback_blocked, forbidden_target, unresolvable)."""
+
+    def __init__(self, message: str, reason: str):
+        super().__init__(message)
+        self.reason = reason
+
+
+def upstream_refusal_reason(exc: ssrf_protection.ForbiddenTarget) -> str:
+    """Loopback is refused only while the setting is off; metadata always."""
+    return 'loopback_blocked' if exc.is_loopback else 'forbidden_target'
+
+
+def validate_upstream_directory_url(url: str, label: str = 'Directory URL') -> None:
+    """The one door to an upstream ACME directory: https (RFC 8555 §6.1), then the SSRF guard
+    with loopback as `acme.client.allow_loopback_upstream` says, the rule the transport follows."""
+    if not (url or '').startswith('https://'):
+        raise UpstreamUrlRefused(f'{label} must use HTTPS', 'not_https')
+    try:
+        ssrf_protection.validate_url_not_cloud_metadata(
+            url, allow_loopback=acme_allow_loopback_upstream())
+    except ssrf_protection.HostUnresolvable as exc:
+        raise UpstreamUrlRefused(f'{label} cannot be resolved: {exc}', 'unresolvable') from exc
+    except ssrf_protection.ForbiddenTarget as exc:
+        reason = upstream_refusal_reason(exc)
+        if reason == 'loopback_blocked':
+            raise UpstreamUrlRefused(
+                f'{label} is on this machine ({exc}): turn on allow_loopback_upstream in the '
+                'ACME client settings to use a CA hosted here', reason) from exc
+        raise UpstreamUrlRefused(f'{label} cannot target a cloud metadata endpoint ({exc})', reason) from exc
+    except ValueError as exc:
+        # A URL without a host: nothing to reach, refused as it is
+        raise UpstreamUrlRefused(f'{label} is not usable: {exc}', 'invalid') from exc
+
+
 def nonce_pool_pop(directory_url: str) -> Optional[str]:
     """Newest first, and anything older than NONCE_POOL_TTL_SEC is discarded
     rather than spent."""
