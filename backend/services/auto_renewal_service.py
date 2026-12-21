@@ -46,9 +46,9 @@ def _json_list(key: str, raw):
     return value
 
 
-def renewal_source_condition(sources):
-    """The certificates whose source the pass renews; an empty source is a manual one, as the API reads it.
-    Never NULL, so its negation is the certificates it skips."""
+def stored_source_in(sources):
+    """The certificates whose source is among *sources*; a NULL or empty source is a manual one, as the
+    API reads it. Never NULL, so its negation is the certificates outside *sources*."""
     return func.coalesce(func.nullif(Certificate.source, ''), 'manual').in_(list(sources or []))
 
 class AutoRenewalService:
@@ -148,7 +148,7 @@ class AutoRenewalService:
             # the scheduler; the device renews through its protocol
             Certificate.prv.isnot(None),
             Certificate.prv != '',
-            renewal_source_condition(config['renewal_sources']),
+            stored_source_in(config['renewal_sources']),
             # A certificate of a Windows enrollment profile renews through Windows only
             Certificate.windows_profile_id.is_(None),
         ).all()

@@ -450,8 +450,8 @@ def _manual_renewal_conditions(now, config):
     source it skips, or auto-renewal off). Excludes: a declined renewal, a delegated OCSP
     responder (its own task), client-renewed sources and UCM's ACME client, a superseded one,
     one under a revoked chain."""
-    from services.auto_renewal_service import renewal_source_condition
-    skipped = [_no_key(), ~renewal_source_condition(config['renewal_sources'])]
+    from services.auto_renewal_service import stored_source_in
+    skipped = [_no_key(), ~stored_source_in(config['renewal_sources'])]
     from utils.cert_status import short_lived_early_condition
     return [
         *_live_until(now, EXPIRY_WINDOW_DAYS),
@@ -470,8 +470,8 @@ def _auto_renewed(config):
     """The certificates the auto-renewal pass picks up (stored key, a source it renews)."""
     if not config['enabled']:
         return false()
-    from services.auto_renewal_service import renewal_source_condition
-    return and_(~_no_key(), renewal_source_condition(config['renewal_sources']))
+    from services.auto_renewal_service import stored_source_in
+    return and_(~_no_key(), stored_source_in(config['renewal_sources']))
 
 
 def _under_refusing_ca():
