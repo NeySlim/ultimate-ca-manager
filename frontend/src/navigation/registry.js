@@ -111,8 +111,8 @@ export const REDIRECTS = [
 // Palette actions: the page opens the form its `?action=` names (M:1437 Émettre opens the issue form)
 const PALETTE_ACTIONS = [
   { id: 'new-cert', labelKey: 'commands.actions.newCertificate', moduleId: 'certificates', action: 'new', query: 'action=create', guard: { permission: 'write:certificates', scoped: true } },
-  // The PKI assistant first, guarded as the page's button (write:cas and read:settings); the full form after it
-  { id: 'setup-pki', labelKey: 'cas.pkiWizard.open', moduleId: 'cas', action: 'new', query: 'action=setup-pki', guard: { permission: 'write:cas', all: ['read:settings'] } },
+  // The PKI assistant first, guarded as the page's button (write:cas and read:settings), found by the form's words too; the full form after it
+  { id: 'setup-pki', labelKey: 'cas.pkiWizard.open', matchKeys: ['commands.actions.newCA'], moduleId: 'cas', action: 'new', query: 'action=setup-pki', guard: { permission: 'write:cas', all: ['read:settings'] } },
   { id: 'new-ca', labelKey: 'commands.actions.newCA', moduleId: 'cas', action: 'new', query: 'action=create', guard: { permission: 'write:cas' } },
   { id: 'upload-csr', labelKey: 'commands.actions.uploadCSR', moduleId: 'csrs', action: 'upload', query: 'action=upload', guard: { permission: 'write:csrs', scoped: true } },
 ]
@@ -232,7 +232,7 @@ export function paletteCommands(can) {
   const actions = PALETTE_ACTIONS.filter(a => isVisible(moduleById(a.moduleId), can) && isVisible(a, can)).map(a => {
     const m = moduleById(a.moduleId)
     const icon = m.icon
-    return { id: a.id, labelKey: a.labelKey, icon, path: `${m.path}?${a.query}`, action: a.action, categoryKey: ACTION_CATEGORY }
+    return { id: a.id, labelKey: a.labelKey, icon, path: `${m.path}?${a.query}`, action: a.action, categoryKey: ACTION_CATEGORY, ...(a.matchKeys && { matchKeys: a.matchKeys }) }
   })
   return [...entries, ...actions]
 }

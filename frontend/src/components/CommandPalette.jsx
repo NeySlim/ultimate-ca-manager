@@ -141,7 +141,8 @@ export function CommandPalette({ open, onOpenChange, can, onOpenHelp, guideHref 
   const lower = search.toLowerCase()
   const filteredCommands = !search ? commands : commands.filter(cmd =>
     t(cmd.labelKey).toLowerCase().includes(lower) ||
-    t(cmd.categoryKey).toLowerCase().includes(lower)
+    t(cmd.categoryKey).toLowerCase().includes(lower) ||
+    (cmd.matchKeys || []).some(k => t(k).toLowerCase().includes(lower))
   )
   // The views of the protocol pages (absent from the mockup): on a search only, matched on « page: view »
   const viewName = (v) => t('commands.viewOf', { page: t(v.pageKey), view: t(v.labelKey) })
