@@ -95,7 +95,11 @@ export default function DiscoveryPage() {
     setProfiles(pageOf(p).items)
     setRuns(pageOf(r).items)
   }, [])
+  // Only the latest request's answer, error and end are applied
+  const latestFound = useRef(0)
+  const latestAll = useRef(0)
   const loadFound = useCallback(async () => {
+    const request = ++latestFound.current
     const params = {
       limit: perPage, offset: (page - 1) * perPage, search: query.trim() || undefined,
       sort_by: FOUND_SORT[foundSort.sort.key], sort_order: foundSort.sort.asc ? 'asc' : 'desc',
@@ -103,17 +107,19 @@ export default function DiscoveryPage() {
     }
     if (profileFilter) params.profile_id = profileFilter
     const [res, st] = await Promise.all([discoveryService.getAll(params), discoveryService.getStats(profileFilter || null).catch(() => null)])
+    if (request !== latestFound.current) return
     setFound(pageOf(res))
     if (st) setStats(st.data ?? st)
   }, [page, perPage, query, foundView, profileFilter, foundSort.sort])
   const loadAll = useCallback(async () => {
+    const request = ++latestAll.current
     setLoadError(null)
     try {
       await Promise.all([loadProfiles(), loadFound()])
     } catch (err) {
-      setLoadError(err || {})
+      if (request === latestAll.current) setLoadError(err || {})
     } finally {
-      setLoading(false)
+      if (request === latestAll.current) setLoading(false)
     }
   }, [loadProfiles, loadFound])
   useEffect(() => { loadAll() }, [loadAll])
