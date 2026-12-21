@@ -26,7 +26,7 @@ const TEMPLATES = [
   { id: 3, name: 'Computer', autoenroll_enabled: true, ad_derived_subject: true },
   { id: 8, name: 'User', autoenroll_enabled: false, ad_derived_subject: true, loses_cn_pattern: true },
 ]
-const ALL = ['read:xcep', 'write:xcep', 'write:wstep', 'write:kerberos', 'write:templates']
+const ALL = ['read:xcep', 'write:xcep', 'write:wstep', 'write:kerberos', 'write:templates', 'read:templates']
 const ACTION = 'xcepWstep.withdraw.action'
 const show = (granted = ALL, props = {}) => render(
   <WindowsWithdrawal hasPermission={(p) => granted.includes(p)} reloadKey={0} onWithdrawn={vi.fn()} {...props} />)
@@ -115,6 +115,13 @@ describe('WindowsWithdrawal', () => {
   it('is not offered when only template flags are left and they cannot be cleared', async () => {
     mocks.get.mockResolvedValue({ data: { profiles: 0, settings_left: false, templates_flagged: 2 } })
     show(ALL.filter((p) => p !== 'write:templates'))
+    expect(await screen.findByText('xcepWstep.withdraw.templatesLeft|count=2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: ACTION })).not.toBeInTheDocument()
+  })
+
+  it('is not offered for template flags alone to whom may write templates but not read them', async () => {
+    mocks.get.mockResolvedValue({ data: { profiles: 0, settings_left: false, templates_flagged: 2 } })
+    show(ALL.filter((p) => p !== 'read:templates'))
     expect(await screen.findByText('xcepWstep.withdraw.templatesLeft|count=2')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: ACTION })).not.toBeInTheDocument()
   })

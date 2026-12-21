@@ -241,7 +241,8 @@ def write_stored_keytab():
 def restore_keytab_at_start(app):
     """Startup: the default profile takes a keytab it does not hold yet (a single node's file
     from 2.x, or the one stored before profiles), else the stored keytab is rebuilt from the
-    profile when it differs; then it is written to disk. Never raises."""
+    profile when it differs; then it is written to disk. With no profile and no stored keytab,
+    a file left on this node (the last profile deleted while it was down) is removed. Never raises."""
     from models import SharedFile, WindowsEnrollmentProfile, db
     from services import shared_files, windows_profiles
     from services.windows_profiles.legacy import warn_without_realm

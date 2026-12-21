@@ -20,7 +20,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - SSO: the sign-in test on the provider page says when the last active administrator keeps the role the rule would have changed, and names that role.
 - HTTPS: choosing a certificate checks its names against the address of the interface, the Base URL, `UCM_FQDN` and `FQDN`; a name not covered is named under the selector and the apply asks a second confirmation, which warns when HSTS is on. `GET /api/v2/system/https/name-check` gives the same answer and `POST /api/v2/system/https/apply` returns it as `name_check`.
 - Command palette: **Set up a PKI** opens the PKI assistant, listed before **Create New CA** for whoever holds `write:cas` and `read:settings`.
-- Windows enrollment: **Withdraw Windows enrollment**, once no profile remains, turns off XCEP, WSTEP and Kerberos, clears the SPN and clears the flags of the templates left ticked, saying how many templates keep one; a refused connector deletion links each profile that uses it (#511).
+- Windows enrollment: **Withdraw Windows enrollment**, once no profile remains, turns off XCEP, WSTEP and Kerberos, clears the SPN and clears the flags of the templates left ticked (with a common name pattern that needs **Build subject from Active Directory**), saying how many templates keep one; a refused connector deletion links each profile that uses it (#511).
 
 ### Fixed
 

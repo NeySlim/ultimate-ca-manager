@@ -21,7 +21,8 @@ export default function WindowsWithdrawal({ hasPermission, reloadKey, onWithdraw
   const [busy, setBusy] = useState(false)
   // The scopes of the three switches it turns off, as the shared settings ask them
   const canWithdraw = ['write:xcep', 'write:wstep', 'write:kerberos'].every((p) => hasPermission(p))
-  const canClearTemplates = hasPermission('write:templates')
+  // Clearing flags needs the list, which only read:templates receives
+  const canClearTemplates = hasPermission('write:templates') && hasPermission('read:templates')
 
   const load = useCallback(async () => {
     try {
