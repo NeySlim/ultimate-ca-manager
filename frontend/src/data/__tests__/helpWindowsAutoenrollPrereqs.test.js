@@ -75,8 +75,10 @@ describe('the autoenrollment behaviour of the Certificate policy URL', () => {
   })
 
   it('the admin guide names the entry box for automatic enrollment', () => {
-    const [p] = ADMIN_GUIDE.split('\n').filter((l) => l.startsWith('- **Policy discovery by certificate.**'))
-    expect(p).toContain(AUTO_FLAG)
+    const lines = ADMIN_GUIDE.split('\n')
+    const step7 = lines.find((l) => l.startsWith('7. **Check** from a domain-joined client of each forest'))
+    const cert = lines.find((l) => l.startsWith('- **Policy discovery by certificate.**'))
+    for (const p of [step7, cert]) expect(p).toContain(`**${AUTO_FLAG}**`)
   })
 
   it.each(LANGS)('%s: no minimum template validity is promised', (lang, guide) => {
