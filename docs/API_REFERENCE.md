@@ -2369,7 +2369,7 @@ Permission `write:acme`. Body `acme_account_id` optional. Clears the upstream re
 ```http
 POST /api/v2/acme/client/proxy/test-connection
 ```
-Permission `write:acme`. Body `acme_account_id` or `url` optional (otherwise the proxy account's directory). The URL passes the [upstream ACME directory](#upstream-acme-directory-urls) check (`400`, `details.field` `url`); a host the DNS does not resolve is a failed test with `details.reason` `unreachable`, and a redirect to a refused address one with `loopback_blocked` or `forbidden_target`. Returns `connected`, `ca_name`, `directory_url`, `terms_of_service`, `website`, `eab_required` and `endpoints`; a directory that cannot be fetched is a failed [connection test](#connection-tests) (`400`).
+Permission `write:acme`. Body `acme_account_id` or `url` optional (otherwise the proxy account's directory). The URL passes the [upstream ACME directory](#upstream-acme-directory-urls) check (`400`, `details.field` names the body field the URL came from, `url`, `acme_account_id` or `proxy_acme_account_id`, and is absent when the URL came from the settings); a host the DNS does not resolve is a failed test with `details.reason` `unreachable`, and a redirect to a refused address one with `loopback_blocked` or `forbidden_target`. Returns `connected`, `ca_name`, `directory_url`, `terms_of_service`, `website`, `eab_required` and `endpoints`; a directory that cannot be fetched is a failed [connection test](#connection-tests) (`400`).
 
 ### ACME Server Accounts
 `{account_id}` is the numeric id or the RFC 8555 account id. Unknown accounts answer `404`.
@@ -5206,7 +5206,7 @@ The directory URL of an upstream ACME CA is checked the same way by `POST /api/v
 | `loopback_blocked` | The host is or resolves to a loopback or unspecified address while `allow_loopback_upstream` is `false` (the default) |
 | `forbidden_target` | The host is or resolves to a cloud metadata endpoint, refused whatever `allow_loopback_upstream` says |
 | `unresolvable` | The DNS does not resolve the host (the connection test answers a failed test with `unreachable` instead) |
-| `invalid` | The URL has no host |
+| `invalid` | The URL has no host, holds a control character, or has a backslash or white space in its authority |
 
 `allow_loopback_upstream` (`PATCH /api/v2/acme/client/settings`, boolean) is read after the rest of the same request is applied: one `PATCH` that turns it on and sets a loopback URL is accepted.
 

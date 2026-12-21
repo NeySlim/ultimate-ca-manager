@@ -37,6 +37,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME: with **Allow loopback ACME CA** on, a CA on this machine was still refused by the connection test, the creation and registration of its account and the directory and proxy upstream URLs of the settings; they now follow the setting, and a refusal says which setting lifts it.
 - Connection tests: the ACME proxy setup and SSO setup dialogs and the ACME page showed a failed test as a raw code in parentheses or the server's English text; they now say the reason in the reader's language, with the server's or provider's own answer after it, and the domain test names a record the provider refused to create or delete.
 - Certificate Authorities and SSH CAs: an HSM provider never tested since its creation or last change, or whose last test failed, was left out of the creation form, which then said no provider was connected; every provider is now listed with its state, and one not connected says why and can be tested from the form.
+- ACME: a redirect from https to http on a request to an upstream CA is now refused (RFC 8555 section 6.1); the proxy connection test names `acme_account_id` in `details.field` when the refused URL is an account's, and no field when it comes from the settings.
 - Phone: the Ko-fi card floated over the bottom of every page, covering the settings save bar, the selection bar and the pagination; at 800 px and less it now shows only in the overview's flow.
 - Dialogs: the sticky actions at the foot of a long dialog left the scrolled content visible in the side margins and could hide the field just focused; they now span the dialog's width and a focused field stops above them.
 
@@ -44,6 +45,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - SSO: the role sync at sign-in could demote the last active administrator and leave the installation without one; it now keeps that account's admin role, lets the sign-in through and records `role_change_skipped` in the audit log.
 - Users: two administrators demoting, deactivating or deleting each other at the same moment could leave no active administrator; these changes now run one at a time and one of the two is refused.
+- Outbound requests: a URL whose host two URL parsers read differently passed the SSRF guard on one host and connected to another, so webhooks, SSO, ACME and the other configured URLs could reach cloud metadata or this machine; the guard now judges the host the request joins, refuses such URLs, and no connection goes to a host it did not check.
 
 ## [3.10] - 2026-12-18
 
