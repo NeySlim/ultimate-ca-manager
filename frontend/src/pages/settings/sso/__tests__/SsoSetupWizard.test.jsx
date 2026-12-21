@@ -174,7 +174,8 @@ describe('SSO setup wizard, step 2', () => {
     await toOidcExchange()
     await next()
     const box = screen.getByTestId('sso-wizard-problem')
-    expect(box).toHaveTextContent('atelier.wizard.testFailed {"message":"HEAD refused"} (unreachable)')
+    expect(box).toHaveTextContent('connectionTest.reasons.unreachable connectionTest.answer {"message":"HEAD refused"}')
+    expect(box).not.toHaveTextContent('(unreachable)')
     fireEvent.click(within(box).getByRole('button', { name: 'atelier.wizard.continueAnyway' }))
     expect(stepTitle()).toBe('sso.wizard.stepTrial')
 
@@ -483,7 +484,7 @@ describe('SSO setup wizard, step 3', () => {
     type('sso-wizard-ldap-user', 'alice')
     await act(async () => { fireEvent.click(document.getElementById('sso-wizard-ldap-try')) })
     await flush()
-    expect(problem()).toHaveTextContent('atelier.wizard.testFailed {"message":"Invalid credentials"} (auth)')
+    expect(problem()).toHaveTextContent('connectionTest.reasons.auth connectionTest.answer {"message":"Invalid credentials"}')
     expect(sso.testMapping).not.toHaveBeenCalled()
   })
 })

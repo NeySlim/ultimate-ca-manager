@@ -11,7 +11,10 @@ vi.mock('../apiClient', async () => {
   return { ...actual, apiClient: { ...actual.apiClient, post, get: vi.fn() } }
 })
 
-import { connectionTest, CONNECTION_TEST_FAILED, isConnectionTestFailure, testFailureReason } from '../connectionTest'
+import i18next from 'i18next'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { connectionTest, CONNECTION_TEST_FAILED, isConnectionTestFailure, testFailureReason, failureText, REASON_CODES } from '../connectionTest'
 import { hsmService } from '../hsm.service'
 import { acmeService } from '../acme.service'
 import { databaseService } from '../database.service'
@@ -115,5 +118,77 @@ describe('every connection test route', () => {
   it('leaves the sign-in test, which reports a verdict later, unwrapped', async () => {
     post.mockResolvedValue({ data: { success: false, test_id: 't' } })
     await expect(ssoService.startSignInTest(1)).resolves.toEqual({ data: { success: false, test_id: 't' } })
+  })
+})
+
+// --- one table puts a failure's details.reason in words ---
+
+const LOCALES = ['de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'uk', 'zh']
+const locale = (code) => JSON.parse(readFileSync(join(__dirname, '..', '..', 'i18n', 'locales', `${code}.json`), 'utf8'))
+
+async function translator(lng) {
+  const i18n = i18next.createInstance()
+  await i18n.init({ lng, fallbackLng: 'en', resources: { en: { translation: locale('en') }, fr: { translation: locale('fr') } } })
+  return i18n.t.bind(i18n)
+}
+
+const failedTest = (message, reason) => Object.assign(new Error(message), {
+  status: 400, data: { type: CONNECTION_TEST_FAILED, message, details: reason === undefined ? {} : { reason } },
+})
+const refused = (message, details) => Object.assign(new Error(message), {
+  status: 400, data: { type: 'about:blank', message, ...(details ? { details } : {}) },
+})
+
+describe('failureText', () => {
+  it('says each reason in words, the server\'s message after Answer:, never the raw code', async () => {
+    const t = await translator('en')
+    const said = {
+      unreachable: 'The server could not be reached.',
+      timeout: 'The server did not answer in time.',
+      tls: 'The TLS connection failed (certificate or protocol).',
+      auth: 'The credentials were refused.',
+      secret_unreadable: 'A saved secret cannot be read on this node.',
+      record_create_failed: 'The provider refused to create the test record.',
+      record_delete_failed: 'The test record was created but could not be deleted.',
+      failed: 'The test failed.',
+      loopback_blocked: 'This address is on this machine (loopback). Turn on "Allow loopback ACME CA" in the ACME client settings to use a CA hosted here.',
+      forbidden_target: 'This address is a cloud metadata endpoint and cannot be used.',
+      not_https: 'The directory URL must start with https://.',
+    }
+    for (const [reason, text] of Object.entries(said)) {
+      expect(failureText(t, failedTest('Connection refused', reason)), reason).toBe(`${text} Answer: Connection refused`)
+    }
+  })
+
+  it('reads an unknown or missing code of a test as failed, the message kept', async () => {
+    const t = await translator('en')
+    expect(failureText(t, failedTest('boom', 'quantum_flux'))).toBe('The test failed. Answer: boom')
+    expect(failureText(t, failedTest('boom'))).toBe('The test failed. Answer: boom')
+    expect(failureText(t, failedTest('', 'timeout'))).toBe('The server did not answer in time.')
+  })
+
+  it('puts a typed refusal in words, and leaves any other refusal as the server wrote it', async () => {
+    const t = await translator('en')
+    expect(failureText(t, refused('URL is on this machine', { reason: 'loopback_blocked', field: 'url' })))
+      .toBe('This address is on this machine (loopback). Turn on "Allow loopback ACME CA" in the ACME client settings to use a CA hosted here. Answer: URL is on this machine')
+    expect(failureText(t, refused('Set a password', { reason: 'backup_password_required' }))).toBe('Set a password')
+    expect(failureText(t, refused('Provider not found'))).toBe('Provider not found')
+    expect(failureText(t, new Error('Network Error'))).toBe('Network Error')
+  })
+
+  it('speaks the reader\'s language, the answer as it came', async () => {
+    const t = await translator('fr')
+    expect(failureText(t, failedTest('Connection refused', 'unreachable'))).toBe('Le serveur est injoignable. Réponse\u00a0: Connection refused')
+    expect(failureText(t, refused('x', { reason: 'loopback_blocked' }))).toContain('«\u00a0Autoriser une AC ACME en boucle locale\u00a0»')
+  })
+
+  it('has every code in words in the ten languages, and no word for a code it does not know', () => {
+    for (const code of LOCALES) {
+      const block = locale(code).connectionTest
+      expect(Object.keys(block.reasons).sort(), code).toEqual([...REASON_CODES].sort())
+      for (const reason of REASON_CODES) expect(block.reasons[reason]?.trim(), `${code}.${reason}`).toBeTruthy()
+      expect(block.answer, code).toContain('{{message}}')
+    }
+    expect(locale('fr').acme.allowLoopbackUpstream).toBe('Autoriser une AC ACME en boucle locale')
   })
 })

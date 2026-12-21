@@ -35,3 +35,27 @@ export function isConnectionTestFailure(error) {
 export function testFailureReason(error) {
   return isConnectionTestFailure(error) ? (error.data.details?.reason || 'failed') : null
 }
+
+// The codes `connectionTest.reasons` puts in words, in every locale; the API's list stays open
+export const REASON_CODES = [
+  'unreachable', 'timeout', 'tls', 'auth', 'secret_unreadable', 'record_create_failed', 'record_delete_failed',
+  'loopback_blocked', 'forbidden_target', 'not_https', 'unresolvable', 'failed',
+]
+
+/**
+ * A reason code in words, then the server's or provider's own words as they came (« Answer: … », never
+ * translated). An unknown code is the generic sentence for a test, and the message alone for a refusal.
+ */
+export function reasonText(t, reason, message = '', { test = true } = {}) {
+  const code = REASON_CODES.includes(reason) ? reason : (test ? 'failed' : null)
+  if (!code) return message
+  const text = t(`connectionTest.reasons.${code}`)
+  return message ? `${text} ${t('connectionTest.answer', { message })}` : text
+}
+
+// The text of a failed test or of a refusal that names its details.reason, else the refusal's message
+export function failureText(t, error) {
+  const raw = error?.data?.details?.reason
+  const message = error?.data?.message || error?.message || ''
+  return reasonText(t, typeof raw === 'string' ? raw : null, message, { test: isConnectionTestFailure(error) })
+}

@@ -151,8 +151,8 @@ describe('step 1: DNS provider', () => {
     api.testDnsProvider = record('testDnsProvider', () => { throw verdict('Bad token', 'auth') })
     open()
     next()
-    const alert = await screen.findByText('atelier.wizard.testFailed {"message":"Bad token"}', { exact: false })
-    expect(alert.closest('[role="alert"]').textContent).toContain('(auth)')
+    const alert = await screen.findByText('connectionTest.reasons.auth connectionTest.answer {"message":"Bad token"}', { exact: false })
+    expect(alert.closest('[role="alert"]').textContent).not.toContain('(auth)')
     fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.fix' }))
     expect(title()).toBe(`${P}stepDns`)
     expect(screen.queryByRole('button', { name: 'atelier.wizard.continueAnyway' })).toBeNull()
@@ -387,6 +387,27 @@ describe('step 3: upstream account', () => {
     next()
     await atStep('stepClients')
     expect(names()).toContain('createCaAccount')
+  })
+
+  it('says a loopback refusal of the new account in words, the server\'s text as the answer', async () => {
+    api.createCaAccount = record('createCaAccount', () => {
+      throw Object.assign(new Error('directory_url is on this machine'), { status: 400, data: { details: { reason: 'loopback_blocked', field: 'directory_url' } } })
+    })
+    at3()
+    await fillNew()
+    next()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('connectionTest.reasons.loopback_blocked connectionTest.answer {"message":"directory_url is on this machine"}')
+    expect(title()).toBe(`${P}stepAccount`)
+  })
+
+  it('says a refused directory URL as itself while probing, not as a CA that did not answer', async () => {
+    api.testProxyConnection = record('testProxyConnection', () => {
+      throw Object.assign(new Error('URL is on this machine'), { status: 400, data: { details: { reason: 'loopback_blocked', field: 'url' } } })
+    })
+    at3()
+    const notice = await screen.findByText(/connectionTest\.reasons\.loopback_blocked/)
+    expect(notice).not.toHaveTextContent(`${P}caUnreachable`)
   })
 
   it('drops the refusal of a new account when an existing one is chosen instead', async () => {
@@ -808,10 +829,11 @@ describe('a refusal or a failed test', () => {
     next()
     await screen.findByRole('button', { name: 'atelier.wizard.continueAnyway' })
     const lines = [...screen.getByRole('alert').querySelectorAll('span > span')].map((l) => l.textContent)
+    const said = (zone) => `connectionTest.reasons.failed connectionTest.answer ${JSON.stringify({ message: `No zone ${zone} at the provider` })}`
     expect(lines).toEqual([
       `${P}testFailedZones`,
-      `${P}zoneMessage {"zone":"a.org","message":"No zone a.org at the provider"}`,
-      `${P}zoneMessage {"zone":"b.org","message":"No zone b.org at the provider"}`,
+      `${P}zoneMessage ${JSON.stringify({ zone: 'a.org', message: said('a.org') })}`,
+      `${P}zoneMessage ${JSON.stringify({ zone: 'b.org', message: said('b.org') })}`,
     ])
   })
 
