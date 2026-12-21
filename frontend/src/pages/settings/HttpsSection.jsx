@@ -4,13 +4,14 @@ import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { formatDate, certificateLabel } from '../../lib/utils'
 import { fact } from '../../components/atelier/facts'
 import { Breakable } from '../../components/atelier/Breakable'
+import { nameMismatch, uncoveredHosts } from './httpsNameCheck'
 
 // The API says « - » for what it could not read
 const given = (value) => (value && value !== '-' ? value : null)
 // A host name (a cloud runner's runs to 63 characters) wraps after its dots and goes under its term on a phone
 const host = (label, value) => fact(label, value && <Breakable text={value} />, { long: true })
 
-export default function HttpsSection({ httpsInfo, selectedHttpsCert, setSelectedHttpsCert, setShowCertPicker, handleApplyUcmCert, handleRegenerateHttpsCert, setShowHttpsImportModal, onUnbindHttpsCert }) {
+export default function HttpsSection({ httpsInfo, selectedHttpsCert, httpsNameCheck = null, setSelectedHttpsCert, setShowCertPicker, handleApplyUcmCert, handleRegenerateHttpsCert, setShowHttpsImportModal, onUnbindHttpsCert }) {
   const { t } = useTranslation()
   const bound = httpsInfo?.bound_certificate
   const attention = bound?.needs_attention
@@ -68,6 +69,13 @@ export default function HttpsSection({ httpsInfo, selectedHttpsCert, setSelected
               meta={`${t('common.expires')} ${formatDate(selectedHttpsCert.valid_to)}`}
               action={<IconBtn icon="block" label={t('common.clear')} onClick={() => setSelectedHttpsCert(null)} />} />
           </RecordList>
+        )}
+        {selectedHttpsCert && nameMismatch(httpsNameCheck) && (
+          <Notice tone="warn" id="https-name-mismatch">
+            {httpsNameCheck.names?.length
+              ? t('settings.httpsNameNotCovered', { hosts: uncoveredHosts(httpsNameCheck).join(', ') })
+              : t('settings.httpsNameMismatchNoSan')}
+          </Notice>
         )}
         <div className="settings-actions">
           <Btn icon="search" onClick={() => setShowCertPicker(true)}>{t('settings.chooseCertificate')}</Btn>

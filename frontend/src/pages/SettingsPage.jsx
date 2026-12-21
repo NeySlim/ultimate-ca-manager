@@ -48,6 +48,7 @@ import AuditSection from './settings/AuditSection'
 import DatabaseSection from './settings/DatabaseSection'
 import { afterDatabaseReset } from './settings/databaseReset'
 import HttpsSection from './settings/HttpsSection'
+import { confirmNameCheck, fetchNameCheck } from './settings/httpsNameCheck'
 import UpdatesSection from './settings/UpdatesSection'
 import DeploySection from './settings/DeploySection'
 import SchedulerSection from './settings/SchedulerSection'
@@ -240,6 +241,15 @@ export default function SettingsPage() {
   const [dbStats, setDbStats] = useState(null)
   const [httpsInfo, setHttpsInfo] = useState(null)
   const [selectedHttpsCert, setSelectedHttpsCert] = useState(null)
+  // The name check of the chosen certificate, read as soon as one is chosen
+  const [httpsNameCheck, setHttpsNameCheck] = useState(null)
+  useEffect(() => {
+    setHttpsNameCheck(null)
+    if (!selectedHttpsCert?.id) return undefined
+    let live = true
+    fetchNameCheck(selectedHttpsCert.id).then((check) => { if (live) setHttpsNameCheck(check) })
+    return () => { live = false }
+  }, [selectedHttpsCert?.id])
   const [showCertPicker, setShowCertPicker] = useState(false)
   const [cas, setCas] = useState([])
   const [isDocker, setIsDocker] = useState(false)  
@@ -1887,6 +1897,7 @@ export default function SettingsPage() {
       confirmText: t('settings.applyAndRestart')
     })
     if (!confirmed) return
+    if (!await confirmNameCheck(selectedHttpsCert.id, { t, showConfirm })) return
     
     try {
       const response = await systemService.applyHttpsCert({
@@ -2273,6 +2284,7 @@ export default function SettingsPage() {
           <HttpsSection
             httpsInfo={httpsInfo}
             selectedHttpsCert={selectedHttpsCert}
+            httpsNameCheck={httpsNameCheck}
             setSelectedHttpsCert={setSelectedHttpsCert}
             setShowCertPicker={setShowCertPicker}
             handleApplyUcmCert={handleApplyUcmCert}
@@ -2604,7 +2616,7 @@ export default function SettingsPage() {
               title: t('settings.applyCertificate'),
               confirmText: t('settings.applyAndRestart')
             })
-            if (apply) {
+            if (apply && await confirmNameCheck(imported.id, { t, showConfirm })) {
               try {
                 const response = await systemService.applyHttpsCert({ cert_id: imported.id })
                 afterHttpsChange(response.data, 'messages.success.https.applied',

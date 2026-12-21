@@ -123,3 +123,30 @@ describe('HttpsSection write guard', () => {
     expect(blockedWhileSuspended(screen.getByText('common.importCertificate').closest('button'))).toBe(true)
   })
 })
+
+describe('HttpsSection: the chosen certificate against the names this interface is reached by', () => {
+  const draw = (httpsNameCheck) => render(
+    <HttpsSection httpsInfo={{}} selectedHttpsCert={{ id: 7, common_name: 'a.example' }} httpsNameCheck={httpsNameCheck}
+      setSelectedHttpsCert={vi.fn()} setShowCertPicker={vi.fn()} handleApplyUcmCert={vi.fn()}
+      handleRegenerateHttpsCert={vi.fn()} setShowHttpsImportModal={vi.fn()} />,
+  )
+  const references = [{ host: 'b.example', source: 'request', covered: false }, { host: 'a.example', source: 'base_url', covered: true }]
+
+  it('warns under the selector when a host is not covered', () => {
+    draw({ names: ['a.example'], covered: false, references, hsts: true, skipped: null })
+    expect(document.getElementById('https-name-mismatch')).toHaveTextContent('settings.httpsNameNotCovered')
+  })
+
+  it('says a certificate without a SAN is refused for every address', () => {
+    draw({ names: [], covered: false, references, hsts: false, skipped: null })
+    expect(document.getElementById('https-name-mismatch')).toHaveTextContent('settings.httpsNameMismatchNoSan')
+  })
+
+  it('says nothing when covered, behind a proxy, or not answered', () => {
+    for (const check of [{ names: ['a.example'], covered: true, references: [] }, { names: [], covered: null, skipped: 'behind_proxy' }, null]) {
+      const { unmount } = draw(check)
+      expect(document.getElementById('https-name-mismatch')).toBeNull()
+      unmount()
+    }
+  })
+})
