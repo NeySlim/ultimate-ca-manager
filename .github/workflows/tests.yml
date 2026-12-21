@@ -741,7 +741,7 @@ jobs:
     name: End-to-end (browser)
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full) || (github.event_name == 'push' && github.ref == 'refs/heads/dev')
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
 

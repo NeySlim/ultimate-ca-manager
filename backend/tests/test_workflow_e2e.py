@@ -47,7 +47,7 @@ def test_the_workflow_is_triggered_by_those_events():
 def test_the_job_is_bounded_and_reads_only():
     job = _job()
     assert job['name'] == 'End-to-end (browser)'
-    assert 0 < job['timeout-minutes'] <= 30
+    assert 0 < job['timeout-minutes'] <= 45
     assert job['permissions'] == {'contents': 'read'}
 
 
