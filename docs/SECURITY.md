@@ -253,6 +253,8 @@ GET /api/v2/dashboard/expiring-certs?limit=10
 POST /api/v2/system/alerts/expiry/check
 ```
 
+Alerts switched on need at least one recipient: a `PUT` that would leave them on without one answers `400` (`details.reason` `recipients_required`), and while a stored configuration has none the check reports `skipped: "no_recipients"` instead of sending.
+
 Requires SMTP configuration in Settings > SMTP.
 
 ---
