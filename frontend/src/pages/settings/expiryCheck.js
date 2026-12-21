@@ -5,5 +5,6 @@
 export function expiryCheckOutcome(data) {
   if (data?.status === 'skipped') return { skipped: true }
   const count = (data?.cert_expiring?.notified || 0) + (data?.crl_expiring?.notified || 0) + (data?.alerts_sent || 0)
-  return { skipped: false, noRecipient: data?.cert_expiring?.skipped === 'no_recipients', count }
+  // "No e-mail sent" only when nothing at all was sent (CRL alerts may have gone out)
+  return { skipped: false, noRecipient: count === 0 && data?.cert_expiring?.skipped === 'no_recipients', count }
 }
