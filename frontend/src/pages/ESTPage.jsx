@@ -23,6 +23,7 @@ import { pickerCas, unlistedPickerCas, withLevels } from '../lib/caSelection'
 import { Notice, ViewSwitch, soleLegendsOff } from './protocols/atelierParts'
 import { copyRow, fact } from '../components/atelier/facts'
 import { repeatedRows } from './protocols/protocolStates'
+import { BASIC_REFUSALS, basicProblems } from './estBasic'
 
 const ENDPOINTS = ['cacerts', 'simpleenroll', 'simplereenroll', 'csrattrs', 'serverkeygen']
 const FIELDS = ['enabled', 'ca_id', 'validity', 'response_include_chain', 'username', 'password']
@@ -71,6 +72,7 @@ export default function ESTPage() {
   const [failed, setFailed] = useState([])
   const [announce, setAnnounce] = useState('')
   const [tried, setTried] = useState(false)
+  const [refused, setRefused] = useState({})
   // The open endpoint lives in the URL (`item`); the default one, which has no label, is `default`
   const estDock = useDockParam()
   const openId = estDock.item == null ? null : estDock.item === DEFAULT_ITEM ? '' : estDock.item
@@ -115,12 +117,18 @@ export default function ESTPage() {
       setAnnounce(durationErrorText(draft.validity, t))
       return
     }
+    const basic = basicProblems(draft, config)
+    if (Object.keys(basic).length) {
+      setAnnounce(t(Object.values(basic)[0]))
+      requestAnimationFrame(() => document.getElementById(`set-${Object.keys(basic)[0]}`)?.focus())
+      return
+    }
     setSaving(true)
     setFailed([])
     try {
       const payload = {
         ...config, enabled: draft.enabled, ca_id: draft.ca_id ? parseInt(draft.ca_id, 10) : null,
-        response_include_chain: draft.response_include_chain, username: draft.username, labels,
+        response_include_chain: draft.response_include_chain, username: draft.username.trim(), labels,
       }
       // Days or seconds, never both: the read-back pair of the other unit would disagree with the new value;
       // whole days clear the exact seconds of a shorter duration (#477)
@@ -139,8 +147,10 @@ export default function ESTPage() {
       await loadData()
       stateRef.current?.focus()
     } catch (error) {
-      setFailed([t('est.serverSettings')])
-      showError(error.message || t('messages.errors.updateFailed.settings'))
+      const known = BASIC_REFUSALS[error?.data?.details?.reason]
+      if (known) setRefused({ [known[0]]: known[1] })
+      setFailed([known ? t('est.basicAuth') : t('est.serverSettings')])
+      showError(known ? t(known[1]) : error.message || t('messages.errors.updateFailed.settings'))
     } finally {
       setSaving(false)
     }
@@ -194,7 +204,13 @@ export default function ESTPage() {
     </Dock>
   )
 
-  const onChange = (key, value) => setDraft((d) => ({ ...d, [key]: value }))
+  const onChange = (key, value) => {
+    setDraft((d) => ({ ...d, [key]: value }))
+    if (key === 'username' || key === 'password') setRefused({})
+  }
+  const fieldErrors = Object.fromEntries(Object.entries({ ...refused, ...(tried ? basicProblems(draft, config) : {}) }).map(([k, key]) => [k, t(key)]))
+  // Saved before the check, or restored: Basic stays off until a password is saved or the username cleared
+  const basicOff = Boolean((config.username || config.allow_empty_username) && !config.password_set)
   const off = !canEdit
   const labelOptions = withLevels(t, cas, pickerCas(cas, ...Object.values(labels)).filter((ca) => ca.refid), (ca) => ca.name || ca.subject)
   const unlistedLabels = unlistedPickerCas(cas, ...Object.values(labels))
@@ -259,11 +275,12 @@ export default function ESTPage() {
       groups: [{
         legend: t('est.basicAuth'),
         fields: [
-          { key: 'username', label: t('est.username'), disabled: off || !draft.enabled },
+          { key: 'username', label: t('est.username'), hint: t('est.usernameHint'), disabled: off || !draft.enabled },
           { key: 'password', label: t('est.password'), type: 'password', placeholder: config.password_set ? '••••••••' : '', disabled: off || !draft.enabled,
             hint: config.password_set ? t('est.passwordKept') : undefined },
         ],
       }],
+      children: basicOff && <Notice tone="warn" id="est-basic-off">{t('est.basicWithoutPassword')}</Notice>,
     },
   ]
 
@@ -293,8 +310,8 @@ export default function ESTPage() {
       <ViewSwitch id="est-view" label={t('protocols.view')} value={view} onChange={setView}
         options={[{ value: 'list', label: t('est.views.list'), count: loading ? null : endpoints.length }, { value: 'config', label: t('tsa.views.config') }]}>
         {view === 'list' ? listView : loading ? <SkeletonPanel label={t('common.loading')} /> : loadError ? listView : (
-          <SettingsView sections={soleLegendsOff(sections)} values={draft} changed={changed} onChange={onChange} onSave={handleSaveConfig}
-            onReset={() => { setDraft(saved); setRows(toRows(config.labels)); setTried(false) }} saving={saving} failed={failed} announce={announce}
+          <SettingsView sections={soleLegendsOff(sections)} values={draft} errors={fieldErrors} changed={changed} onChange={onChange} onSave={handleSaveConfig}
+            onReset={() => { setDraft(saved); setRows(toRows(config.labels)); setTried(false); setRefused({}) }} saving={saving} failed={failed} announce={announce}
             stateRef={stateRef} tocLabel={t('protocols.sectionsOf', { name: 'EST' })} />
         )}
       </ViewSwitch>

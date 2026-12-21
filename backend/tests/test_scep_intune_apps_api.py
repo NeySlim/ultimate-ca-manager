@@ -134,8 +134,9 @@ class TestProfilesPickAnApp:
         prof = get_json(_create_profile(
             auth_client, name='apps-unbind-profile', ca_id=ca['id'],
             auto_approve=True, intune_enabled=True, intune_app_id=app['id']))['data']
+        # Auto-approval stays on: a challenge takes over from Intune
         r = _patch(auth_client, f"/api/v2/scep/profiles/{prof['id']}",
-                   intune_enabled=False, intune_app_id=None)
+                   intune_enabled=False, intune_app_id=None, challenge_password='after-intune')
         assert r.status_code == 200, r.data
         assert get_json(r)['data']['intune_app_id'] is None
         assert auth_client.delete(f"/api/v2/scep/intune-apps/{app['id']}").status_code == 200

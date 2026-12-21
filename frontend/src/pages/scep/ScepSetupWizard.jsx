@@ -323,9 +323,11 @@ export default function ScepSetupWizard({
     if (usesChallenge && typedHours != null && (!Number.isInteger(typedHours) || typedHours < range[0] || typedHours > range[1])) {
       setError(t(`${P}validityRange`, { min: range[0], max: range[1] })); return
     }
+    // Auto-approval is refused without a challenge: a generated one comes first, auto-approval after it
+    const deferAuto = usesChallenge && challengeMode === 'generate' && autoApprove && !profile?.challenge_set
     const body = {
       name: n, url_slug: shownSlug, ca_id: Number(ca.id), template_id: templateId ? Number(templateId) : null,
-      auto_approve: type === 'intune' ? true : autoApprove, intune_enabled: type === 'intune',
+      auto_approve: type === 'intune' ? true : autoApprove && !deferAuto, intune_enabled: type === 'intune',
       intune_app_id: type === 'intune' && appId != null ? Number(appId) : null,
     }
     let saved = profile
@@ -355,6 +357,7 @@ export default function ScepSetupWizard({
       const res = await scepService.regenerateProfileChallenge(saved.id)
       const value = res?.data?.challenge ?? res?.challenge ?? null
       keepChallenge({ profileId: saved.id, value })
+      if (deferAuto) await scepService.updateProfile(saved.id, { auto_approve: true })
       await reloadProfile(saved)
     } else if (own && typed) {
       keepChallenge({ profileId: saved.id, value: typed })

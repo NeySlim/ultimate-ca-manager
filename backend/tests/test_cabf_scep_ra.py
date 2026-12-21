@@ -14,7 +14,8 @@ pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates', 'drop_new_
 
 
 def _create(client, ca_id, **fields):
-    body = {'name': f'cabf-ra-{uuid.uuid4().hex[:8]}', 'ca_id': ca_id, 'auto_approve': True, **fields}
+    body = {'name': f'cabf-ra-{uuid.uuid4().hex[:8]}', 'ca_id': ca_id, 'auto_approve': True,
+            'challenge_password': 'cabf-challenge', **fields}
     return client.post('/api/v2/scep/profiles', data=json.dumps(body), content_type=JSON)
 
 

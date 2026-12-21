@@ -12,6 +12,7 @@ from utils.db_transaction import safe_commit
 from utils.secret_target import SECRET_TARGET_MESSAGE, keeps_saved_secret, retarget_error
 from utils.encryption import SecretUnreadable, decrypt_required
 from models import db, SCEPRequest, SystemConfig, CA
+from models.scep import auto_approve_blocked
 from services.audit_service import AuditService
 from services.policy_service import PolicyViolation
 from services.ad_connector.renewal_identity import RenewalAccountGone, RenewalIdentityUnresolved
@@ -53,14 +54,66 @@ def _saved_scep_ca_id():
     return ca.id if ca else None
 
 
+CHALLENGE_REQUIRED = 'scep_challenge_required'
+
+
+def _default_auto_approve_refusal(data):
+    """400 when auto-approval turns on, or moves to another CA, where the CA has no challenge;
+    an expired challenge is not checked here (it depends on the time, its state is shown)."""
+    saved_auto = get_config('scep_auto_approve', 'false') == 'true'
+    auto = bool(data['auto_approve']) if 'auto_approve' in data else saved_auto
+    saved_ca = _saved_scep_ca_id()
+    ca_id = saved_ca
+    if 'ca_id' in data:
+        try:
+            ca_id = int(data['ca_id']) if data['ca_id'] else None
+        except (TypeError, ValueError):
+            return None  # refused below as an invalid ca_id
+    if not auto or not ca_id or (saved_auto and ca_id == saved_ca):
+        return None
+    ca = db.session.get(CA, ca_id)
+    if ca is None or not auto_approve_blocked(True, False, bool(get_config(f'scep_challenge_{ca_id}'))):
+        return None
+    return error_response(
+        f'Auto-approval needs a challenge for the CA {ca.descr}: generate one under Challenges first.',
+        400, details={'reason': CHALLENGE_REQUIRED, 'field': 'auto_approve', 'ca_id': ca_id})
+
+
+def _profile_auto_approve_refusal(data, profile=None):
+    """400 when a profile is created, or its auto-approval, Intune or challenge changed, into
+    auto-approval with no challenge and no Intune; a profile already so stays saveable."""
+    def resulting(key, saved):
+        return bool(data[key]) if key in data else saved
+    auto = resulting('auto_approve', bool(profile and profile.auto_approve))
+    intune = resulting('intune_enabled', bool(profile and profile.intune_enabled))
+    saved_challenge = bool(profile and profile.challenge_password)
+    challenge = (bool((data.get('challenge_password') or '').strip()) if 'challenge_password' in data
+                 else saved_challenge)
+    changed = (profile is None or auto != bool(profile.auto_approve)
+               or intune != bool(profile.intune_enabled) or challenge != saved_challenge)
+    if not changed or not auto_approve_blocked(auto, intune, challenge):
+        return None
+    return error_response(
+        'Auto-approval needs a challenge password: set one, or turn auto-approval off so that '
+        'requests wait for manual approval.', 400,
+        details={'reason': CHALLENGE_REQUIRED, 'field': 'challenge_password'})
+
+
 @bp.route('/api/v2/scep/config', methods=['GET'])
 @require_auth(['read:scep'])
 def get_scep_config():
     """Get SCEP configuration from database"""
+    from services.scep.scep_service import _scep_allow_no_challenge
+    ca_id = _saved_scep_ca_id()
+    auto_approve = get_config('scep_auto_approve', 'false') == 'true'
     return success_response(data={
         'enabled': get_config('scep_enabled', 'true') == 'true',
-        'ca_id': _saved_scep_ca_id(),
-        'auto_approve': get_config('scep_auto_approve', 'false') == 'true',
+        'ca_id': ca_id,
+        'auto_approve': auto_approve,
+        # Saved before the check (or restored): every new enrollment is refused, shown not rewritten
+        'auto_approve_blocked': bool(ca_id) and auto_approve_blocked(
+            auto_approve, False, bool(get_config(f'scep_challenge_{ca_id}'))),
+        'no_challenge_allowed': _scep_allow_no_challenge(),
         'challenge_validity': int(get_config('scep_challenge_validity', '24')),
         'challenge_validity_range': list(CHALLENGE_VALIDITY_HOURS),
         'enforce_signing_time': get_config('scep_enforce_signing_time', 'false') == 'true',
@@ -75,6 +128,9 @@ def get_scep_config():
 def update_scep_config():
     """Update SCEP configuration in database"""
     data = request.json or {}
+    refused = _default_auto_approve_refusal(data)
+    if refused:
+        return refused
 
     if 'enabled' in data:
         set_config('scep_enabled', 'true' if data['enabled'] else 'false')
@@ -883,6 +939,9 @@ def create_scep_profile():
     ok, err = _validate_profile_payload(data)
     if not ok:
         return _profile_error(err)
+    refused = _profile_auto_approve_refusal(data)
+    if refused:
+        return refused
     with_ra = data.get('ra_enabled') is True
     if with_ra:
         refused = _ra_refused_by_mode(data.get('ca_refid')) or _ra_refused_by_cluster()
@@ -981,6 +1040,9 @@ def update_scep_profile(profile_id):
     ok, err = _validate_profile_payload(data, partial=True, profile_id=profile_id)
     if not ok:
         return _profile_error(err)
+    refused = _profile_auto_approve_refusal(data, profile)
+    if refused:
+        return refused
 
     ra_change = None
     if 'ra_enabled' in data and data['ra_enabled'] != bool(profile.ra_enabled):

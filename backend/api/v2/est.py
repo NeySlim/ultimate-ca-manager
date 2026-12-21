@@ -79,6 +79,33 @@ def get_est_config():
     })
 
 
+def _basic_auth_refusal(data):
+    """400 when the request changes the Basic credentials into a username (or the empty one
+    allowed) with no password, which leaves Basic off; a state already saved so stays saveable."""
+    if 'username' in data:
+        username = data['username']
+        if username is not None and not isinstance(username, str):
+            return error_response('username must be a string', 400, details={'field': 'username'})
+        data['username'] = (username or '').strip()
+    stored_username = (get_config('est_username', '') or '').strip()
+    stored_allow = get_config('est_allow_empty_username', 'false') == 'true'
+    username = data.get('username', stored_username)
+    allow_empty = data.get('allow_empty_username', stored_allow)
+    new_password = bool('password' in data and data['password'])
+    if username != stored_username and ':' in username:
+        # RFC 7617 §2: a user-id containing a colon is invalid
+        return error_response('The username cannot contain a colon (:).', 400,
+                              details={'reason': 'est_username_invalid', 'field': 'username'})
+    changed = username != stored_username or allow_empty != stored_allow or new_password
+    has_password = new_password or bool(get_config('est_password', ''))
+    if changed and (username or allow_empty) and not has_password:
+        return error_response(
+            'HTTP Basic authentication needs a password: enter one, or clear the username to keep '
+            'certificate authentication only.', 400,
+            details={'reason': 'est_password_required', 'field': 'password'})
+    return None
+
+
 @bp.route('/api/v2/est/config', methods=['PATCH'])
 @require_auth(['write:est'])
 def update_est_config():
@@ -88,6 +115,9 @@ def update_est_config():
     for field in ('csrattrs_legacy_encoding', 'allow_empty_username', 'ignore_challenge_password'):
         if field in data and not isinstance(data[field], bool):
             return error_response(f'{field} must be a boolean', 400)
+    refused = _basic_auth_refusal(data)
+    if refused:
+        return refused
 
     if 'enabled' in data:
         set_config('est_enabled', 'true' if data['enabled'] else 'false')
@@ -117,7 +147,7 @@ def update_est_config():
                 return error_response(signing_ca_problem(ca), 400)
         set_config('est_ca_refid', data['ca_refid'] or '')
     if 'username' in data:
-        set_config('est_username', data['username'])
+        set_config('est_username', data['username'])  # stripped by _basic_auth_refusal
     if 'password' in data and data['password']:
         from utils.password_hash import hash_password
         set_config('est_password', hash_password(data['password']))

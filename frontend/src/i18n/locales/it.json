@@ -3572,7 +3572,11 @@
       "regenerateConfirm": "Rigenerare la password di sfida di questo profilo? Quella attuale smette subito di funzionare: i dispositivi configurati con essa hanno bisogno della nuova.",
       "editProfile": "Modifica il profilo",
       "profileGone": "Questo profilo non esiste più."
-    }
+    },
+    "enrollmentRefused": "Enrollment refused",
+    "enrollmentRefusedNotice": "Auto-approval is on without a challenge password: every new enrollment is refused. Set a challenge or turn auto-approval off.",
+    "autoApproveNeedsChallenge": "Auto-approval needs a challenge password: set one, or turn auto-approval off so that requests wait for manual approval.",
+    "autoApproveNeedsCaChallenge": "Auto-approval needs a challenge for the CA {{name}}: generate one under Challenges first."
   },
   "crlOcsp": {
     "crl": "Elenco di revoche di certificati (CRL)",
@@ -7828,7 +7832,11 @@
       "list": "Endpoint"
     },
     "emptyTitle": "Nessun endpoint EST configurato",
-    "emptyText": "EST iscrive i dispositivi tramite HTTPS con un certificato client; richiede una CA emittente."
+    "emptyText": "EST iscrive i dispositivi tramite HTTPS con un certificato client; richiede una CA emittente.",
+    "passwordRequired": "Enter a password, or clear the username.",
+    "usernameColon": "The username cannot contain a colon (:).",
+    "usernameHint": "Leave empty to accept client certificates only.",
+    "basicWithoutPassword": "A username is saved without a password: password authentication is off."
   },
   "discovery": {
     "adHocScan": "Scansione ad-hoc",

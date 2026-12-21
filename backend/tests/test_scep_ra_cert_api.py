@@ -28,7 +28,7 @@ def _name():
 
 
 def _create(client, ca_id, **fields):
-    body = {'name': _name(), 'ca_id': ca_id, 'auto_approve': True}
+    body = {'name': _name(), 'ca_id': ca_id, 'auto_approve': True, 'challenge_password': 'ra-challenge'}
     body.update(fields)
     return client.post('/api/v2/scep/profiles', data=json.dumps(body), content_type=JSON)
 

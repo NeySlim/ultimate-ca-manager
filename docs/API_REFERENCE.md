@@ -2436,10 +2436,13 @@ Response:
     "enabled": true,
     "ca_id": 2,
     "auto_approve": false,
+    "auto_approve_blocked": false,
+    "no_challenge_allowed": false,
     "challenge_validity": 24
   }
 }
 ```
+`auto_approve_blocked` is true when auto-approval is on and the configured CA has no challenge: every new enrollment on the default endpoint is then refused. `no_challenge_allowed` is true when `UCM_SCEP_ALLOW_NO_CHALLENGE` lets auto-approval run without a challenge.
 
 ### Update Configuration
 ```http
@@ -2453,6 +2456,7 @@ Content-Type: application/json
   "challenge_validity": 24
 }
 ```
+Turning `auto_approve` on, or changing `ca_id` while it is on, toward a CA that has no challenge answers `400` with `details.reason` `scep_challenge_required`, `details.field` `auto_approve` and `details.ca_id`, and changes nothing: generate the CA's challenge first. A setting already saved so is kept while the request changes neither. An expired challenge is not checked here.
 
 ### Get Statistics
 ```http
@@ -2523,6 +2527,7 @@ POST /api/v2/scep/profiles/{profile_id}/ra/rotate
 - The private key of an RA certificate (source `scep_ra`) never leaves UCM and serves no other role. These answer `403`: `POST /api/v2/certificates/{id}/export` with a key format or `include_key`, the user certificate export with its key, a key recovery request and recovery, a deploy binding (created or updated) with a key path or on an HTTP target whose template names `key_pem`, `POST /api/v2/system/https/apply`, `acme_public_tls_cert_id` in `PATCH /api/v2/settings/general`, `saml_sp_cert_source` in `POST` and `PUT /api/v2/sso/providers`, `POST /api/v2/mtls/assign`, the PKCS#12 download of `/api/v2/mtls/certificates/{id}/download`, `POST /api/v2/acme/client/request` with `key_source` `reuse` and that `source_certificate_id`, and `POST /api/v2/csrs` with that `related_to`. A SAML provider saved with it before signs with the HTTPS certificate, and an ACME client order stored with it fails at finalize. It is no candidate in `/api/v2/sso/saml/certificates`, `/api/v2/mtls/available-certificates`, `/api/v2/cas/{id}/eligible-ocsp-responders` and `/api/v2/tsa/signer-candidates`. `POST /api/v2/certificates/{id}/renew` answers `409` for it (and for the EST key generator certificate): `ra/rotate` replaces it. `POST /api/v2/certificates/import` with `update_existing` on the subject and issuer of an RA certificate answers `409`: its profile rotates it.
 - On a profile with `ra_enabled`, `GetCACert` answers `application/x-x509-ca-ra-cert` with the RA certificate, the profile's CA and its parents up to the root, whatever `scep_getcacert_chain` says. A request may be encrypted for the current RA, the previous one while it is valid and not revoked, or the CA (accepted with a warning in the log); the CertRep is signed by the one it was encrypted for, and a failure found before decryption by the current RA. `GetNextCACert` stays signed by the CA. With no RA certificate valid and none issuable, `GetCACert` and `PKIOperation` answer `503`. A profile without RA answers as before. On every SCEP endpoint, the global one and a profile with its RA turned off included, a request encrypted for an RA certificate of the CA that this endpoint does not serve (revoked, expired or replaced, of a profile with its RA turned off, of another profile, or sent to the global endpoint) fails with `badMessageCheck` and is never tried with the CA key.
 - `challenge/regenerate` returns a fresh `challenge` once.
+- Auto-approval needs a challenge: a `POST`, or an update that changes `auto_approve`, `intune_enabled` or `challenge_password` (a blank value clears it), leaving `auto_approve` on with no challenge and Intune off answers `400` with `details.reason` `scep_challenge_required` and `details.field` `challenge_password`, unless `UCM_SCEP_ALLOW_NO_CHALLENGE` is set. Each profile carries `enrollment_blocked`, `no_challenge` for a profile already in that state (its new enrollments are refused), null otherwise.
 - A profile issues for its template's duration, to the second when the template has `validity_seconds`, else 365 days; its notBefore is 15 minutes back, like every UCM certificate.
 - `400` carries the reason for an invalid field; `409` an Intune configuration conflict.
 
@@ -2556,6 +2561,7 @@ GET /api/v2/est/stats
 - Reads need `read:est`, `PATCH` needs `write:est`.
 - `GET` returns `enabled`, `ca_refid`, `ca_id`, `ca_name`, `username`, `password_set`, `validity_days`, `validity_seconds` (the duration issued; `validity_days` is its ceiling in days), `response_include_chain`, `csrattrs_legacy_encoding`, `allow_empty_username`, `ignore_challenge_password` and `labels` (RFC 7030 section 3.2.2 CA labels, each with `ca_refid` and `ca_name`).
 - `PATCH` changes any of `enabled`, `ca_id` or `ca_refid` (`ca_id` wins when both are sent; `404` for an unknown CA, `400` when it cannot sign), `username`, `password` (stored hashed), `validity_days` (an integer), `validity_seconds` (at least 60, ending before 9999-12-31T23:59:59Z, which must agree with `validity_days` sent beside it, else `400`; `null` keeps the days alone; `validity_days` alone equal to the stored one keeps the seconds), and `labels` (an object of at most 50 labels, each a CA refid or `{ca_refid}`). `csrattrs_legacy_encoding`, `allow_empty_username` and `ignore_challenge_password` must be JSON booleans (`400` otherwise).
+- HTTP Basic needs a password: a request that changes `username`, `password` or `allow_empty_username` and leaves a username, or the empty username allowed, with no password saved or sent answers `400` with `details.reason` `est_password_required` and `details.field` `password`, and changes nothing. A new `username` containing a colon answers `400` with `details.reason` `est_username_invalid` (RFC 7617 section 2). `username` is stored without its surrounding spaces; an empty one turns Basic off and keeps the saved password unused. A configuration already saved with a username and no password is kept while the request leaves these fields as they are.
 - `stats` returns `total`, `successful` and `failed` enrollments counted from the audit log.
 
 ---

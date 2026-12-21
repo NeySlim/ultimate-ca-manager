@@ -6,6 +6,13 @@ from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
 
 
+def auto_approve_blocked(auto_approve, exempt, has_challenge):
+    """True when auto-approval meets no challenge: the server then refuses every new enrollment
+    (scep_service, step 7b), unless Intune validates it (exempt) or the operator opted in."""
+    from services.scep.scep_service import _scep_allow_no_challenge
+    return bool(auto_approve and not exempt and not has_challenge and not _scep_allow_no_challenge())
+
+
 class IntuneApp(db.Model):
     """One Microsoft Entra app registration, shared by the SCEP profiles that
     validate Intune challenges with it (issue #358). The secret is encrypted
@@ -129,6 +136,9 @@ class ScepProfile(db.Model):
             "auto_approve": self.auto_approve,
             "challenge_set": bool(self.challenge_password),
             "challenge_generated_at": utc_isoformat(self.challenge_generated_at),
+            # A state saved before the check, or by a restore: shown, never rewritten
+            "enrollment_blocked": ('no_challenge' if auto_approve_blocked(
+                self.auto_approve, self.intune_enabled, bool(self.challenge_password)) else None),
             "intune_enabled": self.intune_enabled,
             "intune_app_id": self.intune_app_id,
             "intune_app_name": self.intune_app.name if self.intune_app else None,

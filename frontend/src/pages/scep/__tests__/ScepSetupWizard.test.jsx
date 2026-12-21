@@ -440,14 +440,28 @@ describe('profile POST payload per type', () => {
     })
   })
 
-  it('a device: issued without approval by default, said so', async () => {
+  it('a device: issued without approval by default, said so, turned on once its challenge exists', async () => {
     await open()
     await toProfile('device')
     expect(screen.getByLabelText(`${P}autoApprove`)).toBeChecked()
     expect(screen.getByText(`${P}autoApproveAny`)).toBeInTheDocument()
     next()
     await atStep('values')
-    expect(calls.find((c) => c[0] === 'createProfile')[1]).toMatchObject({ auto_approve: true, intune_enabled: false, intune_app_id: null, ra_enabled: false })
+    // The server refuses auto-approval without a challenge: the generated one comes first
+    expect(calls.find((c) => c[0] === 'createProfile')[1]).toMatchObject({ auto_approve: false, intune_enabled: false, intune_app_id: null, ra_enabled: false })
+    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'updateProfile', 'getProfiles'])
+    expect(calls.find((c) => c[0] === 'updateProfile')).toEqual(['updateProfile', 40, { auto_approve: true }])
+  })
+
+  it('a device with its own challenge: auto-approval sent with it', async () => {
+    await open()
+    await toProfile('device')
+    pick(`${P}challengeOwn`)
+    type(`${P}challengeOwnLabel`, 'my-own-secret')
+    next()
+    await atStep('values')
+    expect(calls.find((c) => c[0] === 'createProfile')[1]).toMatchObject({ auto_approve: true, challenge_password: 'my-own-secret' })
+    expect(names()).not.toContain('updateProfile')
   })
 
   it('the RA only for Intune on Windows alone, from a CA that is not a root', async () => {
@@ -466,7 +480,7 @@ describe('the challenge', () => {
     await toProfile('mdm')
     next()
     await atStep('values')
-    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'getProfiles'])
+    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'updateProfile', 'getProfiles'])
     expect(calls.find((c) => c[0] === 'createProfile')[1]).not.toHaveProperty('challenge_password')
     expect(calls.find((c) => c[0] === 'regenerateProfileChallenge')[1]).toBe(40)
     expect(screen.getByTestId('scep-wizard-challenge-value')).toHaveTextContent('GEN-SECRET-1')
@@ -504,7 +518,7 @@ describe('the challenge', () => {
     api.regenerateProfileChallenge = record('regenerateProfileChallenge', () => ({ data: { challenge: 'SECOND' } }))
     next()
     await atStep('values')
-    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'updateProfile', 'regenerateProfileChallenge', 'getProfiles'])
+    expect(names().filter((n) => /Profile|Challenge/.test(n))).toEqual(['getProfiles', 'createProfile', 'regenerateProfileChallenge', 'updateProfile', 'regenerateProfileChallenge', 'updateProfile', 'getProfiles'])
     expect(screen.getByTestId('scep-wizard-challenge-value')).toHaveTextContent('SECOND')
   })
 })
@@ -555,7 +569,8 @@ describe('second pass on the profile step PATCHes the same profile', () => {
     next()
     await atStep('values')
     expect(names().filter((n) => n === 'createProfile')).toHaveLength(1)
-    expect(calls.find((c) => c[0] === 'updateProfile')).toEqual(['updateProfile', 40, {
+    // The first update turned auto-approval on after the generated challenge; this pass sends every value
+    expect(calls.filter((c) => c[0] === 'updateProfile').at(-1)).toEqual(['updateProfile', 40, {
       name: `${P}nameMdm (2)`, url_slug: 'scep-wizard-namemdm-2', ca_id: 3, template_id: null,
       auto_approve: false, intune_enabled: false, intune_app_id: null,
     }])
@@ -693,7 +708,7 @@ describe('global challenge validity change: PATCH on fresh read, said as global'
     next()
     await atStep('values')
     const steps = names().filter((n) => n !== 'getById')
-    expect(steps.slice(-5)).toEqual(['createProfile', 'regenerateProfileChallenge', 'getProfiles', 'getConfig', 'updateConfig'])
+    expect(steps.slice(-6)).toEqual(['createProfile', 'regenerateProfileChallenge', 'updateProfile', 'getProfiles', 'getConfig', 'updateConfig'])
     expect(calls.find((c) => c[0] === 'updateConfig')).toEqual(['updateConfig', { challenge_validity: 12 }])
   })
 
