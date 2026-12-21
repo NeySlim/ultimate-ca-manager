@@ -87,11 +87,15 @@ describe('CreateCAModal, HSM provider states', () => {
     await openOnHsm([UNTESTED])
     mocks.testProvider.mockResolvedValue({ data: { success: true } })
     mocks.getProviders.mockResolvedValue({ data: [{ ...UNTESTED, status: 'connected', enabled: true }] })
-    fireEvent.click(screen.getByText('common.testConnection'))
+    const button = screen.getByText('common.testConnection').closest('button')
+    button.focus()
+    fireEvent.click(button)
     await waitFor(() => expect(mocks.testProvider).toHaveBeenCalledWith(4))
     await waitFor(() => expect(createButton().disabled).toBe(false))
     expect(screen.queryByText('cas.create.hsmProviderUntested')).toBeNull()
     expect(providerSelect().value).toBe('4')
+    // The button is gone: the focus goes back to the provider selector, not to the page
+    await waitFor(() => expect(document.activeElement).toBe(providerSelect()))
   })
 
   it('shows the message of the last failed test, and the new one after a failed retest', async () => {
@@ -102,6 +106,8 @@ describe('CreateCAModal, HSM provider states', () => {
     mocks.getProviders.mockResolvedValue({ data: [{ ...FAILED, error_message: 'Token absent' }] })
     fireEvent.click(screen.getByText('common.testConnection'))
     expect(await screen.findByText('cas.create.hsmProviderLastTestFailed:Token absent')).toBeTruthy()
+    // The outcome is in a live region, announced when it changes
+    expect(screen.getByRole('status')).toHaveTextContent('cas.create.hsmProviderLastTestFailed:Token absent')
     expect(createButton().disabled).toBe(true)
   })
 

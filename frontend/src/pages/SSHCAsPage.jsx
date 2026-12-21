@@ -562,7 +562,7 @@ function SSHCAModal({ ca, onSave, onClose }) {
       <Select label={t('sshCas.caType')} value={formData.ca_type} onChange={(value) => { handleChange('ca_type', value); setFieldErrors({}) }}
         options={[{ value: 'user', label: t('sshCas.typeUser') }, { value: 'host', label: t('sshCas.typeHost') }]} disabled={!!ca} />
       {keySource === 'hsm' && !ca ? (
-        <Select label={t('cas.create.hsmProvider')} value={hsmProviderId} onChange={(value) => { setHsmProviderId(value); setHsmKeyId(''); setFieldErrors({}) }}
+        <Select id="ssh-ca-hsm-provider" label={t('cas.create.hsmProvider')} value={hsmProviderId} onChange={(value) => { setHsmProviderId(value); setHsmKeyId(''); setFieldErrors({}) }}
           options={hsmProviders.map((p) => ({ value: String(p.id), label: hsmProviderLabel(p, t) }))}
           placeholder={hsmProvidersLoading ? t('common.loading') : undefined} disabled={hsmProvidersLoading} />
       ) : (
@@ -570,8 +570,8 @@ function SSHCAModal({ ca, onSave, onClose }) {
           options={ca ? editKeyOptions(ca) : sshKeyOptions(KEY_ALGORITHM_OPTIONS, fips, fipsKeys)} disabled={!!ca} />
       )}
 
-      {keySource === 'hsm' && !ca && hsmProvider && !hsmConnected(hsmProvider) && (
-        <div className="field full"><HsmProviderState provider={hsmProvider} onTested={loadHsmProviders} /></div>
+      {keySource === 'hsm' && !ca && (
+        <HsmProviderState provider={hsmProvider} onTested={loadHsmProviders} selectId="ssh-ca-hsm-provider" className="field full" />
       )}
       {/* An HSM-backed CA names the key it signs with; nothing here generates one */}
       {keySource === 'hsm' && !ca && (

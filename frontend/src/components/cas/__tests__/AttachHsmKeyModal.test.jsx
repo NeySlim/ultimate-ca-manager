@@ -113,11 +113,14 @@ describe('AttachHsmKeyModal', () => {
     // The test connects it: the list read again, then its keys
     mocks.testProvider.mockResolvedValue({ data: { success: true } })
     mocks.getProviders.mockResolvedValue({ data: [{ ...untested, status: 'connected', enabled: true }] })
-    fireEvent.click(screen.getByText('common.testConnection'))
+    const button = screen.getByText('common.testConnection').closest('button')
+    button.focus()
+    fireEvent.click(button)
     await waitFor(() => expect(mocks.testProvider).toHaveBeenCalledWith(4))
     await screen.findByText('root-key')
     expect(mocks.listMatchingHsmKeys).toHaveBeenCalledWith(12, '4')
     expect(screen.queryByTestId('hsm-provider-state')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByLabelText('cas.attachHsmKey.provider'))
   })
 
   it('a failed provider says its last error, and asks an administrator without write:hsm', async () => {

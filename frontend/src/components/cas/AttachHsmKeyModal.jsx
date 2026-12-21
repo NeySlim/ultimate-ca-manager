@@ -96,7 +96,7 @@ export function AttachHsmKeyModal({ open, onClose, ca, onSuccess, t }) {
                 </select>
               </div>
             )}
-            <HsmProviderState provider={provider} onTested={loadProviders} />
+            <HsmProviderState provider={provider} onTested={loadProviders} selectId="attach-hsm-provider" />
             {listError && <p className="field-error" role="alert"><Icon name="warning" /><span>{listError}</span></p>}
             {connected && keys === null && !listError && <p className="small muted">{t('cas.attachHsmKey.reading')}</p>}
             {connected && keys && keys.length === 0 && !listError && (

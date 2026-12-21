@@ -719,7 +719,7 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
                 {field('ca-hsm-provider', t('cas.create.hsmProvider'), select('ca-hsm-provider', createFormHsmProviderId,
                   (v) => { setCreateFormHsmProviderId(v); setCreateFormHsmKeyId('') },
                   hsmProviders.map((p) => ({ value: p.id.toString(), label: hsmProviderLabel(p, t) })), { required: true }))}
-                <HsmProviderState provider={hsmProvider} onTested={loadHsmProviders} />
+                <HsmProviderState provider={hsmProvider} onTested={loadHsmProviders} selectId="ca-hsm-provider" />
                 <fieldset className="field">
                   <legend>{t('cas.create.hsmKeyMode')}</legend>
                   <div className="choice-grid">

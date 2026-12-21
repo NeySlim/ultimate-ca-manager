@@ -106,15 +106,20 @@ describe('SSH CA form, HSM provider states', () => {
     await pickKey()
     testProvider.mockResolvedValue({ data: { success: true } })
     getProviders.mockResolvedValue({ data: [{ ...UNTESTED, status: 'connected', enabled: true }] })
-    fireEvent.click(screen.getByText('common.testConnection'))
+    const button = screen.getByText('common.testConnection').closest('button')
+    button.focus()
+    fireEvent.click(button)
     await waitFor(() => expect(testProvider).toHaveBeenCalledWith(4))
     await waitFor(() => expect(submit().disabled).toBe(false))
     expect(screen.queryByText('cas.create.hsmProviderUntested')).toBeNull()
+    // The button is gone: the focus goes back to the provider selector, not to the page
+    await waitFor(() => expect(document.activeElement).toBe(select('cas.create.hsmProvider')))
   })
 
   it('shows the message of the last failed test', async () => {
     await openOnHsm([FAILED])
     expect(await screen.findByText('cas.create.hsmProviderLastTestFailed:PIN incorrect')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('cas.create.hsmProviderLastTestFailed:PIN incorrect')
     expect([...select('cas.create.hsmProvider').options].map((o) => o.textContent)).toContain('cas.create.hsmProviderTestFailedOption')
   })
 

@@ -2,7 +2,7 @@
  * The HSM provider of a new authority: every provider is offered with its state, and one that
  * is not connected says why and can be tested on the spot (write:hsm).
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Btn, Icon } from '../atelier'
@@ -21,10 +21,21 @@ export function HsmNoProviders() {
   )
 }
 
-/** Why the chosen provider cannot be used yet, and its test; nothing when it is connected. */
-export function HsmProviderState({ provider, onTested }) {
-  if (!provider || hsmConnected(provider)) return null
-  return <NotConnected provider={provider} onTested={onTested} />
+/** Why the chosen provider cannot be used yet, and its test; nothing when it is connected.
+ * *selectId*: the provider selector, which gets the focus back when a test connects it (the button is gone).
+ * *className*: a wrapper around the notice, rendered only with it. */
+export function HsmProviderState({ provider, onTested, selectId, className }) {
+  const tested = useRef(false)
+  const connected = hsmConnected(provider)
+  useEffect(() => {
+    if (!connected || !tested.current) return
+    tested.current = false
+    const active = document.activeElement
+    if (!active || active === document.body) document.getElementById(selectId)?.focus()
+  }, [connected, selectId])
+  if (!provider || connected) return null
+  const state = <NotConnected provider={provider} onTested={async () => { tested.current = true; await onTested?.() }} />
+  return className ? <div className={className}>{state}</div> : state
 }
 
 function NotConnected({ provider, onTested }) {
@@ -52,8 +63,8 @@ function NotConnected({ provider, onTested }) {
     <p className="notice warn" role="note" data-testid="hsm-provider-state">
       <Icon name="warning" />
       <span>
-        {why}
-        {failure && <>{' '}<span>{failure}</span></>}
+        {/* The state and the outcome of a test, announced when they change */}
+        <span role="status">{why}{failure && <>{' '}<span>{failure}</span></>}</span>
         {hasPermission('write:hsm') ? (
           <span className="row-actions notice-actions">
             <Btn write onClick={test} disabled={testing} aria-busy={testing || undefined}>{t('common.testConnection')}</Btn>
