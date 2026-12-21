@@ -24,8 +24,10 @@ from services.audit_service import AuditService
 logger = logging.getLogger(__name__)
 
 
-def _resolve_test_url(data: dict) -> str:
-    """Resolve upstream directory URL for connection test."""
+def _resolve_test_url(data: dict) -> tuple:
+    """(upstream directory URL for the connection test, body field it came from or None
+    when it came from the stored settings)."""
+    field = 'acme_account_id' if data.get('acme_account_id') else 'proxy_acme_account_id'
     account_id = data.get('acme_account_id') or data.get('proxy_acme_account_id')
     if account_id is not None:
         try:
@@ -34,28 +36,28 @@ def _resolve_test_url(data: dict) -> str:
             acct = None
         if not acct:
             raise ValueError('ACME CA account not found')
-        return acct.directory_url
+        return acct.directory_url, field
 
     url = (data.get('url') or '').strip()
     if url:
-        return url
+        return url, 'url'
 
     try:
-        return resolve_proxy_account().directory_url
+        return resolve_proxy_account().directory_url, None
     except RuntimeError:
         pass
 
     cfg = SystemConfig.query.filter_by(key='acme.proxy.upstream_url').first()
     url = (cfg.value if cfg else '').strip()
     if url:
-        return url
+        return url, None
 
     mode_cfg = SystemConfig.query.filter_by(key='acme.proxy.upstream_mode').first()
     mode = mode_cfg.value if mode_cfg else 'staging'
     if mode == 'production':
-        return AcmeClientAccount.LE_PRODUCTION_URL
+        return AcmeClientAccount.LE_PRODUCTION_URL, None
     if mode == 'staging':
-        return AcmeClientAccount.LE_STAGING_URL
+        return AcmeClientAccount.LE_STAGING_URL, None
     raise ValueError('No upstream URL configured')
 
 
@@ -67,7 +69,7 @@ def test_proxy_connection():
 
     data = request.json or {}
     try:
-        url = _resolve_test_url(data)
+        url, field = _resolve_test_url(data)
     except ValueError as e:
         return error_response(str(e), 400)
 
@@ -77,7 +79,10 @@ def test_proxy_connection():
         # Nothing to reach is a failed test; a name resolved to a forbidden address stays refused
         if e.reason == 'unresolvable':
             return test_verdict_response(f'Connection failed: {e.__cause__}', reason='unreachable')
-        return error_response(str(e), 400, details={'reason': e.reason, 'field': 'url'})
+        details = {'reason': e.reason}
+        if field:
+            details['field'] = field
+        return error_response(str(e), 400, details=details)
 
     cfg = SystemConfig.query.filter_by(key='acme.proxy.verify_ssl').first()
     verify_ssl = _coerce_bool(cfg.value if cfg else None, True)
@@ -87,7 +92,7 @@ def test_proxy_connection():
         # AND pins the TCP connection to that IP — closing the DNS-rebinding window the
         # previous validate-then-urlopen left open (urlopen re-resolved independently).
         resp = safe_request_get(url, allow_loopback=acme_allow_loopback_upstream(),
-                                headers={'User-Agent': 'UCM-ACME-Proxy'},
+                                keep_https=True, headers={'User-Agent': 'UCM-ACME-Proxy'},
                                 timeout=10, verify=verify_ssl)
         directory = resp.json()
 

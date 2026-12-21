@@ -153,7 +153,9 @@ def validate_url(url: str, allow_private_key: bool) -> str:
         raise ValueError('The private key may only be sent over https')
     if _VAR_RE.search(parts.netloc):
         raise ValueError('Template variables are allowed in the URL path and query, not in the host')
-    if _is_loopback_host(parts.hostname):
+    from utils.ssrf_protection import request_host_port
+    # The host the request joins, not urlsplit's reading of the authority
+    if _is_loopback_host(request_host_port(url)[0]):
         raise ValueError('url must not point at a loopback or unspecified address: '
                          'the deploy service does not reach them')
     if any(name == 'key_pem' for name, _ in template_variables(url)):
@@ -183,8 +185,9 @@ def _is_loopback_host(hostname: str) -> bool:
 
 
 def url_host_port(url: str):
-    parts = urlsplit(url)
-    return parts.hostname, parts.port or (443 if parts.scheme == 'https' else 80)
+    from utils.ssrf_protection import request_host_port
+    host, port = request_host_port(url)
+    return host, port or (443 if urlsplit(url).scheme == 'https' else 80)
 
 
 # ------------------------------------------------------------------- headers
