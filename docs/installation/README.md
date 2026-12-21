@@ -315,9 +315,11 @@ After installation:
 
 1. **Log in and set your password**: see [First Access](#first-access); there is no default password
 2. **Configure HTTPS certificate**: upload a trusted certificate or use the auto-generated one
-3. **Create your first CA**: Authorities in the top bar
+3. **Create your first CAs**: **Set up a PKI**, on the Authorities page (top bar), builds a root and an issuing CA in one dialog
 4. **Configure email notifications** (optional): Settings → SMTP
-5. **Enable ACME/SCEP** (optional): ACME and SCEP pages
+5. **Enable ACME/SCEP** (optional): ACME and SCEP pages; **Set up the proxy** on the ACME page puts UCM in front of a public ACME CA, **SCEP setup** on the SCEP page connects Intune, another MDM or a network device
+6. **Single sign-on** (optional): Settings → SSO → **Configure**
+7. **Windows enrollment** (optional): Settings → Windows Autoenrollment → **Add a forest**
 
 ---
 
