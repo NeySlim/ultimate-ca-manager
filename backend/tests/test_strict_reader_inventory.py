@@ -11,6 +11,7 @@ from cryptography.x509.oid import ExtensionOID, NameOID
 
 from models import CA, db
 from services import strict_reader_inventory
+from tests.ca_scope_b2_support import scoped  # noqa: F401 (fixture)
 from tests.test_approval_on_sign_and_renew import _cert_row, _drop_rows
 from tests.test_renewal_strict_readers import _respoil
 
@@ -150,3 +151,25 @@ def test_the_cached_inventory_reads_only_the_rows_that_changed(app, create_ca, m
         assert read == [('certificate', [cid])]
     finally:
         _drop_rows(app, cid)
+
+
+def test_the_witness_keeps_to_the_ca_scope(app, scoped):  # noqa: F811
+    """read:settings everywhere, read:certificates and read:cas on CA1: CA2 and its
+    certificate are neither listed nor counted, on /health as on the historical route (#464)."""
+    _respoil(app, scoped.cert1, san=EMPTY_SAN)
+    _respoil(app, scoped.cert2, san=EMPTY_SAN)
+    _spoil_ca(app, scoped.ca2)
+    with app.app_context():
+        from models import Certificate
+        ref1 = db.session.get(Certificate, scoped.cert1).refid
+    client = scoped.client(scoped=('read:certificates', 'read:cas'), permissions=('read:dashboard', 'read:settings'))
+    r = client.get('/api/v2/dashboard/health?days=1')
+    assert r.status_code == 200, r.get_json()
+    witness = r.get_json()['data']['protocols']['strict_readers']
+    assert [(i['type'], i['refid']) for i in witness['items']] == [('certificate', ref1)]
+    assert witness['count'] == 1
+    status = client.get('/api/v2/dashboard/system-status').get_json()['data']['strict_readers']
+    assert status['message'] == '1 stored certificate(s) refused by strict readers'
+    blind = scoped.client(scoped=(), permissions=('read:dashboard', 'read:settings'))
+    witness = blind.get('/api/v2/dashboard/health?days=1').get_json()['data']['protocols']['strict_readers']
+    assert (witness['state'], witness['count'], witness['items']) == ('ok', 0, [])

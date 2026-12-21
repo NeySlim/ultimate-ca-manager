@@ -829,10 +829,30 @@ def _auto_renewal_witness():
     return _witness('enabled' if _renewal_config()['enabled'] else 'disabled')
 
 
+def _in_read_scope(items):
+    """The CAs under read:cas, the certificates of the CAs under read:certificates (#464);
+    every row outside a request."""
+    from flask import has_request_context
+    from auth.ca_scope import ALL, read_scope_of, scope_condition
+    if not has_request_context():
+        return items
+    cas, certificates = read_scope_of('read:cas'), read_scope_of('read:certificates')
+    ids = [i['id'] for i in items if i['type'] == 'certificate']
+    if certificates is ALL or not ids:
+        readable = set(ids) if certificates else set()
+    else:
+        readable = set()
+        for start in range(0, len(ids), 500):
+            readable.update(db.session.scalars(select(Certificate.id).where(
+                Certificate.id.in_(ids[start:start + 500]), scope_condition(certificates))))
+    return [i for i in items if (i['id'] in readable if i['type'] == 'certificate'
+                                 else cas is ALL or i['id'] in cas)]
+
+
 def _strict_readers_witness():
     """Stored certificates and CAs strict X.509 readers refuse (services.strict_reader_inventory)."""
     from services.strict_reader_inventory import cached_inventory
-    items = cached_inventory()
+    items = _in_read_scope(cached_inventory())
     witness = _witness('found' if items else 'ok', bool(items), len(items))
     witness['items'] = items[:STRICT_READERS_MAX_ITEMS]
     return witness
