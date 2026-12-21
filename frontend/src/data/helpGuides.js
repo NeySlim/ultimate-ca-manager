@@ -2393,7 +2393,7 @@ Settings › Backup enables automatic backups.
 
 UCM's own LDAP connection to Active Directory, independent of any LDAP provider configured under SSO. That one is for logging into UCM; this one is used for certificate-related AD lookups and works whether or not SSO is configured at all.
 
-- **Connectors**: One per directory (forest or domain), listed under Settings → Active Directory with its name, its realm, the domain SID that was read and its health. A Windows enrollment profile names the connector that serves its realm; a connector that profiles use cannot be deleted, and the refusal lists them
+- **Connectors**: One per directory (forest or domain), listed under Settings → Active Directory with its name, its realm, the domain SID that was read and its health. A Windows enrollment profile names the connector that serves its realm; a connector that profiles use cannot be deleted, and the refusal lists them, each a link to its editor
 - **Purpose**: Resolves a Kerberos machine or user principal to its AD object, so UCM can derive a certificate subject/SAN the same way a real Windows CA would
 - **Domain Controllers**: One per row, each by its own hostname, without port or scheme, tried in order: lookups fail over to the next one when a DC is down. A bare domain name fails certificate verification, since a domain controller certificate names only its own host
 - **LDAPS**: Toggle to use LDAP over SSL/TLS; **Verify SSL Certificate** validates the DC's certificate (optionally against a custom CA bundle when it isn't publicly trusted)
@@ -2417,7 +2417,7 @@ One **profile per Active Directory realm**. UCM routes a client to its profile b
 - **Templates**: The subset offered; none selected offers the templates of the CA. A required AD group and pinned subject fields can replace the template's own for the whole profile
 - **State**: Complete, Keytab missing, Connector failing or Disabled. A disabled profile refuses the machines of its realm; its keys stay in the served keytab so that the refusal is made and audited by realm
 
-The **default profile** is the one a 2.x installation turned into; it serves the UsernamePassword binding and holds its accounts. A new installation has none: while no profile is the default, the profile editor offers **Default profile** (on a new profile or a saved one), and the accounts appear once it is checked. The default is then neither withdrawn nor moved, from this screen or the API. Without a realm, Kerberos is refused until one is set (in capitals, or read from its keytab); the screen says so.
+The **default profile** is the one a 2.x installation turned into; it serves the UsernamePassword binding and holds its accounts. A new installation has none: while no profile is the default, the profile editor offers **Default profile** (on a new profile or a saved one), and the accounts appear once it is checked. The default is then neither withdrawn nor moved, from this screen or the API; it is deleted only as the last profile. Without a realm, Kerberos is refused until one is set (in capitals, or read from its keytab); the screen says so.
 
 ### Setup Checklist, per profile
 
@@ -2447,6 +2447,8 @@ Binds the Kerberos-authenticated XCEP/WSTEP endpoints used for silent GPO autoen
 The Docker images ship this backend since v2.251.
 
 **Add a forest**: the button of the tab opens a wizard that sets up one Active Directory forest in five steps: the shared switches and the service name (the SPN \`HTTP/<host>\`, shared by every forest and read-only once a keytab is served), an AD connector tested before it is created, the profile of its realm, the keytab, then the GPO and the checks of a station. The domain controller commands (service account, SPN, keytab by \`ktpass\` on a new account or \`ktutil\` on an existing one) are composed from the service name, the realm and the account typed, so they are not repeated here; the keytab is dry run, then uploaded. Each step saves through the same routes as the tab, and closing keeps what is saved.
+
+**Withdraw Windows enrollment**: once no profile remains and a switch, the SPN or a template flag is left, the action under the profiles turns off XCEP, WSTEP and Kerberos and clears the SPN in one step. It lists the templates that still carry **Allow autoenrollment** or **Build subject from Active Directory**, all ticked: the ticked ones lose both flags, an unticked one keeps them, and the section then says how many templates keep a flag (a template still flagged is offered again if Windows enrollment is turned back on). Delete the profiles first (a profile through which valid certificates were issued is refused: revoke them first; the default one goes last), then the AD connectors. Turning WSTEP off reloads the TLS listener, which lifts the TLS 1.2 cap of the HTTPS port. The action needs write:xcep, write:wstep and write:kerberos, and write:templates to clear template flags. The Kerberos library installed by hand stays: the Administration Guide says how to remove it.
 
 ### Enrollment Policy URLs
 
