@@ -480,6 +480,11 @@ def _missing_key(token):
         # The account's password was reset after the keytab was made (ktpass again, rotation)
         return (f"Kerberos: the ticket of {realm} uses key version {kvno}, newer than the keytab ({versions}): "
                 "the keytab is older than the key of the KDC, upload a new one")
+    if kvno < held[0]:
+        # The keytab was renewed while the client still holds a ticket of the previous key
+        return (f"Kerberos: no key of version {kvno} for {realm} in the keytab ({versions}): "
+                "the client holds a ticket of an older key: klist purge on the client, "
+                "or wait for the ticket to expire")
     return f"Kerberos: no key of version {kvno} for {realm} in the keytab ({versions})"
 
 

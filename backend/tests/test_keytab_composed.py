@@ -297,7 +297,8 @@ class _StaleKeyAcceptor:
 @pytest.mark.parametrize('kvno, held, message', [
     (4, 3, 'Kerberos: the ticket of ONE.TEST uses key version 4, newer than the keytab (3): '
            'the keytab is older than the key of the KDC, upload a new one'),
-    (2, 3, 'Kerberos: no key of version 2 for ONE.TEST in the keytab (3)'),
+    (2, 3, 'Kerberos: no key of version 2 for ONE.TEST in the keytab (3): the client holds a ticket '
+           'of an older key: klist purge on the client, or wait for the ticket to expire'),
     (4, None, 'Kerberos: no key for this realm (ONE.TEST) in the keytab'),
 ])
 def test_a_ticket_of_a_key_version_the_keytab_lacks_is_an_explicit_warning(monkeypatch, tmp_path, caplog,
