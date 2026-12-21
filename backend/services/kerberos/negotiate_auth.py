@@ -242,7 +242,7 @@ def restore_keytab_at_start(app):
     """Startup: the default profile takes a keytab it does not hold yet (a single node's file
     from 2.x, or the one stored before profiles), else the stored keytab is rebuilt from the
     profile when it differs; then it is written to disk. Never raises."""
-    from models import SharedFile, db
+    from models import SharedFile, WindowsEnrollmentProfile, db
     from services import shared_files, windows_profiles
     from services.windows_profiles.legacy import warn_without_realm
     from utils.ha import ha_enabled
@@ -254,6 +254,12 @@ def restore_keytab_at_start(app):
                 data = None
                 if db.session.get(SharedFile, shared_files.KERBEROS_KEYTAB) is not None:
                     data = shared_files.read_file(shared_files.KERBEROS_KEYTAB)
+                elif KEYTAB_PATH.exists() and WindowsEnrollmentProfile.query.first() is None:
+                    # The upgrade from 2.x creates a profile for a keytab it finds: with none left,
+                    # a file is what a deletion could not remove here, never one to serve again
+                    KEYTAB_PATH.unlink()
+                    logger.info("Kerberos keytab file removed: no Windows enrollment profile remains "
+                                "and no keytab is stored")
                 elif KEYTAB_PATH.exists() and ha_enabled():
                     # Two nodes may hold different files: the operator uploads the right one
                     logger.warning("Kerberos keytab found on this node only: upload it again "

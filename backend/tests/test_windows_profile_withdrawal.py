@@ -353,3 +353,20 @@ def test_a_cn_pattern_still_valid_after_the_withdrawal_is_kept(app, auth_client,
 def db_name(app, template_id):
     with app.app_context():
         return db.session.get(CertificateTemplate, template_id).name
+
+
+@pytest.mark.parametrize('ha', [False, True], ids=['single-node', 'ha'])
+def test_a_keytab_file_left_after_the_last_profile_is_removed_at_start(app, no_profile, monkeypatch, caplog, ha):
+    """No profile and no stored keytab: a file left on this node (a failed removal, a node down
+    during the deletion) is removed, never adopted into a profile created again."""
+    from config.settings import Config
+    monkeypatch.setattr(Config, 'HA_MODE', ha)
+    negotiate_auth.KEYTAB_PATH.write_bytes(keytab(SPN))
+    with caplog.at_level('INFO', logger=negotiate_auth.logger.name):
+        negotiate_auth.restore_keytab_at_start(app)
+    assert not negotiate_auth.KEYTAB_PATH.exists()
+    with app.app_context():
+        assert WindowsEnrollmentProfile.query.count() == 0
+        assert shared_files.read_file(shared_files.KERBEROS_KEYTAB) is None
+    assert 'no Windows enrollment profile remains' in caplog.text
+    assert 'upload it again' not in caplog.text
