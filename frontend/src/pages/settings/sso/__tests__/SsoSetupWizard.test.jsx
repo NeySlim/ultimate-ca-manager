@@ -602,6 +602,20 @@ describe('SSO setup wizard, step 5', () => {
     expect(sso.updateProvider).toHaveBeenCalledWith(7, { enabled: true })
   })
 
+  it('step 5 says the last active administrator keeps the role when the report skips the demotion, without asking the box', async () => {
+    const kept = { ...REPORT, account: { outcome: 'open', username: 'root' }, role: 'admin', role_change: null,
+      role_change_skipped: 'last_active_admin', mapped_role: 'viewer' }
+    await atStep(4, { provider: RULED, extra: { report: kept } })
+    const notice = screen.getByText('sso.wizard.keptLastAdmin {"username":"root","role":"common.viewer"}')
+    // Information, not a warning: nothing to confirm
+    expect(notice.closest('.notice')).not.toHaveClass('warn')
+    expect(notice.closest('.notice')).not.toHaveClass('bad')
+    expect(screen.queryByText(/sso\.wizard\.demote/)).toBeNull()
+    expect(document.getElementById('sso-wizard-confirm')).toBeNull()
+    await deliver({ ...REPORT })
+    expect(screen.queryByText(/sso\.wizard\.keptLastAdmin/)).toBeNull()
+  })
+
   it('OIDC: role sync turned on at step 4 after the trial asks the box until a new trial', async () => {
     await atStep(3, { extra: { report: REPORT } })
     fireEvent.click(screen.getByRole('button', { name: 'sso.wizard.addRuleFor {"group":"pki-admins"}' }))

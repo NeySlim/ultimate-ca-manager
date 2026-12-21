@@ -381,6 +381,8 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
   const shown = provider || {}
   const rules = Object.entries(shown.role_mapping || {}).filter(([k, v]) => k && v).length
   const demoted = sso && report?.role_change?.[0] === 'admin' && report.role_change[1] !== 'admin'
+  // The last active administrator keeps the role: the sync skips the demotion, said for information
+  const keptLastAdmin = sso && report?.role_change_skipped === 'last_active_admin'
   const reasons = [
     demoted && { tone: 'bad', text: t(`${P}demote`, { username: report.account?.username || report.identity?.username || '', from: roleName(report.role_change[0]), role: roleName(report.role_change[1]) }) },
     !tested && { tone: 'warn', text: t(`${P}confirmUntested`) },
@@ -579,6 +581,7 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
           <SignInTestPanel provider={provider} dirty={false} formData={form} handleChange={mapCandidate} onReport={takeReport} mapWrites />
         </>
       ) : ldapResult && <MappingTestResult result={ldapResult} />}
+      {keptLastAdmin && <Notice role="status">{t(`${P}keptLastAdmin`, { username: report.account?.username || report.identity?.username || '', role: roleName(report.mapped_role) })}</Notice>}
       {reasons.map((r) => <Notice key={r.text} tone={r.tone} role="status">{r.text}</Notice>)}
       {mustConfirm && (
         <label className="checkbox-line field full">
