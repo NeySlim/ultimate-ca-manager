@@ -537,3 +537,14 @@ class TestSecondReviewFindings:
         assert _drain(app)['retry'] >= 1
         delivery = _delivery(auth_client, binding['id'])
         assert 'LS0tLS1CRUdJTi' not in json.dumps(delivery) and 'rejected' in delivery['last_error']
+
+
+class TestHostAsTheRequestReadsIt:
+    def test_an_authority_read_two_ways_is_refused_when_saved(self, auth_client):
+        r = post_json(auth_client, f'{BASE}/targets',
+                      _target_payload(url='https://127.0.0.1:8443\\@203.0.113.10/api'))
+        assert_error(r, 400)
+
+    def test_the_stored_host_is_the_one_joined(self):
+        from services.deploy import http as deploy_http
+        assert deploy_http.url_host_port('https://fw.ex%41mple.test/api') == ('fw.example.test', 443)
