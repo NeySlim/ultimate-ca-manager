@@ -14,6 +14,37 @@ import { escapeYielded } from '../list/dialogEscape'
 
 // Outside a zone the stylesheets come on demand: imported statically here they would join the
 // shell's own sheet, ahead of its global rules, and lose to them (scope.css reverts at zero weight)
+// The actions adjust.css keeps at the dialog's foot (sticky): the last of the body, or of its form
+const FOOT = ':scope > .modal-body > .modal-actions:last-child, :scope > .modal-body > form > .modal-actions:last-child'
+
+/** Keeps --modal-foot on the dialog at its sticky actions' height, for scroll-padding-bottom. */
+function useFootHeight(ref) {
+  useEffect(() => {
+    const dialog = ref.current
+    const body = dialog?.querySelector(':scope > .modal-body')
+    if (!body) return undefined
+    let foot = null
+    const measure = () => {
+      if (foot?.isConnected) dialog.style.setProperty('--modal-foot', `${Math.ceil(foot.getBoundingClientRect().height)}px`)
+      else dialog.style.removeProperty('--modal-foot')
+    }
+    const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    const find = () => {
+      const next = dialog.querySelector(FOOT)
+      if (next === foot) return
+      if (foot) sizes?.unobserve(foot)
+      foot = next
+      if (foot) sizes?.observe(foot)
+      measure()
+    }
+    find()
+    // The foot may come later (a step, a loaded form) or go: looked for again on each change of the body
+    const tree = new MutationObserver(find)
+    tree.observe(body, { childList: true, subtree: true })
+    return () => { tree.disconnect(); sizes?.disconnect() }
+  }, [ref])
+}
+
 const loadSheets = () => Promise.all([
   import('../../styles/atelier/scope.css'), import('../../styles/atelier/maquette.css'), import('../../styles/atelier/extensions.css'),
 ])
@@ -39,6 +70,7 @@ function ModalDialog({ title, subtitle, size = '', onClose, children, testId, re
   // The mockup's one dialog is #modal-title; a question asked above an open dialog names its own title
   const own = useId()
   const [titleId] = useState(() => (document.getElementById('modal-title') ? `modal-title-${own.replace(/:/g, '')}` : 'modal-title'))
+  useFootHeight(ref)
 
   useLayoutEffect(() => {
     const dialog = ref.current

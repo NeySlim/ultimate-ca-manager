@@ -139,3 +139,65 @@ for (const [family, mode] of PALETTES) {
     }
   })
 }
+
+// The sticky foot of a long dialog spans the dialog's whole width, and a field reached by Tab scrolls in above it
+for (const [width, height] of [[390, 844], [1280, 800]]) {
+  test(`at ${width}x${height} the foot of a long dialog spans it and no field reached by Tab hides under it`, async ({ page, api: _api }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width, height })
+    await page.goto('/cas')
+    await page.locator('[data-action=create-ca]').first().click()
+    const dialog = page.locator('dialog[data-testid=create-ca-dialog]')
+    await expect(dialog).toBeVisible()
+    const FOOT = ':scope > .modal-body > .modal-actions:last-child, :scope > .modal-body > form > .modal-actions:last-child'
+
+    // (a), (b), (d): scrolled half way, the foot's edges are the dialog's client edges, and it is drawn there
+    const edges = await dialog.evaluate(async (d, sel) => {
+      d.scrollTop = (d.scrollHeight - d.clientHeight) / 2
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const foot = d.querySelector(sel)!
+      const f = foot.getBoundingClientRect()
+      const b = d.getBoundingClientRect()
+      const left = b.left + d.clientLeft, right = left + d.clientWidth
+      const hit = document.elementFromPoint(left + 4, f.top + f.height / 2)
+      return {
+        scrolls: d.scrollHeight > d.clientHeight + 1, left: f.left - left, right: right - f.right,
+        drawn: !!hit && foot.contains(hit), overflowX: d.scrollWidth - d.clientWidth,
+      }
+    }, FOOT)
+    expect(edges.scrolls).toBe(true)
+    expect(Math.abs(edges.left), JSON.stringify(edges)).toBeLessThanOrEqual(1)
+    expect(Math.abs(edges.right), JSON.stringify(edges)).toBeLessThanOrEqual(1)
+    expect(edges.drawn).toBe(true)
+    expect(edges.overflowX).toBe(0)
+
+    // (c) Tab through the fields from the top: each one focused ends above the foot
+    await dialog.evaluate((d) => { d.scrollTop = 0 })
+    await dialog.locator('#ca-cn').focus()
+    const hidden: string[] = []
+    let visited = 0
+    for (let i = 0; i < 80; i += 1) {
+      const m = await dialog.evaluate(async (d, sel) => {
+        // The scroll a focus asks may be smooth: measured once it has rested six frames
+        for (let last = -1, still = 0; still < 6;) {
+          await new Promise((r) => requestAnimationFrame(r))
+          still = d.scrollTop === last ? still + 1 : 0
+          last = d.scrollTop
+        }
+        const el = document.activeElement as HTMLElement
+        const foot = d.querySelector(sel)!
+        if (!d.contains(el) || foot.contains(el)) return { done: true }
+        const r = el.getBoundingClientRect()
+        const top = foot.getBoundingClientRect().top
+        return { done: false, under: r.bottom > top + 1, name: `${el.tagName}#${el.id} ${Math.round(r.bottom)}>${Math.round(top)}` }
+      }, FOOT)
+      if (m.done) break
+      visited += 1
+      if (m.under) hidden.push(m.name!)
+      await page.keyboard.press('Tab')
+    }
+    expect(visited).toBeGreaterThan(5)
+    expect(hidden).toEqual([])
+    await expect(dialog).toHaveCSS('scroll-padding-bottom', /^\d+px$/)
+  })
+}
