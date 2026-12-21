@@ -246,3 +246,66 @@ def test_upload_and_import_refuse_a_request_no_ca_could_sign(auth_client, ext, n
     assert r.status_code == 400 and needle in r.get_json()['message'], r.get_json()
     r = auth_client.post('/api/v2/csrs/import', data={'pem_content': pem})
     assert r.status_code == 400 and needle in r.get_json()['message'], r.get_json()
+
+
+def _tlv(tag, body):
+    n = len(body)
+    length = bytes([n]) if n < 128 else (bytes([0x81, n]) if n < 256 else bytes([0x82, n >> 8, n & 255]))
+    return bytes([tag]) + length + body
+
+
+def _signed(key, template, attributes):
+    """A CSR of *template*'s subject and key whose attributes are the DER *attributes*, signed again."""
+    import asn1crypto.csr
+    from cryptography.hazmat.primitives.asymmetric import ec as _ec
+    request = asn1crypto.csr.CertificationRequest.load(template.public_bytes(serialization.Encoding.DER))
+    info = request['certification_request_info']
+    tbs = _tlv(0x30, info['version'].dump() + info['subject'].dump() + info['subject_pk_info'].dump()
+               + _tlv(0xa0, attributes))
+    signature = asn1crypto.core.OctetBitString(key.sign(tbs, _ec.ECDSA(hashes.SHA256()))).dump()
+    return x509.load_der_x509_csr(_tlv(0x30, tbs + request['signature_algorithm'].dump() + signature))
+
+
+def _extension_request(values_der):
+    oid = asn1crypto.core.ObjectIdentifier('1.2.840.113549.1.9.14').dump()
+    return _tlv(0x30, oid + _tlv(0x31, values_der))
+
+
+def _malformed(kind):
+    key = ec.generate_private_key(ec.SECP256R1())
+    template = _csr('malformed.strict.test', key=key)
+    if kind == 'duplicate san':
+        oid = asn1crypto.core.ObjectIdentifier('2.5.29.17').dump()
+        names = _tlv(0x30, _tlv(0x82, b'malformed.strict.test'))
+        one = _tlv(0x30, oid + _tlv(0x04, names))
+        return _signed(key, template, _extension_request(_tlv(0x30, one + one)))
+    if kind == 'x400Address':
+        return _csr('malformed.strict.test', x509.UnrecognizedExtension(
+            ExtensionOID.SUBJECT_ALTERNATIVE_NAME, b'\x30\x04\xa3\x02\x30\x00'), key=key)
+    return _signed(key, template, _extension_request(b'\x02\x01\x05'))
+
+
+MALFORMED = [('duplicate san', 'subjectAltName extension twice'),
+             ('x400Address', 'x400Address or ediPartyName'),
+             ('integer', 'extensionRequest attribute cannot be read')]
+
+
+class TestMalformedRequests:
+    """A duplicated extension, a GeneralName pyca cannot read, an extensionRequest that is not
+    Extensions: refused with the reason, never a 500 or a bare failure."""
+
+    @pytest.mark.parametrize('kind,needle', MALFORMED)
+    def test_requested_extensions_refuses(self, kind, needle):
+        with pytest.raises(RequestRejected, match=needle):
+            requested_extensions(_malformed(kind))
+
+    @pytest.mark.parametrize('kind,needle', MALFORMED)
+    def test_upload_answers_400(self, auth_client, kind, needle):
+        r = _upload(auth_client, _malformed(kind))
+        assert r.status_code == 400 and needle in r.get_json()['message'], r.get_json()
+
+    @pytest.mark.parametrize('kind,needle', MALFORMED)
+    def test_est_answers_400_with_the_reason(self, client, est_config, kind, needle):
+        r = _post_csr(client, 'simpleenroll', _malformed(kind), headers=_basic_auth())
+        assert r.status_code == 400, r.data
+        assert needle.encode() in r.data

@@ -59,6 +59,9 @@ def csr_extensions(csr: x509.CertificateSigningRequest) -> x509.Extensions:
 
 EMPTY_SAN = 'The CSR asks for an empty subjectAltName, which RFC 5280 section 4.2.1.6 forbids'
 _SAN_OID = '2.5.29.17'
+UNREADABLE_REQUEST = ("The CSR's extensionRequest attribute cannot be read: "
+                      'it must hold the Extensions of RFC 2985 section 5.4.2')
+UNSUPPORTED_NAME = 'The CSR asks for an x400Address or ediPartyName name, which UCM cannot issue'
 
 
 def _requested_raw(request) -> list:
@@ -96,12 +99,23 @@ def requested_extensions(csr: x509.CertificateSigningRequest) -> x509.Extensions
     """csr_extensions for an issuance: an empty subjectAltName, read on the raw
     value, or an extension that cannot be read is refused (RequestRejected)."""
     from utils.request_names import RequestRejected
-    request = asn1crypto.csr.CertificationRequest.load(csr.public_bytes(serialization.Encoding.DER))
-    raw = _requested_raw(request)
-    if any(e['extn_id'].dotted == _SAN_OID and e['extn_value'].contents == b'\x30\x00' for e in raw):
+    try:
+        request = asn1crypto.csr.CertificationRequest.load(csr.public_bytes(serialization.Encoding.DER))
+        raw = _requested_raw(request)
+        empty_san = any(e['extn_id'].dotted == _SAN_OID and e['extn_value'].contents == b'\x30\x00'
+                        for e in raw)
+    except (ValueError, TypeError) as exc:
+        raise RequestRejected(UNREADABLE_REQUEST) from exc
+    if empty_san:
         raise RequestRejected(EMPTY_SAN)
     try:
         return csr_extensions(csr)
+    except x509.DuplicateExtension as exc:
+        oid = exc.oid
+        raise RequestRejected(f"The CSR asks for the {getattr(oid, '_name', None) or oid.dotted_string} "
+                              'extension twice, which RFC 5280 section 4.2 forbids') from exc
+    except x509.UnsupportedGeneralNameType as exc:
+        raise RequestRejected(UNSUPPORTED_NAME) from exc
     except ValueError:
         name = _unreadable_name(request, raw)
     raise RequestRejected(f"The CSR's {name} extension cannot be read: "
