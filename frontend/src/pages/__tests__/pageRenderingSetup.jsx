@@ -55,7 +55,8 @@ vi.mock('../../services/apiClient', () => ({
 // One `t` and one `i18n` for every render, as react-i18next gives: a hook that lists `t`
 // in its dependencies does not run again at each render
 const stableTranslation = vi.hoisted(() => ({
-  t: (key) => key,
+  // A DNS credential key falls back to the server text, as i18next does for a missing key
+  t: (key, opts) => (key.startsWith('dnsProviderFields.') && opts?.defaultValue !== undefined ? opts.defaultValue : key),
   i18n: { language: 'en', changeLanguage: () => {}, on: () => {}, off: () => {} },
 }))
 vi.mock('react-i18next', () => ({

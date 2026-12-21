@@ -9,7 +9,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), i18n: { language: 'en' } }),
+  useTranslation: () => ({
+    t: (k, p) => {
+      // A DNS credential key falls back to the server text, as i18next does for a missing key
+      if (k.startsWith('dnsProviderFields.') && p?.defaultValue !== undefined) return p.defaultValue
+      return p ? `${k} ${JSON.stringify(p)}` : k
+    },
+    i18n: { language: 'en' },
+  }),
 }))
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn(), showConfirm: vi.fn() }))
 vi.mock('../../../contexts', () => ({ useNotification: () => notify, useMobile: () => ({ isMobile: false }) }))

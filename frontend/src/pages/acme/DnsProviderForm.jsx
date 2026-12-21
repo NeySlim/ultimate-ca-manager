@@ -6,7 +6,7 @@ import { useNotification } from '../../contexts'
 import ProviderTypeGrid from './ProviderTypeGrid'
 import { WithTip } from '../../components/atelier/HelpTip'
 import { hintAsTip } from '../../components/atelier/hintRule'
-import { dnsProviderProblem, emptyDnsProvider, secretMissingIn } from './dnsProviderEntry'
+import { credentialText, dnsProviderProblem, emptyDnsProvider, secretMissingIn } from './dnsProviderEntry'
 
 /**
  * The fields of a DNS provider (name, type cards, the type's credentials, default), shared by the
@@ -20,6 +20,7 @@ export function DnsProviderFields({ formData, setFormData, provider, providerTyp
   const selectedType = providerTypes.find(pt => pt.type === formData.provider_type)
   const flagValue = (field) => formData.credentials[field.name] ?? savedFlags[field.name] ?? field.default ?? false
   const schema = selectedType?.credentials_schema || []
+  const fieldText = (field, part) => credentialText(t, formData.provider_type, field, part)
   const secretMissing = (field) => secretMissingIn(formData, provider, schema, field)
 
   const updateCredential = (key, value) => {
@@ -47,31 +48,33 @@ export function DnsProviderFields({ formData, setFormData, provider, providerTyp
             {selectedType.credentials_schema.map(field => {
               const hasExistingValue = existingCredentialKeys.includes(field.name)
               const isPasswordType = field.type === 'password'
+              const label = fieldText(field, 'label')
+              const help = fieldText(field, 'help')
               const fid = `${idPrefix}-cred-${field.name}`
               if (field.type === 'select') {
                 return (
-                  <Select key={field.name} id={fid} label={field.label} full value={formData.credentials[field.name] || field.default || ''}
+                  <Select key={field.name} id={fid} label={label} full value={formData.credentials[field.name] || field.default || ''}
                     onChange={(val) => updateCredential(field.name, val)} options={field.options || []} required={field.required && !hasExistingValue} />
                 )
               }
               if (field.type === 'checkbox') {
                 return (
                   <div key={field.name} className="field full">
-                    <WithTip tip={hintAsTip(field.help)} id={`hint-${fid}`} label={field.label} hint={field.help}>
+                    <WithTip tip={hintAsTip(help)} id={`hint-${fid}`} label={label} hint={help}>
                       <label className="checkbox-line">
-                        <input type="checkbox" id={fid} checked={flagValue(field)} aria-describedby={field.help ? `hint-${fid}` : undefined}
+                        <input type="checkbox" id={fid} checked={flagValue(field)} aria-describedby={help ? `hint-${fid}` : undefined}
                           onChange={(e) => updateCredential(field.name, e.target.checked)} />
-                        {field.label}
+                        {label}
                       </label>
                     </WithTip>
-                    {field.help && !hintAsTip(field.help) && <small id={`hint-${fid}`}>{field.help}</small>}
+                    {help && !hintAsTip(help) && <small id={`hint-${fid}`}>{help}</small>}
                   </div>
                 )
               }
               return (
-                <Input key={field.name} id={fid} label={field.label} full type={isPasswordType ? 'password' : 'text'} autoComplete={isPasswordType ? 'new-password' : 'off'}
+                <Input key={field.name} id={fid} label={label} full type={isPasswordType ? 'password' : 'text'} autoComplete={isPasswordType ? 'new-password' : 'off'}
                   value={formData.credentials[field.name] || ''} onChange={(e) => updateCredential(field.name, e.target.value)}
-                  required={field.required} placeholder={field.placeholder} hasExistingValue={hasExistingValue && !secretMissing(field)} helperText={field.help}
+                  required={field.required} placeholder={field.placeholder} hasExistingValue={hasExistingValue && !secretMissing(field)} helperText={help}
                   {...(secretMissing(field) ? { required: true, error: t('common.secretRequiredForTarget') } : {})} />
               )
             })}

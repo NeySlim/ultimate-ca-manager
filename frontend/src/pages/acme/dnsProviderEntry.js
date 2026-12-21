@@ -8,6 +8,11 @@ const SECRET_HINTS = ['secret', 'token', 'password', 'key']
 const isSecretField = (field) =>
   field.type === 'password' || SECRET_HINTS.some(h => field.name.toLowerCase().includes(h))
 
+/** A credential field's label or help: the client key of its provider type, the server's English as fallback. */
+export function credentialText(t, providerType, field, part) {
+  return field[part] && t(`dnsProviderFields.${providerType}.${field.name}.${part}`, { defaultValue: field[part] })
+}
+
 /** Why the entry cannot be saved (a translated message), or null; the server checks the same. */
 export function dnsProviderProblem({ formData, provider, providerTypes, t }) {
   const selectedType = providerTypes.find(pt => pt.type === formData.provider_type)
@@ -18,7 +23,7 @@ export function dnsProviderProblem({ formData, provider, providerTypes, t }) {
   if (selectedType?.credentials_schema && !provider) {
     const missing = selectedType.credentials_schema
       .filter(field => field.required && !formData.credentials[field.name])
-      .map(field => field.label)
+      .map(field => credentialText(t, formData.provider_type, field, 'label'))
     if (missing.length > 0) return t('acme.missingCredentials', { fields: missing.join(', ') })
     // Cloudflare: a token, or the legacy key with its email (the server refuses anything else)
     const c = formData.credentials
