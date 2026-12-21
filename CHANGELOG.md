@@ -20,6 +20,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Searched lists: user certificates, discovered certificates, the bulk actions list, the command palette and the backup list could show a slower earlier answer over the latest one (the bulk list could show another resource type's rows); only the latest request now applies its data, loading state and error, as do the SSH certificate and host lists.
 - Certificate picker: on a large database the list asked on opening could arrive after the search results and replace them, so the certificate searched for never showed; only the latest answer is shown now.
 - Windows enrollment: with the `gssapi` module but without `krb5` (both come with `pyspnego[kerberos]`), or with a `gssapi` build lacking a function pyspnego uses, the Kerberos library read as present while every Kerberos request was refused with 401; it now reads as missing, and the settings and the forest wizard say so.
 - Windows enrollment: a Kerberos ticket under a key version the keytab lacks (keytab made before the last password reset of the account) was logged as an unexpected error; it is now a warning that names both key versions and says the keytab is older than the key of the KDC; a ticket for a principal the keytab lacks, or of an older key held by the client, gets its own warning.
