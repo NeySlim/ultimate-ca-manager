@@ -251,7 +251,9 @@ def test_the_scheduler_process_prepares_then_runs_then_hands_over(monkeypatch):
         calls.append(('create_app', os.environ.get(scheduler_service.SUPERVISED_ENV)))
         return 'the-app'
     monkeypatch.setattr(app_module, 'create_app', create_app)
-    monkeypatch.setattr(app_module, 'run_startup_housekeeping', lambda a: calls.append(('housekeeping', a)))
+    monkeypatch.setattr(app_module, 'run_startup_housekeeping',
+                        lambda a, inventory=True: calls.append(('housekeeping', a, inventory)))
+    monkeypatch.setattr('services.strict_reader_inventory.start_startup_log', lambda a: calls.append(('inventory', a)))
     monkeypatch.setattr(scheduler_service, 'get_scheduler', lambda: Scheduler())
     monkeypatch.setattr('services.ws_relay.start_publisher', lambda a: calls.append(('relay', a)))
     monkeypatch.setattr('services.ws_relay.stop_publisher', lambda **kw: calls.append('relay stop'))
@@ -271,8 +273,9 @@ def test_the_scheduler_process_prepares_then_runs_then_hands_over(monkeypatch):
             return True
     monkeypatch.setattr('services.jobs.runner.JobRunner', Runner)
     assert scheduler_main.main() == 0
-    assert calls == [('create_app', '1'), ('relay', 'the-app'), ('housekeeping', 'the-app'), 'rearm',
-                     ('start', 'the-app'), ('jobs', 'the-app'), 'jobs stop', 'relinquish',
+    # The strict readers inventory reads every certificate: after the loop has started
+    assert calls == [('create_app', '1'), ('relay', 'the-app'), ('housekeeping', 'the-app', False), 'rearm',
+                     ('start', 'the-app'), ('jobs', 'the-app'), ('inventory', 'the-app'), 'jobs stop', 'relinquish',
                      ('join', 7.0), 'jobs join', 'relay stop']
 
 
@@ -331,7 +334,8 @@ def test_a_stop_cut_short_by_a_long_task_still_exits_0(monkeypatch, caplog, task
         def relinquish(self):
             pass
     monkeypatch.setattr(app_module, 'create_app', lambda: 'the-app')
-    monkeypatch.setattr(app_module, 'run_startup_housekeeping', lambda a: None)
+    monkeypatch.setattr(app_module, 'run_startup_housekeeping', lambda a, inventory=True: None)
+    monkeypatch.setattr('services.strict_reader_inventory.start_startup_log', lambda a: None)
     monkeypatch.setattr(scheduler_service, 'get_scheduler', lambda: Scheduler())
     monkeypatch.setattr('services.ws_relay.start_publisher', lambda a: None)
     monkeypatch.setattr('services.ws_relay.stop_publisher', lambda **kw: exits.append('relay stop'))
@@ -478,7 +482,8 @@ def test_a_master_that_dies_while_the_scheduler_process_starts_is_noticed(monkey
         join = lambda self, timeout: True  # noqa: E731
 
     monkeypatch.setattr(app_module, 'create_app', lambda: 'the-app')
-    monkeypatch.setattr(app_module, 'run_startup_housekeeping', lambda a: None)
+    monkeypatch.setattr(app_module, 'run_startup_housekeeping', lambda a, inventory=True: None)
+    monkeypatch.setattr('services.strict_reader_inventory.start_startup_log', lambda a: None)
     monkeypatch.setattr(scheduler_service, 'get_scheduler', lambda: Scheduler())
     monkeypatch.setattr('services.ws_relay.start_publisher', lambda a: None)
     monkeypatch.setattr('services.ws_relay.stop_publisher', lambda **kw: None)

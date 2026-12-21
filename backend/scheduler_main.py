@@ -35,7 +35,7 @@ def main() -> int:
         start_publisher(app)
     except Exception as e:
         logger.error("WebSocket relay not started, scheduler events reach no browser: %s", e)
-    run_startup_housekeeping(app)
+    run_startup_housekeeping(app, inventory=False)
     scheduler = get_scheduler()
     scheduler.rearm_grace()
     scheduler.start(app=app)
@@ -45,6 +45,9 @@ def main() -> int:
     # HA: reloads this process's own copies; the web worker owns the node's restart
     from services.cluster_commands import start_applier
     start_applier(app, record=False)
+    # Reads every stored certificate: in its own thread, the loop already runs
+    from services.strict_reader_inventory import start_startup_log
+    start_startup_log(app)
     logger.info("Scheduler process %s started", os.getpid())
 
     while not stop.wait(1):

@@ -94,6 +94,28 @@ def test_startup_logs_the_count_and_the_refids_once(app, spoiled, caplog):
     assert 'strict X.509 readers refuse' in lines[0]
 
 
+def test_the_startup_line_is_bounded_and_names_every_reason(app, spoiled, caplog, monkeypatch):
+    ca_refid, bad, _clean = spoiled
+    monkeypatch.setattr(strict_reader_inventory, 'LOG_MAX_REFIDS', 1)
+    with caplog.at_level(logging.WARNING, logger='services.strict_reader_inventory'):
+        strict_reader_inventory.start_startup_log(app).join(60)
+    lines = [r.getMessage() for r in caplog.records if r.name == 'services.strict_reader_inventory']
+    assert len(lines) == 1, lines
+    certificates = lines[0].split('Certificates: ')[1]
+    assert sum(refid in certificates for refid in bad) == 1
+    assert certificates.endswith(' more') and ' and ' in certificates
+    cas = lines[0].split('CAs: ')[1].split('. Certificates')[0]
+    assert ', ' not in cas and (cas == ca_refid or cas.endswith(' more'))
+    assert 'issuer' in lines[0] and 'PrintableString' in lines[0]
+
+
+def test_the_scheduler_housekeeping_leaves_the_inventory_to_its_thread(app, spoiled, caplog):
+    import app as app_module
+    with caplog.at_level(logging.WARNING, logger='services.strict_reader_inventory'):
+        app_module.run_startup_housekeeping(app, inventory=False)
+    assert not [r for r in caplog.records if r.name == 'services.strict_reader_inventory']
+
+
 def test_the_historical_status_route_says_it_too(auth_client, spoiled):
     r = auth_client.get('/api/v2/dashboard/system-status')
     assert r.status_code == 200, r.get_json()

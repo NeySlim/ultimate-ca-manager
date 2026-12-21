@@ -97,6 +97,16 @@ def cached_inventory() -> list:
         return [_cache['items'][kind][i] for kind, _model in _MODELS for i in sorted(_cache['items'][kind])]
 
 
+# The startup line names this many refids, then how many more there are
+LOG_MAX_REFIDS = 50
+
+
+def _bounded(refids):
+    shown = ', '.join(refids[:LOG_MAX_REFIDS]) or 'none'
+    more = len(refids) - LOG_MAX_REFIDS
+    return f'{shown} and {more} more' if more > 0 else shown
+
+
 def log_at_startup():
     """One WARNING naming the count and the refids, when there is any."""
     items = cached_inventory()
@@ -105,7 +115,22 @@ def log_at_startup():
     cas = [i['refid'] for i in items if i['type'] == 'ca']
     certs = [i['refid'] for i in items if i['type'] == 'certificate']
     logger.warning(
-        '%d stored certificate(s) carry values strict X.509 readers refuse (non-ASCII e-mail '
-        'address or domainComponent, empty or non-ASCII subjectAltName): renew or reissue them, '
-        'a future cryptography release will not read them. CAs: %s. Certificates: %s',
-        len(items), ', '.join(cas) or 'none', ', '.join(certs) or 'none')
+        '%d stored certificate(s) carry values strict X.509 readers refuse (a non-ASCII e-mail '
+        'address or domainComponent, or an off-alphabet PrintableString, in the subject or the '
+        'issuer; an empty or non-ASCII subjectAltName): renew or reissue them, a future '
+        'cryptography release will not read them. CAs: %s. Certificates: %s',
+        len(items), _bounded(cas), _bounded(certs))
+
+
+def start_startup_log(app):
+    """log_at_startup() in a daemon thread: the scheduler's loop does not wait for the read."""
+    def run():
+        try:
+            with app.app_context():
+                log_at_startup()
+        except Exception as e:
+            logger.warning('Certificates strict readers refuse not inventoried (non-fatal): %s',
+                           type(e).__name__)
+    thread = threading.Thread(target=run, name='strict-reader-inventory', daemon=True)
+    thread.start()
+    return thread
