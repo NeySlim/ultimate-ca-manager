@@ -19,7 +19,7 @@ export default {
         title: 'Configuration',
         items: [
           { label: 'AC de signature', text: 'Sélectionner quelle AC signe les certificats inscrits via SCEP. Les appareils chiffrent leur requête pour cette AC, elle doit donc détenir une clé RSA logicielle : les AC EC, adossées à un HSM, sans clé, hors ligne ou révoquées ne sont pas listées (v2.248)' },
-          { label: 'Approbation automatique', text: 'Approuver automatiquement les requêtes avec des mots de passe de défi valides, ou les renouvellements signés par un certificat émis par le même endpoint' },
+          { label: 'Approbation automatique', text: 'Approuver automatiquement les requêtes avec des mots de passe de défi valides, ou les renouvellements signés par un certificat émis par le même endpoint. L’approbation automatique demande un mot de passe de défi, ou la validation Intune sur un profil : sans lui tout nouvel enrôlement est refusé, elle n’est donc pas enregistrée ; un profil ou un réglage enregistré ainsi auparavant affiche Enrôlement refusé' },
           { label: 'Servir en HTTP simple', text: 'Désactivé par défaut. Répond aussi au SCEP sur le port du protocole HTTP (8080 par défaut), à http://votre-serveur:8080/scep/pkiclient.exe et aux URL de profil, pour les clients comme sscep qui ne peuvent pas utiliser HTTPS. RFC 8894 §7.10 : les messages SCEP sont déjà protégés, l’enveloppe CMS garde le mot de passe de défi privé' },
           { label: 'Mot de passe de défi', text: 'Secret partagé que les appareils utilisent pour authentifier l’inscription. Un renouvellement (RenewalReq) signé par un certificat émis par le même endpoint (profil ou global) est authentifié par ce certificat : son défi n’est pas vérifié et changer le secret n’empêche pas les appareils enrôlés de renouveler (RFC 8894 §2.4). Tout autre certificat a toujours besoin du défi de l’endpoint' },
           { label: 'Clés des appareils (v2.248)', text: 'Un appareil signe sa requête avec une clé RSA, ECDSA, Ed25519 ou ML-DSA ; une signature ML-DSA suit la RFC 9882 (condensat SHA-512). Ed448 est refusé, ML-DSA aussi en mode FIPS quand le module FIPS ne l’approuve pas' },
@@ -71,7 +71,7 @@ Voir toutes les requêtes d’inscription SCEP :
 Configurer le serveur SCEP :
 - **Activer/Désactiver** : Basculer le service SCEP
 - **AC de signature** : Sélectionner quelle AC signe les certificats inscrits via SCEP. Les appareils chiffrent leur requête pour cette AC, elle doit donc détenir une clé RSA logicielle : les AC EC, adossées à un HSM, sans clé, hors ligne ou révoquées ne sont pas listées (v2.248)
-- **Approbation automatique** : Approuver automatiquement les requêtes avec des mots de passe de défi valides, ou les renouvellements signés par un certificat émis par le même endpoint
+- **Approbation automatique** : Approuver automatiquement les requêtes avec des mots de passe de défi valides, ou les renouvellements signés par un certificat émis par le même endpoint. L’approbation automatique demande un mot de passe de défi, ou la validation Intune sur un profil : sans lui tout nouvel enrôlement est refusé, elle n’est donc pas enregistrée ; un profil ou un réglage enregistré ainsi auparavant affiche Enrôlement refusé
 - **Servir en HTTP simple** : désactivé par défaut. Répond aussi au SCEP sur le port du protocole HTTP (8080 par défaut) pour les clients qui ne peuvent pas utiliser HTTPS, comme sscep. RFC 8894 §7.10 : les messages SCEP sont déjà protégés, TLS n’est donc pas requis ; l’enveloppe CMS garde le mot de passe de défi privé
 
 ### Profils

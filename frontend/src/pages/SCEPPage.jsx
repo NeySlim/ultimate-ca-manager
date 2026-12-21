@@ -259,7 +259,10 @@ export default function SCEPPage() {
   const profileOf = (id) => profiles.find((p) => p.id === id)
 
   // ── Profiles (the mockup's list) ──
-  const profilePill = (p) => <Pill label={t(p.enabled ? 'common.active' : 'common.disabled')} tone={p.enabled ? 'good' : 'muted'} />
+  // An active profile the server refuses every new enrollment for (auto-approval without a challenge)
+  const profilePill = (p) => (p.enabled && p.enrollment_blocked
+    ? <Pill label={t('scep.enrollmentRefused')} tone="bad" />
+    : <Pill label={t(p.enabled ? 'common.active' : 'common.disabled')} tone={p.enabled ? 'good' : 'muted'} />)
   const profileFilters = [
     ['', t('common.all'), () => true],
     ['active', t('scep.filters.active'), (p) => p.enabled],
@@ -423,9 +426,30 @@ export default function SCEPPage() {
     if (draft.enforce_signing_time && (!Number.isInteger(skew) || skew < 1 || skew > 1440)) e.time_skew_minutes = t('scep.timeSkewMinutesHelp')
     return e
   }
+  const configCaName = (id) => {
+    const ca = cas.find((c) => String(c.id) === String(id))
+    return ca?.descr || ca?.name || ca?.common_name || String(id)
+  }
+  // Auto-approval turned on, or moved to another CA, needs that CA's challenge (the server checks it again)
+  const challengeProblem = async () => {
+    if (config.no_challenge_allowed || !draft.auto_approve || draft.ca_id === '__none__') return null
+    if (savedDraft.auto_approve && draft.ca_id === savedDraft.ca_id) return null
+    let states
+    try {
+      states = extractData(await scepService.getChallengeStates()) || []
+    } catch {
+      return null
+    }
+    const state = states.find((st) => String(st.ca_id) === draft.ca_id)
+    return state?.configured ? null : t('scep.autoApproveNeedsCaChallenge', { name: configCaName(draft.ca_id) })
+  }
   const handleSaveConfig = async () => {
     if (!canEdit) return
     const e = validate()
+    if (!Object.keys(e).length) {
+      const problem = await challengeProblem()
+      if (problem) e.auto_approve = problem
+    }
     setErrors(e)
     if (Object.keys(e).length) {
       setAnnounce(t('scep.fixBeforeSaving', { count: Object.keys(e).length }))
@@ -446,6 +470,13 @@ export default function SCEPPage() {
       await loadData()
       stateRef.current?.focus()
     } catch (error) {
+      if (error?.data?.details?.reason === 'scep_challenge_required') {
+        const text = t('scep.autoApproveNeedsCaChallenge', { name: configCaName(error.data.details.ca_id ?? draft.ca_id) })
+        setErrors({ auto_approve: text })
+        setFailed([t('common.securitySettings')])
+        showError(text)
+        return
+      }
       setFailed([t('scep.serverSettings')])
       showError(error.message || t('messages.errors.updateFailed.settings'))
     } finally {
@@ -472,7 +503,7 @@ export default function SCEPPage() {
       }],
     },
     {
-      id: 'security', label: t('common.securitySettings'), icon: 'lock', desc: t('scep.securityDesc'),
+      id: 'security', label: t('common.securitySettings'), icon: 'lock', desc: t('scep.securityDesc'), error: errors.auto_approve,
       groups: [{
         legend: t('common.securitySettings'),
         fields: [
@@ -487,7 +518,10 @@ export default function SCEPPage() {
           ...(draft.enforce_signing_time ? [{ key: 'time_skew_minutes', label: t('scep.timeSkewMinutes'), hint: t('scep.timeSkewMinutesHelp'), numeric: true, short: true, disabled: off || !draft.enabled }] : []),
         ],
       }],
-      children: draft.auto_approve && <Notice tone="warn" id="scep-auto-approve-warning">{t('scep.autoApproveWarning')}</Notice>,
+      children: draft.auto_approve && <>
+        <Notice tone="warn" id="scep-auto-approve-warning">{t('scep.autoApproveWarning')}</Notice>
+        {config.auto_approve_blocked && draft.ca_id === savedDraft.ca_id && <Notice tone="bad" id="scep-auto-approve-blocked">{t('scep.enrollmentRefusedNotice')}</Notice>}
+      </>,
     },
     {
       id: 'info', label: t('scep.connectionDetails'), icon: 'help', desc: t('scep.aboutScepDesc'),
@@ -535,6 +569,7 @@ crypto ca enroll UCM-CA`}</pre>
               opened.intune_enabled || opened.challenge_set ? [t('scep.challenge'), challengeText(opened)] : { label: t('scep.challenge'), absent: challengeText(opened) },
             ]} />
             <CopyUrlButton url={profileUrl(opened)} copy={copy} />
+            {opened.enrollment_blocked && <Notice tone="bad" id="scep-profile-blocked">{t('scep.enrollmentRefusedNotice')}</Notice>}
           </Section>
           <Section title={t('scep.sections.issuance')}>
             <Facts items={[
@@ -802,7 +837,12 @@ crypto ca enroll UCM-CA`}</pre>
 
   const configView = loading ? <SkeletonPanel label={t('common.loading')} /> : loadError ? loadErr : (
     <SettingsView sections={soleLegendsOff(sections)} values={draft} errors={errors} changed={changed}
-      onChange={(k, v) => { setDraft((d) => ({ ...d, [k]: v })); if (errors[k]) setErrors((e) => { const n = { ...e }; delete n[k]; return n }) }}
+      onChange={(k, v) => {
+        setDraft((d) => ({ ...d, [k]: v }))
+        // A CA's missing challenge is cleared by another CA as by turning auto-approval off
+        const cleared = k === 'ca_id' ? [k, 'auto_approve'] : [k]
+        if (cleared.some((x) => errors[x])) setErrors((e) => { const n = { ...e }; cleared.forEach((x) => delete n[x]); return n })
+      }}
       onSave={handleSaveConfig} onReset={() => { setDraft(savedDraft); setErrors({}) }} saving={saving} failed={failed} announce={announce}
       stateRef={stateRef} tocLabel={t('protocols.sectionsOf', { name: 'SCEP' })} />
   )
@@ -828,7 +868,7 @@ crypto ca enroll UCM-CA`}</pre>
   return (
     <Zone dock={dock} after={<>
       {profileForm && (
-        <ScepProfileForm profile={profileForm.profile} cas={cas} templates={templates} onClose={() => setProfileForm(null)}
+        <ScepProfileForm profile={profileForm.profile} cas={cas} templates={templates} noChallengeAllowed={!!config.no_challenge_allowed} onClose={() => setProfileForm(null)}
           onSaved={() => { setProfileForm(null); loadData() }} onManageIntuneApps={() => setView('intune')} />
       )}
       {wizard && (

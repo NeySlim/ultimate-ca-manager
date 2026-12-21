@@ -15,7 +15,7 @@ export default {
         title: 'Authentification',
         items: [
           { label: 'mTLS (TLS mutuel)', text: 'Le client présente un certificat lors de la poignée de main TLS, méthode d’authentification la plus forte' },
-          { label: 'HTTP Basic Auth', text: 'Repli par nom d’utilisateur/mot de passe lorsque mTLS n’est pas disponible. Avec allow_empty_username défini via PATCH /api/v2/est/config, un client peut aussi envoyer un nom d’utilisateur vide avec le mot de passe (RFC 7030 §3.2.3, v2.252)' },
+          { label: 'HTTP Basic Auth', text: 'Repli par nom d’utilisateur/mot de passe lorsque mTLS n’est pas disponible. Avec allow_empty_username défini via PATCH /api/v2/est/config, un client peut aussi envoyer un nom d’utilisateur vide avec le mot de passe (RFC 7030 §3.2.3, v2.252). Un nom d’utilisateur n’est enregistré qu’avec un mot de passe, et sans deux-points (:) ; laissez-le vide pour n’accepter que les certificats clients. Un nom d’utilisateur enregistré auparavant sans mot de passe affiche une notice : Basic reste désactivé tant qu’aucun mot de passe n’est enregistré' },
           { label: 'Certificat présenté', text: 'Pour /simpleenroll et /serverkeygen en mTLS, un certificat signé par l’AC EST doit être un certificat qu’elle détient encore : les certificats révoqués, remplacés ou supprimés sont refusés (RFC 7030 §3.3.2) ; un certificat qu’une autre AC de ce serveur a émis est refusé dès que lui ou une AC au-dessus est révoqué, ou une fois expiré (v2.252) ; celui d’une autorité que ce serveur ne détient pas est laissé à la couche TLS' },
           { label: 'Liaison tls-unique', text: 'Une CSR avec un challengePassword doit porter la valeur tls-unique de sa connexion TLS 1.2 vers UCM (RFC 7030 §3.5) ; elle est refusée avec 400 quand la valeur diffère ou ne peut pas être vérifiée (TLS 1.3, proxy devant). /csrattrs n’en demande pas. ignore_challenge_password, défini via PATCH /api/v2/est/config, désactive la vérification pour un client qui y met un mot de passe (v2.252)' },
           { label: 'Clés compromises', text: 'Une CSR dont la clé a été révoquée comme compromise (keyCompromise) est refusée avec 400 (v2.252)' },
@@ -88,6 +88,7 @@ Authentification par nom d’utilisateur et mot de passe via HTTPS. Configurée 
 - **Moins sécurisé** : identifiants transmis par requête (protégés par HTTPS)
 - **À utiliser quand** l’infrastructure mTLS n’est pas disponible
 - **Mot de passe seul** : avec \`allow_empty_username\` défini via \`PATCH /api/v2/est/config\`, un client peut envoyer un nom d’utilisateur vide avec le mot de passe (RFC 7030 §3.2.3, v2.252)
+- **Mot de passe obligatoire** : Un nom d’utilisateur n’est enregistré qu’avec un mot de passe, et sans deux-points (:) ; laissez-le vide pour n’accepter que les certificats clients. Un nom d’utilisateur enregistré auparavant sans mot de passe affiche une notice : Basic reste désactivé tant qu’aucun mot de passe n’est enregistré
 
 Une CSR dont la clé a été révoquée comme compromise est refusée avec 400, et chaque refus d’inscription, limitation de débit comprise, arrive sous forme d’un message en texte brut qui en donne la raison (RFC 8951 §5, v2.252).
 

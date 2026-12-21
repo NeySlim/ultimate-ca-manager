@@ -4373,7 +4373,11 @@
       "regenerateConfirm": "Régénérer le mot de passe de défi de ce profil ? L’actuel cesse aussitôt de fonctionner : les appareils configurés avec lui doivent recevoir le nouveau.",
       "editProfile": "Modifier le profil",
       "profileGone": "Ce profil n’existe plus."
-    }
+    },
+    "enrollmentRefused": "Enrôlement refusé",
+    "enrollmentRefusedNotice": "L’approbation automatique est activée sans mot de passe de défi : tout nouvel enrôlement est refusé. Définissez un défi ou désactivez l’approbation automatique.",
+    "autoApproveNeedsChallenge": "L’approbation automatique demande un mot de passe de défi : définissez-en un, ou désactivez l’approbation automatique pour que les demandes attendent une approbation manuelle.",
+    "autoApproveNeedsCaChallenge": "L’approbation automatique demande un défi pour l’AC {{name}} : générez-en un d’abord dans Défis des autorités."
   },
   "session": {
     "expiring": "Session en cours d’expiration",
@@ -7816,7 +7820,11 @@
       "list": "Points d’enrôlement"
     },
     "emptyTitle": "Aucun point EST configuré",
-    "emptyText": "EST enrôle les équipements par HTTPS avec un certificat client ; il demande une AC émettrice."
+    "emptyText": "EST enrôle les équipements par HTTPS avec un certificat client ; il demande une AC émettrice.",
+    "passwordRequired": "Saisissez un mot de passe, ou videz le nom d’utilisateur.",
+    "usernameColon": "Le nom d’utilisateur ne peut pas contenir de deux-points (:).",
+    "usernameHint": "Laissez vide pour n’accepter que les certificats clients.",
+    "basicWithoutPassword": "Un nom d’utilisateur est enregistré sans mot de passe : l’authentification par mot de passe est désactivée."
   },
   "discovery": {
     "adHocScan": "Scan ponctuel",

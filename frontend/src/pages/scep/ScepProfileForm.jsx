@@ -7,6 +7,7 @@ import { useNotification } from '../../contexts'
 import { scepPickerCas, unlistedScepPickerCas, withLevels } from '../../lib/caSelection'
 import { extractData } from '../../lib/utils'
 import { scepTemplateOptions } from './scepSetup'
+import { challengeProblem } from './scepChallenge'
 
 const EMPTY_FORM = {
   name: '', url_slug: '', description: '', ca_id: '',
@@ -16,7 +17,7 @@ const EMPTY_FORM = {
 
 // The form of a SCEP profile: a named endpoint at /scep/<slug>/pkiclient.exe, bound to its own
 // CA, template, challenge and approval policy (issue #228). `profile` null creates one.
-export default function ScepProfileForm({ profile, cas, templates, onClose, onSaved, onManageIntuneApps }) {
+export default function ScepProfileForm({ profile, cas, templates, noChallengeAllowed = false, onClose, onSaved, onManageIntuneApps }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const editing = profile
@@ -36,6 +37,7 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
     ra_enabled: Boolean(profile.ra_enabled),
   } : EMPTY_FORM))
   const [saving, setSaving] = useState(false)
+  const [challengeError, setChallengeError] = useState(null)
   const [slugTouched, setSlugTouched] = useState(Boolean(profile))
   const [intuneApps, setIntuneApps] = useState([])
 
@@ -51,7 +53,11 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
   const slugify = (name) =>
     (name || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64)
 
-  const update = (field, val) => setFormData(prev => {
+  const update = (field, val) => {
+    if (['challenge_password', 'auto_approve', 'intune_enabled'].includes(field)) setChallengeError(null)
+    setFormData(prev => change(prev, field, val))
+  }
+  const change = (prev, field, val) => {
     const next = { ...prev, [field]: val }
     if (field === 'name' && !slugTouched && !editing) next.url_slug = slugify(val)
     if (field === 'url_slug') setSlugTouched(true)
@@ -60,10 +66,16 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
     // whenever Intune validation is on (enforced again server-side).
     if (field === 'intune_enabled' && val) next.auto_approve = true
     return next
-  })
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    const problem = challengeProblem(formData, editing, noChallengeAllowed)
+    if (problem) {
+      setChallengeError(problem)
+      requestAnimationFrame(() => document.getElementById('scep-profile-challenge')?.focus())
+      return
+    }
     setSaving(true)
     try {
       const payload = {
@@ -88,7 +100,9 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
       }
       onSaved()
     } catch (error) {
-      showError(error.message || t('common.saveFailed'))
+      const refused = error?.data?.details?.reason === 'scep_challenge_required'
+      if (refused) setChallengeError('scep.autoApproveNeedsChallenge')
+      showError(refused ? t('scep.autoApproveNeedsChallenge') : error.message || t('common.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -116,7 +130,7 @@ export default function ScepProfileForm({ profile, cas, templates, onClose, onSa
           {!formData.intune_enabled && (
             <SecretInput id="scep-profile-challenge" label={t('scep.challenge')} full value={formData.challenge_password}
               onChange={(e) => update('challenge_password', e.target.value)} placeholder={editing && editing.challenge_set ? '••••••••' : ''}
-              helperText={t('scep.profileChallengeHelp')} />
+              helperText={t('scep.profileChallengeHelp')} error={challengeError ? t(challengeError) : undefined} />
           )}
           <ToggleSwitch id="scep-profile-auto" checked={formData.auto_approve} onChange={(val) => update('auto_approve', val)} label={t('scep.autoApprove')}
             disabled={formData.intune_enabled} description={formData.intune_enabled ? t('scep.intuneForcesAutoApprove') : undefined} />
