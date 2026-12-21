@@ -18,7 +18,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - SSO: **Configure** connects an OIDC, SAML or LDAP provider in five steps: presets, the values exchanged with the provider, a real trial on the saved provider while it is still disabled, role rules from the groups the trial received, and the activation last; **Resume setup** takes a disabled provider back where it stood.
 - Windows enrollment: **Add a forest** sets up one Active Directory forest in five steps (shared settings, AD connector, profile, keytab, stations), gives the domain controller commands composed from the service name, the realm and the account, and describes the GPO.
 - SSO: the sign-in test on the provider page says when the last active administrator keeps the role the rule would have changed, and names that role.
-- HTTPS: choosing a certificate checks its names against the address of the interface, the Base URL and `UCM_FQDN`; a name not covered is named under the selector and the apply asks a second confirmation, which warns when HSTS is on. `GET /api/v2/system/https/name-check` gives the same answer and `POST /api/v2/system/https/apply` returns it as `name_check`.
+- HTTPS: choosing a certificate checks its names against the address of the interface, the Base URL, `UCM_FQDN` and `FQDN`; a name not covered is named under the selector and the apply asks a second confirmation, which warns when HSTS is on. `GET /api/v2/system/https/name-check` gives the same answer and `POST /api/v2/system/https/apply` returns it as `name_check`.
 - Command palette: **Set up a PKI** opens the PKI assistant, listed before **Create New CA** for whoever holds `write:cas` and `read:settings`.
 
 ### Fixed

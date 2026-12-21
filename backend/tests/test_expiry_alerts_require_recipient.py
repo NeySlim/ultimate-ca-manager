@@ -173,16 +173,35 @@ def no_expiry_row(app):
             db.session.commit()
 
 
-def test_new_row_takes_the_model_default(auth_client, no_expiry_row):
-    """A row created by the save starts enabled (model default): no recipient means a refusal."""
-    r = auth_client.put(URL, json={'recipients': []})
-    assert r.status_code == 400, r.data
-    assert _reason(r) == 'recipients_required'
+def _stored_enabled(app):
+    with app.app_context():
+        return NotificationConfig.query.filter_by(type='cert_expiring').first().enabled
 
 
-def test_new_row_through_notifications_route(auth_client, no_expiry_row):
-    r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring', 'recipients': []})
-    assert r.status_code == 400, r.data
-    assert _reason(r) == 'recipients_required'
-    r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring', 'enabled': False})
+def test_new_row_starts_off_like_the_screen_shows_it(app, auth_client, no_expiry_row):
+    """No row reads as off; the save that creates it (thresholds, no address) stays off and passes."""
+    assert auth_client.get(URL).get_json()['data']['enabled'] is False
+    r = auth_client.put(URL, json={**auth_client.get(URL).get_json()['data'], 'alert_days': [30]})
     assert r.status_code == 200, r.data
+    assert _stored_enabled(app) is False
+
+
+def test_new_row_from_thresholds_alone_stays_off(app, auth_client, no_expiry_row):
+    r = auth_client.put(URL, json={'alert_days': [30]})
+    assert r.status_code == 200, r.data
+    assert _stored_enabled(app) is False
+
+
+def test_new_row_turned_on_without_recipient_is_refused(auth_client, no_expiry_row):
+    r = auth_client.put(URL, json={'enabled': True, 'recipients': []})
+    assert r.status_code == 400, r.data
+    assert _reason(r) == 'recipients_required'
+
+
+def test_new_row_through_notifications_route(app, auth_client, no_expiry_row):
+    r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring', 'recipients': []})
+    assert r.status_code == 200, r.data
+    assert _stored_enabled(app) is False
+    r = auth_client.patch(NOTIFICATIONS, json={'notification_type': 'cert_expiring', 'enabled': True})
+    assert r.status_code == 400, r.data
+    assert _reason(r) == 'recipients_required'
