@@ -378,8 +378,9 @@ def _new_acceptor(hostname, service):
 
 
 def _ticket_key(token):
-    """(realm, key version) of the service ticket in a NegTokenInit (or raw Kerberos token), each None
-    when unread. Read from the clear part of the AP-REQ, only to say which key the keytab lacks."""
+    """(realm, key version, service name) of the service ticket in a NegTokenInit (or raw Kerberos
+    token), each None when unread. Read from the clear part of the AP-REQ, only to say which key
+    the keytab lacks."""
     def tlv(data, pos):
         tag, length = data[pos], data[pos + 1]
         pos += 2
@@ -401,18 +402,18 @@ def _ticket_key(token):
     try:
         tag, body, _ = tlv(token, 0)
         if tag != 0x60:
-            return None, None
+            return None, None, None
         oid_tag, oid, pos = tlv(body, 0)
         if oid == b'\x2b\x06\x01\x05\x05\x02':   # SPNEGO: NegTokenInit, its mechToken
             _, init, _ = tlv(body, pos)
             _, seq, _ = tlv(init, 0)
             mech_token = fields(seq).get(0xa2)
             if mech_token is None:
-                return None, None
+                return None, None, None
             _, inner, _ = tlv(mech_token, 0)
             return _ticket_key(inner)
         if oid_tag != 0x06 or body[pos:pos + 2] != b'\x01\x00':   # Kerberos: AP-REQ only
-            return None, None
+            return None, None, None
         _, ap_req, _ = tlv(body, pos + 2)
         _, ap_seq, _ = tlv(ap_req, 0)
         _, ticket, _ = tlv(fields(ap_seq)[0xa3], 0)
@@ -421,7 +422,7 @@ def _ticket_key(token):
         _, realm, _ = tlv(ticket_fields[0xa1], 0)
         text = realm.decode('ascii')
         if not (text.isprintable() and 0 < len(text) <= 255):
-            return None, None
+            return None, None, None
         # EncryptedData: kvno [1] UInt32 OPTIONAL
         _, enc_part, _ = tlv(ticket_fields[0xa3], 0)
         kvno_field = fields(enc_part).get(0xa1)
@@ -430,15 +431,30 @@ def _ticket_key(token):
             kvno_tag, kvno_bytes, _ = tlv(kvno_field, 0)
             if kvno_tag == 0x02 and 0 < len(kvno_bytes) <= 5:
                 kvno = int.from_bytes(kvno_bytes, 'big', signed=True)
-        return text, kvno
+        return text, kvno, _sname(ticket_fields.get(0xa2), tlv, fields)
     except (IndexError, KeyError, UnicodeDecodeError):
-        return None, None
+        return None, None, None
+
+
+def _sname(field, tlv, fields):
+    """'a/b' of a PrincipalName ([1] SEQUENCE OF KerberosString), None when unread."""
+    try:
+        _, name, _ = tlv(field, 0)
+        _, strings, _ = tlv(fields(name)[0xa1], 0)
+        parts, pos = [], 0
+        while pos < len(strings):
+            _, part, pos = tlv(strings, pos)
+            parts.append(part.decode('utf-8'))
+        text = '/'.join(parts)
+        return text if parts and text.isprintable() and len(text) <= 255 else None
+    except (TypeError, IndexError, KeyError, UnicodeDecodeError):
+        return None
 
 
 def _missing_key(token):
     """Why the composed keytab cannot decrypt the ticket (no key of its realm, or of its key
     version), else None."""
-    realm, kvno = _ticket_key(token)
+    realm, kvno, sname = _ticket_key(token)
     if realm is None:
         return None
     from services.kerberos.keytab_format import read_entries
@@ -448,9 +464,15 @@ def _missing_key(token):
         entries = None
     if entries is None:
         return None
-    held = sorted({e.kvno for e in entries if e.realm == realm})
-    if not held:
+    of_realm = [e for e in entries if e.realm == realm]
+    if not of_realm:
         return f"Kerberos: no key for this realm ({realm}) in the keytab"
+    # Only the ticket's own principal counts: another principal's key versions say nothing of it
+    if sname is not None:
+        of_realm = [e for e in of_realm if '/'.join(e.components).casefold() == sname.casefold()]
+        if not of_realm:
+            return f"Kerberos: no key for principal {sname}@{realm} in the keytab"
+    held = sorted({e.kvno for e in of_realm})
     if kvno is None or kvno in held:
         return None
     versions = ', '.join(str(v) for v in held)

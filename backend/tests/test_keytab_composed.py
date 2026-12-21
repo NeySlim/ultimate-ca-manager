@@ -315,6 +315,21 @@ def test_a_ticket_of_a_key_version_the_keytab_lacks_is_an_explicit_warning(monke
     assert [(r.levelno, r.getMessage()) for r in mine] == [(logging.WARNING, message)]
 
 
+def test_a_ticket_of_another_principal_of_the_realm_names_that_principal(monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(negotiate_auth, 'KEYTAB_PATH', tmp_path / 'kerberos.keytab')
+    negotiate_auth.KEYTAB_PATH.write_bytes(keytab((f'HTTP/{HOST}@ONE.TEST', 3)))
+    monkeypatch.setattr(negotiate_auth, 'get_spn', lambda: f'HTTP/{HOST}@ONE.TEST')
+    monkeypatch.setattr(negotiate_auth, '_new_acceptor', lambda hostname, service: _StaleKeyAcceptor())
+    negotiate_auth._pending_contexts.clear()
+    header = negotiate_header('ONE.TEST', host='alias.example.test', kvno=8)
+    with caplog.at_level(logging.DEBUG, logger=negotiate_auth.logger.name):
+        result = negotiate_auth.authenticate_negotiate(header, '192.0.2.7')
+    assert result.status == 'failed'
+    mine = [r for r in caplog.records if r.name == negotiate_auth.logger.name]
+    assert [(r.levelno, r.getMessage()) for r in mine] == [
+        (logging.WARNING, 'Kerberos: no key for principal HTTP/alias.example.test@ONE.TEST in the keytab')]
+
+
 def test_a_ticket_of_a_key_version_the_keytab_holds_keeps_its_error(monkeypatch, tmp_path, caplog):
     monkeypatch.setattr(negotiate_auth, 'KEYTAB_PATH', tmp_path / 'kerberos.keytab')
     negotiate_auth.KEYTAB_PATH.write_bytes(keytab((f'HTTP/{HOST}@ONE.TEST', 3)))
