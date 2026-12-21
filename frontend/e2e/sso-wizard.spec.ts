@@ -21,7 +21,8 @@ test('OIDC custom: step 2 creates a disabled provider, the test on a non-routabl
   await wizard.locator('#sso-wizard-next').click()
 
   const problem = wizard.getByTestId('sso-wizard-problem')
-  await expect(problem).toContainText('The test failed', { timeout: 30_000 })
+  // The reason is said: an address that answers nothing is a timeout
+  await expect(problem).toContainText('The server did not answer in time', { timeout: 30_000 })
   await expect(problem.getByRole('button', { name: 'Continue anyway' })).toBeVisible()
   const saved = (await api.get('/sso/providers')).find((p) => p.provider_type === 'oauth2')
   expect(saved).toMatchObject({ enabled: false, oauth2_client_id: 'ucm-e2e', oauth2_auth_url: `${IDP}/authorize` })

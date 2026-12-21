@@ -75,6 +75,8 @@ test.describe('EST, the one server configuration', () => {
     if (!(await enable.isChecked())) await enable.click()
     const user = uid('est').replace(/-/g, '')
     await page.getByLabel('Username').fill(user)
+    // A Basic username is saved with its password (3.11)
+    await page.getByLabel('Password', { exact: true }).fill('e2e-est-Pw81')
     await page.locator('#settings-save').click()
     await expect.poll(async () => JSON.stringify(await api.get('/est/config'))).toContain(user)
 
