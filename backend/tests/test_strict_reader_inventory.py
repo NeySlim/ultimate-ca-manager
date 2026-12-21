@@ -167,7 +167,8 @@ def test_the_cached_inventory_reads_only_the_rows_that_changed(app, create_ca, m
         read = []
         scan = strict_reader_inventory._scan
         monkeypatch.setattr(strict_reader_inventory, '_scan',
-                            lambda model, kind, ids=None: read.append((kind, ids)) or scan(model, kind, ids))
+                            lambda model, kind, ids=None, wanted=None:
+                            read.append((kind, ids)) or scan(model, kind, ids, wanted))
         with app.app_context():
             strict_reader_inventory.cached_inventory()
         assert read == [('certificate', [cid])]
@@ -195,3 +196,41 @@ def test_the_witness_keeps_to_the_ca_scope(app, scoped):  # noqa: F811
     blind = scoped.client(scoped=(), permissions=('read:dashboard', 'read:settings'))
     witness = blind.get('/api/v2/dashboard/health?days=1').get_json()['data']['protocols']['strict_readers']
     assert (witness['state'], witness['count'], witness['items']) == ('ok', 0, [])
+
+
+@pytest.fixture
+def past_a_batch(app, create_ca):
+    """More changed rows than one batch reads by id: copies of a clean and of a spoiled
+    certificate, added after the cache was primed. Yields (spoiled ids, every added id)."""
+    import uuid
+    from models import Certificate
+    ca = create_ca(cn='Strict inventory batch CA')
+    clean = _cert_row(app, ca['id'], 'clean.batch.inventory.test')
+    bad = _cert_row(app, ca['id'], 'bad.batch.inventory.test')
+    _respoil(app, bad, san=EMPTY_SAN)
+    with app.app_context():
+        strict_reader_inventory.cached_inventory()
+        crts = {name: db.session.get(Certificate, i).crt for name, i in (('clean', clean), ('bad', bad))}
+        rows = [Certificate(refid=str(uuid.uuid4()), descr=f'batch {n}', caref=ca['refid'],
+                            crt=crts['bad' if n % 100 == 0 else 'clean'], serial_number=f'b{n}')
+                for n in range(510)]
+        db.session.add_all(rows)
+        db.session.commit()
+        added = [r.id for r in rows]
+        spoiled_ids = {r.id for n, r in enumerate(rows) if n % 100 == 0}
+    yield spoiled_ids, added
+    with app.app_context():
+        Certificate.query.filter(Certificate.id.in_(added)).delete(synchronize_session=False)
+        db.session.commit()
+    _drop_rows(app, clean, bad)
+
+
+def test_past_a_batch_only_the_changed_rows_are_decoded(app, past_a_batch, monkeypatch):
+    _spoiled_ids, added = past_a_batch
+    decoded = []
+    real = strict_reader_inventory.certificate_defects
+    monkeypatch.setattr(strict_reader_inventory, 'certificate_defects',
+                        lambda der: decoded.append(der) or real(der))
+    with app.app_context():
+        strict_reader_inventory.cached_inventory()
+    assert len(decoded) == len(added)

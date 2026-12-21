@@ -45,11 +45,14 @@ def _item(kind, row_id, refid, name, crt):
     return None
 
 
-def _scan(model, kind, ids=None):
+def _scan(model, kind, ids=None, wanted=None):
+    """Items of the rows named by *ids* (every row when None); a row outside *wanted* is not decoded."""
     query = db.session.query(model.id, model.refid, model.descr, model.crt).filter(model.crt.isnot(None))
     if ids is not None:
         query = query.filter(model.id.in_(sorted(ids)))
     for row in query.order_by(model.id).yield_per(500):
+        if wanted is not None and row[0] not in wanted:
+            continue
         item = _item(kind, *row)
         if item:
             yield item
@@ -92,9 +95,8 @@ def cached_inventory() -> list:
             batches = [changed[i:i + 500] for i in range(0, len(changed), 500)] if len(changed) <= 500 else [None]
             wanted = set(changed)
             for batch in batches:
-                for item in _scan(model, kind, batch):
-                    if item['id'] in wanted:
-                        items[item['id']] = item
+                for item in _scan(model, kind, batch, wanted):
+                    items[item['id']] = item
             for row_id in changed:
                 known[row_id] = tuple(marks[row_id])
         return [_cache['items'][kind][i] for kind, _model in _MODELS for i in sorted(_cache['items'][kind])]
