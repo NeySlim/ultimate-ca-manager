@@ -3,7 +3,7 @@
  * search and results (`.command-search`, `.command-result`), a click picks, then the table
  * footer pages the list the server holds. Used by Settings (the HTTPS certificate).
  */
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog } from './atelier/AtelierDialog'
 import { Icon } from './atelier/Icon'
@@ -27,20 +27,24 @@ function Picker({ onClose, onSelect, filters = {} }) {
   // A string key keeps the callback stable when the caller passes a fresh array
   const statusKey = [].concat(filters.status || 'valid').join(',')
 
+  // Only the latest request's answer is shown: an earlier one may arrive after it
+  const latest = useRef(0)
   const load = useCallback(async () => {
+    const request = ++latest.current
     setLoading(true)
     try {
       const params = { status: statusKey.split(','), page, per_page: PER_PAGE }
       if (search.trim()) params.search = search.trim()
       if (filters.has_private_key) params.has_private_key = true
       const data = await certificatesService.getAll(params)
+      if (request !== latest.current) return
       const items = data.data || []
       setCertificates(items)
       setTotal(data.meta?.total ?? items.length)
     } catch {
-      setCertificates([])
+      if (request === latest.current) setCertificates([])
     } finally {
-      setLoading(false)
+      if (request === latest.current) setLoading(false)
     }
   }, [page, search, statusKey, filters?.has_private_key])
 
