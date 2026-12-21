@@ -288,12 +288,23 @@ class TestSSOProviderValidation:
         })
         assert r.status_code == 400
 
-    def test_create_duplicate_name(self, auth_client, named_saml):
-        r = _post(auth_client, '/api/v2/sso/providers', {
-            'name': 'Test SAML',
-            'provider_type': 'saml',
-        })
-        assert r.status_code == 400
+    def test_create_duplicate_name(self, app, auth_client, named_saml):
+        """A complete provider of another type under a taken name: only the name can refuse it."""
+        from models import SSOProvider, db
+        try:
+            r = _post(auth_client, '/api/v2/sso/providers', {
+                'name': named_saml['name'], 'provider_type': 'oauth2', 'enabled': False,
+                'oauth2_client_id': 'dup-name', 'oauth2_client_secret': 'dup-name',
+                'oauth2_auth_url': 'https://auth.example.com/authorize',
+                'oauth2_token_url': 'https://auth.example.com/token',
+                'oauth2_userinfo_url': 'https://auth.example.com/userinfo',
+            })
+        finally:
+            with app.app_context():
+                SSOProvider.query.filter_by(provider_type='oauth2', oauth2_client_id='dup-name').delete()
+                db.session.commit()
+        assert r.status_code == 400, r.data
+        assert get_json(r)['message'] == 'Provider name already exists', r.data
 
     def test_create_duplicate_type(self, auth_client):
         """Only one provider per type allowed: the one it needs is its own, removed afterwards."""
