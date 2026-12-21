@@ -8468,7 +8468,7 @@
       "policyUrlHint": "SPN のホスト上の Kerberos ポリシーのアドレス。端末がプロキシを経由する場合は変更してください。保存はされません。",
       "gpo": "グループ ポリシー",
       "gpoWhere": "{{gpmc}} で、フォレストのコンピューターにリンクされた GPO を {{computer}} の下で編集します (ユーザー証明書は {{user}} の下)。",
-      "gpoPolicy": "{{enrollPolicy}}: {{model}} を {{enabled}} にし、上のアドレスを {{auth}} 認証で追加してから {{validate}} を実行します。フォレストに独自のエンタープライズ CA がある場合は {{adPolicy}} を残してください。残さないとその CA への自動登録が止まります。",
+      "gpoPolicy": "{{enrollPolicy}}: {{model}} を {{enabled}} にし、上のアドレスを {{auth}} 認証で追加してから {{validate}} を実行し、{{autoFlag}} をチェックします。フォレストに独自のエンタープライズ CA がある場合は {{adPolicy}} を残してください。残さないとその CA への自動登録が止まります。",
       "gpoAuto": "{{autoEnroll}}: {{model}} を {{enabled}} にし、{{renew}} と {{update}} をチェックします。これがないと Windows はポリシーを読むだけで何も要求せず、どちらの側にもエラーは出ません。",
       "gpoRoots": "発行 CA のルートと UCM の HTTPS 証明書のルートを {{roots}} に配置します。",
       "stationCheck": "端末を確認",

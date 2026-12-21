@@ -8468,7 +8468,7 @@
       "policyUrlHint": "SPN 主机上的 Kerberos 策略地址。如果终端经过代理，请修改它；它不会被保存。",
       "gpo": "组策略",
       "gpoWhere": "在 {{gpmc}} 中，编辑链接到该林计算机的 GPO，位于 {{computer}} 下（用户证书位于 {{user}} 下）。",
-      "gpoPolicy": "{{enrollPolicy}}：{{model}} 设为 {{enabled}}；以 {{auth}} 身份验证添加上面的地址，然后执行 {{validate}}。如果该林有自己的企业 CA，请保留 {{adPolicy}}，否则向其自动注册将停止。",
+      "gpoPolicy": "{{enrollPolicy}}：{{model}} 设为 {{enabled}}；以 {{auth}} 身份验证添加上面的地址，然后执行 {{validate}}，并勾选 {{autoFlag}}。如果该林有自己的企业 CA，请保留 {{adPolicy}}，否则向其自动注册将停止。",
       "gpoAuto": "{{autoEnroll}}：{{model}} 设为 {{enabled}}，勾选 {{renew}} 和 {{update}}。没有它，Windows 只读取策略而不请求任何内容，两端都没有错误。",
       "gpoRoots": "将签发 CA 的根证书和 UCM HTTPS 证书的根证书放入 {{roots}}。",
       "stationCheck": "检查终端",

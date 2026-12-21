@@ -8468,7 +8468,7 @@
       "policyUrlHint": "Die Kerberos-Richtlinienadresse auf dem Host des SPN. Ändern Sie sie, wenn die Arbeitsplätze über einen Proxy gehen; sie wird nicht gespeichert.",
       "gpo": "Gruppenrichtlinie",
       "gpoWhere": "Bearbeiten Sie in {{gpmc}} eine mit den Computern der Gesamtstruktur verknüpfte GPO, unter {{computer}} (und unter {{user}} für Benutzerzertifikate).",
-      "gpoPolicy": "{{enrollPolicy}}: {{model}} {{enabled}}; fügen Sie die obige Adresse mit der Authentifizierung {{auth}} hinzu, dann {{validate}}. Behalten Sie {{adPolicy}}, wenn die Gesamtstruktur eine eigene Unternehmens-CA hat, sonst endet die Autoregistrierung bei ihr.",
+      "gpoPolicy": "{{enrollPolicy}}: {{model}} {{enabled}}; fügen Sie die obige Adresse mit der Authentifizierung {{auth}} hinzu, dann {{validate}}, und haken Sie {{autoFlag}} an. Behalten Sie {{adPolicy}}, wenn die Gesamtstruktur eine eigene Unternehmens-CA hat, sonst endet die Autoregistrierung bei ihr.",
       "gpoAuto": "{{autoEnroll}}: {{model}} {{enabled}}, haken Sie {{renew}} und {{update}} an. Ohne sie liest Windows die Richtlinie und fragt nichts an, ohne Fehler auf beiden Seiten.",
       "gpoRoots": "Der Stamm der ausstellenden CA und der Stamm des HTTPS-Zertifikats von UCM in {{roots}}.",
       "stationCheck": "Einen Arbeitsplatz prüfen",

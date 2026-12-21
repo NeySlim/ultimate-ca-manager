@@ -20,6 +20,7 @@ vi.mock('../../../services', () => ({ windowsProfilesService: api.windows, adCon
 
 import WindowsForestWizard from '../WindowsForestWizard'
 import { CONNECTION_TEST_FAILED } from '../../../services/connectionTest'
+import en from '../../../i18n/locales/en.json'
 
 const P = 'xcepWstep.forestWizard.'
 const ALL = ['write:xcep', 'read:xcep', 'read:kerberos', 'write:kerberos', 'write:wstep', 'read:ad_connector', 'write:ad_connector', 'read:audit']
@@ -727,6 +728,34 @@ describe('step 5: stations', () => {
     unmount()
     await atStations(PROFILE, ALL.filter((p) => p !== 'read:audit'))
     expect(document.getElementById('forest-wizard-audit')).toBeNull()
+  })
+
+  // The real English GPO sentences, so a name a sentence asks for and the wizard lacks shows up
+  const withEnglishGpo = async (fn) => {
+    const mocked = i18n.t
+    const english = (k) => k.split('.').reduce((o, part) => o?.[part], en)
+    i18n.t = (k, p) => (k.startsWith(`${P}gpo`) ? english(k).replace(/{{(\w+)}}/g, (_, n) => p?.[n] ?? `{{${n}}}`) : mocked(k, p))
+    try { await fn() } finally { i18n.t = mocked }
+  }
+
+  it('asks to tick the autoenrollment box of the UCM entry, named as Windows shows it', async () => {
+    await withEnglishGpo(async () => {
+      await atStations()
+      const policy = within(screen.getByTestId('forest-wizard-gpo')).getAllByRole('listitem')[0]
+      expect(policy.textContent).not.toContain('{{')
+      expect(policy.textContent).toContain('and tick Enable for automatic enrollment and renewal.')
+      expect(within(policy).getByText('Enable for automatic enrollment and renewal').tagName).toBe('CODE')
+    })
+  })
+
+  it('every language names the same Windows labels in its GPO sentences', () => {
+    const locales = import.meta.glob('../../../i18n/locales/*.json', { eager: true, import: 'default' })
+    const names = (text) => [...text.matchAll(/{{(\w+)}}/g)].map((m) => m[1]).sort()
+    const gpoKeys = Object.keys(en.xcepWstep.forestWizard).filter((k) => k.startsWith('gpo'))
+    expect(Object.keys(locales)).toHaveLength(10)
+    for (const [file, locale] of Object.entries(locales)) {
+      for (const k of gpoKeys) expect(names(locale.xcepWstep.forestWizard[k]), `${file} ${k}`).toEqual(names(en.xcepWstep.forestWizard[k]))
+    }
   })
 
   it('Terminer closes and starts the next forest afresh', async () => {

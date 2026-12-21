@@ -52,6 +52,7 @@ const GPO_NAMES = {
   enabled: 'Enabled',
   auth: 'Windows integrated',
   validate: 'Validate Server',
+  autoFlag: 'Enable for automatic enrollment and renewal',
   adPolicy: 'Active Directory Enrollment Policy',
   renew: 'Renew expired certificates, update pending certificates, and remove revoked certificates',
   update: 'Update certificates that use certificate templates',
