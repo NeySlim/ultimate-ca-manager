@@ -120,6 +120,7 @@ def fetch_nonce(nonce_url: str, *, timeout: int, verify: bool,
             resp = ssrf_protection.safe_request_head(
                 nonce_url,
                 allow_loopback=acme_allow_loopback_upstream(),
+                keep_https=True,
                 timeout=timeout,
                 verify=verify,
                 headers=dict(headers) if headers else None,

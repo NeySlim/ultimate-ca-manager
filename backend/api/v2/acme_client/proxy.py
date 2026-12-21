@@ -83,7 +83,7 @@ def test_proxy_connection():
         # safe_request_get re-resolves, re-validates (cloud-metadata/loopback deny-list)
         # AND pins the TCP connection to that IP — closing the DNS-rebinding window the
         # previous validate-then-urlopen left open (urlopen re-resolved independently).
-        resp = safe_request_get(url, headers={'User-Agent': 'UCM-ACME-Proxy'},
+        resp = safe_request_get(url, keep_https=True, headers={'User-Agent': 'UCM-ACME-Proxy'},
                                 timeout=10, verify=verify_ssl)
         directory = resp.json()
 

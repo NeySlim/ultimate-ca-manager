@@ -11,7 +11,8 @@ import urllib3
 from models.acme_models import AcmeClientOrder
 from utils.acme_ip import format_ip_for_url
 from utils.ssrf_protection import (
-    pin_host, validate_host_not_private, validate_url_not_cloud_metadata, validated_addresses,
+    pin_host, request_host_port, validate_host_not_private, validate_url_not_cloud_metadata,
+    validated_addresses,
 )
 
 logger = logging.getLogger(__name__)
@@ -61,14 +62,14 @@ def fetch_following_redirects(url: str, pin, allow_private: bool, timeout: int =
         scheme = (parsed.scheme or '').lower()
         if scheme not in ('http', 'https'):
             raise ValueError(f"redirect to unsupported scheme '{scheme}'")
-        if not parsed.hostname:
-            raise ValueError('redirect without a hostname')
-        if parsed.port not in (None, 80, 443):
+        # Host and port as the request reads them, so the pin names the host joined
+        host, port = request_host_port(current)
+        if port not in (None, 80, 443):
             raise ValueError('redirect to a non-standard port')
         validate_url_not_cloud_metadata(current, allow_loopback=allow_private)
         # Every hop is pinned to what was vetted, whichever the policy
-        pin = (parsed.hostname, validated_addresses(current, allow_loopback=True)[1]
-               if allow_private else validate_host_not_private(parsed.hostname))
+        pin = (host, validated_addresses(current, allow_loopback=True)[1]
+               if allow_private else validate_host_not_private(host))
     raise ValueError(f'more than {MAX_REDIRECTS} redirects during http-01 validation')
 
 

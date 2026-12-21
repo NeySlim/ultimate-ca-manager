@@ -517,6 +517,7 @@ class AcmeClientService:
         resp = ssrf_protection.safe_request_get(
             self.directory_url,
             allow_loopback=acme_allow_loopback_upstream(),
+            keep_https=True,
             timeout=self._http_timeout(),
             verify=self.verify_ssl,
             headers={'User-Agent': self.session.headers.get('User-Agent', outbound.USER_AGENT)},
@@ -768,6 +769,7 @@ class AcmeClientService:
         resp = ssrf_protection.safe_request_post(
             url,
             allow_loopback=acme_allow_loopback_upstream(),
+            keep_https=True,
             json=jws,
             headers={
                 "Content-Type": "application/jose+json",
@@ -923,6 +925,7 @@ class AcmeClientService:
         response = ssrf_protection.safe_request_get(
             renewal_url,
             allow_loopback=acme_allow_loopback_upstream(),
+            keep_https=True,
             timeout=self._http_timeout(),
             verify=self.verify_ssl,
             headers=dict(self.session.headers),
