@@ -11,7 +11,7 @@ vi.mock('../apiClient', async () => {
   return { ...actual, apiClient: { ...actual.apiClient, post, get: vi.fn() } }
 })
 
-import { connectionTest, CONNECTION_TEST_FAILED, isConnectionTestFailure, testFailureReason } from '../connectionTest'
+import { connectionTest, CONNECTION_TEST_FAILED, failureText, isConnectionTestFailure, testFailureReason } from '../connectionTest'
 import { hsmService } from '../hsm.service'
 import { acmeService } from '../acme.service'
 import { databaseService } from '../database.service'
@@ -115,5 +115,54 @@ describe('every connection test route', () => {
   it('leaves the sign-in test, which reports a verdict later, unwrapped', async () => {
     post.mockResolvedValue({ data: { success: false, test_id: 't' } })
     await expect(ssoService.startSignInTest(1)).resolves.toEqual({ data: { success: false, test_id: 't' } })
+  })
+})
+
+describe('failureText', () => {
+  const tr = (key, opts = {}) => {
+    const table = {
+      'connectionTest.reasons.unreachable': 'UNREACHABLE.',
+      'connectionTest.reasons.record_create_failed': 'REFUSED.',
+      'connectionTest.reasons.failed': 'FAILED.',
+      'connectionTest.answer': 'Answer: {{message}}',
+    }
+    const text = table[key] ?? opts.defaultValue ?? key
+    return text.replace('{{message}}', opts.message ?? '')
+  }
+  const failure = (reason, message, details = {}) => {
+    const e = new Error(message)
+    e.data = { type: CONNECTION_TEST_FAILED, details: { reason, ...details } }
+    return e
+  }
+
+  it('says the reason from the table, then the answer as received', () => {
+    expect(failureText(tr, failure('unreachable', 'No route'))).toBe('UNREACHABLE. Answer: No route')
+  })
+
+  it('reads the provider message of a refused record rather than the sentence around it', () => {
+    const e = failure('record_create_failed', 'Could not create the test record: zone gone', { provider_message: 'zone gone' })
+    expect(failureText(tr, e)).toBe('REFUSED. Answer: zone gone')
+  })
+
+  it('falls back to the generic sentence for an unknown code, never shows the code', () => {
+    const text = failureText(tr, failure('brand_new_code', 'odd'))
+    expect(text).toBe('FAILED. Answer: odd')
+    expect(text).not.toContain('brand_new_code')
+  })
+
+  it('leaves any other error as its message', () => {
+    expect(failureText(tr, new Error('Network down'))).toBe('Network down')
+  })
+
+  it('has every reason in the ten languages', () => {
+    const { readFileSync } = require('node:fs')
+    const { join } = require('node:path')
+    for (const code of ['de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'uk', 'zh']) {
+      const ct = JSON.parse(readFileSync(join(__dirname, '..', '..', 'i18n', 'locales', `${code}.json`), 'utf8')).connectionTest
+      for (const r of ['unreachable', 'timeout', 'tls', 'auth', 'secret_unreadable', 'record_create_failed', 'record_delete_failed', 'failed']) {
+        expect(ct.reasons[r]?.trim(), `${code}.${r}`).toBeTruthy()
+      }
+      expect(ct.answer).toContain('{{message}}')
+    }
   })
 })

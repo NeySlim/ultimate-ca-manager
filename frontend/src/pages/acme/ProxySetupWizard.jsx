@@ -12,7 +12,7 @@ import { CommandBlock } from '../../components/atelier/CommandBlock'
 import { Btn } from '../../components/atelier/Btn'
 import { ChoiceField, Input, Notice, Select, Textarea } from '../../components/atelier/Form'
 import { acmeService } from '../../services'
-import { isConnectionTestFailure, testFailureReason } from '../../services/connectionTest'
+import { failureText, isConnectionTestFailure, testFailureReason } from '../../services/connectionTest'
 import { useNotification } from '../../contexts'
 import { publicBaseUrl } from '../../lib/utils'
 import { DnsProviderFields } from './DnsProviderForm'
@@ -206,7 +206,7 @@ export default function ProxySetupWizard({
         await acmeService.testDomainAccess(zone, providerId)
         passed.push(zone)
       } catch (e) {
-        if (isConnectionTestFailure(e) && testFailureReason(e) !== 'secret_unreadable') failed.push({ zone, message: e.message })
+        if (isConnectionTestFailure(e) && testFailureReason(e) !== 'secret_unreadable') failed.push({ zone, message: failureText(t, e) })
         else notes.push({ zone, message: e.message })
       }
     }
@@ -253,7 +253,7 @@ export default function ProxySetupWizard({
       const data = dataOf(await acmeService.testProxyConnection(body))
       if (seq === probeSeq.current) setProbe({ url, ...data })
     } catch (e) {
-      if (seq === probeSeq.current) setProbe({ url, error: e.message })
+      if (seq === probeSeq.current) setProbe({ url, error: failureText(t, e) })
     }
   }
 
@@ -337,7 +337,7 @@ export default function ProxySetupWizard({
     }
     // 1. The CA answers, and says whether it binds accounts to EAB
     const tested = dataOf(await acmeService.testProxyConnection(isNew ? { url: directoryUrl } : { acmeAccountId: acct.id }).catch((e) => {
-      throw new Error(isConnectionTestFailure(e) ? t(`${P}caUnreachable`, { message: e.message }) : e.message)
+      throw new Error(isConnectionTestFailure(e) ? t(`${P}caUnreachable`, { message: failureText(t, e) }) : e.message)
     }))
     if (unregistered) {
       setProbe({ url: probeKey, ...tested })
@@ -427,7 +427,6 @@ export default function ProxySetupWizard({
   const snippet = snippets.find((s) => s.id === snippetId) || snippets[0]
 
   const stepLabels = [t(`${P}stepDns`), t(`${P}stepDomains`), t(`${P}stepAccount`), t(`${P}stepClients`)]
-  const verdictReason = (v) => (v.reason && v.reason !== 'failed' ? ` (${v.reason})` : '')
 
   const renderDns = () => (
     <div className="form-fields">
@@ -602,9 +601,8 @@ export default function ProxySetupWizard({
   const verdict = () => (
     <>
       {step === 0 && dnsVerdict && (
-        <TestVerdict message={dnsVerdict.message} busy={busy} onFix={() => setDnsVerdict(null)} onContinue={() => passDns(dnsVerdict.id)}>
-          {verdictReason(dnsVerdict)}
-        </TestVerdict>
+        <TestVerdict message={dnsVerdict.message} reason={dnsVerdict.reason} busy={busy}
+          onFix={() => setDnsVerdict(null)} onContinue={() => passDns(dnsVerdict.id)} />
       )}
       {step === 1 && zoneVerdict && (
         <TestVerdict heading={<span style={{ display: 'block' }}>{t(`${P}testFailedZones`)}</span>} busy={busy}

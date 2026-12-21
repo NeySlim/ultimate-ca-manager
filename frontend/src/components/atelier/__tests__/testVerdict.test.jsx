@@ -25,6 +25,14 @@ describe('TestVerdict', () => {
     expect(alert).toHaveTextContent('atelier.wizard.testFailed {"message":"Bad token"}')
   })
 
+  it('says the translated reason, not the raw code, and keeps the server answer', () => {
+    render(<TestVerdict message="No route" reason="unreachable" onFix={() => {}} onContinue={() => {}} />)
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('connectionTest.reasons.unreachable')
+    expect(alert).toHaveTextContent('No route')
+    expect(alert).not.toHaveTextContent('(unreachable)')
+  })
+
   it('offers Fix and Continue anyway, each calling its own callback', () => {
     const onFix = vi.fn()
     const onContinue = vi.fn()

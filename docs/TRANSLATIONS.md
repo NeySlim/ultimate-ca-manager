@@ -36,6 +36,15 @@ language uses belongs on that language's page, not here.
 Some of these are also enforced by tests, and CI names the key that broke. The rest (the
 spacing, most of the wording) is checked in review only, so a reviewer has to know them.
 
+## DNS provider fields
+
+The credential labels and help texts of a DNS provider come from the server in English, and
+the interface translates them with the client keys `dnsProviderFields.<type>.<field>.label`
+and `.help`; a field without a key shows the server text. A provider or field added to the
+registry brings its keys in `en.json` with exactly the server text, and a backend test fails
+when a key is missing, different or without a field. URLs, product names and the menu paths
+of a provider's console stay as written.
+
 ## Keeping a language page current
 
 - **A language without a page still follows the rules above.** The absence of a page means

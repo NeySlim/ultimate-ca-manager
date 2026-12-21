@@ -9,7 +9,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), i18n: { language: 'en' } }),
+  useTranslation: () => ({
+    t: (k, p) => {
+      // A client key with a fallback shows the server text; a reason sentence shows its key
+      if (p?.defaultValue !== undefined) return k.startsWith('dnsProviderFields.') ? p.defaultValue : k
+      return p ? `${k} ${JSON.stringify(p)}` : k
+    },
+    i18n: { language: 'en' },
+  }),
 }))
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn(), showConfirm: vi.fn() }))
 vi.mock('../../../contexts', () => ({ useNotification: () => notify, useMobile: () => ({ isMobile: false }) }))
@@ -151,8 +158,10 @@ describe('step 1: DNS provider', () => {
     api.testDnsProvider = record('testDnsProvider', () => { throw verdict('Bad token', 'auth') })
     open()
     next()
-    const alert = await screen.findByText('atelier.wizard.testFailed {"message":"Bad token"}', { exact: false })
-    expect(alert.closest('[role="alert"]').textContent).toContain('(auth)')
+    const alert = await screen.findByText('atelier.wizard.testFailed', { exact: false })
+    expect(alert.closest('[role="alert"]').textContent).toContain('connectionTest.reasons.auth')
+    expect(alert.closest('[role="alert"]').textContent).toContain('Bad token')
+    expect(alert.closest('[role="alert"]').textContent).not.toContain('(auth)')
     fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.fix' }))
     expect(title()).toBe(`${P}stepDns`)
     expect(screen.queryByRole('button', { name: 'atelier.wizard.continueAnyway' })).toBeNull()
@@ -808,10 +817,11 @@ describe('a refusal or a failed test', () => {
     next()
     await screen.findByRole('button', { name: 'atelier.wizard.continueAnyway' })
     const lines = [...screen.getByRole('alert').querySelectorAll('span > span')].map((l) => l.textContent)
+    const said = (zone) => `connectionTest.reasons.failed connectionTest.answer ${JSON.stringify({ message: `No zone ${zone} at the provider` })}`
     expect(lines).toEqual([
       `${P}testFailedZones`,
-      `${P}zoneMessage {"zone":"a.org","message":"No zone a.org at the provider"}`,
-      `${P}zoneMessage {"zone":"b.org","message":"No zone b.org at the provider"}`,
+      `${P}zoneMessage ${JSON.stringify({ zone: 'a.org', message: said('a.org') })}`,
+      `${P}zoneMessage ${JSON.stringify({ zone: 'b.org', message: said('b.org') })}`,
     ])
   })
 

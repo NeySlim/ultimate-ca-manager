@@ -35,3 +35,19 @@ export function isConnectionTestFailure(error) {
 export function testFailureReason(error) {
   return isConnectionTestFailure(error) ? (error.data.details?.reason || 'failed') : null
 }
+
+/**
+ * A failed test said in the user's language: the sentence of its reason (an unknown code reads as the
+ * generic one, the code itself is never shown), then the answer as the server or provider gave it.
+ */
+export function reasonText(t, reason, message) {
+  const sentence = t(`connectionTest.reasons.${reason || 'failed'}`, { defaultValue: t('connectionTest.reasons.failed') })
+  return message ? `${sentence} ${t('connectionTest.answer', { message })}` : sentence
+}
+
+// Any error as text: a connection test failure through its reason, the rest as its own message
+export function failureText(t, error) {
+  if (!isConnectionTestFailure(error)) return error?.message
+  const details = error.data.details || {}
+  return reasonText(t, details.reason, details.provider_message || error.message)
+}

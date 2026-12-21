@@ -283,7 +283,7 @@ describe('a DNS provider test', () => {
       status: 400, data: { type: 'urn:ucm:problem:connection-test-failed', details: { reason: 'auth' } },
     }))
     await testProvider()
-    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('Invalid API token'))
+    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith(expect.stringContaining('connectionTest.reasons.auth')))
     expect(apiClient.post).toHaveBeenCalledWith('/dns-providers/3/test')
     expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
   })
@@ -291,7 +291,7 @@ describe('a DNS provider test', () => {
   it('shows a 200 that says success: false (an older node) as an error, never a pass', async () => {
     apiClient.post.mockResolvedValueOnce({ data: { success: false, message: 'Invalid API token' } })
     await testProvider()
-    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('Invalid API token'))
+    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith(expect.stringContaining('connectionTest.reasons.failed')))
     expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
     expect(notificationSpies.showWarning).not.toHaveBeenCalled()
   })

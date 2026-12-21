@@ -14,6 +14,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { Modal } from '../components/atelier/Form'
 import { Zone, Icon, Btn, IconBtn, Pill, RecordList, RecordRow, PageHead, Toolbar, SearchField, ListView, SkeletonPanel, EmptyBlock, NoMatch, LoadError, LoadCause, useClientList, useSortParam } from '../components/atelier'
 import { acmeService, casService, certificatesService, templatesService } from '../services'
+import { failureText } from '../services/connectionTest'
 import { useNotification } from '../contexts'
 import { usePermission, useClipboard } from '../hooks'
 import { useLinkedId } from '../hooks/useLinkedId'
@@ -787,7 +788,7 @@ export default function ACMEPage() {
         showWarning(result.data?.message || result.message || t('common.dnsProviderTestFailed'))
       }
     } catch (error) {
-      showError(error.message || t('common.dnsProviderTestFailed'))
+      showError(failureText(t, error) || t('common.dnsProviderTestFailed'))
     }
   }
   

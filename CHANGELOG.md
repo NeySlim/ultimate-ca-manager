@@ -21,6 +21,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- ACME: DNS provider credential labels and help texts are translated (the server keeps the English text for API clients), and a failed connection test says its reason in the interface language, with the provider's answer after it, instead of a code in parentheses.
+- ACME: a DNS access test whose test record is refused or cannot be deleted answers `details.reason` `record_create_failed` or `record_delete_failed`, with the provider's sentence in `details.provider_message`.
 - Searched lists: user certificates, discovered certificates, the bulk actions list, the command palette and the backup list could show a slower earlier answer over the latest one (the bulk list could show another resource type's rows); only the latest request now applies its data, loading state and error, as do the SSH certificate and host lists.
 - Certificate picker: on a large database the list asked on opening could arrive after the search results and replace them, so the certificate searched for never showed; only the latest answer is shown now.
 - Windows enrollment: with the `gssapi` module but without `krb5` (both come with `pyspnego[kerberos]`), or with a `gssapi` build lacking a function pyspnego uses, the Kerberos library read as present while every Kerberos request was refused with 401; it now reads as missing, and the settings and the forest wizard say so.
