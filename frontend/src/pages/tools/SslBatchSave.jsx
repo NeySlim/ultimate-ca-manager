@@ -13,7 +13,7 @@ import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { Modal, Notice, ToggleSwitch } from '../../components/atelier/Form'
 import { certName } from './chain'
 import { importLeaf, sendCertificate, trustCa } from './importCertificate'
-import { ZIP_NAME, buildZip, importPlan, savedHosts, zipFiles } from './sslBatchSave'
+import { ZIP_NAME, buildZip, importPlan, savedHosts, zipFiles } from './sslBatchZip'
 
 const TARGET_WORDS = { certificates: 'common.certificates', cas: 'common.cas', truststore: 'common.trustStore' }
 // [tone, words] of each outcome; already stored is no failure: a list imported twice ends clean

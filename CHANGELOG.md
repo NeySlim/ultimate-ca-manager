@@ -43,6 +43,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME: a redirect from https to http on a request to an upstream CA is now refused (RFC 8555 section 6.1); the proxy connection test names `acme_account_id` in `details.field` when the refused URL is an account's, and no field when it comes from the settings.
 - Phone: the Ko-fi card floated over the bottom of every page, covering the settings save bar, the selection bar and the pagination; at 800 px and less it now shows only in the overview's flow.
 - Dialogs: the sticky actions at the foot of a long dialog left the scrolled content visible in the side margins and could hide the field just focused; they now span the dialog's width and a focused field stops above them.
+- Build: the frontend builds on Windows and macOS again; the helper of the list save was named `sslBatchSave.js` beside the component `SslBatchSave.jsx`, and on a case-insensitive filesystem the import of the component read the helper (`MISSING_EXPORT`). The helper is now `sslBatchZip.js`, and a test fails when two source files differ only by case, by @Hemsby.
 
 ### Security
 
