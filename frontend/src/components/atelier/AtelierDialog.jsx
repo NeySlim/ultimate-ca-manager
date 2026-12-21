@@ -12,8 +12,6 @@ import { Icon } from './Icon'
 import { AtlScopeContext } from './scope'
 import { escapeYielded } from '../list/dialogEscape'
 
-// Outside a zone the stylesheets come on demand: imported statically here they would join the
-// shell's own sheet, ahead of its global rules, and lose to them (scope.css reverts at zero weight)
 // The actions adjust.css keeps at the dialog's foot (sticky): the last of the body, or of its form
 const FOOT = ':scope > .modal-body > .modal-actions:last-child, :scope > .modal-body > form > .modal-actions:last-child'
 
@@ -45,6 +43,8 @@ function useFootHeight(ref) {
   }, [ref])
 }
 
+// Outside a zone the stylesheets come on demand: imported statically here they would join the
+// shell's own sheet, ahead of its global rules, and lose to them (scope.css reverts at zero weight)
 const loadSheets = () => Promise.all([
   import('../../styles/atelier/scope.css'), import('../../styles/atelier/maquette.css'), import('../../styles/atelier/extensions.css'),
 ])
