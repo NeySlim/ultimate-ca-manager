@@ -313,7 +313,7 @@ def test_the_health_probe_is_skipped_without_a_connector(app):
             db.session.commit()
             status = app.scheduler.run_task_now('ad_connector_health')
         assert status['last_status'] == 'skipped'
-        assert status['last_reason'] == 'no AD connector'
+        assert status['last_reason'] == 'not configured or disabled'
 
 
 def test_a_cn_pattern_left_invalid_by_the_withdrawal_goes_with_its_flag(app, auth_client, no_profile):
