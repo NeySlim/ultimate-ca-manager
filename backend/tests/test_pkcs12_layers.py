@@ -271,6 +271,17 @@ def test_a_pbes2_blowfish_layer_opens_when_pyca_reads_its_oid(p12_tries, oid):  
         assert _refused_by_name(data, oid, p12_tries)
 
 
+def test_the_bf_cbc_oid_of_openssl_3_5_10_is_in_the_table_when_pyca_opens_its_probe(monkeypatch):
+    """The table follows pyca: the OID is listed exactly when pyca opens the embedded probe, and a
+    refusal by pyca leaves it out, so that its layer is refused by name instead of handed on."""
+    assert (pkcs12_layers._BF_CBC_3_5_10 in pkcs12_layers._PBES2_CIPHERS) == pkcs12_layers._pyca_opens_bf_cbc_3_5_10()
+
+    def refuse(*args, **kwargs):
+        raise ValueError('unsupported')
+    monkeypatch.setattr(pkcs12_layers.pkcs12, 'load_key_and_certificates', refuse)
+    assert pkcs12_layers._pyca_opens_bf_cbc_3_5_10() is False
+
+
 def test_a_scrypt_layer_above_openssl_memory_is_refused_underived(p12_tries, monkeypatch):  # noqa: F811
     """N=2^15, r=8 needs 32 MiB and more: PKCS12_parse refuses it, nothing is derived here."""
     derivations = []
