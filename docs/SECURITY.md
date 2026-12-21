@@ -257,6 +257,8 @@ Two guards, because the two jobs have different answers.
 
 **User-supplied outbound URLs** (webhooks, SSO, ACME, imports) use `validate_url_not_cloud_metadata`, which blocks cloud metadata and loopback while deliberately allowing the LAN. UCM is deployed on premises: an RFC1918 webhook or an internal SSO endpoint is the primary use case, not an attack.
 
+- The host judged is the host the request joins: it is read by the HTTP client's own parsers, a URL they read differently is refused, a URL holding a control character, or a backslash or white space in its authority, is refused, and while a request is held to the addresses checked, no connection goes to another host (except the proxy named by the service's `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY`; the hosts of `NO_PROXY` are not exempted)
+- A redirect from https to http is refused on every request to an upstream ACME CA
 - Cloud metadata endpoints always blocked: the link-local address every major provider answers on, plus the ones that sit elsewhere (Oracle Cloud, Scaleway, and Google's and Alibaba's named forms)
 - An IPv4 address written as IPv6 is read back and judged the same way, in each of the six forms that reach the same host: mapped, the deprecated compatible form, 6to4, Teredo, ISATAP and NAT64. For NAT64's local-use prefix, where the specification allows several layouts and the address does not say which is in use, every layout is read and judged against the metadata endpoints
 

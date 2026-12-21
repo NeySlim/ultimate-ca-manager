@@ -7,6 +7,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ---
 
+## [Unreleased]
+
+### Security
+
+- Outbound URLs (webhooks, SSO, ACME, deploy targets and the other URLs an administrator sets): a URL the SSRF guard and the HTTP client read as two different hosts could reach cloud metadata or loopback. The guard now judges the host the request connects to and refuses such URLs, and requests to an upstream ACME CA no longer follow a redirect from https to http.
+
 ## [2.254.9] - 2026-12-03
 
 ### Security
