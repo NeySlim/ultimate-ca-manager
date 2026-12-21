@@ -10,7 +10,8 @@ import { SettingsGroup, SettingsTest } from '../../components/atelier/SettingsVi
 import { useRefocusAfter } from '../../hooks/useRefocus'
 import { shownNumber, typedNumber } from './numberFields'
 
-const SOURCES = ['manual', 'scep', 'acme', 'est']
+// approval: certificates an approval issued (#510), ticked by the administrator only
+const SOURCES = ['manual', 'scep', 'acme', 'est', 'approval']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function AutoRenewalSection({

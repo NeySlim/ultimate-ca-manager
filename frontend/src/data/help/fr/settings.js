@@ -203,7 +203,7 @@ export default {
       {
         title: 'Renouvellement automatique',
         items: [
-          { label: 'Sources', text: 'Le planificateur renouvelle les certificats dont le serveur détient la clé privée : par défaut ceux émis depuis le formulaire ou une requête signée (« manual »), ainsi que les enrôlements SCEP, ACME et EST à clé générée par le serveur. Les appareils qui détiennent leur propre clé se renouvellent via leur protocole' },
+          { label: 'Sources', text: 'Le planificateur renouvelle les certificats dont le serveur détient la clé privée : par défaut ceux émis depuis le formulaire ou une requête signée (« manual »), ainsi que les enrôlements SCEP, ACME et EST à clé générée par le serveur. Les appareils qui détiennent leur propre clé se renouvellent via leur protocole. Les certificats émis par une demande approuvée (« approval ») sont renouvelés une fois cette source cochée ; le planificateur ne redemande une approbation que sous une politique qui régit les renouvellements' },
           { label: 'En attente d’approbation', text: 'Un certificat dont le renouvellement est en file d’approbation est laissé à cette décision, tant qu’elle peut intervenir avant l’expiration du certificat' },
           { label: 'Renouvelé entre-temps', text: 'Un certificat qu’un opérateur a renouvelé pendant le lot n’est pas renouvelé une seconde fois ; un certificat supprimé pendant le lot est ignoré' },
           { label: 'Certificats courts', text: 'Le renouvellement ne commence jamais avant le dernier tiers de la durée d’un certificat : un certificat de 27 jours est renouvelé à 9 jours de l’échéance, et non dès son émission' },
@@ -483,7 +483,7 @@ Paramètres › Planificateur expose les tâches d’arrière-plan.
 
 Les paramètres de renouvellement automatique pilotent le planificateur de renouvellement.
 
-- **Sources** : le planificateur renouvelle les certificats dont le serveur détient la clé privée : par défaut ceux émis depuis le formulaire ou une requête signée (« manual »), ainsi que les enrôlements SCEP, ACME et EST à clé générée par le serveur. Les appareils qui détiennent leur propre clé se renouvellent via leur protocole
+- **Sources** : le planificateur renouvelle les certificats dont le serveur détient la clé privée : par défaut ceux émis depuis le formulaire ou une requête signée (« manual »), ainsi que les enrôlements SCEP, ACME et EST à clé générée par le serveur. Les appareils qui détiennent leur propre clé se renouvellent via leur protocole. Les certificats émis par une demande approuvée (« approval ») sont renouvelés une fois cette source cochée ; le planificateur ne redemande une approbation que sous une politique qui régit les renouvellements
 - **En attente d’approbation** : un certificat dont le renouvellement est en file d’approbation est laissé à cette décision, tant qu’elle peut intervenir avant l’expiration du certificat
 - **Renouvelé entre-temps** : un certificat qu’un opérateur a renouvelé pendant le lot n’est pas renouvelé une seconde fois ; un certificat supprimé pendant le lot est ignoré
 - **Certificats courts** : le renouvellement ne commence jamais avant le dernier tiers de la durée d’un certificat : un certificat de 27 jours est renouvelé à 9 jours de l’échéance, et non dès son émission
