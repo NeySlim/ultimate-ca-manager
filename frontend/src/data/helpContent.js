@@ -244,7 +244,7 @@ export const helpContent = {
           { label: 'Generate new key', text: 'Create a fresh signing key on the selected HSM provider' },
           { label: 'Use existing key', text: 'Bind the CA to an unused signing key already on the HSM' },
           { label: 'No private key export', text: 'HSM-backed keys never leave the HSM, PKCS#12, JKS and key-only exports are disabled' },
-          { label: 'Prerequisite', text: 'Configure and connect an HSM provider in HSM Management first' },
+          { label: 'Prerequisite', text: 'Configure and connect an HSM provider in HSM Management first. The form lists every provider with its state; one not connected shows why (never tested since its creation or last change, or the message of its last failed test) with Test Connection for whoever holds write:hsm, and the CA cannot be created on it until it connects' },
           { label: 'One authority per key', text: 'The list of existing keys offers only unused keys: an HSM key backs one authority, X.509 or SSH. A key a CA already holds is refused (409) with the name of that CA' },
           { label: 'Permission', text: 'Creating a CA on an HSM key needs read:hsm besides write:cas; the HSM choice is disabled without it' },
         ]

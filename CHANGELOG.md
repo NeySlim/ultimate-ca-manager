@@ -19,6 +19,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Windows enrollment: **Add a forest** sets up one Active Directory forest in five steps (shared settings, AD connector, profile, keytab, stations), gives the domain controller commands composed from the service name, the realm and the account, and describes the GPO.
 - SSO: the sign-in test on the provider page says when the last active administrator keeps the role the rule would have changed, and names that role.
 - HTTPS: choosing a certificate checks its names against the address of the interface, the Base URL and `UCM_FQDN`; a name not covered is named under the selector and the apply asks a second confirmation, which warns when HSTS is on. `GET /api/v2/system/https/name-check` gives the same answer and `POST /api/v2/system/https/apply` returns it as `name_check`.
+- Command palette: **Set up a PKI** opens the PKI assistant, listed before **Create New CA** for whoever holds `write:cas` and `read:settings`.
 
 ### Fixed
 
@@ -35,6 +36,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Policies: the API accepted any `min_approvers` (0, 500, text), an unknown approval group, and a policy needing more approvals than users can give, whose requests then waited until they expired; these are now refused with a `400`, a policy needing every approver it has is saved with a warning, and the list marks **Cannot be approved** on a stored policy no request can pass.
 - ACME: with **Allow loopback ACME CA** on, a CA on this machine was still refused by the connection test, the creation and registration of its account and the directory and proxy upstream URLs of the settings; they now follow the setting, and a refusal says which setting lifts it.
 - Connection tests: the ACME proxy setup and SSO setup dialogs and the ACME page showed a failed test as a raw code in parentheses or the server's English text; they now say the reason in the reader's language, with the server's or provider's own answer after it, and the domain test names a record the provider refused to create or delete.
+- Certificate Authorities and SSH CAs: an HSM provider never tested since its creation or last change, or whose last test failed, was left out of the creation form, which then said no provider was connected; every provider is now listed with its state, and one not connected says why and can be tested from the form.
+- Phone: the Ko-fi card floated over the bottom of every page, covering the settings save bar, the selection bar and the pagination; at 800 px and less it now shows only in the overview's flow.
+- Dialogs: the sticky actions at the foot of a long dialog left the scrolled content visible in the side margins and could hide the field just focused; they now span the dialog's width and a focused field stops above them.
 
 ### Security
 

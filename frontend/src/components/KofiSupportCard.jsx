@@ -1,7 +1,7 @@
 /**
  * KofiSupportCard: a dismissible corner card inviting admins to support UCM, in the gabarit of the
  * mockup's floating card (its session banner), shown once per UCM version; `inline` puts it in the
- * page flow, where it covers nothing. The dismissed version is a server-side
+ * page flow, where it covers nothing, and is the only place it shows on a phone. The dismissed version is a server-side
  * preference (`kofi_seen_version`), so it follows the user across browsers.
  */
 import { useCallback, useEffect, useState } from 'react'
@@ -11,6 +11,7 @@ import { Coffee } from '@phosphor-icons/react'
 import { Icon } from './atelier/Icon'
 import { useAuth } from '../contexts/AuthContext'
 import { usePermission } from '../hooks/usePermission'
+import { usePhoneWidth } from '../hooks/useMediaQuery'
 import {
   arePreferencesLoaded, getPreferences, persistPreference, subscribePreferences,
 } from '../stores/userPreferencesStore'
@@ -28,6 +29,7 @@ export function KofiSupportCard({ version = __APP_VERSION__, inline = false }) {
   const { user, forcePasswordChange, mustEnroll2fa } = useAuth()
   const { isAdmin } = usePermission()
   const admin = isAdmin()
+  const phone = usePhoneWidth()
   const [prefs, setPrefs] = useState(() => ({
     loaded: arePreferencesLoaded(), seen: getPreferences().kofi_seen_version,
   }))
@@ -40,7 +42,8 @@ export function KofiSupportCard({ version = __APP_VERSION__, inline = false }) {
   }, [])
 
   // Only once the server prefs are in the store: the dismissal PUT sends them all.
-  const pending = !!user?.id && admin && !!version && prefs.loaded && prefs.seen !== version
+  // On a phone it never floats (it would cover each page's bottom bar): the overview shows it inline.
+  const pending = !!user?.id && admin && !!version && prefs.loaded && prefs.seen !== version && (inline || !phone)
 
   // Radix portals mount on <body>; navigation is the fallback re-check.
   useEffect(() => {

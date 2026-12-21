@@ -59,6 +59,7 @@ describe('CommandPalette, the mockup palette', () => {
   it.each([
     ['commands.actions.newCertificate', '/certificates?action=create'],
     ['commands.actions.newCA', '/cas?action=create'],
+    ['cas.pkiWizard.open', '/cas?action=setup-pki'],
     ['commands.actions.uploadCSR', '/csrs?action=upload'],
   ])('%s opens its form on its page', (label, to) => {
     const onOpenChange = vi.fn()

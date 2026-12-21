@@ -434,8 +434,13 @@
 :root .atl .template-form>.form-fields>fieldset.field.full{padding-top:14px;margin-top:6px;border-top:1px solid var(--line)}
 :root .atl .template-form>.form-fields>fieldset.field.full>legend{font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px}
 :root .atl .template-form .choice-grid{gap:2px 10px}
-/* Every dialog: the actions closing its body (or its form) stay in view at its foot while the dialog scrolls. */
-:root .atl dialog .modal-body>.modal-actions:last-child,:root .atl dialog .modal-body>form>.modal-actions:last-child{position:sticky;bottom:0;z-index:1;background:var(--panel);padding-bottom:4px}
+/* Every dialog: the actions closing its body (or its form) stay in view at its foot while the dialog scrolls,
+   across the body's whole width (one variable for both, so the foot cannot drift from the body). */
+:root .atl .modal-body{--modal-pad-x:24px;padding-left:var(--modal-pad-x);padding-right:var(--modal-pad-x)}
+@media(max-width:800px){:root .atl .modal-body{--modal-pad-x:20px}}
+:root .atl dialog .modal-body>.modal-actions:last-child,:root .atl dialog .modal-body>form>.modal-actions:last-child{position:sticky;bottom:0;z-index:1;background:var(--panel);padding-bottom:4px;margin-inline:calc(-1*var(--modal-pad-x));padding-inline:var(--modal-pad-x)}
+/* A focused field scrolls in above that foot: its height is --modal-foot (AtelierDialog), 72 px until measured. */
+:root .atl dialog:has(>.modal-body>.modal-actions:last-child,>.modal-body>form>.modal-actions:last-child){scroll-padding-bottom:calc(var(--modal-foot,72px) + 12px)}
 /* Lone roots: boxes of one width in as many columns as the panel holds, the count and date aligned at the right. */
 :root .atl .ca-tree>:is(.ca-compact,.ca-bundle){align-self:stretch}
 :root .atl .ca-lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));align-items:stretch}

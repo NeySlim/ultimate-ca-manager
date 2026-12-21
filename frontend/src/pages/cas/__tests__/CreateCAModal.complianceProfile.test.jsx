@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key }),
+  Trans: ({ i18nKey }) => i18nKey,
 }))
 
 vi.mock('../../../services', () => ({

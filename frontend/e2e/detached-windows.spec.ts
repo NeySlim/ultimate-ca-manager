@@ -574,10 +574,11 @@ test('the Ko-fi card stays under the notifications, the modules menu and the acc
   expect(await coveredBy(page, '#modules-menu')).toBe('panel')
   await page.keyboard.press('Escape')
 
+  // On a phone the card does not float at all: the overview alone shows it, in its flow
   await page.setViewportSize({ width: 360, height: 640 })
+  await expect(page.locator('.kofi-card')).toHaveCount(0)
   await page.locator('#user-button').click()
   await expect(page.locator('#user-menu')).toBeVisible()
-  expect(await coveredBy(page, '#user-menu')).toBe('panel')
   await page.locator('#user-lock').click({ trial: true })
   // A session check still in flight when the test ends finds its response gone: the routes leave first
   await page.unrouteAll({ behavior: 'ignoreErrors' })
