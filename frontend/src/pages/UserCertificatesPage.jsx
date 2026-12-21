@@ -6,7 +6,7 @@
  * revocation, deletion) take the toolbar, the page head and the dock. The certificate an enrolment
  * is bound to opens in the Certificates zone.
  */
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import {
@@ -116,22 +116,27 @@ export default function UserCertificatesPage() {
     return params
   }, [state, searchValue, sort])
 
+  // Only the latest request's answer, error and end are applied
+  const latest = useRef(0)
   const loadData = useCallback(async () => {
+    const request = ++latest.current
     setLoading(true)
     try {
       const [certRes, statsRes] = await Promise.all([
         userCertificatesService.getAll(filterParams({ page, per_page: perPage })),
         userCertificatesService.getStats(),
       ])
+      if (request !== latest.current) return
       setLoadError(null)
       setCertificates(certRes.data?.items || [])
       setTotal(certRes.data?.total || 0)
       setCertStats(statsRes.data || { total: 0, valid: 0, expiring: 0, expired: 0, revoked: 0 })
     } catch (error) {
+      if (request !== latest.current) return
       setLoadError(error)
       showError(error.message || t('messages.errors.loadFailed.certificates'))
     } finally {
-      setLoading(false)
+      if (request === latest.current) setLoading(false)
     }
   }, [page, perPage, filterParams, showError, t])
 
