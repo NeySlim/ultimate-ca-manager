@@ -31,6 +31,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - E-mail: certificate expiry alerts could be on without a recipient, and **Check now** said 0 alerts sent; turning them on without a recipient is now refused, and the screen and the check say no e-mail is sent.
 - EST: a username, or the empty username allowed, could be saved without a password, which leaves HTTP Basic off; the configuration now refuses it, and a username with a colon, and shows a configuration saved so before.
 - SCEP: auto-approval could be saved without a challenge password on a profile or on the default endpoint, so that every enrollment was refused; it is now refused at save, and a profile or configuration saved so before is shown as refusing enrollments.
+- Policies: the API accepted any `min_approvers` (0, 500, text), an unknown approval group, and a policy needing more approvals than users can give, whose requests then waited until they expired; these are now refused with a `400`, a policy needing every approver it has is saved with a warning, and the list marks **Cannot be approved** on a stored policy no request can pass.
 
 ### Security
 

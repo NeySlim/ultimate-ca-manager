@@ -5959,6 +5959,8 @@ or `{type: "https"}`, and `reason` `successor_without_key`. It also reaches the 
 GET /api/v2/policies
 ```
 
+A policy that requires approval carries `eligible_approvers`: how many users can vote on its requests (see [Create Policy](#create-policy)). Below `min_approvers`, none of its requests can be approved.
+
 ### Get Policy
 ```http
 GET /api/v2/policies/{policy_id}
@@ -6000,6 +6002,17 @@ With `notify_on_violation`, a refusal by the policy's rules or a request held fo
 
 When a policy requires approval, `POST /certificates/{id}/revoke`, `POST /certificates/bulk/revoke` (under `pending_approval`), `POST /user-certificates/{id}/revoke` and `POST /cas/{id}/revoke` (held by the policies of the parent CA and of the CA itself) answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation` or `ca_revocation`) instead of revoking; the approval revokes with the stored reason and invalidity date. ACME `revokeCert` answers `403 unauthorized` for such a certificate (it revokes the certificate presented and never its related one), and removing an mTLS enrolment `409` until its certificate is revoked (administrators bypass). A pending request whose requester performs the action directly, or approves a duplicate, is closed as `cancelled`.
 
+The approval fields are checked (`400`, `details.reason` and `details.field`):
+
+| `details.reason` | Refused value |
+|---|---|
+| `requires_approval_invalid` | `requires_approval` that is not `true` or `false` |
+| `min_approvers_invalid` | `min_approvers` that is not a whole number from 1 to 10 |
+| `approval_group_not_found` | `approval_group_id` that names no group (`null` is no group) |
+| `not_enough_approvers` | an active policy requiring approval whose `min_approvers` is above the users who can approve its requests; `details.eligible` and `details.min_approvers` give both numbers |
+
+The users who can approve are the active administrators, and the active holders of `write:approvals` on every CA or, for a policy that names a CA, on that CA; when `approval_group_id` names a group, only its members among the latter. Without a group, every such holder votes. Nobody approves their own request: when the users who can approve are exactly `min_approvers`, the policy is saved and the answer's `warnings` holds `approver_may_be_requester`, since a request made by one of them cannot gather enough votes. The answers of create, update and toggle carry `warnings` (empty when there is none).
+
 ### Update Policy
 ```http
 PUT /api/v2/policies/{policy_id}
@@ -6010,6 +6023,8 @@ Content-Type: application/json
 
 A field left out of the body keeps its value. `rules`, when sent, replaces the policy's rules as a whole: a rule key left out of it is removed.
 
+The approval fields are checked as on creation, except that a value sent back as stored is not refused, and `not_enough_approvers` applies only when the body changes `requires_approval`, `min_approvers`, `approval_group_id`, `is_active` or `ca_id`: a policy already stored in a state that cannot be approved keeps saving its other fields.
+
 ### Delete Policy
 ```http
 DELETE /api/v2/policies/{policy_id}
@@ -6019,6 +6034,8 @@ DELETE /api/v2/policies/{policy_id}
 ```http
 POST /api/v2/policies/{policy_id}/toggle
 ```
+
+Turning on a policy that requires approval answers `400` `not_enough_approvers` when fewer users can approve than `min_approvers`; turning a policy off is never refused.
 
 ### List Approval Requests
 ```http

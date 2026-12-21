@@ -104,8 +104,9 @@ class CertificatePolicy(db.Model):
     def applies_to(self, operation):
         return operation in self.get_operations()
     
-    def to_dict(self):
-        return {
+    def to_dict(self, pool=None):
+        """*pool*: an ``approver_pool()`` already read, for a list."""
+        data = {
             'id': self.id,
             'name': self.name,
             'description': self.description,
@@ -126,6 +127,11 @@ class CertificatePolicy(db.Model):
             'created_at': utc_isoformat(self.created_at),
             'created_by': self.created_by,
         }
+        if self.requires_approval:
+            # Below min_approvers, no request of this policy can ever be approved
+            from services.policy_notifications import eligible_approvers
+            data['eligible_approvers'] = eligible_approvers(self.ca_id, self.approval_group_id, pool)
+        return data
 
 
 class ApprovalRequest(db.Model):

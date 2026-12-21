@@ -78,6 +78,10 @@ Au-delà du formulaire d’émission, une politique qui exige une approbation me
 
 Les administrateurs contournent la file sur tous les chemins.
 
+## Qui décide
+
+Un administrateur peut toujours voter. Sinon vote un utilisateur qui détient write:approvals, sur toutes les AC ou sur l’AC de la demande ; quand la politique nomme un groupe d’approbation, seuls ses membres votent. Personne n’approuve sa propre demande. Une politique que moins d’utilisateurs peuvent approuver qu’elle n’en exige est refusée à l’enregistrement ; une politique déjà enregistrée dans cet état affiche **Approbation impossible** dans la page Politiques.
+
 ## Demandes clôturées à votre place
 
 - Une demande en file dont la cible a entre-temps été **signée ou renouvelée directement** par un administrateur est clôturée comme approuvée par cette action et liée au certificat
