@@ -15,19 +15,40 @@ from tests.conftest import get_json
 def _own_saml_provider(app):
     """One provider per type is allowed: a SAML row another file of the worker left would
     fail the CRUD tests, so the module starts without one and leaves none."""
+    _clear_saml(app)
+    yield
+    _clear_saml(app)
+
+
+def _clear_saml(app):
     from models import SSOProvider, db
     from models.sso import SSOSession
+    with app.app_context():
+        saml = [p.id for p in SSOProvider.query.filter_by(provider_type='saml')]
+        SSOSession.query.filter(SSOSession.provider_id.in_(saml)).delete(synchronize_session=False)
+        SSOProvider.query.filter_by(provider_type='saml').delete()
+        db.session.commit()
 
-    def clear():
-        with app.app_context():
-            saml = [p.id for p in SSOProvider.query.filter_by(provider_type='saml')]
-            SSOSession.query.filter(SSOSession.provider_id.in_(saml)).delete(synchronize_session=False)
-            SSOProvider.query.filter_by(provider_type='saml').delete()
-            db.session.commit()
 
-    clear()
+_TEST_SAML = {
+    'name': 'Test SAML', 'provider_type': 'saml', 'enabled': False, 'saml_entity_id': 'test',
+    'saml_sso_url': 'https://idp.example.com/sso', 'saml_certificate': 'test',
+}
+
+
+@pytest.fixture
+def no_saml(app):
+    """xdist --dist load spreads a class over workers: each test sets up the SAML row it needs."""
+    _clear_saml(app)
     yield
-    clear()
+    _clear_saml(app)
+
+
+@pytest.fixture
+def named_saml(no_saml, auth_client):
+    r = _post(auth_client, '/api/v2/sso/providers', _TEST_SAML)
+    assert r.status_code in (200, 201), r.data
+    return get_json(r)['data']
 
 
 def _post(client, url, data=None):
@@ -103,22 +124,15 @@ class TestSSOAuthRequired:
 class TestSSOProviderCRUDSaml:
     """Create / Read / Update / Toggle / Delete a SAML provider."""
 
-    def test_create_saml_provider(self, auth_client):
-        r = _post(auth_client, '/api/v2/sso/providers', {
-            'name': 'Test SAML',
-            'provider_type': 'saml',
-            'enabled': False,
-            'saml_entity_id': 'test',
-            'saml_sso_url': 'https://idp.example.com/sso',
-            'saml_certificate': 'test',
-        })
+    def test_create_saml_provider(self, auth_client, no_saml):
+        r = _post(auth_client, '/api/v2/sso/providers', _TEST_SAML)
         assert r.status_code in (200, 201), f'Create SAML failed: {r.data}'
         data = get_json(r).get('data', {})
         assert data['name'] == 'Test SAML'
         assert data['provider_type'] == 'saml'
         assert data['enabled'] is False
 
-    def test_list_providers_includes_saml(self, auth_client):
+    def test_list_providers_includes_saml(self, auth_client, named_saml):
         r = auth_client.get('/api/v2/sso/providers')
         assert r.status_code == 200
         providers = get_json(r).get('data', [])
@@ -126,7 +140,7 @@ class TestSSOProviderCRUDSaml:
         names = [p['name'] for p in providers]
         assert 'Test SAML' in names
 
-    def test_get_provider_by_id(self, auth_client):
+    def test_get_provider_by_id(self, auth_client, named_saml):
         r = auth_client.get('/api/v2/sso/providers')
         providers = get_json(r).get('data', [])
         saml = next((p for p in providers if p['name'] == 'Test SAML'), None)
@@ -140,7 +154,7 @@ class TestSSOProviderCRUDSaml:
         r = auth_client.get('/api/v2/sso/providers/99999')
         assert r.status_code == 404
 
-    def test_update_provider(self, auth_client):
+    def test_update_provider(self, auth_client, named_saml):
         r = auth_client.get('/api/v2/sso/providers')
         providers = get_json(r).get('data', [])
         saml = next((p for p in providers if p['name'] == 'Test SAML'), None)
@@ -152,7 +166,7 @@ class TestSSOProviderCRUDSaml:
         data = get_json(r).get('data', {})
         assert data['display_name'] == 'Updated SAML Display'
 
-    def test_update_provider_by_type_name(self, auth_client):
+    def test_update_provider_by_type_name(self, auth_client, named_saml):
         r = _put(auth_client, '/api/v2/sso/providers/saml', {
             'display_name': 'Via Type Name',
         })
@@ -168,7 +182,7 @@ class TestSSOProviderCRUDSaml:
         r = _put(auth_client, '/api/v2/sso/providers/nonexistent_type', {'name': 'x'})
         assert r.status_code == 404
 
-    def test_toggle_provider(self, auth_client):
+    def test_toggle_provider(self, auth_client, named_saml):
         r = auth_client.get('/api/v2/sso/providers')
         providers = get_json(r).get('data', [])
         saml = next((p for p in providers if p['name'] == 'Test SAML'), None)
@@ -274,7 +288,7 @@ class TestSSOProviderValidation:
         })
         assert r.status_code == 400
 
-    def test_create_duplicate_name(self, auth_client):
+    def test_create_duplicate_name(self, auth_client, named_saml):
         r = _post(auth_client, '/api/v2/sso/providers', {
             'name': 'Test SAML',
             'provider_type': 'saml',
