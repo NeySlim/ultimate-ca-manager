@@ -23,6 +23,8 @@ const BOXES = ['Renew expired certificates, update pending certificates, and rem
 const NO_MINIMUM = {
   en: /at least 2 days/i, es: /al menos 2 d[ií]as/i, fr: /au moins 2 jours/i, ru: /(не менее|минимум)\s*2\s*дн/i, zh: /至少.{0,4}2\s*天/,
 }
+// Unticked on the policy server entry, the bench saw no request and no error (Kerberos entry)
+const AUTO_FLAG = 'Enable for automatic enrollment and renewal'
 const textOf = (guide) => (typeof guide === 'string' ? guide : guide.content)
 // The paragraphs on autoenrollment, not the list of the labels a French Windows shows
 const autoenrollParagraphs = (text) => text.split('\n\n').filter((p) => p.includes(GPO) && !p.includes('- **Group Policy Management**'))
@@ -65,6 +67,16 @@ describe('the autoenrollment behaviour of the Certificate policy URL', () => {
     const cert = lines.find((l) => l.startsWith('- **Policy discovery by certificate.**'))
     for (const p of [step7, cert]) expect(p).toContain('no request reaches UCM')
     expect(ADMIN_GUIDE).not.toMatch(/Windows reads the policy/)
+  })
+
+  it.each(LANGS)('%s: the entry box for automatic enrollment is named in the paragraph', (lang, guide) => {
+    const [p] = autoenrollParagraphs(textOf(guide))
+    expect(p, lang).toContain(AUTO_FLAG)
+  })
+
+  it('the admin guide names the entry box for automatic enrollment', () => {
+    const [p] = ADMIN_GUIDE.split('\n').filter((l) => l.startsWith('- **Policy discovery by certificate.**'))
+    expect(p).toContain(AUTO_FLAG)
   })
 
   it.each(LANGS)('%s: no minimum template validity is promised', (lang, guide) => {
