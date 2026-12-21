@@ -32,6 +32,9 @@ CONTENT_JSON = 'application/json'
 def _create_profile(auth_client, **overrides):
     data = {'name': 'Device Certs', 'auto_approve': True}
     data.update(overrides)
+    # Auto-approval is saved with a challenge, or with Intune validating the requests
+    if not data.get('intune_enabled'):
+        data.setdefault('challenge_password', 'profile-challenge')
     r = auth_client.post('/api/v2/scep/profiles',
                          data=json.dumps(data), content_type=CONTENT_JSON)
     return r
