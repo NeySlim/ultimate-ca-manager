@@ -69,7 +69,7 @@ def validate_outbound_acme_url(url: str) -> None:
 
 class UpstreamUrlRefused(ValueError):
     """An upstream directory URL refused before any request; `reason` is the API's details.reason
-    (not_https, loopback_blocked, forbidden_target, unresolvable)."""
+    (not_https, loopback_blocked, forbidden_target, unresolvable, invalid)."""
 
     def __init__(self, message: str, reason: str):
         super().__init__(message)
@@ -156,6 +156,7 @@ def fetch_nonce(nonce_url: str, *, timeout: int, verify: bool,
             resp = ssrf_protection.safe_request_head(
                 nonce_url,
                 allow_loopback=acme_allow_loopback_upstream(),
+                keep_https=True,
                 timeout=timeout,
                 verify=verify,
                 headers=dict(headers) if headers else None,

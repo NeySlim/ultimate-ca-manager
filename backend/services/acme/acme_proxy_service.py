@@ -542,11 +542,16 @@ class AcmeProxyService:
         parsed = urlparse(url)
         if parsed.scheme not in ('https',):
             raise ValueError("Proxy ID does not target https")
-        upstream_host = urlparse(self.upstream_directory_url).hostname
-        if not upstream_host or parsed.hostname != upstream_host:
+        # Both hosts read as the request will join them, not as urlparse reads them
+        try:
+            host = ssrf_protection.request_host_port(url)[0].lower()
+            upstream_host = ssrf_protection.request_host_port(self.upstream_directory_url)[0].lower()
+        except ValueError:
+            raise ValueError("Proxy ID host does not match upstream ACME server")
+        if host != upstream_host:
             logger.warning(
                 "ACME proxy: rejected ID with foreign host %s (expected %s)",
-                parsed.hostname, upstream_host
+                host, upstream_host
             )
             raise ValueError("Proxy ID host does not match upstream ACME server")
         return url
@@ -783,6 +788,7 @@ class AcmeProxyService:
                 resp = ssrf_protection.safe_request_get(
                     self.upstream_directory_url,
                     allow_loopback=acme_allow_loopback_upstream(),
+                    keep_https=True,
                     timeout=self._http_timeout(),
                     verify=self.verify_ssl,
                     headers={'User-Agent': outbound.USER_AGENT},
@@ -849,6 +855,7 @@ class AcmeProxyService:
         resp = ssrf_protection.safe_request_post(
             url,
             allow_loopback=acme_allow_loopback_upstream(),
+            keep_https=True,
             json=data,
             headers=headers,
             timeout=self._http_timeout(),
@@ -982,6 +989,7 @@ class AcmeProxyService:
             resp = ssrf_protection.safe_request_get(
                 url,
                 allow_loopback=acme_allow_loopback_upstream(),
+                keep_https=True,
                 timeout=self._http_timeout(),
                 verify=self.verify_ssl,
                 headers={'User-Agent': outbound.USER_AGENT},
