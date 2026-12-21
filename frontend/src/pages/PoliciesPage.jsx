@@ -76,11 +76,27 @@ const BY_PRIORITY = { key: 'priority', asc: true }
 const SORT_KEYS = ['name', 'scope', 'operations', 'priority', 'approval', 'state']
 const STATES = { applied: 'good', inactive: 'muted' }
 const stateOf = (p) => (p.is_active ? 'applied' : 'inactive')
+// Fewer users can vote than the policy needs: no request of it can ever be approved
+const cannotBeApproved = (p) => Boolean(p.requires_approval) && typeof p.eligible_approvers === 'number'
+  && p.eligible_approvers < (p.min_approvers || 1)
+// The server's bounds of min_approvers
+const minApproversValid = (v) => /^\d+$/.test(String(v ?? '').trim()) && Number(v) >= 1 && Number(v) <= 10
+// The approval fields whose change makes the server check that the policy can be approved
+const APPROVAL_STATE = ['requires_approval', 'min_approvers', 'approval_group_id', 'is_active', 'ca_id']
+
+/** A refusal of the server in the reader's language, by its `details.reason`; null when unknown. */
+function refusalText(err, t) {
+  const d = err?.data?.details || {}
+  if (d.reason === 'not_enough_approvers') return t('policies.notEnoughApprovers', { count: d.eligible, min: d.min_approvers })
+  if (d.reason === 'min_approvers_invalid') return t('policies.minApproversRange')
+  if (d.reason === 'approval_group_not_found') return t('policies.approvalGroupNotFound')
+  return null
+}
 
 /** The create and edit form, in the mockup's dialog and fields. */
 function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, onClose }) {
   const { t } = useTranslation()
-  const [formData, setFormData] = useState(() => (editing ? {
+  const [start] = useState(() => (editing ? {
     name: editing.name || '',
     description: editing.description || '',
     operations: Array.isArray(editing.operations) ? editing.operations : ['issuance'],
@@ -106,6 +122,7 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
     },
     notification_emails: editing.notification_emails || [],
   } : { ...DEFAULT_FORM, rules: { ...DEFAULT_FORM.rules, san_restrictions: { ...DEFAULT_FORM.rules.san_restrictions } } }))
+  const [formData, setFormData] = useState(start)
   // The cap in days, or in seconds below or between whole days (#477): the lower of the two binds
   const [maxValidity, setMaxValidity] = useState(() => (editing
     ? durationFromStored(editing.rules?.max_validity_days || 397, editing.rules?.max_validity_seconds)
@@ -116,6 +133,16 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
   // A key this server cannot use (FIPS mode, no ML-DSA) shows only while ticked, so it can be removed
   const shownKeyTypes = keyTypeOptions.filter(opt => opt.usable || formData.rules.allowed_key_types?.includes(opt.value))
   const noOperation = !(formData.operations || []).length
+  // As the server: a number sent back as loaded is not checked, a changed one is (R0)
+  const changed = (f) => !editing || String(formData[f] ?? '') !== String(start[f] ?? '')
+  const minApproversError = changed('min_approvers') && !minApproversValid(formData.min_approvers)
+  // The count the server gave holds while the group and the CA are the loaded ones
+  const eligible = editing && typeof editing.eligible_approvers === 'number' && !changed('approval_group_id') && !changed('ca_id')
+    ? editing.eligible_approvers : null
+  const needed = Number(formData.min_approvers) || 1
+  const approvalLive = formData.requires_approval && formData.is_active && eligible !== null && !minApproversError
+  const tooFewApprovers = approvalLive && APPROVAL_STATE.some(changed) && needed > eligible
+  const everyApproverNeeded = approvalLive && needed === eligible
 
   const set = (field, value) => setFormData(p => ({ ...p, [field]: value }))
   const updateRule = (key, value) => setFormData(p => ({ ...p, rules: { ...p.rules, [key]: value } }))
@@ -124,12 +151,12 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
 
   const submit = (e) => {
     e.preventDefault()
-    if (!formData.name.trim() || noOperation || parsedEmails.invalid.length || maxValidityError) return
+    if (!formData.name.trim() || noOperation || parsedEmails.invalid.length || maxValidityError || minApproversError || tooFewApprovers) return
     const rules = { ...formData.rules }
     delete rules.max_validity_seconds
     if (maxValidity.unit === 'days') rules.max_validity_days = Number(maxValidity.amount)
     else Object.assign(rules, { max_validity_days: daysView(durationSeconds(maxValidity)), max_validity_seconds: durationSeconds(maxValidity) })
-    onSave({ ...formData, rules, notification_emails: parsedEmails.emails })
+    onSave({ ...formData, min_approvers: Number(formData.min_approvers), rules, notification_emails: parsedEmails.emails })
   }
   // A check line's help under its label when short, in the « ? » beside it when long
   const check = (name, checked, onChange, label, help) => (hintAsTip(help) ? (
@@ -230,17 +257,28 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
             <>
               <div className="field">
                 <label htmlFor="pol-group">{t('policies.approvalGroup')}</label>
-                <select id="pol-group" value={formData.approval_group_id?.toString() || ''}
+                <select id="pol-group" value={formData.approval_group_id?.toString() || ''} aria-describedby="hint-pol-group"
                   onChange={(e) => set('approval_group_id', e.target.value ? parseInt(e.target.value, 10) : null)}>
-                  <option value="">{t('policies.selectGroup')}</option>
+                  <option value="">{t('policies.anyApprover')}</option>
                   {groups.map(g => <option key={g.id} value={g.id.toString()}>{g.name}</option>)}
                 </select>
+                <small id="hint-pol-group">{t('policies.approvalGroupHelp')}</small>
               </div>
               <div className="field">
                 <label htmlFor="pol-approvers">{t('policies.minApprovers')}</label>
-                <input id="pol-approvers" type="number" min={1} max={10} value={formData.min_approvers}
-                  onChange={(e) => set('min_approvers', parseInt(e.target.value, 10) || 1)} />
+                <input id="pol-approvers" type="number" min={1} max={10} step={1} value={formData.min_approvers}
+                  aria-invalid={minApproversError || tooFewApprovers || undefined}
+                  aria-describedby={minApproversError || tooFewApprovers ? 'err-pol-approvers' : undefined}
+                  onChange={(e) => set('min_approvers', e.target.value)} />
+                {(minApproversError || tooFewApprovers) && (
+                  <p className="field-error" id="err-pol-approvers"><Icon name="warning" /><span>{minApproversError
+                    ? t('policies.minApproversRange')
+                    : t('policies.notEnoughApprovers', { count: eligible, min: needed })}</span></p>
+                )}
               </div>
+              {everyApproverNeeded && (
+                <p className="notice warn field full" role="note"><Icon name="warning" /><span>{t('policies.approverMayBeRequester', { count: needed })}</span></p>
+              )}
             </>
           )}
           <div className="field full">
@@ -265,7 +303,7 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
         <div className="modal-actions">
           <Btn data-action="close-modal" onClick={onClose}>{t('common.cancel')}</Btn>
           <Btn type="submit" tone="primary" icon={editing ? 'check' : 'plus'}
-            disabled={saving || !formData.name.trim() || noOperation || parsedEmails.invalid.length > 0 || undefined}>
+            disabled={saving || !formData.name.trim() || noOperation || parsedEmails.invalid.length > 0 || minApproversError || tooFewApprovers || undefined}>
             {editing ? t('common.update') : t('common.create')}
           </Btn>
         </div>
@@ -278,7 +316,7 @@ const POLICY_SECTIONS = ['overview']
 
 export default function PoliciesPage() {
   const { t } = useTranslation()
-  const { showSuccess, showError } = useNotification()
+  const { showSuccess, showError, showWarning } = useNotification()
   const { canWrite, canDelete, hasPermission } = usePermission()
 
   // FIPS mode puts a read-only system policy ahead of these, without EdDSA keys
@@ -333,19 +371,22 @@ export default function PoliciesPage() {
     const editing = dialog?.editing
     try {
       setSaving(true)
-      if (editing) {
-        await policiesService.update(editing.id, payload)
-        showSuccess(t('policies.updated'))
-      } else {
-        await policiesService.create(payload)
-        showSuccess(t('policies.created'))
-      }
+      const res = editing ? await policiesService.update(editing.id, payload) : await policiesService.create(payload)
+      showSuccess(editing ? t('policies.updated') : t('policies.created'))
+      warnOf(res)
       setDialog(null)
       loadData()
-    } catch {
-      showError(t('policies.saveFailed'))
+    } catch (err) {
+      showError(refusalText(err, t) || err?.message || t('policies.saveFailed'))
     } finally {
       setSaving(false)
+    }
+  }
+
+  // Saved, but a request made by one of its approvers can never gather enough votes
+  const warnOf = (res) => {
+    if (res?.data?.warnings?.includes('approver_may_be_requester')) {
+      showWarning(t('policies.approverMayBeRequester', { count: res.data.min_approvers }))
     }
   }
 
@@ -353,11 +394,12 @@ export default function PoliciesPage() {
     if (busy) return
     try {
       setBusy(true)
-      await policiesService.toggle(policy.id)
+      const res = await policiesService.toggle(policy.id)
       showSuccess(policy.is_active ? t('policies.disabled') : t('policies.enabled'))
+      warnOf(res)
       loadData()
-    } catch {
-      showError(t('policies.toggleFailed'))
+    } catch (err) {
+      showError(refusalText(err, t) || err?.message || t('policies.toggleFailed'))
     } finally {
       setBusy(false)
     }
@@ -408,7 +450,12 @@ export default function PoliciesPage() {
     ...present.map(s => ({ id: s, label: t(`policies.state.${s}`), count: searched.filter(p => stateOf(p) === s).length })),
   ]
   const narrowed = Boolean(query.trim() || type || active)
-  const pill = (p) => <Pill label={t(`policies.state.${stateOf(p)}`)} tone={STATES[stateOf(p)]} />
+  const pill = (p) => (
+    <>
+      <Pill label={t(`policies.state.${stateOf(p)}`)} tone={STATES[stateOf(p)]} />
+      {cannotBeApproved(p) && <> <Pill label={t('policies.cannotBeApproved')} tone="bad" /></>}
+    </>
+  )
   const open = policies.find(p => p.id === openId) || null
   const create = canWrite('policies') ? { label: t('policies.createPolicy'), icon: 'plus', primary: true, onClick: () => setDialog({ kind: 'form', editing: null }) } : undefined
   const r = open?.rules || {}
@@ -461,6 +508,9 @@ export default function PoliciesPage() {
               <Facts items={[
                 open.approval_group_name ? [t('policies.approvalGroup'), open.approval_group_name] : { label: t('policies.approvalGroup'), absent: '—' },
                 [t('policies.minApprovers'), open.min_approvers],
+                typeof open.eligible_approvers === 'number' && (cannotBeApproved(open)
+                  ? { label: t('policies.eligibleApprovers'), state: ['bad', open.eligible_approvers] }
+                  : [t('policies.eligibleApprovers'), open.eligible_approvers]),
               ]} />
             </Section>
           )}
