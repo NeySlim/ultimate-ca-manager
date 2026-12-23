@@ -2966,6 +2966,7 @@
       "identifierHint": "Come lo mostra il dispositivo, maiuscole e minuscole comprese. Non è più modificabile in seguito.",
       "name": "Nome",
       "nameHint": "Nome comune (CN) dei certificati di questo dispositivo, qualunque cosa dica la sua richiesta",
+      "nameTooLong": "Il nome supera {{max}} byte: una lettera accentata vale due, altre scritture fino a quattro.",
       "sanDns": "Nomi DNS (SAN)",
       "sanEmail": "Indirizzi e-mail (SAN)",
       "sanHint": "Facoltativo, uno per riga. I certificati portano esattamente questi nomi.",

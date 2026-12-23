@@ -66,6 +66,7 @@ def test_a_device_is_added_read_changed_and_removed(app, auth_client):
     ({'identifier': 'é' * 128, 'name': 'x'}, 'identifier'),
     ({'identifier': 'A'}, 'name'), ({'identifier': 'A', 'name': ' '}, 'name'),
     ({'identifier': 'A', 'name': 'n' * 65}, 'name'), ({'identifier': 'A', 'name': 'a\tb'}, 'name'),
+    ({'identifier': 'A', 'name': 'é' * 33}, 'name'), ({'identifier': 'A', 'name': 'a\ud800'}, 'name'),
     ({'identifier': 'A', 'name': 'x', 'san_dns': 'a.test'}, 'san_dns'),
     ({'identifier': 'A', 'name': 'x', 'san_dns': ['a b']}, 'san_dns'),
     ({'identifier': 'A', 'name': 'x', 'san_dns': [f'h{i}.example.test' for i in range(21)]}, 'san_dns'),
@@ -137,6 +138,12 @@ def test_a_csv_is_imported(app, auth_client):
         assert sorted(rows) == ['C02HERE', 'C02one', 'C02three'] and rows['C02HERE'].name == 'kept'
         assert rows['C02one'].dns_names == ['a.example.test', 'b.example.test']
         assert rows['C02one'].emails == ['alice@example.test'] and rows['C02one'].enabled is True
+
+
+def test_a_csv_name_is_measured_in_bytes(app, auth_client):
+    done = _data(_import(auth_client, f"identifier,name\nC02A,{'é' * 33}\nC02B,{'é' * 32}\n"))
+    assert (done['imported'], [e['line'] for e in done['errors']]) == (1, [2])
+    assert '64 bytes' in done['errors'][0]['error']
 
 
 @pytest.mark.parametrize('raw, match', [

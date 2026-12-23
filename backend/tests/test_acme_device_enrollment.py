@@ -145,6 +145,29 @@ def test_an_entry_without_san_has_none(app, client, authority, key):
         cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
 
 
+@pytest.mark.parametrize('name', ['é' * 32, '東京' * 10 + 'abcd', '\U0001f4f1' * 16, 'n' * 64])
+def test_the_longest_name_the_list_takes_reaches_the_certificate(app, auth_client, client, authority, key, name):
+    made = auth_client.post('/api/v2/acme/devices', json={'identifier': 'C02LONGNAME', 'name': name})
+    assert made.status_code == 201 and len(name.encode()) == 64
+    order, _answer = client.attested_order(authority, key, 'C02LONGNAME', serial='C02LONGNAME')
+    assert client.finalize(order, device_csr(key)).get_json()['status'] == 'valid'
+    cert, _row = issued(app, order)
+    assert cert.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value == name
+
+
+def test_an_entry_no_certificate_can_carry_is_audited(app, client, authority, key, device):
+    """A name written past the API: the failure is the server's, and the audit says so."""
+    order, _answer = client.attested_order(authority, key, device[0], serial=device[0])
+    with app.app_context():
+        db.session.get(AcmeDevice, device[1]).name = 'é' * 40
+        db.session.commit()
+        last = db.session.query(db.func.max(AuditLog.id)).scalar()
+    _problem(client.finalize(order, device_csr(key)), 500, 'serverInternal')
+    with app.app_context():
+        entry, = AuditLog.query.filter(AuditLog.id > last, AuditLog.action == 'acme.order.finalize').all()
+        assert entry.resource_id == _order_row(order).order_id and not entry.success
+
+
 # --- directory and accounts ------------------------------------------------------------------
 
 def test_the_device_directory(app, client):

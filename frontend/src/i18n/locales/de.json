@@ -2966,6 +2966,7 @@
       "identifierHint": "Wie das Gerät sie anzeigt, einschließlich Groß- und Kleinschreibung. Später nicht mehr änderbar.",
       "name": "Name",
       "nameHint": "Allgemeiner Name (CN) der Zertifikate dieses Geräts, unabhängig von dessen Anforderung",
+      "nameTooLong": "Der Name ist länger als {{max}} Byte: Ein Umlaut zählt zwei, andere Schriften bis zu vier.",
       "sanDns": "DNS-Namen (SAN)",
       "sanEmail": "E-Mail-Adressen (SAN)",
       "sanHint": "Optional, einer pro Zeile. Die Zertifikate enthalten genau diese Namen.",

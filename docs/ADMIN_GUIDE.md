@@ -1067,7 +1067,7 @@ The standard is still an IETF draft. The feature is off by default and covers th
 3. Add the devices, one by one or from a CSV file whose first line is `identifier,name` (then `san_email` and
    `san_dns` if needed, several names separated by spaces; 1 MB and 5000 devices at most). The identifier is the serial
    number or the UDID, compared character for character: keep its exact case. The name becomes the common name (CN) of
-   the certificates.
+   the certificates: 64 bytes at most in UTF-8, where an accented letter takes two.
 4. Turn the service on, and put the ACME certificate payload (`com.apple.security.acme`) in the MDM profile:
 
 | Key | Value |

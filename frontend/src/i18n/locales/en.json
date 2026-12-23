@@ -2966,6 +2966,7 @@
       "identifierHint": "As the device shows it, case included. It cannot be changed afterwards.",
       "name": "Name",
       "nameHint": "Common name (CN) of the certificates of this device, whatever its request says",
+      "nameTooLong": "The name takes more than {{max}} bytes: an accented letter counts for two, other scripts for up to four.",
       "sanDns": "DNS names (SAN)",
       "sanEmail": "Email addresses (SAN)",
       "sanHint": "Optional, one per line. The certificates carry exactly these names.",

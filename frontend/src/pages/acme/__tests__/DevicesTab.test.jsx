@@ -137,6 +137,24 @@ describe('DevicesTab', () => {
     })
   })
 
+  it('counts the bytes of a name, not its characters', async () => {
+    const view = show({ createSignal: 0 })
+    await screen.findAllByText('C02ABC')
+    view.rerender(<WithDockSlot><DevicesTab cas={cas} canWrite canDelete createSignal={1} /></WithDockSlot>)
+    const dialog = await screen.findByTestId('acme-device-dialog')
+    const submit = within(dialog).getByRole('button', { name: 'acme.devices.add' })
+    const name = within(dialog).getByLabelText('acme.devices.name')
+    fireEvent.change(within(dialog).getByLabelText('acme.devices.identifier'), { target: { value: 'C02' } })
+    fireEvent.change(name, { target: { value: 'é'.repeat(33) } })
+    fireEvent.click(submit)
+    expect(await within(dialog).findByText('acme.devices.nameTooLong 64')).toBeInTheDocument()
+    expect(mocks.service.createDevice).not.toHaveBeenCalled()
+    mocks.service.createDevice.mockResolvedValueOnce({})
+    fireEvent.change(name, { target: { value: 'é'.repeat(32) } })
+    fireEvent.click(submit)
+    await waitFor(() => expect(mocks.service.createDevice).toHaveBeenCalled())
+  })
+
   it('shows the lines an import skipped', async () => {
     mocks.service.importDevices.mockResolvedValue({ data: { imported: 1, skipped: 1, errors: [{ line: 3, error: 'already there' }] } })
     show()

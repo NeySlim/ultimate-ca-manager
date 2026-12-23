@@ -1453,7 +1453,10 @@ def finalize_order(order_id: str):
         return response
         
     except Exception as e:
-        logger.error(f"ACME get-order error: {e}")
+        db.session.rollback()
+        logger.exception("ACME finalize of order %s failed", order_id)
+        _audit_acme('acme.order.finalize', resource_type='acme_order', resource_id=order_id,
+                    details=f'failed: {e}', success=False)
         return acme_error('serverInternal', 'Internal server error', 500)
 
 

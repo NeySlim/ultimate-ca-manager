@@ -11,7 +11,7 @@ from services.acme.devices.identifier import MAX_BYTES
 from utils.datetime_utils import utc_now
 from utils.san_parse import normalize_dns_san, validate_email_san
 
-MAX_NAME = 64  # ub-common-name, RFC 5280 annex A
+MAX_NAME_BYTES = 64  # ub-common-name, which x509.NameAttribute counts in UTF-8 octets
 MAX_SANS = 20
 MAX_CSV_BYTES = 1024 * 1024
 MAX_CSV_ROWS = 5000
@@ -51,10 +51,11 @@ def clean_name(value) -> str:
     text = value.strip().strip('\ufeff').strip()
     if not text:
         raise InvalidEntry('name', 'The name is required: it is the common name of the certificates')
-    if len(text) > MAX_NAME:
-        raise InvalidEntry('name', f'The name is at most {MAX_NAME} characters')
-    if _has_control(text):
+    if _has_control(text):  # a lone surrogate too, which is no UTF-8
         raise InvalidEntry('name', 'The name holds a control character')
+    if len(text.encode('utf-8')) > MAX_NAME_BYTES:
+        raise InvalidEntry('name', f'The name is at most {MAX_NAME_BYTES} bytes in UTF-8: an accented letter '
+                                   'takes two, other scripts up to four')
     return text
 
 

@@ -600,6 +600,7 @@
       "identifierHint": "Tel que l’appareil l’affiche, casse comprise. Il ne se modifie plus ensuite.",
       "name": "Nom",
       "nameHint": "Nom commun (CN) des certificats de cet appareil, quoi que dise sa demande",
+      "nameTooLong": "Le nom dépasse {{max}} octets : une lettre accentuée compte pour deux, les autres écritures jusqu’à quatre.",
       "sanDns": "Noms DNS (SAN)",
       "sanEmail": "Adresses e-mail (SAN)",
       "sanHint": "Facultatif, un par ligne. Les certificats portent exactement ces noms.",
