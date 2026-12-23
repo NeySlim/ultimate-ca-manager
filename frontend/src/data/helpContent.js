@@ -1156,6 +1156,7 @@ export const helpContent = {
         icon: Key,
         items: [
           { label: 'Create Role', text: 'Define a new role with a name and description' },
+          { label: 'Inherits From', text: 'The role chosen at creation gives its permissions too: a custom role, or the built-in Operator, Auditor or Viewer. Those of a built-in role follow UCM versions; the grid shows inherited permissions checked and read-only' },
           { label: 'Permission Matrix', text: 'The Permissions tab of a custom role shows each resource with check boxes under Read, Write and Delete; the box in the All column grants or removes all of them, and Save Changes records the role' },
           { label: 'Coverage', text: 'The Overview tab gives the n/N count of the permissions granted to the role' },
           { label: 'User Count', text: 'The Users column gives the accounts holding each role; the System and Custom chips above the list narrow it' },

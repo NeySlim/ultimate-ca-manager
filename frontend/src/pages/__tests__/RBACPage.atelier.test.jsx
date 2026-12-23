@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router'
 const stable = vi.hoisted(() => ({
   i18n: { t: (k, o) => (o ? `${k} ${JSON.stringify(o)}` : k), i18n: { language: 'en', changeLanguage: () => {}, on: () => {}, off: () => {} } },
   notify: { showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn() },
-  update: vi.fn(), remove: vi.fn(), list: vi.fn(),
+  create: vi.fn(), update: vi.fn(), remove: vi.fn(), list: vi.fn(),
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => stable.i18n,
@@ -29,6 +29,7 @@ vi.mock('../../services', () => ({
   rolesService: {
     listRoles: (...a) => stable.list(...a),
     listPermissions: () => Promise.resolve({ data: ['read:certificates', 'write:certificates', 'read:cas'] }),
+    createRole: (...a) => stable.create(...a),
     updateRole: (...a) => stable.update(...a),
     deleteRole: (...a) => stable.remove(...a),
   },
@@ -201,5 +202,28 @@ describe('the role dock in the URL', () => {
     await screen.findByRole('button', { name: 'Cert Team' })
     expect(sortedHeads()).toEqual([['rbac.columns.permissions', 'descending']])
     expect(names()).toEqual(['common.viewer', 'Cert Team'])
+  })
+})
+
+describe('the parent of a new role', () => {
+  const system = (id, name) => ({ id, name, description: '', is_system: true, user_count: 0, permissions: [], all_permissions: [] })
+
+  it('offers Operator, Auditor and Viewer, in the language, before the custom roles, and sends the one chosen', async () => {
+    stable.create.mockResolvedValue({})
+    stable.list.mockResolvedValue({ data: [
+      ROLES[1], system(5, 'No access'), system(1, 'Viewer'), system(4, 'Administrator'), system(3, 'Auditor'), system(6, 'Operator'), system(7, 'Unknown seed'),
+    ] })
+    page()
+    await screen.findByRole('button', { name: 'Cert Team' })
+    fireEvent.click(document.querySelector('#rbac-new'))
+    const dialog = await screen.findByRole('dialog')
+    const parent = within(dialog).getByLabelText(/^rbac\.inheritsFrom/)
+    expect([...parent.options].map((o) => [o.value, o.textContent])).toEqual([
+      ['__none__', 'rbac.inheritNone'], ['6', 'common.operator'], ['3', 'common.auditor'], ['1', 'common.viewer'], ['2', 'Cert Team']])
+    fireEvent.change(within(dialog).getByLabelText(/^rbac\.roleName/), { target: { value: 'Desk' } })
+    fireEvent.change(parent, { target: { value: '6' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.create' }))
+    await waitFor(() => expect(stable.create).toHaveBeenCalled())
+    expect(stable.create.mock.calls[0][0]).toMatchObject({ name: 'Desk', inherits_from: 6 })
   })
 })

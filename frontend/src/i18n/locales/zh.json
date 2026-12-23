@@ -5770,7 +5770,7 @@
     "roleDescription": "此角色的简要描述",
     "roleNamePlaceholder": "例如：证书管理员",
     "inheritNone": "无（独立角色）",
-    "inheritHint": "从另一个角色继承权限",
+    "inheritHint": "从另一个角色继承权限。可以选择内置角色：其权限随 UCM 版本更新",
     "inherited": "继承自 {{name}}",
     "inheritedCas": "继承：{{cas}}",
     "helpSystemRoles": "内置角色（admin、operator、auditor、viewer）无法修改。",

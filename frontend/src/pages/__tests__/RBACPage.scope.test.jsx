@@ -272,7 +272,7 @@ describe('the box of a resource the parent grants in full', () => {
 })
 
 describe('the grid of a role that inherits a built-in role', () => {
-  // A built-in role lists what it is shown to grant; the server gives the child only its stored rows (none for the administrator's '*')
+  // The server says what the parent gives: what the built-in role grants, nothing for an administrator parent written outside the API
   const ADMIN = { id: 1, name: 'Administrator', description: '', is_system: true, inherits_from: null, parent_name: null,
     permissions: ['read:certificates', 'write:certificates', 'read:templates', 'read:audit'],
     all_permissions: ['read:certificates', 'write:certificates', 'read:templates', 'read:audit'], scoped_permissions: [], ca_ids: [], user_count: 1 }
@@ -294,8 +294,7 @@ describe('the grid of a role that inherits a built-in role', () => {
     expect([...m.updateRole.mock.calls[0][1].permissions].sort()).toEqual(['read:certificates', 'read:templates'])
   })
 
-  it('under another built-in role, only what the server inherits is drawn inherited', async () => {
-    // A fictional built-in parent whose stored row grants read:certificates; read:audit is shown, never inherited
+  it('draws what the server says is inherited, not the parent as listed', async () => {
     m.roles = [AUDITOR, child(AUDITOR, ['read:templates', 'read:certificates']), NONE_ROLE]
     await openRole('Legacy desk', 'common.permissions')
     const read = screen.getByRole('checkbox', { name: box('read', 'certificates') })
@@ -306,13 +305,14 @@ describe('the grid of a role that inherits a built-in role', () => {
     expect(audit).not.toBeDisabled()
   })
 
-  it('a permission of its own that the built-in row also grants is drawn inherited', async () => {
+  it('a permission of its own that the built-in role also grants is drawn inherited, under the parent\'s translated name', async () => {
     m.roles = [AUDITOR, child(AUDITOR, ['read:templates', 'read:certificates'], ['read:templates', 'read:certificates']), NONE_ROLE]
     await openRole('Legacy desk', 'common.permissions')
     const read = screen.getByRole('checkbox', { name: box('read', 'certificates') })
     expect(read).toBeChecked()
     expect(read).toBeDisabled()
-    expect(read.closest('td')).toHaveTextContent('rbac.inherited {"name":"Auditor"}')
+    expect(read.closest('td')).toHaveTextContent('rbac.inherited {"name":"common.auditor"}')
+    expect(read).toHaveAttribute('title', 'rbac.inherited {"name":"common.auditor"}')
   })
 })
 

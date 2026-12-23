@@ -5770,7 +5770,7 @@
     "roleDescription": "Breve descrição desta função",
     "roleNamePlaceholder": "ex.: Gerente de Certificados",
     "inheritNone": "Nenhum (função autónoma)",
-    "inheritHint": "Herdar permissões de outra função",
+    "inheritHint": "Herdar permissões de outra função. É possível escolher uma função integrada: as suas permissões seguem as versões do UCM",
     "inherited": "Herdado de {{name}}",
     "inheritedCas": "Herdado: {{cas}}",
     "helpSystemRoles": "As funções incorporadas (admin, operator, auditor, viewer) não podem ser modificadas.",

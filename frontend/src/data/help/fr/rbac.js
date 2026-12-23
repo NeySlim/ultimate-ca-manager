@@ -18,6 +18,7 @@ export default {
         title: 'Rôles personnalisés',
         items: [
           { label: 'Créer un rôle', text: 'Définir un nouveau rôle avec un nom et une description' },
+          { label: 'Hérite de', text: 'Le rôle choisi à la création donne aussi ses permissions : un rôle personnalisé, ou l’un des rôles intégrés Opérateur, Auditeur ou Lecteur. Celles d’un rôle intégré suivent les versions d’UCM ; la grille montre les permissions héritées cochées et en lecture seule' },
           { label: 'Matrice de permissions', text: 'L’onglet Permissions d’un rôle personnalisé montre chaque ressource avec des cases sous Lire, Écrire et Supprimer ; la case de la colonne Tous les accorde ou les retire toutes, et Enregistrer les modifications enregistre le rôle' },
           { label: 'Couverture', text: 'L’onglet Aperçu donne le décompte n/N des permissions accordées au rôle' },
           { label: 'Nombre d’utilisateurs', text: 'La colonne Utilisateurs donne les comptes qui portent chaque rôle ; les pastilles Système et Personnalisé au-dessus de la liste la restreignent' },
@@ -90,6 +91,9 @@ Les permissions sont organisées par catégorie :
 - **Récupération de clés** : Demander des récupérations et consulter les demandes (l’approbation est réservée aux administrateurs)
 
 Un rôle personnalisé peut accorder toute permission vérifiée par UCM, sauf celles réservées aux administrateurs : l’accès complet et les jokers, toute action d’administration (approbation des récupérations de clés, administration du système et des utilisateurs), la gestion des comptes, le SSO, les déploiements, la modification du connecteur AD et des fournisseurs HSM, les événements système et la suppression du journal d’audit. Une permission enregistrée que le rôle ne peut pas accorder est affichée comme ignorée et conservée telle quelle.
+
+### Hériter d’un rôle
+**Hérite de**, défini à la création du rôle, ajoute ce que donne un autre rôle : un rôle personnalisé, ou l’un des rôles intégrés **Opérateur**, **Auditeur** ou **Lecteur**. Les permissions d’un rôle intégré sont lues au moment où elles servent et suivent donc les versions d’UCM : une permission qu’une mise à jour ajoute à Opérateur parvient aux rôles qui en héritent. Admin et Aucun accès ne peuvent pas être parents.
 
 ### Bascules de catégorie
 Cliquez sur un en-tête de catégorie pour activer/désactiver toutes les permissions de cette catégorie d’un coup.

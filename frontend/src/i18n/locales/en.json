@@ -5770,7 +5770,7 @@
     "roleDescription": "Brief description of this role",
     "roleNamePlaceholder": "e.g., Certificate Manager",
     "inheritNone": "None (standalone role)",
-    "inheritHint": "Inherit permissions from another role",
+    "inheritHint": "Inherit permissions from another role. A built-in role can be chosen: its permissions follow UCM versions",
     "inherited": "Inherited from {{name}}",
     "inheritedCas": "Inherited: {{cas}}",
     "helpSystemRoles": "Built-in roles (admin, operator, auditor, viewer) cannot be modified.",

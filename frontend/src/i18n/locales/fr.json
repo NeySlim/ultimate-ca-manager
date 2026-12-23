@@ -4099,7 +4099,7 @@
     "roleDescription": "Brève description de ce rôle",
     "roleNamePlaceholder": "ex. Gestionnaire de certificats",
     "inheritNone": "Aucun (rôle autonome)",
-    "inheritHint": "Hériter des permissions d’un autre rôle",
+    "inheritHint": "Hériter des permissions d’un autre rôle. Un rôle intégré peut être choisi : ses permissions suivent les versions d’UCM",
     "inherited": "Hérité de {{name}}",
     "inheritedCas": "Héritée : {{cas}}",
     "helpSystemRoles": "Les rôles intégrés (admin, opérateur, auditeur, lecteur) ne peuvent pas être modifiés.",
