@@ -137,7 +137,7 @@ def test_an_attestation_without_any_identifier_is_refused(authority, key, blank)
     (None, 'sent no attestation'), ('', 'sent no attestation'), (5, 'must be a base64url string'),
     ('a+/=', 'not base64url'), (b64u(cbor2.dumps({'fmt': 'none', 'attStmt': {}})), 'sent no attestation'),
     (b64u(cbor2.dumps({'fmt': 'tpm', 'attStmt': {}})), 'only apple is'), (b64u(cbor2.dumps({})), 'only apple is'),
-    (b64u(cbor2.dumps([1])), 'not a CBOR map'), (b64u(b'\xff'), 'not a CBOR map'),
+    (b64u(cbor2.dumps([1])), 'not a CBOR map'), (b64u(b'\xff'), 'not valid CBOR'),
     (b64u(cbor2.dumps({'fmt': 'apple'})), 'no certificate chain'),
     (b64u(cbor2.dumps({'fmt': 'apple', 'attStmt': []})), 'no certificate chain'),
     (att_obj([]), 'no certificate chain'), (att_obj('x'), 'no certificate chain'),
