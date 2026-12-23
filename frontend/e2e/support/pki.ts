@@ -12,10 +12,10 @@ function pki(...args: string[]) {
   return JSON.parse(execFileSync(PYTHON, [SCRIPT, ...args], { encoding: 'utf8' }))
 }
 
-/** A leaf certificate of a root UCM does not hold: its PEM, and its PKCS#12 under `password`. */
-export function externalLeaf(cn: string, password: string): { certPem: string, p12: Buffer, serial: string } {
+/** A leaf certificate of a root UCM does not hold: its PEM, its key, and its PKCS#12 under `password`. */
+export function externalLeaf(cn: string, password: string): { certPem: string, keyPem: string, p12: Buffer, serial: string } {
   const r = pki('leaf', cn, password)
-  return { certPem: r.cert_pem, p12: Buffer.from(r.p12, 'base64'), serial: r.serial_number }
+  return { certPem: r.cert_pem, keyPem: r.key_pem, p12: Buffer.from(r.p12, 'base64'), serial: r.serial_number }
 }
 
 /** A P-521 root signed with ecdsa-with-SHA512, without SKI nor AKI, and its SEC1 key (PEM). */

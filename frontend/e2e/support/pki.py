@@ -1,7 +1,7 @@
 """Test material the end-to-end suite cannot make with node:crypto: certificates signed outside
 UCM, their PKCS#12, CSRs and SCEP PKCSReq messages. One JSON object on stdout per call.
 
-    pki.py leaf <cn> <password>         a leaf of a throwaway root: cert_pem, p12 (base64)
+    pki.py leaf <cn> <password>         a leaf of a throwaway root: cert_pem, key_pem, p12 (base64)
     pki.py csr <cn>                     an EC P-256 CSR naming <cn> in its CN and SAN: csr_der (base64)
     pki.py scep <ca_pem_file> <cn> [challenge]
                                         a PKCSReq to the CA (RFC 8894 §3.3.1), its CSR carrying the
@@ -55,6 +55,8 @@ def leaf(cn, password):
     p12 = pkcs12.serialize_key_and_certificates(
         cn.encode(), key, cert, None, serialization.BestAvailableEncryption(password.encode()))
     return {'cert_pem': cert.public_bytes(serialization.Encoding.PEM).decode(), 'p12': b64(p12),
+            'key_pem': key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                         serialization.NoEncryption()).decode(),
             'serial_number': str(cert.serial_number)}
 
 

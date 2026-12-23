@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import type { Page } from '@playwright/test'
 import { test, expect, createCA, issueCert, strongPassword, uid, pemBody, type Api } from './support/fixtures'
 import { readPkcs12 } from './support/pkcs12'
@@ -163,4 +164,43 @@ test('a CA exported as PKCS#12 from its actions carries its certificate and its 
   const read = await readPkcs12(api, der, password)
   expect(read.keys).toBe(1)
   expect(read.subjects.some((s) => s.includes(`CN=${ca.common_name}`))).toBe(true)
+})
+
+/** One ustar archive, gzipped, of text files. */
+function tarGz(files: Record<string, string>) {
+  const blocks = Object.entries(files).flatMap(([name, text]) => {
+    const data = Buffer.from(text)
+    const head = Buffer.alloc(512)
+    head.write(name, 0)
+    head.write('0000600\0', 100)
+    head.write('0000000\0', 108)
+    head.write('0000000\0', 116)
+    head.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124)
+    head.write('00000000000\0', 136)
+    head.write('        ', 148)
+    head.write('0', 156)
+    head.write('ustar\u000000', 257)
+    head.write(`${head.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, '0')}\0 `, 148)
+    return [head, data, Buffer.alloc((512 - (data.length % 512)) % 512)]
+  })
+  return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]))
+}
+
+test('a TAR.GZ chosen in Smart Import gives its certificate and key, and names the file it does not read (#502)', async ({ page, api }) => {
+  const cn = `${uid('archive-import')}.example.com`
+  const made = externalLeaf(cn, strongPassword())
+
+  const dialog = await openSmartImport(page, '/certificates')
+  await dialog.locator('input[type="file"]').setInputFiles({ name: 'site.tar.gz', mimeType: 'application/gzip', buffer: tarGz({
+    'site/server.crt': made.certPem, 'site/server.key': made.keyPem, 'site/readme.md': 'notes' }) })
+  await expect(dialog.getByText('site.tar.gz').first()).toBeVisible()
+  await dialog.getByRole('button', { name: 'Analyze' }).click()
+  await expect(dialog.getByText('Has matching key').first()).toBeVisible()
+  await expect(dialog.getByText(/site\/readme\.md/).first()).toBeVisible()
+  await dialog.getByRole('button', { name: /^Import \d+ objects?/ }).click()
+  await expect(dialog.getByText('Import Complete')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+
+  const [cert] = await findCerts(api, cn)
+  expect(cert).toMatchObject({ serial_number: made.serial, has_private_key: true })
 })
