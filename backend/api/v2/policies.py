@@ -1216,9 +1216,9 @@ def _refusal(message, reason, field, **extra):
 
 def _approval_fields_refusal(data, policy=None):
     """400 for a malformed approval field the request names; a value sent back as stored passes (R0)."""
-    if 'requires_approval' in data and not isinstance(data['requires_approval'], bool) \
-            and not _as_stored(data, policy, 'requires_approval'):
-        return _refusal('requires_approval must be true or false', 'requires_approval_invalid', 'requires_approval')
+    for flag in ('requires_approval', 'acme_renewal_without_approval'):
+        if flag in data and not isinstance(data[flag], bool) and not _as_stored(data, policy, flag):
+            return _refusal(f'{flag} must be true or false', f'{flag}_invalid', flag)
     if 'min_approvers' in data and not _as_stored(data, policy, 'min_approvers'):
         low, high = MIN_APPROVERS_BOUNDS
         value = data['min_approvers']
@@ -1316,6 +1316,7 @@ def create_policy():
         requires_approval=data.get('requires_approval', False),
         approval_group_id=data.get('approval_group_id'),
         min_approvers=data.get('min_approvers', 1),
+        acme_renewal_without_approval=data.get('acme_renewal_without_approval', False),
         notify_on_violation=bool(data.get('notify_on_violation', True)),
         is_active=data.get('is_active', True),
         priority=data.get('priority', 100),
@@ -1396,6 +1397,8 @@ def update_policy(policy_id):
         policy.approval_group_id = data['approval_group_id']
     if 'min_approvers' in data:
         policy.min_approvers = data['min_approvers']
+    if 'acme_renewal_without_approval' in data:
+        policy.acme_renewal_without_approval = data['acme_renewal_without_approval']
     if 'notify_on_violation' in data:
         policy.notify_on_violation = bool(data['notify_on_violation'])
     if 'is_active' in data:

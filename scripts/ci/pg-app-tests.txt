@@ -217,6 +217,7 @@ tests/test_migration_199*.py
 tests/test_migration_200*.py
 tests/test_migration_201*.py
 tests/test_migration_202*.py
+tests/test_migration_203*.py
 tests/test_discovery_protocol.py
 tests/test_cabf_generated_keys.py
 tests/test_cabf_generated_key_paths.py

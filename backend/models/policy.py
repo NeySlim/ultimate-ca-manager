@@ -58,6 +58,8 @@ class CertificatePolicy(db.Model):
     requires_approval = db.Column(db.Boolean, default=False)
     approval_group_id = db.Column(db.Integer, db.ForeignKey('groups.id'), nullable=True)
     min_approvers = db.Column(db.Integer, default=1)
+    # An ACME order renewing a certificate near its end is not held (#514): services/acme/renewal_exemption.py
+    acme_renewal_without_approval = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     
     # Notifications
     notify_on_violation = db.Column(db.Boolean, default=True)
@@ -120,6 +122,7 @@ class CertificatePolicy(db.Model):
             'approval_group_id': self.approval_group_id,
             'approval_group_name': self.approval_group.name if self.approval_group else None,
             'min_approvers': self.min_approvers,
+            'acme_renewal_without_approval': bool(self.acme_renewal_without_approval),
             'notify_on_violation': self.notify_on_violation,
             'notification_emails': json.loads(self.notification_emails) if self.notification_emails else [],
             'is_active': self.is_active,

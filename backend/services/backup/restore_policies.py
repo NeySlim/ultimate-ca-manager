@@ -61,7 +61,9 @@ class RestorePoliciesMixin:
                 policy = CertificatePolicy(name=pol_data['name'],
                                            rules=pol_data.get('rules') or '{}')
                 db.session.add(policy)
-            apply_columns(policy, 'certificate_policies', pol_data, plan)
+            # An archive older than the option (#514) reads as without it, over a policy here too
+            row = {'acme_renewal_without_approval': False, **pol_data}
+            apply_columns(policy, 'certificate_policies', row, plan, archived=pol_data)
             results['certificate_policies'] += 1
 
     def _restore_dns_providers(self, backup_data: Dict, results: Dict,
