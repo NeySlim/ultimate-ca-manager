@@ -39,10 +39,19 @@ def _names(identifiers: str) -> frozenset:
     return frozenset(names)
 
 
-def _applied_template_id(template_id) -> Optional[int]:
+def _applied_template(template_id):
     """The template issuance applies: one that no longer exists is not."""
     from models.certificate_template import CertificateTemplate
-    return template_id if template_id and db.session.get(CertificateTemplate, template_id) else None
+    return db.session.get(CertificateTemplate, template_id) if template_id else None
+
+
+def _asks_for_more(csr, prior_csr, ca, template) -> bool:
+    """Whether *csr* obtains a usage *prior_csr* did not. CSR against CSR: the certificate's own
+    Key Usage was trimmed to its key, which a renewal may change."""
+    from services.template_service import template_extensions
+    from services.trust_store.csr_operations_mixin import server_leaf_usages
+    bound = dict(template_ext=template_extensions(template), cabf_leaf=bool(ca.cabf_mode))
+    return not server_leaf_usages(csr, **bound).within(server_leaf_usages(prior_csr, **bound))
 
 
 def _newest(order, ca) -> Optional[AcmeOrder]:
@@ -87,11 +96,13 @@ def renewed_order(order, csr, ca, template_id) -> Optional[AcmeOrder]:
     # Dates the client asks for would open the window themselves, one certificate after another
     if any((order.not_before, order.not_after, prior.not_before, prior.not_after)):
         return None
-    row = prior.certificate
-    if row_revoked(row) or (row.template_id or None) != _applied_template_id(template_id):
+    row, template = prior.certificate, _applied_template(template_id)
+    if row_revoked(row) or (row.template_id or None) != (template.id if template else None):
         return None
     prior_csr = x509.load_pem_x509_csr(prior.csr.encode())
     if prior_csr.subject != csr.subject:  # O, OU, C reach the certificate and only an approval vouches for them
+        return None
+    if _asks_for_more(csr, prior_csr, ca, template):
         return None
     cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
     if cert.public_key() != prior_csr.public_key():  # not the certificate that order obtained

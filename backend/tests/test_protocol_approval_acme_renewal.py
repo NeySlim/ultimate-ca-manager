@@ -8,8 +8,8 @@ from datetime import timedelta
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import NameOID
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from models import CA, AuditLog, Certificate, SystemConfig, db
 from models.acme_models import AcmeAccount, AcmeEabCredential, AcmeEabIssuance, AcmeLocalDomain, AcmeOrder
@@ -24,6 +24,7 @@ from tests.protocol_approval_support import approval_policy, approve, requests_o
 from tests.test_acme_server_rfc_conformance import BASE, _b64u, _new_account, _ready_order, _signed
 from tests.test_protocol_approval_acme import _ACCOUNTS, acme_ca  # noqa: F401 - the CA of an ACME domain
 from utils.datetime_utils import utc_now
+from utils.leaf_key_usage import no_key_usage_bits
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -63,13 +64,15 @@ def new_account(app):
     return account
 
 
-def request_of(names, key=None, **subject):
+def request_of(names, key=None, extensions=(), **subject):
     """A CSR for *names*, its subject the first one (or COMMON_NAME) plus the attributes given."""
     subject = {'COMMON_NAME': names[0], **subject}
     attributes = [x509.NameAttribute(getattr(NameOID, k), v) for k, v in subject.items() if v]
-    return (x509.CertificateSigningRequestBuilder().subject_name(x509.Name(attributes))
-            .add_extension(x509.SubjectAlternativeName([x509.DNSName(n) for n in names]), critical=False)
-            .sign(key or ec.generate_private_key(ec.SECP256R1()), hashes.SHA256()))
+    builder = (x509.CertificateSigningRequestBuilder().subject_name(x509.Name(attributes))
+               .add_extension(x509.SubjectAlternativeName([x509.DNSName(n) for n in names]), critical=False))
+    for extension in extensions:
+        builder = builder.add_extension(extension, critical=False)
+    return builder.sign(key or ec.generate_private_key(ec.SECP256R1()), hashes.SHA256())
 
 
 def dns(*names):
@@ -485,6 +488,82 @@ def test_the_subject_is_the_one_requested_before(app, client, acme_ca, before, a
     age(app, order_id)
     with option_policy(app, acme_ca[0]):
         assert order_status(client, account, [name], app, csr=request_of([name], **after))[0] == expected
+
+
+def key_usage(*bits):
+    return x509.KeyUsage(**{**no_key_usage_bits(), **dict.fromkeys(bits, True)})
+
+
+SERVER = x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH])
+SERVER_CLIENT = x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH, ExtendedKeyUsageOID.CLIENT_AUTH])
+TLS_PAIR = key_usage('digital_signature', 'key_encipherment')
+STAPLE = x509.TLSFeature([x509.TLSFeatureType.status_request])
+
+
+def usage_case(name, before, after, expected):
+    return pytest.param(before, after, expected, id=name)
+
+
+@pytest.mark.parametrize('before,after,expected', [
+    usage_case('none-none', [], [], 'valid'),
+    usage_case('none-server', [], [SERVER], 'valid'),
+    usage_case('none-defaults', [], [TLS_PAIR, SERVER], 'valid'),
+    usage_case('client-dropped', [SERVER_CLIENT], [SERVER], 'valid'),
+    usage_case('client-to-none', [SERVER_CLIENT], [], 'valid'),
+    usage_case('staple-kept', [STAPLE], [STAPLE], 'valid'),
+    usage_case('refused-eku', [], [x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CODE_SIGNING])], 'valid'),
+    usage_case('client-added', [], [SERVER_CLIENT], 'processing'),
+    usage_case('agreement-added', [], [key_usage('key_agreement')], 'processing'),
+    usage_case('staple-added', [], [STAPLE], 'processing'),
+    usage_case('staple-dropped', [STAPLE], [], 'processing'),
+    usage_case('nocheck-added', [], [x509.OCSPNoCheck()], 'processing'),
+    usage_case('ku-widened', [key_usage('digital_signature')], [TLS_PAIR], 'processing'),
+    usage_case('ku-dropped-to-default', [key_usage('digital_signature')], [], 'processing'),
+])
+def test_a_renewal_asks_for_no_more_than_the_request_before(app, client, acme_ca, before, after, expected):
+    account, name = new_account(app), acme_ca[1]
+    _status, order_id = order_status(client, account, [name], app, csr=request_of([name], extensions=before))
+    age(app, order_id)
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, account, [name], app,
+                            csr=request_of([name], extensions=after))[0] == expected
+
+
+def test_a_template_that_sets_the_purposes_leaves_the_others_compared(app, client, acme_ca, profiles, template):
+    """The template sets the extended key usages: those of the CSRs reach no certificate, its key usage does."""
+    profiles({'one': {'validity_days': 90, 'template_id': template}})
+    account, name = new_account(app), acme_ca[1]
+    _status, order_id = order_status(client, account, [name], app, profile='one')
+    age(app, order_id)
+    with option_policy(app, acme_ca[0]):
+        wider = request_of([name], extensions=[key_usage('key_agreement')])
+        assert order_status(client, account, [name], app, profile='one', csr=wider)[0] == 'processing'
+        purposes = request_of([name], extensions=[SERVER_CLIENT])
+        assert order_status(client, account, [name], app, profile='one', csr=purposes)[0] == 'valid'
+
+
+def test_the_compared_usages_are_those_the_signature_gives():
+    """RSA keeps the bits as asked: the certificate then shows what the comparison read."""
+    from services.trust_store.csr_operations_mixin import CSROperationsMixin, server_leaf_usages
+    ca_key, key = (rsa.generate_private_key(65537, 2048) for _ in range(2))
+    name, now = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Usage CA')]), utc_now()
+    ca_cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(ca_key.public_key())
+               .serial_number(1).not_valid_before(now - DAY).not_valid_after(now + 900 * DAY)
+               .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+               .sign(ca_key, hashes.SHA256()))
+    for extensions in ([], [TLS_PAIR, SERVER], [key_usage('digital_signature', 'data_encipherment'), SERVER_CLIENT],
+                       [x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CODE_SIGNING])], [STAPLE], [x509.OCSPNoCheck()]):
+        csr = request_of(['a.example'], key=key, extensions=extensions)
+        cert = x509.load_pem_x509_certificate(CSROperationsMixin.sign_csr(
+            csr.public_bytes(serialization.Encoding.PEM), ca_cert, ca_key))
+        found = {e.oid: e.value for e in cert.extensions}
+        usages = server_leaf_usages(csr)
+        bits = found[x509.KeyUsage.oid]
+        assert usages.key_usage == {b for b in ('digital_signature', 'content_commitment', 'key_encipherment',
+                                                'data_encipherment', 'key_agreement') if getattr(bits, b)}
+        assert usages.ekus == set(found[x509.ExtendedKeyUsage.oid])
+        assert usages.tls_features == (frozenset(found[x509.TLSFeature.oid]) if STAPLE in extensions else None)
+        assert usages.ocsp_no_check == (x509.OCSPNoCheck.oid in found)
 
 
 def test_a_row_holding_another_certificate_is_not_renewed(app, client, acme_ca, prior):

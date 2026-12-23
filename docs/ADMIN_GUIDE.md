@@ -1027,6 +1027,9 @@ names, under the same issuing CA and the same ACME profile (with the same templa
 - neither its order nor the new one asks for dates (`notBefore`, `notAfter`): a client that chooses the dates of its
   certificates chooses when they end, so each of these orders waits for approval;
 - the CSR asks for the same subject as the CSR of the previous order (O, OU and C included); the key may change;
+- the CSR asks for no more than that previous CSR: no added key usage or extended key usage (what UCM grants by default
+  counts when a CSR asks for none; a template that sets them decides alone), the same TLS features (Must-Staple), no
+  added `ocspNoCheck`. Asking for less passes;
 - it has not exempted another order yet: one certificate lets one renewal through.
 
 Anything else waits for approval as before: a first certificate, a changed list of names, **a client that renews
