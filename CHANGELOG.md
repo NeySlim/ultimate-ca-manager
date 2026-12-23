@@ -7,6 +7,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- Policies: **Don't require approval for ACME renewals** lets a policy that holds issuance for approval pass an ACME order renewing a certificate near its end: same account, names, subject, CA and profile, previous certificate valid and not revoked. It is off by default, and each order let through is audited with the policy and the previous certificate (#514).
+
 ## [3.11] - 2026-12-21
 
 ### Added

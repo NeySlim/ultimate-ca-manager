@@ -1010,6 +1010,37 @@ View ACME accounts and orders in the ACME page, or via API:
 curl -k -b cookies.txt https://localhost:8443/api/v2/acme/accounts
 ```
 
+### ACME renewals without approval
+
+A policy that requires approval and governs issuance holds every order of the ACME server, renewals included: an
+ACME client that renews by itself then waits for an approver at each renewal, and its certificate expires when nobody
+answers. **Don't require approval for ACME renewals**, under **Require approval before issuance** in the policy form
+(`acme_renewal_without_approval` in the API), lets a renewal through. It is off by default and on existing policies.
+
+An order is a renewal when the newest certificate UCM's ACME server issued to the same ACME account, for the same
+names, under the same issuing CA and the same ACME profile (with the same template), meets all of these:
+
+- its account is active, and the certificate is neither revoked nor on hold;
+- it is still valid, and in the last third of its lifetime or in the renewal window UCM announces for it (ARI,
+  RFC 9773), whichever starts first: from about 32 days before the end of a 90-day certificate, 100 days before the
+  end of a 300-day one;
+- the CSR asks for the same subject as the CSR of the previous order (O, OU and C included); the key may change;
+- it has not exempted another order yet: one certificate lets one renewal through.
+
+Anything else waits for approval as before: a first certificate, a changed list of names, **a client that renews
+before that window**, a renewal after the certificate expired, or a case UCM cannot verify (the newer certificate was
+deleted, for instance). The `replaces` field of an order grants nothing more. Set the client's renewal lead time
+within the window, or let it follow ARI.
+
+Every matching policy that holds issuance must have the option: one without it still holds the order. A policy that
+also governs renewals always holds it, and the form then disables the option. The rules (validity, key types, names)
+apply as to any order. Turning the option on does not release the requests already waiting: decide them in
+**Approvals**. Each order let through is audited as `acme.order.approval_waived`, with the policy and the previous
+certificate.
+
+The option concerns UCM's own ACME server only. EST, SCEP and WSTEP requests are held as before, and the orders of the
+ACME proxy, issued by the upstream CA, are not subject to approval.
+
 ### ACME client: HTTP-01 challenges
 
 UCM serves the HTTP-01 file of its own pending orders at

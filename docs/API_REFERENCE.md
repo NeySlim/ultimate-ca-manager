@@ -5997,6 +5997,7 @@ Content-Type: application/json
   "requires_approval": true,
   "approval_group_id": 1,
   "min_approvers": 2,
+  "acme_renewal_without_approval": false,
   "notify_on_violation": true,
   "is_active": true,
   "priority": 10,
@@ -6019,11 +6020,14 @@ With `notify_on_violation`, a refusal by the policy's rules or a request held fo
 
 When a policy requires approval, `POST /certificates/{id}/revoke`, `POST /certificates/bulk/revoke` (under `pending_approval`), `POST /user-certificates/{id}/revoke` and `POST /cas/{id}/revoke` (held by the policies of the parent CA and of the CA itself) answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation` or `ca_revocation`) instead of revoking; the approval revokes with the stored reason and invalidity date. ACME `revokeCert` answers `403 unauthorized` for such a certificate (it revokes the certificate presented and never its related one), and removing an mTLS enrolment `409` until its certificate is revoked (administrators bypass). A pending request whose requester performs the action directly, or approves a duplicate, is closed as `cancelled`.
 
+`acme_renewal_without_approval` (boolean, `false` by default) lets the ACME orders that renew a certificate near its end pass a policy that holds issuance for approval, under the conditions of [ACME renewals without approval](ADMIN_GUIDE.md#acme-renewals-without-approval). It has no effect on a policy without `requires_approval`, without `issuance` among its `operations`, or with `renewal` among them.
+
 The approval fields are checked (`400`, `details.reason` and `details.field`):
 
 | `details.reason` | Refused value |
 |---|---|
 | `requires_approval_invalid` | `requires_approval` that is not `true` or `false` |
+| `acme_renewal_without_approval_invalid` | `acme_renewal_without_approval` that is not `true` or `false` |
 | `min_approvers_invalid` | `min_approvers` that is not a whole number from 1 to 10 |
 | `approval_group_not_found` | `approval_group_id` that names no group (`null` is no group) |
 | `not_enough_approvers` | an active policy requiring approval whose `min_approvers` is above the users who can approve its requests; `details.eligible` and `details.min_approvers` give both numbers |
