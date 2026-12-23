@@ -2642,8 +2642,12 @@ The Smart Import wizard auto-detects file types and processes them:
 - **DER**: Binary certificate, key or CSR
 - **PKCS#12 (P12/PFX)**: Certificate + key + chain (requires password)
 - **PKCS#7 (P7B)**: Certificate chain without keys
+- **ZIP, TAR, TAR.GZ**: Archive of the files above, in any folder
 
-A file is refused when it is added unless it holds a PEM block, one DER value (spaces, line ends or zero bytes after it are ignored) or that value in base64 without a header line. One import takes up to 1000 files and pasted texts. A file or a block that gives nothing is shown as an error naming the file, or the block's position in the pasted text, and its reason when known (a PKCS#12 sent without its password, for instance).
+A file is refused when it is added unless it holds a PEM block, one DER value (spaces, line ends or zero bytes after it are ignored), that value in base64 without a header line, or an archive. One import takes up to 1000 files and pasted texts, those of the archives included, and 5 MB once unpacked. A file or a block that gives nothing is shown as an error naming the file, or the block's position in the pasted text, and its reason when known (a PKCS#12 sent without its password, for instance).
+
+### Archives
+Each file of an archive is read as if it had been added alone, and named after the archive and its folder. The password of an archive opens the encrypted keys and PKCS#12 files inside, not the archive: extract an encrypted archive first. An archive inside an archive is refused; links and files the import does not read are named in a warning and left out.
 
 ### How It Works
 1. Click **Import** or drag files onto the drop zone

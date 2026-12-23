@@ -54,6 +54,15 @@ describe('CertificateInput upload', () => {
     expect(body).not.toHaveProperty('files')
   })
 
+  it('takes no archive, not even one whose PEM is readable in its bytes', async () => {
+    const onChange = vi.fn()
+    const { container } = render(<CertificateInput value={{ cert_pem: '', key_pem: '' }} onChange={onChange} />)
+    expect(container.innerHTML).not.toContain('.zip')
+    upload(container, makeFile([new Uint8Array([0x50, 0x4b, 3, 4, ...new TextEncoder().encode(CERT)])], 'certs.zip'))
+    expect(await screen.findByText(/import\.notRecognized/)).toBeTruthy()
+    expect(post).not.toHaveBeenCalled()
+  })
+
   it('sends a binary file as base64 content with its password', async () => {
     post.mockResolvedValueOnce({ data: { objects: [] } })
     post.mockResolvedValueOnce({ data: { objects: [{ type: 'certificate', pem: CERT }, { type: 'private_key', pem: KEY }] } })

@@ -1,0 +1,276 @@
+"""ZIP, TAR and TAR.GZ archives of an import, opened in memory: each file the import reads becomes a
+part named after the archive and its path. Nothing is written to disk and no entry name is ever opened.
+
+Every bound is checked on the bytes actually unpacked, never on a size the archive announces."""
+
+import base64
+import gzip
+import io
+import logging
+import re
+import stat
+import struct
+import tarfile
+import unicodedata
+import zipfile
+import zlib
+from collections import Counter
+from typing import List, Optional, Tuple
+
+from .file_kind import IMPORT_EXTENSIONS, import_text
+from .parser import NOTHING_FOUND
+
+logger = logging.getLogger(__name__)
+
+ARCHIVE_EXTENSIONS = ('.zip', '.tar', '.tar.gz', '.tgz')
+# Entries of all the archives of one import, folders and ignored files included
+MAX_ARCHIVE_ENTRIES = 5000
+# An unpacked TAR.GZ carries what the import skips too: bounded at this many times the content cap
+TAR_STREAM_FACTOR = 4
+# Files named one by one among the errors, and among the warnings, of an archive; the others are counted
+MAX_NAMED_WARNINGS = 100
+
+_CENTRAL_ENTRY = b'PK\x01\x02'
+_ZIP_MAGIC = (b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08')
+_GZIP_MAGIC = b'\x1f\x8b'
+_OTHER_ARCHIVES = (
+    (b'Rar!\x1a\x07', 'RAR'),
+    (b'7z\xbc\xaf\x27\x1c', '7z'),
+    (b'\xfd7zXZ\x00', 'xz'),
+    (b'BZh', 'bzip2'),  # then its level and the mark of a block or of the end
+)
+_BZIP2_BLOCKS = (b'1AY&SY', b'\x17rE8P\x90')
+_JAVA_KEYSTORES = (b'\xfe\xed\xfe\xed', b'\xce\xce\xce\xce')
+_METHODS = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
+_BLOCK = tarfile.BLOCKSIZE
+_CHUNK = 64 * 1024
+_IGNORED_NAMES = {'.ds_store', 'thumbs.db'}
+# What zipfile, tarfile and gzip raise on a damaged archive (RecursionError: chained TAR extension headers)
+_DAMAGED = (zipfile.BadZipFile, tarfile.TarError, zlib.error, struct.error, EOFError, OSError,
+            ValueError, IndexError, OverflowError, NotImplementedError, RuntimeError)
+
+
+class ArchiveRefused(Exception):
+    """An archive the import does not read, with the message and the HTTP status of the answer."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+class ArchiveOpener:
+    """Opens the archives of one import under one budget, shared with its other parts."""
+
+    def __init__(self, max_bytes: int, max_parts: int, max_name: int, used_bytes: int = 0, used_parts: int = 0):
+        self._max_bytes, self._max_parts, self._max_name = max_bytes, max_parts, max_name
+        self._bytes_left = max_bytes - used_bytes
+        self._parts_left = max_parts - used_parts
+        self._packed_left = max_bytes
+        self._stream_left = max_bytes * TAR_STREAM_FACTOR
+        self._entries_left = MAX_ARCHIVE_ENTRIES
+
+    def open(self, name: Optional[str], encoded: str) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
+        """(parts, problems) of the base64 archive *name*: (label, text) as the import form sends a
+        file, and the ('error' or 'warning', message) of each file left out."""
+        self._name = clean_text(name or '') or 'archive'
+        self._parts: List[Tuple[str, str]] = []
+        self._problems: List[Tuple[str, str]] = []
+        self._left_out = Counter()
+        data = self._decode(encoded)
+        kind = archive_kind(data)
+        if kind not in ('ZIP', 'TAR', 'gzip'):
+            raise ArchiveRefused(
+                f'{self._name} is a {kind} archive: only ZIP, TAR and TAR.GZ are read' if kind
+                else f'{self._name} is not a ZIP, TAR or TAR.GZ archive')
+        try:
+            if kind == 'ZIP':
+                self._read_zip(data)
+            else:
+                self._read_tar(self._gunzip(data) if kind == 'gzip' else data)
+        except _DAMAGED as e:
+            logger.info('Import archive refused: %s', type(e).__name__)
+            raise ArchiveRefused(f'{self._name} is damaged or truncated') from None
+        if not self._parts:
+            raise ArchiveRefused(
+                f'{self._name} holds no file to import: no certificate, private key, CSR, PKCS#7 or PKCS#12 '
+                f'in a file named {", ".join(IMPORT_EXTENSIONS)}')
+        for kind, count in self._left_out.items():
+            if count > MAX_NAMED_WARNINGS:
+                self._problems.append((kind, f'{self._name}: more files not imported: {count - MAX_NAMED_WARNINGS}'))
+        return self._parts, self._problems
+
+    # ---- bounds ------------------------------------------------------------------
+
+    def _too_large(self) -> ArchiveRefused:
+        return ArchiveRefused(
+            f'{self._name} exceeds the maximum import size ({_megabytes(self._max_bytes)} MB unpacked, '
+            'with the other files of the import)', 413)
+
+    def _decode(self, encoded: str) -> bytes:
+        encoded = encoded.replace('\n', '').replace('\r', '')
+        if len(encoded) > (self._packed_left + 2) // 3 * 4:
+            raise ArchiveRefused(f'{self._name} exceeds the maximum import size '
+                                 f'({_megabytes(self._max_bytes)} MB of archives)', 413)
+        try:
+            data = base64.b64decode(encoded, validate=True)
+        except ValueError:
+            raise ArchiveRefused(f'{self._name}: the archive is not valid base64') from None
+        self._packed_left -= len(data)
+        return data
+
+    def _count_entries(self, count: int = 1) -> None:
+        self._entries_left -= count
+        if self._entries_left < 0:
+            raise ArchiveRefused(f'{self._name} holds too many entries: at most {MAX_ARCHIVE_ENTRIES} '
+                                 'per import, folders included', 413)
+
+    def _gunzip(self, data: bytes) -> bytes:
+        """The TAR of a TAR.GZ, stopped at the first byte past the bound."""
+        out = bytearray()
+        with gzip.GzipFile(fileobj=io.BytesIO(data)) as stream:
+            while chunk := stream.read(_CHUNK):
+                self._stream_left -= len(chunk)
+                if self._stream_left < 0:
+                    raise ArchiveRefused(
+                        f'{self._name} exceeds the maximum import size '
+                        f'({_megabytes(self._max_bytes * TAR_STREAM_FACTOR)} MB for an unpacked TAR.GZ, '
+                        'files not imported included)', 413)
+                out += chunk
+        if archive_kind(out[:_BLOCK]) != 'TAR':
+            raise ArchiveRefused(f'{self._name} is a gzip file that holds no TAR archive')
+        return bytes(out)
+
+    # ---- readers -----------------------------------------------------------------
+
+    def _read_zip(self, data: bytes) -> None:
+        # Each central directory entry opens on this signature: counted before zipfile allocates one object per entry
+        self._count_entries(data.count(_CENTRAL_ENTRY))
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for info in archive.infolist():
+                path = _segments(info.filename)
+                if info.filename.endswith(('/', '\\')) or _ignored(path):
+                    continue
+                label = self._label(path)
+                if info.flag_bits & 0x1:
+                    raise ArchiveRefused(f'{label} is encrypted in the archive: extract it before the import '
+                                         '(the import password opens keys and PKCS#12, not archives)')
+                if stat.S_ISLNK(info.external_attr >> 16):
+                    self._warn(f'{label} is a link: it is not followed')
+                    continue
+                if info.compress_type not in _METHODS:
+                    method = zipfile.compressor_names.get(info.compress_type, info.compress_type)
+                    raise ArchiveRefused(f'{label} uses an unsupported compression method ({method}): '
+                                         'only stored and deflated entries are read')
+
+                def read(limit, info=info):
+                    with archive.open(info) as entry:
+                        content = entry.read(limit)
+                    if len(content) < limit and len(content) != info.file_size:
+                        raise zipfile.BadZipFile('announced size')
+                    return content
+                self._add(path, label, read)
+
+    def _read_tar(self, data: bytes) -> None:
+        with tarfile.open(fileobj=io.BytesIO(data), mode='r:', encoding='utf-8',
+                          errors='surrogateescape') as archive:
+            for member in archive:
+                self._count_entries()
+                path = _segments(member.name)
+                if member.isdir() or _ignored(path):
+                    continue
+                label = self._label(path)
+                if member.islnk() or member.issym():
+                    self._warn(f'{label} is a link: it is not followed')
+                    continue
+                if not member.isreg() or member.issparse():
+                    self._warn(f'{label} is not a regular file: it is not read')
+                    continue
+                start = member.offset_data
+                self._add(path, label, lambda limit, at=start, stop=start + member.size: data[at:min(at + limit, stop)])
+            # tarfile takes a header it cannot read for the end: the end is a block of zeros
+            if data[archive.offset:archive.offset + _BLOCK] != bytes(_BLOCK):
+                raise tarfile.ReadError('no end of archive')
+
+    def _add(self, path: List[str], label: str, read) -> None:
+        """Keep the file at *path* when the import form would take it; read(limit) gives its first bytes."""
+        extension = _extension(path)
+        content = read(self._bytes_left + 1 if extension in IMPORT_EXTENSIONS else _BLOCK)
+        kind = archive_kind(content[:_BLOCK])
+        if kind:
+            raise ArchiveRefused(f'{label} is an archive ({kind}) inside the archive: extract it before the import')
+        if extension not in IMPORT_EXTENSIONS:
+            self._warn(f'{label} is not imported: the import reads {", ".join(IMPORT_EXTENSIONS)} files')
+            return
+        if len(content) > self._bytes_left:
+            raise self._too_large()
+        text = import_text(extension, content)
+        # Measured as the other parts are, once wrapped in base64 when binary
+        self._bytes_left -= len(content if text is None else text.encode('utf-8', 'ignore'))
+        if self._bytes_left < 0:
+            raise self._too_large()
+        if text is None:
+            self._warn(f'{label}: {NOTHING_FOUND}', 'error')
+            return
+        self._parts_left -= 1
+        if self._parts_left < 0:
+            raise ArchiveRefused(f'{self._name} holds too many files: at most {self._max_parts} per import', 413)
+        self._parts.append((label, text))
+
+    # ---- names -------------------------------------------------------------------
+
+    def _warn(self, message: str, kind: str = 'warning') -> None:
+        self._left_out[kind] += 1
+        if self._left_out[kind] <= MAX_NAMED_WARNINGS:
+            self._problems.append((kind, message))
+
+    def _label(self, path: List[str]) -> str:
+        """`archive.zip/folder/file.pem`, cut in its middle past the bound: the file name is its end."""
+        label = '/'.join([self._name, *map(clean_text, path)])
+        if len(label) <= self._max_name:
+            return label
+        head = self._max_name // 4
+        return f'{label[:head]}…{label[head + 1 - self._max_name:]}'
+
+
+def archive_kind(data: bytes) -> Optional[str]:
+    """'ZIP', 'TAR', 'gzip' or the name of another archive format, by its signature; None for any other content."""
+    head = bytes(data[:_BLOCK])
+    if head.startswith(_ZIP_MAGIC):
+        return 'ZIP'
+    if head.startswith(_GZIP_MAGIC):
+        return 'gzip'
+    for magic, name in _OTHER_ARCHIVES:
+        if head.startswith(magic) and (name != 'bzip2' or head[4:10] in _BZIP2_BLOCKS):
+            return name
+    # A TAR has no signature at its start: its first header holds its own checksum. A DER value that long
+    # (length in the long form) or a Java key store is none, whatever its bytes there.
+    if len(head) < _BLOCK or head.startswith(_JAVA_KEYSTORES) or (head[0] == 0x30 and head[1] >= 0x80):
+        return None
+    try:
+        tarfile.TarInfo.frombuf(head, 'utf-8', 'surrogateescape')
+    except (tarfile.HeaderError, ValueError):
+        return None
+    return 'TAR'
+
+
+def clean_text(name: str) -> str:
+    """*name* without the characters that change how a line reads: controls, bidirectional marks, surrogates."""
+    return ''.join('\ufffd' if unicodedata.category(c) in ('Cc', 'Cf', 'Cs', 'Zl', 'Zp') else c for c in name)
+
+
+def _segments(name: str) -> List[str]:
+    """The names along an entry path, for display and for the rules on names only."""
+    return [part for part in re.split(r'[/\\]', name) if part not in ('', '.', '..')]
+
+
+def _ignored(path: List[str]) -> bool:
+    """What a file manager adds on its own, and a path that names nothing."""
+    return not path or '__MACOSX' in path or path[-1].lower() in _IGNORED_NAMES or path[-1].startswith('._')
+
+
+def _extension(path: List[str]) -> str:
+    return '.' + path[-1].rsplit('.', 1)[-1].lower()
+
+
+def _megabytes(size: int) -> str:
+    return f'{size / (1024 * 1024):g}'

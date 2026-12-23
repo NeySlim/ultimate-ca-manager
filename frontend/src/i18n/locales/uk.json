@@ -6930,7 +6930,7 @@
     "privateKeysMatched_many": "Зіставлено {{count}} приватних ключів",
     "privateKeysMatched_other": "Приватних ключів зіставлено: {{count}}",
     "importMore": "Імпортувати ще",
-    "allFormats": "Усі формати: PEM, DER, CRT, CER, KEY, CSR, P12/PFX, P7B",
+    "allFormats": "Усі формати: PEM, DER, CRT, CER, KEY, CSR, P12/PFX, P7B, ZIP, TAR, TAR.GZ",
     "dropFileHere": "Перетягніть файл сюди або",
     "filePassword": "Пароль розшифрування для цього файлу",
     "useGlobalPassword": "Використовувати однаковий пароль для всіх файлів",
@@ -6958,7 +6958,9 @@
     "unverifiableParentUnnamed": "{{ca}} залишився без батьківського ЦС: підпис тут неможливо перевірити ({{algorithm}}), імовірний батьківський ЦС поза межами вашої області доступу",
     "filePasswordFor": "Пароль для {{name}}",
     "readFailed": "Не вдалося прочитати {{name}}",
-    "notRecognized": "{{name}} не є ні текстом PEM, ні файлом DER або PKCS#12: його не додано"
+    "notRecognized": "{{name}} не є ні текстом PEM, ні файлом DER або PKCS#12: його не додано",
+    "notAnArchive": "{{name}} не є архівом ZIP, TAR або TAR.GZ: його не додано",
+    "archivePasswordHint": "Відкриває зашифровані ключі та файли PKCS#12 всередині архіву. Архів, який сам зашифрований, потрібно спочатку розпакувати."
   },
   "webhooks": {
     "eventLabels": {

@@ -1,7 +1,10 @@
 /** A file is DER when its bytes are one SEQUENCE that fills it and opens on a plausible first element,
  * else read as text without its byte order mark. */
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { decodeText, looksLikeDer, readImportFile } from '../importFile'
+import { ARCHIVE_EXTENSIONS, IMPORT_EXTENSIONS, decodeText, fileExtension, looksLikeDer, readImportFile } from '../importFile'
 
 const bytes = (...b) => new Uint8Array(b)
 // SEQUENCE { INTEGER 0 }: the smallest value that opens as a key, a PKCS#12 or a certificate would
@@ -55,5 +58,31 @@ describe('decodeText', () => {
     expect(decodeText(bytes(0xef, 0xbb, 0xbf, 0x41))).toBe('A')
     expect(decodeText(bytes(0xff, 0xfe, 0x41, 0x00))).toBe('A')
     expect(decodeText(bytes(0xfe, 0xff, 0x00, 0x41))).toBe('A')
+  })
+})
+
+const KINDS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'contracts', 'import_file_kinds.json'), 'utf8'))
+
+describe('the rule shared with the server (contracts/import_file_kinds.json)', () => {
+  const fileOf = (base64) => {
+    const b = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+    return { arrayBuffer: async () => b.buffer }
+  }
+
+  it('takes the same extensions', () => {
+    expect(IMPORT_EXTENSIONS).toEqual(KINDS.extensions)
+    expect(ARCHIVE_EXTENSIONS).toEqual(KINDS.archive_extensions)
+  })
+
+  it.each(KINDS.cases.map((c) => [c.case, c]))('%s', async (_name, c) => {
+    const read = await readImportFile(fileOf(c.base64), { archives: true })
+    const data = c.kind === 'archive' ? c.base64 : c.data
+    expect(read).toEqual(c.kind ? { type: c.kind, data } : null)
+    // A form of a single certificate takes no archive, not even one whose PEM is readable in its bytes
+    if (c.kind === 'archive') expect(await readImportFile(fileOf(c.base64))).toBeNull()
+  })
+
+  it('reads .tar.gz as one extension', () => {
+    expect(['a.TAR.GZ', 'a.b.tgz', 'a.pem.gz', 'x.Pem'].map(fileExtension)).toEqual(['.tar.gz', '.tgz', '.gz', '.pem'])
   })
 })

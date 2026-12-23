@@ -1590,7 +1590,7 @@ export const helpContent = {
         title: 'Import',
         icon: CloudArrowUp,
         items: [
-          { label: 'Smart Import', text: 'Upload any certificate file, UCM auto-detects format (PEM, DER, P12, P7B)' },
+          { label: 'Smart Import', text: 'Upload any certificate file, UCM auto-detects format (PEM, DER, P12, P7B), or a ZIP, TAR or TAR.GZ of such files' },
           { label: 'OPNsense import', text: 'Connect to an OPNsense firewall and import its certificates and CAs, once per run (no ongoing sync)' },
         ]
       },

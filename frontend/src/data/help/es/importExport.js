@@ -7,7 +7,7 @@ export default {
       {
         title: 'Importar',
         items: [
-          { label: 'Importación inteligente', text: 'Suba cualquier archivo de certificado, UCM detecta automáticamente el formato (PEM, DER, P12, P7B)' },
+          { label: 'Importación inteligente', text: 'Suba cualquier archivo de certificado, UCM detecta automáticamente el formato (PEM, DER, P12, P7B), o un ZIP, TAR o TAR.GZ con esos archivos' },
           { label: 'Importación OPNsense', text: 'Conéctese a un firewall OPNsense e importe sus certificados y CAs, una vez por ejecución (sin sincronización continua)' },
         ]
       },
@@ -50,8 +50,12 @@ El asistente de importación inteligente detecta automáticamente los tipos de a
 - **DER**: Certificado, clave o CSR en formato binario
 - **PKCS#12 (P12/PFX)**: Certificado + clave + cadena (requiere contraseña)
 - **PKCS#7 (P7B)**: Cadena de certificados sin claves
+- **ZIP, TAR, TAR.GZ**: Archivo comprimido con los archivos anteriores, en cualquier carpeta
 
-Un archivo se rechaza al añadirlo si no contiene un bloque PEM, un valor DER (se ignoran los espacios, saltos de línea o bytes nulos que lo siguen) ni ese valor en base64 sin línea de encabezado. Cada importación admite hasta 1000 archivos y textos pegados. Un archivo o un bloque que no da nada se muestra como un error que nombra el archivo, o la posición del bloque en el texto pegado, y su motivo cuando se conoce (un PKCS#12 enviado sin su contraseña, por ejemplo).
+Un archivo se rechaza al añadirlo si no contiene un bloque PEM, un valor DER (se ignoran los espacios, saltos de línea o bytes nulos que lo siguen) ni ese valor en base64 sin línea de encabezado, y no es un archivo comprimido. Cada importación admite hasta 1000 archivos y textos pegados, incluidos los de los archivos comprimidos, y 5 MB una vez descomprimidos. Un archivo o un bloque que no da nada se muestra como un error que nombra el archivo, o la posición del bloque en el texto pegado, y su motivo cuando se conoce (un PKCS#12 enviado sin su contraseña, por ejemplo).
+
+### Archivos comprimidos
+Cada archivo contenido se lee como si se hubiera añadido solo, y lleva el nombre del archivo comprimido y de su carpeta. La contraseña de un archivo comprimido abre las claves cifradas y los archivos PKCS#12 que contiene, no el propio archivo comprimido: si está cifrado, extráigalo antes. Un archivo comprimido dentro de otro se rechaza; los enlaces y los archivos que la importación no lee se nombran en una advertencia y se omiten.
 
 ### Cómo funciona
 1. Haga clic en **Importar** o arrastre archivos a la zona de carga

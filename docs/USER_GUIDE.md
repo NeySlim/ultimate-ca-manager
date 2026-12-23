@@ -291,7 +291,9 @@ The **Protocol** of an analysis or a quick scan applies to all its ports: Automa
 
 ### Operations
 
-Open **Modules** > **Administration** > **Operations** (administrators). The **Import** tab imports certificates from files or from OPNsense (Smart Import detects the file type), **Export** downloads bundles and **Bulk Actions** acts on many items at once.
+Open **Modules** > **Administration** > **Operations** (administrators). The **Import** tab imports certificates from files or from OPNsense (Smart Import detects the file type, and reads the files of a ZIP, TAR or TAR.GZ archive), **Export** downloads bundles and **Bulk Actions** acts on many items at once.
+
+An archive added to Smart Import is one file of the list. The server opens it in memory and reads each `.pem`, `.crt`, `.cer`, `.key`, `.csr`, `.p7b`, `.p7c`, `.der`, `.p12` or `.pfx` file inside, in any folder, as if it had been added alone; the preview names a file as `archive.zip/folder/file.pem`. Its password field is for the encrypted keys and PKCS#12 files inside. Other files and links are named in a warning and left out. The whole archive is refused, with the reason, when it is damaged, when an entry is encrypted or uses a compression method other than deflate, when it holds another archive, or when it holds nothing to import. One import takes 5 MB of files once unpacked and 1000 files, archives included.
 
 ### Users
 

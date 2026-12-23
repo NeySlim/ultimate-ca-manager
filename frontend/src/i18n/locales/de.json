@@ -6614,7 +6614,7 @@
     "privateKeysMatched_one": "{{count}} privater Schlüssel zugeordnet",
     "privateKeysMatched_other": "{{count}} private Schlüssel zugeordnet",
     "importMore": "Mehr importieren",
-    "allFormats": "Alle Formate: PEM, DER, CRT, CER, KEY, CSR, P12/PFX, P7B",
+    "allFormats": "Alle Formate: PEM, DER, CRT, CER, KEY, CSR, P12/PFX, P7B, ZIP, TAR, TAR.GZ",
     "dropFileHere": "Datei hier ablegen oder",
     "filePassword": "Entschlüsselungspasswort für diese Datei",
     "useGlobalPassword": "Gleiches Passwort für alle Dateien verwenden",
@@ -6636,7 +6636,9 @@
     "unverifiableParentUnnamed": "{{ca}} ohne übergeordnete CA: Signatur hier nicht prüfbar ({{algorithm}}), die wahrscheinliche übergeordnete CA liegt außerhalb Ihres Bereichs",
     "filePasswordFor": "Passwort von {{name}}",
     "readFailed": "{{name}} konnte nicht gelesen werden",
-    "notRecognized": "{{name}} ist weder PEM-Text noch eine DER- oder PKCS#12-Datei: Sie wurde nicht hinzugefügt"
+    "notRecognized": "{{name}} ist weder PEM-Text noch eine DER- oder PKCS#12-Datei: Sie wurde nicht hinzugefügt",
+    "notAnArchive": "{{name}} ist kein ZIP-, TAR- oder TAR.GZ-Archiv: Es wurde nicht hinzugefügt",
+    "archivePasswordHint": "Öffnet die darin enthaltenen verschlüsselten Schlüssel und PKCS#12-Dateien. Ein selbst verschlüsseltes Archiv muss zuerst entpackt werden."
   },
   "webhooks": {
     "eventLabels": {

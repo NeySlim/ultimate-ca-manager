@@ -6614,7 +6614,7 @@
     "privateKeysMatched_one": "{{count}} private key matched",
     "privateKeysMatched_other": "{{count}} private keys matched",
     "importMore": "Import More",
-    "allFormats": "All formats: PEM, DER, CRT, CER, KEY, CSR, P12/PFX, P7B",
+    "allFormats": "All formats: PEM, DER, CRT, CER, KEY, CSR, P12/PFX, P7B, ZIP, TAR, TAR.GZ",
     "dropFileHere": "Drop a file here or",
     "filePassword": "Decryption password for this file",
     "useGlobalPassword": "Use same password for all files",
@@ -6636,7 +6636,9 @@
     "unverifiableParentUnnamed": "{{ca}} left without a parent: signature not verifiable here ({{algorithm}}), its probable parent is outside your scope",
     "filePasswordFor": "Password of {{name}}",
     "readFailed": "Could not read {{name}}",
-    "notRecognized": "{{name}} is neither PEM text nor a DER or PKCS#12 file: it was not added"
+    "notRecognized": "{{name}} is neither PEM text nor a DER or PKCS#12 file: it was not added",
+    "notAnArchive": "{{name}} is not a ZIP, TAR or TAR.GZ archive: it was not added",
+    "archivePasswordHint": "Opens the encrypted keys and PKCS#12 files inside. An archive that is itself encrypted must be extracted first."
   },
   "webhooks": {
     "eventLabels": {

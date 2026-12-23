@@ -7,7 +7,7 @@ export default {
       {
         title: 'Importation',
         items: [
-          { label: 'Importation intelligente', text: 'Téléversez n’importe quel fichier de certificat, UCM détecte automatiquement le format (PEM, DER, P12, P7B)' },
+          { label: 'Importation intelligente', text: 'Téléversez n’importe quel fichier de certificat, UCM détecte automatiquement le format (PEM, DER, P12, P7B), ou une archive ZIP, TAR ou TAR.GZ de ces fichiers' },
           { label: 'Import OPNsense', text: 'Connectez-vous à un pare-feu OPNsense et importez ses certificats et AC, une fois par exécution (pas de synchronisation continue)' },
         ]
       },
@@ -50,8 +50,12 @@ L’assistant d’importation intelligente détecte automatiquement les types de
 - **DER** : Certificat, clé ou CSR binaire
 - **PKCS#12 (P12/PFX)** : Certificat + clé + chaîne (nécessite un mot de passe)
 - **PKCS#7 (P7B)** : Chaîne de certificats sans clés
+- **ZIP, TAR, TAR.GZ** : Archive des fichiers ci-dessus, dans n’importe quel dossier
 
-Un fichier est refusé dès son ajout s’il ne contient ni bloc PEM, ni une valeur DER (les espaces, fins de ligne ou octets nuls qui la suivent sont ignorés), ni cette valeur en base64 sans ligne d’en-tête. Une importation compte au plus 1000 fichiers et textes collés. Un fichier ou un bloc qui ne donne rien est signalé par une erreur qui nomme le fichier, ou la position du bloc dans le texte collé, et sa raison quand elle est connue (un PKCS#12 envoyé sans son mot de passe, par exemple).
+Un fichier est refusé dès son ajout s’il ne contient ni bloc PEM, ni une valeur DER (les espaces, fins de ligne ou octets nuls qui la suivent sont ignorés), ni cette valeur en base64 sans ligne d’en-tête, et n’est pas une archive. Une importation compte au plus 1000 fichiers et textes collés, ceux des archives compris, et 5 Mo une fois décompressés. Un fichier ou un bloc qui ne donne rien est signalé par une erreur qui nomme le fichier, ou la position du bloc dans le texte collé, et sa raison quand elle est connue (un PKCS#12 envoyé sans son mot de passe, par exemple).
+
+### Archives
+Chaque fichier d’une archive est lu comme s’il avait été ajouté seul, et porte le nom de l’archive et de son dossier. Le mot de passe d’une archive ouvre les clés chiffrées et les fichiers PKCS#12 qu’elle contient, pas l’archive : une archive chiffrée doit d’abord être extraite. Une archive dans une archive est refusée ; les liens et les fichiers que l’importation ne lit pas sont nommés dans un avertissement et laissés de côté.
 
 ### Comment ça fonctionne
 1. Cliquez sur **Importer** ou glissez des fichiers sur la zone de dépôt
