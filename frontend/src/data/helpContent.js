@@ -838,7 +838,7 @@ export const helpContent = {
         items: [
           { label: 'Accounts', text: 'The page opens on the server accounts: chips by state, Contact, Created, State and Orders. An account opens its detail on Account, Orders and Challenges, with Disable the account… (final, RFC 8555 §7.3.6) and Delete' },
           { label: 'Copy the directory URL', text: 'In the page head: the directory URL ACME clients point at' },
-          { label: 'Tabs', text: 'The tabs under the page head reach the views, in three groups set apart: the local ACME server (accounts, orders, domains, EAB credentials, settings), the client (settings, orders, upstream CAs, DNS providers, domains) and the issued certificates. A tab counts what its view lists; the arrow keys move from tab to tab, and the command palette finds each view by its name. The tabs past the room go into More at the end of the row, with their counts; the view shown always stays in the row. The address keeps the view (?tab=)' },
+          { label: 'Tabs', text: 'The tabs under the page head reach the views, in three groups set apart: the local ACME server (accounts, orders, domains, EAB credentials, devices, settings), the client (settings, orders, upstream CAs, DNS providers, domains) and the issued certificates. A tab counts what its view lists; the arrow keys move from tab to tab, and the command palette finds each view by its name. The tabs past the room go into More at the end of the row, with their counts; the view shown always stays in the row. The address keeps the view (?tab=)' },
           { label: 'Client settings', text: 'One form saved in one request, the server bounds checked first (renewal from 1 to 60 days, DNS waits, TLS-ALPN port)' },
         ]
       },
@@ -961,6 +961,19 @@ export const helpContent = {
           { label: 'Audit', text: 'Issuance, rotation and revocation are audited under the operator who performed them' },
           { label: 'Domain restrictions', text: 'Limit a credential to the domains it may request: * (any), *.example.com (all sub-domains), or an explicit list, an empty list blocks issuance entirely. Enforced on new-order/new-authz, server and proxy; only meaningful when EAB is required' },
           { label: 'Validation types, profiles and limits', text: 'Limit a credential to validation types (DV, OV, IV, EV, or No type: no CA/Browser Forum policy), read from the template of the ACME profile, else from the CA/Browser Forum mode of the CA, else from the CA\'s own policy with its CPS when it is a reserved OID, and to ACME profiles; add issuance limits such as 10 certificates every 10 minutes, for every type or one. A type or profile left out refuses new-order (unauthorized); a limit reached refuses new-order and finalize (rateLimited, with Retry-After). Built-in ACME server only' },
+        ]
+      },
+      {
+        title: 'Devices (Apple attestation)',
+        icon: Fingerprint,
+        content: 'An Apple device obtains a certificate for a key its hardware protects: Apple attests which device holds the key, and UCM issues only to the devices of the list. The service is off until it is turned on in ACME → Devices.',
+        items: [
+          { label: 'Settings', text: 'The issuing CA (never one in CA/Browser Forum mode), the ACME profile that sets the validity and the template, and whether the serial number or UDID goes in the certificate (off by default)' },
+          { label: 'List', text: 'One entry per device: its serial number or UDID exactly as it shows it, case included, and the name and addresses its certificates carry. Add them one by one or import a CSV' },
+          { label: 'Device profile', text: 'The Apple payload uses the device directory URL shown in the tab, with a hardware-bound key and an attestation (HardwareBound and Attest true). The device directory asks for no external account binding and orders nothing but device certificates' },
+          { label: 'What is issued', text: 'The certificate carries the attested key and the names of the entry. Nothing else of the request is taken over; a name it asks for that is not in the entry refuses it' },
+          { label: 'Remove or disable', text: 'New and open orders are refused. Certificates already issued stay valid: the removal lists them and offers to revoke them' },
+          { label: 'Privacy', text: 'Of an attestation, UCM keeps the fingerprint of the key and the format only' },
         ]
       },
       {

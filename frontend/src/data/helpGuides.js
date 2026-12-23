@@ -1379,6 +1379,18 @@ Restrictions are enforced on new-order and new-authz, on both the built-in ACME 
 
 Each credential can also be limited to **validation types** (DV, OV, IV, EV, or *No type* for a certificate without a CA/Browser Forum policy), read from the template bound to the ACME profile, else from the CA/Browser Forum mode of the CA, else from the CA's own policy with its CPS when it is a reserved OID, and to **ACME profiles**. **Issuance limits** count the certificates issued to the accounts bound to the credential over a sliding window, from 1 second to 10 years, for every type or one (for example 10 DV every 10 minutes and 5 OV every 5 hours); every limit applies. A type or profile left out refuses new-order with \`unauthorized\`; a limit reached refuses new-order and finalize with \`rateLimited\` and a Retry-After that says when the order may succeed. The list shows each limit with its use (\`3 / 10 in 10 minutes\`). These limits apply to the built-in ACME server only.
 
+### Devices (Apple attestation)
+**ACME → Devices** lets listed Apple devices obtain a certificate for a key their hardware protects (IETF draft *device-attest-01*). Off by default.
+
+1. Choose the issuing CA, and an ACME profile if 90 days of client authentication do not suit, then turn the service on
+2. Add the devices: serial number or UDID exactly as the device shows it, case included, and the name its certificates carry
+3. Put the device directory URL in the ACME certificate payload of your MDM, with the values listed under **Values for the Apple profile** (**Settings**), and the root CA of the TLS certificate of UCM in the same profile
+
+- A device enrolled by User Enrollment, whose attestation holds neither serial number nor UDID, cannot be identified and is refused
+- A device missing from the list learns it only after its attestation is verified; the refusal and its number are in the audit log
+- Two certificates of one device live side by side: neither is revoked by the other
+- Removing or disabling a device refuses its new and open orders and revokes nothing by itself
+
 ### Accounts
 View registered ACME client accounts:
 - Account ID and contact email
