@@ -102,6 +102,9 @@ Beside the tree (under it on a phone) the selected CA shows its identity, its ke
 ### List View
 Flat table with sortable columns, beside the side panel, 25 authorities a page (10, 50 or 100 on choice). A row carries one action (download the certificate) and a chevron that shows the CA in the panel. On a phone each CA is a card with the same facts and its chevron; a tap anywhere on it shows the CA.
 
+### Tags
+A **Tag** is a free word on a CA (a client, a site, production, test) that sorts CAs and certificates in lists. It grants and removes no right, and never enters a certificate, a CRL or an issuance decision. A CA without a tag takes that of its nearest tagged parent, so tagging a root tags its whole branch; a sub-authority with its own tag keeps it. The filter by tag shows here and on the Certificates page once a CA carries one, with **No tag** for the rest.
+
 ## Creating a CA
 
 ### Set up a PKI
@@ -492,6 +495,7 @@ A confirmation names the selected certificates. When the server refuses some of 
 
 - **State tabs**: All, To renew, Valid, Expired, Revoked and Archived, plus Orphans and Revoked chain when there are some; each shows its count, except Archived. The tab is part of the address, so a reload or a shared link keeps it
 - **CA filter**: Show certificates from a specific CA
+- **CA tag filter**: Show certificates whose issuing CA carries a tag, its own or a parent's, or none (**No tag**, certificates of no known CA included); offered once a CA carries a tag
 - **Source filter**: Filter by how the certificate entered UCM (issued, imported, ACME, SCEP, etc.)
 - **Validation type filter**: DV, OV, IV, EV or none, the CA/Browser Forum type read from the certificate's own policy OID. The list marks that type after the name, as text (its tooltip gives the full name and the OID), and the inspector's heading beside the state; the filter is part of the address
 - **Template filter** (in the **Filters** dialog at the end of the toolbar, a chip once on): Find certificates **modified from template**: issued from a template but with the key type or validity explicitly overridden at request time. The divergent fields are listed on the certificate detail; the record is frozen at issuance

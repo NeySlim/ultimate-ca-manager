@@ -614,9 +614,12 @@ GET /api/v2/account/activity?limit=50
 GET /api/v2/cas
 GET /api/v2/cas?page=1&per_page=20
 GET /api/v2/cas?for=write:certificates
+GET /api/v2/cas?ca_tag=Production
 ```
 
 Permission `read:cas`, held on every CA or on some (see [CA scope](#what-a-limited-account-gets)), and included on every CA in `write:cas`: the list holds the CAs the caller reads. With `for=<permission>` no permission is required: the list holds the CAs on which the caller holds that permission and only them (the CAs it may issue from with `for=write:certificates`, none when it holds it nowhere), and the caller acts on each with that permission even without `read:cas`; a CA it does not read through `read:cas` carries only `id`, `refid`, `descr`, `name`, `common_name`, `caref`, `parent_id`, `is_root`, `type`, `status`, `revoked`, `revoked_in_chain`, `on_hold`, `on_hold_in_chain`, `pending`, `offline`, `has_private_key`, `uses_hsm`, `issuance_hidden`, `valid_from`, `valid_to`, `issued`, `expires` and `expiry`. A `for` value that is not a permission a role may limit to CAs (`meta.scopable` of `GET /api/v2/rbac/permissions`) answers `400`: `read:audit`, `write:cas` and a wildcard (`read:*`) included. Each CA's certificate count is that of the certificates the caller reads: 0 for a CA outside its `read:certificates` scope.
+
+`ca_tag`, repeatable, keeps the CAs whose effective tag is one of the values, whatever the case; an empty value (`ca_tag=`) keeps those without a tag, and a tag no CA carries gives an empty list. It narrows the list above, never widens it. Each CA read carries `tag` (its own, or `null`), `effective_tag` (its own, else that of its nearest tagged ancestor, else `null`) and `tag_inherited` (`true` when an ancestor gives it; which one is not told). A tag sorts CAs in lists: no permission, certificate, CRL or issuance decision reads it (#499).
 
 **Response:**
 ```json
@@ -726,7 +729,7 @@ resolving). Returned as `url_slug` (null when not opted in).
 }
 ```
 
-`parentCAId` is required for `type: intermediate`: without it the request answers `400` instead of creating a self-signed root. A `root` or `external` (CSR) CA takes none.
+`parentCAId` is required for `type: intermediate`: without it the request answers `400` instead of creating a self-signed root. A `root` or `external` (CSR) CA takes none. `tag` is optional, under the rules of [Update CA](#update-ca).
 
 ### Get CA Details
 ```http
@@ -749,7 +752,8 @@ Content-Type: application/json
 
 {
   "name": "Updated Name",
-  "description": "Issues the VPN gateways"
+  "description": "Issues the VPN gateways",
+  "tag": "Production"
 }
 ```
 
@@ -759,6 +763,11 @@ characters, line feed and tab kept; `""` or `null` clears it, and the CA object 
 `description` (`""` when there is none). Neither touches the certificate, whose subject keeps
 its Common Name. A refused field leaves the CA as it was, and the `ca_updated` audit entry names
 the old and the new value of each.
+
+`tag` is the CA's own tag, at most 64 characters: trimmed, inner spaces reduced to one, no control
+character; `""` or `null` removes it, and the CA then reads its nearest tagged ancestor's as
+`effective_tag`. A tag another CA already carries under another case is stored in that spelling.
+It follows the same audit and refusal rules.
 
 `issuanceHidden` (`true` or `false`, nothing else) keeps the CA out of the CA lists of the manual
 issuance forms (Issue Certificate, Sign CSR, bulk CSR signing, user mTLS certificates, TSA signing
@@ -1260,6 +1269,7 @@ GET /api/v2/certificates?search=example.com
 | `status` | string | Filter, repeatable: `valid`, `expiring`, `expired`, `revoked`, `orphan`, `archived`; `valid` and `expiring` leave out a certificate under a revoked CA (`chain_revoked=true` selects it) |
 | `chain_revoked` | boolean | `true`: neither revoked nor expired, issued by a CA held in UCM that is revoked or sits under a revoked CA, or whose chain loops; see [Certificate under a revoked CA](#certificate-under-a-revoked-ca) |
 | `ca_id` | integer | Filter by issuing CA |
+| `ca_tag` | string | Filter, repeatable: the effective tag of the issuing CA (its own, else its nearest tagged ancestor's), whatever the case; empty (`ca_tag=`) for none, certificates without a CA known here included; an unknown tag gives an empty list |
 | `validation_type` | string | Filter, repeatable: `dv`, `ov`, `iv`, `ev` (the CA/Browser Forum validation type each item carries in `validation_type`) or `none`; another value answers `400` |
 | `search` | string | Contained in the subject, issuer, display name (`descr`), comment or serial number, or a whole serial in hex |
 | `sort_by` | string | `subject` (default; the CN, else the description), `subject_cn`, `descr`, `comment`, `issuer`, `valid_to`, `valid_from`, `created_at`, `serial_number`, `key_algo`, `source` (none reads `manual`), `revoked`, `status` (revoked, expired, expiring, valid), `compliance_grade`; see [Sorting](#sorting) |
@@ -1574,7 +1584,7 @@ POST /api/v2/certificates/import
 Content-Type: multipart/form-data
 ```
 
-Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`). A JSON body is not read: it answers `400` (`No file or PEM content provided`).
+Form fields: `file` (PEM, DER, PKCS#12 or PKCS#7) or `pem_content` (pasted PEM, which may hold the key), with optional `password` (PKCS#12), `name`, `ca_id`, `import_key` (default `true`) and `update_existing` (default `true`); a CA certificate also takes `description` and `tag`, as `POST /api/v2/cas/import` does. A JSON body is not read: it answers `400` (`No file or PEM content provided`).
 
 ### Deploy Bindings Left Behind by a Renewal
 ```http
@@ -4720,7 +4730,7 @@ cross_mode: auto                  # Optional: auto | attach | replace | refuse (
 }
 ```
 
-A CA certificate takes `name` and `description` under the rules of `POST /api/v2/cas/import`: a blank
+A CA certificate takes `name`, `description` and `tag` under the rules of `POST /api/v2/cas/import`: a blank
 `name` means the CN, an invalid one answers `400`, a re-import keeps the stored name unless `name` is
 sent, and the `ca_updated` audit entry names the old and the new value of each label that changes.
 
@@ -4740,6 +4750,7 @@ Content-Type: multipart/form-data
 file: <CA certificate file>       # Required
 name: "My Root CA"                # Optional: display name (default: the CN)
 description: "Partner root"       # Optional: free text, at most 1000 characters
+tag: "Production"                 # Optional: sorts CAs in lists, at most 64 characters; a re-import without it keeps the stored one
 password: "pkcs12password"        # Optional: for PKCS12 files
 import_key: true                  # Optional: import private key (default: true)
 
@@ -5105,7 +5116,8 @@ Content-Type: application/json
 `objects` list to import (all of them when absent; a position outside the list is refused).
 `ca_labels` names and describes the CAs imported: `{"<position>": {"name": "…", "description":
 "…"}}`, the same rules as `PATCH /api/v2/cas/{ca_id}`; a CA it leaves out is named by its CN, and
-an invalid entry imports nothing.
+an invalid entry imports nothing. `ca_tag` is the tag given to every CA the import creates, under
+the same rules; a CA already held, or completed by the import, keeps its own.
 `write:cas` is required only when a CA certificate is among the objects imported.
 
 Both routes also take `file_passwords`, an object or a list of passwords (one per uploaded file,
