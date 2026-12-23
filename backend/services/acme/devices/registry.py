@@ -141,6 +141,13 @@ def parse_csv(raw: bytes, created_by=None) -> ImportResult:
     return ImportResult(devices, skipped, errors)
 
 
+def hold(device_id: int) -> bool:
+    """Take the entry for the caller's transaction before its certificates are read: a signature under
+    way ends first, a later one waits, then finds no entry. An UPDATE, as SQLite has no FOR UPDATE."""
+    return AcmeDevice.query.filter_by(id=device_id).update(
+        {'updated_at': AcmeDevice.updated_at}, synchronize_session=False) == 1
+
+
 def valid_certificates(device: AcmeDevice) -> list:
     """The certificates issued to *device* that are neither expired nor revoked, newest first."""
     from services.cert.issued_lookup import row_revoked

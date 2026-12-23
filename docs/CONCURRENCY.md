@@ -19,6 +19,8 @@ PostgreSQL (`UCM_TEST_PG_URL`); SQLite serializes writers on its own.
 | ACME client order renewed or finalized once | Lease on the order row | `services/acme/order_lease.py` |
 | ACME server order finalized once | `ready → processing` conditional `UPDATE` | `services/acme/mixins/order.py` |
 | An ACME certificate exempts one renewal from approval, and none once the order that may hold a newer one is deleted (#514) | Compare-and-set of `acme_orders.renewal_exempted_order` while null, committed before signing and given back when no certificate was stored; the deletion of an issued order closes the others of its account and names in its own transaction | `services/acme/renewal_exemption.py` |
+| Removing an attested device names every certificate it holds (#515) | The removal and the signature both start with an `UPDATE` of the `acme_devices` row, held to the end of their transaction, before the certificates are read or stored | `services/acme/devices/registry.py` `hold`, `services/acme/devices/issuance.py` `claim_for_issuance` |
+| An ACME device account holds 10 open orders at most (#515) | The account's row is updated before its open orders are counted, and held until the new order is stored | `api/acme/device_api.py` |
 | ACME proxy order row merges every writer | Row `FOR UPDATE` on PostgreSQL; a striped process lock on SQLite | `services/acme/acme_proxy_service.py` `_update_order_row` |
 | ACME proxy challenge resolves on any node | Challenge → (order, identifier, authorization) stored in `acme_proxy_challenge_links` | `services/acme/acme_proxy_service.py` |
 | Approval requests decided once | `FOR UPDATE` / `SKIP LOCKED` | `services/approval_gate.py` |

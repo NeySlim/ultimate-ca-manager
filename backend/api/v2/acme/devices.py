@@ -228,10 +228,10 @@ def update_device(device_id):
 def delete_device(device_id):
     """Remove a device from the list. Its certificates stay valid: the answer names them, and
     POST /api/v2/certificates/bulk/revoke revokes them under its own permission and policies."""
-    # Its row locked: an issuance under way finishes first, and its certificate is in the answer
-    device = AcmeDevice.query.filter_by(id=device_id).populate_existing().with_for_update().first()
-    if device is None:
+    if not registry.hold(device_id):
+        db.session.rollback()
         return error_response('Device not found', 404)
+    device = AcmeDevice.query.filter_by(id=device_id).populate_existing().one()
     removed = _with_certificates(device)
     db.session.delete(device)
     ok, err = safe_commit(logger, 'Failed to remove the device')

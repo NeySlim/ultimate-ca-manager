@@ -120,6 +120,34 @@ def test_a_viewer_has_no_access(app, viewer_client, ca):
 
 # --- the import ------------------------------------------------------------------------------
 
+def test_a_removal_holds_the_entry_before_it_reads_the_certificates(app, auth_client, monkeypatch, tmp_path):
+    """A signature starting as the certificates are read waits: none can be stored between the
+    answer that names them and the end of the removal."""
+    from sqlalchemy.exc import OperationalError
+    from tests.test_unique_subject import _database_on_two_connections
+    read, blocked = registry.valid_certificates, []
+
+    def a_signature_starts(device):
+        with db.engine.connect() as other:
+            other.execute(db.text('PRAGMA busy_timeout = 200' if other.dialect.name == 'sqlite'
+                                  else "SET lock_timeout = '200ms'"))
+            try:  # the first statement of claim_for_issuance
+                other.execute(db.text('UPDATE acme_devices SET last_issued_at = created_at WHERE id = :id'),
+                              {'id': device_id})
+            except OperationalError:
+                blocked.append(True)
+            other.rollback()
+            other.invalidate()  # its timeout goes with it
+        return read(device)
+    with _database_on_two_connections(app, tmp_path / 'removal.db'):
+        _identifier, device_id = add_device(app)
+        monkeypatch.setattr(registry, 'valid_certificates', a_signature_starts)
+        assert auth_client.delete(f'{URL}/{device_id}').status_code == 200
+        with app.app_context():
+            assert db.session.get(AcmeDevice, device_id) is None
+    assert blocked == [True]
+
+
 def _import(auth_client, raw):
     raw = raw if isinstance(raw, bytes) else raw.encode()
     return auth_client.post(f'{URL}/import', data={'file': (io.BytesIO(raw), 'devices.csv')},
