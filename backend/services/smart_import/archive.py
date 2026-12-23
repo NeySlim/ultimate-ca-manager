@@ -361,9 +361,10 @@ def archive_kind(data: bytes) -> Optional[str]:
     for magic, name in _OTHER_ARCHIVES:
         if head.startswith(magic) and (name != 'bzip2' or head[4:10] in _BZIP2_BLOCKS):
             return name
-    # A TAR has no signature at its start: its first header holds its own checksum. A DER value that long
-    # (length in the long form) or a Java key store is none, whatever its bytes there.
-    if len(head) < _BLOCK or head.startswith(_JAVA_KEYSTORES) or (head[0] == 0x30 and head[1] >= 0x80):
+    # A TAR has no signature at its start: its first header holds its own checksum. A Java key store is none,
+    # nor a DER value that long (length in the long form) without the mark TARs carry since 1988.
+    if len(head) < _BLOCK or head.startswith(_JAVA_KEYSTORES) or (
+            head[0] == 0x30 and head[1] >= 0x80 and head[257:262] != b'ustar'):
         return None
     try:
         tarfile.TarInfo.frombuf(head, 'utf-8', 'surrogateescape')

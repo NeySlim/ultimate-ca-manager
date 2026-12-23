@@ -69,9 +69,10 @@ export function looksLikeDer(bytes) {
 export function looksLikeArchive(bytes) {
   if (bytes[0] === 0x50 && bytes[1] === 0x4b && [0x0304, 0x0506, 0x0708].includes(bytes[2] * 256 + bytes[3])) return true
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) return true
-  // A DER value of that size (long-form length) or a Java key store is no TAR, whatever its bytes there
+  // A Java key store is no TAR, nor a DER value of that size (long-form length) without the "ustar" mark
   const [first, second] = bytes
-  if (bytes.length < 512 || (first === 0x30 && second >= 0x80) || (first === 0xfe && second === 0xed) || (first === 0xce && second === 0xce)) return false
+  const marked = String.fromCharCode(...bytes.subarray(257, 262)) === 'ustar'
+  if (bytes.length < 512 || (first === 0x30 && second >= 0x80 && !marked) || (first === 0xfe && second === 0xed) || (first === 0xce && second === 0xce)) return false
   const field = /^\s*([0-7]+)[\s\0]*$/.exec(String.fromCharCode(...bytes.subarray(148, 156)))
   if (!field) return false
   let sum = 8 * 0x20
