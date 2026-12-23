@@ -338,11 +338,20 @@ def test_a_name_in_another_charset_reaches_the_answer(auth_client):
 
 @each_format
 @pytest.mark.parametrize('inner', ['zip', 'tar', 'tgz', *OTHERS])
-@pytest.mark.parametrize('entry', ['in/inner.pem', 'in/inner.bin'])
+@pytest.mark.parametrize('entry', ['in/inner.pem', 'in/inner.zip', 'in/inner.TAR.GZ'])
 def test_an_archive_inside_the_archive_is_refused(auth_client, pem, name, build, inner, entry):
     data = {'zip': _zip, 'tar': _tar, 'tgz': _tgz}[inner]({'a.pem': pem}) if inner not in OTHERS else OTHERS[inner]
     message = _refused(auth_client, 400, _part(name, build({'a.pem': pem, entry: data})))
     assert message.startswith(f'{name}/{entry} is an archive (') and message.endswith('extract it before the import')
+
+
+@each_format
+def test_a_document_that_is_a_zip_inside_is_left_out_as_any_other_file(auth_client, pem, name, build):
+    inner = _zip({'word/document.xml': b'x'})
+    entries = ['a.docx', 'b.xlsx', 'c.jar', 'd.odt', 'e.bin', 'noextension']
+    data = _analyze(auth_client, _part(name, build({**{e: inner for e in entries}, 'ok.pem': pem})))
+    assert len(data['objects']) == 1 and data['validation']['errors'] == []
+    assert [w.split(' is not imported')[0] for w in data['validation']['warnings'][:6]] == [f'{name}/{e}' for e in entries]
 
 
 def test_an_encrypted_entry_is_refused(auth_client, pem):

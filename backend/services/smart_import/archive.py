@@ -23,6 +23,8 @@ from .parser import NOTHING_FOUND
 logger = logging.getLogger(__name__)
 
 ARCHIVE_EXTENSIONS = ('.zip', '.tar', '.tar.gz', '.tgz')
+# Entries that hold files to extract first; a ZIP under another extension (.docx, .jar) is a file like any other
+_INNER_ARCHIVES = {'.zip', '.tar', '.tgz', '.gz', '.7z', '.rar', '.bz2', '.tbz', '.tbz2', '.xz', '.txz'}
 # Entries of all the archives of one import, folders and ignored files included
 MAX_ARCHIVE_ENTRIES = 5000
 # An unpacked TAR.GZ carries what the import skips too: bounded at this many times the content cap
@@ -194,11 +196,12 @@ class ArchiveOpener:
     def _add(self, path: List[str], label: str, read) -> None:
         """Keep the file at *path* when the import form would take it; read(limit) gives its first bytes."""
         extension = _extension(path)
-        content = read(self._bytes_left + 1 if extension in IMPORT_EXTENSIONS else _BLOCK)
+        wanted = extension in IMPORT_EXTENSIONS
+        content = read(self._bytes_left + 1 if wanted else _BLOCK) if wanted or extension in _INNER_ARCHIVES else b''
         kind = archive_kind(content[:_BLOCK])
         if kind:
             raise ArchiveRefused(f'{label} is an archive ({kind}) inside the archive: extract it before the import')
-        if extension not in IMPORT_EXTENSIONS:
+        if not wanted:
             self._warn(f'{label} is not imported: the import reads {", ".join(IMPORT_EXTENSIONS)} files')
             return
         if len(content) > self._bytes_left:
