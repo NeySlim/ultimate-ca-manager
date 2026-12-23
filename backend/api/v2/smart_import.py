@@ -11,6 +11,7 @@ from auth.unified import require_auth, has_permission
 from fips_mode import FipsRestricted
 from models.ca_parent_lock import PARENT_GONE, ParentGone
 from services.smart_import import SmartImporter
+from services.smart_import.archive import ARCHIVE_EXTENSIONS, ArchiveOpener, ArchiveRefused
 from services.smart_import.parser import ImportParts
 from services.audit_service import AuditService
 from utils.response import success_response, error_response
@@ -45,10 +46,14 @@ def _passwords(data):
     return [p for p in passwords if isinstance(p, str) and p]
 
 
+def _size(parts) -> int:
+    return sum(len(text.encode('utf-8', errors='ignore')) for _name, text in parts)
+
+
 def _content_too_large(content) -> bool:
     """True if content exceeds the smart-import size cap (measured in bytes)."""
     if isinstance(content, ImportParts):
-        return sum(len(text.encode('utf-8', errors='ignore')) for _name, text in content) > MAX_IMPORT_CONTENT_BYTES
+        return _size(content) > MAX_IMPORT_CONTENT_BYTES
     if isinstance(content, str):
         return len(content.encode('utf-8', errors='ignore')) > MAX_IMPORT_CONTENT_BYTES
     return len(content) > MAX_IMPORT_CONTENT_BYTES
@@ -57,7 +62,7 @@ def _content_too_large(content) -> bool:
 def _content(data, missing):
     """(content, error response): `content` as one string, or `parts` as an ImportParts of
     (file name or None, text). The import form sends one part per file, so what a file gave
-    no object of is named."""
+    no object of is named; an `archive` part gives one part per file it holds."""
     parts = data.get('parts')
     if parts is None:
         content = data.get('content')
@@ -72,17 +77,43 @@ def _content(data, missing):
             return None, error_response(f'parts must list 1 to {MAX_IMPORT_PARTS} files', 400)
         content = []
         for part in parts:
-            name = part.get('name') if isinstance(part, dict) else None
-            text = part.get('content') if isinstance(part, dict) else None
+            part = part if isinstance(part, dict) else {}
+            name, text = part.get('name'), part.get('content', part.get('archive'))
             if not isinstance(text, str) or not text or (name is not None and (
                     not isinstance(name, str) or len(name) > MAX_PART_NAME)):
                 return None, error_response(
-                    f'Each part needs a content and a name of at most {MAX_PART_NAME} characters, or none', 400)
-            content.append((name or None, text))
-        content = ImportParts(content)
+                    f'Each part needs a content or an archive, and a name of at most {MAX_PART_NAME} '
+                    'characters, or none', 400)
+            if 'content' in part and 'archive' in part:
+                return None, error_response('Each part takes a content or an archive, not both', 400)
+            content.append((name or None, text, 'archive' in part))
+        try:
+            content = _open_archives(content)
+        except ArchiveRefused as e:
+            return None, error_response(str(e), e.status)
     if _content_too_large(content):
         return None, error_response("Content exceeds maximum import size", 413)
     return content, None
+
+
+def _open_archives(parts):
+    """ImportParts of (name, text, whether text is a base64 archive) parts, each archive replaced by its files."""
+    plain = ImportParts((name, text) for name, text, packed in parts if not packed)
+    if len(plain) == len(parts) or _content_too_large(plain):
+        return plain
+    opener = ArchiveOpener(MAX_IMPORT_CONTENT_BYTES, MAX_IMPORT_PARTS, MAX_PART_NAME,
+                           used_bytes=_size(plain), used_parts=len(plain))
+    opened, problems = [], []
+    for name, text, packed in parts:
+        if packed:
+            files, left_out = opener.open(name, text)
+            opened.extend(files)
+            problems.extend(left_out)
+        else:
+            opened.append((name, text))
+    content = ImportParts(opened)
+    content.problems = tuple(problems)
+    return content
 
 
 @bp.route('/api/v2/import/analyze', methods=['POST'])
@@ -93,7 +124,8 @@ def analyze_import():
 
     Request body: `content` (one string, PEM/PKCS#12/JKS text or base64), or
     `parts` (not both), a list of `name` (a file name, or null) and `content`
-    read one after the other, so an error names the file that gave no object; an optional
+    read one after the other, so an error names the file that gave no object, or of `name` and
+    `archive`, a ZIP, TAR or TAR.GZ in base64 whose files are read as parts of their own; an optional
     `password` for encrypted content and optional `file_passwords` (an object
     or a list of passwords, each tried in turn on every encrypted object), and
     `include_pem` (true: each certificate and private key object also carries its `pem`).
@@ -224,6 +256,11 @@ def get_supported_formats():
                 "name": "PKCS#7",
                 "extensions": [".p7b", ".p7c"],
                 "description": "Certificate chain without private key"
+            },
+            {
+                "name": "ZIP, TAR, TAR.GZ",
+                "extensions": list(ARCHIVE_EXTENSIONS),
+                "description": "Archive of the files above, sent as an archive part"
             }
         ],
         "object_types": [

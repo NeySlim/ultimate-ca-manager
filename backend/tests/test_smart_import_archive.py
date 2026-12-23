@@ -1,0 +1,564 @@
+"""Smart Import of a ZIP, TAR or TAR.GZ (#502): each file it holds is read as an attached file, in
+memory, under bounds checked on the bytes unpacked; what cannot be read is refused or named."""
+import base64
+import bz2
+import datetime as dt
+import gzip
+import io
+import json
+import lzma
+import os
+import stat
+import struct
+import tarfile
+import time
+import tracemalloc
+import uuid
+import zipfile
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import PrivateFormat, pkcs12
+from cryptography.x509.oid import NameOID
+
+from api.v2 import smart_import as api
+from models import CA, AuditLog, Certificate, db
+from services.smart_import import archive as archive_mod
+from services.smart_import.archive import MAX_ARCHIVE_ENTRIES, ArchiveOpener, ArchiveRefused, archive_kind
+from services.smart_import.file_kind import IMPORT_EXTENSIONS, import_text
+from tests.conftest import get_json
+from tests.test_related_certificates_pair import _pair
+from utils import key_algorithms
+
+ANALYZE = '/api/v2/import/analyze'
+EXECUTE = '/api/v2/import/execute'
+MB = 1024 * 1024
+_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
+
+
+def _contract(name):
+    with open(os.path.join(_REPO, 'contracts', name), encoding='utf-8') as fh:
+        return json.load(fh)
+
+
+# ---- material --------------------------------------------------------------------
+
+def _issue(cn, issuer=None, ca=False):
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+    issuer_key, issuer_name = (issuer[0], issuer[1].subject) if issuer else (key, name)
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(issuer_name)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - dt.timedelta(days=1)).not_valid_after(now + dt.timedelta(days=300))
+            .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
+            .sign(issuer_key, hashes.SHA256()))
+    return key, cert
+
+
+def _pem(cert):
+    return cert.public_bytes(serialization.Encoding.PEM)
+
+
+def _der(cert):
+    return cert.public_bytes(serialization.Encoding.DER)
+
+
+def _key(key, password=None):
+    sealed = serialization.BestAvailableEncryption(password) if password else serialization.NoEncryption()
+    return key.private_bytes(serialization.Encoding.PEM, PrivateFormat.PKCS8, sealed)
+
+
+@pytest.fixture(scope='module')
+def leaf():
+    return _issue(f'archive-{uuid.uuid4().hex[:8]}.example.com')
+
+
+@pytest.fixture(scope='module')
+def pem(leaf):
+    return _pem(leaf[1])
+
+
+def _zip(files, method=zipfile.ZIP_DEFLATED):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as z:
+        for name, data in files.items():
+            info = zipfile.ZipInfo(name)
+            info.create_system = 3
+            z.writestr(info, data, method)
+    return buffer.getvalue()
+
+
+def _tar(files, mode='w', fmt=tarfile.PAX_FORMAT, extra=()):
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode=mode, format=fmt) as t:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            if name.endswith('/'):
+                info.type = tarfile.DIRTYPE
+                t.addfile(info)
+                continue
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
+        for info in extra:
+            t.addfile(info)
+    return buffer.getvalue()
+
+
+def _tgz(files, **kw):
+    return _tar(files, 'w:gz', **kw)
+
+
+BUILDERS = [('a.zip', _zip), ('a.tar', _tar), ('a.tar.gz', _tgz)]
+each_format = pytest.mark.parametrize('name,build', BUILDERS, ids=['zip', 'tar', 'tgz'])
+
+
+def _part(name, data):
+    return {'name': name, 'archive': base64.b64encode(data).decode()}
+
+
+def _analyze(client, *parts, **body):
+    r = client.post(ANALYZE, json={'parts': list(parts), **body})
+    assert r.status_code == 200, r.data
+    return get_json(r)['data']
+
+
+def _refused(client, status, *parts):
+    """The message both routes give, the same, nothing having been imported."""
+    messages = []
+    for url in (ANALYZE, EXECUTE):
+        r = client.post(url, json={'parts': list(parts)})
+        assert r.status_code == status, (url, r.status_code, r.data)
+        messages.append(get_json(r)['message'])
+    assert messages[0] == messages[1]
+    return messages[0]
+
+
+# ---- what is read ----------------------------------------------------------------
+
+@each_format
+def test_the_files_are_read_as_attached_files_are(auth_client, name, build):
+    root = _issue(f'Archive Root {uuid.uuid4().hex[:8]}', ca=True)
+    key, cert = _issue('folder.example.com', root)
+    p12_key, p12_cert = _issue('p12.example.com', root)
+    files = {
+        'certs/leaf.crt': _pem(cert),
+        'certs/LEAF.KEY': _key(key, b'key-pass'),
+        'root.der': _der(root[1]),
+        'store/one.p12': pkcs12.serialize_key_and_certificates(
+            b'x', p12_key, p12_cert, None, serialization.BestAvailableEncryption(b'p12-pass')),
+        'certs/broken.cer': b'\x30\x03\x02\x01\x01',
+    }
+    passwords = {'0': 'key-pass', '1': 'p12-pass'}
+    got = _analyze(auth_client, _part(name, build({'certs/': b'', **files})), file_passwords=passwords)
+    attached = [{'name': f'{name}/{path}', 'content': import_text(os.path.splitext(path)[1].lower(), data)}
+                for path, data in files.items()]
+    assert got == _analyze(auth_client, *attached, file_passwords=passwords)
+    assert [o['type'] for o in got['objects']] == ['certificate', 'private_key', 'certificate', 'certificate', 'private_key']
+    assert got['summary']['matched_key_pairs'] == 2
+    assert got['validation']['errors'][0].startswith(f'{name}/certs/broken.cer could not be read')
+
+
+@each_format
+def test_execute_imports_what_the_archive_holds(app, auth_client, name, build):
+    key, cert = _issue(f'exec-{uuid.uuid4().hex[:8]}.example.com')
+    r = auth_client.post(EXECUTE, json={'parts': [
+        _part(name, build({'x/leaf.pem': _pem(cert), 'x/leaf.key': _key(key), 'README.md': b'secret note'}))]})
+    assert r.status_code == 200, r.data
+    data = get_json(r)['data']
+    assert (data['certificates_imported'], data['keys_matched'], data['errors']) == (1, 1, [])
+    assert data['warnings'][0].startswith(f'{name}/README.md is not imported')
+    with app.app_context():
+        row = db.session.get(Certificate, data['imported_ids']['certificates'][0])
+        assert x509.load_pem_x509_certificate(base64.b64decode(row.crt)) == cert and row.prv
+        last = AuditLog.query.filter_by(action='smart_import').order_by(AuditLog.id.desc()).first()
+        assert 'BEGIN' not in (last.details or '') and 'secret note' not in (last.details or '')
+
+
+def test_a_ca_in_an_archive_still_needs_write_cas(app, auth_client):
+    r = auth_client.post('/api/v2/account/apikeys', json={
+        'password': 'changeme123', 'name': f'archive-{uuid.uuid4().hex[:8]}',
+        'permissions': ['read:certificates', 'write:certificates']})
+    assert r.status_code == 201, r.data
+    root = _issue(f'Archive Denied {uuid.uuid4().hex[:8]}', ca=True)
+    r = app.test_client().post(EXECUTE, json={'parts': [_part('a.zip', _zip({'root.pem': _pem(root[1])}))]},
+                               headers={'X-API-Key': get_json(r)['data']['key']})
+    assert r.status_code == 403 and 'write:cas' in get_json(r)['message']
+
+
+def test_archives_and_files_mix_in_the_order_given(auth_client, leaf, pem):
+    data = _analyze(auth_client, {'name': None, 'content': _key(leaf[0]).decode()},
+                    _part('one.zip', _zip({'a.pem': pem})), {'name': 'z.pem', 'content': 'nothing'},
+                    _part(None, _tgz({'b.pem': b'nothing', 'c.pem': _key(leaf[0])})))
+    assert [o['type'] for o in data['objects']] == ['private_key', 'certificate', 'private_key']
+    assert data['validation']['errors'] == [
+        'archive/b.pem: no certificate, private key, CSR, PKCS#7 or PKCS#12 found',
+        'z.pem: no certificate, private key, CSR, PKCS#7 or PKCS#12 found']
+
+
+@pytest.mark.parametrize('case', _contract('import_file_kinds.json')['cases'], ids=lambda c: c['case'])
+def test_a_file_is_told_as_the_form_tells_it(case):
+    data = base64.b64decode(case['base64'])
+    kind = archive_kind(data)
+    assert (kind is not None) == (case['kind'] == 'archive')
+    if case['kind'] == 'archive':
+        return
+    text = import_text(os.path.splitext(case['name'])[1], data)
+    if case['kind'] == 'binary':
+        label = 'PKCS12' if case['name'].endswith('.p12') else 'BINARY DATA'
+        assert text == f"-----BEGIN {label}-----\n{case['data']}\n-----END {label}-----"
+    else:
+        assert text == case.get('data')
+
+
+def test_the_extensions_are_those_of_the_form(auth_client):
+    contract = _contract('import_file_kinds.json')
+    assert list(IMPORT_EXTENSIONS) == contract['extensions']
+    formats = get_json(auth_client.get('/api/v2/import/formats'))['data']['formats']
+    assert formats[-1]['extensions'] == contract['archive_extensions']
+
+
+# ---- the type is the content's ---------------------------------------------------
+
+def test_the_type_is_decided_by_the_content(auth_client, pem):
+    assert _analyze(auth_client, _part('certs.pem', _zip({'a.pem': pem})))['summary']['total_objects'] == 1
+    assert _analyze(auth_client, _part('certs.zip', _tar({'0.pem': pem})))['summary']['total_objects'] == 1
+
+
+def test_what_is_no_archive_is_refused(auth_client, leaf, pem):
+    p12 = pkcs12.serialize_key_and_certificates(b'x', *leaf, None, serialization.NoEncryption())
+    for data in (pem, _der(leaf[1]), p12, b'\xfe\xed\xfe\xed' + bytes(600)):
+        assert _refused(auth_client, 400, _part('x.zip', data)) == 'x.zip is not a ZIP, TAR or TAR.GZ archive'
+    assert _refused(auth_client, 400, _part('x.tgz', gzip.compress(pem))) == 'x.tgz is a gzip file that holds no TAR archive'
+
+
+OTHERS = {'RAR': b'Rar!\x1a\x07\x01\x00' + bytes(20), '7z': b'7z\xbc\xaf\x27\x1c' + bytes(20),
+          'xz': lzma.compress(b'x'), 'bzip2': bz2.compress(b'x')}
+
+
+@pytest.mark.parametrize('kind', OTHERS)
+def test_another_archive_format_is_refused_by_its_name(auth_client, kind):
+    assert _refused(auth_client, 400, _part('x.bin', OTHERS[kind])) == (
+        f'x.bin is a {kind} archive: only ZIP, TAR and TAR.GZ are read')
+
+
+# ---- what is left out ------------------------------------------------------------
+
+JUNK = {'__MACOSX/certs/._a.pem': b'\0', 'certs/.DS_Store': b'\0', 'Thumbs.db': b'\0', 'certs/._b.pem': b'\0'}
+
+
+@each_format
+def test_file_manager_leftovers_are_ignored_in_silence(auth_client, pem, name, build):
+    data = _analyze(auth_client, _part(name, build({'certs/': b'', **JUNK, 'certs/a.pem': pem})))
+    assert len(data['objects']) == 1
+    assert data['validation'] == _analyze(auth_client, {'name': 'a.pem', 'content': pem.decode()})['validation']
+
+
+@each_format
+def test_a_file_the_import_does_not_read_is_a_named_warning(auth_client, pem, name, build):
+    data = _analyze(auth_client, _part(name, build(
+        {'README': b'hello', 'notes.txt': pem, 'logo.png': b'\x89PNG' + bytes(2000), 'a.pem': pem})))
+    assert len(data['objects']) == 1 and data['validation']['errors'] == []
+    assert [w.split(' is not imported')[0] for w in data['validation']['warnings'][:3]] == [
+        f'{name}/README', f'{name}/notes.txt', f'{name}/logo.png']
+
+
+@each_format
+def test_an_archive_with_nothing_to_import_is_refused(auth_client, name, build):
+    for files in ({}, JUNK, {'README': b'hello', 'empty.pem': b''}):
+        if name != 'a.zip' and not files:
+            continue  # an empty TAR is zeros only: no signature
+        assert _refused(auth_client, 400, _part(name, build(files))).startswith(f'{name} holds no file to import')
+
+
+def test_the_files_left_out_are_named_up_to_a_bound(auth_client, pem):
+    files = {f'{i}.txt': b'x' for i in range(archive_mod.MAX_NAMED_WARNINGS + 7)}
+    warnings = _analyze(auth_client, _part('a.zip', _zip({**files, 'a.pem': pem})))['validation']['warnings']
+    assert warnings[archive_mod.MAX_NAMED_WARNINGS] == 'a.zip: 7 more files are not imported'
+
+
+def _special(kind, name='certs/s.pem', target='a.pem'):
+    info = tarfile.TarInfo(name)
+    info.type, info.linkname = kind, target
+    return info
+
+
+@pytest.mark.parametrize('kind,why', [
+    (tarfile.SYMTYPE, 'is a link: it is not followed'), (tarfile.LNKTYPE, 'is a link: it is not followed'),
+    (tarfile.FIFOTYPE, 'is not a regular file: it is not read'), (tarfile.CHRTYPE, 'is not a regular file: it is not read')])
+def test_a_link_or_a_device_of_a_tar_is_named_not_read(auth_client, pem, kind, why):
+    data = _analyze(auth_client, _part('a.tar', _tar({'a.pem': pem}, extra=[_special(kind)])))
+    assert len(data['objects']) == 1
+    assert data['validation']['warnings'][0] == f'a.tar/certs/s.pem {why}'
+
+
+def test_a_link_of_a_zip_is_named_not_read(auth_client, pem):
+    buffer = io.BytesIO(_zip({'a.pem': pem}))
+    with zipfile.ZipFile(buffer, 'a') as z:
+        info = zipfile.ZipInfo('s.pem')
+        info.create_system, info.external_attr = 3, (stat.S_IFLNK | 0o777) << 16
+        z.writestr(info, '/etc/ssl/private/server.pem')
+    data = _analyze(auth_client, _part('a.zip', buffer.getvalue()))
+    assert len(data['objects']) == 1
+    assert data['validation']['warnings'][0] == 'a.zip/s.pem is a link: it is not followed'
+
+
+# ---- names are text --------------------------------------------------------------
+
+@each_format
+@pytest.mark.parametrize('entry,shown', [
+    ('../../etc/cron.d/x.pem', 'etc/cron.d/x.pem'),
+    ('/abs/x.pem', 'abs/x.pem'),
+    ('dir\\sub\\x.pem', 'dir/sub/x.pem'),
+    ('a\nb\x1b[31m\u202egnp.pem', 'a\ufffdb\ufffd[31m\ufffdgnp.pem'),
+    ('d' * 300 + '/end-of-name.pem', None),
+])
+def test_a_hostile_name_is_only_a_bounded_text(auth_client, name, build, entry, shown):
+    error = _analyze(auth_client, _part(name, build({entry: b'-----BEGIN nothing', 'ok.pem': b'-----BEGIN x'})))
+    first = error['validation']['errors'][0]
+    label = first.removesuffix(': no certificate, private key, CSR, PKCS#7 or PKCS#12 found')
+    if shown:
+        assert label == f'{name}/{shown}'
+    else:
+        assert len(label) == api.MAX_PART_NAME
+        assert label.startswith(f'{name}/ddd') and label.endswith('ddd/end-of-name.pem') and '…' in label
+
+
+def test_a_name_in_another_charset_reaches_the_answer(auth_client):
+    data = _tar({'caf\udce9.pem': b'-----BEGIN x'}, fmt=tarfile.GNU_FORMAT)
+    assert _analyze(auth_client, _part('a.tar', data))['validation']['errors'][0].startswith('a.tar/caf\ufffd.pem:')
+
+
+# ---- refusals --------------------------------------------------------------------
+
+@each_format
+@pytest.mark.parametrize('inner', ['zip', 'tar', 'tgz', *OTHERS])
+@pytest.mark.parametrize('entry', ['in/inner.pem', 'in/inner.bin'])
+def test_an_archive_inside_the_archive_is_refused(auth_client, pem, name, build, inner, entry):
+    data = {'zip': _zip, 'tar': _tar, 'tgz': _tgz}[inner]({'a.pem': pem}) if inner not in OTHERS else OTHERS[inner]
+    message = _refused(auth_client, 400, _part(name, build({'a.pem': pem, entry: data})))
+    assert message.startswith(f'{name}/{entry} is an archive (') and message.endswith('extract it before the import')
+
+
+def test_an_encrypted_entry_is_refused(auth_client, pem):
+    data = bytearray(_zip({'a.pem': pem, 'b.pem': pem}))
+    second = data.rindex(b'PK\x01\x02')
+    data[second + 8] |= 1  # general purpose flag of its central directory entry
+    message = _refused(auth_client, 400, _part('a.zip', bytes(data)))
+    assert message.startswith('a.zip/b.pem is encrypted in the archive: extract it before the import')
+
+
+@pytest.mark.parametrize('method,named', [(zipfile.ZIP_BZIP2, 'bzip2'), (zipfile.ZIP_LZMA, 'lzma')])
+def test_another_compression_method_is_refused(auth_client, pem, method, named):
+    message = _refused(auth_client, 400, _part('a.zip', _zip({'b.pem': pem}, method)))
+    assert message.startswith(f'a.zip/b.pem uses an unsupported compression method ({named})')
+
+
+def _damaged(pem):
+    tar = _tar({'a.pem': pem, 'b.pem': pem}, fmt=tarfile.USTAR_FORMAT)
+    second = tar.index(b'b.pem')
+    broken_header = bytearray(tar)
+    broken_header[second + 150] ^= 1
+    flipped = bytearray(_zip({'a.pem': pem}, zipfile.ZIP_STORED))
+    flipped[flipped.index(b'BEGIN') + 40] ^= 1
+    tgz = _tgz({'a.pem': pem})
+    negative = bytearray(tar[:512])
+    negative[124:136] = b'\xff' * 10 + (0x10000 - 512).to_bytes(2, 'big')  # -512 in base-256
+    negative[148:156] = b' ' * 8
+    negative[148:156] = b'%06o\0 ' % sum(negative)
+    loop = tarfile.TarInfo('x')
+    loop.type, loop.size = tarfile.GNUTYPE_LONGNAME, 1
+    return {
+        'zip cut': _zip({'a.pem': pem})[:-30],
+        'zip header only': b'PK\x03\x04',
+        'zip content changed': bytes(flipped),
+        'tar cut in a file': tar[:512 + 100],
+        'tar cut in a header': tar[:second + 100],
+        'tar cut between two files': tar[:second],
+        'tar header changed': bytes(broken_header),
+        'tar negative size': bytes(negative) * 2,
+        'tar chained headers': (loop.tobuf(tarfile.GNU_FORMAT) + b'y' + bytes(511)) * 1500,
+        'tgz cut': tgz[:-20],
+        'tgz changed': tgz[:-6] + bytes([tgz[-6] ^ 1]) + tgz[-5:],
+    }
+
+
+@pytest.mark.parametrize('damage', list(_damaged(b'-----BEGIN x' * 60)))
+def test_a_damaged_archive_is_refused(auth_client, pem, damage):
+    started = time.monotonic()
+    assert _refused(auth_client, 400, _part('a.bin', _damaged(pem)[damage])) == 'a.bin is damaged or truncated'
+    assert time.monotonic() - started < 10
+
+
+def test_a_tar_without_its_last_padding_is_read(auth_client, pem):
+    tar = _tar({'a.pem': pem}, fmt=tarfile.USTAR_FORMAT)
+    end = 512 + (len(pem) + 511) // 512 * 512
+    assert _analyze(auth_client, _part('a.tar', tar[:end + 512]))['summary']['total_objects'] == 1
+
+
+@pytest.mark.parametrize('archive', ['not base64!', 'QUJ', 'é' * 8])
+def test_an_archive_that_is_not_base64_is_refused(auth_client, archive):
+    assert _refused(auth_client, 400, {'name': 'a.zip', 'archive': archive}) == 'a.zip: the archive is not valid base64'
+
+
+def test_base64_folded_in_lines_is_read(auth_client, pem):
+    part = {'name': 'a.zip', 'archive': base64.encodebytes(_zip({'a.pem': pem})).decode()}
+    assert _analyze(auth_client, part)['summary']['total_objects'] == 1
+
+
+def test_a_part_is_a_content_or_an_archive(auth_client, pem):
+    both = {**_part('a.zip', _zip({'a.pem': pem})), 'content': pem.decode()}
+    assert _refused(auth_client, 400, both) == 'Each part takes a content or an archive, not both'
+    for archive in ('', None, 3, ['x'], {}):
+        assert 'needs a content or an archive' in _refused(auth_client, 400, {'name': 'a.zip', 'archive': archive})
+
+
+# ---- bounds ----------------------------------------------------------------------
+
+def _peak(call):
+    tracemalloc.start()
+    try:
+        return call(), tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+
+def _open(data, **kw):
+    opener = ArchiveOpener(**{'max_bytes': api.MAX_IMPORT_CONTENT_BYTES, 'max_parts': api.MAX_IMPORT_PARTS,
+                              'max_name': api.MAX_PART_NAME, **kw})
+    encoded = base64.b64encode(data).decode()
+    with pytest.raises(ArchiveRefused) as refusal:
+        opener.open('a.bin', encoded)
+    return refusal.value
+
+
+BOMB = bytes(96 * MB)
+
+
+@pytest.mark.parametrize('build,entry', [(_zip, 'a.pem'), (_tgz, 'a.pem'), (_tgz, 'README'), (_tgz, '.DS_Store')])
+def test_a_bomb_stops_at_the_bound(auth_client, pem, build, entry):
+    """Read or skipped by the import, what unpacks past the bound is never held whole."""
+    data = build({'ok.pem': pem, entry: BOMB})
+    assert len(data) < MB
+    refusal, peak = _peak(lambda: _open(data))
+    assert refusal.status == 413 and 'exceeds the maximum import size' in str(refusal)
+    assert peak < 64 * MB
+    assert 'exceeds the maximum import size' in _refused(auth_client, 413, _part('a.bin', data))
+
+
+def _announce(data, size):
+    """The ZIP *data* of one entry, its unpacked size announced as *size* in both of its headers."""
+    data = bytearray(data)
+    for magic, at in ((b'PK\x03\x04', 22), (b'PK\x01\x02', 24)):
+        struct.pack_into('<I', data, data.index(magic) + at, size)
+    return bytes(data)
+
+
+@pytest.mark.parametrize('content,size', [(BOMB, 100), (BOMB, 0), (b'-----BEGIN x', 3 * 1024 * MB), (b'-----BEGIN x', 13)])
+def test_a_size_the_zip_announces_wrongly_is_a_damage_whatever_it_says(auth_client, content, size):
+    data = _announce(_zip({'a.pem': content}), size)
+    refusal, peak = _peak(lambda: _open(data))
+    assert (refusal.status, str(refusal)) == (400, 'a.bin is damaged or truncated')
+    assert peak < 16 * MB
+    assert _refused(auth_client, 400, _part('a.zip', data)) == 'a.zip is damaged or truncated'
+
+
+def test_a_large_file_the_import_skips_does_not_count_as_content(auth_client, pem):
+    files = {'manual.pdf': bytes(api.MAX_IMPORT_CONTENT_BYTES + MB), 'a.pem': pem}
+    for name, build in (('a.zip', _zip), ('a.tar.gz', _tgz)):
+        assert _analyze(auth_client, _part(name, build(files)))['summary']['total_objects'] == 1
+
+
+@each_format
+def test_too_many_entries_are_refused(auth_client, pem, name, build):
+    files = {f'{i}/': b'' for i in range(MAX_ARCHIVE_ENTRIES)}
+    assert _refused(auth_client, 413, _part(name, build({'a.pem': pem, **files}))) == (
+        f'{name} holds too many entries: at most {MAX_ARCHIVE_ENTRIES} per import, folders included')
+
+
+def test_the_entries_of_a_zip_are_counted_before_it_is_opened(monkeypatch):
+    data = bytearray(_zip({f'{i}/': b'' for i in range(MAX_ARCHIVE_ENTRIES + 1)}))
+    data[-14:-10] = struct.pack('<HH', 1, 1)  # the end record announces a single entry
+    monkeypatch.setattr(archive_mod.zipfile, 'ZipFile', lambda *a, **k: pytest.fail('opened'))
+    assert _open(bytes(data)).status == 413
+
+
+def test_the_archives_of_one_import_share_its_bounds(auth_client, monkeypatch):
+    pem_like = b'-----BEGIN x' + b'x' * 1000
+    monkeypatch.setattr(api, 'MAX_IMPORT_CONTENT_BYTES', 2500)
+    one, plain = _part('a.zip', _zip({'a.pem': pem_like})), {'name': 'p.pem', 'content': pem_like.decode()}
+    _analyze(auth_client, one, plain)
+    _analyze(auth_client, one, one)
+    for parts in ([one, one, one], [one, plain, plain], [plain, one, one]):
+        assert _refused(auth_client, 413, *parts).startswith('a.zip exceeds the maximum import size')
+    monkeypatch.setattr(archive_mod, 'MAX_ARCHIVE_ENTRIES', 1)
+    assert 'too many entries' in _refused(auth_client, 413, one, one)
+    # Skipped bytes of a TAR.GZ: 4 times the cap, for all of them
+    skipping = _part('a.tgz', _tgz({'a.pem': b'-----BEGIN x'}, fmt=tarfile.USTAR_FORMAT))
+    monkeypatch.setattr(archive_mod, 'MAX_ARCHIVE_ENTRIES', 100)
+    monkeypatch.setattr(api, 'MAX_IMPORT_CONTENT_BYTES', 4000)  # one tar unpacks to 10240 bytes
+    _analyze(auth_client, skipping)
+    assert 'files not imported included' in _refused(auth_client, 413, skipping, skipping)
+
+
+@each_format
+def test_a_binary_file_is_measured_as_the_form_sends_it(auth_client, monkeypatch, name, build):
+    der = b'\x30\x82' + (1500).to_bytes(2, 'big') + b'\x02\x82' + (1496).to_bytes(2, 'big') + bytes(1496)
+    sent = len(import_text('.der', der))
+    assert len(der) < 1600 < 2000 < sent
+    monkeypatch.setattr(archive_mod, 'TAR_STREAM_FACTOR', 100)
+    monkeypatch.setattr(ArchiveOpener, '_decode', lambda self, encoded: base64.b64decode(encoded))
+    monkeypatch.setattr(api, 'MAX_IMPORT_CONTENT_BYTES', sent)
+    _analyze(auth_client, _part(name, build({'a.der': der})))
+    monkeypatch.setattr(api, 'MAX_IMPORT_CONTENT_BYTES', sent - 1)
+    assert 'exceeds the maximum import size' in _refused(auth_client, 413, _part(name, build({'a.der': der})))
+
+
+def test_the_packed_archives_are_bounded_before_they_are_decoded(auth_client, monkeypatch):
+    monkeypatch.setattr(api, 'MAX_IMPORT_CONTENT_BYTES', 3000)
+    half = _zip({'a.pem': b'-----BEGIN x', 'junk.txt': os.urandom(1500)})
+    _analyze(auth_client, _part('a.zip', half))
+    assert 'of archives)' in _refused(auth_client, 413, _part('a.zip', half), _part('b.zip', half))
+    monkeypatch.setattr(archive_mod.base64, 'b64decode', lambda *a, **k: pytest.fail('decoded'))
+    assert 'of archives)' in _refused(auth_client, 413, {'name': 'a.zip', 'archive': 'A' * 4004})
+
+
+def test_the_files_of_the_archives_count_as_parts(auth_client, monkeypatch):
+    monkeypatch.setattr(api, 'MAX_IMPORT_PARTS', 3)
+    two = _part('a.zip', _zip({'a.pem': b'-----BEGIN x', 'b.pem': b'-----BEGIN x', 'c.txt': b'x'}))
+    plain = {'name': 'p.pem', 'content': 'x'}
+    _analyze(auth_client, two, plain)
+    for parts in ([two, two], [two, plain, plain], [plain, plain, two]):
+        assert _refused(auth_client, 413, *parts) == 'a.zip holds too many files: at most 3 per import'
+
+
+# ---- the archives UCM makes ------------------------------------------------------
+
+@pytest.mark.skipif(not key_algorithms.mldsa_supported(), reason='this build has no ML-DSA')
+@pytest.mark.parametrize('password', [None, 'BundlePass123!'])
+def test_the_hybrid_bundle_imports_back_with_its_keys(app, auth_client, create_ca, password):
+    a, b = _pair(auth_client, create_ca, f'bundle-{uuid.uuid4().hex[:8]}.example.com')
+    bundle = auth_client.post(f"/api/v2/certificates/{a['id']}/export", json={
+        'format': 'hybrid-bundle', 'include_key': True, **({'password': password} if password else {})})
+    assert bundle.mimetype == 'application/zip', bundle.data
+    from services.cert_service import CertificateService
+    with app.app_context():
+        for row in (b, a):
+            CertificateService.delete_certificate(row['id'], username='test')
+    part = _part('pair_hybrid.zip', bundle.data)
+    found = _analyze(auth_client, part, password=password)
+    assert found['validation']['errors'] == [] and found['summary']['matched_key_pairs'] == 2
+    r = auth_client.post(EXECUTE, json={'parts': [part], 'password': password})
+    data = get_json(r)['data']
+    assert (data['certificates_imported'], data['keys_matched'], data['errors']) == (2, 2, []), data
+
+
+def test_the_zip_of_the_ssl_checker_imports_back(auth_client):
+    zipped = _contract('ssl_batch_zip.json')['zip']  # built by sslBatchZip.js, as its vitest checks
+    data = _analyze(auth_client, {'name': 'ssl-certificates.zip', 'archive': zipped})
+    assert data['validation']['errors'] == []
+    assert not [w for w in data['validation']['warnings'] if w.startswith('ssl-certificates.zip')]
+    assert [o['is_ca'] for o in data['objects']] == [False, True, False, True]

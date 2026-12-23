@@ -385,7 +385,9 @@ class ObjectType(Enum):
 
 class ImportParts(tuple):
     """The (file name or None, text) files of one import form, told apart from a single content by
-    their type: a list sent as `content` is never read as parts."""
+    their type: a list sent as `content` is never read as parts. ``problems`` holds what the
+    archives of the form left out, reported before what the parse could not read."""
+    problems: Tuple[Tuple[str, str], ...] = ()
 
 
 @dataclass
@@ -518,7 +520,7 @@ class SmartParser:
             self._attempts = _Attempts()
         # The format probes below swallow their errors: an unreadable certificate is raised once they are done
         self._unreadable: List[UnreadableCertificate] = []
-        self.problems: List[Tuple[str, str]] = []
+        self.problems: List[Tuple[str, str]] = list(getattr(parts, 'problems', ()))
         self._trust_settings = 0
         objects: List[ParsedObject] = []
         for name, content in parts:
