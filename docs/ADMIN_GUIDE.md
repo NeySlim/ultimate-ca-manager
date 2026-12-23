@@ -1042,8 +1042,8 @@ within the window, or let it follow ARI.
 Every matching policy that holds issuance must have the option: one without it still holds the order. A policy that
 also governs renewals always holds it, and the form then disables the option. The rules (validity, key types, names)
 apply as to any order. Turning the option on does not release the requests already waiting: decide them in
-**Approvals**. Each order let through is audited as `acme.order.approval_waived`, with the policy and the previous
-certificate.
+**Approvals**. Each certificate issued this way is audited as `acme.order.approval_waived`, with the policy, the previous
+certificate and the new one; an order let through and then refused leaves no such entry.
 
 The option concerns UCM's own ACME server only. EST, SCEP and WSTEP requests are held as before, and the orders of the
 ACME proxy, issued by the upstream CA, are not subject to approval.

@@ -153,6 +153,7 @@ class RenewalExemption:
     def __init__(self, order, csr, ca, template_id):
         self._order, self._csr, self._ca, self._template_id = order, csr, ca, template_id
         self._claimed = None
+        self._waiver = None  # what the audit says of the claim, once a certificate comes out of it
 
     def still_holding(self, policies: list) -> list:
         """The *policies* that hold the order; the certificate it renews is claimed when none does."""
@@ -168,11 +169,8 @@ class RenewalExemption:
         order_id, cert_id, serial = self._order.order_id, prior.certificate_id, prior.certificate.serial_number
         if not self._claim(prior.id, order_id, cert_id):
             return policies
-        from services.audit_service import AuditService
-        AuditService.log_action(
-            action=AUDIT_ACTION, username='acme', resource_type='acme_order', resource_id=order_id,
-            details=(f'Renewal passed without approval under policy {names}: '
-                     f'previous certificate #{cert_id}, serial {serial}'))
+        self._waiver = (f'Renewal passed without approval under policy {names}: '
+                        f'previous certificate #{cert_id}, serial {serial}')
         return []
 
     def _claim(self, prior_id, order_id, cert_id) -> bool:
@@ -187,21 +185,33 @@ class RenewalExemption:
         self._claimed = (prior_id, order_id, cert_id)
         return True
 
-    def _stored_since(self, cert_id) -> bool:
-        """Whether this request's certificate was stored before a later step failed."""
+    def issued(self, cert_id) -> None:
+        """Audit the certificate the exemption let through; nothing when the order needed none."""
+        if self._claimed is None:
+            return
+        (_prior_id, order_id, _cert_id), self._claimed = self._claimed, None
+        from services.audit_service import AuditService
+        AuditService.log_action(action=AUDIT_ACTION, username='acme', resource_type='acme_order',
+                                resource_id=order_id, details=f'{self._waiver}; issued certificate #{cert_id}')
+
+    def _stored_since(self, cert_id) -> Optional[int]:
+        """The certificate this request stored before a later step failed, if any."""
         csr = self._csr.public_bytes(serialization.Encoding.PEM)
-        return db.session.query(Certificate.id).filter(
+        return db.session.query(db.func.max(Certificate.id)).filter(
             Certificate.id > cert_id, Certificate.crt.isnot(None),
-            Certificate.csr == base64.b64encode(csr).decode()).first() is not None
+            Certificate.csr == base64.b64encode(csr).decode()).scalar()
 
     def release(self) -> None:
         """The order failed: the certificate may exempt its renewal again, unless one was stored."""
         if self._claimed is None:
             return
-        (prior_id, order_id, cert_id), self._claimed = self._claimed, None
+        prior_id, order_id, cert_id = self._claimed
         try:
-            if self._stored_since(cert_id):
+            stored = self._stored_since(cert_id)
+            if stored:
+                self.issued(stored)
                 return
+            self._claimed = None
             db.session.query(AcmeOrder).filter(
                 AcmeOrder.id == prior_id, AcmeOrder.renewal_exempted_order == order_id,
             ).update({AcmeOrder.renewal_exempted_order: None}, synchronize_session=False)

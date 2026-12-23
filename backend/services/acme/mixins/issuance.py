@@ -301,7 +301,10 @@ class IssuanceMixin:
         except Exception as e:
             db.session.rollback()
             logger.error(f"DB commit failed: {e}")
+            self._release_renewal_exemption()
             raise
+        if self._renewal_exemption is not None:
+            self._renewal_exemption.issued(cert_id)
 
         # Auto-supersede: revoke previous certs for same domains if enabled
         self._auto_supersede(order, cert_id)

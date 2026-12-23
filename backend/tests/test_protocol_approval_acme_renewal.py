@@ -161,6 +161,14 @@ def test_a_renewal_near_the_end_is_issued_at_once_and_audited(app, client, acme_
             assert f'"{name}"' in entry.details
             assert f'#{renewed.certificate_id},' in entry.details
             assert renewed.certificate.serial_number in entry.details
+            issued = AcmeOrder.query.filter_by(order_id=order_id).one().certificate_id
+            assert entry.details.endswith(f'; issued certificate #{issued}')
+
+
+def waivers(app, order_id):
+    with app.app_context():
+        return [e.details for e in AuditLog.query.filter_by(action='acme.order.approval_waived',
+                                                            resource_id=order_id)]
 
 
 def test_without_the_option_a_renewal_is_held(app, client, acme_ca, prior):
@@ -697,11 +705,12 @@ def test_the_rules_bind_an_exempted_renewal_which_keeps_its_exemption(app, clien
         refused = finalize(client, account, order_id, request_of([acme_ca[1]]))
         assert refused.status_code == 400
         assert refused.get_json()['type'] == 'urn:ietf:params:acme:error:badCSR'
+        assert waivers(app, order_id) == []
         # Nothing was issued: the amended request is exempted
         r = finalize(client, account, order_id,
                      request_of([acme_ca[1]], key=ec.generate_private_key(ec.SECP384R1())))
         assert r.get_json()['status'] == 'valid', r.get_json()
-        assert requests_of(app, pid) == []
+        assert requests_of(app, pid) == [] and len(waivers(app, order_id)) == 1
 
 
 @pytest.fixture
@@ -756,6 +765,7 @@ def test_a_signature_that_breaks_gives_the_exemption_back(app, client, acme_ca, 
             m.setattr(IssuanceMixin, '_sign_certificate_with_ca', broken)
             order_id = ready(app, account, [acme_ca[1]])
             assert finalize(client, account, order_id, request_of([acme_ca[1]])).status_code == 500
+            assert waivers(app, order_id) == []
         assert order_status(client, account, [acme_ca[1]], app)[0] == 'valid'
 
 
@@ -772,6 +782,9 @@ def test_a_certificate_stored_before_the_failure_keeps_its_claim(app, client, ac
             assert finalize(client, account, order_id, request_of([acme_ca[1]])).status_code == 500
         with app.app_context():
             assert AcmeOrder.query.filter_by(order_id=prior_id).one().renewal_exempted_order == order_id
+            stored = db.session.query(db.func.max(Certificate.id)).scalar()
+        waived, = waivers(app, order_id)  # a certificate exists without approval: the audit says so
+        assert waived.endswith(f'; issued certificate #{stored}')
         assert order_status(client, account, [acme_ca[1]], app)[0] == 'processing'
 
 
