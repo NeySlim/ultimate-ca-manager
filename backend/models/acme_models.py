@@ -94,7 +94,8 @@ class AcmeOrder(db.Model):
     # Certificate reference when issued
     certificate_id = db.Column(db.Integer, db.ForeignKey('certificates.id'))
     certificate_url = db.Column(db.String(512))  # URL to download certificate
-    # The one order this order's certificate exempted from approval as its renewal (#514)
+    # The one order this certificate exempted from approval as its renewal (#514), or the deleted
+    # order that closed its exemption
     renewal_exempted_order = db.Column(db.String(64))
     
     created_at = db.Column(db.DateTime, default=utc_now, nullable=False)

@@ -130,11 +130,13 @@ def delete_acme_order(order_pk):
     """Delete one local ACME server order with its authorizations and
     challenges (#303). The linked certificate, if any, is not touched."""
     from models.acme_models import AcmeAuthorization, AcmeChallenge
+    from services.acme.renewal_exemption import close_exemptions_beside
 
     order = db.session.get(AcmeOrder, order_pk)
     if not order:
         return error_response('Order not found', 404)
     try:
+        close_exemptions_beside(order)
         for authz in list(order.authorizations):
             AcmeChallenge.query.filter_by(
                 authorization_id=authz.authorization_id

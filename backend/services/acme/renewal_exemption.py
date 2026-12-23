@@ -19,6 +19,7 @@ from cryptography.x509.oid import NameOID
 
 from models import Certificate, db
 from models.acme_models import AcmeAccount, AcmeOrder
+from services.policy_service import APPROVAL_REQUEST_LIFETIME
 from utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
@@ -63,22 +64,46 @@ def _asks_for_more(csr, prior_csr, ca, template) -> bool:
 
 
 def _newest(order, ca) -> Optional[AcmeOrder]:
-    """The order of the newest certificate of *order*'s account, names and profile under *ca*.
-    None without one, or when a later such order lost its certificate: what it held is unknown."""
-    rows = (db.session.query(AcmeOrder.id, AcmeOrder.identifiers, AcmeOrder.profile, Certificate.id,
-                             Certificate.caref)
+    """The order of the newest certificate of *order*'s account, names and profile under *ca*. None
+    without one, or when an order that lost its certificate may have issued it later: orders are
+    not issued in the order of their ids, and what that certificate was is unknown."""
+    rows = (db.session.query(AcmeOrder.id, AcmeOrder.identifiers, AcmeOrder.profile, AcmeOrder.expires,
+                             Certificate.id.label('cert_id'), Certificate.caref,
+                             Certificate.created_at.label('issued'))
             .outerjoin(Certificate, Certificate.id == AcmeOrder.certificate_id)
             .filter(AcmeOrder.account_id == order.account_id, AcmeOrder.status == 'valid',
                     AcmeOrder.id != order.id).all())
     wanted = _names(order.identifiers)
-    same = [(oid, cert_id, caref) for oid, identifiers, profile, cert_id, caref in rows
-            if (profile or None) == (order.profile or None) and _names(identifiers) == wanted]
+    same = [row for row in rows
+            if (row.profile or None) == (order.profile or None) and _names(row.identifiers) == wanted]
     # Certificate ids follow issuance and are never reused; the dates may be the client's
-    found = max(((cert_id, oid) for oid, cert_id, caref in same
-                 if cert_id is not None and caref == ca.refid), default=None)
-    if found is None or any(cert_id is None and oid > found[1] for oid, cert_id, _caref in same):
+    found = max((row for row in same if row.cert_id is not None and row.caref == ca.refid),
+                key=lambda row: row.cert_id, default=None)
+    if found is None:
         return None
-    return db.session.get(AcmeOrder, found[1])
+    # An order is finalized before it expires, and issued within the lifetime of its approval request
+    if any(row.cert_id is None and row.expires + APPROVAL_REQUEST_LIFETIME >= found.issued for row in same):
+        return None
+    return db.session.get(AcmeOrder, found.id)
+
+
+def close_exemptions_beside(order) -> None:
+    """*order* is about to be deleted, in the caller's transaction: no order of the same account and
+    names exempts a renewal any more, since nothing will tell that its certificate was the newest."""
+    def names(identifiers):
+        try:
+            return _names(identifiers)
+        except (KeyError, TypeError, ValueError):
+            return None  # an unreadable order exempts nothing, and is still deletable
+    wanted = names(order.identifiers)
+    if order.status != 'valid' or wanted is None:
+        return
+    ids = [oid for oid, identifiers in db.session.query(AcmeOrder.id, AcmeOrder.identifiers).filter(
+        AcmeOrder.account_id == order.account_id, AcmeOrder.status == 'valid', AcmeOrder.id != order.id)
+        if names(identifiers) == wanted]
+    db.session.query(AcmeOrder).filter(
+        AcmeOrder.id.in_(ids), AcmeOrder.renewal_exempted_order.is_(None),
+    ).update({AcmeOrder.renewal_exempted_order: order.order_id}, synchronize_session=False)
 
 
 def window_opens(not_before, not_after):

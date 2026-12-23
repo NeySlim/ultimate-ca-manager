@@ -416,8 +416,58 @@ def test_a_deleted_older_certificate_changes_nothing(app, client, acme_ca, renew
     age(app, newest_id)
     with in_order(app, prior_id) as order:
         order.certificate_id = None
+        # Its last possible issuance, an approval at the very end, precedes the newest certificate
+        order.expires = utc_now() - timedelta(days=7, minutes=5)
     with option_policy(app, acme_ca[0]):
         assert order_status(client, account, [acme_ca[1]], app)[0] == 'valid'
+
+
+def test_an_older_order_that_issued_last_closes_the_exemption(app, client, acme_ca, prior):
+    """Two orders opened, the first one finalized last: its certificate, deleted since, was the newest."""
+    account, _prior_id = prior
+    name = acme_ca[1]
+    first, second = ready(app, account, [name]), ready(app, account, [name])
+    for order_id in (second, first):
+        assert finalize(client, account, order_id, request_of([name])).get_json()['status'] == 'valid'
+    age(app, second)
+    with in_order(app, first) as order:
+        order.certificate_id = None
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, account, [name], app)[0] == 'processing'
+
+
+@pytest.mark.parametrize('certificate_deleted', [False, True])
+def test_deleting_the_newest_order_closes_the_exemption_of_the_others(
+        app, client, auth_client, acme_ca, renewed, certificate_deleted):
+    account, prior_id, newest_id = renewed
+    other_names = [f'other.{acme_ca[1]}']
+    _status, other_id = order_status(client, account, other_names, app)
+    age(app, other_id)
+    with in_order(app, newest_id) as order:
+        newest_pk = order.id
+        if certificate_deleted:
+            order.certificate_id = None
+    assert auth_client.delete(f'/api/v2/acme/orders/{newest_pk}').status_code == 200
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, account, [acme_ca[1]], app)[0] == 'processing'
+        assert order_status(client, account, other_names, app)[0] == 'valid'
+
+
+def test_an_order_of_unreadable_names_is_still_deletable(app, client, auth_client, acme_ca, renewed):
+    _account, prior_id, newest_id = renewed
+    for order_id in (prior_id, newest_id):
+        with in_order(app, order_id) as order:
+            order.identifiers, pk = 'not json', order.id
+        assert auth_client.delete(f'/api/v2/acme/orders/{pk}').status_code == 200
+
+
+def test_deleting_an_order_that_issued_nothing_closes_nothing(app, client, auth_client, acme_ca, prior):
+    with in_order(app, ready(app, prior[0], [acme_ca[1]])) as order:
+        order.status = 'invalid'
+        pk = order.id
+    assert auth_client.delete(f'/api/v2/acme/orders/{pk}').status_code == 200
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, prior[0], [acme_ca[1]], app)[0] == 'valid'
 
 
 def test_one_exemption_leads_to_no_second_one(app, client, acme_ca, prior):

@@ -1034,8 +1034,9 @@ names, under the same issuing CA and the same ACME profile (with the same templa
 - it has not exempted another order yet: one certificate lets one renewal through.
 
 Anything else waits for approval as before: a first certificate, a changed list of names, **a client that renews
-before that window**, a renewal after the certificate expired, or a case UCM cannot verify (the newer certificate was
-deleted, for instance). The `replaces` field of an order grants nothing more. Set the client's renewal lead time
+before that window**, a renewal after the certificate expired, or a case UCM cannot verify: a certificate of the same
+names that may have been the newest was deleted, or an issued order of these names was deleted (its account's next
+renewal of them then waits). The `replaces` field of an order grants nothing more. Set the client's renewal lead time
 within the window, or let it follow ARI.
 
 Every matching policy that holds issuance must have the option: one without it still holds the order. A policy that
