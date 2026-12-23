@@ -633,6 +633,21 @@ def test_an_approver_reads_the_names_ucm_sets(app, ca, auth_client, client, auth
     assert public_key_sha256(cert.public_key()) == public_key_sha256(key.public_key())
 
 
+def test_the_option_for_acme_renewals_lets_no_device_order_through(app, ca, client, authority, key, device):
+    """The same device, account and key again, its certificate near its end: still held."""
+    from models.policy import CertificatePolicy
+    from tests.test_protocol_approval_acme_renewal import age
+    order, _answer = client.attested_order(authority, key, device[0], serial=device[0])
+    assert client.finalize(order, device_csr(key)).get_json()['status'] == 'valid'
+    age(app, order.headers['Location'].rsplit('/', 1)[-1])
+    with approval_policy(app, ca['id'], 'devices need approval') as policy_id:
+        with app.app_context():
+            db.session.get(CertificatePolicy, policy_id).acme_renewal_without_approval = True
+            db.session.commit()
+        again, _answer = client.attested_order(authority, key, device[0], serial=device[0])
+        assert client.finalize(again, device_csr(key)).get_json()['status'] == 'processing'
+
+
 @pytest.mark.parametrize('change, kind', [('key', 'badCSR'), ('name', 'unauthorized'), ('disable', 'rejectedIdentifier')])
 def test_an_approval_judges_the_order_again(app, ca, auth_client, client, authority, key, device, change, kind):
     order, _answer = client.attested_order(authority, key, device[0], serial=device[0])

@@ -239,7 +239,7 @@ Native Windows enrollment, with policy discovery by MS-XCEP and issuance by MS-W
 
 ### Approvals on protocols
 
-When a policy requires approval, an ACME finalize, an EST enrollment, a SCEP request or a WSTEP enrollment or renewal is held: the client is told the request is pending and polls, and the approval issues the certificate through that protocol. A rejection or an expiry is reported to the client as a refusal. See Approvals below.
+When a policy requires approval, an ACME finalize, an EST enrollment, a SCEP request or a WSTEP enrollment or renewal is held: the client is told the request is pending and polls, and the approval issues the certificate through that protocol. A rejection or an expiry is reported to the client as a refusal. The one exception is an ACME renewal near the end of its certificate, when every such policy has [Don't require approval for ACME renewals](ADMIN_GUIDE.md#acme-renewals-without-approval). See Approvals below.
 
 ---
 

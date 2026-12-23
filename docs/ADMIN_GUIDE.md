@@ -1046,7 +1046,11 @@ apply as to any order. Turning the option on does not release the requests alrea
 certificate and the new one; an order let through and then refused leaves no such entry.
 
 The option concerns UCM's own ACME server only. EST, SCEP and WSTEP requests are held as before, and the orders of the
-ACME proxy, issued by the upstream CA, are not subject to approval.
+ACME proxy, issued by the upstream CA, are not subject to approval. Orders of attested devices (see below) never benefit
+from it: each of their certificates waits for approval, renewals included.
+
+Backups do not carry the orders of the ACME server. On a server rebuilt from a backup, the first renewal of each
+certificate waits for approval, whatever the option.
 
 ### ACME device attestation (Apple devices)
 
