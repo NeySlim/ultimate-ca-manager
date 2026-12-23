@@ -1010,6 +1010,72 @@ View ACME accounts and orders in the ACME page, or via API:
 curl -k -b cookies.txt https://localhost:8443/api/v2/acme/accounts
 ```
 
+### ACME device attestation (Apple devices)
+
+**ACME > Devices** issues certificates to Apple devices that prove, by an attestation of Apple, which device holds the
+key (`device-attest-01`, [draft-ietf-acme-device-attest](https://datatracker.ietf.org/doc/draft-ietf-acme-device-attest/)).
+The standard is still an IETF draft. The feature is off by default and covers the `apple` attestation format only.
+
+**Setting it up**
+
+1. Choose the issuing CA. A CA in CA/Browser Forum mode is refused: it issues TLS server certificates only. If the CA
+   later becomes unable to sign, device orders are refused; no other CA takes over.
+2. Choose an ACME profile when 90 days and client authentication do not suit. The template of the profile must grant
+   client authentication. The default ACME profile, chosen for servers, does not apply to devices.
+3. Add the devices, one by one or from a CSV file whose first line is `identifier,name` (then `san_email` and
+   `san_dns` if needed, several names separated by spaces; 1 MB and 5000 devices at most). The identifier is the serial
+   number or the UDID, compared character for character: keep its exact case. The name becomes the common name (CN) of
+   the certificates.
+4. Turn the service on, and put the ACME certificate payload (`com.apple.security.acme`) in the MDM profile:
+
+| Key | Value |
+|-----|-------|
+| `DirectoryURL` | the device directory shown in the tab, `https://<host>/acme/device/directory` (https is required) |
+| `ClientIdentifier` | the serial number or UDID of the device, as in the list |
+| `KeyType` | `ECSECPrimeRandom` |
+| `KeySize` | `256` or `384` |
+| `HardwareBound` | `true` |
+| `Attest` | `true` |
+| `Subject` | required by Apple, ignored by UCM |
+| `SubjectAltName` | leave out |
+
+The device must reach that address and trust the TLS certificate of UCM: put its root CA in the same profile. If the ACME
+server is reached through another name, set the public URL of ACME.
+
+**What is checked**
+
+- The attestation chains to the Apple Enterprise Attestation Root CA, embedded in UCM, answers the challenge of this very
+  order, and names the serial number or UDID the order asks for.
+- The device is on the list and enabled, once its attestation is verified and again when the certificate is issued. An
+  unlisted device learns it only after its attestation: the list cannot be probed from outside. The refusal and the
+  number are in the audit log.
+- The key of the certificate is the attested key. Of the request, nothing but that key reaches the certificate; a name
+  it asks for that is neither the identifier of the device nor a name of its entry refuses it.
+
+A device whose attestation holds neither serial number nor UDID, which Apple omits under User Enrollment, cannot be
+identified and is refused.
+
+**What the device directory is for.** Apple's payload cannot send an external account binding, so this directory asks for
+none, even when the ordinary one requires it. An account created there orders device certificates only: no DNS name, no IP
+address, no pre-authorization, no use of the ACME proxy. An account created by the ordinary directory never orders a
+device certificate. Device accounts left without any order are deleted after a day.
+
+**Afterwards**
+
+- Removing or disabling a device refuses its new orders and the ones still open. The certificates already issued stay
+  valid; the removal lists them and offers to revoke them.
+- A device may hold several certificates at once: **Revoke old certificate after renewal** does not apply to them.
+- Approval policies and policy rules apply, judged on the names UCM sets. If the entry changes between a request for
+  approval and the approval, the order is refused and the device orders again.
+- A backup carries the list and the settings. A restore puts back the devices as the archive holds them, a device disabled
+  or removed since included: check the list after restoring an older archive.
+
+**What is kept of an attestation.** The draft (section 7.3) asks servers to say how they handle attestation data. UCM
+reads the serial number, the UDID, the freshness code and the public key, only to authorize the order. It keeps the
+SHA-256 fingerprint of the attested key and the format with the order, neither stores nor logs the rest (the operating
+system version of the security processor, for example), and shares none of it. The serial number or UDID stays out of the certificate unless **Put the serial number or UDID in
+the certificate** is ticked: every server the device signs in to could read it.
+
 ### ACME client: HTTP-01 challenges
 
 UCM serves the HTTP-01 file of its own pending orders at

@@ -7,6 +7,14 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- ACME: **Devices** issues certificates to listed Apple devices by device attestation (`device-attest-01`, an IETF draft): Apple's attestation proves which device holds the hardware-bound key, and the certificate carries that key and the names of the list, nothing else of the request. Off by default, with its own directory (`/acme/device/directory`), a CSV import and `GET|POST /api/v2/acme/devices` (#515).
+
+---
+
 ## [3.11] - 2026-12-21
 
 ### Added
