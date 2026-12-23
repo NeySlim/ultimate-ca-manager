@@ -163,6 +163,9 @@ class ArchiveOpener:
         except _DAMAGED as e:
             logger.info('Import archive refused: %s', type(e).__name__)
             raise ArchiveRefused(f'{self._name} is damaged or truncated') from None
+        except MemoryError:
+            logger.warning('Import archive refused: out of memory')
+            raise ArchiveRefused(f'{self._name} needs more memory than the server has free', 413) from None
         if not self._parts:
             raise ArchiveRefused(
                 f'{self._name} holds no file to import: no certificate, private key, CSR, PKCS#7 or PKCS#12 '

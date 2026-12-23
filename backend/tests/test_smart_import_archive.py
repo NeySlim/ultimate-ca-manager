@@ -404,6 +404,21 @@ def test_a_damaged_archive_is_refused(auth_client, pem, damage):
     assert time.monotonic() - started < 10
 
 
+@pytest.mark.parametrize('error,status,message', [
+    (MemoryError, 413, 'a.bin needs more memory than the server has free'),
+    (RecursionError, 400, 'a.bin is damaged or truncated')])
+@pytest.mark.parametrize('build,reader', [(_zip, zipfile.ZipFile), (_tar, tarfile.TarFile), (_tgz, gzip.GzipFile)],
+                         ids=['zip', 'tar', 'tgz'])
+def test_an_archive_that_exhausts_the_server_is_refused(auth_client, pem, monkeypatch, build, reader, error, status, message):
+    part = _part('a.bin', build({'a.pem': pem}))
+
+    def exhausted(*args, **kwargs):
+        raise error
+    monkeypatch.setattr(reader, '__init__', exhausted)
+    monkeypatch.setattr(reader, '__del__', lambda self: None, raising=False)
+    assert _refused(auth_client, status, part) == message
+
+
 def test_a_tar_header_that_sends_the_reader_back_ends(auth_client, pem, monkeypatch):
     """On a Python before the fix of CVE-2025-8194 a negative size makes tarfile read a header for ever."""
     monkeypatch.setattr(tarfile.TarInfo, '_block', lambda self, count: -(-count // 512) * 512)
