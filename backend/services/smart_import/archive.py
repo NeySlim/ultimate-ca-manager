@@ -41,6 +41,8 @@ MAX_PAX_RECORDS = 100_000
 _ENTRY_HEADERS = 4
 # Files named one by one among the errors, and among the warnings, of an archive; the others are counted
 MAX_NAMED_WARNINGS = 100
+# Unreadable files named in the refusal of an archive that holds nothing else
+MAX_NAMED_UNREADABLE = 3
 
 _CENTRAL_ENTRY = b'PK\x01\x02'
 _ZIP_MAGIC = (b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08')
@@ -149,6 +151,7 @@ class ArchiveOpener:
         self._parts: List[Tuple[str, str]] = []
         self._problems: List[Tuple[str, str]] = []
         self._left_out = Counter()
+        self._unread: List[str] = []
         data = self._decode(encoded)
         kind = archive_kind(data)
         if kind not in ('ZIP', 'TAR', 'gzip'):
@@ -169,11 +172,17 @@ class ArchiveOpener:
         if not self._parts:
             raise ArchiveRefused(
                 f'{self._name} holds no file to import: no certificate, private key, CSR, PKCS#7 or PKCS#12 '
-                f'in a file named {", ".join(IMPORT_EXTENSIONS)}')
+                f'in a file named {", ".join(IMPORT_EXTENSIONS)}{self._unreadable()}')
         for kind, count in self._left_out.items():
             if count > MAX_NAMED_WARNINGS:
                 self._problems.append((kind, f'{self._name}: more files not imported: {count - MAX_NAMED_WARNINGS}'))
         return self._parts, self._problems
+
+    def _unreadable(self) -> str:
+        """The first files that should have been read, for the refusal that replaces their errors."""
+        named = self._unread[:MAX_NAMED_UNREADABLE]
+        more = self._left_out['error'] - len(named)
+        return (f'. Could not be read: {", ".join(named)}' + (f' and {more} more' if more else '')) if named else ''
 
     # ---- bounds ------------------------------------------------------------------
 
@@ -304,6 +313,7 @@ class ArchiveOpener:
             raise self._too_large()
         if text is None:
             self._warn(f'{label}: {NOTHING_FOUND}', 'error')
+            self._unread.append(label)
             return
         self._parts_left -= 1
         if self._parts_left < 0:

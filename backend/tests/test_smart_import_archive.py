@@ -274,6 +274,15 @@ def test_an_archive_with_nothing_to_import_is_refused(auth_client, name, build):
         assert _refused(auth_client, 400, _part(name, build(files))).startswith(f'{name} holds no file to import')
 
 
+@each_format
+def test_the_refusal_names_the_first_files_that_could_not_be_read(auth_client, name, build):
+    one = {'README': b'hello', 'certs/bad.pem': b'x'}
+    assert _refused(auth_client, 400, _part(name, build(one))).endswith(f'. Could not be read: {name}/certs/bad.pem')
+    assert _refused(auth_client, 400, _part(name, build({f'{i}.pem': b'x' for i in range(5)}))).endswith(
+        f'. Could not be read: {name}/0.pem, {name}/1.pem, {name}/2.pem and 2 more')
+    assert _refused(auth_client, 400, _part(name, build({'README': b'x'}))).endswith('.p12, .pfx')
+
+
 def test_the_files_left_out_are_named_up_to_a_bound(auth_client, pem):
     files = {f'{i}.txt': b'x' for i in range(archive_mod.MAX_NAMED_WARNINGS + 7)}
     found = _analyze(auth_client, _part('a.zip', _zip({**files, 'bad.pem': b'x', 'a.pem': pem})))['validation']
