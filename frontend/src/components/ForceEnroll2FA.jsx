@@ -15,6 +15,7 @@ import { accountService } from '../services'
 import { holdSignOut } from '../services/apiClient'
 import { AuthFrame, AuthField } from './auth/AuthFrame'
 import { Icon } from './atelier/Icon'
+import { TotpSecret } from './TotpSecret'
 
 export function ForceEnroll2FA({ onComplete }) {
   const { t } = useTranslation()
@@ -109,6 +110,7 @@ export function ForceEnroll2FA({ onComplete }) {
         <>
           <p className="auth-lead">{t('account.scanQRCode')}</p>
           <div className="auth-qr"><img src={qrData.qr_code} alt={t('account.qrCodeAlt')} width="176" height="176" /></div>
+          <TotpSecret id="enroll-secret" secret={qrData.secret} />
           <form className="auth-form" id="enroll-form" onSubmit={verify} noValidate aria-busy={loading || undefined}>
             <AuthField id="enroll-code" label={t('account.enterDigitCode')}>
               <input

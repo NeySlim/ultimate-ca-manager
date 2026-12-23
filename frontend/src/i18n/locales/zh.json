@@ -5625,6 +5625,7 @@
     "enableTwoFactor": "启用双因素认证",
     "scanQRCode": "1. 使用身份验证器应用扫描此二维码：",
     "qrCodeAlt": "身份验证器密钥的二维码",
+    "totpSecret": "或在应用中输入此密钥：",
     "enterDigitCode": "2. 输入 6 位代码：",
     "backupCodes": "备份验证码：请保存！",
     "verifyAndEnable": "验证并启用",

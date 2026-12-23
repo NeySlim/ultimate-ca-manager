@@ -386,7 +386,7 @@ A new `email` on an account with a local password needs `current_password` (`403
 ### Two-Factor Authentication (2FA/TOTP)
 
 ```http
-# Enable 2FA - returns QR code
+# Enable 2FA - returns the QR code (qr_code) and the secret it holds (secret)
 POST /api/v2/account/2fa/enable
 
 # Confirm 2FA with TOTP code

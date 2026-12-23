@@ -31,6 +31,7 @@
     "enableTwoFactor": "Activer l’authentification à deux facteurs",
     "scanQRCode": "1. Scannez ce code QR avec votre application d’authentification:",
     "qrCodeAlt": "Code QR du secret de l’application d’authentification",
+    "totpSecret": "Ou saisissez cette clé dans l’application :",
     "enterDigitCode": "2. Entrez le code à 6 chiffres:",
     "backupCodes": "Codes de secours - Conservez-les!",
     "verifyAndEnable": "Vérifier et activer",

@@ -5625,6 +5625,7 @@
     "enableTwoFactor": "2要素認証を有効にする",
     "scanQRCode": "1. 認証アプリでこのQRコードをスキャンしてください：",
     "qrCodeAlt": "認証アプリのシークレットのQRコード",
+    "totpSecret": "または、このキーをアプリに入力してください：",
     "enterDigitCode": "2. 6桁のコードを入力してください：",
     "backupCodes": "バックアップコード - これらを保存してください！",
     "verifyAndEnable": "確認して有効にする",

@@ -5625,6 +5625,7 @@
     "enableTwoFactor": "Abilita autenticazione a due fattori",
     "scanQRCode": "1. Scansiona questo codice QR con la tua app autenticatore:",
     "qrCodeAlt": "QR code del segreto dell'autenticatore",
+    "totpSecret": "Oppure inserisci questa chiave nell'app:",
     "enterDigitCode": "2. Inserisci il codice a 6 cifre:",
     "backupCodes": "Codici di Backup - Salvateli!",
     "verifyAndEnable": "Verifica e abilita",

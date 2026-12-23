@@ -87,7 +87,7 @@ Lorsque UCM demande un nouveau mot de passe à la connexion (le compte \`admin\`
 Ajoutez un mot de passe à usage unique basé sur le temps à l’aide de n’importe quelle application d’authentification :
 
 1. Cliquez sur **Activer la 2FA**
-2. Scannez le code QR avec votre application d’authentification (Google Authenticator, Authy, 1Password, etc.)
+2. Scannez le code QR avec votre application d’authentification (Google Authenticator, Authy, 1Password, etc.), ou copiez la clé affichée dessous dans une application qui ne peut pas le scanner
 3. Entrez le code à 6 chiffres pour confirmer
 4. Sauvegardez les **codes de secours** : ils ne sont affichés qu’une seule fois
 

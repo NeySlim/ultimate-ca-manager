@@ -34,6 +34,7 @@ import { ExportDialog } from './certificates/dialogs/ExportDialog'
 import { ROLE_KEYS } from './users/userFacts'
 import { languages } from '../i18n'
 import ApiKeyList from './account/ApiKeyList'
+import { TotpSecret } from '../components/TotpSecret'
 import { useAccountProof } from '../hooks/useAccountProof'
 import { chooseLanguage } from '../lib/chooseLanguage'
 import { useInFlight } from '../hooks/useInFlight'
@@ -806,6 +807,7 @@ export default function AccountPage() {
                   <p>{t('account.scanQRCode')}</p>
                   <img src={qrData.qr_code} alt={t('account.qrCodeAlt')} width={192} height={192} />
                 </div>
+                <TotpSecret id="totp-secret" secret={qrData.secret} />
                 <Input id="totp-code" label={t('account.enterDigitCode')} placeholder={t('account.codePlaceholder')} inputMode="numeric" maxLength={6}
                   value={confirmCode} data-autofocus onChange={(e) => setConfirmCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
               </div>

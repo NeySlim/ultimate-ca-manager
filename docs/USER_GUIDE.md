@@ -383,7 +383,7 @@ Open **My Account** from the account menu (your name, right end of the top bar).
 
 1. Open **My Account** > **Security**
 2. Click **Enable 2FA**
-3. Scan QR code with authenticator app
+3. Scan QR code with authenticator app, or copy the key shown under it into an app that cannot scan
 4. Enter verification code
 5. Save backup codes securely
 

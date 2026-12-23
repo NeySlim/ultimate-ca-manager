@@ -2556,7 +2556,7 @@ When UCM asks for a new password at login (the first-boot \`admin\` account when
 Add a time-based one-time password using any authenticator app:
 
 1. Click **Enable 2FA**
-2. Scan the QR code with your authenticator app (Google Authenticator, Authy, 1Password, etc.)
+2. Scan the QR code with your authenticator app (Google Authenticator, Authy, 1Password, etc.), or copy the key shown under it into an app that cannot scan
 3. Enter the 6-digit code to confirm
 4. Save the **backup codes**: they are shown only once
 

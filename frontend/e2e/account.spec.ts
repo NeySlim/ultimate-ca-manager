@@ -28,7 +28,10 @@ test('TOTP enrolled on screen is asked at the next sign-in', async ({ api, signI
   await page.getByRole('button', { name: 'Enable 2FA' }).click()
   const { data } = await (await enrolment).json()
   const dialog = page.getByRole('dialog')
-  await dialog.getByPlaceholder(/\d{6}|code/i).fill(totp(data.secret))
+  // The key under the QR code is the one the app needs
+  const shown = await dialog.getByLabel('Or enter this key in the app:').inputValue()
+  expect(shown).toBe(data.secret)
+  await dialog.getByPlaceholder(/\d{6}|code/i).fill(totp(shown))
   const confirmation = page.waitForResponse(r => r.url().endsWith('/api/v2/account/2fa/confirm'))
   await dialog.getByRole('button', { name: 'Verify & Enable' }).click()
   const confirmed = await confirmation

@@ -86,7 +86,7 @@ Cuando UCM pide una contraseña nueva al iniciar sesión (la cuenta \`admin\` de
 Añadir una contraseña de un solo uso basada en el tiempo con cualquier aplicación de autenticación:
 
 1. Hacer clic en **Habilitar la autenticación de dos factores**
-2. Escanear el código QR con la aplicación de autenticación (Google Authenticator, Authy, 1Password, etc.)
+2. Escanear el código QR con la aplicación de autenticación (Google Authenticator, Authy, 1Password, etc.), o copiar la clave que aparece debajo en una aplicación que no pueda escanearlo
 3. Introducir el código de 6 dígitos para confirmar
 4. Guardar los **códigos de respaldo**: se muestran una sola vez
 

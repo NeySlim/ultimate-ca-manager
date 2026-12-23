@@ -161,3 +161,14 @@ describe('ForceEnroll2FA: recovery codes of an enrolment whose session was not k
     expect(holdSignOut).toHaveBeenLastCalledWith(false)
   })
 })
+
+describe('ForceEnroll2FA: the key under the QR code', () => {
+  it('is shown to type or copy in an app that cannot scan', async () => {
+    vi.clearAllMocks()
+    mocks.enable2FA.mockResolvedValue({ data: { secret: 'JBSWY3DPEHPK3PXP', qr_code: 'data:image/png;base64,AA==' } })
+    render(<ForceEnroll2FA onComplete={vi.fn()} />)
+    const key = await screen.findByLabelText('account.totpSecret')
+    expect(key).toHaveValue('JBSWY3DPEHPK3PXP')
+    expect(key).toHaveAttribute('readonly')
+  })
+})

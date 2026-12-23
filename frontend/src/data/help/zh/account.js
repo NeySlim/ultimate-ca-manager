@@ -87,7 +87,7 @@ export default {
 使用任意身份验证器应用添加基于时间的一次性密码：
 
 1. 点击**启用 2FA**
-2. 使用身份验证器应用扫描二维码（Google Authenticator、Authy、1Password 等）
+2. 使用身份验证器应用扫描二维码（Google Authenticator、Authy、1Password 等），或将其下方显示的密钥复制到无法扫描的应用中
 3. 输入 6 位验证码进行确认
 4. 保存**备份码**：仅显示一次
 

@@ -103,6 +103,28 @@ describe('AccountPage: TOTP recovery codes', () => {
     await waitFor(() => expect(screen.queryByLabelText('account.backupCodes')).not.toBeInTheDocument())
   })
 
+  it('shows the key of the QR code to type or copy, until the code is confirmed', async () => {
+    const writeText = vi.fn().mockResolvedValue()
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    vi.stubGlobal('isSecureContext', true)
+    try {
+      render(<MemoryRouter><AccountPage /></MemoryRouter>)
+      fireEvent.click((await screen.findAllByText('common.security'))[0])
+      fireEvent.click(await screen.findByText('common.enable2FA'))
+      const key = await screen.findByLabelText('account.totpSecret')
+      expect(key).toHaveValue('JBSWY3DPEHPK3PXP')
+      expect(key).toHaveAttribute('readonly')
+      fireEvent.click(screen.getByText('common.copy'))
+      await screen.findByText('common.copied')
+      expect(writeText).toHaveBeenCalledWith('JBSWY3DPEHPK3PXP')
+      expect(m.confirm2FA).not.toHaveBeenCalled()
+      fireEvent.change(screen.getByPlaceholderText('account.codePlaceholder'), { target: { value: '123456' } })
+      fireEvent.click(screen.getByText('account.verifyAndEnable'))
+      await screen.findByLabelText('account.backupCodes')
+      expect(screen.queryByLabelText('account.totpSecret')).not.toBeInTheDocument()
+    } finally { vi.unstubAllGlobals() }
+  })
+
   it('still shows the codes when 2FA is saved but the session could not be kept', async () => {
     const saved = Object.assign(new Error('2FA is enabled with these recovery codes, but...'),
       { status: 500, data: { data: { backup_codes: CODES } } })
