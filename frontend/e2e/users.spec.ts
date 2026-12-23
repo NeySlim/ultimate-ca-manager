@@ -123,7 +123,8 @@ test('a role created under Operator holds what Operator grants, checked and lock
   const dialog = page.getByRole('dialog', { name: 'Create Custom Role' })
   await dialog.getByLabel('Role Name').fill(name)
   const parent = dialog.locator('#rbac-role-inherits')
-  expect((await parent.locator('option').allTextContents()).slice(0, 4)).toEqual(['None (standalone role)', 'Operator', 'Auditor', 'Viewer'])
+  // The roles may still be loading when the dialog opens
+  await expect.poll(async () => (await parent.locator('option').allTextContents()).slice(0, 4)).toEqual(['None (standalone role)', 'Operator', 'Auditor', 'Viewer'])
   await parent.selectOption({ label: 'Operator' })
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(dialog).toBeHidden()
