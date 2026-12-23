@@ -247,7 +247,7 @@ def test_another_archive_format_is_refused_by_its_name(auth_client, kind):
 
 # ---- what is left out ------------------------------------------------------------
 
-JUNK = {'__MACOSX/certs/._a.pem': b'\0', 'certs/.DS_Store': b'\0', 'Thumbs.db': b'\0', 'certs/._b.pem': b'\0'}
+JUNK = {'__MACOSX/certs/a.pem': b'\0', 'certs/.DS_Store': b'\0', 'Thumbs.db': b'\0', 'certs/._b.pem': b'\0'}
 
 
 @each_format
@@ -276,8 +276,10 @@ def test_an_archive_with_nothing_to_import_is_refused(auth_client, name, build):
 
 def test_the_files_left_out_are_named_up_to_a_bound(auth_client, pem):
     files = {f'{i}.txt': b'x' for i in range(archive_mod.MAX_NAMED_WARNINGS + 7)}
-    warnings = _analyze(auth_client, _part('a.zip', _zip({**files, 'a.pem': pem})))['validation']['warnings']
-    assert warnings[archive_mod.MAX_NAMED_WARNINGS] == 'a.zip: 7 more files are not imported'
+    found = _analyze(auth_client, _part('a.zip', _zip({**files, 'bad.pem': b'x', 'a.pem': pem})))['validation']
+    assert found['warnings'][archive_mod.MAX_NAMED_WARNINGS] == 'a.zip: more files not imported: 7'
+    # A file that should have been read is named however many others are not
+    assert found['errors'] == ['a.zip/bad.pem: no certificate, private key, CSR, PKCS#7 or PKCS#12 found']
 
 
 def _special(kind, name='certs/s.pem', target='a.pem'):
@@ -315,7 +317,7 @@ def test_a_link_of_a_zip_is_named_not_read(auth_client, pem):
     ('dir\\sub\\x.pem', 'dir/sub/x.pem'),
     ('a\nb\x1b[31m\u202egnp.pem', 'a\ufffdb\ufffd[31m\ufffdgnp.pem'),
     ('d' * 300 + '/end-of-name.pem', None),
-])
+], ids=['parent folders', 'absolute', 'backslashes', 'control characters', 'long'])
 def test_a_hostile_name_is_only_a_bounded_text(auth_client, name, build, entry, shown):
     error = _analyze(auth_client, _part(name, build({entry: b'-----BEGIN nothing', 'ok.pem': b'-----BEGIN x'})))
     first = error['validation']['errors'][0]
@@ -379,7 +381,7 @@ def _damaged(pem):
         'tar cut in a header': tar[:second + 100],
         'tar cut between two files': tar[:second],
         'tar header changed': bytes(broken_header),
-        'tar negative size': bytes(negative) * 2,
+        'tar negative size': tar[:second] + bytes(negative) + bytes(1024),  # sends the reader back to itself
         'tar chained headers': (loop.tobuf(tarfile.GNU_FORMAT) + b'y' + bytes(511)) * 1500,
         'tgz cut': tgz[:-20],
         'tgz changed': tgz[:-6] + bytes([tgz[-6] ^ 1]) + tgz[-5:],
@@ -393,6 +395,13 @@ def test_a_damaged_archive_is_refused(auth_client, pem, damage):
     assert time.monotonic() - started < 10
 
 
+def test_a_tar_header_that_sends_the_reader_back_ends(auth_client, pem, monkeypatch):
+    """On a Python before the fix of CVE-2025-8194 a negative size makes tarfile read a header for ever."""
+    monkeypatch.setattr(tarfile.TarInfo, '_block', lambda self, count: -(-count // 512) * 512)
+    message = _refused(auth_client, 413, _part('a.tar', _damaged(pem)['tar negative size']))
+    assert 'too many entries' in message
+
+
 def test_a_tar_without_its_last_padding_is_read(auth_client, pem):
     tar = _tar({'a.pem': pem}, fmt=tarfile.USTAR_FORMAT)
     end = 512 + (len(pem) + 511) // 512 * 512
@@ -402,6 +411,12 @@ def test_a_tar_without_its_last_padding_is_read(auth_client, pem):
 @pytest.mark.parametrize('archive', ['not base64!', 'QUJ', 'é' * 8])
 def test_an_archive_that_is_not_base64_is_refused(auth_client, archive):
     assert _refused(auth_client, 400, {'name': 'a.zip', 'archive': archive}) == 'a.zip: the archive is not valid base64'
+
+
+def test_a_stray_character_in_the_base64_is_not_skipped(auth_client, pem):
+    part = _part('a.zip', _zip({'a.pem': pem}))
+    part['archive'] = part['archive'][:8] + '*' + part['archive'][8:]
+    assert _refused(auth_client, 400, part) == 'a.zip: the archive is not valid base64'
 
 
 def test_base64_folded_in_lines_is_read(auth_client, pem):
@@ -438,7 +453,8 @@ def _open(data, **kw):
 BOMB = bytes(96 * MB)
 
 
-@pytest.mark.parametrize('build,entry', [(_zip, 'a.pem'), (_tgz, 'a.pem'), (_tgz, 'README'), (_tgz, '.DS_Store')])
+@pytest.mark.parametrize('build,entry', [(_zip, 'a.pem'), (_tgz, 'a.pem'), (_tgz, 'README'), (_tgz, '.DS_Store')],
+                         ids=['zip', 'tgz', 'tgz not read', 'tgz ignored'])
 def test_a_bomb_stops_at_the_bound(auth_client, pem, build, entry):
     """Read or skipped by the import, what unpacks past the bound is never held whole."""
     data = build({'ok.pem': pem, entry: BOMB})
@@ -457,7 +473,8 @@ def _announce(data, size):
     return bytes(data)
 
 
-@pytest.mark.parametrize('content,size', [(BOMB, 100), (BOMB, 0), (b'-----BEGIN x', 3 * 1024 * MB), (b'-----BEGIN x', 13)])
+@pytest.mark.parametrize('content,size', [(BOMB, 100), (BOMB, 0), (b'-----BEGIN x', 3 * 1024 * MB), (b'-----BEGIN x', 13)],
+                         ids=['bomb said small', 'bomb said empty', 'small said huge', 'one byte more'])
 def test_a_size_the_zip_announces_wrongly_is_a_damage_whatever_it_says(auth_client, content, size):
     data = _announce(_zip({'a.pem': content}), size)
     refusal, peak = _peak(lambda: _open(data))

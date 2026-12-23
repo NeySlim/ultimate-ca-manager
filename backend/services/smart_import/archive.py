@@ -14,6 +14,7 @@ import tarfile
 import unicodedata
 import zipfile
 import zlib
+from collections import Counter
 from typing import List, Optional, Tuple
 
 from .file_kind import IMPORT_EXTENSIONS, import_text
@@ -26,7 +27,7 @@ ARCHIVE_EXTENSIONS = ('.zip', '.tar', '.tar.gz', '.tgz')
 MAX_ARCHIVE_ENTRIES = 5000
 # An unpacked TAR.GZ carries what the import skips too: bounded at this many times the content cap
 TAR_STREAM_FACTOR = 4
-# Files not read that are named one by one, per archive; the others are counted
+# Files named one by one among the errors, and among the warnings, of an archive; the others are counted
 MAX_NAMED_WARNINGS = 100
 
 _CENTRAL_ENTRY = b'PK\x01\x02'
@@ -74,7 +75,7 @@ class ArchiveOpener:
         self._name = clean_text(name or '') or 'archive'
         self._parts: List[Tuple[str, str]] = []
         self._problems: List[Tuple[str, str]] = []
-        self._unnamed = 0
+        self._left_out = Counter()
         data = self._decode(encoded)
         kind = archive_kind(data)
         if kind not in ('ZIP', 'TAR', 'gzip'):
@@ -93,8 +94,9 @@ class ArchiveOpener:
             raise ArchiveRefused(
                 f'{self._name} holds no file to import: no certificate, private key, CSR, PKCS#7 or PKCS#12 '
                 f'in a file named {", ".join(IMPORT_EXTENSIONS)}')
-        if self._unnamed:
-            self._problems.append(('warning', f'{self._name}: {self._unnamed} more files are not imported'))
+        for kind, count in self._left_out.items():
+            if count > MAX_NAMED_WARNINGS:
+                self._problems.append((kind, f'{self._name}: more files not imported: {count - MAX_NAMED_WARNINGS}'))
         return self._parts, self._problems
 
     # ---- bounds ------------------------------------------------------------------
@@ -169,14 +171,10 @@ class ArchiveOpener:
                 self._add(path, label, read)
 
     def _read_tar(self, data: bytes) -> None:
-        end = -1
         with tarfile.open(fileobj=io.BytesIO(data), mode='r:', encoding='utf-8',
                           errors='surrogateescape') as archive:
             for member in archive:
                 self._count_entries()
-                start, end = end, member.offset_data
-                if member.size < 0 or end <= start:  # a header that sends the reader back
-                    raise tarfile.ReadError('offset')
                 path = _segments(member.name)
                 if member.isdir() or _ignored(path):
                     continue
@@ -187,9 +185,8 @@ class ArchiveOpener:
                 if not member.isreg() or member.issparse():
                     self._warn(f'{label} is not a regular file: it is not read')
                     continue
-                if end + member.size > len(data):
-                    raise tarfile.ReadError('unexpected end of data')
-                self._add(path, label, lambda limit, at=end, stop=end + member.size: data[at:min(at + limit, stop)])
+                start = member.offset_data
+                self._add(path, label, lambda limit, at=start, stop=start + member.size: data[at:min(at + limit, stop)])
             # tarfile takes a header it cannot read for the end: the end is a block of zeros
             if data[archive.offset:archive.offset + _BLOCK] != bytes(_BLOCK):
                 raise tarfile.ReadError('no end of archive')
@@ -222,10 +219,9 @@ class ArchiveOpener:
     # ---- names -------------------------------------------------------------------
 
     def _warn(self, message: str, kind: str = 'warning') -> None:
-        if len(self._problems) < MAX_NAMED_WARNINGS:
+        self._left_out[kind] += 1
+        if self._left_out[kind] <= MAX_NAMED_WARNINGS:
             self._problems.append((kind, message))
-        else:
-            self._unnamed += 1
 
     def _label(self, path: List[str]) -> str:
         """`archive.zip/folder/file.pem`, cut in its middle past the bound: the file name is its end."""
