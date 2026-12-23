@@ -29,6 +29,14 @@ _INNER_ARCHIVES = {'.zip', '.tar', '.tgz', '.gz', '.7z', '.rar', '.bz2', '.tbz',
 MAX_ARCHIVE_ENTRIES = 5000
 # An unpacked TAR.GZ carries what the import skips too: bounded at this many times the content cap
 TAR_STREAM_FACTOR = 4
+# One TAR extension header (long name, PAX records, sparse map), read whole in memory
+MAX_TAR_HEADER = 8 * 1024
+# The global PAX headers of one TAR, all together: tarfile copies them into every entry
+MAX_TAR_GLOBALS = 2 * 1024
+# PAX records of all the archives of one import
+MAX_PAX_RECORDS = 100_000
+# Extension headers an entry may carry (g, x, L, K); each one more counts as an entry
+_ENTRY_HEADERS = 4
 # Files named one by one among the errors, and among the warnings, of an archive; the others are counted
 MAX_NAMED_WARNINGS = 100
 
@@ -45,6 +53,8 @@ _BZIP2_BLOCKS = (b'1AY&SY', b'\x17rE8P\x90')
 _JAVA_KEYSTORES = (b'\xfe\xed\xfe\xed', b'\xce\xce\xce\xce')
 _METHODS = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
 _BLOCK = tarfile.BLOCKSIZE
+_PAX_HEADERS = {tarfile.XHDTYPE, tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE}
+_TAR_EXTENSIONS = {*_PAX_HEADERS, tarfile.GNUTYPE_LONGNAME, tarfile.GNUTYPE_LONGLINK}
 _CHUNK = 64 * 1024
 _IGNORED_NAMES = {'.ds_store', 'thumbs.db'}
 # What zipfile, tarfile and gzip raise on a damaged archive (RecursionError: chained TAR extension headers)
@@ -60,6 +70,64 @@ class ArchiveRefused(Exception):
         self.status = status
 
 
+class _TarEntry(tarfile.TarInfo):
+    """An entry whose extension headers are bounded before they are read (_TarReader.bound_header)."""
+
+    def _proc_member(self, archive):
+        archive.bound_header(self)
+        return super()._proc_member(archive)
+
+    def _skip_sparse_map(self, member, *_):
+        """A sparse file is not read: its map, of any length, is not either."""
+        member.sparse = []
+
+    _proc_gnusparse_00 = _proc_gnusparse_01 = _proc_gnusparse_10 = _skip_sparse_map
+
+
+class _TarReader(tarfile.TarFile):
+    """A TAR in memory, read one entry at a time under the bounds of *opener*."""
+
+    def __init__(self, data: bytes, opener: 'ArchiveOpener'):
+        self._opener, self._chained, self._globals_left = opener, 0, MAX_TAR_GLOBALS
+        super().__init__(fileobj=io.BytesIO(data), mode='r', tarinfo=_TarEntry, encoding='utf-8',
+                         errors='surrogateescape')
+
+    def entries(self):
+        while member := self.next():
+            self.members.clear()
+            self._chained = 0
+            yield member
+
+    def bound_header(self, header: tarfile.TarInfo) -> None:
+        if header.type == tarfile.GNUTYPE_SPARSE:
+            size = self._sparse_map_size(header)
+        elif header.type in _TAR_EXTENSIONS:
+            size = header.size
+            self._chained += 1
+            if self._chained > _ENTRY_HEADERS:
+                self._opener.count_entries()
+        else:
+            return
+        if header.type == tarfile.XGLTYPE:
+            self._globals_left -= size
+        if size > MAX_TAR_HEADER or self._globals_left < 0:
+            raise self._opener.oversized_headers()
+        if header.type in _PAX_HEADERS and size > 0:
+            start = self.fileobj.tell()
+            self._opener.count_records(self.fileobj.read(size).count(b'\n'))
+            self.fileobj.seek(start)
+
+    def _sparse_map_size(self, header) -> int:
+        """Bytes of the map blocks after a GNU sparse header, stopped past the bound."""
+        start, size, more = self.fileobj.tell(), 0, header._sparse_structs[1]
+        while more and size <= MAX_TAR_HEADER:
+            block = self.fileobj.read(_BLOCK)
+            size += _BLOCK
+            more = len(block) == _BLOCK and block[504]
+        self.fileobj.seek(start)
+        return size
+
+
 class ArchiveOpener:
     """Opens the archives of one import under one budget, shared with its other parts."""
 
@@ -70,6 +138,7 @@ class ArchiveOpener:
         self._packed_left = max_bytes
         self._stream_left = max_bytes * TAR_STREAM_FACTOR
         self._entries_left = MAX_ARCHIVE_ENTRIES
+        self._records_left = MAX_PAX_RECORDS
 
     def open(self, name: Optional[str], encoded: str) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
         """(parts, problems) of the base64 archive *name*: (label, text) as the import form sends a
@@ -120,11 +189,19 @@ class ArchiveOpener:
         self._packed_left -= len(data)
         return data
 
-    def _count_entries(self, count: int = 1) -> None:
+    def count_entries(self, count: int = 1) -> None:
         self._entries_left -= count
         if self._entries_left < 0:
             raise ArchiveRefused(f'{self._name} holds too many entries: at most {MAX_ARCHIVE_ENTRIES} '
                                  'per import, folders included', 413)
+
+    def count_records(self, count: int) -> None:
+        self._records_left -= count
+        if self._records_left < 0:
+            raise self.oversized_headers()
+
+    def oversized_headers(self) -> ArchiveRefused:
+        return ArchiveRefused(f'{self._name} is damaged or its headers are oversized')
 
     def _gunzip(self, data: bytes) -> bytes:
         """The TAR of a TAR.GZ, stopped at the first byte past the bound."""
@@ -146,10 +223,10 @@ class ArchiveOpener:
 
     def _read_zip(self, data: bytes) -> None:
         # Each central directory entry opens on this signature: counted before zipfile allocates one object per entry
-        self._count_entries(data.count(_CENTRAL_ENTRY))
+        self.count_entries(data.count(_CENTRAL_ENTRY))
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             for info in archive.infolist():
-                path = _segments(info.filename)
+                path = self._segments(info.filename)
                 if info.filename.endswith(('/', '\\')) or _ignored(path):
                     continue
                 label = self._label(path)
@@ -173,11 +250,10 @@ class ArchiveOpener:
                 self._add(path, label, read)
 
     def _read_tar(self, data: bytes) -> None:
-        with tarfile.open(fileobj=io.BytesIO(data), mode='r:', encoding='utf-8',
-                          errors='surrogateescape') as archive:
-            for member in archive:
-                self._count_entries()
-                path = _segments(member.name)
+        with _TarReader(data, self) as archive:
+            for member in archive.entries():
+                self.count_entries()
+                path = self._segments(member.name)
                 if member.isdir() or _ignored(path):
                     continue
                 label = self._label(path)
@@ -226,6 +302,13 @@ class ArchiveOpener:
         if self._left_out[kind] <= MAX_NAMED_WARNINGS:
             self._problems.append((kind, message))
 
+    def _segments(self, name: str) -> List[str]:
+        """The names along an entry path, for display and for the rules on names only. A path no label
+        could show is cut first, whatever its length, but for its end."""
+        if len(name) > 2 * self._max_name:
+            name = '…' + name[-2 * self._max_name:]
+        return [part for part in re.split(r'[/\\]', name) if part not in ('', '.', '..')]
+
     def _label(self, path: List[str]) -> str:
         """`archive.zip/folder/file.pem`, cut in its middle past the bound: the file name is its end."""
         label = '/'.join([self._name, *map(clean_text, path)])
@@ -258,12 +341,9 @@ def archive_kind(data: bytes) -> Optional[str]:
 
 def clean_text(name: str) -> str:
     """*name* without the characters that change how a line reads: controls, bidirectional marks, surrogates."""
+    if name.isprintable():  # none of them is
+        return name
     return ''.join('\ufffd' if unicodedata.category(c) in ('Cc', 'Cf', 'Cs', 'Zl', 'Zp') else c for c in name)
-
-
-def _segments(name: str) -> List[str]:
-    """The names along an entry path, for display and for the rules on names only."""
-    return [part for part in re.split(r'[/\\]', name) if part not in ('', '.', '..')]
 
 
 def _ignored(path: List[str]) -> bool:

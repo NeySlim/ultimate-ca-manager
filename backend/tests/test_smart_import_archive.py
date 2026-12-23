@@ -440,6 +440,118 @@ def test_a_part_is_a_content_or_an_archive(auth_client, pem):
         assert 'needs a content or an archive' in _refused(auth_client, 400, {'name': 'a.zip', 'archive': archive})
 
 
+# ---- TAR extension headers ---------------------------------------------------------
+
+def _block(data):
+    return data + bytes(-len(data) % 512)
+
+
+def _header(name, kind=tarfile.REGTYPE, payload=b'', size=None):
+    info = tarfile.TarInfo(name)
+    info.type, info.size = kind, len(payload) if size is None else size
+    return info.tobuf(tarfile.USTAR_FORMAT) + _block(payload)
+
+
+def _records(**values):
+    out = b''
+    for key, value in values.items():
+        record = f' {key.replace("__", ".")}={value}\n'.encode()
+        length = len(record) + 1
+        while length != len(str(length)) + len(record):
+            length += 1
+        out += str(length).encode() + record
+    return out
+
+
+END = bytes(1024)
+OVERSIZED = 'a.tar is damaged or its headers are oversized'
+
+
+@pytest.mark.parametrize('kind', [tarfile.XHDTYPE, tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE,
+                                  tarfile.GNUTYPE_LONGNAME, tarfile.GNUTYPE_LONGLINK])
+def test_an_oversized_extension_header_is_refused_before_it_is_read(auth_client, pem, monkeypatch, kind):
+    payload = {tarfile.GNUTYPE_LONGNAME: b'n' * 9000, tarfile.GNUTYPE_LONGLINK: b'n' * 9000}.get(
+        kind, _records(comment='c' * 9000))
+    tar = _header('h', kind, payload) + _header('a.pem', payload=pem) + END
+    monkeypatch.setattr(tarfile.TarInfo, '_proc_gnulong', lambda *a: pytest.fail('read'))
+    monkeypatch.setattr(tarfile.TarInfo, '_proc_pax', lambda *a: pytest.fail('read'))
+    assert _refused(auth_client, 400, _part('a.tar', tar)) == OVERSIZED
+
+
+@pytest.mark.parametrize('fmt', [tarfile.GNU_FORMAT, tarfile.PAX_FORMAT], ids=['gnu', 'pax'])
+def test_the_longest_path_of_a_system_is_read(auth_client, pem, fmt):
+    tar = _tar({'d/' * 2040 + 'end.pem': pem}, fmt=fmt)
+    assert _analyze(auth_client, _part('a.tar', tar))['summary']['total_objects'] == 1
+
+
+def test_the_global_headers_of_a_tar_are_bounded_together(auth_client, pem):
+    commit = _header('pax_global_header', tarfile.XGLTYPE, _records(comment='0123456789' * 4))
+    file = _header('a.pem', payload=pem)
+    assert _analyze(auth_client, _part('a.tar', commit + file + END))['summary']['total_objects'] == 1
+    half = _header('g', tarfile.XGLTYPE, _records(comment='c' * 1100))
+    assert _analyze(auth_client, _part('a.tar', half + file + END))['summary']['total_objects'] == 1
+    assert _refused(auth_client, 400, _part('a.tar', half + file + half + file + END)) == OVERSIZED
+
+
+def test_the_records_of_the_entries_are_bounded_for_the_import(auth_client, pem, monkeypatch):
+    tar = _header('x', tarfile.XHDTYPE, _records(a=1, b=2, c=3)) + _header('a.pem', payload=pem) + END
+    monkeypatch.setattr(archive_mod, 'MAX_PAX_RECORDS', 6)
+    assert _analyze(auth_client, _part('a.tar', tar), _part('b.tar', tar))['summary']['total_objects']
+    assert 'headers are oversized' in _refused(auth_client, 400, *[_part('a.tar', tar)] * 3)
+
+
+def _gnu_sparse(blocks):
+    """The header of a GNU sparse file whose map goes on over *blocks* blocks."""
+    header = bytearray(_header('s.pem', tarfile.GNUTYPE_SPARSE))
+    header[482] = 1
+    header[148:156] = b' ' * 8
+    header[148:156] = b'%06o\0 ' % sum(header)
+    return bytes(header) + b''.join(bytes(504) + bytes([i < blocks - 1]) + bytes(7) for i in range(blocks))
+
+
+def test_a_sparse_file_is_named_and_its_map_is_not_followed(auth_client, pem):
+    # PAX sparse 1.0: the map opens the content; here it announces more numbers than the file holds
+    marks = _records(GNU__sparse__major=1, GNU__sparse__minor=0, GNU__sparse__name='s.pem')
+    pax = _header('x', tarfile.XHDTYPE, marks) + _header('GNUSparseFile.0/s.pem', payload=b'999999999\n1\n')
+    for sparse in (_gnu_sparse(3), pax):
+        data = _analyze(auth_client, _part('a.tar', sparse * 2 + _header('a.pem', payload=pem) + END))
+        assert len(data['objects']) == 1
+        assert data['validation']['warnings'][:2] == ['a.tar/s.pem is not a regular file: it is not read'] * 2
+    assert _refused(auth_client, 400, _part('a.tar', _gnu_sparse(17) + END)) == OVERSIZED
+
+
+def test_extension_headers_in_a_chain_count_as_entries(auth_client, pem, monkeypatch):
+    link = _header('l', tarfile.GNUTYPE_LONGNAME, b'n.pem\0')
+    file = _header('a.pem', payload=pem)
+    monkeypatch.setattr(archive_mod, 'MAX_ARCHIVE_ENTRIES', 8)
+    _analyze(auth_client, _part('a.tar', (link * 4 + file) * 8 + END))
+    assert 'too many entries' in _refused(auth_client, 413, _part('a.tar', link * 13 + file + END))
+
+
+def test_the_entries_of_a_tar_are_not_kept(pem):
+    """Each entry holds a copy of the global records."""
+    records = _records(**{f'k{i}': i for i in range(180)})
+    tar = _header('g', tarfile.XGLTYPE, records) + _header('a.txt') * 4000 + END
+    refusal, peak = _peak(lambda: _open(tar))
+    assert 'holds no file to import' in str(refusal)
+    assert peak < 24 * MB
+
+
+@pytest.mark.parametrize('build', [
+    lambda name: _header('l', tarfile.GNUTYPE_LONGNAME, name) + _header('a') + END,
+    lambda name: _header('x', tarfile.XHDTYPE, _records(path=name.decode())) + _header('a') + END,
+    lambda name: _zip({name.decode(): b''})], ids=['gnu', 'pax', 'zip'])
+def test_a_long_name_is_cut_before_it_is_cleaned(monkeypatch, build):
+    cleaned = []
+    monkeypatch.setattr(archive_mod, 'clean_text', lambda text: cleaned.append(len(text)) or text)
+    opener = ArchiveOpener(api.MAX_IMPORT_CONTENT_BYTES, api.MAX_IMPORT_PARTS, api.MAX_PART_NAME)
+    with pytest.raises(ArchiveRefused):
+        opener.open('a.bin', base64.b64encode(build(b'x/' * 4000 + b'the-end.txt')).decode())
+    assert sum(cleaned) <= 2 * api.MAX_PART_NAME + 1 and len(cleaned) <= 2 * api.MAX_PART_NAME
+    (kind, message), = opener._problems
+    assert '/x/the-end.txt is not imported' in message
+
+
 # ---- bounds ----------------------------------------------------------------------
 
 def _peak(call):
