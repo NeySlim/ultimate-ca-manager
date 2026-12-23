@@ -2400,6 +2400,31 @@ GET /api/v2/acme/history?source=all
 ```
 `DELETE` (`delete:acme`) removes one local order with its authorizations and challenges (`404` when unknown). `purge` (`delete:acme`) runs the expired-order purge now and returns the counts of orders, authorizations and challenges removed. `history` (`read:acme`) lists certificates issued through ACME, local and external CAs; `source` filters. `history` filters on `status` (`valid` or `revoked`), `ca` (an issuer name listed in `meta.cas`) and `search`, sorts by `sort_by` (`common_name`, `valid_to`, `source`, `status`, `created_at`; `status` puts valid before revoked) and `sort_order` (rows with no value come last in both directions), and pages with `page` and `per_page` (default 50, 100 at most); `meta` carries `total` and `cas`.
 
+### Attested Devices
+Devices allowed to obtain a certificate by ACME device attestation (`device-attest-01`, an IETF draft). See the
+[administration guide](ADMIN_GUIDE.md#acme-device-attestation-apple-devices).
+
+```http
+GET /api/v2/acme/devices?search=C02&enabled=true&page=1&per_page=50
+POST /api/v2/acme/devices
+GET /api/v2/acme/devices/{device_id}
+PATCH /api/v2/acme/devices/{device_id}
+DELETE /api/v2/acme/devices/{device_id}
+POST /api/v2/acme/devices/import
+GET /api/v2/acme/devices/settings
+PATCH /api/v2/acme/devices/settings
+```
+Reads need `read:acme`, writes and the import `write:acme`, `DELETE` `delete:acme`.
+
+- The list answers `items` and `meta` (`page`, `per_page`, `total`); `search` looks in the identifier and the name, `enabled` takes `true` or `false`, `sort_by` one of `created_at` (default, newest first), `name`, `identifier`, `enabled`, `last_issued_at`. Each item carries `last_certificate_id`.
+- `POST` body: `identifier` (serial number or UDID, 255 bytes at most, no slash, its case kept) and `name` (the CN of the certificates, 64 characters at most) required; `san_dns` and `san_email` (lists, 20 names each at most) and `enabled` (a boolean, default `true`) optional. `409` when the identifier is already listed; `400` with `details.field` for a refused value.
+- `PATCH` takes the same fields except `identifier`, which never changes (`400`).
+- Reading one device adds `valid_certificates` (`id`, `serial_number`, `subject`, `valid_from`, `valid_to`). `DELETE` answers the same list: those certificates stay valid, `POST /api/v2/certificates/bulk/revoke` revokes them.
+- `import` takes a CSV in the multipart field `file` (UTF-8, first line `identifier,name` with `san_email` and `san_dns` if needed, 1 MB and 5000 devices at most). It answers `imported`, `skipped` and `errors` (`{line, error}`, the first 100); a device already listed is skipped, never changed.
+- `settings`: `enabled`, `issuing_ca_id` (id or refid), `profile` (the name of an ACME profile, empty for 90 days of client authentication) and `identifier_in_san` (default `false`). The answer adds `directory_url`, `problem` (why nothing can be issued now, or `null`) and `warnings` (`code`: `acme_disabled`, `ca_post_quantum`, `approval_policy`). `400` when the service is turned on, or the CA or profile changed, with a CA that cannot issue these certificates or a profile that does not grant client authentication.
+
+The ACME side is `GET /acme/device/directory` and `POST /acme/device/new-account`, which answer `503` while the service is off; every other resource is the one of the ACME server. `PATCH /api/v2/acme/settings` answers `409` when `profiles` drops the profile the devices use.
+
 ### External Account Binding
 ```http
 GET /api/v2/acme/eab-credentials?status=active
@@ -6429,7 +6454,7 @@ These endpoints are not part of the `/api/v2` management API. Clients such as AC
 
 | Protocol | Paths | Guide |
 |----------|-------|-------|
-| ACME (RFC 8555) | `/acme/directory`, `/acme/new-nonce`, `/acme/new-account`, `/acme/new-order`, `/acme/new-authz`, `/acme/order/{id}`, `/acme/order/{id}/finalize`, `/acme/authz/{id}`, `/acme/challenge/{id}`, `/acme/cert/{id}`, `/acme/cert/{id}/alt/{variant}`, `/acme/acct/{id}`, `/acme/acct/{id}/orders`, `/acme/key-change`, `/acme/revoke-cert`, `/acme/renewalInfo/{certid}`, `/acme/terms`, `/acme/health` | [User guide](USER_GUIDE.md#acme), [admin guide](ADMIN_GUIDE.md#acme-administration) |
+| ACME (RFC 8555) | `/acme/directory`, `/acme/new-nonce`, `/acme/new-account`, `/acme/new-order`, `/acme/new-authz`, `/acme/order/{id}`, `/acme/order/{id}/finalize`, `/acme/authz/{id}`, `/acme/challenge/{id}`, `/acme/cert/{id}`, `/acme/cert/{id}/alt/{variant}`, `/acme/acct/{id}`, `/acme/acct/{id}/orders`, `/acme/key-change`, `/acme/revoke-cert`, `/acme/renewalInfo/{certid}`, `/acme/terms`, `/acme/health`, and `/acme/device/directory`, `/acme/device/new-account` for [attested devices](#attested-devices) | [User guide](USER_GUIDE.md#acme), [admin guide](ADMIN_GUIDE.md#acme-administration) |
 | ACME proxy | `/acme/proxy/` and `/acme/proxy/{slug}/` followed by `directory`, `new-nonce`, `new-account`, `new-order`, `order/{id}`, `order/{id}/finalize`, `authz/{id}`, `challenge/{id}`, `cert/{id}`, `acct/{id}`, `acct/{id}/orders`, `key-change`, `revoke-cert`, `renewal-info/{certid}`; the proxy has no terms, health or new-authz route | [Admin guide](ADMIN_GUIDE.md#acme-administration), [proxy clients](integrations/acme-proxy-clients.md) |
 | ACME HTTP-01 | `/.well-known/acme-challenge/{token}` | [Admin guide](ADMIN_GUIDE.md#acme-client-http-01-challenges) |
 | SCEP | `/scep/pkiclient.exe`, `/scep/{profile_slug}/pkiclient.exe`, `/cgi-bin/pkiclient.exe` | [User guide](USER_GUIDE.md#scep), [admin guide](ADMIN_GUIDE.md#scep-administration), [Intune](integrations/intune-scep.md) |

@@ -41,7 +41,7 @@ def binding_findings(ca) -> list:
     from utils.datetime_utils import utc_now
     limit = schedule.max_validity_days(utc_now())
     settings = {row.key: row.value for row in SystemConfig.query.filter(SystemConfig.key.in_((
-        'acme.issuing_ca_id', 'est_ca_refid', 'est_labels', 'scep_ca_id', 'tsa_ca_refid',
+        'acme.issuing_ca_id', 'acme.device.issuing_ca_refid', 'est_ca_refid', 'est_labels', 'scep_ca_id', 'tsa_ca_refid',
         'mtls_trusted_ca_id'))).all()}
     out = []
     acme = setting_names_ca(settings.get('acme.issuing_ca_id'), ca) or \
@@ -54,6 +54,10 @@ def binding_findings(ca) -> list:
         for name, spec in acme_profiles.get_profiles().items():
             out.append(_duration(spec.get('validity_seconds') or spec.get('validity_days', 0) * 86400, limit,
                                  f'the ACME profile {name}', 'cabf.bound_acme_profile', {'name': name}))
+    if setting_names_ca(settings.get('acme.device.issuing_ca_refid'), ca, by_number=False):
+        out.append(_finding(WARNING, '7.1.2.7.10', 'cabf.bound_acme_devices',
+                            'ACME device certificates come from this CA: refused in the mode, which issues '
+                            'TLS server certificates only'))
     try:
         labels = json.loads(settings.get('est_labels') or '{}')
     except ValueError:

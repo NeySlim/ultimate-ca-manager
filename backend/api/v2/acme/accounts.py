@@ -113,6 +113,7 @@ def list_acme_accounts():
             'status': acc.status,
             'contact': acc.contact_list,
             'terms_of_service_agreed': acc.terms_of_service_agreed,
+            'device_attestation': bool(acc.device_attestation),
             'jwk_thumbprint': acc.jwk_thumbprint,
             'key_type': _jwk_key_label(acc.jwk),
             'orders_count': order_counts.get(acc.account_id, 0),
@@ -260,6 +261,7 @@ def get_acme_account(account_id):
         'status': acc.status,
         'contact': acc.contact_list,
         'terms_of_service_agreed': acc.terms_of_service_agreed,
+        'device_attestation': bool(acc.device_attestation),
         'jwk_thumbprint': acc.jwk_thumbprint,
         'key_type': _jwk_key_label(acc.jwk),
         'created_at': utc_isoformat(acc.created_at)
