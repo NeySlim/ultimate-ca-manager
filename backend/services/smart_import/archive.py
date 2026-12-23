@@ -109,7 +109,7 @@ class _TarReader(tarfile.TarFile):
         if header.type == tarfile.GNUTYPE_SPARSE:
             size = self._sparse_map_size(header)
         elif header.type in _TAR_EXTENSIONS:
-            size = header.size
+            size = -(-header.size // _BLOCK) * _BLOCK  # tarfile reads the records of whole blocks
             self._chained += 1
             if self._chained > _ENTRY_HEADERS:
                 self._opener.count_entries()
@@ -117,7 +117,7 @@ class _TarReader(tarfile.TarFile):
             return
         if header.type == tarfile.XGLTYPE:
             self._globals_left -= size
-        if size > MAX_TAR_HEADER or self._globals_left < 0:
+        if not 0 <= size <= MAX_TAR_HEADER or self._globals_left < 0:
             raise self._opener.oversized_headers()
         if header.type in _PAX_HEADERS and size > 0:
             start = self.fileobj.tell()

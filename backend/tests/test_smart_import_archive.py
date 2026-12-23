@@ -571,6 +571,26 @@ def test_the_global_headers_of_a_tar_are_bounded_together(auth_client, pem):
     assert _refused(auth_client, 400, _part('a.tar', half + file + half + file + END)) == OVERSIZED
 
 
+def test_the_records_past_the_announced_size_of_a_header_count(auth_client, pem, monkeypatch):
+    """tarfile reads the records of the whole block, whatever part of it the header announces."""
+    file = _header('a.pem', payload=pem)
+    records = _records(**{f'k{i}': i for i in range(40)})
+    short = _header('g', tarfile.XGLTYPE, size=1) + _block(records)
+    assert _analyze(auth_client, _part('a.tar', short * 4 + file + END))['summary']['total_objects'] == 1
+    assert _refused(auth_client, 400, _part('a.tar', short * 5 + file + END)) == OVERSIZED
+    monkeypatch.setattr(archive_mod, 'MAX_PAX_RECORDS', 39)
+    assert _refused(auth_client, 400, _part('a.tar', _header('x', tarfile.XHDTYPE, size=1) + _block(records) + file + END)) == OVERSIZED
+
+
+@pytest.mark.parametrize('kind', [tarfile.XGLTYPE, tarfile.GNUTYPE_LONGNAME])
+def test_an_extension_header_of_negative_size_is_refused(auth_client, pem, kind):
+    header = bytearray(_header('h', kind))
+    header[124:136] = b'\xff' * 10 + (0x10000 - 4096).to_bytes(2, 'big')
+    header[148:156] = b' ' * 8
+    header[148:156] = b'%06o\0 ' % sum(header)
+    assert _refused(auth_client, 400, _part('a.tar', bytes(header) + _header('a.pem', payload=pem) + END)) == OVERSIZED
+
+
 def test_the_records_of_the_entries_are_bounded_for_the_import(auth_client, pem, monkeypatch):
     tar = _header('x', tarfile.XHDTYPE, _records(a=1, b=2, c=3)) + _header('a.pem', payload=pem) + END
     monkeypatch.setattr(archive_mod, 'MAX_PAX_RECORDS', 6)
