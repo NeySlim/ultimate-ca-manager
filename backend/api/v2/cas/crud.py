@@ -327,7 +327,8 @@ def list_cas():
     """
     List CAs for current user
     Query: ?page=1&per_page=20&search=xxx&type=xxx&ca_tag=xxx&for=<permission>
-    ``ca_tag`` (repeatable) keeps the CAs whose effective tag is one of the values, '' for none (#499).
+    ``ca_tag`` (repeatable) keeps, among the CAs read through read:cas, those whose effective tag is one
+    of the values, '' for none (#499).
     Without ``for`` the caller needs read:cas; with it, any caller gets the CAs it holds that
     permission on, those it may not read reduced to the fields of a picker (#464).
     """
@@ -354,7 +355,8 @@ def list_cas():
     for ca in all_cas:
         if not ca_scope.covers(shown, ca.id):
             continue
-        if tagged is not None and ca.refid not in tagged:
+        # A CA the caller does not read answers no tag filter, not even the empty one: it would tell its tag
+        if tagged is not None and (ca.refid not in tagged or not ca_scope.covers(readable, ca.id)):
             continue
         if search and search.lower() not in ca.descr.lower():
             continue

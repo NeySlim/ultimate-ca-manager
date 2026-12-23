@@ -325,6 +325,39 @@ def test_the_filter_never_widens_the_scope(app, auth_client, scoped):  # noqa: F
             auth_client.patch(f'{CAS}/{ca}', json={'tag': None})
 
 
+def test_a_ca_the_caller_does_not_read_answers_no_tag_filter(app, auth_client, scoped):  # noqa: F811
+    """Whether its certificates come back would tell a guessed tag, or that it has none."""
+    tag = f'Guess {uuid.uuid4().hex[:6]}'
+    with app.app_context():
+        db.session.get(CA, scoped.ca1).tag = tag
+        db.session.commit()
+    reader = scoped.client(scoped=(), permissions=('read:certificates',))
+    # Reads the certificates of every CA, and through read:cas the first CA only
+    partial = scoped.client(scoped=('read:cas',), permissions=('read:certificates',))
+
+    def certs(client, query=''):
+        r = client.get(f'{CERTS}?per_page=100{query}')
+        assert r.status_code == 200, r.data
+        return {row['id'] for row in r.get_json()['data']} & {scoped.cert1, scoped.cert2}
+
+    def picker(client, query=''):
+        r = client.get(f'{CAS}?for=read:certificates{query}')
+        assert r.status_code == 200, r.data
+        return {row['id'] for row in r.get_json()['data']} & {scoped.ca1, scoped.ca2}
+    try:
+        for client in (reader, partial, auth_client):
+            assert certs(client) == {scoped.cert1, scoped.cert2} and picker(client) == {scoped.ca1, scoped.ca2}
+        for query in (f'&ca_tag={tag}', '&ca_tag=', f'&ca_tag=&ca_tag={tag}'):
+            assert certs(reader, query) == set() and picker(reader, query) == set()
+        assert certs(partial, f'&ca_tag={tag}') == {scoped.cert1} and picker(partial, f'&ca_tag={tag}') == {scoped.ca1}
+        assert certs(partial, '&ca_tag=') == set() and picker(partial, '&ca_tag=') == set()
+        assert certs(auth_client, '&ca_tag=') == {scoped.cert2} and picker(auth_client, '&ca_tag=') == {scoped.ca2}
+    finally:
+        with app.app_context():
+            db.session.get(CA, scoped.ca1).tag = None
+            db.session.commit()
+
+
 def test_a_tag_is_listed_only_from_the_cas_the_caller_reads(app, auth_client, scoped):  # noqa: F811
     hidden, seen = f'{MARK} tag', f'Seen {uuid.uuid4().hex[:6]}'
     with app.app_context():

@@ -2,8 +2,9 @@
 is read by no certificate, CRL or issuance decision."""
 import unicodedata
 
-from sqlalchemy import or_, true
+from sqlalchemy import and_, or_, true
 
+from auth import ca_scope
 from models import CA, Certificate, db
 
 TAG_MAX = 64
@@ -77,9 +78,11 @@ def matching(values, tags):
 
 def certificate_condition(values):
     """Condition on Certificate: its CA's effective tag is one of *values*. Without a CA known here
-    a certificate is untagged. To be ANDed with the caller's scope, never in its place."""
+    a certificate is untagged; under a CA the caller does not read it answers no value, '' included.
+    To be ANDed with the caller's scope, never in its place."""
     tags = effective()
-    named = Certificate.caref.in_(sorted(matching(values, tags)))
+    named = and_(Certificate.caref.in_(sorted(matching(values, tags))),
+                 ca_scope.scope_condition(ca_scope.scope_of('read:cas')))
     if not any(_key(value) == '' for value in values):
         return named
     return or_(named, Certificate.caref.is_(None), Certificate.caref.notin_(sorted(tags)) if tags else true())
