@@ -702,6 +702,18 @@ def test_the_entries_of_a_zip_are_counted_before_it_is_opened(monkeypatch):
     assert _open(bytes(data)).status == 413
 
 
+def test_the_gzip_members_of_an_import_are_counted_before_they_are_read(auth_client, pem, monkeypatch):
+    tar = _tar({'a.pem': pem})
+    split = _part('a.tgz', b''.join(gzip.compress(tar[i:i + 1024]) for i in range(0, len(tar), 1024)))
+    assert _analyze(auth_client, split)['summary']['total_objects'] == 1
+    empty = _part('a.tgz', gzip.compress(b'') * (archive_mod.MAX_GZIP_MEMBERS // 2) + gzip.compress(tar))
+    assert _analyze(auth_client, empty)['summary']['total_objects'] == 1
+    message = 'a.tgz holds too many gzip members: at most 2000 per import'
+    assert _refused(auth_client, 413, empty, empty) == message
+    monkeypatch.setattr(archive_mod.gzip, 'GzipFile', lambda *a, **k: pytest.fail('read'))
+    assert _refused(auth_client, 413, _part('a.tgz', gzip.compress(b'') * 2001)) == message
+
+
 def test_the_archives_of_one_import_share_its_bounds(auth_client, monkeypatch):
     pem_like = b'-----BEGIN x' + b'x' * 1000
     monkeypatch.setattr(api, 'MAX_IMPORT_CONTENT_BYTES', 2500)

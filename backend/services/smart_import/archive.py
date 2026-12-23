@@ -39,6 +39,8 @@ MAX_TAR_GLOBALS = 2 * 1024
 MAX_PAX_RECORDS = 100_000
 # Extension headers an entry may carry (g, x, L, K); each one more counts as an entry
 _ENTRY_HEADERS = 4
+# Members of all the TAR.GZ of one import: a parallel compressor makes one per block of 64 KB or more
+MAX_GZIP_MEMBERS = 2000
 # Files named one by one among the errors, and among the warnings, of an archive; the others are counted
 MAX_NAMED_WARNINGS = 100
 # Unreadable files named in the refusal of an archive that holds nothing else
@@ -47,6 +49,7 @@ MAX_NAMED_UNREADABLE = 3
 _CENTRAL_ENTRY = b'PK\x01\x02'
 _ZIP_MAGIC = (b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08')
 _GZIP_MAGIC = b'\x1f\x8b'
+_GZIP_MEMBER = _GZIP_MAGIC + b'\x08'
 _OTHER_ARCHIVES = (
     (b'Rar!\x1a\x07', 'RAR'),
     (b'7z\xbc\xaf\x27\x1c', '7z'),
@@ -143,6 +146,7 @@ class ArchiveOpener:
         self._stream_left = max_bytes * TAR_STREAM_FACTOR
         self._entries_left = MAX_ARCHIVE_ENTRIES
         self._records_left = MAX_PAX_RECORDS
+        self._members_left = MAX_GZIP_MEMBERS
 
     def open(self, name: Optional[str], encoded: str) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
         """(parts, problems) of the base64 archive *name*: (label, text) as the import form sends a
@@ -219,6 +223,10 @@ class ArchiveOpener:
 
     def _gunzip(self, data: bytes) -> bytes:
         """The TAR of a TAR.GZ, stopped at the first byte past the bound."""
+        # A member opens on its magic and its method: counted before gzip reads any, an empty one unpacks nothing
+        self._members_left -= data.count(_GZIP_MEMBER)
+        if self._members_left < 0:
+            raise ArchiveRefused(f'{self._name} holds too many gzip members: at most {MAX_GZIP_MEMBERS} per import', 413)
         out = bytearray()
         with gzip.GzipFile(fileobj=io.BytesIO(data)) as stream:
             while chunk := stream.read(_CHUNK):
