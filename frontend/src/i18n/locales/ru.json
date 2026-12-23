@@ -6003,7 +6003,7 @@
     "roleDescription": "Краткое описание роли",
     "roleNamePlaceholder": "например, Менеджер сертификатов",
     "inheritNone": "Нет (самостоятельная роль)",
-    "inheritHint": "Унаследовать права от другой роли",
+    "inheritHint": "Унаследовать права от другой роли. Можно выбрать встроенную роль: её права следуют версиям UCM",
     "inherited": "Унаследовано от {{name}}",
     "inheritedCas": "Унаследовано: {{cas}}",
     "helpSystemRoles": "Встроенные роли (admin, operator, auditor, viewer) нельзя изменять.",

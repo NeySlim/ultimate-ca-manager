@@ -18,6 +18,7 @@ export default {
         title: 'Roles personalizados',
         items: [
           { label: 'Crear rol', text: 'Definir un nuevo rol con nombre y descripción' },
+          { label: 'Hereda de', text: 'El rol elegido al crear da también sus permisos: un rol personalizado, o uno de los roles integrados Operator, Auditor o Viewer. Los de un rol integrado siguen las versiones de UCM; la cuadrícula muestra los permisos heredados marcados y de solo lectura' },
           { label: 'Matriz de permisos', text: 'La pestaña Permisos de un rol personalizado muestra cada recurso con casillas bajo Lectura, Escritura y Eliminación; la casilla de la columna Todos las concede o las quita todas, y Guardar cambios registra el rol' },
           { label: 'Cobertura', text: 'La pestaña Vista general indica el recuento n/N de los permisos concedidos al rol' },
           { label: 'Cantidad de usuarios', text: 'La columna Usuarios indica las cuentas que tienen cada rol; los indicadores Sistema y Personalizado sobre la lista la restringen' },
@@ -90,6 +91,9 @@ Los permisos están organizados por categoría:
 - **Recuperación de claves**: Solicitar recuperaciones y ver solicitudes (la aprobación es solo para administradores)
 
 Un rol personalizado puede conceder cualquier permiso que UCM comprueba, salvo los reservados a los administradores: acceso completo y comodines, toda acción de administración (aprobación de recuperaciones de claves, administración del sistema y de usuarios), gestión de cuentas, SSO, despliegues, cambios del conector AD y de los proveedores HSM, eventos del sistema y borrado del registro de auditoría. Un permiso guardado que el rol no puede conceder se muestra como ignorado y se conserva tal cual.
+
+### Heredar de un rol
+**Hereda de**, definido al crear el rol, añade lo que da otro rol: un rol personalizado, o uno de los roles integrados **Operator**, **Auditor** o **Viewer**. Los permisos de un rol integrado se leen cuando se usan, por lo que siguen las versiones de UCM: un permiso que una actualización añade a Operator llega a los roles que heredan de él. Admin y Sin acceso no pueden ser padres.
 
 ### Alternar categorías
 Haga clic en el encabezado de una categoría para activar/desactivar todos los permisos de esa categoría de una vez.

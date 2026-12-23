@@ -5771,7 +5771,7 @@
     "roleDescription": "Breve descrizione di questo ruolo",
     "roleNamePlaceholder": "es., Gestore certificati",
     "inheritNone": "Nessuno (ruolo autonomo)",
-    "inheritHint": "Eredita permessi da un altro ruolo",
+    "inheritHint": "Eredita permessi da un altro ruolo. È possibile scegliere un ruolo integrato: i suoi permessi seguono le versioni di UCM",
     "inherited": "Ereditato da {{name}}",
     "inheritedCas": "Ereditato: {{cas}}",
     "helpSystemRoles": "I ruoli integrati (admin, operator, auditor, viewer) non possono essere modificati.",

@@ -116,6 +116,28 @@ test('a custom role created on screen is stored', async ({ page, api }) => {
   expect(JSON.stringify(await api.get('/rbac/roles'))).toContain(name)
 })
 
+test('a role created under Operator holds what Operator grants, checked and locked in its grid', async ({ page, api }) => {
+  const name = uid('role')
+  await page.goto('/rbac')
+  await page.getByRole('main').getByRole('button', { name: 'Create Role' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Create Custom Role' })
+  await dialog.getByLabel('Role Name').fill(name)
+  const parent = dialog.locator('#rbac-role-inherits')
+  expect((await parent.locator('option').allTextContents()).slice(0, 4)).toEqual(['None (standalone role)', 'Operator', 'Auditor', 'Viewer'])
+  await parent.selectOption({ label: 'Operator' })
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  const roles = await api.get('/rbac/roles')
+  const role = roles.find((r: { name: string }) => r.name === name)
+  const operator = roles.find((r: { name: string }) => r.name === 'Operator')
+  expect([...role.all_permissions].sort()).toEqual([...operator.all_permissions].sort())
+  await page.goto(`/rbac?item=${role.id}&section=permissions`)
+  const locked = page.locator('#inspector td', { hasText: 'Inherited from Operator' }).getByRole('checkbox').first()
+  await expect(locked).toBeChecked()
+  await expect(locked).toBeDisabled()
+})
+
 test.describe('a phone of 360 px', () => {
   test.use({ viewport: { width: 360, height: 800 } })
 

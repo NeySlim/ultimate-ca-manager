@@ -17,6 +17,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Smart Import takes a ZIP, TAR or TAR.GZ: each certificate, key, CSR, PKCS#7 or PKCS#12 file it holds is read as if attached on its own, and `POST /api/v2/import/analyze` and `/execute` take it as an `archive` part. An encrypted archive, or one inside another, is refused by name; a document that is a ZIP (`.docx`, `.jar`) is only left out (#502).
 - Enabling an authenticator app shows the TOTP key under its QR code, with a **Copy** link, for the apps that cannot scan it; so does the enrolment asked at sign-in (#517).
 - ACME: when a policy exempts renewals from approval and an order is held all the same, the log says why, with the date a renewal that comes too early is exempt from. The administrator guide gives the Traefik setting for certificates that do not last 90 days (#514).
+- Access Control: a custom role can inherit from the built-in **Operator**, **Auditor** or **Viewer**, and holds what that role gives in the running version of UCM. The roles already placed under a built-in role keep exactly their rights, now their own (#516).
 
 ---
 

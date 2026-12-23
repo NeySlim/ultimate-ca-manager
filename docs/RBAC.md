@@ -22,6 +22,8 @@ A custom role adds permissions to the built-in role of the accounts that hold it
 
 A role that inherits from another holds what that one gives as well, each with its own CA scope: inheriting a role limited to some CAs gives its permissions on those CAs, not on more.
 
+The parent is a custom role, or the built-in **Operator**, **Auditor** or **Viewer**. The permissions of a built-in parent are read from the running version of UCM: when an update changes what Operator grants, the roles under it follow. What a custom role cannot grant is never inherited either. **Admin** and **No access** cannot be a parent. The audit log records the parent of a role when it is created and at each change.
+
 ## Groups
 
 A group grants a set of permissions to every member, on top of their own roles. Create it with **Create Group** on the **Groups** tab of the users page, tick its permissions in the same grid, and add members. A group grants the permissions of the built-in roles other than administration, `read:apikeys` and `write:apikeys` included; it cannot grant `delete:certificates` or `read:private_keys`.

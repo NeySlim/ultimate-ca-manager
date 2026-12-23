@@ -5771,7 +5771,7 @@
     "roleDescription": "Kurze Beschreibung dieser Rolle",
     "roleNamePlaceholder": "z.B. Zertifikats-Manager",
     "inheritNone": "Keine (eigenständige Rolle)",
-    "inheritHint": "Berechtigungen von einer anderen Rolle erben",
+    "inheritHint": "Berechtigungen von einer anderen Rolle erben. Eine integrierte Rolle kann gewählt werden: Ihre Berechtigungen folgen den UCM-Versionen",
     "inherited": "Geerbt von {{name}}",
     "inheritedCas": "Geerbt: {{cas}}",
     "helpSystemRoles": "Integrierte Rollen (admin, operator, auditor, viewer) können nicht geändert werden.",

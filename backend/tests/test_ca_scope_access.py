@@ -273,17 +273,15 @@ def test_a_role_says_what_its_parents_give(app, auth_client, world):  # noqa: F8
     assert listed[top]['inherited_permissions'] == [] and listed[top]['inherited_scopes'] == {}
 
 
-def test_a_role_under_a_built_in_role_inherits_its_stored_row(app, auth_client, world):  # noqa: F811
-    from auth.permissions import custom_role_permissions
+def test_a_role_under_a_built_in_role_inherits_what_that_role_gives(app, auth_client, world):  # noqa: F811
+    """The live built-in role, not its stored row (#516)."""
+    from auth.permissions import ROLE_PERMISSIONS
     from models.rbac import CustomRole
     with app.app_context():
-        auditor = CustomRole.query.filter_by(name='Auditor', is_system=True).first()
-        stored = custom_role_permissions(auditor)
-        parent_id = auditor.id
-    assert stored, 'the seeded Auditor row grants something'
-    child = world.role(permissions=[stored[0]], parent=parent_id)
+        parent_id = CustomRole.query.filter_by(name='Auditor', is_system=True).first().id
+    child = world.role(permissions=['read:audit'], parent=parent_id)
     shown = auth_client.get(f'/api/v2/rbac/roles/{child}').get_json()['data']
-    assert shown['inherited_permissions'] == stored and shown['inherited_scopes'] == {}
+    assert shown['inherited_permissions'] == ROLE_PERMISSIONS['auditor'] and shown['inherited_scopes'] == {}
 
 
 def test_the_list_and_the_detail_read_the_inherited_scope_alike(app, auth_client, world):  # noqa: F811

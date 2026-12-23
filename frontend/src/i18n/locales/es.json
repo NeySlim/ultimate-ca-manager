@@ -5772,7 +5772,7 @@
     "roleDescription": "Breve descripción de este rol",
     "roleNamePlaceholder": "p. ej., Gestor de certificados",
     "inheritNone": "Ninguno (rol independiente)",
-    "inheritHint": "Heredar los permisos de otro rol",
+    "inheritHint": "Heredar los permisos de otro rol. Se puede elegir un rol integrado: sus permisos siguen las versiones de UCM",
     "inherited": "Heredado de {{name}}",
     "inheritedCas": "Heredado: {{cas}}",
     "helpSystemRoles": "Los roles integrados (admin, operator, auditor, viewer) no se pueden modificar.",

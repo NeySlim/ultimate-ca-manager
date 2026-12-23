@@ -6003,7 +6003,7 @@
     "roleDescription": "Короткий опис цієї ролі",
     "roleNamePlaceholder": "напр., Менеджер сертифікатів",
     "inheritNone": "Немає (самостійна роль)",
-    "inheritHint": "Успадкувати дозволи від іншої ролі",
+    "inheritHint": "Успадкувати дозволи від іншої ролі. Можна вибрати вбудовану роль: її дозволи відповідають версіям UCM",
     "inherited": "Успадковано від {{name}}",
     "inheritedCas": "Успадковано: {{cas}}",
     "helpSystemRoles": "Вбудовані ролі (admin, operator, auditor, viewer) не можуть бути змінені.",

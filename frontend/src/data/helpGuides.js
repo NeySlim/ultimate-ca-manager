@@ -1975,6 +1975,9 @@ Permissions are organized by category:
 
 A custom role can grant every permission UCM checks except those kept for administrators: full access and wildcards, every administration action (approving key recoveries, system and user administration), account management, SSO, deployments, AD connector and HSM provider changes, system-wide events and deleting the audit trail. A stored permission the role cannot grant is shown as ignored and kept as it is.
 
+### Inheriting from a Role
+**Inherits From**, set when the role is created, adds what another role gives: a custom role, or the built-in **Operator**, **Auditor** or **Viewer**. The permissions of a built-in role are read when they are used, so they follow UCM versions: a permission an update adds to Operator reaches the roles that inherit from it. Admin and No access cannot be a parent.
+
 ### Category Toggles
 Click a category header to enable/disable all permissions in that category at once.
 

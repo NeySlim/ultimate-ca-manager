@@ -49,6 +49,16 @@ describe('English help of the CA scope', () => {
     }
   })
 
+  it('says a built-in role can be a parent, with the console\'s label, in every help language (#516)', async () => {
+    for (const lang of ['en', 'fr', 'ru', 'zh', 'es']) {
+      const help = lang === 'en' ? helpContent.rbac : (await import(`../help/${lang}/rbac.js`)).default
+      const locale = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../i18n/locales/${lang}.json`), 'utf8'))
+      expect(strings(help), lang).toContain(locale.rbac.inheritsFrom)
+      const text = lang === 'en' ? helpOf('rbac') : strings(help).join('\n')
+      expect(text, lang).toContain(`**${locale.rbac.inheritsFrom}**`)
+    }
+  })
+
   // The grid names the CAs of every ancestor that limits a permission, not the parent's only
   it.each([
     ['en', 'the CAs of the roles above it'], ['fr', 'les AC des rôles au-dessus de lui'], ['ru', 'ЦС ролей над ней'],

@@ -204,9 +204,12 @@ CA_SCOPABLE_PERMISSIONS = frozenset({
 ROLE_SCOPABLE_PERMISSIONS = sorted(CA_SCOPABLE_PERMISSIONS & set(CUSTOM_ROLE_GRANTABLE_PERMISSIONS))
 GROUP_SCOPABLE_PERMISSIONS = sorted(CA_SCOPABLE_PERMISSIONS & set(GROUP_GRANTABLE_PERMISSIONS))
 
-# Written in every backup. An archive below 1 predates the ssh_cas scopes and
-# is restored through with_ssh_ca_scopes, as migration 116 did to the database.
-PERMISSIONS_REVISION = 1
+# Written in every backup. An archive below SSH_CA_SCOPES_REVISION is restored through
+# with_ssh_ca_scopes, as migration 116 did; one below BUILTIN_PARENT_REVISION has its roles
+# taken out from under the built-in ones, as step 206 did (#516).
+SSH_CA_SCOPES_REVISION = 1
+BUILTIN_PARENT_REVISION = 2
+PERMISSIONS_REVISION = 2
 
 _SSH_CA_SCOPES = {f'{action}:ssh': f'{action}:ssh_cas' for action in ('read', 'write', 'delete')}
 
@@ -248,9 +251,40 @@ def custom_role_chain(role):
     return chain
 
 
+# The built-in roles a custom role may inherit from (#516): never a path to administrator
+INHERITABLE_BUILTIN_ROLES = ('operator', 'auditor', 'viewer')
+
+
+def builtin_of(role):
+    """The built-in role a system row stands for; None for a custom role or an unknown system row."""
+    from models.rbac import SYSTEM_ROLE_USERS
+    return SYSTEM_ROLE_USERS.get(role.name) if getattr(role, 'is_system', False) else None
+
+
+class RoleLink(NamedTuple):
+    id: int
+    permissions: list
+    scoped: object
+
+
+def _role_links(role) -> list:
+    """What ``role`` then each of its ancestors gives, before the grantable filter.
+
+    A built-in parent gives what ROLE_PERMISSIONS says today, never its stored row, and ends the
+    chain; the row counts only for an account it is assigned to directly (#516)."""
+    links = []
+    for link in custom_role_chain(role):
+        builtin = builtin_of(link) if links else None
+        if builtin:
+            links.append(RoleLink(link.id, ROLE_PERMISSIONS[builtin] if builtin in INHERITABLE_BUILTIN_ROLES else [], []))
+            break
+        links.append(RoleLink(link.id, link.permissions, getattr(link, 'scoped_permissions', None)))
+    return links
+
+
 def custom_role_permissions(role) -> list:
     """Grantable permissions of ``role`` and the roles it inherits from."""
-    return _links_permissions(custom_role_chain(role))
+    return _links_permissions(_role_links(role))
 
 
 def _links_permissions(links) -> list:
@@ -382,16 +416,16 @@ def _scope_rows(model, holder_column, holder_ids):
 
 def inherited_role_grants(role, ca_ids_by=None):
     """(permissions, {permission: sorted CA ids}) the links above ``role`` give, as get_access reads
-    them: a stored built-in row grants its rows. ``ca_ids_by``: {role id: CA ids} a list already read."""
+    them, a built-in parent included. ``ca_ids_by``: {role id: CA ids} a list already read."""
     from models.ca_scope import CustomRoleCAScope
     from auth.unified import with_implied
-    links = custom_role_chain(role)[1:]
+    links = _role_links(role)[1:]
     # write:cas above holds read:cas on every CA, so a read:cas limited up the chain is no limit (#504)
     perms = with_implied(_links_permissions(links))
     cas = ca_ids_by if ca_ids_by is not None else _scope_rows(CustomRoleCAScope, 'role_id', [link.id for link in links])
     scoped = {}
     for link in links:
-        for perm in _scoped_list(link.scoped_permissions, ROLE_SCOPABLE_PERMISSIONS):
+        for perm in _scoped_list(link.scoped, ROLE_SCOPABLE_PERMISSIONS):
             # Granted on every CA by another link: not a limited permission
             if perm not in perms and cas.get(link.id):
                 scoped.setdefault(perm, set()).update(cas[link.id])
@@ -417,11 +451,11 @@ def get_scoped_grants(user, group_rows=_UNREAD, scopes=None) -> dict:
         from models.ca_scope import CustomRoleCAScope, GroupCAScope
         from models.rbac import CustomRole
         role_id = getattr(user, 'custom_role_id', None)
-        chain = custom_role_chain(db.session.get(CustomRole, role_id)) if role_id else []
+        chain = _role_links(db.session.get(CustomRole, role_id)) if role_id else []
         cas = scopes[0] if scopes is not None else _scope_rows(
             CustomRoleCAScope, 'role_id', [link.id for link in chain])
         for link in chain:
-            add(_scoped_list(link.scoped_permissions, ROLE_SCOPABLE_PERMISSIONS), cas.get(link.id))
+            add(_scoped_list(link.scoped, ROLE_SCOPABLE_PERMISSIONS), cas.get(link.id))
         groups = _group_rows(user) if group_rows is _UNREAD else group_rows
         if groups is None:  # unreadable, already logged
             return {}

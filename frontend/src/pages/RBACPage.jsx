@@ -34,6 +34,8 @@ const SORT_KEYS = ['name', 'description', 'inherits', 'permissions', 'users', 's
 
 // The roles the server seeds (their English names), keyed as the account list's role names
 const SYSTEM_ROLES = { Administrator: 'admin', Operator: 'operator', Auditor: 'auditor', Viewer: 'viewer', 'No access': 'none' }
+// The built-in roles a new role may inherit from, in the order offered; the server refuses the others (#516)
+const PARENT_ROLES = ['operator', 'auditor', 'viewer']
 const SYSTEM_ROLE_NAMES = { admin: 'users.admin', operator: 'common.operator', auditor: 'common.auditor', viewer: 'common.viewer', none: 'common.noAccess' }
 
 // A role as the editor holds it: legacy names normalised, the scope lists always present
@@ -212,7 +214,7 @@ export default function RBACPage() {
   const saved = role ? roles.find((r) => r.id === role.id) : null
   const changed = !!role && !!saved && (!sameSet(role.permissions, saved.permissions)
     || !sameSet(role.scoped_permissions, saved.scoped_permissions) || !sameSet(role.ca_ids, saved.ca_ids))
-  // What the parent chain grants, as the server reads it (a built-in parent by its stored row): on every CA,
+  // What the parent chain grants, as the server reads it (a built-in parent by what that role gives today): on every CA,
   // and {permission: CA ids} on some CAs only
   const above = useMemo(() => saved?.inherited_permissions || [], [saved])
   // Drawn from what the role holds, never from the stored lists alone: a read:cas limit beside write:cas limits nothing (#504)
@@ -288,9 +290,9 @@ export default function RBACPage() {
                   <>
                     <ScopeCell state={isInherited || including ? 'all' : state} scopable={scopable.includes(perm)} reserve={scopable.length > 0} disabled={role.is_system || isInherited || !!including}
                       onChange={(next) => setPermissionState(perm, next)} label={t('groups.grant', names)} limitLabel={t('rbac.scope.limit', names)}
-                      title={included || (isInherited ? t('rbac.inherited', { name: role.parent_name }) : everyCa ? t('rbac.scope.allCas') : undefined)} />
+                      title={included || (isInherited ? t('rbac.inherited', { name: parentOf(role) }) : everyCa ? t('rbac.scope.allCas') : undefined)} />
                     {included && <span className="sr-only">{included}</span>}
-                    {isInherited && <span className="sr-only">{t('rbac.inherited', { name: role.parent_name })}</span>}
+                    {isInherited && <span className="sr-only">{t('rbac.inherited', { name: parentOf(role) })}</span>}
                     {limitedOn && <span className="small muted rbac-inherited-cas">{t('rbac.inheritedCas', { cas: caNames(limitedOn) })}</span>}
                   </>
                 )
@@ -357,11 +359,9 @@ export default function RBACPage() {
           onChange={(value) => setFormData({ ...formData, inherits_from: value && value !== '__none__' ? parseInt(value) : null })}
           options={[
             { value: '__none__', label: t('rbac.inheritNone') },
-            ...roles.filter(r => !r.is_system).map(r => ({
-              value: r.id.toString(),
-              label: r.name
-            }))
-          ]}
+            ...PARENT_ROLES.flatMap((key) => roles.filter((r) => seeded(r) === key)),
+            ...roles.filter((r) => !r.is_system),
+          ].map((r) => (r.id ? { value: r.id.toString(), label: nameOf(r) } : r))}
           hint={t('rbac.inheritHint')}
         />
       </FormModal>

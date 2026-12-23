@@ -5771,7 +5771,7 @@
     "roleDescription": "このロールの簡単な説明",
     "roleNamePlaceholder": "例: 証明書マネージャー",
     "inheritNone": "なし (スタンドアロンロール)",
-    "inheritHint": "別のロールから権限を継承する",
+    "inheritHint": "別のロールから権限を継承します。組み込みロールも選択でき、その権限は UCM のバージョンに従います",
     "inherited": "{{name}} から継承",
     "inheritedCas": "継承: {{cas}}",
     "helpSystemRoles": "組み込みロール（管理者、オペレーター、監査者、閲覧者）は変更できません。",
