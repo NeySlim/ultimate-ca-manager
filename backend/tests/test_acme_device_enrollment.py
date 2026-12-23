@@ -17,6 +17,7 @@ from services.acme.devices.identifier import permanent_identifier_name
 from tests.acme_device_support import (
     BASE, ERROR, Authority, Client, add_device, clear, configure, device_csr, issued, running_node, trusted,
 )
+from tests.test_acme_security_paths import _gen_key_and_jwk
 from tests.protocol_approval_support import approval_policy, approve, requests_of
 from utils.spki_digest import public_key_sha256
 
@@ -251,6 +252,19 @@ def test_the_binding_required_of_ordinary_accounts_is_not_lifted(app, eab_requir
     http = app.test_client()
     assert Client(http).registration.status_code == 201
     _problem(Client(http, '/acme/new-account').registration, 400, 'externalAccountRequired')
+
+
+def test_the_device_directory_takes_no_external_account_binding(app, eab_required):
+    newcomer = Client(app.test_client())
+    newcomer.key, newcomer.jwk = _gen_key_and_jwk()
+    with app.app_context():
+        before = AcmeAccount.query.count()
+    answer = newcomer.register('/acme/device/new-account', {
+        'termsOfServiceAgreed': True,
+        'externalAccountBinding': {'protected': 'e30', 'payload': 'e30', 'signature': 'AA'}})
+    assert 'no external account binding' in _problem(answer, 400, 'malformed')
+    with app.app_context():
+        assert AcmeAccount.query.count() == before
 
 
 def test_an_account_keeps_its_mark_whichever_directory_it_comes_back_by(app, client):
@@ -556,6 +570,20 @@ def test_a_device_withdrawn_while_it_is_signed_obtains_nothing(app, client, auth
     assert _certificates(app) == before
 
 
+def test_a_disabled_entry_is_not_taken_for_a_signature(app, client, authority, key, device):
+    from services.acme.devices.issuance import DeviceWithdrawn, claim_for_issuance
+    order, _answer = client.attested_order(authority, key, device[0], serial=device[0])
+    with app.app_context():
+        db.session.get(AcmeDevice, device[1]).enabled = False
+        db.session.commit()
+        with pytest.raises(DeviceWithdrawn):
+            claim_for_issuance(_order_row(order))
+        # Nothing was written, so nothing is held against the administrator
+        assert db.session.execute(db.text('SELECT last_issued_at FROM acme_devices WHERE id = :id'),
+                                  {'id': device[1]}).scalar() is None
+        db.session.rollback()
+
+
 @pytest.mark.skipif(not os.getenv('UCM_TEST_APP_PG_URL'), reason='row locks need UCM_TEST_APP_PG_URL')
 def test_a_removal_waits_for_the_signature_under_way(app, client, authority, key, device):
     from sqlalchemy.exc import OperationalError
@@ -601,6 +629,67 @@ def test_a_ca_turned_to_cabf_mode_issues_no_device_certificate(app, ca, client, 
         with app.app_context():
             db.session.get(CA, ca['id']).cabf_mode = False
             db.session.commit()
+
+
+def test_an_approval_judges_the_ca_of_its_request_again(app, ca, auth_client, client, authority, key, device):
+    """The request names its CA, so nothing resolves it again: finalize itself refuses it."""
+    order, _answer = client.attested_order(authority, key, device[0], serial=device[0])
+    with approval_policy(app, ca['id'], 'devices need approval') as policy_id:
+        assert client.finalize(order, device_csr(key)).get_json()['status'] == 'processing'
+        (approval_id, *_rest), = requests_of(app, policy_id)
+        before = _certificates(app)
+        with app.app_context():
+            db.session.get(CA, ca['id']).cabf_mode = True
+            db.session.commit()
+        try:
+            answer = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={'comment': 'ok'})
+        finally:
+            with app.app_context():
+                db.session.get(CA, ca['id']).cabf_mode = False
+                db.session.commit()
+        assert 'issues TLS server certificates only: choose another CA' in json.dumps(answer.get_json())
+        assert _certificates(app) == before
+    _invalid_order(client, order, 'serverInternal')
+
+
+@pytest.fixture
+def phones(app, ca):
+    """An ACME profile of the devices on a template of its own; the template's id."""
+    from models.certificate_template import CertificateTemplate
+    with app.app_context():
+        SystemConfig.query.filter_by(key='acme_profiles').delete()
+        template = CertificateTemplate(name='device phones', template_type='custom', extensions_template=json.dumps(
+            {'key_usage': ['digitalSignature'], 'extended_key_usage': ['clientAuth']}))
+        db.session.add(template)
+        db.session.flush()
+        template_id = template.id
+        db.session.add(SystemConfig(key='acme_profiles', value=json.dumps(
+            {'phones': {'validity_days': 30, 'template_id': template_id}})))
+        db.session.commit()
+    configure(app, ca['id'], profile='phones')
+    yield template_id
+    with app.app_context():
+        SystemConfig.query.filter_by(key='acme_profiles').delete()
+        Certificate.query.filter_by(template_id=template_id).update({'template_id': None})
+        CertificateTemplate.query.filter_by(id=template_id).delete()
+        db.session.commit()
+
+
+def test_a_profile_that_lost_client_authentication_issues_nothing(app, client, authority, key, device, phones):
+    """Judged at finalize for the profile of the order, whatever the settings say since."""
+    from models.certificate_template import CertificateTemplate
+    order, _answer = client.attested_order(authority, key, device[0], serial=device[0])
+    late, _answer = client.attested_order(authority, key, device[0], serial=device[0])
+    assert client.finalize(order, device_csr(key)).get_json()['status'] == 'valid'
+    before = _certificates(app)
+    with app.app_context():
+        db.session.get(CertificateTemplate, phones).extensions_template = json.dumps(
+            {'key_usage': ['digitalSignature'], 'extended_key_usage': ['serverAuth']})
+        SystemConfig.query.filter_by(key='acme.device.profile').one().value = ''
+        db.session.commit()
+    _problem(client.finalize(late, device_csr(key)), 500, 'serverInternal')
+    _invalid_order(client, late, 'serverInternal')
+    assert _certificates(app) == before
 
 
 # --- one subject, supersession, revocation, approval -----------------------------------------
