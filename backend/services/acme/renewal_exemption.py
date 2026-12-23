@@ -15,6 +15,7 @@ from typing import Optional
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
+from cryptography.x509.oid import NameOID
 
 from models import Certificate, db
 from models.acme_models import AcmeAccount, AcmeOrder
@@ -37,6 +38,13 @@ def _names(identifiers: str) -> frozenset:
         kind, value = item['type'], item['value']
         names.add((kind, str(ipaddress.ip_address(value)) if kind == 'ip' else value.lower().rstrip('.')))
     return frozenset(names)
+
+
+def _attested_subject(csr) -> list:
+    """The RDNs of a CSR's subject in order, without CN: finalize only takes one that is an
+    identifier of the order. The rest reaches the certificate and only an approval vouches for it."""
+    rdns = [frozenset(a for a in rdn if a.oid != NameOID.COMMON_NAME) for rdn in csr.subject.rdns]
+    return [rdn for rdn in rdns if rdn]
 
 
 def _applied_template(template_id):
@@ -100,7 +108,7 @@ def renewed_order(order, csr, ca, template_id) -> Optional[AcmeOrder]:
     if row_revoked(row) or (row.template_id or None) != (template.id if template else None):
         return None
     prior_csr = x509.load_pem_x509_csr(prior.csr.encode())
-    if prior_csr.subject != csr.subject:  # O, OU, C reach the certificate and only an approval vouches for them
+    if _attested_subject(prior_csr) != _attested_subject(csr):
         return None
     if _asks_for_more(csr, prior_csr, ca, template):
         return None

@@ -1026,7 +1026,8 @@ names, under the same issuing CA and the same ACME profile (with the same templa
   end of a 300-day one;
 - neither its order nor the new one asks for dates (`notBefore`, `notAfter`): a client that chooses the dates of its
   certificates chooses when they end, so each of these orders waits for approval;
-- the CSR asks for the same subject as the CSR of the previous order (O, OU and C included); the key may change;
+- the CSR asks for the same subject as the CSR of the previous order (O, OU, C and the others, in the same order). The
+  common name (CN) is not compared: it can only be one of the names of the order. The key may change;
 - the CSR asks for no more than that previous CSR: no added key usage or extended key usage (what UCM grants by default
   counts when a CSR asks for none; a template that sets them decides alone), the same TLS features (Must-Staple), no
   added `ocspNoCheck`. Asking for less passes;

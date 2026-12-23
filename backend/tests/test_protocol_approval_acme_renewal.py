@@ -490,6 +490,32 @@ def test_the_subject_is_the_one_requested_before(app, client, acme_ca, before, a
         assert order_status(client, account, [name], app, csr=request_of([name], **after))[0] == expected
 
 
+@pytest.mark.parametrize('before,after,expected', [
+    ('CN=a,O=Example', 'O=Example', 'valid'),
+    ('CN=a', '', 'valid'),
+    ('', 'CN=b', 'valid'),
+    ('CN=a,O=Example', 'CN=b,O=Example', 'valid'),
+    ('CN=a+O=Example', 'O=Example', 'valid'),
+    ('O=Example,OU=One', 'OU=One,O=Example', 'processing'),
+    ('CN=a,O=Example', 'CN=a,O=Example,C=FR', 'processing'),
+    ('CN=a,O=Example', 'CN=a', 'processing'),
+])
+def test_common_names_are_not_compared(app, client, acme_ca, before, after, expected):
+    """A client that drops its CN, or orders its names otherwise, still renews; the rest is ordered."""
+    account, names = new_account(app), [f'a.{acme_ca[1]}', f'b.{acme_ca[1]}']
+
+    def csr(subject):
+        text = subject.replace('CN=a', f'CN={names[0]}').replace('CN=b', f'CN={names[1]}')
+        builder = x509.CertificateSigningRequestBuilder().subject_name(x509.Name.from_rfc4514_string(text))
+        return (builder.add_extension(x509.SubjectAlternativeName([x509.DNSName(n) for n in names]), critical=False)
+                .sign(ec.generate_private_key(ec.SECP256R1()), hashes.SHA256()))
+    status, order_id = order_status(client, account, names, app, csr=csr(before))
+    assert status == 'valid'
+    age(app, order_id)
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, account, list(reversed(names)), app, csr=csr(after))[0] == expected
+
+
 def key_usage(*bits):
     return x509.KeyUsage(**{**no_key_usage_bits(), **dict.fromkeys(bits, True)})
 
