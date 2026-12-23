@@ -44,7 +44,9 @@ from .restore.replace import plan_replacement, remove_after_writes, remove_befor
 from utils import ssh_serials as SSHSerials
 from .restore.setting_refs import deferred_keys, prune_doomed_settings, restore_setting_references
 from .restore.settings import restore_encrypted_settings
-from .restore_rbac import fold_archived_read_cas, restore_nested_webauthn, upgrade_archived_permissions
+from .restore_rbac import (
+    detach_archived_builtin_children, fold_archived_read_cas, restore_nested_webauthn, upgrade_archived_permissions,
+)
 from .restore.tsa_signer import upgrade_archived_tsa_signer
 from .restore.windows_profiles import link_restored_connectors, upgrade_archived_windows_profiles
 
@@ -486,6 +488,8 @@ class RestoreCoreMixin:
                         if db.session.get_bind().dialect.name == 'postgresql' else [])
         self._check_serial_duplicates(backup_data)
         upgrade_archived_permissions(backup_data)
+        # Before the fold: a role may gain write:cas here
+        detach_archived_builtin_children(backup_data)
         fold_archived_read_cas(backup_data)
         archive_repairs = repair_archive(backup_data)
         windows_warnings: List[str] = []

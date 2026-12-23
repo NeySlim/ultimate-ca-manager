@@ -7,8 +7,8 @@ from flask import Blueprint, request
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from auth.permissions import (
-    BUILTIN_ROLES, CUSTOM_ROLE_GRANTABLE_PERMISSIONS, ROLE_SCOPABLE_PERMISSIONS, ca_scopes_payload,
-    custom_role_chain, get_access, normalize_permission,
+    BUILTIN_ROLES, CUSTOM_ROLE_GRANTABLE_PERMISSIONS, INHERITABLE_BUILTIN_ROLES, ROLE_SCOPABLE_PERMISSIONS,
+    builtin_of, ca_scopes_payload, custom_role_chain, get_access, normalize_permission,
 )
 from services import rbac_scope
 from models import db
@@ -94,6 +94,16 @@ def _scope_details(role, before=None) -> str:
     return now if before is None or before == now else f'{before} -> {now}'
 
 
+def _parent_name(role) -> str:
+    parent = db.session.get(CustomRole, role.inherits_from) if role.inherits_from else None
+    return parent.name if parent else 'none'
+
+
+def _parent_details(role, before=None) -> str:
+    now = _parent_name(role)
+    return f'inherits from: {now}' if before is None or before == now else f'inherits from: {before} -> {now}'
+
+
 def _validate_role_payload(data, *, partial=False, role_id=None, stored=(), current_name=None):
     """Returns (cleaned_dict, error_response_or_None).
 
@@ -158,10 +168,12 @@ def _validate_role_payload(data, *, partial=False, role_id=None, stored=(), curr
             parent = db.session.get(CustomRole, inh)
             if parent is None:
                 return None, error_response("Parent role not found", 404)
-            # A built-in role grants from auth.permissions, not its row: nothing to inherit.
+            # A refused parent already in place gives nothing: it does not block the save
             kept = db.session.get(CustomRole, role_id).inherits_from if role_id is not None else None
-            if parent.is_system and inh != kept:
-                return None, error_response("A custom role cannot inherit from a built-in role", 400)
+            if parent.is_system and builtin_of(parent) not in INHERITABLE_BUILTIN_ROLES and inh != kept:
+                return None, error_response(
+                    f"A custom role cannot inherit from '{parent.name}': of the built-in roles, "
+                    "only Operator, Auditor and Viewer can be a parent", 400)
             if role_id is not None and role_id in {r.id for r in custom_role_chain(parent)}:
                 return None, error_response("A role cannot inherit from itself or a descendant", 400)
         cleaned['inherits_from'] = inh
@@ -206,7 +218,7 @@ def create_custom_role():
         resource_type='rbac_role',
         resource_id=role.id,
         resource_name=role.name,
-        details=f'Created custom role: {role.name}; {_scope_details(role)}',
+        details=f'Created custom role: {role.name}; {_scope_details(role)}; {_parent_details(role)}',
         success=True
     )
     
@@ -236,7 +248,7 @@ def update_custom_role(role_id):
     err = _validate_scope(data, cleaned, role)
     if err:
         return err
-    scope_before = _scope_details(role)
+    scope_before, parent_before = _scope_details(role), _parent_name(role)
 
     if 'name' in cleaned and cleaned['name'].lower() != role.name.lower():
         clash = CustomRole.query.filter(
@@ -279,7 +291,8 @@ def update_custom_role(role_id):
         resource_type='rbac_role',
         resource_id=role.id,
         resource_name=role.name,
-        details=f'Updated custom role: {role.name}; {_scope_details(role, scope_before)}',
+        details=f'Updated custom role: {role.name}; {_scope_details(role, scope_before)}; '
+                f'{_parent_details(role, parent_before)}',
         success=True
     )
     

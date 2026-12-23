@@ -16,9 +16,13 @@ import json
 import logging
 from typing import Any, Dict, Optional
 
-from auth.permissions import PERMISSIONS_REVISION, with_ssh_ca_scopes
+from auth.permissions import (
+    BUILTIN_PARENT_REVISION, CUSTOM_ROLE_GRANTABLE_PERMISSIONS, SSH_CA_SCOPES_REVISION, normalize_permission,
+    with_ssh_ca_scopes,
+)
 from models import db
 
+from .export_generic import REFERENCE_SUFFIX
 from .restore import RestorePlan
 from .restore.apply import apply_columns
 
@@ -28,14 +32,18 @@ logger = logging.getLogger(__name__)
 _PERMISSION_SECTIONS = ('groups', 'custom_roles', 'api_keys')
 
 
+def _archived_revision(backup_data: Dict[str, Any]) -> int:
+    metadata = backup_data.get('metadata')
+    revision = metadata.get('permissions_revision', 0) if isinstance(metadata, dict) else 0
+    return revision if isinstance(revision, int) and not isinstance(revision, bool) else 0
+
+
 def upgrade_archived_permissions(backup_data: Dict[str, Any]) -> int:
     """Grant an older archive's SSH scopes their ssh_cas twin, as migration 116 did.
 
     Returns the number of rows widened; a current archive is left as it is.
     """
-    metadata = backup_data.get('metadata')
-    revision = metadata.get('permissions_revision', 0) if isinstance(metadata, dict) else 0
-    if isinstance(revision, int) and not isinstance(revision, bool) and revision >= PERMISSIONS_REVISION:
+    if _archived_revision(backup_data) >= SSH_CA_SCOPES_REVISION:
         return 0
     widened = 0
     for section in _PERMISSION_SECTIONS:
@@ -52,6 +60,63 @@ def upgrade_archived_permissions(backup_data: Dict[str, Any]) -> int:
                 row['permissions'] = json.dumps(upgraded) if isinstance(raw, str) else upgraded
                 widened += 1
     return widened
+
+
+def detach_archived_builtin_children(backup_data: Dict[str, Any]) -> int:
+    """Roles an older archive keeps under a built-in one, as step 206 left those of the database
+    (#516): they hold what the parent's stored row gave them, and have no parent.
+
+    The row read is the archive's, else the one here. Returns the number of roles rewritten."""
+    if _archived_revision(backup_data) >= BUILTIN_PARENT_REVISION:
+        return 0
+    from models.group import permission_list
+    from models.rbac import CustomRole
+    archived = {row['name']: row for row in backup_data.get('custom_roles') or []
+                if isinstance(row, dict) and isinstance(row.get('name'), str)}
+
+    def stored(name):
+        """(is_system, permissions, parent name) of a role once the archive is restored."""
+        row, here = archived.get(name), CustomRole.query.filter_by(name=name).first()
+        if row is None:
+            return (False, [], None) if here is None else (
+                bool(here.is_system), here.permissions, here.parent.name if here.parent else None)
+        # A column the archive does not name stays as it is here
+        return (bool(row.get('is_system', here.is_system if here else False)),
+                row.get('permissions', here.permissions if here else []), _archived_parent(row))
+
+    drawn = {}
+    for name, row in archived.items():
+        parent = _archived_parent(row)
+        if stored(name)[0] or parent is None or not stored(parent)[0]:
+            continue
+        permissions, seen = [], {name}
+        while parent is not None and parent not in seen:
+            seen.add(parent)
+            _, given, above = stored(parent)
+            permissions += given if isinstance(given, list) else []
+            parent = above
+        drawn[name] = [normalize_permission(p) for p in permissions]
+    grantable = set(CUSTOM_ROLE_GRANTABLE_PERMISSIONS)
+    for name, permissions in drawn.items():
+        row = archived[name]
+        own = stored(name)[1]
+        own = own if isinstance(own, list) else []
+        held = {normalize_permission(p) for p in own if isinstance(p, str)}
+        added = [p for p in dict.fromkeys(permissions) if p in grantable and p not in held]
+        if added:
+            row['permissions'] = own + added
+            scoped = permission_list(row.get('scoped_permissions'))
+            # Held on every CA now: no longer limited to some (read:cas under write:cas: fold_archived_read_cas)
+            row['scoped_permissions'] = [p for p in scoped if normalize_permission(p) not in held | set(added)] or None
+        row['inherits_from'] = row[f'inherits_from{REFERENCE_SUFFIX}'] = None
+    return len(drawn)
+
+
+def _archived_parent(row):
+    """The name an archived role gives its parent; None when it names none (the link is then left empty)."""
+    reference = row.get(f'inherits_from{REFERENCE_SUFFIX}')
+    name = reference.get('name') if isinstance(reference, dict) else None
+    return name if isinstance(name, str) else None
 
 
 def fold_archived_read_cas(backup_data: Dict[str, Any]) -> int:
