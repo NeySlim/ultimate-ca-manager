@@ -34,12 +34,14 @@ export function useClipboard(timeout = 2000) {
         textarea.value = String(text)
         textarea.style.position = 'fixed'
         textarea.style.opacity = '0'
-        document.body.appendChild(textarea)
+        // Beside a modal dialog the page is inert, and an inert field cannot be selected
+        const host = document.activeElement?.closest?.('dialog[open]') || document.body
+        host.appendChild(textarea)
         textarea.select()
         // execCommand signals refusal by returning false, not by throwing:
         // ignoring it reported a copy that never reached the clipboard.
         const copiedByFallback = document.execCommand('copy')
-        document.body.removeChild(textarea)
+        textarea.remove()
         if (!copiedByFallback) return false
       }
       setCopiedKey(key)

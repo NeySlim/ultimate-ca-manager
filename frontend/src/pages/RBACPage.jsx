@@ -119,7 +119,7 @@ export default function RBACPage() {
     if (!selectedRole || selectedRole.is_system) return
     try {
       const res = await rolesService.updateRole(selectedRole.id, {
-        ...selectedRole,
+        // Only what this page edits: a parent read before an upgrade would be set again (#516)
         permissions: normalizePermissions(selectedRole.permissions),
         scoped_permissions: selectedRole.scoped_permissions || [],
         ca_ids: selectedRole.ca_ids || [],

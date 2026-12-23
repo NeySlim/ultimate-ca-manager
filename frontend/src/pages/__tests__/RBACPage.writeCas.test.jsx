@@ -149,6 +149,8 @@ describe('read:cas beside write:cas', () => {
     const sent = m.updateRole.mock.calls[0][1]
     expect([...sent.permissions].sort()).toEqual(['read:templates', 'write:cas'])
     expect(sent.scoped_permissions).toEqual(['read:cas'])
+    // Nothing the page does not edit: a parent read before an upgrade would be set again (#516)
+    expect(Object.keys(sent).sort()).toEqual(['ca_ids', 'permissions', 'scoped_permissions'])
     await waitFor(() => expect(screen.getByText('common.saveChanges').closest('button')).toBeDisabled())
   })
 

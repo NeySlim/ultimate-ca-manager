@@ -1041,12 +1041,13 @@ weeks. The `replaces` field of an order grants nothing more. Set the client's re
 within the window, or let it follow ARI.
 
 The application log says why such an order waits: search for `not exempt from approval as a renewal`. The line names the
-order, the previous certificate and, for a renewal that comes too early, the date from which it is exempt.
+order, the previous certificate when there is one and, for a renewal that comes too early, the date from which it is
+exempt.
 
 **Traefik** does not read the lifetime of the certificate to choose when to renew: it assumes 90 days, and renews
 30 days before the end. For certificates of another lifetime, set `certificatesDuration` (in hours) on the resolver, for
 example `certificatesDuration: 720` for 30 days: it then renews 10 days before the end, within the window. Left
-at its default, Traefik renews a 30-day certificate at every daily check, and each of these orders waits for approval.
+at its default, Traefik renews a 30-day certificate at every daily check, and each order placed before the window waits for approval.
 
 Every matching policy that holds issuance must have the option: one without it still holds the order. A policy that
 also governs renewals always holds it, and the form then disables the option. The rules (validity, key types, names)

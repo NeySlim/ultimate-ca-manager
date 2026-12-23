@@ -2,15 +2,15 @@ export default {
   helpContent: {
     title: 'Control de acceso basado en roles',
     subtitle: 'Gestión de permisos granular',
-    overview: 'Defina roles personalizados con permisos granulares. Los roles del sistema (Admin, Operator, Auditor, Viewer, Sin acceso) están integrados. Los roles personalizados le permiten controlar exactamente qué operaciones puede realizar cada usuario, y sobre qué CA.',
+    overview: 'Defina roles personalizados con permisos granulares. Los roles del sistema (Admin, Operador, Auditor, Visor, Sin acceso) están integrados. Los roles personalizados le permiten controlar exactamente qué operaciones puede realizar cada usuario, y sobre qué CA.',
     sections: [
       {
         title: 'Roles del sistema',
         definitions: [
           { term: 'Admin', description: 'Acceso completo a todas las funciones y configuraciones' },
-          { term: 'Operator', description: 'Puede gestionar certificados, CA, CSR, ACME, SSH y los ajustes que un administrador no reserva; plantillas y grupos de solo lectura, sin acceso a usuarios ni RBAC' },
+          { term: 'Operador', description: 'Puede gestionar certificados, CA, CSR, ACME, SSH y los ajustes que un administrador no reserva; plantillas y grupos de solo lectura, sin acceso a usuarios ni RBAC' },
           { term: 'Auditor', description: 'Acceso de solo lectura a todos los datos operativos para cumplimiento y auditoría' },
-          { term: 'Viewer', description: 'Acceso básico de solo lectura a certificados, CA y plantillas' },
+          { term: 'Visor', description: 'Acceso básico de solo lectura a certificados, CA y plantillas' },
           { term: 'Sin acceso', description: 'Sin permisos propios: la cuenta posee lo que le dan su rol personalizado y sus grupos. Es el rol integrado de una cuenta cuya lectura está limitada a algunas CA, ya que todos los demás leen todas las CA' },
         ]
       },
@@ -18,7 +18,7 @@ export default {
         title: 'Roles personalizados',
         items: [
           { label: 'Crear rol', text: 'Definir un nuevo rol con nombre y descripción' },
-          { label: 'Hereda de', text: 'El rol elegido al crear da también sus permisos: un rol personalizado, o uno de los roles integrados Operator, Auditor o Viewer. Los de un rol integrado siguen las versiones de UCM; la cuadrícula muestra los permisos heredados marcados y de solo lectura' },
+          { label: 'Hereda de', text: 'El rol elegido al crear da también sus permisos: un rol personalizado, o uno de los roles integrados Operador, Auditor o Visor. Los de un rol integrado siguen las versiones de UCM; la cuadrícula muestra los permisos heredados marcados y de solo lectura' },
           { label: 'Matriz de permisos', text: 'La pestaña Permisos de un rol personalizado muestra cada recurso con casillas bajo Lectura, Escritura y Eliminación; la casilla de la columna Todos las concede o las quita todas, y Guardar cambios registra el rol' },
           { label: 'Cobertura', text: 'La pestaña Vista general indica el recuento n/N de los permisos concedidos al rol' },
           { label: 'Cantidad de usuarios', text: 'La columna Usuarios indica las cuentas que tienen cada rol; los indicadores Sistema y Personalizado sobre la lista la restringen' },
@@ -57,9 +57,9 @@ RBAC proporciona una gestión de permisos granular. Defina roles personalizados 
 Cinco roles integrados que no se pueden modificar ni eliminar. La página RBAC muestra cada uno con los permisos que UCM le aplica:
 
 - **Admin**: Acceso completo a todo
-- **Operator**: Gestiona certificados, CA, CSR, ACME, SSH y configuración del sistema; plantillas y grupos de solo lectura. Sin acceso a usuarios ni RBAC
+- **Operador**: Gestiona certificados, CA, CSR, ACME, SSH y configuración del sistema; plantillas y grupos de solo lectura. Sin acceso a usuarios ni RBAC
 - **Auditor**: Acceso de solo lectura a todos los datos operativos (certificados, CA, ACME, SCEP, HSM, registros de auditoría, políticas, grupos) pero no a configuración ni gestión de usuarios
-- **Viewer**: Acceso básico de solo lectura a certificados, CA, CSR, plantillas y almacén de confianza
+- **Visor**: Acceso básico de solo lectura a certificados, CA, CSR, plantillas y almacén de confianza
 - **Sin acceso**: Ningún permiso: la cuenta posee lo que le dan su rol personalizado y sus grupos. Una cuenta cuya lectura está limitada a algunas CA toma este rol, ya que todos los demás leen todas las CA
 
 ## Roles personalizados
@@ -93,7 +93,7 @@ Los permisos están organizados por categoría:
 Un rol personalizado puede conceder cualquier permiso que UCM comprueba, salvo los reservados a los administradores: acceso completo y comodines, toda acción de administración (aprobación de recuperaciones de claves, administración del sistema y de usuarios), gestión de cuentas, SSO, despliegues, cambios del conector AD y de los proveedores HSM, eventos del sistema y borrado del registro de auditoría. Un permiso guardado que el rol no puede conceder se muestra como ignorado y se conserva tal cual.
 
 ### Heredar de un rol
-**Hereda de**, definido al crear el rol, añade lo que da otro rol: un rol personalizado, o uno de los roles integrados **Operator**, **Auditor** o **Viewer**. Los permisos de un rol integrado se leen cuando se usan, por lo que siguen las versiones de UCM: un permiso que una actualización añade a Operator llega a los roles que heredan de él. Admin y Sin acceso no pueden ser padres.
+**Hereda de**, definido al crear el rol, añade lo que da otro rol: un rol personalizado, o uno de los roles integrados **Operador**, **Auditor** o **Visor**. Los permisos de un rol integrado se leen cuando se usan, por lo que siguen las versiones de UCM: un permiso que una actualización añade a Operador llega a los roles que heredan de él. Admin y Sin acceso no pueden ser padres.
 
 ### Alternar categorías
 Haga clic en el encabezado de una categoría para activar/desactivar todos los permisos de esa categoría de una vez.

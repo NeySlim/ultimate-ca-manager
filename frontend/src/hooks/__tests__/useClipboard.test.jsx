@@ -50,6 +50,18 @@ describe('useClipboard fallback honesty', () => {
     expect(result.current.isCopied('k')).toBe(false)
   })
 
+  it('copies from inside the open dialog, the page beside a modal one being inert', async () => {
+    document.body.innerHTML = '<dialog open><button>copy</button></dialog>'
+    document.querySelector('button').focus()
+    let host
+    document.execCommand = vi.fn(() => { host = document.querySelector('textarea').parentElement; return true })
+    const { result } = renderHook(() => useClipboard())
+    await act(async () => { await result.current.copy('secret') })
+    expect(host).toBe(document.querySelector('dialog'))
+    expect(document.querySelector('textarea')).toBeNull()
+    document.body.innerHTML = ''
+  })
+
   it('still answers true, and flags the key, when execCommand accepts', async () => {
     document.execCommand = vi.fn(() => true)
 
