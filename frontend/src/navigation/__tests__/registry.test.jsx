@@ -394,7 +394,7 @@ describe('palette', () => {
 
   it('offers the views of the protocol pages, each at its ?tab= address, the page named, its menu group as the hint', () => {
     expect(paletteViews().map(c => c.path)).toEqual([
-      '/acme?tab=localorders', '/acme?tab=localdomains', '/acme?tab=eab', '/acme?tab=config',
+      '/acme?tab=localorders', '/acme?tab=localdomains', '/acme?tab=eab', '/acme?tab=devices', '/acme?tab=config',
       '/acme?tab=letsencrypt', '/acme?tab=letsencryptorders', '/acme?tab=upstream', '/acme?tab=dns', '/acme?tab=domains', '/acme?tab=history',
       '/scep-config?tab=requests', '/scep-config?tab=challenges', '/scep-config?tab=intune', '/scep-config?tab=config',
       '/est-config?tab=config', '/tsa-config?tab=config',

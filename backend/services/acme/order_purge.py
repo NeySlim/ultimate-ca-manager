@@ -8,6 +8,7 @@ Orders that reached ``valid`` are kept: they carry the link to the issued
 certificate and serve as history.
 """
 import logging
+from datetime import timedelta
 
 from models import db
 from models.acme_models import AcmeAuthorization, AcmeChallenge, AcmeOrder
@@ -17,6 +18,9 @@ logger = logging.getLogger(__name__)
 
 # Deleted per pass, to bound transaction size on huge backlogs.
 BATCH_LIMIT = 500
+
+# A device registers, then orders at once: its account is unused past this
+DEVICE_ACCOUNT_GRACE = timedelta(days=1)
 
 _PURGEABLE_STATUSES = ('pending', 'ready', 'processing', 'invalid')
 
@@ -91,9 +95,38 @@ def purge_expired_orders(limit: int = BATCH_LIMIT) -> dict:
     return stats
 
 
+def purge_unused_device_accounts(limit: int = BATCH_LIMIT) -> int:
+    """Delete the device accounts that hold no order any more: anyone may register one, and only an
+    order that issued keeps it (the expired others are deleted above). Returns how many."""
+    from models.acme_models import AcmeAccount, AcmeClientOrder
+    unused = (
+        AcmeAccount.device_attestation.is_(True),
+        AcmeAccount.created_at < utc_now() - DEVICE_ACCOUNT_GRACE,
+        ~db.session.query(AcmeOrder.id).filter(AcmeOrder.account_id == AcmeAccount.account_id).exists(),
+        ~db.session.query(AcmeAuthorization.id).filter(
+            AcmeAuthorization.account_id == AcmeAccount.account_id).exists(),
+        ~db.session.query(AcmeClientOrder.id).filter(
+            AcmeClientOrder.account_id == AcmeAccount.account_id).exists(),
+    )
+    ids = [i for (i,) in db.session.query(AcmeAccount.id).filter(*unused).order_by(AcmeAccount.id).limit(limit)]
+    if not ids:
+        return 0
+    try:
+        # The conditions again: an order placed since the read keeps its account
+        deleted = AcmeAccount.query.filter(AcmeAccount.id.in_(ids), *unused).delete(synchronize_session=False)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        logger.error(f"ACME device account purge failed: {exc}")
+        raise
+    logger.info("ACME purge: removed %d device account(s) without order", deleted)
+    return deleted
+
+
 def scheduled_purge():
-    """Scheduler entry point: expired orders, then spent nonces."""
+    """Scheduler entry point: expired orders, device accounts without any, then spent nonces."""
     stats = purge_expired_orders()
+    stats['device_accounts'] = purge_unused_device_accounts()
     from services.acme.mixins.nonce import purge_nonces
     stats['nonces'] = purge_nonces()
     return stats

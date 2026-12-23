@@ -658,6 +658,9 @@ def new_order(slug=None):
             f'This ACME account can no longer place orders (status: {account.status})',
             401,
         )
+    if account.device_attestation:
+        # Registered without external account binding, for device certificates of the ACME server alone
+        return proxy_error('unauthorized', 'A device account orders device certificates only', 403)
     # EAB domain scope, reported as a single rejectedIdentifier (no compound here).
     eab_cred = acme_service.get_bound_eab_credential(requester_account_id)
     if eab_cred is not None:

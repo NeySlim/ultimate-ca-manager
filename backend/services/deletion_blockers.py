@@ -255,6 +255,7 @@ def ca_deletion_blockers(ca, tree=False, tree_refids=()) -> Iterator[DeletionBlo
 CA_SETTING_WORDING = {
     'scep_ca_id': ('the default SCEP CA', 'the SCEP settings'),
     'acme.issuing_ca_id': ('the default ACME issuing CA', 'the ACME settings'),
+    'acme.device.issuing_ca_refid': ('the issuing CA of ACME device certificates', 'the Devices tab of the ACME page'),
     'est_ca_refid': ('the default EST CA', 'the EST settings'),
     'tsa_ca_refid': ('the timestamping (TSA) CA', 'the TSA settings'),
     'mtls_trusted_ca_id': ('the trusted CA of mTLS client certificates', 'the mTLS settings'),

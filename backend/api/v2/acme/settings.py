@@ -14,14 +14,20 @@ from . import bp, logger
 from services.acme import dns_persist as acme_dns_persist
 
 
-def _count_superseded_certificates():
-    """Count old Local ACME server certificates that have been replaced by renewals.
-    For each unique set of identifiers, only the latest order's certificate is current."""
-    # Get all valid orders with certificates
+def _supersedable_orders():
+    """The orders that issued, newest first; a device may hold several certificates at once, so a
+    newer one of the same device replaces none."""
     orders = AcmeOrder.query.filter(
         AcmeOrder.certificate_id.isnot(None),
         AcmeOrder.status == 'valid'
     ).order_by(AcmeOrder.created_at.desc()).all()
+    return [o for o in orders if o.device_identifier is None]
+
+
+def _count_superseded_certificates():
+    """Count old Local ACME server certificates that have been replaced by renewals.
+    For each unique set of identifiers, only the latest order's certificate is current."""
+    orders = _supersedable_orders()
 
     if not orders:
         return 0
@@ -49,10 +55,7 @@ def _count_superseded_certificates():
 
 def _revoke_superseded_certificates():
     """Revoke all superseded Local ACME server certificates"""
-    orders = AcmeOrder.query.filter(
-        AcmeOrder.certificate_id.isnot(None),
-        AcmeOrder.status == 'valid'
-    ).order_by(AcmeOrder.created_at.desc()).all()
+    orders = _supersedable_orders()
 
     if not orders:
         return 0
@@ -305,6 +308,11 @@ def update_acme_settings():
         valid, err = acme_profiles.validate_config(profiles_value)
         if not valid:
             return error_response(f'Invalid profiles: {err}', 400)
+        from services.acme.devices import config as device_config
+        in_use = device_config.load().profile
+        if in_use and in_use not in profiles_value:
+            return error_response(f"The ACME profile '{in_use}' issues the certificates of attested devices: "
+                                  'choose another one in the Devices tab first', 409)
         profiles_value = acme_profiles.normalize_validity(profiles_value)
         profiles_cfg = SystemConfig.query.filter_by(
             key=acme_profiles.CONFIG_KEY).first()

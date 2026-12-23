@@ -49,7 +49,7 @@ MODULES = frozenset({
     'api.acme.acme_api', 'api.acme.acme_proxy_api', 'api.aia_routes', 'api.cdp_routes',
     'api.est_protocol', 'api.ocsp_routes', 'api.scep_protocol', 'api.tsa_protocol',
     'api.wstep_protocol',
-    'api.v2.acme', 'api.v2.acme.orders', 'api.v2.acme.settings', 'api.v2.acme_client.orders',
+    'api.v2.acme', 'api.v2.acme.devices', 'api.v2.acme.orders', 'api.v2.acme.settings', 'api.v2.acme_client.orders',
     'api.v2.acme_domains', 'api.v2.acme_local_domains',
     'api.v2.cas.bulk', 'api.v2.cas.certificates', 'api.v2.cas.cross_certificates', 'api.v2.cas.crud',
     'api.v2.cas.export', 'api.v2.cas.external', 'api.v2.cas.import_', 'api.v2.cas.key', 'api.v2.cas.ocsp',

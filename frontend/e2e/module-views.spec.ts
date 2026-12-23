@@ -32,8 +32,8 @@ test.describe('the views of a protocol page', () => {
     await dns.press('ArrowRight')
     await expect(page).toHaveURL(/\/acme\?tab=domains$/)
     await expect(tabs.getByRole('tab', { name: /^Client domains/ })).toBeFocused()
-    // At 1600 px every tab of the eleven shows: no « More »
-    await expect(tabs.getByRole('tab')).toHaveCount(11)
+    // At 1600 px every tab of the twelve shows: no « More »
+    await expect(tabs.getByRole('tab')).toHaveCount(12)
     await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
   })
 
@@ -65,7 +65,7 @@ for (const [width, height] of [[1000, 800], [390, 844]]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       expect(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
       const shown = await tabs.getByRole('tab').count()
-      expect(shown).toBeLessThan(11)
+      expect(shown).toBeLessThan(12)
       const more = page.getByRole('button', { name: 'More', exact: true })
       const m = await box(more)
       expect(m.x + m.width).toBeLessThanOrEqual(t.x + t.width + EPS)
@@ -73,7 +73,7 @@ for (const [width, height] of [[1000, 800], [390, 844]]) {
       // The menu holds the others, counters with them; the last view taken from it comes into the row
       await more.click()
       const menu = page.getByRole('menu', { name: 'Other views' })
-      await expect(menu.getByRole('menuitem')).toHaveCount(11 - shown)
+      await expect(menu.getByRole('menuitem')).toHaveCount(12 - shown)
       await expect(menu.getByRole('menuitem', { name: /^Issued certificates/ }).locator('.counter')).toBeVisible()
       await menu.getByRole('menuitem', { name: /^Issued certificates/ }).click()
       await expect(page).toHaveURL(/\/acme\?tab=history/)

@@ -19,7 +19,8 @@ logger = logging.getLogger(__name__)
 
 NOTE = ('A self-signed root that was overwritten or deleted is not recovered here: '
         'restore it from a backup, or give its certificate to restore-primary.')
-_SETTINGS = ('acme.issuing_ca_id', 'est_ca_refid', 'tsa_ca_refid', 'mtls_trusted_ca_id', 'scep_ca_id')
+_SETTINGS = ('acme.issuing_ca_id', 'acme.device.issuing_ca_refid', 'est_ca_refid', 'tsa_ca_refid',
+             'mtls_trusted_ca_id', 'scep_ca_id')
 _ALIAS_PREFIX = 'ca_url_alias_'
 _CROSS_PREFIX = 'ca_url_cross_'
 

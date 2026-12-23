@@ -298,6 +298,11 @@ SECTIONS: Dict[str, Section] = {
         # is deliberately not a reference: see the note above `references`.
         references={'created_by_user_id': 'users', 'revoked_by_user_id': 'users'},
     ),
+    'acme_devices': Section(
+        model='models.acme_device:AcmeDevice',
+        identity=('identifier',),
+        exclude={**_SURROGATE},
+    ),
     'acme_domains': Section(
         model='models.acme_models:AcmeDomain',
         identity=('domain',),
@@ -654,7 +659,7 @@ class SettingReference:
 
 # Settings holding a row number: carried with the identity of that row
 # (`settings_refs` in the configuration section) and renumbered on restore.
-# A refid reads the same everywhere and is not one of them: est_ca_refid,
+# A refid reads the same everywhere and is not one of them: acme.device.issuing_ca_refid, est_ca_refid,
 # tsa_ca_refid, tsa_signer_cert_refid, mtls_trusted_ca_id, https_bound_certificate_refid, https_binding_left_behind_for,
 # est_labels. The number in `ca_url_alias_<n>` is the one published URLs carry,
 # and stays the source's.
@@ -673,6 +678,7 @@ SETTING_REFERENCES: Tuple[SettingReference, ...] = (
 # Settings naming a CA by refid: carried as they are by a backup (a refid reads the
 # same everywhere), but a CA they name is not deleted (services/deletion_blockers.py).
 CA_REFID_SETTINGS: Tuple[SettingReference, ...] = (
+    SettingReference(r'acme\.device\.issuing_ca_refid', value='certificate_authorities'),
     SettingReference(r'est_ca_refid', value='certificate_authorities'),
     SettingReference(r'tsa_ca_refid', value='certificate_authorities'),
     SettingReference(r'mtls_trusted_ca_id', value='certificate_authorities'),

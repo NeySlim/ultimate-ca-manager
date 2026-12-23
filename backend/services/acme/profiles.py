@@ -88,6 +88,11 @@ def _configured_default_digest():
     return value if value in _ALLOWED_DIGESTS else None
 
 
+def has_configured_default_digest() -> bool:
+    """Whether an administrator set ``acme_default_digest``."""
+    return _configured_default_digest() is not None
+
+
 def _raw_config():
     """Return the parsed ``acme_profiles`` config, or {} when unset/invalid."""
     from models import SystemConfig

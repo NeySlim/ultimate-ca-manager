@@ -6,6 +6,8 @@ from typing import Optional, Tuple, List
 
 from models import db
 from models.acme_models import AcmeOrder
+from services.acme.devices import config as device_config
+from services.acme.devices import issuance as device_orders
 from utils.datetime_utils import utc_now
 from utils.csr_extensions import csr_extensions, requested_extensions
 from utils.signing_ca import chain_refusal, hold_refusal
@@ -114,6 +116,8 @@ class IssuanceMixin:
         refusal = self.order_refusal(order)
         if refusal:
             return self._refuse_order(order, 'rejectedIdentifier', refusal, approval)
+        if approval is not None and order.device_identifier is not None and self._changed_since_request(order, approval):
+            return self._refuse_order(order, 'unauthorized', device_orders.CHANGED_SINCE_REQUEST, approval)
 
         order_domains = [i['value'] for i in json.loads(order.identifiers) if i.get('type') == 'dns']
         # A CA in CA/Browser Forum mode never takes a failed CAA lookup for a permission (BR 4.2.2.1)
@@ -182,11 +186,21 @@ class IssuanceMixin:
         if not ca_refid:
             # A chosen CA that is gone, offline, revoked or keyless refuses the order: never another CA instead
             try:
-                ca_refid = self._resolve_ca_for_domains(order_domains)
+                ca_refid = (self._device_ca_refid() if order.device_identifier is not None
+                            else self._resolve_ca_for_domains(order_domains))
             except IssuingCAUnusable as e:
                 logger.error("ACME order %s refused: %s", order_id, e)
                 self._last_finalize_error_type = 'serverInternal'
                 return False, str(e)
+
+        if order.device_identifier is not None:
+            # Judged again on an approval, which names the CA of its request
+            problem = device_config.ca_problem(self._select_signing_ca(ca_refid)) or \
+                device_config.profile_problem(order.profile)
+            if problem:
+                logger.error("ACME device order %s refused: %s", order_id, problem)
+                self._last_finalize_error_type = 'serverInternal'
+                return False, problem
 
         # The EAB of the account (#491): its types and profiles first, its quotas once nothing else can refuse
         from services.acme import eab_limits
@@ -248,6 +262,8 @@ class IssuanceMixin:
             eab_limits.release(reservation, commit=approval is None)
             self._release_renewal_exemption()
             exc = getattr(self, '_last_signing_exception', None)
+            if order.device_identifier is not None and self._refused_by_device_entry(exc):
+                return self._refuse_order(order, 'rejectedIdentifier', error, approval)
             if isinstance(exc, CabfRefused):
                 from services.cabf.acme import error_type
                 kind = error_type(exc)
@@ -332,6 +348,8 @@ class IssuanceMixin:
     def order_refusal(self, order) -> Optional[str]:
         """Why no CSR can be issued on *order*: its profile's template refuses
         the types of its identifiers. None when it may be."""
+        if order.device_identifier is not None:
+            return device_orders.order_refusal(order)
         identifiers = json.loads(order.identifiers)
         from services.acme import profiles as acme_profiles
         from models.certificate_template import CertificateTemplate
@@ -348,6 +366,8 @@ class IssuanceMixin:
     def csr_refusal(self, order, csr) -> Optional[str]:
         """Why *csr* cannot be issued on *order*, judged without signing
         (RFC 8555 §7.4 badCSR); None when it may be."""
+        if order.device_identifier is not None:
+            return device_orders.csr_refusal(order, csr)
         # Validate CSR matches order identifiers (RFC 4343: DNS names case-insensitive, RFC 8738: IP identifiers)
         csr_domains = self._extract_domains_from_csr(csr)
         csr_ips = self._extract_ips_from_csr(csr)
@@ -402,6 +422,8 @@ class IssuanceMixin:
         ca = self._select_signing_ca(ca_refid, warn=False)
         if ca is None:
             return None, None  # the signer reports the missing CA
+        if order.device_identifier is not None:
+            return self._device_approval_gate(order, csr_pem, ca)
         from services.acme import profiles as acme_profiles
         template_id = acme_profiles.issuance_params(getattr(order, 'profile', None)).get('template_id')
         cn, dns = protocol_approval.csr_names(csr)
@@ -429,15 +451,64 @@ class IssuanceMixin:
         if self._renewal_exemption is not None:
             self._renewal_exemption.release()
 
+    def _device_approval_gate(self, order, csr_pem, ca):
+        """``_approval_gate`` of a device order, judged and shown by the names UCM sets."""
+        from services import protocol_approval
+        try:
+            _device, names = device_orders.order_names(order)
+        except device_orders.DeviceWithdrawn:
+            return None, None  # the signer refuses it
+        try:
+            approval = protocol_approval.gate_protocol_issuance(
+                'acme', ca=ca, template_id=device_config.issuance_params(order.profile).get('template_id'),
+                cn=names.cn, san_list=names.dns, csr_pem=csr_pem,
+                identity=f'account {order.account_id}', protocol_ref=order.order_id,
+                extra={'order_id': order.order_id, 'account_id': order.account_id,
+                       'base_url': self.base_url, 'identifiers': json.loads(order.identifiers),
+                       'posed_names': names.described()})
+        except protocol_approval.ApprovalGateUnavailable as e:
+            return None, str(e)
+        if approval is None:
+            return None, None
+        db.session.refresh(order)
+        order.csr = csr_pem
+        db.session.commit()
+        logger.info("ACME device order %s held for approval #%s", order.order_id, approval.id)
+        return approval, None
+
+    def _changed_since_request(self, order, approval) -> bool:
+        """Whether the names of a device order are no longer those its approver read."""
+        from services.protocol_approval import request_data
+        try:
+            names = device_orders.order_names(order)[1].described()
+        except device_orders.DeviceWithdrawn:
+            return True
+        return request_data(approval).get('posed_names') != names
+
     def order_issuing_ca(self, identifiers, ca_refid=None):
         """The CA that would sign an order for *identifiers*; None when none could."""
         if not ca_refid:
             try:
-                ca_refid = self._resolve_ca_for_domains(
+                ca_refid = self._device_ca_refid() if device_orders.names_a_device(identifiers) else \
+                    self._resolve_ca_for_domains(
                     [i.get('value') for i in identifiers if i.get('type') == 'dns'])
             except Exception:  # noqa: BLE001 - an unusable CA refuses the order at finalize
                 return None
         return self._select_signing_ca(ca_refid, warn=False)
+
+    def _device_ca_refid(self) -> str:
+        """The CA of device certificates; IssuingCAUnusable rather than any other CA."""
+        ca = device_config.load().ca
+        problem = device_config.ca_problem(ca)
+        if problem:
+            raise IssuingCAUnusable(f'ACME device attestation: {problem}')
+        return ca.refid
+
+    @staticmethod
+    def _refused_by_device_entry(exc) -> bool:
+        """Whether the signature was refused for the device's entry, which no other CSR changes."""
+        from services.cert.unique_subject import SubjectTaken
+        return isinstance(exc, (device_orders.DeviceWithdrawn, SubjectTaken))
 
     def _select_signing_ca(self, ca_refid, warn=True):
         """The CA *ca_refid* names, else the first CA able to sign."""
@@ -462,6 +533,8 @@ class IssuanceMixin:
 
     def _auto_supersede(self, new_order, new_cert_id: int):
         """Revoke previous certificates for the same domains if revoke_on_renewal is enabled."""
+        if new_order.device_identifier is not None:
+            return  # a device may hold several certificates at once, one per ACME payload
         try:
             from models import SystemConfig, Certificate
             from models.acme_models import AcmeOrder
@@ -796,7 +869,11 @@ class IssuanceMixin:
             return False, None, f"CA {ca.refid} is awaiting its certificate"
         
         from services.acme import profiles as acme_profiles
-        params = acme_profiles.issuance_params(getattr(order, 'profile', None))
+        device = posed = None
+        if order.device_identifier is None:
+            params = acme_profiles.issuance_params(getattr(order, 'profile', None))
+        else:
+            params = device_config.issuance_params(order.profile)
 
         # RFC 8555 §7.4: the order's dates, within the profile and the CA, or no certificate
         not_before = getattr(order, 'not_before', None)
@@ -851,6 +928,16 @@ class IssuanceMixin:
         except Exception as e:
             # Keep default description if extraction fails
             pass
+        cert_type, holder = 'server_cert', f'acme:{order.account_id}'
+        if order.device_identifier is not None:
+            try:
+                device, posed = device_orders.claim_for_issuance(order)
+            except device_orders.DeviceWithdrawn as e:
+                db.session.rollback()
+                self._last_signing_exception = e
+                return False, None, str(e)
+            descr, subject_dns = device.name, []
+            cert_type, holder = device_orders.CERT_TYPE, device.subject_holder
         
         # Create certificate record with CSR
         cert = Certificate(
@@ -858,7 +945,7 @@ class IssuanceMixin:
             descr=descr,
             caref=ca.refid,
             csr=base64.b64encode(csr_pem.encode()).decode('utf-8'),
-            cert_type='server_cert',
+            cert_type=cert_type,
             source='acme',
             created_by='acme'
         )
@@ -877,7 +964,7 @@ class IssuanceMixin:
             signed_cert = CertificateService.sign_csr(
                 cert_id=cert.id,
                 caref=ca.refid,
-                cert_type='server_cert',
+                cert_type=cert_type,
                 validity_days=params['validity_days'],
                 validity_seconds=params['validity_seconds'],
                 # No digest configured: the CA key's
@@ -887,8 +974,9 @@ class IssuanceMixin:
                 template_id=params.get('template_id'),
                 not_before=not_before,
                 not_after=not_after,
-                subject_holder=f'acme:{order.account_id}', source='acme',
+                subject_holder=holder, source='acme',
                 subject_dns=subject_dns,
+                posed_names=posed,
             )
             
             return True, signed_cert.id, None

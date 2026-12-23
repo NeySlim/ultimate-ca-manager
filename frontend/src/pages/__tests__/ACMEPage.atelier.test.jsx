@@ -181,7 +181,7 @@ describe('the ACME views', () => {
     at('/acme')
     const list = await screen.findByRole('tablist', { name: 'protocols.view' })
     expect(within(list).getAllByRole('tab').map((b) => b.id.replace('acme-view-tab-', ''))).toEqual([
-      'accounts', 'localorders', 'localdomains', 'eab', 'config', 'letsencrypt', 'letsencryptorders', 'upstream', 'dns', 'domains', 'history',
+      'accounts', 'localorders', 'localdomains', 'eab', 'devices', 'config', 'letsencrypt', 'letsencryptorders', 'upstream', 'dns', 'domains', 'history',
     ])
     await waitFor(() => expect(within(list).getByRole('tab', { name: /^acme\.views\.accounts/ })).toHaveTextContent('acme.views.accounts2'))
     expect(within(list).getByRole('tab', { name: /^acme\.views\.dns/ })).toHaveAccessibleDescription('acme.groups.client')
@@ -193,9 +193,11 @@ describe('the ACME views', () => {
   it('counts the views the server pages too, in their tab and in the head (orders, EAB credentials)', async () => {
     acmeService.getLocalOrders = vi.fn().mockResolvedValue({ data: { items: [], meta: { page: 1, per_page: 1, total: 22 } } })
     acmeService.listEabCredentials = vi.fn().mockResolvedValue({ data: [], meta: { total: 25 } })
+    acmeService.getDevices = vi.fn().mockResolvedValue({ data: { items: [], meta: { total: 7 } } })
     at('/acme?tab=eab')
     const list = await screen.findByRole('tablist', { name: 'protocols.view' })
     await waitFor(() => expect(within(list).getByRole('tab', { name: /^acme\.views\.localorders/ })).toHaveTextContent('acme.views.localorders22'))
+    await waitFor(() => expect(within(list).getByRole('tab', { name: /^acme\.views\.devices/ })).toHaveTextContent('acme.views.devices7'))
     expect(within(list).getByRole('tab', { name: /^acme\.views\.eab/ })).toHaveTextContent('acme.views.eab25')
     // The head says how many, never the view's name again
     expect(document.querySelector('.page-head')).toHaveTextContent('acme.eab.totalCount')

@@ -27,6 +27,8 @@ def _enabled_slug(segment: str):
 def _directory_url() -> str:
     """The directory of the server or proxy endpoint the path falls under."""
     path = request.path
+    if path.startswith('/acme/device/'):
+        return f'{get_acme_public_origin(request)}/acme/device/directory'
     if not path.startswith(_PROXY_PREFIX):
         return f'{get_acme_public_origin(request)}/acme/directory'
     base = get_acme_proxy_public_base(request)

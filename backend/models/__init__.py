@@ -19,6 +19,7 @@ from models.group import Group, GroupMember
 from models.email_notification import SMTPConfig, NotificationConfig, NotificationLog
 from models.acme_models import AcmeAccount, AcmeOrder, AcmeAuthorization, AcmeChallenge, AcmeNonce, DnsProvider, AcmeClientOrder, AcmeDomain, AcmeLocalDomain, AcmeEabCredential, AcmeEabIssuance, AcmeProxyChallengeLink
 from models.acme_client_account import AcmeClientAccount
+from models.acme_device import AcmeDevice
 from models.acme_dns_update import AcmeDnsUpdateKey, AcmeProxyDnsChallenge
 from models.api_key import APIKey
 from models.auth_certificate import AuthCertificate

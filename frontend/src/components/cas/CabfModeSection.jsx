@@ -31,6 +31,7 @@ const FIXES = {
   'cabf.weak_key_list_unavailable': ['guide', () => '/guide/cas#cas-debian-weak-key-lists'],
   'cabf.bound_acme': ['acme', () => '/acme?tab=config'],
   'cabf.bound_acme_profile': ['acme', () => '/acme?tab=config'],
+  'cabf.bound_acme_devices': ['acme', () => '/acme?tab=devices'],
   'cabf.bound_est': ['est', () => '/est-config'],
   'cabf.bound_est_validity': ['est', () => '/est-config'],
   'cabf.bound_scep': ['scep', () => '/scep-config'],

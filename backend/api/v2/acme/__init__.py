@@ -46,4 +46,4 @@ def resolve_acme_account(account_id):
     return AcmeAccount.query.filter_by(account_id=str(account_id)).first()
 
 
-from . import settings, accounts, orders, eab  # noqa: F401, E402
+from . import settings, accounts, orders, eab, devices  # noqa: F401, E402

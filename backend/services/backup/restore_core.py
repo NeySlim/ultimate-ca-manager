@@ -149,6 +149,7 @@ GENERIC_SECTIONS = (
     'custom_role_ca_scopes',
     'group_ca_scopes',
     'acme_client_accounts',
+    'acme_devices',
     # After its proxy account, EAB credential and creator (users and
     # acme_eab_credentials have their own restorers, run before these).
     'acme_dns_update_keys',
@@ -1492,6 +1493,8 @@ class RestoreCoreMixin:
                 existing.status = acme_data.get('status', 'valid')
                 existing.terms_of_service_agreed = acme_data.get('terms_of_service_agreed', False)
                 existing.external_account_binding = acme_data.get('external_account_binding')
+                # A device account never becomes an ordinary one, whatever the archive says
+                existing.device_attestation = bool(existing.device_attestation or acme_data.get('device_attestation'))
                 put_back('acme_accounts', existing, held)
             else:
                 new_acme = AcmeAccount(
@@ -1502,6 +1505,7 @@ class RestoreCoreMixin:
                     status=acme_data.get('status', 'valid'),
                     terms_of_service_agreed=acme_data.get('terms_of_service_agreed', False),
                     external_account_binding=acme_data.get('external_account_binding'),
+                    device_attestation=bool(acme_data.get('device_attestation')),
                 )
                 db.session.add(new_acme)
                 target = new_acme

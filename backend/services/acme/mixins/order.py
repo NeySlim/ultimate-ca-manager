@@ -9,6 +9,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from models import db
 from models.acme_models import AcmeOrder, AcmeAuthorization, AcmeChallenge
+from services.acme.devices.identifier import TYPE as PERMANENT_IDENTIFIER
 from utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
@@ -117,8 +118,11 @@ class OrderMixin:
         )
         identifier_json = json.dumps(authorization_identifier)
 
+        # A device proves its key anew for each order: the attested key is the only one signed
+        attested = identifier.get('type') == PERMANENT_IDENTIFIER
+
         # Check for existing valid authorization for this account/identifier (Authorization Reuse)
-        if account_id:
+        if account_id and not attested:
             try:
                 
                 # Check both order-linked and standalone (pre-auth) authorizations.
@@ -421,6 +425,16 @@ class OrderMixin:
         """
         # Detect identifier type and wildcard status
         identifier_type = auth.identifier_type
+        if identifier_type == PERMANENT_IDENTIFIER:
+            # The one challenge that proves a device (draft-ietf-acme-device-attest §5)
+            auth.challenges.append(AcmeChallenge(
+                authorization_id=auth.authorization_id,
+                type="device-attest-01",
+                status=status,
+                token=secrets.token_urlsafe(32),
+                url=f"{self.base_url}/acme/challenge/{secrets.token_urlsafe(16)}",
+            ))
+            return
         value = auth.identifier_value
         is_wildcard = auth.wildcard is True or (
             isinstance(value, str) and value.startswith('*.')

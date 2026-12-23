@@ -567,6 +567,44 @@ class ChallengeMixin:
                 raise
             return False
     
+    def validate_device_attest01_challenge(self, challenge: AcmeChallenge, account, att_obj) -> bool:
+        """Validate DEVICE-ATTEST-01 (draft-ietf-acme-device-attest §5): the statement first, then the
+        list of authorized devices, so that nobody learns what the list holds without the device."""
+        from services.acme.devices.attestation import AttestationRefused, verify_attestation
+        from services.acme.devices.issuance import NOT_LISTED, authorized_device
+        authorization = challenge.authorization
+        identifier = authorization.identifier_value
+        key = error = None
+        try:
+            key = verify_attestation(att_obj, token=challenge.token, identifier=identifier)
+        except AttestationRefused as refused:
+            error = ('badAttestationStatement', str(refused))
+        if error is None and authorized_device(identifier) is None:
+            error = ('rejectedIdentifier', NOT_LISTED)
+
+        # One response decides the challenge: a second one must not replace the attested key
+        claimed = AcmeChallenge.query.filter_by(id=challenge.id, status='pending').update(
+            {'status': 'processing'}, synchronize_session=False)
+        if claimed != 1:
+            db.session.rollback()
+            db.session.refresh(challenge)
+            return challenge.status == 'valid'
+        if error is not None:
+            self._invalidate_challenge(challenge, *error)
+        else:
+            challenge.status = 'valid'
+            challenge.validated = utc_now()
+            authorization.attested_key_sha256 = key.spki_sha256
+            authorization.attestation_format = key.format
+            self._update_authorization_status(authorization)
+        try:
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f"DB commit failed: {e}")
+            raise
+        return error is None
+
     @staticmethod
     def _tls_alpn_san_error(cert, identifier_type: str, identifier_value: str) -> Optional[str]:
         """RFC 8737 §3, RFC 8738 §6: the SAN holds the identifier and nothing else."""

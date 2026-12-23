@@ -59,6 +59,43 @@ export const acmeService = {
     return apiClient.get(`/acme/accounts/${accountId}/challenges`)
   },
 
+  // Device attestation: the authorized devices and the settings of their certificates
+  async getDeviceSettings() {
+    return apiClient.get('/acme/devices/settings')
+  },
+
+  async updateDeviceSettings(data) {
+    return apiClient.patch('/acme/devices/settings', data)
+  },
+
+  // A page of the devices (page, per_page, search, enabled, sort_by, sort_order): { items, meta: { total } }
+  async getDevices(params = {}) {
+    return apiClient.get(`/acme/devices${buildQueryString(params)}`)
+  },
+
+  async getDevice(id) {
+    return apiClient.get(`/acme/devices/${id}`)
+  },
+
+  async createDevice(data) {
+    return apiClient.post('/acme/devices', data)
+  },
+
+  async updateDevice(id, data) {
+    return apiClient.patch(`/acme/devices/${id}`, data)
+  },
+
+  // Answers the certificates still valid, which the removal does not revoke
+  async deleteDevice(id) {
+    return apiClient.delete(`/acme/devices/${id}`)
+  },
+
+  async importDevices(file) {
+    const formData = new FormData()
+    formData.append('file', file)
+    return apiClient.upload('/acme/devices/import', formData)
+  },
+
   // History
   async getHistory(params = {}) {
     return apiClient.get(`/acme/history${buildQueryString(params)}`)

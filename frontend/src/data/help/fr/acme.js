@@ -9,7 +9,7 @@ export default {
         items: [
           { label: 'Comptes', text: 'La page s’ouvre sur les comptes du serveur : puces par état, Contact, Créé le, État et Commandes. Un compte ouvre son détail sur Compte, Commandes et Défis, avec Désactiver le compte… (définitif, RFC 8555, §7.3.6) et Supprimer' },
           { label: 'Copier l’URL du répertoire', text: 'Dans l’en-tête de la page : l’URL du répertoire que visent les clients ACME' },
-          { label: 'Onglets', text: 'Les onglets sous l’en-tête mènent aux vues, en trois groupes séparés : le serveur ACME local (comptes, commandes, domaines, identifiants EAB, réglages), le client (réglages, commandes, AC amont, fournisseurs DNS, domaines) et les certificats émis. Un onglet compte ce que sa vue liste ; les flèches du clavier passent d’un onglet à l’autre, et la palette de commandes trouve chaque vue par son nom. Les onglets qui ne tiennent pas passent dans Plus, au bout de la rangée, avec leurs compteurs ; la vue affichée reste toujours dans la rangée. L’adresse garde la vue (?tab=)' },
+          { label: 'Onglets', text: 'Les onglets sous l’en-tête mènent aux vues, en trois groupes séparés : le serveur ACME local (comptes, commandes, domaines, identifiants EAB, appareils, réglages), le client (réglages, commandes, AC amont, fournisseurs DNS, domaines) et les certificats émis. Un onglet compte ce que sa vue liste ; les flèches du clavier passent d’un onglet à l’autre, et la palette de commandes trouve chaque vue par son nom. Les onglets qui ne tiennent pas passent dans Plus, au bout de la rangée, avec leurs compteurs ; la vue affichée reste toujours dans la rangée. L’adresse garde la vue (?tab=)' },
           { label: 'Réglages du client', text: 'Un formulaire enregistré en une seule requête, les bornes du serveur vérifiées avant (renouvellement de 1 à 60 jours, attentes DNS, port TLS-ALPN)' },
         ]
       },
@@ -128,6 +128,18 @@ export default {
           { label: 'Audit', text: 'Émission, rotation et révocation sont auditées sous l’opérateur qui les a effectuées' },
           { label: 'Restrictions de domaines', text: 'Limiter un identifiant aux domaines qu’il peut demander : * (tous), *.example.com (tous les sous-domaines), ou une liste explicite, une liste vide bloque entièrement l’émission. Appliqué sur new-order/new-authz, serveur et proxy ; pertinent seulement quand l’EAB est exigé' },
           { label: 'Types de validation, profils et limites', text: 'Limiter un identifiant à des types de validation (DV, OV, IV, EV, ou Sans type : aucune politique du CA/Browser Forum), lus dans le modèle du profil ACME, sinon dans le mode CA/Browser Forum de l’AC, sinon dans la politique propre de l’AC avec sa CPS quand c’est un OID réservé, et à des profils ACME ; ajouter des limites d’émission, par exemple 10 certificats toutes les 10 minutes, pour tous les types ou un seul. Un type ou un profil exclu refuse new-order (unauthorized) ; une limite atteinte refuse new-order et finalize (rateLimited, avec Retry-After). Serveur ACME intégré seulement' },
+        ]
+      },
+      {
+        title: 'Appareils (attestation Apple)',
+        content: 'Un appareil Apple obtient un certificat pour une clé protégée par son matériel : Apple atteste quel appareil détient la clé, et UCM n’émet que pour les appareils de la liste. Le service est désactivé tant qu’il n’est pas activé dans ACME → Appareils.',
+        items: [
+          { label: 'Réglages', text: 'L’AC émettrice (jamais une AC en mode CA/Browser Forum), le profil ACME qui fixe la durée et le modèle, et la présence du numéro de série ou de l’UDID dans le certificat (absent par défaut)' },
+          { label: 'Liste', text: 'Une entrée par appareil : son numéro de série ou son UDID exactement tel qu’il l’affiche, casse comprise, puis le nom et les adresses que portent ses certificats. Ajoutez-les un par un ou importez un CSV' },
+          { label: 'Profil de l’appareil', text: 'La charge utile Apple prend l’URL du répertoire des appareils affichée dans l’onglet, avec une clé liée au matériel et une attestation (HardwareBound et Attest à true). Ce répertoire ne demande pas de liaison de compte externe et ne commande que des certificats d’appareil' },
+          { label: 'Ce qui est émis', text: 'Le certificat porte la clé attestée et les noms de l’entrée. Rien d’autre de la demande n’est repris ; un nom demandé qui n’est pas dans l’entrée la fait refuser' },
+          { label: 'Retirer ou désactiver', text: 'Les commandes nouvelles et en cours sont refusées. Les certificats déjà émis restent valides : le retrait les liste et propose de les révoquer' },
+          { label: 'Vie privée', text: 'D’une attestation, UCM ne garde que l’empreinte de la clé et le format' },
         ]
       },
       {
@@ -502,6 +514,18 @@ Chaque identifiant peut être restreint aux **domaines pour lesquels il peut dem
 Les restrictions sont appliquées sur new-order et new-authz, à la fois sur le serveur ACME intégré et sur le proxy. Elles n’ont de sens que quand l'**EAB est exigé** : sinon les clients peuvent simplement s’enregistrer sans identifiant.
 
 Chaque identifiant peut aussi être limité à des **types de validation** (DV, OV, IV, EV, ou *Sans type* pour un certificat sans politique du CA/Browser Forum), lus dans le modèle lié au profil ACME, sinon dans le mode CA/Browser Forum de l’AC, sinon dans la politique propre de l’AC avec sa CPS quand c’est un OID réservé, et à des **profils ACME**. Les **limites d’émission** comptent les certificats émis pour les comptes liés à l’identifiant sur une fenêtre glissante, de 1 seconde à 10 ans, pour tous les types ou un seul (par exemple 10 DV toutes les 10 minutes et 5 OV toutes les 5 heures) ; toutes les limites s’appliquent. Un type ou un profil exclu refuse new-order avec \`unauthorized\` ; une limite atteinte refuse new-order et finalize avec \`rateLimited\` et un Retry-After qui dit quand la commande pourra aboutir. La liste montre chaque limite avec son usage (\`3 / 10 sur 10 minutes\`). Ces limites ne s’appliquent qu’au serveur ACME intégré.
+
+### Appareils (attestation Apple)
+**ACME → Appareils** permet aux appareils Apple de la liste d’obtenir un certificat pour une clé protégée par leur matériel (brouillon IETF *device-attest-01*). Désactivé par défaut.
+
+1. Choisissez l’AC émettrice, et un profil ACME si 90 jours d’authentification client ne conviennent pas, puis activez le service
+2. Ajoutez les appareils : numéro de série ou UDID exactement tel que l’appareil l’affiche, casse comprise, et le nom que portent ses certificats
+3. Mettez l’URL du répertoire des appareils dans la charge utile du certificat ACME de votre MDM, avec les valeurs de **Valeurs du profil Apple** (**Paramètres**), et l’AC racine du certificat TLS d’UCM dans le même profil
+
+- Un appareil inscrit par User Enrollment, dont l’attestation ne contient ni numéro de série ni UDID, ne peut pas être identifié et est refusé
+- Un appareil absent de la liste ne l’apprend qu’une fois son attestation vérifiée ; le refus et son numéro sont dans le journal d’audit
+- Deux certificats d’un même appareil coexistent : aucun ne révoque l’autre
+- Retirer ou désactiver un appareil refuse ses commandes nouvelles et en cours, et ne révoque rien de soi-même
 
 ### Comptes
 Voir les comptes clients ACME enregistrés :

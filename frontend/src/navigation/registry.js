@@ -50,7 +50,7 @@ const RAW_MODULES = [
     palette: { icon: Terminal } },
   { id: 'acme', path: '/acme', labelKey: 'common.acme', descKey: 'shell.moduleDesc.acme', shortKey: 'common.acmeShort', icon: ArrowClockwise, group: 'protocols', guard: { permission: 'read:acme' }, pinnable: true,
     palette: { views: [
-      ['localorders', 'acme.views.localorders'], ['localdomains', 'acme.views.localdomains'], ['eab', 'acme.views.eab'], ['config', 'acme.views.config'],
+      ['localorders', 'acme.views.localorders'], ['localdomains', 'acme.views.localdomains'], ['eab', 'acme.views.eab'], ['devices', 'acme.views.devices'], ['config', 'acme.views.config'],
       ['letsencrypt', 'acme.views.letsencrypt'], ['letsencryptorders', 'acme.views.letsencryptorders'], ['upstream', 'acme.views.upstream'],
       ['dns', 'acme.views.dns'], ['domains', 'acme.views.domains'], ['history', 'acme.views.history'],
     ] } },
