@@ -3004,6 +3004,7 @@
       },
       "warning": {
         "acme_disabled": "O servidor ACME está desativado: os dispositivos não podem inscrever-se até ser ativado.",
+        "older_nodes": "Nenhum dispositivo pode inscrever-se enquanto um nó anterior à {{version}} estiver em execução: atualize {{nodes}}.",
         "ca_post_quantum": "Esta CA assina com {{algorithm}}: verifique se os seus dispositivos aceitam os certificados dela antes de distribuir o perfil.",
         "approval_policy": "A política “{{policy}}” exige uma aprovação para esta CA ou modelo: um pedido de dispositivo abrangido aguarda um aprovador."
       },

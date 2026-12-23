@@ -15,7 +15,7 @@ from models.acme_device import AcmeDevice
 from models.acme_models import AcmeAccount, AcmeAuthorization, AcmeClientOrder, AcmeOrder
 from services.acme.devices.identifier import permanent_identifier_name
 from tests.acme_device_support import (
-    BASE, ERROR, Authority, Client, add_device, clear, configure, device_csr, issued, trusted,
+    BASE, ERROR, Authority, Client, add_device, clear, configure, device_csr, issued, running_node, trusted,
 )
 from tests.protocol_approval_support import approval_policy, approve, requests_of
 from utils.spki_digest import public_key_sha256
@@ -201,6 +201,25 @@ def test_nothing_is_served_while_the_service_is_off(app, ca, client, authority, 
     configure(app, ca['id'])
     again = client.post(challenge['url'], {'attObj': authority.statement(key, challenge['token'], serial=device[0])})
     assert again.get_json()['status'] == 'valid'
+
+
+def test_nothing_is_created_while_an_older_node_runs(app, client, authority, key, device):
+    """The service is on, by a restore or before the node came back: that node does not know the mark."""
+    waiting = client.order(device[0])
+    challenge = client.challenge(waiting)
+    answer = {'attObj': authority.statement(key, challenge['token'], serial=device[0])}
+
+    def rows():
+        with app.app_context():
+            return AcmeAccount.query.count(), AcmeOrder.query.count()
+    before = rows()
+    with running_node(app, '3.11'):
+        assert app.test_client().get('/acme/device/directory').status_code == 503
+        _problem(Client(app.test_client()).registration, 503, 'serverInternal')
+        _problem(client.order(device[0]), 503, 'serverInternal')
+        _problem(client.post(challenge['url'], answer), 503, 'serverInternal')
+        assert rows() == before
+    assert client.post(challenge['url'], answer).get_json()['status'] == 'valid'
 
 
 def test_it_is_off_until_someone_turns_it_on(app):

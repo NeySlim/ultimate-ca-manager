@@ -3004,6 +3004,7 @@
       },
       "warning": {
         "acme_disabled": "Der ACME-Server ist deaktiviert: Geräte können sich erst registrieren, wenn er aktiviert ist.",
+        "older_nodes": "Kein Gerät kann sich registrieren, solange ein Knoten älter als {{version}} läuft: Aktualisieren Sie {{nodes}}.",
         "ca_post_quantum": "Diese CA signiert mit {{algorithm}}: Prüfen Sie vor der Verteilung des Profils, ob Ihre Geräte ihre Zertifikate akzeptieren.",
         "approval_policy": "Die Richtlinie „{{policy}}“ verlangt eine Genehmigung für diese CA oder Vorlage: Eine davon erfasste Gerätebestellung wartet auf eine genehmigende Person."
       },

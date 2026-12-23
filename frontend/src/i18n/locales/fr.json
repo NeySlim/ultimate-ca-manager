@@ -638,6 +638,7 @@
       },
       "warning": {
         "acme_disabled": "Le serveur ACME est désactivé : les appareils ne peuvent pas s’enrôler tant qu’il l’est.",
+        "older_nodes": "Aucun appareil ne peut s’enrôler tant qu’un nœud antérieur à la {{version}} fonctionne : mettez à jour {{nodes}}.",
         "ca_post_quantum": "Cette AC signe en {{algorithm}} : vérifiez que vos appareils acceptent ses certificats avant de déployer le profil.",
         "approval_policy": "La politique « {{policy}} » exige une approbation pour cette AC ou ce modèle : une commande d’appareil qu’elle couvre attend un approbateur."
       },

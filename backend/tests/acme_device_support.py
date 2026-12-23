@@ -180,6 +180,24 @@ def configure(app, ca_id, **fields):
         db.session.commit()
 
 
+@contextlib.contextmanager
+def running_node(app, version):
+    """Another node of the cluster, beating on *version*."""
+    from models import ClusterNode
+    from utils.datetime_utils import utc_now
+    node_id = f'device-{uuid.uuid4().hex[:8]}'
+    with app.app_context():
+        db.session.add(ClusterNode(node_id=node_id, started_at=utc_now(), heartbeat_at=utc_now(), is_leader=False,
+                                   version=version, instance_token='t'))
+        db.session.commit()
+    try:
+        yield node_id
+    finally:
+        with app.app_context():
+            ClusterNode.query.filter_by(node_id=node_id).delete()
+            db.session.commit()
+
+
 def clear(app):
     """Remove the devices, the settings and the device accounts a test made."""
     from models import SystemConfig

@@ -10,7 +10,7 @@ from models import CA, SystemConfig, db
 from models.acme_device import AcmeDevice
 from models.acme_models import AcmeAccount, AcmeOrder
 from services.acme.devices import config, registry
-from tests.acme_device_support import Client, add_device, clear, configure
+from tests.acme_device_support import Client, add_device, clear, configure, running_node
 from tests.protocol_approval_support import approval_policy
 from utils.datetime_utils import utc_now
 
@@ -183,6 +183,29 @@ def test_it_is_turned_on_with_a_ca_only(app, auth_client, ca):
     _data(auth_client.patch(f'{URL}/settings', json={'issuing_ca_id': ca['refid']}))
     _field(auth_client.patch(f'{URL}/settings', json={'issuing_ca_id': None}), 400, 'issuing_ca_id')
     assert _data(auth_client.patch(f'{URL}/settings', json={'enabled': False}))['enabled'] is False
+
+
+@pytest.mark.parametrize('version', ['3.11', '3.11.2', None])
+def test_it_is_not_turned_on_beside_an_older_node(app, auth_client, ca, version):
+    configure(app, ca['id'], enabled=False)
+    with running_node(app, version) as node:
+        refused = auth_client.patch(f'{URL}/settings', json={'enabled': True})
+        assert refused.status_code == 409 and node in refused.get_json()['message']
+        assert refused.get_json()['details'] == {'nodes': [node], 'version': '3.12'}
+        found = _data(auth_client.get(f'{URL}/settings'))
+        assert found['enabled'] is False
+        assert {'code': 'older_nodes', 'nodes': node, 'version': '3.12'} in found['warnings']
+        # The other settings are free, and turning it off always is
+        _data(auth_client.patch(f'{URL}/settings', json={'identifier_in_san': True}))
+        configure(app, ca['id'])
+        assert _data(auth_client.patch(f'{URL}/settings', json={'enabled': False}))['enabled'] is False
+
+
+@pytest.mark.parametrize('version', ['3.12-dev', '3.12-rc1', '3.12', '3.13'])
+def test_it_is_turned_on_beside_an_updated_node(app, auth_client, ca, version):
+    with running_node(app, version):
+        found = _data(auth_client.patch(f'{URL}/settings', json={'enabled': True, 'issuing_ca_id': ca['id']}))
+        assert found['enabled'] and 'older_nodes' not in {w['code'] for w in found['warnings']}
 
 
 @pytest.mark.parametrize('column', ['cabf_mode', 'offline'])

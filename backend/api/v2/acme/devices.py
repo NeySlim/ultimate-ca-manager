@@ -92,6 +92,12 @@ def update_device_settings():
             return error_response('profile must be the name of an ACME profile', 400)
         wanted = replace(wanted, profile=profile or None)
     turned_on = wanted.enabled and not before.enabled
+    behind = device_config.older_nodes() if turned_on else []
+    if behind:
+        return error_response(
+            f'Device attestation can be turned on only once every node runs {device_config.MIN_NODE_VERSION} or '
+            f'later; still on an older version: {", ".join(behind)}. Turn it on once the upgrade is complete.',
+            409, details={'nodes': behind, 'version': device_config.MIN_NODE_VERSION})
     if wanted.ca_refid != before.ca_refid or turned_on:
         problem = device_config.ca_problem(wanted.ca) if wanted.ca_refid or wanted.enabled else None
         if problem:

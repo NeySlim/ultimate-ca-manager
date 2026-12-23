@@ -3004,6 +3004,7 @@
       },
       "warning": {
         "acme_disabled": "The ACME server is disabled: devices cannot enroll until it is enabled.",
+        "older_nodes": "No device can enroll while a node older than {{version}} runs: update {{nodes}}.",
         "ca_post_quantum": "This CA signs with {{algorithm}}: check that your devices accept its certificates before you deploy the profile.",
         "approval_policy": "The policy “{{policy}}” requires an approval for this CA or template: a device order it covers waits for an approver."
       },

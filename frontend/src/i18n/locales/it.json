@@ -3004,6 +3004,7 @@
       },
       "warning": {
         "acme_disabled": "Il server ACME è disattivato: i dispositivi non possono registrarsi finché non viene attivato.",
+        "older_nodes": "Nessun dispositivo può registrarsi finché è attivo un nodo precedente alla {{version}}: aggiornare {{nodes}}.",
         "ca_post_quantum": "Questa CA firma con {{algorithm}}: verificare che i dispositivi accettino i suoi certificati prima di distribuire il profilo.",
         "approval_policy": "La policy «{{policy}}» richiede un’approvazione per questa CA o questo modello: un ordine di dispositivo che vi rientra attende un approvatore."
       },

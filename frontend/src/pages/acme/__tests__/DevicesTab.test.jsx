@@ -104,6 +104,17 @@ describe('DevicesTab', () => {
     expect(screen.getByText('Choose the CA')).toBeInTheDocument()
   })
 
+  it('says which nodes keep the service off', async () => {
+    mocks.service.getDeviceSettings.mockResolvedValue({ data: { ...settings, warnings: [{ code: 'older_nodes', nodes: 'ucm-2', version: '3.12' }] } })
+    mocks.service.updateDeviceSettings.mockRejectedValue(Object.assign(new Error('still on an older version: ucm-2'), { data: { details: { nodes: ['ucm-2'] } } }))
+    show()
+    expect(await screen.findByText(/warning\.older_nodes.*ucm-2/)).toBeInTheDocument()
+    const form = await openSettings()
+    fireEvent.click(within(form).getByLabelText('acme.devices.enable'))
+    fireEvent.click(within(form).getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(mocks.showError).toHaveBeenCalledWith('still on an older version: ucm-2'))
+  })
+
   it('gives the directory and the values of the Apple payload', async () => {
     show()
     expect(await screen.findByTestId('acme-device-directory')).toHaveTextContent(settings.directory_url)

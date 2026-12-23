@@ -15,10 +15,16 @@ logger = logging.getLogger(__name__)
 
 
 def disabled_problem():
-    """The 503 of a server whose device attestation is off, None when it is on."""
-    if device_config.is_enabled():
-        return None
-    return acme_error('serverInternal', device_config.DISABLED, 503)
+    """The 503 of a server whose device attestation is off, or on beside a node too old to know the
+    mark of its accounts (a restore, a node brought back); None when it serves."""
+    if not device_config.is_enabled():
+        return acme_error('serverInternal', device_config.DISABLED, 503)
+    behind = device_config.older_nodes()
+    if behind:
+        logger.error('ACME device attestation refused: node(s) %s run a version older than %s',
+                     ', '.join(behind), device_config.MIN_NODE_VERSION)
+        return acme_error('serverInternal', device_config.OLDER_NODES, 503)
+    return None
 
 
 @acme_bp.route('/device/directory', methods=['GET'])

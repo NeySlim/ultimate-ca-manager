@@ -1084,6 +1084,12 @@ The standard is still an IETF draft. The feature is off by default and covers th
 The device must reach that address and trust the TLS certificate of UCM: put its root CA in the same profile. If the ACME
 server is reached through another name, set the public URL of ACME.
 
+**Several nodes (HA)**. An older node does not know that a device account orders device certificates only. The service
+is therefore turned on once every running node is on 3.12 or later: until then the change is refused and the nodes to
+update are named. If an older node runs while the service is on (after a restore, or a node brought back), the device
+directory answers 503 and takes neither account, order nor attestation until that node is updated or stopped. Do not
+run an older node beside device accounts that exist already: it would treat them as ordinary ones.
+
 **What is checked**
 
 - The attestation chains to the Apple Enterprise Attestation Root CA, embedded in UCM, answers the challenge of this very

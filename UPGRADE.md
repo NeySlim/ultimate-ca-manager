@@ -179,6 +179,11 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.12
+
+- **Policies: ACME renewals without approval (#514).** Migration 203 adds the option, off on every policy: ACME orders are held as before. During an HA rolling update, a node still on 3.11 ignores it and holds the renewals.
+- **ACME device attestation (#515).** Off after the upgrade; migration 204 adds its tables and columns. In HA, `PATCH /api/v2/acme/devices/settings` refuses to turn it on (`409`, the nodes named) while a running node is older than 3.12, and `/acme/device/*` answers `503` while one runs beside the service. Do not bring a 3.11 node back once device accounts exist: it would treat them as ordinary accounts, opened without external account binding.
+
 ### Upgrading to v3.11
 
 - **The SSO role sync no longer demotes the last active administrator.** With *Sync role on each login*, a sign-in whose rule would take the admin role from the only active administrator succeeds and keeps that role; each such sign-in records `role_change_skipped` in the audit log, with the provider, the mapped role and the reason `last_active_admin`. An administrator removed from the admin group at the IdP stays an administrator of UCM while they are the only one: create a second administrator and the rule applies at their next sign-in. The sign-in test, in the SSO wizard and on the provider page, reports the case as `role_change_skipped`.

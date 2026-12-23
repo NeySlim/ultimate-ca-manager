@@ -17,6 +17,10 @@ _DESCRIPTIONS = {
 
 CLIENT_AUTH = '1.3.6.1.5.5.7.3.2'
 DISABLED = 'ACME device attestation is disabled on this server'
+# The first version whose nodes know the mark of a device account: an older one would let such an
+# account, opened without any external account binding, order DNS names
+MIN_NODE_VERSION = '3.12'
+OLDER_NODES = 'ACME device attestation waits for every node of this server to be updated'
 
 
 @dataclass(frozen=True)
@@ -53,6 +57,12 @@ def store(config: DeviceConfig) -> None:
 def is_enabled() -> bool:
     row = SystemConfig.query.filter_by(key=ENABLED_KEY).first()
     return bool(row and (row.value or '').strip() == 'true')
+
+
+def older_nodes() -> list:
+    """The running nodes older than the service, by id: no device account nor order while there is one."""
+    from services.scheduler_leader import cluster_nodes_below
+    return cluster_nodes_below(MIN_NODE_VERSION)
 
 
 def ca_problem(ca) -> Optional[str]:
@@ -132,6 +142,9 @@ def warnings(config: DeviceConfig) -> list:
     found = []
     if not effective('acme.enabled'):
         found.append({'code': 'acme_disabled'})
+    behind = older_nodes()
+    if behind:
+        found.append({'code': 'older_nodes', 'nodes': ', '.join(behind), 'version': MIN_NODE_VERSION})
     ca = config.ca
     if ca is None:
         return found

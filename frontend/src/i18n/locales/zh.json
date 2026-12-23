@@ -3004,6 +3004,7 @@
       },
       "warning": {
         "acme_disabled": "ACME 服务器已停用：启用之前设备无法注册。",
+        "older_nodes": "只要有早于 {{version}} 的节点在运行，设备就无法注册：请更新 {{nodes}}。",
         "ca_post_quantum": "此 CA 使用 {{algorithm}} 签名：部署配置文件之前，请确认设备接受其证书。",
         "approval_policy": "策略“{{policy}}”要求对此 CA 或模板进行审批：其涵盖的设备订单将等待审批人。"
       },
