@@ -347,9 +347,16 @@ class PolicyEvaluationService:
         """The first active policy governing *operation* that requires
         approval for this CA / template / name (dns_pattern), None otherwise.
         For a revocation or renewal, *ca_id* is the issuing CA."""
-        matching = PolicyEvaluationService._in_scope(
-            operation, ca_id, template_id, cn, san_list, approval=True)
+        matching = PolicyEvaluationService.approval_policies(
+            ca_id, template_id=template_id, cn=cn, san_list=san_list, operation=operation)
         return matching[0] if matching else None
+
+    @staticmethod
+    def approval_policies(ca_id: int, template_id: int = None, cn: str = None, san_list: list = None,
+                          operation='issuance') -> list:
+        """Every policy ``check_approval_required`` chooses from, by priority."""
+        return PolicyEvaluationService._in_scope(
+            operation, ca_id, template_id, cn, san_list, approval=True)
 
     @staticmethod
     def applicable_policies(ca_id: int, template_id: int = None,

@@ -1,0 +1,164 @@
+"""ACME renewals a policy need not hold for approval (#514).
+
+A policy with ``acme_renewal_without_approval`` that governs issuance and not renewals no longer
+holds an order renewing the newest certificate this ACME account got for the same names, CA and
+profile, while that certificate nears its end. One certificate exempts one order: the claim is a
+compare-and-set on the order that obtained it, given back only when nothing was issued.
+"""
+import base64
+import ipaddress
+import json
+import logging
+from datetime import timedelta
+from types import SimpleNamespace
+from typing import Optional
+
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
+
+from models import Certificate, db
+from models.acme_models import AcmeAccount, AcmeOrder
+from utils.datetime_utils import utc_now
+
+logger = logging.getLogger(__name__)
+
+AUDIT_ACTION = 'acme.order.approval_waived'
+
+
+def waives_renewals(policy) -> bool:
+    """Whether *policy* lets a qualifying ACME renewal through: one that governs renewals never does."""
+    return policy.acme_renewal_without_approval is True and not policy.applies_to('renewal')
+
+
+def _names(identifiers: str) -> frozenset:
+    """The identifiers of an order as an unordered set, DNS without case nor root dot (RFC 4343)."""
+    names = set()
+    for item in json.loads(identifiers):
+        kind, value = item['type'], item['value']
+        names.add((kind, str(ipaddress.ip_address(value)) if kind == 'ip' else value.lower().rstrip('.')))
+    return frozenset(names)
+
+
+def _applied_template_id(template_id) -> Optional[int]:
+    """The template issuance applies: one that no longer exists is not."""
+    from models.certificate_template import CertificateTemplate
+    return template_id if template_id and db.session.get(CertificateTemplate, template_id) else None
+
+
+def _newest(order, ca) -> Optional[AcmeOrder]:
+    """The order of the newest certificate of *order*'s account, names and profile under *ca*.
+    None without one, or when a later such order lost its certificate: what it held is unknown."""
+    rows = (db.session.query(AcmeOrder.id, AcmeOrder.identifiers, AcmeOrder.profile, Certificate.id,
+                             Certificate.caref)
+            .outerjoin(Certificate, Certificate.id == AcmeOrder.certificate_id)
+            .filter(AcmeOrder.account_id == order.account_id, AcmeOrder.status == 'valid',
+                    AcmeOrder.id != order.id).all())
+    wanted = _names(order.identifiers)
+    same = [(oid, cert_id, caref) for oid, identifiers, profile, cert_id, caref in rows
+            if (profile or None) == (order.profile or None) and _names(identifiers) == wanted]
+    # Certificate ids follow issuance and are never reused; the dates may be the client's
+    found = max(((cert_id, oid) for oid, cert_id, caref in same
+                 if cert_id is not None and caref == ca.refid), default=None)
+    if found is None or any(cert_id is None and oid > found[1] for oid, cert_id, _caref in same):
+        return None
+    return db.session.get(AcmeOrder, found[1])
+
+
+def window_opens(not_before, not_after):
+    """When renewing a certificate starts to be exempt: the earlier of its last third and of the
+    window the server's ARI announces for it (RFC 9773), so a client following it is not held."""
+    from services.acme import ari
+    announced, _end = ari.suggested_window(
+        SimpleNamespace(valid_from=not_before, valid_to=not_after, revoked=False),
+        ari.configured_renew_before_days())
+    # Announced to the second
+    return min(not_after - (not_after - not_before) / 3, announced.replace(microsecond=0))
+
+
+def renewed_order(order, csr, ca, template_id) -> Optional[AcmeOrder]:
+    """The order whose certificate *order* renews in every respect, None otherwise."""
+    from services.cert.issued_lookup import row_revoked
+    account = AcmeAccount.query.filter_by(account_id=order.account_id).first()
+    if account is None or account.status != 'valid':
+        return None
+    prior = _newest(order, ca)
+    if prior is None or prior.renewal_exempted_order is not None:
+        return None
+    row = prior.certificate
+    if row_revoked(row) or (row.template_id or None) != _applied_template_id(template_id):
+        return None
+    prior_csr = x509.load_pem_x509_csr(prior.csr.encode())
+    if prior_csr.subject != csr.subject:  # O, OU, C reach the certificate and only an approval vouches for them
+        return None
+    cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
+    if cert.public_key() != prior_csr.public_key():  # not the certificate that order obtained
+        return None
+    not_before = cert.not_valid_before_utc.replace(tzinfo=None)
+    not_after = cert.not_valid_after_utc.replace(tzinfo=None)
+    if not_after - not_before <= timedelta(0) or not window_opens(not_before, not_after) <= utc_now() < not_after:
+        return None
+    return prior
+
+
+class RenewalExemption:
+    """The exemption one finalize may obtain, and give back when it issues nothing."""
+
+    def __init__(self, order, csr, ca, template_id):
+        self._order, self._csr, self._ca, self._template_id = order, csr, ca, template_id
+        self._claimed = None
+
+    def still_holding(self, policies: list) -> list:
+        """The *policies* that hold the order; the certificate it renews is claimed when none does."""
+        remaining = [p for p in policies if not waives_renewals(p)]
+        if len(remaining) == len(policies):
+            return policies
+        prior = renewed_order(self._order, self._csr, self._ca, self._template_id)
+        if prior is None:
+            return policies
+        if remaining:
+            return remaining
+        names = ', '.join(f'"{p.name}"' for p in policies)
+        order_id, cert_id, serial = self._order.order_id, prior.certificate_id, prior.certificate.serial_number
+        if not self._claim(prior.id, order_id, cert_id):
+            return policies
+        from services.audit_service import AuditService
+        AuditService.log_action(
+            action=AUDIT_ACTION, username='acme', resource_type='acme_order', resource_id=order_id,
+            details=(f'Renewal passed without approval under policy {names}: '
+                     f'previous certificate #{cert_id}, serial {serial}'))
+        return []
+
+    def _claim(self, prior_id, order_id, cert_id) -> bool:
+        """Compare-and-set, committed before signing: of the orders renewing one certificate, one passes."""
+        claimed = db.session.query(AcmeOrder).filter(
+            AcmeOrder.id == prior_id, AcmeOrder.renewal_exempted_order.is_(None),
+        ).update({AcmeOrder.renewal_exempted_order: order_id}, synchronize_session=False)
+        if claimed != 1:
+            db.session.rollback()
+            return False
+        db.session.commit()
+        self._claimed = (prior_id, order_id, cert_id)
+        return True
+
+    def _stored_since(self, cert_id) -> bool:
+        """Whether this request's certificate was stored before a later step failed."""
+        csr = self._csr.public_bytes(serialization.Encoding.PEM)
+        return db.session.query(Certificate.id).filter(
+            Certificate.id > cert_id, Certificate.crt.isnot(None),
+            Certificate.csr == base64.b64encode(csr).decode()).first() is not None
+
+    def release(self) -> None:
+        """The order failed: the certificate may exempt its renewal again, unless one was stored."""
+        if self._claimed is None:
+            return
+        (prior_id, order_id, cert_id), self._claimed = self._claimed, None
+        try:
+            if self._stored_since(cert_id):
+                return
+            db.session.query(AcmeOrder).filter(
+                AcmeOrder.id == prior_id, AcmeOrder.renewal_exempted_order == order_id,
+            ).update({AcmeOrder.renewal_exempted_order: None}, synchronize_session=False)
+            db.session.commit()
+        except Exception:  # noqa: BLE001 - a claim left behind only holds the next renewal
+            db.session.rollback()
+            logger.exception("ACME order %s: renewal exemption not released", order_id)

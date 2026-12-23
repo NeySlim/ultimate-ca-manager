@@ -2211,16 +2211,9 @@ def renewal_info(certid: str):
         return acme_error('malformed', 'Unknown certificate', 404)
     cert = ari.renewal_row(rows)
 
-    from models import SystemConfig
-    days_cfg = SystemConfig.query.filter_by(key='auto_renewal_days').first()
-    try:
-        renew_before_days = int(days_cfg.value) if days_cfg and days_cfg.value else None
-    except (TypeError, ValueError):
-        renew_before_days = None
-
     data = ari.build_renewal_info(
         cert,
-        renew_before_days,
+        ari.configured_renew_before_days(),
         replaced=ari.has_issued_replacement(certid),
     )
     response = make_response(jsonify(data), 200)

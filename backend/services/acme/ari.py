@@ -143,6 +143,16 @@ def certid_is_owned_by_account(certid: str, account_id: str) -> bool:
     ).first() is not None
 
 
+def configured_renew_before_days() -> Optional[int]:
+    """The auto-renewal lead time an administrator set, None for the default."""
+    from models import SystemConfig
+    row = SystemConfig.query.filter_by(key='auto_renewal_days').first()
+    try:
+        return int(row.value) if row and row.value else None
+    except (TypeError, ValueError):
+        return None
+
+
 def suggested_window(
     cert: Certificate,
     renew_before_days: Optional[int] = None,

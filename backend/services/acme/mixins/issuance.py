@@ -86,6 +86,7 @@ class IssuanceMixin:
             approval (it stays ``processing``).
         """
         self._pending_approval = None
+        self._renewal_exemption = None
         # badCSR unless a step below names another type
         self._last_finalize_error_type = None
         # Seconds a rateLimited refusal tells the client to wait (RFC 8555 §6.6)
@@ -219,6 +220,7 @@ class IssuanceMixin:
             reservation, quota = eab_limits.reserve(
                 eab_cred.id, order.order_id, eab_kind, commit=approval is None)
             if quota is not None:
+                self._release_renewal_exemption()
                 self._last_finalize_error_type = 'rateLimited'
                 self._last_finalize_retry_after = quota.retry_after
                 return False, quota.detail
@@ -238,11 +240,13 @@ class IssuanceMixin:
         except BaseException:
             db.session.rollback()
             eab_limits.release(reservation, commit=approval is None)
+            self._release_renewal_exemption()
             raise
 
         if not success:
             # Not issued: the quota does not count it
             eab_limits.release(reservation, commit=approval is None)
+            self._release_renewal_exemption()
             exc = getattr(self, '_last_signing_exception', None)
             if isinstance(exc, CabfRefused):
                 from services.cabf.acme import error_type
@@ -401,13 +405,16 @@ class IssuanceMixin:
         from services.acme import profiles as acme_profiles
         template_id = acme_profiles.issuance_params(getattr(order, 'profile', None)).get('template_id')
         cn, dns = protocol_approval.csr_names(csr)
+        from services.acme.renewal_exemption import RenewalExemption
+        self._renewal_exemption = RenewalExemption(order, csr, ca, template_id)
         try:
             approval = protocol_approval.gate_protocol_issuance(
                 'acme', ca=ca, template_id=template_id, cn=cn, san_list=dns, csr_pem=csr_pem,
                 identity=f'account {order.account_id}', protocol_ref=order.order_id,
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url,
-                       'identifiers': json.loads(order.identifiers)})
+                       'identifiers': json.loads(order.identifiers)},
+                still_holding=self._renewal_exemption.still_holding)
         except protocol_approval.ApprovalGateUnavailable as e:
             return None, str(e)
         if approval is None:
@@ -417,6 +424,10 @@ class IssuanceMixin:
         db.session.commit()
         logger.info("ACME order %s held for approval #%s", order.order_id, approval.id)
         return approval, None
+
+    def _release_renewal_exemption(self):
+        if self._renewal_exemption is not None:
+            self._renewal_exemption.release()
 
     def order_issuing_ca(self, identifiers, ca_refid=None):
         """The CA that would sign an order for *identifiers*; None when none could."""

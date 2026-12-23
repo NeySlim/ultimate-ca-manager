@@ -180,13 +180,14 @@ def expire_if_stale(approval) -> bool:
 def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_list=(),
                            csr_pem: str, identity: str, protocol_ref: str,
                            renewal: bool = False, extra: dict = None,
-                           former_refs=()) -> Optional[ApprovalRequest]:
+                           former_refs=(), still_holding: Callable = None) -> Optional[ApprovalRequest]:
     """``None`` when the request may be issued now, else the
     ``ApprovalRequest`` holding it: the one already open for *protocol_ref*
     (pending, or decided and not yet delivered), or a new one when a policy
     requires approval. *former_refs*: earlier forms of the same reference, still
-    recognised for requests held under them. Raises :class:`ApprovalGateUnavailable`
-    when the policies cannot be evaluated."""
+    recognised for requests held under them. *still_holding*: which of the policies
+    requiring approval still hold a new request, all of them when it fails. Raises
+    :class:`ApprovalGateUnavailable` when the policies cannot be evaluated."""
     from services.policy_service import RENEWAL_OPERATIONS, PolicyEvaluationService
     for ref in (protocol_ref, *former_refs):
         existing = find_protocol_request(protocol, ref)
@@ -196,9 +197,12 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
             return existing
     policy = None
     try:
-        policy = PolicyEvaluationService.check_approval_required(
-            ca_id=ca.id, template_id=template_id, cn=cn, san_list=list(san_list or []),
-            operation=RENEWAL_OPERATIONS if renewal else 'issuance')
+        scope = dict(ca_id=ca.id, template_id=template_id, cn=cn, san_list=list(san_list or []),
+                     operation=RENEWAL_OPERATIONS if renewal else 'issuance')
+        policy = PolicyEvaluationService.check_approval_required(**scope)
+        if policy is not None and still_holding is not None:
+            policies = _still_holding(PolicyEvaluationService.approval_policies(**scope), still_holding, protocol)
+            policy = policies[0] if policies else None
     except Exception as e:
         # Fail closed: a policy that cannot be read never lets a request through
         logger.error("%s: policy evaluation failed, refusing to issue: %s",
@@ -216,6 +220,16 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
             comment=f"{_LABELS[protocol]} {'renewal' if renewal else 'enrolment'} request: {cn or 'unknown'}")
     except Exception as e:
         raise ApprovalGateUnavailable('The request could not be queued for approval') from e
+
+
+def _still_holding(policies, narrow, protocol) -> list:
+    """*narrow* applied to *policies*; its failure leaves them all holding the request."""
+    try:
+        return narrow(policies)
+    except Exception as e:  # noqa: BLE001 - in doubt, the request waits for an approver
+        db.session.rollback()
+        logger.error("%s: exemption not evaluated, the request is held: %s", _LABELS[protocol], e, exc_info=True)
+        return policies
 
 
 def linker(approval):
