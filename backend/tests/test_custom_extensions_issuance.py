@@ -146,7 +146,7 @@ class TestSignCsr:
             with app.app_context():
                 ca_refid = db.session.get(CA, ca['id']).refid
                 order = types.SimpleNamespace(order_id='custom-ext-order', profile='custom',
-                                              account_id='custom-ext-account')
+                                              account_id='custom-ext-account', device_identifier=None)
                 ok, cert_id, err = AcmeService(base_url='http://localhost')._sign_certificate_with_ca(
                     order, pem, ca_refid)
                 assert ok, err
@@ -234,7 +234,7 @@ class TestMisconfiguredTemplate:
             with app.app_context():
                 service = AcmeService(base_url='http://localhost')
                 order = types.SimpleNamespace(order_id='custom-ext-bad-order', profile='broken',
-                                              account_id='custom-ext-account')
+                                              account_id='custom-ext-account', device_identifier=None)
                 ok, cert_id, err = service._sign_certificate_with_ca(
                     order, pem, db.session.get(CA, ca['id']).refid)
                 assert not ok and cert_id is None

@@ -18,6 +18,9 @@ export const CABF_SUBSCRIBER_REASONS = ['keyCompromise', 'affiliationChanged', '
 // The reason a CA deleted with what it issued revokes for by default (services/ca/tree_deletion.py)
 export const TREE_DELETION_REASON = 'cessationOfOperation'
 
+// The reason the certificates of a removed ACME device are revoked for, when asked
+export const DEVICE_REMOVAL_REASON = 'cessationOfOperation'
+
 /**
  * The reasons offered for a revocation by *issuer*: all of them outside the mode; in it, no
  * certificateHold, a subscriber's reasons or none (unspecified), and for a CA certificate a reason

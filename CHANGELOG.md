@@ -11,7 +11,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Added
 
-- Policies: **Don't require approval for ACME renewals** lets a policy that holds issuance for approval pass an ACME order renewing a certificate near its end: same account, names, subject, CA and profile, previous certificate valid and not revoked. It is off by default, and each order let through is audited with the policy and the previous certificate (#514).
+- Policies: **Don't require approval for ACME renewals** lets a policy that holds issuance for approval pass an ACME order renewing a certificate near its end: same account, names, CA and profile, same subject apart from the CN, no added key usage, no dates asked for, previous certificate valid and not revoked. It is off by default, and each order let through is audited with the policy and the previous certificate (#514).
 - ACME: **Devices** issues certificates to listed Apple devices by device attestation (`device-attest-01`, an IETF draft): Apple's attestation proves which device holds the hardware-bound key, and the certificate carries that key and the names of the list, nothing else of the request. Off by default, with its own directory (`/acme/device/directory`), a CSV import and `GET|POST /api/v2/acme/devices` (#515).
 
 ---

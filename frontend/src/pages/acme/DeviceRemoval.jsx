@@ -5,6 +5,7 @@ import { acmeService, certificatesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
 import { useInFlight } from '../../hooks/useInFlight'
+import { DEVICE_REMOVAL_REASON } from '../../lib/revocationReasons'
 import { dateOf } from '../admin/adminDates'
 import { CheckLine, Notice } from '../protocols/atelierParts'
 
@@ -41,7 +42,7 @@ export default function DeviceRemoval({ device, onClose, onRemoved }) {
       } else {
         let done = 0
         try {
-          const res = await certificatesService.bulkRevoke(left, 'cessationOfOperation')
+          const res = await certificatesService.bulkRevoke(left, DEVICE_REMOVAL_REASON)
           done = (res?.data?.success || []).length
         } catch { /* counted as not revoked */ }
         if (done === left.length) showSuccess(t('acme.devices.removedRevoked', { name: device.name, count: done }))
