@@ -22,7 +22,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
-- Login: a 2FA backup code can be entered at the second-factor step and on session unlock. The field kept digits only, so no code could be typed; **Use a backup code** now switches it, and the **Disable 2FA** prompt takes one too. The server now matches a code whatever its case, spaces or dashes (#518, reported by @ByteAfterlife, by @Hemsby).
+- Login: a 2FA backup code can be entered at the second-factor step and on session unlock. The field kept digits only, so no code could be typed; **Use a backup code** now switches it, and the **Disable 2FA** prompt takes one too. The server now matches a code whatever its case, spaces or dashes, and the audit log says when a sign-in, unlock or disable used one (#518, reported by @ByteAfterlife, by @Hemsby).
 
 ---
 

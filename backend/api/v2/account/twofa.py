@@ -250,7 +250,8 @@ def disable_2fa():
         resource_type='user',
         resource_id=str(user.id),
         resource_name=user.username,
-        details=f'2FA disabled for user: {user.username} ({closed_sessions_note(closed)})',
+        details=(f'2FA disabled for user: {user.username}{"" if code else " with a backup code"} '
+                 f'({closed_sessions_note(closed)})'),
         success=True
     )
     keep_own_session(user)

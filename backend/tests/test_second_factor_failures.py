@@ -498,3 +498,29 @@ def test_a_session_code_check_that_succeeds_clears_the_counter(nodes, route):
     r = c.post(url, json={field: _right_value(user, field)}, headers=headers)
     assert r.status_code == 200, r.data
     assert ('2fa', str(user['id'])) not in _rows(b)
+
+
+def test_the_audit_says_when_a_backup_code_was_used(nodes):
+    from models import AuditLog
+    from utils.backup_codes import hash_codes
+    a, _b, user = nodes
+    codes = ['AAAA-BBBB-CCCC-DDDD', '1111-2222-3333-4444']
+    with a.app_context():
+        db.session.get(User, user['id']).backup_codes = hash_codes(codes)
+        db.session.commit()
+        db.session.remove()
+    c = a.test_client()
+    assert c.post('/api/v2/auth/login/password', json={'username': user['username'],
+                                                       'password': PASSWORD}).status_code == 200
+    r = c.post('/api/v2/auth/login/2fa', json={'code': codes[0]})
+    assert r.status_code == 200, r.data
+    token = r.get_json()['data'].get('csrf_token')
+    r = c.post('/api/v2/account/2fa/disable', json={'backup_code': codes[1]},
+               headers={'X-CSRF-Token': token} if token else {})
+    assert r.status_code == 200, r.data
+    with a.app_context():
+        def details(action):
+            return AuditLog.query.filter_by(action=action, username=user['username']).one().details
+        assert details('login_success') == f"Login successful with 2FA (backup code) for {user['username']}"
+        assert f"{user['username']} with a backup code (" in details('mfa_disable')
+        db.session.remove()
