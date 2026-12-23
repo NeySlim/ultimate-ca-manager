@@ -313,6 +313,7 @@ class CACreationMixin:
         cabf_mode: Optional[bool] = None,
         cabf_validation_type: Optional[str] = None,
         no_expiry: bool = False,
+        tag: Optional[str] = None,
     ) -> CA:
         """
         Create an internal Certificate Authority.
@@ -543,6 +544,7 @@ class CACreationMixin:
                 refid=str(uuid.uuid4()),
                 url_slug=CACreationMixin._unique_url_slug(descr) if named_urls else None,
                 descr=descr,
+                tag=tag,
                 crt=base64.b64encode(cert_pem).decode('utf-8'),
                 prv=prv_encoded,
                 serial=0,
@@ -737,6 +739,7 @@ class CACreationMixin:
         named_urls: bool = False,
         signature_scheme: str = 'pkcs1v15',
         compliance_profile: Optional[str] = None,
+        tag: Optional[str] = None,
     ) -> CA:
         """Create a pending CA: key pair + CA CSR, no certificate yet.
 
@@ -780,6 +783,7 @@ class CACreationMixin:
                 refid=str(uuid.uuid4()),
                 url_slug=CACreationMixin._unique_url_slug(descr) if named_urls else None,
                 descr=descr,
+                tag=tag,
                 crt='',  # pending sentinel — awaiting the external certificate
                 csr=base64.b64encode(csr_pem).decode('utf-8'),
                 prv=CACreationMixin._encode_private_key(key_pem),

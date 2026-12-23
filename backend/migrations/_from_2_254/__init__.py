@@ -30,7 +30,7 @@ STEPS = (
     '197_certificate_ids_never_reused', '198_audit_resource_index', '199_ssh_ids_never_reused',
     '200_audit_foreign_resource', '201_read_cas_beside_write_cas', '202_acme_proxy_order_environment',
     '203_acme_renewal_without_approval',
-    '204_acme_device_attestation',
+    '204_acme_device_attestation', '205_ca_tag',
 )
 
 

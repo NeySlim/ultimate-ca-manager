@@ -1,5 +1,5 @@
 """The display name and free-text description of a CA (issue #459): what the operator writes,
-never read from or written to the certificate."""
+never read from or written to the certificate. Its tag (#499) has its own rules in tags.py."""
 import unicodedata
 
 NAME_MAX = 255
@@ -37,13 +37,15 @@ def stored_description(value):
     return value if value and value.strip() else None
 
 
-def changes(old_name, old_description, ca):
+def changes(old_name, old_description, old_tag, ca):
     """The audit fragments, worded as the PATCH words them, for the labels of *ca* that differ from the old ones."""
     out = []
     if (ca.descr or '') != (old_name or ''):
         out.append(f'name "{old_name or ""}" -> "{ca.descr or ""}"')
     if (ca.description or '') != (old_description or ''):
         out.append(f'description "{old_description or ""}" -> "{ca.description or ""}"')
+    if (ca.tag or '') != (old_tag or ''):
+        out.append(f'tag "{old_tag or ""}" -> "{ca.tag or ""}"')
     return out
 
 

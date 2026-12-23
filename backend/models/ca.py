@@ -121,6 +121,8 @@ class CA(db.Model):
     descr = db.Column(db.String(255), nullable=False)
     # Free text beside the display name (issue #459, upgrade step 177); NULL when there is none
     description = db.Column(db.Text, nullable=True)
+    # Free tag that sorts CAs in lists, no right attached (issue #499, upgrade step 205); see services/ca/tags.py
+    tag = db.Column(db.String(64), nullable=True)
     # Base64 encoded. '' (empty) = pending external-CSR CA awaiting its
     # certificate (#298) — sentinel keeps the NOT NULL constraint so SQLite
     # never needs a table rebuild.
@@ -859,6 +861,15 @@ class CA(db.Model):
         else:
             cross_served = False
 
+        # Its own tag, else its nearest tagged ancestor's, whose name is not told: it may be out of scope
+        from services.ca import tags as ca_tags
+        if prefetched is not None and 'tags' in prefetched:
+            effective_tag, tag_inherited = prefetched['tags'].get(self.refid, (self.tag, False))
+        elif file_only:
+            effective_tag, tag_inherited = None, False
+        else:
+            effective_tag, tag_inherited = ca_tags.effective_of(self)
+
         data = {
             "id": self.id,
             "refid": self.refid,
@@ -866,6 +877,9 @@ class CA(db.Model):
             "descr": self.descr,
             "name": self.descr,  # Alias for frontend
             "description": self.description or "",
+            "tag": self.tag,
+            "effective_tag": effective_tag,
+            "tag_inherited": tag_inherited,
             "serial": self.serial,
             "caref": self.caref,
             "parent_id": parent_id,  # Numeric parent ID for frontend tree

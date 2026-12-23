@@ -25,7 +25,7 @@ from utils.key_codec import refuse_eddsa_key
 from utils.cert_issuer import is_self_signed
 from utils.certificate_readability import UnreadableCertificate
 from utils.trusted_proxy import client_ip
-from services.ca import labels as ca_label_rules
+from services.ca import labels as ca_label_rules, tags as ca_tags
 from models import db, Certificate, CA, AuditLog
 from models.ca_parent_lock import ParentGone
 from .parser import ImportParts, ParsedObject, ObjectType, SmartParser
@@ -317,6 +317,7 @@ class SmartImporter:
                 - selected_indices: positions in the analysis object list (default all)
                 - skip_duplicates: bool (default True)
                 - description_prefix: str (default "Imported: ")
+                - ca_tag: the tag of the CAs created (#499); a CA already here keeps its own
             username: User performing import
             
         Returns:
@@ -342,6 +343,8 @@ class SmartImporter:
             objects = self._parse(content, password)
             result.warnings.extend(message for _kind, message in self.parser.problems)
             labels, labels_error = _ca_labels(objects, options)
+            tag, tag_error = ca_tags.to_store(options.get("ca_tag"))
+            labels_error = labels_error or (tag_error and f"ca_tag: {tag_error}")
             if labels_error:
                 result.success = False
                 result.errors.append(labels_error)
@@ -376,7 +379,7 @@ class SmartImporter:
             # Import CAs first (respecting hierarchy)
             if import_cas:
                 self._import_cas(objects, chains, matching, result, desc_prefix, username, skip_duplicates,
-                                 labels)
+                                 labels, tag)
             
             # Import certificates
             if import_certs:
@@ -458,9 +461,11 @@ class SmartImporter:
         desc_prefix: str,
         username: str,
         skip_duplicates: bool,
-        labels: Optional[Dict] = None
+        labels: Optional[Dict] = None,
+        tag: Optional[str] = None
     ):
-        """Import CA certificates; *labels* gives some of them a display name and a description"""
+        """Import CA certificates; *labels* gives some of them a display name and a description,
+        *tag* is the tag of every CA created"""
         
         # Get all CAs from objects
         ca_objects = [o for o in objects if o.type == ObjectType.CERTIFICATE and _is_ca_import_target(o)]
@@ -554,6 +559,7 @@ class SmartImporter:
                 refid=refid,
                 descr=name or self._get_cn(ca_obj),
                 description=description,
+                tag=tag,
                 caref=caref,
                 crt=base64.b64encode(ca_obj.raw_pem.encode()).decode(),
                 prv=prv,

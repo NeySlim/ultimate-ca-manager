@@ -701,7 +701,7 @@ def _select_existing(candidates, cert, kind, replace_cross=False, any_validity=F
         f"certificate's key; the record to update cannot be determined")
 
 
-def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=None, description=None,
+def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=None, description=None, tag=None,
                           replace_cross=False, deferred=None, refuse_earlier=False):
     """Install *cert_pem* on a CA waiting for its certificate, or holding an
     outstanding renewal request, through the same path as the dedicated
@@ -726,10 +726,11 @@ def install_on_pending_ca(ca, cert_pem, username, *, encrypted_prv=None, name=No
 
     def apply_labels(locked):
         # Written under the lock, after every refusal: nothing to undo in a caller's shared transaction
-        old_name, old_description = locked.descr, locked.description
+        old_labels = (locked.descr, locked.description, locked.tag)
         locked.descr = name or locked.descr
         locked.description = description or locked.description
-        changed.extend(ca_labels.changes(old_name, old_description, locked))
+        locked.tag = tag or locked.tag
+        changed.extend(ca_labels.changes(*old_labels, locked))
     ca, warnings, superseded = CAService.complete_external_ca(
         ca, cert_pem, username=username, replace_cross=replace_cross, had_key=had_key, deferred=deferred,
         refuse_earlier=refuse_earlier, arriving_prv=arriving, before_install=apply_labels)
@@ -894,7 +895,7 @@ def holds_certificate(ca, cert):
         cert.public_bytes(serialization.Encoding.DER)
 
 
-def keep_held_certificate(ca, *, name=None, description=None, scope=None, username='system'):
+def keep_held_certificate(ca, *, name=None, description=None, tag=None, scope=None, username='system'):
     """The very certificate *ca* holds, imported again: key, request and chain stay as they are, only
     the labels given apply (audited and announced as ca.updated when they change), none on an offline
     CA, which an import does not change. Returns (data, error response or None)."""
@@ -902,11 +903,12 @@ def keep_held_certificate(ca, *, name=None, description=None, scope=None, userna
     from services.ca import labels as ca_labels
     import logging
     from utils.db_transaction import safe_commit
-    old_name, old_description = ca.descr, ca.description
+    old_name, old_description, old_tag = ca.descr, ca.description, ca.tag
     if not ca.offline:
         ca.descr = name or ca.descr
         ca.description = description or ca.description
-    changed = ca_labels.changes(old_name, old_description, ca)
+        ca.tag = tag or ca.tag
+    changed = ca_labels.changes(old_name, old_description, old_tag, ca)
     if changed:
         ok, err = safe_commit(logging.getLogger(__name__), "Failed to update CA")
         if not ok:
@@ -916,7 +918,8 @@ def keep_held_certificate(ca, *, name=None, description=None, scope=None, userna
                                 details=ca_labels.audit_details(f'CA {ca.descr} labelled at import', changed))
         # Subscribers learn of a relabelling as they learn of a PATCH; an unchanged CA announces nothing
         from services.webhook_service import emit_ca_updated
-        labels = {'name': (old_name, ca.descr), 'description': (old_description, ca.description)}
+        labels = {'name': (old_name, ca.descr), 'description': (old_description, ca.description),
+                  'tag': (old_tag, ca.tag)}
         emit_ca_updated(ca.to_dict(), actor=username,
                         changes={k: new for k, (old, new) in labels.items() if (old or '') != (new or '')})
     duplicates, duplicate_details = keyless_duplicate_warnings(ca, scope)

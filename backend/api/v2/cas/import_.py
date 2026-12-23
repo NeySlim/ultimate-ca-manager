@@ -29,7 +29,7 @@ from services.import_service import (
 from security.encryption import encrypt_private_key
 from services.audit_service import AuditService
 from services.ca_service import CAService
-from services.ca import labels as ca_labels
+from services.ca import labels as ca_labels, tags as ca_tags
 from services.notification_service import NotificationService
 from models import CA, db
 from models.ca_parent_lock import PARENT_GONE, ParentGone
@@ -37,9 +37,9 @@ from models.ca_parent_lock import PARENT_GONE, ParentGone
 logger = logging.getLogger(__name__)
 
 
-def _keep_held(ca, name, description, username):
+def _keep_held(ca, name, description, tag, username):
     """The very certificate *ca* holds: only the labels given apply, as keep_held_certificate does."""
-    data, err = keep_held_certificate(ca, name=name or None, description=description,
+    data, err = keep_held_certificate(ca, name=name or None, description=description, tag=tag,
                                       scope=read_scope_of('read:cas'), username=username)
     return err or success_response(data=data, message='CA certificate already installed')
 
@@ -58,6 +58,7 @@ def import_ca():
         password: Password for PKCS12
         name: Optional display name (default: the certificate's CN; a re-import keeps the stored one)
         description: Optional free text (at most 1000 characters)
+        tag: Optional tag (at most 64 characters), it only sorts CAs in lists
         import_key: Whether to import private key (default: true)
         update_existing: Whether to update if duplicate found (default: true)
     """
@@ -83,8 +84,9 @@ def import_ca():
     name = request.form.get('name', '')
     description = request.form.get('description') or None
     label_error = (name.strip() and ca_labels.name_error(name)) or ca_labels.description_error(description)
-    if label_error:
-        return error_response(label_error, 400)
+    tag, tag_error = ca_tags.to_store(request.form.get('tag'))
+    if label_error or tag_error:
+        return error_response(label_error or tag_error, 400)
     name = name.strip()
     description = ca_labels.stored_description(description)
     import_key = request.form.get('import_key', 'true').lower() == 'true'
@@ -146,7 +148,7 @@ def import_ca():
             # The very certificate again changes nothing but the labels given; a key only joins a keyless CA
             if holds_certificate(existing_ca, cert) and (existing_ca.has_private_key or not key_pem):
                 data, err = keep_held_certificate(existing_ca, name=name or None, description=description,
-                                                  scope=read_scope_of('read:cas'), username=username)
+                                                  tag=tag, scope=read_scope_of('read:cas'), username=username)
                 return err or success_response(data=data, message='CA certificate already installed')
 
             # Held, then offline, then the date rule: the order decided again under the lock
@@ -167,11 +169,11 @@ def import_ca():
                 try:
                     ca_dict, warnings, superseded = install_on_pending_ca(
                         existing_ca, cert_pem, username, encrypted_prv=encrypted_prv, name=name or None,
-                        description=description, replace_cross=cross_mode == 'replace', refuse_earlier=True)
+                        description=description, tag=tag, replace_cross=cross_mode == 'replace', refuse_earlier=True)
                 except CertificateAlreadyHeld:
                     # Installed meanwhile by another request: the sequential answer, labels only
                     db.session.rollback()
-                    return _keep_held(existing_ca, name, description, username)
+                    return _keep_held(existing_ca, name, description, tag, username)
                 except LaterCertificateHeld as e:
                     db.session.rollback()
                     return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
@@ -197,7 +199,7 @@ def import_ca():
                     data['superseded_valid_to'] = superseded['valid_to']
                 return success_response(data=data, message=message)
 
-            old_labels = (existing_ca.descr, existing_ca.description)
+            old_labels = (existing_ca.descr, existing_ca.description, existing_ca.tag)
             from auth.certificate_sessions import blocked_before
             was_blocked = blocked_before(existing_ca)
             try:
@@ -206,9 +208,11 @@ def import_ca():
                     key_pem=key_pem, encrypted_prv=encrypted_prv, name=name, replace_cross=cross_mode == 'replace')
                 if description:
                     existing_ca.description = description
+                if tag:
+                    existing_ca.tag = tag
             except CertificateAlreadyHeld:
                 db.session.rollback()
-                return _keep_held(existing_ca, name, description, username)
+                return _keep_held(existing_ca, name, description, tag, username)
             except LaterCertificateHeld as e:
                 db.session.rollback()
                 return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
@@ -258,6 +262,7 @@ def import_ca():
             refid=refid,
             descr=name or cert_info['cn'] or filename,
             description=description,
+            tag=tag,
             crt=base64.b64encode(cert_pem).decode('utf-8'),
             prv=encrypted_prv,
             serial=0,

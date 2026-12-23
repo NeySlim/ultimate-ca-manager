@@ -1033,6 +1033,10 @@ def certificate_list_conditions(args, dialect, now=None):
         conditions.append(or_(*[and_(*renewal_conditions(k, now, config, dialect)) for k in kinds]))
     if 'validation_type' in args:
         conditions.append(validation_type_condition(args.getlist('validation_type')))
+    # The effective tag of the issuing CA (#499), '' for none; an unknown tag matches nothing
+    if 'ca_tag' in args:
+        from services.ca.tags import certificate_condition
+        conditions.append(certificate_condition(args.getlist('ca_tag')))
     return conditions
 
 

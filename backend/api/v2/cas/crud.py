@@ -28,7 +28,7 @@ import fips_mode
 from fips_mode import FipsRestricted
 from utils.ha import HaRestricted
 from services.ca_service import CAService
-from services.ca import labels as ca_labels
+from services.ca import labels as ca_labels, tags as ca_tags
 from services.audit_service import AuditService
 from services.smart_import.parser import PasswordNotTried, inspected_key
 import compliance_profiles
@@ -326,7 +326,8 @@ def _is_permission(name) -> bool:
 def list_cas():
     """
     List CAs for current user
-    Query: ?page=1&per_page=20&search=xxx&type=xxx&for=<permission>
+    Query: ?page=1&per_page=20&search=xxx&type=xxx&ca_tag=xxx&for=<permission>
+    ``ca_tag`` (repeatable) keeps the CAs whose effective tag is one of the values, '' for none (#499).
     Without ``for`` the caller needs read:cas; with it, any caller gets the CAs it holds that
     permission on, those it may not read reduced to the fields of a picker (#464).
     """
@@ -347,9 +348,13 @@ def list_cas():
 
     # The CAs the caller reads, or with ?for= those it holds that permission on (#464)
     shown = ca_scope.scope_of(wanted) if wanted else readable
+    tags = ca_tags.effective(all_cas)
+    tagged = ca_tags.matching(request.args.getlist('ca_tag'), tags) if 'ca_tag' in request.args else None
     filtered_cas = []
     for ca in all_cas:
         if not ca_scope.covers(shown, ca.id):
+            continue
+        if tagged is not None and ca.refid not in tagged:
             continue
         if search and search.lower() not in ca.descr.lower():
             continue
@@ -378,7 +383,7 @@ def list_cas():
 
     # Grouped queries for the whole page: the cost does not grow with the CA count
     from services.ca import list_prefetch
-    prefetched = list_prefetch.build(paginated_cas)
+    prefetched = {**list_prefetch.build(paginated_cas), 'tags': tags}
     list_prefetch.prime_chains(paginated_cas, all_cas)
     by_issuer = None
     certificates = ca_scope.scope_of('read:certificates')
@@ -415,7 +420,7 @@ def list_cas():
 def create_ca():
     """
     Create new CA
-    Body: {commonName, organization, country, keyAlgo, keySize, validityYears, type...}
+    Body: {commonName, organization, country, keyAlgo, keySize, validityYears, type, tag...}
     """
     data = request.json
 
@@ -437,6 +442,10 @@ def create_ca():
         is_valid, error = validate_dn(dn)
         if not is_valid:
             return error_response(error, 400)
+
+        tag, tag_error = ca_tags.to_store(data.get('tag'))
+        if tag_error:
+            return error_response(tag_error, 400)
 
         # Absent means the instance default; an explicit null or '' means no profile
         if 'complianceProfile' in data or 'compliance_profile' in data:
@@ -734,6 +743,7 @@ def create_ca():
                 named_urls=bool(data.get('namedUrls')),
                 signature_scheme=signature_scheme,
                 compliance_profile=compliance_profile,
+                tag=tag,
             )
             ca_dict = ca.to_dict()
             from services.webhook_service import emit_ca_created
@@ -783,6 +793,7 @@ def create_ca():
             compliance_profile=compliance_profile,
             cabf_mode=cabf_mode,
             cabf_validation_type=cabf_validation_type,
+            tag=tag,
         )
 
         # Single lifecycle event — bus fans out to webhook + email + WebSocket.
@@ -900,6 +911,7 @@ def update_ca(ca_id):
     Body (all optional):
         name: Display name (trimmed, 1 to 255 characters); the certificate is unchanged
         description: Free text (at most 1000 characters, line feed and tab kept); '' or null clears it
+        tag: Free tag that sorts CAs in lists (at most 64 characters), no right attached; '' or null clears it
         ocsp_enabled: bool - Enable OCSP responder
         ocsp_url: string - OCSP responder URL
         cdp_enabled: bool - Enable CRL Distribution Point
@@ -994,8 +1006,9 @@ def update_ca(ca_id):
 
     label_error = ('name' in data and ca_labels.name_error(data['name'])) or \
         ('description' in data and ca_labels.description_error(data['description']))
-    if label_error:
-        return error_response(label_error, 400)
+    new_tag, tag_error = ca_tags.to_store(data.get('tag'), own_id=ca.id)
+    if label_error or tag_error:
+        return error_response(label_error or tag_error, 400)
 
     # Track which fields actually changed for the audit log
     changed = []
@@ -1011,6 +1024,9 @@ def update_ca(ca_id):
         if new_description != ca.description:
             changed.append(f'description "{ca.description or ""}" -> "{new_description or ""}"')
             ca.description = new_description
+    if 'tag' in data and new_tag != ca.tag:
+        changed.append(f'tag "{ca.tag or ""}" -> "{new_tag or ""}"')
+        ca.tag = new_tag
     if 'namedUrls' in data:
         want = bool(data['namedUrls'])
         if not want and ca.url_slug:

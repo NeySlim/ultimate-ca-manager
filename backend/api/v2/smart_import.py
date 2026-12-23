@@ -140,8 +140,8 @@ def execute_import():
     Request body: `content` or `parts`, an optional `password` and
     `file_passwords` (as for the analysis), and `options` with
     `import_cas`, `import_certs`, `import_csrs`, `import_keys`, `skip_duplicates`,
-    `description_prefix` and `selected_indices` (positions in the analysis
-    `objects` list; all of them when absent).
+    `description_prefix`, `selected_indices` (positions in the analysis
+    `objects` list; all of them when absent) and `ca_tag` (the tag of the CAs created).
 
     Response `data` carries the counts (`certificates_imported`,
     `cas_imported`, `cas_completed`, `keys_matched`, `csrs_imported`), plus `errors`,
