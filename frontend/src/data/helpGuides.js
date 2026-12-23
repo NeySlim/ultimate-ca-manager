@@ -2647,7 +2647,7 @@ The Smart Import wizard auto-detects file types and processes them:
 A file is refused when it is added unless it holds a PEM block, one DER value (spaces, line ends or zero bytes after it are ignored), that value in base64 without a header line, or an archive. One import takes up to 1000 files and pasted texts, those of the archives included, and 5 MB once unpacked. A file or a block that gives nothing is shown as an error naming the file, or the block's position in the pasted text, and its reason when known (a PKCS#12 sent without its password, for instance).
 
 ### Archives
-Each file of an archive is read as if it had been added alone, and named after the archive and its folder. The password of an archive opens the encrypted keys and PKCS#12 files inside, not the archive: extract an encrypted archive first. An archive inside an archive is refused; links and files the import does not read are named in a warning and left out.
+Each file of an archive is read as if it had been added alone, and named after the archive and its folder. The password of an archive opens the encrypted keys and PKCS#12 files inside, not the archive: extract an encrypted archive first. An archive inside an archive is refused; links and files the import does not read are named in a warning and left out. The archives as sent are limited to 5 MB too, and a binary file (DER, PKCS#12) counts for its size in base64, a third more than on disk.
 
 ### How It Works
 1. Click **Import** or drag files onto the drop zone
