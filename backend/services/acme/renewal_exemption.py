@@ -84,6 +84,9 @@ def renewed_order(order, csr, ca, template_id) -> Optional[AcmeOrder]:
     prior = _newest(order, ca)
     if prior is None or prior.renewal_exempted_order is not None:
         return None
+    # Dates the client asks for would open the window themselves, one certificate after another
+    if any((order.not_before, order.not_after, prior.not_before, prior.not_after)):
+        return None
     row = prior.certificate
     if row_revoked(row) or (row.template_id or None) != _applied_template_id(template_id):
         return None

@@ -440,6 +440,39 @@ def test_replaces_grants_nothing_more(app, client, acme_ca, renewed):
 
 # --- the request ---
 
+def chosen_dates():
+    """Dates a client may ask for that put its certificate in its last third at once."""
+    now = utc_now().replace(microsecond=0)
+    return {'not_before': now - timedelta(minutes=14), 'not_after': now + timedelta(minutes=6)}
+
+
+def test_a_certificate_of_requested_dates_exempts_nothing(app, client, acme_ca):
+    """Else each short certificate would open the renewal the next one is issued by."""
+    account = new_account(app)
+    status, order_id = order_status(client, account, [acme_ca[1]], app, **chosen_dates())
+    assert status == 'valid'
+    with app.app_context():
+        row = AcmeOrder.query.filter_by(order_id=order_id).one().certificate
+        assert row.valid_to - row.valid_from == timedelta(minutes=20)
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, account, [acme_ca[1]], app)[0] == 'processing'
+
+
+@pytest.mark.parametrize('column', ['not_before', 'not_after'])
+def test_dates_asked_by_the_earlier_order_hold_the_renewal(app, client, acme_ca, prior, column):
+    with in_order(app, prior[1]) as order:
+        setattr(order, column, utc_now())
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, prior[0], [acme_ca[1]], app)[0] == 'processing'
+
+
+@pytest.mark.parametrize('columns', [('not_before',), ('not_after',), ('not_before', 'not_after')])
+def test_an_order_asking_for_dates_is_held(app, client, acme_ca, prior, columns):
+    dates = {c: v for c, v in chosen_dates().items() if c in columns}
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, prior[0], [acme_ca[1]], app, **dates)[0] == 'processing'
+
+
 @pytest.mark.parametrize('before,after,expected', [
     ({}, {'ORGANIZATION_NAME': 'Example Bank'}, 'processing'),
     ({'ORGANIZATION_NAME': 'Example'}, {'ORGANIZATION_NAME': 'Example Bank'}, 'processing'),

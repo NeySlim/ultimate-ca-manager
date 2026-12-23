@@ -1024,6 +1024,8 @@ names, under the same issuing CA and the same ACME profile (with the same templa
 - it is still valid, and in the last third of its lifetime or in the renewal window UCM announces for it (ARI,
   RFC 9773), whichever starts first: from about 32 days before the end of a 90-day certificate, 100 days before the
   end of a 300-day one;
+- neither its order nor the new one asks for dates (`notBefore`, `notAfter`): a client that chooses the dates of its
+  certificates chooses when they end, so each of these orders waits for approval;
 - the CSR asks for the same subject as the CSR of the previous order (O, OU and C included); the key may change;
 - it has not exempted another order yet: one certificate lets one renewal through.
 
