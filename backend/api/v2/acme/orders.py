@@ -161,10 +161,10 @@ def delete_acme_order(order_pk):
 @require_auth(['delete:acme'])
 def purge_acme_orders():
     """Run the expired-order purge now (#303)."""
-    from services.acme.order_purge import purge_expired_orders
+    from services.acme.order_purge import REQUEST_PASSES, purge_expired_orders
 
     try:
-        stats = purge_expired_orders()
+        stats = purge_expired_orders(passes=REQUEST_PASSES)
     except Exception:
         return error_response('Purge failed', 500)
     AuditService.log_action(

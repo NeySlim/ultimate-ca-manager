@@ -1106,7 +1106,13 @@ identified and is refused.
 **What the device directory is for.** Apple's payload cannot send an external account binding, so this directory asks for
 none, even when the ordinary one requires it. An account created there orders device certificates only: no DNS name, no IP
 address, no pre-authorization, no use of the ACME proxy. An account created by the ordinary directory never orders a
-device certificate. Device accounts left without any order are deleted after a day.
+device certificate.
+
+Anyone who reaches the directory may register an account, so what an account may leave behind is bounded: the rate limit
+of the ACME server applies per address (addresses of the local network pass it by default, `RATE_LIMIT_TRUST_LAN`), and
+an account holds 10 open orders at most (`rateLimited` beyond). A purge runs every 6 hours: it deletes the orders that
+issued nothing once they expire, 7 days after they were placed, then the device accounts older than a day that are left
+without any order.
 
 **Afterwards**
 

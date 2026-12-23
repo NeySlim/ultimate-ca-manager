@@ -8,10 +8,16 @@ import logging
 
 from api.acme import acme_api
 from api.acme.acme_api import acme_bp, acme_error, acme_response, get_acme_service
+from models import db
+from models.acme_models import AcmeAccount, AcmeOrder
 from services.acme.devices import config as device_config
 from services.acme.devices.identifier import TYPE, loggable, order_problem
+from utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
+
+# Open orders of one device account: its client places one per certificate, and anyone may register
+MAX_OPEN_ORDERS = 10
 
 
 def disabled_problem():
@@ -52,6 +58,22 @@ def device_new_account():
     if refused is not None:
         return refused
     return acme_api.register_account('/acme/device/new-account', device=True)
+
+
+def _too_many_open_orders(account):
+    """The rateLimited answer of an account whose open orders reach the limit (RFC 8555 §6.6), else
+    None with the account's row held until the order is stored: two requests at once count in turn."""
+    AcmeAccount.query.filter_by(id=account.id).update(
+        {'updated_at': AcmeAccount.updated_at}, synchronize_session=False)
+    now = utc_now()
+    first_end, count = db.session.query(db.func.min(AcmeOrder.expires), db.func.count(AcmeOrder.id)).filter(
+        AcmeOrder.account_id == account.account_id, AcmeOrder.expires > now,
+        AcmeOrder.status.in_(('pending', 'ready', 'processing'))).one()
+    if count < MAX_OPEN_ORDERS:
+        return None
+    db.session.rollback()
+    return acme_api.rate_limited(f'This account already has {MAX_OPEN_ORDERS} open orders: finish them first',
+                                 max(1, int((first_end - now).total_seconds())))
 
 
 def new_device_order(service, account, payload):
@@ -96,6 +118,9 @@ def new_device_order(service, account, payload):
     if refusal:
         return acme_error('malformed', refusal)
 
+    refused = _too_many_open_orders(account)
+    if refused is not None:
+        return refused
     order = service.create_order(
         account_id=account.account_id, identifiers=[{'type': TYPE, 'value': identifier}],
         not_before=not_before, not_after=not_after, replaces=replaces, profile=config.profile)

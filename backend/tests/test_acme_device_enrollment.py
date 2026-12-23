@@ -335,6 +335,44 @@ def test_each_order_attests_its_own_key(client, authority, key, device):
     assert client.challenge(second)['status'] == 'pending'
 
 
+def test_an_account_holds_a_bounded_number_of_open_orders(app, client, device):
+    from datetime import timedelta
+    from utils.datetime_utils import utc_now
+    for _ in range(10):
+        assert client.order(device[0]).status_code == 201
+    refused = client.order(device[0])
+    _problem(refused, 429, 'rateLimited')
+    assert 0 < int(refused.headers['Retry-After']) <= 7 * 86400
+    assert Client(app.test_client()).order(device[0]).status_code == 201
+    with app.app_context():  # neither a finished order nor an expired one is open
+        first, second = AcmeOrder.query.filter_by(account_id=client.account_id).limit(2)
+        first.status, second.expires = 'valid', utc_now() - timedelta(minutes=1)
+        db.session.commit()
+    assert [client.order(device[0]).status_code for _ in range(3)] == [201, 201, 429]
+
+
+def test_the_rate_limit_covers_the_registration_of_device_accounts(app):
+    """Per address, in the bucket of the ACME server."""
+    import random
+    from security.rate_limiter import RateLimitConfig
+    before = RateLimitConfig._custom_limits.get('/acme/')
+    was = RateLimitConfig.is_enabled()
+    http, addr = app.test_client(), f'8.9.{random.randint(1, 254)}.{random.randint(1, 254)}'
+    RateLimitConfig.set_enabled(True)
+    RateLimitConfig.set_custom_limit('/acme/', 1, 2)
+    try:
+        codes = [http.post('/acme/device/new-account', data='{}', content_type='application/jose+json',
+                           environ_base={'REMOTE_ADDR': addr}).status_code
+                 for _ in range(4)]
+    finally:
+        RateLimitConfig.set_enabled(was)
+        if before is None:
+            RateLimitConfig.remove_custom_limit('/acme/')
+        else:
+            RateLimitConfig._custom_limits['/acme/'] = before
+    assert codes[0] == 400 and codes[-1] == 429
+
+
 def test_an_order_names_no_profile(client, device):
     _problem(client.order(device[0], profile='default'), 400, 'invalidProfile')
 

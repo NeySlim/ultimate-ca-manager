@@ -314,6 +314,49 @@ def test_an_unused_device_account_is_purged_after_a_day(app, ca):
     assert {recent.account_id, ordering.account_id, ordinary.account_id} <= left
 
 
+def test_the_purge_empties_a_backlog_in_short_transactions(app, ca, monkeypatch):
+    from sqlalchemy import event
+    from services.acme import order_purge
+    configure(app, ca['id'])
+    clients = [Client(app.test_client()) for _ in range(5)]
+    for one in clients:
+        one.order('C02SOME')
+    names = {one.account_id for one in clients}
+    commits = []
+
+    def committed(session):
+        commits.append(session)
+    with app.app_context():
+        for account in AcmeAccount.query.filter(AcmeAccount.account_id.in_(names)):
+            account.created_at = utc_now() - timedelta(days=8)
+            for order in account.orders:
+                order.expires = utc_now() - timedelta(days=1)
+        db.session.commit()
+        event.listen(db.session, 'after_commit', committed)
+        try:
+            assert order_purge.purge_expired_orders(limit=2)['orders'] >= 5 and len(commits) >= 3
+            assert order_purge.purge_unused_device_accounts(limit=2, passes=1) == 2
+            assert order_purge.purge_unused_device_accounts(limit=2) >= 3
+        finally:
+            event.remove(db.session, 'after_commit', committed)
+        assert not names & {a.account_id for a in AcmeAccount.query}
+
+
+def test_a_purge_ends_at_its_last_pass(app, ca):
+    from services.acme import order_purge
+    configure(app, ca['id'])
+    one = Client(app.test_client())
+    with app.app_context():
+        order_purge.purge_expired_orders()  # what other tests left
+    for _ in range(4):
+        one.order('C02SOME')
+    with app.app_context():
+        AcmeOrder.query.filter_by(account_id=one.account_id).update({'expires': utc_now() - timedelta(days=1)})
+        db.session.commit()
+        assert order_purge.purge_expired_orders(limit=1, passes=3)['orders'] == 3
+        assert order_purge.purge_expired_orders(limit=1)['orders'] == 1
+
+
 # --- backup ----------------------------------------------------------------------------------
 
 def _restore(app, raw, **options):
