@@ -294,6 +294,16 @@ def test_the_lists_filter_by_effective_tag(auth_client, rows):
     assert _certs(auth_client, 'nothing-' + run, 'Prod') == set()
 
 
+def test_two_spellings_by_case_folding_are_one_tag(auth_client, rows):
+    """Unicode case folding: "ß" and "SS" are one, which lower case alone does not say."""
+    street, other = rows('street', 'Hauptstraße'), rows('other')
+    assert set(_listed(auth_client, '?ca_tag=HAUPTSTRASSE')) == {street}
+    cert = rows.cert(street)
+    assert _certs(auth_client, rows.run, 'hauptstrasse') == {cert}
+    r = auth_client.patch(f'{CAS}/{other}', json={'tag': 'HAUPTSTRASSE'})
+    assert r.get_json()['data']['tag'] == 'Hauptstraße'
+
+
 def test_a_page_of_filtered_cas_counts_the_filtered_ones(auth_client, rows):
     tag = f'Paged {rows.run}'
     for i in range(3):

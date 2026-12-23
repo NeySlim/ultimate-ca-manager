@@ -1,5 +1,5 @@
-/** The free tag of a CA (#499), as the lists offer and filter it. Two spellings by case are one tag. */
-const keyOf = (tag) => String(tag || '').normalize('NFC').trim().toLowerCase()
+/** The free tag of a CA (#499), as the lists offer and filter it. Two spellings by case or by spaces are one tag. */
+const keyOf = (tag) => String(tag || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
 
 export const sameTag = (a, b) => keyOf(a) === keyOf(b)
 

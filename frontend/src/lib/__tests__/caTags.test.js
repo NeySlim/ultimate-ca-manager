@@ -1,6 +1,6 @@
 /** #499: the tags offered and the tag filter, on the effective tag the server gives each CA. */
 import { describe, it, expect } from 'vitest'
-import { matchesTag, tagsOf } from '../caTags'
+import { matchesTag, sameTag, tagsOf } from '../caTags'
 import { buildForest, filterCAs } from '../../pages/cas/caTree'
 import { ca } from '../../pages/cas/__tests__/caFixtures'
 
@@ -27,6 +27,12 @@ describe('the tags of the CAs listed', () => {
     expect(names(filterCAs(LIST, { tag: 'Prod', view: 'intermediates' }))).toEqual(['Mid'])
     expect(filterCAs(LIST, {})).toHaveLength(5)
     expect(matchesTag(LIST[0], null)).toBe(true)
+  })
+
+  it('reads the inner spaces of a typed address as one, as the server does', () => {
+    expect(names(filterCAs(LIST, { tag: ' bench,  paris ' }))).toEqual(['Lab'])
+    expect(sameTag('Site \t Paris', 'site paris')).toBe(true)
+    expect(sameTag('Site Paris', 'SiteParis')).toBe(false)
   })
 
   it('keeps in the tree the branch that leads to a match', () => {
