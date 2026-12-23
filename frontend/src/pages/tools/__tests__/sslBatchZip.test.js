@@ -2,7 +2,10 @@
  * The certificates of a checked host list (#480): one PEM per host in a ZIP read back by fflate,
  * names unique whatever the case, and an import plan that sends each certificate once.
  */
-import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { unzipSync, strFromU8 } from 'fflate'
 import { apiContract } from '../../../test/apiContract'
 import { buildZip, importPlan, zipFiles } from '../sslBatchZip'
@@ -42,6 +45,18 @@ describe('zipFiles', () => {
     const entries = unzipSync(await buildZip(files))
     expect(Object.keys(entries)).toEqual(['one.example.com_443.pem', 'two.example.com_443.pem'])
     expect(strFromU8(entries['two.example.com_443.pem'])).toBe(fakePem('two.example.com'))
+  })
+})
+
+describe('the ZIP the server imports back (contracts/ssl_batch_zip.json, read by test_smart_import_archive.py)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('is what this page builds from the checked hosts', async () => {
+    const contract = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..', 'contracts', 'ssl_batch_zip.json'), 'utf8'))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 0, 1, 12, 0, 0))  // local time, as a ZIP writes it
+    const zip = await buildZip(zipFiles([host('one.example.com', 443, LEAF), host('two.example.com', 8443, LEAF)], true))
+    expect(btoa(String.fromCharCode(...zip))).toBe(contract.zip)
   })
 })
 

@@ -1,6 +1,6 @@
 /**
- * SmartImport: reads every crypto format (PEM, DER, PKCS#12/PFX, PKCS#7/P7B, CSR, private keys),
- * shows what it found, then imports the objects chosen. Drawn with the mockup's form, list and
+ * SmartImport: reads every crypto format (PEM, DER, PKCS#12/PFX, PKCS#7/P7B, CSR, private keys), alone
+ * or in a ZIP, TAR or TAR.GZ the server opens, shows what it found, then imports the objects chosen. Drawn with the mockup's form, list and
  * notice vocabulary, inside its wide modal() (SmartImportModal).
  */
 import { useState, useCallback } from 'react'
@@ -17,17 +17,13 @@ import { useNotification } from '../contexts/NotificationContext'
 import { formatDate } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
 import { crossSummary, translatedWarnings, unverifiableParentText } from '../lib/importResult'
-import { MAX_IMPORT_PARTS, readImportFile } from '../lib/importFile'
+import { ARCHIVE_EXTENSIONS, IMPORT_EXTENSIONS, MAX_IMPORT_PARTS, fileExtension, readImportFile } from '../lib/importFile'
 import { HelpTip } from './atelier/HelpTip'
 import { hintAsTip } from './atelier/hintRule'
 
-// Supported file formats
-const SUPPORTED_FORMATS = {
-  text: ['.pem', '.crt', '.cer', '.key', '.csr', '.p7b', '.p7c'],
-  binary: ['.der', '.p12', '.pfx']
-}
-
-const ALL_FORMATS = [...SUPPORTED_FORMATS.text, ...SUPPORTED_FORMATS.binary].join(',')
+const ALL_FORMATS = [...IMPORT_EXTENSIONS, ...ARCHIVE_EXTENSIONS]
+// '.gz' too: some file choosers match the last extension only and would grey out a .tar.gz
+const ACCEPTED = [...ALL_FORMATS, '.gz'].join(',')
 
 const TYPE_LABELS = { certificate: 'import.typeCertificate', private_key: 'import.typePrivateKey', csr: 'import.typeCsr', ca_certificate: 'import.typeCaCertificate' }
 
@@ -212,7 +208,8 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
   // Check if we have encrypted content
   const hasEncryptedPem = pemContent.includes('ENCRYPTED')
   const encryptedFileIndices = files.reduce((acc, f, i) => {
-    if (f.name.match(/\.(p12|pfx)$/i) || f.name.match(/\.key$/i)) acc.push(i)
+    // What an archive holds is known to the server only: its password field is always there
+    if (f.type === 'archive' || f.name.match(/\.(p12|pfx)$/i) || f.name.match(/\.key$/i)) acc.push(i)
     else if (f.type === 'text' && f.data && f.data.includes('ENCRYPTED')) acc.push(i)
     return acc
   }, [])
@@ -233,18 +230,21 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     setCaLabels({})
   }, [])
   
-  // Read a single file: PEM text wherever its header stands, DER or PKCS#12 bytes, or refused by name
+  // Read a single file: PEM text wherever its header stands, DER or PKCS#12 bytes, an archive, or refused by name
   const readFile = async (file) => {
-    const ext = '.' + file.name.split('.').pop().toLowerCase()
-    const allFormats = [...SUPPORTED_FORMATS.text, ...SUPPORTED_FORMATS.binary]
+    const ext = fileExtension(file.name)
     
-    if (!allFormats.includes(ext)) {
-      showError(t('import.unsupportedFormat', { name: file.name, formats: allFormats.join(', ') }))
+    if (!ALL_FORMATS.includes(ext)) {
+      showError(t('import.unsupportedFormat', { name: file.name, formats: ALL_FORMATS.join(', ') }))
       return null
     }
     
     try {
-      const read = await readImportFile(file)
+      const read = await readImportFile(file, { archives: true })
+      if (ARCHIVE_EXTENSIONS.includes(ext) && read?.type !== 'archive') {
+        showError(t('import.notAnArchive', { name: file.name }))
+        return null
+      }
       if (!read) {
         showError(t('import.notRecognized', { name: file.name }))
         return null
@@ -287,6 +287,8 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     for (const file of files) {
       if (file.type === 'text') {
         parts.push({ name: file.name.slice(0, 255), content: file.data })
+      } else if (file.type === 'archive') {
+        parts.push({ name: file.name.slice(0, 255), archive: file.data })
       } else {
         // Binary files: wrapped in pseudo-PEM for transport
         const marker = file.ext === '.p12' || file.ext === '.pfx' ? 'PKCS12' : 'BINARY DATA'
@@ -428,7 +430,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
           <span className="drop-zone">
             {t('import.dropFileHere')}
             <label className="text-link">
-              <input type="file" multiple accept={ALL_FORMATS} className="sr-only" onChange={handleFileSelect} />
+              <input type="file" multiple accept={ACCEPTED} className="sr-only" onChange={handleFileSelect} />
               {t('common.chooseFile')}
             </label>
           </span>
@@ -447,6 +449,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
         )}
         {!useGlobalPassword && files.map((file, i) => (encryptedFileIndices.includes(i) && (
           <Input key={i} type="password" autoComplete="new-password" label={t('import.filePasswordFor', { name: file.name })}
+            hint={file.type === 'archive' ? t('import.archivePasswordHint') : undefined}
             value={file.password || ''} onChange={(e) => setFilePassword(i, e.target.value)} />
         )))}
         <Textarea label={t('common.orPastePem')} mono rows={6} spellCheck={false} placeholder={t('import.pastePemPlaceholder')}

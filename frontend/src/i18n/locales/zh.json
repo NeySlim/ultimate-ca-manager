@@ -6601,7 +6601,7 @@
     "privateKeysMatched_one": "{{count}} 个私钥匹配",
     "privateKeysMatched_other": "{{count}} 个私钥匹配",
     "importMore": "导入更多",
-    "allFormats": "所有格式：PEM、DER、CRT、CER、KEY、CSR、P12/PFX、P7B",
+    "allFormats": "所有格式：PEM、DER、CRT、CER、KEY、CSR、P12/PFX、P7B、ZIP、TAR、TAR.GZ",
     "dropFileHere": "将文件拖放到此处，或",
     "filePassword": "此文件的解密密码",
     "useGlobalPassword": "对所有文件使用相同密码",
@@ -6623,7 +6623,9 @@
     "unverifiableParentUnnamed": "{{ca}} 未关联父 CA：此处无法验证其签名（{{algorithm}}），可能的父 CA 不在您的权限范围内",
     "filePasswordFor": "{{name}} 的密码",
     "readFailed": "无法读取 {{name}}",
-    "notRecognized": "{{name}} 既不是 PEM 文本，也不是 DER 或 PKCS#12 文件：未添加"
+    "notRecognized": "{{name}} 既不是 PEM 文本，也不是 DER 或 PKCS#12 文件：未添加",
+    "notAnArchive": "{{name}} 不是 ZIP、TAR 或 TAR.GZ 归档文件：未添加",
+    "archivePasswordHint": "用于打开其中加密的密钥和 PKCS#12 文件。如果归档文件本身已加密，请先解压。"
   },
   "webhooks": {
     "eventLabels": {

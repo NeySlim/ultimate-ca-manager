@@ -6601,7 +6601,7 @@
     "privateKeysMatched_one": "{{count}} 個の秘密鍵が一致しました",
     "privateKeysMatched_other": "{{count}} 個の秘密鍵が一致しました",
     "importMore": "さらにインポート",
-    "allFormats": "全形式対応: PEM, DER, CRT, CER, KEY, CSR, P12/PFX, P7B",
+    "allFormats": "全形式対応: PEM, DER, CRT, CER, KEY, CSR, P12/PFX, P7B, ZIP, TAR, TAR.GZ",
     "dropFileHere": "ここにファイルをドロップするか、",
     "filePassword": "このファイルの復号パスワード",
     "useGlobalPassword": "すべてのファイルに同じパスワードを使用",
@@ -6623,7 +6623,9 @@
     "unverifiableParentUnnamed": "{{ca}} は親CAなし: 署名はここでは検証できません（{{algorithm}}）、親CAの候補はあなたの権限範囲外です",
     "filePasswordFor": "{{name}} のパスワード",
     "readFailed": "{{name}} を読み込めませんでした",
-    "notRecognized": "{{name}} は PEM テキストでも DER または PKCS#12 ファイルでもないため、追加されませんでした"
+    "notRecognized": "{{name}} は PEM テキストでも DER または PKCS#12 ファイルでもないため、追加されませんでした",
+    "notAnArchive": "{{name}} は ZIP、TAR、TAR.GZ アーカイブではないため、追加されませんでした",
+    "archivePasswordHint": "中にある暗号化された秘密鍵と PKCS#12 ファイルを開きます。アーカイブ自体が暗号化されている場合は、先に展開してください。"
   },
   "webhooks": {
     "eventLabels": {

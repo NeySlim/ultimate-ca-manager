@@ -1,7 +1,18 @@
 /**
  * How the import reads a file: PEM text wherever its "-----BEGIN" stands, as OpenSSL does (byte order
  * mark dropped, text around it kept), DER or PKCS#12 when its bytes are one DER value, else nothing.
+ * The server reads the files of an archive by the same rule (backend/services/smart_import/file_kind.py):
+ * contracts/import_file_kinds.json holds the cases both sides answer.
  */
+
+export const IMPORT_EXTENSIONS = ['.pem', '.crt', '.cer', '.key', '.csr', '.p7b', '.p7c', '.der', '.p12', '.pfx']
+// Archives the server opens: only for the forms that send `parts` to the import routes
+export const ARCHIVE_EXTENSIONS = ['.zip', '.tar', '.tar.gz', '.tgz']
+
+/** Extension of a file name, lower case, with its dot: `.tar.gz` is one. */
+export function fileExtension(name) {
+  return /\.tar\.gz$/i.test(name) ? '.tar.gz' : '.' + name.split('.').pop().toLowerCase()
+}
 
 // Files and pasted text of one import, as the server bounds its `parts`
 export const MAX_IMPORT_PARTS = 1000
@@ -54,6 +65,20 @@ export function looksLikeDer(bytes) {
   return derEnd(bytes) > 0
 }
 
+// A ZIP or gzip by its signature, a TAR by the checksum of its first header (it has no signature at its start)
+export function looksLikeArchive(bytes) {
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && [0x0304, 0x0506, 0x0708].includes(bytes[2] * 256 + bytes[3])) return true
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) return true
+  // A DER value of that size (long-form length) or a Java key store is no TAR, whatever its bytes there
+  const [first, second] = bytes
+  if (bytes.length < 512 || (first === 0x30 && second >= 0x80) || (first === 0xfe && second === 0xed) || (first === 0xce && second === 0xce)) return false
+  const field = /^\s*([0-7]+)[\s\0]*$/.exec(String.fromCharCode(...bytes.subarray(148, 156)))
+  if (!field) return false
+  let sum = 8 * 0x20
+  for (let i = 0; i < 512; i++) if (i < 148 || i >= 156) sum += bytes[i]
+  return sum === parseInt(field[1], 8)
+}
+
 // The file as text: UTF-16 when its byte order mark says so, else UTF-8, an invalid byte replaced
 export function decodeText(bytes) {
   const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : null
@@ -69,11 +94,15 @@ function toBase64(bytes) {
   return btoa(binary)
 }
 
-/** { type: 'text', data } for PEM or base64 text, { type: 'binary', data: base64 } for DER or PKCS#12, null otherwise. */
-export async function readImportFile(file) {
+/**
+ * { type: 'text', data } for PEM or base64 text, { type: 'binary', data: base64 } for DER or PKCS#12, null
+ * otherwise. An archive is { type: 'archive', data: base64 } for a form that takes them, else null.
+ */
+export async function readImportFile(file, { archives = false } = {}) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const end = derEnd(bytes)
   if (end) return { type: 'binary', data: toBase64(bytes.subarray(0, end)) }
+  if (looksLikeArchive(bytes)) return archives ? { type: 'archive', data: toBase64(bytes) } : null
   const text = decodeText(bytes)
   if (text.includes('-----BEGIN')) return { type: 'text', data: text }
   // DER saved as base64 without a header, which the server decodes
