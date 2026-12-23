@@ -37,6 +37,8 @@ MAX_TAR_HEADER = 8 * 1024
 MAX_TAR_GLOBALS = 2 * 1024
 # PAX records of all the archives of one import
 MAX_PAX_RECORDS = 100_000
+# Digits in a row in a PAX header: tarfile before Python 3.12.6 searches them in quadratic time (CVE-2024-6232)
+_LONG_NUMBER = re.compile(rb'\d{101}')
 # Extension headers an entry may carry (g, x, L, K); each one more counts as an entry
 _ENTRY_HEADERS = 4
 # Members of all the TAR.GZ of one import: a parallel compressor makes one per block of 64 KB or more
@@ -121,8 +123,11 @@ class _TarReader(tarfile.TarFile):
             raise self._opener.oversized_headers()
         if header.type in _PAX_HEADERS and size > 0:
             start = self.fileobj.tell()
-            self._opener.count_records(self.fileobj.read(size).count(b'\n'))
+            records = self.fileobj.read(size)
             self.fileobj.seek(start)
+            self._opener.count_records(records.count(b'\n'))
+            if _LONG_NUMBER.search(records):
+                raise self._opener.oversized_headers()
 
     def _sparse_map_size(self, header) -> int:
         """Bytes of the map blocks after a GNU sparse header, stopped past the bound."""

@@ -598,6 +598,15 @@ def test_the_records_of_the_entries_are_bounded_for_the_import(auth_client, pem,
     assert 'headers are oversized' in _refused(auth_client, 400, *[_part('a.tar', tar)] * 3)
 
 
+def test_a_long_run_of_digits_in_a_pax_header_is_refused_before_tarfile_searches_it(auth_client, pem, monkeypatch):
+    def with_digits(count):
+        records = _records(comment='7' * count)
+        return _part('a.tar', _header('x', tarfile.XHDTYPE, records) + _header('a.pem', payload=pem) + END)
+    assert _analyze(auth_client, with_digits(100))['summary']['total_objects'] == 1
+    monkeypatch.setattr(tarfile.TarInfo, '_proc_pax', lambda *a: pytest.fail('read'))
+    assert _refused(auth_client, 400, with_digits(101)) == OVERSIZED
+
+
 def _gnu_sparse(blocks):
     """The header of a GNU sparse file whose map goes on over *blocks* blocks."""
     header = bytearray(_header('s.pem', tarfile.GNUTYPE_SPARSE))
