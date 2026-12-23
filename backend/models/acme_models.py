@@ -26,6 +26,9 @@ class AcmeAccount(db.Model):
     status = db.Column(db.String(20), default='valid', nullable=False)  # valid, deactivated, revoked
     terms_of_service_agreed = db.Column(db.Boolean, default=False)
     external_account_binding = db.Column(db.Text)  # EAB for external account binding
+    # Set at creation by /acme/device/new-account, never changed: such an account orders
+    # permanent-identifier only, any other account never does (device attestation)
+    device_attestation = db.Column(db.Boolean, default=False, server_default=db.false(), nullable=False)
     created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
     updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     
@@ -95,6 +98,12 @@ class AcmeOrder(db.Model):
     created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
     expires = db.Column(db.DateTime, default=lambda: utc_now() + timedelta(days=7), nullable=False)
     
+    @property
+    def device_identifier(self):
+        """The permanent-identifier of a device attestation order, None for any other order."""
+        return next((i.get('value') for i in self.identifiers_list
+                     if isinstance(i, dict) and i.get('type') == 'permanent-identifier'), None)
+
     # Relationships
     account = db.relationship('AcmeAccount', back_populates='orders')
     authorizations = db.relationship('AcmeAuthorization', back_populates='order', lazy='dynamic', cascade='all, delete-orphan')
@@ -161,6 +170,10 @@ class AcmeAuthorization(db.Model):
     
     expires = db.Column(db.DateTime, default=lambda: utc_now() + timedelta(days=7), nullable=False)
     wildcard = db.Column(db.Boolean, default=False)
+    # What a verified device attestation leaves: the SHA-256 of the attested key's
+    # SubjectPublicKeyInfo and the statement format, never the statement (draft §7.2)
+    attested_key_sha256 = db.Column(db.String(64))
+    attestation_format = db.Column(db.String(20))
     
     created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
     
@@ -217,7 +230,7 @@ class AcmeChallenge(db.Model):
     # Indexed: the order purge finds an authorization's challenges by it (migration 171)
     authorization_id = db.Column(db.String(64), db.ForeignKey('acme_authorizations.authorization_id'), nullable=False, index=True)
     
-    type = db.Column(db.String(20), nullable=False)  # http-01, dns-01, tls-alpn-01
+    type = db.Column(db.String(20), nullable=False)  # http-01, dns-01, tls-alpn-01, device-attest-01
     status = db.Column(db.String(20), default='pending', nullable=False)
     # Status: pending → processing → valid/invalid
     

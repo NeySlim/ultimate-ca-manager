@@ -120,8 +120,8 @@ class Certificate(db.Model):
     related_certificate_id = db.Column(db.Integer, nullable=True, index=True)
     hybrid_role = db.Column(db.String(16), nullable=True)  # 'classical' or 'pq'
     # Who the subject was certified to (services.cert.unique_subject): 'acme:<account>',
-    # 'sid:<SID>', 'user:<id>', or 'cert:<refid>' of the certificate this one renews
-    subject_holder = db.Column(db.String(100), nullable=True)
+    # 'acme-device:<digest>', 'sid:<SID>', 'user:<id>', or 'cert:<refid>' of the certificate this one renews
+    subject_holder = db.Column(db.String(100), nullable=True, index=True)
     
     # Relationships
     ca = db.relationship("CA", back_populates="certificates")
