@@ -275,14 +275,17 @@ def test_smart_import_tags_the_cas_it_creates_and_no_other(app, auth_client, row
 
 # ---- filters ----------------------------------------------------------------------------------
 
-def test_the_lists_filter_by_effective_tag(auth_client, rows):
+def test_the_lists_filter_by_effective_tag(app, auth_client, rows):
     root = rows('root', 'Prod')
     leaf = rows('leaf', None, root)
     test = rows('test', 'Test, bench', root)
     bare = rows('bare')
     mine = {root, leaf, test, bare}
     cert = {ca: rows.cert(ca) for ca in mine}
-    loose, orphan = rows.cert(None), rows.cert(None, caref='gone')
+    loose = {rows.cert(None)}
+    with app.app_context():
+        if db.engine.dialect.name == 'sqlite':  # a certificate whose CA is gone: PostgreSQL refuses the row
+            loose.add(rows.cert(None, caref='gone'))
 
     def cas(query):
         return set(_listed(auth_client, query)) & mine
@@ -293,11 +296,11 @@ def test_the_lists_filter_by_effective_tag(auth_client, rows):
     assert _listed(auth_client, '?ca_tag=nobody') == {}
 
     run = rows.run
-    assert _certs(auth_client, run) == {*cert.values(), loose, orphan}
+    assert _certs(auth_client, run) == {*cert.values(), *loose}
     assert _certs(auth_client, run, 'PROD') == {cert[root], cert[leaf]}
     assert _certs(auth_client, run, 'Prod', 'Test, bench') == {cert[root], cert[leaf], cert[test]}
     # Without a tag: under an untagged CA, or under no CA known here
-    assert _certs(auth_client, run, '') == {cert[bare], loose, orphan}
+    assert _certs(auth_client, run, '') == {cert[bare], *loose}
     assert _certs(auth_client, run, 'nobody') == set()
     # ANDed with the other filters
     assert _certs(auth_client, run, 'Prod', ca_id=leaf) == {cert[leaf]}
