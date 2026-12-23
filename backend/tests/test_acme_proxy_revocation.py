@@ -123,6 +123,7 @@ def test_proxy_new_order_forwards_replaces_when_present(client, monkeypatch):
     )
     active_account = MagicMock()
     active_account.status = 'valid'
+    active_account.device_attestation = False
     monkeypatch.setattr(acme_proxy_api.AcmeService, 'get_account_by_kid',
                         lambda *_args: active_account)
 

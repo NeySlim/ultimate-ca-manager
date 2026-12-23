@@ -2,7 +2,7 @@
 ACME Protocol API Endpoints (RFC 8555)
 Implements the ACME server endpoints for automated certificate management
 """
-from flask import Blueprint, request, jsonify, make_response
+from flask import Blueprint, g, has_request_context, request, jsonify, make_response
 import json
 import base64
 from typing import Dict, Any, Tuple, Optional
@@ -17,6 +17,7 @@ from services.acme.account_requests import (
     consume_eab,
     require_valid_account,
 )
+from services.acme.devices.identifier import loggable as loggable_identifier
 from services.acme.caa_identities import directory_caa_identities
 from services.acme.mixins.issuance import SERVER_FAILURE_DETAIL
 from services.acme.jws_problems import BAD_NONCE, UNKNOWN_ACCOUNT, jws_problem
@@ -78,6 +79,12 @@ def get_acme_service() -> AcmeService:
     return AcmeService(base_url=base_url)
 
 
+def index_link(service) -> str:
+    """The Link to the directory this client uses (RFC 8555 §7.1): a device account has its own."""
+    device = has_request_context() and (g.get('acme_device_account') or request.path.startswith('/acme/device/'))
+    return f'<{service.base_url}/acme/{"device/" if device else ""}directory>;rel="index"'
+
+
 def acme_response(data: Dict[str, Any], status_code: int = 200) -> Any:
     """Create ACME-compliant response with proper headers
     
@@ -97,7 +104,7 @@ def acme_response(data: Dict[str, Any], status_code: int = 200) -> Any:
     response.headers['Replay-Nonce'] = service.generate_nonce()
     
     # Add Link header to directory
-    response.headers['Link'] = f'<{service.base_url}/acme/directory>;rel="index"'
+    response.headers['Link'] = index_link(service)
     
     # RFC 8555 §8: prevent caching of ACME responses
     response.headers['Cache-Control'] = 'no-store'
@@ -139,7 +146,7 @@ def acme_error(
     response = make_response(jsonify(error_data), status_code)
     response.headers['Content-Type'] = 'application/problem+json'
     response.headers['Replay-Nonce'] = service.generate_nonce()
-    response.headers['Link'] = f'<{service.base_url}/acme/directory>;rel="index"'
+    response.headers['Link'] = index_link(service)
 
     return response
 
@@ -458,6 +465,9 @@ def verify_jws(jws_data: Dict[str, Any], expected_url: str, account_key: Optiona
             if account is not None and account.status != 'valid':
                 return False, None, None, closed_account_detail(account)
 
+            if account is not None and account.device_attestation and has_request_context():
+                g.acme_device_account = True
+
             # Signature valid!
             return True, payload, jwk, None
 
@@ -597,7 +607,7 @@ def new_nonce():
     response = make_response('', 200 if request.method == 'HEAD' else 204)
     response.headers['Replay-Nonce'] = nonce
     response.headers['Cache-Control'] = 'no-store'
-    response.headers['Link'] = f'<{service.base_url}/acme/directory>;rel="index"'
+    response.headers['Link'] = index_link(service)
     
     return response
 
@@ -606,7 +616,13 @@ def new_nonce():
 
 @acme_bp.route('/new-account', methods=['POST'])
 def new_account():
-    """Create or retrieve account (RFC 8555 Section 7.3)
+    """Create or retrieve account (RFC 8555 Section 7.3)"""
+    return register_account('/acme/new-account')
+
+
+def register_account(path: str, device: bool = False):
+    """newAccount of the directory serving *path*. A known key gets its account back unchanged by
+    either directory; *device* marks a new account as one that orders device certificates only.
     
     Request body (JWS):
         {
@@ -630,7 +646,7 @@ def new_account():
             return acme_error('malformed', 'Request body must be JWS')
         
         # Verify JWS
-        expected_url = f"{service.base_url}/acme/new-account"
+        expected_url = f"{service.base_url}{path}"
         is_valid, payload, jwk, error = verify_jws(jws_data, expected_url)
         
         if not is_valid:
@@ -673,6 +689,11 @@ def new_account():
         from models import SystemConfig
         eab_config = SystemConfig.query.filter_by(key='acme_eab_required').first()
         eab_required = (eab_config.value if eab_config else 'false').lower() == 'true'
+        if device:
+            # Its directory advertises externalAccountRequired false: the attestation is the proof
+            eab_required = False
+            if eab_data:
+                return acme_error('malformed', 'The device directory takes no external account binding')
         
         if eab_required and not eab_data:
             return acme_error('externalAccountRequired', 'External account binding required')
@@ -693,7 +714,8 @@ def new_account():
         account, is_new = service.create_account(
             jwk=jwk,
             contact=contact,
-            terms_of_service_agreed=terms_agreed
+            terms_of_service_agreed=terms_agreed,
+            device_attestation=device,
         )
         if not is_new:
             try:
@@ -729,7 +751,8 @@ def new_account():
                 'acme.account.register',
                 resource_type='acme_account',
                 resource_id=account.account_id,
-                details=f"contact={','.join(contact) if contact else '(none)'} eab={'yes' if eab_data else 'no'}",
+                details=f"contact={','.join(contact) if contact else '(none)'} eab={'yes' if eab_data else 'no'}"
+                        + (' device attestation' if device else ''),
             )
 
         return response
@@ -870,6 +893,10 @@ def new_authz():
         if not account:
             return acme_error('accountDoesNotExist', 'Account not found', 404)
         
+        if account.device_attestation:
+            return acme_error('unauthorized', 'A device account orders device certificates only: '
+                              'it has no pre-authorization', 403)
+
         # Validate identifier (RFC 8555 DNS + RFC 8738 IP)
         identifier = payload.get('identifier')
         ok, err_type, err_detail = validate_acme_identifier(identifier)
@@ -975,6 +1002,27 @@ def _cabf_order_refusal(service, identifiers, not_before, not_after):
     return None
 
 
+def accepted_replaces(payload, account_id):
+    """``(replaces, None)`` as the order records it, or ``(None, problem)`` (RFC 9773 §5)."""
+    replaces = payload.get('replaces')
+    if replaces is None:
+        return None, None
+    if not isinstance(replaces, str) or ari.parse_certid(replaces) is None:
+        return None, acme_error('malformed', 'Malformed replacement certificate identifier')
+    # The replaced certificate must be one this account holds. If the certid points at another
+    # account's cert (or an unknown one), the order is processed as if `replaces` were omitted:
+    # otherwise account A could flip the ARI window of account B's certificate to the past.
+    # Dropping (vs hard 400) keeps interop with clients that cite a cert UCM can't link.
+    if not ari.certid_is_owned_by_account(replaces, account_id):
+        logger.info("ACME newOrder: ignoring 'replaces' certid not owned by account %s", account_id)
+        return None, None
+    if ari.has_valid_replacement(replaces):
+        # A certificate may be replaced once
+        return None, acme_error('alreadyReplaced',
+                                'The certificate named by "replaces" has already been replaced', 409)
+    return replaces, None
+
+
 @acme_bp.route('/new-order', methods=['POST'])
 def new_order():
     """Create new certificate order (RFC 8555 Section 7.4)
@@ -1029,6 +1077,10 @@ def new_order():
         
         if not isinstance(identifiers, list):
             return acme_error('malformed', 'Identifiers must be an array')
+
+        if account.device_attestation:
+            from api.acme.device_api import new_device_order
+            return new_device_order(service, account, payload)
 
         # RFC 8555 §6.7.1: validate every identifier and report each
         # independent failure instead of stopping at the first one.
@@ -1099,31 +1151,9 @@ def new_order():
                     subproblems=subproblems,
                 )
 
-        replaces = payload.get('replaces')
-        if replaces is not None:
-            if not isinstance(replaces, str) or ari.parse_certid(replaces) is None:
-                return acme_error(
-                    'malformed', 'Malformed replacement certificate identifier'
-                )
-            # RFC 9773 §5: the replaced certificate must be one this account
-            # holds. If the certid points at another account's cert (or an
-            # unknown one), process the order as if `replaces` were omitted
-            # rather than recording it — otherwise account A could flip the ARI
-            # window of account B's certificate to the past. Dropping (vs hard
-            # 400) keeps interop with clients that cite a cert UCM can't link.
-            if not ari.certid_is_owned_by_account(replaces, account_id):
-                logger.info(
-                    "ACME newOrder: ignoring 'replaces' certid not owned by "
-                    f"account {account_id}"
-                )
-                replaces = None
-            elif ari.has_valid_replacement(replaces):
-                # RFC 9773 §5: a certificate may be replaced once
-                return acme_error(
-                    'alreadyReplaced',
-                    'The certificate named by "replaces" has already been replaced',
-                    409,
-                )
+        replaces, refused = accepted_replaces(payload, account_id)
+        if refused is not None:
+            return refused
 
         # RFC 9773 §5 allows (MAY) replacement orders to bypass rate limits; the
         # quotas of an EAB count every certificate issued, renewals included.
@@ -1609,17 +1639,27 @@ def respond_to_challenge(challenge_id: str):
             service.validate_dns_persist01_challenge(challenge, account)
         elif challenge.type == "tls-alpn-01":
             service.validate_tls_alpn01_challenge(challenge, account)
+        elif challenge.type == "device-attest-01":
+            from api.acme.device_api import disabled_problem
+            refused = disabled_problem()
+            if refused is not None:
+                return refused
+            service.validate_device_attest01_challenge(challenge, account, (payload or {}).get('attObj'))
         else:
             return acme_error('malformed', f'Challenge type {challenge.type} not supported')
 
         # Audit only on terminal state transitions (avoids polling noise)
         if challenge.status in ('valid', 'invalid'):
             domain = challenge.authorization.identifier_value if challenge.authorization else '?'
+            outcome = ''
+            if challenge.type == 'device-attest-01':
+                domain = loggable_identifier(domain)
+                outcome = f" {json.loads(challenge.error)['detail']}" if challenge.error else ''
             _audit_acme(
                 'acme.challenge.respond',
                 resource_type='acme_challenge',
                 resource_id=challenge.challenge_id,
-                details=f"type={challenge.type} domain={domain} status={challenge.status} account={account.account_id}",
+                details=f"type={challenge.type} domain={domain} status={challenge.status} account={account.account_id}{outcome}",
                 success=(challenge.status == 'valid'),
             )
         
@@ -1694,7 +1734,7 @@ def _certificate_chain_response(service, cert, variant, alternates=()):
     response.headers['Content-Type'] = 'application/pem-certificate-chain'
     response.headers['Replay-Nonce'] = service.generate_nonce()
     response.headers['Cache-Control'] = 'no-store'
-    response.headers.add('Link', f'<{service.base_url}/acme/directory>;rel="index"')
+    response.headers.add('Link', index_link(service))
     for alternate in alternates:
         response.headers.add('Link', f'<{alternate}>;rel="alternate"')
     return response
@@ -1787,9 +1827,26 @@ def _certificate_identifiers(cert_obj) -> set:
     return idents
 
 
-def _holds_authorizations_for(account_id: str, cert_obj) -> bool:
+def _device_certificate_identifiers(cert_obj) -> set:
+    """The permanent-identifier of a device certificate, when it carries it: its CN and other
+    names are the administrator's, no ACME authorization proves them."""
+    from cryptography import x509
+    from services.acme.devices.identifier import TYPE, identifier_of
+    try:
+        san = cert_obj.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    except x509.ExtensionNotFound:
+        return set()
+    return {(TYPE, value, False) for value in map(identifier_of, san) if value is not None}
+
+
+def _is_device_certificate(cert) -> bool:
+    from models.acme_device import HOLDER_PREFIX
+    return (cert.subject_holder or '').startswith(HOLDER_PREFIX)
+
+
+def _holds_authorizations_for(account_id: str, cert_obj, device: bool = False) -> bool:
     """Whether the account holds a valid, unexpired authorization for each identifier."""
-    wanted = _certificate_identifiers(cert_obj)
+    wanted = _device_certificate_identifiers(cert_obj) if device else _certificate_identifiers(cert_obj)
     if not wanted:
         return False
     held = set()
@@ -1907,7 +1964,7 @@ def revoke_cert():
             # for a certificate this ACME server issued
             elif ((cert.source == 'acme'
                    or AcmeOrder.query.filter_by(certificate_id=cert.id).first() is not None)
-                  and _holds_authorizations_for(request_account_id, cert_obj)):
+                  and _holds_authorizations_for(request_account_id, cert_obj, _is_device_certificate(cert))):
                 authorized = True
         
         if not authorized and jwk:
@@ -2024,7 +2081,7 @@ def revoke_cert():
         del response.headers['Content-Type']
         response.headers['Replay-Nonce'] = service.generate_nonce()
         response.headers['Cache-Control'] = 'no-store'
-        response.headers['Link'] = f'<{service.base_url}/acme/directory>;rel="index"'
+        response.headers['Link'] = index_link(service)
         return response
         
     except Exception as e:

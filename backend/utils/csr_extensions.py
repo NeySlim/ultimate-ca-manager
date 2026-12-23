@@ -138,6 +138,24 @@ def requested_extensions(csr: x509.CertificateSigningRequest) -> x509.Extensions
                           'its encoding does not follow RFC 5280 section 4.2')
 
 
+def requested_san(csr: x509.CertificateSigningRequest) -> list:
+    """The subjectAltName entries a CSR asks for, its other extensions unread: [] without one or
+    with an empty one, RequestRejected when it cannot be read."""
+    from utils.request_names import RequestRejected
+    try:
+        request = asn1crypto.csr.CertificationRequest.load(csr.public_bytes(serialization.Encoding.DER))
+        found = [e for e in _requested_raw(request) if e['extn_id'].dotted == _SAN_OID]
+        names = []
+        for extension in found:
+            if extension['extn_value'].contents != b'\x30\x00':
+                names += x509.load_der_x509_csr(_alone(request, extension)).extensions[0].value
+        return names
+    except (ValueError, TypeError, x509.DuplicateExtension) as exc:
+        raise RequestRejected("The CSR's subjectAltName cannot be read") from exc
+    except x509.UnsupportedGeneralNameType as exc:
+        raise RequestRejected(UNSUPPORTED_NAME) from exc
+
+
 def extensions_of(cert_or_csr) -> x509.Extensions:
     """Extensions of a certificate, or of a CSR read the tolerant way."""
     if isinstance(cert_or_csr, x509.CertificateSigningRequest):

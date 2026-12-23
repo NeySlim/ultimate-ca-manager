@@ -16,7 +16,8 @@ class AccountMixin:
         jwk: Dict[str, Any],
         contact: List[str] = None,
         terms_of_service_agreed: bool = False,
-        external_account_binding: Dict[str, Any] = None
+        external_account_binding: Dict[str, Any] = None,
+        device_attestation: bool = False,
     ) -> Tuple[AcmeAccount, bool]:
         """Create or retrieve ACME account
         
@@ -25,6 +26,8 @@ class AccountMixin:
             contact: List of contact URIs (e.g., mailto:admin@example.com)
             terms_of_service_agreed: Whether client agreed to ToS
             external_account_binding: EAB for restricted servers (optional)
+            device_attestation: The account orders device certificates only; set on a new
+                account, an existing one keeps its own mark
             
         Returns:
             Tuple of (AcmeAccount, is_new_account)
@@ -48,6 +51,7 @@ class AccountMixin:
             contact=json.dumps(contact) if contact else None,
             status="valid",
             terms_of_service_agreed=terms_of_service_agreed,
+            device_attestation=device_attestation,
             created_at=utc_now()
         )
         

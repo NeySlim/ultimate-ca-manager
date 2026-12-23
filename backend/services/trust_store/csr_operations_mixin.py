@@ -748,6 +748,7 @@ class CSROperationsMixin:
         before_publication=None,
         validity_seconds: Optional[int] = None,
         no_expiry: bool = False,
+        key_only: bool = False,
     ) -> bytes:
         """Sign a CSR with a CA. ``validity_seconds``: the exact duration (#477), which wins
         over ``validity_days``. ``before_publication``: called with the signed leaf before
@@ -805,12 +806,17 @@ class CSROperationsMixin:
         ``custom_extensions``: validated ``{oid, critical, value}`` entries
         (utils.custom_extensions) added verbatim.
         ``no_expiry``: the caller asked for a certificate without expiry, the only way
-        a ``not_after`` at 9999-12-31T23:59:59Z is signed."""
+        a ``not_after`` at 9999-12-31T23:59:59Z is signed.
+        ``key_only``: the CSR gives its public key and nothing else; its subject, extensions and
+        attributes are not read (ACME device attestation), and ``override_subject`` and
+        ``override_san`` are the certificate's names."""
+        if key_only and (override_subject is None or override_san is None):
+            raise ValueError('key_only needs override_subject and override_san')
         from utils.eku_validation import normalize_extra_ekus, to_object_identifiers, merge_eku_lists
 
         # Load CSR
         csr = x509.load_pem_x509_csr(csr_pem, default_backend())
-        csr_exts = requested_extensions(csr)
+        csr_exts = x509.Extensions([]) if key_only else requested_extensions(csr)
 
         # Key-strength floor. Enforced here rather than at each caller so every
         # issuance path (admin sign-CSR, ACME finalize, EST/SCEP, renewal)
@@ -827,7 +833,7 @@ class CSROperationsMixin:
         if require_pop and not csr.is_signature_valid:
             from utils.csr_diagnostics import weak_csr_hash_error
             raise RequestRejected(weak_csr_hash_error(csr) or "CSR has invalid signature")
-        related_a = _verified_related_certificate(csr, cert_type)
+        related_a = None if key_only else _verified_related_certificate(csr, cert_type)
 
         names = certificate_names(csr, cert_type, csr_exts=csr_exts, override_subject=override_subject,
                                   override_san=override_san, renewal_of=renewal_of, extra_san=extra_san,

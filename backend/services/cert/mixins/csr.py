@@ -238,6 +238,7 @@ class CSRMixin:
         subject_dns: list = None,
         validity_seconds: int = None,
         no_expiry: bool = False,
+        posed_names=None,
     ) -> Certificate:
         """
         Sign a CSR with a CA
@@ -269,6 +270,8 @@ class CSRMixin:
             source: the issuance path its refusal audit names
             subject_dns: DNS names the subject requests (ACME CN), counted by the policies
             validity_seconds: the exact duration (#477), which wins over validity_days
+            posed_names: ``(subject, SAN entries)`` UCM sets itself: the CSR then gives its
+                public key and nothing else (ACME device attestation)
 
         Returns:
             Updated Certificate with signed cert (or new CA record for intermediate_ca)
@@ -349,7 +352,8 @@ class CSRMixin:
 
         # RFC 9763: A is found before signing; linking refuses only an A renewed since
         from services.cert.related_pair import link_issued, named_by, record_request_key, requested_by_csr
-        related_a = requested_by_csr(csr_obj.public_bytes(serialization.Encoding.DER))
+        related_a = None if posed_names is not None else requested_by_csr(
+            csr_obj.public_bytes(serialization.Encoding.DER))
 
         # Sign CSR
         cdp_urls = [url.replace('{ca_refid}', ca.url_ref) for url in ca.get_cdp_urls()] if ca.cdp_enabled else None
@@ -421,6 +425,9 @@ class CSRMixin:
                 not_before=not_before,
                 not_after=not_after,
                 no_expiry=no_expiry,
+                key_only=posed_names is not None,
+                override_subject=posed_names[0] if posed_names is not None else None,
+                override_san=list(posed_names[1]) if posed_names is not None else None,
                 # Without the lock, before the CT logs see a pre-certificate; checked again under it
                 before_publication=None if override_unique_subject else (lambda leaf: refuse_taken_subject(
                     ca, leaf, own=[certificate], renews=[named_by(leaf, related_a)],
