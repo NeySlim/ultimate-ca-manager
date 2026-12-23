@@ -183,7 +183,7 @@ Database migrations run automatically at startup.
 
 - **Policies: ACME renewals without approval (#514).** Migration 203 adds the option, off on every policy: ACME orders are held as before. During an HA rolling update, a node still on 3.11 ignores it and holds the renewals.
 - **ACME device attestation (#515).** Off after the upgrade; migration 204 adds its tables and columns. In HA, `PATCH /api/v2/acme/devices/settings` refuses to turn it on (`409`, the nodes named) while a running node is older than 3.12, and `/acme/device/*` answers `503` while one runs beside the service. Do not bring a 3.11 node back once device accounts exist: it would treat them as ordinary accounts, opened without external account binding.
-- **CA tags (#499).** Migration 205 adds an empty `tag` column to the CAs: nothing changes until a CA is tagged. In HA, a node still on 3.11 ignores it. A backup written before 3.12 leaves the tags of the CAs already here as they are.
+- **CA tags (#499).** Migration 205 adds an empty `tag` column to the CAs: nothing changes until a CA is tagged. During an HA rolling update, a node still on 3.11 ignores the tags and the `ca_tag` filter: it answers the whole list of CAs or certificates. Wait until every node runs 3.12 before a script relies on that filter. A backup written before 3.12 leaves the tags of the CAs already here as they are.
 
 ### Upgrading to v3.11
 
