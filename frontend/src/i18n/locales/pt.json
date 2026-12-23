@@ -5742,6 +5742,7 @@
     "backupCodesSaved": "Salvei os meus códigos de backup",
     "backupCodesTitle": "Códigos de segurança",
     "backupCodesRowHint": "Códigos de uso único para entrar sem o aplicativo de autenticação.",
+    "backupCodesLeft": "Códigos restantes: {{count}}",
     "regenerateCodes": "Gerar novamente",
     "regenerateCodesTitle": "Gerar novos códigos de segurança",
     "regenerateCodesPrompt": "Digite um código do seu aplicativo de autenticação. Seus códigos de segurança atuais deixarão de funcionar.",

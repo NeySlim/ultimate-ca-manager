@@ -64,6 +64,11 @@ export const accountService = {
       isBackupCode(code) ? { backup_code: formatBackupCode(code) } : { code })
   },
 
+  // Only how many are left: the codes themselves are stored hashed
+  async getRecoveryCodes() {
+    return apiClient.get('/account/2fa/recovery-codes')
+  },
+
   async regenerateRecoveryCodes(code) {
     return apiClient.post('/account/2fa/recovery-codes/regenerate', { code })
   },

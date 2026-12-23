@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   enable2FA: vi.fn(),
   confirm2FA: vi.fn(),
   regenerateRecoveryCodes: vi.fn(),
+  getRecoveryCodes: vi.fn(),
   showPrompt: vi.fn(),
   showSuccess: vi.fn(),
 }))
@@ -33,6 +34,7 @@ vi.mock('../../services', () => ({
     enable2FA: m.enable2FA,
     confirm2FA: m.confirm2FA,
     regenerateRecoveryCodes: m.regenerateRecoveryCodes,
+    getRecoveryCodes: m.getRecoveryCodes,
   },
   casService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
   userCertificatesService: {},
@@ -224,6 +226,13 @@ describe('AccountPage: regenerating the recovery codes', () => {
     await regenerate()
     expect((await screen.findByLabelText('account.backupCodes')).value.split('\n')).toEqual(CODES)
     expect(holdSignOut).toHaveBeenLastCalledWith()
+  })
+
+  it('says how many codes are left', async () => {
+    m.getRecoveryCodes.mockResolvedValue({ data: { codes: [], count: 3 } })
+    render(<MemoryRouter><AccountPage /></MemoryRouter>)
+    fireEvent.click((await screen.findAllByText('common.security'))[0])
+    expect(await screen.findByText(/account\.backupCodesLeft/)).toBeInTheDocument()
   })
 
   it('asks for nothing when the prompt is dismissed', async () => {

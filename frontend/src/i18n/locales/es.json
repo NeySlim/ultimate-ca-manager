@@ -5743,6 +5743,7 @@
     "backupCodesSaved": "He guardado mis códigos de respaldo",
     "backupCodesTitle": "Códigos de respaldo",
     "backupCodesRowHint": "Códigos de un solo uso para iniciar sesión sin la aplicación de autenticación.",
+    "backupCodesLeft": "Códigos restantes: {{count}}",
     "regenerateCodes": "Regenerar",
     "regenerateCodesTitle": "Regenerar códigos de respaldo",
     "regenerateCodesPrompt": "Ingrese un código de su aplicación de autenticación. Sus códigos de respaldo actuales dejarán de funcionar.",

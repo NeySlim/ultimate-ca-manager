@@ -136,6 +136,7 @@
     "backupCodesSaved": "J’ai sauvegardé mes codes de secours",
     "backupCodesTitle": "Codes de secours",
     "backupCodesRowHint": "Codes à usage unique pour se connecter sans l’application d’authentification.",
+    "backupCodesLeft": "Codes restants : {{count}}",
     "regenerateCodes": "Régénérer",
     "regenerateCodesTitle": "Régénérer les codes de secours",
     "regenerateCodesPrompt": "Saisissez un code de votre application d’authentification. Vos codes de secours actuels ne fonctionneront plus.",

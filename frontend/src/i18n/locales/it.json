@@ -5742,6 +5742,7 @@
     "backupCodesSaved": "Ho salvato i miei codici di backup",
     "backupCodesTitle": "Codici di backup",
     "backupCodesRowHint": "Codici monouso per accedere senza l'app di autenticazione.",
+    "backupCodesLeft": "Codici rimasti: {{count}}",
     "regenerateCodes": "Rigenera",
     "regenerateCodesTitle": "Rigenera codici di backup",
     "regenerateCodesPrompt": "Inserisci un codice dalla tua app di autenticazione. I codici di backup attuali smetteranno di funzionare.",

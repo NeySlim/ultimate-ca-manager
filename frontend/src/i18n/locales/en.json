@@ -5742,6 +5742,7 @@
     "backupCodesSaved": "I've saved my backup codes",
     "backupCodesTitle": "Backup codes",
     "backupCodesRowHint": "One-time codes to sign in without your authenticator app.",
+    "backupCodesLeft": "Codes left: {{count}}",
     "regenerateCodes": "Regenerate",
     "regenerateCodesTitle": "Regenerate backup codes",
     "regenerateCodesPrompt": "Enter a code from your authenticator app. Your current backup codes will stop working.",

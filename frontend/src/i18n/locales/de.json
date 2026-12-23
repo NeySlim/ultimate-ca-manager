@@ -5742,6 +5742,7 @@
     "backupCodesSaved": "Ich habe meine Backup-Codes gespeichert",
     "backupCodesTitle": "Backup-Codes",
     "backupCodesRowHint": "Einmalcodes für die Anmeldung ohne Authentifizierungs-App.",
+    "backupCodesLeft": "Verbleibende Codes: {{count}}",
     "regenerateCodes": "Neu erzeugen",
     "regenerateCodesTitle": "Backup-Codes neu erzeugen",
     "regenerateCodesPrompt": "Geben Sie einen Code aus Ihrer Authentifizierungs-App ein. Ihre bisherigen Backup-Codes werden ungültig.",

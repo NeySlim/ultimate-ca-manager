@@ -5742,6 +5742,7 @@
     "backupCodesSaved": "バックアップコードを保存しました",
     "backupCodesTitle": "バックアップコード",
     "backupCodesRowHint": "認証アプリなしでサインインするための使い捨てコードです。",
+    "backupCodesLeft": "残りのコード: {{count}}",
     "regenerateCodes": "再生成",
     "regenerateCodesTitle": "バックアップコードの再生成",
     "regenerateCodesPrompt": "認証アプリのコードを入力してください。現在のバックアップコードは使えなくなります。",

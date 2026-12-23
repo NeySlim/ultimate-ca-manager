@@ -5974,6 +5974,7 @@
     "backupCodesSaved": "Я сохранил резервные коды",
     "backupCodesTitle": "Резервные коды",
     "backupCodesRowHint": "Одноразовые коды для входа без приложения-аутентификатора.",
+    "backupCodesLeft": "Осталось кодов: {{count}}",
     "regenerateCodes": "Создать заново",
     "regenerateCodesTitle": "Создать новые резервные коды",
     "regenerateCodesPrompt": "Введите код из приложения-аутентификатора. Текущие резервные коды перестанут действовать.",

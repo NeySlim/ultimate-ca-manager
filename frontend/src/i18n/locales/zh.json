@@ -5742,6 +5742,7 @@
     "backupCodesSaved": "我已保存备份码",
     "backupCodesTitle": "备份验证码",
     "backupCodesRowHint": "无需身份验证器应用即可登录的一次性验证码。",
+    "backupCodesLeft": "剩余验证码：{{count}}",
     "regenerateCodes": "重新生成",
     "regenerateCodesTitle": "重新生成备份验证码",
     "regenerateCodesPrompt": "请输入身份验证器应用中的代码。当前的备份验证码将失效。",

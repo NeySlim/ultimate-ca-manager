@@ -100,6 +100,7 @@ export default function AccountPage() {
   const [selectedAssignCert, setSelectedAssignCert] = useState(null)
 
   const [qrData, setQrData] = useState(null)
+  const [codesLeft, setCodesLeft] = useState(null)
   const [confirmCode, setConfirmCode] = useState('')
   // Codes of a change saved without its session: no 401 signs out before they are acknowledged
   const holdingSignOut = useRef(false)
@@ -270,8 +271,21 @@ export default function AccountPage() {
     }
   }
 
+  useEffect(() => {
+    if (!accountData.two_factor_enabled) return
+    let left = false
+    ;(async () => {
+      try {
+        const response = await accountService.getRecoveryCodes()
+        if (!left) setCodesLeft((response?.data || response)?.count ?? null)
+      } catch { /* the row does without the figure */ }
+    })()
+    return () => { left = true }
+  }, [accountData.two_factor_enabled])
+
   // New codes replace the former ones: shown once, in the dialog of the enrolment
   const showNewCodes = (backup_codes) => {
+    setCodesLeft(backup_codes.length)
     setQrData({ backup_codes, confirmed: true, regenerated: true })
     setShow2FAModal(true)
   }
@@ -704,7 +718,7 @@ export default function AccountPage() {
               {accountData.two_factor_enabled ? t('common.disable2FA') : t('common.enable2FA')}
             </Btn>} />
           {accountData.two_factor_enabled && (
-            <RecordRow key="codes" title={t('account.backupCodesTitle')} meta={t('account.backupCodesRowHint')}
+            <RecordRow key="codes" title={t('account.backupCodesTitle')} meta={[t('account.backupCodesRowHint'), codesLeft !== null && t('account.backupCodesLeft', { count: codesLeft })].filter(Boolean).join(' · ')}
               action={<Btn write onClick={handleRegenerateCodes}>{t('account.regenerateCodes')}</Btn>} />
           )}
           <RecordRow key="key" title={t('account.keyAsSecondFactor')} badge={onOff(accountData.webauthn_2fa)}
