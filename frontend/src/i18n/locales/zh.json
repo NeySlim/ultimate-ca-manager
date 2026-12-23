@@ -7121,6 +7121,8 @@
         "csrId": "已存储的 CSR",
         "validity": "有效期",
         "extraSan": "新增的备用名称",
+        "posedNames": "由 UCM 设定的名称",
+        "posedNamesOnly": "下方 CSR 中只使用其公钥：证书采用上方来自设备列表的名称，不包含 CSR 请求的任何其他内容。",
         "days_one": "{{count}} 天",
         "days_other": "{{count}} 天",
         "decision": "决定",

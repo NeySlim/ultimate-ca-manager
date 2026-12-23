@@ -7121,6 +7121,8 @@
         "csrId": "保存済みCSR",
         "validity": "有効期間",
         "extraSan": "追加された代替名",
+        "posedNames": "UCM が設定する名前",
+        "posedNamesOnly": "下の CSR から使われるのは公開鍵だけです。証明書にはデバイス一覧にある上記の名前が入り、CSR が要求する内容は一切反映されません。",
         "days_one": "{{count}}日",
         "days_other": "{{count}}日",
         "decision": "判断",

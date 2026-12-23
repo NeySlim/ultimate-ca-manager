@@ -7122,6 +7122,8 @@
         "csrId": "CSR almacenada",
         "validity": "Validez",
         "extraSan": "Nombres alternativos añadidos",
+        "posedNames": "Nombres puestos por UCM",
+        "posedNamesOnly": "Del CSR de abajo solo se toma la clave pública: el certificado lleva los nombres de arriba, tomados de la lista de dispositivos, y nada de lo que pide el CSR.",
         "days_one": "{{count}} día",
         "days_other": "{{count}} días",
         "decision": "Decisión",

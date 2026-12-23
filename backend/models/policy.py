@@ -269,6 +269,8 @@ class ApprovalRequest(db.Model):
                     'identity': rd.get('identity'),
                     'operation': rd.get('operation'),
                     'csr': rd.get('csr'),
+                    # Attested device: every name of the certificate; the CSR gives its key alone (#515)
+                    'posed_names': rd['posed_names'] if isinstance(rd.get('posed_names'), list) else [],
                 }
                 if self.requester is None and rd.get('requested_by'):
                     result['requester_username'] = rd['requested_by']

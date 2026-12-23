@@ -68,6 +68,20 @@ describe('ApprovalDetail', () => {
     expect(screen.getByRole('tab', { name: 'Journal' })).toBeInTheDocument()
   })
 
+  it('shows the names UCM sets for an attested device, and that the CSR gives its key alone', () => {
+    show({ ...PROTOCOL, id: 53, request_type: 'acme_order', request_summary: { ...PROTOCOL.request_summary, protocol: 'acme', cn: 'alice iphone',
+      posed_names: ['CN=alice iphone', 'DNS:alice.example.test', 'permanent-identifier'] } })
+    const value = screen.getByText('Noms posés par UCM').nextElementSibling
+    for (const name of ['CN=alice iphone', 'DNS:alice.example.test', 'permanent-identifier']) expect(within(value).getByText(name)).toBeInTheDocument()
+    expect(screen.getByTestId('approval-posed-names')).toHaveTextContent('seule la clé publique est reprise')
+  })
+
+  it('says nothing of names UCM sets for another request', () => {
+    show({ ...PROTOCOL, request_summary: { ...PROTOCOL.request_summary, posed_names: [] } })
+    expect(screen.queryByText('Noms posés par UCM')).toBeNull()
+    expect(screen.queryByTestId('approval-posed-names')).toBeNull()
+  })
+
   it('shows a decided request in French, with its decision', () => {
     show({ ...PROTOCOL, status: 'rejected', resolved_at: '2026-11-08T10:00:00Z',
       approvals: [vote({ username: 'bob', action: 'reject', comment: 'Mauvais profil', timestamp: '2026-11-08T10:00:00Z' })] })

@@ -669,6 +669,8 @@ def test_an_approver_reads_the_names_ucm_sets(app, ca, auth_client, client, auth
         assert status == 'pending' and data['cn'] == 'alice iphone'
         assert data['posed_names'] == ['CN=alice iphone', 'DNS:alice.example.test', 'email:alice@example.test']
         assert 'ceo' not in json.dumps({k: v for k, v in data.items() if k != 'csr'})
+        shown = auth_client.get(f'/api/v2/approvals/{approval_id}').get_json()['data']['request_summary']
+        assert shown['posed_names'] == data['posed_names'] and shown['cn'] == 'alice iphone'
         approve(auth_client, approval_id)
     cert, _row = issued(app, order)
     assert cert.subject.rfc4514_string() == 'CN=alice iphone'

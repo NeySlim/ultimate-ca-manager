@@ -7205,6 +7205,8 @@
         "csrId": "Stored CSR",
         "validity": "Validity",
         "extraSan": "Added alternative names",
+        "posedNames": "Names set by UCM",
+        "posedNamesOnly": "Of the CSR below, only the public key is used: the certificate carries the names above, taken from the device list, and nothing the CSR asks for.",
         "days_one": "{{count}} day",
         "days_other": "{{count}} days",
         "decision": "Decision",

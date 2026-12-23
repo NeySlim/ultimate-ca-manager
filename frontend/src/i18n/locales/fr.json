@@ -7218,6 +7218,8 @@
         "csrId": "CSR enregistrée",
         "validity": "Validité",
         "extraSan": "Noms alternatifs ajoutés",
+        "posedNames": "Noms posés par UCM",
+        "posedNamesOnly": "Du CSR ci-dessous, seule la clé publique est reprise : le certificat porte les noms ci-dessus, tirés de la liste des appareils, et rien de ce que le CSR demande.",
         "days_one": "{{count}} jour",
         "days_other": "{{count}} jours",
         "decision": "Décision",

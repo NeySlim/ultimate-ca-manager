@@ -72,6 +72,7 @@ export function ApprovalRequestPanel({ req }) {
           !s.no_expiry && s.validity_days && [t('approvals.work.detail.validity'), subDayWords(s.validity_seconds, t) || t('approvals.work.detail.days', { count: s.validity_days })],
           s.extra_san?.length > 0 && [t('approvals.work.detail.extraSan'),
             <>{s.extra_san.map((v, i) => <span key={i}>{i > 0 && <br />}{sanLine(v, t)}</span>)}</>],
+          s.posed_names?.length > 0 && { label: t('approvals.work.detail.posedNames'), value: <span className="mono">{s.posed_names.map((v, i) => <span key={i}>{i > 0 && <br />}{v}</span>)}</span>, long: true },
           s.csr_id && [t('approvals.work.detail.csrId'), `#${s.csr_id}`],
           target && [t('approvals.certificateId'), <button type="button" className="text-link" onClick={() => openEntity('certificate', target)}>#{target}</button>],
           // Written as the certificate's inspector writes it, so the two read alike
@@ -86,6 +87,9 @@ export function ApprovalRequestPanel({ req }) {
           s.key_usage?.length > 0 && { label: t('approvals.summaryKeyUsage'), value: <span className="mono">{s.key_usage.join(', ')}</span>, long: true },
           s.extra_ekus?.length > 0 && { label: t('approvals.summaryExtraEkus'), value: <span className="mono">{s.extra_ekus.join(', ')}</span>, long: true },
         ]} />
+        {s.posed_names?.length > 0 && (
+          <p className="notice" data-testid="approval-posed-names"><Icon name="help" /><span>{t('approvals.work.detail.posedNamesOnly')}</span></p>
+        )}
         {s.reason_only === true && (
           <p className="notice" data-testid="approval-reason-only"><Icon name="help" /><span>{t('approvals.work.detail.reasonOnly')}</span></p>
         )}
