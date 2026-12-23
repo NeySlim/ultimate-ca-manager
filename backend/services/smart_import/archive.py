@@ -29,6 +29,8 @@ _INNER_ARCHIVES = {'.zip', '.tar', '.tgz', '.gz', '.7z', '.rar', '.bz2', '.tbz',
 MAX_ARCHIVE_ENTRIES = 5000
 # An unpacked TAR.GZ carries what the import skips too: bounded at this many times the content cap
 TAR_STREAM_FACTOR = 4
+# Extra field of one ZIP entry: zipfile copies what is left of it at each of its records
+MAX_ZIP_EXTRA = 4 * 1024
 # One TAR extension header (long name, PAX records, sparse map), read whole in memory
 MAX_TAR_HEADER = 8 * 1024
 # The global PAX headers of one TAR, all together: tarfile copies them into every entry
@@ -224,8 +226,18 @@ class ArchiveOpener:
     def _read_zip(self, data: bytes) -> None:
         # Each central directory entry opens on this signature: counted before zipfile allocates one object per entry
         self.count_entries(data.count(_CENTRAL_ENTRY))
+        at = data.find(_CENTRAL_ENTRY)
+        while at >= 0:
+            if int.from_bytes(data[at + 30:at + 32], 'little') > MAX_ZIP_EXTRA:
+                raise self.oversized_headers()
+            at = data.find(_CENTRAL_ENTRY, at + 4)
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            for info in archive.infolist():
+            entries = archive.infolist()
+            # Entries over the same bytes would have them read once each: zipfile reads compress_size at most
+            if (sum(info.compress_size for info in entries) > len(data)
+                    or len({info.header_offset for info in entries}) < len(entries)):
+                raise zipfile.BadZipFile('overlapping entries')
+            for info in entries:
                 path = self._segments(info.filename)
                 if info.filename.endswith(('/', '\\')) or _ignored(path):
                     continue

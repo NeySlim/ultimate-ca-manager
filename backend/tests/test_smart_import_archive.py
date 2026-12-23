@@ -440,6 +440,60 @@ def test_a_part_is_a_content_or_an_archive(auth_client, pem):
         assert 'needs a content or an archive' in _refused(auth_client, 400, {'name': 'a.zip', 'archive': archive})
 
 
+# ---- ZIP entries over the same bytes ------------------------------------------------
+
+def _zip_entries(entries, body=b''):
+    """A ZIP of *body* then one central directory entry per (offset, compressed size), all named a.txt."""
+    directory = b''.join(struct.pack('<4s6H3I5H2I', b'PK\x01\x02', 20, 20, 0, 8, 0, 33, 0, size, 0, 5, 0, 0, 0, 0, 0, at)
+                         + b'a.txt' for at, size in entries)
+    return body + directory + struct.pack('<4s4H2IH', b'PK\x05\x06', 0, 0, len(entries), len(entries),
+                                          len(directory), len(body), 0)
+
+
+def _deflated(blocks):
+    """A local header and *blocks* empty deflate blocks: much to read, nothing unpacked."""
+    packed = b'\x00\x00\x00\xff\xff' * blocks + b'\x03\x00'
+    return struct.pack('<4s5H3I2H', b'PK\x03\x04', 20, 0, 8, 0, 33, 0, len(packed), 0, 5, 0) + b'a.txt' + packed
+
+
+def test_zip_entries_over_the_same_bytes_are_refused(auth_client, monkeypatch):
+    monkeypatch.setattr(zipfile.ZipFile, 'open', lambda *a, **k: pytest.fail('read'))
+    one = _deflated(1000)
+    same_offset = _zip_entries([(0, 0), (0, 0)], one)
+    more_than_sent = _zip_entries([(0, 8000), (len(one), 8000)], one * 2)
+    assert 8000 < len(more_than_sent) < 16000  # each size alone is plausible, not their sum
+    for data in (same_offset, more_than_sent):
+        assert _refused(auth_client, 400, _part('a.zip', data)) == 'a.zip is damaged or truncated'
+
+
+def test_an_entry_is_never_read_past_its_compressed_size():
+    """What the sum of the sizes bounds holds only if zipfile stops at the size of each entry."""
+    data = _zip_entries([(0, 5000)], _deflated(4000))
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        with archive.open(archive.infolist()[0]) as entry:
+            raw, read = entry._fileobj, []
+            entry._fileobj = type('Counted', (), {'read': lambda self, n: read.append(n) or raw.read(n),
+                                                  'close': lambda self: raw.close()})()
+            entry._left = entry._orig_file_size = 1
+            entry.read(MB)
+    assert sum(read) == 5000
+
+
+def test_an_oversized_extra_field_is_refused_before_the_zip_is_opened(auth_client, pem, monkeypatch):
+    def with_extra(size):
+        info = zipfile.ZipInfo('a.pem')
+        info.extra = struct.pack('<HH', 0xcafe, size - 4) + bytes(size - 4)
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, 'w') as z:
+            z.writestr(info, pem)
+        return _part('a.zip', buffer.getvalue())
+    largest, larger = with_extra(archive_mod.MAX_ZIP_EXTRA), with_extra(archive_mod.MAX_ZIP_EXTRA + 1)
+    assert _analyze(auth_client, largest)['summary']['total_objects'] == 1
+    monkeypatch.setattr(archive_mod.zipfile, 'ZipFile', lambda *a, **k: pytest.fail('opened'))
+    assert _refused(auth_client, 400, larger) == (
+        'a.zip is damaged or its headers are oversized')
+
+
 # ---- TAR extension headers ---------------------------------------------------------
 
 def _block(data):
