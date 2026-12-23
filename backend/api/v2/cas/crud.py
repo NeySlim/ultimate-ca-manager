@@ -1228,7 +1228,8 @@ def update_ca(ca_id):
         username = g.current_user.username if hasattr(g, 'current_user') else 'system'
         ca_dict = ca.to_dict()
         from services.webhook_service import emit_ca_updated
-        emit_ca_updated(ca_dict, actor=username, changes={k: v for k, v in data.items()})
+        # The tag as stored: trimmed, in the spelling another CA gives it
+        emit_ca_updated(ca_dict, actor=username, changes={**data, **({'tag': ca.tag} if 'tag' in data else {})})
         if unique_turned_on:
             # Checked at issuance only: subjects already shared stay, their holders are refused
             from services.cert.unique_subject import shared_subjects

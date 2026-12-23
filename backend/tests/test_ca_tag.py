@@ -182,6 +182,17 @@ def test_a_change_is_audited_with_both_values_and_the_same_value_is_not(app, aut
     assert 'tag "After" -> ""' in details[-1]
 
 
+def test_the_webhook_announces_the_tag_as_stored(auth_client, rows, monkeypatch):
+    sent = []
+    monkeypatch.setattr('services.webhook_service.emit_ca_updated', lambda ca, **kw: sent.append((ca, kw['changes'])))
+    rows('first', 'Équipe Prod')
+    ca = rows('ca')
+    for body in ({'tag': '  éQUIPE  prod '}, {'tag': ' '}, {'description': 'x'}):
+        assert auth_client.patch(f'{CAS}/{ca}', json=body).status_code == 200
+    assert [changes for _ca, changes in sent] == [{'tag': 'Équipe Prod'}, {'tag': None}, {'description': 'x'}]
+    assert [row['tag'] for row, _changes in sent] == ['Équipe Prod', None, None]
+
+
 @pytest.mark.parametrize('kind', ['root', 'external'])
 def test_a_ca_is_created_with_its_tag(auth_client, rows, kind):
     body = {'commonName': f'Tagged {uuid.uuid4().hex[:6]}', 'type': kind, 'keyAlgo': 'ECDSA', 'keySize': 'P-256'}
