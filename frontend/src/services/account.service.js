@@ -2,6 +2,7 @@
  * Account Service - User profile management
  */
 import { apiClient, buildQueryString } from './apiClient'
+import { formatBackupCode, isBackupCode } from '../lib/backupCode'
 
 export const accountService = {
   // Profile
@@ -57,8 +58,14 @@ export const accountService = {
     return apiClient.post('/account/2fa/confirm', { code })
   },
 
+  // Either factor turns TOTP off; the server takes each under its own name
   async disable2FA(code) {
-    return apiClient.post('/account/2fa/disable', { code })
+    return apiClient.post('/account/2fa/disable',
+      isBackupCode(code) ? { backup_code: formatBackupCode(code) } : { code })
+  },
+
+  async regenerateRecoveryCodes(code) {
+    return apiClient.post('/account/2fa/recovery-codes/regenerate', { code })
   },
 
   async setWebAuthnSecondFactor(enabled, password) {

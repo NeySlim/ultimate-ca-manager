@@ -13,11 +13,16 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Policies: **Don't require approval for ACME renewals** lets a policy that holds issuance for approval pass an ACME order renewing a certificate near its end: same account, names, CA and profile, same subject apart from the CN, no added key usage, no dates asked for, previous certificate valid and not revoked. It is off by default, and each order let through is audited with the policy and the previous certificate (#514).
 - ACME: **Devices** issues certificates to listed Apple devices by device attestation (`device-attest-01`, an IETF draft): Apple's attestation proves which device holds the hardware-bound key, and the certificate carries that key and the names of the list, nothing else of the request. Off by default, with its own directory (`/acme/device/directory`), a CSV import and `GET|POST /api/v2/acme/devices` (#515).
+- Account: **Regenerate** creates new 2FA backup codes against an authenticator code; the former ones stop working (#518, reported by @ByteAfterlife, by @Hemsby).
 - Certificate Authorities: each CA takes a free **Tag** (client, site, production, test), which its untagged sub-CAs inherit; the CA and certificate lists filter by it, in the interface and with `ca_tag` in the API. It only sorts: no right and no certificate depends on it (#499).
 - Smart Import takes a ZIP, TAR or TAR.GZ: each certificate, key, CSR, PKCS#7 or PKCS#12 file it holds is read as if attached on its own, and `POST /api/v2/import/analyze` and `/execute` take it as an `archive` part. An encrypted archive, or one inside another, is refused by name; a document that is a ZIP (`.docx`, `.jar`) is only left out (#502).
 - Enabling an authenticator app shows the TOTP key under its QR code, with a **Copy** link, for the apps that cannot scan it; so does the enrolment asked at sign-in (#517).
 - ACME: when a policy exempts renewals from approval and an order is held all the same, the log says why, with the date a renewal that comes too early is exempt from. The administrator guide gives the Traefik setting for certificates that do not last 90 days (#514).
 - Access Control: a custom role can inherit from the built-in **Operator**, **Auditor** or **Viewer**, and holds what that role gives in the running version of UCM. The roles already placed under a built-in role keep exactly their rights, now their own (#516).
+
+### Fixed
+
+- Login: a 2FA backup code can be entered at the second-factor step and on session unlock. The field kept digits only, so no code could be typed; **Use a backup code** now switches it, and the **Disable 2FA** prompt takes one too. The server now matches a code whatever its case, spaces or dashes (#518, reported by @ByteAfterlife, by @Hemsby).
 
 ---
 

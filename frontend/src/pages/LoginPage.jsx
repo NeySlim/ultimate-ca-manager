@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, Link, useSearchParams } from 'react-router'
 import { useAuth, useNotification } from '../contexts'
 import { AuthFrame, AuthField } from '../components/auth/AuthFrame'
+import { BACKUP_CODE_LENGTH, formatBackupCode } from '../lib/backupCode'
 import { describedBy } from '../components/auth/describedBy'
 import { Icon } from '../components/atelier/Icon'
 import { authMethodsService } from '../services/auth-methods.service'
@@ -104,6 +105,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [reveal, setReveal] = useState(false)
   const [totpCode, setTotpCode] = useState('')
+  const [useBackupCode, setUseBackupCode] = useState(false)
   const [twoFactorMethods, setTwoFactorMethods] = useState(['totp'])
   // Which door asked for the second factor: 'password' or 'ldap'
   const twoFactorFrom = useRef('password')
@@ -356,6 +358,7 @@ export default function LoginPage() {
       }
       return
     }
+    if (step !== '2fa') setUseBackupCode(false)
     if (step === '2fa') codeRef.current?.focus()
     else if (step === 'form' || step === 'ldap') {
       if (username && step === 'form') passwordRef.current?.focus()
@@ -637,7 +640,8 @@ export default function LoginPage() {
   const handle2FAVerify = async (e) => {
     e.preventDefault()
     if (waiting) return  // the server's wait first, as the disabled button says
-    if (missing([['code', totpCode.length >= 6, t('auth.totpCodeRequired')]])) return
+    const complete = useBackupCode ? totpCode.length === BACKUP_CODE_LENGTH : totpCode.length >= 6
+    if (missing([['code', complete, t(useBackupCode ? 'auth.backupCodeRequired' : 'auth.totpCodeRequired')]])) return
 
     clearMaintenance()
     setFormError('')
@@ -658,6 +662,15 @@ export default function LoginPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const toggleBackupCode = () => {
+    clearMaintenance()  // a pending retry would send the emptied field
+    setUseBackupCode(!useBackupCode)
+    setTotpCode('')
+    setFormError('')
+    setFieldErrors({})
+    setFocusNext('code')
   }
 
   const handle2FAWebAuthn = async () => {
@@ -973,7 +986,7 @@ export default function LoginPage() {
   if (ssoCompleting) {
     body = <p className="auth-wait" role="status">{t('auth.signingIn')}</p>
   } else if (step === '2fa') {
-    lead = twoFactorMethods.includes('totp') ? t('auth.twoFactorDescription') : t('auth.twoFactorKeyDescription')
+    lead = twoFactorMethods.includes('totp') ? t(useBackupCode ? 'auth.backupCodeDescription' : 'auth.twoFactorDescription') : t('auth.twoFactorKeyDescription')
     const keyAsAlt = twoFactorMethods.includes('totp')
     body = (
       <>
@@ -981,18 +994,23 @@ export default function LoginPage() {
         {maintenanceBlock}
         {twoFactorMethods.includes('totp') && (
           <form className="auth-form" id="login-form" onSubmit={handle2FAVerify} noValidate aria-busy={loading || undefined}>
-            <AuthField id="login-code" label={t('auth.totpCode')} error={fieldErrors.code}>
+            <AuthField id="login-code" label={t(useBackupCode ? 'auth.backupCode' : 'auth.totpCode')} error={fieldErrors.code}>
               <input
                 ref={codeRef}
                 id="login-code"
                 name="code"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={8}
-                autoComplete="one-time-code"
-                placeholder="000000"
+                inputMode={useBackupCode ? 'text' : 'numeric'}
+                pattern={useBackupCode ? undefined : '[0-9]*'}
+                maxLength={useBackupCode ? undefined : 8}
+                autoComplete={useBackupCode ? 'off' : 'one-time-code'}
+                autoCapitalize={useBackupCode ? 'characters' : undefined}
+                spellCheck={false}
+                placeholder={useBackupCode ? 'XXXX-XXXX-XXXX-XXXX' : '000000'}
                 value={totpCode}
-                onChange={(e) => { setTotpCode(e.target.value.replace(/\D/g, '')); if (fieldErrors.code) setFieldErrors({}) }}
+                onChange={(e) => {
+                  setTotpCode(useBackupCode ? formatBackupCode(e.target.value) : e.target.value.replace(/\D/g, ''))
+                  if (fieldErrors.code) setFieldErrors({})
+                }}
                 disabled={loading}
                 aria-invalid={fieldErrors.code ? 'true' : undefined}
                 aria-describedby={describedBy('login-code', fieldErrors.code)}
@@ -1002,6 +1020,9 @@ export default function LoginPage() {
             {waitLine}
             <button type="submit" className="btn primary auth-submit" id="login-submit" disabled={loading || waiting}>
               <Icon name="right" />{t('auth.verify')}
+            </button>
+            <button type="button" className="text-link auth-switch" onClick={toggleBackupCode} disabled={loading}>
+              {t(useBackupCode ? 'auth.useTotpCode' : 'auth.useBackupCode')}
             </button>
           </form>
         )}

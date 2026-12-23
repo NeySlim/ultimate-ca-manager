@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   setWebAuthnSecondFactor: vi.fn(),
   enable2FA: vi.fn(),
   confirm2FA: vi.fn(),
+  regenerateRecoveryCodes: vi.fn(),
   showPrompt: vi.fn(),
   showSuccess: vi.fn(),
 }))
@@ -31,6 +32,7 @@ vi.mock('../../services', () => ({
     setWebAuthnSecondFactor: m.setWebAuthnSecondFactor,
     enable2FA: m.enable2FA,
     confirm2FA: m.confirm2FA,
+    regenerateRecoveryCodes: m.regenerateRecoveryCodes,
   },
   casService: { getAll: vi.fn().mockResolvedValue({ data: [] }) },
   userCertificatesService: {},
@@ -189,5 +191,53 @@ describe('AccountPage: recovery codes of a change whose session was not kept', (
     fireEvent.click(screen.getByText('account.backupCodesSaved'))
     expect(holdSignOut).not.toHaveBeenCalled()
     expect(window.location.href).toBe('/account?section=security')
+  })
+})
+
+describe('AccountPage: regenerating the recovery codes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    m.getProfile.mockResolvedValue({ data: { username: 'alice', two_factor_enabled: true, two_factor_methods: ['totp'] } })
+    m.getWebAuthnCredentials.mockResolvedValue({ data: [] })
+    m.showPrompt.mockResolvedValue('123456')
+    m.regenerateRecoveryCodes.mockResolvedValue({ data: { backup_codes: CODES }, meta: { other_sessions_closed: 0 } })
+  })
+
+  const regenerate = async () => {
+    render(<MemoryRouter><AccountPage /></MemoryRouter>)
+    fireEvent.click((await screen.findAllByText('common.security'))[0])
+    fireEvent.click(await screen.findByText('account.regenerateCodes'))
+  }
+
+  it('shows the new codes, asked for with an authenticator code', async () => {
+    await regenerate()
+    const box = await screen.findByLabelText('account.backupCodes')
+    expect(m.regenerateRecoveryCodes).toHaveBeenCalledWith('123456')
+    expect(box.value.split('\n')).toEqual(CODES)
+    fireEvent.click(screen.getByText('account.backupCodesSaved'))
+    await waitFor(() => expect(screen.queryByLabelText('account.backupCodes')).not.toBeInTheDocument())
+  })
+
+  it('shows them too when the session could not be kept', async () => {
+    m.regenerateRecoveryCodes.mockRejectedValue(Object.assign(new Error('not kept'),
+      { status: 500, data: { data: { backup_codes: CODES } } }))
+    await regenerate()
+    expect((await screen.findByLabelText('account.backupCodes')).value.split('\n')).toEqual(CODES)
+    expect(holdSignOut).toHaveBeenLastCalledWith()
+  })
+
+  it('asks for nothing when the prompt is dismissed', async () => {
+    m.showPrompt.mockResolvedValue(null)
+    await regenerate()
+    await waitFor(() => expect(m.showPrompt).toHaveBeenCalled())
+    expect(m.regenerateRecoveryCodes).not.toHaveBeenCalled()
+  })
+
+  it('is not offered without an authenticator app', async () => {
+    m.getProfile.mockResolvedValue({ data: { username: 'alice', two_factor_enabled: false, two_factor_methods: [] } })
+    render(<MemoryRouter><AccountPage /></MemoryRouter>)
+    fireEvent.click((await screen.findAllByText('common.security'))[0])
+    await screen.findByText('common.enable2FA')
+    expect(screen.queryByText('account.regenerateCodes')).not.toBeInTheDocument()
   })
 })

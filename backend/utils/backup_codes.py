@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import List, Optional, Tuple
 
 from sqlalchemy import update
@@ -39,6 +40,15 @@ logger = logging.getLogger(__name__)
 # JSON list whose first element starts with one of these is the new
 # format.
 _HASH_PREFIXES = ('scrypt:', 'pbkdf2:', 'argon2:')
+
+
+def _as_issued(code) -> str:
+    """The code as it was hashed, whatever case, spaces or dashes it was typed with."""
+    code = str(code).strip()
+    bare = re.sub(r'[\s-]', '', code).upper()
+    if not re.fullmatch(r'[0-9A-F]{16}', bare):
+        return code
+    return '-'.join(bare[i:i + 4] for i in range(0, 16, 4))
 
 
 def hash_codes(codes: List[str]) -> str:
@@ -83,7 +93,7 @@ def verify_code_only(blob: Optional[str], code: str) -> bool:
     Used for the 2FA-disable path, which then clears all codes anyway.
     """
     entries, hashed = _load_entries(blob)
-    code = str(code).strip()
+    code = _as_issued(code)
     if not code:
         return False
     if hashed:
@@ -100,7 +110,7 @@ def consume_code(user: User, code: str) -> bool:
 
     Caller is responsible for committing the transaction.
     """
-    code = str(code).strip()
+    code = _as_issued(code)
     if not code:
         return False
 

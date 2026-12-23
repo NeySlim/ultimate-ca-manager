@@ -270,6 +270,35 @@ export default function AccountPage() {
     }
   }
 
+  // New codes replace the former ones: shown once, in the dialog of the enrolment
+  const showNewCodes = (backup_codes) => {
+    setQrData({ backup_codes, confirmed: true, regenerated: true })
+    setShow2FAModal(true)
+  }
+
+  const handleRegenerateCodes = async () => {
+    try {
+      const code = await showPrompt(t('account.regenerateCodesPrompt'), {
+        title: t('account.regenerateCodesTitle'),
+        placeholder: '123456',
+        confirmText: t('account.regenerateCodes')
+      })
+      if (!code) return
+      const regenerated = await accountService.regenerateRecoveryCodes(code)
+      factorChanged('account.backupCodesRegenerated', regenerated)
+      showNewCodes((regenerated?.data || regenerated).backup_codes)
+    } catch (error) {
+      // Saved but the session not kept: the stored codes come with the error, shown once
+      const codes = error?.data?.data?.backup_codes
+      if (codes?.length) {
+        holdSignOut()
+        holdingSignOut.current = true
+        showNewCodes(codes)
+      }
+      showError(error.message || t('messages.errors.updateFailed.generic'))
+    }
+  }
+
   // Security key as the second factor of password logins (needs a registered key)
   const handleToggleKey2FA = async () => {
     try {
@@ -674,6 +703,10 @@ export default function AccountPage() {
             action={<Btn write tone={accountData.two_factor_enabled ? 'danger' : undefined} onClick={handleToggle2FA}>
               {accountData.two_factor_enabled ? t('common.disable2FA') : t('common.enable2FA')}
             </Btn>} />
+          {accountData.two_factor_enabled && (
+            <RecordRow key="codes" title={t('account.backupCodesTitle')} meta={t('account.backupCodesRowHint')}
+              action={<Btn write onClick={handleRegenerateCodes}>{t('account.regenerateCodes')}</Btn>} />
+          )}
           <RecordRow key="key" title={t('account.keyAsSecondFactor')} badge={onOff(accountData.webauthn_2fa)}
             meta={hasEnabledKey ? t('account.keyAsSecondFactorHint') : t('account.keyAsSecondFactorNoKey')}
             action={<Btn write tone={accountData.webauthn_2fa ? 'danger' : undefined} disabled={(!accountData.webauthn_2fa && !hasEnabledKey) || undefined}
@@ -799,7 +832,7 @@ export default function AccountPage() {
       )}
 
       {show2FAModal && qrData && (
-        <AtelierDialog title={t('account.enableTwoFactor')} size="narrow" onClose={close2FA}>
+        <AtelierDialog title={t(qrData.regenerated ? 'account.backupCodesTitle' : 'account.enableTwoFactor')} size="narrow" onClose={close2FA}>
           <form onSubmit={(e) => { e.preventDefault(); if (!qrData.confirmed && confirmCode.length === 6) handleConfirm2FA() }} noValidate>
             {!qrData.confirmed && (
               <div className="form-fields">
