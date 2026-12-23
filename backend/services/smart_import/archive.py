@@ -1,7 +1,7 @@
 """ZIP, TAR and TAR.GZ archives of an import, opened in memory: each file the import reads becomes a
 part named after the archive and its path. Nothing is written to disk and no entry name is ever opened.
 
-Every bound is checked on the bytes actually unpacked, never on a size the archive announces."""
+Sizes an archive announces only serve to refuse it early: what is kept is bounded on the bytes unpacked."""
 
 import base64
 import gzip
