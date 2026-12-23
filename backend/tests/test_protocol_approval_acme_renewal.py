@@ -704,27 +704,45 @@ def test_the_rules_bind_an_exempted_renewal_which_keeps_its_exemption(app, clien
         assert requests_of(app, pid) == []
 
 
-def test_a_quota_reached_after_the_claim_gives_the_exemption_back(app, client, acme_ca, prior, monkeypatch):
-    from services.acme import eab_limits
-    account, prior_id = prior
+@pytest.fixture
+def bound_account(app, prior):
+    """The account of the prior certificate, registered with an external account binding."""
     kid = f'eab-arw-{uuid.uuid4().hex}'
-    try:
-        with app.app_context():
-            db.session.add(AcmeEabCredential(kid=kid, hmac_key_b64='c2VjcmV0', status='used',
-                                             used_by_account_id=account['account_id']))
-            db.session.commit()
-        with option_policy(app, acme_ca[0]):
-            order_id = ready(app, account, [acme_ca[1]])
-            with monkeypatch.context() as m:
-                m.setattr(eab_limits, 'reserve', lambda *a, **k: (None, eab_limits.QuotaRefusal('reached', 60)))
-                assert finalize(client, account, order_id, request_of([acme_ca[1]])).status_code == 429
-            r = finalize(client, account, order_id, request_of([acme_ca[1]]))
-            assert r.get_json()['status'] == 'valid', r.get_json()
-    finally:
-        with app.app_context():
-            AcmeEabIssuance.query.filter_by(eab_kid=kid).delete()
-            AcmeEabCredential.query.filter_by(kid=kid).delete()
-            db.session.commit()
+    with app.app_context():
+        db.session.add(AcmeEabCredential(kid=kid, hmac_key_b64='c2VjcmV0', status='used',
+                                         used_by_account_id=prior[0]['account_id']))
+        db.session.commit()
+    yield prior[0]
+    with app.app_context():
+        AcmeEabIssuance.query.filter_by(eab_kid=kid).delete()
+        AcmeEabCredential.query.filter_by(kid=kid).delete()
+        db.session.commit()
+
+
+def test_a_quota_reached_after_the_claim_gives_the_exemption_back(
+        app, client, acme_ca, bound_account, monkeypatch):
+    from services.acme import eab_limits
+    with option_policy(app, acme_ca[0]):
+        order_id = ready(app, bound_account, [acme_ca[1]])
+        with monkeypatch.context() as m:
+            m.setattr(eab_limits, 'reserve', lambda *a, **k: (None, eab_limits.QuotaRefusal('reached', 60)))
+            assert finalize(client, bound_account, order_id, request_of([acme_ca[1]])).status_code == 429
+        r = finalize(client, bound_account, order_id, request_of([acme_ca[1]]))
+        assert r.get_json()['status'] == 'valid', r.get_json()
+
+
+def test_a_quota_that_cannot_be_read_gives_the_exemption_back(
+        app, client, acme_ca, bound_account, monkeypatch):
+    from services.acme import eab_limits
+
+    def broken(*_a, **_k):
+        raise RuntimeError('quota unreadable')
+    with option_policy(app, acme_ca[0]):
+        with monkeypatch.context() as m:
+            m.setattr(eab_limits, 'reserve', broken)
+            order_id = ready(app, bound_account, [acme_ca[1]])
+            assert finalize(client, bound_account, order_id, request_of([acme_ca[1]])).status_code == 500
+        assert order_status(client, bound_account, [acme_ca[1]], app)[0] == 'valid'
 
 
 def test_a_signature_that_breaks_gives_the_exemption_back(app, client, acme_ca, prior, monkeypatch):

@@ -229,22 +229,21 @@ class IssuanceMixin:
                 self._pending_approval = held
                 return True, None
 
-        reservation = None
-        if eab_cred is not None:
-            reservation, quota = eab_limits.reserve(
-                eab_cred.id, order.order_id, eab_kind, commit=approval is None)
-            if quota is not None:
-                self._release_renewal_exemption()
-                self._last_finalize_error_type = 'rateLimited'
-                self._last_finalize_retry_after = quota.retry_after
-                return False, quota.detail
-
         # Sign certificate with UCM CA
         self._last_signing_exception = None
         # CAA checked strictly above, with the account and methods (RFC 8657): the gate does not redo it
         from services.cabf import CabfRefused
         from services.cabf.context import caa_checked
+        reservation = None
         try:
+            if eab_cred is not None:
+                reservation, quota = eab_limits.reserve(
+                    eab_cred.id, order.order_id, eab_kind, commit=approval is None)
+                if quota is not None:
+                    self._release_renewal_exemption()
+                    self._last_finalize_error_type = 'rateLimited'
+                    self._last_finalize_retry_after = quota.retry_after
+                    return False, quota.detail
             with caa_checked(*caa_passed):
                 success, cert_id, error = self._sign_certificate_with_ca(
                     order=order,
