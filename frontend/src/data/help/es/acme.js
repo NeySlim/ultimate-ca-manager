@@ -139,7 +139,7 @@ export default {
           { label: 'Perfil del dispositivo', text: 'La carga útil de Apple usa la URL del directorio de dispositivos que muestra la pestaña, con una clave ligada al hardware y una atestación (HardwareBound y Attest en true). Ese directorio no pide vinculación de cuenta externa y solo pide certificados de dispositivo' },
           { label: 'Qué se emite', text: 'El certificado lleva la clave atestiguada y los nombres de la entrada. No se toma nada más de la solicitud; un nombre solicitado que no esté en la entrada hace que se rechace' },
           { label: 'Quitar o desactivar', text: 'Se rechazan los pedidos nuevos y abiertos. Los certificados ya emitidos siguen siendo válidos: al quitar el dispositivo se listan y se ofrece revocarlos' },
-          { label: 'Privacidad', text: 'De una atestación, UCM solo conserva la huella de la clave y el formato' },
+          { label: 'Privacidad', text: 'De una atestación, UCM solo conserva la huella de la clave y el formato. El número de serie o el UDID pedido queda también en el pedido y su autorización (eliminados unos 7 días después si no se emitió nada; si no, conservados hasta que se elimine el pedido o su cuenta), en su solicitud de aprobación si la hay, y en el registro de auditoría durante la retención de ese registro (sin límite por defecto), incluso una vez quitado el dispositivo' },
         ]
       },
       {

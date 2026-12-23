@@ -1127,7 +1127,16 @@ without any order.
 **What is kept of an attestation.** The draft (section 7.3) asks servers to say how they handle attestation data. UCM
 reads the serial number, the UDID, the freshness code and the public key, only to authorize the order. It keeps the
 SHA-256 fingerprint of the attested key and the format with the order, neither stores nor logs the rest (the operating
-system version of the security processor, for example), and shares none of it. The serial number or UDID stays out of the certificate unless **Put the serial number or UDID in
+system version of the security processor, for example), and shares none of it.
+
+The serial number or UDID an order names is personal data of its own, kept with or without a certificate:
+
+- in the order and its authorization: until the purge that follows the expiry of the order (7 days) when nothing was
+  issued; for as long as the order or its account is not deleted when it issued a certificate;
+- in the approval request, when a policy held the order;
+- in the audit log, for the retention set for that log: without limit by default.
+
+Removing the device from the list erases none of them. The serial number or UDID stays out of the certificate unless **Put the serial number or UDID in
 the certificate** is ticked: every server the device signs in to could read it.
 
 ### ACME client: HTTP-01 challenges

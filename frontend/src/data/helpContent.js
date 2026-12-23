@@ -973,7 +973,7 @@ export const helpContent = {
           { label: 'Device profile', text: 'The Apple payload uses the device directory URL shown in the tab, with a hardware-bound key and an attestation (HardwareBound and Attest true). The device directory asks for no external account binding and orders nothing but device certificates' },
           { label: 'What is issued', text: 'The certificate carries the attested key and the names of the entry. Nothing else of the request is taken over; a name it asks for that is not in the entry refuses it' },
           { label: 'Remove or disable', text: 'New and open orders are refused. Certificates already issued stay valid: the removal lists them and offers to revoke them' },
-          { label: 'Privacy', text: 'Of an attestation, UCM keeps the fingerprint of the key and the format only' },
+          { label: 'Privacy', text: 'Of an attestation, UCM keeps the fingerprint of the key and the format only. The serial number or UDID an order names also stays in the order and its authorization (deleted about 7 days later when nothing was issued, else kept until the order or its account is deleted), in its approval request if any, and in the audit log for the retention of that log (without limit by default), even once the device is removed' },
         ]
       },
       {

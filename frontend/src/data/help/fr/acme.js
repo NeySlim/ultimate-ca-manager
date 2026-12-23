@@ -139,7 +139,7 @@ export default {
           { label: 'Profil de l’appareil', text: 'La charge utile Apple prend l’URL du répertoire des appareils affichée dans l’onglet, avec une clé liée au matériel et une attestation (HardwareBound et Attest à true). Ce répertoire ne demande pas de liaison de compte externe et ne commande que des certificats d’appareil' },
           { label: 'Ce qui est émis', text: 'Le certificat porte la clé attestée et les noms de l’entrée. Rien d’autre de la demande n’est repris ; un nom demandé qui n’est pas dans l’entrée la fait refuser' },
           { label: 'Retirer ou désactiver', text: 'Les commandes nouvelles et en cours sont refusées. Les certificats déjà émis restent valides : le retrait les liste et propose de les révoquer' },
-          { label: 'Vie privée', text: 'D’une attestation, UCM ne garde que l’empreinte de la clé et le format' },
+          { label: 'Vie privée', text: 'D’une attestation, UCM ne garde que l’empreinte de la clé et le format. Le numéro de série ou l’UDID commandé reste aussi dans la commande et son autorisation (supprimées environ 7 jours plus tard si rien n’a été émis, sinon gardées jusqu’à la suppression de la commande ou de son compte), dans sa demande d’approbation s’il y en a une, et dans le journal d’audit pour la durée de conservation de ce journal (sans limite par défaut), même une fois l’appareil retiré' },
         ]
       },
       {
