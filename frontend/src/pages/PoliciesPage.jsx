@@ -48,6 +48,7 @@ const DEFAULT_FORM = {
   requires_approval: false,
   approval_group_id: null,
   min_approvers: 1,
+  acme_renewal_without_approval: false,
   notify_on_violation: true,
   is_active: true,
   priority: 100,
@@ -75,6 +76,9 @@ function parseEmails(text) {
 const BY_PRIORITY = { key: 'priority', asc: true }
 const SORT_KEYS = ['name', 'scope', 'operations', 'priority', 'approval', 'state']
 const STATES = { applied: 'good', inactive: 'muted' }
+// ACME orders are held under issuance alone; a policy governing renewals too always holds them (#514)
+const holdsAcmeOrders = (p) => Boolean(p.requires_approval) && (p.operations || []).includes('issuance')
+const letsAcmeRenewalsThrough = (p) => holdsAcmeOrders(p) && !p.operations.includes('renewal') && Boolean(p.acme_renewal_without_approval)
 const stateOf = (p) => (p.is_active ? 'applied' : 'inactive')
 // Fewer users can vote than the policy needs: no request of it can ever be approved
 const cannotBeApproved = (p) => Boolean(p.requires_approval) && typeof p.eligible_approvers === 'number'
@@ -105,6 +109,7 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
     requires_approval: editing.requires_approval || false,
     approval_group_id: editing.approval_group_id || null,
     min_approvers: editing.min_approvers || 1,
+    acme_renewal_without_approval: editing.acme_renewal_without_approval || false,
     notify_on_violation: editing.notify_on_violation ?? true,
     is_active: editing.is_active ?? true,
     priority: editing.priority || 100,
@@ -132,6 +137,7 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
   const parsedEmails = parseEmails(emailsText)
   // A key this server cannot use (FIPS mode, no ML-DSA) shows only while ticked, so it can be removed
   const shownKeyTypes = keyTypeOptions.filter(opt => opt.usable || formData.rules.allowed_key_types?.includes(opt.value))
+  const governsRenewals = (formData.operations || []).includes('renewal')
   const noOperation = !(formData.operations || []).length
   // As the server: a number sent back as loaded is not checked, a changed one is (R0)
   const changed = (f) => !editing || String(formData[f] ?? '') !== String(start[f] ?? '')
@@ -156,20 +162,20 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
     delete rules.max_validity_seconds
     if (maxValidity.unit === 'days') rules.max_validity_days = Number(maxValidity.amount)
     else Object.assign(rules, { max_validity_days: daysView(durationSeconds(maxValidity)), max_validity_seconds: durationSeconds(maxValidity) })
-    onSave({ ...formData, min_approvers: Number(formData.min_approvers), rules, notification_emails: parsedEmails.emails })
+    onSave({ ...formData, acme_renewal_without_approval: letsAcmeRenewalsThrough(formData), min_approvers: Number(formData.min_approvers), rules, notification_emails: parsedEmails.emails })
   }
   // A check line's help under its label when short, in the « ? » beside it when long
-  const check = (name, checked, onChange, label, help) => (hintAsTip(help) ? (
+  const check = (name, checked, onChange, label, help, disabled) => (hintAsTip(help) ? (
     <span className="field-head" key={name}>
       <label className="checkbox-line">
-        <input type="checkbox" name={name} checked={checked} onChange={onChange} aria-describedby={`hint-pol-${name}`} />
+        <input type="checkbox" name={name} checked={checked} onChange={onChange} disabled={disabled} aria-describedby={`hint-pol-${name}`} />
         <span>{label}</span>
       </label>
       <HelpTip id={`hint-pol-${name}`} label={label}>{help}</HelpTip>
     </span>
   ) : (
     <label className="checkbox-line" key={name}>
-      <input type="checkbox" name={name} checked={checked} onChange={onChange} />
+      <input type="checkbox" name={name} checked={checked} onChange={onChange} disabled={disabled} />
       <span>{label}{help && <small>{help}</small>}</span>
     </label>
   ))
@@ -253,6 +259,13 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
           <div className="field full">
             {check('requires-approval', formData.requires_approval, (e) => set('requires_approval', e.target.checked), t('policies.requireApproval'))}
           </div>
+          {holdsAcmeOrders(formData) && (
+            <div className="field full">
+              {check('acme-renewals', letsAcmeRenewalsThrough(formData), (e) => set('acme_renewal_without_approval', e.target.checked),
+                t('policies.acmeRenewalWithoutApproval'),
+                governsRenewals ? t('policies.acmeRenewalAlwaysHeld') : t('policies.acmeRenewalWithoutApprovalHelp'), governsRenewals)}
+            </div>
+          )}
           {formData.requires_approval && (
             <>
               <div className="field">
@@ -511,6 +524,8 @@ export default function PoliciesPage() {
                 typeof open.eligible_approvers === 'number' && (cannotBeApproved(open)
                   ? { label: t('policies.eligibleApprovers'), state: ['bad', open.eligible_approvers] }
                   : [t('policies.eligibleApprovers'), open.eligible_approvers]),
+                holdsAcmeOrders(open) && [t('policies.acmeRenewals'),
+                  letsAcmeRenewalsThrough(open) ? t('policies.acmeRenewalsPass') : t('policies.acmeRenewalsHeld')],
               ]} />
             </Section>
           )}
