@@ -13,6 +13,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from models import CA, Certificate, db
 from models.acme_models import AcmeAccount, AcmeLocalDomain, AcmeOrder
+from models.crl import CRLMetadata
+from models.revoked_serial import RevokedSerial
 from tests.protocol_approval_support import approval_policy, approve, expire, reject, requests_of
 from tests.test_acme_server_rfc_conformance import _b64u, _csr_pem, _new_account, _ready_order, _signed
 
@@ -44,6 +46,9 @@ def acme_ca(app, create_ca, monkeypatch):
         db.session.flush()
         refid = db.session.get(CA, ca['id']).refid
         Certificate.query.filter_by(caref=refid).delete(synchronize_session=False)
+        # What a revocation leaves, whose foreign keys PostgreSQL enforces
+        CRLMetadata.query.filter_by(ca_id=ca['id']).delete(synchronize_session=False)
+        RevokedSerial.query.filter_by(caref=refid).delete(synchronize_session=False)
         CA.query.filter_by(id=ca['id']).delete(synchronize_session=False)
         db.session.commit()
 
