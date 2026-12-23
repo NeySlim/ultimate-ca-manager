@@ -828,6 +828,81 @@ def test_two_finalizes_at_once_get_one_exemption(app, client, acme_ca, prior, mo
         assert data['order_id'] == first
 
 
+def held_reasons(caplog):
+    return [r.getMessage() for r in caplog.records
+            if r.name == renewal_exemption.__name__ and 'not exempt from approval as a renewal' in r.getMessage()]
+
+
+def test_the_log_says_a_renewal_came_too_early_and_when_it_is_exempt(app, client, acme_ca, prior, caplog):
+    account, prior_id = prior
+    start, end = age(app, prior_id, elapsed=timedelta(minutes=7), lifetime=30 * DAY)
+    with app.app_context():
+        opens = renewal_exemption.window_opens(start, end)
+        cert_id = AcmeOrder.query.filter_by(order_id=prior_id).one().certificate_id
+    caplog.set_level('INFO', logger=renewal_exemption.__name__)
+    with option_policy(app, acme_ca[0]):
+        status, order_id = order_status(client, account, [acme_ca[1]], app)
+    assert status == 'processing'
+    reason, = held_reasons(caplog)
+    assert order_id in reason and f'#{cert_id} ' in reason and 'too early' in reason
+    assert end.isoformat() in reason and opens.isoformat(timespec='seconds') in reason
+
+
+def _first(app, client, acme_ca, prior):
+    return new_account(app)
+
+
+def _expired(app, client, acme_ca, prior):
+    age(app, prior[1], elapsed=91 * DAY)
+
+
+def _claimed(app, client, acme_ca, prior):
+    with in_order(app, prior[1]) as order:
+        order.renewal_exempted_order = 'an order being issued'
+
+
+def _dated(app, client, acme_ca, prior):
+    with in_order(app, prior[1]) as order:
+        order.not_after = utc_now() + DAY
+
+
+def _on_hold(app, client, acme_ca, prior):
+    with in_order(app, prior[1]) as order:
+        order.certificate.revoked, order.certificate.revoke_reason = True, 'certificateHold'
+
+
+@pytest.mark.parametrize('change,said', [
+    (_first, 'no earlier certificate'), (_expired, 'no longer valid'), (_claimed, 'exempts no other order'),
+    (_dated, 'its own dates'), (_on_hold, 'revoked or on hold')])
+def test_the_log_says_why_an_order_is_held(app, client, acme_ca, prior, caplog, change, said):
+    account = change(app, client, acme_ca, prior) or prior[0]
+    caplog.set_level('INFO', logger=renewal_exemption.__name__)
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, account, [acme_ca[1]], app)[0] == 'processing'
+    reason, = held_reasons(caplog)
+    assert said in reason
+
+
+def test_the_log_names_the_other_policy_that_holds_a_renewal(app, client, acme_ca, prior, caplog):
+    caplog.set_level('INFO', logger=renewal_exemption.__name__)
+    with option_policy(app, acme_ca[0], priority=1), \
+            option_policy(app, acme_ca[0], priority=5, option=False) as holding:
+        assert order_status(client, prior[0], [acme_ca[1]], app)[0] == 'processing'
+        with app.app_context():
+            name = db.session.get(CertificatePolicy, holding).name
+    reason, = held_reasons(caplog)
+    assert f'"{name}"' in reason
+
+
+def test_an_exempted_renewal_and_a_policy_without_the_option_log_no_reason(app, client, acme_ca, prior, caplog):
+    caplog.set_level('INFO', logger=renewal_exemption.__name__)
+    with option_policy(app, acme_ca[0], option=False):
+        assert order_status(client, prior[0], [acme_ca[1]], app)[0] == 'processing'
+    with option_policy(app, acme_ca[0]):
+        assert order_status(client, prior[0], [acme_ca[1]], app)[0] == 'valid'
+    assert held_reasons(caplog) == []
+
+
 def test_turning_the_option_on_frees_no_request_already_waiting(app, client, auth_client, acme_ca, prior):
     account, prior_id = prior
     with option_policy(app, acme_ca[0], option=False) as pid:

@@ -63,6 +63,11 @@ def _asks_for_more(csr, prior_csr, ca, template) -> bool:
     return not server_leaf_usages(csr, **bound).within(server_leaf_usages(prior_csr, **bound))
 
 
+def _held(order, reason, *args) -> None:
+    """Say in the log why *order* waits for approval under a policy that exempts renewals."""
+    logger.info("ACME order %s is not exempt from approval as a renewal: " + reason, order.order_id, *args)
+
+
 def _newest(order, ca) -> Optional[AcmeOrder]:
     """The order of the newest certificate of *order*'s account, names and profile under *ca*. None
     without one, or when an order that lost its certificate may have issued it later: orders are
@@ -80,10 +85,10 @@ def _newest(order, ca) -> Optional[AcmeOrder]:
     found = max((row for row in same if row.cert_id is not None and row.caref == ca.refid),
                 key=lambda row: row.cert_id, default=None)
     if found is None:
-        return None
+        return _held(order, "no earlier certificate of this account for the same names, CA and profile")
     # An order is finalized before it expires, and issued within the lifetime of its approval request
     if any(row.cert_id is None and row.expires + APPROVAL_REQUEST_LIFETIME >= found.issued for row in same):
-        return None
+        return _held(order, "a certificate of the same names that may have been the newest was deleted")
     return db.session.get(AcmeOrder, found.id)
 
 
@@ -122,28 +127,38 @@ def renewed_order(order, csr, ca, template_id) -> Optional[AcmeOrder]:
     from services.cert.issued_lookup import row_revoked
     account = AcmeAccount.query.filter_by(account_id=order.account_id).first()
     if account is None or account.status != 'valid':
-        return None
+        return _held(order, "its account is not active")
     prior = _newest(order, ca)
-    if prior is None or prior.renewal_exempted_order is not None:
+    if prior is None:
         return None
+    cert_id = prior.certificate_id
+    if prior.renewal_exempted_order is not None:
+        return _held(order, "previous certificate #%s exempts no other order", cert_id)
     # Dates the client asks for would open the window themselves, one certificate after another
     if any((order.not_before, order.not_after, prior.not_before, prior.not_after)):
-        return None
+        return _held(order, "it or the order of previous certificate #%s asks for its own dates", cert_id)
     row, template = prior.certificate, _applied_template(template_id)
-    if row_revoked(row) or (row.template_id or None) != (template.id if template else None):
-        return None
+    if row_revoked(row):
+        return _held(order, "previous certificate #%s is revoked or on hold", cert_id)
+    if (row.template_id or None) != (template.id if template else None):
+        return _held(order, "previous certificate #%s was issued with another template", cert_id)
     prior_csr = x509.load_pem_x509_csr(prior.csr.encode())
     if _attested_subject(prior_csr) != _attested_subject(csr):
-        return None
+        return _held(order, "its CSR asks for another subject than that of previous certificate #%s", cert_id)
     if _asks_for_more(csr, prior_csr, ca, template):
-        return None
+        return _held(order, "its CSR asks for more usages than that of previous certificate #%s", cert_id)
     cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt))
     if cert.public_key() != prior_csr.public_key():  # not the certificate that order obtained
-        return None
+        return _held(order, "previous certificate #%s is not the one its order obtained", cert_id)
     not_before = cert.not_valid_before_utc.replace(tzinfo=None)
     not_after = cert.not_valid_after_utc.replace(tzinfo=None)
-    if not_after - not_before <= timedelta(0) or not window_opens(not_before, not_after) <= utc_now() < not_after:
-        return None
+    now = utc_now()
+    if not_after - not_before <= timedelta(0) or now >= not_after:
+        return _held(order, "previous certificate #%s is no longer valid", cert_id)
+    opens = window_opens(not_before, not_after)
+    if now < opens:
+        return _held(order, "too early, previous certificate #%s ends on %sZ and its renewal is exempt from %sZ",
+                     cert_id, not_after.isoformat(), opens.isoformat(timespec='seconds'))
     return prior
 
 
@@ -164,10 +179,13 @@ class RenewalExemption:
         if prior is None:
             return policies
         if remaining:
+            _held(self._order, "also held by policy %s, which does not exempt it",
+                  ', '.join(f'"{p.name}"' for p in remaining))
             return remaining
         names = ', '.join(f'"{p.name}"' for p in policies)
         order_id, cert_id, serial = self._order.order_id, prior.certificate_id, prior.certificate.serial_number
         if not self._claim(prior.id, order_id, cert_id):
+            _held(self._order, "previous certificate #%s has just exempted another order", cert_id)
             return policies
         self._waiver = (f'Renewal passed without approval under policy {names}: '
                         f'previous certificate #{cert_id}, serial {serial}')
