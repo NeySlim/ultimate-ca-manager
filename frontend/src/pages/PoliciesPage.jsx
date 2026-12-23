@@ -78,7 +78,8 @@ const SORT_KEYS = ['name', 'scope', 'operations', 'priority', 'approval', 'state
 const STATES = { applied: 'good', inactive: 'muted' }
 // ACME orders are held under issuance alone; a policy governing renewals too always holds them (#514)
 const holdsAcmeOrders = (p) => Boolean(p.requires_approval) && (p.operations || []).includes('issuance')
-const letsAcmeRenewalsThrough = (p) => holdsAcmeOrders(p) && !p.operations.includes('renewal') && Boolean(p.acme_renewal_without_approval)
+const mayLetAcmeRenewalsThrough = (p) => holdsAcmeOrders(p) && !p.operations.includes('renewal')
+const letsAcmeRenewalsThrough = (p) => mayLetAcmeRenewalsThrough(p) && Boolean(p.acme_renewal_without_approval)
 const stateOf = (p) => (p.is_active ? 'applied' : 'inactive')
 // Fewer users can vote than the policy needs: no request of it can ever be approved
 const cannotBeApproved = (p) => Boolean(p.requires_approval) && typeof p.eligible_approvers === 'number'
@@ -162,7 +163,9 @@ function PolicyDialog({ editing, cas, groups, keyTypeOptions, saving, onSave, on
     delete rules.max_validity_seconds
     if (maxValidity.unit === 'days') rules.max_validity_days = Number(maxValidity.amount)
     else Object.assign(rules, { max_validity_days: daysView(durationSeconds(maxValidity)), max_validity_seconds: durationSeconds(maxValidity) })
-    onSave({ ...formData, acme_renewal_without_approval: letsAcmeRenewalsThrough(formData), min_approvers: Number(formData.min_approvers), rules, notification_emails: parsedEmails.emails })
+    // Hidden or disabled, the box changes nothing: the stored value goes back
+    const acmeRenewals = (mayLetAcmeRenewalsThrough(formData) ? formData : start).acme_renewal_without_approval
+    onSave({ ...formData, acme_renewal_without_approval: acmeRenewals, min_approvers: Number(formData.min_approvers), rules, notification_emails: parsedEmails.emails })
   }
   // A check line's help under its label when short, in the « ? » beside it when long
   const check = (name, checked, onChange, label, help, disabled) => (hintAsTip(help) ? (

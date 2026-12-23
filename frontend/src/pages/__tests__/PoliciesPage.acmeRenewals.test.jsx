@@ -1,7 +1,7 @@
 /**
  * The option for ACME renewals without approval (#514): offered under « Require approval » while
- * issuance is governed, disabled with the reason when renewals are governed too, saved as shown,
- * and its effect told in the dock.
+ * issuance is governed, disabled with the reason when renewals are governed too, the stored value kept
+ * when it cannot be changed, and its effect told in the dock.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render as rtl, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -101,13 +101,27 @@ describe('PoliciesPage ACME renewals', () => {
     expect(await saved(dialog, svc.update)).toBe(true)
   })
 
-  it('is disabled with the reason when renewals are governed too, and saved as shown', async () => {
+  it('is disabled with the reason when renewals are governed too', async () => {
     render(<PoliciesPage />)
     const dialog = await edit('Passes')
     fireEvent.click(box(dialog, /^policies\.policyType\.renewal/))
     expect(option(dialog)).toBeDisabled()
     expect(option(dialog)).not.toBeChecked()
     expect(within(dialog).getByText('policies.acmeRenewalAlwaysHeld')).toBeInTheDocument()
+    expect(await saved(dialog, svc.update)).toBe(true)
+  })
+
+  it.each(['Both', 'Renewals', 'Free'])('saves %s with the stored value it cannot change', async (name) => {
+    render(<PoliciesPage />)
+    expect(await saved(await edit(name), svc.update)).toBe(true)
+  })
+
+  it('sends the stored value, not the ticked one, once the option is out of reach', async () => {
+    render(<PoliciesPage />)
+    const dialog = await edit('Holds')
+    fireEvent.click(option(dialog))
+    fireEvent.click(box(dialog, 'policies.requireApproval'))
+    expect(option(dialog)).toBeNull()
     expect(await saved(dialog, svc.update)).toBe(false)
   })
 
