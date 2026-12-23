@@ -655,7 +655,7 @@ export default function CertificatesPage() {
             <FilterSelect id="ca-filter" label={t('certificates.filterByCa')} value={savedCA[0] ? String(savedCA[0]) : ''}
               onChange={(v) => { setPage(1); leaveLink(); setFilterCA(v ? [v] : []) }}
               options={[{ value: '', label: t('common.allCAs') }]} groups={caGroups} />
-            <CATagFilter id="ca-tag-filter" label={t('certificates.filterByCaTag')} allLabel={t('certificates.allCaTags')} tags={caTags}
+            <CATagFilter id="ca-tag-filter" label={t('certificates.filterByCaTag')} allLabel={t('cas.tag.all')} tags={caTags}
               value={savedTag.length ? savedTag[0] : null} onChange={(v) => { setPage(1); leaveLink(); setFilterTag(v === null ? [] : [v]) }} />
             <FilterSelect id="source-filter" label={t('certificates.filterBySource')} value={savedSource[0] || ''}
               onChange={(v) => { setPage(1); leaveLink(); setFilterSource(v ? [v] : []) }}

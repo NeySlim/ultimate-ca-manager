@@ -1220,7 +1220,6 @@
     "filterByCa": "Filtra per autorità",
     "caTag": "Etichetta CA",
     "filterByCaTag": "Filtra per etichetta CA",
-    "allCaTags": "Tutte le etichette CA",
     "filterBySource": "Filtra per origine",
     "filterByTemplate": "Filtra per modello",
     "presets": {

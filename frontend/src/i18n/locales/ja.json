@@ -1220,7 +1220,6 @@
     "filterByCa": "認証局で絞り込む",
     "caTag": "CAタグ",
     "filterByCaTag": "CAタグで絞り込む",
-    "allCaTags": "すべてのCAタグ",
     "filterBySource": "ソースで絞り込む",
     "filterByTemplate": "テンプレートで絞り込む",
     "presets": {

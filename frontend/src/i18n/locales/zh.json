@@ -1220,7 +1220,6 @@
     "filterByCa": "按证书颁发机构筛选",
     "caTag": "CA 标签",
     "filterByCaTag": "按 CA 标签筛选",
-    "allCaTags": "所有 CA 标签",
     "filterBySource": "按来源筛选",
     "filterByTemplate": "按模板筛选",
     "presets": {

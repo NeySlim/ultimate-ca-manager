@@ -1220,7 +1220,6 @@
     "filterByCa": "Filter by authority",
     "caTag": "CA tag",
     "filterByCaTag": "Filter by CA tag",
-    "allCaTags": "All CA tags",
     "filterBySource": "Filter by source",
     "filterByTemplate": "Filter by template",
     "presets": {

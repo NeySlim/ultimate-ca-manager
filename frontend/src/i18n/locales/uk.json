@@ -1242,7 +1242,6 @@
     "filterByCa": "Фільтрувати за ЦС",
     "caTag": "Мітка ЦС",
     "filterByCaTag": "Фільтр за міткою ЦС",
-    "allCaTags": "Усі мітки ЦС",
     "filterBySource": "Фільтрувати за джерелом",
     "filterByTemplate": "Фільтрувати за шаблоном",
     "presets": {

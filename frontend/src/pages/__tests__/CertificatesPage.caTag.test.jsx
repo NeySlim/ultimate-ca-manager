@@ -111,7 +111,7 @@ describe('CertificatesPage: the tag of the CA (#499)', () => {
 
   it('offers the tags of the CAs listed and none, and asks the server for the one chosen', async () => {
     await mount()
-    expect(labels()).toEqual(['certificates.allCaTags', 'Bench, Paris', 'Prod', 'cas.tag.untagged'])
+    expect(labels()).toEqual(['cas.tag.all', 'Bench, Paris', 'Prod', 'cas.tag.untagged'])
     pick('Bench, Paris')
     await waitFor(() => expect(lastParams().ca_tag).toEqual(['Bench, Paris']))
     expect(where()).toBe('?tag=Bench%2C+Paris')
@@ -120,7 +120,7 @@ describe('CertificatesPage: the tag of the CA (#499)', () => {
     await waitFor(() => expect(lastParams().ca_tag).toEqual(['']))
     expect(where()).toBe('?tag=')
     expect(chip('cas.tag.untagged')).toBeInTheDocument()
-    pick('certificates.allCaTags')
+    pick('cas.tag.all')
     await waitFor(() => expect(lastParams()).not.toHaveProperty('ca_tag'))
     expect(where()).toBe('')
   })
@@ -165,7 +165,7 @@ describe('CertificatesPage: the tag of the CA (#499)', () => {
       const dialog = await screen.findByTestId('filters-dialog')
       fireEvent.change(within(dialog).getByRole('textbox', { name: 'table.presetName' }), { target: { value: 'Mine' } })
       fireEvent.click(within(dialog).getByRole('button', { name: 'table.saveFilters' }))
-      pick('certificates.allCaTags')
+      pick('cas.tag.all')
       await waitFor(() => expect(lastParams()).not.toHaveProperty('ca_tag'))
       fireEvent.click(within(dialog).getByRole('button', { name: 'Mine' }))
       await waitFor(() => expect(lastParams().ca_tag).toEqual([tag]))

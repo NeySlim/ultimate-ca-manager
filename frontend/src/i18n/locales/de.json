@@ -1220,7 +1220,6 @@
     "filterByCa": "Nach CA filtern",
     "caTag": "CA-Etikett",
     "filterByCaTag": "Nach CA-Etikett filtern",
-    "allCaTags": "Alle CA-Etiketten",
     "filterBySource": "Nach Quelle filtern",
     "filterByTemplate": "Nach Vorlage filtern",
     "presets": {

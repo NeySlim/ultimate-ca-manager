@@ -1242,7 +1242,6 @@
     "filterByCa": "Фильтр по центру сертификации",
     "caTag": "Метка ЦС",
     "filterByCaTag": "Фильтр по метке ЦС",
-    "allCaTags": "Все метки ЦС",
     "filterBySource": "Фильтр по источнику",
     "filterByTemplate": "Фильтр по шаблону",
     "presets": {

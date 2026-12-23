@@ -2479,7 +2479,6 @@
     "filterByCa": "Filtrer par autorité",
     "caTag": "Étiquette d’AC",
     "filterByCaTag": "Filtrer par étiquette d’AC",
-    "allCaTags": "Toutes les étiquettes d’AC",
     "filterBySource": "Filtrer par source",
     "filterByTemplate": "Filtrer par modèle",
     "presets": {
