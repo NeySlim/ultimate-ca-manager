@@ -295,8 +295,8 @@ class ArchiveOpener:
         if len(content) > self._bytes_left:
             raise self._too_large()
         text = import_text(extension, content)
-        # Measured as the other parts are, once wrapped in base64 when binary
-        self._bytes_left -= len(content if text is None else text.encode('utf-8', 'ignore'))
+        # Measured as the other parts are, once wrapped in base64 when binary, and never below what was read
+        self._bytes_left -= max(len(content), len((text or '').encode('utf-8', 'ignore')))
         if self._bytes_left < 0:
             raise self._too_large()
         if text is None:

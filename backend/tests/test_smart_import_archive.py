@@ -709,6 +709,18 @@ def test_a_binary_file_is_measured_as_the_form_sends_it(auth_client, monkeypatch
     assert 'exceeds the maximum import size' in _refused(auth_client, 413, _part(name, build({'a.der': der})))
 
 
+@each_format
+def test_the_blanks_of_a_file_count_as_unpacked(auth_client, monkeypatch, name, build):
+    """Base64 folded with blanks is sent without them, but each file is read whole: they pack to nothing."""
+    blanks = b'QUJD' * 10 + b' \n' * 1000
+    monkeypatch.setattr(api, 'MAX_IMPORT_CONTENT_BYTES', 5000)
+    monkeypatch.setattr(archive_mod, 'TAR_STREAM_FACTOR', 100)
+    monkeypatch.setattr(ArchiveOpener, '_decode', lambda self, encoded: base64.b64decode(encoded))
+    _analyze(auth_client, _part(name, build({'0.pem': blanks, '1.pem': blanks})))
+    assert 'exceeds the maximum import size' in _refused(
+        auth_client, 413, _part(name, build({f'{i}.pem': blanks for i in range(3)})))
+
+
 def test_the_packed_archives_are_bounded_before_they_are_decoded(auth_client, monkeypatch):
     monkeypatch.setattr(api, 'MAX_IMPORT_CONTENT_BYTES', 3000)
     half = _zip({'a.pem': b'-----BEGIN x', 'junk.txt': os.urandom(1500)})
