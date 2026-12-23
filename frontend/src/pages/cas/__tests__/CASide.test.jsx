@@ -106,7 +106,7 @@ describe('CASide: the mockup caSide()', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'cas.label.displayName' }), { target: { value: 'Gateway Issuing' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Gateway Issuing'))
-    expect(api.update).toHaveBeenCalledWith(2, { name: 'Gateway Issuing', description: '' })
+    expect(api.update).toHaveBeenCalledWith(2, { name: 'Gateway Issuing', description: '', tag: '' })
     expect(row('cas.label.description')).toHaveTextContent('VPN only')
   })
 

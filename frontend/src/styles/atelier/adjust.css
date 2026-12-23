@@ -456,6 +456,8 @@
 @media(hover:none){:root .atl .entity-name:hover:not(:disabled){background-color:transparent}}
 /* The profile and scan forms take one column on a phone: two columns of 150 px cut their lists and stretch their help. */
 @media(max-width:560px){:root .atl :is(.scep-profile-form,#scan-form)>.form-fields{grid-template-columns:1fr}}
+/* The certificates' four filters, once a CA carries a tag (#499): two by two on a phone, their words readable. */
+@media(max-width:560px){:root .atl .toolbar:has(>#ca-tag-filter):has(>#source-filter)>.filter-select{flex:1 1 33%;max-width:none}}
 /* ACME issued certificates on a phone: the two lists share a line at half width each, the export on the next. */
 @media(max-width:560px){:root .atl .toolbar:has(>#acme-history-export){flex-wrap:wrap}:root .atl .toolbar:has(>#acme-history-export)>.filter-select{flex:1 1 40%;max-width:none}:root .atl .toolbar>#acme-history-export{margin-left:auto}}
 /* An expired authority's life bar and share in red, in both themes (Aurore's gradient included). */

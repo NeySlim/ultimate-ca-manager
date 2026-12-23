@@ -22,6 +22,8 @@ import { remembered } from '../lib/sharedRequest'
 import { HierarchyTree } from './cas/HierarchyTree'
 import { CAList } from './cas/CAList'
 import { CASide } from './cas/CASide'
+import { CATagFilter } from '../components/cas/CATag'
+import { tagsOf } from '../lib/caTags'
 import { useCrossLinks } from './cas/useCrossLinks'
 import { useDetached } from '../components/detached/useDetached'
 import { ManageTemplatePinsModal } from '../components/cas/ManageTemplatePinsModal'
@@ -97,7 +99,7 @@ export default function CAsPage() {
   const [ocsp, setOcsp] = useState(null)
   const sideRef = useRef(null)
 
-  // The search filters both views; the state tab lives in the URL (`view`)
+  // The search filters both views; the state tab and the tag live in the URL (`view`, `tag`)
   const [searchQuery, setSearchQuery] = useState('')
 
   // Chain repair state
@@ -275,11 +277,26 @@ export default function CAsPage() {
     else next.delete('view')
     setSearchParams(next, { replace: true })
   }
-  const resetFilters = () => { setSearchQuery(''); setView('') }
+  // null: every tag; '' (`tag=`): the authorities without one
+  const activeTag = searchParams.get('tag')
+  const tags = useMemo(() => tagsOf(cas), [cas])
+  const setTag = (tag) => {
+    const next = new URLSearchParams(searchParams)
+    if (tag === null) next.delete('tag')
+    else next.set('tag', tag)
+    setSearchParams(next, { replace: true })
+  }
+  const resetFilters = () => {
+    setSearchQuery('')
+    const next = new URLSearchParams(searchParams)
+    next.delete('view')
+    next.delete('tag')
+    setSearchParams(next, { replace: true })
+  }
 
   const allForest = useMemo(() => buildForest(cas), [cas])
-  const forest = useMemo(() => buildForest(cas, { view: activeView, query: searchQuery }), [cas, activeView, searchQuery])
-  const listed = useMemo(() => filterCAs(cas, { view: activeView, query: searchQuery }), [cas, activeView, searchQuery])
+  const forest = useMemo(() => buildForest(cas, { view: activeView, query: searchQuery, tag: activeTag }), [cas, activeView, searchQuery, activeTag])
+  const listed = useMemo(() => filterCAs(cas, { view: activeView, query: searchQuery, tag: activeTag }), [cas, activeView, searchQuery, activeTag])
 
   // The ticked authorities of the list: only those it shows, so a search or a tab never acts on a hidden one
   const [picked, setPicked] = useState(() => new Set())
@@ -391,7 +408,7 @@ export default function CAsPage() {
       <div className="scroll-view" id="view-scroll">
         <div className="ca-layout">
           {viewMode === 'list' ? (
-            <CAList cas={listed} allCAs={cas} resetKey={`${searchQuery}|${activeView}`} selectedId={selectedId} onSelect={onSelect} onDownload={handleDownload} t={t}
+            <CAList cas={listed} allCAs={cas} resetKey={`${searchQuery}|${activeView}|${activeTag ?? '*'}`} selectedId={selectedId} onSelect={onSelect} onDownload={handleDownload} t={t}
               picked={picked} onPick={setPicked} batch={batch}
               empty={(
                 <div className="empty">
@@ -401,11 +418,11 @@ export default function CAsPage() {
               )} />
           ) : (
             <HierarchyTree
-              // A search or a tab opens the branches it kept; leaving it starts from the default folds
-              key={searchQuery.trim() || activeView ? 'filtered' : 'browse'}
+              // A search, a tab or a tag opens the branches it kept; leaving it starts from the default folds
+              key={searchQuery.trim() || activeView || activeTag !== null ? 'filtered' : 'browse'}
               forest={forest}
               query={searchQuery}
-              filtered={!!activeView}
+              filtered={!!activeView || activeTag !== null}
               crossLinks={crossLinks}
               selectedId={selectedId}
               onSelect={onSelect}
@@ -496,6 +513,7 @@ export default function CAsPage() {
           <Toolbar>
             <SearchField id="ca-search" name="caSearch" label={t('cas.searchLabel')} placeholder={t('cas.searchPlaceholder')}
               value={searchQuery} onChange={setSearchQuery} />
+            <CATagFilter id="ca-tag-filter" label={t('cas.tag.filter')} allLabel={t('cas.tag.all')} tags={tags} value={activeTag} onChange={setTag} />
             <div className="segmented" role="group" aria-label={t('cas.viewMode')}>
               {VIEW_MODES.map((mode) => (
                 <button key={mode} type="button" aria-pressed={viewMode === mode} data-view-mode={mode} onClick={() => setViewMode(mode)}>

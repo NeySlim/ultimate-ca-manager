@@ -406,6 +406,8 @@ export function duplicateCA(ca, { file = null } = {}) {
     initialData: {
       type,
       subject,
+      // Its own tag: an inherited one follows the parent chosen (#499)
+      tag: ca?.tag || '',
       key,
       hsm,
       validity: type === 'external' ? null : validity,

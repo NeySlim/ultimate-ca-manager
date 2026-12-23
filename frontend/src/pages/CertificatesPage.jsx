@@ -38,6 +38,8 @@ import { BulkExportDialog } from './certificates/dialogs/BulkExportDialog'
 import { CompareDialog } from './certificates/dialogs/CompareDialog'
 import { useDetached } from '../components/detached/useDetached'
 import { FiltersDialog } from './certificates/dialogs/FiltersDialog'
+import { CATagFilter } from '../components/cas/CATag'
+import { sameTag, tagsOf } from '../lib/caTags'
 import { certificateKeyLabel } from '../lib/certificateDetail'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 
@@ -134,7 +136,7 @@ export default function CertificatesPage() {
   useEffect(() => { try { localStorage.setItem(PRESETS_KEY, JSON.stringify(presets)) } catch { /* private mode */ } }, [presets])
 
   // The list's search, sort, page and filters live in the URL, as the mockup's (M:157-158): `q`, `sort`,
-  // `order`, `page`, `ca`, `source`, `template`, `validation`. Every write builds on the URL as it is now, even one the dock
+  // `order`, `page`, `ca`, `tag`, `source`, `template`, `validation`. Every write builds on the URL as it is now, even one the dock
   // made since the last render (a search landing after a row was opened), so it keeps the dock's item and section.
   const query = useMemo(() => new URLSearchParams(location.search), [location.search])
   const latest = useLatestLocation()
@@ -161,14 +163,24 @@ export default function CertificatesPage() {
 
   // The URL is the filters' only state, as the mockup's: a bare address shows the whole list
   const urlCA = query.getAll('ca').join(',')
+  // As JSON: a tag may hold a comma, and an empty one (`tag=`) asks for no tag
+  const urlTag = JSON.stringify(query.getAll('tag'))
   const urlSource = query.getAll('source').join(',')
   const urlTemplate = query.getAll('template').join(',')
   const urlValidation = query.getAll('validation').filter((v) => VALIDATION_FILTERS.includes(v)).join(',')
   const filterCA = useMemo(() => (urlCA ? urlCA.split(',') : NONE), [urlCA])
+  const filterTag = useMemo(() => JSON.parse(urlTag), [urlTag])
   const filterSource = useMemo(() => (urlSource ? urlSource.split(',') : NONE), [urlSource])
   const filterTemplate = useMemo(() => (urlTemplate ? urlTemplate.split(',') : NONE), [urlTemplate])
   const filterValidation = useMemo(() => (urlValidation ? urlValidation.split(',') : NONE), [urlValidation])
   const setFilterCA = useCallback((v) => patchList({ ca: v, page: '' }), [patchList])
+  const setFilterTag = useCallback((v) => {
+    const p = new URLSearchParams(latest().search)
+    p.delete('page')
+    p.delete('tag')
+    for (const tag of v) p.append('tag', tag)
+    goSearch(p.toString())
+  }, [goSearch, latest])
   const setFilterSource = useCallback((v) => patchList({ source: v, page: '' }), [patchList])
   const setFilterTemplate = useCallback((v) => patchList({ template: v, page: '' }), [patchList])
   const setFilterValidation = useCallback((v) => patchList({ validation: v, page: '' }), [patchList])
@@ -190,6 +202,7 @@ export default function CertificatesPage() {
   const activeStatus = linkView ? urlStatus : viewStatus
   // An overview link shows exactly what its counter counts: the saved filters step aside while it is open
   const savedCA = linkView ? NONE : filterCA
+  const savedTag = linkView ? NONE : filterTag
   const savedSource = linkView ? NONE : filterSource
   const savedTemplate = linkView ? NONE : filterTemplate
   const savedValidation = linkView ? NONE : filterValidation
@@ -222,6 +235,7 @@ export default function CertificatesPage() {
     if (statuses.length > 0) params.status = statuses
     if (savedStatus.includes(CHAIN_REVOKED)) params.chain_revoked = 'true'
     if (savedCA.length > 0) params.ca_id = savedCA
+    if (savedTag.length > 0) params.ca_tag = savedTag
     if (savedSource.length > 0) params.source = savedSource
     if (savedTemplate.includes('modified')) params.template_modified = 'true'
     if (savedValidation.length > 0) params.validation_type = savedValidation
@@ -271,11 +285,11 @@ export default function CertificatesPage() {
       if (seq === requestSeq.current) setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, perPage, JSON.stringify(savedStatus), JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate), JSON.stringify(savedValidation), urlFiltersKey, sort.key, sort.asc, searchValue, showError, t, casByScope])
+  }, [page, perPage, JSON.stringify(savedStatus), JSON.stringify(savedCA), JSON.stringify(savedTag), JSON.stringify(savedSource), JSON.stringify(savedTemplate), JSON.stringify(savedValidation), urlFiltersKey, sort.key, sort.asc, searchValue, showError, t, casByScope])
 
   useEffect(() => { loadData() }, [loadData])
   // A new query drops the « every result » selection
-  useEffect(() => { setSelectAll(false) }, [searchValue, viewKey, urlFiltersKey, JSON.stringify(savedCA), JSON.stringify(savedSource), JSON.stringify(savedTemplate), JSON.stringify(savedValidation)]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSelectAll(false) }, [searchValue, viewKey, urlFiltersKey, JSON.stringify(savedCA), JSON.stringify(savedTag), JSON.stringify(savedSource), JSON.stringify(savedTemplate), JSON.stringify(savedValidation)]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reload when an action elsewhere changes the data (loadData in the deps: a stale loader would drop the filters, #345)
   useEffect(() => {
@@ -357,7 +371,7 @@ export default function CertificatesPage() {
 
   // Everything that narrows the list goes; the order and the open certificate stay
   const clearList = useCallback(() => {
-    patchList(Object.fromEntries([...OVERVIEW_FILTER_KEYS, 'view', 'q', 'page', 'ca', 'source', 'template', 'validation'].map((k) => [k, ''])))
+    patchList(Object.fromEntries([...OVERVIEW_FILTER_KEYS, 'view', 'q', 'page', 'ca', 'tag', 'source', 'template', 'validation'].map((k) => [k, ''])))
   }, [patchList])
   const resetFilters = useCallback(() => {
     clearTimeout(searchTimer.current)
@@ -365,13 +379,14 @@ export default function CertificatesPage() {
     clearList()
     requestAnimationFrame(() => document.getElementById('search')?.focus())
   }, [clearList])
-  const narrowed = Boolean(searchValue) || savedCA.length > 0 || savedSource.length > 0 || savedTemplate.length > 0 || savedValidation.length > 0
+  const narrowed = Boolean(searchValue) || savedCA.length > 0 || savedTag.length > 0 || savedSource.length > 0 || savedTemplate.length > 0 || savedValidation.length > 0
 
   // Presets: the search, the statuses and the filters, and the overview link when one is open
   const savePreset = (name) => {
     const filters = {}
     if (activeStatus.length) filters.status = activeStatus
     if (savedCA.length) filters.ca = savedCA
+    if (savedTag.length) filters.ca_tag = savedTag
     if (savedSource.length) filters.source = savedSource
     if (savedTemplate.length) filters.template = savedTemplate
     if (savedValidation.length) filters.validation = savedValidation
@@ -391,6 +406,7 @@ export default function CertificatesPage() {
     const status = [].concat(filters.status || []).filter((v) => VIEWS.includes(v))
     patchList({ view: status })
     setFilterCA([].concat(filters.ca || []))
+    setFilterTag([].concat(filters.ca_tag ?? []))
     setFilterSource([].concat(filters.source || []))
     setFilterTemplate([].concat(filters.template || []))
     setFilterValidation([].concat(filters.validation || []).filter((v) => VALIDATION_FILTERS.includes(v)))
@@ -401,6 +417,7 @@ export default function CertificatesPage() {
   // The overview link's filters, one chip per value; the weak-key link reads as one
   // An authority reads by its name; the other values by their word
   const caName = (v) => { const ca = cas.find((c) => String(c.id) === v); return ca?.name || ca?.common_name || `#${v}` }
+  const caTags = useMemo(() => tagsOf(cas), [cas])
   const chips = useMemo(() => {
     const byKey = {}
     for (const [key, value] of urlFilters) (byKey[key] = byKey[key] || []).push(value)
@@ -429,12 +446,16 @@ export default function CertificatesPage() {
     if (savedTemplate.includes('modified')) {
       out.unshift({ key: 'template', label: t('table.filterChip', { label: t('certificates.template'), value: t('certificates.modifiedFromTemplate') }), remove: ['template'] })
     }
+    // The tag's select is gone once no CA carries one: the chip still removes it
+    for (const [i, v] of savedTag.entries()) {
+      out.unshift({ key: `tag-${i}`, label: t('table.filterChip', { label: t('certificates.caTag'), value: caTags.find((tag) => sameTag(tag, v)) || v || t('cas.tag.untagged') }), remove: ['tag', v] })
+    }
     // Several statuses outside a link (an older preset) are no single tab: one chip says them
     if (!linkView && viewStatus.length > 1) {
       out.unshift({ key: 'view', label: t('table.filterChip', { label: t('certificates.state'), value: viewStatus.map((v) => t(`overview.filterValue.${v}`, { defaultValue: v })).join(', ') }), remove: ['view'] })
     }
     return out
-  }, [urlFilters, linkView, viewStatus, savedTemplate, cas, t, i18n.language])
+  }, [urlFilters, linkView, viewStatus, savedTemplate, savedTag, caTags, cas, t, i18n.language])
   const removeUrlFilter = useCallback(([key, value]) => {
     if (key === 'template') { setFilterTemplate([]); return }
     const cur = withoutFilter(latest().search, 'page')
@@ -634,6 +655,8 @@ export default function CertificatesPage() {
             <FilterSelect id="ca-filter" label={t('certificates.filterByCa')} value={savedCA[0] ? String(savedCA[0]) : ''}
               onChange={(v) => { setPage(1); leaveLink(); setFilterCA(v ? [v] : []) }}
               options={[{ value: '', label: t('common.allCAs') }]} groups={caGroups} />
+            <CATagFilter id="ca-tag-filter" label={t('certificates.filterByCaTag')} allLabel={t('certificates.allCaTags')} tags={caTags}
+              value={savedTag.length ? savedTag[0] : null} onChange={(v) => { setPage(1); leaveLink(); setFilterTag(v === null ? [] : [v]) }} />
             <FilterSelect id="source-filter" label={t('certificates.filterBySource')} value={savedSource[0] || ''}
               onChange={(v) => { setPage(1); leaveLink(); setFilterSource(v ? [v] : []) }}
               options={[{ value: '', label: t('certificates.allSources') }, ...sources]} />
@@ -653,7 +676,7 @@ export default function CertificatesPage() {
         applied={(chips.length > 0 || liveScope) && (
           <AppliedFilters chips={chips.map((c) => ({ key: c.key, label: c.label, onRemove: () => removeUrlFilter(c.remove) }))}
             note={liveScope ? t('certificates.liveScope') : undefined}
-            onClearAll={() => { patchList(Object.fromEntries([...OVERVIEW_FILTER_KEYS, 'view', 'template', 'page'].map((k) => [k, '']))) }} />
+            onClearAll={() => { patchList(Object.fromEntries([...OVERVIEW_FILTER_KEYS, 'view', 'template', 'tag', 'page'].map((k) => [k, '']))) }} />
         )}
         batch={n > 0 && (
           <BatchBar onClear={clearSelection}

@@ -17,6 +17,7 @@ const SORTERS = {
   type: (r) => r.type_label,
   state: (r) => STATE_ORDER[r.state],
   parent: (r) => r.parent_name,
+  tag: (r) => r.effective_tag || '',
   certs: (r) => r.certs,
   expiry: (r) => (r.valid_to ? Date.parse(r.valid_to) : null),
   algorithm: (r) => r.algorithm,
@@ -24,7 +25,7 @@ const SORTERS = {
 const BY_NAME = { key: 'name', asc: true }
 const SORT_KEYS = Object.keys(SORTERS)
 
-/** resetKey: the search and the view, whose change goes back to page one. */
+/** resetKey: the search, the view and the tag, whose change goes back to page one. */
 export function CAList({ cas, allCAs, selectedId, onSelect, onDownload, empty, resetKey, picked, onPick, batch, t }) {
   const all = useMemo(() => {
     const byId = new Map((allCAs || cas).map((ca) => [ca.id, ca]))
@@ -53,6 +54,8 @@ export function CAList({ cas, allCAs, selectedId, onSelect, onDownload, empty, r
     { id: 'type', label: t('common.type'), sort: 'type', kind: 'fit', priority: 3, tone: 'muted', cell: (r) => r.type_label },
     { id: 'state', label: t('common.status'), sort: 'state', kind: 'fit', priority: 1, cell: (r) => <CAStatePill ca={r} t={t} /> },
     { id: 'parent', label: t('cas.parentCA'), sort: 'parent', kind: 'text', priority: 2, labelled: true, tone: 'muted', cell: (r) => r.parent_name || '—' },
+    // Only while an authority carries a tag (#499)
+    ...((allCAs || cas).some((ca) => ca.effective_tag) ? [{ id: 'tag', label: t('cas.tag.label'), sort: 'tag', kind: 'text', priority: 2, labelled: true, tone: 'muted', cell: (r) => r.effective_tag || '—' }] : []),
     { id: 'certs', label: t('common.certificates'), sort: 'certs', kind: 'number', priority: 3, cell: (r) => r.certs },
     { id: 'expiry', label: t('certificates.expiry'), sort: 'expiry', kind: 'fit', priority: 2, cell: (r) => (r.valid_to && r.state !== 'pending' ? formatDate(r.valid_to, { time: false }) : '—') },
     { id: 'algorithm', label: t('common.algorithm'), sort: 'algorithm', kind: 'fit', priority: 3, tone: ['muted', 'small'], cell: (r) => r.algorithm || '—' },

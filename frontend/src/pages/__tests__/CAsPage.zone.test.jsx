@@ -176,6 +176,57 @@ describe('CAsPage: page head and state filters', () => {
   })
 })
 
+describe('CAsPage: the tags (#499)', () => {
+  const tagged = () => smallHierarchy().map((c) => ({
+    ...c, ...({ 1: { tag: 'Prod' }, 5: { tag: 'Bench, Paris' } }[c.id]),
+    effective_tag: { 5: 'Bench, Paris', 6: null }[c.id] === undefined ? 'Prod' : { 5: 'Bench, Paris', 6: null }[c.id],
+  }))
+  const tagFilter = () => screen.queryByRole('combobox', { name: 'cas.tag.filter' })
+  const pick = (label) => fireEvent.change(tagFilter(), { target: { value: [...tagFilter().querySelectorAll('option')].find((o) => o.textContent === label).value } })
+  const rowNames = () => [...document.querySelectorAll('tbody .entity-name')].map((el) => el.textContent)
+
+  it('neither filter nor column while no authority carries one', async () => {
+    renderAt('/cas')
+    await loaded()
+    expect(tagFilter()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'cas.listMode' }))
+    expect(screen.queryByRole('columnheader', { name: /cas\.tag\.label/ })).toBeNull()
+  })
+
+  it('filters both views, in the URL beside the state filter, and names the tag on each', async () => {
+    getAll.mockResolvedValue({ data: tagged() })
+    renderAt('/cas?view=intermediates')
+    await loaded()
+    expect([...tagFilter().querySelectorAll('option')].map((o) => o.textContent)).toEqual(['cas.tag.all', 'Bench, Paris', 'Prod', 'cas.tag.untagged'])
+    pick('Bench, Paris')
+    expect(where()).toBe('/cas?view=intermediates&tag=Bench%2C+Paris')
+    // The branch that leads to it stays; the tag is a chip of the node
+    expect(treeNames()).toEqual(['Example Root', 'Identities'])
+    expect(document.querySelector('#ca-meta-5 [data-mark="tag"]')).toHaveTextContent('Bench, Paris')
+    fireEvent.click(screen.getByRole('button', { name: 'cas.listMode' }))
+    expect(rowNames()).toEqual(['Identities'])
+    expect(screen.getByRole('columnheader', { name: /cas\.tag\.label/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Identities/ })).toHaveTextContent('Bench, Paris')
+    pick('cas.tag.untagged')
+    expect(where()).toBe('/cas?view=intermediates&tag=')
+    // Nothing matches both: the reset clears the two at once
+    fireEvent.click(document.querySelector('[data-action="reset-filters"]'))
+    expect(where()).toBe('/cas')
+    expect(rowNames()).toHaveLength(6)
+  })
+
+  it('opens on the tag of the URL, one no authority carries showing nothing', async () => {
+    getAll.mockResolvedValue({ data: tagged() })
+    renderAt('/cas?tag=prod')
+    await loaded()
+    expect(tagFilter().selectedOptions[0].textContent).toBe('Prod')
+    expect(treeNames()).toEqual(['Example Root', 'Services', 'Internal', 'Legacy'])
+    document.body.innerHTML = ''
+    renderAt('/cas?tag=nobody')
+    await screen.findByText('cas.tree.noMatch')
+  })
+})
+
 describe('CAsPage: hierarchy and side panel', () => {
   it('opens on the tree beside the panel of its first authority, as the mockup', async () => {
     const { container } = renderAt()

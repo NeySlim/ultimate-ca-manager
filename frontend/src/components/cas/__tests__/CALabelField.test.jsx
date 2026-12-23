@@ -63,7 +63,7 @@ describe('the name and description of a CA', () => {
     fireEvent.click(within(dialog()).getByRole('button', { name: en.common.save }))
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith({ ...base, ...updated }))
     expect(onChanged.mock.calls[0][0].serial_number).toBe('0A:1B')
-    expect(svc.update).toHaveBeenCalledWith(4, { name: 'Gateway CA', description: 'VPN\nonly' })
+    expect(svc.update).toHaveBeenCalledWith(4, { name: 'Gateway CA', description: 'VPN\nonly', tag: '' })
     expect(notify.showSuccess).toHaveBeenCalledWith(L.saved)
     expect(changed.mock.calls[0][0].detail).toEqual({ type: 'ca' })
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -85,5 +85,32 @@ describe('the name and description of a CA', () => {
     fireEvent.click(screen.getByRole('button', { name: L.edit }))
     fireEvent.click(within(dialog()).getByRole('button', { name: en.common.save }))
     expect(await within(dialog()).findByText('name must be 255 characters or fewer')).toBeInTheDocument()
+  })
+
+  it('shows the effective tag, marked when a parent gives it, and none (#499)', () => {
+    const T = en.cas.tag
+    const { unmount } = draw({ ...base, tag: 'Client A', effective_tag: 'Client A', tag_inherited: false })
+    expect(valueOf(T.label)).toHaveTextContent(/^Client A$/)
+    unmount()
+    const again = draw({ ...base, tag: null, effective_tag: 'Client A', tag_inherited: true })
+    expect(valueOf(T.label)).toHaveTextContent(`Client A${T.inherited}`)
+    again.unmount()
+    draw(base)
+    expect(valueOf(T.label)).toHaveTextContent(T.none)
+  })
+
+  it('lets a writer change the CA\'s own tag, the known ones suggested', async () => {
+    svc.update.mockResolvedValue({ data: { ...base, tag: 'Prod' } })
+    draw({ ...base, tag: null, effective_tag: 'Client A', tag_inherited: true }, { canWrite: true, tags: ['Client A', 'Prod'] })
+    fireEvent.click(screen.getByRole('button', { name: L.edit }))
+    // Its own tag, not the one it inherits, shown as a placeholder
+    const field = within(dialog()).getByLabelText(en.cas.tag.label)
+    expect(field).toHaveValue('')
+    expect(field).toHaveAttribute('placeholder', 'Client A')
+    expect(field).toHaveAttribute('maxLength', '64')
+    expect([...document.getElementById(field.getAttribute('list')).options].map((o) => o.value)).toEqual(['Client A', 'Prod'])
+    fireEvent.change(field, { target: { value: ' prod ' } })
+    fireEvent.click(within(dialog()).getByRole('button', { name: en.common.save }))
+    await waitFor(() => expect(svc.update).toHaveBeenCalledWith(4, { name: 'Issuing CN', description: '', tag: 'prod' }))
   })
 })

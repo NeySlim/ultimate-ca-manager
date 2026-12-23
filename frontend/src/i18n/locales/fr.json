@@ -1742,10 +1742,20 @@
       "descriptionHint": "Texte brut : les retours à la ligne sont conservés. Laissez le champ vide pour supprimer la description.",
       "descriptionCount": "{{length}} / {{max}} caractères",
       "edit": "Modifier",
-      "dialogTitle": "Nom et description",
-      "saved": "Nom et description enregistrés",
-      "saveFailed": "Le nom et la description n’ont pas pu être enregistrés",
+      "dialogTitle": "Nom, description et étiquette",
+      "saved": "Nom, description et étiquette enregistrés",
+      "saveFailed": "Le nom, la description et l’étiquette n’ont pas pu être enregistrés",
       "nameRequired": "Le nom affiché ne peut pas être vide"
+    },
+    "tag": {
+      "label": "Étiquette",
+      "hint": "Classe les AC dans les listes ; ne donne aucun accès. Une AC intermédiaire sans étiquette prend celle de son AC parente.",
+      "importHint": "Donnée aux AC créées par cet import ; une AC déjà présente garde la sienne.",
+      "none": "Aucune",
+      "inherited": "Héritée d’une AC parente",
+      "filter": "Filtrer par étiquette",
+      "all": "Toutes les étiquettes",
+      "untagged": "Sans étiquette"
     },
     "serial": {
       "mark": "Certificat non conforme",
@@ -2467,6 +2477,9 @@
     "caption": "Certificats. Activez un nom pour ouvrir son inspecteur.",
     "noneInRange": "Aucun certificat",
     "filterByCa": "Filtrer par autorité",
+    "caTag": "Étiquette d’AC",
+    "filterByCaTag": "Filtrer par étiquette d’AC",
+    "allCaTags": "Toutes les étiquettes d’AC",
     "filterBySource": "Filtrer par source",
     "filterByTemplate": "Filtrer par modèle",
     "presets": {

@@ -41,6 +41,8 @@
 .atl .ca-line.active{background:var(--selected);border-color:var(--accent)}
 .atl .ca-line>.icon{width:16px;height:16px;color:var(--accent);flex-shrink:0}
 .atl .ca-line strong{font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.atl .chip.ca-tag{max-width:100%;min-width:0}
+.atl .chip.ca-tag>span{overflow:hidden;text-overflow:ellipsis}
 .atl .ca-line-count,.atl .ca-line-date{font-size:12px;color:var(--muted);white-space:nowrap}
 /* The mockup's wide rules (maquette.css, from 801 px) again for a width between 800 and 801 px: a wide dialog's
    form beside its aside, the CA tree's branches, the overview's loading cards. */

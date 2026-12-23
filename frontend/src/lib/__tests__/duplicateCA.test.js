@@ -53,6 +53,11 @@ const ROOT = {
 }
 
 describe('duplicateCA', () => {
+  it('carries the tag of the source itself, not the one it inherits (#499)', () => {
+    expect(duplicateCA({ ...INTERMEDIATE, tag: 'Client A', effective_tag: 'Client A' }).initialData.tag).toBe('Client A')
+    expect(duplicateCA({ ...INTERMEDIATE, tag: null, effective_tag: 'Client A', tag_inherited: true }).initialData.tag).toBe('')
+  })
+
   it('leaves the common name empty and copies the rest of the subject', () => {
     const { initialData, notes } = duplicateCA(INTERMEDIATE)
     expect(initialData.subject).toEqual({ cn: '', organization: 'Example', organizational_unit: 'PKI', country: 'FR', state: 'Ile-de-France', locality: 'Paris' })

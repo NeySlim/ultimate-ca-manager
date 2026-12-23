@@ -11,6 +11,7 @@ import { Pill } from './atelier/Pill'
 import { Icon } from './atelier/Icon'
 import { Section, Facts, RecordList, RecordRow } from './atelier/Detail'
 import { Input, Textarea, ToggleSwitch, ModalActions, Notice } from './atelier/Form'
+import { CATagImportField } from './cas/CATag'
 import { SkeletonPanel } from './atelier/Skeleton'
 import { apiClient as api } from '../services'
 import { useNotification } from '../contexts/NotificationContext'
@@ -205,6 +206,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
   const [selectedObjects, setSelectedObjects] = useState(new Set())
   const [expandedObjects, setExpandedObjects] = useState(new Set())
   const [caLabels, setCaLabels] = useState({})
+  const [caTag, setCaTag] = useState('')
   const [importOptions, setImportOptions] = useState({
     import_cas: true, import_certs: true, import_keys: true, import_csrs: true, skip_duplicates: true
   })
@@ -231,6 +233,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     setSelectedObjects(new Set())
     setExpandedObjects(new Set())
     setCaLabels({})
+    setCaTag('')
   }, [])
   
   // Read a single file: PEM text wherever its header stands, DER or PKCS#12 bytes, or refused by name
@@ -358,6 +361,10 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
     return given.length ? { ca_labels: Object.fromEntries(given.map(([i, l]) => [i, { name: l.name || '', description: l.description || '' }])) } : {}
   }
 
+  // The tag of the CAs created (#499); one already here keeps its own
+  const tagsCAs = importOptions.import_cas && !!analysisResult?.objects?.some((o, i) => selectedObjects.has(i) && importsAsCA(o))
+  const tagOption = () => (tagsCAs && caTag.trim() ? { ca_tag: caTag.trim() } : {})
+
   // Execute import
   const handleImport = async () => {
     if (!analysisResult || selectedObjects.size === 0) return
@@ -369,7 +376,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
         parts: buildParts(),
         password: getEffectivePassword(),
         file_passwords: getFilePasswords(),
-        options: { ...importOptions, selected_indices: Array.from(selectedObjects), ...labelsOption() }
+        options: { ...importOptions, selected_indices: Array.from(selectedObjects), ...labelsOption(), ...tagOption() }
       })
       const result = response.data || response
       setImportResult(result)
@@ -520,6 +527,7 @@ export function SmartImportWidget({ onImportComplete, onCancel }) {
             {option('import_certs', 'import.importCertificates')}
             {option('import_keys', 'import.importKeys')}
             {option('import_csrs', 'import.importCSRs')}
+            {tagsCAs && <CATagImportField id="import-ca-tag" value={caTag} onChange={setCaTag} />}
           </div>
         </Section>
 

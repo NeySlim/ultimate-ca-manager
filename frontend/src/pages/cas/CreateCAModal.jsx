@@ -38,6 +38,8 @@ import { PrefillFromFile } from '../../components/PrefillFromFile'
 import { HsmNoProviders, HsmProviderState } from '../../components/cas/HsmProviderState'
 import { hsmConnected, hsmProviderLabel, initialHsmProviderId } from '../../lib/hsmProviders'
 import { VALIDATION_TYPES, cabfRefusalOf } from '../../lib/cabf'
+import { CATagField } from '../../components/cas/CATag'
+import { tagsOf } from '../../lib/caTags'
 import { CabfRefusal } from '../../components/cabf/CabfRefusal'
 import { maxDurationSeconds } from '../../lib/expiry'
 
@@ -147,6 +149,7 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
   // The PKI setup assistant hands its type and parent over, read at the mount as a duplicate is
   const handed = !dup && ['root', 'intermediate'].includes(initialType) ? initialType : null
   const [createFormType, setCreateFormType] = useState(dup?.type || handed || 'root')
+  const [createFormTag, setCreateFormTag] = useState(dup?.tag || '')
   const [createFormParentCAId, setCreateFormParentCAId] = useState(
     seed?.parentId ?? (handed === 'intermediate' && initialParentId != null ? String(initialParentId) : null))
   const [createFormKeyAlgo, setCreateFormKeyAlgo] = useState(dup?.key?.keyAlgo ?? DEFAULT_KEY_ALGO)
@@ -468,6 +471,7 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
         state: formData.get('state'),
         locality: formData.get('locality'),
         description: formData.get('description'),
+        ...(createFormTag.trim() && { tag: createFormTag.trim() }),
         keyAlgo: createFormKeyAlgo,
         // RSA bits and ML-DSA levels are numbers, curves are names
         keySize: /^\d+$/.test(createFormKeySize) ? parseInt(createFormKeySize, 10) : createFormKeySize,
@@ -654,6 +658,7 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
           {field('ca-organization', dnLabel(t, 'organization'), <input id="ca-organization" name="organization" placeholder={t('cas.orgPlaceholder')} autoComplete="off" defaultValue={subject.organization || ''} />)}
           {field('ca-ou', dnLabel(t, 'orgUnit'), <input id="ca-ou" name="organizationalUnit" placeholder={t('csrs.departmentPlaceholder')} autoComplete="off" defaultValue={subject.organizational_unit || ''} />)}
           {field('ca-description', t('cas.label.displayName'), <input id="ca-description" name="description" placeholder={t('cas.label.displayNamePlaceholder')} maxLength={255} autoComplete="off" />)}
+          <CATagField id="ca-tag" value={createFormTag} onChange={setCreateFormTag} tags={tagsOf(cas)} />
 
           {field('ca-profile', t('cas.complianceProfile'), select('ca-profile', profileName, (v) => setCreateFormProfile(v), [
             { value: '', label: t('cas.complianceProfileNone') },

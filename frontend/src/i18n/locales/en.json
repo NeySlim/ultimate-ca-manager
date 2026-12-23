@@ -1218,6 +1218,9 @@
     "caption": "Certificates. Activate a name to open its inspector.",
     "noneInRange": "No certificate",
     "filterByCa": "Filter by authority",
+    "caTag": "CA tag",
+    "filterByCaTag": "Filter by CA tag",
+    "allCaTags": "All CA tags",
     "filterBySource": "Filter by source",
     "filterByTemplate": "Filter by template",
     "presets": {
@@ -1754,10 +1757,20 @@
       "descriptionHint": "Plain text: line breaks are kept. Leave it empty to remove the description.",
       "descriptionCount": "{{length}} / {{max}} characters",
       "edit": "Edit",
-      "dialogTitle": "Name and description",
-      "saved": "Name and description saved",
-      "saveFailed": "The name and description could not be saved",
+      "dialogTitle": "Name, description and tag",
+      "saved": "Name, description and tag saved",
+      "saveFailed": "The name, description and tag could not be saved",
       "nameRequired": "The display name cannot be empty"
+    },
+    "tag": {
+      "label": "Tag",
+      "hint": "Sorts CAs in lists; grants no access. An intermediate without a tag takes its parent’s.",
+      "importHint": "Given to the CAs this import creates; a CA already here keeps its own.",
+      "none": "None",
+      "inherited": "Inherited from a parent CA",
+      "filter": "Filter by tag",
+      "all": "All tags",
+      "untagged": "No tag"
     },
     "serial": {
       "mark": "Non-conforming certificate",

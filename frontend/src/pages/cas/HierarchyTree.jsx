@@ -10,6 +10,7 @@ import { useMobile } from '../../contexts/MobileContext'
 import { formatDate } from '../../lib/utils'
 import { layoutRoots, nameOfCA } from './caTree'
 import { CAStatePill, CAMarks } from './CAState'
+import { CATagChip } from '../../components/cas/CATag'
 
 const IDLE = 'idle'
 // Compact lines drawn at once in a group; the rest comes on demand
@@ -26,7 +27,7 @@ export function HierarchyTree({ forest, query = '', filtered = false, crossLinks
   const { isMobile } = useMobile()
   const treeRef = useRef(null)
   const forestRef = useRef(null)
-  // A search or a tab view shows the branches down to what it kept
+  // A search, a tab view or a tag shows the branches down to what it kept
   const searching = filtered || !!query.trim()
   // What the user folded or unfolded; everything else follows the default below
   const [overrides, setOverrides] = useState(() => new Map())
@@ -188,6 +189,7 @@ export function HierarchyTree({ forest, query = '', filtered = false, crossLinks
           <div className="ca-badges" id={`ca-meta-${ca.id}`}>
             <CAStatePill ca={ca} t={t} />
             <CAMarks ca={ca} t={t} orphan={forest.orphans.has(ca.id)} />
+            <CATagChip ca={ca} />
             <span className="sr-only">
               , {t('cas.certificateCount', { count: n })}{subs > 0 && <>, {t('cas.tree.subCaCount', { count: subs })}</>}
             </span>
@@ -215,6 +217,7 @@ export function HierarchyTree({ forest, query = '', filtered = false, crossLinks
           <span className="ca-badges" id={`ca-meta-${ca.id}`}>
             <CAStatePill ca={ca} t={t} />
             <CAMarks ca={ca} t={t} orphan={forest.orphans.has(ca.id)} />
+            <CATagChip ca={ca} />
             {/* Count and date wrap together: on a phone the date never drops alone on a line of its own */}
             {(ca.certs > 0 || end) && (
               <span className="ca-line-end">

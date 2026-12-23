@@ -1218,6 +1218,9 @@
     "caption": "Zertifikate. Aktivieren Sie einen Namen, um den Inspektor zu öffnen.",
     "noneInRange": "Kein Zertifikat",
     "filterByCa": "Nach CA filtern",
+    "caTag": "CA-Etikett",
+    "filterByCaTag": "Nach CA-Etikett filtern",
+    "allCaTags": "Alle CA-Etiketten",
     "filterBySource": "Nach Quelle filtern",
     "filterByTemplate": "Nach Vorlage filtern",
     "presets": {
@@ -1754,10 +1757,20 @@
       "descriptionHint": "Nur Text: Zeilenumbrüche bleiben erhalten. Leer lassen, um die Beschreibung zu entfernen.",
       "descriptionCount": "{{length}} / {{max}} Zeichen",
       "edit": "Bearbeiten",
-      "dialogTitle": "Name und Beschreibung",
-      "saved": "Name und Beschreibung gespeichert",
-      "saveFailed": "Name und Beschreibung konnten nicht gespeichert werden",
+      "dialogTitle": "Name, Beschreibung und Etikett",
+      "saved": "Name, Beschreibung und Etikett gespeichert",
+      "saveFailed": "Name, Beschreibung und Etikett konnten nicht gespeichert werden",
       "nameRequired": "Der Anzeigename darf nicht leer sein"
+    },
+    "tag": {
+      "label": "Etikett",
+      "hint": "Sortiert CAs in Listen; gewährt keinen Zugriff. Eine Zwischen-CA ohne Etikett übernimmt das ihrer übergeordneten CA.",
+      "importHint": "Wird den CAs gegeben, die dieser Import anlegt; eine bereits vorhandene CA behält ihr eigenes.",
+      "none": "Keines",
+      "inherited": "Von einer übergeordneten CA geerbt",
+      "filter": "Nach Etikett filtern",
+      "all": "Alle Etiketten",
+      "untagged": "Ohne Etikett"
     },
     "serial": {
       "mark": "Nicht konformes Zertifikat",

@@ -5,13 +5,19 @@ import { apiClient, buildQueryString } from './apiClient'
 import { runInBatches } from '../lib/bulkChunks'
 import { peekRead } from '../lib/sharedRequest'
 
+/** The list's query: an empty ca_tag, which buildQueryString drops, asks for the certificates without a tag (#499). */
+function listQuery(filters) {
+  const query = buildQueryString(filters)
+  return filters.ca_tag?.includes('') ? `${query}${query ? '&' : '?'}ca_tag=` : query
+}
+
 export const certificatesService = {
   async getAll(filters = {}) {
-    return apiClient.get(`/certificates${buildQueryString(filters)}`)
+    return apiClient.get(`/certificates${listQuery(filters)}`)
   },
 
   peekAll(filters = {}) {
-    return peekRead(`/certificates${buildQueryString(filters)}`)
+    return peekRead(`/certificates${listQuery(filters)}`)
   },
 
   async getStats() {

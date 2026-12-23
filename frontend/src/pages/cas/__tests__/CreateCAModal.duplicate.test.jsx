@@ -103,6 +103,18 @@ describe('CreateCAModal prefilled from a CA', () => {
     expect(screen.getByLabelText('cas.create.ekuServerAuth')).toBeChecked()
   })
 
+  it('carries the tag of the source, the known ones suggested, and sends none when it is cleared (#499)', async () => {
+    open({ ...SOURCE, tag: 'Client A', effective_tag: 'Client A' }, [{ ...PARENT, effective_tag: 'Prod' }])
+    const field = screen.getByLabelText('cas.tag.label')
+    expect(field).toHaveValue('Client A')
+    expect([...document.getElementById(field.getAttribute('list')).options].map((o) => o.value)).toEqual(['Prod'])
+    fireEvent.change(screen.getByLabelText('common.commonName (CN)'), { target: { value: 'Services CA 2' } })
+    expect((await submitted()).tag).toBe('Client A')
+    mocks.create.mockClear()
+    fireEvent.change(field, { target: { value: '  ' } })
+    expect(await submitted()).not.toHaveProperty('tag')
+  })
+
   it('sends the source settings with the new common name and the policy settings the form has no field for', async () => {
     open()
     fireEvent.change(screen.getByLabelText('common.commonName (CN)'), { target: { value: 'Services CA 2' } })

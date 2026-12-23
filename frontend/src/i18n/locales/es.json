@@ -1218,6 +1218,9 @@
     "caption": "Certificados. Active un nombre para abrir su inspector.",
     "noneInRange": "Ningún certificado",
     "filterByCa": "Filtrar por autoridad",
+    "caTag": "Etiqueta de CA",
+    "filterByCaTag": "Filtrar por etiqueta de CA",
+    "allCaTags": "Todas las etiquetas de CA",
     "filterBySource": "Filtrar por origen",
     "filterByTemplate": "Filtrar por plantilla",
     "presets": {
@@ -1754,10 +1757,20 @@
       "descriptionHint": "Texto sin formato: se conservan los saltos de línea. Déjelo vacío para quitar la descripción.",
       "descriptionCount": "{{length}} / {{max}} caracteres",
       "edit": "Editar",
-      "dialogTitle": "Nombre y descripción",
-      "saved": "Nombre y descripción guardados",
-      "saveFailed": "No se pudieron guardar el nombre y la descripción",
+      "dialogTitle": "Nombre, descripción y etiqueta",
+      "saved": "Nombre, descripción y etiqueta guardados",
+      "saveFailed": "No se pudieron guardar el nombre, la descripción y la etiqueta",
       "nameRequired": "El nombre visible no puede estar vacío"
+    },
+    "tag": {
+      "label": "Etiqueta",
+      "hint": "Clasifica las CA en las listas; no da ningún acceso. Una CA intermedia sin etiqueta toma la de su CA superior.",
+      "importHint": "Se da a las CA que crea esta importación; una CA ya presente conserva la suya.",
+      "none": "Ninguna",
+      "inherited": "Heredada de una CA superior",
+      "filter": "Filtrar por etiqueta",
+      "all": "Todas las etiquetas",
+      "untagged": "Sin etiqueta"
     },
     "serial": {
       "mark": "Certificado no conforme",

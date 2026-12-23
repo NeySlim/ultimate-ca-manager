@@ -31,6 +31,7 @@ import { CabfModeSection } from '../../components/cas/CabfModeSection'
 import { SideAction } from '../../components/cas/SideField'
 import { UploadCRLModal } from './UploadCRLModal'
 import { CASideDetails } from './CASideDetails'
+import { tagsOf } from '../../lib/caTags'
 import { CAStatePill, CAMarks } from './CAState'
 import { nameOfCA, issueBlockReason } from './caTree'
 
@@ -210,7 +211,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
               serial ? { label: t('cas.side.serial'), value: serial, kind: 'hex', long: serial.length > 23, product: true } : { label: t('cas.side.serial'), value: '—', product: true },
               { label: t('cas.side.validFrom'), value: ca.valid_from ? formatDate(ca.valid_from, { time: false }) : '—', product: true },
             ]}>
-              <CALabelField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} idPrefix={idPrefix} />
+              <CALabelField ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} idPrefix={idPrefix} tags={tagsOf(cas)} />
             </Facts>
           </section>
 

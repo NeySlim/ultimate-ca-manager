@@ -7,6 +7,7 @@ import { serverMs } from '../../lib/serverTime'
 import { EXPIRY_WINDOW_DAYS, expiryBucket } from '../../lib/expiry'
 import { holdsNoKey, needsKeyImport } from '../../lib/caSelection'
 import { isPostQuantum } from '../../lib/keyAlgorithms'
+import { matchesTag } from '../../lib/caTags'
 
 export const nameOfCA = (ca) => ca?.name || ca?.descr || ca?.common_name || ''
 
@@ -47,21 +48,21 @@ export function matchesQuery(ca, query) {
   return [ca.name, ca.descr, ca.common_name, ca.subject].some((v) => (v || '').toLowerCase().includes(q))
 }
 
-/** The authorities a view and a search keep, in list order. */
-export function filterCAs(cas, { view = '', query = '' } = {}) {
+/** The authorities a view, a tag (null: any) and a search keep, in list order. */
+export function filterCAs(cas, { view = '', query = '', tag = null } = {}) {
   const test = viewTest(view)
-  return cas.filter((ca) => test(ca) && matchesQuery(ca, query))
+  return cas.filter((ca) => test(ca) && matchesTag(ca, tag) && matchesQuery(ca, query))
 }
 
 const byName = (a, b) => nameOfCA(a).localeCompare(nameOfCA(b)) || a.id - b.id
 
 /**
- * The trust tree a view and a search leave: a node stays when it matches or when one below it does.
+ * The trust tree a view, a tag and a search leave: a node stays when it matches or when one below it does.
  * `kids` holds the children shown, `allKids` every child (the counters never follow the filter).
  * A CA typed root is a root whatever parent it names; an intermediate without a known parent
  * heads its own subtree and is listed in `orphans`.
  */
-export function buildForest(cas, { view = '', query = '' } = {}) {
+export function buildForest(cas, { view = '', query = '', tag = null } = {}) {
   const { roots, kids: allKids } = buildTree(
     cas.map((ca) => (ca.type === 'root' && ca.parent_id ? { ...ca, parent_id: null } : ca)))
   const test = viewTest(view)
@@ -75,7 +76,7 @@ export function buildForest(cas, { view = '', query = '' } = {}) {
       return keep(child, level + 1)
     }).sort(byName)
     if (shown.length) kids.set(ca.id, shown)
-    return shown.length > 0 || (test(ca) && matchesQuery(ca, query))
+    return shown.length > 0 || (test(ca) && matchesTag(ca, tag) && matchesQuery(ca, query))
   }
   const shownRoots = roots.filter((ca) => keep(ca, 1)).sort(byName)
   const orphans = new Set(roots.filter((ca) => ca.type !== 'root').map((ca) => ca.id))

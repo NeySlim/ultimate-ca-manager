@@ -1218,6 +1218,9 @@
     "caption": "证书。选择名称可在检查器中打开。",
     "noneInRange": "没有证书",
     "filterByCa": "按证书颁发机构筛选",
+    "caTag": "CA 标签",
+    "filterByCaTag": "按 CA 标签筛选",
+    "allCaTags": "所有 CA 标签",
     "filterBySource": "按来源筛选",
     "filterByTemplate": "按模板筛选",
     "presets": {
@@ -1754,10 +1757,20 @@
       "descriptionHint": "纯文本，保留换行。留空即可删除描述。",
       "descriptionCount": "{{length}} / {{max}} 个字符",
       "edit": "编辑",
-      "dialogTitle": "名称和描述",
-      "saved": "名称和描述已保存",
-      "saveFailed": "无法保存名称和描述",
+      "dialogTitle": "名称、描述和标签",
+      "saved": "名称、描述和标签已保存",
+      "saveFailed": "无法保存名称、描述和标签",
       "nameRequired": "显示名称不能为空"
+    },
+    "tag": {
+      "label": "标签",
+      "hint": "用于在列表中对 CA 分类，不授予任何访问权限。没有标签的中间 CA 采用其上级 CA 的标签。",
+      "importHint": "赋予本次导入所创建的 CA；已存在的 CA 保留自己的标签。",
+      "none": "无",
+      "inherited": "继承自上级 CA",
+      "filter": "按标签筛选",
+      "all": "所有标签",
+      "untagged": "无标签"
     },
     "serial": {
       "mark": "证书不合规",

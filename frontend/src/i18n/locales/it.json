@@ -1218,6 +1218,9 @@
     "caption": "Certificati. Attiva un nome per aprire il relativo ispettore.",
     "noneInRange": "Nessun certificato",
     "filterByCa": "Filtra per autorità",
+    "caTag": "Etichetta CA",
+    "filterByCaTag": "Filtra per etichetta CA",
+    "allCaTags": "Tutte le etichette CA",
     "filterBySource": "Filtra per origine",
     "filterByTemplate": "Filtra per modello",
     "presets": {
@@ -1754,10 +1757,20 @@
       "descriptionHint": "Testo semplice: le interruzioni di riga vengono mantenute. Lasciare vuoto per rimuovere la descrizione.",
       "descriptionCount": "{{length}} / {{max}} caratteri",
       "edit": "Modifica",
-      "dialogTitle": "Nome e descrizione",
-      "saved": "Nome e descrizione salvati",
-      "saveFailed": "Impossibile salvare il nome e la descrizione",
+      "dialogTitle": "Nome, descrizione ed etichetta",
+      "saved": "Nome, descrizione ed etichetta salvati",
+      "saveFailed": "Impossibile salvare il nome, la descrizione e l’etichetta",
       "nameRequired": "Il nome visualizzato non può essere vuoto"
+    },
+    "tag": {
+      "label": "Etichetta",
+      "hint": "Classifica le CA negli elenchi; non dà alcun accesso. Una CA intermedia senza etichetta prende quella della CA superiore.",
+      "importHint": "Assegnata alle CA create da questa importazione; una CA già presente conserva la propria.",
+      "none": "Nessuna",
+      "inherited": "Ereditata da una CA superiore",
+      "filter": "Filtra per etichetta",
+      "all": "Tutte le etichette",
+      "untagged": "Senza etichetta"
     },
     "serial": {
       "mark": "Certificato non conforme",

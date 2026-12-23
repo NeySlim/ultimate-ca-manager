@@ -1218,6 +1218,9 @@
     "caption": "証明書。名前を操作するとインスペクターが開きます。",
     "noneInRange": "証明書なし",
     "filterByCa": "認証局で絞り込む",
+    "caTag": "CAタグ",
+    "filterByCaTag": "CAタグで絞り込む",
+    "allCaTags": "すべてのCAタグ",
     "filterBySource": "ソースで絞り込む",
     "filterByTemplate": "テンプレートで絞り込む",
     "presets": {
@@ -1754,10 +1757,20 @@
       "descriptionHint": "プレーンテキストです。改行は保持されます。空欄にすると説明を削除します。",
       "descriptionCount": "{{length}} / {{max}} 文字",
       "edit": "編集",
-      "dialogTitle": "名前と説明",
-      "saved": "名前と説明を保存しました",
-      "saveFailed": "名前と説明を保存できませんでした",
+      "dialogTitle": "名前、説明、タグ",
+      "saved": "名前、説明、タグを保存しました",
+      "saveFailed": "名前、説明、タグを保存できませんでした",
       "nameRequired": "表示名は空にできません"
+    },
+    "tag": {
+      "label": "タグ",
+      "hint": "一覧でCAを分類します。アクセス権は与えません。タグのない中間CAは親CAのタグを引き継ぎます。",
+      "importHint": "このインポートで作成されるCAに付けます。既存のCAは自身のタグを保持します。",
+      "none": "なし",
+      "inherited": "親CAから継承",
+      "filter": "タグで絞り込む",
+      "all": "すべてのタグ",
+      "untagged": "タグなし"
     },
     "serial": {
       "mark": "非準拠の証明書",
