@@ -15,6 +15,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME: **Devices** issues certificates to listed Apple devices by device attestation (`device-attest-01`, an IETF draft): Apple's attestation proves which device holds the hardware-bound key, and the certificate carries that key and the names of the list, nothing else of the request. Off by default, with its own directory (`/acme/device/directory`), a CSV import and `GET|POST /api/v2/acme/devices` (#515).
 - Certificate Authorities: each CA takes a free **Tag** (client, site, production, test), which its untagged sub-CAs inherit; the CA and certificate lists filter by it, in the interface and with `ca_tag` in the API. It only sorts: no right and no certificate depends on it (#499).
 - Smart Import takes a ZIP, TAR or TAR.GZ: each certificate, key, CSR, PKCS#7 or PKCS#12 file it holds is read as if attached on its own, and `POST /api/v2/import/analyze` and `/execute` take it as an `archive` part. An encrypted archive, or one inside another, is refused by name; a document that is a ZIP (`.docx`, `.jar`) is only left out (#502).
+- Access Control: a custom role can inherit from the built-in **Operator**, **Auditor** or **Viewer**, and holds what that role gives in the running version of UCM. The roles already placed under a built-in role keep exactly their rights, now their own (#516).
 
 ---
 
