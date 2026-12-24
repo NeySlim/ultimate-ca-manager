@@ -2918,7 +2918,7 @@ Content-Type: application/json
 
 { "reason": "Server rebuilt after a disk failure" }
 ```
-Opens a request (`201`). `reason` is required and at most 2000 characters; `400` when missing or when the certificate has no archived private key; `404` for an unknown certificate.
+Opens a request (`201`). `reason` is required, a string of at most 2000 characters; `400` when missing or when the certificate has no archived private key; `404` for an unknown certificate.
 
 ```http
 GET /api/v2/key-recovery?status=pending
@@ -2935,7 +2935,7 @@ Content-Type: application/json
 
 { "note": "Ticket 1234" }
 ```
-`admin:key_recovery`. `note` is optional; a longer note is cut to its first 2000 characters. `409` when the request is no longer pending, an expired approval included: open a new request on the certificate. `approve` answers `403` when dual control is on and the caller is the requester (the same account id, or the same name), and `410` when the certificate no longer exists.
+`admin:key_recovery`. `note` is optional; a longer note is cut to its first 2000 characters, one that is not a string answers `400`. `409` when the request is no longer pending, an expired approval included: open a new request on the certificate. `approve` answers `403` when dual control is on and the caller is the requester (the same account id, or the same name), and `410` when the certificate no longer exists.
 
 ```http
 POST /api/v2/key-recovery/{id}/recover

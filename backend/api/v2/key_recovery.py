@@ -122,6 +122,17 @@ def _audit(action, req, *, success=True, extra=None):
         details=details, user_id=_user_id(), success=success)
 
 
+def _body_text(field):
+    """(text, None), '' when absent; (None, 400) for a body that is no object or a field that is no text."""
+    data = request.get_json(silent=True)
+    if data is not None and not isinstance(data, dict):
+        return None, error_response('The request body must be a JSON object', 400)
+    text = (data or {}).get(field)
+    if text is not None and not isinstance(text, str):
+        return None, error_response(f'{field} must be a string', 400)
+    return (text or '').strip(), None
+
+
 def _requests_seen(perm):
     """Condition on KeyRecoveryRequest: its certificate's CA is in the caller's scope of *perm*
     (a request whose certificate is gone is for the holders on every CA only, #464)."""
@@ -157,8 +168,9 @@ def request_key_recovery(cert_id):
     if not cert.prv:
         return error_response('Certificate has no archived private key to recover', 400)
 
-    data = request.get_json(silent=True) or {}
-    reason = (data.get('reason') or '').strip()
+    reason, refused = _body_text('reason')
+    if refused:
+        return refused
     if not reason:
         return error_response('A reason is required for key recovery', 400)
     if len(reason) > 2000:
@@ -241,9 +253,12 @@ def approve_key_recovery(rid):
     if _requested_certificate(req) is None:
         return error_response('The certificate this request was opened on no longer exists', 410)
 
+    note, refused = _body_text('note')
+    if refused:
+        return refused
     now = utc_now()
     # The deadline is set once: a later change of the setting moves none
-    if not _decide(rid, STATUS_APPROVED, now, expires_at=now + timedelta(hours=approval_hours())):
+    if not _decide(rid, STATUS_APPROVED, now, note, expires_at=now + timedelta(hours=approval_hours())):
         return error_response(f'Request is not pending (status: {req.state()})', 409)
     _audit('key_recovery.approved', req)
     return success_response(data=req.to_dict(), message='Recovery request approved')
@@ -257,7 +272,10 @@ def reject_key_recovery(rid):
         return error_response('Recovery request not found', 404)
     if req.status != STATUS_PENDING:
         return error_response(f'Request is not pending (status: {req.state()})', 409)
-    if not _decide(rid, STATUS_REJECTED, utc_now()):
+    note, refused = _body_text('note')
+    if refused:
+        return refused
+    if not _decide(rid, STATUS_REJECTED, utc_now(), note):
         return error_response(f'Request is not pending (status: {req.state()})', 409)
     _audit('key_recovery.rejected', req)
     return success_response(data=req.to_dict(), message='Recovery request rejected')
@@ -282,11 +300,10 @@ def _claim(rid, current, new, **values):
         raise
 
 
-def _decide(rid, outcome, now, **values):
+def _decide(rid, outcome, now, note, **values):
     """One decision per request: False when another one came first, even since this caller read it as pending."""
-    note = ((request.get_json(silent=True) or {}).get('note') or '').strip()[:2000] or None
     return _claim(rid, STATUS_PENDING, outcome, decided_by=_username(), decided_by_id=_user_id(),
-                  decided_at=now, decision_note=note, **values)
+                  decided_at=now, decision_note=note[:2000] or None, **values)
 
 
 def _give_back(rid):
