@@ -23,7 +23,7 @@ const when = (d) => formatDate(d, { time: true })
 
 // Past on a page left open: the server reads the request as expired, its next answer says so
 const expiryLabel = (at, t) => (new Date(at) > new Date()
-  ? t('keyRecovery.work.expiresDue', { due: compactDue(at, t) }) : t('keyRecovery.status.expired'))
+  ? t('keyRecovery.work.expiresDue', { due: compactDue(at, t, { minutes: true }) }) : t('keyRecovery.status.expired'))
 
 const RECOVERY_SECTIONS = ['request', 'log']
 
@@ -42,6 +42,8 @@ export default function KeyRecoveryPage() {
   const [state, setState] = useState('loading')
   const [failure, setFailure] = useState(null)
   const [linked, setLinked] = useState(null)
+  const linkedNow = useRef(null)
+  linkedNow.current = linked
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) setState((s) => (s === 'ready' ? s : 'loading'))
@@ -51,6 +53,11 @@ export default function KeyRecoveryPage() {
       setRequests(data.requests || [])
       setDualControl(data.dual_control !== false)
       setState('ready')
+      // The request read by id is not in the list: what became of it is read again too
+      const held = quiet && linkedNow.current
+      if (held && !(data.requests || []).some((r) => r.id === held.id)) {
+        keyRecoveryService.get(held.id).then((one) => setLinked((now) => (now?.id === held.id ? one?.data || one : now)), () => {})
+      }
     } catch (e) {
       setFailure(e || null)
       setState('error')

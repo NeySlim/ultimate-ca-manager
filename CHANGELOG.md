@@ -26,6 +26,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Key Recovery: two administrators deciding the same request at the same moment could reopen it after its key was downloaded, and the key could be downloaded a second time. Only the first decision counts, the other answers `409`.
 - Login: the second-factor step and session unlock refused every 2FA backup code, since their field kept digits only; **Use a backup code** now switches it. **Disable 2FA** takes one too, case, spaces and dashes no longer matter, and the audit log says when one was used (#518, reported by @ByteAfterlife, by @Hemsby).
 
 ---

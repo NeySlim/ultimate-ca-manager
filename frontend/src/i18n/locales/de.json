@@ -9290,7 +9290,7 @@
       "certificate": "Zertifikat",
       "recoveredBy": "Wiederhergestellt von",
       "recoveredOn": "Wiederhergestellt am",
-      "expiresDue": "Läuft ab {{due}}",
+      "expiresDue": "Läuft {{due}} ab",
       "expiredOn": "Genehmigung abgelaufen am {{date}}",
       "validUntil": "Genehmigung gültig bis",
       "dialog": {

@@ -297,6 +297,29 @@ describe('the deadline of an approval (#520)', () => {
     error.mockRestore()
   })
 
+  it('passed on a request past the list: it is read again, and leaves the keys to recover', async () => {
+    rows = [req(1, 'pending', 'cn-one'), req(900, 'approved', 'cn-linked')]
+    api.recover.mockImplementation(async () => {
+      rows = [req(1, 'pending', 'cn-one'), req(900, 'expired', 'cn-linked')]
+      throw Object.assign(new Error('Approval expired, open a new request'), { status: 409 })
+    })
+    renderPage('/key-recovery?request=900')
+    const row = within((await screen.findAllByText('cn-linked')).map((e) => e.closest('li')).find(Boolean))
+    fireEvent.click(row.getByRole('button', { name: 'Récupérer la clé de cn-linked' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/Mot de passe/), { target: { value: 'Recover-pass-123' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /Télécharger/ }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Récupérer la clé de cn-linked' })).toBeNull())
+    expect(screen.getByText('1 en cours')).toBeInTheDocument()
+  })
+
+  it('in less than an hour, is counted in minutes', async () => {
+    rows = [{ ...req(2, 'approved', 'cn-two'), expires_at: new Date(Date.now() + 5 * 60000 + 5000).toISOString() }]
+    renderPage()
+    await screen.findByText('cn-two')
+    expect(rowOf('cn-two').querySelector('.queue-due strong')).toHaveTextContent('Expire dans 5 min')
+  })
+
   it('any other failed download keeps its dialog', async () => {
     const error = vi.spyOn(stable.notify, 'showError')
     api.recover.mockRejectedValue(Object.assign(new Error('Failed to assemble the recovered key'), { status: 500 }))

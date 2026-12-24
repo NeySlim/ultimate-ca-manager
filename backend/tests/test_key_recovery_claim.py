@@ -82,6 +82,29 @@ def test_two_downloads_past_the_status_check_hand_the_key_out_once(app, auth_cli
     assert _status(app, rid) == 'recovered'
 
 
+@pytest.mark.parametrize('decision', ['approve', 'reject'])
+def test_a_decision_read_as_pending_does_not_reopen_a_recovered_request(app, auth_client, create_cert,
+                                                                        monkeypatch, decision):
+    cert = create_cert(cn=f'claim-late-{decision}.example.test')
+    r = _post(auth_client, f"/api/v2/certificates/{cert['id']}/key-recovery", {'reason': 'lost laptop'})
+    rid, other = r.get_json()['data']['id'], _admin(app)
+    real, inner = key_recovery._decide, []
+
+    def decided_and_recovered_meanwhile(*args, **kw):
+        if not inner:
+            inner.append(None)
+            assert _post(other, f'/api/v2/key-recovery/{rid}/approve').status_code == 200
+            inner[0] = _post(other, f'/api/v2/key-recovery/{rid}/recover', PW)
+        return real(*args, **kw)
+    monkeypatch.setattr(key_recovery, '_decide', decided_and_recovered_meanwhile)
+    late = _post(auth_client, f'/api/v2/key-recovery/{rid}/{decision}', {'note': 'too late'})
+    assert inner[0].status_code == 200, inner[0].data
+    assert late.status_code == 409, late.data
+    assert 'recovered' in late.get_json()['message']
+    assert _status(app, rid) == 'recovered'
+    assert _post(auth_client, f'/api/v2/key-recovery/{rid}/recover', PW).status_code == 409
+
+
 def _admin(app):
     client = app.test_client()
     assert _post(client, '/api/v2/auth/login', {'username': 'admin', 'password': 'changeme123'}).status_code == 200

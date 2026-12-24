@@ -241,17 +241,10 @@ def approve_key_recovery(rid):
     if _requested_certificate(req) is None:
         return error_response('The certificate this request was opened on no longer exists', 410)
 
-    data = request.get_json(silent=True) or {}
-    req.status = STATUS_APPROVED
-    req.decided_by = _username()
-    req.decided_by_id = _user_id()
-    req.decided_at = utc_now()
-    # Set once: a later change of the setting moves no deadline
-    req.expires_at = req.decided_at + timedelta(hours=approval_hours())
-    req.decision_note = (data.get('note') or '').strip()[:2000] or None
-    ok, err = safe_commit(logger, "Failed to approve recovery request")
-    if not ok:
-        return err
+    now = utc_now()
+    # The deadline is set once: a later change of the setting moves none
+    if not _decide(rid, STATUS_APPROVED, now, expires_at=now + timedelta(hours=approval_hours())):
+        return error_response(f'Request is not pending (status: {req.state()})', 409)
     _audit('key_recovery.approved', req)
     return success_response(data=req.to_dict(), message='Recovery request approved')
 
@@ -264,15 +257,8 @@ def reject_key_recovery(rid):
         return error_response('Recovery request not found', 404)
     if req.status != STATUS_PENDING:
         return error_response(f'Request is not pending (status: {req.state()})', 409)
-    data = request.get_json(silent=True) or {}
-    req.status = STATUS_REJECTED
-    req.decided_by = _username()
-    req.decided_by_id = _user_id()
-    req.decided_at = utc_now()
-    req.decision_note = (data.get('note') or '').strip()[:2000] or None
-    ok, err = safe_commit(logger, "Failed to reject recovery request")
-    if not ok:
-        return err
+    if not _decide(rid, STATUS_REJECTED, utc_now()):
+        return error_response(f'Request is not pending (status: {req.state()})', 409)
     _audit('key_recovery.rejected', req)
     return success_response(data=req.to_dict(), message='Recovery request rejected')
 
@@ -294,6 +280,13 @@ def _claim(rid, current, new, **values):
     except Exception:
         db.session.rollback()
         raise
+
+
+def _decide(rid, outcome, now, **values):
+    """One decision per request: False when another one came first, even since this caller read it as pending."""
+    note = ((request.get_json(silent=True) or {}).get('note') or '').strip()[:2000] or None
+    return _claim(rid, STATUS_PENDING, outcome, decided_by=_username(), decided_by_id=_user_id(),
+                  decided_at=now, decision_note=note, **values)
 
 
 def _give_back(rid):
