@@ -500,6 +500,21 @@ def test_a_session_code_check_that_succeeds_clears_the_counter(nodes, route):
     assert ('2fa', str(user['id'])) not in _rows(b)
 
 
+def test_a_backup_code_typed_without_dashes_signs_in_once(nodes):
+    from utils.backup_codes import hash_codes
+    a, _b, user = nodes
+    with a.app_context():
+        db.session.get(User, user['id']).backup_codes = hash_codes(['AAAA-BBBB-CCCC-DDDD'])
+        db.session.commit()
+        db.session.remove()
+    for expected in (200, 401):
+        c = a.test_client()
+        assert c.post('/api/v2/auth/login/password', json={'username': user['username'],
+                                                           'password': PASSWORD}).status_code == 200
+        r = c.post('/api/v2/auth/login/2fa', json={'code': 'aaaabbbbccccdddd'})
+        assert r.status_code == expected, r.data
+
+
 def test_the_audit_says_when_a_backup_code_was_used(nodes):
     from models import AuditLog
     from utils.backup_codes import hash_codes

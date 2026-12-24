@@ -1210,7 +1210,7 @@
     "totpCode": "Code de vérification",
     "totpCodeRequired": "Saisissez le code de vérification à 6 chiffres.",
     "backupCode": "Code de secours",
-    "backupCodeDescription": "Saisissez l’un des codes de secours conservés lors de l’activation de la 2FA.",
+    "backupCodeDescription": "Saisissez l’un de vos codes de secours conservés.",
     "backupCodeRequired": "Saisissez le code de secours complet de 16 caractères.",
     "useBackupCode": "Utiliser un code de secours",
     "useTotpCode": "Utiliser l’application d’authentification",

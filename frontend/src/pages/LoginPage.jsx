@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, Link, useSearchParams } from 'react-router'
 import { useAuth, useNotification } from '../contexts'
 import { AuthFrame, AuthField } from '../components/auth/AuthFrame'
-import { BACKUP_CODE_LENGTH, formatBackupCode } from '../lib/backupCode'
+import { formatBackupCode, isBackupCode } from '../lib/backupCode'
 import { describedBy } from '../components/auth/describedBy'
 import { Icon } from '../components/atelier/Icon'
 import { authMethodsService } from '../services/auth-methods.service'
@@ -640,15 +640,16 @@ export default function LoginPage() {
   const handle2FAVerify = async (e) => {
     e.preventDefault()
     if (waiting) return  // the server's wait first, as the disabled button says
-    const complete = useBackupCode ? totpCode.length === BACKUP_CODE_LENGTH : totpCode.length >= 6
+    const complete = useBackupCode ? isBackupCode(totpCode) : totpCode.length >= 6
     if (missing([['code', complete, t(useBackupCode ? 'auth.backupCodeRequired' : 'auth.totpCodeRequired')]])) return
+    const code = useBackupCode ? formatBackupCode(totpCode) : totpCode
 
     clearMaintenance()
     setFormError('')
     setLoading(true)
     try {
       const unlocking = twoFactorFrom.current === 'unlock'
-      const userData = unlocking ? await authMethodsService.unlock2FA(totpCode) : await authMethodsService.login2FA(totpCode)
+      const userData = unlocking ? await authMethodsService.unlock2FA(code) : await authMethodsService.login2FA(code)
       saveUsername(username)
       if (!unlocking) saveTwoFactorMethod()
       await login(username, password, userData)
@@ -1008,7 +1009,7 @@ export default function LoginPage() {
                 placeholder={useBackupCode ? 'XXXX-XXXX-XXXX-XXXX' : '000000'}
                 value={totpCode}
                 onChange={(e) => {
-                  setTotpCode(useBackupCode ? formatBackupCode(e.target.value) : e.target.value.replace(/\D/g, ''))
+                  setTotpCode(useBackupCode ? e.target.value : e.target.value.replace(/\D/g, ''))
                   if (fieldErrors.code) setFieldErrors({})
                 }}
                 disabled={loading}

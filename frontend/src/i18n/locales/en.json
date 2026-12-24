@@ -580,7 +580,7 @@
     "totpCode": "Verification code",
     "totpCodeRequired": "Enter the 6-digit verification code.",
     "backupCode": "Backup code",
-    "backupCodeDescription": "Enter one of the backup codes you saved when you enabled 2FA.",
+    "backupCodeDescription": "Enter one of your saved backup codes.",
     "backupCodeRequired": "Enter the full 16-character backup code.",
     "useBackupCode": "Use a backup code",
     "useTotpCode": "Use your authenticator app",

@@ -580,7 +580,7 @@
     "totpCode": "验证码",
     "totpCodeRequired": "请输入 6 位验证码。",
     "backupCode": "备份验证码",
-    "backupCodeDescription": "输入启用 2FA 时保存的任一备份验证码。",
+    "backupCodeDescription": "输入您保存的任一备份验证码。",
     "backupCodeRequired": "请输入完整的 16 位备份验证码。",
     "useBackupCode": "使用备份验证码",
     "useTotpCode": "使用身份验证器应用",

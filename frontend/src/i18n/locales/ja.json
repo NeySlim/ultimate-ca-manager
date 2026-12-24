@@ -580,7 +580,7 @@
     "totpCode": "認証コード",
     "totpCodeRequired": "6桁の認証コードを入力してください",
     "backupCode": "バックアップコード",
-    "backupCodeDescription": "2FAを有効にしたときに保存したバックアップコードのいずれかを入力してください",
+    "backupCodeDescription": "保存したバックアップコードのいずれかを入力してください",
     "backupCodeRequired": "16文字のバックアップコードをすべて入力してください。",
     "useBackupCode": "バックアップコードを使用",
     "useTotpCode": "認証アプリを使用",

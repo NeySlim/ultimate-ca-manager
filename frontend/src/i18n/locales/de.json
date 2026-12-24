@@ -580,7 +580,7 @@
     "totpCode": "Bestätigungscode",
     "totpCodeRequired": "Bitte geben Sie einen 6-stelligen Code ein",
     "backupCode": "Backup-Code",
-    "backupCodeDescription": "Geben Sie einen der Backup-Codes ein, die Sie beim Aktivieren der 2FA gespeichert haben.",
+    "backupCodeDescription": "Geben Sie einen Ihrer gespeicherten Backup-Codes ein.",
     "backupCodeRequired": "Geben Sie den vollständigen 16-stelligen Backup-Code ein.",
     "useBackupCode": "Backup-Code verwenden",
     "useTotpCode": "Authentifizierungs-App verwenden",
