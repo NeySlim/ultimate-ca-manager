@@ -193,7 +193,7 @@ POST /api/v2/auth/login/2fa/webauthn/options
 POST /api/v2/auth/login/2fa/webauthn/verify
 { "response": { ... } }  // from navigator.credentials.get()
 ```
-Failures with either factor count toward the same 2FA lockout.
+A recovery code is matched whatever its case, spaces or dashes. Failures with either factor count toward the same 2FA lockout.
 
 A user can also make a key the second factor of password logins without enforcement:
 ```http
@@ -404,12 +404,14 @@ Content-Type: application/json
 {
   "code": "123456"
 }
+# or, without the authenticator: { "backup_code": "1A2B-3C4D-5E6F-7A8B" }
 
 # Get recovery codes
 GET /api/v2/account/2fa/recovery-codes
 
 # Regenerate recovery codes
 POST /api/v2/account/2fa/recovery-codes/regenerate
+{ "code": "123456" }   // authenticator code only; answers the new backup_codes, shown once
 ```
 
 A code checked by `2fa/disable` or `2fa/recovery-codes/regenerate` counts against the same `max_login_attempts` as the second step of a login for that account; past it, both answer 429 until `lockout_duration` has passed, and a code accepted resets the count. `2fa/confirm` answers 409 once TOTP is enabled.

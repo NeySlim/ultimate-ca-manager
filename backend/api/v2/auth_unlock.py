@@ -253,7 +253,7 @@ def unlock_2fa():
         return err
     if not ok:
         return _failed(user, pending['method'], 'invalid two-factor code', 'Invalid verification code')
-    return _reopen_after_second_factor(user, pending, 'two-factor code')
+    return _reopen_after_second_factor(user, pending, 'backup code' if ok == 'backup_code' else 'two-factor code')
 
 
 @bp.route('/api/v2/auth/unlock/2fa/webauthn/options', methods=['POST'])

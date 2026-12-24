@@ -1371,3 +1371,18 @@ def test_a_renewal_refused_by_the_store_counts_only_the_other_sessions(
     [(success, details)] = _audits(first, 'webauthn_delete', user['username'])
     assert success and '(1 other session closed)' in details, details
     assert _profile(other).status_code == 401
+
+
+def test_an_unlock_with_a_backup_code_says_so_in_the_audit(app, make_user):
+    from utils.backup_codes import hash_codes
+    user = make_user(totp=True)
+    c = _password_session(app, user)
+    with app.app_context():
+        db.session.get(User, user['id']).backup_codes = hash_codes(['AAAA-BBBB-CCCC-DDDD'])
+        db.session.commit()
+    _lock(c)
+    assert _post(c, '/api/v2/auth/unlock/password', {'password': PASSWORD}).status_code == 200
+    r = _post(c, '/api/v2/auth/unlock/2fa', {'code': 'AAAA-BBBB-CCCC-DDDD'})
+    assert r.status_code == 200, r.data
+    assert _audits(app, 'session_unlocked', user['username'])[-1] == (
+        True, f"Session unlocked by {user['username']} (password and backup code)")

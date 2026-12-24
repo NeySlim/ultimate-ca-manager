@@ -2563,6 +2563,8 @@ Add a time-based one-time password using any authenticator app:
 3. Enter the 6-digit code to confirm
 4. Save the **backup codes**: they are shown only once
 
+Without your authenticator, choose **Use a backup code** when signing in or unlocking. Each backup code works once, and one also disables 2FA. **Regenerate**, next to **Backup codes**, replaces them all against a code from your authenticator.
+
 > ⚠ If you lose access to your authenticator and backup codes, an admin must disable your 2FA.
 
 To move 2FA to a new authenticator, disable it first: enabling it again while it is on is refused.

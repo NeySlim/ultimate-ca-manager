@@ -65,6 +65,28 @@ test('a user with TOTP signs in on the sign-in screen with the code of the momen
   expect(verify.data).toMatchObject({ authenticated: true, user: { username: user.username } })
 })
 
+test('a user with TOTP signs in on the sign-in screen with a backup code', async ({ page, api, signIn }) => {
+  const user = await createUser(api, 'viewer')
+  const { api: own } = await signIn(user.username, user.password)
+  const { secret } = await own.post('/account/2fa/enable')
+  const { backup_codes } = await own.post('/account/2fa/confirm', { code: totp(secret) })
+
+  await page.context().clearCookies()
+  await page.goto('/login')
+  await page.getByLabel('Username', { exact: true }).fill(user.username)
+  await page.getByLabel('Password', { exact: true }).fill(user.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Use a backup code' }).click()
+  // Typed key by key, lower case and without dashes: the field takes letters and leaves them alone
+  const typed = String(backup_codes[0]).replaceAll('-', '').toLowerCase()
+  const field = page.getByLabel('Backup code', { exact: true })
+  await field.pressSequentially(typed)
+  await expect(field).toHaveValue(typed)
+  await page.getByRole('button', { name: 'Verify', exact: true }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+})
+
 // The server never takes back an identifier it replaced (session fixation): a request the page
 // sent with it is refused, and the page checks its current session and sends that request again.
 async function stalePageRequest(page: Page, request: APIRequestContext, renew: () => Promise<unknown>) {

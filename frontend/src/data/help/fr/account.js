@@ -27,6 +27,7 @@ export default {
         items: [
           { label: 'Mot de passe', text: 'Changer votre mot de passe actuel. Vos autres sessions sont fermées ; celle-ci reste ouverte' },
           { label: '2FA (TOTP)', text: 'Activer les mots de passe à usage unique basés sur le temps via une application d’authentification. La réactiver alors qu’elle est déjà active est refusé : désactivez-la d’abord. Chaque code ne fonctionne qu’une fois : après en avoir utilisé un, attendez le suivant pour confirmer une autre action' },
+          { label: 'Codes de secours', text: 'Codes à usage unique pour se connecter, déverrouiller ou désactiver la 2FA sans l’application d’authentification. Régénérer les remplace tous' },
           { label: 'Clés de sécurité', text: 'Enregistrer des clés WebAuthn/FIDO2 (YubiKey, empreinte digitale, etc.). L’ajout d’une clé demande d’abord votre mot de passe, ou votre code d’authentification pour un compte sans mot de passe' },
           { label: 'mTLS', text: 'Gérer les certificats client pour l’authentification TLS mutuel. L’ajout d’un certificat demande d’abord votre mot de passe, ou votre code d’authentification pour un compte sans mot de passe' },
           { label: "Changement de mot de passe imposé (v2.245)", text: "Un compte à qui l’on a demandé un nouveau mot de passe, comme le premier administrateur dont UCM a généré le mot de passe au premier démarrage, ne peut rien faire d’autre tant qu’il ne l’a pas changé, API et WebSocket compris ; l’invite ne peut pas être ignorée et son seul autre bouton est Déconnexion. Ce changement supprime le fichier qui contenait le mot de passe généré. Un mot de passe fourni par INITIAL_ADMIN_PASSWORD ou INITIAL_ADMIN_PASSWORD_FILE n’a pas à être changé, sauf si INITIAL_ADMIN_PASSWORD_FORCE_CHANGE est défini (le chart Helm le définit pour le mot de passe qu’il génère)" },
@@ -90,6 +91,8 @@ Ajoutez un mot de passe à usage unique basé sur le temps à l’aide de n’im
 2. Scannez le code QR avec votre application d’authentification (Google Authenticator, Authy, 1Password, etc.), ou copiez la clé affichée dessous dans une application qui ne peut pas le scanner
 3. Entrez le code à 6 chiffres pour confirmer
 4. Sauvegardez les **codes de secours** : ils ne sont affichés qu’une seule fois
+
+Sans votre application d’authentification, choisissez **Utiliser un code de secours** à la connexion ou au déverrouillage. Chaque code de secours ne fonctionne qu’une fois, et permet aussi de désactiver la 2FA. **Régénérer**, à côté de **Codes de secours**, les remplace tous contre un code de votre application.
 
 > ⚠ Si vous perdez l’accès à votre application d’authentification et aux codes de secours, un administrateur devra désactiver votre 2FA.
 
