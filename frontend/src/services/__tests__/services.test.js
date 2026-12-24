@@ -665,6 +665,11 @@ describe('accountService', () => {
     expect(mockApiClient.post).toHaveBeenCalledWith('/account/2fa/confirm', { code: '123456' })
   })
 
+  it.each(['1a2b3c4d5e6f7a8b', ' 1A2B-3C4D-5E6F-7A8B '])('disable2FA sends the backup code %j as it is stored', async (typed) => {
+    await accountService.disable2FA(typed)
+    expect(mockApiClient.post).toHaveBeenCalledWith('/account/2fa/disable', { backup_code: '1A2B-3C4D-5E6F-7A8B' })
+  })
+
   it('disable2FA → POST /account/2fa/disable with code', async () => {
     await accountService.disable2FA('654321')
     expect(mockApiClient.post).toHaveBeenCalledWith('/account/2fa/disable', { code: '654321' })

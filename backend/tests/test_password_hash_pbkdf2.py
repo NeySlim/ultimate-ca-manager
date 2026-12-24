@@ -152,3 +152,10 @@ def test_a_non_string_password_is_refused_not_an_error(app):
         assert r.status_code == 403, r.data
     finally:
         _drop(app, uid)
+
+
+@pytest.mark.parametrize('typed', ['1a2b-3c4d-5e6f-7a8b', '1A2B3C4D5E6F7A8B', ' 1a2b 3c4d 5e6f 7a8b '])
+def test_a_backup_code_is_matched_however_it_is_typed(typed):
+    blob = hash_codes(['1A2B-3C4D-5E6F-7A8B'])
+    assert verify_code_only(blob, typed)
+    assert not verify_code_only(blob, typed.replace('1', '2', 1))

@@ -476,17 +476,18 @@ def login_2fa():
         return error_response('Invalid verification code', 401)
 
     _clear_2fa_failures(TWO_FA, lockout_key)
-    return _complete_2fa_login(user, auth_method, f'Login successful with 2FA for {user.username}')
+    how = ' (backup code)' if ok == 'backup_code' else ''
+    return _complete_2fa_login(user, auth_method, f'Login successful with 2FA{how} for {user.username}')
 
 
 def check_second_factor_code(user, code):
-    """(True, None) once the TOTP code or a recovery code is spent, (False, None) for a wrong
-    one, (None, response) when spending it could not be recorded."""
+    """('totp', None) or ('backup_code', None) once that code is spent, (False, None) for a
+    wrong one, (None, response) when spending it could not be recorded."""
     # Verify TOTP code (a key-only account has none to check), once only
     from auth.totp import consume_totp
     if bool(user.totp_confirmed and user.has_totp_secret) and consume_totp(user, code):
         ok, _err = safe_commit(logger, "Failed to record the TOTP step")
-        return (True, None) if ok else (None, _err)
+        return ('totp', None) if ok else (None, _err)
     # Check recovery codes - atomic verify-and-consume to prevent
     # double-spend (two parallel logins replaying the same code).
     from utils.backup_codes import consume_code, count_remaining
@@ -499,7 +500,7 @@ def check_second_factor_code(user, code):
         logger.error(f"Failed to consume backup code for {user.username}: {e}")
         return None, error_response('Invalid verification code', 401)
     logger.info("Recovery code used for %s, %d remaining", user.username, count_remaining(user.backup_codes))
-    return True, None
+    return 'backup_code', None
 
 
 def _pending_2fa_user():

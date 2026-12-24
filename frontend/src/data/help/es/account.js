@@ -27,6 +27,7 @@ export default {
         items: [
           { label: 'Contraseña', text: 'Cambiar la contraseña actual. Las demás sesiones se cierran; esta se mantiene' },
           { label: '2FA (TOTP)', text: 'Activar contraseñas de un solo uso basadas en el tiempo mediante una aplicación de autenticación. Volver a activarlo mientras está activado se rechaza: desactivarlo primero. Cada código funciona una sola vez: tras usar uno, esperar al siguiente para confirmar otra acción' },
+          { label: 'Códigos de respaldo', text: 'Códigos de un solo uso para iniciar sesión, desbloquear o deshabilitar 2FA sin la aplicación de autenticación. Regenerar los sustituye todos' },
           { label: 'Claves de seguridad', text: 'Registrar llaves WebAuthn/FIDO2 (YubiKey, huella digital, etc.). Añadir una pide primero la contraseña, o el código de autenticación para una cuenta sin contraseña' },
           { label: 'mTLS', text: 'Gestionar los certificados de cliente para la autenticación TLS mutua. Añadir uno pide primero la contraseña, o el código de autenticación para una cuenta sin contraseña' },
           { label: 'Cambio de contraseña forzado (v2.245)', text: 'Una cuenta a la que se pidió una contraseña nueva, como el primer administrador cuya contraseña generó UCM en el primer arranque, no puede hacer nada más hasta cambiarla, API y WebSocket incluidos; el aviso no puede omitirse y su único otro botón es Cerrar sesión. Ese cambio elimina el archivo que contiene la contraseña generada. Una contraseña proporcionada mediante INITIAL_ADMIN_PASSWORD o INITIAL_ADMIN_PASSWORD_FILE no tiene que cambiarse, salvo que se defina INITIAL_ADMIN_PASSWORD_FORCE_CHANGE (el chart de Helm lo define para la contraseña que genera)' },
@@ -89,6 +90,8 @@ Añadir una contraseña de un solo uso basada en el tiempo con cualquier aplicac
 2. Escanear el código QR con la aplicación de autenticación (Google Authenticator, Authy, 1Password, etc.), o copiar la clave que aparece debajo en una aplicación que no pueda escanearlo
 3. Introducir el código de 6 dígitos para confirmar
 4. Guardar los **códigos de respaldo**: se muestran una sola vez
+
+Sin su aplicación de autenticación, elija **Usar un código de respaldo** al iniciar sesión o desbloquear. Cada código de respaldo funciona una sola vez, y también sirve para deshabilitar 2FA. **Regenerar**, junto a **Códigos de respaldo**, los sustituye todos con un código de su aplicación.
 
 > ⚠ Si se pierde el acceso al autenticador y a los códigos de respaldo, un administrador debe desactivar el 2FA.
 

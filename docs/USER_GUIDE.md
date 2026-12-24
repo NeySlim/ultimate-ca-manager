@@ -387,6 +387,8 @@ Open **My Account** from the account menu (your name, right end of the top bar).
 4. Enter verification code
 5. Save backup codes securely
 
+To replace used or lost backup codes, click **Regenerate** next to **Backup codes** and enter a code from the authenticator app.
+
 ### Adding WebAuthn Key
 
 1. Open **My Account** > **Security**

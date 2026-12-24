@@ -126,6 +126,19 @@ describe('LoginPage on a session the server holds locked', () => {
     await waitFor(() => expect(s.login).toHaveBeenCalledWith('alice', expect.anything(), session))
   })
 
+  it('takes a backup code as the second factor of an unlock', async () => {
+    held(['password'])
+    s.unlockPassword.mockResolvedValue({ requires_2fa: true, methods: ['totp'] })
+    s.unlock2FA.mockResolvedValue(session)
+    renderLock()
+    fireEvent.change(await screen.findByLabelText('auth.page.password'), { target: { value: 'pw' } })
+    fireEvent.click(screen.getByText('auth.page.unlock'))
+    fireEvent.click(await screen.findByText('auth.useBackupCode'))
+    fireEvent.change(screen.getByLabelText('auth.backupCode'), { target: { value: '1a2b3c4d5e6f7a8b' } })
+    fireEvent.click(screen.getByText('auth.verify'))
+    await waitFor(() => expect(s.unlock2FA).toHaveBeenCalledWith('1A2B-3C4D-5E6F-7A8B'))
+  })
+
   it('unlocks with the certificate, and says when it does not open this account', async () => {
     held(['password', 'certificate'])
     s.unlockCertificate.mockRejectedValueOnce(Object.assign(new Error('no'), { status: 401, data: { type: 'about:blank' } }))
