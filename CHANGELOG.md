@@ -19,6 +19,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME: when a policy exempts renewals from approval and an order is held all the same, the log says why, with the date a renewal that comes too early is exempt from. The administrator guide gives the Traefik setting for certificates that do not last 90 days (#514).
 - Access Control: a custom role can inherit from the built-in **Operator**, **Auditor** or **Viewer**, and holds what that role gives in the running version of UCM. The roles already placed under a built-in role keep exactly their rights, now their own (#516).
 
+### Security
+
+- Key Recovery: an approval not used within seven days expires and hands no key out, not even to an administrator. **Approval valid for (hours)**, in the Security settings, takes 1 to 720 hours, and the list shows each deadline and filters by `status=expired` (#520).
+
 ---
 
 ## [3.11] - 2026-12-21

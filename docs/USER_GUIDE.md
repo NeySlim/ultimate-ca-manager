@@ -257,7 +257,7 @@ Open **Modules** > **Governance** > **Approvals**. When a policy requires approv
 
 ### Key Recovery
 
-Open **Modules** > **Governance** > **Key Recovery**. It recovers the archived private key of an issued certificate under dual control. A user asks from the certificate (**Recover key**) with a reason; an approver other than the requester approves; the key is then released as a password-protected PKCS#12 file. Dual control is on by default, and every step is audited. A key that was never archived cannot be recovered.
+Open **Modules** > **Governance** > **Key Recovery**. It recovers the archived private key of an issued certificate under dual control. A user asks from the certificate (**Recover key**) with a reason; an approver other than the requester approves; the key is then released as a password-protected PKCS#12 file. An approval stands seven days, or the time set in **Settings** > **Security** (**Approval valid for (hours)**): the page shows when each one expires, and past that date the key needs a new request. Dual control is on by default, and every step is audited. A key that was never archived cannot be recovered.
 
 ### Reports
 
