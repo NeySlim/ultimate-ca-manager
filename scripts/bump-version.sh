@@ -40,8 +40,17 @@ if [[ "$VERSION" != *-dev ]]; then
     CHART_NOTE="   - charts/ucm/Chart.yaml (version, appVersion)"
 fi
 
+# 4. A -dev version develops under an Unreleased section, opened above the last release
+CHANGELOG="$ROOT_DIR/CHANGELOG.md"
+CHANGELOG_NOTE=""
+if [[ "$VERSION" == *-dev && -f "$CHANGELOG" ]] && ! grep -q '^## \[Unreleased\]' "$CHANGELOG"; then
+    sed -i '0,/^## \[/s//## [Unreleased]\n\n## [/' "$CHANGELOG"
+    CHANGELOG_NOTE="   - CHANGELOG.md (Unreleased section)"
+fi
+
 echo "✅ Version updated to $VERSION"
 echo "   - VERSION"
 echo "   - frontend/package.json"
 echo "   - frontend/package-lock.json"
 echo "$CHART_NOTE"
+if [ -n "$CHANGELOG_NOTE" ]; then echo "$CHANGELOG_NOTE"; fi

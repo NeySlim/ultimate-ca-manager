@@ -865,6 +865,22 @@ def test_bump_version_updates_every_file(tmp_path, v, npm, chart_app):
         {k: v for k, v in before.items() if k not in ('version', 'appVersion')}
 
 
+@pytest.mark.skipif(shutil.which('node') is None, reason='node is required')
+@pytest.mark.parametrize('v,before,after', [
+    ('3.13-dev', '## [3.12] - x\n\n## [3.11] - x\n', '## [Unreleased]\n\n## [3.12] - x\n\n## [3.11] - x\n'),
+    ('3.13-dev', '## [Unreleased]\n\n- a\n\n## [3.12] - x\n', None),
+    ('3.13-rc1', '## [3.12] - x\n', None),
+    ('3.13', '## [3.12] - x\n', None),
+])
+def test_bump_version_opens_the_unreleased_section_of_a_dev_version(tmp_path, v, before, after):
+    root = _scratch_tree(tmp_path)
+    log = root / 'CHANGELOG.md'
+    log.write_text('# Changelog\n\n---\n\n' + before)
+    r = subprocess.run([BASH, str(root / 'scripts' / 'bump-version.sh'), v], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert log.read_text() == '# Changelog\n\n---\n\n' + (after or before)
+
+
 @pytest.mark.parametrize('v', ['2.254-1', '3.0.0', 'v3', ''])
 def test_bump_version_refuses_a_version_the_release_grammar_refuses(tmp_path, v):
     root = _scratch_tree(tmp_path)
