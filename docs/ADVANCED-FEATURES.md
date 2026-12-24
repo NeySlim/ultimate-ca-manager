@@ -8,8 +8,10 @@ All features are included in UCM as core functionality. There is no separate "Pr
 |---------|--------|----------------|
 | Certificate Management | Stable | `api/v2/certificates/` |
 | Multiple CAs | Stable | `api/v2/cas/`, `api/v2/cas.py` |
+| Smart Import | Stable | `api/v2/smart_import.py`, `services/smart_import/` |
 | ACME Server | Stable | `api/acme/`, `api/v2/acme/` |
 | ACME Client | Stable | `api/v2/acme_client/` |
+| ACME Device Attestation | Stable | `api/v2/acme/devices.py`, `services/acme/devices/` |
 | SCEP Protocol (with RA) | Stable | `api/scep_protocol.py`, `api/v2/scep.py`, `services/scep/` |
 | EST Protocol | Stable | `api/est_protocol.py`, `api/v2/est.py` |
 | Windows Enrollment (CEP/CES) | Stable | `api/xcep_protocol.py`, `api/wstep_protocol.py`, `api/v2/windows_profiles.py` |
@@ -24,6 +26,7 @@ All features are included in UCM as core functionality. There is no separate "Pr
 | WebAuthn/FIDO2 | Stable | `api/v2/webauthn.py` |
 | TOTP 2FA | Stable | `api/v2/account/twofa.py` |
 | Certificate Policies and Approvals | Stable | `api/v2/policies.py`, `services/policy_service.py`, `services/approval_gate.py` |
+| Key Recovery | Stable | `api/v2/key_recovery.py` |
 | Webhooks | Stable | `api/v2/webhooks.py` |
 | Trust Store | Stable | `api/v2/truststore.py`, `services/trust_store.py` |
 | Advanced Audit Logs | Stable | `api/v2/audit.py`, `services/audit_service.py` |
@@ -75,7 +78,7 @@ Define granular permissions beyond the built-in roles.
 
 ### Features
 - Create custom roles with specific permissions
-- Inherit from another custom role (a custom role cannot inherit from a built-in role)
+- Inherit from another custom role, or from the built-in Operator, Auditor or Viewer
 - Granular permission control per resource type
 - Role hierarchy with permission inheritance
 - Certificate, CSR, CA, private key, approval and key recovery permissions limited to chosen CAs, for roles and groups ([Access Control](RBAC.md))
