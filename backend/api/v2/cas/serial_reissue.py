@@ -10,6 +10,7 @@ from models import CA, db
 from models.ca_previous_certificate import CAPreviousCertificate
 from services.audit_service import AuditService
 from services.ca import serial_reissue
+from utils.json_body import optional_json_object
 from utils.response import error_response, success_response
 from utils.sanitize import content_disposition
 
@@ -44,7 +45,9 @@ def reissue_same_key(ca_id):
     ca = db.session.get(CA, ca_id)
     if not ca:
         return error_response('CA not found', 404)
-    data = request.get_json(silent=True) or {}
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     try:
         days = serial_reissue.validity_from(data.get('validity_days'))
     except ValueError as e:

@@ -13,6 +13,7 @@ from models import db
 from models.ssh import SSHHost, SSHHostEnrollmentToken
 from services import ssh_host_service as hosts
 from services.audit_service import AuditService
+from utils.json_body import optional_json_object
 from utils.pagination import parse_request_pagination
 from utils.response import created_response, error_response, success_response
 
@@ -70,7 +71,9 @@ def get_ssh_host(host_id):
 @bp.route('/api/v2/ssh/hosts/<int:host_id>/revoke', methods=['POST'])
 @require_auth(['write:ssh'])
 def revoke_ssh_host(host_id):
-    data = request.get_json(silent=True) or {}
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     reason = data.get('reason') or 'host revoked'
     if not isinstance(reason, str) or len(reason) > 255:
         return error_response('reason is text of 255 characters at most', 400)

@@ -76,10 +76,11 @@ class TestRenewDuration:
         assert r.status_code == 200, r.get_json()
         assert _days_left(app, cert_id) > 30
 
-    def test_non_object_body_renews_with_the_original_duration(self, app, auth_client, cert_30d):
+    def test_non_object_body_is_refused_and_no_body_keeps_the_original_duration(self, auth_client, cert_30d):
         _, cert_id = cert_30d
-        r = auth_client.post(f'/api/v2/certificates/{cert_id}/renew', data='[1]',
-                             content_type='application/json')
+        url = f'/api/v2/certificates/{cert_id}/renew'
+        assert auth_client.post(url, data='[1]', content_type='application/json').status_code == 400
+        r = auth_client.post(url)
         assert r.status_code == 200, r.get_json()
 
     def test_policy_still_caps_the_requested_duration(self, app, auth_client, cert_30d):

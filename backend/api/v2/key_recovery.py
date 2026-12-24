@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from utils.export_options import BOOL, PASSWORD, read_export_options
 from utils.pkcs12_export import pkcs12_encryption
 from utils.algorithm_refusal import refuse_unexportable_key
+from utils.json_body import optional_json_text
 from utils.kept_keys import refuse_kept_key
 import fips_mode
 from fips_mode import FipsRestricted
@@ -122,17 +123,6 @@ def _audit(action, req, *, success=True, extra=None):
         details=details, user_id=_user_id(), success=success)
 
 
-def _body_text(field):
-    """(text, None), '' when absent; (None, 400) for a body that is no object or a field that is no text."""
-    data = request.get_json(silent=True)
-    if data is not None and not isinstance(data, dict):
-        return None, error_response('The request body must be a JSON object', 400)
-    text = (data or {}).get(field)
-    if text is not None and not isinstance(text, str):
-        return None, error_response(f'{field} must be a string', 400)
-    return (text or '').strip(), None
-
-
 def _requests_seen(perm):
     """Condition on KeyRecoveryRequest: its certificate's CA is in the caller's scope of *perm*
     (a request whose certificate is gone is for the holders on every CA only, #464)."""
@@ -168,7 +158,7 @@ def request_key_recovery(cert_id):
     if not cert.prv:
         return error_response('Certificate has no archived private key to recover', 400)
 
-    reason, refused = _body_text('reason')
+    reason, refused = optional_json_text('reason')
     if refused:
         return refused
     if not reason:
@@ -253,7 +243,7 @@ def approve_key_recovery(rid):
     if _requested_certificate(req) is None:
         return error_response('The certificate this request was opened on no longer exists', 410)
 
-    note, refused = _body_text('note')
+    note, refused = optional_json_text('note')
     if refused:
         return refused
     now = utc_now()
@@ -272,7 +262,7 @@ def reject_key_recovery(rid):
         return error_response('Recovery request not found', 404)
     if req.status != STATUS_PENDING:
         return error_response(f'Request is not pending (status: {req.state()})', 409)
-    note, refused = _body_text('note')
+    note, refused = optional_json_text('note')
     if refused:
         return refused
     if not _decide(rid, STATUS_REJECTED, utc_now(), note):

@@ -12,6 +12,7 @@ from services import cluster_maintenance as cm
 from services.audit_service import AuditService
 from services.backup.restore_completion import maintenance_refusal, restore_actor
 from utils.ha import ha_enabled
+from utils.json_body import optional_json_object
 from utils.response import error_response, success_response
 from . import bp
 
@@ -42,7 +43,9 @@ def maintenance_begin():
     """Set the manual maintenance (or extend it), once every fresh node acknowledged it."""
     if not ha_enabled():
         return error_response(HA_ONLY, 409)
-    payload = request.get_json(silent=True) or {}
+    payload, refused = optional_json_object()
+    if refused:
+        return refused
     minutes = payload.get('lease_minutes', cm.MANUAL_DEFAULT_MINUTES)
     if isinstance(minutes, bool) or not isinstance(minutes, int) \
             or not 1 <= minutes <= cm.MANUAL_MAX_MINUTES:

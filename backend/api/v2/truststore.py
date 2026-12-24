@@ -5,6 +5,7 @@ TrustStore Management Routes v2.0
 
 from flask import Blueprint, request, g
 from auth.unified import require_auth
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response, created_response, no_content_response, ALREADY_STORED
 from utils.db_transaction import safe_commit
 from utils.sanitize import content_disposition
@@ -736,7 +737,9 @@ def add_ca_to_truststore(ca_refid):
     if existing:
         return error_response('This CA is already in the Trust Store', 409, ALREADY_STORED)
     
-    body = request.get_json(silent=True) or {}
+    body, refused = optional_json_object()
+    if refused:
+        return refused
     purpose = body.get('purpose', 'root_ca' if ca.is_root else 'intermediate_ca')
 
     ok, err = _validate_purpose(purpose)

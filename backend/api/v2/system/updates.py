@@ -6,6 +6,7 @@ from . import bp
 from flask import request, g
 from auth.unified import require_auth
 from utils.ha import ha_enabled
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response
 from services.audit_service import AuditService
 import logging
@@ -87,9 +88,9 @@ def install_update():
             install_update as do_install, get_current_version, major_of,
         )
 
-        body = request.get_json(silent=True) or {}
-        if not isinstance(body, dict):
-            return error_response("JSON object expected", 400)
+        body, refused = optional_json_object()
+        if refused:
+            return refused
         for name in ('include_prereleases', 'include_dev', 'major_upgrade'):
             if name in body and not isinstance(body[name], bool):
                 return error_response(f"{name} must be a boolean", 400)

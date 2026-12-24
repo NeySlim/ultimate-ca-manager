@@ -18,6 +18,7 @@ import base64
 import uuid
 import fips_mode
 from utils.datetime_utils import cert_not_before, utc_isoformat, utc_now
+from utils.json_body import optional_json_text
 from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested_key_usage,
                                   template_key_usage_flags)
 from utils.revocation_reasons import revocable
@@ -1603,7 +1604,8 @@ def get_approval(request_id):
 @require_auth(['write:approvals'], ca_scoped=True)
 def approve_request(request_id):
     """Approve a request — triggers certificate issuance if fully approved."""
-    return approve_approval_request(request_id, (request.get_json(silent=True) or {}).get('comment'))
+    comment, refused = optional_json_text('comment')
+    return refused or approve_approval_request(request_id, comment or None)
 
 
 def approve_approval_request(request_id, comment=None):
@@ -1800,7 +1802,8 @@ def approve_approval_request(request_id, comment=None):
 @require_auth(['write:approvals'], ca_scoped=True)
 def reject_request(request_id):
     """Reject a request (race-safe, single vote per user)"""
-    return reject_approval_request(request_id, (request.get_json(silent=True) or {}).get('comment'))
+    comment, refused = optional_json_text('comment')
+    return refused or reject_approval_request(request_id, comment)
 
 
 def reject_approval_request(request_id, comment):

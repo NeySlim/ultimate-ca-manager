@@ -3,6 +3,7 @@ import logging
 from flask import request, g
 from auth.ca_scope import RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate, with_readable_related
 from auth.unified import require_auth
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response
 from models import db, Certificate
 from services.approval_gate import PairApprovalConflict
@@ -56,9 +57,9 @@ def renew_certificate(cert_id):
     if not cert.crt:
         return error_response('Certificate data not available', 400)
 
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        data = {}
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     validity_days, validity_seconds, validity_error = _requested_duration(data)
     if validity_error:
         return error_response(validity_error, 400)

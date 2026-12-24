@@ -9,6 +9,7 @@ from flask import Blueprint, request, g
 from auth.unified import require_auth
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
+from utils.json_body import optional_json_text
 from utils.secret_target import SECRET_TARGET_MESSAGE, keeps_saved_secret, retarget_error
 from utils.encryption import SecretUnreadable, decrypt_required
 from models import db, SCEPRequest, SystemConfig, CA
@@ -321,11 +322,13 @@ def approve_scep_request(request_id):
     if not (hasattr(g, 'current_user') and g.current_user):
         return error_response('Authentication context required', 401)
     username = g.current_user.username
+    comment, refused = optional_json_text('comment')
+    if refused:
+        return refused
     held = _held_by_policy(scep_req)
     if held is not None:
         from api.v2.policies import approve_approval_request
-        return _vote_on_held(held, lambda: approve_approval_request(
-            held.id, (request.get_json(silent=True) or {}).get('comment')))
+        return _vote_on_held(held, lambda: approve_approval_request(held.id, comment or None))
     # Approving means issuing: the client polls for the certificate, and a
     # request flipped to "approved" without one stayed PENDING for it forever
     try:
@@ -399,9 +402,11 @@ def approve_scep_request(request_id):
 @require_auth(['write:scep'])
 def reject_scep_request(request_id):
     """Reject SCEP request"""
-    data = request.json
-    reason = data.get('reason', 'Rejected by admin') if data else 'Rejected by admin'
-    
+    reason, refused = optional_json_text('reason')
+    if refused:
+        return refused
+    reason = reason or 'Rejected by admin'
+
     scep_req = db.session.get(SCEPRequest, request_id)
     if not scep_req:
         return error_response('Request not found', 404)
