@@ -3,7 +3,7 @@
  * are shown once, until the user says they are saved.
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const m = vi.hoisted(() => ({
@@ -241,6 +241,15 @@ describe('AccountPage: regenerating the recovery codes', () => {
     m.getRecoveryCodes.mockResolvedValue({ data: { codes: [], count: 7 } })
     await regenerate()
     expect(await screen.findByText(new RegExp(`account\\.backupCodesLeft:${CODES.length}$`))).toBeInTheDocument()
+  })
+
+  it('keeps the count of the new codes when the first answer comes late', async () => {
+    let answer
+    m.getRecoveryCodes.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    await regenerate()
+    await screen.findByText(new RegExp(`account\\.backupCodesLeft:${CODES.length}$`))
+    await act(async () => { answer({ data: { codes: [], count: 7 } }) })
+    expect(screen.getByText(new RegExp(`account\\.backupCodesLeft:${CODES.length}$`))).toBeInTheDocument()
   })
 
   it('forgets the number once 2FA is off, and shows none it could not read', async () => {

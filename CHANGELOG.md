@@ -23,6 +23,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Security
 
 - Key Recovery: an approval not used within seven days expires and hands no key out, not even to an administrator. **Approval valid for (hours)**, in the Security settings, takes 1 to 720 hours, and the list shows each deadline and filters by `status=expired` (#520).
+
 ### Fixed
 
 - Login: the second-factor step and session unlock refused every 2FA backup code, since their field kept digits only; **Use a backup code** now switches it. **Disable 2FA** takes one too, case, spaces and dashes no longer matter, and the audit log says when one was used (#518, reported by @ByteAfterlife, by @Hemsby).

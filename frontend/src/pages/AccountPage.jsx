@@ -101,6 +101,7 @@ export default function AccountPage() {
 
   const [qrData, setQrData] = useState(null)
   const [codesLeft, setCodesLeft] = useState(null)
+  const codesRenewed = useRef(false)
   const [confirmCode, setConfirmCode] = useState('')
   // Codes of a change saved without its session: no 401 signs out before they are acknowledged
   const holdingSignOut = useRef(false)
@@ -277,10 +278,12 @@ export default function AccountPage() {
       return undefined
     }
     let left = false
+    codesRenewed.current = false
     ;(async () => {
       try {
         const response = await accountService.getRecoveryCodes()
-        if (!left) setCodesLeft((response?.data || response)?.count ?? null)
+        // An answer older than a regeneration counts the former codes
+        if (!left && !codesRenewed.current) setCodesLeft((response?.data || response)?.count ?? null)
       } catch { /* the row does without the figure */ }
     })()
     return () => { left = true }
@@ -288,6 +291,7 @@ export default function AccountPage() {
 
   // New codes replace the former ones: shown once, in the dialog of the enrolment
   const showNewCodes = (backup_codes) => {
+    codesRenewed.current = true
     setCodesLeft(backup_codes.length)
     setQrData({ backup_codes, confirmed: true, regenerated: true })
     setShow2FAModal(true)
