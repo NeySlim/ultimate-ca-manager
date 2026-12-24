@@ -26,6 +26,7 @@ RESERVED_VALUES = {
     'lockout_duration': 1200,
     'metrics_token': 'reserved-metrics-token-0123456789',
     'key_recovery_dual_control': False,
+    'key_recovery_approval_hours': 24,
     'min_password_length': 20,
     'max_password_length': 64,
     'password_require_uppercase': False,
@@ -122,7 +123,7 @@ def api_key(auth_client):
 def test_the_reserved_set_is_the_contract():
     from api.v2.settings.general import _ADMIN_ONLY_SETTINGS
     assert set(_ADMIN_ONLY_SETTINGS) == set(RESERVED_VALUES)
-    assert len(RESERVED_VALUES) == 35
+    assert len(RESERVED_VALUES) == 36
 
 
 def test_the_interface_list_is_the_server_set():

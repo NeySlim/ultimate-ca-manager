@@ -9,7 +9,10 @@ from utils.response import success_response, error_response
 from models import db, Certificate
 from services.audit_service import AuditService
 from services.retention_service import RetentionPolicy, RetentionSettingError
-from api.v2.key_recovery import _dual_control_enabled, _dual_control_env
+from api.v2.key_recovery import (
+    APPROVAL_HOURS_KEY, APPROVAL_HOURS_MAX, APPROVAL_HOURS_MIN, _dual_control_enabled, _dual_control_env,
+    approval_hours,
+)
 import json
 import logging
 import os
@@ -52,6 +55,7 @@ _ADMIN_ONLY_SETTINGS = frozenset([
     'lockout_duration',
     'metrics_token',
     'key_recovery_dual_control',
+    'key_recovery_approval_hours',
     'min_password_length',
     'max_password_length',
     'password_require_uppercase',
@@ -109,7 +113,8 @@ _GENERAL_READ_KEYS = (
     'acme_public_tls_cert_id', 'date_format', 'show_time', 'min_password_length', 'max_password_length',
     'password_require_uppercase', 'password_require_lowercase', 'password_require_numbers',
     'password_require_special', 'enforce_2fa', 'hsts_enabled', 'hsts_include_subdomains', 'hsts_max_age',
-    'key_recovery_dual_control', 'ocsp_response_validity_hours', 'ocsp_responder_auto_renew',
+    'key_recovery_dual_control', 'key_recovery_approval_hours',
+    'ocsp_response_validity_hours', 'ocsp_responder_auto_renew',
     'ocsp_responder_renew_days', 'crl_auto_delete_expired_revoked', 'crl_auto_purge_stale_serials',
     compliance_profiles.DEFAULT_SETTING, 'instance_theme_family', 'instance_theme_mode',
 )
@@ -170,6 +175,8 @@ def _general_settings_response():
         # forces it, in which case the Settings toggle is read-only.
         'key_recovery_dual_control': _dual_control_enabled(),
         'key_recovery_dual_control_locked': _dual_control_env() is not None,
+        # How long a new approval stands (hours, 1..720)
+        'key_recovery_approval_hours': approval_hours(),
         # OCSP responder: signed response validity window (hours, 1..168)
         'ocsp_response_validity_hours': int(get_config('ocsp_response_validity_hours', '24') or 24),
         # Delegated OCSP responder certificates: daily renewal before expiry
@@ -250,6 +257,8 @@ def update_general_settings():
         'hsts_max_age',
         # Key recovery four-eyes control (env var, when set, overrides this)
         'key_recovery_dual_control',
+        # How long a key recovery approval stands (#520)
+        'key_recovery_approval_hours',
         # Prometheus metrics bearer token (empty = disabled)
         'metrics_token',
         # OCSP responder response validity window
@@ -278,6 +287,19 @@ def update_general_settings():
         if attempts < MIN_LOGIN_ATTEMPTS:
             return error_response(f'max_login_attempts must be at least {MIN_LOGIN_ATTEMPTS}', 400)
         data['max_login_attempts'] = str(attempts)
+
+    if APPROVAL_HOURS_KEY in data:
+        raw = data[APPROVAL_HOURS_KEY]
+        try:
+            if isinstance(raw, bool) or (isinstance(raw, float) and not raw.is_integer()):
+                raise ValueError(raw)
+            hours = int(raw)
+        except (TypeError, ValueError):
+            return error_response(f'{APPROVAL_HOURS_KEY} must be an integer', 400)
+        if not APPROVAL_HOURS_MIN <= hours <= APPROVAL_HOURS_MAX:
+            return error_response(
+                f'{APPROVAL_HOURS_KEY} must be between {APPROVAL_HOURS_MIN} and {APPROVAL_HOURS_MAX}', 400)
+        data[APPROVAL_HOURS_KEY] = str(hours)
 
     if 'ocsp_response_validity_hours' in data:
         try:

@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from models import CA, Certificate, User, db
 from models.scep import ScepProfile
 from services.scep import ra_cert
+from utils.datetime_utils import utc_now
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -79,7 +80,7 @@ def test_an_approved_recovery_still_hands_out_nothing(app, auth_client, ra_id):
     with app.app_context():
         row = db.session.get(Certificate, ra_id)
         req = KeyRecoveryRequest(cert_id=ra_id, cert_refid=row.refid, cert_cn='ra', requested_by='admin',
-                                 reason='kept', status='approved')
+                                 reason='kept', status='approved', decided_at=utc_now())
         db.session.add(req)
         db.session.commit()
         rid = req.id

@@ -2,6 +2,7 @@
 export const ADMIN_ONLY_SETTINGS = [
   'enforce_2fa', 'session_timeout', 'session_max_lifetime', 'max_login_attempts',
   'lockout_duration', 'metrics_token', 'key_recovery_dual_control',
+  'key_recovery_approval_hours',
   'min_password_length', 'max_password_length', 'password_require_uppercase',
   'password_require_lowercase', 'password_require_numbers', 'password_require_special',
   'hsts_enabled', 'hsts_include_subdomains', 'hsts_max_age',

@@ -12,6 +12,7 @@
         "decided_by": "admin",
         "decided_by_id": 1,
         "decision_note": null,
+        "expires_at": "2026-12-08T20:02:02.629778Z",
         "id": 1,
         "reason": "zone",
         "recovered_at": "2026-12-01T20:02:02.633026Z",

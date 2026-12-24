@@ -399,12 +399,16 @@ def key_recovery(app):
         ('B', 'cancelled', 'zoe', D(2023, 1, 1)),
         ('a', 'recovered', 'Kim', D(2026, 1, 1)),
         ('c', 'rejected', 'kim', D(2022, 1, 1)),
+        ('d', 'expired', 'lea', D(2021, 1, 1)),
     ]
-    rank = {'pending': 0, 'approved': 1, 'recovered': 2, 'rejected': 3, 'cancelled': 4}
+    rank = {'pending': 0, 'approved': 1, 'recovered': 2, 'expired': 3, 'rejected': 4, 'cancelled': 5}
+    # `expired` is an approval past its deadline, never a stored status
+    stored = {'approved': ('approved', D(2100, 1, 1)), 'expired': ('approved', D(2021, 1, 8))}
     ids = []
     with app.app_context():
         for cn, status, by, at in rows:
-            req = KeyRecoveryRequest(cert_id=1, cert_cn=cn, reason='sort', status=status,
+            state, expires = stored.get(status, (status, None))
+            req = KeyRecoveryRequest(cert_id=1, cert_cn=cn, reason='sort', status=state, expires_at=expires,
                                      requested_by=by, requested_at=at)
             db.session.add(req)
             db.session.flush()

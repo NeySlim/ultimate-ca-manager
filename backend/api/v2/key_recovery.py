@@ -7,11 +7,12 @@ audit:
   - approve / reject (admin:key_recovery) — an admin decides; by default the
     approver must differ from the requester (dual control)
   - recover  (write:key_recovery) — the requester (or an admin) downloads the
-    key as PKCS#12, once, only after approval
+    key as PKCS#12, once, only after approval and before the approval expires
 """
 import base64
 import logging
 import os
+from datetime import timedelta
 
 from flask import Blueprint, request, g, Response
 from sqlalchemy import update
@@ -40,7 +41,7 @@ from utils.db_transaction import safe_commit
 from utils.sanitize import content_disposition
 from models import db, Certificate, CA, KeyRecoveryRequest
 from models.key_recovery import (
-    STATUS_PENDING, STATUS_APPROVED, STATUS_REJECTED, STATUS_RECOVERED, STATUS_CANCELLED,
+    STATUS_PENDING, STATUS_APPROVED, STATUS_REJECTED, STATUS_RECOVERED, STATUS_CANCELLED, STATUS_EXPIRED,
 )
 from utils.pagination import parse_request_pagination, parse_request_sort, rank_of
 from services.audit_service import AuditService
@@ -92,6 +93,22 @@ def _dual_control_enabled():
     from utils.config_snapshot import config_row
     row = config_row('key_recovery_dual_control')
     return not (row and _is_disabled_value(row.value))
+
+
+APPROVAL_HOURS_KEY = 'key_recovery_approval_hours'
+APPROVAL_HOURS_DEFAULT = 168
+APPROVAL_HOURS_MIN, APPROVAL_HOURS_MAX = 1, 720
+
+
+def approval_hours():
+    """How long a new approval stands; the default for a stored value out of bounds or unreadable."""
+    from utils.config_snapshot import config_row
+    row = config_row(APPROVAL_HOURS_KEY)
+    try:
+        hours = int(row.value)
+    except (AttributeError, TypeError, ValueError):
+        return APPROVAL_HOURS_DEFAULT
+    return hours if APPROVAL_HOURS_MIN <= hours <= APPROVAL_HOURS_MAX else APPROVAL_HOURS_DEFAULT
 
 
 def _audit(action, req, *, success=True, extra=None):
@@ -166,12 +183,11 @@ def request_key_recovery(cert_id):
 
 
 # Waiting on someone first, then what can still happen, then the closed outcomes
-_STATES = (STATUS_PENDING, STATUS_APPROVED, STATUS_RECOVERED, STATUS_REJECTED, STATUS_CANCELLED)
+_STATES = (STATUS_PENDING, STATUS_APPROVED, STATUS_RECOVERED, STATUS_EXPIRED, STATUS_REJECTED, STATUS_CANCELLED)
 
 _SORT = {
     'id': KeyRecoveryRequest.id,
     'requested_at': KeyRecoveryRequest.requested_at,
-    'status': rank_of(KeyRecoveryRequest.status, _STATES),
     'cert_cn': KeyRecoveryRequest.cert_cn,
     'requested_by': KeyRecoveryRequest.requested_by,
 }
@@ -183,15 +199,18 @@ def list_key_recovery():
     """Recovery requests, newest first, a page at a time (500 by default, the former
     ceiling) with their total in meta; optional ?status= filter."""
     page, per_page = parse_request_pagination(default_per_page=500, max_per_page=500)
-    sort = parse_request_sort(_SORT, ('id', 'desc'), tiebreak=KeyRecoveryRequest.id)
+    # One instant for the filter, the sort and the rows: a request is in one state per answer
+    now = utc_now()
+    sort = parse_request_sort({**_SORT, 'status': rank_of(KeyRecoveryRequest.state_column(now), _STATES)},
+                              ('id', 'desc'), tiebreak=KeyRecoveryRequest.id)
     q = KeyRecoveryRequest.query.filter(_requests_seen('read:key_recovery'))
     status = request.args.get('status')
     if status:
-        q = q.filter_by(status=status)
+        q = q.filter(KeyRecoveryRequest.in_state(status, now))
     total = q.count()
     rows = q.order_by(*sort.clauses).offset((page - 1) * per_page).limit(per_page).all()
     return success_response(data={
-        'requests': [r.to_dict() for r in rows],
+        'requests': [r.to_dict(now) for r in rows],
         'dual_control': _dual_control_enabled(),
     }, meta={'total': total, 'page': page, 'per_page': per_page})
 
@@ -213,7 +232,7 @@ def approve_key_recovery(rid):
     if not req:
         return error_response('Recovery request not found', 404)
     if req.status != STATUS_PENDING:
-        return error_response(f'Request is not pending (status: {req.status})', 409)
+        return error_response(f'Request is not pending (status: {req.state()})', 409)
     if _dual_control_enabled() and (_is_requester(req) or req.requested_by == _username()):
         _audit('key_recovery.approve_denied', req, success=False,
                 extra={'reason': 'dual_control'})
@@ -227,6 +246,8 @@ def approve_key_recovery(rid):
     req.decided_by = _username()
     req.decided_by_id = _user_id()
     req.decided_at = utc_now()
+    # Set once: a later change of the setting moves no deadline
+    req.expires_at = req.decided_at + timedelta(hours=approval_hours())
     req.decision_note = (data.get('note') or '').strip()[:2000] or None
     ok, err = safe_commit(logger, "Failed to approve recovery request")
     if not ok:
@@ -242,7 +263,7 @@ def reject_key_recovery(rid):
     if not req:
         return error_response('Recovery request not found', 404)
     if req.status != STATUS_PENDING:
-        return error_response(f'Request is not pending (status: {req.status})', 409)
+        return error_response(f'Request is not pending (status: {req.state()})', 409)
     data = request.get_json(silent=True) or {}
     req.status = STATUS_REJECTED
     req.decided_by = _username()
@@ -258,11 +279,11 @@ def reject_key_recovery(rid):
 
 def _claim(rid, current, new, **values):
     """Move request *rid* from *current* to *new* in one conditional UPDATE, committed: True for
-    the one caller that moved it, False for every concurrent one."""
+    the one caller that moved it, False for every concurrent one, and for an approval expired by now."""
     try:
         moved = db.session.execute(
             update(KeyRecoveryRequest)
-            .where(KeyRecoveryRequest.id == rid, KeyRecoveryRequest.status == current)
+            .where(KeyRecoveryRequest.id == rid, KeyRecoveryRequest.in_state(current, utc_now()))
             .values(status=new, **values)
             .execution_options(synchronize_session=False)).rowcount
         if moved != 1:
@@ -276,12 +297,18 @@ def _claim(rid, current, new, **values):
 
 
 def _give_back(rid):
-    """The claim of a download that did not hand the key out: the approval stands again."""
+    """The claim of a download that did not hand the key out: the approval stands again, until the
+    deadline it had."""
     try:
         db.session.rollback()
         _claim(rid, STATUS_RECOVERED, STATUS_APPROVED, recovered_by=None, recovered_at=None)
     except Exception as e:
         logger.error(f"Key recovery {rid}: the claim could not be given back: {e}")
+
+
+def _refuse_expired(req):
+    _audit('key_recovery.recover_denied', req, success=False, extra={'reason': 'approval_expired'})
+    return error_response('Approval expired, open a new request', 409)
 
 
 RECOVER_OPTIONS = {'password': PASSWORD, 'legacy': BOOL}
@@ -299,6 +326,8 @@ def recover_key(rid):
         return error_response(ca_scope.NOT_IN_SCOPE, 403)
     if req.status != STATUS_APPROVED:
         return error_response(f'Request is not approved (status: {req.status})', 409)
+    if req.is_expired(utc_now()):
+        return _refuse_expired(req)
     # Only the original requester or an admin may collect the key.
     if not _is_requester(req) and not has_permission('admin:key_recovery', getattr(g, 'permissions', [])):
         return error_response('Only the requester or an admin may recover this key', 403)
@@ -322,6 +351,8 @@ def recover_key(rid):
     # One download per approval: the request is claimed and committed before the key is read
     if not _claim(rid, STATUS_APPROVED, STATUS_RECOVERED,
                   recovered_by=_username(), recovered_at=utc_now()):
+        if req.is_expired(utc_now()):
+            return _refuse_expired(req)
         return error_response('Request is no longer approved: it was recovered or closed', 409)
 
     # Every way out but the returned bundle gives the claim back: a claim stands only for a key handed out
