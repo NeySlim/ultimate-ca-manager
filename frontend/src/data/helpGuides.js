@@ -3434,14 +3434,17 @@ An administrator reviews the request and approves it. With dual control on (the 
 ### 3. Download
 Once approved, the archived key is released as a **password-protected PKCS#12** bundle. The download is recorded in the audit trail.
 
+An approval stands for a limited time, seven days by default. Past it the request reads **Expired** and the key is not released, not even to an administrator: open a new request on the certificate.
+
 ## The queue
 
-The page lists the requests **to approve** (with dual control on, **to approve by another administrator**), then the keys **to recover**; closed requests (recovered, rejected, cancelled) are folded under **Recently handled**. A row offers only what the server would accept from you: **Approve…** and **Reject…** with admin:key_recovery, never the approval of your own request while dual control is on; **Recover…** for the requester or an administrator of key recovery. Several requests can be approved or rejected together: each is decided in turn; one message says when all went through, otherwise the outcome lists them one by one. A rejection takes a reason of five characters at least, an approval an optional note; either stays with the decision. A certificate name opens the request in the inspector, with its **Request** and **Log** sections.
+The page lists the requests **to approve** (with dual control on, **to approve by another administrator**), then the keys **to recover**, each with the date its approval expires; closed requests (recovered, expired, rejected, cancelled) are folded under **Recently handled**. A row offers only what the server would accept from you: **Approve…** and **Reject…** with admin:key_recovery, never the approval of your own request while dual control is on; **Recover…** for the requester or an administrator of key recovery. Several requests can be approved or rejected together: each is decided in turn; one message says when all went through, otherwise the outcome lists them one by one. A rejection takes a reason of five characters at least, an approval an optional note; either stays with the decision. A certificate name opens the request in the inspector, with its **Request** and **Log** sections.
 
 ## Requirements
 
 - **Archived key**: the certificate's private key must be present in the database. Certificates whose key was never archived cannot be recovered.
 - **Dual control**: on by default, the request and the approval are distinct steps performed by different users. An administrator can turn it off, and then approve their own request.
+- **Approval valid for (hours)**: in **Settings › Security**, from 1 to 720 hours, 168 by default. A change applies to the approvals that follow: it neither extends nor shortens those already given.
 
 ## Permissions
 

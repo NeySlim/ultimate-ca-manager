@@ -42,6 +42,22 @@ const renderSection = (encryptionStatus, extra = {}) => render(
   />
 )
 
+describe('SecuritySection key recovery', () => {
+  it('sets how long an approval stands, seven days when the server names none (#520)', () => {
+    const updateSetting = vi.fn()
+    const { unmount } = renderSection(null, { updateSetting })
+    const field = () => document.getElementById('set-key_recovery_approval_hours')
+    expect(field()).toHaveValue('168')
+    expect(screen.getByText('settings.keyRecoveryApprovalHoursDesc')).toBeInTheDocument()
+    fireEvent.change(field(), { target: { value: '24' } })
+    expect(updateSetting).toHaveBeenCalledWith('key_recovery_approval_hours', 24)
+    unmount()
+    renderSection(null, { settings: { key_recovery_approval_hours: 721 }, fieldErrors: { key_recovery_approval_hours: 'out of bounds' } })
+    expect(field()).toHaveValue('721')
+    expect(screen.getByText('out of bounds')).toBeInTheDocument()
+  })
+})
+
 describe('SecuritySection private key mirror status', () => {
   it('shows the on-disk key count and pending-removal warning', () => {
     renderSection({

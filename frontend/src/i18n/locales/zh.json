@@ -4730,6 +4730,8 @@
     "keyRecoveryDualControl": "双重控制（四眼原则）",
     "keyRecoveryDualControlDesc": "要求由第二位管理员批准每个私钥恢复请求（批准人必须与请求人不同）。",
     "keyRecoveryDualControlLocked": "此设置由环境变量 KEY_RECOVERY_DUAL_CONTROL 控制，无法在此处更改。",
+    "keyRecoveryApprovalHours": "批准有效期（小时）",
+    "keyRecoveryApprovalHoursDesc": "超过此时间，尚未恢复的密钥需要重新申请；1 至 720 小时，适用于之后的批准。",
     "adminAllowlistTitle": "管理访问允许列表",
     "adminAllowlistDesc": "只有这些 IP 地址和网络可以访问 Web 界面和管理 API。PKI 协议（ACME、SCEP、EST、OCSP、CRL、AIA、TSA、WSTEP/XCEP）和健康检查仍可从任何地方访问。留空则允许所有地址。",
     "adminAllowlistYourIp": "您的地址（服务器视角）",
@@ -9247,7 +9249,8 @@
       "approved": "已批准",
       "rejected": "已拒绝",
       "recovered": "已恢复",
-      "cancelled": "已取消"
+      "cancelled": "已取消",
+      "expired": "已过期"
     },
     "work": {
       "intent": "申请恢复的私钥：经管理员批准后可恢复一次。",
@@ -9275,6 +9278,9 @@
       "certificate": "证书",
       "recoveredBy": "恢复人",
       "recoveredOn": "恢复时间",
+      "expiresOn": "{{date}} 过期",
+      "expiredOn": "批准已于 {{date}} 过期",
+      "validUntil": "批准有效期至",
       "dialog": {
         "approveOne": "批准恢复",
         "approveMany": "批准恢复",
@@ -9292,7 +9298,8 @@
         "requested": "已申请恢复",
         "approved": "请求已批准",
         "rejected": "请求已拒绝",
-        "recovered": "密钥已恢复"
+        "recovered": "密钥已恢复",
+        "expired": "批准已过期，密钥未恢复"
       },
       "toast": {
         "approvedOne": "请求 #{{id}} 已批准",

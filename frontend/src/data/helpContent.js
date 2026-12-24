@@ -2060,6 +2060,7 @@ export const helpContent = {
           { label: 'Request', text: 'A user requests recovery of a specific certificate\'s archived key, with a reason' },
           { label: 'Approve (four-eyes)', text: 'An administrator reviews and approves; with dual control on (the default), the requester cannot approve their own request' },
           { label: 'Download', text: 'Once approved, the key is released as a password-protected PKCS#12 bundle' },
+          { label: 'Expiry (v3.12)', text: 'An approval stands for the time set in Settings › Security (seven days by default). Past it the request reads Expired and the key is not released, not even to an administrator: open a new request' },
           { label: 'Certificate replaced (v2.251)', text: 'Approval and recovery answer 410 unless the request\'s certificate is still the one it was opened on. A replacing restore cancels the open requests on the certificates it removes' },
         ]
       },
@@ -2068,13 +2069,13 @@ export const helpContent = {
         icon: Key,
         items: [
           { label: 'Archived key', text: 'The certificate\'s private key must be stored in the database, recovery cannot reconstruct a key that was never archived' },
-          { label: 'Dual control', text: 'On by default: request and approval are separate actions by different people. Requests, approvals, rejections and downloads are written to the audit trail, as are a self-approval refused by dual control and a download whose archive could not be built; a call refused for any other reason is not' },
+          { label: 'Dual control', text: 'On by default: request and approval are separate actions by different people. Requests, approvals, rejections and downloads are written to the audit trail, as are a self-approval refused by dual control, a download refused because the approval expired and a download whose archive could not be built; a call refused for any other reason is not' },
         ]
       },
     ],
     tips: [
       'Key Recovery is for keys that were not exported when the certificate was issued; it is not a replacement for restricting key export at issuance time.',
-      'Every request, approval, rejection and download is recorded in the audit trail, as are a self-approval refused by dual control and a download whose archive could not be built; a call refused for any other reason is not.',
+      'Every request, approval, rejection and download is recorded in the audit trail, as are a self-approval refused by dual control, a download refused because the approval expired and a download whose archive could not be built; a call refused for any other reason is not.',
     ],
     warnings: [
       'A certificate whose private key was never archived cannot be recovered: there is nothing to release.',

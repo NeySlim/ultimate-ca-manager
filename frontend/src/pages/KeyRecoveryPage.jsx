@@ -2,7 +2,8 @@
  * Key recovery: dual-control private-key recovery (escrow). The mockup has no screen for it: the
  * page takes its work queue template, workView() and the moduleInspector() dock of the approvals.
  * Requests wait for an administrator's decision (another one than the requester while dual
- * control is on), then for their recovery as a PKCS#12; the closed ones are in the folded history.
+ * control is on), then for their recovery as a PKCS#12 before the approval expires; the closed ones
+ * and the expired are in the folded history.
  */
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -112,7 +113,7 @@ export default function KeyRecoveryPage() {
     return {
       ...g,
       items: g.requests.map((req) => {
-        const at = req.status === 'approved' ? req.decided_at || req.requested_at : req.requested_at
+        const approved = req.status === 'approved'
         return {
           id: req.id,
           title: nameOf(req),
@@ -120,13 +121,12 @@ export default function KeyRecoveryPage() {
           facts: [
             t('keyRecovery.work.requestedBy', { user: req.requested_by, ago: compactAgo(req.requested_at, t) }),
             req.reason && t('keyRecovery.work.reason', { reason: req.reason }),
-            req.status === 'approved' && req.decided_by && t('keyRecovery.decidedBy', { user: req.decided_by }),
+            approved && req.decided_by && t('keyRecovery.decidedBy', { user: req.decided_by }),
           ].filter(Boolean),
-          // No deadline: the date the request reached this step
-          due: at,
-          dueLabel: compactAgo(at, t),
-          dueDate: when(at),
-          tone: '',
+          // An approval has a deadline; a request to approve has none: the date it was opened
+          ...(approved
+            ? { due: req.expires_at, dueDate: t('keyRecovery.work.expiresOn', { date: when(req.expires_at) }) }
+            : { due: req.requested_at, dueLabel: compactAgo(req.requested_at, t), dueDate: when(req.requested_at), tone: '' }),
           onOpen: () => open(req),
           // Only a request the user may decide on goes into a bulk decision
           selectable: recoveryRights(req, who).reject,
@@ -148,6 +148,9 @@ export default function KeyRecoveryPage() {
     )
   } : undefined
 
+  const closedWhen = (req) => (req.status === 'expired' && req.expires_at
+    ? t('keyRecovery.work.expiredOn', { date: when(req.expires_at) })
+    : when(req.recovered_at || req.decided_at || req.requested_at))
   const closed = all.filter((r) => !['pending', 'approved'].includes(r.status))
   const open_ = all.filter((r) => ['pending', 'approved'].includes(r.status)).length
 
@@ -179,7 +182,7 @@ export default function KeyRecoveryPage() {
             return (
               <RecordRow key={req.id}
                 title={<button type="button" className="text-link" data-item={req.id} data-open={req.id} onClick={() => open(req)}>#{req.id} · {nameOf(req)}</button>}
-                meta={[req.recovered_by || req.decided_by || req.requested_by, when(req.recovered_at || req.decided_at || req.requested_at), req.decision_note].filter(Boolean).join(' · ')}
+                meta={[req.recovered_by || req.decided_by || req.requested_by, closedWhen(req), req.decision_note].filter(Boolean).join(' · ')}
                 badge={<Pill label={s.label} tone={s.tone} />} />
             )
           }),

@@ -4730,6 +4730,8 @@
     "keyRecoveryDualControl": "デュアルコントロール（四つ目の原則）",
     "keyRecoveryDualControlDesc": "各秘密鍵リカバリー要求に対して、2人目の管理者による承認を必須にします（承認者は要求者と異なる必要があります）。",
     "keyRecoveryDualControlLocked": "この設定は環境変数 KEY_RECOVERY_DUAL_CONTROL で制御されており、ここでは変更できません。",
+    "keyRecoveryApprovalHours": "承認の有効期間（時間）",
+    "keyRecoveryApprovalHoursDesc": "この時間を過ぎると、未回復の鍵には新しいリクエストが必要です。1～720時間、以降の承認に適用されます。",
     "adminAllowlistTitle": "管理アクセス許可リスト",
     "adminAllowlistDesc": "これらのIPアドレスとネットワークのみが、Webインターフェースと管理APIにアクセスできます。PKIプロトコル（ACME、SCEP、EST、OCSP、CRL、AIA、TSA、WSTEP/XCEP）とヘルスチェックは、どこからでも引き続きアクセスできます。空のままにすると、すべてのアドレスを許可します。",
     "adminAllowlistYourIp": "サーバーから見たあなたのアドレス",
@@ -9247,7 +9249,8 @@
       "approved": "承認済み",
       "rejected": "却下",
       "recovered": "リカバリ済み",
-      "cancelled": "キャンセル"
+      "cancelled": "キャンセル",
+      "expired": "期限切れ"
     },
     "work": {
       "intent": "要求された秘密鍵を管理者が承認し、一度だけ回復します。",
@@ -9275,6 +9278,9 @@
       "certificate": "証明書",
       "recoveredBy": "回復した担当者",
       "recoveredOn": "回復日時",
+      "expiresOn": "{{date}} に期限切れ",
+      "expiredOn": "承認は {{date}} に期限切れ",
+      "validUntil": "承認の有効期限",
       "dialog": {
         "approveOne": "回復を承認",
         "approveMany": "回復を承認",
@@ -9292,7 +9298,8 @@
         "requested": "回復をリクエスト",
         "approved": "リクエストを承認",
         "rejected": "リクエストを却下",
-        "recovered": "鍵を回復"
+        "recovered": "鍵を回復",
+        "expired": "承認が期限切れ、鍵は未回復"
       },
       "toast": {
         "approvedOne": "リクエスト #{{id}} を承認しました",

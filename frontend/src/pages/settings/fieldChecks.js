@@ -50,6 +50,7 @@ const CHECKS = {
   hsts_max_age: { section: 'security', read: (d) => d.settings.hsts_max_age, ...range(0, undefined) },
   ocsp_response_validity_hours: { section: 'security', read: (d) => d.settings.ocsp_response_validity_hours, ...range(1, 168, 'hours') },
   ocsp_responder_renew_days: { section: 'security', read: (d) => d.settings.ocsp_responder_renew_days, ...range(1, 365, 'days') },
+  key_recovery_approval_hours: { section: 'security', read: (d) => d.settings.key_recovery_approval_hours, ...range(1, 720, 'hours') },
   // Sauvegarde
   backup_retention_days: { section: 'backup', read: (d) => d.settings.backup_retention_days, ...range(1, 3650, 'days') },
   backup_max_total_mb: { section: 'backup', read: (d) => d.settings.backup_max_total_mb, ...range(0, 1048576) },

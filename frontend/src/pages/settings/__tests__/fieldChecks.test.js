@@ -73,6 +73,16 @@ describe('fieldProblems', () => {
   })
 })
 
+describe('how long a key recovery approval stands (#520)', () => {
+  it('takes 1 to 720 hours, as the server', () => {
+    const problems = (v) => fieldProblems(draft({ key_recovery_approval_hours: v }), ['key_recovery_approval_hours'])
+    for (const v of [1, 168, 720]) expect(problems(v), v).toEqual({})
+    for (const v of [0, 721, '', 'never', 1.5]) expect(keyOf(problems(v), 'key_recovery_approval_hours'), v).toBe('settings.check.range_hours')
+    expect(fieldSection('key_recovery_approval_hours')).toBe('security')
+    expect(fieldBounds('key_recovery_approval_hours')).toEqual({ min: 1, max: 720 })
+  })
+})
+
 describe('states a save may not enter', () => {
   it('turning scheduled backups on needs a password stored or typed', () => {
     const on = (extra) => fieldProblems(draft({ auto_backup_enabled: true, ...extra }), ['auto_backup_enabled'])

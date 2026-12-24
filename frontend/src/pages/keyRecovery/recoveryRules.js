@@ -4,13 +4,14 @@
  *  - approve: admin:key_recovery, and with dual control on, not on one's own request
  *  - reject: admin:key_recovery
  *  - recover: write:key_recovery on at least one CA (the server judges the request's CA), by the
- *    requester or an administrator of key recovery
+ *    requester or an administrator of key recovery, before the approval expires (the server then
+ *    reads the request as `expired`)
  * The requester is the account id the request names; a request kept from before ids has none,
  * and then only its name holds an approval back.
  */
 export const recoveryName = (r) => r.cert_cn || r.cert_refid || `#${r.cert_id}`
 
-export const RECOVERY_TONES = { pending: 'warn', approved: 'good', rejected: 'bad', recovered: 'good', cancelled: 'muted' }
+export const RECOVERY_TONES = { pending: 'warn', approved: 'good', rejected: 'bad', recovered: 'good', expired: 'muted', cancelled: 'muted' }
 
 /** @param {{ hasPermission: Function, canAny?: Function, username: string, userId: number|null, dualControl: boolean }} who */
 export function recoveryRights(req, { hasPermission, canAny, username, userId = null, dualControl }) {

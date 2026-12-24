@@ -3,7 +3,7 @@
  * (api/v2/key_recovery.py): the queue offers exactly what would be accepted.
  */
 import { describe, it, expect } from 'vitest'
-import { recoveryRights } from '../recoveryRules'
+import { recoveryGroups, recoveryRights, recoveryState } from '../recoveryRules'
 
 const perms = (...granted) => (p) => granted.includes(p)
 const ADMIN = perms('admin:key_recovery', 'write:key_recovery', 'read:key_recovery')
@@ -12,6 +12,14 @@ const READER = perms('read:key_recovery')
 const pending = { id: 1, status: 'pending', requested_by: 'alice', requested_by_id: 11 }
 const approved = { id: 2, status: 'approved', requested_by: 'alice', requested_by_id: 11 }
 const ID = { alice: 11, bob: 12, carol: 13 }
+
+describe('an expired approval (#520)', () => {
+  it('has its own label and is in no group of the queue', () => {
+    expect(recoveryState({ status: 'expired' }, (k) => k)).toEqual({ tone: 'muted', label: 'keyRecovery.status.expired' })
+    const groups = recoveryGroups([{ id: 1, status: 'expired' }, { id: 2, status: 'approved' }], (k) => k, true)
+    expect(groups.flatMap((g) => g.requests.map((r) => r.id))).toEqual([2])
+  })
+})
 
 describe('recoveryRights', () => {
   it('lets an administrator approve and reject the request of another user', () => {
@@ -44,7 +52,7 @@ describe('recoveryRights', () => {
   })
 
   it('offers nothing on a closed request', () => {
-    for (const status of ['rejected', 'recovered', 'cancelled']) {
+    for (const status of ['rejected', 'recovered', 'cancelled', 'expired']) {
       expect(recoveryRights({ status, requested_by: 'alice' }, { hasPermission: ADMIN, username: 'alice', userId: ID.alice, dualControl: false }))
         .toEqual({ approve: false, reject: false, recover: false })
     }

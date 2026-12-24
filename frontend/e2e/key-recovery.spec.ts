@@ -29,9 +29,14 @@ test('a key requested, approved by another administrator, then recovered', async
     const data = await api.get('/key-recovery')
     return data.requests.find(r => r.reason === reason)?.status
   }).toBe('approved')
+  const approval = (await api.get('/key-recovery')).requests.find(r => r.reason === reason)
+  expect(Date.parse(approval.expires_at) - Date.parse(approval.decided_at)).toBe(168 * 3600 * 1000)
 
-  // The requester downloads the key
+  // The requester downloads the key, before the deadline its row shows
   await page.goto('/key-recovery')
+  const row = page.getByRole('listitem').filter({ hasText: cert.common_name })
+  await expect(row).toContainText('in 6 d')
+  await expect(row).toContainText(/Expires on .*\d{4}/)
   await page.getByRole('button', { name: `Recover the key of ${cert.common_name}` }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('PKCS#12 password').fill('Recover-pass-123')

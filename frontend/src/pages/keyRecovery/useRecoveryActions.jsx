@@ -96,8 +96,10 @@ export function useRecoveryActions({ onDone, refocus } = {}) {
       showSuccess(t('keyRecovery.recovered'))
       close()
     } catch (e) {
-      // The dialog stays open on the failure, the focus with it
-      failed = true
+      // The dialog stays open on the failure, the focus with it; on a 409 the approval is over (expired,
+      // or its key taken): nothing left to try, the reloaded list says what became of it
+      if (e?.status === 409) close()
+      else failed = true
       showError(e?.message || t('keyRecovery.actionFailed'))
     } finally {
       setBusy(false)

@@ -4730,6 +4730,8 @@
     "keyRecoveryDualControl": "Vier-Augen-Prinzip",
     "keyRecoveryDualControlDesc": "Erfordert die Genehmigung jeder Anfrage zur Wiederherstellung eines privaten Schlüssels durch einen zweiten Administrator (der Genehmiger muss sich vom Antragsteller unterscheiden).",
     "keyRecoveryDualControlLocked": "Diese Einstellung wird durch die Umgebungsvariable KEY_RECOVERY_DUAL_CONTROL gesteuert und kann hier nicht geändert werden.",
+    "keyRecoveryApprovalHours": "Gültigkeit einer Genehmigung (Stunden)",
+    "keyRecoveryApprovalHoursDesc": "Danach erfordert ein noch nicht wiederhergestellter Schlüssel eine neue Anfrage; 1 bis 720 Stunden, für die folgenden Genehmigungen.",
     "adminAllowlistTitle": "Admin-Zugriffs-Allowlist",
     "adminAllowlistDesc": "Nur diese IP-Adressen und Netzwerke erreichen die Weboberfläche und die Management-API. PKI-Protokolle (ACME, SCEP, EST, OCSP, CRL, AIA, TSA, WSTEP/XCEP) und Health-Checks bleiben von überall erreichbar. Leer lassen, um jede Adresse zuzulassen.",
     "adminAllowlistYourIp": "Ihre Adresse, wie der Server sie sieht",
@@ -9247,7 +9249,8 @@
       "approved": "Genehmigt",
       "rejected": "Abgelehnt",
       "recovered": "Wiederhergestellt",
-      "cancelled": "Abgebrochen"
+      "cancelled": "Abgebrochen",
+      "expired": "Abgelaufen"
     },
     "work": {
       "intent": "Private Schlüssel, die angefordert, von einem Administrator genehmigt und dann einmal wiederhergestellt werden.",
@@ -9275,6 +9278,9 @@
       "certificate": "Zertifikat",
       "recoveredBy": "Wiederhergestellt von",
       "recoveredOn": "Wiederhergestellt am",
+      "expiresOn": "Läuft ab am {{date}}",
+      "expiredOn": "Genehmigung abgelaufen am {{date}}",
+      "validUntil": "Genehmigung gültig bis",
       "dialog": {
         "approveOne": "Wiederherstellung genehmigen",
         "approveMany": "Wiederherstellungen genehmigen",
@@ -9292,7 +9298,8 @@
         "requested": "Wiederherstellung angefordert",
         "approved": "Anfrage genehmigt",
         "rejected": "Anfrage abgelehnt",
-        "recovered": "Schlüssel wiederhergestellt"
+        "recovered": "Schlüssel wiederhergestellt",
+        "expired": "Genehmigung abgelaufen, Schlüssel nicht wiederhergestellt"
       },
       "toast": {
         "approvedOne": "Anfrage Nr. {{id}} genehmigt",

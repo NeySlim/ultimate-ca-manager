@@ -119,7 +119,7 @@ describe('SecuritySection', () => {
   const renderSecurity = (perms, settings = {}) => render(
     <SecuritySection
       settings={{ hsts_env_locked: [], hsts_enabled: true, hsts_max_age: 600,
-        min_password_length: 12, session_max_lifetime: 7200, ...settings }}
+        min_password_length: 12, session_max_lifetime: 7200, key_recovery_approval_hours: 48, ...settings }}
       updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
       hasPermission={granting(perms)}
       encryptionStatus={null}
@@ -131,7 +131,7 @@ describe('SecuritySection', () => {
   const LOCKED_SWITCHES = ['settings.enforce2fa', 'settings.hstsEnabled', 'settings.hstsIncludeSubdomains',
     'settings.ocspResponderAutoRenew', 'settings.crlAutoDeleteExpiredRevoked', 'settings.crlAutoPurgeStaleSerials',
     'settings.keyRecoveryDualControl', 'settings.requireUppercase', 'settings.requireNumbers', 'settings.requireSpecial']
-  const LOCKED_FIELDS = ['settings.hstsMaxAge', 'settings.minPasswordLength', 'settings.sessionDuration']
+  const LOCKED_FIELDS = ['settings.hstsMaxAge', 'settings.keyRecoveryApprovalHours', 'settings.minPasswordLength', 'settings.sessionDuration']
 
   it('locks the reserved settings for an operator, values kept', () => {
     renderSecurity(OPERATOR)
@@ -142,6 +142,7 @@ describe('SecuritySection', () => {
     }
     expect(field('settings.hstsMaxAge').control.value).toBe('600')
     expect(field('settings.minPasswordLength').control.value).toBe('12')
+    expect(field('settings.keyRecoveryApprovalHours').control.value).toBe('48')
     expect(field('settings.ocspResponseValidity').control.disabled).toBeFalsy()
     expect(field('settings.ocspResponseValidity').locked).toBe(false)
   })
@@ -178,6 +179,8 @@ describe('SecuritySection', () => {
     expect(toggle('settings.hstsEnabled').disabled).toBe(true)
     expect(toggle('settings.hstsIncludeSubdomains').disabled).toBeFalsy()
     expect(toggle('settings.keyRecoveryDualControl').disabled).toBe(true)
+    // The variable forces the dual control only
+    expect(field('settings.keyRecoveryApprovalHours').control.disabled).toBeFalsy()
   })
 })
 

@@ -4730,6 +4730,8 @@
     "keyRecoveryDualControl": "Dual control (four-eyes)",
     "keyRecoveryDualControlDesc": "Require a second administrator to approve each private-key recovery request (the approver must differ from the requester).",
     "keyRecoveryDualControlLocked": "This setting is controlled by the KEY_RECOVERY_DUAL_CONTROL environment variable and cannot be changed here.",
+    "keyRecoveryApprovalHours": "Approval valid for (hours)",
+    "keyRecoveryApprovalHoursDesc": "Past this time a key not yet recovered needs a new request; from 1 to 720 hours, for the approvals that follow.",
     "adminAllowlistTitle": "Admin access allowlist",
     "adminAllowlistDesc": "Only these IP addresses and networks can reach the web interface and the management API. PKI protocols (ACME, SCEP, EST, OCSP, CRL, AIA, TSA, WSTEP/XCEP) and health checks stay reachable from anywhere. Leave empty to allow every address.",
     "adminAllowlistYourIp": "Your address as seen by the server",
@@ -9247,7 +9249,8 @@
       "approved": "Approved",
       "rejected": "Rejected",
       "recovered": "Recovered",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "expired": "Expired"
     },
     "work": {
       "intent": "Private keys asked back, approved by an administrator, then recovered once.",
@@ -9275,6 +9278,9 @@
       "certificate": "Certificate",
       "recoveredBy": "Recovered by",
       "recoveredOn": "Recovered on",
+      "expiresOn": "Expires on {{date}}",
+      "expiredOn": "Approval expired on {{date}}",
+      "validUntil": "Approval valid until",
       "dialog": {
         "approveOne": "Approve the recovery",
         "approveMany": "Approve the recoveries",
@@ -9292,7 +9298,8 @@
         "requested": "Recovery requested",
         "approved": "Request approved",
         "rejected": "Request rejected",
-        "recovered": "Key recovered"
+        "recovered": "Key recovered",
+        "expired": "Approval expired, key not recovered"
       },
       "toast": {
         "approvedOne": "Request #{{id}} approved",

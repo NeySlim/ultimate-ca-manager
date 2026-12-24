@@ -4730,6 +4730,8 @@
     "keyRecoveryDualControl": "Doppio controllo (quattro occhi)",
     "keyRecoveryDualControlDesc": "Richiede l'approvazione di ogni richiesta di recupero della chiave privata da parte di un secondo amministratore (l'approvatore deve essere diverso dal richiedente).",
     "keyRecoveryDualControlLocked": "Questa impostazione è controllata dalla variabile d'ambiente KEY_RECOVERY_DUAL_CONTROL e non può essere modificata qui.",
+    "keyRecoveryApprovalHours": "Validità di un'approvazione (ore)",
+    "keyRecoveryApprovalHoursDesc": "Trascorso questo tempo, una chiave non recuperata richiede una nuova richiesta; da 1 a 720 ore, per le approvazioni successive.",
     "adminAllowlistTitle": "Lista di accesso amministrativo",
     "adminAllowlistDesc": "Solo questi indirizzi IP e reti possono raggiungere l'interfaccia web e l'API di gestione. I protocolli PKI (ACME, SCEP, EST, OCSP, CRL, AIA, TSA, WSTEP/XCEP) e i controlli di stato restano raggiungibili da ovunque. Lascia vuoto per consentire ogni indirizzo.",
     "adminAllowlistYourIp": "Il tuo indirizzo come visto dal server",
@@ -9247,7 +9249,8 @@
       "approved": "Approvata",
       "rejected": "Rifiutata",
       "recovered": "Recuperata",
-      "cancelled": "Annullata"
+      "cancelled": "Annullata",
+      "expired": "Scaduta"
     },
     "work": {
       "intent": "Chiavi private richieste di nuovo, approvate da un amministratore, poi recuperate una sola volta.",
@@ -9275,6 +9278,9 @@
       "certificate": "Certificato",
       "recoveredBy": "Recuperata da",
       "recoveredOn": "Recuperata il",
+      "expiresOn": "Scade il {{date}}",
+      "expiredOn": "Approvazione scaduta il {{date}}",
+      "validUntil": "Approvazione valida fino al",
       "dialog": {
         "approveOne": "Approva il recupero",
         "approveMany": "Approva i recuperi",
@@ -9292,7 +9298,8 @@
         "requested": "Recupero richiesto",
         "approved": "Richiesta approvata",
         "rejected": "Richiesta rifiutata",
-        "recovered": "Chiave recuperata"
+        "recovered": "Chiave recuperata",
+        "expired": "Approvazione scaduta, chiave non recuperata"
       },
       "toast": {
         "approvedOne": "Richiesta #{{id}} approvata",

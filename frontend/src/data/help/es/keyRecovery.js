@@ -10,6 +10,7 @@ export default {
           { label: 'Solicitud', text: 'Un usuario solicita la recuperación de la clave archivada de un certificado específico, indicando un motivo' },
           { label: 'Aprobación (cuatro ojos)', text: 'Un administrador revisa y aprueba; con el control dual activado (por defecto), el solicitante no puede aprobar su propia solicitud' },
           { label: 'Descarga', text: 'Una vez aprobada, la clave se entrega como un paquete PKCS#12 protegido con contraseña' },
+          { label: 'Expiración (v3.12)', text: 'Una aprobación vale durante el tiempo fijado en Configuración › Seguridad (siete días por defecto). Pasado ese plazo, la solicitud queda Expirada y la clave no se entrega, ni siquiera a un administrador: abra una nueva solicitud' },
           { label: 'Certificado sustituido (v2.251)', text: 'La aprobación y la recuperación responden 410 salvo que el certificado de la solicitud siga siendo aquel sobre el que se abrió. Una restauración que reemplaza cancela las solicitudes abiertas sobre los certificados que elimina' },
         ]
       },
@@ -17,13 +18,13 @@ export default {
         title: 'Requisitos',
         items: [
           { label: 'Clave archivada', text: 'La clave privada del certificado debe estar almacenada en la base de datos, la recuperación no puede reconstruir una clave que nunca se archivó' },
-          { label: 'Control dual', text: 'Activado por defecto: la solicitud y la aprobación son acciones separadas realizadas por personas distintas. Las solicitudes, aprobaciones, rechazos y descargas quedan registrados en el registro de auditoría, igual que una autoaprobación rechazada por el control dual y una descarga cuyo archivo no pudo construirse; una llamada rechazada por cualquier otro motivo no' },
+          { label: 'Control dual', text: 'Activado por defecto: la solicitud y la aprobación son acciones separadas realizadas por personas distintas. Las solicitudes, aprobaciones, rechazos y descargas quedan registrados en el registro de auditoría, igual que una autoaprobación rechazada por el control dual, una descarga rechazada porque la aprobación expiró y una descarga cuyo archivo no pudo construirse; una llamada rechazada por cualquier otro motivo no' },
         ]
       },
     ],
     tips: [
       'La recuperación de claves es para claves que no se exportaron cuando se emitió el certificado; no sustituye la restricción de la exportación de claves en el momento de la emisión.',
-      'Cada solicitud, aprobación, rechazo y descarga queda registrada en el registro de auditoría, igual que una autoaprobación rechazada por el control dual y una descarga cuyo archivo no pudo construirse; una llamada rechazada por cualquier otro motivo no.',
+      'Cada solicitud, aprobación, rechazo y descarga queda registrada en el registro de auditoría, igual que una autoaprobación rechazada por el control dual, una descarga rechazada porque la aprobación expiró y una descarga cuyo archivo no pudo construirse; una llamada rechazada por cualquier otro motivo no.',
     ],
     warnings: [
       'Un certificado cuya clave privada nunca se archivó no puede recuperarse: no hay nada que entregar.',
@@ -49,14 +50,17 @@ Un administrador revisa la solicitud y la aprueba. Con el control dual activado 
 ### 3. Descarga
 Una vez aprobada, la clave archivada se entrega como un paquete **PKCS#12 protegido con contraseña**. La descarga queda registrada en el registro de auditoría.
 
+Una aprobación vale por un tiempo limitado, siete días por defecto. Pasado ese plazo, la solicitud queda **Expirada** y la clave no se entrega, ni siquiera a un administrador: abra una nueva solicitud sobre el certificado.
+
 ## La cola
 
-La página lista las solicitudes **por aprobar** (con el control dual activado, **por aprobar por otro administrador**) y después las claves **por recuperar**; las solicitudes cerradas (recuperadas, rechazadas, canceladas) quedan plegadas bajo **Tramitadas recientemente**. Una fila ofrece solo lo que el servidor aceptaría de usted: **Aprobar…** y **Rechazar…** con admin:key_recovery, nunca la aprobación de su propia solicitud mientras el control dual esté activado; **Recuperar…** para el solicitante o un administrador de la recuperación de claves. Varias solicitudes pueden aprobarse o rechazarse a la vez: cada una se resuelve por turno; un solo mensaje indica cuándo han pasado todas; si no, el resultado las enumera una por una. Un rechazo exige un motivo de al menos cinco caracteres, una aprobación una nota opcional; ambos se conservan con la decisión. El nombre de un certificado abre la solicitud en el inspector, con sus secciones **Solicitud** y **Registro**.
+La página lista las solicitudes **por aprobar** (con el control dual activado, **por aprobar por otro administrador**) y después las claves **por recuperar**, cada una con la fecha en que expira su aprobación; las solicitudes cerradas (recuperadas, expiradas, rechazadas, canceladas) quedan plegadas bajo **Tramitadas recientemente**. Una fila ofrece solo lo que el servidor aceptaría de usted: **Aprobar…** y **Rechazar…** con admin:key_recovery, nunca la aprobación de su propia solicitud mientras el control dual esté activado; **Recuperar…** para el solicitante o un administrador de la recuperación de claves. Varias solicitudes pueden aprobarse o rechazarse a la vez: cada una se resuelve por turno; un solo mensaje indica cuándo han pasado todas; si no, el resultado las enumera una por una. Un rechazo exige un motivo de al menos cinco caracteres, una aprobación una nota opcional; ambos se conservan con la decisión. El nombre de un certificado abre la solicitud en el inspector, con sus secciones **Solicitud** y **Registro**.
 
 ## Requisitos
 
 - **Clave archivada**: la clave privada del certificado debe estar presente en la base de datos. Los certificados cuya clave nunca se archivó no pueden recuperarse.
 - **Control dual**: activado por defecto, la solicitud y la aprobación son pasos distintos realizados por usuarios diferentes. Un administrador puede desactivarlo y entonces aprobar su propia solicitud.
+- **Validez de una aprobación (horas)**: en **Configuración › Seguridad**, de 1 a 720 horas, 168 por defecto. Un cambio se aplica a las aprobaciones siguientes: no prolonga ni acorta las ya concedidas.
 
 ## Permisos
 

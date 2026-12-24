@@ -203,6 +203,9 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
           onChange={(val) => updateSetting('key_recovery_dual_control', val)} label={t('settings.keyRecoveryDualControl')}
           description={t('settings.keyRecoveryDualControlDesc')} disabled={adminLocked || settings.key_recovery_dual_control_locked} />
         {settings.key_recovery_dual_control_locked && <Notice tone="warn">{t('settings.keyRecoveryDualControlLocked')}</Notice>}
+        <NumberInput id="set-key_recovery_approval_hours" label={lockedLabel('settings.keyRecoveryApprovalHours')} disabled={adminLocked}
+          value={shownNumber(settings.key_recovery_approval_hours ?? 168)} onChange={(e) => updateSetting('key_recovery_approval_hours', typedNumber(e))}
+          hint={t('settings.keyRecoveryApprovalHoursDesc')} error={fieldErrors.key_recovery_approval_hours} />
       </SettingsGroup>
       <SettingsGroup legend={t('settings.passwordPolicy')}>
         <NumberInput id="set-min_password_length" label={lockedLabel('settings.minPasswordLength')} disabled={adminLocked}

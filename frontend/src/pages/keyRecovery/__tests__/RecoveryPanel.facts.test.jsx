@@ -10,7 +10,8 @@ const openEntity = vi.fn()
 vi.mock('../../../hooks/useOpenEntity', () => ({ useOpenEntity: () => openEntity }))
 vi.mock('../../../hooks', () => ({ usePermission: () => ({ hasPermission: () => true, username: 'bob' }) }))
 
-import { RecoveryPanel } from '../KeyRecoveryDetail'
+import { formatDate } from '../../../lib/utils'
+import { RecoveryLog, RecoveryPanel } from '../KeyRecoveryDetail'
 
 const REQ = {
   id: 12, cert_id: 7, cert_cn: 'vault.example.com', requested_by: null, requested_at: '2026-11-20T10:00:00Z', status: 'approved',
@@ -34,5 +35,24 @@ describe('the key recovery panel', () => {
     fireEvent.click(row('keyRecovery.work.certificate').querySelector('dd.v button.text-link'))
     expect(openEntity).toHaveBeenCalledWith('certificate', 7)
     expect(screen.queryByText('keyRecovery.work.recoveredBy')).toBeNull()
+    expect(row('keyRecovery.work.validUntil')).toBeUndefined()
+  })
+
+  it('says until when the approval stands or stood (#520)', () => {
+    const expires_at = '2026-11-28T09:00:00Z'
+    const { rerender } = render(<RecoveryPanel req={{ ...REQ, expires_at }} />)
+    expect(row('keyRecovery.work.validUntil').querySelector('dd')).toHaveTextContent(formatDate(expires_at, { time: true }))
+    rerender(<RecoveryPanel req={{ ...REQ, status: 'expired', expires_at }} />)
+    expect(row('approvals.work.detail.state')).toHaveTextContent('keyRecovery.status.expired')
+    expect(row('keyRecovery.work.validUntil')).toBeDefined()
+  })
+
+  it('ends the log of an expired approval on its deadline', () => {
+    const expires_at = '2026-11-28T09:00:00Z'
+    const { rerender } = render(<RecoveryLog req={{ ...REQ, status: 'expired', expires_at }} />)
+    const titles = () => screen.getAllByText(/^keyRecovery\.work\.log\./).map((e) => e.textContent)
+    expect(titles()).toEqual(['keyRecovery.work.log.expired', 'keyRecovery.work.log.approved', 'keyRecovery.work.log.requested'])
+    rerender(<RecoveryLog req={{ ...REQ, expires_at }} />)
+    expect(titles()).toEqual(['keyRecovery.work.log.approved', 'keyRecovery.work.log.requested'])
   })
 })

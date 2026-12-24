@@ -30,6 +30,7 @@ export const FIELD_LABELS = {
   crl_auto_delete_expired_revoked: 'settings.crlAutoDeleteExpiredRevoked',
   crl_auto_purge_stale_serials: 'settings.crlAutoPurgeStaleSerials',
   key_recovery_dual_control: 'settings.keyRecoveryDualControl',
+  key_recovery_approval_hours: 'settings.keyRecoveryApprovalHours',
   min_password_length: 'settings.minPasswordLength',
   password_require_uppercase: 'settings.requireUppercase',
   password_require_numbers: 'settings.requireNumbers',

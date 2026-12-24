@@ -4807,6 +4807,8 @@
     "keyRecoveryDualControl": "Double contrôle (quatre yeux)",
     "keyRecoveryDualControlDesc": "Exiger qu’un second administrateur approuve chaque demande de récupération de clé privée (l’approbateur doit être différent du demandeur).",
     "keyRecoveryDualControlLocked": "Ce paramètre est contrôlé par la variable d’environnement KEY_RECOVERY_DUAL_CONTROL et ne peut pas être modifié ici.",
+    "keyRecoveryApprovalHours": "Durée de validité d’une approbation (heures)",
+    "keyRecoveryApprovalHoursDesc": "Passé ce délai, une clé non récupérée exige une nouvelle demande ; de 1 à 720 heures, pour les approbations suivantes.",
     "adminAllowlistTitle": "Liste d’accès administrateur",
     "adminAllowlistDesc": "Seules ces adresses IP et ces réseaux peuvent accéder à l’interface web et à l’API de gestion. Les protocoles PKI (ACME, SCEP, EST, OCSP, CRL, AIA, TSA, WSTEP/XCEP) et les contrôles de santé restent accessibles depuis n’importe où. Laissez vide pour autoriser toutes les adresses.",
     "adminAllowlistYourIp": "Votre adresse telle que vue par le serveur",
@@ -9247,7 +9249,8 @@
       "approved": "Approuvée",
       "rejected": "Refusée",
       "recovered": "Récupérée",
-      "cancelled": "Annulée"
+      "cancelled": "Annulée",
+      "expired": "Expirée"
     },
     "work": {
       "intent": "Clés privées demandées, approuvées par un administrateur, puis récupérées une fois.",
@@ -9275,6 +9278,9 @@
       "certificate": "Certificat",
       "recoveredBy": "Récupérée par",
       "recoveredOn": "Récupérée le",
+      "expiresOn": "Expire le {{date}}",
+      "expiredOn": "Approbation expirée le {{date}}",
+      "validUntil": "Approbation valable jusqu’au",
       "dialog": {
         "approveOne": "Approuver la récupération",
         "approveMany": "Approuver les récupérations",
@@ -9292,7 +9298,8 @@
         "requested": "Récupération demandée",
         "approved": "Demande approuvée",
         "rejected": "Demande refusée",
-        "recovered": "Clé récupérée"
+        "recovered": "Clé récupérée",
+        "expired": "Approbation expirée, clé non récupérée"
       },
       "toast": {
         "approvedOne": "Demande #{{id}} approuvée",

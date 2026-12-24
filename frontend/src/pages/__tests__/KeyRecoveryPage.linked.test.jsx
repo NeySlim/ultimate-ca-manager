@@ -36,15 +36,18 @@ const api = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), approve: vi.fn(), r
 vi.mock('../../services', () => ({ keyRecoveryService: api }))
 
 import { apiContract } from '../../test/apiContract'
+import { formatDate } from '../../lib/utils'
 import { renderAtUrl } from '../../test/dockUrl'
 import KeyRecoveryPage from '../KeyRecoveryPage'
 
+const HOUR = 3600000
 const ADMIN = ['admin:key_recovery', 'write:key_recovery', 'read:key_recovery']
 // The server's answer (contracts/api/key_recovery_*.json): UTC times ending in Z; an open request has no decision yet
 const ANSWER = apiContract('key_recovery_detail')
 const UNDECIDED = { decided_by: null, decided_by_id: null, decided_at: null, decision_note: null, recovered_by: null, recovered_at: null }
-const req = (id, status, cn, by = 'alice') => ({ ...ANSWER, ...(status === 'pending' ? UNDECIDED : {}), id, status, cert_id: id, cert_cn: cn, reason: 'lost',
-  requested_by: by, requested_by_id: stable.ids[by], requested_at: new Date(Date.now() - 3 * 3600000).toISOString() })
+const req = (id, status, cn, by = 'alice') => ({ ...ANSWER, ...(status === 'pending' ? UNDECIDED : {}), ...(status === 'recovered' ? {} : { recovered_by: null, recovered_at: null }), id, status, cert_id: id, cert_cn: cn, reason: 'lost',
+  requested_by: by, requested_by_id: stable.ids[by], requested_at: new Date(Date.now() - 3 * HOUR).toISOString(),
+  expires_at: status === 'pending' ? null : new Date(Date.now() + (status === 'expired' ? -5 : 28) * HOUR - 60000).toISOString() })
 const listed = (requests, dualControl) => ({ data: { ...apiContract('key_recovery_list'), requests, dual_control: dualControl } })
 let rows
 let dual
@@ -237,6 +240,67 @@ describe('KeyRecoveryPage queue', () => {
     const outcome = await within(dialog).findByTestId('bulk-outcome')
     expect(within(outcome).getByRole('status')).toHaveTextContent('1 réussie, 1 échouée')
     expect(within(outcome).getByText(/cn-mine/).closest('li')).toHaveTextContent('Request is not pending (status: rejected)')
+  })
+})
+
+describe('the deadline of an approval (#520)', () => {
+  it('is the due date of a key to recover, coloured as the approvals\' deadlines', async () => {
+    renderPage()
+    await screen.findByText('cn-two')
+    const due = rowOf('cn-two').querySelector('.queue-due')
+    expect(due).toHaveClass('warn')
+    expect(due.querySelector('strong')).toHaveTextContent('dans 28 h')
+    expect(due.querySelector('small')).toHaveTextContent(`Expire le ${formatDate(rows[1].expires_at, { time: true })}`)
+    // A request to approve keeps the date it was opened
+    expect(rowOf('cn-one').querySelector('.queue-due small')).toHaveTextContent(/^(?!Expire)/)
+  })
+
+  it('past, the request is in the history with its state, no key to recover, out of the open count', async () => {
+    rows = [req(1, 'pending', 'cn-one'), { ...req(5, 'expired', 'cn-late'), decided_by: 'carol' }]
+    renderPage()
+    await screen.findByText('cn-one')
+    expect(screen.getByText('1 en cours')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /À récupérer/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Traitées récemment/ }))
+    const late = screen.getByRole('button', { name: '#5 · cn-late' })
+    const line = late.closest('li')
+    expect(within(line).getByText('Expirée')).toBeInTheDocument()
+    expect(line).toHaveTextContent(`carol · Approbation expirée le ${formatDate(rows[1].expires_at, { time: true })}`)
+    fireEvent.click(late)
+    const dock = await screen.findByRole('complementary')
+    expect(within(dock).getByText('Approbation valable jusqu’au')).toBeInTheDocument()
+    expect(within(dock).queryByRole('button', { name: /Récupérer/ })).toBeNull()
+  })
+
+  it('passed while the page was open: the refusal is shown, the dialog closes and the list is read again', async () => {
+    const error = vi.spyOn(stable.notify, 'showError')
+    api.recover.mockImplementation(async () => {
+      rows = [req(1, 'pending', 'cn-one'), req(2, 'expired', 'cn-two')]
+      throw Object.assign(new Error('Approval expired, open a new request'), { status: 409 })
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Récupérer la clé de cn-two' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/Mot de passe/), { target: { value: 'Recover-pass-123' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /Télécharger/ }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('Approval expired, open a new request'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Récupérer la clé de cn-two' })).toBeNull())
+    expect(screen.getByText('1 en cours')).toBeInTheDocument()
+    error.mockRestore()
+  })
+
+  it('any other failed download keeps its dialog', async () => {
+    const error = vi.spyOn(stable.notify, 'showError')
+    api.recover.mockRejectedValue(Object.assign(new Error('Failed to assemble the recovered key'), { status: 500 }))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Récupérer la clé de cn-two' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/Mot de passe/), { target: { value: 'Recover-pass-123' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /Télécharger/ }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith('Failed to assemble the recovered key'))
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Télécharger/ })).toBeEnabled())
+    error.mockRestore()
   })
 })
 

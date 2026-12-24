@@ -62,6 +62,7 @@ export function RecoveryPanel({ req }) {
           <Facts items={[
             req.decided_by && [t('approvals.work.detail.by'), req.decided_by],
             req.decided_at && [t('approvals.work.detail.on'), when(req.decided_at)],
+            req.expires_at && [t('keyRecovery.work.validUntil'), when(req.expires_at)],
             req.decision_note && { label: t('keyRecovery.work.dialog.note'), value: req.decision_note, long: true },
             req.recovered_by && [t('keyRecovery.work.recoveredBy'), req.recovered_by],
             req.recovered_at && [t('keyRecovery.work.recoveredOn'), when(req.recovered_at)],
@@ -84,6 +85,7 @@ export function RecoveryLog({ req }) {
       actor: req.decided_by,
     },
     req.recovered_at && { at: req.recovered_at, label: t('keyRecovery.work.log.recovered'), meta: '', actor: req.recovered_by },
+    req.status === 'expired' && req.expires_at && { at: req.expires_at, label: t('keyRecovery.work.log.expired') },
   ].filter(Boolean).reverse()
   return (
     <RecordList empty={t('approvals.work.log.none')}>
