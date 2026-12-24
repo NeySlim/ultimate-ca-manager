@@ -9710,7 +9710,7 @@
       "certificate": "Сертификат",
       "recoveredBy": "Восстановил",
       "recoveredOn": "Восстановлен",
-      "expiresOn": "Истекает {{date}}",
+      "expiresDue": "Истекает {{due}}",
       "expiredOn": "Утверждение истекло {{date}}",
       "validUntil": "Утверждение действует до",
       "dialog": {

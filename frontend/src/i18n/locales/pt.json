@@ -9278,7 +9278,7 @@
       "certificate": "Certificado",
       "recoveredBy": "Recuperada por",
       "recoveredOn": "Recuperada em",
-      "expiresOn": "Expira em {{date}}",
+      "expiresDue": "Expira {{due}}",
       "expiredOn": "Aprovação expirada em {{date}}",
       "validUntil": "Aprovação válida até",
       "dialog": {

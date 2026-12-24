@@ -15,11 +15,15 @@ import { useLinkedId } from '../hooks/useLinkedId'
 import { useDockParam, asId } from '../components/atelier/useDockParam'
 import { stateLabel } from '../lib/stateLabel'
 import { formatDate } from '../lib/utils'
-import { compactAgo } from '../lib/relativeTime'
+import { compactAgo, compactDue } from '../lib/relativeTime'
 import { recoveryRights, recoveryState, recoveryGroups, recoveryName as nameOf } from './keyRecovery/recoveryRules'
 import { useRecoveryActions } from './keyRecovery/useRecoveryActions'
 import { KeyRecoveryDock, RecoveryButtons } from './keyRecovery/KeyRecoveryDetail'
 const when = (d) => formatDate(d, { time: true })
+
+// Past on a page left open: the server reads the request as expired, its next answer says so
+const expiryLabel = (at, t) => (new Date(at) > new Date()
+  ? t('keyRecovery.work.expiresDue', { due: compactDue(at, t) }) : t('keyRecovery.status.expired'))
 
 const RECOVERY_SECTIONS = ['request', 'log']
 
@@ -125,7 +129,7 @@ export default function KeyRecoveryPage() {
           ].filter(Boolean),
           // An approval has a deadline; a request to approve has none: the date it was opened
           ...(approved
-            ? { due: req.expires_at, dueDate: t('keyRecovery.work.expiresOn', { date: when(req.expires_at) }) }
+            ? { due: req.expires_at, dueLabel: expiryLabel(req.expires_at, t), dueDate: when(req.expires_at) }
             : { due: req.requested_at, dueLabel: compactAgo(req.requested_at, t), dueDate: when(req.requested_at), tone: '' }),
           onOpen: () => open(req),
           // Only a request the user may decide on goes into a bulk decision

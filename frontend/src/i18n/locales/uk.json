@@ -9710,7 +9710,7 @@
       "certificate": "Сертифікат",
       "recoveredBy": "Відновив",
       "recoveredOn": "Відновлено",
-      "expiresOn": "Спливає {{date}}",
+      "expiresDue": "Спливає {{due}}",
       "expiredOn": "Схвалення сплило {{date}}",
       "validUntil": "Схвалення дійсне до",
       "dialog": {

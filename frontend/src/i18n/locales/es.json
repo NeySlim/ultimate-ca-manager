@@ -9279,7 +9279,7 @@
       "certificate": "Certificado",
       "recoveredBy": "Recuperada por",
       "recoveredOn": "Recuperada el",
-      "expiresOn": "Expira el {{date}}",
+      "expiresDue": "Expira {{due}}",
       "expiredOn": "Aprobación expirada el {{date}}",
       "validUntil": "Aprobación válida hasta el",
       "dialog": {

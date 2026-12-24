@@ -249,10 +249,17 @@ describe('the deadline of an approval (#520)', () => {
     await screen.findByText('cn-two')
     const due = rowOf('cn-two').querySelector('.queue-due')
     expect(due).toHaveClass('warn')
-    expect(due.querySelector('strong')).toHaveTextContent('dans 28 h')
-    expect(due.querySelector('small')).toHaveTextContent(`Expire le ${formatDate(rows[1].expires_at, { time: true })}`)
+    expect(due.querySelector('strong')).toHaveTextContent('Expire dans 28 h')
+    expect(due.querySelector('small')).toHaveTextContent(formatDate(rows[1].expires_at, { time: true }))
     // A request to approve keeps the date it was opened
-    expect(rowOf('cn-one').querySelector('.queue-due small')).toHaveTextContent(/^(?!Expire)/)
+    expect(rowOf('cn-one').querySelector('.queue-due strong')).toHaveTextContent('il y a 3 h')
+  })
+
+  it('passed since the page was read: the row says expired, not overdue', async () => {
+    rows = [{ ...req(2, 'approved', 'cn-two'), expires_at: new Date(Date.now() - 60000).toISOString() }]
+    renderPage()
+    await screen.findByText('cn-two')
+    expect(rowOf('cn-two').querySelector('.queue-due.bad strong')).toHaveTextContent('Expirée')
   })
 
   it('past, the request is in the history with its state, no key to recover, out of the open count', async () => {

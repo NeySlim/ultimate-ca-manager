@@ -9278,7 +9278,7 @@
       "certificate": "证书",
       "recoveredBy": "恢复人",
       "recoveredOn": "恢复时间",
-      "expiresOn": "{{date}} 过期",
+      "expiresDue": "{{due}}过期",
       "expiredOn": "批准已于 {{date}} 过期",
       "validUntil": "批准有效期至",
       "dialog": {

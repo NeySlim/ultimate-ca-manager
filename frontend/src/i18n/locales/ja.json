@@ -9278,7 +9278,7 @@
       "certificate": "証明書",
       "recoveredBy": "回復した担当者",
       "recoveredOn": "回復日時",
-      "expiresOn": "{{date}} に期限切れ",
+      "expiresDue": "{{due}}に期限切れ",
       "expiredOn": "承認は {{date}} に期限切れ",
       "validUntil": "承認の有効期限",
       "dialog": {
