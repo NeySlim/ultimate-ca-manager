@@ -14,6 +14,7 @@ from auth.session_reverify import check_session_password
 from auth.session_start import (
     closed_sessions_note, end_sessions_on_commit, keep_own_session, other_sessions_closed,
 )
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response
 from auth.permissions import BUILTIN_ROLES
 from utils.db_transaction import safe_commit
@@ -394,13 +395,14 @@ def reset_user_sso_identity(user_id, identity_id):
         return refused
     if _identity_of(user, identity_id) is None:
         return error_response('SSO attachment not found', 404)
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     user = _locked(user.id)
     row = _identity_of(user, identity_id) if user is not None else None
     if row is None:
         db.session.rollback()
         return error_response('SSO attachment not found', 404)
-    data = request.get_json(silent=True) or {}
-    data = data if isinstance(data, dict) else {}
     if row.external_id is None and 'expected_tenant' not in data:
         db.session.rollback()
         return success_response(data=user.to_dict(), message='This attachment is not bound yet',

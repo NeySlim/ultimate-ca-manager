@@ -9,7 +9,7 @@ def optional_json_object():
     decision is taken with its reason lost."""
     data = request.get_json(silent=True)
     if data is None:
-        if request.get_data(cache=True).strip() not in (b'', b'null') or request.form or request.files:
+        if request.get_data(cache=True).strip() not in (b'', b'null'):
             return None, error_response('Invalid JSON body', 400)
         return {}, None
     if not isinstance(data, dict):

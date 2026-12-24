@@ -50,8 +50,8 @@ def rows(app):
         db.session.commit()
 
 
-def _refused(client, url):
-    r = client.post(url, data='{"reason": "vu", ', content_type=JSON)
+def _refused(client, url, method='post'):
+    r = getattr(client, method)(url, data='{"reason": "vu", ', content_type=JSON)
     assert r.status_code == 400, r.data
     assert r.get_json()['message'] == 'Invalid JSON body'
 
@@ -121,3 +121,58 @@ def test_no_update_and_no_maintenance_start(auth_client, monkeypatch):
     monkeypatch.setattr(maintenance, 'ha_enabled', lambda: True)
     monkeypatch.setattr(maintenance.cm, 'begin_manual', never)
     _refused(auth_client, '/api/v2/system/maintenance')
+
+
+def test_a_ca_signs_no_csr_with_another_digest(auth_client, create_ca):
+    ca = create_ca(cn='body-csr.example.test')
+    _refused(auth_client, f"/api/v2/cas/{ca['id']}/renew-csr")
+
+
+@pytest.mark.parametrize('method, url', [
+    ('post', '/api/v2/audit/verify'), ('post', '/api/v2/discovery/bulk-resolve-dns'),
+    ('post', '/api/v2/reports/pdf/generate'), ('post', '/api/v2/reports/send-test'),
+    ('put', '/api/v2/reports/schedule'), ('patch', '/api/v2/settings/auto-renewal')])
+def test_no_job_no_report_and_no_silent_success(auth_client, monkeypatch, method, url):
+    from services import jobs
+
+    def never(*args, **kw):
+        raise AssertionError('started on an unreadable body')
+    monkeypatch.setattr(jobs, 'start_job', never)
+    _refused(auth_client, url, method)
+
+
+def test_a_microsoft_ca_is_neither_synced_nor_tested(app, auth_client, monkeypatch):
+    from models import MicrosoftCA
+    from services.msca_service import MicrosoftCAService
+    with app.app_context():
+        row = MicrosoftCA(name=f'body-{uuid.uuid4().hex[:8]}', server='ca.example.test', ca_name='Body', auth_method='basic')
+        db.session.add(row)
+        db.session.commit()
+        rid = row.id
+    try:
+        monkeypatch.setattr(MicrosoftCAService, 'admin_channel_available', lambda *a: True)
+        _refused(auth_client, f'/api/v2/microsoft-cas/{rid}/inventory-sync')
+        _refused(auth_client, f'/api/v2/microsoft-cas/{rid}/admin-channel/test')
+    finally:
+        with app.app_context():
+            db.session.delete(db.session.get(MicrosoftCA, rid))
+            db.session.commit()
+
+
+def test_no_dns_update_key_is_created(app, auth_client):
+    from models import AcmeClientAccount
+    from models.acme_dns_update import AcmeDnsUpdateKey
+    with app.app_context():
+        row = AcmeClientAccount(label=f'body-{uuid.uuid4().hex[:8]}', directory_url='https://ca.example.test/dir',
+                                email='body@example.test', proxy_enabled=True)
+        db.session.add(row)
+        db.session.commit()
+        rid, before = row.id, AcmeDnsUpdateKey.query.count()
+    try:
+        _refused(auth_client, f'/api/v2/acme/client/accounts/{rid}/dns-update-keys')
+        with app.app_context():
+            assert AcmeDnsUpdateKey.query.count() == before
+    finally:
+        with app.app_context():
+            db.session.delete(db.session.get(AcmeClientAccount, rid))
+            db.session.commit()

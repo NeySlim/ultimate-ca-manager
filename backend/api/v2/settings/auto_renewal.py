@@ -10,6 +10,7 @@ can manage it without touching the database directly.
 
 from flask import request
 from auth.unified import require_auth
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response
 from models import db, SystemConfig
 from utils.db_transaction import safe_commit
@@ -74,7 +75,9 @@ def get_auto_renewal_settings():
 @require_auth(['write:settings'])
 def update_auto_renewal_settings():
     """Update generic auto-renewal configuration."""
-    data = request.get_json(silent=True) or {}
+    data, refused = optional_json_object()
+    if refused:
+        return refused
 
     # Validate
     if 'days_before_expiry' in data:

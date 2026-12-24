@@ -261,7 +261,10 @@ def test_resetting_an_identity_lets_the_next_sign_in_bind_a_new_one(app, provide
                sso_external_id='sub-before', password_hash=NOPASS)
     held = _session(app, uid)
     assert _login(app, providers.oidc, name, 'sub-after') == (None, 'sso_username_conflict')
-    r = auth_client.post(f'/api/v2/users/{uid}/sso-identities/{_row_id(app, uid, providers.oidc)}/reset')
+    url = f'/api/v2/users/{uid}/sso-identities/{_row_id(app, uid, providers.oidc)}/reset'
+    # A body cut short is refused: the identity would be cleared with the expected tenant lost
+    assert auth_client.post(url, data='{"expected_tenant": "', content_type='application/json').status_code == 400
+    r = auth_client.post(url)
     assert r.status_code == 200, r.get_json()
     assert held.get('/api/v2/certificates').status_code == 401
     assert _login(app, providers.oidc, name, 'sub-after') == (name, None)

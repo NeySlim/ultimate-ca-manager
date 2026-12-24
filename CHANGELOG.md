@@ -27,7 +27,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 ### Fixed
 
 - Key Recovery: two administrators deciding the same request at the same moment could reopen it after its key was downloaded, and the key could be downloaded a second time. Only the first decision counts, the other answers `409`.
-- API: approving, rejecting, renewing, reissuing, trusting a CA, revoking an SSH host, installing an update or starting a maintenance with a body that is not readable JSON went ahead on default values, the reason or options lost; it now answers `400` and does nothing. A key recovery `reason` or `note` that is not text answers `400`, no longer `500`.
+- API: an action that works without a body, sent one that was not a readable JSON object, went ahead on default values with the reason or options lost, such as approving a request, renewing a certificate or installing an update; it now answers `400` and does nothing. A key recovery `reason` or `note`, or an approval `comment`, that is not text answers `400` too.
 - Login: the second-factor step and session unlock refused every 2FA backup code, since their field kept digits only; **Use a backup code** now switches it. **Disable 2FA** takes one too, case, spaces and dashes no longer matter, and the audit log says when one was used (#518, reported by @ByteAfterlife, by @Hemsby).
 
 ---

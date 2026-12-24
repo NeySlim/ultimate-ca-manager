@@ -5,6 +5,7 @@ Endpoints for generating and scheduling reports.
 from flask import Blueprint, request, Response
 from auth import ca_scope
 from auth.unified import require_auth
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from utils.sanitize import content_disposition
@@ -186,7 +187,9 @@ def generate_custom_pdf():
     try:
         from services.pdf_report_service import PDFReportService
 
-        data = request.get_json(silent=True) or {}
+        data, refused = optional_json_object()
+        if refused:
+            return refused
         template = data.get('template')
         sections = data.get('sections')
 
@@ -249,9 +252,9 @@ def get_schedule_settings():
 @require_auth(['write:settings'])
 def update_schedule_settings():
     """Update report schedule settings"""
-    data = request.get_json(silent=True) or {}
-    if not isinstance(data, dict):
-        return error_response("Schedules must be an object", 400)
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     
     for report_key in schedulable_reports():
         if report_key in data:
@@ -311,9 +314,9 @@ def update_schedule_settings():
 @require_auth(['write:settings'])
 def send_test_report():
     """Send a test report to verify email configuration"""
-    data = request.get_json(silent=True) or {}
-    if not isinstance(data, dict):
-        return error_response("Invalid request body", 400)
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     
     report_type = data.get('report_type', 'expiring_certificates')
     if report_type not in schedulable_reports():

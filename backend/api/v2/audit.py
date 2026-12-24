@@ -10,6 +10,7 @@ from services.jobs import audit_verify
 from api.v2.system.jobs import busy_response, started_response, suspended_response
 from utils.pagination import parse_date_filter, parse_request_pagination, parse_request_limit, parse_request_sort
 from models import AuditLog
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response
 from datetime import datetime
 import json
@@ -236,8 +237,7 @@ def cleanup_logs():
     )
 
 
-def _verify_params():
-    source = request.args if request.method == 'GET' else (request.get_json(silent=True) or {})
+def _verify_params(source):
     values = []
     for name in ('start_id', 'end_id'):
         value = source.get(name)
@@ -273,7 +273,10 @@ def verify_integrity():
         protection: what the master key attests
         errors: integrity violations found
     """
-    params = _verify_params()
+    source, refused = (request.args, None) if request.method == 'GET' else optional_json_object()
+    if refused:
+        return refused
+    params = _verify_params(source)
 
     def joinable(row):
         # Joined only when it checks the same range: its report answers this request

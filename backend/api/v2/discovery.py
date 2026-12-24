@@ -7,6 +7,7 @@ import logging
 
 from flask import Blueprint, request, current_app, g
 from auth.unified import require_auth
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.pagination import parse_request_limit, parse_request_pagination, parse_request_sort, rank_of
 
@@ -554,9 +555,9 @@ def bulk_resolve_dns():
     from api.v2.system.jobs import busy_response, location, suspended_response
     from services import jobs
     from services.jobs import discovery_dns
-    data = request.get_json(silent=True) or {}
-    if not isinstance(data, dict):
-        return error_response("The body must be a JSON object", 400)
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     params, refusal = _dns_params(data)
     if refusal is not None:
         return refusal

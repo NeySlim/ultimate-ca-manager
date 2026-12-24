@@ -8,6 +8,7 @@ from models.api_key import APIKey
 from auth.unified import AuthManager, require_auth, has_permission
 from auth.permissions import VALID_RESOURCES, get_access, held_permissions
 from services.audit_service import AuditService
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response, created_response
 from utils.db_transaction import safe_commit
 from services.api_key_revocation import created_suffix, end_descendants, revoke_or_delete
@@ -342,7 +343,9 @@ def update_api_key(key_id):
     if not _caller_covers(api_key):
         return error_response(_NOT_COVERED, 403)
 
-    data = request.get_json(silent=True) or {}
+    data, refused = optional_json_object()
+    if refused:
+        return refused
 
     # Only allow updating name
     if 'name' in data:

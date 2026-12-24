@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives import serialization
 
 from auth import ca_scope
 from auth.unified import require_auth
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response, LATER_CERTIFICATE_HELD
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.sanitize import content_disposition
@@ -270,7 +271,9 @@ def renew_ca_csr(ca_id):
     if ca.revoked:
         return error_response('CA is revoked; a revoked CA is not renewed', 409)
 
-    data = request.get_json(silent=True) or {}
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     digest = data.get('digest')
     if digest is not None and digest not in ('sha256', 'sha384', 'sha512'):
         return error_response('digest must be one of sha256, sha384, sha512', 400)

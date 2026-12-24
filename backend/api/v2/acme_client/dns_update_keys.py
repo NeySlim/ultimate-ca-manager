@@ -21,6 +21,7 @@ from services.acme.dns_update.keys import invalidate_keys
 from services.audit_service import AuditService
 from utils.datetime_utils import utc_now
 from utils.db_transaction import safe_commit
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response, no_content_response
 
 DEFAULT_ALGORITHM = 'hmac-sha256'
@@ -56,9 +57,9 @@ def create_dns_update_key(account_id):
             'The ACME proxy of this account is off, so a key would not work. '
             'Turn the proxy on first.', 409)
 
-    data = request.get_json(silent=True) or {}
-    if not isinstance(data, dict):
-        return error_response('Request body must be a JSON object', 400)
+    data, refused = optional_json_object()
+    if refused:
+        return refused
 
     algorithm = data.get('algorithm')
     if algorithm is None:
