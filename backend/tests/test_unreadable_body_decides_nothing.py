@@ -153,9 +153,27 @@ def test_a_microsoft_ca_is_neither_synced_nor_tested(app, auth_client, monkeypat
         monkeypatch.setattr(MicrosoftCAService, 'admin_channel_available', lambda *a: True)
         _refused(auth_client, f'/api/v2/microsoft-cas/{rid}/inventory-sync')
         _refused(auth_client, f'/api/v2/microsoft-cas/{rid}/admin-channel/test')
+        _refused(auth_client, f'/api/v2/microsoft-cas/{rid}/test')
     finally:
         with app.app_context():
             db.session.delete(db.session.get(MicrosoftCA, rid))
+            db.session.commit()
+
+
+def test_an_api_key_is_not_said_renamed(app, auth_client):
+    from models import User
+    from models.api_key import APIKey
+    with app.app_context():
+        key = APIKey(user_id=User.query.filter_by(username='admin').one().id, name='body-key',
+                     key_hash=uuid.uuid4().hex, permissions='[]', is_active=True)
+        db.session.add(key)
+        db.session.commit()
+        kid = key.id
+    try:
+        _refused(auth_client, f'/api/v2/account/apikeys/{kid}', 'patch')
+    finally:
+        with app.app_context():
+            APIKey.query.filter_by(id=kid).delete()
             db.session.commit()
 
 

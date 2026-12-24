@@ -88,7 +88,7 @@ An error carries `details` too when the route gives any.
 
 ### Request bodies
 
-A body is a JSON object sent with `Content-Type: application/json`. An action whose body is optional may be called without one; a body it cannot read, or that is not an object, answers `400` and nothing is done.
+Except for file uploads, a body is a JSON object sent with `Content-Type: application/json`. An action whose body is optional may be called without one; a body it cannot read, or that is not an object, answers `400` (`415` on some routes for another content type) and nothing is done.
 
 ### Sorting
 

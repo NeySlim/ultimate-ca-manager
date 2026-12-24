@@ -744,7 +744,9 @@ def _test_overrides(msca, data):
 @require_auth(['write:settings'])
 def test_connection(msca_id):
     """Test connectivity to Microsoft CA; a JSON body tests the form's values instead, saving nothing"""
-    data = request.get_json(silent=True)
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     overrides = None
     msca = db.session.get(MicrosoftCA, msca_id)
     if not msca:

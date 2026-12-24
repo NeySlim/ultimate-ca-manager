@@ -189,7 +189,7 @@ Database migrations run automatically at startup.
 - **API: an unreadable body is refused (#520).** Actions that work without a body still do. One that is sent must be a JSON object with `Content-Type: application/json`, otherwise the call answers `400` and does nothing. Until 3.12 these went ahead without the reason or the options, or answered `200` having changed nothing:
   - `approve` of an approval, a SCEP request or a key recovery, and `reject` of a key recovery;
   - `POST /api/v2/certificates/{id}/renew`, `/api/v2/cas/{id}/reissue-same-key`, `/api/v2/cas/{id}/renew-csr`, `/api/v2/truststore/add-from-ca/{refid}`, `/api/v2/ssh/hosts/{id}/revoke`, `/api/v2/users/{id}/sso-identities/{id}/reset`;
-  - `POST /api/v2/system/updates/install`, `/api/v2/system/maintenance`, `/api/v2/audit/verify`, the inventory sync and channel test of a Microsoft CA, the DNS resolution of the discovery, the DNS update keys of the ACME proxy, the custom and test reports, and the changes to the report schedules, the auto-renewal settings and an API key's name.
+  - `POST /api/v2/system/updates/install`, `/api/v2/system/maintenance`, `/api/v2/audit/verify`, the inventory sync and both connection tests of a Microsoft CA, the DNS resolution of the discovery, the DNS update keys of the ACME proxy, the custom reports, and the changes to the report schedules, the auto-renewal settings and an API key's name.
   - The `comment` of an approval and the `reason` of a SCEP rejection must be text, and a SCEP request can now be rejected without a body.
 
 ### Upgrading to v3.11
