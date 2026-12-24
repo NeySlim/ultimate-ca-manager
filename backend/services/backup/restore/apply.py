@@ -189,6 +189,8 @@ LEGACY_DEFAULTS = {
     'certificate_templates': {'validity_seconds': None},
     'windows_enrollment_profiles': {'validity_seconds': None},
     'certificate_authorities': {'short_lived_revocation': True},
+    # Before 207 (3.12) an approval held no deadline: it stands seven days from its decision
+    'key_recovery_requests': {'expires_at': None},
 }
 
 

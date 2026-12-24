@@ -766,7 +766,8 @@ class RestoreExtendedMixin:
 
         The archived `cert_id` is the source's number. A request whose certificate
         is not here gets `cert_id` 0, which names no row; an open one is also
-        cancelled, as a replacing restore cancels one whose certificate it removes.
+        cancelled, as a replacing restore cancels one whose certificate it removes. A merge
+        keeps the earlier deadline of an approval held here and in the archive.
         """
         from models import Certificate
         from models.key_recovery import (
@@ -805,8 +806,12 @@ class RestoreExtendedMixin:
                 request = KeyRecoveryRequest(cert_id=row['cert_id'], reason=row.get('reason') or '',
                                              requested_by=row.get('requested_by') or '')
                 db.session.add(request)
+            held_until = request.deadline if plan.merging and request.status == STATUS_APPROVED else None
             if apply_columns(request, 'key_recovery_requests', row, plan, archived=kr_data):
                 results['key_recovery_requests'] += 1
+                if (held_until and request.status == STATUS_APPROVED
+                        and request.deadline and held_until < request.deadline):
+                    request.expires_at = held_until
 
         db.session.flush()
 

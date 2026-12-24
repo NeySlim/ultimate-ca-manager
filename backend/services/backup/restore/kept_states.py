@@ -6,10 +6,14 @@ state is read before the archive's columns are applied and put back after them.
 """
 from typing import Any, Dict, Optional
 
+_RECOVERY_ENDED = ('recovered', 'rejected', 'cancelled')
+
 # section: columns of the state here kept when the archive's state outranks it (revoked > used)
 _OUTRANKED = {
     'acme_eab_credentials': (lambda here, archive: here == 'used' and archive == 'revoked',
                              ('used_at', 'used_by_account_id')),
+    # An approval held as expired (KEPT_STATES) yields to how the archive says the request ended
+    'key_recovery_requests': (lambda here, archive: here == 'approved' and archive in _RECOVERY_ENDED, ()),
 }
 
 # section: (is the row in a final state here, columns that hold it, values that state implies)
@@ -32,10 +36,11 @@ KEPT_STATES = {
                              ('status', 'used_at', 'used_by_account_id', 'revoked_at',
                               'revoked_by_user_id'), {}),
     'acme_dns_update_keys': (lambda row: row.status == 'revoked', ('status', 'revoked_at'), {}),
-    # A recovered key is handed out once: an 'approved' archive row would hand it out again
-    'key_recovery_requests': (lambda row: row.status in ('recovered', 'rejected', 'cancelled'),
+    # A recovered key is handed out once: an 'approved' archive row would hand it out again; an
+    # approval expired here is never valid again
+    'key_recovery_requests': (lambda row: row.status in _RECOVERY_ENDED or row.is_expired(),
                               ('status', 'decided_by', 'decided_by_id', 'decided_at', 'decision_note',
-                               'recovered_by', 'recovered_at'), {}),
+                               'recovered_by', 'recovered_at', 'expires_at'), {}),
     # A request decided or closed here never goes back to pending: approved again, it would issue twice.
     # request_data holds its protocol's delivered_at: lost, EST and SCEP would deliver it again
     'approval_requests': (lambda row: row.status in ('approved', 'rejected', 'expired', 'cancelled'),
