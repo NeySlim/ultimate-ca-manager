@@ -406,7 +406,7 @@ Content-Type: application/json
 }
 # or, without the authenticator: { "backup_code": "1A2B-3C4D-5E6F-7A8B" }
 
-# Get recovery codes
+# How many recovery codes are left (`count`); the codes themselves are never returned again
 GET /api/v2/account/2fa/recovery-codes
 
 # Regenerate recovery codes

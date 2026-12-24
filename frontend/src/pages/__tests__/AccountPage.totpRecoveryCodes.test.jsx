@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   getWebAuthnCredentials: vi.fn(),
   setWebAuthnSecondFactor: vi.fn(),
   enable2FA: vi.fn(),
+  disable2FA: vi.fn(),
   confirm2FA: vi.fn(),
   regenerateRecoveryCodes: vi.fn(),
   getRecoveryCodes: vi.fn(),
@@ -19,7 +20,7 @@ const m = vi.hoisted(() => ({
 }))
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key) => key, i18n: { language: 'en', changeLanguage: vi.fn(), on: vi.fn(), off: vi.fn() } }),
+  useTranslation: () => ({ t: (key, opts) => (opts?.count === undefined ? key : `${key}:${opts.count}`), i18n: { language: 'en', changeLanguage: vi.fn(), on: vi.fn(), off: vi.fn() } }),
   Trans: ({ children }) => children,
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
@@ -32,6 +33,7 @@ vi.mock('../../services', () => ({
     getMTLSCertificates: vi.fn().mockResolvedValue({ data: [] }),
     setWebAuthnSecondFactor: m.setWebAuthnSecondFactor,
     enable2FA: m.enable2FA,
+    disable2FA: m.disable2FA,
     confirm2FA: m.confirm2FA,
     regenerateRecoveryCodes: m.regenerateRecoveryCodes,
     getRecoveryCodes: m.getRecoveryCodes,
@@ -228,11 +230,38 @@ describe('AccountPage: regenerating the recovery codes', () => {
     expect(holdSignOut).toHaveBeenLastCalledWith()
   })
 
-  it('says how many codes are left', async () => {
-    m.getRecoveryCodes.mockResolvedValue({ data: { codes: [], count: 3 } })
+  it.each([3, 0])('says that %i codes are left', async (count) => {
+    m.getRecoveryCodes.mockResolvedValue({ data: { codes: [], count } })
     render(<MemoryRouter><AccountPage /></MemoryRouter>)
     fireEvent.click((await screen.findAllByText('common.security'))[0])
-    expect(await screen.findByText(/account\.backupCodesLeft/)).toBeInTheDocument()
+    expect(await screen.findByText(new RegExp(`account\\.backupCodesLeft:${count}$`))).toBeInTheDocument()
+  })
+
+  it('counts the new codes once they are regenerated', async () => {
+    m.getRecoveryCodes.mockResolvedValue({ data: { codes: [], count: 7 } })
+    await regenerate()
+    expect(await screen.findByText(new RegExp(`account\\.backupCodesLeft:${CODES.length}$`))).toBeInTheDocument()
+  })
+
+  it('forgets the number once 2FA is off, and shows none it could not read', async () => {
+    const on = { data: { username: 'alice', two_factor_enabled: true, two_factor_methods: ['totp'] } }
+    const off = { data: { username: 'alice', two_factor_enabled: false, two_factor_methods: [] } }
+    m.getRecoveryCodes.mockResolvedValueOnce({ data: { codes: [], count: 3 } }).mockRejectedValue(new Error('down'))
+    m.disable2FA.mockResolvedValue({ data: {} })
+    m.enable2FA.mockResolvedValue({ data: { secret: 'JBSWY3DPEHPK3PXP', qr_code: 'data:image/png;base64,AA==' } })
+    m.confirm2FA.mockResolvedValue({ data: { backup_codes: CODES }, meta: { other_sessions_closed: 0 } })
+    render(<MemoryRouter><AccountPage /></MemoryRouter>)
+    fireEvent.click((await screen.findAllByText('common.security'))[0])
+    await screen.findByText(/account\.backupCodesLeft:3$/)
+    m.getProfile.mockResolvedValue(off)
+    fireEvent.click(screen.getByText('common.disable2FA'))
+    fireEvent.click(await screen.findByText('common.enable2FA'))
+    m.getProfile.mockResolvedValue(on)
+    fireEvent.change(await screen.findByPlaceholderText('account.codePlaceholder'), { target: { value: '123456' } })
+    fireEvent.click(screen.getByText('account.verifyAndEnable'))
+    await waitFor(() => expect(m.getRecoveryCodes).toHaveBeenCalledTimes(2))
+    await screen.findByText('account.regenerateCodes')
+    expect(screen.queryByText(/account\.backupCodesLeft/)).not.toBeInTheDocument()
   })
 
   it('asks for nothing when the prompt is dismissed', async () => {
@@ -248,5 +277,6 @@ describe('AccountPage: regenerating the recovery codes', () => {
     fireEvent.click((await screen.findAllByText('common.security'))[0])
     await screen.findByText('common.enable2FA')
     expect(screen.queryByText('account.regenerateCodes')).not.toBeInTheDocument()
+    expect(m.getRecoveryCodes).not.toHaveBeenCalled()
   })
 })

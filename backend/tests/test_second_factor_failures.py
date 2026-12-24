@@ -500,7 +500,8 @@ def test_a_session_code_check_that_succeeds_clears_the_counter(nodes, route):
     assert ('2fa', str(user['id'])) not in _rows(b)
 
 
-def test_a_backup_code_typed_without_dashes_signs_in_once(nodes):
+@pytest.mark.parametrize('typed', ['aaaabbbbccccdddd', 'AAAA\u2013BBBB\u2011CCCC\u2014DDDD'])
+def test_a_backup_code_signs_in_once_whatever_its_dashes(nodes, typed):
     from utils.backup_codes import hash_codes
     a, _b, user = nodes
     with a.app_context():
@@ -511,7 +512,7 @@ def test_a_backup_code_typed_without_dashes_signs_in_once(nodes):
         c = a.test_client()
         assert c.post('/api/v2/auth/login/password', json={'username': user['username'],
                                                            'password': PASSWORD}).status_code == 200
-        r = c.post('/api/v2/auth/login/2fa', json={'code': 'aaaabbbbccccdddd'})
+        r = c.post('/api/v2/auth/login/2fa', json={'code': typed})
         assert r.status_code == expected, r.data
 
 

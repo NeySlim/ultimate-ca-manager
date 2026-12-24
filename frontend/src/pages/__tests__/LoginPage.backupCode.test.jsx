@@ -70,7 +70,7 @@ describe('LoginPage: backup code at the 2FA step', () => {
     services.detectMethods.mockResolvedValue({ password: true })
   })
 
-  it.each(['1a2b-3c4d-5e6f-7a8b', '1A2B3C4D5E6F7A8B', ' 1a2b 3c4d 5e6f 7a8b '])('sends %j as it is stored', async (typed) => {
+  it.each(['1a2b-3c4d-5e6f-7a8b', '1A2B3C4D5E6F7A8B', ' 1a2b 3c4d 5e6f 7a8b ', '1A2B–3C4D‑5E6F—7A8B'])('sends %j as it is stored', async (typed) => {
     const field = await reachBackupCode()
     fireEvent.change(field, { target: { value: typed } })
     expect(field).toHaveValue(typed)

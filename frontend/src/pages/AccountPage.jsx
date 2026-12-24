@@ -272,7 +272,10 @@ export default function AccountPage() {
   }
 
   useEffect(() => {
-    if (!accountData.two_factor_enabled) return
+    if (!accountData.two_factor_enabled) {
+      setCodesLeft(null)
+      return undefined
+    }
     let left = false
     ;(async () => {
       try {

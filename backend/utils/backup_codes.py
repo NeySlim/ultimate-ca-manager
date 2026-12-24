@@ -45,7 +45,7 @@ _HASH_PREFIXES = ('scrypt:', 'pbkdf2:', 'argon2:')
 def _as_issued(code) -> str:
     """The code as it was hashed, whatever case, spaces or dashes it was typed with."""
     code = str(code).strip()
-    bare = re.sub(r'[\s-]', '', code).upper()
+    bare = re.sub(r'[\s\u2010-\u2015\u2212-]', '', code).upper()
     if not re.fullmatch(r'[0-9A-F]{16}', bare):
         return code
     return '-'.join(bare[i:i + 4] for i in range(0, 16, 4))
