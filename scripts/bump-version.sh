@@ -4,7 +4,8 @@
 # Usage: ./scripts/bump-version.sh 3.1-dev   (X.Y, X.Y-rcN, X.Y.Z, X.Y.Z-rcN, or one of these with -dev)
 #
 # In CI (build-release.yml), the tag drives VERSION automatically.
-# This script is for local dev to keep VERSION, the npm files and the chart in sync.
+# This script is for local dev to keep VERSION, the npm files and the chart in sync;
+# a -dev version also opens the Unreleased section of the CHANGELOG.
 # Requires: node, python3 (scripts/ci/release_version.py).
 
 set -e
@@ -45,7 +46,7 @@ CHANGELOG="$ROOT_DIR/CHANGELOG.md"
 CHANGELOG_NOTE=""
 if [[ "$VERSION" == *-dev && -f "$CHANGELOG" ]] && ! grep -q '^## \[Unreleased\]' "$CHANGELOG"; then
     sed -i '0,/^## \[/s//## [Unreleased]\n\n## [/' "$CHANGELOG"
-    CHANGELOG_NOTE="   - CHANGELOG.md (Unreleased section)"
+    if grep -q '^## \[Unreleased\]' "$CHANGELOG"; then CHANGELOG_NOTE="   - CHANGELOG.md (Unreleased section)"; fi
 fi
 
 echo "✅ Version updated to $VERSION"

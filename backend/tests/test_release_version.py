@@ -871,6 +871,7 @@ def test_bump_version_updates_every_file(tmp_path, v, npm, chart_app):
     ('3.13-dev', '## [Unreleased]\n\n- a\n\n## [3.12] - x\n', None),
     ('3.13-rc1', '## [3.12] - x\n', None),
     ('3.13', '## [3.12] - x\n', None),
+    ('3.13-dev', 'no release yet\n', None),
 ])
 def test_bump_version_opens_the_unreleased_section_of_a_dev_version(tmp_path, v, before, after):
     root = _scratch_tree(tmp_path)
@@ -879,6 +880,7 @@ def test_bump_version_opens_the_unreleased_section_of_a_dev_version(tmp_path, v,
     r = subprocess.run([BASH, str(root / 'scripts' / 'bump-version.sh'), v], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     assert log.read_text() == '# Changelog\n\n---\n\n' + (after or before)
+    assert ('CHANGELOG.md' in r.stdout) is bool(after)
 
 
 @pytest.mark.parametrize('v', ['2.254-1', '3.0.0', 'v3', ''])
