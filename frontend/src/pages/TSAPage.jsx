@@ -220,7 +220,8 @@ openssl ts -reply -in response.tsr -text`}</pre>
         fields: [
           { key: 'enabled', label: t('tsa.enableTsa'), checkbox: true, disabled: off },
           {
-            key: 'ca_refid', label: t('tsa.signingCA'), disabled: off || !draft.enabled,
+            // A saved CA holds its deletion: it can be cleared with the service off
+            key: 'ca_refid', label: t('tsa.signingCA'), disabled: off || (!draft.enabled && !config.ca_refid),
             hint: unlistedPickerCas(cas, draft.ca_refid) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, draft.ca_refid) }) : undefined,
             options: [['', t('tsa.selectCA')], ...withLevels(t, cas, pickerCas(cas, draft.ca_refid), (ca) => ca.name || ca.subject).map((ca) => [ca.refid || String(ca.id), ca.levelLabel])],
           },

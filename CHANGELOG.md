@@ -9,6 +9,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Fixed
+
+- EST, TSA and ACME: the CA field stays editable while the service is off and a CA is saved, so that the CA can be released and deleted; it was greyed until the service was turned on (#522, by @Hemsby).
+- mTLS: the trusted CA can be cleared, so the CA can be deleted, and the refusal names where (Settings > Security): with mTLS off it stays listed in the Security settings, with **None**, and `PUT /api/v2/mtls/settings` clears it on `null` as well as `""`, as the other CA settings do. The API now refuses to leave mTLS on without a trusted CA, and `enabled` or `required` sent as anything but a boolean. A body that is not a JSON object is refused with `400`, not answered `500`, by the mTLS settings and by the routes that generate, import or assign a client certificate (#522, reported by @ByteAfterlife, by @Hemsby).
+
 ## [3.12] - 2026-12-24
 
 ### Added

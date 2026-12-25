@@ -37,6 +37,7 @@ from services.mtls_enrollment import (
     certificate_row_for, enrolments_of, issuing_ca_for, made_for_account, normalized_fingerprint,
     enrolment_revoked, parse_validity_days, remove_enrolment, signs_in_under,
 )
+from utils.json_body import optional_json_object
 from utils.response import success_response, error_response, created_response
 from utils.export_password import validate_export_password
 from utils.db_transaction import safe_commit
@@ -84,7 +85,7 @@ def get_mtls_settings():
     return success_response(data={
         'enabled': enabled,
         'required': required,
-        'trusted_ca_id': ca_id,
+        'trusted_ca_id': ca_id or None,
         'trusted_ca': ca_info,
     })
 
@@ -93,28 +94,42 @@ def get_mtls_settings():
 @require_auth(['admin:system'])
 def update_mtls_settings():
     """Update mTLS configuration. The TLS listener reloads to apply it (HA: a rolling restart)."""
-    data = request.get_json()
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     if not data:
         return error_response('No data provided', 400)
 
+    # A JSON "false" is truthy, so only a boolean is taken
+    for field in ('enabled', 'required'):
+        if data.get(field) is not None and not isinstance(data[field], bool):
+            return error_response(f'{field} must be a boolean', 400)
     enabled = data.get('enabled')
     required = data.get('required')
+    # A CA sent empty or null clears the setting, one left out keeps it
+    ca_sent = 'trusted_ca_id' in data
     ca_id = data.get('trusted_ca_id')
+    if ca_id is not None and not isinstance(ca_id, str):
+        return error_response('trusted_ca_id must be a CA refid', 400)
+    ca_id = ca_id or ''
 
-    # Validate CA if enabling mTLS
-    if enabled and ca_id:
-        ca = CA.query.filter_by(refid=ca_id).first()
-        if not ca:
+    stored_ca = _get_mtls_config('mtls_trusted_ca_id') or ''
+    final_ca = ca_id if ca_sent else stored_ca
+    final_enabled = enabled if enabled is not None else _get_mtls_config('mtls_enabled', 'false') == 'true'
+
+    # mTLS on without a CA authenticates nobody
+    if final_enabled and not final_ca and (enabled is not None or ca_sent):
+        return error_response('Choose a trusted CA, or turn mTLS off', 400)
+    if final_ca and (enabled or final_ca != stored_ca):
+        if not CA.query.filter_by(refid=final_ca).first():
             return error_response('Trusted CA not found', 404)
 
     # Required closes the listener to anyone without a certificate: the admin asking must hold
     # one the handshake takes (enabled, valid, unrevoked, issued under the mTLS CA), or is locked
     # out. Judged on the state the request leaves, whichever field it changes
-    final_enabled = enabled if enabled is not None else _get_mtls_config('mtls_enabled', 'false') == 'true'
     final_required = required if required is not None else _get_mtls_config('mtls_required', 'false') == 'true'
     if final_required and final_enabled:
-        anchor_ref = ca_id if ca_id is not None else _get_mtls_config('mtls_trusted_ca_id')
-        anchor = CA.query.filter_by(refid=anchor_ref).first() if anchor_ref else None
+        anchor = CA.query.filter_by(refid=final_ca).first() if final_ca else None
         own = AuthCertificate.query.filter_by(user_id=g.current_user.id).all()
         if not any(signs_in_under(cert, anchor) for cert in own):
             return error_response(
@@ -132,13 +147,13 @@ def update_mtls_settings():
     if required is not None:
         _set_mtls_config('mtls_required', 'true' if required else 'false')
         changes.append(f"required={'true' if required else 'false'}")
-    if ca_id is not None:
+    if ca_sent:
         _set_mtls_config('mtls_trusted_ca_id', ca_id)
-        changes.append(f"trusted_ca_id={ca_id}")
+        changes.append(f"trusted_ca_id={ca_id or 'none'}")
 
     # SSL context needs reload; HA: the restart is queued with the settings, or neither is saved
     from utils.ha import ha_enabled
-    needs_restart = enabled is not None or required is not None or ca_id is not None
+    needs_restart = enabled is not None or required is not None or ca_sent
     rolling = needs_restart and ha_enabled()
     if rolling:
         from services.cluster_commands import RESTART, emit
@@ -178,7 +193,7 @@ def update_mtls_settings():
         data={
             'enabled': _get_mtls_config('mtls_enabled', 'false') == 'true',
             'required': _get_mtls_config('mtls_required', 'false') == 'true',
-            'trusted_ca_id': _get_mtls_config('mtls_trusted_ca_id'),
+            'trusted_ca_id': _get_mtls_config('mtls_trusted_ca_id') or None,
             'needs_restart': needs_restart,
             'restart_message': restart_message,
             'listener_reload': listener_reload,
@@ -212,7 +227,9 @@ def create_mtls_certificate():
     """
 
     user = g.current_user
-    data = request.get_json() or {}
+    data, refused = optional_json_object()
+    if refused:
+        return refused
 
     # Resolve CA — prefer request ca_id, else the configured mTLS CA.
     # There is deliberately no "first CA in the table" fallback: that could
@@ -623,7 +640,9 @@ def enroll_import_certificate():
     """Import a PEM certificate: create Certificate record + AuthCertificate enrollment."""
 
     user = g.current_user
-    data = request.get_json() or {}
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     pem_text = data.get('pem', '').strip()
     name = data.get('name', '').strip()
     target_user_id = data.get('user_id')  # Admin can import for another user
@@ -850,7 +869,9 @@ def assign_certificate():
     Admin can assign to another user via user_id param."""
 
     user = g.current_user
-    data = request.get_json() or {}
+    data, refused = optional_json_object()
+    if refused:
+        return refused
     cert_id = data.get('cert_id')
     target_user_id = data.get('user_id')
 

@@ -84,3 +84,17 @@ describe('ESTPage CA pickers (#426)', () => {
     expect(labels).toHaveTextContent('cas.notListedForSigning:1')
   })
 })
+
+describe('ESTPage default CA with EST off (#522)', () => {
+  const select = (field) => within(field).getByRole('combobox')
+
+  it('stays editable while a CA is saved, so that the CA can be released', async () => {
+    const { caField } = await renderPage({ enabled: false, ca_id: 1 })
+    expect(select(caField)).not.toBeDisabled()
+  })
+
+  it('is greyed with the other settings while none is saved', async () => {
+    const { caField } = await renderPage({ enabled: false })
+    expect(select(caField)).toBeDisabled()
+  })
+})

@@ -179,6 +179,10 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.13
+
+- **API: `PUT /api/v2/mtls/settings` (#522).** `trusted_ca_id` sent as `null` now clears the stored CA, as on the other CA settings; until 3.12 it changed nothing. Leave the key out to keep the CA. A change that would leave mTLS on without a trusted CA answers `400`, as do `enabled` or `required` sent as anything but a boolean, which until 3.12 were read by their truth value (`"false"` turned mTLS on).
+
 ### Upgrading to v3.12
 
 - **Policies: ACME renewals without approval (#514).** Migration 203 adds the option, off on every policy: ACME orders are held as before. During an HA rolling update, a node still on 3.11 ignores it and holds the renewals.

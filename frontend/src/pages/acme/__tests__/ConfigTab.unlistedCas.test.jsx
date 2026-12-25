@@ -43,3 +43,19 @@ describe('ACME ConfigTab default issuing CA picker (#426)', () => {
     expect(field).toHaveTextContent('cas.notListedForSigning:1')
   })
 })
+
+describe('ACME default issuing CA with the server off (#522)', () => {
+  const field = (draft, saved) => {
+    render(<ConfigTab acmeSettings={{ enabled: false, profiles: {}, issuing_ca_id: draft }}
+      saved={{ enabled: false, profiles: {}, issuing_ca_id: saved }} cas={CAS} updateSetting={vi.fn()} canWrite />)
+    return screen.getByRole('combobox', { name: 'acme.defaultIssuingCA' })
+  }
+
+  it('stays editable while a CA is saved, emptied or not', () => {
+    expect(field(null, 1)).not.toBeDisabled()
+  })
+
+  it('is greyed with the other settings while none is saved', () => {
+    expect(field(null, null)).toBeDisabled()
+  })
+})

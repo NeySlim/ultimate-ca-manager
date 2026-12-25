@@ -239,11 +239,18 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
             <ToggleSwitch id="set-mtls_enabled" checked={mtlsSettings.enabled || false}
               onChange={(val) => setMtlsSettings((prev) => ({ ...prev, enabled: val }))} label={t('settings.mtls.enable')} />
             {savedMtls?.enabled && !mtlsSettings.enabled && <Notice tone="warn">{t('settings.mtls.offWarning')}</Notice>}
+            {/* A CA still saved with mTLS off holds its deletion: it stays reachable to be cleared */}
+            {(mtlsSettings.enabled || savedMtls?.trusted_ca_id) && (
+              <Select id="set-mtls_trusted_ca_id" label={t('settings.mtls.trustedCA')} value={mtlsSettings.trusted_ca_id || ''}
+                onChange={(val) => setMtlsSettings((prev) => ({ ...prev, trusted_ca_id: val }))}
+                placeholder={mtlsSettings.enabled ? t('settings.mtls.selectCA') : undefined}
+                options={[
+                  ...(mtlsSettings.enabled ? [] : [{ value: '', label: t('common.none') }]),
+                  ...withLevels(t, cas, anchorPickerCas(cas, mtlsSettings.trusted_ca_id, savedMtls?.trusted_ca_id), (ca) => ca.descr || ca.subject || ca.refid).map((ca) => ({ value: ca.refid, label: ca.levelLabel })),
+                ]} />
+            )}
             {mtlsSettings.enabled && (
               <>
-                <Select id="set-mtls_trusted_ca_id" label={t('settings.mtls.trustedCA')} value={mtlsSettings.trusted_ca_id || ''}
-                  onChange={(val) => setMtlsSettings((prev) => ({ ...prev, trusted_ca_id: val }))} placeholder={t('settings.mtls.selectCA')}
-                  options={withLevels(t, cas, anchorPickerCas(cas, mtlsSettings.trusted_ca_id), (ca) => ca.descr || ca.subject || ca.refid).map((ca) => ({ value: ca.refid, label: ca.levelLabel }))} />
                 <ToggleSwitch id="set-mtls_required" checked={mtlsSettings.required || false}
                   onChange={(val) => setMtlsSettings((prev) => ({ ...prev, required: val }))} label={t('settings.mtls.required')} />
                 {mtlsSettings.required && <Notice tone="warn">{t('settings.mtls.requiredWarning')}</Notice>}

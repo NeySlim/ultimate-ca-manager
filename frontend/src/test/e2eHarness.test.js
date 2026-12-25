@@ -64,7 +64,9 @@ describe('end-to-end harness', () => {
     expect(by.overview.testMatch.some((re) => re.test(file))).toBe(true)
     expect(by.overview.dependencies).toEqual(['chromium'])
     expect(by.overview.fullyParallel).toBe(false)
-    expect(by.restore.dependencies).toEqual(['overview'])
+    // The mTLS settings reload the listener: alone too, between the overview and the restore
+    expect(by.mtls.dependencies).toEqual(['overview'])
+    expect(by.restore.dependencies).toEqual(['mtls'])
   })
 
   it('runs the restore project only against the instance the script started', async () => {
