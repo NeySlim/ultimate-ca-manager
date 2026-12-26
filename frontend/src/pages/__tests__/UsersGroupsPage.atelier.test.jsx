@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { pickAction, panelActions } from '../../test/moreActions'
 import { MemoryRouter, useLocation } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -226,21 +227,19 @@ describe('the account list', () => {
     expect(create.querySelector('.phone-label')).toHaveTextContent(/^common\.create$/)
   })
 
-  // A phone hides the head's secondary buttons (the mockup's rule): its « ⋯ » menu gives them back
-  it("gives the head's secondary actions a « ⋯ » menu, as the journal's", async () => {
+  // A phone hides the head's secondary buttons: its « … » menu gives them back
+  it("gives the head's secondary actions to the « … » menu of a phone", async () => {
+    phone.on = true
     page()
     await screen.findByRole('button', { name: 'Chloé Durand' })
-    const more = document.querySelector('.page-head .page-more')
-    expect(more).not.toBeNull()
-    fireEvent.click(within(more).getByRole('button', { name: 'common.moreActions' }))
-    const items = within(more).getAllByRole('menuitem').map((b) => b.textContent)
-    expect(items).toEqual(['users.exportList'])
+    fireEvent.click(document.querySelector('.page-head [data-action="page-more"]'))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['users.exportList'])
   })
 
   it('exports the whole list, a formula-like cell neutralised', async () => {
     page()
     await screen.findByRole('button', { name: 'Chloé Durand' })
-    fireEvent.click(screen.getByRole('button', { name: 'users.exportList' }))
+    pickAction(document.querySelector('.page-head [data-action="page-more"]'), 'users.exportList')
     expect(m.download).toHaveBeenCalledTimes(1)
     const [blob, name] = m.download.mock.calls[0]
     expect(name).toBe('users.csv')
@@ -259,9 +258,9 @@ describe('the account dock', () => {
     expect(within(dock).getAllByRole('tab').map((x) => x.textContent))
       .toEqual(['users.tabs.profile', 'users.tabs.permissions', 'users.apiKeys.title', 'common.security', 'users.mtls.title'])
     expect(within(dock).getByText('users.sourceSso {"providers":"users.authSource.oauth2 sso.example.com"}')).toBeTruthy()
-    for (const name of ['common.edit', 'users.resetPassword…', 'users.disableEllipsis', 'common.delete']) {
-      expect(within(dock).getByRole('button', { name })).toBeTruthy()
-    }
+    for (const name of ['common.edit', 'users.resetPassword…']) expect(within(dock).getByRole('button', { name })).toBeTruthy()
+    fireEvent.click(within(dock).getByRole('button', { name: /^inspector\.moreActions/ }))
+    expect(panelActions(dock)).toEqual(['disable', 'delete'])
     expect(within(dock).queryByText('users.selfNotice')).toBeNull()
     expect(within(dock).getByText('users.roleDesc.operator')).toBeTruthy()
   })
@@ -271,19 +270,18 @@ describe('the account dock', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Administrateur' }))
     const dock = dockOf(container)
     expect(within(dock).getByText('users.selfNotice')).toBeTruthy()
-    expect(within(dock).queryByRole('button', { name: 'users.disableEllipsis' })).toBeNull()
-    expect(within(dock).queryByRole('button', { name: 'common.delete' })).toBeNull()
+    expect(panelActions(dock)).toEqual([])
   })
 
   it('disables an account only after the confirmation, and not when cancelled', async () => {
     const { container } = page()
     fireEvent.click(await screen.findByRole('button', { name: 'Chloé Durand' }))
-    fireEvent.click(within(dockOf(container)).getByRole('button', { name: 'users.disableEllipsis' }))
+    pickAction(within(dockOf(container)).getByRole('button', { name: /^inspector\.moreActions/ }), 'users.disableEllipsis')
     const dialog = screen.getByRole('dialog', { name: 'users.disableTitle' })
     expect(dialog).toHaveTextContent('users.disableText {"login":"c.durand"}')
     fireEvent.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
     expect(m.update).not.toHaveBeenCalled()
-    fireEvent.click(within(dockOf(container)).getByRole('button', { name: 'users.disableEllipsis' }))
+    pickAction(within(dockOf(container)).getByRole('button', { name: /^inspector\.moreActions/ }), 'users.disableEllipsis')
     fireEvent.click(within(screen.getByRole('dialog', { name: 'users.disableTitle' })).getByRole('button', { name: 'users.disableConfirm' }))
     await waitFor(() => expect(m.update).toHaveBeenCalledWith(2, { active: false }))
   })
@@ -291,7 +289,7 @@ describe('the account dock', () => {
   it('enables a disabled account at once', async () => {
     const { container } = page()
     fireEvent.click(await screen.findByRole('button', { name: 'ancien' }))
-    fireEvent.click(within(dockOf(container)).getByRole('button', { name: 'users.activate' }))
+    pickAction(within(dockOf(container)).getByRole('button', { name: /^inspector\.moreActions/ }), 'users.activate')
     await waitFor(() => expect(m.update).toHaveBeenCalledWith(3, { active: true }))
   })
 
@@ -325,9 +323,10 @@ describe('the account dock', () => {
     const { container } = page()
     fireEvent.click(await screen.findByRole('button', { name: 'Chloé Durand' }))
     const dock = dockOf(container)
-    for (const name of ['common.edit', 'users.resetPassword…', 'users.disableEllipsis', 'common.delete', 'users.sso.attach']) {
+    for (const name of ['common.edit', 'users.resetPassword…', 'users.sso.attach']) {
       expect(within(dock).queryByRole('button', { name })).toBeNull()
     }
+    expect(panelActions(dock)).toEqual([])
     expect(within(dock).queryByRole('tab', { name: 'users.mtls.title' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'users.createUser' })).toBeNull()
   })

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { pickAction } from '../../../test/moreActions'
 
 const mocks = vi.hoisted(() => ({
   service: Object.fromEntries(['getDeviceSettings', 'updateDeviceSettings', 'getDevices', 'getDevice', 'createDevice',
@@ -188,7 +189,7 @@ describe('DevicesTab', () => {
   const openRemoval = async () => {
     show()
     await screen.findAllByText('C02ABC')
-    fireEvent.click(screen.getAllByTitle('acme.devices.remove')[0])
+    pickAction(document.querySelector('tbody [aria-haspopup="menu"]'), 'acme.devices.remove')
     const dialog = await screen.findByTestId('acme-device-remove-dialog')
     await within(dialog).findByTestId('acme-device-removal-certs')
     return dialog

@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { Icon, Btn, IconBtn, AtelierDialog, Facts, FactsGroup } from '../../components/atelier'
+import { ActionMenu, Icon, Btn, Facts, FactsGroup } from '../../components/atelier'
 import { usePermission } from '../../hooks'
 import { useEntityActions } from '../../hooks/useEntityActions'
 import { casService, certificatesService, crlService } from '../../services'
@@ -36,16 +36,6 @@ import { CAStatePill, CAMarks } from './CAState'
 import { nameOfCA, issueBlockReason } from './caTree'
 
 const DAY = 86400000
-
-// The icon of each action, in the bar and in « Autres actions » (the first three are the panel's, the rest useEntityActions ids)
-const ACTION_ICONS = {
-  issue: 'plus', certificates: 'cert', chain: 'download',
-  export: 'download', downloadCsr: 'download', uploadCertificate: 'upload', renewCsr: 'refresh', pins: 'pin',
-  duplicate: 'copy', revoke: 'block', offline: 'lock', restore: 'refresh', delete: 'close',
-}
-// Reading actions: the others write and wait in maintenance or offline (data-write)
-const READS = new Set(['certificates', 'chain', 'export', 'downloadCsr'])
-const DANGER = new Set(['revoke', 'delete'])
 
 /** The detail of the authority (extensions, fingerprints), its CRL and its revoked certificates. */
 function useSideData(ca, { readCrl, readCerts }) {
@@ -111,7 +101,6 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
   const issues = onThis('write:certificates')
   const { detail, setDetail, crl, revoked } = useSideData(listed, { readCrl, readCerts })
   const ca = useMemo(() => ({ ...listed, ...(detail || {}) }), [listed, detail])
-  const [menuOpen, setMenuOpen] = useState(false)
   const [crlUpload, setCrlUpload] = useState(false)
   const topRef = useRef(null)
   useStickyHeight(topRef)
@@ -151,28 +140,22 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
     }
   }
 
-  const runAction = (action) => {
-    setMenuOpen(false)
-    // After the menu dialog gave the focus back: the action's own dialog then keeps it
-    requestAnimationFrame(() => requestAnimationFrame(() => action.onClick()))
-  }
-
   // The bar: what the state of the authority calls for, then its certificates; the rest is under « ⋯ », nothing is lost
   const pending = !!ca.pending || ca.status === 'Pending'
   const offered = actions.filter((a) => a.visible && a.inBar !== false)
   const lead = ca.offline ? offered.find((a) => a.id === 'restore')
     : pending ? offered.find((a) => a.id === 'uploadCertificate')
-      : issues && !reason ? { id: 'issue', label: t('certificates.issue'), onClick: () => onIssue?.(ca) } : null
-  const certificates = readCerts && { id: 'certificates', label: t('common.certificates'), onClick: () => navigate(`/certificates?ca_id=${ca.id}`) }
-  const chain = !ca.pending && { id: 'chain', label: t('cas.side.downloadChain'), onClick: downloadChain }
+      : issues && !reason ? { id: 'issue', icon: 'plus', write: true, label: t('certificates.issue'), onClick: () => onIssue?.(ca) } : null
+  const certificates = readCerts && { id: 'certificates', icon: 'cert', label: t('common.certificates'), onClick: () => navigate(`/certificates?ca_id=${ca.id}`) }
+  const chain = !ca.pending && { id: 'chain', icon: 'download', label: t('cas.side.downloadChain'), onClick: downloadChain }
   const bar = [lead, !(lead && pending && !ca.offline) && certificates].filter(Boolean)
   if (!bar.length && chain) bar.push(chain)
   const menu = [chain, certificates, ...offered].filter((a) => a && !bar.includes(a))
   // The reason no other notice of the panel gives (an expired authority)
   const untold = issues && reason && !pending && !revokedCa && !ca.revoked_in_chain && !ca.offline && !holdsNoKey(ca)
   const barButton = (action) => (
-    <Btn key={action.id} icon={ACTION_ICONS[action.id]} tone={action === bar[0] ? 'primary' : undefined}
-      write={!READS.has(action.id)} data-action={action.id} disabled={action.disabled} onClick={action.onClick}>{action.label}</Btn>
+    <Btn key={action.id} icon={action.icon} tone={action === bar[0] ? 'primary' : undefined}
+      write={Boolean(action.write)} data-action={action.id} disabled={action.disabled} onClick={action.onClick}>{action.label}</Btn>
   )
 
   const importKey = handler('importKey')
@@ -201,10 +184,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
             {/* The last button and « ⋯ » wrap together: « ⋯ » is never alone on its line */}
             <span className="ca-side-bar-end">
               {bar.slice(-1).map(barButton)}
-              {menu.length > 0 && (
-                <IconBtn quiet icon="more" label={t('cas.side.moreActions')} id={`${idPrefix}ca-more-actions`} aria-haspopup="dialog"
-                  onClick={() => setMenuOpen(true)} />
-              )}
+              <ActionMenu label={t('cas.side.moreActions')} name={name} items={menu} id={`${idPrefix}ca-more-actions`} />
             </span>
           </div>
         )}
@@ -338,30 +318,10 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
       <ChainUsageSection ca={ca} />
       <CASideDetails ca={ca} t={t} />
 
-      {menuOpen && (
-        <CAActionsDialog name={name} actions={menu} onRun={runAction} onClose={() => setMenuOpen(false)} t={t} />
-      )}
       {crlUpload && <UploadCRLModal open onClose={() => setCrlUpload(false)} ca={ca}
         onSuccess={() => window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'crl' } }))} />}
       {modals}
     </aside>
-  )
-}
-
-/** « Actions de l'autorité », the mockup's certMenu(): the authority's name, then one button per action. */
-function CAActionsDialog({ name, actions, onRun, onClose, t }) {
-  return (
-    <AtelierDialog title={t('cas.side.actionsTitle')} size="narrow" onClose={onClose} testId="ca-actions-dialog">
-      <p className="muted" style={{ marginBottom: 20 }}>{name}</p>
-      <div className="columns-list">
-        {actions.map((a) => (
-          <button key={a.id} type="button" className={DANGER.has(a.id) ? 'btn danger' : 'btn'} data-action={a.id}
-            data-write={READS.has(a.id) ? undefined : ''} disabled={a.disabled} onClick={() => onRun(a)}>
-            <Icon name={ACTION_ICONS[a.id] || 'more'} />{a.label}{DANGER.has(a.id) || a.id === 'offline' ? '…' : ''}
-          </button>
-        ))}
-      </div>
-    </AtelierDialog>
   )
 }
 

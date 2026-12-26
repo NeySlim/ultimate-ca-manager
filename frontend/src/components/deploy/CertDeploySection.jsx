@@ -193,7 +193,7 @@ export function CertDeploySection({ certificate, wizard }) {
                 )}
                 badge={(
                   <>
-                    {!binding.enabled && <Pill tone="muted" icon="block" label={t('common.disabled')} />}
+                    {!binding.enabled && <Pill tone="muted" icon="pause" label={t('common.disabled')} />}
                     {binding.fullchain_path && binding.include_root && <Pill icon="shield" label={t('deploy.rootIncluded')} />}
                     {binding.fullchain_path && binding.chain_variant && binding.chain_variant !== 'auto' && (
                       <span className="badge" data-testid="binding-variant"><Icon name="link" />
@@ -208,8 +208,8 @@ export function CertDeploySection({ certificate, wizard }) {
                   <>
                     <Btn icon="send" write data-deploy-now={binding.id} disabled={deploying === binding.id || undefined}
                       aria-busy={deploying === binding.id || undefined} onClick={() => handleDeploy(binding)}>{t('deploy.deployNow')}</Btn>
-                    <IconBtn quiet icon="settings" label={t('common.edit')} data-deploy-binding-edit="certificate" onClick={() => openEdit(binding)} />
-                    <IconBtn quiet icon="close" label={t('deploy.detachTarget')} write data-deploy-detach={binding.id} onClick={() => handleDetach(binding)} />
+                    <IconBtn quiet icon="edit" label={t('common.edit')} data-deploy-binding-edit="certificate" onClick={() => openEdit(binding)} />
+                    <IconBtn quiet icon="unlink" label={t('deploy.detachTarget')} write data-deploy-detach={binding.id} onClick={() => handleDetach(binding)} />
                   </>
                 )}
                 extra={(

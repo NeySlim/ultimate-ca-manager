@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -79,7 +80,7 @@ import UsersGroupsPage from '../UsersGroupsPage'
 const deleteUser = async () => {
   render(<MemoryRouter><UsersGroupsPage /></MemoryRouter>)
   fireEvent.click(await screen.findByRole('button', { name: 'alice' }))
-  fireEvent.click(await screen.findByRole('button', { name: /common\.delete/ }))
+  pickAction(await waitFor(() => { const b = document.querySelector('.dock-heading [aria-haspopup="menu"]'); expect(b).not.toBeNull(); return b }), 'common.delete')
 }
 
 describe('UsersGroupsPage delete with unrevoked mTLS certificates', () => {

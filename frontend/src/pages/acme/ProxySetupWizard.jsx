@@ -562,7 +562,7 @@ export default function ProxySetupWizard({
             {abandoned.map((a) => (
               <Notice key={a.id} tone="warn" role="status">
                 {t(`${P}abandoned`, { label: a.label, url: a.directory_url })}{' '}
-                {canDelete && <Btn tone="danger" icon="close" onClick={() => deleteAbandoned(a)}>{t('common.delete')}</Btn>}
+                {canDelete && <Btn tone="danger" icon="trash" onClick={() => deleteAbandoned(a)}>{t('common.delete')}</Btn>}
               </Notice>
             ))}
           </div>

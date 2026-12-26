@@ -112,7 +112,7 @@ export default function LocalOrdersTab({ linkedOrder = null, onCloseLinked, onTo
       tabs={[{ key: opened.id, title: opened.domain, icon: 'refresh' }]} onClose={close}>
       <DockBody icon="refresh" title={opened.domain} badge={pill(opened)} section="order" onSection={() => {}}
         sectionsLabel={t('atelier.sectionsOf', { name: opened.domain })} sections={[['order', t('acme.orderInfo')]]}
-        actions={canDeleteOrders && <Btn icon="close" id="acme-order-delete" onClick={() => handleDelete(opened)}>{t('common.delete')}</Btn>}>
+        actions={canDeleteOrders && <Btn icon="trash" id="acme-order-delete" onClick={() => handleDelete(opened)}>{t('common.delete')}</Btn>}>
         <div className="module-detail">
           <Section title={t('acme.orderInfo')}>
             <Facts items={[
@@ -136,7 +136,7 @@ export default function LocalOrdersTab({ linkedOrder = null, onCloseLinked, onTo
             <FilterChips label={t('acme.filterByState')} active={status} onChange={(v) => { setPage(1); setStatus(v) }}
               views={[{ id: '', label: t('common.all'), count: everyOrder }, ...STATES.map((s) => ({ id: s, label: stateLabel(t, s), count: meta.states ? meta.states[s] || 0 : undefined }))]} />
             <span className="spacer" />
-            {canDeleteOrders && <Btn icon="close" id="acme-orders-purge" onClick={handlePurge}>{t('acme.purgeLocalOrders')}</Btn>}
+            {canDeleteOrders && <Btn icon="trash" id="acme-orders-purge" onClick={handlePurge}>{t('acme.purgeLocalOrders')}</Btn>}
             <IconBtn icon="refresh" label={t('common.refresh')} onClick={() => load()} />
           </Toolbar>
         )}
@@ -149,7 +149,7 @@ export default function LocalOrdersTab({ linkedOrder = null, onCloseLinked, onTo
           { id: 'created', label: t('common.created'), labelFull: t('table.fullCreated'), cell: (o) => dateTimeOf(o.created_at, locale) || '—', kind: 'fit', priority: 2, labelled: true, sort: 'created_at' },
           { status: true, sort: 'status' },
         ]}
-        rowActions={canDeleteOrders ? () => [{ icon: 'close', label: t('common.delete'), onClick: handleDelete, write: true }] : undefined}
+        rowActions={canDeleteOrders ? () => [{ icon: 'trash', label: t('common.delete'), danger: true, onClick: handleDelete, write: true }] : undefined}
         empty={<EmptyBlock id="acme-orders" icon="refresh" title={t('acme.noLocalOrders')} text={t('acme.noLocalOrdersDesc')} />}
         footer={{
           range: t('acme.localOrdersCount', { count: meta.total }),

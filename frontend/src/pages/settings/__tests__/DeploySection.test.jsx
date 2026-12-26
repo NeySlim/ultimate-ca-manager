@@ -38,6 +38,7 @@ vi.mock('../../../services', () => ({
 
 import DeploySection from '../DeploySection'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
+import { actionNames, pickAction } from '../../../test/moreActions'
 
 describe('DeploySection same-host preset', () => {
   it('fills the local SFTP target fields', async () => {
@@ -114,9 +115,9 @@ describe('DeploySection HTTP API target (#428)', () => {
     render(<DeploySection />)
     expect(await screen.findByText('PUT https://fw.example.net/api')).toBeInTheDocument()
     expect(screen.getByText('deploy.httpSendsKey')).toBeInTheDocument()
-    expect(screen.queryByTitle('deploy.showPublicKey')).not.toBeInTheDocument()
+    expect(actionNames(rows()[0])).not.toContain('deploy.showPublicKey')
 
-    fireEvent.click(screen.getByTitle('common.edit'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'common.edit' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByText('deploy.kind_http')).not.toBeInTheDocument()  // the kind is fixed after creation
     fireEvent.submit(dialog.querySelector('form'))
@@ -137,7 +138,7 @@ describe('DeploySection HTTP API target (#428)', () => {
     deployService.updateTarget = vi.fn().mockResolvedValue({ data: {} })
     render(<DeploySection />)
     await screen.findByText('POST https://fw.example.net/api')
-    fireEvent.click(screen.getByTitle('common.edit'))
+    pickAction(document.querySelector('.table-actions [aria-haspopup="menu"]'), 'common.edit')
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(screen.getByText('common.remove'))
     expect(screen.getByText('deploy.httpHeadersRemoved')).toBeInTheDocument()
@@ -211,9 +212,10 @@ describe('DeploySection targets table', () => {
     const service = await load(TARGETS.slice(0, 2))
     await screen.findByText('api-01')
     const [api, ssh] = rows()
-    expect(within(api).queryByTitle('deploy.showPublicKey')).toBeNull()
-    expect(within(ssh).getByTitle('deploy.showPublicKey')).toBeInTheDocument()
-    fireEvent.click(within(api).getByTitle('deploy.testConnection'))
+    expect(actionNames(ssh)).toContain('deploy.showPublicKey')
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    expect(actionNames(api)).toEqual(['deploy.testConnection', 'common.edit', 'common.delete'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'deploy.testConnection' }))
     await vi.waitFor(() => expect(service.testTarget).toHaveBeenCalledWith(1))
   })
 })

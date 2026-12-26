@@ -32,7 +32,7 @@ export default function DatabaseSection({ dbStats, handleOptimizeDb, handleInteg
       <SettingsGroup legend={t('settings.dangerZone')} grid={false}>
         <RecordList>
           <RecordRow title={t('settings.databaseReset')} meta={t('settings.databaseResetDesc')}
-            action={<Btn tone="danger" icon="close" onClick={handleResetDb}>{t('settings.resetDatabase')}</Btn>} />
+            action={<Btn tone="danger" icon="trash" onClick={handleResetDb}>{t('settings.resetDatabase')}</Btn>} />
         </RecordList>
       </SettingsGroup>
     </>

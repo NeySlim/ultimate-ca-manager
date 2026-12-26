@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -92,7 +93,7 @@ describe('TrustStorePage bundle export', () => {
   it('warns that unreadable entries were not exported', async () => {
     exportBundle.mockReset().mockResolvedValue(bundle(2))
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'trustStore.exportBundle' }))
+    pickAction(await screen.findByRole('button', { name: 'atelier.pageActions' }), 'trustStore.exportBundle')
     await waitFor(() => expect(showWarning).toHaveBeenCalledWith('export.skippedUnreadable:2'))
     expect(showSuccess).toHaveBeenCalledWith('trustStore.bundleExported')
   })
@@ -100,7 +101,7 @@ describe('TrustStorePage bundle export', () => {
   it('says nothing more when every entry was exported', async () => {
     exportBundle.mockReset().mockResolvedValue(bundle(0))
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'trustStore.exportBundle' }))
+    pickAction(await screen.findByRole('button', { name: 'atelier.pageActions' }), 'trustStore.exportBundle')
     await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('trustStore.bundleExported'))
     expect(showWarning).not.toHaveBeenCalled()
   })
@@ -109,14 +110,14 @@ describe('TrustStorePage bundle export', () => {
     exportBundle.mockReset().mockResolvedValue(bundle(0))
     renderPage()
     fireEvent.change(await screen.findByRole('combobox', { name: 'trustStore.module.filterByType' }), { target: { value: 'custom' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'trustStore.exportBundle' }))
+    pickAction(await screen.findByRole('button', { name: 'atelier.pageActions' }), 'trustStore.exportBundle')
     await waitFor(() => expect(exportBundle).toHaveBeenCalledWith('pem', ['custom'], []))
   })
 
   it('exports everything with no filter', async () => {
     exportBundle.mockReset().mockResolvedValue(bundle(0))
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'trustStore.exportBundle' }))
+    pickAction(await screen.findByRole('button', { name: 'atelier.pageActions' }), 'trustStore.exportBundle')
     await waitFor(() => expect(exportBundle).toHaveBeenCalledWith('pem', 'all', []))
   })
 
@@ -125,7 +126,7 @@ describe('TrustStorePage bundle export', () => {
     renderPage()
     await screen.findByText('Old root')
     fireEvent.click(document.querySelector('[data-status="expired"]'))
-    fireEvent.click(await screen.findByRole('button', { name: 'trustStore.exportBundle' }))
+    pickAction(await screen.findByRole('button', { name: 'atelier.pageActions' }), 'trustStore.exportBundle')
     await waitFor(() => expect(exportBundle).toHaveBeenCalledWith('pem', 'all', ['expired']))
   })
 })

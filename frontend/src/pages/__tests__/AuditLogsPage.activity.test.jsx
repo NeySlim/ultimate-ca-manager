@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 const notify = vi.hoisted(() => ({
@@ -13,6 +14,8 @@ const notify = vi.hoisted(() => ({
 const auth = vi.hoisted(() => ({ permissions: ['*'] }))
 const inspector = vi.hoisted(() => ({ openEntity: vi.fn() }))
 
+const phone = vi.hoisted(() => ({ on: false }))
+vi.mock('../../contexts/MobileContext', () => ({ useMobile: () => ({ isMobile: phone.on }) }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key),
@@ -58,6 +61,7 @@ const entry = (over = {}) => ({
 let rows
 
 beforeEach(() => {
+  phone.on = false
   vi.clearAllMocks()
   localStorage.clear()
   certificates.getById.mockResolvedValue({ data: { id: 23, created_at: '2026-01-05T09:00:00Z' } })
@@ -258,19 +262,18 @@ describe('the journal actions', () => {
     await waitFor(() => expect(auditService.exportLogs.mock.calls[1][0]).toMatchObject({ format: 'json' }))
   })
 
-  it('reaches the export from the actions menu too (the head button is hidden on a phone)', async () => {
+  it('reaches the export from the actions menu on a phone, where the head button is hidden', async () => {
+    phone.on = true
     renderPage()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'audit.moreActions' }))
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'audit.exportJournal' }))
+    pickAction(/^atelier\.pageActions/, 'audit.exportJournal')
     expect(within(dialog()).getByRole('button', { name: 'audit.download' })).toBeInTheDocument()
   })
 
   it('cleans up old entries with the retention typed, from 30 to 3650 days', async () => {
     renderPage()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'audit.moreActions' }))
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'audit.cleanupLogsEllipsis' }))
+    pickAction(/^atelier\.pageActions/, 'audit.cleanupLogsEllipsis')
     const days = within(dialog()).getByRole('spinbutton')
     fireEvent.change(days, { target: { value: '1' } })
     fireEvent.change(days, { target: { value: '12' } })
@@ -280,14 +283,12 @@ describe('the journal actions', () => {
     fireEvent.click(within(dialog()).getByRole('button', { name: 'audit.deleteOldLogs' }))
     await waitFor(() => expect(auditService.cleanupLogs).toHaveBeenCalledWith(120))
     await waitFor(() => expect(notify.showSuccess).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: 'audit.moreActions' }))
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'audit.cleanupLogsEllipsis' }))
+    pickAction(/^atelier\.pageActions/, 'audit.cleanupLogsEllipsis')
     // Two years are kept as typed; out of range, nothing is sent and the field says why
     fireEvent.change(within(dialog()).getByRole('spinbutton'), { target: { value: '730' } })
     fireEvent.click(within(dialog()).getByRole('button', { name: 'audit.deleteOldLogs' }))
     await waitFor(() => expect(auditService.cleanupLogs).toHaveBeenLastCalledWith(730))
-    fireEvent.click(screen.getByRole('button', { name: 'audit.moreActions' }))
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'audit.cleanupLogsEllipsis' }))
+    pickAction(/^atelier\.pageActions/, 'audit.cleanupLogsEllipsis')
     for (const value of ['5', '5000', '']) {
       fireEvent.change(within(dialog()).getByRole('spinbutton'), { target: { value } })
       expect(within(dialog()).getByRole('spinbutton')).toHaveAttribute('aria-invalid', 'true')
@@ -300,9 +301,10 @@ describe('the journal actions', () => {
     auth.permissions = ['read:audit']
     renderPage()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'audit.moreActions' }))
-    expect(within(dialog()).getByRole('button', { name: 'audit.verifyIntegrity' })).toBeInTheDocument()
-    expect(within(dialog()).queryByRole('button', { name: 'audit.cleanupLogsEllipsis' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^atelier\.pageActions/ }))
+    // Its head's Export button shows here: the menu has it on a phone only
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['audit.verifyIntegrity'])
+    expect(screen.getByText('audit.integrityNote')).toBeInTheDocument()
   })
 })
 

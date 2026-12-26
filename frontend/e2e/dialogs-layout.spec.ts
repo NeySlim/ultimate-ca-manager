@@ -37,7 +37,7 @@ test.describe('desktop', () => {
     const panel = page.locator('#inspector')
     await expect(panel.getByText(cn).first()).toBeVisible()
     await panel.getByRole('button', { name: /^Other actions for/ }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Delete', exact: true }).click()
     const ask = page.getByRole('dialog', { name: 'Delete CSR' })
     await expect(ask).toBeVisible()
     expect(Math.round((await box(ask)).width)).toBe(520)
@@ -48,11 +48,11 @@ test.describe('desktop', () => {
   })
 })
 
-// A dialog's helps and notices read on 78 characters of their own font at most, in the wide dialogs too
+// A dialog's helps and notices read on 64 ch (about 75 characters) of their own font at most, in the wide dialogs too
 const DIALOGS: [string, string][] = [['/templates', '#template-new'], ['/policies', '#policy-new'], ['/cas', '[data-action=create-ca]'],
   ['/ssh/cas', '#ssh-ca-new'], ['/hsm', '#hsm-new'], ['/certificates', '[data-action=issue]'], ['/ssh/certificates', '#ssh-cert-new'], ['/rbac', '#rbac-new']]
 for (const width of [1280, 1920]) {
-  test(`at ${width}px the helps and notices of the form dialogs stop at 78ch`, async ({ page, api: _api }) => {
+  test(`at ${width}px the helps and notices of the form dialogs stop at 64ch`, async ({ page, api: _api }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width, height: 1200 })
     let measured = 0
@@ -73,7 +73,7 @@ for (const width of [1280, 1920]) {
         for (const el of d.querySelectorAll('small, p.small, p.muted, p.group-hint, .modal-head p, .notice > span')) {
           if (getComputedStyle(el).display === 'inline' || !(el as HTMLElement).offsetParent) continue
           const probe = document.createElement('span')
-          probe.style.cssText = 'position:absolute;visibility:hidden;width:78ch'
+          probe.style.cssText = 'position:absolute;visibility:hidden;width:64ch'
           el.appendChild(probe)
           const limit = probe.getBoundingClientRect().width
           probe.remove()

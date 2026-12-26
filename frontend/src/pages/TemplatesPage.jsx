@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { TemplatePreviewModal } from '../components'
 import { Modal, Input, Select, Textarea, ToggleSwitch } from '../components/atelier/Form'
 import {
-  Zone, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody, Section, Facts,
+  Zone, ActionMenu, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody, Section, Facts,
   LoadError, LoadCause, EmptyBlock, NoMatch, useClientList, useSortParam,
 } from '../components/atelier'
 import { useDockSelection } from '../components/atelier/useDockParam'
@@ -40,8 +40,6 @@ import {
 import { customExtensionsPayload, rowsFromStored, truncateHex } from '../lib/customExtensions'
 import { CustomExtensionsEditor } from '../components/CustomExtensionsEditor'
 import { CN_PATTERN_VARIABLES, cnPatternNonUnique, cnPatternSource } from '../lib/cnPattern'
-import { CertMenu } from './certificates/inspector/CertMenu'
-import { PhoneMoreActions } from './pki/PhoneMoreActions'
 import { templateText } from './pki/systemTexts'
 
 const TEMPLATE_SECTIONS = ['overview', 'subject', 'extensions', 'enrollment']
@@ -81,7 +79,6 @@ export default function TemplatesPage() {
   const [query, setQuery] = useState('')
   const [source, setSource] = usePersistedState('ucm-templates-source', '')
   const [state, setState] = usePersistedState('ucm-templates-state', '')
-  const [menuOpen, setMenuOpen] = useState(false)
   const [loadError, setLoadError] = useState(null)
   // The open template and its section live in the URL; the palette's former ?selected= still opens it
   const { selected: selectedTemplate, select: setSelectedTemplate, section, setSection } = useDockSelection(templates, {
@@ -314,9 +311,9 @@ export default function TemplatesPage() {
   ].filter(Boolean) : []
   const menuItems = open ? [
     { id: 'preview', icon: 'eye', label: t('templates.module.preview'), onClick: () => setShowPreviewModal(true) },
-    write && { id: 'duplicate', icon: 'copy', label: t('common.copy'), write: true, onClick: () => handleDuplicateTemplate(open) },
-    write && { id: 'toggle', icon: open.is_active === false ? 'check' : 'block', label: open.is_active === false ? t('templates.activate') : t('common.deactivate'), write: true, onClick: () => handleToggleActive(open) },
-    canDelete('templates') && !open.is_system && { id: 'delete', icon: 'close', label: t('common.delete'), danger: true, write: true, onClick: () => handleDeleteTemplate(open) },
+    write && { id: 'duplicate', icon: 'duplicate', label: t('common.copy'), write: true, onClick: () => handleDuplicateTemplate(open) },
+    write && { id: 'toggle', icon: open.is_active === false ? 'play' : 'pause', label: open.is_active === false ? t('templates.activate') : t('common.deactivate'), write: true, onClick: () => handleToggleActive(open) },
+    canDelete('templates') && !open.is_system && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDeleteTemplate(open) },
   ].filter(Boolean) : []
   const list = (items, empty) => (items?.length
     ? <ul className="record-list">{items.map((x) => <li key={x}><div className="rl-main"><span className="mono">{x}</span></div></li>)}</ul>
@@ -331,11 +328,11 @@ export default function TemplatesPage() {
         actions={<>
           <Btn icon="download" id="template-export" onClick={() => handleExportTemplate(open)}>{t('common.export')}</Btn>
           {write && (
-            <Btn icon="settings" id="template-edit" write disabled={open.is_system || undefined}
+            <Btn icon="edit" id="template-edit" write disabled={open.is_system || undefined}
               title={open.is_system ? t('templates.systemNotEditable') : undefined}
               onClick={() => { setEditingTemplate(open); setShowTemplateModal(true) }}>{t('common.edit')}</Btn>
           )}
-          <IconBtn quiet icon="more" title={false} label={t('templates.module.moreActions', { name: tplName(open) })} data-template-menu={open.id} onClick={() => setMenuOpen(true)} />
+          <ActionMenu label={t('templates.module.moreActions', { name: tplName(open) })} name={tplName(open)} items={menuItems} data-template-menu={open.id} />
         </>}>
         {section === 'overview' && (
           <div className="module-detail">
@@ -425,15 +422,11 @@ export default function TemplatesPage() {
 
   return (
     <Zone dock={dock} testId="templates-zone" after={<>
-      {menuOpen && open && <CertMenu title={t('templates.module.actionsTitle')} name={tplName(open)} items={menuItems} onClose={() => setMenuOpen(false)} />}
       {dialogs}
     </>}>
       <PageHead title={t('common.templates')}
-        actions={write && <>
-          <Btn tone="quiet" icon="upload" id="template-import" write onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>
-          <PhoneMoreActions title={t('common.templates')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setShowImportModal(true) }]} />
-          <Btn tone="primary" icon="plus" id="template-new" onClick={create.onClick}>{create.label}</Btn>
-        </>} />
+        more={[write && { id: 'import', icon: 'upload', label: t('common.import'), write: true, button: { id: 'template-import', tone: 'quiet' }, onClick: () => setShowImportModal(true) }]}
+        actions={write && <Btn tone="primary" icon="plus" id="template-new" onClick={create.onClick}>{create.label}</Btn>} />
       <ListView label={t('common.templates')} caption={t('templates.module.caption')} icon="template" list={tplList} loading={loading}
         toolbar={(
           <Toolbar>

@@ -85,7 +85,7 @@ export function CAList({ cas, allCAs, selectedId, onSelect, onDownload, empty, r
       openedId={selectedId}
       sort={list.sort}
       onSort={list.onSort}
-      rowActions={(r) => (r.state === 'pending' ? [] : [{ icon: 'download', label: t('cas.downloadCertificate'), onClick: () => onDownload?.(r) }])}
+      rowActions={(r) => (r.state === 'pending' ? [] : [{ icon: 'download', label: t('common.download'), onClick: () => onDownload?.(r) }])}
       // The facts by priority, counts and the parent after their label; the expiry date named in the state line
       card={(r) => ({
         meta: cardFacts(columns.filter((c) => c.id !== 'expiry'), r),

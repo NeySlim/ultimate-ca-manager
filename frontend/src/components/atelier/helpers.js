@@ -7,7 +7,7 @@ export const skWidth = (i, base, spread) => `${base + ((i * 37) % spread)}%`
 /** A column's skeleton bar: { width } fixed, or { base, spread } varying from row to row. */
 export const barOf = (sk, i) => (sk?.base !== undefined ? skWidth(i, sk.base, sk.spread) : sk?.width)
 
-export const TONE_ICONS = { good: 'check', warn: 'clock', bad: 'warning', muted: 'block' }
+export const TONE_ICONS = { good: 'check', warn: 'clock', bad: 'warning', muted: 'none' }
 
 /**
  * The bottom dock keeps 210 to 450 px, never more than 60 % of the window height nor than `room`

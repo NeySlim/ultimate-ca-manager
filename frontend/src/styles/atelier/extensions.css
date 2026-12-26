@@ -40,18 +40,13 @@
 .atl .ca-line:hover{background:var(--hover)}
 .atl .ca-line.active{background:var(--selected);border-color:var(--accent)}
 .atl .ca-line>.icon{width:16px;height:16px;color:var(--accent);flex-shrink:0}
-.atl .ca-line strong{font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.atl .ca-line strong{font-size:var(--fs-text);font-weight:500;overflow-wrap:anywhere}
 .atl .chip.ca-tag{max-width:100%;min-width:0}
 .atl .chip.ca-tag>span{overflow:hidden;text-overflow:ellipsis}
-.atl .ca-line-count,.atl .ca-line-date{font-size:12px;color:var(--muted);white-space:nowrap}
-/* The mockup's wide rules (maquette.css, from 801 px) again for a width between 800 and 801 px: a wide dialog's
-   form beside its aside, the CA tree's branches, the overview's loading cards. */
-@media not all and (max-width:800px){.atl dialog.wide .form-layout{grid-template-columns:minmax(0,1fr) 250px}}
-@media not all and (max-width:800px){.atl .ca-group{display:flex;flex-direction:column;gap:12px;padding-left:44px;position:relative}.atl .ca-group:before{content:'';position:absolute;left:0;top:var(--mid);width:22px;border-top:1px solid var(--control)}.atl .ca-group>.ca-node:before{content:'';position:absolute;left:-22px;top:var(--mid);width:22px;border-top:1px solid var(--control)}.atl .ca-group>.ca-node:after{content:'';position:absolute;left:-22px;top:-12px;bottom:0;border-left:1px solid var(--control)}.atl .ca-group>.ca-node:first-child:after{top:var(--mid)}.atl .ca-group>.ca-node:last-child:after{bottom:auto;height:calc(var(--mid) + 12px)}.atl .ca-group>.ca-node:first-child:last-child:after{display:none}}
-@media not all and (max-width:800px){.atl .sk-card.card-queue{min-height:569px}.atl .sk-card:is(.card-health,.card-hierarchy){min-height:528px}.atl .sk-card:is(.card-horizon,.card-compliance){min-height:352px}.atl .sk-card.card-activity{min-height:496px}}
+.atl .ca-line-count,.atl .ca-line-date{font-size:var(--fs-aid);color:var(--muted);white-space:nowrap}
 .atl .ca-node:focus-visible>.ca-line,.atl .ca-node:focus-visible>.ca-bundle-head{outline:2px solid var(--accent);outline-offset:3px}
 .atl .ca-node.ca-bundle{flex-direction:column;gap:10px}
-.atl .ca-bundle-head{display:flex;align-items:center;gap:6px;min-height:26px;font-size:12px;color:var(--muted);cursor:pointer}
+.atl .ca-bundle-head{display:flex;align-items:center;gap:6px;min-height:26px;font-size:var(--fs-aid);color:var(--muted);cursor:pointer}
 .atl .ca-bundle-head .icon{width:14px;height:14px}
 /* The side panel of an authority: the tools under a section, the content of a folded section. */
 .atl .ca-side-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -74,7 +69,7 @@
 /* The next pass, the findings and Run now keep together at the end of the head; the figures go on their own line. */
 .atl .ca-repair-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-left:auto}
 .atl .ca-repair-next{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.atl .ca-repair-figures{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0;color:var(--muted);font-size:12px}
+.atl .ca-repair-figures{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0;color:var(--muted);font-size:var(--fs-aid)}
 .atl .ca-repair .setup-progress{margin:0;padding:0;flex:none}
 .atl .ca-repair-pct{white-space:nowrap}
 /* A notice or a refusal among the fields of a form (the creation of an authority) spans the form. */
@@ -85,8 +80,8 @@
 .atl .cert-comment{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
 /* A command to paste: one line that scrolls on its own, then its copy button. A public key wraps whole. */
 .atl .command-line{display:flex;align-items:center;gap:8px;margin:8px 0 12px}
-.atl .command-line code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;padding:8px 10px;background:var(--raised);border-radius:4px;font-size:12px}
-.atl .public-key{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;padding:10px;background:var(--raised);border-radius:4px}
+.atl .command-line code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;padding:8px 10px;background:var(--raised);border-radius:4px;font-size:var(--fs-aid)}
+.atl .public-key{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--fs-aid);padding:10px;background:var(--raised);border-radius:4px}
 /* Work queues: a row without an action its group has elsewhere keeps the action's place, so the due dates line up. */
 .atl .work-action .slot{visibility:hidden}
 /* A page action the mockup's phone head hides (every button but the primary one) keeps a way in under the queue. */
@@ -136,7 +131,7 @@
 /* The name typed, in the security key's button and its refusal, breaks inside the card. */
 .atl .auth-card :is(.auth-alt,.form-error)>span{min-width:0;overflow-wrap:anywhere}
 /* Strength of a new password: five bars and the level in words, never the colour alone. */
-.atl .auth-meter{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+.atl .auth-meter{display:flex;flex-direction:column;gap:5px;font-size:var(--fs-aid);color:var(--muted)}
 .atl .auth-meter-bars{display:flex;gap:4px}
 .atl .auth-meter-bars i{flex:1;height:4px;border-radius:999px;background:var(--line)}
 .atl .auth-meter.is-weak .is-on{background:var(--bad)}
@@ -163,7 +158,7 @@
 .atl .filters-row{border-bottom:0}
 .atl .filters-row>.active-filters{padding-bottom:0}
 .atl .state-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.atl .state-chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--control);border-radius:999px;background:var(--panel);color:var(--text);font-size:12px;white-space:nowrap}
+.atl .state-chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--control);border-radius:999px;background:var(--panel);color:var(--text);font-size:var(--fs-aid);white-space:nowrap}
 .atl .state-chip:hover{background:var(--hover)}
 .atl .state-chip.active{border-color:var(--accent);background:var(--selected);color:var(--accent);font-weight:600}
 .atl .state-chip .chip-count{color:var(--muted);font-variant-numeric:tabular-nums}
@@ -173,14 +168,14 @@
 .atl .protocol-status{flex-shrink:0;margin-bottom:12px;padding:11px 16px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}
 .atl .protocol-status dl{display:flex;flex-wrap:wrap;gap:12px 32px;margin:0}
 .atl .protocol-status dl>div{min-width:0;max-width:100%}
-.atl .protocol-status dt{margin-bottom:3px;font-size:12px;color:var(--muted)}
-.atl .protocol-status dd{display:flex;align-items:center;gap:10px;min-height:26px;margin:0;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.atl .protocol-status dt{margin-bottom:3px;font-size:var(--fs-aid);color:var(--muted)}
+.atl .protocol-status dd{display:flex;align-items:center;gap:10px;min-height:26px;margin:0;font-size:var(--fs-text);min-width:0;overflow-wrap:anywhere}
 .atl .protocol-status .is-late{color:var(--bad);font-weight:600}
 .atl .protocol-status .is-late .icon{width:15px;height:15px;margin-right:5px;vertical-align:-3px}
 @media(max-width:800px){.atl .protocol-status{padding:12px 14px}.atl .protocol-status dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.atl .protocol-status .wide{grid-column:1/-1}}
 /* The pages of one entry of the side menu (PageTabs): all on screen, on a second line if need be */
 .atl .page-tabs .page-views-row{flex-wrap:wrap}
-.atl .page-tabs .view-btn{font-size:13px}
+.atl .page-tabs .view-btn{font-size:var(--fs-text)}
 .atl .page-views-row .tools-divider{flex-shrink:0}
 .atl .view-panel{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
 /* The setting of the EAB view stands apart from the list it governs */
@@ -212,10 +207,10 @@
 .atl .settings-toc:not(.guide-toc) a:focus-visible{outline-offset:-2px}
 /* Its groups, titled as the guide's; the entries a little closer, so the titles cost no height. */
 .atl .toc-group+.toc-group{margin-top:10px}
-.atl .toc-group-head{font-size:12px;font-weight:600;color:var(--muted);padding:0 10px 2px}
+.atl .toc-group-head{font-size:var(--fs-aid);font-weight:600;color:var(--muted);padding:0 10px 2px}
 .atl .toc-group a{min-height:32px;padding-top:4px;padding-bottom:4px}
 .atl .toc-group.untitled{border-top:1px solid var(--line);padding-top:8px}
-.atl .group-hint{font-size:12px;line-height:1.6;color:var(--muted)}
+.atl .group-hint{font-size:var(--fs-text);line-height:1.6;color:var(--muted)}
 .atl .settings-group>legend .badge{font-weight:400}
 /* A stack is one column of its group's width: a wide child is held to it instead of widening the column and its
    neighbours; a block that scrolls (a release notes' pre) scrolls inside it. */
@@ -256,13 +251,13 @@
 .atl .backup-summary .badge{margin-right:6px}
 .atl .task-cell{display:flex;flex-direction:column;gap:2px;min-width:0}
 .atl .restore-todo,.atl .preflight-examples{margin:6px 0 0;padding-left:18px;list-style:disc}
-.atl .preflight-examples{color:var(--muted);font-size:12px}
-.atl .release-notes summary{cursor:pointer;font-size:13px;font-weight:500;min-height:28px}
-.atl .release-notes-body{margin-top:8px;padding:12px 16px;background:var(--raised);border-radius:4px;font-size:12px;line-height:1.7;max-height:320px;overflow:auto;overflow-wrap:anywhere}
-.atl .release-notes-body h1,.atl .release-notes-body h2,.atl .release-notes-body h3{font-size:13px;font-weight:500;margin:12px 0 4px}
+.atl .preflight-examples{color:var(--muted);font-size:var(--fs-aid)}
+.atl .release-notes summary{cursor:pointer;font-size:var(--fs-text);font-weight:500;min-height:28px}
+.atl .release-notes-body{margin-top:8px;padding:12px 16px;background:var(--raised);border-radius:4px;font-size:var(--fs-text);line-height:1.7;max-height:320px;overflow:auto;overflow-wrap:anywhere}
+.atl .release-notes-body h1,.atl .release-notes-body h2,.atl .release-notes-body h3{font-size:var(--fs-text);font-weight:500;margin:12px 0 4px}
 .atl .release-notes-body p{margin:4px 0}
 .atl .release-notes-body ul,.atl .release-notes-body ol{margin:4px 0;padding-left:18px}
-.atl .release-notes-body code{font-family:Fira,monospace;font-size:12px}
+.atl .release-notes-body code{font-family:Fira,monospace;font-size:var(--fs-aid)}
 .atl .release-notes-body pre,.atl .update-popup-notes pre{overflow-x:auto}
 .atl .release-notes-body a{color:var(--accent)}
 .atl .segmented .swatch{margin-right:6px;vertical-align:-1px}
@@ -275,7 +270,7 @@
 .atl .advanced-panel>.settings-test,.atl .form-fields>.settings-test{grid-column:1/-1}
 .atl .advanced-panel>.notice,.atl .form-fields .form-fields>.notice{grid-column:1/-1;margin:0}
 .atl .ext-row.role-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 36px}
-.atl .ext-row.row-head{font-size:12px;color:var(--muted)}
+.atl .ext-row.row-head{font-size:var(--fs-aid);color:var(--muted)}
 .atl .eku-list.two-columns{grid-template-columns:1fr 1fr;gap:0 16px}
 .atl .text-link.bad{color:var(--bad)}
 /* A checkbox field out of a settings grid (a dialog form, a folded part) keeps its box beside its words */
@@ -290,11 +285,11 @@
 .atl .help-grid ol{padding-left:17px;margin:0}
 /* The guide's sub-headings under a section's title (class by Markdown depth, whatever the tag), its nested lists,
    and its tables in the mockup's comparison table: a section that holds one takes the grid's whole width */
-.atl .help-grid .help-h3,.atl .help-grid .help-h4{font-size:12px;font-weight:600;margin:16px 0 6px}
+.atl .help-grid .help-h3,.atl .help-grid .help-h4{font-size:var(--fs-aid);font-weight:600;margin:16px 0 6px}
 .atl .help-grid .help-h4{color:var(--muted)}
 .atl .help-grid li>ul,.atl .help-grid li>ol{margin:2px 0}
 .atl .help-table{margin:12px 0}
-.atl .help-table .compare-table{font-size:12px}
+.atl .help-table .compare-table{font-size:var(--fs-aid)}
 .atl .help-grid>section{min-width:0}
 .atl .help-grid>section:has(.help-table){grid-column:1/-1}
 /* The email template editor: the source and its preview side by side, one height that keeps the dialog below
@@ -311,10 +306,10 @@
 /* A permission limitable to CAs (#464): its box, then the CAs toggle that limits it to the scope's CAs,
    pressed as the segmented control's selected button. */
 .atl .scope-cell{display:inline-flex;align-items:center;gap:6px}
-.atl .scope-toggle{min-height:24px;min-width:34px;padding:2px 5px;font-size:11px;border:1px solid var(--line);border-radius:3px;color:var(--muted)}
+.atl .scope-toggle{min-height:24px;min-width:34px;padding:2px 5px;font-size:var(--fs-tag);border:1px solid var(--control);border-radius:3px;color:var(--muted)}
 .atl .scope-toggle-slot{display:inline-block;min-width:34px}
 .atl .scope-toggle[aria-pressed=true]{background:var(--selected);border-color:var(--accent);color:var(--accent);font-weight:500}
-.atl .flag.scoped{color:var(--accent);font-size:11px}
+.atl .flag.scoped{color:var(--accent);font-size:var(--fs-tag)}
 /* The role's permissions: the grid, its scope note and the ignored list each take the dock's whole width */
 .atl .module-detail.rbac-perms>*{grid-column:1/-1}
 /* The CAs of a scope: a box per CA, the CAs under a root indented by their depth */
@@ -344,7 +339,7 @@
 /* A group of chapters under its name, as the side menu groups the pages. */
 .atl .guide-toc-group+.guide-toc-group{margin-top:14px}
 /* The group's name: small and muted, aligned with the links. */
-.atl .guide-toc-head{font-size:12px;font-weight:600;color:var(--muted);padding:0 10px 4px}
+.atl .guide-toc-head{font-size:var(--fs-aid);font-weight:600;color:var(--muted);padding:0 10px 4px}
 /* The chapter read: the selected row's background, the text's colour. */
 .atl .guide-toc a[aria-current]{background:var(--selected);color:var(--text)}
 /* The chapter's actions above it, at the right of the reading column. */
@@ -352,17 +347,17 @@
 /* On this page: the sections of the chapter read, a column of their own from 1200 px. */
 .atl .guide-onpage{display:none}
 /* Its name, as a group of the chapters. */
-.atl .guide-onpage-head{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 6px;padding-left:12px}
+.atl .guide-onpage-head{font-size:var(--fs-aid);font-weight:600;color:var(--muted);margin:0 0 6px;padding-left:12px}
 /* The lists without their marks. */
 .atl .guide-onpage-list,.atl .guide-onpage-list ul{list-style:none;margin:0;padding:0}
 /* A section: a line of its own, its left edge the mark of the one read. */
 .atl .guide-onpage-list a{display:block;padding:4px 8px 4px 12px;border-left:2px solid transparent;line-height:1.4;overflow-wrap:anywhere}
 /* A ## in the text's colour, a step above its sub-sections. */
-.atl .guide-onpage-list .guide-onpage-h2{font-size:13px;font-weight:500;color:var(--text)}
+.atl .guide-onpage-list .guide-onpage-h2{font-size:var(--fs-text);font-weight:500;color:var(--text)}
 /* The sub-sections of a ##, indented under a rule. */
 .atl .guide-onpage-list ul{margin:2px 0 8px 12px;border-left:1px solid var(--line)}
 /* A ###: smaller and muted, its mark over the rule. */
-.atl .guide-onpage-list .guide-onpage-h3{font-size:12px;color:var(--muted);margin-left:-1px}
+.atl .guide-onpage-list .guide-onpage-h3{font-size:var(--fs-aid);color:var(--muted);margin-left:-1px}
 /* The section being read: the accent's rule, the text's colour. */
 .atl .guide-onpage-list a[aria-current]{border-left-color:var(--accent);color:var(--text)}
 /* A section under the pointer. */
@@ -390,19 +385,19 @@
 /* The chapter: a panel with room around the text. */
 .atl .guide-article{padding:28px 40px 36px}
 /* Where the chapter sits: its group, then its name, small above the title. */
-.atl .guide-crumbs ol{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12px;color:var(--muted)}
+.atl .guide-crumbs ol{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px;font-size:var(--fs-aid);color:var(--muted)}
 /* A step after the first, behind a chevron the screen reader does not read. */
 .atl .guide-crumbs li+li:before{content:'›';content:'›'/'';margin-right:8px}
 /* The chapter's name in the text's colour. */
 .atl .guide-crumbs [aria-current]{color:var(--text)}
 /* The chapter's subtitle under its title. */
-.atl .guide-subtitle{margin-top:8px;color:var(--muted);font-size:15px;line-height:1.6}
+.atl .guide-subtitle{margin-top:8px;color:var(--muted);font-size:var(--fs-read);line-height:1.6}
 /* The chapter's title and a section reached take the focus without a ring, a keyboard one draws it (the mockup's settings sections). */
 .atl .guide-article [tabindex="-1"]:focus{outline:none}
 /* The keyboard's focus ring on a heading. */
 .atl .guide-article [tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 /* The text of a chapter at a reading size, about 72 characters a line, in the text's colour. */
-.atl .guide-body{margin-top:8px;max-width:72ch;font-size:15px;line-height:1.75;color:var(--text);overflow-wrap:anywhere}
+.atl .guide-body{margin-top:8px;max-width:64ch;font-size:var(--fs-read);line-height:1.75;color:var(--text);overflow-wrap:anywhere}
 /* Paragraphs and lists spaced as prose. */
 .atl .guide-body p,.atl .guide-body ul,.atl .guide-body ol{margin:0 0 14px}
 /* Lists indented under their text. */
@@ -414,21 +409,21 @@
 /* The chapter's sections, sub-sections and their parts, by Markdown depth; a heading reached clears the masthead. */
 .atl .guide-body h2,.atl .guide-body h3,.atl .guide-body h4{scroll-margin-top:86px;line-height:1.3}
 /* A section opens with room above it, a rule and a size well above a sub-section's. */
-.atl .guide-body h2{font-size:22px;font-weight:600;margin:48px 0 14px;padding-top:26px;border-top:1px solid var(--line)}
+.atl .guide-body h2{font-size:var(--fs-h2);font-weight:600;margin:48px 0 14px;padding-top:26px;border-top:1px solid var(--line)}
 /* The chapter's first section follows its title without a rule. */
 .atl .guide-body>h2:first-child{margin-top:26px;padding-top:0;border-top:0}
 /* A sub-section. */
-.atl .guide-body h3{font-size:16px;font-weight:600;margin:30px 0 8px}
+.atl .guide-body h3{font-size:var(--fs-h3);font-weight:600;margin:30px 0 8px}
 /* A part of a sub-section, muted. */
-.atl .guide-body h4{font-size:14px;margin:22px 0 6px;color:var(--muted)}
+.atl .guide-body h4{font-size:var(--fs-h3);margin:22px 0 6px;color:var(--muted)}
 /* Code spans, tables and notices at the text's size. */
-.atl .guide-body .notice,.atl .guide-body .compare-table{font-size:13px}
+.atl .guide-body .notice,.atl .guide-body .compare-table{font-size:var(--fs-text)}
 /* A table in its box, spaced from the text. */
 .atl .guide-body .help-table{margin:14px 0 18px}
 /* The navigation chapter is a quick help: its grid at the reading size. */
 .atl .guide-article .help-grid{margin-top:22px}
 /* The navigation chapter's text at the reading size. */
-.atl .guide-article .help-grid p,.atl .guide-article .help-grid li{font-size:13px;line-height:1.8}
+.atl .guide-article .help-grid p,.atl .guide-article .help-grid li{font-size:var(--fs-text);line-height:1.8}
 /* While the chapter loads. */
 .atl .guide-wait{display:flex;justify-content:center;padding:48px 0}
 /* The foot of the chapter: its neighbours, then the whole guide's printing. */
@@ -438,7 +433,7 @@
 /* A neighbour: its direction small above its name, in the box of a button. */
 .atl .guide-pager a{display:flex;flex-direction:column;gap:3px;min-width:0;max-width:100%;padding:9px 13px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
 /* The direction of a neighbour. */
-.atl .guide-pager small{font-size:12px;color:var(--muted)}
+.atl .guide-pager small{font-size:var(--fs-aid);color:var(--muted)}
 /* The neighbour's name. */
 .atl .guide-pager span{font-weight:500}
 /* The next chapter at the right end. */
@@ -454,17 +449,17 @@
 /* The results: the mockup's menu panel under the field, scrolled within the window. */
 .atl .guide-results{position:absolute;top:calc(100% + 8px);left:0;z-index:20;width:min(620px,calc(100vw - 32px));max-height:min(70dvh,560px);overflow:auto;background:var(--panel);border:1px solid var(--control);border-radius:6px;box-shadow:0 18px 50px color-mix(in srgb,var(--ink) 44%,transparent);padding:10px}
 /* The count of results and the no-result message, in the menu head's tone. */
-.atl .guide-results-count,.atl .guide-results-note{font-size:12px;color:var(--muted);padding:4px 8px 8px}
+.atl .guide-results-count,.atl .guide-results-note{font-size:var(--fs-aid);color:var(--muted);padding:4px 8px 8px}
 /* A chapter's results under its name. */
 .atl .guide-results-group+.guide-results-group{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
 /* The chapter's name, small and muted, as a group of the side menu. */
-.atl .guide-results-head{font-size:12px;font-weight:600;color:var(--muted);padding:6px 8px 2px}
+.atl .guide-results-head{font-size:var(--fs-aid);font-weight:600;color:var(--muted);padding:6px 8px 2px}
 /* The results' list without its marks. */
 .atl .guide-results ul{list-style:none;margin:0;padding:0}
 /* A result: the palette's result, its title over its excerpt. */
 .atl .guide-result{width:100%;flex-direction:column;align-items:flex-start;gap:3px}
 /* The excerpt of a result. */
-.atl .guide-excerpt{font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.atl .guide-excerpt{font-size:var(--fs-aid);line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
 /* A term found: the warning's background under the text's colour, underlined by the warning's fill so it shows on every theme. */
 .atl mark.guide-hit{background:var(--warnbg);color:var(--text);box-shadow:inset 0 -2px 0 var(--warn-fill);border-radius:2px;padding:0 1px}
 /* The way back to the console keeps its words beside the search. */
@@ -493,7 +488,7 @@
 /* A phone: the article gives the text its width. */
 .atl .guide-article{padding:20px 16px 24px}
 /* A phone: the reading size stays, sections a little closer. */
-.atl .guide-body h2{font-size:20px;margin-top:36px}
+.atl .guide-body h2{font-size:var(--fs-h2);margin-top:36px}
 /* A phone: a heading reached clears the masthead and the stage's top. */
 .atl .guide-body h2,.atl .guide-body h3,.atl .guide-body h4{scroll-margin-top:76px}
 /* A phone: the selects of chapters and sections follow each other closely. */
@@ -534,6 +529,7 @@
 @container (max-width:960px){.atl .detail-overview{gap:20px;grid-template-columns:1fr 1.2fr;grid-template-rows:auto 1fr}.atl .detail-overview>section+section{padding-left:20px}.atl .detail-overview>section:nth-child(2){grid-column:2;grid-row:1/span 2}.atl .detail-overview .overview-chain{display:block;grid-column:1;grid-row:2;border-left:0;border-top:1px solid var(--line);padding:18px 0 0}}
 @container (max-width:740px){.atl .extensions{grid-template-columns:1fr;gap:12px}}
 @container (max-width:540px){.atl .detail-overview{display:flex;flex-direction:column;gap:20px}.atl .detail-overview>section+section{border-left:0;border-top:1px solid var(--line);padding:18px 0 0}}
+@media(max-width:800px){.atl .detail-overview>section+section{padding-left:0}}
 /* « More details » in one column in a narrow panel, as the mockup's form does under 800 px: a DN never in a half. */
 @container (max-width:540px){.atl .detail-panel>.advanced>.advanced-panel{grid-template-columns:minmax(0,1fr)}}
 /* « More details » follows the overview; folded in the dock at the right or a floating window, it stays on screen at
@@ -553,7 +549,7 @@
 .atl .chain-mini .chain-name{color:var(--text);overflow-wrap:anywhere;text-align:left}
 .atl .chain-mini .chain-name.text-link{padding:0;color:var(--accent)}
 .atl .chain-mini .chain-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
-.atl .chain-mini .chain-role{font-size:12px;color:var(--muted)}
+.atl .chain-mini .chain-role{font-size:var(--fs-aid);color:var(--muted)}
 .atl .chain-mini .chain-node.current{color:var(--text)}
 .atl .chain-mini .current .chain-mark{border-color:var(--accent);background:var(--selected)}
 .atl .chain-mini .current .chain-mark .icon{color:var(--accent)}
@@ -566,13 +562,14 @@
 .atl .notice .duplicate-kept{display:block;margin-top:4px}
 /* Prefill from a file (#474): the action above a creation form, its panel under it */
 .atl .prefill-file{margin-bottom:16px}
-.atl .prefill-file-panel{display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:13px;background:var(--raised);border-radius:4px;font-size:12px}
+.atl .prefill-file-panel{display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:13px;background:var(--raised);border-radius:4px;font-size:var(--fs-text)}
 .atl .prefill-file-panel>.btn{align-self:flex-start}
-.atl .prefill-file-panel small{color:var(--muted);font-size:12px;line-height:1.6}
+.atl .prefill-file-panel small{color:var(--muted);font-size:var(--fs-aid);line-height:1.6}
 /* The CA/B Forum validation type after a certificate's name (#477): text in a chip, never a row colour */
-.atl td .chip[data-mark=validation]{margin-left:8px;padding:0 5px;font-size:11px;line-height:16px;color:var(--muted)}
+.atl td .chip[data-mark=norev]{margin-left:8px}
+.atl td .chip[data-mark=validation]{margin-left:8px;padding:0 5px;font-size:var(--fs-tag);line-height:16px;color:var(--muted)}
 /* The duration and estimated end under a validity field counted in days */
-.atl .validity-hint{color:var(--muted);font-size:12px;line-height:1.6}
+.atl .validity-hint{color:var(--muted);font-size:var(--fs-aid);line-height:1.6}
 /* A duration (#477): the amount, then its unit, on one line */
 .atl .duration-control{display:flex;gap:6px;min-width:0}.atl .duration-control input{flex:1 1 70px;min-width:0}.atl .duration-control select,.atl .field .duration-control select{flex:0 1 auto;width:auto;min-width:0}
 /* A certificate under a revoked CA (#479): its state, then a red mark; the revoked CA of the chain and the warning above it */
@@ -590,7 +587,7 @@
 /* A list of technical entries, not prose: the whole width of the notice */
 .atl .notice>span:has(>ul.cabf-violations){max-width:none}
 .atl .cabf-violations .cabf-text{display:block}
-.atl .cabf-violations .cabf-code{display:block;font-size:11px;opacity:.8;overflow-wrap:anywhere}
+.atl .cabf-violations .cabf-code{display:block;font-size:var(--fs-aid);overflow-wrap:anywhere}
 .atl .cabf-section{white-space:nowrap;font-weight:500}
 .atl .cabf-findings .rl-meta .mono+.mono{margin-left:8px}
 .atl .cabf-refusal-dialog{margin:0}
@@ -610,7 +607,7 @@
 .atl .help-tip-btn:hover,.atl .help-tip-btn[aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
 .atl .help-tip-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .atl .help-tip-text:not(.open){display:block;position:absolute;inset:auto;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.atl .help-tip-text.open{position:fixed;inset:auto;margin:0;z-index:70;display:block;width:max-content;height:auto;max-width:min(46ch,var(--help-tip-room,calc(100vw - 16px)));overflow:visible;overscroll-behavior:contain;padding:9px 11px;border:1px solid var(--control);border-radius:5px;background:var(--panel);color:var(--text);box-shadow:0 8px 30px color-mix(in srgb,var(--ink) 27%,transparent);font-size:12px;font-weight:400;line-height:1.6;white-space:normal;text-align:left;overflow-wrap:anywhere;cursor:auto}
+.atl .help-tip-text.open{position:fixed;inset:auto;margin:0;z-index:70;display:block;width:max-content;height:auto;max-width:min(46ch,var(--help-tip-room,calc(100vw - 16px)));overflow:visible;overscroll-behavior:contain;padding:9px 11px;border:1px solid var(--control);border-radius:5px;background:var(--panel);color:var(--text);box-shadow:0 8px 30px color-mix(in srgb,var(--ink) 27%,transparent);font-size:var(--fs-aid);font-weight:400;line-height:1.6;white-space:normal;text-align:left;overflow-wrap:anywhere;cursor:auto}
 .atl .help-tip-text.open::before{content:'';position:absolute;left:0;right:0;height:10px;top:-10px}.atl .help-tip-text.open[data-side=top]::before{top:auto;bottom:-10px}
 .atl .settings-test>.help-tip{align-self:center}
 @media(forced-colors:active){.atl .help-tip-text.open{border-color:CanvasText}}
@@ -652,7 +649,7 @@
 .atl .wizard-forms{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.atl .wizard-forms>li{min-width:0}
 .atl .wizard-report-row{display:grid;gap:6px;padding:8px 0;border-bottom:1px solid var(--line);min-width:0}.atl .wizard-report-row:last-child{border-bottom:0}
 /* SSO setup wizard: a block title spans the step's fields; the groups received are chips, one action each */
-.atl .form-fields>.wizard-block{grid-column:1/-1;margin:6px 0 0;font-size:13px;font-weight:600}
+.atl .form-fields>.wizard-block{grid-column:1/-1;margin:6px 0 0;font-size:var(--fs-text);font-weight:600}
 .atl ul.wizard-groups{list-style:none;padding:0;margin:6px 0 0}
 /* The sheet of a single service, on the surface a list would have: columns of facts, what is long or folded across them */
 .atl .service-sheet{padding:18px 20px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}
@@ -678,5 +675,5 @@
 .atl .action-menu.sheet{inset:auto 0 0;max-width:none;max-height:80dvh;padding:12px 10px calc(12px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:14px 14px 0 0}
 .atl .action-menu.sheet .pop-item{min-height:46px}
 /* How the panel is shown, in the menu of its object: the one group with a name on screen */
-.atl .action-menu-group{margin:0;padding:6px 10px 4px;font-size:12px;color:var(--muted)}
+.atl .action-menu-group{margin:0;padding:6px 10px 4px;font-size:var(--fs-aid);color:var(--muted)}
 .atl .action-menu .pop-check{margin-left:auto}

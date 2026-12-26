@@ -89,7 +89,7 @@ describe('Revoke on a revoked user certificate', () => {
     fireEvent.click(await screen.findByRole('button', { name: ROW.name }))
     // Revocation sits in the dock's « ⋯ » menu
     fireEvent.click(await screen.findByRole('button', { name: 'userCertificates.module.moreActions' }))
-    await screen.findByTestId('inspector-actions-dialog')
-    expect(!!screen.queryByRole('button', { name: 'userCertificates.actions.revoke' })).toBe(offered)
+    await screen.findByTestId('action-menu')
+    expect(!!screen.queryByRole('menuitem', { name: 'userCertificates.actions.revoke' })).toBe(offered)
   })
 })

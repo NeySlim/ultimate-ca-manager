@@ -11,7 +11,7 @@ const family = (id, name, dark, light) => ({
 const themeFamilies = {
   atelier: family('atelier', 'Atelier', ['#202c3c', '#86b8ff'], ['#e6edf6', '#1d55bc']),
   aurore: family('aurore', 'Aurore', ['#1a2036', '#a5b4ff'], ['#eef0f8', '#3742bd']),
-  sunset: family('sunset', 'Sunset', ['#37221b', '#ffa15a'], ['#fbe8da', '#a8410a']),
+  sunset: family('sunset', 'Sunset', ['#37221b', '#ffa15a'], ['#fbe8da', '#a23f0a']),
   metal: family('metal', 'Metal', ['#292d32', '#d2dbe4'], ['#e2e6ea', '#2b3640']),
   verre: family('verre', 'Verre', ['#152e35', '#7fe6f2'], ['#f1f4fc', '#0a6378']),
   encre: family('encre', 'Encre', ['#2e2a23', '#aac0f6'], ['#ece4d4', '#1f3a8a']),

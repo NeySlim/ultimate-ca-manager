@@ -152,7 +152,7 @@ describe('CertificatesPage: the page head (pageHead)', () => {
     state.mobile = true
     await mount()
     fireEvent.click(within(head()).getByRole('button', { name: /^atelier\.pageActions/ }))
-    fireEvent.click(within(screen.getByTestId('inspector-actions-dialog')).getByRole('button', { name: 'common.import' }))
+    fireEvent.click(within(screen.getByTestId('action-menu')).getByRole('menuitem', { name: 'common.import' }))
     expect(screen.getByTestId('import-open')).toBeInTheDocument()
   })
 

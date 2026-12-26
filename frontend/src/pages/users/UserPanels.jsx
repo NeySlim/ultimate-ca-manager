@@ -63,7 +63,7 @@ export function UserProfile({ user: u, self, canWrite, sso, checkAccess }) {
               action={canWrite && <>
                 {row.external_id && <Btn icon="refresh" write onClick={() => sso.reset(u, row)}>{t('users.sso.resetIdentity')}</Btn>}
                 {!row.external_id && (row.provider_tenants || []).length > 0 && <Btn write onClick={() => sso.tenant(u, row)}>{t('users.sso.setTenant')}</Btn>}
-                <Btn icon="block" write onClick={() => sso.detach(u, row)}>{t('users.sso.detach')}</Btn>
+                <Btn icon="unlink" write onClick={() => sso.detach(u, row)}>{t('users.sso.detach')}</Btn>
               </>} />
           ))}
         </RecordList>
@@ -196,7 +196,7 @@ export function UserMtls({ certs, onAdd, onDelete }) {
           {certs.map((cert) => (
             <RecordRow key={cert.id} title={cert.name || cert.cert_subject} meta={`${t('common.expires')} ${dateOf(cert.valid_until, locale)}`}
               badge={<Pill label={cert.enabled ? t('common.active') : t('common.disabled')} tone={cert.enabled ? 'good' : 'warn'} />}
-              action={<Btn icon="block" write aria-label={t('common.delete')} onClick={() => onDelete(cert.id)}>{t('common.delete')}</Btn>} />
+              action={<Btn icon="trash" write aria-label={t('common.delete')} onClick={() => onDelete(cert.id)}>{t('common.delete')}</Btn>} />
           ))}
         </RecordList>
         <div className="copy-url"><Btn icon="plus" write onClick={onAdd}>{t('common.add')}</Btn></div>

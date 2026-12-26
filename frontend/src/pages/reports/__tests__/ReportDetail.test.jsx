@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useState } from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { panelActions } from '../../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 const stable = vi.hoisted(() => ({ i18n: null, perms: [] }))
@@ -94,18 +95,10 @@ describe('ReportDock', () => {
     stable.scoped = {}
   })
 
-  it('titles its « ⋯ » dialog and names the report in it', async () => {
-    show(entry('expiring_certificates', WEEKLY))
-    fireEvent.click(more())
-    const dialog = await screen.findByTestId('report-menu-dialog')
-    expect(dialog).toHaveTextContent('Actions du rapport')
-    expect(dialog).toHaveTextContent('Certificats expirants')
-  })
-
   it('titles the test dialog as its button, in the mockup\'s words', async () => {
     show(entry('expiring_certificates', WEEKLY))
     fireEvent.click(more())
-    fireEvent.click(await screen.findByRole('button', { name: 'Envoyer un test…' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Envoyer un test…' }))
     const dialog = await screen.findByRole('dialog', { name: 'Envoyer un test' })
     expect(dialog).toHaveTextContent('Envoyer un rapport test « Certificats expirants » pour vérifier la livraison par e-mail.')
     expect(within(dialog).getByLabelText('E-mail du destinataire')).toBeInTheDocument()
@@ -117,7 +110,7 @@ describe('ReportDock', () => {
     }))
     show(entry('expiring_certificates', WEEKLY))
     fireEvent.click(more())
-    fireEvent.click(await screen.findByRole('button', { name: 'Envoyer un test…' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Envoyer un test…' }))
     const dialog = await screen.findByRole('dialog', { name: 'Envoyer un test' })
     fireEvent.change(within(dialog).getByLabelText('E-mail du destinataire'), { target: { value: 'pki@example.com' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Envoyer' }))
@@ -161,7 +154,7 @@ describe('ReportDock', () => {
     afterEach(() => { vi.useRealTimers() })
     const openEdit = async () => {
       fireEvent.click(more())
-      fireEvent.click(await screen.findByRole('button', { name: 'Modifier la planification…' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Modifier la planification…' }))
       return screen.findByTestId('schedule-form')
     }
 
@@ -211,6 +204,6 @@ describe('ReportDock', () => {
     show(entry('expiring_certificates', WEEKLY))
     expect(screen.queryByRole('button', { name: 'Télécharger' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Calculer' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: /^Autres actions pour/ })).toBeNull()
+    expect(panelActions(document.getElementById('inspector'))).toEqual([])
   })
 })

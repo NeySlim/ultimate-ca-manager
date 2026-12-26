@@ -209,7 +209,7 @@ describe('compliance card', () => {
     await waitFor(() => expect(meter('rsa_below_3072')).not.toBeNull())
     expect(meter('rsa_below_3072').querySelector('.val').textContent).toContain('22/211')
     fireEvent.click(document.getElementById('card-menu-btn-compliance'))
-    fireEvent.click(document.querySelector('[data-card-table="compliance"]'))
+    fireEvent.click(document.querySelector('[data-action="card-table"]'))
     const [rules, grades] = [...document.querySelectorAll('#card-compliance table.viz-table')]
     const sum = [...grades.querySelectorAll('tbody tr')].reduce((n, tr) => n + Number(tr.children[1].textContent), 0)
     expect(sum).toBe(211)
@@ -229,7 +229,7 @@ describe('compliance card', () => {
     render(<MemoryRouter><OverviewContext.Provider value={{ hide: vi.fn() }}><ComplianceCard /></OverviewContext.Provider></MemoryRouter>)
     await waitFor(() => expect(meter('rsa_below_3072')).not.toBeNull())
     fireEvent.click(document.getElementById('card-menu-btn-compliance'))
-    fireEvent.click(document.querySelector('[data-card-table="compliance"]'))
+    fireEvent.click(document.querySelector('[data-action="card-table"]'))
     const tables = [...document.querySelectorAll('#card-compliance table.viz-table')]
     expect(tables.map((tb) => tb.querySelector('caption').textContent)).toEqual([
       'overview.compliance.tableRules', 'overview.compliance.tableGrades', 'overview.compliance.byAlgorithm'])
@@ -238,8 +238,8 @@ describe('compliance card', () => {
     expect(document.querySelector('#card-compliance [data-action="export-csv"]')).not.toBeNull()
     expect(document.querySelector('#card-compliance .meter')).toBeNull()
     fireEvent.click(document.getElementById('card-menu-btn-compliance'))
-    expect(document.querySelector('[data-card-table="compliance"]').textContent).toBe('atelier.chartView')
-    fireEvent.click(document.querySelector('[data-card-table="compliance"]'))
+    expect(document.querySelector('[data-action="card-table"]').textContent).toBe('atelier.chartView')
+    fireEvent.click(document.querySelector('[data-action="card-table"]'))
     expect(document.querySelector('#card-compliance table.viz-table')).toBeNull()
     expect(meter('rsa_below_3072')).not.toBeNull()
   })

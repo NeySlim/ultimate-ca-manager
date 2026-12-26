@@ -35,8 +35,8 @@ export default function ApiKeyList({ keys, loading, onRevoke, onDelete, onCopy }
     </span>
   ) : <span className="muted">{t('account.apiKeyPrefixUnavailable')}</span>)
   const rowActions = (key) => (stateOf(key) === 0
-    ? [{ icon: 'block', label: t('common.revoke'), write: true, onClick: () => onRevoke(key.id) }]
-    : [{ icon: 'close', label: t('common.delete'), write: true, onClick: () => onDelete(key.id) }])
+    ? [{ icon: 'block', label: t('common.revoke'), danger: true, write: true, onClick: () => onRevoke(key.id) }]
+    : [{ icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => onDelete(key.id) }])
 
   return (
     <ListView label={t('account.yourAPIKeys')} icon="key" list={list} nameSort="name" loading={loading} scrollId="api-keys-scroll" cardActions

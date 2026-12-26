@@ -47,7 +47,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
           {!proxy && canWrite && ['ready', 'processing'].includes(status) && <Btn icon="check" onClick={() => onFinalizeOrder(order)}>{t('acme.finalize')}</Btn>}
           {order.certificate_id && <Btn icon="eye" onClick={() => onViewCertificate(order)}>{t('common.viewCertificate')}</Btn>}
           {!proxy && canWrite && issued && <Btn icon="refresh" write onClick={() => onRenewCertificate(order)}>{t('acme.renewNow')}</Btn>}
-          {canDelete && <Btn icon="close" id="acme-order-delete" onClick={() => onDeleteOrder(order)}>{t('common.delete')}</Btn>}
+          {canDelete && <Btn icon="trash" id="acme-order-delete" onClick={() => onDeleteOrder(order)}>{t('common.delete')}</Btn>}
         </>}>
         <div className="module-detail">
           <Section title={t('acme.orderInfo')}>

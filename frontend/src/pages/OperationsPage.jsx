@@ -599,10 +599,10 @@ export default function OperationsPage() {
           // Every bulk route here is admin-only, and so is the page: the bar keeps the same check
           <BatchBar count={t('table.selectedCount', { count: n })} onClear={() => { setSelectedIds(new Set()); setSelectionOnly(false) }}>
             {actions.includes('revoke') && <Btn tone="danger" icon="block" onClick={() => bulk.ask('revoke', selectedItems())}>{t('common.revoke')}</Btn>}
-            {actions.includes('renew') && <Btn write icon="refresh" onClick={() => bulk.ask('renew', selectedItems())}>{t('common.renew')}</Btn>}
+            {actions.includes('renew') && <Btn write icon="renew" onClick={() => bulk.ask('renew', selectedItems())}>{t('common.renew')}</Btn>}
             {actions.includes('sign') && <Btn write icon="stamp" onClick={() => setBulkAction('sign')}>{t('common.sign')}</Btn>}
             {actions.includes('export') && <Btn icon="download" onClick={exportSelection}>{t('operations.exportPem')}</Btn>}
-            {actions.includes('delete') && <Btn tone="danger" icon="close" onClick={() => bulk.ask('delete', selectedItems())}>{t('common.delete')}</Btn>}
+            {actions.includes('delete') && <Btn tone="danger" icon="trash" onClick={() => bulk.ask('delete', selectedItems())}>{t('common.delete')}</Btn>}
           </BatchBar>
         )}
         columns={columns} rows={rows} rowKey={(r) => r.id} rowLabel={(r) => rowName(bulkResourceType, r, t)}

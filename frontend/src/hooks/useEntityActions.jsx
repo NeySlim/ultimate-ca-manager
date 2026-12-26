@@ -4,15 +4,11 @@
  * The detail window and the page slide-overs render the same list.
  *
  * Returns { actions, modals, refresh, handler }. `actions` is the ordered
- * list { id, label, icon, onClick, visible, disabled, danger }; `modals` is a
- * fragment to render once; `handler(id)` gives a visible action's callback.
+ * list { id, label, icon, onClick, visible, disabled, danger, write }, items of an
+ * ActionMenu (`icon` names a drawing of components/atelier); `modals` is a fragment to render once; `handler(id)` gives a visible action's callback.
  */
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  Certificate, ShieldCheck, Trash, X, ArrowsClockwise, ShieldWarning, PushPin,
-  SealCheck, Vault, PencilSimple, Key, UploadSimple, Copy, FileText,
-} from '@phosphor-icons/react'
 import { useNotification } from '../contexts'
 import { usePermission } from './index'
 import { useCertificateCaId } from './useCertificateCa'
@@ -443,73 +439,73 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const hasPrivateKey = !!data?.has_private_key
   const external = isCA && data?.imported_from === 'external_csr'
   const lintable = isCert || isUserCert
-  const row = (spec) => ({ disabled: false, danger: false, inBar: true, tone: 'primary', ...spec })
+  const row = (spec) => ({ disabled: false, danger: false, inBar: true, write: true, ...spec })
 
   const actions = data ? [
     // Hidden for a pending external-CSR CA: there is nothing to export yet
-    row({ id: 'export', label: t('export.title', 'Export'), icon: Certificate,
+    row({ id: 'export', label: t('export.title', 'Export'), icon: 'download', write: false,
       onClick: () => setExportOpen(true), visible: !(isCA && data.pending) }),
-    row({ id: 'downloadCsr', label: t('cas.downloadCsr', 'Download CSR'), icon: Certificate,
+    row({ id: 'downloadCsr', label: t('cas.downloadCsr', 'Download CSR'), icon: 'download', write: false,
       onClick: handleDownloadCsr, visible: isCA && !!data.has_csr }),
-    row({ id: 'uploadCertificate', label: t('cas.uploadCertificate', 'Upload certificate'), icon: ShieldCheck, tone: 'success',
+    row({ id: 'uploadCertificate', label: t('cas.uploadCertificate', 'Upload certificate'), icon: 'upload',
       onClick: () => setUploadCertOpen(true),
       visible: isCA && canWrite('cas') && external && (data.pending || data.has_csr) && !data.offline }),
-    row({ id: 'renewCsr', label: t('cas.renewViaCsr', 'Renew via CSR'), icon: ArrowsClockwise, tone: 'success',
+    row({ id: 'renewCsr', label: t('cas.renewViaCsr', 'Renew via CSR'), icon: 'renew',
       onClick: handleRenewCsr,
       visible: isCA && canWrite('cas') && external && !data.pending && !data.offline && !data.revoked }),
-    row({ id: 'lint', label: t('lint.action', 'Lint'), icon: SealCheck,
+    row({ id: 'lint', label: t('lint.action', 'Lint'), icon: 'checklist', write: false,
       onClick: () => setLintOpen(true), visible: lintable }),
-    row({ id: 'keyRecovery', label: t('keyRecovery.requestShort', 'Recover key'), icon: Vault,
+    row({ id: 'keyRecovery', label: t('keyRecovery.requestShort', 'Recover key'), icon: 'archive',
       onClick: () => setKeyRecoveryOpen(true),
       visible: lintable && hasPrivateKey && !keyKept(data) && hasPermission('write:key_recovery') }),
-    row({ id: 'pins', label: t('templates.managePins', 'Manage Pins'), icon: PushPin,
+    row({ id: 'pins', label: t('templates.managePins', 'Manage Pins'), icon: 'pin',
       onClick: handleManagePins,
       visible: isCA && canWrite('cas') && canWrite('templates') && !data.pending }),
     // A certificate held without its key takes one (the route checks it matches)
-    row({ id: 'uploadKey', label: t('certificates.uploadKey'), icon: UploadSimple,
+    row({ id: 'uploadKey', label: t('certificates.uploadKey'), icon: 'upload',
       onClick: () => setUploadKeyOpen(true), visible: isCert && canWrite('certificates') && !hasPrivateKey }),
-    row({ id: 'rename', label: t('certificates.rename', 'Rename'), icon: PencilSimple,
+    row({ id: 'rename', label: t('certificates.rename', 'Rename'), icon: 'edit',
       onClick: handleRename, visible: isCert && canWrite('certificates') }),
     // A certificate: a new issuance from any CA the operator may issue from, so not judged on its own CA.
     // A CA: a new CA, offered with the right of the Create CA button
-    row({ id: 'duplicate', label: t('certificates.duplicate.action'), icon: Copy,
+    row({ id: 'duplicate', label: t('certificates.duplicate.action'), icon: 'duplicate',
       onClick: isCA ? handleDuplicateCa : handleDuplicate,
       visible: (isCert && !!canAny?.('write:certificates') && !isCaCertificate(data)) || (isCA && canWrite('cas')) }),
-    row({ id: 'template-from-cert', label: t('templates.fromCertificate.action'), icon: FileText,
+    row({ id: 'template-from-cert', label: t('templates.fromCertificate.action'), icon: 'template',
       onClick: handleTemplateFromCert, visible: isCert && canWrite('templates') && !isCaCertificate(data) }),
-    row({ id: 'renew', label: t('common.renew', 'Renew'), icon: ArrowsClockwise, tone: 'success',
+    row({ id: 'renew', label: t('common.renew', 'Renew'), icon: 'renew',
       onClick: handleRenew,
       // Under a revoked or broken own chain the server refuses it; a revoked CA only on a served
       // cross path does not stop it. Duplicate issues from another CA
       visible: isCert && canWrite('certificates') && !data.revoked
         && !(['revoked', 'broken'].includes(data.chain_status?.status) && data.chain_status?.own_chain)
         && (data.has_private_key || data.source === 'msca') }),
-    row({ id: 'revoke', label: isCA ? t('cas.revoke', 'Revoke CA') : t('common.revoke', 'Revoke'), icon: X, iconWeight: 'bold', tone: 'warning',
+    row({ id: 'revoke', label: isCA ? t('cas.revoke', 'Revoke CA') : t('common.revoke', 'Revoke'), icon: 'block', danger: true,
       onClick: () => setRevokeOpen(true),
       // A certificate on hold can still be revoked for good (RFC 5280 §5.2.4);
       // a CA is revoked by its parent, so it needs one held in UCM (#343); on hold in its issuer's CRL too (#494)
       visible: ((isCert || isUserCert) && canWrite(resource) && (!data.revoked || onHold))
         || (isCA && canWrite('cas') && (!data.revoked || !!data.on_hold) && (!data.revoked_in_chain || !!data.on_hold_in_chain) && !data.pending
           && !data.is_root && data.type !== 'root' && !!data.parent_id) }),
-    row({ id: 'unhold', label: t('certificates.removeHold', 'Remove Hold'), icon: ArrowsClockwise, tone: 'success',
+    row({ id: 'unhold', label: t('certificates.removeHold', 'Remove Hold'), icon: 'play',
       onClick: handleUnhold, visible: isCert && canWrite('certificates') && onHold }),
     // Shown when the server says the revocation was never published and may be lifted (#450)
-    row({ id: 'liftLocalRevocation', label: t('certificates.liftLocalRevocation'), icon: ArrowsClockwise, tone: 'warning',
+    row({ id: 'liftLocalRevocation', label: t('certificates.liftLocalRevocation'), icon: 'undo',
       onClick: handleLiftLocalRevocation, visible: isCert && hasPermission('admin:system') && !!data.local_revocation_lift }),
     // Offline needs the key in UCM's own store, and a revoked CA stays visibly revoked (#348)
-    row({ id: 'offline', label: t('cas.takeOffline', 'Take Offline'), icon: ShieldWarning, tone: 'warning',
+    row({ id: 'offline', label: t('cas.takeOffline', 'Take Offline'), icon: 'lock',
       onClick: () => setOfflineOpen(true),
       visible: isCA && canWrite('cas') && !data.offline && !data.pending && !data.revoked
         && data.has_private_key && !data.uses_hsm }),
-    row({ id: 'restore', label: t('cas.restore', 'Restore'), icon: ArrowsClockwise, tone: 'success',
+    row({ id: 'restore', label: t('cas.restore', 'Restore'), icon: 'unlock',
       onClick: () => setRestoreOpen(true), visible: isCA && canWrite('cas') && !!data.offline }),
     // Rendered by the CA panel's "no key" banner, not by the action bar
-    row({ id: 'importKey', label: t('cas.importPrivateKey', 'Import private key'), icon: Key, inBar: false,
+    row({ id: 'importKey', label: t('cas.importPrivateKey', 'Import private key'), icon: 'key', inBar: false,
       onClick: () => setImportKeyOpen(true), visible: isCA && canWrite('cas') && holdsNoKey(data) }),
     // The key an HSM still holds (#458): the server asks read:hsm too, as for a new CA on an HSM key
-    row({ id: 'attachHsmKey', label: t('cas.useHsmKey', 'Use a key from the HSM'), icon: Key, inBar: false,
+    row({ id: 'attachHsmKey', label: t('cas.useHsmKey', 'Use a key from the HSM'), icon: 'chip', inBar: false,
       onClick: () => setAttachHsmKeyOpen(true), visible: isCA && canWrite('cas') && hasPermission('read:hsm') && holdsNoKey(data) }),
-    row({ id: 'delete', label: t('common.delete'), icon: Trash, danger: true, iconOnly: true, end: true,
+    row({ id: 'delete', label: t('common.delete'), icon: 'trash', danger: true,
       onClick: handleDelete, visible: canDelete(resource) }),
   ] : []
 

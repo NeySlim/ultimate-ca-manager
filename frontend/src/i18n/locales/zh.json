@@ -446,7 +446,6 @@
     "duplicateKey": "上方另一行已使用“{{key}}”：只能保存其中一行",
     "chooseFile": "选择文件…",
     "more": "更多",
-    "moreActions": "其他操作",
     "otherViews": "其他视图",
     "creating": "正在创建…",
     "notFound": "未找到",
@@ -1618,7 +1617,6 @@
     },
     "range_one": "{{start}}–{{end}}，共 {{count, number}} 个 CA",
     "range_other": "{{start}}–{{end}}，共 {{count, number}} 个 CA",
-    "downloadCertificate": "下载证书（PEM）",
     "tree": {
       "title": "信任层级",
       "hint": "方向键移动，Enter 选择，左右键展开或折叠。",
@@ -1730,7 +1728,6 @@
       "extensions": "X.509 扩展",
       "show": "显示 {{name}}"
     },
-    "pageActions": "页面操作",
     "label": {
       "displayName": "显示名称",
       "displayNamePlaceholder": "默认为通用名称",
@@ -2051,7 +2048,6 @@
       "signedSummary": "由 {{ca}} 于 {{date}} 签名。",
       "noSans": "无备用名称。",
       "moreActions": "{{name}} 的其他操作",
-      "actionsTitle": "请求操作",
       "details": "详情",
       "emptyTitle": "没有签名请求",
       "emptyText": "团队或协议提交的 CSR 会到达这里等待检查。您也可以将 CSR 粘贴到签发表单中。"
@@ -2238,7 +2234,6 @@
       "noDescription": "无描述。",
       "preview": "详细预览",
       "moreActions": "{{name}} 的其他操作",
-      "actionsTitle": "模板操作",
       "sections": {
         "subject": "主体",
         "extensions": "扩展",
@@ -3936,8 +3931,7 @@
     },
     "systemBundleDescription": "从系统 CA 证书包导入",
     "systemBundleNote": "自动从 {{path}} 导入",
-    "moreActions": "{{name}} 的其他操作",
-    "actionsTitle": "信任锚操作"
+    "moreActions": "{{name}} 的其他操作"
   },
   "importExport": {
     "tabs": {
@@ -4283,7 +4277,6 @@
     "events_one": "{{count, number}} 个事件",
     "events_other": "{{count, number}} 个事件",
     "exportJournal": "导出日志",
-    "moreActions": "更多日志操作",
     "searchLabel": "在日志中搜索",
     "searchPlaceholder": "资源、操作、用户…",
     "typeLabel": "操作类型",
@@ -4330,7 +4323,6 @@
     "exportScope_one": "{{count, number}} 个事件，按当前搜索和筛选（最多 10,000 个）。",
     "exportScope_other": "{{count, number}} 个事件，按当前搜索和筛选（最多 10,000 个）。",
     "download": "下载",
-    "journalActions": "日志操作",
     "cleanupLogsEllipsis": "清理旧日志…",
     "integrityNote": "校验会从第一条到最后一条重新读取日志的哈希链。",
     "cleanupWarning": "早于保留期限的条目将被永久删除。",
@@ -6717,7 +6709,6 @@
       "noPem": "此证书没有 PEM。",
       "favorite": "添加到收藏",
       "unfavorite": "从收藏中移除",
-      "actionsTitle": "证书操作",
       "copyName": "复制通用名称",
       "nameCopied": "已复制通用名称",
       "copyFailed": "无法复制通用名称",
@@ -7545,7 +7536,6 @@
       "testAsk": "发送测试…",
       "customPdf": "生成 PDF…",
       "pdfName": "{{name}}（PDF）",
-      "actionsTitle": "报告操作",
       "downloadNamed": "下载 {{name}}",
       "noRecipient": "无收件人",
       "groups": {
@@ -7727,7 +7717,6 @@
       "usage": "有效期与使用",
       "inspect": "查看证书",
       "moreActions": "{{name}} 的其他操作",
-      "actionsTitle": "证书操作",
       "exportList": "导出列表",
       "exportScope_one": "{{count, number}} 张证书，按当前搜索和筛选（最多 10,000 个）。",
       "exportScope_other": "{{count, number}} 张证书，按当前搜索和筛选（最多 10,000 个）。",
@@ -8685,7 +8674,6 @@
     "range": "{{shown}} / {{count}} 个 SSH CA",
     "pageRange": "第 {{start}}–{{end}} 个，共 {{count}} 个 SSH CA",
     "moreActions": "{{name}} 的其他操作",
-    "actionsTitle": "SSH CA 操作",
     "agent": "SSH 代理",
     "agentUserDescription": "安装代理：sshd 读取此 CA 的 KRL（每 15 分钟拉取一次），因此已吊销的证书会被拒绝。",
     "agentHostDescription": "使用注册令牌注册服务器：服务器获得此 CA 的主机证书并自动续期。请在 SSH 主机中创建令牌。",
@@ -8778,7 +8766,6 @@
     "pageRange": "第 {{start}}–{{end}} 个，共 {{count}} 个 SSH 证书",
     "grants": "主体和选项",
     "moreActions": "{{name}} 的其他操作",
-    "actionsTitle": "SSH 证书操作",
     "noExpiryWarning": "该证书永不过期：只有部署在服务器上的 KRL 才能将其撤销。",
     "endPastLast": "日期必须早于 9999-12-31T23:59:59Z，该时刻保留给无到期时间。"
   },
@@ -10128,7 +10115,6 @@
     "summary": "摘要",
     "overview": "概览",
     "cardOptions": "{{name}} 卡片选项",
-    "cardOptionsTitle": "卡片选项",
     "hideCard": "隐藏卡片",
     "customizeCards": "自定义卡片…",
     "openItem": "已打开的项目",
@@ -10136,7 +10122,6 @@
     "sectionsOf": "分区：{{name}}",
     "settingsSections": "设置分区",
     "pageActions": "{{name}} 页面的其他操作",
-    "pageActionsTitle": "页面操作",
     "tableView": "表格视图",
     "chartView": "图表视图",
     "stepDone": "已完成",

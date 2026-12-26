@@ -1,17 +1,16 @@
 /**
- * The maintainer's deviations from the Atelier mockup (styles/atelier/adjust.css): loaded with
- * the global styles, every selector under :root (or a theme of it) so it outranks the copied rule it
- * amends whatever the order in which the zones' stylesheets load, and no copied rule among them.
+ * The adjustments of the Atelier stylesheet (styles/atelier/adjust.css): loaded with the global styles, every
+ * selector under :root (or a theme of it) so it outranks the rule it amends whatever the order the zones' load in.
  */
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { parseRules, splitSelectors, checkCopy } from './atelierCopy'
+import { parseRules, splitSelectors } from './cssRules'
 
 const ADJUST = path.resolve(__dirname, '../atelier/adjust.css')
 const INDEX = path.resolve(__dirname, '../../index.css')
 
-describe('the deviations from the mockup', () => {
+describe('the adjustments of the Atelier stylesheet', () => {
   const text = fs.readFileSync(ADJUST, 'utf8')
   const rules = parseRules(text)
 
@@ -25,12 +24,5 @@ describe('the deviations from the mockup', () => {
     expect(loose).toEqual([])
     // a theme root alone is not enough: the zone or a class follows it
     expect(rules.flatMap((r) => splitSelectors(r.sel)).filter((s) => /^:root\S* *$/.test(s))).toEqual([])
-  })
-
-  it('copy no rule of the mockup (a copy lives with the copies)', () => {
-    for (const r of rules) {
-      const asCopy = `${r.media ? `${r.media}{` : ''}${splitSelectors(r.sel).map((s) => s.replace(/^:root /, '').replace(/^:root:not\(\[data-theme\|=aurore\]\) /, '')).join(',')}{${r.body}}${r.media ? '}' : ''}`
-      expect(checkCopy(asCopy), asCopy).not.toEqual([])
-    }
   })
 })

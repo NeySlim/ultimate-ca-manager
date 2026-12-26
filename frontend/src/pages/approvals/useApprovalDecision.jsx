@@ -182,7 +182,7 @@ export function useApprovalDecision({ onDone, refocus } = {}) {
           </div>
           <div className="modal-actions">
             <Btn data-action="close-modal" onClick={dismiss}>{t('common.cancel')}</Btn>
-            <Btn tone={approve ? 'primary' : 'danger'} icon={approve ? 'check' : 'block'} disabled={busy || undefined} onClick={confirm}
+            <Btn tone={approve ? 'primary' : 'danger'} icon={approve ? 'check' : 'refuse'} disabled={busy || undefined} onClick={confirm}
               data-confirm-decision={approve ? 'approve' : 'refuse'} data-testid="decision-confirm">
               {t(approve ? 'approvals.work.approve' : 'approvals.work.reject')}{many ? ` (${ask.requests.length})` : ''}
             </Btn>

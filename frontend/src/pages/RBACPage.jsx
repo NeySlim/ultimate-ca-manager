@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input, FormModal, Select } from '../components/atelier/Form'
 import {
-  Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterChips, ListView, Dock, DockBody, Section, Facts,
+  Zone, ActionMenu, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterChips, ListView, Dock, DockBody, Section, Facts,
   EmptyBlock, NoMatch, LoadError, LoadCause, PermissionGrid, ScopeCell, CaScopePicker, useClientList, useSortParam,
 } from '../components/atelier'
 import { useNotification } from '../contexts'
@@ -247,7 +247,8 @@ export default function RBACPage() {
         sections={[['overview', t('atelier.overview')], ['permissions', t('common.permissions')], ['scope', t('rbac.scope.title')]]}
         actions={!role.is_system && <>
           <Btn tone="primary" icon="check" id="rbac-save" write disabled={!changed || undefined} onClick={handleUpdate}>{t('common.saveChanges')}</Btn>
-          <Btn tone="danger" icon="block" id="rbac-delete" onClick={() => handleDelete(role)}>{t('common.delete')}</Btn>
+          <ActionMenu label={t('inspector.moreActions', { name: nameOf(role) })} name={nameOf(role)}
+            items={[{ id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(role) }]} />
         </>}>
         {role.is_system && <p className="notice warn" id="rbac-system"><Icon name="lock" /><span>{t('rbac.systemRoleWarning')}</span></p>}
         {section === 'overview' && (
@@ -302,7 +303,7 @@ export default function RBACPage() {
               <Section title={t('rbac.ignoredPermissions')}>
                 <p className="small muted perm-intro">{t('rbac.ignoredPermissionsHint')}</p>
                 <ul className="perm-list" data-testid="rbac-ignored-permissions">
-                  {ignored.map((perm) => <li key={perm}><span className="flag muted"><Icon name="block" />{t('users.notAllowed')}</span><span>{describePermissions(t, [perm])}</span></li>)}
+                  {ignored.map((perm) => <li key={perm}><span className="flag muted"><Icon name="none" />{t('users.notAllowed')}</span><span>{describePermissions(t, [perm])}</span></li>)}
                 </ul>
               </Section>
             )}

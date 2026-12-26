@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { parseRules, splitSelectors, declarations } from './atelierCopy'
+import { parseRules, splitSelectors, declarations } from './cssRules'
 import { GROUPS } from '../../navigation/registry'
 import { parseTokens, contrast } from '../../lib/__tests__/themeTokensParser'
 import { glowSpots, glowAt, viewportToLayer, hex } from './auroreGlow'

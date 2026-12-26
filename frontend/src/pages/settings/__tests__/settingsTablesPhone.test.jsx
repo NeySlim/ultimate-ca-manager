@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import WebhooksSection from '../WebhooksSection'
+import { actionNames } from '../../../test/moreActions'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key, i18n: { language: 'en', changeLanguage: vi.fn(), on: vi.fn(), off: vi.fn() } }),
@@ -30,10 +31,8 @@ describe('webhooks on a phone', () => {
       { wrapper: MemoryRouter },
     )
     const card = document.querySelector('.mobile-record')
-    for (const label of ['webhooks.deliveries.title', 'webhooks.test', 'common.edit', 'common.delete']) {
-      expect(within(card).getByTitle(label)).toBeInTheDocument()
-    }
-    fireEvent.click(within(card).getByTitle('common.disable'))
+    expect(actionNames(card)).toEqual(expect.arrayContaining(['webhooks.deliveries.title', 'webhooks.test', 'common.edit', 'common.delete']))
+    fireEvent.click(within(card).getByRole('menuitem', { name: 'common.disable' }))
     expect(handleWebhookToggle).toHaveBeenCalledWith(HOOK)
   })
 })

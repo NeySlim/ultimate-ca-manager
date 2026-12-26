@@ -5,7 +5,6 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { checkCopy } from './atelierCopy'
 
 const SRC = path.resolve(__dirname, '../..')
 
@@ -24,17 +23,17 @@ const FORBIDDEN = [
 const NAMED_CSS = new RegExp(`(?:color|background|border|fill|stroke|outline|shadow)[a-z-]*\\s*[:=]\\s*\\\\?['"]?(?:${NAMED})['"]?(?![\\w-])|\\b(?:solid|dashed|dotted)\\s+(?:${NAMED})(?![\\w-])`, 'gi')
 const NAMED_JS = new RegExp(`\\b(?:fill|stroke|stop-color|flood-color|backgroundColor|borderColor|stopColor)\\s*[:=]\\s*\\{?\\\\?['"](?:${NAMED})['"]`, 'g')
 
-// Exact literals a file may keep (lower case). No file is exempt as a whole except the token file and the
-// rules copied from the Atelier mockup, which atelierLiteral.test.js holds to the mockup's own values.
+// Exact literals a file may keep (lower case). No file is exempt as a whole except the token files, the brand
+// icons and the Atelier stylesheet, whose shadows and glass are written in place.
 export const EXCEPTIONS = [
   { file: 'styles/tokens.css', all: true, reason: 'the token definitions themselves' },
   { file: 'styles/tokens.system.css', all: true, reason: 'generated from tokens.css (systemModeFallbacks.test.js)' },
-  { file: 'styles/atelier/maquette.css', all: true, reason: 'literal copy of the mockup\'s style.css (atelierLiteral.test.js)' },
+  { file: 'styles/atelier/maquette.css', all: true, reason: 'the shadows, the scrim and the glass of the Atelier stylesheet' },
   { file: 'components/ProviderIcons.jsx', all: true, reason: 'third-party brand colours' },
   {
     file: 'contexts/ThemeContext.jsx',
     values: ['#202c3c', '#86b8ff', '#e6edf6', '#1d55bc', '#1a2036', '#a5b4ff', '#eef0f8', '#3742bd',
-      '#37221b', '#ffa15a', '#fbe8da', '#a8410a', '#292d32', '#d2dbe4', '#e2e6ea', '#2b3640',
+      '#37221b', '#ffa15a', '#fbe8da', '#a23f0a', '#292d32', '#d2dbe4', '#e2e6ea', '#2b3640',
       '#152e35', '#7fe6f2', '#f1f4fc', '#0a6378', '#2e2a23', '#aac0f6', '#ece4d4', '#1f3a8a',
       '#132618', '#5dff8f', '#e3eedc', '#0f6a2e'],
     reason: 'theme picker swatches show a theme other than the active one',
@@ -106,12 +105,9 @@ describe('no hardcoded colours', () => {
     expect(offenders).toEqual([])
   })
 
-  it('exempts no source file as a whole except the token files, the brand icons and literal copies of the mockup', () => {
-    const whole = EXCEPTIONS.filter((e) => e.all).map((e) => e.file)
-    const copies = whole.filter((f) => f.startsWith('styles/atelier/'))
-    expect(whole.filter((f) => !copies.includes(f)).sort()).toEqual(['components/ProviderIcons.jsx', 'styles/tokens.css', 'styles/tokens.system.css'])
-    // a copy keeps the mockup's literals only: every one of its rules is the mockup's
-    for (const f of copies) expect(checkCopy(fs.readFileSync(path.join(SRC, f), 'utf8')), f).toEqual([])
+  it('exempts no source file as a whole except the token files, the brand icons and the Atelier stylesheet', () => {
+    expect(EXCEPTIONS.filter((e) => e.all).map((e) => e.file).sort())
+      .toEqual(['components/ProviderIcons.jsx', 'styles/atelier/maquette.css', 'styles/tokens.css', 'styles/tokens.system.css'])
   })
 
   it('has no unused exception value', () => {

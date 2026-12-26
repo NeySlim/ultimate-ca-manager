@@ -446,7 +446,6 @@
     },
     "chooseFile": "Choose a file…",
     "more": "More",
-    "moreActions": "Other actions",
     "otherViews": "Other views",
     "creating": "Creating...",
     "notFound": "Not found",
@@ -1618,7 +1617,6 @@
     },
     "range_one": "{{start}}–{{end}} of {{count, number}} authority",
     "range_other": "{{start}}–{{end}} of {{count, number}} authorities",
-    "downloadCertificate": "Download certificate (PEM)",
     "tree": {
       "title": "Trust hierarchy",
       "hint": "Arrow keys to move, Enter to select, right and left to expand or collapse.",
@@ -1730,7 +1728,6 @@
       "extensions": "X.509 extensions",
       "show": "Show {{name}}"
     },
-    "pageActions": "Page actions",
     "label": {
       "displayName": "Display name",
       "displayNamePlaceholder": "Defaults to the Common Name",
@@ -2051,7 +2048,6 @@
       "signedSummary": "Signed by {{ca}} on {{date}}.",
       "noSans": "No alternative name.",
       "moreActions": "Other actions for {{name}}",
-      "actionsTitle": "Request actions",
       "details": "Details",
       "emptyTitle": "No signing request",
       "emptyText": "CSRs submitted by teams or by the protocols arrive here to be checked. You can also paste a CSR into the issue form."
@@ -2238,7 +2234,6 @@
       "noDescription": "No description.",
       "preview": "Detailed preview",
       "moreActions": "Other actions for {{name}}",
-      "actionsTitle": "Template actions",
       "sections": {
         "subject": "Subject",
         "extensions": "Extensions",
@@ -3936,8 +3931,7 @@
     },
     "systemBundleDescription": "Imported from the system CA bundle",
     "systemBundleNote": "Imported automatically from {{path}}",
-    "moreActions": "Other actions for {{name}}",
-    "actionsTitle": "Anchor actions"
+    "moreActions": "Other actions for {{name}}"
   },
   "importExport": {
     "tabs": {
@@ -4283,7 +4277,6 @@
     "events_one": "{{count, number}} event",
     "events_other": "{{count, number}} events",
     "exportJournal": "Export the log",
-    "moreActions": "More log actions",
     "searchLabel": "Search the log",
     "searchPlaceholder": "Resource, action, user…",
     "typeLabel": "Operation type",
@@ -4330,7 +4323,6 @@
     "exportScope_one": "{{count, number}} event, with the current search and filters (10,000 at most).",
     "exportScope_other": "{{count, number}} events, with the current search and filters (10,000 at most).",
     "download": "Download",
-    "journalActions": "Log actions",
     "cleanupLogsEllipsis": "Clean up old logs…",
     "integrityNote": "The check reads the log’s hash chain again, from the first entry to the last.",
     "cleanupWarning": "Entries older than the retention period are deleted for good.",
@@ -6717,7 +6709,6 @@
       "noPem": "No PEM for this certificate.",
       "favorite": "Add to favorites",
       "unfavorite": "Remove from favorites",
-      "actionsTitle": "Certificate actions",
       "copyName": "Copy the common name",
       "nameCopied": "Common name copied",
       "copyFailed": "The common name could not be copied",
@@ -7249,7 +7240,6 @@
       "testAsk": "Send a test…",
       "customPdf": "Build a PDF…",
       "pdfName": "{{name}} (PDF)",
-      "actionsTitle": "Report actions",
       "downloadNamed": "Download {{name}}",
       "noRecipient": "No recipient",
       "groups": {
@@ -7727,7 +7717,6 @@
       "usage": "Validity and use",
       "inspect": "Inspect the certificate",
       "moreActions": "Other actions for {{name}}",
-      "actionsTitle": "Certificate actions",
       "exportList": "Export the list",
       "exportScope_one": "{{count, number}} certificate, with the search and filter in use (10,000 at most).",
       "exportScope_other": "{{count, number}} certificates, with the search and filter in use (10,000 at most).",
@@ -8685,7 +8674,6 @@
     "range": "{{shown}} of {{count}} SSH CAs",
     "pageRange": "{{start}}–{{end}} of {{count}} SSH CAs",
     "moreActions": "Other actions for {{name}}",
-    "actionsTitle": "SSH CA actions",
     "agent": "SSH agent",
     "agentUserDescription": "Installs the agent: sshd reads this CA's KRL, pulled every 15 minutes, so a revoked certificate is refused.",
     "agentHostDescription": "Enrolls the server with an enrollment token: it gets a host certificate of this CA and renews it. Create the token in SSH Hosts.",
@@ -8778,7 +8766,6 @@
     "pageRange": "{{start}}–{{end}} of {{count}} SSH certificates",
     "grants": "Principals and options",
     "moreActions": "Other actions for {{name}}",
-    "actionsTitle": "SSH certificate actions",
     "noExpiryWarning": "This certificate never expires: only the KRL deployed on the servers withdraws it.",
     "endPastLast": "The dates must be before 9999-12-31T23:59:59Z, the instant reserved for no expiry."
   },
@@ -10128,7 +10115,6 @@
     "summary": "Summary",
     "overview": "Overview",
     "cardOptions": "Options of the {{name}} card",
-    "cardOptionsTitle": "Card options",
     "hideCard": "Hide the card",
     "customizeCards": "Customise the cards…",
     "openItem": "Open item",
@@ -10136,7 +10122,6 @@
     "sectionsOf": "Sections: {{name}}",
     "settingsSections": "Settings sections",
     "pageActions": "Other actions of {{name}}",
-    "pageActionsTitle": "Page actions",
     "tableView": "Table view",
     "chartView": "Chart view",
     "stepDone": "done",

@@ -19,7 +19,7 @@ test.describe('desktop', () => {
       const zone = page.locator('.atl')
       const title = zone.locator('h1#main-title')
       await expect(title).toBeVisible()
-      expect(await css(title, 'font-size')).toBe('25px')
+      expect(await css(title, 'font-size')).toBe('24px')
       // One toolbar, the state pills in it, then the table frame with its 5 px radius and 34 px headers
       const frame = zone.locator('.table-container')
       const bar = await box(zone.locator('.toolbar'))

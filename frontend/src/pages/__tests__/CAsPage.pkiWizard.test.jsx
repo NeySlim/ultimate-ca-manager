@@ -117,8 +117,8 @@ describe('CAsPage: opening the PKI setup', () => {
     mobile.isMobile = true
     const phone = renderAt()
     await loaded()
-    fireEvent.click(screen.getByRole('button', { name: 'cas.pageActions' }))
-    fireEvent.click(within(screen.getByTestId('cas-page-menu')).getByRole('button', { name: 'cas.pkiWizard.open' }))
+    fireEvent.click(screen.getByRole('button', { name: /^atelier\.pageActions/ }))
+    fireEvent.click(within(screen.getByTestId('action-menu')).getByRole('menuitem', { name: 'cas.pkiWizard.open' }))
     expect(screen.getByTestId('pki-wizard')).toBeInTheDocument()
     phone.unmount()
 
@@ -127,8 +127,8 @@ describe('CAsPage: opening the PKI setup', () => {
     renderAt()
     await loaded()
     expect(screen.queryByRole('button', { name: 'cas.pkiWizard.open' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'cas.pageActions' }))
-    expect(within(screen.getByTestId('cas-page-menu')).queryByRole('button', { name: 'cas.pkiWizard.open' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^atelier\.pageActions/ }))
+    expect(within(screen.getByTestId('action-menu')).queryByRole('menuitem', { name: 'cas.pkiWizard.open' })).toBeNull()
   })
 
   it('keeps the head button off until the first read of the list is done, and off when it failed', async () => {

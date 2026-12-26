@@ -8,7 +8,7 @@ test('an intermediate duplicated on screen is a new CA under the same parent, wi
 
   const side = page.getByRole('complementary', { name: source.common_name })
   await side.getByRole('button', { name: 'Other actions' }).click()
-  await page.getByTestId('ca-actions-dialog').getByRole('button', { name: 'Duplicate' }).click()
+  await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Duplicate' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Create a certificate authority' })
   await expect(dialog.getByTestId('duplicate-ca-note')).toContainText('The common name is left empty')

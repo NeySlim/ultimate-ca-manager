@@ -36,11 +36,11 @@ export function ProfileDock({ profile, badge, busy, actions, onClose }) {
   const challenge = p.intune_enabled ? t('scep.challengeIntune') : p.challenge_set ? t('scep.challengeHidden') : null
   return (
     <ProfileFrame profile={p} badge={badge} onClose={onClose} actions={canEdit && <>
-      <Btn icon={p.enabled ? 'block' : 'check'} id="scep-toggle" write disabled={busy || undefined} onClick={onToggle}>{t(p.enabled ? 'scep.disable' : 'scep.enable')}</Btn>
+      <Btn icon={p.enabled ? 'pause' : 'play'} id="scep-toggle" write disabled={busy || undefined} onClick={onToggle}>{t(p.enabled ? 'scep.disable' : 'scep.enable')}</Btn>
       {!p.intune_enabled && <Btn icon="refresh" id="scep-rotate" write onClick={onRotate}>{t('scep.rotate')}</Btn>}
-      <Btn icon="settings" id="scep-edit" write onClick={onEdit}>{t('common.edit')}</Btn>
+      <Btn icon="edit" id="scep-edit" write onClick={onEdit}>{t('common.edit')}</Btn>
       <Btn icon="file" id="scep-values" onClick={onValues}>{t('scep.wizard.valuesAction')}</Btn>
-      <Btn icon="close" tone="danger" id="scep-delete" onClick={onDelete}>{t('common.delete')}</Btn>
+      <Btn icon="trash" tone="danger" id="scep-delete" onClick={onDelete}>{t('common.delete')}</Btn>
     </>}>
       <Section title={t('scep.sections.enrollment')}>
         <Facts items={[

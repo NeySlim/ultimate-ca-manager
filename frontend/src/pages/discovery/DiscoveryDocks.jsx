@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, CodeValue, Dock, DockBody, Facts, Icon, Pill, RecordList, RecordRow, Section } from '../../components/atelier'
+import { ActionMenu, Btn, CodeValue, Dock, DockBody, Facts, Icon, Pill, RecordList, RecordRow, Section } from '../../components/atelier'
 import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { discoveryService } from '../../services'
 import { formatDate } from '../../lib/utils'
@@ -200,7 +200,8 @@ export function FoundActions({ cert, canScan, canRemove, busy, resolving, onRetr
       {canScan && onResolve && (
         <Btn icon="globe" id="found-resolve" write disabled={resolving || undefined} onClick={() => onResolve(cert)}>{t('discovery.dns.resolveOne')}</Btn>
       )}
-      {canRemove && <Btn tone="danger" icon="close" id="found-remove" onClick={() => onRemove(cert)}>{t('common.delete')}…</Btn>}
+      <ActionMenu label={t('inspector.moreActions', { name: foundTitle(cert, t) })} name={foundTitle(cert, t)}
+        items={[canRemove && { id: 'delete', icon: 'trash', label: `${t('common.delete')}…`, danger: true, write: true, onClick: () => onRemove(cert) }]} />
     </>
   )
 }

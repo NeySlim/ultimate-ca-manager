@@ -10,6 +10,7 @@ import '../../__tests__/pageRenderingSetup.jsx'
 import WebhooksSection from '../WebhooksSection'
 import MicrosoftCASection from '../MicrosoftCASection'
 import AnomalyList from '../AnomalyList'
+import { actionNames, actionsOf, pickAction } from '../../../test/moreActions'
 
 vi.mock('../WebhookDeliveriesModal', () => ({ default: ({ webhook }) => (webhook ? <p>deliveries-of-{webhook.name}</p> : null) }))
 
@@ -70,19 +71,17 @@ describe('webhooks table', () => {
     const setWebhookConfirmDelete = vi.fn()
     hooks(HOOKS.slice(0, 2), can('read:settings', 'write:settings'), { handleWebhookTest, setWebhookConfirmDelete })
     const [row] = rows()
-    fireEvent.click(within(row).getByTitle('webhooks.test'))
+    expect(actionNames(row)).not.toContain('common.delete')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'webhooks.test' }))
     expect(handleWebhookTest).toHaveBeenCalledWith(HOOKS[0])
-    expect(within(row).queryByTitle('common.delete')).toBeNull()
-    fireEvent.click(within(row).getByTitle('webhooks.deliveries.title'))
+    pickAction(row.querySelector('[aria-haspopup="menu"]'), 'webhooks.deliveries.title')
     expect(screen.getByText('deliveries-of-hook-01')).toBeInTheDocument()
   })
 
   it('keeps the write actions from a reader', () => {
     hooks(HOOKS.slice(0, 1), can('read:settings'))
     const [row] = rows()
-    expect(within(row).queryByTitle('webhooks.test')).toBeNull()
-    expect(within(row).queryByTitle('common.edit')).toBeNull()
-    expect(within(row).getByTitle('webhooks.deliveries.title')).toBeInTheDocument()
+    expect(actionNames(row)).toEqual(['webhooks.deliveries.title'])
   })
 })
 
@@ -146,17 +145,17 @@ describe('Microsoft AC table', () => {
     const handleMscaTest = vi.fn()
     msca(CONNS.slice(0, 1), can('read:settings', 'write:settings', 'write:certificates'), { handleMscaTest })
     const [row] = rows()
-    fireEvent.click(within(row).getByTitle('msca.testConnection'))
+    expect(actionNames(row)).toContain('msca.syncCrlNow')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'msca.testConnection' }))
     expect(handleMscaTest).toHaveBeenCalledWith(CONNS[0])
-    expect(within(row).getByTitle('msca.syncCrlNow')).toBeInTheDocument()
     document.body.innerHTML = ''
     msca(CONNS.slice(0, 1), can('read:settings', 'write:settings', 'write:certificates'), {}, { mscaTesting: true })
-    expect(within(rows()[0]).getByTitle('msca.testConnection')).toBeDisabled()
-    expect(within(rows()[0]).getByTitle('msca.syncCrlNow')).toBeDisabled()
+    const held = actionsOf(rows()[0]).filter((b) => b.disabled).map((b) => b.textContent)
+    expect(held).toEqual(expect.arrayContaining(['msca.testConnection', 'msca.syncCrlNow']))
     document.body.innerHTML = ''
     msca(CONNS.slice(0, 1), can('read:settings'))
-    expect(within(rows()[0]).queryByTitle('common.edit')).toBeNull()
-    expect(within(rows()[0]).queryByTitle('msca.testConnection')).toBeNull()
+    expect(actionNames(rows()[0])).not.toEqual(expect.arrayContaining(['common.edit']))
+    expect(actionNames(rows()[0])).not.toEqual(expect.arrayContaining(['msca.testConnection']))
   })
 })
 

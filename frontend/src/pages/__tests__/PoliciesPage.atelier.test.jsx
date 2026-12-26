@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render as rtl, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { pickAction, panelActions } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -106,7 +107,7 @@ describe('PoliciesPage on the mockup module list', () => {
     expect(value('policies.allowedKeyTypes')).toHaveClass('v')
     fireEvent.click(within(dock).getByRole('button', { name: 'policies.disable' }))
     await waitFor(() => expect(svc.toggle).toHaveBeenCalledWith(1))
-    fireEvent.click(within(dock).getByRole('button', { name: 'policies.deletePolicy…' }))
+    pickAction(within(dock).getByRole('button', { name: /^inspector\.moreActions/ }), 'policies.deletePolicy…')
     const dialog = await screen.findByRole('dialog')
     expect(svc.delete).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'common.delete' }))
@@ -122,7 +123,7 @@ describe('PoliciesPage on the mockup module list', () => {
     expect(screen.queryByRole('button', { name: 'policies.createPolicy' })).toBeNull()
     expect(within(dock).queryByRole('button', { name: 'common.edit' })).toBeNull()
     expect(within(dock).queryByRole('button', { name: 'policies.disable' })).toBeNull()
-    expect(within(dock).queryByRole('button', { name: 'policies.deletePolicy…' })).toBeNull()
+    expect(panelActions(dock)).toEqual([])
   })
 
   it('says why the list is empty and offers the creation to who may create', async () => {

@@ -30,15 +30,15 @@ export default function SsoSection({ ssoProviders, ssoLoading, ssoReady = false,
               {canWrite && (
                 <>
                   <IconBtn icon="send" label={t('sso.testConnection')} disabled={ssoTesting || undefined} onClick={() => handleSsoTest(provider)} />
-                  <IconBtn icon={provider.enabled ? 'block' : 'check'} write label={provider.enabled ? t('sso.disable') : t('sso.enable')}
+                  <IconBtn icon={provider.enabled ? 'pause' : 'play'} write label={provider.enabled ? t('sso.disable') : t('sso.enable')}
                     onClick={() => handleSsoToggle(provider)} />
                   {!provider.enabled && (
                     <IconBtn icon="right" label={t('sso.wizard.resume')} disabled={!ssoReady || undefined} onClick={() => handleSsoWizard(type, provider)} />
                   )}
-                  <IconBtn icon="settings" label={t('common.edit')} onClick={() => handleSsoEdit(provider)} />
+                  <IconBtn icon="edit" label={t('common.edit')} onClick={() => handleSsoEdit(provider)} />
                 </>
               )}
-              {canDelete && <IconBtn icon="close" write label={t('common.delete')} onClick={() => setSsoConfirmDelete(provider)} />}
+              {canDelete && <IconBtn icon="trash" write label={t('common.delete')} onClick={() => setSsoConfirmDelete(provider)} />}
             </>
           ) : hasPermission('admin:system') && (
             <Btn icon="plus" onClick={() => handleSsoWizard(type)} disabled={!ssoReady || undefined}>{t('sso.configure')}</Btn>

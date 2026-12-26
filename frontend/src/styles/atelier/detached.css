@@ -5,7 +5,7 @@
 /* The title bar: the mockup's modal-head, tighter; the move handle at its start, the window's tools at its end. */
 .atl .float-head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:move;user-select:none;flex-shrink:0;touch-action:none}
 .atl .float-title{flex:1;display:flex;align-items:center;gap:9px;min-width:0}
-.atl .float-title h2{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atl .float-title h2{font-size:var(--fs-h3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .atl .float-tools{display:flex;align-items:center;gap:2px;flex-shrink:0}
 .atl .float-handle{cursor:move;touch-action:none}
 /* Maximized: nothing to drag, the handle keeps its room unseen so the title does not jump. */
@@ -71,25 +71,25 @@
 :root[data-theme|=aurore] .atl .compare-view{--cmp-rule:color-mix(in srgb,var(--grad-a) 24%,var(--panel))}
 @container (max-width:560px){.atl .compare-view .compare-table{--cmp-label:112px;--cmp-col:150px}}
 @container (max-width:400px){.atl .compare-view .compare-table{--cmp-floor:100px}}
-.atl .compare-sum{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:0;font-size:12px}
+.atl .compare-sum{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:0;font-size:var(--fs-aid)}
 /* The columns take the width there is while each keeps its floor (130 px, 100 under 400); past that the table scrolls
    sideways at their comfortable width: the clamp is 0 when the floors fit the width, the full width when they do not. */
 .atl .compare-view .compare-table{table-layout:fixed;width:100%;min-width:clamp(0px,calc((var(--cmp-label) + var(--compare-cols,2) * var(--cmp-floor) - 100%) * 1000),calc(var(--cmp-label) + var(--compare-cols,2) * var(--cmp-col)))}
 .atl .compare-view .compare-table :is(th,td){padding:9px 12px;border-bottom:1px solid var(--cmp-rule);vertical-align:top;text-align:left;height:auto}
-.atl .compare-view .compare-table thead th{border-bottom-color:var(--line);font-size:13px;font-weight:600;color:var(--text);overflow-wrap:break-word}
-.atl .compare-view .compare-table thead th:first-child{width:var(--cmp-label);font-size:12px;font-weight:500;color:var(--muted)}
+.atl .compare-view .compare-table thead th{border-bottom-color:var(--line);font-size:var(--fs-text);font-weight:600;color:var(--text);overflow-wrap:break-word}
+.atl .compare-view .compare-table thead th:first-child{width:var(--cmp-label);font-size:var(--fs-aid);font-weight:500;color:var(--muted)}
 /* A property's name breaks at a syllable of the page's language, not anywhere in a word. */
-.atl .compare-view .compare-table tbody th{position:sticky;left:0;z-index:1;background:var(--panel);font-size:12px;font-weight:400;color:var(--muted);overflow-wrap:break-word;hyphens:auto}
+.atl .compare-view .compare-table tbody th{position:sticky;left:0;z-index:1;background:var(--panel);font-size:var(--fs-aid);font-weight:400;color:var(--muted);overflow-wrap:break-word;hyphens:auto}
 .atl .compare-view .compare-table thead th:first-child{position:sticky;left:0;z-index:3}
-.atl .compare-view .compare-table td{font-size:13px;font-weight:500;color:var(--text);line-height:1.4;overflow-wrap:break-word}
-.atl .compare-view .compare-table td.mono{font-size:12px;font-weight:400;overflow-wrap:anywhere}
+.atl .compare-view .compare-table td{font-size:var(--fs-text);font-weight:500;color:var(--text);line-height:1.4;overflow-wrap:break-word}
+.atl .compare-view .compare-table td.mono{font-size:var(--fs-aid);font-weight:400;overflow-wrap:anywhere}
 .atl .compare-view .compare-table tbody tr:last-child :is(th,td){border-bottom:0}
 .atl .compare-view .compare-table tr.different{background:none}
 .atl .compare-view .compare-table tr.different th{color:var(--text);font-weight:500;box-shadow:inset 3px 0 var(--accent)}
 :root[data-theme|=aurore] .atl .compare-view .compare-table tr.different th{box-shadow:none;background:linear-gradient(180deg,var(--grad-a),var(--grad-b)) left/3px 100% no-repeat,var(--panel)}
 .atl .compare-view .compare-table tr.different td{background:color-mix(in srgb,var(--selected) 45%,var(--panel))}
 .atl .compare-view .compare-table tr.same td{color:var(--muted);font-weight:400}
-.atl .compare-view .eq{display:inline-flex;align-items:center;gap:5px;margin-right:10px;font-size:12px;color:var(--muted);white-space:nowrap}
+.atl .compare-view .eq{display:inline-flex;align-items:center;gap:5px;margin-right:10px;font-size:var(--fs-aid);color:var(--muted);white-space:nowrap}
 .atl .compare-view .eq .icon{width:13px;height:13px}
 .atl .compare-view .compare-items{list-style:none;margin:0;padding:0}
 .atl .compare-view .compare-items li{padding:1px 0}

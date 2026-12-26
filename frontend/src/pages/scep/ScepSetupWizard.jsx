@@ -479,7 +479,7 @@ export default function ScepSetupWizard({
       {abandoned.map((a) => (
         <Notice key={a.id} tone="warn" role="status">
           {t(`${P}abandoned`, { name: a.name })}{' '}
-          <Btn tone="danger" icon="close" onClick={() => deleteAbandoned(a)} disabled={busy || undefined}>{t('common.delete')}</Btn>
+          <Btn tone="danger" icon="trash" onClick={() => deleteAbandoned(a)} disabled={busy || undefined}>{t('common.delete')}</Btn>
         </Notice>
       ))}
     </div>
@@ -762,7 +762,7 @@ export default function ScepSetupWizard({
         </div>
         {sheet && onEditProfile && (
           <div className="field full">
-            <div className="actions"><Btn icon="settings" onClick={() => onEditProfile(valuesProfile)}>{t(`${P}editProfile`)}</Btn></div>
+            <div className="actions"><Btn icon="edit" onClick={() => onEditProfile(valuesProfile)}>{t(`${P}editProfile`)}</Btn></div>
           </div>
         )}
       </div>

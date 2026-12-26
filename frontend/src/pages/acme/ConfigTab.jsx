@@ -218,7 +218,7 @@ export default function ConfigTab({ acmeSettings, saved = acmeSettings, savedPro
               <TosPreview body={tos?.body} />
             </div>
           ) : <p className="muted small">{t('acme.termsOfServiceHelper')}</p>}
-          {canWrite && <div className="copy-url"><Btn icon="settings" write onClick={handleOpenEdit}>{t('common.edit')}</Btn></div>}
+          {canWrite && <div className="copy-url"><Btn icon="edit" write onClick={handleOpenEdit}>{t('common.edit')}</Btn></div>}
         </fieldset>
       ),
     },

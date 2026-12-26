@@ -168,8 +168,8 @@ export default function DeploySection({ onAutoRenewalChanged }) {
   const rowActions = (target) => [
     ...(target.kind !== 'http' ? [{ icon: 'key', label: t('deploy.showPublicKey'), onClick: () => setPublicKeyFor(target) }] : []),
     { icon: 'send', label: t('deploy.testConnection'), disabled: testing === target.id, onClick: () => handleTest(target) },
-    { icon: 'settings', label: t('common.edit'), onClick: () => openEdit(target) },
-    { icon: 'close', label: t('common.delete'), write: true, onClick: () => handleDelete(target) },
+    { icon: 'edit', label: t('common.edit'), onClick: () => openEdit(target) },
+    { icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(target) },
   ]
   const canDeploy = hasPermission('write:deploy')
   const wizardAction = { label: t('deploy.wizard.openSettings'), icon: 'upload', onClick: () => setWizardOpen(true), primary: true, write: false, disabled: loadFailed }

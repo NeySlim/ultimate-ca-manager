@@ -17,8 +17,8 @@ export default function LocalDomainsTab({ localDomains, onAdd, onEdit, onDelete,
   const open = localDomains.find((d) => d.id === openId)
   const approval = (d) => <Pill label={t(d.auto_approve ? 'common.auto' : 'common.manual')} tone={d.auto_approve ? 'good' : 'warn'} icon={d.auto_approve ? 'check' : 'clock'} />
   const actions = (d) => [
-    ...(canWrite ? [{ icon: 'settings', label: t('common.edit'), onClick: () => onEdit(d), write: true }] : []),
-    ...(canDelete ? [{ icon: 'close', label: t('common.delete'), onClick: () => onDelete(d), write: true }] : []),
+    ...(canWrite ? [{ icon: 'edit', label: t('common.edit'), onClick: () => onEdit(d), write: true }] : []),
+    ...(canDelete ? [{ icon: 'trash', label: t('common.delete'), danger: true, onClick: () => onDelete(d), write: true }] : []),
   ]
   // The API sends every domain: sorted and paged here, the sort kept in the address
   const sortParam = useSortParam(BY_DOMAIN, SORT_KEYS)
@@ -32,8 +32,8 @@ export default function LocalDomainsTab({ localDomains, onAdd, onEdit, onDelete,
       <DockBody icon="globe" title={open.domain} badge={approval(open)} section="domain" onSection={() => {}}
         sectionsLabel={t('atelier.sectionsOf', { name: open.domain })} sections={[['domain', t('atelier.overview')]]}
         actions={<>
-          {canWrite && <Btn icon="settings" write onClick={() => onEdit(open)}>{t('common.edit')}</Btn>}
-          {canDelete && <Btn icon="close" write onClick={() => { onDelete(open); setOpenId(null) }}>{t('common.delete')}</Btn>}
+          {canWrite && <Btn icon="edit" write onClick={() => onEdit(open)}>{t('common.edit')}</Btn>}
+          {canDelete && <Btn icon="trash" write onClick={() => { onDelete(open); setOpenId(null) }}>{t('common.delete')}</Btn>}
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>

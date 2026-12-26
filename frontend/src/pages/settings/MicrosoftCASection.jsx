@@ -63,10 +63,10 @@ export default function MicrosoftCASection({ mscaConnections, mscaLoading, mscaT
     ...(row.inventory_sync_enabled && admin
       ? [{ icon: 'download', label: t('msca.inventorySyncNow'), write: true, disabled: mscaTesting || !row.enabled, onClick: () => handleMscaInventorySync(row) }] : []),
     ...(canWrite ? [
-      { icon: row.enabled ? 'block' : 'check', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => handleMscaToggle(row) },
-      { icon: 'settings', label: t('common.edit'), onClick: () => handleMscaEdit(row) },
+      { icon: row.enabled ? 'pause' : 'play', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => handleMscaToggle(row) },
+      { icon: 'edit', label: t('common.edit'), onClick: () => handleMscaEdit(row) },
     ] : []),
-    ...(canDelete ? [{ icon: 'close', label: t('common.delete'), write: true, onClick: () => setMscaConfirmDelete(row) }] : []),
+    ...(canDelete ? [{ icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => setMscaConfirmDelete(row) }] : []),
   ]
 
   // The module list of the Active Directory section, under the help

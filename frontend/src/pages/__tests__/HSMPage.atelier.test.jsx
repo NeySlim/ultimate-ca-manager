@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { pickAction, panelActions } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -192,7 +193,8 @@ describe('the HSM dock', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Partition 1' }))
     const dock = container.querySelector('aside#inspector')
     expect(within(dock).getByRole('button', { name: 'common.test' })).toBeTruthy()
-    for (const name of ['common.syncKeys', 'common.edit', 'hsm.deleteProvider']) expect(within(dock).queryByRole('button', { name })).toBeNull()
+    expect(within(dock).queryByRole('button', { name: 'common.syncKeys' })).toBeNull()
+    expect(panelActions(dock)).toEqual([])
     fireEvent.click(within(dock).getByRole('tab', { name: 'hsm.hsmKeys' }))
     await within(dock).findByText('ca-root')
     expect(within(dock).queryByRole('button', { name: 'common.generate' })).toBeNull()
@@ -239,7 +241,7 @@ describe('the provider saved from its dock', () => {
     fireEvent.click(within(dock).getByRole('tab', { name: 'common.config' }))
     const mountPath = () => within(dock).getByText('hsm.openbaoConfig.mountPath', { selector: 'dt' }).closest('div.row')
     await waitFor(() => expect(mountPath()).toHaveTextContent('pki-transit'))
-    fireEvent.click(within(dock).getByRole('button', { name: 'common.edit' }))
+    pickAction(within(dock).getByRole('button', { name: /^inspector\.moreActions/ }), 'common.edit')
     fireEvent.click(await screen.findByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(svc.updateProvider).toHaveBeenCalledWith(2, expect.anything()))
     await waitFor(() => expect(notify.showSuccess).toHaveBeenCalled())

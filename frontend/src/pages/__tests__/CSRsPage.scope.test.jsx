@@ -144,7 +144,7 @@ describe('CSRsPage of an account limited to some CAs', () => {
     render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
     await openRow('pending.example.com')
     fireEvent.click(await screen.findByRole('button', { name: 'csrs.module.moreActions' }))
-    expect(await screen.findByRole('button', { name: /csrs\.downloadKey/ })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: /csrs\.downloadKey/ })).toBeInTheDocument()
   })
 
   it('without read:private_keys on any CA, no key download', async () => {
@@ -155,8 +155,8 @@ describe('CSRsPage of an account limited to some CAs', () => {
     render(<MemoryRouter initialEntries={['/csrs']}><CSRsPage /></MemoryRouter>)
     await openRow('pending.example.com')
     fireEvent.click(await screen.findByRole('button', { name: 'csrs.module.moreActions' }))
-    await screen.findByRole('button', { name: /csrs\.rekey/ })
-    expect(screen.queryByRole('button', { name: /csrs\.downloadKey/ })).toBeNull()
+    await screen.findByRole('menuitem', { name: /csrs\.rekey/ })
+    expect(screen.queryByRole('menuitem', { name: /csrs\.downloadKey/ })).toBeNull()
   })
 
   it('an account signing on every CA reads the whole list', async () => {

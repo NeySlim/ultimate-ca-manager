@@ -15,7 +15,7 @@ export default function CTSection({ ctSettings, setCtSettings, ctLoading, ctNewL
           <RecordList label={t('settings.ctLogUrls')}>
             {ctSettings.log_urls.map((url, i) => (
               <RecordRow key={i} title={<span className="mono">{url}</span>}
-                action={<IconBtn icon="close" write label={`${t('common.delete')} ${url}`} title={t('common.delete')} onClick={() => handleCtRemoveLogUrl(i)} />} />
+                action={<IconBtn icon="trash" write label={`${t('common.delete')} ${url}`} title={t('common.delete')} onClick={() => handleCtRemoveLogUrl(i)} />} />
             ))}
           </RecordList>
         )}

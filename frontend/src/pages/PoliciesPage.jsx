@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { withLevels } from '../lib/caSelection'
 import {
-  Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody,
+  Zone, ActionMenu, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, LoadError, LoadCause, EmptyBlock, NoMatch, AtelierDialog, useClientList, useSortParam,
 } from '../components/atelier'
 import { policiesService, casService, groupsService } from '../services'
@@ -482,13 +482,15 @@ export default function PoliciesPage() {
       <DockBody icon="policy" title={open.name} badge={pill(open)} section={section} onSection={setSection}
         sectionsLabel={t('atelier.sectionsOf', { name: open.name })} sections={[['overview', t('atelier.overview')]]}
         actions={<>
-          {canWrite('policies') && <Btn icon="settings" id="policy-edit" write onClick={() => setDialog({ kind: 'form', editing: open })}>{t('common.edit')}</Btn>}
+          {canWrite('policies') && <Btn icon="edit" id="policy-edit" write onClick={() => setDialog({ kind: 'form', editing: open })}>{t('common.edit')}</Btn>}
           {canWrite('policies') && (
-            <Btn icon={open.is_active ? 'block' : 'check'} id="policy-toggle" write disabled={busy || undefined} onClick={() => toggleActive(open)}>
+            <Btn icon={open.is_active ? 'pause' : 'play'} id="policy-toggle" write disabled={busy || undefined} onClick={() => toggleActive(open)}>
               {open.is_active ? t('policies.disable') : t('policies.enable')}
             </Btn>
           )}
-          {canDelete('policies') && <Btn tone="danger" icon="block" id="policy-delete" onClick={() => setDialog({ kind: 'delete', policy: open })}>{t('policies.deletePolicy')}…</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: open.name })} name={open.name} items={[
+            canDelete('policies') && { id: 'delete', icon: 'trash', label: `${t('policies.deletePolicy')}…`, danger: true, write: true, onClick: () => setDialog({ kind: 'delete', policy: open }) },
+          ]} />
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>
@@ -548,7 +550,7 @@ export default function PoliciesPage() {
           <div className="notice warn"><Icon name="warning" />{t('policies.deleteConfirm', { name: dialog.policy.name })}</div>
           <div className="modal-actions">
             <Btn data-action="close-modal" onClick={() => setDialog(null)}>{t('common.cancel')}</Btn>
-            <Btn tone="danger" icon="block" disabled={busy || undefined} onClick={() => remove(dialog.policy)}>{t('common.delete')}</Btn>
+            <Btn tone="danger" icon="trash" disabled={busy || undefined} onClick={() => remove(dialog.policy)}>{t('common.delete')}</Btn>
           </div>
         </AtelierDialog>
       )}

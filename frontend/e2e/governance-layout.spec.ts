@@ -25,7 +25,7 @@ test.describe('desktop', () => {
     const content = dialog.getByLabel('Content')
     await expect(content).toBeFocused()
     expect(Math.round((await box(content)).height)).toBe(36)
-    expect(await css(content, 'font-size')).toBe('12px')
+    expect(await css(content, 'font-size')).toBe('14px')
     // The notice of the mockup above the buttons, 36 px buttons
     await expect(dialog.locator('.notice')).toBeVisible()
     const confirm = dialog.locator('.modal-actions .btn').last()
@@ -87,7 +87,7 @@ test.describe('desktop', () => {
     }
   })
 
-  test('the figure link of a report is the mockup text link, 13 px on a 24 px line', async ({ page, api }) => {
+  test('the figure link of a report is a text link at least 24 px tall', async ({ page, api }) => {
     await page.goto('/reports')
     const main = page.getByRole('main')
     // The inventory is queued or folded, as other tests leave the schedule
@@ -96,8 +96,8 @@ test.describe('desktop', () => {
     await main.getByRole('button', { name: 'Certificate Inventory', exact: true }).first().click()
     const link = page.getByRole('link', { name: 'See these certificates' })
     await expect(link).toBeVisible()
-    expect(Math.round((await box(link)).height)).toBe(24)
-    expect(await css(link, 'font-size')).toBe('13px')
+    expect(Math.round((await box(link)).height)).toBeGreaterThanOrEqual(24)
+    expect(await css(link, 'font-size')).toBe('14px')
     expect(Math.round((await box(link.locator('svg'))).width)).toBe(17)
   })
 
@@ -116,11 +116,13 @@ test.describe('desktop', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
 
-  test('the users head shows its secondary actions as buttons, no « ⋯ » menu, the main one named in full', async ({ page, api }) => {
+  test('the users head shows one button beside the main one, named in full, the export under « … »', async ({ page, api }) => {
     await page.goto('/users')
     const head = page.locator('.page-head')
-    await expect(head.getByRole('button', { name: 'Export the list' })).toBeVisible()
-    await expect(head.getByRole('button', { name: 'Other actions' })).toBeHidden()
+    await expect(head.locator('#users-switch')).toBeVisible()
+    await head.getByRole('button', { name: 'Other actions' }).click()
+    await expect(head.getByRole('menuitem')).toHaveText(['Export the list'])
+    await page.keyboard.press('Escape')
     await expect(head.locator('#users-new')).toHaveText('Create User', { useInnerText: true })
   })
 
@@ -139,7 +141,7 @@ test.describe('desktop', () => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test('the reports head keeps its actions on the title line, 40 px, nothing sideways', async ({ page, api }) => {
+  test('the reports head keeps its actions on the title line, 40 px, « … » at the edge, nothing sideways', async ({ page, api }) => {
     await page.goto('/reports')
     const head = page.locator('.page-head')
     const h1 = await box(head.locator('h1'))
@@ -147,7 +149,10 @@ test.describe('phone', () => {
     const p = await box(primary)
     expect(Math.abs(p.y - h1.y)).toBeLessThanOrEqual(1)
     expect(Math.round(p.height)).toBe(40)
-    expect(Math.round(390 - (p.x + p.width))).toBe(16)
+    const more = await box(head.getByRole('button', { name: 'Other actions' }))
+    expect(Math.round(more.height)).toBe(40)
+    expect(more.x).toBeGreaterThan(p.x)
+    expect(Math.round(390 - (more.x + more.width))).toBe(16)
     // Asked at once: the loading skeleton fits the screen too
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })

@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
-  Zone, Btn, Icon, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, LoadError, LoadCause, EmptyBlock, NoMatch,
+  Zone, ActionMenu, Btn, Icon, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, LoadError, LoadCause, EmptyBlock, NoMatch,
   useClientList, useSortParam,
 } from '../components/atelier'
 import { discoveryService } from '../services'
@@ -314,8 +314,9 @@ export default function DiscoveryPage() {
         onClose={() => setOpened(null)}
         actions={canScan && <>
           <Btn icon="radar" id="scan-run" write disabled={scanning || undefined} onClick={() => startScan(() => discoveryService.scanProfile(openedItem.id))}>{t('discovery.scans.runNow')}</Btn>
-          <Btn icon="settings" id="scan-edit" write onClick={() => setDialog({ kind: 'profile', profile: openedItem, from: 'scan-edit' })}>{t('common.edit')}…</Btn>
-          <Btn tone="danger" icon="close" id="scan-remove" onClick={() => setDialog({ kind: 'removeProfile', item: openedItem, from: 'scan-remove' })}>{t('common.delete')}…</Btn>
+          <Btn icon="edit" id="scan-edit" write onClick={() => setDialog({ kind: 'profile', profile: openedItem, from: 'scan-edit' })}>{t('common.edit')}…</Btn>
+          <ActionMenu label={t('inspector.moreActions', { name: openedItem.name })} name={openedItem.name}
+            items={[{ id: 'delete', icon: 'trash', label: `${t('common.delete')}…`, danger: true, write: true, onClick: () => setDialog({ kind: 'removeProfile', item: openedItem }) }]} />
         </>} />
     ) : view === 'history' ? (
       <RunDock run={openedItem} onClose={() => setOpened(null)} />
@@ -425,13 +426,13 @@ export default function DiscoveryPage() {
                 </Btn>
               )}
               {canScan && stats.errors > 0 && <Btn icon="refresh" id="found-retry-all" write disabled={scanning || undefined} onClick={retryErrors}>{t('discovery.retryAllErrors')}</Btn>}
-              {canScan && found.total > 0 && <Btn tone="danger" icon="close" id="found-purge" onClick={() => setDialog({ kind: 'removeAll', from: 'found-purge' })}>{t('discovery.deleteAll')}…</Btn>}
+              {canScan && found.total > 0 && <Btn tone="danger" icon="trash" id="found-purge" onClick={() => setDialog({ kind: 'removeAll', from: 'found-purge' })}>{t('discovery.deleteAll')}…</Btn>}
             </Toolbar>
           )}
           title={(c) => foundTitle(c, t)} status={(c) => <FoundPill cert={c} />} openedId={openedId} onOpen={open('discovered')}
           rowActions={(c) => [
             c.status === 'error' && canScan && { icon: 'refresh', label: t('discovery.retry'), write: true, onClick: retry },
-            canRemove && { icon: 'block', label: t('common.delete'), onClick: (x) => setDialog({ kind: 'removeFound', item: x }) },
+            canRemove && { icon: 'trash', label: t('common.delete'), danger: true, onClick: (x) => setDialog({ kind: 'removeFound', item: x }) },
           ].filter(Boolean)}
           columns={[
             { id: 'host', label: t('discovery.host'), cell: hostCell, title: (c) => [hostNameOf(c), addressOf(c)].filter(Boolean).join(' · '),

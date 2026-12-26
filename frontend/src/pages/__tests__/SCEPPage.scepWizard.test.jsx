@@ -4,7 +4,7 @@
  * read its close makes; the empty list offers it, and each profile's dock opens its values.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -18,7 +18,9 @@ vi.mock('react-i18next', () => ({
 
 const notify = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn().mockResolvedValue(true) }))
 const perms = vi.hoisted(() => ({ write: true }))
-vi.mock('../../contexts', () => ({ useNotification: () => notify, useMobile: () => ({ isMobile: false }) }))
+const mobile = vi.hoisted(() => ({ isMobile: false }))
+vi.mock('../../contexts', () => ({ useNotification: () => notify, useMobile: () => mobile }))
+vi.mock('../../contexts/MobileContext', () => ({ useMobile: () => mobile }))
 vi.mock('../../hooks', async () => {
   const persisted = await vi.importActual('../../hooks/usePersistedState')
   return {
@@ -56,6 +58,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   perms.write = true
+  mobile.isMobile = false
   setup.state = { visible: false }
   scep.getConfig.mockResolvedValue({ data: { enabled: true, challenge_validity: 24, challenge_validity_range: [1, 720] } })
   scep.getStats.mockResolvedValue({ data: { pending: 0, approved: 0, rejected: 0, total: 0 } })
@@ -76,7 +79,12 @@ describe('wizard button needs write:scep and a finished first load', () => {
     await screen.findByRole('button', { name: 'Routers' })
     expect(head()).toHaveTextContent('scep.wizard.open')
     expect(head()).not.toHaveClass('primary')
-    fireEvent.click(screen.getByRole('button', { name: 'common.moreActions' }))
+    cleanup()
+    mobile.isMobile = true
+    at('/scep-config')
+    await screen.findAllByText('Routers')
+    expect(head()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^atelier\.pageActions/ }))
     expect(screen.getByRole('menuitem', { name: 'scep.wizard.open' })).toBeInTheDocument()
   })
 
@@ -85,7 +93,7 @@ describe('wizard button needs write:scep and a finished first load', () => {
     const { unmount } = at('/scep-config')
     await screen.findByRole('button', { name: 'Routers' })
     expect(head()).toBeNull()
-    expect(screen.queryByRole('button', { name: 'common.moreActions' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^atelier\.pageActions/ })).toBeNull()
     unmount()
     perms.write = true
     at('/scep-config?tab=intune')

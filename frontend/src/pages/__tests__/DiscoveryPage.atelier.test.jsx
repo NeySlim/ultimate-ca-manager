@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { pickAction, panelActions } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 const authState = vi.hoisted(() => ({ permissions: ['*'] }))
@@ -110,7 +111,7 @@ describe('DiscoveryPage analyses (the mockup module list)', () => {
     await waitFor(() => expect(svc.scanProfile).toHaveBeenCalledWith(1))
     fireEvent.click(within(dock).getByRole('tab', { name: 'discovery.scans.runsTab' }))
     expect(within(dock).getAllByRole('listitem')).toHaveLength(2)
-    fireEvent.click(within(dock).getByRole('button', { name: 'common.delete…' }))
+    pickAction(within(dock).getByRole('button', { name: /^inspector\.moreActions/ }), 'common.delete…')
     const dialog = await screen.findByTestId('discovery-remove-dialog')
     expect(svc.deleteProfile).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'common.delete' }))
@@ -206,12 +207,12 @@ describe('DiscoveryPage found certificates and history (the product views)', () 
     authState.permissions = ['read:certificates']
     const { unmount } = renderAt('/discovery?tab=discovered')
     fireEvent.click(await screen.findByRole('button', { name: 'intranet.example.com' }))
-    expect(screen.queryByRole('button', { name: /common.delete/ })).toBeNull()
+    expect(panelActions(screen.getByRole('complementary', { name: 'atelier.detailOf' }))).toEqual([])
     unmount()
     authState.permissions = ['read:certificates', 'delete:certificates']
     renderAt('/discovery?tab=discovered')
     fireEvent.click(await screen.findByRole('button', { name: 'intranet.example.com' }))
-    fireEvent.click(within(screen.getByRole('complementary', { name: 'atelier.detailOf' })).getByRole('button', { name: 'common.delete…' }))
+    pickAction(within(screen.getByRole('complementary', { name: 'atelier.detailOf' })).getByRole('button', { name: /^inspector\.moreActions/ }), 'common.delete…')
     fireEvent.click(within(await screen.findByTestId('discovery-remove-dialog')).getByRole('button', { name: 'common.delete' }))
     await waitFor(() => expect(svc.delete).toHaveBeenCalledWith(5))
   })

@@ -10,7 +10,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import {
-  Zone, Btn, IconBtn, Icon, Pill, PageHead, Toolbar, SearchField, FilterChips, ListView, Dock, DockBody, Section, Facts,
+  Zone, ActionMenu, Btn, Icon, Pill, PageHead, Toolbar, SearchField, FilterChips, ListView, Dock, DockBody, Section, Facts,
   LoadError, LoadCause, EmptyBlock, NoMatch, AtelierDialog, useSortParam,
 } from '../components/atelier'
 import { Breakable } from '../components/atelier/Breakable'
@@ -30,10 +30,8 @@ import { dateOf, dateTimeOf } from './admin/adminDates'
 import { usersCsv } from './users/usersExport'
 import { ExportDialog } from './certificates/dialogs/ExportDialog'
 import { RevokeDialog } from './certificates/dialogs/RevokeDialog'
-import { CertMenu } from './certificates/inspector/CertMenu'
 import { STATES as CERT_STATES } from './certificates/certState'
 import { ChainRevokedMark } from './certificates/ChainRevokedMark'
-import { PhoneMoreActions } from './pki/PhoneMoreActions'
 
 // The states the server filters on, in the order of the chips (a certificate's states, as the Certificates zone draws them)
 const STATES = { valid: CERT_STATES.valid, expiring: CERT_STATES.expiring, expired: CERT_STATES.expired, revoked: CERT_STATES.revoked }
@@ -43,7 +41,6 @@ const CHAIN_REVOKED = 'chain_revoked'
 const BY_EXPIRY = { key: 'valid_until', asc: true }
 const SORT_KEYS = ['name', 'owner', 'valid_until', 'status']
 const EXPORT_MAX = 10000
-const MENU_ICONS = { lint: 'policy', keyRecovery: 'key' }
 
 const userCertName = (row) => row?.name || extractCN(row?.cert_subject) || row?.common_name || '—'
 
@@ -101,7 +98,6 @@ export default function UserCertificatesPage() {
   const open = certDock.selected
   const { section, setSection } = certDock
   const setOpen = (v) => certDock.select(typeof v === 'function' ? v(certDock.selected) : v)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [listExport, setListExport] = useState(false)
   // Export: the dialog owns the format, password and PKCS#12 profile (#331)
   const [exportCert, setExportCert] = useState(null)
@@ -237,7 +233,7 @@ export default function UserCertificatesPage() {
   }
 
   // An enrolment whose certificate is gone is an orphan; a state not known here stays neutral
-  const ucPill = (row) => (row.status === 'orphan' ? <Pill label={t('userCertificates.module.orphan')} tone="muted" icon="block" />
+  const ucPill = (row) => (row.status === 'orphan' ? <Pill label={t('userCertificates.module.orphan')} tone="muted" icon="none" />
     : !STATES[row.status] ? <Pill label={t('common.status')} tone="muted" />
     : <span className="cert-state"><Pill label={t(STATES[row.status].key)} tone={STATES[row.status].tone} icon={STATES[row.status].icon} /><ChainRevokedMark cert={row} t={t} /></span>)
   const ucExpires = (row) => dateOf(row.valid_to || row.valid_until, locale) || '—'
@@ -260,9 +256,9 @@ export default function UserCertificatesPage() {
 
   const revocable = open && canWrite('user_certificates') && (open.status !== 'revoked' || isOnHold(open))
   const menuItems = open ? [
-    ...shared.actions.filter((a) => a.visible && MENU_ICONS[a.id]).map((a) => ({ id: a.id, icon: MENU_ICONS[a.id], label: a.label, onClick: a.onClick, write: a.id !== 'lint' })),
+    ...shared.actions.filter((a) => a.visible && ['lint', 'keyRecovery'].includes(a.id)),
     revocable && { id: 'revoke', icon: 'block', label: t('userCertificates.actions.revoke'), danger: true, write: true, onClick: () => handleRevoke(open) },
-    canDelete('user_certificates') && { id: 'delete', icon: 'close', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open) },
+    canDelete('user_certificates') && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open) },
   ].filter(Boolean) : []
 
   const dock = open && (
@@ -275,9 +271,7 @@ export default function UserCertificatesPage() {
           {open.cert_id && hasPermission('read:certificates') && (
             <Btn icon="cert" id="user-cert-inspect" onClick={() => navigate(`/certificates?item=${open.cert_id}`)}>{t('userCertificates.module.inspect')}</Btn>
           )}
-          {menuItems.length > 0 && (
-            <IconBtn quiet icon="more" title={false} label={t('userCertificates.module.moreActions', { name: userCertName(open) })} data-user-cert-menu={open.id} onClick={() => setMenuOpen(true)} />
-          )}
+          <ActionMenu label={t('userCertificates.module.moreActions', { name: userCertName(open) })} name={userCertName(open)} items={menuItems} data-user-cert-menu={open.id} />
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>
@@ -309,7 +303,6 @@ export default function UserCertificatesPage() {
 
   return (
     <Zone dock={dock} testId="user-certificates-zone" after={<>
-      {menuOpen && open && <CertMenu title={t('userCertificates.module.actionsTitle')} name={userCertName(open)} items={menuItems} onClose={() => setMenuOpen(false)} />}
       {listExport && <ExportListDialog count={total} onExport={exportList} onClose={() => setListExport(false)} />}
       <ExportDialog
         open={!!exportCert}
@@ -332,10 +325,7 @@ export default function UserCertificatesPage() {
       {shared.modals}
     </>}>
       <PageHead title={t('userCertificates.title')}
-        actions={<>
-          <Btn icon="download" data-action="user-certs-export" disabled={!total || undefined} onClick={() => setListExport(true)}>{t('userCertificates.module.exportList')}</Btn>
-          <PhoneMoreActions title={t('userCertificates.title')} items={[{ id: 'export-list', icon: 'download', label: t('userCertificates.module.exportList'), disabled: !total, onClick: () => setListExport(true) }]} />
-        </>} />
+        more={[{ id: 'export-list', icon: 'download', label: t('userCertificates.module.exportList'), disabled: !total, button: { 'data-action': 'user-certs-export' }, onClick: () => setListExport(true) }]} />
       <ListView label={t('userCertificates.title')} caption={t('userCertificates.module.caption')} icon="cert" rows={certificates} loading={loading}
         toolbar={(
           <Toolbar>

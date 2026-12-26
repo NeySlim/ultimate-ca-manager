@@ -250,8 +250,8 @@ export default function EabTab({ eabRequired, onToggleEabRequired, creating, onC
   const open = eabCredentials.find((c) => c.id === openId)
   const name = (c) => c.label || t('acme.eab.unlabeled')
   const removeAction = (c) => (c.status === 'active'
-    ? { icon: 'block', label: t('acme.eab.revoke'), onClick: () => handleRevokeEabCredential(c) }
-    : { icon: 'close', label: t('acme.eab.delete'), onClick: () => handleDeleteEabCredential(c) })
+    ? { icon: 'block', label: t('acme.eab.revoke'), danger: true, onClick: () => handleRevokeEabCredential(c) }
+    : { icon: 'trash', label: t('acme.eab.delete'), danger: true, onClick: () => handleDeleteEabCredential(c) })
 
   const dock = open && (
     <Dock label={t('atelier.detailOf', { name: 'EAB' })} tabsLabel={t('atelier.openItem')} activeKey={open.id}
@@ -259,11 +259,11 @@ export default function EabTab({ eabRequired, onToggleEabRequired, creating, onC
       <DockBody icon="lock" title={name(open)} badge={pill(open)} section="cred" onSection={() => {}}
         sectionsLabel={t('atelier.sectionsOf', { name: name(open) })} sections={[['cred', t('atelier.overview')]]}
         actions={<>
-          {canWrite && <Btn icon="settings" write id="eab-edit-domains" onClick={() => startEditingDomains(open)}>{t('acme.eab.editDomainsTitle')}</Btn>}
-          {canWrite && <Btn icon="settings" write id="eab-edit-limits" onClick={() => startEditingLimits(open)}>{t('acme.eab.editLimitsTitle')}</Btn>}
+          {canWrite && <Btn icon="edit" write id="eab-edit-domains" onClick={() => startEditingDomains(open)}>{t('acme.eab.editDomainsTitle')}</Btn>}
+          {canWrite && <Btn icon="edit" write id="eab-edit-limits" onClick={() => startEditingLimits(open)}>{t('acme.eab.editLimitsTitle')}</Btn>}
           {canWrite && <Btn icon="file" write id="eab-edit-notes" onClick={() => startEditingNotes(open)}>{t('acme.eab.editNotesTitle')}</Btn>}
           {canDelete && open.status === 'active' && <Btn tone="danger" icon="block" onClick={() => handleRevokeEabCredential(open)}>{t('acme.eab.revoke')}</Btn>}
-          {canDelete && open.status !== 'active' && <Btn icon="close" onClick={() => handleDeleteEabCredential(open)}>{t('acme.eab.delete')}</Btn>}
+          {canDelete && open.status !== 'active' && <Btn icon="trash" onClick={() => handleDeleteEabCredential(open)}>{t('acme.eab.delete')}</Btn>}
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>

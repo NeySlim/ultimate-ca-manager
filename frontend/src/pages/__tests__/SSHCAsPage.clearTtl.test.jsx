@@ -58,7 +58,7 @@ async function editCa() {
   fireEvent.click((await screen.findAllByText('Users CA'))[0])
   // Edit is in the panel's « ⋯ » menu
   fireEvent.click(await waitFor(() => { const b = document.querySelector('aside#inspector [data-ssh-ca-menu]'); expect(b).not.toBeNull(); return b }))
-  fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-action="cert-edit"]'); expect(b).not.toBeNull(); return b }))
+  fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-action="edit"]'); expect(b).not.toBeNull(); return b }))
   await waitFor(() => expect(getEffective).toHaveBeenCalled())
   return document.querySelector('form')
 }

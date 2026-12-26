@@ -36,7 +36,7 @@ test('the queue groups, rows, due dates and history keep the mockup geometry', a
     const head = group.locator('.work-group-head')
     expect(await css(head, 'padding')).toBe('8px 18px 8px 12px')
     const h2 = head.locator('h2')
-    expect(await css(h2, 'font-size')).toBe('14px')
+    expect(await css(h2, 'font-size')).toBe('15px')
     expect(await css(h2, 'font-weight')).toBe('600')
 
     // Row: 28 px check, flexible main, 170 px due date, actions; two text levels
@@ -45,11 +45,11 @@ test('the queue groups, rows, due dates and history keep the mockup geometry', a
     expect(cols[0]).toBe('28px')
     expect(cols[2]).toBe('170px')
     expect(await css(row, 'padding')).toBe('8px 18px 8px 12px')
-    expect(await css(row.locator('.work-subject'), 'font-size')).toBe('13px')
+    expect(await css(row.locator('.work-subject'), 'font-size')).toBe('14px')
     expect(await css(row.locator('.queue-kind'), 'border-radius')).toBe('999px')
-    expect(await css(row.locator('.work-detail'), 'font-size')).toBe('12px')
+    expect(await css(row.locator('.work-detail'), 'font-size')).toBe('13px')
     const due = row.locator('.queue-due strong')
-    expect(await css(due, 'font-size')).toBe('13px')
+    expect(await css(due, 'font-size')).toBe('14px')
     await expect(due).toHaveText(/\d+ h$/)
     const r = await box(row)
     const a = await box(row.locator('.work-action'))

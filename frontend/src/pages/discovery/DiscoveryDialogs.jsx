@@ -186,7 +186,7 @@ export function RemoveDialog({ title, subtitle, text, confirm, busy, onConfirm, 
       <div className="notice warn"><Icon name="warning" /><span>{text}</span></div>
       <div className="modal-actions">
         <Btn data-action="close-modal" onClick={onClose}>{t('common.cancel')}</Btn>
-        <Btn tone="danger" icon="block" id="discovery-remove-confirm" disabled={busy || undefined} onClick={onConfirm}>{confirm}</Btn>
+        <Btn tone="danger" icon="trash" id="discovery-remove-confirm" disabled={busy || undefined} onClick={onConfirm}>{confirm}</Btn>
       </div>
     </AtelierDialog>
   )

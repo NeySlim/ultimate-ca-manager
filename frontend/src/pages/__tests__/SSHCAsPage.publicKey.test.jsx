@@ -18,7 +18,11 @@ const CAS = [{
 const openDetail = async () => {
   render(<MemoryRouter><SSHCAsPage /></MemoryRouter>)
   fireEvent.click(await screen.findByText('Users CA'))
-  return screen.findByText('sshCas.downloadPublicKey')
+  return waitFor(() => {
+    const btn = document.getElementById('ssh-ca-pubkey')
+    expect(btn).toHaveTextContent('sshCas.downloadPublicKey')
+    return btn
+  })
 }
 
 describe('SSHCAsPage: public key as plain text', () => {

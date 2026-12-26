@@ -221,7 +221,7 @@ export default function DnsUpdateKeysPanel({
               {canDelete && (
                 <div className="rl-action">
                   {key.status === 'active' && <Btn icon="block" onClick={() => handleRevoke(key)} title={t('acme.dnsUpdate.revoke')}>{t('acme.dnsUpdate.revoke')}</Btn>}
-                  {key.status === 'revoked' && <Btn icon="close" onClick={() => handleDelete(key)} title={t('acme.dnsUpdate.delete')}>{t('acme.dnsUpdate.delete')}</Btn>}
+                  {key.status === 'revoked' && <Btn icon="trash" onClick={() => handleDelete(key)} title={t('acme.dnsUpdate.delete')}>{t('acme.dnsUpdate.delete')}</Btn>}
                 </div>
               )}
             </li>

@@ -78,12 +78,13 @@
 /* A row brought into view stops under the sticky header, not behind it. */
 :root .atl .table-container .table-scroll{scroll-padding-top:34px}
 /* While rows are ticked a row's name does not open, but stays readable. */
-:root .atl button.entity-name:disabled{opacity:1;cursor:default}
-/* The chevron and every row action stay at any width: the copied rule hiding a row's first button was written
-   for the Certificates' Export, the one action that gives way short of room (data-spare). */
-:root .atl .table-container .table-actions .icon-btn:first-child,:root .atl #app .table-container .table-actions .icon-btn:first-child{display:inline-flex}
-@media(max-width:1250px){:root .atl .table-container td .table-actions .icon-btn[data-spare],:root .atl #app .table-container td .table-actions .icon-btn[data-spare]{display:none}}
-:root .atl #app.dock-right .table-container td .table-actions .icon-btn[data-spare]{display:none}
+:root .atl button.entity-name:disabled{color:var(--text);cursor:default}
+/* A named row action the panel holds too gives way short of room (data-spare); the « … » and the chevron stay. */
+@media(max-width:1250px){:root .atl .table-container .table-actions [data-spare]{display:none}}
+/* Repeated on every line, it is a word in the accent; its edge comes under the pointer or the keyboard. */
+:root .atl .table-actions .btn-sm:not(:hover,:focus-visible){background:none;border-color:transparent}
+:root .atl .table-actions .btn-sm:not(:disabled){color:var(--accent)}
+:root .atl #app.dock-right .table-container .table-actions [data-spare]{display:none}
 /* The number of folded columns follows the range in the footer. */
 :root .atl .table-footer .folded-note{margin-right:auto}
 
@@ -123,11 +124,11 @@
 :root .atl .session-banner{z-index:var(--z-session)}
 :root .atl #toast{z-index:var(--z-toast)}
 /* The account menu's language and theme: a name and its list on one line. */
-:root .atl .user-menu .user-choice select{min-height:32px;max-width:150px;padding:4px 8px;font-size:13px}
+:root .atl .user-menu .user-choice select{min-height:32px;max-width:150px;padding:4px 8px;font-size:var(--fs-text)}
 
 /* The theme menu holds two radio groups (family, mode), each under a muted title, a line between them. */
 :root .atl .pop-menu ul[role=group]{list-style:none;margin:0;padding:0}
-:root .atl .pop-group-title{display:block;padding:6px 10px 4px;font-size:12px;color:var(--muted)}
+:root .atl .pop-group-title{display:block;padding:6px 10px 4px;font-size:var(--fs-aid);color:var(--muted)}
 :root .atl .pop-sep{height:1px;margin:6px 4px;background:var(--line)}
 :root .atl .theme-menu .swatch{margin:0 2px}
 /* A table row that opens its object opens from anywhere on it (DataTable): the pointer says so. */
@@ -181,7 +182,7 @@
   :root .atl .ca-layout>.ca-side .ca-side-head h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 }}
 /* A narrow panel: the buttons share its width, on two lines when a language needs them */
-@container (max-width:420px){:root .atl .ca-side-bar :is(.btn,.ca-side-bar-end){flex:1 1 auto}}
+@container (max-width:420px){:root .atl .ca-side-bar :is(.btn,.ca-side-bar-end){flex:1 1 auto;min-width:0}:root .atl .ca-side-bar .btn{white-space:normal}}
 /* A panel that does not scroll by itself clips without being a scroll container, so its bar sticks to the page's */
 @media(max-width:1000px){:root .atl .ca-layout>.ca-side{overflow:clip}}
 @media(max-width:800px){:root .atl .ca-side{--side-pad:16px}:root .atl .ca-layout>.ca-side .ca-side-bar{top:62px}:root .atl .ca-side-bar :is(.btn,.icon-btn){min-height:42px}}
@@ -269,20 +270,20 @@
    44 % at most (42 % in a CA's side panel, shared by its sections); a word breaks only where nothing else can. */
 :root .atl :is(.props,.kv){--kv-rule:color-mix(in srgb,var(--line) 70%,var(--panel))}
 :root[data-theme|=aurore] .atl :is(.props,.kv){--kv-rule:color-mix(in srgb,var(--grad-a) 24%,var(--panel))}
-:root .atl .section-title{font-size:13px;font-weight:600;color:var(--text)}
+:root .atl .section-title{font-size:var(--fs-text);font-weight:600;color:var(--text)}
 :root .atl .props{grid-template-columns:fit-content(44%) minmax(0,1fr);gap:0;line-height:1.45}
 :root .atl .props>:is(dt,dd){padding:5px 0;border-top:1px solid var(--kv-rule)}
 :root .atl .props>dt{padding-right:14px;overflow-wrap:break-word}
 :root .atl .props>dt:first-of-type,:root .atl .props>dt:first-of-type+dd{border-top:0;padding-top:0}
-:root .atl .props>dd{font-size:13px;font-weight:500;line-height:1.4;overflow-wrap:break-word;text-wrap:pretty;font-variant-numeric:tabular-nums}
+:root .atl .props>dd{font-size:var(--fs-text);font-weight:500;line-height:1.4;overflow-wrap:break-word;text-wrap:pretty;font-variant-numeric:tabular-nums}
 :root .atl .props>dd :is(.muted,p,small,.small){font-weight:400}
-:root .atl .props>dd.mono{font-size:12px;font-weight:400}
+:root .atl .props>dd.mono{font-size:var(--fs-text);font-weight:400}
 :root .atl .props>dd p{margin-top:4px;line-height:1.5}
 /* An action written in the value takes its own line; a term's second value stays in the value column, under the first. */
 :root .atl .props>dd .text-link[data-write]{display:block;width:fit-content;margin-top:2px;text-align:left}
-:root .atl .props>dd+dd{grid-column:2;border-top:0;padding-top:0;color:var(--muted);font-size:12px;font-weight:400}
+:root .atl .props>dd+dd{grid-column:2;border-top:0;padding-top:0;color:var(--muted);font-size:var(--fs-text);font-weight:400}
 /* A narrow panel: a technical value or a value with its help goes under its term, on the whole width. */
-@container (max-width:380px){
+@container (max-width:410px){
   :root .atl .props>dt:is(:has(+dd.mono),:has(+dd>.mono),:has(+dd>p)){grid-column:1/-1;padding-bottom:0}
   :root .atl .props>dt:is(:has(+dd.mono),:has(+dd>.mono),:has(+dd>p))+dd{grid-column:1/-1;border-top:0;padding-top:2px}
 }
@@ -292,9 +293,9 @@
 :root .atl .ca-side>:is(.kvg,section){container-type:inline-size}
 
 /* Facts (Detail.jsx): a row per fact, its term, its value (or the absence), its action apart, its help folded; rows on a
-   subgrid so a group's sections share the term column; long values under their term below 380 px, a list below 260 px. */
+   subgrid so a group's sections share the term column; long values under their term below 410 px, a list below 260 px. */
 :root .atl .kv,:root .atl .kvg{display:grid;grid-template-columns:fit-content(42%) minmax(auto,1fr) auto;column-gap:14px}
-:root .atl .kv{margin:0;font-size:12px;line-height:1.45}
+:root .atl .kv{margin:0;font-size:var(--fs-text);line-height:1.45}
 /* The issue form's hint: each term over its value, on the hint's width, the mockup's 14 px around the block and 6 px under a term */
 :root .atl .field-hint .kv{margin:14px 0}
 :root .atl .field-hint .kv>.row{row-gap:6px}
@@ -316,10 +317,10 @@
 :root .atl .kv>.row>dt{grid-column:1;min-width:min-content;color:var(--muted);overflow-wrap:break-word}
 :root .atl .kv>.row>dd{margin:0;min-width:0}
 :root .atl .kv>.row>:is(dd.v,dd.absent){grid-column:2/-1}
-:root .atl .kv>.row>dd.v{font-size:13px;font-weight:500;line-height:1.4;overflow-wrap:break-word;text-wrap:pretty;font-variant-numeric:tabular-nums}
+:root .atl .kv>.row>dd.v{font-size:var(--fs-text);font-weight:500;line-height:1.4;overflow-wrap:break-word;text-wrap:pretty;font-variant-numeric:tabular-nums}
 :root .atl .kv>.row>dd.v :is(.muted,small,p){font-weight:400}
 :root .atl .kv>.row>dd.absent{color:var(--muted)}
-:root .atl .kv>.row>dd.v>.sub{display:block;margin-top:1px;color:var(--muted);font-size:12px;font-weight:400}
+:root .atl .kv>.row>dd.v>.sub{display:block;margin-top:1px;color:var(--muted);font-size:var(--fs-aid);font-weight:400}
 :root .atl .kv>.row:has(>dd.act)>:is(dd.v,dd.absent){grid-column:2}
 /* Beside an action, a value keeps its longest word up to 8rem, past which the word folds inside the value; the action
    keeps its own width first, its buttons wrapping only when the value would fall under its floor */
@@ -332,7 +333,7 @@
   @container (max-width:260px){:root .atl .kv>.row:has(>dd.act):not(.long)>dd.act{margin-top:0}}
 }
 :root .atl .kv>.row>dd.act{grid-column:3;justify-self:end;display:flex;flex-wrap:wrap;gap:6px}
-:root .atl .kv>.row>dd.help{grid-column:1/-1;margin-top:6px;max-width:62ch;color:var(--muted);font-size:12px;line-height:1.55}
+:root .atl .kv>.row>dd.help{grid-column:1/-1;margin-top:6px;max-width:62ch;color:var(--muted);font-size:var(--fs-aid);line-height:1.55}
 /* The bottom dock's height is bounded by script (helpers.js listRoom), down to its own floor: no fixed minimum here. */
 :root .atl #app:not(.dock-right) .inspector:not(.collapsed){min-height:0}
 /* Compact in the dock under the list, short of height: 3 px above and below a row. */
@@ -341,7 +342,7 @@
 :root .atl .kv>.row.wide>dt{grid-column:1/3}
 :root .atl .kv>.row.wide>:is(dd.v,dd.absent){grid-column:1/-1;margin-top:4px}
 /* A long value beside an action reads on the column's whole width, under its term; the action on the term's line */
-@container (width>380px){
+@container (width>410px){
   :root .atl .kv>.row.long:has(>dd.act)>dt{grid-row:1}
   :root .atl .kv>.row.long:has(>dd.act)>dd.act{grid-column:2/-1;grid-row:1}
   :root .atl .kv>.row.long:has(>dd.act)>:is(dd.v,dd.absent){grid-column:1/-1;grid-row:2;margin-top:4px}
@@ -349,7 +350,7 @@
 /* A link of a value starts at its left, on two lines too; a count stands apart from the list under it */
 :root .atl .kv>.row>dd.v .text-link{text-align:left}
 :root .atl .kv .counter+.link-list{margin-top:6px}
-@container (max-width:380px){
+@container (max-width:410px){
   :root .atl .kv>.row.long>dt{grid-column:1/-1}
   :root .atl .kv>.row.long>:is(dd.v,dd.absent){grid-column:1/-1;margin-top:4px}
   :root .atl .kv>.row>dd.act{grid-column:2/-1;justify-self:start;margin-top:5px}
@@ -370,11 +371,10 @@
 :root .atl .kv .tip .icon{width:14px;height:14px}
 :root .atl .kv .tip[aria-expanded=true]{color:var(--accent);background:var(--selected)}
 /* A row's action: a small outlined button, 24 px high. */
-:root .atl .btn-sm{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border:1px solid var(--control);border-radius:4px;font-size:12px;font-weight:500;line-height:1.3;color:var(--text);text-align:left}
+:root .atl .btn-sm{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border:1px solid var(--control);border-radius:4px;font-size:var(--fs-aid);font-weight:500;line-height:1.3;color:var(--text);text-align:left}
 :root .atl .btn-sm:hover:not(:disabled){background:var(--hover)}
-:root .atl .btn-sm:disabled{opacity:.6;cursor:default}
 /* A technical value: mono on the raised ground, its copy button; a digest in equal lines, a URL cut in its middle. */
-:root .atl .code-value{display:inline-flex;max-width:100%;align-items:flex-start;gap:4px;padding:3px 2px 3px 8px;background:var(--raised);border-radius:4px;font-family:Fira,monospace;font-size:12px;font-weight:400;line-height:1.5;vertical-align:top}
+:root .atl .code-value{display:inline-flex;max-width:100%;align-items:flex-start;gap:4px;padding:3px 2px 3px 8px;background:var(--raised);border-radius:4px;font-family:Fira,monospace;font-size:var(--fs-aid);font-weight:400;line-height:1.5;vertical-align:top}
 :root .atl .code-value>.val{flex:1;min-width:0;overflow-wrap:break-word}
 :root .atl .code-value>.val>.line{display:block}
 /* A digest's line never wraps: CodeValue sizes its lines to the column, measuring them at their own width */
@@ -396,7 +396,7 @@
 /* The measures of the page: past a 1920 px window the bar's contents and the stage keep the 1920 px layout, centred
    beside the side menu, the bar's ground edge to edge. A form card takes its whole column at every width; what it holds keeps its own
    measure: a help reads on 62ch, a notice on 78ch, a field on --field-*. */
-:root .atl{--page-max:1852px;--measure:62ch;--notice-measure:78ch;--field-max:640px;--field-mid:452px;--field-short:220px}
+:root .atl{--page-max:1852px;--measure:62ch;--notice-measure:64ch;--field-max:640px;--field-mid:452px;--field-short:220px}
 @media(min-width:1921px){:root .atl :is(.masthead,.stage){padding-inline:max(34px,calc((100% - var(--page-max))/2))}}
 :root .atl .settings-body :is(small,p:not(.field-error,.notice)),:root .atl .settings-section .panel-heading p{max-width:var(--measure)}
 /* A card of 1280 px or more: its groups of fields in two independent columns, 48 px apart, balanced by the browser.
@@ -462,7 +462,7 @@
 :root .atl .subject-grid[hidden]{display:none}
 /* Template form: each section opens on a rule and a heading heavier than a field label. */
 :root .atl .template-form>.form-fields>fieldset.field.full{padding-top:14px;margin-top:6px;border-top:1px solid var(--line)}
-:root .atl .template-form>.form-fields>fieldset.field.full>legend{font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px}
+:root .atl .template-form>.form-fields>fieldset.field.full>legend{font-size:var(--fs-text);font-weight:600;color:var(--text);margin-bottom:6px}
 :root .atl .template-form .choice-grid{gap:2px 10px}
 /* Every dialog: the actions closing its body (or its form) stay in view at its foot while the dialog scrolls,
    across the body's whole width (one variable for both, so the foot cannot drift from the body). */
@@ -493,8 +493,8 @@
 /* An expired authority's life bar and share in red, in both themes (Aurore's gradient included). */
 :root .atl .life b.bad{color:var(--bad)}
 :root .atl .life .track.expired i{background:var(--bad)}
-/* Aurore dark: a pill or count on the selection ground tints at 14 %, so its text keeps 4.5:1 (measured 4.99 and 4.81). */
-:root[data-theme|=aurore][data-mode="dark"][data-theme] .atl :is(tr.checked,tr.opened,.chain-box,.queue-chip[aria-pressed=true]) :is(.badge,.counter){background:color-mix(in srgb,currentColor 14%,transparent)}
+/* Aurore: a pill or count on the selection ground tints less, so its text keeps 4.5:1 where the open row is darkest. */
+:root[data-theme|=aurore][data-mode][data-theme] .atl :is(tr.checked,tr.opened,.chain-box,.queue-chip[aria-pressed=true]) :is(.badge,.counter){background:color-mix(in srgb,currentColor 7%,transparent)}
 /* Protocol settings built of stacked blocks (proxy, profiles, labels, examples, TSA signer): 12 px between blocks, buttons apart. */
 :root .atl :is(.settings-group.stacked,.acme-proxy,.tsa-signer){display:grid;gap:12px;min-width:0}
 :root .atl :is(.settings-group.stacked,.acme-proxy,.tsa-signer)>:is(h3,h4){margin:4px 0 0}
@@ -522,11 +522,24 @@
 :root .atl .entity-label>.absent-name{color:var(--muted);font-weight:400}
 /* A figure's gap or pill held to the word after it (KeepWith): no separator or lone delta starts a narrow line. */
 :root .atl .keep-with{white-space:nowrap}
+/* A disabled button keeps its words, in the colour of the edges (3:1 on every surface), without its fill: over the
+   primary button of every theme, hence the priority. */
+:root .atl :is(.btn,.btn-sm,.icon-btn):disabled{color:var(--control)!important;border-color:var(--line)!important;box-shadow:none!important;filter:none!important;transform:none!important}
+:root .atl :is(.btn,.btn-sm):not(.quiet):disabled{background:var(--raised)!important}
+:root .atl :is(.btn,.icon-btn).quiet:disabled{border-color:transparent!important}
 /* Graphic review: governance, settings and shell. */
-/* The secondary actions of a page head: buttons above 800 px, a « ⋯ » menu on a phone (the mockup hides the buttons). */
-:root .atl .page-head .page-more{display:none}
-@media(max-width:800px){:root .atl .page-head .page-more{display:flex}:root .atl .page-head .page-more>.icon-btn{width:40px;min-height:40px}:root .atl .page-head .page-more .pop-menu{min-width:200px}}
 :root .atl .page-head .actions{display:flex;align-items:center;gap:8px}
+/* A list box draws taller than a text field of the same line: as high as its neighbours (36 px). */
+:root .atl .field select{padding-top:6px;padding-bottom:6px}
+/* Where the line has room a filter shows its choice whole, in every language. */
+@media(min-width:1300px){:root .atl .toolbar:not(.folded)>.filter-select{max-width:230px}}
+/* Short of room the sentence folds, not the actions beside it. */
+@media not all and (max-width:800px){:root .atl .page-head>.actions{flex-shrink:0;max-width:66%}}
+/* On a phone an empty status leaves no gap before the filters; a narrow one takes them two by two, their choice whole. */
+@media(max-width:800px){:root .atl .toolbar>.search-status:empty{margin-right:-8px}}
+@media(max-width:480px){:root .atl .toolbar>.filter-select{flex:1 1 calc(50% - 4px)}}
+/* The « … » of a phone's head, as tall as the main button beside it. */
+@media(max-width:800px){:root .atl .page-head .actions>.icon-btn{width:40px;min-height:40px}}
 /* On a phone a page title of one long word (German) folds, hyphenated in the page's language, instead of running under
    the actions; wider, it keeps its min-content so that the actions wrap first. */
 @media(max-width:800px){:root .atl .page-head h1{overflow-wrap:anywhere;hyphens:auto}}
@@ -577,10 +590,10 @@
 /* The settings' contents mark the section read, as the guide's. */
 :root .atl .settings-toc:not(.guide-toc) a[aria-current]{background:var(--selected);color:var(--text)}
 /* The guide page reads a quick help as an article: one column, the article's type sizes (the help dialog keeps its grid). */
-:root .atl .guide-article .help-grid{display:block;max-width:72ch}
+:root .atl .guide-article .help-grid{display:block;max-width:64ch}
 :root .atl .guide-article .help-grid>section+section{margin-top:30px}
-:root .atl .guide-article .help-grid>section>h3{font-size:16px;font-weight:600;margin:0 0 8px}
-:root .atl .guide-article .help-grid :is(p,li){font-size:15px;line-height:1.75;color:var(--text)}
+:root .atl .guide-article .help-grid>section>h3{font-size:var(--fs-h3);font-weight:600;margin:0 0 8px}
+:root .atl .guide-article .help-grid :is(p,li){font-size:var(--fs-read);line-height:1.75;color:var(--text)}
 /* The system logs read as a list: 36 px rows, as the other tables of the settings. */
 :root .atl #logs-scroll .audit-table td{height:36px}
 /* Phone, narrow: two filters share a line, the buttons go to the next one. */
@@ -670,4 +683,4 @@
 
 /* A found host: its name, then its address under it in grey, as a fact's .sub (#461) */
 :root .atl .host-cell>.host-name{display:block;overflow:hidden;text-overflow:ellipsis}
-:root .atl .host-cell>.sub{display:block;margin-top:1px;color:var(--muted);font-size:12px;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+:root .atl .host-cell>.sub{display:block;margin-top:1px;color:var(--muted);font-size:var(--fs-aid);font-weight:400;overflow:hidden;text-overflow:ellipsis}

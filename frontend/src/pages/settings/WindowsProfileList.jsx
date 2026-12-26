@@ -96,8 +96,8 @@ export default function WindowsProfileList({ cas, canWrite, onEdit, onCreate, re
   // The default is deleted only as the last profile (#511): offered when the unfiltered list holds one
   const lastProfile = !query && !ca && !state && total === 1
   const rowActions = (row) => canWrite ? [
-    { icon: row.enabled ? 'block' : 'check', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => toggle(row) },
-    ...(row.is_default && !lastProfile ? [] : [{ icon: 'close', label: t('common.delete'), write: true, onClick: () => remove(row) }]),
+    { icon: row.enabled ? 'pause' : 'play', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => toggle(row) },
+    ...(row.is_default && !lastProfile ? [] : [{ icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => remove(row) }]),
   ] : []
 
   const caOptions = withLevels(t, cas, (cas || []).filter(c => c.refid), (c) => c.descr || c.common_name)

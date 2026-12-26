@@ -104,7 +104,7 @@ export default function ReportsPage() {
   const bulk = (canExport || canSchedule) ? (ids, clear) => (
     <>
       {canExport && <Btn icon="download" onClick={() => actions.downloadMany(ids)}>{t('reports.download')}</Btn>}
-      {canSchedule && <Btn icon="block" write onClick={async () => { await actions.suspend(ids); clear() }}>{t('reports.work.suspend')}</Btn>}
+      {canSchedule && <Btn icon="pause" write onClick={async () => { await actions.suspend(ids); clear() }}>{t('reports.work.suspend')}</Btn>}
     </>
   ) : undefined
 
@@ -115,13 +115,8 @@ export default function ReportsPage() {
   return (
     <Zone dock={dock} after={actions.dialog}>
       <PageHead title={t('reports.title')}
-        more={[canExport && { id: 'report-pdf', icon: 'file', label: t('reports.work.customPdf'), onClick: () => actions.openPdf() }]}
-        actions={(canExport || canSchedule) && (
-          <>
-            {canExport && <Btn icon="file" id="report-pdf" onClick={() => actions.openPdf('report-pdf')}>{t('reports.work.customPdf')}</Btn>}
-            {canSchedule && <Btn tone="primary" icon="plus" id="report-schedule" data-action="report-schedule" onClick={() => actions.openSchedule()}>{t('reports.work.schedule')}</Btn>}
-          </>
-        )} />
+        more={[canExport && { id: 'report-pdf', icon: 'file', label: t('reports.work.customPdf'), button: { id: 'report-pdf' }, onClick: () => actions.openPdf('report-pdf') }]}
+        actions={canSchedule && <Btn tone="primary" icon="plus" id="report-schedule" data-action="report-schedule" onClick={() => actions.openSchedule()}>{t('reports.work.schedule')}</Btn>} />
       <WorkView
         state={state}
         error={(

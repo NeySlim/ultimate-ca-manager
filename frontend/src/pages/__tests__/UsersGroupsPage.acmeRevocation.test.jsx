@@ -3,6 +3,7 @@
  * when their ACME CA was not told, the page says so as the user certificates page does.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -87,12 +88,6 @@ async function openAlice() {
   return screen.findByText('enrolled-alice')
 }
 
-function panelDelete() {
-  // The detail panel's own button, labelled by its text; the enrolment's carries an aria-label only
-  return screen.getAllByRole('button', { name: 'common.delete' })
-    .find(button => !button.getAttribute('aria-label'))
-}
-
 describe('Users page: a removal the ACME CA was not told of', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -105,7 +100,7 @@ describe('Users page: a removal the ACME CA was not told of', () => {
   it('says so when the user is deleted', async () => {
     users.delete.mockResolvedValue(OWED)
     await openAlice()
-    fireEvent.click(panelDelete())
+    pickAction(document.querySelector('.dock-heading [aria-haspopup="menu"]'), 'common.delete')
     await waitFor(() => expect(stable.notify.showWarning).toHaveBeenCalledWith(OWED.message))
     expect(users.delete).toHaveBeenCalledWith(5)
     expect(stable.notify.showSuccess).not.toHaveBeenCalled()

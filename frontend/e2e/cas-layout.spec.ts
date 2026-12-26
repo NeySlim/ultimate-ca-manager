@@ -31,7 +31,7 @@ test.describe('desktop', () => {
     const card = await box(main.locator(`[data-ca="${root.id}"]`))
     expect(Math.round(card.width)).toBe(244)
     expect(await css(main.locator(`[data-ca="${root.id}"]`), 'border-top-left-radius')).toBe('5px')
-    expect(await css(side.locator('h2'), 'font-size')).toBe('17px')
+    expect(await css(side.locator('h2'), 'font-size')).toBe('18px')
     // The actions, of at least 36 px, on one line right under the name
     const bar = await box(side.locator('.ca-side-bar'))
     const issue = await box(side.getByRole('button', { name: 'Issue', exact: true }))
@@ -205,8 +205,8 @@ test.describe('phone', () => {
     expect(Math.round(panel.width)).toBe(Math.round(tree.width))
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     // The head's hidden buttons stay one tap away under « ⋯ »
-    await main.getByRole('button', { name: 'Page actions' }).click()
-    await expect(page.getByRole('dialog', { name: 'Page actions' }).getByRole('button', { name: 'Import' })).toBeVisible()
+    await main.locator('.page-head [aria-haspopup=menu]').click()
+    await expect(page.getByTestId('action-menu').getByRole('menuitem', { name: 'Import' })).toBeVisible()
   })
 })
 

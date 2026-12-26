@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import {
-  Zone, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody,
+  Zone, ActionMenu, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, EmptyBlock, NoMatch, Input, Select, Textarea, AtelierDialog, Notice,
 } from '../components/atelier'
 import { sshHostsService, sshCasService } from '../services'
@@ -16,7 +16,6 @@ import { usePermission, useClipboard } from '../hooks'
 import { useInFlight } from '../hooks/useInFlight'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { copyRow, fact } from '../components/atelier/facts'
-import { PhoneMoreActions } from './pki/PhoneMoreActions'
 import { formatDate } from '../lib/utils'
 
 const HOST_SECTIONS = ['overview', 'agent']
@@ -142,8 +141,8 @@ export default function SSHHostsPage() {
   const when = (v) => (v ? formatDate(v, { time: true }) : null)
   // A revoked host never renews: its renewal is no state
   const renewalPill = (h) => (h.state === 'revoked' ? '—' : h.auto_renew
-    ? <Pill label={t('sshHosts.renewalOn')} tone="good" icon="refresh" />
-    : <Pill label={t('sshHosts.renewalOff')} tone="muted" icon="block" />)
+    ? <Pill label={t('sshHosts.renewalOn')} tone="good" icon="renew" />
+    : <Pill label={t('sshHosts.renewalOff')} tone="muted" icon="pause" />)
   const writable = canWrite('ssh')
   const newToken = writable ? { label: t('sshHosts.token.create'), icon: 'plus', onClick: () => setDialog('token'), primary: true } : undefined
   const narrowed = Boolean(state || caFilter || search)
@@ -151,8 +150,8 @@ export default function SSHHostsPage() {
   const changeFilter = (set) => (v) => { set(v); setPage(1) }
 
   const hostActions = (h) => (writable && h.state !== 'revoked' ? [
-    { icon: h.auto_renew ? 'block' : 'refresh', label: h.auto_renew ? t('sshHosts.pauseRenewal') : t('sshHosts.resumeRenewal'), write: true, onClick: toggleRenewal },
-    { icon: 'close', label: t('sshHosts.revokeHost'), write: true, onClick: revokeHost },
+    { icon: h.auto_renew ? 'pause' : 'play', label: h.auto_renew ? t('sshHosts.pauseRenewal') : t('sshHosts.resumeRenewal'), write: true, onClick: toggleRenewal },
+    { icon: 'block', label: t('sshHosts.revokeHost'), danger: true, write: true, onClick: revokeHost },
   ] : [])
 
   const hostDock = open && (
@@ -162,10 +161,11 @@ export default function SSHHostsPage() {
         section={dock.section} onSection={dock.setSection} sectionsLabel={t('atelier.sectionsOf', { name: open.name })}
         sections={[['overview', t('atelier.overview')], ['agent', t('sshHosts.agent')]]}
         actions={writable && open.state !== 'revoked' && <>
-          <Btn icon={open.auto_renew ? 'block' : 'refresh'} id="ssh-host-renewal" onClick={() => toggleRenewal(open)}>
+          <Btn icon={open.auto_renew ? 'pause' : 'play'} id="ssh-host-renewal" onClick={() => toggleRenewal(open)}>
             {open.auto_renew ? t('sshHosts.pauseRenewal') : t('sshHosts.resumeRenewal')}
           </Btn>
-          <Btn tone="danger" icon="block" id="ssh-host-revoke" onClick={() => revokeHost(open)}>{t('sshHosts.revokeHost')}</Btn>
+          <ActionMenu label={t('inspector.moreActions', { name: open.name })} name={open.name}
+            items={[{ id: 'revoke', icon: 'block', label: t('sshHosts.revokeHost'), danger: true, write: true, onClick: () => revokeHost(open) }]} />
         </>}>
         {dock.section === 'overview' && (
           <div className="module-detail">
@@ -208,10 +208,6 @@ export default function SSHHostsPage() {
     </Dock>
   )
 
-  const switchView = view === 'hosts'
-    ? <Btn tone="quiet" icon="key" id="ssh-hosts-tokens" onClick={() => setView('tokens')}>{t('sshHosts.token.title')}</Btn>
-    : <Btn tone="quiet" icon="terminal" id="ssh-hosts-list" onClick={() => setView('hosts')}>{t('sshHosts.title')}</Btn>
-
   const views = [
     { id: '', label: t('common.all'), count: counts.total || 0 },
     { id: 'valid', label: t('sshHosts.stateValid'), count: counts.valid || 0 },
@@ -229,14 +225,11 @@ export default function SSHHostsPage() {
     </>}>
       <PageHead title={view === 'hosts' ? t('sshHosts.title') : t('sshHosts.token.title')}
         intent={view === 'tokens' && t('sshHosts.token.intent')}
-        actions={<>
-          {switchView}
-          <PhoneMoreActions title={t('sshHosts.title')} items={[
-            view === 'hosts' ? { id: 'tokens', icon: 'key', label: t('sshHosts.token.title'), onClick: () => setView('tokens') }
-              : { id: 'hosts', icon: 'terminal', label: t('sshHosts.title'), onClick: () => setView('hosts') },
-          ]} />
-          {newToken && <Btn tone="primary" icon="plus" id="ssh-token-new" onClick={newToken.onClick}>{newToken.label}</Btn>}
-        </>} />
+        more={[
+          view === 'hosts' ? { id: 'tokens', icon: 'key', label: t('sshHosts.token.title'), button: { id: 'ssh-hosts-tokens', tone: 'quiet' }, onClick: () => setView('tokens') }
+            : { id: 'hosts', icon: 'terminal', label: t('sshHosts.title'), button: { id: 'ssh-hosts-list', tone: 'quiet' }, onClick: () => setView('hosts') },
+        ]}
+        actions={newToken && <Btn tone="primary" icon="plus" id="ssh-token-new" onClick={newToken.onClick}>{newToken.label}</Btn>} />
       {view === 'hosts' ? (
         <ListView label={t('sshHosts.title')} caption={t('sshHosts.caption')} icon="terminal" rows={hosts} loading={loading && !hosts.length}
           toolbar={(
@@ -280,7 +273,7 @@ export default function SSHHostsPage() {
             { id: 'expires', label: t('sshHosts.token.expires'), cell: (tk) => formatDate(tk.expires_at, { time: true }), kind: 'fit', priority: 2, labelled: true },
             { status: true },
           ]}
-          rowActions={(tk) => (writable && tk.state === 'active' ? [{ icon: 'close', label: t('sshHosts.token.revoke'), write: true, onClick: revokeToken }] : [])}
+          rowActions={(tk) => (writable && tk.state === 'active' ? [{ icon: 'block', label: t('sshHosts.token.revoke'), danger: true, write: true, onClick: revokeToken }] : [])}
           empty={<EmptyBlock id="ssh-tokens" icon="key" title={t('sshHosts.token.noData')} text={t('sshHosts.token.noDataDescription')} action={newToken} />} />
       )}
     </Zone>

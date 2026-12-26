@@ -341,8 +341,8 @@ describe('the fixed columns and the rows', () => {
     expect(into.mock.contexts[0]).toHaveClass('opened')
   })
 
-  it('marks an action that gives way short of room (the Certificates\' Export); the chevron is never one', () => {
-    const { container } = render(table({ rowActions: () => [{ icon: 'download', label: 'Exporter', spare: true }, { icon: 'refresh', label: 'Renouveler' }] }))
+  it('marks a named action that gives way short of room; the « … » and the chevron never do', () => {
+    const { container } = render(table({ rowActions: () => [{ icon: 'download', label: 'Exporter', main: true, spare: true }, { icon: 'renew', label: 'Renouveler' }] }))
     const buttons = container.querySelectorAll('tbody tr:first-child .table-actions > button')
     expect([...buttons].map((b) => b.hasAttribute('data-spare'))).toEqual([true, false, false])
   })
@@ -355,10 +355,10 @@ describe('the fixed columns and the rows', () => {
 })
 
 describe('the certificates declare the contract', () => {
-  it('fold the comment and the description first, then the qualifiers from the right, the expiry and the issuer last', () => {
+  it('fold the comment and the description first, then the qualifiers from the right, the issuer, the expiry last', () => {
     const cols = certificateColumns((k) => k)
     expect(columnErrors(cols)).toEqual([])
-    expect(foldOrder(cols)).toEqual(['comment', 'description', 'created', 'pair', 'grade', 'key', 'source', 'expiry', 'ca'])
+    expect(foldOrder(cols)).toEqual(['comment', 'description', 'created', 'pair', 'grade', 'key', 'source', 'ca', 'expiry'])
     expect(foldOrder(cols, 'days')).not.toContain('expiry')
   })
 })

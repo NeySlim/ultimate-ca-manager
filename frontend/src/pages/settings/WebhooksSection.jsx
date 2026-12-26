@@ -37,10 +37,10 @@ export default function WebhooksSection({ webhooks, webhooksLoading, webhookTest
     { icon: 'clock', label: t('webhooks.deliveries.title', { name: row.name }), onClick: () => setDeliveriesFor(row) },
     ...(canWrite ? [
       { icon: 'send', label: t('webhooks.test'), disabled: webhookTesting === row.id, onClick: () => handleWebhookTest(row) },
-      { icon: row.enabled ? 'block' : 'check', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => handleWebhookToggle(row) },
-      { icon: 'settings', label: t('common.edit'), onClick: () => handleWebhookEdit(row) },
+      { icon: row.enabled ? 'pause' : 'play', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => handleWebhookToggle(row) },
+      { icon: 'edit', label: t('common.edit'), onClick: () => handleWebhookEdit(row) },
     ] : []),
-    ...(canDelete ? [{ icon: 'close', label: t('common.delete'), write: true, onClick: () => setWebhookConfirmDelete(row) }] : []),
+    ...(canDelete ? [{ icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => setWebhookConfirmDelete(row) }] : []),
   ]
 
   // The module list of the Active Directory section: the name opens the form, the row holds the actions

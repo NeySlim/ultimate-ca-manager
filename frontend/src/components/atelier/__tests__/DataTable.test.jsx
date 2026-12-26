@@ -93,6 +93,26 @@ describe('the table', () => {
     expect(onOpen.mock.calls.map(([r]) => r.id)).toEqual([2, 1])
     expect(act).toHaveBeenCalledWith(rows[1])
   })
+  it('names at most one action on a row, the main one or a lone reading one; the rest is in « … »', () => {
+    const offer = (list) => {
+      const { container, unmount } = render(<DataTable columns={columns} rows={rows.slice(0, 1)} rowLabel={(r) => r.name} rowActions={() => list} />)
+      const named = [...container.querySelectorAll('tbody .btn-sm')].map((b) => b.textContent)
+      const more = container.querySelector('tbody [aria-haspopup=menu]')
+      if (more) fireEvent.click(more)
+      const menu = screen.queryAllByRole('menuitem').map((b) => b.textContent)
+      unmount()
+      return [named, menu]
+    }
+    const read = { id: 'export', icon: 'download', label: 'Exporter' }
+    const edit = { id: 'edit', icon: 'edit', label: 'Modifier', write: true }
+    const del = { id: 'delete', icon: 'trash', label: 'Supprimer', write: true, danger: true }
+    expect(offer([read])).toEqual([['Exporter'], []])
+    expect(offer([edit])).toEqual([[], ['Modifier']])
+    expect(offer([del])).toEqual([[], ['Supprimer']])
+    expect(offer([del, edit, read])).toEqual([[], ['Exporter', 'Modifier', 'Supprimer']])
+    expect(offer([del, { ...edit, main: true }, read])).toEqual([['Modifier'], ['Exporter', 'Supprimer']])
+    expect(offer([])).toEqual([[], []])
+  })
   it('opens from anywhere on the row, never from its controls twice', () => {
     const onOpen = vi.fn()
     const { container } = render(<DataTable columns={columns} rows={rows} rowLabel={(r) => r.name} onOpen={onOpen} selection={sel([])} />)

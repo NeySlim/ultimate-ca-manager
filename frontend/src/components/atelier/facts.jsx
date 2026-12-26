@@ -24,4 +24,4 @@ export function copyRow(label, value, kind, extra = {}) {
 }
 
 /** A yes or no rule as the state of its row: a check and Oui, or a muted block sign and Non. */
-export const yesNoState = (t, value) => (value ? ['', t('common.yes'), 'check'] : ['muted', t('common.no'), 'block'])
+export const yesNoState = (t, value) => (value ? ['', t('common.yes'), 'check'] : ['muted', t('common.no'), 'none'])

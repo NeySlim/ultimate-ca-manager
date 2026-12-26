@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { pickAction, panelActions } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 const stable = vi.hoisted(() => ({
@@ -100,8 +101,8 @@ describe('the SSH certificate list', () => {
     page()
     await screen.findAllByRole('button', { name: 'alice' })
     fireEvent.click(screen.getByRole('button', { name: 'atelier.pageActions' }))
-    const menu = screen.getByTestId('inspector-actions-dialog')
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual(['common.import'])
+    const menu = screen.getByTestId('action-menu')
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['common.import'])
   })
 
   it('keeps a long principal list whole in its cell and its title, the ellipsis shortening it', async () => {
@@ -131,7 +132,7 @@ describe('the SSH certificate dock', () => {
     const { container, unmount } = page()
     fireEvent.click(await screen.findByRole('button', { name: 'alice' }))
     const dock = await waitFor(() => { const d = container.querySelector('aside#inspector'); expect(d).toBeTruthy(); return d })
-    fireEvent.click(await within(dock).findByRole('button', { name: 'sshCertificates.revokeCertificate' }))
+    pickAction(dock.querySelector('[data-ssh-cert-menu]'), 'sshCertificates.revokeCertificate')
     const dialog = document.querySelector('dialog')
     expect(dialog).toHaveClass('narrow')
     expect(dialog.querySelector('.modal-actions .btn.danger')).toHaveTextContent('sshCertificates.revokeCertificate')
@@ -141,7 +142,7 @@ describe('the SSH certificate dock', () => {
     const again = page()
     fireEvent.click(await screen.findByRole('button', { name: 'alice' }))
     await waitFor(() => expect(again.container.querySelector('aside#inspector')).toBeTruthy())
-    expect(within(again.container.querySelector('aside#inspector')).queryByRole('button', { name: 'sshCertificates.revokeCertificate' })).toBeNull()
+    expect(panelActions(again.container.querySelector('aside#inspector'))).toEqual([])
     expect(screen.queryByRole('button', { name: 'sshCertificates.issueCertificate' })).toBeNull()
   })
 })
@@ -153,8 +154,8 @@ describe('the SSH certificate dock, deletion', () => {
     const dock = await waitFor(() => { const d = container.querySelector('aside#inspector'); expect(d).toBeTruthy(); return d })
     expect(dock.querySelector('#ssh-cert-delete')).toBeNull()
     fireEvent.click(dock.querySelector('[data-ssh-cert-menu]'))
-    const menu = await screen.findByTestId('inspector-actions-dialog')
-    expect(menu.querySelector('[data-action="cert-delete"]')).toHaveClass('danger')
+    const menu = await screen.findByTestId('action-menu')
+    expect([...menu.querySelectorAll('[data-group="danger"] [role=menuitem]')].map((b) => b.dataset.action)).toEqual(['revoke', 'delete'])
   })
 })
 

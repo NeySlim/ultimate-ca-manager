@@ -26,8 +26,8 @@ export default function DnsProvidersTab({ dnsProviders, providerTypes = [], onAd
     : <Pill label={t('common.active')} tone="good" />)
   const actions = (p) => [
     { icon: 'send', label: t('common.test'), onClick: () => onTestProvider(p) },
-    ...(canWrite ? [{ icon: 'settings', label: t('common.edit'), onClick: () => onEditProvider(p), write: true }] : []),
-    ...(canDelete ? [{ icon: 'close', label: t('common.delete'), onClick: () => onDeleteProvider(p), write: true }] : []),
+    ...(canWrite ? [{ icon: 'edit', label: t('common.edit'), onClick: () => onEditProvider(p), write: true }] : []),
+    ...(canDelete ? [{ icon: 'trash', label: t('common.delete'), danger: true, onClick: () => onDeleteProvider(p), write: true }] : []),
   ]
   // The API sends every provider: sorted and paged here, the sort kept in the address
   const sortParam = useSortParam(BY_NAME, SORT_KEYS)
@@ -39,8 +39,8 @@ export default function DnsProvidersTab({ dnsProviders, providerTypes = [], onAd
         sectionsLabel={t('atelier.sectionsOf', { name: open.name })} sections={[['provider', t('atelier.overview')]]}
         actions={<>
           <Btn icon="send" onClick={() => onTestProvider(open)}>{t('common.test')}</Btn>
-          {canWrite && <Btn icon="settings" write onClick={() => onEditProvider(open)}>{t('common.edit')}</Btn>}
-          {canDelete && <Btn icon="close" write onClick={() => { onDeleteProvider(open); setOpenId(null) }}>{t('common.delete')}</Btn>}
+          {canWrite && <Btn icon="edit" write onClick={() => onEditProvider(open)}>{t('common.edit')}</Btn>}
+          {canDelete && <Btn icon="trash" write onClick={() => { onDeleteProvider(open); setOpenId(null) }}>{t('common.delete')}</Btn>}
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>

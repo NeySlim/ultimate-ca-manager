@@ -446,7 +446,6 @@
     "duplicateKey": "Eine weitere Zeile oberhalb verwendet bereits „{{key}}“: Nur eine davon kann gespeichert werden",
     "chooseFile": "Datei auswählen…",
     "more": "Mehr",
-    "moreActions": "Weitere Aktionen",
     "otherViews": "Weitere Ansichten",
     "creating": "Wird erstellt...",
     "notFound": "Nicht gefunden",
@@ -1618,7 +1617,6 @@
     },
     "range_one": "{{start}}–{{end}} von {{count, number}} CA",
     "range_other": "{{start}}–{{end}} von {{count, number}} CAs",
-    "downloadCertificate": "Zertifikat herunterladen (PEM)",
     "tree": {
       "title": "Vertrauenshierarchie",
       "hint": "Pfeiltasten zum Bewegen, Eingabetaste zum Auswählen, rechts und links zum Auf- und Zuklappen.",
@@ -1730,7 +1728,6 @@
       "extensions": "X.509-Erweiterungen",
       "show": "{{name}} anzeigen"
     },
-    "pageActions": "Seitenaktionen",
     "label": {
       "displayName": "Anzeigename",
       "displayNamePlaceholder": "Standardmäßig der Common Name",
@@ -2051,7 +2048,6 @@
       "signedSummary": "Von {{ca}} am {{date}} signiert.",
       "noSans": "Kein alternativer Name.",
       "moreActions": "Weitere Aktionen für {{name}}",
-      "actionsTitle": "Anforderungsaktionen",
       "details": "Details",
       "emptyTitle": "Keine Signieranforderung",
       "emptyText": "CSRs, die von Teams oder über die Protokolle eingereicht werden, treffen hier zur Prüfung ein. Sie können einen CSR auch in das Ausstellungsformular einfügen."
@@ -2238,7 +2234,6 @@
       "noDescription": "Keine Beschreibung.",
       "preview": "Detaillierte Vorschau",
       "moreActions": "Weitere Aktionen für {{name}}",
-      "actionsTitle": "Vorlagenaktionen",
       "sections": {
         "subject": "Betreff",
         "extensions": "Erweiterungen",
@@ -3936,8 +3931,7 @@
     },
     "systemBundleDescription": "Aus dem CA-Bündel des Systems importiert",
     "systemBundleNote": "Automatisch importiert aus {{path}}",
-    "moreActions": "Weitere Aktionen für {{name}}",
-    "actionsTitle": "Aktionen des Vertrauensankers"
+    "moreActions": "Weitere Aktionen für {{name}}"
   },
   "importExport": {
     "tabs": {
@@ -4283,7 +4277,6 @@
     "events_one": "{{count, number}} Ereignis",
     "events_other": "{{count, number}} Ereignisse",
     "exportJournal": "Protokoll exportieren",
-    "moreActions": "Weitere Protokollaktionen",
     "searchLabel": "Protokoll durchsuchen",
     "searchPlaceholder": "Ressource, Aktion, Benutzer…",
     "typeLabel": "Vorgangstyp",
@@ -4330,7 +4323,6 @@
     "exportScope_one": "{{count, number}} Ereignis, mit der aktuellen Suche und den aktuellen Filtern (höchstens 10.000).",
     "exportScope_other": "{{count, number}} Ereignisse, mit der aktuellen Suche und den aktuellen Filtern (höchstens 10.000).",
     "download": "Herunterladen",
-    "journalActions": "Protokollaktionen",
     "cleanupLogsEllipsis": "Alte Protokolle bereinigen…",
     "integrityNote": "Die Prüfung liest die Hash-Kette des Protokolls erneut, vom ersten bis zum letzten Eintrag.",
     "cleanupWarning": "Einträge, die älter als die Aufbewahrungsdauer sind, werden endgültig gelöscht.",
@@ -6717,7 +6709,6 @@
       "noPem": "Kein PEM für dieses Zertifikat.",
       "favorite": "Zu Favoriten hinzufügen",
       "unfavorite": "Aus Favoriten entfernen",
-      "actionsTitle": "Zertifikataktionen",
       "copyName": "Common Name kopieren",
       "nameCopied": "Common Name kopiert",
       "copyFailed": "Der Common Name konnte nicht kopiert werden",
@@ -7545,7 +7536,6 @@
       "testAsk": "Test senden…",
       "customPdf": "PDF erstellen…",
       "pdfName": "{{name}} (PDF)",
-      "actionsTitle": "Berichtsaktionen",
       "downloadNamed": "{{name}} herunterladen",
       "noRecipient": "Kein Empfänger",
       "groups": {
@@ -7727,7 +7717,6 @@
       "usage": "Gültigkeit und Verwendung",
       "inspect": "Zertifikat prüfen",
       "moreActions": "Weitere Aktionen für {{name}}",
-      "actionsTitle": "Zertifikataktionen",
       "exportList": "Liste exportieren",
       "exportScope_one": "{{count, number}} Zertifikat, mit der verwendeten Suche und dem verwendeten Filter (höchstens 10.000).",
       "exportScope_other": "{{count, number}} Zertifikate, mit der verwendeten Suche und dem verwendeten Filter (höchstens 10.000).",
@@ -8685,7 +8674,6 @@
     "range": "{{shown}} von {{count}} SSH-CAs",
     "pageRange": "{{start}}–{{end}} von {{count}} SSH-CAs",
     "moreActions": "Weitere Aktionen für {{name}}",
-    "actionsTitle": "Aktionen der SSH-CA",
     "agent": "SSH-Agent",
     "agentUserDescription": "Installiert den Agenten: sshd liest die KRL dieser CA, die alle 15 Minuten abgerufen wird, sodass ein widerrufenes Zertifikat abgelehnt wird.",
     "agentHostDescription": "Registriert den Server mit einem Registrierungstoken: Er erhält ein Host-Zertifikat dieser CA und erneuert es. Erstellen Sie das Token unter SSH-Hosts.",
@@ -8778,7 +8766,6 @@
     "pageRange": "{{start}}–{{end}} von {{count}} SSH-Zertifikaten",
     "grants": "Principals und Optionen",
     "moreActions": "Weitere Aktionen für {{name}}",
-    "actionsTitle": "Aktionen des SSH-Zertifikats",
     "noExpiryWarning": "Dieses Zertifikat läuft nie ab: Nur die auf den Servern bereitgestellte KRL zieht es zurück.",
     "endPastLast": "Die Daten müssen vor 9999-12-31T23:59:59Z liegen, dem für „kein Ablauf“ reservierten Zeitpunkt."
   },
@@ -10128,7 +10115,6 @@
     "summary": "Zusammenfassung",
     "overview": "Übersicht",
     "cardOptions": "Optionen der Karte {{name}}",
-    "cardOptionsTitle": "Kartenoptionen",
     "hideCard": "Karte ausblenden",
     "customizeCards": "Karten anpassen…",
     "openItem": "Element öffnen",
@@ -10136,7 +10122,6 @@
     "sectionsOf": "Abschnitte: {{name}}",
     "settingsSections": "Abschnitte der Einstellungen",
     "pageActions": "Weitere Aktionen für {{name}}",
-    "pageActionsTitle": "Seitenaktionen",
     "tableView": "Tabellenansicht",
     "chartView": "Diagrammansicht",
     "stepDone": "erledigt",

@@ -41,7 +41,6 @@ import { FiltersDialog } from './certificates/dialogs/FiltersDialog'
 import { CATagFilter } from '../components/cas/CATag'
 import { sameTag, tagsOf } from '../lib/caTags'
 import { certificateKeyLabel } from '../lib/certificateDetail'
-import { PhoneMoreActions } from './pki/PhoneMoreActions'
 
 const NONE = []
 // The CAs whose certificates the account reads, for an account reading some CAs only (#464)
@@ -565,13 +564,8 @@ export default function CertificatesPage() {
   const range = total ? t('certificates.range', { start: number.format(start), end: number.format(Math.min(page * perPage, total)), count: total }) : t('certificates.noneInRange')
   const head = (
     <PageHead title={t('common.certificates')}
-      actions={issueAnywhere && (
-        <>
-          {importAnywhere && <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setDialog('import')}>{t('common.import')}</Btn>}
-          {importAnywhere && <PhoneMoreActions title={t('common.certificates')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setDialog('import') }]} />}
-          <Btn tone="primary" icon="plus" data-action="issue" onClick={() => setDialog('issue')}>{t('certificates.issue')}</Btn>
-        </>
-      )} />
+      more={[issueAnywhere && importAnywhere && { id: 'import', icon: 'upload', label: t('common.import'), write: true, button: { 'data-action': 'import', tone: 'quiet' }, onClick: () => setDialog('import') }]}
+      actions={issueAnywhere && <Btn tone="primary" icon="plus" data-action="issue" onClick={() => setDialog('issue')}>{t('certificates.issue')}</Btn>} />
   )
 
   const issueDialog = (
@@ -685,9 +679,9 @@ export default function CertificatesPage() {
                 : null}>
             <Btn icon="compare" data-action="compare" disabled={selectAll || n < 2 || n > COMPARE_MAX || undefined} onClick={compare}>{t('common.compare')}</Btn>
             <Btn icon="download" id="bulk-export" data-action="bulk-export" onClick={() => setDialog('bulk')}>{t('certificates.exportSelection')}</Btn>
-            {issueAnywhere && <Btn write icon="refresh" data-action="bulk-renew" {...rowsOnly} onClick={() => bulk.ask('renew', selectedRows)}>{t('common.renew')}</Btn>}
+            {issueAnywhere && <Btn write icon="renew" data-action="bulk-renew" {...rowsOnly} onClick={() => bulk.ask('renew', selectedRows)}>{t('common.renew')}</Btn>}
             {issueAnywhere && <Btn tone="danger" icon="block" data-action="bulk-revoke" {...rowsOnly} onClick={() => bulk.ask('revoke', selectedRows)}>{t('common.revoke')}</Btn>}
-            {deleteAnywhere && <Btn tone="danger" icon="close" data-action="bulk-delete" {...rowsOnly} onClick={() => bulk.ask('delete', selectedRows)}>{t('common.delete')}</Btn>}
+            {deleteAnywhere && <Btn tone="danger" icon="trash" data-action="bulk-delete" {...rowsOnly} onClick={() => bulk.ask('delete', selectedRows)}>{t('common.delete')}</Btn>}
           </BatchBar>
         )}
         empty={!narrowed && !linkView && !activeStatus.length && !certStats.total ? (

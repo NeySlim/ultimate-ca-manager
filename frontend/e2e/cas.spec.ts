@@ -86,7 +86,7 @@ test('the hierarchy is a tree driven by the keyboard, the filters and the search
   // The list view: one action on the row, next to the chevron that shows it
   await page.getByRole('group', { name: 'Display' }).getByRole('button', { name: 'List' }).click()
   const row = page.getByRole('row', { name: new RegExp(leaf.common_name) })
-  await expect(row.getByRole('button', { name: /Download certificate/ })).toBeVisible()
+  await expect(row.getByRole('button', { name: /^Download/ })).toBeVisible()
   await expect(row.getByRole('button')).toHaveCount(3)
 })
 
@@ -99,10 +99,10 @@ test('an authority shows its CRL, its revoked count and its actions beside the t
   // A root that holds its key issues
   await expect(side.getByRole('button', { name: 'Issue', exact: true })).toBeEnabled()
   await side.getByRole('button', { name: 'Other actions' }).click()
-  const menu = page.getByRole('dialog', { name: 'Authority actions' })
+  const menu = page.getByTestId('action-menu')
   // The chain first, then the actions of the authority
-  await expect(menu.locator('.columns-list button').first()).toHaveText('Download the chain')
-  await expect(menu.getByRole('button', { name: /Export/ })).toBeVisible()
+  await expect(menu.getByRole('menuitem').first()).toHaveText('Download the chain')
+  await expect(menu.getByRole('menuitem', { name: /Export/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
   await side.getByRole('button', { name: 'Certificates', exact: true }).click()

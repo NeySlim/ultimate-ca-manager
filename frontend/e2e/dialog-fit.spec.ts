@@ -17,8 +17,8 @@ for (const [width, height, lang] of [[1280, 720, 'en'], [390, 844, 'fr']] as con
     await expect(page.locator('h1#main-title')).toBeVisible()
     if (width > 800) await page.locator('.page-head [data-action="import"]').click()
     else {
-      await page.locator('.page-head [data-action="page-actions"]').click()
-      await page.locator('dialog[open] [data-action="cert-import"]').click()
+      await page.locator('.page-head [aria-haspopup=menu]').click()
+      await page.locator('[data-testid=action-menu] [data-action="import"]').click()
     }
     const dialog = page.locator('dialog[open]:has(.drop-zone)')
     await expect(dialog).toBeVisible()
@@ -36,7 +36,7 @@ test.describe('a phone at 360x640', () => {
       await page.goto('/certificates')
       await page.locator('.atl .page-content button[data-open]:visible').first().click()
       await page.locator('#inspector [data-cert-menu]').click()
-      await page.locator('dialog[open] [data-action="cert-lint"]').click()
+      await page.locator('[data-testid=action-menu] [data-action="lint"]').click()
       const dialog = page.getByTestId('lint-dialog')
       await expect(dialog).toBeVisible()
       const group = dialog.locator('.segmented')

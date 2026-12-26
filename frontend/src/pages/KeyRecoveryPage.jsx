@@ -154,7 +154,7 @@ export default function KeyRecoveryPage() {
     return (
       <>
         <Btn icon="check" write onClick={() => ask('approve', reqs)}>{t('keyRecovery.work.approveAsk')}</Btn>
-        <Btn tone="quiet" icon="block" write onClick={() => ask('reject', reqs)}>{t('keyRecovery.work.rejectAsk')}</Btn>
+        <Btn tone="quiet" icon="refuse" write onClick={() => ask('reject', reqs)}>{t('keyRecovery.work.rejectAsk')}</Btn>
       </>
     )
   } : undefined

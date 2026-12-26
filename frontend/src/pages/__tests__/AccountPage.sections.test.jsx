@@ -276,6 +276,7 @@ describe('AccountPage sections', () => {
     expect(row).toHaveTextContent('rbac.permissionOf')
     expect(row).not.toHaveTextContent('read:certificates')
     expect(row).toHaveTextContent('ucm_ab…')
-    expect(within(row).getByTitle('common.revoke')).toHaveAttribute('data-write')
+    fireEvent.click(row.querySelector('[aria-haspopup="menu"]'))
+    expect(screen.getByRole('menuitem', { name: 'common.revoke' })).toHaveAttribute('data-write')
   })
 })

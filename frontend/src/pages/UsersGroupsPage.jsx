@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { MemberTransferModal } from '../components'
 import {
   Modal as AtelierModal, Input as FieldInput, Select as FieldSelect, ToggleSwitch as FieldToggle, Textarea as FieldTextarea,
-  Zone, Icon, Btn, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody, Section, RecordList, RecordRow,
+  Zone, ActionMenu, Icon, Btn, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody, Section, RecordList, RecordRow,
   Facts, EmptyBlock, NoMatch, AtelierDialog, PermissionGrid, ScopeCell, CaScopePicker, useClientList, useSortParam,
 } from '../components/atelier'
 import { withScopeState, includedBy, shownScopeState, limitedOf } from '../lib/caScope'
@@ -703,13 +703,14 @@ export default function UsersGroupsPage() {
 
   const userActions = (u) => (
     <>
-      {canWrite('users') && <Btn icon="settings" write id="user-edit" onClick={() => { setEditingUser(u); setShowUserModal(true) }}>{t('common.edit')}</Btn>}
+      {canWrite('users') && <Btn icon="edit" write id="user-edit" onClick={() => { setEditingUser(u); setShowUserModal(true) }}>{t('common.edit')}</Btn>}
       {canWrite('users') && <Btn icon="key" write id="user-reset" onClick={() => handleResetPassword(u)}>{`${t('users.resetPassword')}…`}</Btn>}
-      {canWrite('users') && !self(u) && (u.active
-        ? <Btn tone="danger" icon="block" id="user-disable" onClick={() => setDisabling(u)}>{t('users.disableEllipsis')}</Btn>
-        : <Btn icon="check" write id="user-enable" onClick={() => handleToggleUser(u)}>{t('users.activate')}</Btn>)}
-      {/* One filled red button in the head, as the mockup: the removal stays a quiet button, red text */}
-      {canDelete('users') && !self(u) && <Btn tone="quiet" write data-danger="" icon="block" id="user-delete" onClick={() => handleDeleteUser(u)}>{t('common.delete')}</Btn>}
+      <ActionMenu label={t('inspector.moreActions', { name: userName(u) })} name={userName(u)} items={self(u) ? [] : [
+        canWrite('users') && (u.active
+          ? { id: 'disable', icon: 'pause', label: t('users.disableEllipsis'), danger: true, write: true, onClick: () => setDisabling(u) }
+          : { id: 'enable', icon: 'play', label: t('users.activate'), write: true, onClick: () => handleToggleUser(u) }),
+        canDelete('users') && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDeleteUser(u) },
+      ]} />
     </>
   )
 
@@ -756,8 +757,9 @@ export default function UsersGroupsPage() {
         section={groupSections.some(([id]) => id === section) ? section : 'overview'} onSection={setSection}
         sectionsLabel={t('atelier.sectionsOf', { name: selectedGroup.name })}
         actions={<>
-          {canWrite('users') && <Btn icon="settings" write id="group-edit" onClick={() => { setEditingGroup(selectedGroup); setShowGroupModal(true) }}>{t('common.edit')}</Btn>}
-          {canDelete('users') && <Btn tone="danger" icon="block" id="group-delete" onClick={() => handleDeleteGroup(selectedGroup)}>{t('common.delete')}</Btn>}
+          {canWrite('users') && <Btn icon="edit" write id="group-edit" onClick={() => { setEditingGroup(selectedGroup); setShowGroupModal(true) }}>{t('common.edit')}</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: selectedGroup.name })} name={selectedGroup.name}
+            items={[canDelete('users') && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDeleteGroup(selectedGroup) }]} />
         </>}>
         {(section === 'overview' || !groupSections.some(([id]) => id === section)) && (
           <div className="module-detail">
@@ -933,7 +935,7 @@ export default function UsersGroupsPage() {
             )} />
         )}
         {disabling && (
-        <AtelierDialog title={t('users.disableTitle')} subtitle={userName(disabling)} size="narrow" onClose={() => setDisabling(null)} returnTo="user-disable">
+        <AtelierDialog title={t('users.disableTitle')} subtitle={userName(disabling)} size="narrow" onClose={() => setDisabling(null)}>
           <div className="notice warn"><Icon name="warning" /><span>{t('users.disableText', { login: disabling.username })}</span></div>
           <div className="modal-actions">
             <button type="button" className="btn" data-action="close-modal" onClick={() => setDisabling(null)}>{t('common.cancel')}</button>
@@ -946,13 +948,10 @@ export default function UsersGroupsPage() {
           more={[
             !groupsTab && { id: 'users-export', icon: 'download', label: t('users.exportList'), disabled: !users.length, onClick: handleExport },
           ]}
-          actions={<>
-            {!groupsTab && <Btn icon="download" data-action="users-export" disabled={!users.length || undefined} onClick={handleExport}>{t('users.exportList')}</Btn>}
-            {/* The head's main action is named in full; on a phone a short verb, as the mockup's « Émettre », beside the title on one line */}
-            {create && <Btn tone="primary" icon="plus" id="users-new" aria-label={create.label} onClick={create.onClick}>
-              <span className="wide-label">{create.label}</span><span className="phone-label">{t('common.create')}</span>
-            </Btn>}
-          </>} />
+          // Named in full; on a phone a short verb, beside the title on one line
+          actions={create && <Btn tone="primary" icon="plus" id="users-new" aria-label={create.label} onClick={create.onClick}>
+            <span className="wide-label">{create.label}</span><span className="phone-label">{t('common.create')}</span>
+          </Btn>} />
         {groupsTab ? (
           <ListView label={t('common.groups')} caption={t('groups.caption')} icon="users" list={groupList} nameSort="name" loading={loading} toolbar={toolbar}
             title={(g) => g.name} status={() => null} openedId={selectedGroup?.id} onOpen={openGroup}

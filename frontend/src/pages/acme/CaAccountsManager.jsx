@@ -154,9 +154,9 @@ export default function CaAccountsManager({
         actions={canWrite && <>
           {!open.is_registered && <Btn icon="key" write onClick={() => onRegister(open.id, open.email)}>{t('acme.registerAccount')}</Btn>}
           {!open.is_default && <Btn icon="check" write onClick={() => onSetDefault(open.id)}>{t('acme.setDefault')}</Btn>}
-          <Btn icon="settings" write onClick={() => openEdit(open)}>{t('common.edit')}</Btn>
+          <Btn icon="edit" write onClick={() => openEdit(open)}>{t('common.edit')}</Btn>
           {canDelete && open.is_registered && onDeactivate && <Btn tone="danger" icon="block" onClick={() => onDeactivate(open.id)}>{t('common.deactivate')}</Btn>}
-          {canDelete && <Btn icon="close" onClick={() => onDelete(open.id)}>{t('common.delete')}</Btn>}
+          {canDelete && <Btn icon="trash" onClick={() => onDelete(open.id)}>{t('common.delete')}</Btn>}
         </>}>
         {shown === 'overview' && (
           <div className="module-detail">

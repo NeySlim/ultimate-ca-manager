@@ -90,6 +90,6 @@
 :root .atl .session-banner.kofi-card { z-index: var(--z-kofi); }
 :root .session-banner.kofi-card.kofi-inline { position: static; width: auto; max-width: 560px; box-shadow: none; }
 :root .session-banner.kofi-card > .icon { color: var(--kofi-coral-strong); }
-:root .session-banner.kofi-card p > span { color: var(--text); font-size: 13px; }
+:root .session-banner.kofi-card p > span { color: var(--text); font-size: var(--fs-text); }
 :root .session-banner.kofi-card .kofi-button { background: var(--kofi-coral-strong); border-color: var(--kofi-coral-strong); color: var(--paper); }
 :root .session-banner.kofi-card .kofi-button:hover { background: var(--kofi-coral-hover); filter: none; }

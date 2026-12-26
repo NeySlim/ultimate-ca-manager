@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -85,7 +86,7 @@ describe('SSHCAsPage — opening the CA just created or imported', () => {
     renderPage()
     await waitFor(() => expect(getAll).toHaveBeenCalled())
 
-    fireEvent.click(screen.getByText('common.import'))
+    pickAction(/^atelier\.pageActions/, 'common.import')
     await screen.findByText('sshCas.importCADescription')
     const form = document.querySelector('dialog form')
     fireEvent.change(form.querySelector('input[name="descr"]'), { target: { value: 'Imported CA Beta' } })

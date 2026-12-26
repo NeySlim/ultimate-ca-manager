@@ -70,8 +70,8 @@ export default function IntuneAppsView({ creating, onCreating, onTotal }) {
             <DockBody icon="server" title={app.name} section="app" onSection={() => {}}
               sectionsLabel={t('atelier.sectionsOf', { name: app.name })} sections={[['app', t('atelier.overview')]]}
               actions={canEdit && <>
-                <Btn icon="settings" id="scep-app-edit" write onClick={() => setEditing(app)}>{t('common.edit')}</Btn>
-                <Btn icon="close" tone="danger" id="scep-app-delete" onClick={remove}>{t('common.delete')}</Btn>
+                <Btn icon="edit" id="scep-app-edit" write onClick={() => setEditing(app)}>{t('common.edit')}</Btn>
+                <Btn icon="trash" tone="danger" id="scep-app-delete" onClick={remove}>{t('common.delete')}</Btn>
               </>}>
               <div className="module-detail">
                 <Section title={t('atelier.properties')}>

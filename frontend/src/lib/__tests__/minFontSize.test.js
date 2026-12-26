@@ -1,4 +1,7 @@
-/** No font size below 12px: index.css, tokens.css, the sizes its @theme adds and text-[Npx] classes in src JSX files. */
+/**
+ * The type scale (styles/atelier/scope.css): 14px to read, 13px to help, 12px for pills and counts, three titles.
+ * No stylesheet writes a size of its own, and nothing is under 12px: the @theme and the text-[Npx] classes included.
+ */
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -54,6 +57,38 @@ async function tailwindSizes() {
   }
   return sizes
 }
+
+const styles = ['index.css', ...fs.readdirSync(path.join(SRC, 'styles'), { recursive: true }).filter((f) => f.endsWith('.css')).map((f) => `styles/${f}`),
+  'components/shell/shell.css']
+const SCALE = 'styles/atelier/scope.css'
+const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+
+describe('the type scale', () => {
+  const scale = Object.fromEntries([...read(SCALE).matchAll(/--fs-([\w-]+):(\d+)px/g)].map((m) => [m[1], Number(m[2])]))
+
+  it('reads at 14px, helps at 13px, counts at 12px, under three titles', () => {
+    expect(scale).toMatchObject({ text: 14, aid: 13, tag: 12 })
+    expect(Object.keys(scale).filter((k) => /^h\d$/.test(k))).toEqual(['h1', 'h2', 'h3'])
+    expect(scale.h1).toBeGreaterThan(scale.h2)
+    expect(scale.h2).toBeGreaterThan(scale.h3)
+    expect(scale.h3).toBeGreaterThan(scale.text)
+    expect(read(SCALE)).toMatch(/\.atl\{[^}]*font-size:var\(--fs-text\)/)
+  })
+
+  it('is the only place that writes a size', () => {
+    // preflight is Tailwind's reset; an em size follows the text it sits in
+    const own = styles.filter((f) => f !== 'styles/preflight.css').flatMap((f) => [...read(f).matchAll(/font(?:-size)?:[^;}]*?\b[\d.]+(?:px|rem|pt)\b[^;}]*/g)].map((m) => `${f}: ${m[0]}`))
+    expect(own).toEqual([])
+    const names = styles.flatMap((f) => [...read(f).matchAll(/var\(--fs-([\w-]+)\)/g)].map((m) => m[1]))
+    expect(names.length).toBeGreaterThan(300)
+    expect(names.filter((n) => !(n in scale))).toEqual([])
+  })
+
+  it('keeps 12px for the pills, the counts, the keys and the axes of the charts', () => {
+    const small = styles.flatMap((f) => [...read(f).matchAll(/([^{}]*)\{[^{}]*font-size:\s?var\(--fs-tag\)/g)].map((m) => m[1].trim()))
+    expect(small.filter((s) => !/chip|badge|counter|kbd|avatar|count|flag|grade|queue-kind|setup-num|step span|horizon-|cal |scale|wk |cover i|scope-toggle|brand span|kofi/.test(s))).toEqual([])
+  })
+})
 
 describe('minimum font size', async () => {
   const themeSizes = await tailwindSizes()

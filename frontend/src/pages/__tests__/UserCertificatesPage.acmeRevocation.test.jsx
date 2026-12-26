@@ -89,7 +89,7 @@ describe('A user certificate the ACME CA was not told of', () => {
   it('says so on revocation', async () => {
     serviceMocks.revoke.mockResolvedValue({ data: ROW, ...OWED })
     await openMenuOf(ROW.name)
-    fireEvent.click(await screen.findByRole('button', { name: 'userCertificates.actions.revoke' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'userCertificates.actions.revoke' }))
     fireEvent.click(await screen.findByText('revocation.confirm'))
     await waitFor(() => expect(stable.notify.showWarning).toHaveBeenCalledWith(OWED.message))
     expect(stable.notify.showSuccess).not.toHaveBeenCalled()
@@ -98,7 +98,7 @@ describe('A user certificate the ACME CA was not told of', () => {
   it('says so on deletion', async () => {
     serviceMocks.delete.mockResolvedValue({ ...OWED, message: `${OWED.message} Certificate deleted.` })
     await openMenuOf(ROW.name)
-    fireEvent.click(await screen.findByRole('button', { name: 'common.delete' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'common.delete' }))
     await waitFor(() => expect(stable.notify.showWarning).toHaveBeenCalledWith(
       `${OWED.message} Certificate deleted.`))
     expect(stable.notify.showSuccess).not.toHaveBeenCalled()
@@ -107,7 +107,7 @@ describe('A user certificate the ACME CA was not told of', () => {
   it('reports a plain success when nothing was left to the CA', async () => {
     serviceMocks.delete.mockResolvedValue(null)
     await openMenuOf(ROW.name)
-    fireEvent.click(await screen.findByRole('button', { name: 'common.delete' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'common.delete' }))
     await waitFor(() => expect(stable.notify.showSuccess).toHaveBeenCalledWith('userCertificates.deleteSuccess'))
     expect(stable.notify.showWarning).not.toHaveBeenCalled()
   })

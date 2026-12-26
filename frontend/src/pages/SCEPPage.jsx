@@ -77,11 +77,8 @@ function ScepPageBody() {
     <>
       <Zone dock={<DockSlot />}>
         <PageHead title={t('common.scep')}
-          more={[second && { id: 'setup', ...setup }]}
-          actions={adds && <>
-            {second && <Btn icon="settings" id="scep-wizard-open" onClick={setup.onClick}>{setup.label}</Btn>}
-            <Btn tone="primary" icon="plus" id={adds.id} onClick={adds.onClick}>{adds.label}</Btn>
-          </>} />
+          more={[second && { id: 'setup', ...setup, button: { id: 'scep-wizard-open' } }]}
+          actions={adds && <Btn tone="primary" icon="plus" id={adds.id} onClick={adds.onClick}>{adds.label}</Btn>} />
         {loading && <ProtocolStatusWaiting />}
         {ready && !unset && (
           <ProtocolStatus label={t('common.scep')} enabled={config.enabled} turnOn={SETTINGS}

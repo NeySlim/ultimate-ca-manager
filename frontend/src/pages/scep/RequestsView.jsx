@@ -154,7 +154,7 @@ export default function RequestsView({ data, cas }) {
               sectionsLabel={t('atelier.sectionsOf', { name: nameOf(req) })} sections={[['request', t('common.requestDetails')]]}
               actions={req.status === 'pending' && hasPermission('write:scep') && <>
                 <Btn tone="primary" icon="check" id="scep-approve" onClick={approve}>{t('scep.approve')}</Btn>
-                <Btn tone="danger" icon="block" id="scep-reject" onClick={() => setRejecting(req)}>{t('scep.reject')}</Btn>
+                <Btn tone="danger" icon="refuse" id="scep-reject" onClick={() => setRejecting(req)}>{t('scep.reject')}</Btn>
               </>}>
               <div className="module-detail">
                 <Section title={t('common.requestDetails')}>
@@ -187,7 +187,7 @@ export default function RequestsView({ data, cas }) {
           </div>
           <div className="modal-actions">
             <Btn onClick={closeReject}>{t('common.cancel')}</Btn>
-            <Btn tone="danger" icon="block" id="scep-reject-confirm" onClick={reject}>{t('scep.rejectRequest')}</Btn>
+            <Btn tone="danger" icon="refuse" id="scep-reject-confirm" onClick={reject}>{t('scep.rejectRequest')}</Btn>
           </div>
         </AtelierDialog>
       )}

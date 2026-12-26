@@ -150,8 +150,8 @@ export default function AdConnectorSection({ hasPermission }) {
   const rowActions = (row) => [
     { icon: 'send', label: t('adConnector.testConnection'), onClick: () => { if (testingId !== row.id) handleTest(row) } },
     ...(canWrite ? [
-      { icon: row.enabled ? 'block' : 'check', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => handleToggle(row) },
-      { icon: 'close', label: t('common.delete'), write: true, onClick: () => handleDelete(row) },
+      { icon: row.enabled ? 'pause' : 'play', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => handleToggle(row) },
+      { icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(row) },
     ] : []),
   ]
 

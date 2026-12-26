@@ -79,7 +79,7 @@ const at = (url) => render(
 const dock = () => document.getElementById('inspector')
 // "Keep open", in the panel's menu
 const keep = () => {
-  fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.panelMenu' }))
+  fireEvent.click(dock().querySelector('.dock-heading [aria-haspopup="menu"], [data-action="dock-menu"]'))
   fireEvent.click(within(dock()).getByRole('menuitemcheckbox', { name: 'inspector.keepOpen' }))
 }
 // Every open tab, shown or under « +N », by its key (the certificate id), with its title

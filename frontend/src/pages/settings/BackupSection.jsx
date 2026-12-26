@@ -87,7 +87,7 @@ export default function BackupSection({
   const actions = (b) => (
     <span className="row-actions">
       <IconBtn icon="download" label={`${t('common.download')} ${b.filename}`} title={t('common.download')} onClick={() => handleDownloadBackup(b.filename)} />
-      {isAdmin && <IconBtn icon="close" label={`${t('common.delete')} ${b.filename}`} title={t('common.delete')} write onClick={() => handleDeleteBackup(b.filename)} />}
+      {isAdmin && <IconBtn icon="trash" label={`${t('common.delete')} ${b.filename}`} title={t('common.delete')} write onClick={() => handleDeleteBackup(b.filename)} />}
     </span>
   )
   // The archive's name takes the room left (nothing opens it: its row names it), its digest beside it
@@ -147,7 +147,7 @@ export default function BackupSection({
               <Pill tone={settings.backup_password_set ? 'good' : 'warn'}
                 label={settings.backup_password_set ? t('settings.backupPasswordSet') : t('settings.backupPasswordNotSet')} />
               {settings.backup_password_set && canAdminSettings && handleClearBackupPassword && (
-                <Btn tone="danger" icon="close" onClick={handleClearBackupPassword} disabled={saving}>{t('settings.clearBackupPassword')}</Btn>
+                <Btn tone="danger" icon="trash" onClick={handleClearBackupPassword} disabled={saving}>{t('settings.clearBackupPassword')}</Btn>
               )}
             </div>
           </>

@@ -112,9 +112,9 @@ export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete
       <DockBody icon="monitor" title={device.name} badge={pill(device)} section="device" onSection={() => {}}
         sectionsLabel={t('atelier.sectionsOf', { name: device.name })} sections={[['device', t('atelier.overview')]]}
         actions={<>
-          {canWrite && <Btn icon="settings" write id="acme-device-edit" onClick={() => setEditing(device)}>{t('common.edit')}</Btn>}
-          {canWrite && <Btn icon={device.enabled ? 'block' : 'check'} write id="acme-device-toggle" onClick={() => toggle(device)}>{t(device.enabled ? 'common.disable' : 'common.enable')}</Btn>}
-          {canDelete && <Btn tone="danger" icon="close" write id="acme-device-remove" onClick={() => setRemoving(device)}>{t('acme.devices.remove')}</Btn>}
+          {canWrite && <Btn icon="edit" write id="acme-device-edit" onClick={() => setEditing(device)}>{t('common.edit')}</Btn>}
+          {canWrite && <Btn icon={device.enabled ? 'pause' : 'play'} write id="acme-device-toggle" onClick={() => toggle(device)}>{t(device.enabled ? 'common.disable' : 'common.enable')}</Btn>}
+          {canDelete && <Btn tone="danger" icon="trash" write id="acme-device-remove" onClick={() => setRemoving(device)}>{t('acme.devices.remove')}</Btn>}
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>
@@ -165,7 +165,7 @@ export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete
           { id: 'created', label: t('common.created'), labelFull: t('table.fullCreated'), cell: (d) => dateOf(d.created_at, locale) || '—', kind: 'fit', priority: 2, labelled: true, sort: 'created_at' },
           { status: true, sort: 'enabled' },
         ]}
-        rowActions={canDelete ? () => [{ icon: 'close', label: t('acme.devices.remove'), onClick: setRemoving, write: true }] : undefined}
+        rowActions={canDelete ? () => [{ icon: 'trash', label: t('acme.devices.remove'), danger: true, onClick: setRemoving, write: true }] : undefined}
         empty={filtered ? (
           <NoMatch title={t('table.noResults')} text={t('table.adjustFilters')} resetLabel={t('table.clearFilters')} onReset={() => { setQuery(''); setState('') }} />
         ) : (

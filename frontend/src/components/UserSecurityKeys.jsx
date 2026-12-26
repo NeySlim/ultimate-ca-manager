@@ -79,7 +79,7 @@ export default function UserSecurityKeys({ user }) {
             badge={<Pill label={key.enabled ? t('common.active') : t('common.disabled')} tone={key.enabled ? 'good' : 'muted'} />}
             action={<>
               <Btn write onClick={() => handleToggle(key)}>{key.enabled ? t('common.disable') : t('common.enable')}</Btn>
-              <Btn icon="block" write aria-label={t('common.delete')} onClick={() => handleRemove(key)}>{t('common.delete')}</Btn>
+              <Btn icon="trash" write aria-label={t('common.delete')} onClick={() => handleRemove(key)}>{t('common.delete')}</Btn>
             </>} />
         ))}
       </RecordList>

@@ -361,7 +361,7 @@ describe('protocol rows', () => {
     render(<MemoryRouter><OverviewContext.Provider value={{ hide: vi.fn() }}><HealthCard /></OverviewContext.Provider></MemoryRouter>)
     await waitFor(() => expect(document.querySelector('#card-health .mirror')).not.toBeNull())
     fireEvent.click(document.getElementById('card-menu-btn-health'))
-    fireEvent.click(document.querySelector('[data-card-table="health"]'))
+    fireEvent.click(document.querySelector('[data-action="card-table"]'))
     const table = document.querySelector('#card-health table.viz-table')
     expect(table.querySelectorAll('thead th')).toHaveLength(5)
     expect([...table.querySelectorAll('tbody tr')].map((r) => r.textContent)).toHaveLength(7)

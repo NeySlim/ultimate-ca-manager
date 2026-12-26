@@ -28,7 +28,7 @@ export function RecoveryButtons({ req, who, onAsk, disabled, slot = false, named
         <span className="btn slot" aria-hidden="true">{t('keyRecovery.work.approveAsk')}</span>
       )}
       {rights.reject && (
-        <Btn tone="quiet" icon="block" write disabled={disabled || undefined} onClick={() => onAsk('reject')}
+        <Btn tone="quiet" icon="refuse" write disabled={disabled || undefined} onClick={() => onAsk('reject')}
           aria-label={aria('keyRecovery.work.rejectNamed')}>{t('keyRecovery.work.rejectAsk')}</Btn>
       )}
       {rights.recover && (
