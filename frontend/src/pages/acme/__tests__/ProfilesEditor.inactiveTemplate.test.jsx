@@ -36,6 +36,13 @@ describe('ProfilesEditor with a deactivated template', () => {
     expect(bound.textContent).toContain('Retired')
   })
 
+  it('without the templates read, offers the saved binding by its number after another choice', () => {
+    render(<ProfilesEditor value={{ bound: spec() }} saved={{ bound: spec(3) }} onChange={() => {}} templates={[]} />)
+    const [bound] = templateSelects()
+    expect([...bound.options].map((o) => o.value)).toEqual(['', '3'])
+    expect(bound.value).toBe('')
+  })
+
   it('drops it once the saved binding moved on', () => {
     const [bound] = render1({ bound: spec(5) }, { bound: spec(5) })
     expect(bound.textContent).not.toContain('Retired')
