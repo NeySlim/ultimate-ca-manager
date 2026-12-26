@@ -44,6 +44,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Overview: the approvals to handle no longer count those the account may not decide, such as its own requests, and a short-lived certificate counts as to renew only once it is due.
 - Certificate Authorities: a click on **Set up a PKI** was lost when the list was being read again at that moment.
 - CRL and OCSP: **Download** could give the previous CRL when a new one had been published since the panel was opened.
+- Lists: on a window 1200 to 1299 px wide a filter could cut the choice it shows, such as the French "Toutes les opérations" of the activity log.
 - Keyboard: **Skip to content** did not move the focus into the page.
 - EST: `GET /api/v2/est/stats` counted each enrollment twice and left out the refusals of `serverkeygen`.
 - States: an offline CA, a TSA without a signing certificate, an HSM never read and a certificate found by discovery now show what they really are, and the bell says e-mail alerts are on only when a mail server can send them.

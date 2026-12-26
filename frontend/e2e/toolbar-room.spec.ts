@@ -36,6 +36,7 @@ for (const lang of ['en', 'fr', 'de']) {
         })
         expect(cut, `${path} at ${width}`).toEqual([])
         if (path.startsWith('/certificates')) {
+          await expect(toolbar).toHaveClass(/folded/)
           expect(lines.rows.length, `${path} at ${width}`).toBeLessThanOrEqual(2)
           await toolbar.locator('[aria-haspopup="menu"]').click()
           await expect(page.getByRole('menu').locator('[data-action]')).toHaveCount(4)
