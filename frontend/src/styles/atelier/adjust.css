@@ -108,8 +108,11 @@
 }
 
 /* Beside the dock at the right, a toolbar short of room folds as the mockup's phone toolbar
-   (components/atelier/Toolbar.jsx): the search on its own line, the filters and tools on the next. */
+   (components/atelier/Toolbar.jsx): the search on its own line, then the filters and the tools on one
+   line: the filters share what the tools leave, so that no button goes to a line of its own. */
 :root .atl .toolbar.folded{flex-wrap:wrap}
+:root .atl .toolbar.folded>.filter-select{flex:1 1 96px;min-width:0}
+:root .atl .toolbar.folded:has(>.filter-select~.filter-select~.filter-select~.filter-select)>.columns-button>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 :root .atl .toolbar.folded .search{flex-basis:100%}
 :root .atl .toolbar.folded .search-status{min-width:0}
 :root .atl .toolbar.folded .search-status:empty{display:none}
@@ -704,3 +707,5 @@
 /* A found host: its name, then its address under it in grey, as a fact's .sub (#461) */
 :root .atl .host-cell>.host-name{display:block;overflow:hidden;text-overflow:ellipsis}
 :root .atl .host-cell>.sub{display:block;margin-top:1px;color:var(--muted);font-size:var(--fs-aid);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+/* The queue's action column holds the longest of its labels, « Опубликовать сейчас », with its icon and padding. */
+@media not all and (max-width:800px){:root .atl .queue-row{grid-template-columns:18px minmax(0,1fr) 180px 206px}}

@@ -15,7 +15,7 @@ function cramped(el) {
 
 /**
  * Beside the dock anchored at the right (#app.dock-right), a toolbar short of room folds as the mockup's
- * phone toolbar: the search on its own line, the filters and tools on the next. A change of width unfolds
+ * phone toolbar: the search on its own line, the filters and tools together on the next. A change of width unfolds
  * it and measures again, before the browser paints.
  */
 function useFoldedToolbar(ref) {
@@ -41,10 +41,11 @@ function useFoldedToolbar(ref) {
   return folded
 }
 
-export function Toolbar({ children }) {
+/** tools(folded): what follows the children, which may take less room once the toolbar is folded. */
+export function Toolbar({ children, tools }) {
   const ref = useRef(null)
   const folded = useFoldedToolbar(ref)
-  return <div ref={ref} className={folded ? 'toolbar folded' : 'toolbar'}>{children}</div>
+  return <div ref={ref} className={folded ? 'toolbar folded' : 'toolbar'}>{children}{tools?.(folded)}</div>
 }
 
 /** `.search`: the field, its hidden label and the live count of results when the server searches. */

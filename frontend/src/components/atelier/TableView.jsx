@@ -11,6 +11,7 @@ import { useComfortable, setComfortable } from './density'
 import { DataTable } from './DataTable'
 import { useColumnWidths } from './columnWidths'
 import { Toolbar, ToolsDivider, ColumnsButton, DensityButton } from './Toolbar'
+import { ActionMenu } from './ActionMenu'
 import { IconBtn } from './Btn'
 import { AtelierDialog } from './AtelierDialog'
 
@@ -20,6 +21,8 @@ import { AtelierDialog } from './AtelierDialog'
  * @param {string} [p.tableLabel]  accessible name of the table's scrolling region
  * @param {import('react').ReactNode} p.search  the toolbar's search field and selects (SearchField, FilterSelect)
  * @param {import('react').ReactNode} [p.tools]  more tools after the divider (a page's own)
+ * @param {Array<{ id, icon, label, onClick }>} [p.moreTools]  icon tools, last; with the density and the export they go in one
+ *   « … » beside the panel, when the toolbar is short of room
  * @param {import('react').ReactNode} [p.applied]  AppliedFilters
  * @param {import('react').ReactNode} [p.batch]  BatchBar, while rows are ticked
  * @param {string} [p.storageKey]  keeps the hidden columns and their widths (`-columns`, `-widths`); without it the
@@ -29,7 +32,7 @@ import { AtelierDialog } from './AtelierDialog'
  * @param {{ label: string, onClick }} [p.exporter]  the export icon of the toolbar
  */
 export function TableView({
-  label, tableLabel, search, tools, applied, batch, storageKey, columnsDialog, density = false, exporter, busy, columns, ...table
+  label, tableLabel, search, tools, moreTools = [], applied, batch, storageKey, columnsDialog, density = false, exporter, busy, columns, ...table
 }) {
   const { t } = useTranslation()
   const comfortable = useComfortable()
@@ -47,18 +50,28 @@ export function TableView({
     return { hidden: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] }
   })
 
+  const icons = [
+    density && { id: 'density', icon: 'rows', label: t('table.densityComfortable'), checked: !!comfortable, onClick: () => setComfortable(!comfortable) },
+    exporter && { id: 'export-list', icon: 'download', label: exporter.label, onClick: exporter.onClick },
+    ...moreTools,
+  ].filter(Boolean)
+
   return (
     <section className="table-workspace" aria-label={label} aria-busy={busy || undefined}>
-      <Toolbar>
+      <Toolbar tools={(folded) => {
+        const menu = folded && icons.length > 1
+        return (
+          <>
+            {(columnsDialog || icons.length > 0 || tools) && <ToolsDivider />}
+            {columnsDialog && <ColumnsButton label={t('table.columns')} onClick={() => setDialog(true)} />}
+            {menu ? <ActionMenu quiet={false} label={t('table.moreTools')} items={icons} /> : icons.map((a) => (a.id === 'density'
+              ? <DensityButton key={a.id} label={a.label} title={t('table.changeDensity')} pressed={a.checked} onClick={a.onClick} />
+              : <IconBtn key={a.id} icon={a.icon} label={a.label} data-action={a.id} onClick={a.onClick} />))}
+            {tools}
+          </>
+        )
+      }}>
         {search}
-        {(columnsDialog || density || exporter || tools) && <ToolsDivider />}
-        {columnsDialog && <ColumnsButton label={t('table.columns')} onClick={() => setDialog(true)} />}
-        {density && (
-          <DensityButton label={t('table.densityComfortable')} title={t('table.changeDensity')} pressed={!!comfortable}
-            onClick={() => setComfortable(!comfortable)} />
-        )}
-        {exporter && <IconBtn icon="download" label={exporter.label} data-action="export-list" onClick={exporter.onClick} />}
-        {tools}
       </Toolbar>
       {applied}
       {batch}

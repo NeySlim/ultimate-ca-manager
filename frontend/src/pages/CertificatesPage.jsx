@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { useParams, useLocation } from 'react-router'
 import { caOptionLabeler } from '../lib/caSelection'
 import {
-  Zone, PageHead, Btn, IconBtn, TextLink, StateFilters, TableView, SearchField, FilterSelect, AppliedFilters, BatchBar,
+  Zone, PageHead, Btn, TextLink, StateFilters, TableView, SearchField, FilterSelect, AppliedFilters, BatchBar,
   TableFooter, LoadError, LoadCause, EmptyBlock, NoMatch, useSortParam,
 } from '../components/atelier'
 import { SmartImportModal } from '../components/SmartImport'
@@ -511,11 +511,7 @@ export default function CertificatesPage() {
                 ...VALIDATION_FILTERS.map((v) => ({ value: v, label: v === 'none' ? t('certificates.noValidationType') : t(`templates.validation.types.${v}`) }))]} />
           </>
         )}
-        tools={(
-          <>
-            <IconBtn icon="filter" label={t('certificates.filters.title')} data-action="filters" onClick={() => setDialog('filters')} />
-          </>
-        )}
+        moreTools={[{ id: 'filters', icon: 'filter', label: t('certificates.filters.title'), onClick: () => setDialog('filters') }]}
         columnsDialog={{ note: t('certificates.columnsNote') }} density
         exporter={{ label: t('certificates.exportList'), onClick: () => setDialog('bulk-all') }}
         applied={(chips.length > 0 || liveScope) && (
