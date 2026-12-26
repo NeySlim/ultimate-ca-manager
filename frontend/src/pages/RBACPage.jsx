@@ -232,8 +232,9 @@ export default function RBACPage() {
   const role = selectedRole
   // Save waits for a change: the open role's permissions against the ones the server listed
   const saved = role ? roles.find((r) => r.id === role.id) : null
-  const changed = !!role && !!saved && (!sameSet(role.permissions, saved.permissions)
-    || !sameSet(role.scoped_permissions, saved.scoped_permissions) || !sameSet(role.ca_ids, saved.ca_ids))
+  const differs = (...keys) => !!role && !!saved && keys.some((k) => !sameSet(role[k], saved[k]))
+  const changes = [differs('permissions', 'scoped_permissions') && t('common.permissions'), differs('ca_ids') && t('rbac.scope.title')].filter(Boolean)
+  const changed = changes.length > 0
   const leave = useLeaveGuard(changed, leavesRole)
   const openRole = (r) => {
     // Its own row keeps what is being edited
@@ -355,7 +356,7 @@ export default function RBACPage() {
 
   return (
     <Zone dock={dock} after={<>
-      <LeaveQuestion leave={leave} labels={[!saved || !role || sameSet(role.ca_ids, saved.ca_ids) ? t('common.permissions') : t('rbac.scope.title')]}
+      <LeaveQuestion leave={leave} labels={changes}
         onSave={handleUpdate} onDiscard={() => selectRole(saved)} />
       <FormModal
         open={modals.create}

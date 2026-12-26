@@ -10,6 +10,7 @@ vi.mock('../../hooks/usePermission', () => ({
 }))
 
 import { notificationSpies } from './pageRenderingSetup.jsx'
+import * as i18n from 'react-i18next'
 import { casService, rolesService } from '../../services'
 import RBACPage from '../RBACPage'
 
@@ -125,5 +126,37 @@ describe('a role left with a change', () => {
     await waitFor(() => expect(rolesService.deleteRole).toHaveBeenCalledWith(11))
     await waitFor(() => expect(panel()).toBeNull())
     expect(question()).toBeNull()
+  })
+})
+
+describe('what the question names', () => {
+  // The setup's one `t` gives the key alone: here with the fields it is given
+  const shared = i18n['useTranslation']()
+  beforeEach(() => {
+    const spy = vi.spyOn(shared, 't').mockImplementation((key, opts) => (opts?.fields ? `${key} ${opts.fields}` : key))
+    return () => spy.mockRestore()
+  })
+  const CAS = [{ id: 5, refid: 'r5', descr: 'Issuing', common_name: 'Issuing' }]
+  const changedBoth = async ({ permissions, scope }) => {
+    casService.getAll = vi.fn().mockResolvedValue({ data: CAS })
+    held = [{ ...role(11, 'Helpdesk'), scoped_permissions: ['read:certificates'], permissions: [] }, role(12, 'Auditors')]
+    render(<MemoryRouter initialEntries={['/rbac?item=11&section=permissions']}><Routes><Route path="/rbac" element={<RBACPage />} /></Routes></MemoryRouter>)
+    await waitFor(() => expect(panel()).toBeInTheDocument())
+    await waitFor(() => expect(boxes().length).toBe(2))
+    if (permissions) fireEvent.click(audit())
+    if (scope) {
+      fireEvent.click(within(panel()).getByRole('tab', { name: 'rbac.scope.title' }))
+      fireEvent.click(await within(panel()).findByRole('checkbox', { name: /Issuing/ }))
+    }
+    await act(async () => { fireEvent.click(row('Auditors')) })
+    return question().querySelector('p').textContent
+  }
+  it.each([
+    [{ permissions: true }, ['common.permissions']],
+    [{ scope: true }, ['rbac.scope.title']],
+    [{ permissions: true, scope: true }, ['common.permissions', 'rbac.scope.title']],
+  ])('%o', async (what, names) => {
+    const text = await changedBoth(what)
+    for (const name of ['common.permissions', 'rbac.scope.title']) expect(text.includes(name), name).toBe(names.includes(name))
   })
 })
