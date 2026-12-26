@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { SettingsView, SkeletonPanel } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
-import { changedBody, keepNewer } from '../../hooks/useSaveParts'
+import { changedBody, useEdits } from '../../hooks/useSaveParts'
 import { scepPickerCas, unlistedScepPickerCas, withLevels } from '../../lib/caSelection'
 import { extractData } from '../../lib/utils'
 import { scepService } from '../../services'
@@ -27,11 +27,11 @@ const bodyOf = (f) => ({
 })
 
 export default function ScepSettingsView({ data, cas }) {
-  const [edits, onEdits] = useState({})
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const { hasPermission } = usePermission()
   const { config, reload } = data
+  const { edits, setEdits: onEdits, written, settle } = useEdits(config)
   const [errors, setErrors] = useState({})
   const [failed, setFailed] = useState([])
   const [saving, setSaving] = useState(false)
@@ -40,7 +40,7 @@ export default function ScepSettingsView({ data, cas }) {
   if (!cas) return <SkeletonPanel label={t('common.loading')} />
 
   const canEdit = hasPermission('write:scep')
-  const saved = formOf(config)
+  const saved = { ...formOf(config), ...written }
   const form = { ...saved, ...edits }
   const changed = Object.keys(saved).filter((k) => form[k] !== saved[k])
   const range = config.challenge_validity_range
@@ -95,7 +95,8 @@ export default function ScepSettingsView({ data, cas }) {
       await scepService.updateConfig(changedBody(bodyOf(form), bodyOf(saved)))
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
-      if (await reload() !== false) onEdits((now) => keepNewer(now, sent))
+      settle(sent)
+      await reload()
       stateRef.current?.focus()
       return true
     } catch (error) {

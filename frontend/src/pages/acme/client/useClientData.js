@@ -44,7 +44,6 @@ export function useClientData() {
     })
     setState({ loading: false, ready: Boolean(known), errors })
     if (failed) showError(failed.message || t('messages.errors.loadFailed.acme'))
-    return Boolean(settings)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { reload() }, [reload])
   const setOrder = useCallback((order) => setData((d) => ({ ...d, orders: d.orders.map((o) => (o.id === order.id ? order : o)) })), [])

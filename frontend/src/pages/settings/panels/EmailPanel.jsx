@@ -7,7 +7,7 @@ import { usePermission } from '../../../hooks'
 import { changedBody, changedKeys, keepNewer, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
 import { secretRequiredForTarget, smtpSecretTargets } from '../../../lib/secretTarget'
 import { fieldMessages, hasRecipient, refusalMessage } from '../fieldChecks'
-import { emailBody, readEmail } from '../emailFields'
+import { emailBody, readEmail, storedEmail } from '../emailFields'
 import { expiryCheckOutcome } from '../expiryCheck'
 import { followConsent } from '../smtpAuthorize'
 import EmailSection from '../EmailSection'
@@ -36,17 +36,25 @@ export default function EmailPanel({ hasPermission }) {
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState(null)
 
+  const notify = useRef(null)
+  notify.current = (e) => showError(refusalMessage(e, t, t('messages.errors.loadFailed.settings')))
   // `sent`: what a save has just stored; any other change, or a newer one, survives the read
   const load = useCallback(async (sent) => {
     setError(null)
     try {
       const saved = readEmail((await settingsService.getEmailSettings())?.data)
-      setMail((m) => {
-        return { saved, draft: m.draft ? keepNewer(m.draft, sent || m.saved, saved) : saved }
-      })
+      setMail((m) => ({ saved, draft: m.draft ? keepNewer(m.draft, sent || m.saved, saved) : saved }))
       return saved
     } catch (e) {
       setError(e)
+      if (sent) {
+        // Not read again: what was written is what is stored
+        setMail((m) => {
+          const saved = storedEmail(sent, m.saved)
+          return { saved, draft: keepNewer(m.draft, sent, saved) }
+        })
+        notify.current(e)
+      }
       return null
     }
   }, [])

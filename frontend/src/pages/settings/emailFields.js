@@ -1,5 +1,5 @@
 /** The e-mail settings between the names of their route and those of the form's fields. */
-import { changedBody } from '../../hooks/useSaveParts'
+import { changedBody, changedKeys } from '../../hooks/useSaveParts'
 import { smtpSentProvider } from '../../lib/secretTarget'
 
 export const MASKED = '********'
@@ -36,6 +36,22 @@ export const emailBody = (draft, saved, mayMoveTarget) => ({
   ...changedBody(written(draft, saved, mayMoveTarget), written(saved, saved, false)),
   ...(!saved.smtp_host && draft.smtp_host ? { enabled: true } : {}),
 })
+
+/** The settings as the server holds them once `sent` was saved over `saved`: a secret masked, an unused one gone. */
+export function storedEmail(sent, saved) {
+  const none = sent.smtp_auth_method === 'none'
+  const secret = !none && Boolean(sent.smtp_oauth_client_secret || saved.has_oauth_client_secret)
+  // A token goes to its server and account alone: any other needs a new consent
+  const moved = changedKeys(sent, saved, Object.keys(sent).filter((k) => /^smtp_(host|port|username|security|auth_method|oauth_(provider|tenant_id|client_id|authorize_url|token_url))$/.test(k))).length > 0
+  return {
+    ...sent, enabled: saved.smtp_host ? sent.enabled : Boolean(sent.enabled || sent.smtp_host),
+    smtp_username: none ? '' : sent.smtp_username,
+    smtp_password: sent.smtp_password || saved.smtp_password ? MASKED : '',
+    smtp_oauth_client_id: none ? '' : sent.smtp_oauth_client_id,
+    smtp_oauth_client_secret: secret ? MASKED : '', has_oauth_client_secret: secret,
+    has_oauth_refresh_token: Boolean(saved.has_oauth_refresh_token) && !none && !moved,
+  }
+}
 
 function written(draft, saved, mayMoveTarget) {
   const secret = draft.smtp_oauth_client_secret

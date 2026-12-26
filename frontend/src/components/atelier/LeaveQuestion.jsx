@@ -41,6 +41,9 @@ export function LeaveQuestion({ leave, labels, refusal, onSave, onDiscard, pendi
   const drawn = useDrawn()
   const latest = useRef(null)
   latest.current = { leave, onSave, pending }
+  // Nothing pending but a save under way: it is what was last pending that is being saved
+  const named = useRef(labels)
+  if (labels.length) named.current = labels
   if (!leave.blocked) return null
   // The save heard may be one already running, without what was typed since: left only once nothing is pending
   const saveAll = async () => {
@@ -60,7 +63,7 @@ export function LeaveQuestion({ leave, labels, refusal, onSave, onDiscard, pendi
   }
   return (
     <AtelierDialog size="narrow" title={t('settings.leave.title')} onClose={leave.stay} testId="leave-form">
-      <p>{t('settings.leave.text', { fields: namedFields(labels, t) })}</p>
+      <p>{t('settings.leave.text', { fields: namedFields(named.current, t) })}</p>
       {refusal && <p className="field-error"><Icon name="warning" /><span>{refusal}</span></p>}
       <div className="modal-actions">
         <button type="button" className="btn" data-autofocus="" disabled={saving || undefined} onClick={leave.stay}>{t('settings.leave.stay')}</button>

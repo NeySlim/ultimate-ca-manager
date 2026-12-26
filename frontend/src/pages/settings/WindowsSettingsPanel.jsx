@@ -54,6 +54,11 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
       onLoaded?.(response.data)
     } catch (error) {
       setLoadError(error)
+      if (sent) {
+        // Not read again: what was written is what is stored
+        setSettings((s) => ({ ...s, ...changedBody(sent, sharedOf(s)) }))
+        read.current = sent
+      }
       showError(error.message || t('messages.errors.loadFailed.generic'))
     }
   }, [onLoaded, showError, t])

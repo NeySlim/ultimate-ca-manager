@@ -21,7 +21,8 @@ export default function SaveForm({ children }) {
   const root = useRef(null)
   const { context, changed, errors, refusal, saving, save, reset, pending } = useSaveFormState({ fallbackMessage: t('messages.errors.updateFailed.settings') })
   const dirty = changed.length > 0
-  const leave = useLeaveGuard(dirty)
+  // While a save runs too: a field put back is about to be stored as it was sent
+  const leave = useLeaveGuard(dirty || saving)
   const [announce, setAnnounce] = useState('')
   const [refused, setRefused] = useState(0)
 

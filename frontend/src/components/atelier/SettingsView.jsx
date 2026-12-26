@@ -417,7 +417,8 @@ export function SettingsView({ sections, values, errors = {}, changed = [], onCh
         )}
       </HeadBar>
       <p className="sr-only" id="settings-announce" role="status" aria-live="polite">{announce}</p>
-      {changed.length > 0 && <PendingLeave labels={names} onSave={onSave && save} onDiscard={onReset} />}
+      {/* While a save runs too: a field put back is about to be stored as it was sent */}
+      {(changed.length > 0 || saving) && <PendingLeave labels={names} onSave={onSave && save} onDiscard={onReset} />}
     </SettingsLayout>
   )
 }

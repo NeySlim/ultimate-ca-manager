@@ -93,6 +93,23 @@ export function changedBody(body, saved) {
 /** After a save of `sent`, which the server now holds as `stored`: a value changed meanwhile is kept, still to save. */
 export const keepNewer = (now, sent, stored = {}) => ({ ...stored, ...Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== sent[k])) })
 
+/**
+ * The values changed in a form over what the page last read (`read`), by field. `written`: what was saved since that
+ * reading, known to be stored even when the page cannot be read again; the next reading replaces it.
+ */
+export function useEdits(read) {
+  const [edits, setEdits] = useState({})
+  const [stored, setStored] = useState({ read, values: {} })
+  const latest = useRef(read)
+  latest.current = read
+  const settle = (sent) => {
+    const over = latest.current
+    setStored((s) => ({ read: over, values: { ...(s.read === over && s.values), ...sent } }))
+    setEdits((now) => keepNewer(now, sent))
+  }
+  return { edits, setEdits, written: stored.read === read ? stored.values : {}, settle }
+}
+
 /** `fn`, one run at a time: a call made meanwhile hears how the run under way ends. */
 export function useSharedRun(fn) {
   const latest = useRef(fn)

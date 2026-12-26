@@ -203,6 +203,7 @@ describe('the EST page', () => {
     expect(validity).toHaveValue('4')
     expect(unit).toHaveValue('hours')
     fireEvent.change(validity, { target: { value: '6' } })
+    est.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, validity_days: 1, validity_seconds: 21600, labels: {} } })
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(est.updateConfig).toHaveBeenCalled())
     expect(est.updateConfig.mock.calls[0][0]).toMatchObject({ validity_seconds: 21600 })
@@ -211,7 +212,7 @@ describe('the EST page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(est.updateConfig).toHaveBeenCalledTimes(2))
     // The PATCH reads validity_seconds; null clears the hours a same day ceiling would keep
-    expect(est.updateConfig.mock.calls[1][0]).toMatchObject({ validity_days: 4, validity_seconds: null })
+    expect(est.updateConfig.mock.calls[1][0]).toMatchObject({ validity_days: 6, validity_seconds: null })
   })
 
   it('refuses under 60 seconds without saving', async () => {

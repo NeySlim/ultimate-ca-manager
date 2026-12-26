@@ -4,16 +4,17 @@ import { useTranslation } from 'react-i18next'
 import { Icon, SkeletonPanel } from '../../../components/atelier'
 import { Modal } from '../../../components/atelier/Form'
 import { usePermission } from '../../../hooks'
-import { changedBody, keepNewer } from '../../../hooks/useSaveParts'
+import { changedBody, useEdits } from '../../../hooks/useSaveParts'
 import { acmeService, casService, templatesService } from '../../../services'
 import SectionWait from '../../settings/SectionWait'
 import ConfigTab from '../ConfigTab'
 import { useServiceActions } from '../../protocols/useServiceActions'
 
-export default function ServerSettingsView({ settings, onSaved }) {
+export default function ServerSettingsView({ settings: read, onSaved }) {
   const { t } = useTranslation()
   const { canWrite } = usePermission()
-  const [edits, setEdits] = useState({})
+  const { edits, setEdits, written, settle } = useEdits(read)
+  const settings = { ...read, ...written }
   const draft = { ...settings, ...edits }
   // null until read: a list not read is not an empty one
   const [cas, setCas] = useState(null)
@@ -33,12 +34,13 @@ export default function ServerSettingsView({ settings, onSaved }) {
 
   const { run } = useServiceActions()
   const update = (key, value) => setEdits((e) => ({ ...e, [key]: value }))
-  // Read again after a write; what was changed meanwhile stays to save
-  const readBack = async (sent) => { if (await onSaved() !== false) setEdits((now) => keepNewer(now, sent)) }
   const save = async () => {
     setSaving(true)
     const answer = await run(() => acmeService.updateSettings(changedBody(draft, settings)), 'messages.success.update.settings', 'messages.errors.updateFailed.settings')
-    if (answer) await readBack(edits)
+    if (answer) {
+      settle(edits)
+      await onSaved()
+    }
     setSaving(false)
     return Boolean(answer)
   }
@@ -48,10 +50,12 @@ export default function ServerSettingsView({ settings, onSaved }) {
     if (on) setRevokeSuperseded(false)
   }
   const revokeReplaced = async () => {
+    const sent = edits
     const saved = await run(() => acmeService.updateSettings({ ...changedBody(draft, settings), revoke_on_renewal: true, revoke_superseded: true }),
       ['acme.supersededRevoked', { count: draft.superseded_count }], 'messages.errors.updateFailed.settings')
+    if (saved) settle({ ...sent, revoke_on_renewal: true })
     // Read again after a refusal too: some may be revoked
-    await readBack(saved ? edits : {})
+    await onSaved()
     if (!saved) return
     setConfirming(false)
     setRevokeSuperseded(false)

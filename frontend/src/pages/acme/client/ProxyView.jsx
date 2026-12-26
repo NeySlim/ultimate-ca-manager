@@ -23,21 +23,23 @@ export default function ProxyView({ data, onSetup, setupDisabled = false }) {
   const { showConfirm, showError } = useNotification()
   const permission = usePermission()
   const canWrite = permission.canWrite('acme')
-  const { settings, accounts, reload } = data
+  const { settings: read, accounts, reload } = data
   const [byHand, setByHand] = useState(false)
   const [email, setEmail] = useState('')
   const [testing, setTesting] = useState(false)
   const [result, setResult] = useState(null)
   // The port is read at start: the answer of a save says whether a restart is due, and stays past the reload
   const [restartRequired, setRestartRequired] = useState(false)
-  const { draft, errors, change, props } = useClientSettingsForm({
-    settings, proxy: true, canWrite,
+  const { saved, draft, errors, change, props } = useClientSettingsForm({
+    settings: read, proxy: true, canWrite,
     onSaved: (answer, changed) => {
       setResult(null)
       if (changed.includes('dns_update_port')) setRestartRequired(!!answer.restart_required)
       return reload()
     },
   })
+  // The account saved, which the test and the registration act on
+  const settings = { ...read, proxy_acme_account_id: Number(saved.proxy_acme_account_id) || null }
   const { run } = useServiceActions(reload)
 
   if (canWrite && proxyIsUnset(settings, accounts) && !byHand) {

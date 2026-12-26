@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon, IconBtn, SettingsView, SkeletonPanel } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
-import { changedBody, keepNewer } from '../../hooks/useSaveParts'
+import { changedBody, useEdits } from '../../hooks/useSaveParts'
 import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 import { durationBody, durationErrorText, durationFromStored, durationProblem } from '../../lib/duration'
 import { estService } from '../../services'
@@ -38,8 +38,8 @@ const bodyOf = (d, labels) => ({
   username: d.username.trim(), password: d.password, labels,
 })
 
-export default function EstSettingsView({ config, cas, onSaved }) {
-  const [edits, onEdits] = useState({})
+export default function EstSettingsView({ config: read, cas, onSaved }) {
+  const { edits, setEdits: onEdits, written, settle } = useEdits(read)
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const { hasPermission } = usePermission()
@@ -53,13 +53,16 @@ export default function EstSettingsView({ config, cas, onSaved }) {
   const stateRef = useRef(null)
   if (!cas) return <SkeletonPanel label={t('common.loading')} />
 
-  const saved = draftOf(config)
+  // A password is written, never shown
+  const { rows: writtenRows, password: typed, ...fields } = written
+  const saved = { ...draftOf(read), ...fields }
+  const config = { ...read, ca_id: saved.ca_id, username: saved.username, password_set: read.password_set || Boolean(typed) }
   const draft = { ...saved, ...edits }
-  const savedLabels = flatLabels(config.labels)
+  const savedLabels = writtenRows ? toObject(writtenRows) : flatLabels(read.labels)
   // The saved labels keep the same rows from one render to the next
   const mark = JSON.stringify(savedLabels)
   if (!savedRows.has(mark)) savedRows.set(mark, Object.entries(savedLabels).map(([key, val]) => newRow(key, val)))
-  const rows = edits.rows || savedRows.get(mark)
+  const rows = edits.rows || writtenRows || savedRows.get(mark)
   const setRows = (change) => onEdits({ ...edits, rows: change(rows) })
   const labels = toObject(rows)
   const repeated = repeatedRows(rows)
@@ -89,7 +92,8 @@ export default function EstSettingsView({ config, cas, onSaved }) {
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
       setTried(false)
-      if (await onSaved() !== false) onEdits((now) => keepNewer(now, sent))
+      settle(sent)
+      await onSaved()
       stateRef.current?.focus()
       return true
     } catch (error) {

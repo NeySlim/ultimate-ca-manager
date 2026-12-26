@@ -60,9 +60,9 @@ function AcmeServer() {
   const [creating, setCreating] = useState(false)
 
   const loadStats = useCallback(() => acmeService.getStats().then((res) => setStats(res.data || {})).catch(() => setStats({})), [])
-  const loadSettings = useCallback(() => acmeService.getSettings().then((res) => { setSettings(res.data || {}); return true })
+  const loadSettings = useCallback(() => acmeService.getSettings().then((res) => { setSettings(res.data || {}) })
     // A later read that fails keeps what is shown, and what is being edited
-    .catch((error) => { setSettings((s) => (s && !s.failed ? s : { failed: true })); showError(error.message || t('messages.errors.loadFailed.acme')); return false }), []) // eslint-disable-line react-hooks/exhaustive-deps
+    .catch((error) => { setSettings((s) => (s && !s.failed ? s : { failed: true })); showError(error.message || t('messages.errors.loadFailed.acme')) }), []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadSettings(); loadStats() }, [loadSettings, loadStats])
 
   // The new view's address carries no object: its dock closes

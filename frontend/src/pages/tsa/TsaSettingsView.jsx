@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Btn, SettingsView, SkeletonPanel } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
-import { changedBody, keepNewer } from '../../hooks/useSaveParts'
+import { changedBody, useEdits } from '../../hooks/useSaveParts'
 import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 import { certificateLabel } from '../../lib/utils'
 import { tsaService } from '../../services'
@@ -22,7 +22,7 @@ const draftOf = (c) => ({
 })
 
 export default function TsaSettingsView({ config, cas, candidates, onSaved }) {
-  const [edits, onEdits] = useState({})
+  const { edits, setEdits: onEdits, written, settle } = useEdits(config)
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const { showSuccess, showError } = useNotification()
@@ -35,7 +35,7 @@ export default function TsaSettingsView({ config, cas, candidates, onSaved }) {
   const stateRef = useRef(null)
   if (!cas) return <SkeletonPanel label={t('common.loading')} />
 
-  const saved = draftOf(config)
+  const saved = { ...draftOf(config), ...written }
   const draft = { ...saved, ...edits }
   const changed = Object.keys(saved).filter((k) => draft[k] !== saved[k])
   const save = async () => {
@@ -49,7 +49,8 @@ export default function TsaSettingsView({ config, cas, candidates, onSaved }) {
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
       // Read again so the resolved signer status (expiry, chain, usability) gates the strict mode
-      if (await onSaved() !== false) onEdits((now) => keepNewer(now, sent))
+      settle(sent)
+      await onSaved()
       stateRef.current?.focus()
       return true
     } catch (error) {
@@ -74,7 +75,7 @@ export default function TsaSettingsView({ config, cas, candidates, onSaved }) {
   const unlistedSigner = saved.signer_cert_refid && !candidates.some((c) => c.refid === saved.signer_cert_refid)
     ? [[saved.signer_cert_refid, (config.signer?.refid === saved.signer_cert_refid && config.signer.subject) || saved.signer_cert_refid]]
     : []
-  const selectionUnsaved = Boolean(draft.signer_cert_refid) && !signerStatus
+  const selectionUnsaved = Boolean(draft.signer_cert_refid) && !signerStatus && draft.signer_cert_refid !== written.signer_cert_refid
   const dedicatedSignerReady = Boolean(signerStatus?.usable)
   const strictMode = draft.require_dedicated_cert
   const warning = signerWarning(config, strictMode)
@@ -90,7 +91,7 @@ export default function TsaSettingsView({ config, cas, candidates, onSaved }) {
           { key: 'enabled', label: t('tsa.enableTsa'), checkbox: true, disabled: off },
           {
             // A saved CA holds its deletion: it can be cleared with the service off
-            key: 'ca_refid', label: t('tsa.signingCA'), disabled: idle && (off || !config.ca_refid),
+            key: 'ca_refid', label: t('tsa.signingCA'), disabled: idle && (off || !saved.ca_refid),
             hint: unlistedPickerCas(cas, draft.ca_refid) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, draft.ca_refid) }) : undefined,
             options: [['', t('tsa.selectCA')], ...withLevels(t, cas, pickerCas(cas, draft.ca_refid), (ca) => ca.name || ca.subject).map((ca) => [ca.refid || String(ca.id), ca.levelLabel])],
           },

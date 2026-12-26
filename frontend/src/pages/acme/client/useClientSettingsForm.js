@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNotification } from '../../../contexts'
 import { acmeService } from '../../../services'
-import { keepNewer } from '../../../hooks/useSaveParts'
+import { useEdits } from '../../../hooks/useSaveParts'
 import { parseDnsUpdatePort } from '../dnsUpdatePort'
 
 // Bounds of the integer settings, as the server checks them
@@ -32,8 +32,8 @@ const sent = (k, v) => (k in BOUNDS || k === 'dns_update_port' ? Number(v) : k =
 export function useClientSettingsForm({ settings, proxy = false, canWrite, onSaved }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
-  const saved = valuesOf(settings, proxy)
-  const [edits, setEdits] = useState({})
+  const { edits, setEdits, written, settle } = useEdits(settings)
+  const saved = { ...valuesOf(settings, proxy), ...written }
   const draft = { ...saved, ...edits }
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
@@ -64,7 +64,8 @@ export function useClientSettingsForm({ settings, proxy = false, canWrite, onSav
       const res = await acmeService.updateClientSettings(Object.fromEntries(changed.map((k) => [k, sent(k, draft[k])])))
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
-      if (await onSaved?.(res?.data || {}, changed) !== false) setEdits((now) => keepNewer(now, edits))
+      settle(edits)
+      await onSaved?.(res?.data || {}, changed)
       stateRef.current?.focus()
       return true
     } catch (error) {
@@ -79,7 +80,7 @@ export function useClientSettingsForm({ settings, proxy = false, canWrite, onSav
     if (errors[k]) setErrors(({ [k]: _fixed, ...rest }) => rest)
   }
   return {
-    draft, errors, change,
+    saved, draft, errors, change,
     props: {
       values: draft, errors, changed, onChange: change, onSave: canWrite ? save : undefined,
       onReset: () => { setEdits({}); setErrors({}) }, saving, announce, stateRef,

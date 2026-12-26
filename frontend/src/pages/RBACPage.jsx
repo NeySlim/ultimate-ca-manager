@@ -93,7 +93,8 @@ export default function RBACPage() {
   // The latest notifier, so a provider that renders a new one each time does not reload the roles
   const notify = useRef(showError)
   notify.current = showError
-  const loadRoles = useCallback(async () => {
+  // `keep`: a reading that fails leaves the roles shown
+  const loadRoles = useCallback(async ({ keep = false } = {}) => {
     try {
       const [res, perms] = await Promise.all([
         rolesService.listRoles(),
@@ -104,7 +105,7 @@ export default function RBACPage() {
       setScopable(perms.meta?.scopable || [])
       setLoadError(null)
     } catch (error) {
-      setLoadError(error)
+      if (!keep) setLoadError(error)
       notify.current(t('messages.errors.loadFailed.roles'))
     } finally {
       setLoading(false)
@@ -126,10 +127,12 @@ export default function RBACPage() {
     }
   }
 
+  const [saving, setSaving] = useState(false)
   const shown = useRef(null)
   shown.current = selectedRole
   const handleUpdate = useSharedRun(async () => {
     if (!selectedRole || selectedRole.is_system) return false
+    setSaving(true)
     try {
       const res = await rolesService.updateRole(selectedRole.id, {
         // Only what this page edits: a parent read before an upgrade would be set again (#516)
@@ -139,18 +142,21 @@ export default function RBACPage() {
       })
       showSuccess(t('messages.success.update.role'))
       // The server may store the draft otherwise (a read:cas limit beside write:cas, #504): read its role
-      const stored = res?.data?.id === selectedRole.id && editable(res.data)
-      await loadRoles()
+      const stored = editable(res?.data?.id === selectedRole.id ? res.data : selectedRole)
+      setRoles((list) => list.map((r) => (r.id === stored.id ? { ...r, ...stored } : r)))
       // Changed meanwhile: kept over it, still to save
       const now = shown.current
-      if (stored && now?.id === stored.id) {
+      if (now?.id === stored.id) {
         const later = EDITED.filter((k) => !sameSet(now[k], selectedRole[k]))
         setSelectedRole({ ...stored, ...Object.fromEntries(later.map((k) => [k, now[k]])) })
       }
+      await loadRoles({ keep: true })
       return true
     } catch (error) {
       showError(error.message || t('messages.errors.updateFailed.role'))
       return false
+    } finally {
+      setSaving(false)
     }
   })
 
@@ -236,7 +242,8 @@ export default function RBACPage() {
   const differs = (...keys) => !!role && !!saved && keys.some((k) => !sameSet(role[k], saved[k]))
   const changes = [differs('permissions', 'scoped_permissions') && t('common.permissions'), differs('ca_ids') && t('rbac.scope.title')].filter(Boolean)
   const changed = changes.length > 0
-  const leave = useLeaveGuard(changed, leavesRole)
+  // While a save runs too: a box put back is about to be stored as it was sent
+  const leave = useLeaveGuard(changed || saving, leavesRole)
   const openRole = (r) => {
     // Its own row keeps what is being edited
     if (r.id === role?.id) setSection('overview')
