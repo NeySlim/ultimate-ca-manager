@@ -4,7 +4,6 @@
  */
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SkeletonPanel } from '../../components/atelier'
 import { NumberInput, ToggleSwitch, SegmentedField, ListInput } from '../../components/atelier/Form'
 import { SettingsGroup, SettingsTest } from '../../components/atelier/SettingsView'
 import { useRefocusAfter } from '../../hooks/useRefocus'
@@ -18,7 +17,6 @@ export default function AutoRenewalSection({
   arSettings,
   setArSettings,
   fieldErrors = {},
-  arLoading,
   arRunning,
   arRunResult,
   handleArRunNow,
@@ -38,8 +36,6 @@ export default function AutoRenewalSection({
       }
     })
   }
-
-  if (arLoading) return <SkeletonPanel label={t('common.loading')} />
 
   return (
     <>

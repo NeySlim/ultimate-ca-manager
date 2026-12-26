@@ -37,13 +37,15 @@ vi.mock('../../../services', () => ({
 }))
 
 import DeploySection from '../DeploySection'
+import { rowAction, rowMenu } from './rowActions'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
 
 describe('DeploySection same-host preset', () => {
   it('fills the local SFTP target fields', async () => {
     render(<DeploySection />)
 
-    fireEvent.click(await screen.findByText('deploy.addTarget'))
+    await screen.findByText('deploy.noTargets')
+    fireEvent.click(screen.getByText('deploy.addTarget'))
     fireEvent.click(screen.getByText('deploy.sameHost'))
 
     expect(screen.getByDisplayValue('127.0.0.1')).toBeInTheDocument()
@@ -57,7 +59,8 @@ describe('DeploySection key hint in FIPS mode (#399)', () => {
   it('announces an ECDSA P-256 key in FIPS mode', async () => {
     getEffective.mockResolvedValue({ data: { fips: true } })
     render(<DeploySection />)
-    fireEvent.click(await screen.findByText('deploy.addTarget'))
+    await screen.findByText('deploy.noTargets')
+    fireEvent.click(screen.getByText('deploy.addTarget'))
     expect(await screen.findByText('deploy.privateKeyOptionalFips')).toBeInTheDocument()
     expect(screen.queryByText('deploy.privateKeyOptional')).not.toBeInTheDocument()
   })
@@ -65,7 +68,8 @@ describe('DeploySection key hint in FIPS mode (#399)', () => {
   it('keeps the Ed25519 hint outside FIPS mode', async () => {
     getEffective.mockResolvedValue({ data: {} })
     render(<DeploySection />)
-    fireEvent.click(await screen.findByText('deploy.addTarget'))
+    await screen.findByText('deploy.noTargets')
+    fireEvent.click(screen.getByText('deploy.addTarget'))
     expect(screen.getByText('deploy.privateKeyOptional')).toBeInTheDocument()
   })
 })
@@ -75,7 +79,8 @@ describe('DeploySection HTTP API target (#428)', () => {
     const { deployService } = await import('../../../services')
     deployService.createTarget = vi.fn().mockResolvedValue({ data: { id: 7, kind: 'http' } })
     render(<DeploySection />)
-    fireEvent.click(await screen.findByText('deploy.addTarget'))
+    await screen.findByText('deploy.noTargets')
+    fireEvent.click(screen.getByText('deploy.addTarget'))
 
     expect(screen.getByText('deploy.sshUser')).toBeInTheDocument()
     fireEvent.click(screen.getByText('deploy.kind_http'))
@@ -114,9 +119,10 @@ describe('DeploySection HTTP API target (#428)', () => {
     render(<DeploySection />)
     expect(await screen.findByText('PUT https://fw.example.net/api')).toBeInTheDocument()
     expect(screen.getByText('deploy.httpSendsKey')).toBeInTheDocument()
-    expect(screen.queryByTitle('deploy.showPublicKey')).not.toBeInTheDocument()
+    const row = screen.getByText('fw').closest('tr')
+    expect(rowMenu(row)).toEqual(['common.edit', 'common.delete'])
 
-    fireEvent.click(screen.getByTitle('common.edit'))
+    fireEvent.click(rowMenu(row, 'common.edit'))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByText('deploy.kind_http')).not.toBeInTheDocument()  // the kind is fixed after creation
     fireEvent.submit(dialog.querySelector('form'))
@@ -137,7 +143,7 @@ describe('DeploySection HTTP API target (#428)', () => {
     deployService.updateTarget = vi.fn().mockResolvedValue({ data: {} })
     render(<DeploySection />)
     await screen.findByText('POST https://fw.example.net/api')
-    fireEvent.click(screen.getByTitle('common.edit'))
+    fireEvent.click(rowMenu(screen.getByText('fw').closest('tr'), 'common.edit'))
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(screen.getByText('common.remove'))
     expect(screen.getByText('deploy.httpHeadersRemoved')).toBeInTheDocument()
@@ -207,13 +213,22 @@ describe('DeploySection targets table', () => {
     expect(document.getElementById('deploy-search')).toBeNull()
   })
 
+  it('says the targets could not be read, with Retry, instead of an empty list', async () => {
+    const { deployService } = await import('../../../services')
+    deployService.getTargets = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue({ data: TARGETS.slice(0, 1) })
+    render(<DeploySection />)
+    fireEvent.click(await screen.findByRole('button', { name: 'table.retry' }))
+    expect(screen.queryByText('deploy.noTargets')).toBeNull()
+    expect(await screen.findByText('api-01')).toBeInTheDocument()
+  })
+
   it('tests a target from its row, the SSH key only on an SSH target', async () => {
     const service = await load(TARGETS.slice(0, 2))
     await screen.findByText('api-01')
     const [api, ssh] = rows()
-    expect(within(api).queryByTitle('deploy.showPublicKey')).toBeNull()
-    expect(within(ssh).getByTitle('deploy.showPublicKey')).toBeInTheDocument()
-    fireEvent.click(within(api).getByTitle('deploy.testConnection'))
+    expect(rowMenu(api, 'deploy.showPublicKey')).toBeNull()
+    expect(rowMenu(ssh, 'deploy.showPublicKey')).not.toBeNull()
+    fireEvent.click(rowAction(api, 'deploy.testConnection'))
     await vi.waitFor(() => expect(service.testTarget).toHaveBeenCalledWith(1))
   })
 })

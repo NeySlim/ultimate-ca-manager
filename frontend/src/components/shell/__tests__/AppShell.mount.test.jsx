@@ -206,6 +206,12 @@ describe('AppShell', () => {
 
   // The mockup's help(): its wide modal() with the sections in a .help-grid, not a floating window
   const helpDialog = () => screen.queryByTestId('help-dialog')
+  it.each([['/windows', 'windows'], ['/deployment', 'deployment']])('has the help button of %s on its own chapter', async (path, chapter) => {
+    const user = setup(path)
+    await user.click(screen.getByRole('button', { name: 'common.help' }))
+    expect(within(helpDialog()).getByRole('heading', { level: 2 })).toHaveTextContent(helpContent[chapter].title)
+  })
+
   it('opens the help of the current page in the wide dialog with ?, closes it with ? and Back to the console', async () => {
     const user = setup('/certificates')
     expect(helpDialog()).toBeNull()

@@ -45,7 +45,7 @@ function retryIn(at, now = Date.now()) {
   return minutes > 0 ? `${minutes}m ${String(seconds % 60).padStart(2, '0')}s` : `${seconds}s`
 }
 
-export default function DeployWizard({ certificate = null, resume = {}, onResume, onClose, onFinish, onAutoRenewalChanged }) {
+export default function DeployWizard({ certificate = null, resume = {}, onResume, onClose, onFinish }) {
   const { t } = useTranslation()
   const { hasPermission } = usePermission()
   const fips = useFipsMode()
@@ -353,7 +353,6 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
     if (offerRenewal && enableRenewal) {
       // A global setting: only `enabled` is sent, every other key stays as stored
       await settingsService.updateAutoRenewalSettings({ enabled: true })
-      onAutoRenewalChanged?.()
     }
     onFinish?.()
   })
@@ -501,7 +500,7 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
         <p>
           {renewalText()}
           {coverage.reason === 'source_excluded' && (
-            <>{' '}<TextLink to="/settings?tab=autoRenewal" onClick={close}>{t(`${P}renewalSettings`)}</TextLink></>
+            <>{' '}<TextLink to="/deployment?tab=renewal" onClick={close}>{t(`${P}renewalSettings`)}</TextLink></>
           )}
         </p>
       )}

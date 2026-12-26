@@ -17,7 +17,7 @@ import {
   House, Certificate, ShieldCheck, FileText, Key, UserCircle,
   Lightning, ClockCounterClockwise, UsersThree, Shield, FileX, Vault,
   Wrench, Globe, Stamp, ChartBar, Stack, Terminal,
-  ArrowClockwise, Plug, Scales, CheckCircle, Target, Users, Cpu, SlidersHorizontal, Layout, Anchor,
+  ArrowClockwise, Rocket, WindowsLogo, Plug, Scales, CheckCircle, Target, Users, Cpu, SlidersHorizontal, Layout, Anchor,
 } from '@phosphor-icons/react'
 
 export const GROUPS = [
@@ -60,6 +60,10 @@ const RAW_MODULES = [
     palette: { views: [['requests', 'scep.requests'], ['challenges', 'scep.views.challenges'], ['intune', 'scep.intuneApps'], ['config', 'common.config']] } },
   { id: 'est', path: '/est-config', labelKey: 'common.est', descKey: 'shell.moduleDesc.est', shortKey: 'common.estShort', icon: Plug, group: 'protocols', guard: { permission: 'read:est' }, pinnable: true,
     palette: { views: [['config', 'tsa.views.config']] } },
+  { id: 'windows', path: '/windows', labelKey: 'common.windows', descKey: 'shell.moduleDesc.windows', icon: WindowsLogo, group: 'protocols', guard: 'admin', pinnable: true,
+    palette: { views: [['adConnector', 'settings.tabs.adConnector'], ['microsoftCA', 'settings.tabs.microsoftCA']] } },
+  { id: 'deployment', path: '/deployment', labelKey: 'settings.tabs.deploy', descKey: 'shell.moduleDesc.deployment', icon: Rocket, group: 'protocols', guard: 'admin', pinnable: true,
+    palette: { views: [['history', 'deploy.history.title'], ['renewal', 'settings.autoRenewal']] } },
   { id: 'tsa', path: '/tsa-config', labelKey: 'common.tsa', descKey: 'shell.moduleDesc.tsa', icon: Stamp, group: 'protocols', guard: { permission: 'read:settings' }, pinnable: true,
     palette: { views: [['config', 'tsa.views.config']] } },
   { id: 'crl-ocsp', path: '/crl-ocsp', labelKey: 'common.crlOcsp', descKey: 'shell.moduleDesc.crlOcsp', menuKey: 'shell.moduleLabel.crlOcsp', shortKey: 'common.crlOcspShort', icon: FileX, group: 'protocols', guard: { permission: 'read:crl' }, pinnable: true,
@@ -166,7 +170,7 @@ export function menuGroupsFor(can, pinned = []) {
 const GLYPHS = {
   dashboard: 'grid', certificates: 'cert', cas: 'shield', audit: 'activity',
   csrs: 'file', templates: 'template', truststore: 'anchor', 'user-certificates': 'cert', tools: 'command',
-  acme: 'refresh', scep: 'globe', est: 'plug', tsa: 'stamp', 'crl-ocsp': 'crl',
+  acme: 'refresh', scep: 'globe', est: 'plug', windows: 'monitor', deployment: 'send', tsa: 'stamp', 'crl-ocsp': 'crl',
   policies: 'policy', approvals: 'approve', keyRecovery: 'key', reports: 'chart', discovery: 'radar',
   'ssh-cas': 'terminal', 'ssh-certificates': 'terminal', 'ssh-hosts': 'terminal', operations: 'upload', users: 'users', rbac: 'lock',
   hsm: 'chip', logs: 'rows', settings: 'settings', account: 'users',
