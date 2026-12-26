@@ -25,7 +25,7 @@ function Node({ ca, tree, issued, t }) {
   // Offline is the state of an authority with nothing worse to say
   const offline = !!ca.offline && state === 'active'
   const [tone, icon] = STATE_BADGE[state] || ['warn', 'warning']
-  const crl = <span><Icon name={ca.cdp_enabled ? 'check' : 'block'} />{t(ca.cdp_enabled ? 'overview.hierarchy.crlOn' : 'overview.hierarchy.crlOff')}</span>
+  const crl = <span><Icon name={ca.cdp_enabled ? 'check' : 'none'} />{t(ca.cdp_enabled ? 'overview.hierarchy.crlOn' : 'overview.hierarchy.crlOff')}</span>
   return (
     <li className="hier-node">
       <Link className={`hier-card state-${state}`} to={`/cas/${ca.id}`} data-ca-link={ca.id}>
@@ -40,7 +40,7 @@ function Node({ ca, tree, issued, t }) {
           {ca.parent_id ? (
             <>
               {crl}
-              <span><Icon name={ca.ocsp_enabled ? 'check' : 'block'} />{t(ca.ocsp_enabled ? 'overview.hierarchy.ocspOn' : 'overview.hierarchy.ocspOff')}</span>
+              <span><Icon name={ca.ocsp_enabled ? 'check' : 'none'} />{t(ca.ocsp_enabled ? 'overview.hierarchy.ocspOn' : 'overview.hierarchy.ocspOff')}</span>
               <span><Icon name="cert" />{t('overview.hierarchy.issued', { count })}</span>
             </>
           ) : (

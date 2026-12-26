@@ -27,6 +27,9 @@ vi.mock('../../../hooks/useWebSocket', () => ({
 vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: () => true }) }))
 
 import { HierarchyCard } from '..'
+import { Icon } from '../../atelier/Icon'
+
+const drawing = (name) => render(<Icon name={name} />).container.firstChild.innerHTML
 
 // A loaded machine slows the first render past the default second
 configure({ asyncUtilTimeout: 5000 })
@@ -46,6 +49,21 @@ describe('hierarchy card states', () => {
     expect(text).toContain('Révoqué')
     expect(text).toContain('En attente')
     expect(text).not.toMatch(/\b(Expired|Revoked|Pending)\b/)
+  })
+})
+
+describe('what an authority does not publish', () => {
+  it('is a dash, not the crossed circle of a revocation', async () => {
+    api.getIssuance.mockResolvedValue({ data: { by_ca: [] } })
+    api.getAll.mockResolvedValue({ data: [
+      { id: 1, refid: 'a', descr: 'Quiet Root', status: 'Active', cdp_enabled: false },
+      { id: 2, refid: 'b', descr: 'Quiet Issuer', status: 'Active', parent_id: 1, cdp_enabled: false, ocsp_enabled: false },
+    ], meta: { total: 2 } })
+    render(<MemoryRouter><HierarchyCard /></MemoryRouter>)
+    await screen.findByText('Quiet Issuer')
+    const icons = [...document.querySelectorAll('.hier-meta .icon')].map((i) => i.innerHTML)
+    expect(icons).not.toContain(drawing('block'))
+    expect(icons.filter((i) => i === drawing('none'))).toHaveLength(3)
   })
 })
 

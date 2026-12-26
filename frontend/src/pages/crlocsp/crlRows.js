@@ -14,4 +14,4 @@ export const nameOf = (ca) => ca.descr || ca.name || ca.common_name
 export const withKey = (ca) => ca.has_private_key !== false
 export const ocspText = (t, ca) => t(ca.ocsp_enabled ? 'crlOcsp.ocspActive' : 'crlOcsp.ocspInactive')
 /** The responder as a state of service, for a row of facts. */
-export const ocspState = (t, ca) => [ca.ocsp_enabled ? 'good' : 'muted', ocspText(t, ca), ca.ocsp_enabled ? 'check' : 'block']
+export const ocspState = (t, ca) => [ca.ocsp_enabled ? 'good' : 'muted', ocspText(t, ca), ca.ocsp_enabled ? 'check' : 'none']

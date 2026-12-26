@@ -347,7 +347,8 @@ describe('protocol rows', () => {
     expect(row(card, 'acme').querySelector('.badge')).toBeNull()
     expect(row(card, 'scep').querySelector('.badge.bad svg')).not.toBeNull()
     expect(row(card, 'est').querySelector('.badge').className).toBe('badge')
-    expect(row(card, 'est').querySelector('.badge svg')).not.toBeNull()
+    // The dash, not the crossed circle of a revocation
+    expect(row(card, 'est').querySelector('.badge svg').innerHTML).toBe('<path d="M6 12h12"></path>')
   })
 
   it('draws the services as pills after the protocols, each with its state in words and its tone', async () => {

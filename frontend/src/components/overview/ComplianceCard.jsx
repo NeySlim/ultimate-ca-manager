@@ -16,7 +16,7 @@ import { Ring, useChartTip } from './viz'
 const COUNTERS = ['rsa_below_3072', 'server_lifetime_over_398_days', 'weak_signature_hash',
   'incomplete_chain', 'no_private_key']
 const TONE_COLOR = { good: 'var(--good)', warn: 'var(--warn-fill)', bad: 'var(--bad)', info: 'var(--s0)', '': 'var(--s0)' }
-const TONE_ICON = { good: 'check', warn: 'warning', bad: 'warning', info: 'block' }
+const TONE_ICON = { good: 'check', warn: 'warning', bad: 'warning', info: 'none' }
 // One hue of the accent, from the strongest grade to the palest
 const GRADE_STEPS = [100, 78, 58, 42, 30, 20]
 const gradeColor = (i) => `color-mix(in srgb, var(--accent) ${GRADE_STEPS[i]}%, var(--panel))`

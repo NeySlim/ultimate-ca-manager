@@ -134,6 +134,8 @@ test.describe('a list and its inspector scroll apart', () => {
   test('certificates and templates: the list and the dock', async ({ page, api }) => {
     const ca = await createCA(api)
     for (let i = 0; i < 14; i++) await issueCert(api, ca.id)
+    // Low enough for the few system templates to overflow under a one-line page head
+    await page.setViewportSize({ width: 1600, height: 460 })
     for (const path of ['/certificates', '/templates']) {
       await page.goto(path)
       await page.locator('tbody tr').first().locator('button.entity-name').click()

@@ -17,7 +17,7 @@ import { chooseTiles, daysSince } from '../../lib/overviewTiles'
 import { CardEmpty, OverviewCard, OverviewContext, SEP, settle, useCardData, useLang } from './shared'
 import { Spark } from './viz'
 
-const STATE_ICON = { good: 'check', warn: 'warning', bad: 'warning', muted: 'block' }
+const STATE_ICON = { good: 'check', warn: 'warning', bad: 'warning', muted: 'none' }
 
 /** What is left of a validity, short (« 2 a 11 mois », « 48 j »). */
 function leftOf(date, t) {

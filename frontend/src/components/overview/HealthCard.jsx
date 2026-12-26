@@ -28,6 +28,7 @@ const ROW_LINKS = {
   tsa: '/tsa-config', scheduler: '/settings?tab=scheduler', smtp: '/settings?tab=email',
   webhooks: '/settings?tab=webhooks', auto_renewal: '/deployment?tab=renewal',
 }
+// A state that is neither good nor a fault takes the dash: a crossed circle reads as an error
 const TONE_ICON = { good: 'check', warn: 'warning', bad: 'warning' }
 
 /** A key that changes when a reload brings a scheduler run newer than the one shown: the pill beats again. */
@@ -88,7 +89,7 @@ function toneOf({ alert, warning, caution, state }) {
 function StateBadge({ info }) {
   if (!info.text || info.text === '–') return null
   const tone = toneOf(info)
-  return <span className={tone ? `badge ${tone}` : 'badge'} data-tone={tone || 'neutral'}><Icon name={TONE_ICON[tone] || 'block'} />{info.text}</span>
+  return <span className={tone ? `badge ${tone}` : 'badge'} data-tone={tone || 'neutral'}><Icon name={TONE_ICON[tone] || 'none'} />{info.text}</span>
 }
 
 /** A day of a protocol series, as its tooltip and its table row write it. */
@@ -234,7 +235,7 @@ export function HealthCard() {
           data-beat={id === 'scheduler' ? beat : undefined} aria-hidden="true" />
         <strong>{name(id)}</strong>
         <span className="svc-state">{text}</span>
-        <Icon name={TONE_ICON[tone] || 'block'} />
+        <Icon name={TONE_ICON[tone] || 'none'} />
       </li>
     )
   }

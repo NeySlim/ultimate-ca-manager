@@ -20,7 +20,7 @@ async function deviceProfile(page, api: Api) {
   const menu = page.locator('.page-head [data-action="page-more"]').filter({ visible: true })
   if (await menu.count()) {
     await menu.click()
-    await page.locator('[data-more="setup"]').click()
+    await page.locator('[data-testid="action-menu"] [data-action="setup"]').click()
   } else await page.getByRole('button', { name: 'SCEP setup' }).filter({ visible: true }).first().click()
   const dialog = page.getByTestId('scep-wizard')
   await dialog.getByRole('radio', { name: 'Network device or SCEP client' }).check()
