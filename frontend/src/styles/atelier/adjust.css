@@ -78,7 +78,7 @@
 /* A row brought into view stops under the sticky header, not behind it. */
 :root .atl .table-container .table-scroll{scroll-padding-top:34px}
 /* While rows are ticked a row's name does not open, but stays readable. */
-:root .atl button.entity-name:disabled{opacity:1;cursor:default}
+:root .atl button.entity-name:disabled{color:var(--text);cursor:default}
 /* A named row action the panel holds too gives way short of room (data-spare); the « … » and the chevron stay. */
 @media(max-width:1250px){:root .atl .table-container .table-actions [data-spare]{display:none}}
 :root .atl #app.dock-right .table-container .table-actions [data-spare]{display:none}
@@ -375,7 +375,6 @@
 /* A row's action: a small outlined button, 24 px high. */
 :root .atl .btn-sm{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border:1px solid var(--control);border-radius:4px;font-size:12px;font-weight:500;line-height:1.3;color:var(--text);text-align:left}
 :root .atl .btn-sm:hover:not(:disabled){background:var(--hover)}
-:root .atl .btn-sm:disabled{opacity:.6;cursor:default}
 /* A technical value: mono on the raised ground, its copy button; a digest in equal lines, a URL cut in its middle. */
 :root .atl .code-value{display:inline-flex;max-width:100%;align-items:flex-start;gap:4px;padding:3px 2px 3px 8px;background:var(--raised);border-radius:4px;font-family:Fira,monospace;font-size:12px;font-weight:400;line-height:1.5;vertical-align:top}
 :root .atl .code-value>.val{flex:1;min-width:0;overflow-wrap:break-word}
@@ -531,6 +530,11 @@
 :root .atl .entity-label>.absent-name{color:var(--muted);font-weight:400}
 /* A figure's gap or pill held to the word after it (KeepWith): no separator or lone delta starts a narrow line. */
 :root .atl .keep-with{white-space:nowrap}
+/* A disabled button keeps its words, in the colour of the edges (3:1 on every surface), without its fill: over the
+   primary button of every theme, hence the priority. */
+:root .atl :is(.btn,.btn-sm,.icon-btn):disabled{color:var(--control)!important;border-color:var(--line)!important;box-shadow:none!important;filter:none!important;transform:none!important}
+:root .atl :is(.btn,.btn-sm):not(.quiet):disabled{background:var(--raised)!important}
+:root .atl :is(.btn,.icon-btn).quiet:disabled{border-color:transparent!important}
 /* Graphic review: governance, settings and shell. */
 :root .atl .page-head .actions{display:flex;align-items:center;gap:8px}
 /* On a phone a page title of one long word (German) folds, hyphenated in the page's language, instead of running under

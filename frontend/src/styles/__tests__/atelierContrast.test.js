@@ -1,7 +1,8 @@
 /**
  * Contrast of the fourteen palettes of tokens.css, on the pairs that tire the eye when they are weak:
- * body text 7:1 and muted text 4.5:1 on every surface they sit on (page, panel, table header and
- * dock tabs on raised, hovered and selected rows), control borders and state colours 3:1 (WCAG 1.4.11).
+ * body text 7:1, muted text 5.5:1, the accent and the state words 4.5:1 on every surface they sit on (page,
+ * panel, table header and dock tabs on raised, hovered and selected rows), the borders of the fields and the
+ * words of a disabled control 3:1 (WCAG 1.4.11; a disabled control is exempt from 1.4.3, it stays readable here).
  * Atelier draws its surface hierarchy by luminance alone, Aurore by gradient borders and glows; the families
  * of #485 are held to the thresholds of their approved mockup (CONTRASTES.md), on their own surfaces too.
  */
@@ -17,11 +18,11 @@ const SURFACES = ['bg', 'panel', 'raised', 'hover', 'selected']
 
 const PAIRS = [
   ...SURFACES.map((s) => ['text', s, 7]),
-  ...SURFACES.map((s) => ['muted', s, 4.5]),
-  ...['bg', 'panel', 'raised', 'hover'].map((s) => ['control', s, 3]),
-  ...['accent', 'good', 'warn', 'bad', 'warn-fill'].flatMap((c) => ['bg', 'panel', 'raised'].map((s) => [c, s, 3])),
-  // the active tab and the current menu item write the accent on the selection
-  ['accent', 'selected', 4.5],
+  ...SURFACES.map((s) => ['muted', s, 5.5]),
+  // the border of a field and of a button, the focus ring's neighbour, and the words of a disabled one
+  ...SURFACES.map((s) => ['control', s, 3]),
+  ...['accent', 'good', 'warn', 'bad'].flatMap((c) => SURFACES.map((s) => [c, s, 4.5])),
+  ...['bg', 'panel', 'raised'].map((s) => ['warn-fill', s, 3]),
   ['good', 'goodbg', 4.5], ['warn', 'warnbg', 4.5], ['bad', 'badbg', 4.5],
 ]
 
@@ -102,6 +103,27 @@ function saturation(hex) {
   const l = (max + min) / 2
   return max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1))
 }
+
+// The controls of the console, whatever the palette: what the tokens above are measured for
+describe('the controls', () => {
+  // the last value a plain selector gets, the adjustments after the stylesheet they amend
+  const last = (sel, prop) => [...MAQUETTE, ...ADJUST].filter((r) => !r.media && splitSelectors(r.sel).some((s) => s.replace(/^:root /, '') === sel))
+    .flatMap((r) => declarations(r.body)).filter(([p]) => p === prop || (prop === 'border-color' && p === 'border')).map(([, v]) => v).pop()
+
+  it('draw their edge with --control: buttons, icon buttons, fields, the page size', () => {
+    for (const sel of ['.atl .btn', '.atl .icon-btn', '.atl .segmented', '.atl select']) expect(last(sel, 'border-color'), sel).toMatch(/var\(--control\)/)
+    // no paler edge of its own
+    expect(last('.atl .table-footer select', 'border-color')).toBeUndefined()
+  })
+
+  it('stay readable when disabled: a colour measured above, never a veil over the whole button', () => {
+    expect(last('.atl button:disabled', 'opacity')).toBe('1')
+    expect(last('.atl button:disabled', 'color')).toBe('var(--control)')
+    const veiled = [...MAQUETTE, ...ADJUST].filter((r) => /disabled/.test(r.sel) && declarations(r.body).some(([p, v]) => p === 'opacity' && Number(v) < 1))
+    const undone = (r) => splitSelectors(r.sel).every((s) => last(s.replace(/^:root /, ''), 'opacity') === '1')
+    expect(veiled.filter((r) => !undone(r)).map((r) => r.sel)).toEqual([])
+  })
+})
 
 describe('contrast of the palettes', () => {
   for (const family of FAMILIES) {
@@ -293,12 +315,20 @@ describe('the five families of #485', () => {
         })
         const own = Object.entries(d).filter(([k, v]) => k.startsWith('x-') && /^#[0-9a-f]{6}$/i.test(v))
         if (own.length) {
-          it(`keeps text 7:1, muted 4.5:1 and the accent 3:1 on its own surfaces (${own.map(([k]) => k).join(', ')})`, () => {
+          it(`keeps text 7:1, muted 5.5:1 and the accent 4.5:1 on its own surfaces (${own.map(([k]) => k).join(', ')})`, () => {
             for (const [k, v] of own) {
               expect(contrast(t.text, v), k).toBeGreaterThanOrEqual(7)
-              expect(contrast(t.muted, v), k).toBeGreaterThanOrEqual(4.5)
-              expect(contrast(t.accent, v), k).toBeGreaterThanOrEqual(3)
+              expect(contrast(t.muted, v), k).toBeGreaterThanOrEqual(5.5)
+              expect(contrast(t.accent, v), k).toBeGreaterThanOrEqual(4.5)
             }
+          })
+        }
+        if (family === 'sunset') {
+          it('writes the open module 4.5:1 on its tint, at both ends of the top bar', () => {
+            const tint = FAMILY_RULES.filter((r) => /^:root\[data-theme="sunset"\](\[data-mode="(\w+)"\])? \.atl \.main-nav \.active$/.test(r.sel) && !r.sel.includes(mode === 'light' ? '"dark"' : '"light"'))
+              .flatMap((r) => declarations(r.body)).filter(([p]) => p === 'background').map(([, v]) => v).pop()
+            const [, token, p] = tint.match(/^color-mix\(in srgb,var\(--([a-z-]+)\) (\d+)%,transparent\)$/)
+            for (const end of ['x-masthead-a', 'x-masthead-b']) expect(contrast(t.accent, mixHex(d[token], d[end], Number(p) / 100)), end).toBeGreaterThanOrEqual(4.5)
           })
         }
         if (d.brush) {

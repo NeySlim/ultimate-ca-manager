@@ -9,6 +9,7 @@
 :root[data-theme="sunset"] .atl .masthead:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--grad-a),var(--grad-b) 60%,transparent);pointer-events:none}
 :root[data-theme="sunset"] .atl .statusbar{background:linear-gradient(90deg,var(--x-masthead-b),var(--x-masthead-a));border-top-color:transparent}
 :root[data-theme="sunset"] .atl .main-nav .active{background:color-mix(in srgb,var(--grad-a) 14%,transparent);border-radius:12px 12px 0 0}
+:root[data-theme="sunset"][data-mode="light"] .atl .main-nav .active{background:color-mix(in srgb,var(--panel) 60%,transparent)}
 :root[data-theme="sunset"] .atl .main-nav .active:after{height:3px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,var(--grad-a),var(--grad-b))}
 :root[data-theme="sunset"] .atl :is(.btn,.icon-btn:not(.quiet),.search,select,input:not([type=checkbox]),.segmented,.segmented button,.counter,.badge,kbd){border-radius:999px}
 :root[data-theme="sunset"] .atl .btn.primary{color:var(--on-accent);background:linear-gradient(135deg,var(--grad-a),var(--grad-b));border-color:transparent;box-shadow:0 8px 20px -10px var(--grad-b)}

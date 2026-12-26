@@ -288,7 +288,7 @@
 /* A permission limitable to CAs (#464): its box, then the CAs toggle that limits it to the scope's CAs,
    pressed as the segmented control's selected button. */
 .atl .scope-cell{display:inline-flex;align-items:center;gap:6px}
-.atl .scope-toggle{min-height:24px;min-width:34px;padding:2px 5px;font-size:11px;border:1px solid var(--line);border-radius:3px;color:var(--muted)}
+.atl .scope-toggle{min-height:24px;min-width:34px;padding:2px 5px;font-size:11px;border:1px solid var(--control);border-radius:3px;color:var(--muted)}
 .atl .scope-toggle-slot{display:inline-block;min-width:34px}
 .atl .scope-toggle[aria-pressed=true]{background:var(--selected);border-color:var(--accent);color:var(--accent);font-weight:500}
 .atl .flag.scoped{color:var(--accent);font-size:11px}
@@ -567,7 +567,7 @@
 /* A list of technical entries, not prose: the whole width of the notice */
 .atl .notice>span:has(>ul.cabf-violations){max-width:none}
 .atl .cabf-violations .cabf-text{display:block}
-.atl .cabf-violations .cabf-code{display:block;font-size:11px;opacity:.8;overflow-wrap:anywhere}
+.atl .cabf-violations .cabf-code{display:block;font-size:11px;overflow-wrap:anywhere}
 .atl .cabf-section{white-space:nowrap;font-weight:500}
 .atl .cabf-findings .rl-meta .mono+.mono{margin-left:8px}
 .atl .cabf-refusal-dialog{margin:0}

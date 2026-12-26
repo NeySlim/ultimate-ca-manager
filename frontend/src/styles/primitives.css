@@ -38,7 +38,7 @@
 }
 textarea.ui-control { min-height: 80px; resize: vertical; }
 .ui-control::placeholder { color: var(--muted); opacity: 1; }
-.ui-control:disabled { opacity: 0.6; cursor: not-allowed; }
+.ui-control:disabled { color: var(--muted); cursor: not-allowed; }
 .ui-control[readonly] { background-color: var(--raised) !important; color: var(--text); }
 .ui-control[aria-invalid="true"] { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 .ui-control.has-icon { padding-left: 34px; }
@@ -212,7 +212,7 @@ textarea.ui-control { min-height: 80px; resize: vertical; }
 .ui-segmented > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 26px; min-width: 40px; padding: 2px 9px; background: none; border: 0; border-radius: 3px; color: var(--muted); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .ui-segmented > button:hover:not(:disabled) { background: var(--hover); }
 .ui-segmented > button[aria-pressed="true"] { background: var(--selected); color: var(--accent); font-weight: 500; }
-.ui-segmented > button:disabled { opacity: 0.42; cursor: not-allowed; }
+.ui-segmented > button:disabled { color: var(--control); cursor: not-allowed; }
 
 .ui-table td { height: var(--ui-row, 36px); }
 .ui-table tbody tr:is(.is-opened, .is-checked) { background: var(--selected); }
