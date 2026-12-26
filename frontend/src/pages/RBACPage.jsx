@@ -14,6 +14,8 @@ import {
 import { useNotification } from '../contexts'
 import { useModals, usePersistedState } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
+import { LeaveQuestion } from '../components/atelier/LeaveQuestion'
+import { useLeaveGuard } from '../hooks/useLeaveGuard'
 import { rolesService, casService } from '../services'
 import { scopeState, withScopeState, sameSet, caLabel, includedBy, shownScopeState, limitedOf, withIncluded } from '../lib/caScope'
 import {
@@ -27,6 +29,10 @@ function CategoryBox({ label, all, some, disabled, onChange }) {
   useEffect(() => { if (ref.current) ref.current.indeterminate = some && !all }, [some, all])
   return <input ref={ref} type="checkbox" checked={all} disabled={disabled} onChange={onChange} aria-label={label} />
 }
+
+// Another role, or none, is another form
+const leavesRole = (from, to) => (to.pathname ?? from.pathname) !== from.pathname
+  || new URLSearchParams(from.search).get('item') !== new URLSearchParams(to.search).get('item')
 
 const ROLE_SECTIONS = ['overview', 'permissions', 'scope']
 // Named configuration: by name, kept in the address
@@ -117,7 +123,7 @@ export default function RBACPage() {
   }
 
   const handleUpdate = async () => {
-    if (!selectedRole || selectedRole.is_system) return
+    if (!selectedRole || selectedRole.is_system) return false
     try {
       const res = await rolesService.updateRole(selectedRole.id, {
         // Only what this page edits: a parent read before an upgrade would be set again (#516)
@@ -129,8 +135,10 @@ export default function RBACPage() {
       // The server may store the draft otherwise (a read:cas limit beside write:cas, #504): read its role
       if (res?.data?.id === selectedRole.id) setSelectedRole(editable(res.data))
       loadRoles()
+      return true
     } catch (error) {
       showError(error.message || t('messages.errors.updateFailed.role'))
+      return false
     }
   }
 
@@ -144,7 +152,7 @@ export default function RBACPage() {
     try {
       await rolesService.deleteRole(role.id)
       showSuccess(t('messages.success.delete.role'))
-      setSelectedRole(null)
+      leave.pass(() => setSelectedRole(null))
       loadRoles()
     } catch (error) {
       showError(error.message || t('messages.errors.deleteFailed.role'))
@@ -215,6 +223,12 @@ export default function RBACPage() {
   const saved = role ? roles.find((r) => r.id === role.id) : null
   const changed = !!role && !!saved && (!sameSet(role.permissions, saved.permissions)
     || !sameSet(role.scoped_permissions, saved.scoped_permissions) || !sameSet(role.ca_ids, saved.ca_ids))
+  const leave = useLeaveGuard(changed, leavesRole)
+  const openRole = (r) => {
+    // Its own row keeps what is being edited
+    if (r.id === role?.id) setSection('overview')
+    else leave.ask(() => { setSection('overview'); selectRole(r) })
+  }
   // What the parent chain grants, as the server reads it (a built-in parent by what that role gives today): on every CA,
   // and {permission: CA ids} on some CAs only
   const above = useMemo(() => saved?.inherited_permissions || [], [saved])
@@ -242,7 +256,7 @@ export default function RBACPage() {
 
   const dock = role && (
     <Dock label={t('atelier.detailOf', { name: t('common.rbac') })} tabsLabel={t('atelier.openItem')} activeKey={role.id}
-      tabs={[{ key: role.id, title: nameOf(role), icon: role.is_system ? 'lock' : 'shield' }]} onClose={() => setSelectedRole(null)}>
+      tabs={[{ key: role.id, title: nameOf(role), icon: role.is_system ? 'lock' : 'shield' }]} onClose={() => leave.ask(() => setSelectedRole(null))}>
       <DockBody icon={role.is_system ? 'lock' : 'shield'} title={nameOf(role)} badge={pill(role)} section={section} onSection={setSection}
         sectionsLabel={t('atelier.sectionsOf', { name: nameOf(role) })}
         sections={[['overview', t('atelier.overview')], ['permissions', t('common.permissions')], ['scope', t('rbac.scope.title')]]}
@@ -329,7 +343,9 @@ export default function RBACPage() {
   )
 
   return (
-    <Zone dock={dock} after={(
+    <Zone dock={dock} after={<>
+      <LeaveQuestion leave={leave} labels={[!saved || !role || sameSet(role.ca_ids, saved.ca_ids) ? t('common.permissions') : t('rbac.scope.title')]}
+        onSave={handleUpdate} onDiscard={() => selectRole(saved)} />
       <FormModal
         open={modals.create}
         onClose={() => closeModal('create')}
@@ -367,7 +383,7 @@ export default function RBACPage() {
           hint={t('rbac.inheritHint')}
         />
       </FormModal>
-    )}>
+    </>}>
       <PageHead title={t('common.rbac')}
         actions={<Btn tone="primary" icon="plus" id="rbac-new" onClick={create.onClick}>{create.label}</Btn>} />
       <ListView label={t('common.rbac')} caption={t('rbac.caption')} icon="shield" list={list} nameSort="name" loading={loading}
@@ -377,7 +393,7 @@ export default function RBACPage() {
             <FilterChips views={views} active={kind} onChange={setKind} label={t('rbac.filterByType')} />
           </Toolbar>
         )}
-        title={nameOf} status={pill} openedId={role?.id} onOpen={(r) => { setSection('overview'); selectRole(r) }}
+        title={nameOf} status={pill} openedId={role?.id} onOpen={openRole}
         columns={[
           { id: 'description', label: t('common.description'), cell: (r) => describe(r) || '—', kind: 'text', priority: 4, grow: true, muted: true, sort: 'description' },
           { id: 'inherits', label: t('rbac.inheritsFrom'), cell: parentOf, kind: 'text', priority: 3, sort: 'inherits' },
