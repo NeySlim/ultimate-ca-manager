@@ -1,0 +1,99 @@
+/**
+ * Leaving a form with changes pending: a link, a tab of the same page and the browser's Back are
+ * held until the answer; staying keeps the page, leaving goes where the user asked. A change of the
+ * address that keeps the view (a sort, a hash) asks nothing.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
+import { useLeaveGuard } from '../useLeaveGuard'
+
+function Form({ active }) {
+  const leave = useLeaveGuard(active)
+  return (
+    <>
+      <Link to="/elsewhere">away</Link>
+      <Link to="/form?tab=b">tab-b</Link>
+      <Link to="/form?tab=a&sort=name">sort</Link>
+      <Link to="/form?tab=a#field">field</Link>
+      {leave.blocked && (
+        <div role="dialog">
+          <button type="button" onClick={leave.stay}>stay</button>
+          <button type="button" onClick={leave.proceed}>leave</button>
+        </div>
+      )}
+    </>
+  )
+}
+const Where = () => { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search + l.hash}</output> }
+const where = () => screen.getByTestId('where').textContent
+
+function mount(active = true) {
+  return render(
+    <BrowserRouter>
+      <Where />
+      <Routes>
+        <Route path="/start" element={<Link to="/form?tab=a">open</Link>} />
+        <Route path="/form" element={<Form active={active} />} />
+        <Route path="/elsewhere" element={<p>arrived</p>} />
+        <Route path="*" element={<Navigate to="/start" replace />} />
+      </Routes>
+    </BrowserRouter>)
+}
+const click = (name) => act(async () => { fireEvent.click(screen.getByText(name)) })
+
+beforeEach(() => { window.history.replaceState(null, '', '/start') })
+afterEach(() => { window.history.replaceState(null, '', '/') })
+
+describe('useLeaveGuard', () => {
+  it('holds a link while changes are pending; staying keeps the page, leaving goes there', async () => {
+    mount()
+    await click('open')
+    await click('away')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(where()).toBe('/form?tab=a')
+    await click('stay')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await click('away')
+    await click('leave')
+    expect(screen.getByText('arrived')).toBeInTheDocument()
+  })
+
+  it('holds a change of tab, not a sort nor a hash of the same view', async () => {
+    mount()
+    await click('open')
+    await click('sort')
+    expect(where()).toBe('/form?tab=a&sort=name')
+    await click('field')
+    expect(where()).toBe('/form?tab=a#field')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await click('tab-b')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(where()).toBe('/form?tab=a#field')
+  })
+
+  it('holds the Back button and puts the address back, then goes back once the answer is to leave', async () => {
+    mount()
+    await click('open')
+    await act(async () => { window.history.back() })
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+    await waitFor(() => expect(window.location.pathname).toBe('/form'))
+    expect(where()).toBe('/form?tab=a')
+    await click('leave')
+    await waitFor(() => expect(where()).toBe('/start'))
+  })
+
+  it('asks the browser before a reload, and nothing at all once nothing is pending', async () => {
+    const { unmount } = mount()
+    await click('open')
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    unmount()
+    window.history.replaceState(null, '', '/start')
+    mount(false)
+    await click('open')
+    await click('away')
+    expect(screen.getByText('arrived')).toBeInTheDocument()
+  })
+})
