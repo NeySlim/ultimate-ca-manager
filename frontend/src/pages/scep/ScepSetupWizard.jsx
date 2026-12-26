@@ -31,6 +31,7 @@ import {
 } from './scepSetup'
 import {
   INTUNE_FIELDS, INTUNE_VALUES, ciscoSnippet, httpScepUrl, rootCertificate, scepUrl, templateValues, trustedCertificates,
+  isLocalAddress,
 } from './scepValues'
 
 const P = 'scep.wizard.'
@@ -754,7 +755,8 @@ export default function ScepSetupWizard({
     return (
       <div className="form-fields">
         <Input id="scep-wizard-base" label={t(`${P}publicBase`)} full value={base} onChange={(e) => setBase(e.target.value)}
-          hint={t(`${P}publicBaseHint`)} />
+          hint={t(`${P}publicBaseHint`)} aria-describedby={isLocalAddress(base) ? 'scep-wizard-local' : undefined} />
+        {isLocalAddress(base) && <div className="field full"><Notice tone="warn" role="status" id="scep-wizard-local">{t(`${P}localAddress`)}</Notice></div>}
         <div className="field full">
           {vType === 'intune' ? renderIntuneValues() : renderOtherValues()}
         </div>

@@ -16,6 +16,7 @@ vi.mock('../../hooks/usePermission', () => ({
 vi.mock('../../hooks/useClipboard', () => ({ useClipboard: () => clip }))
 
 import ACMEPage from '../ACMEPage'
+import './protocolViews'
 import { paletteViews } from '../../navigation/registry'
 
 const ok = (data) => vi.fn().mockResolvedValue({ data })

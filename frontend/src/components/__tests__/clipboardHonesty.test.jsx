@@ -228,7 +228,7 @@ const MIGRATED = [
   'pages/settings/DeploySection.jsx',
   // The protocol pages copy through the copyable value of their parts
   'pages/protocols/atelierParts.jsx',
-  'pages/SCEPPage.jsx',
+  'pages/scep/ProfilesView.jsx',
   'pages/certificates/inspector/PemPanel.jsx',
   'pages/cas/CASideDetails.jsx',
   'pages/certificates/inspector/ExtensionsPanel.jsx',

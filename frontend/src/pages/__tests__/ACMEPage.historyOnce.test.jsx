@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
 import ACMEPage from '../ACMEPage'
+import './protocolViews'
 
 const ok = (data) => vi.fn().mockResolvedValue({ data })
 

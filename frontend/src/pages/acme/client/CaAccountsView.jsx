@@ -8,14 +8,14 @@ import { acmeService } from '../../../services'
 import { failureText } from '../../../services/connectionTest'
 import CaAccountsManager from '../CaAccountsManager'
 import { effectiveDnsUpdatePort } from '../dnsUpdatePort'
-import { useAcmeActions } from '../useAcmeActions'
+import { useServiceActions } from '../../protocols/useServiceActions'
 
 export default function CaAccountsView({ data, creating, onCreating }) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const { canWrite, canDelete } = usePermission()
   const { accounts, settings, loading, reload } = data
-  const { run, confirmed } = useAcmeActions(reload)
+  const { run, confirmed } = useServiceActions(reload)
   // The form stays open on a refusal: it is told by the throw
   const save = async (call, done) => {
     try {

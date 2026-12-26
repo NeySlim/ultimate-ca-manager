@@ -15,6 +15,7 @@ vi.mock('../../hooks/usePermission', () => ({
 }))
 
 import ACMEPage from '../ACMEPage'
+import './protocolViews'
 
 const ok = (data) => vi.fn().mockResolvedValue({ data })
 const account = (i, extra = {}) => ({

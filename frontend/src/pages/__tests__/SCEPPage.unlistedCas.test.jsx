@@ -46,7 +46,7 @@ async function openPicker(savedCaId, enabled = true) {
   })
   casService.getAll.mockResolvedValue({ data: CAS })
   render(<MemoryRouter initialEntries={['/scep-config?tab=config']}><SCEPPage /></MemoryRouter>)
-  return (await screen.findByRole('combobox', { name: 'common.issuingCA' })).closest('.field')
+  return (await screen.findByRole('combobox', { name: 'scep.defaultCa' })).closest('.field')
 }
 
 const optionValues = (box) => within(box).getAllByRole('option').map((o) => o.textContent)

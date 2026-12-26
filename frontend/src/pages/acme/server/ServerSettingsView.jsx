@@ -6,7 +6,7 @@ import { Modal } from '../../../components/atelier/Form'
 import { usePermission } from '../../../hooks'
 import { acmeService, casService, templatesService } from '../../../services'
 import ConfigTab from '../ConfigTab'
-import { useAcmeActions } from '../useAcmeActions'
+import { useServiceActions } from '../../protocols/useServiceActions'
 
 export default function ServerSettingsView({ settings, onSaved }) {
   const { t } = useTranslation()
@@ -24,7 +24,7 @@ export default function ServerSettingsView({ settings, onSaved }) {
     templatesService.getAll().then((res) => setTemplates((res.data || []).filter((tpl) => tpl.template_type !== 'ca'))).catch(() => {})
   }, [])
 
-  const { run } = useAcmeActions(onSaved)
+  const { run } = useServiceActions(onSaved)
   const update = (key, value) => setDraft((d) => ({ ...d, [key]: value }))
   const save = async () => {
     setSaving(true)

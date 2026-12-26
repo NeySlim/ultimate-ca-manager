@@ -8,6 +8,7 @@ import './pageRenderingSetup.jsx'
 
 import ACMEPage from '../ACMEPage'
 import SCEPPage from '../SCEPPage'
+import './protocolViews'
 import CRLOCSPPage from '../CRLOCSPPage'
 import { acmeService } from '../../services/acme.service'
 import { scepService } from '../../services/scep.service'
@@ -31,7 +32,7 @@ describe('Page Rendering — Protocol pages', () => {
       getProfiles: vi.fn().mockResolvedValue({ data: [] }),
     })
     render(<TestWrapper route="/scep-config?tab=config"><SCEPPage /></TestWrapper>)
-    await screen.findByText('scep.supportedOperations', { selector: 'legend' })
+    await screen.findByText('scep.enableScep')
     expect(screen.queryByText('scep.caIdentifier')).toBeNull()
   })
 

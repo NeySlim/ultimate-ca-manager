@@ -45,6 +45,7 @@ import KeyRecoveryPage from '../KeyRecoveryPage'
 import CRLOCSPPage from '../CRLOCSPPage'
 import ACMEPage from '../ACMEPage'
 import ACMEClientPage from '../ACMEClientPage'
+import './protocolViews'
 
 // A loaded machine slows the first render past the default second
 configure({ asyncUtilTimeout: 5000 })

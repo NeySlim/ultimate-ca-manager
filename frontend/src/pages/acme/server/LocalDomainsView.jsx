@@ -7,7 +7,7 @@ import { usePermission } from '../../../hooks'
 import { acmeService, casService } from '../../../services'
 import LocalDomainForm from '../LocalDomainForm'
 import LocalDomainsTab from '../LocalDomainsTab'
-import { useAcmeActions } from '../useAcmeActions'
+import { useServiceActions } from '../../protocols/useServiceActions'
 
 export default function LocalDomainsView({ creating, onCreating, onTotal }) {
   const { t } = useTranslation()
@@ -26,7 +26,7 @@ export default function LocalDomainsView({ creating, onCreating, onTotal }) {
   // The authorities are listed by the form alone
   useEffect(() => { if (open) casService.getAll().then((res) => setCas(res.data || [])).catch(() => {}) }, [open])
 
-  const { run, confirmed } = useAcmeActions(load)
+  const { run, confirmed } = useServiceActions(load)
   const close = () => { setEditing(null); onCreating(false) }
   const save = async (data) => {
     const saved = editing

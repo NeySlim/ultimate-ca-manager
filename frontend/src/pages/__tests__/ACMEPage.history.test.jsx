@@ -14,6 +14,7 @@ vi.mock('../../lib/utils', async () => {
 })
 
 import ACMEPage from '../ACMEPage'
+import './protocolViews'
 
 const TOTAL = 130
 const row = (id) => ({

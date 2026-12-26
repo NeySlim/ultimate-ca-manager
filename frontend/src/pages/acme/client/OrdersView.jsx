@@ -8,7 +8,7 @@ import { usePermission } from '../../../hooks'
 import { downloadBlob } from '../../../lib/utils'
 import { acmeService, certificatesService } from '../../../services'
 import LetsEncryptOrdersTab from '../LetsEncryptOrdersTab'
-import { useAcmeActions } from '../useAcmeActions'
+import { useServiceActions } from '../../protocols/useServiceActions'
 import { useLinkedOrder } from '../useLinkedOrder'
 
 // UCM reads the challenge itself first: a check that fails upstream burns the order
@@ -22,7 +22,7 @@ export default function OrdersView({ data, empty }) {
   const navigate = useNavigate()
   const { orders, partial, providers, loading, reload, setOrder } = data
   const { selected, select } = useDockSelection(orders, { ready: !loading })
-  const { run, confirmed } = useAcmeActions(reload)
+  const { run, confirmed } = useServiceActions(reload)
   useLinkedOrder({ read: acmeService.getClientOrder, failing: (o) => o.renewal_failures > 0, onOrder: select })
 
   // An order UCM validates in the background is followed until it ends

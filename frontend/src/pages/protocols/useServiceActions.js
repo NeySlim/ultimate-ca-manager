@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { useNotification } from '../../contexts'
 import { failureText } from '../../services/connectionTest'
 
-/** The writes of the ACME views: each says its outcome and has the view read again (`reload`). */
-export function useAcmeActions(reload) {
+/** The writes of the protocol pages: each says its outcome and has the view read again (`reload`). */
+export function useServiceActions(reload) {
   const { t } = useTranslation()
   const { showSuccess, showError, showConfirm } = useNotification()
 

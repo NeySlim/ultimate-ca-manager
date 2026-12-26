@@ -17,7 +17,7 @@ export default {
         items: [
           { label: 'Client', text: 'Demander des certificats depuis toute AC ACME, Let’s Encrypt, ZeroSSL, HARICA ou personnalisée' },
           { label: 'Commandes du client', text: 'Les commandes du client ont leur propre vue, avec des puces par état, les échecs de renouvellement sur la ligne, et leur détail avec les actions que leur état permet' },
-          { label: 'Autorités de certification (AC)', text: 'Un ou plusieurs comptes par AC, plusieurs comptes peuvent partager la même URL de répertoire (ex. deux comptes Let’s Encrypt pour une séparation administrative) ; une URL de répertoire vide vaut Let’s Encrypt Production' },
+          { label: 'Comptes d’AC', text: 'Un ou plusieurs comptes par AC, plusieurs comptes peuvent partager la même URL de répertoire (ex. deux comptes Let’s Encrypt pour une séparation administrative) ; une URL de répertoire vide vaut Let’s Encrypt Production' },
           { label: 'Serveur personnalisé', text: 'Définir une URL de répertoire ACME personnalisée pour utiliser toute AC conforme RFC 8555' },
           { label: 'EAB', text: 'Prise en charge de la liaison de compte externe pour les AC nécessitant une pré-inscription (ZeroSSL, HARICA, etc.)' },
           { label: 'Types de clés', text: 'RSA-2048, RSA-4096, ECDSA P-256, ECDSA P-384, Brainpool P-256 ou P-384, ML-DSA-44, ML-DSA-65 ou ML-DSA-87 pour les clés de certificat ; ML-DSA n’est pas proposé sur un build qui ne l’inclut pas, ni en mode FIPS quand le module FIPS ne l’approuve pas. Un défaut configuré que cette instance ne sait pas générer fait échouer la commande au lieu de retomber sur RSA-2048 (v2.248)' },
@@ -56,11 +56,11 @@ export default {
         title: 'Proxy ACME',
         items: [
           { label: 'Configurer le proxy', text: 'Configurer le proxy le fait en quatre étapes : un fournisseur DNS (créé, puis testé), ses zones (chacune testée, puis ajoutée), un compte d’AC amont (existant, ou créé depuis un préréglage : Let’s Encrypt par défaut, ZeroSSL, Google Trust Services, HARICA, une autre AC ; testé, créé, enregistré, puis placé sur /acme/proxy/directory ou sur son propre chemin), puis l’URL du proxy et les configurations certbot, acme.sh et Traefik à copier. Chaque étape enregistre à Suivant : fermer garde ce qui est enregistré et la prochaine ouverture le reprend' },
-          { label: 'Compte AC en amont', text: 'Sélectionnez l’un des comptes dans Autorités de certification (AC) : son URL de répertoire (Let’s Encrypt, ZeroSSL, toute AC RFC 8555) et ses identifiants EAB sont définis sur ce compte' },
+          { label: 'Compte AC en amont', text: 'Sélectionnez l’un des comptes dans Comptes d’AC : son URL de répertoire (Let’s Encrypt, ZeroSSL, toute AC RFC 8555) et ses identifiants EAB sont définis sur ce compte' },
           { label: 'État du compte', text: 'Indique si UCM est enregistré auprès de l’AC en amont. Les comptes sont auto-enregistrés à la première requête proxy' },
           { label: 'Test de connexion', text: 'Vérifiez la connectivité avec l’AC en amont et vérifiez si des identifiants EAB sont requis' },
           { label: 'Réinitialiser le compte', text: 'Effacez l’inscription en amont du compte AC sélectionné pour forcer une nouvelle inscription' },
-          { label: 'Identifiants EAB', text: 'Identifiants External Account Binding pour les AC qui les exigent (ex: ZeroSSL, Google Trust), saisis sur le compte AC dans Autorités de certification (AC)' },
+          { label: 'Identifiants EAB', text: 'Identifiants External Account Binding pour les AC qui les exigent (ex: ZeroSSL, Google Trust), saisis sur le compte AC dans Comptes d’AC' },
           { label: 'Défis DNS', text: 'UCM gère les défis DNS-01 pour le compte des clients en utilisant les fournisseurs DNS configurés' },
           { label: 'Purge des certificats remplacés', text: 'Bascule opt-in : quand un ordre proxy se finalise, les certificats précédemment importés par des ordres proxy pour exactement le même ensemble de domaines sont supprimés. Les certificats révoqués sont toujours conservés ; les certificats hors proxy ne sont jamais touchés. Désactivé par défaut' },
                   { label: 'Pre-checks clients (v2.217)', text: 'Le proxy publie aussi les valeurs TXT dns-01 calculées avec la clé de compte de chaque client : les pre-checks de propagation de lego/Traefik/Caddy passent sans être désactivés, sauf sur DuckDNS, Hurricane Electric et FreeDNS, qui ne tiennent qu’une valeur : désactivez-y le pre-check du client ; un new-order retenté renvoie l’order encore pending du compte' },
@@ -79,7 +79,7 @@ export default {
         title: 'DNS UPDATE (RFC 2136) pour le proxy ACME',
         items: [
           { label: 'Fonction', text: 'Les clients utilisent leur solveur rfc2136 standard (certbot, lego, cert-manager, acme.sh, win-acme, Posh-ACME) et le dirigent vers UCM. UCM crée toujours l’enregistrement TXT avec son propre fournisseur DNS' },
-          { label: 'Clés', text: 'Créez des clés pour chaque compte proxy dans Autorités de certification (AC). Une clé peut être liée à un identifiant EAB : elle ne fonctionne alors que pour les commandes du compte ACME enregistré avec cet identifiant. UCM affiche le secret une seule fois' },
+          { label: 'Clés', text: 'Créez des clés pour chaque compte proxy dans Comptes d’AC. Une clé peut être liée à un identifiant EAB : elle ne fonctionne alors que pour les commandes du compte ACME enregistré avec cet identifiant. UCM affiche le secret une seule fois' },
           { label: 'Modifications acceptées', text: 'UCM accepte uniquement un enregistrement TXT sous _acme-challenge avec la valeur qu’il attend pour la commande. Il refuse les autres modifications. Il répond toujours NOERROR à une suppression' },
           { label: 'Port et réseau', text: 'Définissez le port du listener dans la section Proxy ACME (0 le désactive, 1024 à 65535, redémarrage nécessaire). À utiliser uniquement sur le réseau interne. Pour utiliser le port 53, redirigez-le dans Docker ou Kubernetes, ou avec le pare-feu' },
           { label: 'Algorithmes', text: 'hmac-sha256, hmac-sha384 et hmac-sha512. UCM refuse md5 et sha1, valeurs par défaut de nombreux clients : définissez l’algorithme dans chaque client. cert-manager ne prend pas en charge sha384, et win-acme le calcule de façon incorrecte' },
@@ -142,9 +142,9 @@ Utilisez toute AC conforme RFC 8555, pas seulement Let’s Encrypt :
 | **HARICA** | \`https://acme-v02.harica.gr/acme/<token>/directory\` |
 | **Google Trust** | \`https://dv.acme-v02.api.pki.goog/directory\` |
 
-Définissez l’URL du répertoire de votre AC comme **URL du répertoire ACME** de son compte dans **Autorités de certification (AC)**.
+Définissez l’URL du répertoire de votre AC comme **URL du répertoire ACME** de son compte dans **Comptes d’AC**.
 
-### Autorités de certification (AC)
+### Comptes d’AC
 Gérez tous les comptes externes avec lesquels UCM s’enregistre :
 
 - **Plusieurs comptes par AC autorisés** : plusieurs comptes peuvent partager la même URL de répertoire (ex. deux comptes Let’s Encrypt avec des e-mails de contact différents pour la séparation administrative, utile avec dns-persist-01). La ligne du compte, pas l’URL, sert d’identité.
@@ -157,7 +157,7 @@ Gérez tous les comptes externes avec lesquels UCM s’enregistre :
 Certains AC nécessitent des identifiants EAB pour lier votre compte ACME à un compte existant chez l’AC :
 
 1. Inscrivez-vous sur le portail de votre AC pour obtenir le **Key ID EAB** et la **clé HMAC**
-2. Entrez les deux valeurs (**Identifiant de clé EAB**, **Clé HMAC EAB**) sur le compte AC dans **Autorités de certification (AC)**
+2. Entrez les deux valeurs (**Identifiant de clé EAB**, **Clé HMAC EAB**) sur le compte AC dans **Comptes d’AC**
 3. La clé HMAC est encodée en base64url (fournie par l’AC)
 
 > 💡 EAB est requis par ZeroSSL, HARICA, Google Trust Services et la plupart des AC d’entreprise.
@@ -254,7 +254,7 @@ Le proxy ACME permet aux clients internes de demander des certificats à une AC 
 
 ### Configuration
 1. Ouvrez **Certificats publics**, vue **Proxy ACME**
-2. Sélectionnez un **Compte AC en amont** dans **Autorités de certification (AC)** (Let’s Encrypt, Actalis, ZeroSSL, URL personnalisée, EAB)
+2. Sélectionnez un **Compte AC en amont** dans **Comptes d’AC** (Let’s Encrypt, Actalis, ZeroSSL, URL personnalisée, EAB)
 3. Cliquez sur **Tester la connexion** pour vérifier la connectivité avec l’AC en amont
 4. Enregistrez le compte amont si nécessaire (e-mail + **Enregistrer le compte**)
 5. UCM enregistre automatiquement un compte à la première requête proxy si ce n’est pas déjà fait
@@ -318,7 +318,7 @@ certbot certonly \\
   -d subdomain.example.com
 \`\`\`
 
-> 💡 Les identifiants EAB du compte AC en amont sont distincts de l’EAB client : ils authentifient UCM auprès de l’AC en amont, pas vos clients auprès de UCM. Définissez-les sur ce compte dans **Autorités de certification (AC)**.
+> 💡 Les identifiants EAB du compte AC en amont sont distincts de l’EAB client : ils authentifient UCM auprès de l’AC en amont, pas vos clients auprès de UCM. Définissez-les sur ce compte dans **Comptes d’AC**.
 
 > ⚠ Prérequis : le domaine (ou un domaine parent couvrant les sous-domaines) doit être configuré dans ACME Domains avec un fournisseur DNS. Le proxy ne gère que dns-01.
 

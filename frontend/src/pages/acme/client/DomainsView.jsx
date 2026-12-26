@@ -9,7 +9,7 @@ import { acmeService, casService } from '../../../services'
 import { failureText } from '../../../services/connectionTest'
 import DomainForm from '../DomainForm'
 import DomainsTab from '../DomainsTab'
-import { useAcmeActions } from '../useAcmeActions'
+import { useServiceActions } from '../../protocols/useServiceActions'
 
 export default function DomainsView({ data, creating, onCreating }) {
   const { t } = useTranslation()
@@ -21,7 +21,7 @@ export default function DomainsView({ data, creating, onCreating }) {
   const open = creating || Boolean(editing)
   // The authorities are listed by the form alone
   useEffect(() => { if (open) casService.getAll().then((res) => setCas(res.data || [])).catch(() => {}) }, [open])
-  const { run, confirmed } = useAcmeActions(reload)
+  const { run, confirmed } = useServiceActions(reload)
   const close = () => { setEditing(null); onCreating(false) }
   const save = async (body) => {
     const saved = editing

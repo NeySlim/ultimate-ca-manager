@@ -18,7 +18,7 @@ import { SlotDock } from '../../protocols/dockSlot'
 import { ACCOUNT_TONES, accountContact, accountLabel } from '../../protocols/protocolStates'
 import AccountDock from '../AccountDetailPanel'
 import CreateAccountForm from '../CreateAccountForm'
-import { useAcmeActions } from '../useAcmeActions'
+import { useServiceActions } from '../../protocols/useServiceActions'
 
 // Every page is read (100 a page), so the list sorts and searches them all; the newest first
 const ACCOUNTS_MAX = 5000
@@ -80,7 +80,7 @@ export default function AccountsView({ creating, onCreating, onTotal }) {
     return () => { live = false }
   }, [item, loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { run, confirmed } = useAcmeActions(load)
+  const { run, confirmed } = useServiceActions(load)
   const create = async (data) => {
     const created = await run(() => acmeService.createAccount(data), 'acme.accountCreatedSuccess', 'acme.accountCreationFailed')
     if (!created) return

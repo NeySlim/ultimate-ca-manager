@@ -2,8 +2,8 @@
  * Public certificates (the ACME client): what the page reads at its opening, its views, the state line, the page with
  * nothing set up (the proxy assistant first, no table), and what a removal or a test says.
  */
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within, configure } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { notificationSpies } from './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
@@ -16,11 +16,9 @@ vi.mock('../../hooks/usePermission', () => ({
 vi.mock('../../hooks/useClipboard', () => ({ useClipboard: () => ({ copy: vi.fn().mockResolvedValue(true) }) }))
 
 import ACMEClientPage from '../ACMEClientPage'
+import './protocolViews'
 import { paletteViews } from '../../navigation/registry'
 
-// The views and dialogs load on demand: their first import is not what a test waits for
-configure({ asyncUtilTimeout: 3000 })
-beforeAll(() => Promise.all([import('../acme/client/ProxyAssistant'), import('../acme/client/RequestCertificateDialog'), import('../acme/client/ProxyView')]), 30000)
 
 const ok = (data) => vi.fn().mockResolvedValue({ data })
 let location

@@ -45,6 +45,7 @@ vi.mock('../../services/apiClient', async (importActual) => ({
 
 import ApprovalsPage from '../ApprovalsPage'
 import SCEPPage from '../SCEPPage'
+import './protocolViews'
 import KeyRecoveryPage from '../KeyRecoveryPage'
 
 const leaves = () => {

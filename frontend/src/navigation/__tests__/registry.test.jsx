@@ -404,7 +404,7 @@ describe('palette', () => {
     expect(paletteViews().map(c => c.path)).toEqual([
       '/acme?tab=localorders', '/acme?tab=localdomains', '/acme?tab=eab', '/acme?tab=devices', '/acme?tab=history', '/acme?tab=config',
       '/acme-client?tab=accounts', '/acme-client?tab=dns', '/acme-client?tab=domains', '/acme-client?tab=proxy', '/acme-client?tab=history', '/acme-client?tab=config',
-      '/scep-config?tab=requests', '/scep-config?tab=challenges', '/scep-config?tab=intune', '/scep-config?tab=config',
+      '/scep-config?tab=requests', '/scep-config?tab=intune', '/scep-config?tab=config',
       '/est-config?tab=config', '/tsa-config?tab=config',
     ])
     const dns = paletteViews().find(c => c.path === '/acme-client?tab=dns')

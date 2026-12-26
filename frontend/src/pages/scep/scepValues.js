@@ -33,6 +33,15 @@ const EKUS = [
 /** The public address typed, without its spaces nor trailing slashes. */
 export const trimBase = (base) => String(base || '').trim().replace(/\/+$/, '')
 
+/** Whether an address only answers on this machine or this network's own names: loopback, or a name without a domain. */
+export function isLocalAddress(base) {
+  let host
+  try { host = new URL(trimBase(base)).hostname.toLowerCase() } catch { return false }
+  if (host.startsWith('[')) return ['[::1]', '[::]'].includes(host)
+  if (/^[\d.]+$/.test(host)) return host.startsWith('127.') || host === '0.0.0.0'
+  return !host.includes('.') || host.endsWith('.localhost')
+}
+
 /** A profile's SCEP URL: Windows takes it without `/pkiclient.exe` (its client appends it), iOS and devices with. */
 export function scepUrl(base, slug, platform) {
   const root = `${trimBase(base)}/scep/${slug}`

@@ -13,7 +13,7 @@ import { acmeService } from '../../../services'
 import { failureText } from '../../../services/connectionTest'
 import DnsUpdatePortField from '../DnsUpdatePortField'
 import { certbotCommand } from '../proxySnippets'
-import { useAcmeActions } from '../useAcmeActions'
+import { useServiceActions } from '../../protocols/useServiceActions'
 import { Field, Notice, soleLegendsOff } from '../../protocols/atelierParts'
 import { proxyAccount, proxyDirectoryUrl, proxyIsUnset } from '../proxySetup'
 import { useClientSettingsForm } from './useClientSettingsForm'
@@ -38,7 +38,7 @@ export default function ProxyView({ data, onSetup, setupDisabled = false }) {
       return reload()
     },
   })
-  const { run } = useAcmeActions(reload)
+  const { run } = useServiceActions(reload)
 
   if (canWrite && proxyIsUnset(settings, accounts) && !byHand) {
     return (

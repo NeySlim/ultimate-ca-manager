@@ -17,7 +17,7 @@ export default {
         items: [
           { label: 'Cliente', text: 'Solicita certificados de cualquier CA ACME, Let\'s Encrypt, ZeroSSL, HARICA o personalizada' },
           { label: 'Pedidos del cliente', text: 'Los pedidos del cliente tienen su propia vista, con indicadores por estado, los fallos de renovación en la fila y su detalle con las acciones que permite su estado' },
-          { label: 'Autoridades de certificación (CA)', text: 'Una o varias cuentas por CA, varias cuentas pueden compartir la misma URL de directorio (p. ej. dos cuentas de Let\'s Encrypt para separación administrativa); una URL de directorio vacía equivale a Let\'s Encrypt Production' },
+          { label: 'Cuentas de CA', text: 'Una o varias cuentas por CA, varias cuentas pueden compartir la misma URL de directorio (p. ej. dos cuentas de Let\'s Encrypt para separación administrativa); una URL de directorio vacía equivale a Let\'s Encrypt Production' },
           { label: 'Servidor personalizado', text: 'Establece una URL de directorio ACME personalizada para usar cualquier CA compatible con RFC 8555' },
           { label: 'EAB', text: 'Soporte de External Account Binding para CAs que requieren pre-registro (ZeroSSL, HARICA, etc.)' },
           { label: 'Tipos de clave', text: 'RSA-2048, RSA-4096, ECDSA P-256, ECDSA P-384, Brainpool P-256 o P-384, ML-DSA-44, ML-DSA-65 o ML-DSA-87 para claves de certificado; ML-DSA no se ofrece en una compilación que no lo incluya ni en modo FIPS cuando el módulo FIPS no lo aprueba. Un valor predeterminado configurado que esta instancia no puede generar hace fallar el pedido en lugar de recurrir a RSA-2048 (v2.248)' },
@@ -56,11 +56,11 @@ export default {
         title: 'Proxy ACME',
         items: [
           { label: 'Configurar el proxy', text: 'Configurar el proxy lo hace en cuatro pasos: un proveedor DNS (creado y luego probado), sus zonas (cada una probada y luego añadida), una cuenta de CA de origen (existente, o creada desde un preajuste: Let\'s Encrypt por defecto, ZeroSSL, Google Trust Services, HARICA, otra CA; probada, creada, registrada y luego puesta en /acme/proxy/directory o en su propia ruta), y por último la URL del proxy y las configuraciones de certbot, acme.sh y Traefik para copiar. Cada paso guarda al pulsar Siguiente: cerrar conserva lo guardado y la siguiente apertura lo retoma' },
-          { label: 'Cuenta de CA de origen', text: 'Seleccione una de las cuentas de Autoridades de certificación (CA): su URL de directorio (Let\'s Encrypt, ZeroSSL, cualquier CA RFC 8555) y las credenciales EAB se definen en esa cuenta' },
+          { label: 'Cuenta de CA de origen', text: 'Seleccione una de las cuentas de Cuentas de CA: su URL de directorio (Let\'s Encrypt, ZeroSSL, cualquier CA RFC 8555) y las credenciales EAB se definen en esa cuenta' },
           { label: 'Estado de cuenta', text: 'Muestra si UCM está registrado con la CA upstream. Las cuentas se registran automáticamente en la primera solicitud proxy' },
           { label: 'Probar conexión', text: 'Verifique la conectividad con la CA upstream y compruebe si se requieren credenciales EAB' },
           { label: 'Restablecer cuenta', text: 'Borre el registro upstream de la cuenta CA seleccionada para forzar un nuevo registro' },
-          { label: 'Credenciales EAB', text: 'Credenciales External Account Binding para CAs que las requieren (p. ej. ZeroSSL, Google Trust), introducidas en la cuenta CA en Autoridades de certificación (CA)' },
+          { label: 'Credenciales EAB', text: 'Credenciales External Account Binding para CAs que las requieren (p. ej. ZeroSSL, Google Trust), introducidas en la cuenta CA en Cuentas de CA' },
           { label: 'Desafíos DNS', text: 'UCM gestiona los desafíos DNS-01 en nombre de los clientes usando los proveedores DNS configurados' },
           { label: 'Eliminar certificados reemplazados', text: 'Opción opcional: cuando un pedido proxy finaliza, se eliminan los certificados importados previamente por pedidos proxy para exactamente el mismo conjunto de dominios. Los certificados revocados siempre se conservan; los certificados ajenos al proxy nunca se tocan. Desactivado por defecto' },
           { label: 'Pre-checks de clientes (v2.217)', text: 'El proxy también publica los valores TXT dns-01 calculados con la clave de cuenta de cada cliente: los pre-checks de propagación de lego/Traefik/Caddy pasan sin desactivarse, salvo en DuckDNS, Hurricane Electric y FreeDNS, que guardan un solo valor: desactive allí el pre-check del cliente; un new-order reintentado devuelve el pedido aún pendiente de la cuenta' },
@@ -79,7 +79,7 @@ export default {
         title: 'DNS UPDATE (RFC 2136) para el proxy ACME',
         items: [
           { label: 'Qué es', text: 'Los clientes usan su solucionador rfc2136 estándar (certbot, lego, cert-manager, acme.sh, win-acme, Posh-ACME) y lo dirigen a UCM. UCM sigue creando el registro TXT con su propio proveedor DNS' },
-          { label: 'Claves', text: 'Cree claves para cada cuenta proxy en Autoridades de certificación (CA). Una clave puede vincularse a una credencial EAB: entonces solo funciona para los pedidos de la cuenta ACME registrada con esa credencial. UCM muestra el secreto una sola vez' },
+          { label: 'Claves', text: 'Cree claves para cada cuenta proxy en Cuentas de CA. Una clave puede vincularse a una credencial EAB: entonces solo funciona para los pedidos de la cuenta ACME registrada con esa credencial. UCM muestra el secreto una sola vez' },
           { label: 'Cambios aceptados', text: 'UCM acepta solo un registro TXT bajo _acme-challenge con el valor que espera para el pedido. Rechaza los demás cambios. Siempre responde NOERROR a una eliminación' },
           { label: 'Puerto y red', text: 'Defina el puerto del listener en la sección Proxy ACME (0 lo desactiva, de 1024 a 65535, requiere reinicio). Úselo solo en la red interna. Para usar el puerto 53, redirija ese puerto en Docker o Kubernetes, o con el cortafuegos' },
           { label: 'Algoritmos', text: 'hmac-sha256, hmac-sha384 y hmac-sha512. UCM rechaza md5 y sha1, los valores por defecto de muchos clientes: defina el algoritmo en cada cliente. cert-manager no admite sha384, y win-acme lo calcula de forma incorrecta' },
@@ -142,9 +142,9 @@ Use cualquier CA compatible con RFC 8555, no solo Let's Encrypt:
 | **HARICA** | \`https://acme-v02.harica.gr/acme/<token>/directory\` |
 | **Google Trust** | \`https://dv.acme-v02.api.pki.goog/directory\` |
 
-Establezca la URL del directorio de su CA como **URL del directorio ACME** de su cuenta en **Autoridades de certificación (CA)**.
+Establezca la URL del directorio de su CA como **URL del directorio ACME** de su cuenta en **Cuentas de CA**.
 
-### Autoridades de certificación (CA)
+### Cuentas de CA
 Gestione todas las cuentas de CA externas con las que UCM se registra:
 
 - **Varias cuentas por CA permitidas**: varias cuentas pueden compartir la misma URL de directorio (p. ej. dos cuentas de Let's Encrypt con correos de contacto distintos para separación administrativa, útil con dns-persist-01). La fila de la cuenta, no la URL, es la identidad.
@@ -157,7 +157,7 @@ Gestione todas las cuentas de CA externas con las que UCM se registra:
 Algunas CA requieren credenciales EAB para vincular su cuenta ACME con una cuenta existente en la CA:
 
 1. Regístrese en el portal de su CA para obtener el **ID de clave EAB** y la **clave HMAC**
-2. Introduzca ambos valores (**ID de clave EAB**, **Clave HMAC EAB**) en la cuenta de CA en **Autoridades de certificación (CA)**
+2. Introduzca ambos valores (**ID de clave EAB**, **Clave HMAC EAB**) en la cuenta de CA en **Cuentas de CA**
 3. La clave HMAC está codificada en base64url (proporcionada por la CA)
 
 > 💡 EAB es requerido por ZeroSSL, HARICA, Google Trust Services y la mayoría de las CA empresariales.
@@ -253,7 +253,7 @@ El proxy ACME permite a los clientes internos solicitar certificados de una CA p
 
 ### Configuración
 1. Abra **Certificados públicos**, vista **Proxy ACME**
-2. Seleccione una **Cuenta CA de origen** de **Autoridades de certificación (CA)** (Let's Encrypt, Actalis, ZeroSSL, URL de directorio personalizada, EAB)
+2. Seleccione una **Cuenta CA de origen** de **Cuentas de CA** (Let's Encrypt, Actalis, ZeroSSL, URL de directorio personalizada, EAB)
 3. Haga clic en **Probar conexión** para verificar la conectividad con la CA upstream
 4. Registre la cuenta upstream si es necesario (email + **Registrar cuenta**)
 5. UCM registra automáticamente una cuenta en la primera solicitud proxy si aún no lo está
@@ -317,7 +317,7 @@ certbot certonly \\
   -d subdomain.example.com
 \`\`\`
 
-> 💡 Las credenciales EAB de la cuenta de CA upstream son distintas de las del cliente: autentican UCM ante la CA upstream, no sus clientes ante UCM. Defínalas en esa cuenta en **Autoridades de certificación (CA)**.
+> 💡 Las credenciales EAB de la cuenta de CA upstream son distintas de las del cliente: autentican UCM ante la CA upstream, no sus clientes ante UCM. Defínalas en esa cuenta en **Cuentas de CA**.
 
 > ⚠ Requisito: el dominio (o un dominio padre que cubra los subdominios) debe estar configurado en los Dominios de ACME con un proveedor DNS. El proxy solo admite dns-01.
 

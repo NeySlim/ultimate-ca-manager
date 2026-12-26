@@ -9,7 +9,7 @@ import { acmeService } from '../../../services'
 import { failureText } from '../../../services/connectionTest'
 import DnsProviderForm from '../DnsProviderForm'
 import DnsProvidersTab from '../DnsProvidersTab'
-import { useAcmeActions } from '../useAcmeActions'
+import { useServiceActions } from '../../protocols/useServiceActions'
 
 export default function DnsProvidersView({ data, creating, onCreating }) {
   const { t } = useTranslation()
@@ -19,7 +19,7 @@ export default function DnsProvidersView({ data, creating, onCreating }) {
   const [types, setTypes] = useState([])
   const [editing, setEditing] = useState(null)
   useEffect(() => { acmeService.getDnsProviderTypes().then((res) => setTypes(res.data || [])).catch(() => {}) }, [])
-  const { run } = useAcmeActions(reload)
+  const { run } = useServiceActions(reload)
   const close = () => { setEditing(null); onCreating(false) }
   const save = async (body) => {
     const saved = editing

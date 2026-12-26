@@ -116,7 +116,7 @@ function handlerBody(source, name) {
 describe('the remaining destructive handlers confirm before calling the API', () => {
   it.each([
     ['pages/CRLOCSPPage.jsx', 'handleRemoveResponder'],
-    ['pages/SCEPPage.jsx', 'regenerateCaChallenge'],
+    ['pages/scep/CaChallenge.jsx', 'regenerateCaChallenge'],
   ])('%s → %s', (file, handler) => {
     const body = handlerBody(read(file), handler)
     expect(body).toContain('showConfirm')
@@ -149,8 +149,8 @@ describe('one confirmation mechanism, spelled one way', () => {
   it('leaves no raw window.confirm anywhere in the app', () => {
     const offenders = []
     const files = [
-      'pages/scep/ScepProfileForm.jsx', 'pages/SCEPPage.jsx', 'pages/CRLOCSPPage.jsx',
-      'pages/acme/useAcmeActions.js', 'pages/acme/client/ProxyView.jsx', 'components/MscaCaControlModal.jsx',
+      'pages/scep/ScepProfileForm.jsx', 'pages/scep/CaChallenge.jsx', 'pages/CRLOCSPPage.jsx',
+      'pages/protocols/useServiceActions.js', 'pages/acme/client/ProxyView.jsx', 'components/MscaCaControlModal.jsx',
     ]
     for (const file of files) {
       if (/\bwindow\.confirm\s*\(/.test(read(file))) offenders.push(file)

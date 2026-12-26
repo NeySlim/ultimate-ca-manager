@@ -13,6 +13,7 @@ vi.mock('../../hooks/usePermission', () => ({
 }))
 import ACMEPage from '../ACMEPage'
 import ACMEClientPage from '../ACMEClientPage'
+import './protocolViews'
 
 const ok = (data) => vi.fn().mockResolvedValue({ data })
 const ACCOUNT = { id: 5, account_id: 'acct-5', contact: ['mailto:ops@example.com'], status: 'valid', created_at: '2026-01-01T00:00:00Z' }

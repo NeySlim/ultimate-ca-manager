@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react'
 import { usePermission } from '../../../hooks'
 import { acmeService } from '../../../services'
 import EabTab from '../EabTab'
-import { useAcmeActions } from '../useAcmeActions'
+import { useServiceActions } from '../../protocols/useServiceActions'
 
 export default function EabView(props) {
   const { canWrite, canDelete } = usePermission()
-  const { run } = useAcmeActions()
+  const { run } = useServiceActions()
   const [required, setRequired] = useState(false)
   useEffect(() => { acmeService.getEabRequired().then((res) => setRequired(!!res.data?.eab_required)).catch(() => {}) }, [])
   const toggle = async (value) => {

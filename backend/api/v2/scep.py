@@ -107,10 +107,12 @@ def get_scep_config():
     """Get SCEP configuration from database"""
     from services.scep.scep_service import _scep_allow_no_challenge
     ca_id = _saved_scep_ca_id()
+    ca = db.session.get(CA, ca_id) if ca_id else None
     auto_approve = get_config('scep_auto_approve', 'false') == 'true'
     return success_response(data={
         'enabled': get_config('scep_enabled', 'true') == 'true',
         'ca_id': ca_id,
+        'ca_name': ca and (ca.descr or ca.common_name),
         'auto_approve': auto_approve,
         # Saved before the check (or restored): every new enrollment is refused, shown not rewritten
         'auto_approve_blocked': bool(ca_id) and auto_approve_blocked(

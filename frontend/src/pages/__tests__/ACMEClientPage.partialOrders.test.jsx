@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
 import ACMEClientPage from '../ACMEClientPage'
+import './protocolViews'
 
 const TOTAL = 150
 const order = (id) => ({ id, primary_domain: `o${id}.example.com`, status: 'valid', environment: 'production' })
