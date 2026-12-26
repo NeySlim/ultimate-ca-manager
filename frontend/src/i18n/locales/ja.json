@@ -904,7 +904,6 @@
     "subjectTakenTitle": "サブジェクトは使用済みです",
     "subjectTakenConfirm": "サブジェクト {{subject}} は、この CA のシリアル {{serial}} の証明書にすでに使用されています。この証明書がそのサブジェクトを持つ既存の証明書と同じエンティティのものである場合にのみ確認してください。その場合、そのエンティティに発行され、確認内容は監査ログに記録されます。",
     "issueAnyway": "同じエンティティに発行",
-    "intent": "証明書の確認、発行、維持を行います。",
     "issue": "発行",
     "total_one": "{{count, number}} 件の証明書",
     "total_other": "{{count, number}} 件の証明書",
@@ -1266,7 +1265,7 @@
     "deleteUnrevocable": "削除しても失効しません。UCM はこの証明書の失効を公開しないため、クライアントは期限まで受け入れ続けます。",
     "shortLived": {
       "mark": "短期",
-      "rule": "短期証明書: 有効期間の最後の3分の1に入る {{date}} から「要更新」と表示されます。",
+      "rule": "有効期間の最後の3分の1に入る {{date}} から「要更新」と表示されます。",
       "noRevocation": "失効情報を持たないため、期限切れを待ちます。"
     },
     "renewForm": {
@@ -5944,7 +5943,9 @@
     "filterByState": "状態で絞り込む",
     "filterByType": "タイプで絞り込む",
     "summaryKeys": "鍵: {{names}}。",
-    "deleteKey": "鍵 {{name}} を削除"
+    "deleteKey": "鍵 {{name}} を削除",
+    "keysUnread": "未読み取り",
+    "keysUnreadHint": "このHSMの鍵はまだ把握されていません。接続をテストしてから同期してください。"
   },
   "sso": {
     "subtitle": "LDAP、OAuth2、SAMLプロバイダーを設定して一元認証",
@@ -8108,11 +8109,10 @@
       "intent": "分析がネットワーク上で見つけた証明書を、インベントリと照合したもの。",
       "caption": "検出された証明書。名前を操作すると詳細が開きます。",
       "state": {
-        "managed": "UCMで管理",
-        "unmanaged": "UCMに未登録",
+        "managed": "登録済み",
+        "unmanaged": "未登録",
         "error": "エラー"
       },
-      "inInventory": "インベントリ内",
       "inDays_one": "{{count}}日後",
       "inDays_other": "{{count}}日後",
       "extensions": "拡張",
@@ -8121,7 +8121,8 @@
       "view": {
         "expiring": "30日以内に期限切れ",
         "expired": "期限切れ"
-      }
+      },
+      "inventory": "インベントリ"
     },
     "runs": {
       "unit_one": "{{count}} 件の実行",
@@ -8807,7 +8808,9 @@
       "config": "設定"
     },
     "emptyTitle": "タイムスタンプサービスがありません",
-    "emptyText": "タイムスタンプサービスには、発行CAとタイムスタンプポリシーが必要です。"
+    "emptyText": "タイムスタンプサービスには、発行CAとタイムスタンプポリシーが必要です。",
+    "needsCa": "CAが必要",
+    "needsSigner": "署名証明書が必要"
   },
   "sshCas": {
     "title": "SSH認証局",

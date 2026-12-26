@@ -904,7 +904,6 @@
     "subjectTakenTitle": "主体已被使用",
     "subjectTakenConfirm": "主体 {{subject}} 已被此 CA 的序列号为 {{serial}} 的证书使用。仅当此证书与已使用该主体的证书属于同一实体时才确认：证书将签发给该实体，您的确认会记录在审计日志中。",
     "issueAnyway": "签发给同一实体",
-    "intent": "查看、签发和维护您的证书。",
     "issue": "签发",
     "total_one": "{{count, number}} 张证书",
     "total_other": "{{count, number}} 张证书",
@@ -1266,7 +1265,7 @@
     "deleteUnrevocable": "删除并不等于吊销：UCM 不会为它发布吊销信息，因此客户端在其到期前仍会接受它。",
     "shortLived": {
       "mark": "短期",
-      "rule": "短期证书：自 {{date}}（有效期的最后三分之一）起显示为“待续期”。",
+      "rule": "自 {{date}}（有效期的最后三分之一）起显示为“待续期”。",
       "noRevocation": "它不含吊销信息：到期自然失效。"
     },
     "renewForm": {
@@ -5944,7 +5943,9 @@
     "filterByState": "按状态筛选",
     "filterByType": "按类型筛选",
     "summaryKeys": "密钥：{{names}}。",
-    "deleteKey": "删除密钥 {{name}}"
+    "deleteKey": "删除密钥 {{name}}",
+    "keysUnread": "尚未读取",
+    "keysUnreadHint": "尚不知道此 HSM 中的密钥：请先测试连接，再同步。"
   },
   "sso": {
     "subtitle": "配置 LDAP、OAuth2 或 SAML 提供商进行集中认证。",
@@ -8108,11 +8109,10 @@
       "intent": "分析在网络上发现的证书，并与清单比对。",
       "caption": "已发现证书。选择名称可打开详情。",
       "state": {
-        "managed": "在 UCM 中",
-        "unmanaged": "UCM 未知",
+        "managed": "在清单中",
+        "unmanaged": "不在清单中",
         "error": "出错"
       },
-      "inInventory": "清单中的证书",
       "inDays_one": "{{count}} 天后",
       "inDays_other": "{{count}} 天后",
       "extensions": "扩展",
@@ -8121,7 +8121,8 @@
       "view": {
         "expiring": "30 天内过期",
         "expired": "已过期"
-      }
+      },
+      "inventory": "清单"
     },
     "runs": {
       "unit_one": "{{count}} 次运行",
@@ -8807,7 +8808,9 @@
       "config": "配置"
     },
     "emptyTitle": "没有时间戳服务",
-    "emptyText": "时间戳服务依赖于签发 CA 和时间戳策略。"
+    "emptyText": "时间戳服务依赖于签发 CA 和时间戳策略。",
+    "needsCa": "需要 CA",
+    "needsSigner": "需要签名证书"
   },
   "sshCas": {
     "title": "SSH 证书颁发机构",

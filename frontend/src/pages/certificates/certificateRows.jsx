@@ -12,6 +12,7 @@ import { certificateKeyLabel } from '../../lib/certificateDetail'
 import { sourceOf, sourceLabel } from './certificateSources'
 import { ValidationTypeMark } from './ValidationTypeMark'
 import { ShortLivedMark } from './ShortLivedMark'
+import { isShortLived } from '../../lib/shortLived'
 
 export const issuerOf = (row) => extractCN(row?.issuer) || row?.issuer_name || ''
 export const sourceIconOf = (row) => SOURCE_ICONS[sourceOf(row)] || 'cert'
@@ -76,13 +77,14 @@ export function certificateCard(t) {
   return (row) => ({
     description: row.subtitle || '',
     meta: cardFacts(facts, row),
-    note: (row.has_private_key || row.isOrphan) && (
+    note: (row.has_private_key || row.isOrphan || isShortLived(row)) && (
       <>
+        <ShortLivedMark item={row} t={t} />
         {row.has_private_key && <span className="key-note"><Icon name="key" />{t('certificates.keyInUcm')}</span>}
         {row.isOrphan && <span className="key-note"><Icon name="warning" />{t('certificates.orphan')}</span>}
       </>
     ),
     status: <CertBadge cert={row} t={t} />,
-    end: row.valid_to ? labelledFact(t('certificates.expiry'), formatDate(row.valid_to, { time: false })) : undefined,
+    end: row.valid_to ? labelledFact(t('certificates.expiry'), formatDate(row.valid_to, { time: isShortLived(row) })) : undefined,
   })
 }

@@ -904,7 +904,6 @@
     "subjectTakenTitle": "Sujeto ya en uso",
     "subjectTakenConfirm": "El sujeto {{subject}} ya lo lleva el certificado con número de serie {{serial}} de esta CA. Confirme solo si este certificado es para la misma entidad que el que ya lleva este sujeto: se emitirá entonces a esa entidad y su confirmación quedará registrada en el registro de auditoría.",
     "issueAnyway": "Emitir a la misma entidad",
-    "intent": "Inspeccione, emita y mantenga sus certificados.",
     "issue": "Emitir",
     "total_one": "{{count, number}} certificado",
     "total_other": "{{count, number}} certificados",
@@ -1266,7 +1265,7 @@
     "deleteUnrevocable": "Eliminarlo no lo revoca: UCM no publica ninguna revocación para él, así que los clientes lo siguen aceptando hasta que caduca.",
     "shortLived": {
       "mark": "Corta duración",
-      "rule": "Certificado de corta duración: pasa a «Por renovar» desde el {{date}}, el último tercio de su vida.",
+      "rule": "Pasa a «Por renovar» desde el {{date}}, el último tercio de su vida.",
       "noRevocation": "No lleva información de revocación: se deja caducar."
     },
     "renewForm": {
@@ -5945,7 +5944,9 @@
     "filterByState": "Filtrar por estado",
     "filterByType": "Filtrar por tipo",
     "summaryKeys": "Claves: {{names}}.",
-    "deleteKey": "Eliminar la clave {{name}}"
+    "deleteKey": "Eliminar la clave {{name}}",
+    "keysUnread": "Aún sin leer",
+    "keysUnreadHint": "Las claves de este HSM aún no se conocen: pruebe la conexión y luego sincronícelas."
   },
   "sso": {
     "subtitle": "Configure proveedores LDAP, OAuth2 o SAML para autenticación centralizada",
@@ -8109,11 +8110,10 @@
       "intent": "Los certificados que los análisis han encontrado en la red, comparados con el inventario.",
       "caption": "Certificados encontrados. Active un nombre para abrir su detalle.",
       "state": {
-        "managed": "En UCM",
-        "unmanaged": "Desconocido para UCM",
+        "managed": "En el inventario",
+        "unmanaged": "Fuera del inventario",
         "error": "Con error"
       },
-      "inInventory": "En el inventario",
       "inDays_one": "en {{count}} día",
       "inDays_other": "en {{count}} días",
       "extensions": "Extensiones",
@@ -8122,7 +8122,8 @@
       "view": {
         "expiring": "Expiran en 30 días",
         "expired": "Expirados"
-      }
+      },
+      "inventory": "Inventario"
     },
     "runs": {
       "unit_one": "{{count}} ejecución",
@@ -8808,7 +8809,9 @@
       "config": "Configuración"
     },
     "emptyTitle": "Ningún servicio de sellado de tiempo",
-    "emptyText": "Un servicio de sellado de tiempo se apoya en una CA emisora y en una política de sellado de tiempo."
+    "emptyText": "Un servicio de sellado de tiempo se apoya en una CA emisora y en una política de sellado de tiempo.",
+    "needsCa": "Falta una CA",
+    "needsSigner": "Falta el certificado de firma"
   },
   "sshCas": {
     "title": "Autoridades de certificación SSH",

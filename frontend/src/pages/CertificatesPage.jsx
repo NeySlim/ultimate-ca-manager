@@ -430,7 +430,6 @@ export default function CertificatesPage() {
     <PageHead title={t('common.certificates')}
       // No count before the first read: a zero there would be a claim
       total={failed || !counted ? '' : t('certificates.total', { count: certStats.total })}
-      intent={t('certificates.intent')}
       actions={issueAnywhere && (
         <>
           {importAnywhere && <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setDialog('import')}>{t('common.import')}</Btn>}

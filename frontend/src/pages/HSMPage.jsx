@@ -304,7 +304,9 @@ export default function HSMPage() {
   const stateLabel = (p) => t(`hsm.states.${stateOf(p)}`)
   const pill = (p) => <Pill label={stateLabel(p)} tone={STATES[stateOf(p)]} />
   const checked = (p) => dateTimeOf(p.last_tested_at, locale) || t('hsm.never')
-  const keyCount = (p) => t('hsm.keyCount', { count: p.key_count || 0 })
+  // Never reached, zero would claim that the HSM is empty
+  const unread = (p) => stateOf(p) !== 'connected' && !p.key_count
+  const keyCount = (p) => (unread(p) ? t('hsm.keysUnread') : t('hsm.keyCount', { count: p.key_count || 0 }))
 
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -331,6 +333,7 @@ export default function HSMPage() {
   const usesLocalPkcs11 = providers.some((p) => (p.provider_type || p.type) === 'pkcs11')
   const create = canWrite('hsm') ? { label: t('hsm.newProvider'), icon: 'plus', onClick: () => setModal({ kind: 'provider', provider: null }), primary: true } : undefined
 
+  const noKeys = open && unread(open) ? 'hsm.keysUnreadHint' : 'hsm.noKeysInHsm'
   const dock = open && (
     <Dock label={t('atelier.detailOf', { name: t('shell.moduleLabel.hsm') })} tabsLabel={t('atelier.openItem')} activeKey={open.id}
       tabs={[{ key: open.id, title: open.name, icon: 'chip' }]} onClose={() => hsmDock.select(null)}>
@@ -361,7 +364,7 @@ export default function HSMPage() {
               )}
             </Section>
             <Section title={t('atelier.summary')}>
-              <p className="summary">{keys.length ? t('hsm.summaryKeys', { names: keys.map((k) => k.label).join(', ') }) : t('hsm.noKeysInHsm')}</p>
+              <p className="summary">{keys.length ? t('hsm.summaryKeys', { names: keys.map((k) => k.label).join(', ') }) : t(noKeys)}</p>
             </Section>
             <ModuleSection provider={open} fips={fips} />
           </div>
@@ -369,7 +372,7 @@ export default function HSMPage() {
         {section === 'keys' && (
           <div className="module-detail">
             <Section title={t('hsm.keysInHsm', { count: keys.length })}>
-              <RecordList empty={t('hsm.noKeysInHsm')}>
+              <RecordList empty={t(noKeys)}>
                 {keys.map((k) => (
                   <RecordRow key={k.id} title={k.label} meta={[k.algorithm || k.key_type, k.purpose].filter(Boolean).join(' · ')}
                     action={canDelete('hsm') && (
@@ -406,7 +409,7 @@ export default function HSMPage() {
         title={(p) => p.name} status={pill} openedId={openId} onOpen={openProvider}
         columns={[
           { id: 'type', label: t('hsm.columns.type'), cell: typeLabel, kind: 'fit', priority: 3, sort: 'type' },
-          { id: 'keys', label: t('hsm.columns.keys'), cell: (p) => p.key_count || 0, kind: 'number', priority: 3, sort: 'keys' },
+          { id: 'keys', label: t('hsm.columns.keys'), cell: (p) => (unread(p) ? '—' : p.key_count || 0), kind: 'number', priority: 3, sort: 'keys' },
           { id: 'checked', label: t('hsm.columns.checked'), cell: checked, kind: 'fit', priority: 2, labelled: true, sort: 'checked' },
           { status: true, sort: 'state' },
         ]}

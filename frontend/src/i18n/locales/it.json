@@ -904,7 +904,6 @@
     "subjectTakenTitle": "Soggetto già in uso",
     "subjectTakenConfirm": "Il soggetto {{subject}} è già presente nel certificato con numero di serie {{serial}} di questa CA. Conferma solo se questo certificato è destinato alla stessa entità di quella che già porta questo soggetto: verrà emesso a tale entità e la tua conferma sarà registrata nel log di audit.",
     "issueAnyway": "Emetti alla stessa entità",
-    "intent": "Ispezionare, emettere e mantenere i certificati.",
     "issue": "Emetti",
     "total_one": "{{count, number}} certificato",
     "total_other": "{{count, number}} certificati",
@@ -1266,7 +1265,7 @@
     "deleteUnrevocable": "Eliminarlo non lo revoca: UCM non pubblica alcuna revoca per esso, quindi i client continuano ad accettarlo fino alla scadenza.",
     "shortLived": {
       "mark": "Breve durata",
-      "rule": "Certificato di breve durata: passa a «Da rinnovare» dal {{date}}, l’ultimo terzo della sua vita.",
+      "rule": "Passa a «Da rinnovare» dal {{date}}, l’ultimo terzo della sua vita.",
       "noRevocation": "Non contiene informazioni di revoca: lo si lascia scadere."
     },
     "renewForm": {
@@ -5944,7 +5943,9 @@
     "filterByState": "Filtra per stato",
     "filterByType": "Filtra per tipo",
     "summaryKeys": "Chiavi: {{names}}.",
-    "deleteKey": "Elimina la chiave {{name}}"
+    "deleteKey": "Elimina la chiave {{name}}",
+    "keysUnread": "Non ancora lette",
+    "keysUnreadHint": "Le chiavi di questo HSM non sono ancora note: provi la connessione, poi le sincronizzi."
   },
   "sso": {
     "subtitle": "Configura provider LDAP, OAuth2 o SAML per autenticazione centralizzata",
@@ -8108,11 +8109,10 @@
       "intent": "I certificati incontrati dalle analisi sulla rete, confrontati con l'inventario.",
       "caption": "Certificati trovati. Attiva un nome per aprirne il dettaglio.",
       "state": {
-        "managed": "In UCM",
-        "unmanaged": "Sconosciuto a UCM",
+        "managed": "In inventario",
+        "unmanaged": "Non in inventario",
         "error": "In errore"
       },
-      "inInventory": "Nell'inventario",
       "inDays_one": "tra {{count}} giorno",
       "inDays_other": "tra {{count}} giorni",
       "extensions": "Estensioni",
@@ -8121,7 +8121,8 @@
       "view": {
         "expiring": "Scadono entro 30 giorni",
         "expired": "Scaduti"
-      }
+      },
+      "inventory": "Inventario"
     },
     "runs": {
       "unit_one": "{{count}} esecuzione",
@@ -8807,7 +8808,9 @@
       "config": "Configurazione"
     },
     "emptyTitle": "Nessun servizio di marcatura temporale",
-    "emptyText": "Un servizio di marcatura temporale si basa su una CA emittente e su una policy di marcatura temporale."
+    "emptyText": "Un servizio di marcatura temporale si basa su una CA emittente e su una policy di marcatura temporale.",
+    "needsCa": "Manca una CA",
+    "needsSigner": "Manca il certificato di firma"
   },
   "sshCas": {
     "title": "Autorità di certificazione SSH",

@@ -71,7 +71,7 @@ describe('in the inspector', () => {
     render(<OverviewPanel cert={HOUR} title="short" />)
     expect(validity().querySelector('.validity-head strong')).toHaveTextContent('50 min')
     expect(validity().querySelector('.validity-head strong')).not.toHaveClass('warn')
-    expect(validity().querySelector('.mini-notice')).toHaveTextContent('it reads “To renew” from')
+    expect(validity().querySelector('.mini-notice')).toHaveTextContent('It reads “To renew” from')
   })
 
   it('warns in the last third of its life with the time left in words', () => {

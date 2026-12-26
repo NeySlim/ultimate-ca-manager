@@ -134,7 +134,7 @@ function Validity({ cert }) {
         : chain ? <p className="mini-notice bad" data-testid="chain-revoked-notice"><Icon name="warning" />{t('inspector.cert.chainRevokedWarning')} {chainRevocationText(chain, t)}</p>
         : due && hours ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoonIn', { duration: durationWords(Math.max(60, Math.floor(leftMs / 1000)), t) })}</p>
           : due ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoon', { count: f.days })}</p>
-            : short && !expired ? <p className="mini-notice"><Icon name="clock" />{shortLivedRule(cert, t)}</p> : null}
+            : short && !expired ? <p className="mini-notice plain"><Icon name="clock" />{shortLivedRule(cert, t)}</p> : null}
       {failure && (
         // The error is a sentence: a long row, the order, its domain and its age under it
         <Facts className="last-failure" data-testid="acme-last-failure" items={[{

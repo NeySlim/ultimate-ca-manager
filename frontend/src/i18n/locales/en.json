@@ -904,7 +904,6 @@
     "subjectTakenTitle": "Subject already in use",
     "subjectTakenConfirm": "The subject {{subject}} is already carried by certificate serial {{serial}} of this CA. Confirm only if this certificate is for the same entity as the one that already carries this subject: it is then issued to that entity, and your confirmation is recorded in the audit log.",
     "issueAnyway": "Issue to the same entity",
-    "intent": "Inspect, issue and maintain your certificates.",
     "issue": "Issue",
     "total_one": "{{count, number}} certificate",
     "total_other": "{{count, number}} certificates",
@@ -1266,7 +1265,7 @@
     "deleteUnrevocable": "Deleting does not revoke it: UCM publishes no revocation for it, so clients keep accepting it until it expires.",
     "shortLived": {
       "mark": "Short-lived",
-      "rule": "Short-lived certificate: it reads “To renew” from {{date}}, the last third of its life.",
+      "rule": "It reads “To renew” from {{date}}, the last third of its life.",
       "noRevocation": "It carries no revocation information: it is left to expire."
     },
     "renewForm": {
@@ -5944,7 +5943,9 @@
     "filterByState": "Filter by state",
     "filterByType": "Filter by type",
     "summaryKeys": "Keys: {{names}}.",
-    "deleteKey": "Delete key {{name}}"
+    "deleteKey": "Delete key {{name}}",
+    "keysUnread": "Not read yet",
+    "keysUnreadHint": "The keys of this HSM are not known yet: test the connection, then sync them."
   },
   "sso": {
     "subtitle": "Configure LDAP, OAuth2, or SAML providers for centralized authentication.",
@@ -8108,11 +8109,10 @@
       "intent": "The certificates the analyses met on the network, matched with the inventory.",
       "caption": "Found certificates. Activate a name to open its detail.",
       "state": {
-        "managed": "In UCM",
-        "unmanaged": "Unknown to UCM",
+        "managed": "In inventory",
+        "unmanaged": "Not in inventory",
         "error": "In error"
       },
-      "inInventory": "In the inventory",
       "inDays_one": "in {{count}} day",
       "inDays_other": "in {{count}} days",
       "extensions": "Extensions",
@@ -8121,7 +8121,8 @@
       "view": {
         "expiring": "Expiring within 30 days",
         "expired": "Expired"
-      }
+      },
+      "inventory": "Inventory"
     },
     "runs": {
       "unit_one": "{{count}} run",
@@ -8807,7 +8808,9 @@
       "config": "Configuration"
     },
     "emptyTitle": "No time-stamping service",
-    "emptyText": "A time-stamping service relies on an issuing CA and a time-stamping policy."
+    "emptyText": "A time-stamping service relies on an issuing CA and a time-stamping policy.",
+    "needsCa": "Needs a CA",
+    "needsSigner": "Needs a signing certificate"
   },
   "sshCas": {
     "title": "SSH Certificate Authorities",

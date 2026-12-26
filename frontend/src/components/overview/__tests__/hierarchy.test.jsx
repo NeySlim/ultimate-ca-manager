@@ -69,6 +69,16 @@ describe('hierarchy card bounds', () => {
     expect(document.querySelectorAll('[data-hidden-below]').length).toBeGreaterThan(0)
   })
 
+  it('an offline root has one state: Offline, not Active too', async () => {
+    api.getIssuance.mockResolvedValue({ data: { by_ca: [] } })
+    api.getAll.mockResolvedValue({ data: [{ ...ca(1), offline: true, status: 'Active' }], meta: { total: 1 } })
+    render(<MemoryRouter><HierarchyCard /></MemoryRouter>)
+    const head = (await screen.findByText('Authority 1')).closest('.hier-card')
+    expect(head.querySelector('.badge.muted')).not.toBeNull()
+    expect(head.querySelectorAll('.hier-head .sr-only')).toHaveLength(0)
+    expect([...head.querySelectorAll('svg')].filter((x) => x.closest('.hier-meta')?.textContent.includes(head.querySelector('.badge').textContent))).toHaveLength(0)
+  })
+
   it('a small hierarchy shows whole, nested under its root', async () => {
     api.getIssuance.mockResolvedValue({ data: { by_ca: [{ caref: 'r2', issued: 3, total: 4 }] } })
     api.getAll.mockResolvedValue({ data: [ca(1), ca(2, 1), ca(3, 1)], meta: { total: 3 } })

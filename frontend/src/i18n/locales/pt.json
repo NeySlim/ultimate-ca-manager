@@ -904,7 +904,6 @@
     "subjectTakenTitle": "Sujeito já em uso",
     "subjectTakenConfirm": "O sujeito {{subject}} já é usado pelo certificado de série {{serial}} desta CA. Confirme apenas se este certificado se destina à mesma entidade que já usa este sujeito: será então emitido para essa entidade, e sua confirmação fica registrada no registro de auditoria.",
     "issueAnyway": "Emitir para a mesma entidade",
-    "intent": "Inspecionar, emitir e manter seus certificados.",
     "issue": "Emitir",
     "total_one": "{{count, number}} certificado",
     "total_other": "{{count, number}} certificados",
@@ -1266,7 +1265,7 @@
     "deleteUnrevocable": "Excluí-lo não o revoga: o UCM não publica revogação para ele, portanto os clientes continuam a aceitá-lo até expirar.",
     "shortLived": {
       "mark": "Curta duração",
-      "rule": "Certificado de curta duração: passa a “A renovar” a partir de {{date}}, o último terço da sua vida.",
+      "rule": "Passa a “A renovar” a partir de {{date}}, o último terço da sua vida.",
       "noRevocation": "Não traz informações de revogação: deixa-se expirar."
     },
     "renewForm": {
@@ -5944,7 +5943,9 @@
     "filterByState": "Filtrar por estado",
     "filterByType": "Filtrar por tipo",
     "summaryKeys": "Chaves: {{names}}.",
-    "deleteKey": "Excluir a chave {{name}}"
+    "deleteKey": "Excluir a chave {{name}}",
+    "keysUnread": "Ainda não lidas",
+    "keysUnreadHint": "As chaves deste HSM ainda não são conhecidas: teste a conexão e depois sincronize-as."
   },
   "sso": {
     "subtitle": "Configure provedores LDAP, OAuth2 ou SAML para autenticação centralizada",
@@ -8108,11 +8109,10 @@
       "intent": "Os certificados que as análises encontraram na rede, cruzados com o inventário.",
       "caption": "Certificados encontrados. Ative um nome para abrir o respectivo detalhe.",
       "state": {
-        "managed": "No UCM",
-        "unmanaged": "Desconhecido do UCM",
+        "managed": "No inventário",
+        "unmanaged": "Fora do inventário",
         "error": "Com erro"
       },
-      "inInventory": "No inventário",
       "inDays_one": "em {{count}} dia",
       "inDays_other": "em {{count}} dias",
       "extensions": "Extensões",
@@ -8121,7 +8121,8 @@
       "view": {
         "expiring": "Expiram em 30 dias",
         "expired": "Expirados"
-      }
+      },
+      "inventory": "Inventário"
     },
     "runs": {
       "unit_one": "{{count}} execução",
@@ -8807,7 +8808,9 @@
       "config": "Configuração"
     },
     "emptyTitle": "Nenhum serviço de carimbo de data/hora",
-    "emptyText": "Um serviço de carimbo de data/hora assenta em uma CA emissora e em uma política de carimbo de data/hora."
+    "emptyText": "Um serviço de carimbo de data/hora assenta em uma CA emissora e em uma política de carimbo de data/hora.",
+    "needsCa": "Falta uma CA",
+    "needsSigner": "Falta o certificado de assinatura"
   },
   "sshCas": {
     "title": "Autoridades de certificação SSH",

@@ -47,6 +47,17 @@ const draftOf = (c) => ({
   signer_cert_refid: c.signer_cert_refid || '', require_dedicated_cert: c.require_dedicated_cert !== false,
 })
 
+// On is not enough: without a dedicated signer /tsa needs a CA, then in strict mode refuses that CA's own key
+const TSA_STATES = {
+  active: ['common.active', 'good'], disabled: ['common.disabled', 'muted'], needsCa: ['tsa.needsCa', 'warn'], needsSigner: ['tsa.needsSigner', 'warn'],
+}
+function tsaState(config) {
+  if (!config.enabled) return 'disabled'
+  if (config.signer?.configured) return 'active'
+  if (!config.ca_refid) return 'needsCa'
+  return config.require_dedicated_cert !== false ? 'needsSigner' : 'active'
+}
+
 export default function TSAPage() {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
@@ -169,10 +180,11 @@ export default function TSAPage() {
   const unset = !config.enabled && !config.ca_refid
   const service = useMemo(() => (loading || loadError || unset ? [] : [{
     id: 'tsa', name: t('tsa.serviceName'), ca: caName(config.ca_refid), policy: config.policy_oid || DEFAULT_POLICY_OID,
-    state: config.enabled ? 'active' : 'disabled',
+    state: tsaState(config),
   }]), [config, cas, loading, loadError, t]) // eslint-disable-line react-hooks/exhaustive-deps
   const row = service[0]
-  const pill = (r) => <Pill label={t(r.state === 'active' ? 'common.active' : 'common.disabled')} tone={r.state === 'active' ? 'good' : 'muted'} />
+  const [stateKey, stateTone] = TSA_STATES[row?.state] || []
+  const pill = () => <Pill label={t(stateKey)} tone={stateTone} />
   const signerText = config.signer?.configured
     ? (config.signer.subject || config.signer.refid)
     : t('tsa.signingCertCa')
@@ -275,7 +287,7 @@ openssl ts -reply -in response.tsr -text`}</pre>
 
   const listView = (
     <ListView label="TSA" caption={t('tsa.caption')} icon="stamp" rows={service} loading={loading}
-      filters={{ views: [{ id: '', label: t('common.all'), count: service.length }, ...(row ? [{ id: row.state, label: t(row.state === 'active' ? 'common.active' : 'common.disabled'), count: 1 }] : [])], active: '', onChange: () => {}, label: t('tsa.filterByState') }}
+      filters={{ views: [{ id: '', label: t('common.all'), count: service.length }, ...(row ? [{ id: row.state, label: t(stateKey), count: 1 }] : [])], active: '', onChange: () => {}, label: t('tsa.filterByState') }}
       title={(r) => r.name} status={pill} openedId={opened ? row?.id : null} onOpen={() => setOpened(true)}
       columns={[
         // One row by construction: no sort; the name takes the room left

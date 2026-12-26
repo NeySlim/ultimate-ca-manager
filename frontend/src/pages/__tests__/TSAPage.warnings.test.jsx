@@ -125,6 +125,21 @@ describe('TSAPage warnings and stats', () => {
     expect(screen.queryByText('tsa.policyPlaceholderWarning')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['without a CA nor a signer', { ...CA_SIGNS, ca_refid: '' }, 'tsa.needsCa', 'warn'],
+    ['strict without a signer', STRICT_NO_SIGNER, 'tsa.needsSigner', 'warn'],
+    ['with the CA that signs', CA_SIGNS, 'common.active', 'good'],
+    ['with a dedicated signer and no CA', { ...DEDICATED, ca_refid: '' }, 'common.active', 'good'],
+    ['turned off', { ...CA_SIGNS, enabled: false }, 'common.disabled', 'muted'],
+  ])('says whether it can answer: %s', async (_, given, label, tone) => {
+    config.current = given
+    render(<MemoryRouter><TSAPage /></MemoryRouter>)
+    const name = await screen.findByText('tsa.serviceName', { selector: '.entity-name .entity-label' })
+    const pill = name.closest('tr, article').querySelector('.badge, .pill')
+    expect(pill).toHaveTextContent(label)
+    expect(pill).toHaveClass(tone)
+  })
+
   it('shows the total the stats API returns in the service detail', async () => {
     config.current = DEDICATED
     render(<MemoryRouter><TSAPage /></MemoryRouter>)

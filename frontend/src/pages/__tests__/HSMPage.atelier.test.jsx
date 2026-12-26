@@ -186,6 +186,16 @@ describe('the HSM dock', () => {
     expect(rowOf('Bao transit')).toHaveClass('opened')
   })
 
+  it('claims no empty HSM before a test: its keys are not read yet', async () => {
+    svc.getKeys.mockResolvedValue({ data: [] })
+    renderAtUrl(<HSMPage />, '/hsm?item=2')
+    const dock = await screen.findByRole('complementary')
+    expect(await within(dock).findByText('hsm.keysUnreadHint')).toBeInTheDocument()
+    expect(within(dock).getByText('hsm.keysUnread')).toBeInTheDocument()
+    expect(within(dock).queryByText('hsm.noKeysInHsm')).toBeNull()
+    expect([...rowOf('Bao transit').querySelectorAll('td')].map((td) => td.textContent)).toContain('—')
+  })
+
   it('gives each action to the permission it needs', async () => {
     perms.write = false
     perms.del = false

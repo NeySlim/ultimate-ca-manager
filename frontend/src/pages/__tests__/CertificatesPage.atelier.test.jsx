@@ -130,7 +130,6 @@ describe('CertificatesPage: the page head (pageHead)', () => {
     await mount()
     expect(within(head()).getByRole('heading', { level: 1, name: 'common.certificates' })).toHaveAttribute('id', 'main-title')
     await waitFor(() => expect(head().querySelector('.total')).toHaveTextContent('certificates.total:1234'))
-    expect(head()).toHaveTextContent('certificates.intent')
   })
 
   it('puts Importer then Émettre, the main action last', async () => {

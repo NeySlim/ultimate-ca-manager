@@ -2171,7 +2171,6 @@
     "subjectTakenTitle": "Sujet déjà utilisé",
     "subjectTakenConfirm": "Le sujet {{subject}} est déjà porté par le certificat de numéro de série {{serial}} de cette AC. Ne confirmez que si ce certificat est pour la même entité que celle qui porte déjà ce sujet : il est alors émis pour cette entité, et votre confirmation est inscrite au journal d’audit.",
     "issueAnyway": "Émettre pour la même entité",
-    "intent": "Inspecter, émettre et maintenir vos certificats.",
     "issue": "Émettre",
     "total_one": "{{count, number}} certificat",
     "total_other": "{{count, number}} certificats",
@@ -2533,7 +2532,7 @@
     "deleteUnrevocable": "Le supprimer ne le révoque pas : UCM ne publie aucune révocation pour lui, les clients continuent donc de l’accepter jusqu’à son expiration.",
     "shortLived": {
       "mark": "Courte durée",
-      "rule": "Certificat de courte durée : il passe « À renouveler » à partir du {{date}}, le dernier tiers de sa vie.",
+      "rule": "Il passe « À renouveler » à partir du {{date}}, le dernier tiers de sa vie.",
       "noRevocation": "Il ne porte aucune information de révocation : on le laisse expirer."
     },
     "renewForm": {
@@ -3806,7 +3805,9 @@
     "filterByState": "Filtrer par état",
     "filterByType": "Filtrer par type",
     "summaryKeys": "Clés : {{names}}.",
-    "deleteKey": "Supprimer la clé {{name}}"
+    "deleteKey": "Supprimer la clé {{name}}",
+    "keysUnread": "Pas encore lues",
+    "keysUnreadHint": "Les clés de ce HSM ne sont pas encore connues : testez la connexion, puis synchronisez-les."
   },
   "import": {
     "smartImport": "Import intelligent",
@@ -8108,11 +8109,10 @@
       "intent": "Les certificats rencontrés sur le réseau par les analyses, rapprochés de l’inventaire.",
       "caption": "Certificats trouvés. Activez un nom pour ouvrir son détail.",
       "state": {
-        "managed": "Dans UCM",
-        "unmanaged": "Inconnu d’UCM",
+        "managed": "En inventaire",
+        "unmanaged": "Hors inventaire",
         "error": "En erreur"
       },
-      "inInventory": "Dans l’inventaire",
       "inDays_one": "dans {{count}} jour",
       "inDays_other": "dans {{count}} jours",
       "extensions": "Extensions",
@@ -8121,7 +8121,8 @@
       "view": {
         "expiring": "Expirent sous 30 jours",
         "expired": "Expirés"
-      }
+      },
+      "inventory": "Inventaire"
     },
     "runs": {
       "unit_one": "{{count}} exécution",
@@ -8807,7 +8808,9 @@
       "config": "Configuration"
     },
     "emptyTitle": "Aucun service d’horodatage",
-    "emptyText": "Un service d’horodatage s’appuie sur une AC émettrice et une politique d’horodatage."
+    "emptyText": "Un service d’horodatage s’appuie sur une AC émettrice et une politique d’horodatage.",
+    "needsCa": "AC à choisir",
+    "needsSigner": "Certificat de signature à choisir"
   },
   "sshCas": {
     "title": "Autorités de certification SSH",

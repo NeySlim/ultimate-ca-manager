@@ -61,6 +61,12 @@ describe('RenewForm', () => {
     type(LABEL.days, '2')
     expect(screen.queryByTestId('renew-capped')).toBeNull()
     expect(screen.getByTestId('renew-no-gain')).toBeInTheDocument()
+    // The day the current one ends is no gain either, a few hours after it or not
+    type(LABEL.days, '7')
+    expect(cells('expiry')[1]).toBe(cells('expiry')[0])
+    expect(screen.getByTestId('renew-no-gain')).toBeInTheDocument()
+    type(LABEL.days, '30')
+    expect(screen.queryByTestId('renew-no-gain')).toBeNull()
   })
 
   it('keeps an hour for an hour, in its unit, and sends another duration in seconds', async () => {

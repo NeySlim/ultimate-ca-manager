@@ -20,7 +20,7 @@ import { formatDate, downloadBlob } from '../lib/utils'
 import { retryProtocol } from '../lib/starttls'
 import { ScanDialog, RemoveDialog } from './discovery/DiscoveryDialogs'
 import {
-  ScanDock, RunDock, FoundDock, FoundActions, ScanPill, RunPill, FoundPill,
+  ScanDock, RunDock, FoundDock, FoundActions, ScanPill, RunPill, FoundEnd, FoundPill,
 } from './discovery/DiscoveryDocks'
 import { lastRuns, scanState, runState, SCAN_TONES, RUN_TONES, durationLabel, cnOf, useScanFacts, runTitle, foundTitle, hostNameOf, addressOf, foundFilter } from './discovery/discoveryModel'
 
@@ -440,8 +440,8 @@ export default function DiscoveryPage() {
             { id: 'host', label: t('discovery.host'), cell: hostCell, title: (c) => [hostNameOf(c), addressOf(c)].filter(Boolean).join(' · '),
               kind: 'text', priority: 3, sort: 'host' },
             { id: 'issuer', label: t('common.issuer'), cell: (c) => (c.status === 'error' ? c.scan_error : cnOf(c.issuer) || c.issuer || '—'), kind: 'text', priority: 4, grow: true, muted: true, sort: 'issuer' },
-            { id: 'expires', label: t('common.expires'), labelFull: t('table.fullExpires'), cell: (c) => (c.not_after ? formatDate(c.not_after) : '—'), kind: 'fit', priority: 2, labelled: true, sort: 'expires' },
-            { status: true, sort: 'state' },
+            { id: 'expires', label: t('common.expires'), labelFull: t('table.fullExpires'), cell: (c) => <FoundEnd cert={c} />, kind: 'fit', priority: 2, labelled: true, sort: 'expires' },
+            { status: true, label: t('discovery.found.inventory'), sort: 'state' },
           ]}
           error={error}
           empty={query.trim() || foundView || profileFilter ? noMatch : (

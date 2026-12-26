@@ -637,8 +637,10 @@
 
 /* The renewal: what changes, now and once renewed, side by side; the two dates line up */
 .atl .renew-compare{width:100%;margin:0 0 18px;border-collapse:collapse;table-layout:fixed;font-size:13px}
-.atl .renew-compare :is(th,td){padding:9px 10px 9px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400;overflow-wrap:anywhere}
+.atl .renew-compare :is(th,td),.atl .renew-compare :is(th,td):first-child{width:auto;height:auto;background:none;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400;overflow-wrap:anywhere}
 .atl .renew-compare thead :is(th,td){padding-top:0;color:var(--muted);font-size:12px}
 .atl .renew-compare tbody th{color:var(--muted)}
+.atl .renew-compare tr>:first-child{width:26%}
+.atl .mini-notice.plain{color:var(--muted)}
 .atl [data-testid=renew-form] .duration-control{max-width:340px}
 .atl [data-testid=renew-form] :is(.notice,.advanced){margin-top:18px}

@@ -904,7 +904,6 @@
     "subjectTakenTitle": "Subject bereits in Verwendung",
     "subjectTakenConfirm": "Das Subject {{subject}} gehört bereits zum Zertifikat mit der Seriennummer {{serial}} dieser CA. Bestätigen Sie nur, wenn dieses Zertifikat für dieselbe Entität bestimmt ist wie das, das dieses Subject bereits trägt: Es wird dann für diese Entität ausgestellt, und Ihre Bestätigung wird im Audit-Protokoll festgehalten.",
     "issueAnyway": "Für dieselbe Entität ausstellen",
-    "intent": "Zertifikate prüfen, ausstellen und pflegen.",
     "issue": "Ausstellen",
     "total_one": "{{count, number}} Zertifikat",
     "total_other": "{{count, number}} Zertifikate",
@@ -1266,7 +1265,7 @@
     "deleteUnrevocable": "Löschen widerruft es nicht: UCM veröffentlicht dafür keinen Widerruf, Clients akzeptieren es daher bis zum Ablauf.",
     "shortLived": {
       "mark": "Kurzlebig",
-      "rule": "Kurzlebiges Zertifikat: ab {{date}}, dem letzten Drittel seiner Laufzeit, gilt es als „Zu erneuern“.",
+      "rule": "Ab {{date}}, dem letzten Drittel seiner Laufzeit, gilt es als „Zu erneuern“.",
       "noRevocation": "Es enthält keine Sperrinformationen: Man lässt es ablaufen."
     },
     "renewForm": {
@@ -5944,7 +5943,9 @@
     "filterByState": "Nach Status filtern",
     "filterByType": "Nach Typ filtern",
     "summaryKeys": "Schlüssel: {{names}}.",
-    "deleteKey": "Schlüssel {{name}} löschen"
+    "deleteKey": "Schlüssel {{name}} löschen",
+    "keysUnread": "Noch nicht gelesen",
+    "keysUnreadHint": "Die Schlüssel dieses HSM sind noch nicht bekannt: Testen Sie die Verbindung und synchronisieren Sie sie dann."
   },
   "sso": {
     "subtitle": "Konfigurieren Sie LDAP, OAuth2 oder SAML-Anbieter für zentrale Authentifizierung",
@@ -8108,11 +8109,10 @@
       "intent": "Die Zertifikate, die die Analysen im Netzwerk angetroffen haben, mit dem Bestand abgeglichen.",
       "caption": "Gefundene Zertifikate. Aktivieren Sie einen Namen, um die Details zu öffnen.",
       "state": {
-        "managed": "In UCM",
-        "unmanaged": "UCM unbekannt",
+        "managed": "Im Bestand",
+        "unmanaged": "Nicht im Bestand",
         "error": "Fehlerhaft"
       },
-      "inInventory": "Im Bestand",
       "inDays_one": "in {{count}} Tag",
       "inDays_other": "in {{count}} Tagen",
       "extensions": "Erweiterungen",
@@ -8121,7 +8121,8 @@
       "view": {
         "expiring": "Laufen in 30 Tagen ab",
         "expired": "Abgelaufen"
-      }
+      },
+      "inventory": "Bestand"
     },
     "runs": {
       "unit_one": "{{count}} Lauf",
@@ -8807,7 +8808,9 @@
       "config": "Konfiguration"
     },
     "emptyTitle": "Kein Zeitstempeldienst",
-    "emptyText": "Ein Zeitstempeldienst stützt sich auf eine ausstellende CA und eine Zeitstempelrichtlinie."
+    "emptyText": "Ein Zeitstempeldienst stützt sich auf eine ausstellende CA und eine Zeitstempelrichtlinie.",
+    "needsCa": "CA fehlt",
+    "needsSigner": "Signaturzertifikat fehlt"
   },
   "sshCas": {
     "title": "SSH-Zertifizierungsstellen",

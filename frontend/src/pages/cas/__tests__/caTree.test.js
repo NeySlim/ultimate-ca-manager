@@ -145,3 +145,16 @@ describe('caMarks', () => {
     expect(caMarks(ca(2, { cabf_mode: false }), t).some((m) => m.id === 'cabf')).toBe(false)
   })
 })
+
+describe('an offline authority', () => {
+  const t = (k) => k
+  const soon = new Date(Date.now() + 10 * 86400000).toISOString()
+  it('has one state, offline, and keeps a mark only where a worse state shows', () => {
+    expect(caState(ca(1, { offline: true }))).toBe('offline')
+    expect(caState(ca(1, { offline: true, valid_to: soon }))).toBe('offline')
+    expect(caMarks(ca(1, { offline: true }), t).map((m) => m.id)).not.toContain('offline')
+    const revoked = ca(1, { offline: true, status: 'Revoked' })
+    expect(caState(revoked)).toBe('revoked')
+    expect(caMarks(revoked, t).map((m) => m.id)).toContain('offline')
+  })
+})

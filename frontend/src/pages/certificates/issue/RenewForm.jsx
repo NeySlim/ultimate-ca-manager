@@ -29,6 +29,8 @@ function Kept({ certificate, issuer, cas, t }) {
   const line = issuer ? caLine(issuer, cas, t) : null
   const names = SAN_FIELDS.flatMap(([field, type]) => listOf(certificate?.[field]).map((v) => `${type} : ${v}`))
   const others = (certificate?.extensions?.other_extensions || []).filter((x) => x?.oid && x.oid !== MUST_STAPLE_OID)
+  // A certificate issued without a description takes its name
+  const described = certificate?.descr || certificate?.description
   const lines = (list) => list.map((text) => <div key={text}>{text}</div>)
   const row = (key, label, value, more) => value && { key, label, value, 'data-row': key, ...more }
   return (
@@ -42,7 +44,7 @@ function Kept({ certificate, issuer, cas, t }) {
       row('ocsp', t('certificates.ocspMustStaple'), certificate?.ocsp_must_staple && t(`${P}yes`)),
       row('extensions', t('customExtensions.title'), others.length > 0
         && lines(others.map((x) => `${x.oid} = ${x.value_hex || ''}${x.critical ? ` · ${t(`${P}critical`)}` : ''}`)), { long: true }),
-      row('description', t(`${P}description`), certificate?.descr || certificate?.description, { long: true }),
+      row('description', t(`${P}description`), described !== (certificate?.cn || certificate?.common_name) && described, { long: true }),
     ]} />
   )
 }
@@ -125,7 +127,7 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, t
       </div>
       {known && !endless && (end < wanted ? (
         <p className="notice warn" data-testid="renew-capped"><Icon name="warning" /><span>{t(`${R}capped`, { ca: issuer.descr || issuer.common_name, date: day(caEnd) })}</span></p>
-      ) : end <= before && (
+      ) : (end <= before || after === day(before, seconds)) && (
         <p className="notice warn" data-testid="renew-no-gain"><Icon name="warning" /><span>{t(`${R}noGain`)}</span></p>
       ))}
       <div className={open ? 'advanced open' : 'advanced'}>
