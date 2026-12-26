@@ -18,7 +18,7 @@ from services.audit_service import AuditService
 from services.acme.acme_client_service import (
     ACCOUNT_KEY_TYPES, CERT_KEY_TYPES, fips_key_type_refusal, get_stored_tls_alpn_port,
 )
-from services.acme.acme_proxy_account import lock_account
+from services.acme.acme_proxy_account import lock_accounts
 from services.acme.dns_selfcheck import DNS_PROPAGATION_MAX_DELAY, dns_propagation_delay
 from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from security.encryption import encrypt_text
@@ -33,6 +33,10 @@ from utils.dns_txt_lookup import (
 from services.acme.dns_update import status as dns_update_status
 
 logger = logging.getLogger(__name__)
+
+# The settings whose change also writes an upstream CA account, or names one
+ACCOUNT_SETTINGS = frozenset({'environment', 'directory_url', 'proxy_acme_account_id', 'reset_proxy_account',
+                              'proxy_eab_kid', 'proxy_eab_hmac_key'})
 
 
 @bp.route('/api/v2/acme/client/settings', methods=['GET'])
@@ -177,6 +181,7 @@ def update_settings():
         return error_response('Request body required', 400)
 
     updates = []
+    account_ids = lock_accounts() if ACCOUNT_SETTINGS.intersection(data) else set()
 
     if 'email' in data:
         _set_config('acme.client.email', data['email'], 'ACME client contact email')
@@ -463,7 +468,7 @@ def update_settings():
                 account_id = int(raw)
             except (TypeError, ValueError):
                 return error_response('proxy_acme_account_id must be an integer', 400)
-            if not lock_account(account_id):
+            if account_id not in account_ids:
                 return error_response('ACME CA account not found', 404)
             acct = db.session.get(AcmeClientAccount, account_id)
             _set_config(

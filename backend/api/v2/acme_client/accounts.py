@@ -20,6 +20,7 @@ Routes (all under /api/v2):
 import logging
 
 from flask import request
+from sqlalchemy import or_
 
 from api.v2.acme_client import bp
 from auth.unified import require_auth
@@ -30,7 +31,7 @@ from models.acme_client_account import AcmeClientAccount
 from models.acme_dns_update import AcmeDnsUpdateKey
 from models.acme_models import AcmeClientOrder
 from services.acme.acme_client_service import AcmeClientService, ACCOUNT_KEY_TYPES
-from services.acme.acme_proxy_account import chosen_account_id, lock_account
+from services.acme.acme_proxy_account import chosen_account_id, lock_account, lock_accounts
 from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from services.acme.dns_update import records as dns_update_records
 from services.acme.dns_update.keys import invalidate_keys
@@ -315,6 +316,8 @@ def update_ca_account(account_id):
     changing it would orphan the registration). EAB hmac is only overwritten
     when a non-empty value is supplied.
     """
+    if (request.json or {}).get('is_default') is True:
+        lock_accounts()    # the previous default is written too
     acct = db.session.get(AcmeClientAccount, account_id)
     if not acct:
         return error_response('ACME account not found', 404)
@@ -433,12 +436,25 @@ def delete_ca_account(account_id):
     return success_response(message=f'Account {label} deleted')
 
 
-def _keep_deactivated_account(acct: AcmeClientAccount):
-    """The ACME proxy was set to use the account while the CA deactivated it: its row stays,
-    without the key and registration the CA no longer accepts."""
-    acct.account_url = None
-    acct.account_key = None
+def _forget_registration(acct: AcmeClientAccount, account_url: str) -> dict:
+    """Clear the key and registration the CA no longer accepts from the account and from every
+    other row that holds them: {id: label} of these rows."""
+    rows = AcmeClientAccount.query.filter(
+        or_(AcmeClientAccount.id == acct.id, AcmeClientAccount.account_url == account_url)).all()
+    for row in rows:
+        row.account_url = None
+        row.account_key = None
+    return {row.id: row.label for row in rows}
+
+
+def _keep_deactivated_account(acct: AcmeClientAccount, used: str):
+    """The ACME proxy was set to use the account, through the row labelled *used*, while the CA
+    deactivated it: the rows stay, without their registration."""
     label = acct.label
+    how, stays = 'it', 'it stays here, without its registration. Register it again'
+    if used != label:
+        how = f'the same account at the CA, through "{used}",'
+        stays = f'both stay here, without their registration. Register "{used}" again'
     ok, err = safe_commit(logger, 'Failed to clear deactivated ACME CA account')
     if not ok:
         return err
@@ -451,9 +467,8 @@ def _keep_deactivated_account(acct: AcmeClientAccount):
         success=True,
     )
     return error_response(
-        f'Account {label} was deactivated at the CA, but the ACME proxy was set to use it meanwhile: '
-        'it stays here, without its registration. Register it again, or choose another upstream CA '
-        'account, or none, in ACME > Client settings > ACME Proxy.', 409)
+        f'Account {label} was deactivated at the CA, but the ACME proxy was set to use {how} meanwhile: '
+        f'{stays}, or choose another upstream CA account, or none, in ACME > Client settings > ACME Proxy.', 409)
 
 
 @bp.route('/api/v2/acme/client/accounts/<int:account_id>/deactivate', methods=['POST'])
@@ -462,9 +477,10 @@ def deactivate_ca_account(account_id):
     """Deactivate the ACME account upstream (RFC 8555 §7.3.6), then remove it.
 
     Deactivation is permanent and server-side: the CA will refuse any further
-    use of the account (orders, renewal) with the same key. Only on upstream
-    success is the local row deleted; a failed deactivation keeps the row so
-    the user can retry or simply delete it.
+    use of the account (orders, renewal) with the same key. A failed one changes
+    nothing here, so the user can retry or simply delete the row. On success the
+    row is deleted, and other rows of the same account lose their registration;
+    if the ACME proxy was set to use one of them meanwhile, the row stays (409).
     """
     acct = db.session.get(AcmeClientAccount, account_id)
     if not acct:
@@ -478,7 +494,7 @@ def deactivate_ca_account(account_id):
     if blocker:
         return error_response(blocker.message, blocker.status)
 
-    label = acct.label
+    label, account_url = acct.label, acct.account_url
     try:
         client = AcmeClientService(account=acct)
         success, message = client.deactivate_account()
@@ -489,8 +505,10 @@ def deactivate_ca_account(account_id):
         return error_response('Deactivation failed', 502)
 
     lock_account(account_id)
-    if chosen_account_id() == account_id:
-        return _keep_deactivated_account(acct)
+    chosen = chosen_account_id()
+    dead = _forget_registration(acct, account_url)
+    if chosen in dead:
+        return _keep_deactivated_account(acct, dead[chosen])
     _remove_account_row(acct)
     ok, err = safe_commit(logger, 'Failed to remove deactivated ACME CA account')
     if not ok:

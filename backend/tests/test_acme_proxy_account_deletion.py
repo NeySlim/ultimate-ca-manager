@@ -264,17 +264,138 @@ def test_a_choice_and_a_removal_at_once_leave_no_dangling_id(app, race, removal,
         assert row is not None and stored == str(account_id)
 
 
-def test_an_account_chosen_while_the_ca_deactivates_it_stays_without_its_registration(app, race):
-    _engine, (one, two), account_id = race
+@pytest.mark.parametrize('through', ['itself', 'its twin', 'itself, registered again'])
+def test_an_account_chosen_while_the_ca_deactivates_it_stays_without_its_registration(app, race, through):
+    engine, (one, two), account_id = race
+    chosen = account_id
+    if through == 'its twin':
+        with app.app_context():
+            chosen = _account(account_url=db.session.get(AcmeClientAccount, account_id).account_url,
+                              label='the-twin').id
+            db.session.remove()
 
     def upstream(_self):
         # The CA answers; meanwhile another administrator chooses the account
-        answers = _together(lambda: CHOOSE['settings'](two, account_id))
+        answers = _together(lambda: CHOOSE['settings'](two, chosen))
         assert answers[0].status_code == 200, answers[0].data
+        if through == 'itself, registered again':
+            with engine.begin() as conn:
+                conn.execute(text("UPDATE acme_client_accounts SET account_url = 'https://ca.example/acct/again'"))
         return True, 'Account deactivated'
 
     with patch(DEACTIVATE, upstream):
         r = _deactivate(one, account_id)
-    assert r.status_code == 409 and 'was deactivated at the CA' in r.get_json()['message']
+    message = r.get_json()['message']
+    assert r.status_code == 409 and 'was deactivated at the CA' in message
+    assert ('"the-twin"' in message) == (through == 'its twin')
     # The row the setting names stays; its dead credentials do not
-    assert _outcome(app, account_id) == ((None, None), str(account_id))
+    assert _outcome(app, chosen) == ((None, None), str(chosen))
+    assert _outcome(app, account_id)[0] == (None, None)
+
+
+def test_a_twin_of_a_deactivated_account_keeps_no_dead_registration(make, auth_client):
+    account, other = make(), make()
+    twin_id = make(account_url=account.account_url).id
+    account_id, other_id, other_url = account.id, other.id, other.account_url
+    with patch(DEACTIVATE, return_value=(True, 'Account deactivated')):
+        assert _deactivate(auth_client, account_id).status_code == 200
+    db.session.expire_all()
+    twin, other = db.session.get(AcmeClientAccount, twin_id), db.session.get(AcmeClientAccount, other_id)
+    assert db.session.get(AcmeClientAccount, account_id) is None
+    assert (twin.account_url, twin.account_key) == (None, None)
+    assert (other.account_url, other.account_key) == (other_url, 'k')
+
+
+# --- the order of the locks -------------------------------------------------------
+
+def _is_account_lock(statement):
+    return statement.endswith('FOR UPDATE') or statement.startswith('UPDATE acme_client_accounts SET id = id')
+
+
+@pytest.mark.parametrize('body', [
+    {'environment': 'staging'},
+    {'directory_url': ''},
+    {'proxy_acme_account_id': '{n}'},
+    {'reset_proxy_account': True},
+    {'proxy_eab_kid': 'kid'},
+    {'proxy_eab_hmac_key': 'aGVsbG8'},
+], ids=lambda body: next(iter(body)))
+def test_the_settings_lock_the_accounts_before_they_write(make, auth_client, body):
+    account = make()
+    _set(PROXY_ACCOUNT_ID_KEY, str(account.id))
+    body = {key: account.id if value == '{n}' else value for key, value in body.items()}
+    before = {key: db.session.query(SystemConfig.value).filter_by(key=key).scalar()
+              for key in ('acme.client.email', 'acme.client.environment', 'acme.client.directory_url')}
+    default = [row.id for row in AcmeClientAccount.query.filter_by(is_default=True)]
+    try:
+        first = _first_write(lambda: auth_client.patch(SETTINGS, json={'email': 'a@example.com', **body}))
+        assert _is_account_lock(first), first
+    finally:
+        db.session.rollback()
+        for key, value in before.items():
+            _set(key, value)
+        for row in AcmeClientAccount.query:
+            row.is_default = row.id in default
+        db.session.commit()
+
+
+def test_making_an_account_the_default_locks_the_accounts_before_it_writes(make, auth_client):
+    default = [row.id for row in AcmeClientAccount.query.filter_by(is_default=True)]
+    account_id = make().id
+    try:
+        first = _first_write(lambda: auth_client.patch(
+            f'{ACCOUNTS}/{account_id}', json={'label': f'moved-{uuid.uuid4().hex[:8]}', 'is_default': True}))
+        assert _is_account_lock(first), first
+    finally:
+        db.session.rollback()
+        for row in AcmeClientAccount.query:
+            row.is_default = row.id in default
+        db.session.commit()
+
+
+def _first_write(call):
+    """The first statement of the request that writes, or locks, an account or a setting."""
+    seen = []
+
+    def before(_conn, _cursor, statement, *_args):
+        statement = ' '.join(statement.split())
+        if statement.endswith('FOR UPDATE') or (
+                statement.startswith(('INSERT', 'UPDATE', 'DELETE'))
+                and ('acme_client_accounts' in statement or 'system_config' in statement)):
+            seen.append(statement)
+
+    db.session.commit()
+    event.listen(db.engine, 'before_cursor_execute', before)
+    try:
+        r = call()
+    finally:
+        event.remove(db.engine, 'before_cursor_execute', before)
+    assert r.status_code == 200, r.data
+    return seen[0]
+
+
+@pytest.mark.parametrize('body, status', [
+    ({'proxy_acme_account_id': 'removed', 'directory_url': ''}, 404),
+    ({'proxy_acme_account_id': 'promoted', 'environment': 'staging'}, 200),
+], ids=['chooses the removed one', 'chooses the promoted one'])
+@pytest.mark.parametrize('old_directory', ['removed', 'promoted'])
+def test_the_settings_and_the_deletion_of_the_default_account_do_not_deadlock(app, race, body, status, old_directory):
+    """The deletion writes the removed row, then the one it makes the default; the settings write both too."""
+    engine, (one, two), promoted = race
+    with app.app_context():
+        removed = _account(directory_url='https://other.example/dir', is_default=True).id
+        urls = {'removed': 'https://other.example/dir', 'promoted': 'https://ca.example/dir'}
+        _set('acme.client.directory_url', urls[old_directory])
+        db.session.remove()
+    ids = {'removed': removed, 'promoted': promoted}
+    body = {'directory_url': '', **body, 'proxy_acme_account_id': ids[body['proxy_acme_account_id']]}
+
+    def change():
+        assert reached.wait(10)
+        return two.patch(SETTINGS, json=body)
+
+    # Stopped once it holds its locks, before it writes the other row
+    with _held_before(engine, 'UPDATE acme_client_orders SET') as (reached, _release):
+        deleted, changed = _together(lambda: one.delete(f'{ACCOUNTS}/{removed}'), change)
+    assert (deleted.status_code, changed.status_code) == (200, status), (deleted.data, changed.data)
+    assert _outcome(app, removed)[0] is None and _outcome(app, promoted)[0] is not None

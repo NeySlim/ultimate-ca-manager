@@ -49,13 +49,17 @@ def chosen_account_id() -> Optional[int]:
 def lock_account(account_id: int) -> bool:
     """Whether the account exists, held until the commit: storing its id in the setting and
     removing it both start here, so the setting never names a removed account."""
-    if not 0 < account_id < 2 ** 31:
-        return False
+    return account_id in lock_accounts()
+
+
+def lock_accounts() -> set[int]:
+    """The ids of the accounts, all held until the commit. In id order and before any other write
+    of the transaction: two requests that write several accounts never wait on each other."""
     if db.session.get_bind().dialect.name == 'sqlite':
         # A first write holds the database write lock until the commit
         db.session.execute(text(f'UPDATE {AcmeClientAccount.__tablename__} SET id = id WHERE 1 = 0'))
-    return (db.session.query(AcmeClientAccount.id).filter_by(id=account_id)
-            .with_for_update().scalar()) is not None
+    return {n for (n,) in db.session.query(AcmeClientAccount.id)
+            .order_by(AcmeClientAccount.id).with_for_update()}
 
 
 def legacy_upstream_directory_url() -> str:
