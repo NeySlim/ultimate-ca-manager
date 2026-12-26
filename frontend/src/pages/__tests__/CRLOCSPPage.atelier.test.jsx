@@ -4,7 +4,7 @@
  * line, the one-object dock with its tabs, and the actions each permission allows.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -231,6 +231,35 @@ describe('the CRL / OCSP dock', () => {
       await waitFor(() => expect(notify.showError).toHaveBeenCalledWith('unreachable'))
       expect(files).toHaveLength(1)
     } finally { url.mockRestore(); click.mockRestore() }
+  })
+
+  it('a download answered after another authority was opened leaves its panel alone', async () => {
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'Services CA' }))
+    const button = await screen.findByRole('button', { name: 'common.download' })
+    const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      let late
+      svc.getForCA.mockImplementationOnce(() => new Promise((resolve) => { late = () => resolve({ data: { crl_pem: 'of Services' } }) }))
+      fireEvent.click(button)
+      svc.getForCA.mockResolvedValue({ data: null })
+      fireEvent.click(screen.getByRole('button', { name: 'Internal CA' }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'common.download' })).toBeNull())
+      await act(async () => { late() })
+      expect(click).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('button', { name: 'common.download' })).toBeNull()
+    } finally { url.mockRestore(); click.mockRestore() }
+  })
+
+  it('says so when the CRL to download is gone, and the button goes', async () => {
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'Services CA' }))
+    const button = await screen.findByRole('button', { name: 'common.download' })
+    svc.getForCA.mockResolvedValue({ data: null })
+    fireEvent.click(button)
+    await waitFor(() => expect(notify.showWarning).toHaveBeenCalledWith('crlOcsp.summaryNone'))
+    expect(screen.queryByRole('button', { name: 'common.download' })).toBeNull()
   })
 
   it('lists the violations of a CRL the mode refuses to sign, not one English line', async () => {

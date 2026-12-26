@@ -38,7 +38,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Settings, ACME, EST, SCEP and TSA: the save bar stands in the page head, where it no longer covers the field being typed in (#525, reported by @Hemsby).
 - Settings, SCEP, EST and TSA: a save sent the whole form and could undo what another administrator, or another tab, had changed meanwhile. It now sends only what was changed, and a save asked while another is running waits for its answer.
 - Settings, protocols, roles and account: a field changed while a slow save was running could be lost when the answer came, or when the page was left with **Save**. It now stays, and leaving waits until it is written too.
-- Settings: a section whose values could not be read showed its defaults, which a save would have stored. It now says so and offers **Retry**, with nothing to edit.
+- Settings: a section whose values could not be read showed its defaults, which a save would have stored. It now says so and offers **Retry**, with nothing to edit; so do the ACME settings, the EAB rule and the EAB credentials.
 - E-mail: a mail server saved for the first time took another sender name than the one the API gave. `GET /api/v2/settings/email` now gives the name in use, empty once cleared, and `null` for a missing port.
 - ACME: `/acme/terms` was empty while the settings showed the default terms. Both now give the same text, and terms saved empty stay empty.
 - Audit: `PUT /api/v2/system/audit/syslog` put back to its default every key the request left out; it now keeps the stored value. A `null` or a value of another type answers `400`: a `port` of `null` failed with `500` and a `tls_verify` of `null` turned the certificate check off.
@@ -46,7 +46,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME: the details of a domain or a DNS provider closed before the deletion was confirmed; they close once it is done.
 - Overview: the approvals to handle no longer count those the account may not decide, such as its own requests, and a short-lived certificate counts as to renew only once it is due.
 - Certificate Authorities: a click on **Set up a PKI** was lost when the list was being read again at that moment.
-- CRL and OCSP: **Download** could give the previous CRL when a new one had been published since the panel was opened.
+- CRL and OCSP: **Download** could give the previous CRL when a new one had been published since the panel was opened. It says so when there is no CRL any more.
 - Lists: on a window 1200 to 1299 px wide a filter could cut the choice it shows, such as the French "Toutes les opérations" of the activity log.
 - Keyboard: **Skip to content** did not move the focus into the page.
 - EST: `GET /api/v2/est/stats` counted each enrollment twice and left out the refusals of `serverkeygen`.

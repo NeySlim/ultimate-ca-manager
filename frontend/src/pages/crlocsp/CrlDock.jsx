@@ -1,5 +1,5 @@
 /** The detail of an authority's CRL and OCSP: its state, its publication, its responder, what certificates carry. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Btn, Dock, DockBody, Facts, Section } from '../../components/atelier'
 import { fact } from '../../components/atelier/facts'
@@ -20,14 +20,18 @@ import { nameOf, ocspState, withKey } from './crlRows'
 export default function CrlDock({ ca: open, section, onSection, onClose, stats, onPatch, reload }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
-  const { showSuccess, showError, showConfirm } = useNotification()
+  const { showSuccess, showError, showWarning, showConfirm } = useNotification()
   const { canWrite } = usePermission()
   const write = canWrite('crl')
   const [crl, setCrl] = useState(null)
   const [responder, setResponder] = useState(null)
   const [regenerating, setRegenerating] = useState(false)
 
-  const readCrl = () => crlService.getForCA(open.id).then((res) => setCrl(res.data || null)).catch(() => setCrl(null))
+  // An answer that comes once another authority is open is not that one's
+  const shown = useRef(open.id)
+  shown.current = open.id
+  const hold = (id, now) => { if (shown.current === id) setCrl(now || null) }
+  const readCrl = () => crlService.getForCA(open.id).then((res) => hold(open.id, res.data)).catch(() => hold(open.id, null))
   // Read once the authority opens, by a click or by the URL
   useEffect(() => {
     let live = true
@@ -62,8 +66,12 @@ export default function CrlDock({ ca: open, section, onSection, onClose, stats, 
   const download = async () => {
     try {
       const now = (await crlService.getForCA(open.id)).data
-      setCrl(now || null)
+      hold(open.id, now)
       if (now?.crl_pem) downloadBlob(new Blob([now.crl_pem], { type: 'application/x-pem-file' }), `${open.descr || 'crl'}.crl`)
+      else {
+        showWarning(t('crlOcsp.summaryNone'))
+        reload()
+      }
     } catch (error) {
       showError(error.message || t('messages.errors.loadFailed.crl'))
     }
