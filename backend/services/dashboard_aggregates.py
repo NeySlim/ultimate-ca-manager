@@ -217,6 +217,11 @@ def renewal_inputs(now=None):
 
 # ------------------------------------------------------------------ queue
 
+def _can_publish():
+    """The CRL needs the CA's key, and an offline CA publishes nothing until it is back."""
+    return or_(and_(CA.prv.isnot(None), CA.prv != ''), CA.hsm_key_id.isnot(None)), CA.offline.isnot(True)
+
+
 def _within_half_validity(next_update, now, dialect):
     """``next_update`` comes before now + half the CA's CRL validity (7 days when unset or 0, as the CA reports it)."""
     days = func.coalesce(func.nullif(CA.crl_validity_days, 0), DEFAULT_CRL_VALIDITY_DAYS)
@@ -622,6 +627,11 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
         'label': _short_label(r.kind, r.label), 'due_at': utc_isoformat(r.due_at),
         'href_hint': _HREF[r.kind].format(id=r.id, certificate_id=held_by.get(r.id, '')),
     } for r in rows]
+    crls = [i for i in items if i['kind'] in ('crl_due', 'crl_missing')]
+    if crls:
+        able = set(session.execute(select(CA.id).where(CA.id.in_([i['id'] for i in crls]), *_can_publish())).scalars())
+        for item in crls:
+            item['can_publish'] = item['id'] in able
     # The rows are already those of the caller's read:approvals scope: nothing more is named
     asked = {i['id']: i for i in items if i['kind'] == 'approval_pending'}
     if asked:
@@ -655,8 +665,8 @@ def revocation_coverage(session, limit, now=None, where=()):
                                count_if(~cdp), count_if(CA.ocsp_enabled.is_(True)))).one()
     total, n_current, n_stale, n_missing, n_no_cdp, n_ocsp = (int(n) for n in row)
     rank = case((latest.c.next_update.is_(None), 0), (latest.c.next_update < now, 1), else_=2)
-    has_key = or_(and_(CA.prv.isnot(None), CA.prv != ''), CA.hsm_key_id.isnot(None))
-    items = session.execute(base(CA.id, CA.descr, latest.c.next_update, CA.ocsp_enabled, CA.offline, has_key, rank)
+    publishes = and_(*_can_publish())
+    items = session.execute(base(CA.id, CA.descr, latest.c.next_update, CA.ocsp_enabled, CA.offline, publishes, rank)
                             .where(cdp).order_by(rank, latest.c.next_update, CA.id).limit(limit)).all()
     return {
         'total': total, 'current': n_current, 'stale': n_stale, 'missing': n_missing, 'no_cdp': n_no_cdp,
@@ -664,9 +674,8 @@ def revocation_coverage(session, limit, now=None, where=()):
         'items': [{
             'ca_id': ca_id, 'name': name, 'state': REVOCATION_STATES[r], 'next_update': utc_isoformat(nu),
             'ocsp_enabled': bool(ocsp), 'offline': bool(offline),
-            # The CRL needs the CA's key, and an offline CA publishes nothing until it is back
-            'can_publish': bool(key) and not offline, 'href_hint': _HREF['crl_due'].format(id=ca_id),
-        } for ca_id, name, nu, ocsp, offline, key, r in items],
+            'can_publish': bool(able), 'href_hint': _HREF['crl_due'].format(id=ca_id),
+        } for ca_id, name, nu, ocsp, offline, able, r in items],
     }
 
 

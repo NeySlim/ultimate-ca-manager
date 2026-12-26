@@ -86,7 +86,7 @@ function useRowActions(reload) {
         done(t('overview.queue.retried'), 'certificate')
       }, true) }
     }
-    if ((item.kind === 'crl_due' || item.kind === 'crl_missing') && hasPermission('write:crl')) {
+    if ((item.kind === 'crl_due' || item.kind === 'crl_missing') && item.can_publish !== false && hasPermission('write:crl')) {
       return { icon: 'send', label: t('overview.queue.publish'), run: run(item, async () => {
         await crlService.regenerate(item.id)
         done(t('notifications.crlRegenerated', { name: item.label }), 'ca')

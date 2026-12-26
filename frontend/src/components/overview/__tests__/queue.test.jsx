@@ -231,6 +231,13 @@ describe('row operations', () => {
     expect(control(0).getAttribute('aria-label')).toBe('common.renew manual_renewal_due-7')
   })
 
+  it('does not offer to publish the CRL of a CA that cannot: offline, or without its key', async () => {
+    api.getQueue.mockResolvedValue(answer([row('crl_missing', 1, { can_publish: false }), row('crl_due', 2, { can_publish: true })], { crl_missing: 1, crl_due: 1 }))
+    show()
+    await screen.findByText('crl_missing-1')
+    expect([0, 1].map((i) => control(i).textContent)).toEqual(['overview.queue.open', 'overview.queue.publish'])
+  })
+
   it('without the write permission no row has an operation', async () => {
     api.can.mockReturnValue(false)
     api.getQueue.mockResolvedValue(three())

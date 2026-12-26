@@ -1,6 +1,6 @@
 /** Bell: items from the queue and the journal only, counter = unread items, rights, read marks, refresh. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, act, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, within, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { ROLES, canFor, tStub } from './shellTestUtils'
@@ -14,7 +14,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k, o) => (o && o.state && o.count == null ? `${k}|${o.state}` : o && o.count != null ? `${k}|${o.count}${o.state ? `|${o.state}` : ''}` : tStub(k, o)), i18n: { language: 'en' } }),
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
-vi.mock('../../../services/dashboard.service', () => ({ dashboardService: { getQueue: m.getQueue } }))
+vi.mock('../../../services/overview.service', () => ({ overviewService: { getQueue: m.getQueue } }))
 vi.mock('../../../services/audit.service', () => ({ default: { getLogs: m.getLogs } }))
 vi.mock('../../../services/crl.service', () => ({ crlService: { regenerate: m.regenerate } }))
 vi.mock('../../../hooks/useWebSocket', () => ({ useWebSocket: () => ({ lastEvent: m.lastEvent }) }))
@@ -84,7 +84,8 @@ describe('NotificationBell', () => {
     const rows = within(panel).getAllByRole('listitem').map(li => li.getAttribute('data-notif'))
     // Newest first, the oldest approval last
     expect(rows).toEqual(['acme_order_failed:7', 'audit:41', 'audit:43', 'approval_pending:3'])
-    expect(m.getQueue).toHaveBeenCalledWith(expect.arrayContaining(['acme_order_failed', 'approval_pending', 'truststore_expiring']))
+    // The whole queue, read once with the page: the overview and the side menu join the same request
+    expect(m.getQueue.mock.calls[0]).toEqual([undefined, { reuse: true }])
   })
 
   // The summary counts the unread items: the panel opens on the first of them, wherever it sits in the list
@@ -114,8 +115,6 @@ describe('NotificationBell', () => {
     ] } })
     const user = setup()
     await waitFor(() => expect(m.getQueue).toHaveBeenCalled())
-    expect(m.getQueue.mock.calls[0][0]).toEqual(
-      expect.arrayContaining(['deploy_binding_left_behind', 'https_binding_left_behind']))
     await user.click(bell())
     const panel = screen.getByRole('complementary', { name: 'shell.bell.title' })
     const links = within(panel).getAllByRole('link').map(a => a.getAttribute('href'))
@@ -143,7 +142,6 @@ describe('NotificationBell', () => {
     m.getLogs.mockResolvedValue({ data: [] })
     const user = setup()
     await waitFor(() => expect(bell()).toHaveAccessibleName(/shell\.bell\.unread\|1/))
-    expect(m.getQueue.mock.calls[0][0]).toContain('truststore_expiring')
     await user.click(bell())
     const panel = screen.getByRole('complementary', { name: 'shell.bell.title' })
     expect(within(panel).getByText('Old Root')).toBeTruthy()
@@ -208,6 +206,18 @@ describe('NotificationBell', () => {
     expect(m.getQueue).not.toHaveBeenCalled()
   })
 
+  it('calls no one to what they cannot settle: a reader is not told of a CRL only others publish', async () => {
+    m.getQueue.mockResolvedValue({ data: { counts: {}, items: [
+      { kind: 'crl_missing', tier: 'critical', id: 1, label: 'Services CA', due_at: null, href_hint: '/crl-ocsp?ca=1' },
+      { kind: 'acme_order_failed', tier: 'critical', id: 7, label: 'web.example', due_at: null, href_hint: '/acme' }] } })
+    setup(['read:dashboard', 'write:acme'])
+    await waitFor(() => expect(bell()).toHaveAccessibleName(/\|1/))
+    cleanup()
+    setup(['read:dashboard', 'read:crl'])
+    await act(async () => {})
+    expect(bell()).toHaveAccessibleName('shell.bell.label|shell.bell.noneUnread')
+  })
+
   it('a refused source (403) empties it without an error', async () => {
     m.getQueue.mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 }))
     setup()
@@ -220,6 +230,8 @@ describe('NotificationBell', () => {
     await waitFor(() => expect(m.getQueue).toHaveBeenCalledTimes(1))
     await user.click(bell())
     await waitFor(() => expect(m.getQueue).toHaveBeenCalledTimes(2))
+    // Past the opening it asks again rather than taking the answer of another reader
+    expect(m.getQueue.mock.calls[1]).toEqual([undefined, { reuse: false }])
     vi.useFakeTimers()
     await act(async () => { vi.advanceTimersByTime(5 * 60 * 1000) })
     expect(m.getQueue).toHaveBeenCalledTimes(2)

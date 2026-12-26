@@ -204,3 +204,16 @@ def test_a_revoked_ca_on_a_served_cross_path_only_leaves_a_manual_renewal(app, a
         db.session.commit()
         assert not db.session.get(CA, w.int_id).revoked_in_chain
         assert _kinds(auth_client, w.leaf_id) == ['manual_renewal_due']
+
+
+def test_a_crl_row_says_whether_this_ca_can_publish_one(auth_client, rules):
+    """An offline CA, or one without a key, has no CRL to publish from here: the row says so."""
+    far = utc_now() + timedelta(days=3650)
+    asked = {name: rules.ca(f'rules-publish-{name}', cdp_enabled=True, valid_to=far, **kw).id for name, kw in {
+        'online': {'prv': 'k'}, 'offline': {'prv': 'k', 'offline': True}, 'keyless': {}}.items()}
+    db.session.commit()
+    items = get_json(auth_client.get(URL, query_string={'kind': 'crl_missing'}))['data']['items']
+    said = {i['id']: i['can_publish'] for i in items if i['id'] in asked.values()}
+    assert said == {asked['online']: True, asked['offline']: False, asked['keyless']: False}
+    others = get_json(auth_client.get(URL))['data']['items']
+    assert not any('can_publish' in i for i in others if not i['kind'].startswith('crl_'))

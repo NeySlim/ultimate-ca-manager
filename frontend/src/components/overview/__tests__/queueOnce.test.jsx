@@ -11,7 +11,7 @@ vi.mock('../../../services/apiClient', async (importOriginal) => ({
   buildQueryString: (q) => `?limit=${q.limit}`,
 }))
 vi.mock('../../../hooks/useWebSocket', () => ({
-  useWebSocket: () => ({ connectionState: 'connected' }),
+  useWebSocket: () => ({ connectionState: 'connected', lastEvent: null }),
   ConnectionState: { CONNECTED: 'connected' },
 }))
 vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: () => true }) }))
@@ -19,7 +19,8 @@ vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPerm
 import { QueueCard, MetricStrip } from '..'
 import { overviewService } from '../../../services/overview.service'
 import { useWorkLeft } from '../../shell/useWorkLeft'
-import { dropSharedRequests } from '../../../lib/sharedRequest'
+import { useNotifications } from '../../shell/notifications'
+import { dropSharedRequests, resetReads, setLiveEvents } from '../../../lib/sharedRequest'
 
 const queue = { data: { items: [], total: 0, counts: {}, filter_hints: {} } }
 
@@ -37,6 +38,28 @@ describe('queue reads on opening', () => {
     await new Promise((r) => setTimeout(r, 50))
     const queueReads = get.mock.calls.filter(([url]) => url.startsWith('/dashboard/queue'))
     expect(queueReads).toHaveLength(1)
+  })
+
+  it('is one request for the side menu, the bell and the cards, the socket connecting between them', async () => {
+    resetReads()
+    const can = { hasPermission: (p) => ['read:dashboard', 'write:certificates'].includes(p) }
+    renderHook(() => { useWorkLeft(can); return useNotifications(can) })
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
+    setLiveEvents(true)
+    render(<MemoryRouter><QueueCard /><MetricStrip showCard /></MemoryRouter>)
+    await screen.findByText('overview.cards.queue')
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(get.mock.calls.filter(([url]) => url.startsWith('/dashboard/queue'))).toHaveLength(1)
+  })
+
+  it('asks again once the socket comes back: what changed meanwhile was not heard', async () => {
+    resetReads()
+    setLiveEvents(true)
+    await overviewService.getQueue()
+    setLiveEvents(false)
+    setLiveEvents(true)
+    await overviewService.getQueue(100, { reuse: true })
+    expect(get).toHaveBeenCalledTimes(2)
   })
 
   it('asks again for a reload after the opening', async () => {

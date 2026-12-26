@@ -14,7 +14,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k, o) => (o && o.state && o.count == null ? `${k}|${o.state}` : o && o.count != null ? `${k}|${o.count}` : o && o.date ? `${k}|${o.date}` : tStub(k, o)), i18n: { language: 'en' } }),
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
-vi.mock('../../../services/dashboard.service', () => ({ dashboardService: { getQueue: m.getQueue } }))
+vi.mock('../../../services/overview.service', () => ({ overviewService: { getQueue: m.getQueue } }))
 vi.mock('../../../services/audit.service', () => ({ default: { getLogs: m.getLogs } }))
 vi.mock('../../../services', () => ({
   acmeService: { renewOrder: m.renewOrder }, crlService: { regenerate: m.regenerate },
@@ -104,10 +104,19 @@ describe('Notification panel', () => {
     expect(within(row('acme_order_failed:7')).getByRole('link')).toHaveAttribute('href', '/acme?tab=localorders&order=7')
   })
 
-  it('shows no Retry nor Publish without the write rights', async () => {
-    const user = setup(['read:dashboard', 'read:acme', 'read:crl'])
+  it('leaves Publish out for a CA that cannot sign from here', async () => {
+    m.getQueue.mockResolvedValue({ data: { ...QUEUE.data, items: QUEUE.data.items.map((i) => (i.kind === 'crl_missing' ? { ...i, can_publish: false } : i)) } })
+    const user = setup()
     await open(user)
-    expect(within(panel()).queryByRole('button', { name: /shell\.bell\.(retry|publish)Label/ })).toBeNull()
+    expect(row('crl_missing:3')).not.toBeNull()
+    expect(within(panel()).queryByRole('button', { name: /shell\.bell\.publishLabel/ })).toBeNull()
+  })
+
+  it('lists nothing to an account that can settle none of it', async () => {
+    const user = setup(['read:dashboard'])
+    await waitFor(() => expect(m.getQueue).toHaveBeenCalled())
+    await user.click(bell())
+    expect(panel().querySelectorAll('[data-notif]')).toHaveLength(0)
   })
 
   it('disables the line actions during a cluster maintenance and says why', async () => {
@@ -142,7 +151,7 @@ describe('Notification panel', () => {
   })
 
   it('has no mail foot without read:settings', async () => {
-    const user = setup(['read:dashboard'])
+    const user = setup(['read:dashboard', 'write:acme', 'write:crl'])
     await open(user)
     expect(within(panel()).queryByRole('link', { name: 'shell.bell.mailSettings' })).toBeNull()
     expect(m.getExpiryAlerts).not.toHaveBeenCalled()

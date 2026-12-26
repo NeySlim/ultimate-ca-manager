@@ -15,7 +15,7 @@ vi.mock('../../../contexts/AuthContext', () => ({
 vi.mock('../../../contexts/ThemeContext', () => ({
   useTheme: () => ({ themeFamily: 'atelier', setThemeFamily: vi.fn(), mode: 'dark', setMode: vi.fn(), resolvedMode: 'dark', themes: [] }),
 }))
-vi.mock('../../../services/dashboard.service', () => ({ dashboardService: { getQueue: vi.fn().mockResolvedValue({ data: { items: [] } }) } }))
+vi.mock('../../../services/overview.service', () => ({ overviewService: { getQueue: vi.fn().mockResolvedValue({ data: { items: [] } }) } }))
 vi.mock('../../../services/audit.service', () => ({ default: { getLogs: vi.fn().mockResolvedValue({ data: [] }) } }))
 vi.mock('../../../services', () => ({ certificatesService: {} }))
 

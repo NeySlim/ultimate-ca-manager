@@ -149,7 +149,7 @@ export function NotificationBell({ can }) {
       return { icon: 'refresh', label: t('shell.bell.retry'), aria: t('shell.bell.retryLabel', { name: item.title }),
         run: () => acmeService.renewOrder(item.id), done: t('overview.queue.retried') }
     }
-    if ((item.kind === 'crl_due' || item.kind === 'crl_missing') && can?.hasPermission?.('write:crl')) {
+    if ((item.kind === 'crl_due' || item.kind === 'crl_missing') && item.canPublish && can?.hasPermission?.('write:crl')) {
       return { icon: 'send', label: t('shell.bell.publish'), aria: t('shell.bell.publishLabel', { name: item.title }),
         run: () => crlService.regenerate(item.id), done: t('notifications.crlRegenerated', { name: item.title }) }
     }

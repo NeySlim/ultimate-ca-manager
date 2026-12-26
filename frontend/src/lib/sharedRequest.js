@@ -69,6 +69,7 @@ let generation = 0
 let account = null
 // Events reach this tab only while its socket is up: without it, nothing is shown from memory
 let live = false
+let connected = false
 // Writes of this tab not answered yet: a read answered meanwhile may predate them, so none is kept or shown
 let writesInFlight = 0
 
@@ -100,9 +101,15 @@ export function setReadAccount(next) {
 }
 
 /** The socket's state: an answer is shown only while it is up; any connection, the first one too,
- * forgets everything read while no event could be heard. */
+ * forgets everything read while no event could be heard. The first keeps the requests the opening
+ * page shares: they are seconds old. */
 export function setLiveEvents(up) {
-  if (up) forgetReads()
+  if (up && connected) forgetReads()
+  else if (up) {
+    generation += 1
+    reads.clear()
+  }
+  connected = connected || Boolean(up)
   live = Boolean(up)
 }
 
@@ -176,6 +183,7 @@ export function resetReads() {
   forgetReads()
   account = null
   live = false
+  connected = false
   writesInFlight = 0
 }
 

@@ -59,6 +59,7 @@ def get_queue():
     """Items to act on, ``{kind, tier, id, label, due_at, href_hint}``, critical first then
     by ``due_at``, at most ``limit``; ``counts`` holds the full total per kind. A repeated
     ``kind`` restricts the items to those kinds (an unknown one is refused with 400).
+    A ``crl_due`` or ``crl_missing`` row adds ``can_publish``: false for an offline CA or one without a key.
 
     critical: ``acme_order_failed`` (last 7 days), ``acme_client_renewal_failed``,
     ``approval_pending`` expiring within 24 h, ``crl_due`` stale, ``crl_missing``, ``crl_refused``,

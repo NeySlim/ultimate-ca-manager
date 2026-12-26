@@ -27,7 +27,7 @@ vi.mock('../../../services', () => ({
   settingsService: { getExpiryAlerts: vi.fn().mockResolvedValue({ data: {} }) },
   acmeService: {}, crlService: {},
 }))
-vi.mock('../../../services/dashboard.service', () => ({ dashboardService: { getQueue: vi.fn().mockResolvedValue({ data: { items: [] } }) } }))
+vi.mock('../../../services/overview.service', () => ({ overviewService: { getQueue: vi.fn().mockResolvedValue({ data: { items: [] } }) } }))
 vi.mock('../../../services/audit.service', () => ({ default: { getLogs: vi.fn().mockResolvedValue({ data: [] }) } }))
 vi.mock('../../CommandPalette', async () => {
   const actual = await vi.importActual('../../CommandPalette')

@@ -1,10 +1,11 @@
 /**
- * Bell items, derived from what the API returns: the work queue (critical items and
- * approvals; needs read:dashboard) and notable journal events (needs read:audit).
+ * Bell items, derived from what the API returns: the work queue (critical items and approvals
+ * the account can settle; needs read:dashboard) and notable journal events (needs read:audit).
  * A source the user has no right on is not asked and shows nothing, not an error.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { dashboardService } from '../../services/dashboard.service'
+import { overviewService } from '../../services/overview.service'
+import { actsOn } from '../../lib/overviewQueue'
 import auditService from '../../services/audit.service'
 import { useWebSocket } from '../../hooks/useWebSocket'
 import { getPreferences, subscribePreferences, persistPreference } from '../../stores/userPreferencesStore'
@@ -24,12 +25,12 @@ const REFRESH_DELAY_MS = 1500
 
 const keyOf = (prefix, id) => `${prefix}:${id}`.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 120)
 
-export function queueItems(data) {
+export function queueItems(data, acts = () => true) {
   const rows = Array.isArray(data?.items) ? data.items : []
   return rows
-    .filter(i => i && (i.tier === 'critical' || i.kind === 'approval_pending'))
+    .filter(i => i && BELL_KINDS.includes(i.kind) && acts(i.kind) && (i.tier === 'critical' || i.kind === 'approval_pending'))
     .map(i => ({
-      key: keyOf(i.kind, i.id), source: 'queue', kind: i.kind, tier: i.tier, id: i.id, title: i.label || '',
+      key: keyOf(i.kind, i.id), source: 'queue', kind: i.kind, tier: i.tier, id: i.id, title: i.label || '', canPublish: i.can_publish !== false,
       request: i.request || null, at: i.request?.created_at || i.due_at || null, href: typeof i.href_hint === 'string' && i.href_hint.startsWith('/') ? i.href_hint : null,
     }))
 }
@@ -76,10 +77,12 @@ export function useNotifications(can) {
   const [parts, setParts] = useState({ queue: [], audit: [], failures: [] })
   const marks = useReadMarks()
   const alive = useRef(true)
+  const rights = useRef(can)
+  rights.current = can
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (opening) => {
     const [q, a, f] = await Promise.allSettled([
-      canQueue ? dashboardService.getQueue(BELL_KINDS) : Promise.resolve(null),
+      canQueue ? overviewService.getQueue(undefined, { reuse: opening === true }) : Promise.resolve(null),
       canAudit ? auditService.getLogs({ action: SESSION_ACTIONS, per_page: 20 }) : Promise.resolve(null),
       canAudit ? failedRuns() : Promise.resolve(null),
     ])
@@ -91,7 +94,7 @@ export function useNotifications(can) {
       return status === 401 || status === 403 ? [] : prev
     }
     setParts(p => ({
-      queue: next(q, p.queue, v => queueItems(v.data ?? v)),
+      queue: next(q, p.queue, v => queueItems(v.data ?? v, actsOn(rights.current))),
       audit: next(a, p.audit, v => auditItems(v.data ?? v)),
       failures: next(f, p.failures, v => v),
     }))
@@ -99,14 +102,15 @@ export function useNotifications(can) {
 
   useEffect(() => {
     alive.current = true
-    refresh()
+    // The first read joins the one the side menu and the overview make as the page opens
+    refresh(true)
     return () => { alive.current = false }
   }, [refresh])
 
   // Real-time events refresh the list once the burst has passed
   useEffect(() => {
     if (!lastEvent) return undefined
-    const timer = setTimeout(refresh, REFRESH_DELAY_MS)
+    const timer = setTimeout(() => refresh(), REFRESH_DELAY_MS)
     return () => clearTimeout(timer)
   }, [lastEvent, refresh])
 
