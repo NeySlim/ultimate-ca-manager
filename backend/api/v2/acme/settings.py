@@ -14,6 +14,7 @@ from services.protocol_activity import protocol_activity
 
 from . import bp, logger
 from services.acme import dns_persist as acme_dns_persist
+from services.acme.terms import terms_of_service
 
 
 def _supersedable_orders():
@@ -102,23 +103,12 @@ def get_acme_settings():
     """Get ACME configuration"""
     # Get settings from SystemConfig
     ca_id_cfg = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
-    tos_cfg = SystemConfig.query.filter_by(key='acme.terms_of_service').first()
 
     # Read forgivingly, like the dashboard tile: a stored `yes` or `on`
     # is an enabled server, and only an explicit off turns it off.
     from services.settings_registry import effective
     enabled = effective('acme.enabled')
     ca_id = ca_id_cfg.value if ca_id_cfg else None
-
-    # Parse ToS config
-    terms_of_service = {'title': 'Terms of Service', 'body': 'By using this ACME server, you agree to these terms.\n\n1. No abusive or unlawful use.\n2. Rate limits apply: excessive requests may be temporarily blocked.\n3. Accounts that violate these terms may be revoked.'}
-    if tos_cfg and tos_cfg.value:
-        try:
-            parsed = json.loads(tos_cfg.value)
-            if parsed and (parsed.get('title') or parsed.get('body')):
-                terms_of_service = parsed
-        except (json.JSONDecodeError, TypeError):
-            pass
 
     # Revoke on renewal setting
     revoke_on_renewal_cfg = SystemConfig.query.filter_by(key='acme.revoke_on_renewal').first()
@@ -164,7 +154,7 @@ def get_acme_settings():
         'caa_identifiers': caa_identifiers,
         # HTTP-01 / TLS-ALPN-01 towards RFC 1918, loopback and link-local targets
         'allow_private_ips': allow_private_ips,
-        'terms_of_service': terms_of_service,
+        'terms_of_service': terms_of_service(),
         # ACME Profiles Extension (draft-ietf-acme-profiles). Returned
         # normalised (defaults filled in) so the UI shows what clients get.
         'profiles': acme_profiles.get_profiles(),

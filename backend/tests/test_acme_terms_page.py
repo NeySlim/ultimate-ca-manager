@@ -96,3 +96,19 @@ def test_legitimate_url_still_autolinks(app, client):
     assert 'rel="noopener"' in html
     # Paragraph split still works.
     assert html.count('<p>') == 2
+
+
+def test_the_terms_of_the_settings_are_the_terms_served(auth_client, client):
+    """Before any save too: what the settings show is what a client is asked to agree to."""
+    url = '/api/v2/acme/settings'
+    shown = auth_client.get(url).get_json()['data']['terms_of_service']
+    first = shown['body'].split('\n')[0]
+    page = client.get('/acme/terms').get_data(as_text=True)
+    assert shown['title'] and shown['title'] in page
+    assert first and first in page
+    # Emptied, both are empty: the default text does not come back
+    r = auth_client.patch(url, data=json.dumps({'terms_of_service': {'title': '', 'body': ''}}),
+                          content_type='application/json')
+    assert r.status_code == 200
+    assert auth_client.get(url).get_json()['data']['terms_of_service'] == {'title': '', 'body': ''}
+    assert first not in client.get('/acme/terms').get_data(as_text=True)
