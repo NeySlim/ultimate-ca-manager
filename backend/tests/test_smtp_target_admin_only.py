@@ -117,6 +117,30 @@ def test_an_operator_saves_the_card_with_the_target_unchanged(app, operator_clie
     assert row['smtp_host'] == 'relay.example.com'
 
 
+def test_no_port_is_a_target_of_its_own(app, operator_client, stored_smtp):
+    with app.app_context():
+        SMTPConfig.query.first().smtp_port = None
+        db.session.commit()
+    r = _patch(operator_client, {'smtp_port': 587})
+    assert r.status_code == 403 and 'smtp_port' in r.get_json()['message'], r.data
+    # Sent back as the GET gives it, it is not a move
+    assert _patch(operator_client, {'smtp_port': None, 'from_name': 'Certificates'}).status_code == 200
+
+
+def test_the_default_port_of_a_first_row_is_not_a_move(app, operator_client, stored_smtp):
+    with app.app_context():
+        SMTPConfig.query.delete()
+        db.session.commit()
+    try:
+        r = _patch(operator_client, {'smtp_port': 587, 'from_name': 'Certificates'})
+        assert r.status_code == 200, r.data
+    finally:
+        with app.app_context():
+            if SMTPConfig.query.first() is None:
+                db.session.add(SMTPConfig())
+                db.session.commit()
+
+
 def test_an_operator_cannot_move_the_oauth_endpoints(app, operator_client, stored_smtp):
     with app.app_context():
         row = SMTPConfig.query.first()

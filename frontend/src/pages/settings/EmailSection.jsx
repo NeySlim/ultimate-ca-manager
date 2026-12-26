@@ -43,6 +43,8 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
             {canWrite('settings') && <Btn write onClick={onTurnOn}>{t('protocols.status.turnOn')}</Btn>}
           </Notice>
         )}
+        {savedEmail?.smtp_host && !savedEmail.smtp_port && <Notice tone="warn" role="status">{t('settings.emailNoPort')}</Notice>}
+        {savedEmail?.smtp_host && !savedEmail.smtp_from_email?.trim() && <Notice tone="warn" role="status">{t('settings.emailNoSender')}</Notice>}
         <Input id="set-smtp_host" label={lockedLabel('settings.smtpHost')} disabled={locked} value={settings.smtp_host || ''}
           onChange={(e) => updateSetting('smtp_host', e.target.value)} placeholder={t('settings.smtpHostPlaceholder')} />
         <NumberInput id="set-smtp_port" label={lockedLabel('settings.smtpPort')} disabled={locked} value={shownNumber(settings.smtp_port)}

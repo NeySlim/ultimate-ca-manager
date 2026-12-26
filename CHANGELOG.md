@@ -45,6 +45,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Settings, protocols, roles and account: a field changed while a slow save was running could be lost when the answer came, or when the page was left with **Save**. It now stays, and leaving waits until it is written too; what was saved counts as saved even when the page cannot be read again.
 - Settings: a section whose values could not be read showed its defaults, which a save would have stored. It now says so and offers **Retry**, with nothing to edit; so do the ACME settings, the EAB rule and the EAB credentials.
 - E-mail: a mail server saved for the first time took another sender name than the one the API gave. `GET /api/v2/settings/email` now gives the name in use, empty once cleared, and `null` for a missing port, which `PATCH` takes back; there, an `smtp_port` that is not a whole number from 1 to 65535 answers `400`, where text failed with `500`.
+- E-mail: without a saved port, mail still left on port 25, or 465 with implicit TLS; nothing is sent until a port and a sender address are saved, and the section says which is missing.
 - E-mail: saving any setting of the section turned sending back on after the API had turned it off. Only the first mail server saved turns it on; while it is off, the section says so with a **Turn on** button.
 - ACME: `/acme/terms` was empty while the settings showed the default terms. Both now give the same text, and terms saved empty stay empty: the directories then leave out `termsOfService`.
 - Audit: `PUT /api/v2/system/audit/syslog` put back to its default every key the request left out; it now keeps the stored value. A value of another type answers `400`, and so does `null` except for `host` and `categories`: a `port` of `null` failed with `500` and a `tls_verify` of `null` turned the certificate check off.
@@ -60,6 +61,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Certificate Authorities: a click on **Set up a PKI** was lost when the list was being read again at that moment.
 - CRL and OCSP: **Download** could give the previous CRL when a new one had been published since the panel was opened. It says so when there is no CRL any more.
 - Lists: on a window 1200 to 1299 px wide a filter could cut the choice it shows, such as the French "Toutes les opérations" of the activity log.
+- Phone: a link touched just after the menu was closed, while the page was busy, opened nothing and left the address on the former page.
+- Phone: a message covered **Save** and **Undo changes** at the foot of a form for about five seconds; it shows above them.
+- Keyboard: on the settings, the row of a box that takes the focus could stay cut at the edge of the screen.
 - Keyboard: **Skip to content** did not move the focus into the page.
 - EST: `GET /api/v2/est/stats` counted each enrollment twice and left out the refusals of `serverkeygen`.
 - States: an offline CA, a TSA without a signing certificate, an HSM never read and a certificate found by discovery now show what they really are, and the bell says e-mail alerts are on only when a mail server can send them.

@@ -3728,7 +3728,7 @@ Content-Type: application/json
 
 `smtp_security` is `none`, `starttls` or `ssl` (implicit TLS, usually port 465). With `starttls` and `ssl` the relay's certificate must chain to the system trust store and name `smtp_host`; there is no setting to skip the check. The older booleans `smtp_tls` and `smtp_ssl` are still accepted and are ignored when `smtp_security` is present.
 
-`smtp_port` is a whole number from 1 to 65535, as a number or as text; anything else answers `400`. `null`, which `GET` gives when none is stored, means no port: no mail is sent until one is saved.
+`smtp_port` is a whole number from 1 to 65535, as a number or as text; anything else answers `400`. `null`, which `GET` gives when none is stored, means no port: no mail is sent until one is saved, and saving one, `587` included, is a change of target.
 
 The test email follows the [connection test](#connection-tests) contract (`details.reason` `not_configured` without an enabled SMTP server; it answered `500` before).
 

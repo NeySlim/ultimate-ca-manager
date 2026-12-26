@@ -173,7 +173,8 @@ def test_test_send_reports_a_failed_delivery(auth_client, monkeypatch):
 
 def test_email_carries_the_attachment(app, monkeypatch):
     config = SimpleNamespace(enabled=True, smtp_content_type='html', smtp_from='ucm@example.test',
-                             smtp_from_name='UCM', smtp_host='mail.example.test', smtp_port=25)
+                             smtp_from_name='UCM', smtp_host='mail.example.test', smtp_port=25,
+                             delivery_state='ready')
     captured = {}
 
     class FakeServer:

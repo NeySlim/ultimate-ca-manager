@@ -22,7 +22,7 @@ class _FakeServer:
 @pytest.fixture
 def smtp(monkeypatch):
     config = SimpleNamespace(enabled=True, smtp_content_type='html', smtp_from='ucm@example.test',
-                             smtp_from_name='UCM', smtp_host='mail.example.test', smtp_port=25)
+                             smtp_from_name='UCM', smtp_host='mail.example.test', smtp_port=25, delivery_state='ready')
     monkeypatch.setattr(EmailService, 'get_smtp_config', staticmethod(lambda: config))
     monkeypatch.setattr(email_module, '_smtp_connect', lambda cfg, timeout: _FakeServer())
     monkeypatch.setattr(email_module, '_smtp_authenticate', lambda server, cfg: None)

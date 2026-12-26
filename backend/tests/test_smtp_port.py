@@ -40,16 +40,59 @@ def test_a_port_that_is_none_is_refused(app, auth_client, row, port):
     assert _port(app) == (587, 'kept')
 
 
-def test_a_row_without_a_port_goes_there_and_back(app, auth_client, row):
+def _no_port(app, **values):
     with app.app_context():
-        # The column's default stands in for an ORM value of None
-        SMTPConfig.query.update({'smtp_port': None})
+        SMTPConfig.query.update({'smtp_port': None, **values})
         db.session.commit()
+
+
+def test_a_row_without_a_port_goes_there_and_back(app, auth_client, row):
+    _no_port(app)
     shown = auth_client.get(URL).get_json()['data']
     assert shown['smtp_port'] is None
     r = auth_client.patch(URL, json=shown)
     assert r.status_code == 200, r.get_json()
     assert _port(app) == (None, 'kept')
-    # The first port typed is not another target than the default one
-    assert auth_client.patch(URL, json={'smtp_port': '587'}).status_code == 200
-    assert _port(app) == (587, 'kept')
+
+
+def test_the_first_port_typed_is_another_target_than_none(app, auth_client, row):
+    _no_port(app)
+    r = auth_client.patch(URL, json={'smtp_port': '587'})
+    assert r.status_code == 400
+    assert r.get_json()['details'] == {'code': 'secret_required_for_target', 'fields': ['smtp_port']}
+    assert _port(app) == (None, 'kept')
+    assert auth_client.patch(URL, json={'smtp_port': '587', 'smtp_password': 'typed'}).status_code == 200
+    assert _port(app) == (587, 'typed')
+    # And none is another than 587
+    assert auth_client.patch(URL, json={'smtp_port': None}).status_code == 400
+
+
+def test_a_first_server_saved_without_a_port_has_none(app, auth_client, row):
+    with app.app_context():
+        SMTPConfig.query.delete()
+        db.session.commit()
+    assert auth_client.patch(URL, json={'smtp_host': 'mail.example.com', 'smtp_port': None}).status_code == 200
+    assert auth_client.get(URL).get_json()['data']['smtp_port'] is None
+    with app.app_context():
+        SMTPConfig.query.delete()
+        db.session.commit()
+    # Left out, it is the default one
+    assert auth_client.patch(URL, json={'smtp_host': 'mail.example.com'}).status_code == 200
+    assert auth_client.get(URL).get_json()['data']['smtp_port'] == 587
+
+
+@pytest.mark.parametrize('missing, ssl', [({}, False), ({}, True), ({'smtp_port': 587, 'smtp_from': ' '}, False)],
+                         ids=['port', 'port-tls', 'from'])
+def test_nothing_is_sent_without_a_port_or_a_sender(app, auth_client, row, monkeypatch, missing, ssl):
+    from services import email_service
+    opened = []
+    for name in ('SMTP', 'SMTP_SSL'):
+        monkeypatch.setattr(email_service.smtplib, name, lambda *a, **k: opened.append(a) or (_ for _ in ()).throw(OSError('reached')))
+    _no_port(app, enabled=True, smtp_use_ssl=ssl, **missing)
+    with app.app_context():
+        tested = email_service.EmailService.test_connection()
+        sent = email_service.EmailService.send_email(['ops@example.com'], 'Subject', '<p>Body</p>')
+    assert sent == tested == (False, 'SMTP configuration incomplete (host, port, from required)')
+    assert opened == []
+    r = auth_client.post(URL + '/test', json={'email': 'ops@example.com'})
+    assert 'incomplete' in str(r.get_json()) and opened == []

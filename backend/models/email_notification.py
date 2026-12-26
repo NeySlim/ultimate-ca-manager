@@ -18,7 +18,8 @@ class SMTPConfig(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     smtp_host = db.Column(db.String(255))
-    smtp_port = db.Column(db.Integer, default=587)
+    # 587 when left out; a None given is stored, as no port
+    smtp_port = db.Column(db.Integer().evaluates_none(), default=587)
     smtp_user = db.Column(db.String(255))
     _smtp_password = db.Column('smtp_password', db.String(512))  # Encrypted
     smtp_from = db.Column(db.String(255))

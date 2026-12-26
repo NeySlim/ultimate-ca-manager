@@ -13,10 +13,10 @@ vi.mock('../EmailTemplateDialog', () => ({ default: () => null }))
 import EmailSection from '../EmailSection'
 
 const draw = (enabled, extra = {}) => render(
-  <EmailSection {...extra} settings={{ smtp_host: 'mail.example', smtp_auth_method: 'none' }} savedEmail={{}} updateSetting={vi.fn()} canWrite={() => true}
+  <EmailSection settings={{ smtp_host: 'mail.example', smtp_auth_method: 'none' }} savedEmail={{}} updateSetting={vi.fn()} canWrite={() => true}
     isMobile={false} expiryAlerts={{ enabled, alert_days: [30], recipients: [], include_revoked: false, exclude_acme: false }}
     setExpiryAlerts={vi.fn()} triggerExpiryCheck={vi.fn()} showTemplateEditor={false} setShowTemplateEditor={vi.fn()}
-    handleTestEmail={vi.fn()} applyOAuthProviderPreset={vi.fn()} handleSmtpOAuthAuthorize={vi.fn()} handleSmtpOAuthRevoke={vi.fn()} />,
+    handleTestEmail={vi.fn()} applyOAuthProviderPreset={vi.fn()} handleSmtpOAuthAuthorize={vi.fn()} handleSmtpOAuthRevoke={vi.fn()} {...extra} />,
 )
 
 describe('EmailSection', () => {
@@ -36,6 +36,18 @@ describe('EmailSection', () => {
     draw(true)
     expect(document.getElementById('set-expiry_recipients')).toBeEnabled()
     expect(document.getElementById('set-expiry_include_revoked')).toBeEnabled()
+  })
+})
+
+describe('EmailSection: what a saved server lacks to send', () => {
+  const saved = { smtp_host: 'mail.example', smtp_port: 587, smtp_from_email: 'ucm@example.com', enabled: true }
+  it.each([['the port', { smtp_port: null }, 'settings.emailNoPort'], ['the sender', { smtp_from_email: ' ' }, 'settings.emailNoSender']])('says %s is missing', (_what, over, text) => {
+    draw(true, { savedEmail: { ...saved, ...over } })
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
+  it.each([['nothing is missing', saved], ['no server is saved', { smtp_port: 587 }]])('says nothing when %s', (_when, savedEmail) => {
+    draw(true, { savedEmail })
+    expect(screen.queryByText(/settings\.emailNo/)).toBeNull()
   })
 })
 

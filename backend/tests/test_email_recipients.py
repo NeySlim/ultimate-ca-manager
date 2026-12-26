@@ -23,6 +23,7 @@ class _Config:
     smtp_password = None
     smtp_content_type = 'html'
     smtp_auth_method = 'password'
+    delivery_state = 'ready'
 
 
 @pytest.fixture

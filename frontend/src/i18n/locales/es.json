@@ -5350,6 +5350,8 @@
     "clearBackupPasswordScheduleOff": "¿Borrar la contraseña de copia de seguridad? Las copias programadas quedan desactivadas hasta que se defina una nueva.",
     "expiryAlertsNoRecipient": "Las alertas de caducidad están activadas pero sin destinatario: no se envía ningún correo electrónico.",
     "emailOff": "El envío de correo electrónico está desactivado: no se envía ningún correo electrónico.",
+    "emailNoPort": "No hay ningún puerto guardado: no se envía ningún correo electrónico mientras falte.",
+    "emailNoSender": "No hay ninguna dirección de remitente guardada: no se envía ningún correo electrónico mientras falte.",
     "expiryCheckNoRecipient": "No se envió ningún correo electrónico: las alertas de caducidad no tienen destinatario.",
     "httpsNameMismatchTitle": "El certificado no coincide con el nombre de este servidor",
     "httpsNameMismatchBody": "El certificado cubre {{names}}, pero se accede a esta interfaz como {{hosts}}. Los navegadores mostrarán un error de certificado.",

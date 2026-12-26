@@ -106,6 +106,7 @@ def unreadable_smtp_secret() -> Optional[str]:
 
 # What send_email answers when there is no enabled SMTP server: callers name that case
 SMTP_NOT_CONFIGURED = "SMTP is not configured or disabled"
+SMTP_INCOMPLETE = "SMTP configuration incomplete (host, port, from required)"
 
 
 class EmailService:
@@ -131,8 +132,8 @@ class EmailService:
         if not config.enabled:
             return False, "SMTP is disabled"
         
-        if not all([config.smtp_host, config.smtp_port, config.smtp_from]):
-            return False, "SMTP configuration incomplete (host, port, from required)"
+        if config.delivery_state != 'ready':
+            return False, SMTP_INCOMPLETE
         
         server = None
         try:
@@ -209,7 +210,10 @@ class EmailService:
         
         if not config or not config.enabled:
             return False, SMTP_NOT_CONFIGURED
-        
+        # Without a port smtplib would take its own, 25 or 465
+        if config.delivery_state == 'incomplete':
+            return False, SMTP_INCOMPLETE
+
         recipients = [r for r in (_sanitize_header_value(r) for r in recipients) if r]
         if not recipients:
             return False, "No recipients specified"

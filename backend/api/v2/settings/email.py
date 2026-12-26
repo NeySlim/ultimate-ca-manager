@@ -83,7 +83,7 @@ def get_email_settings():
 def _smtp_target(smtp):
     """Where mail and its reset links go, as the sender reads it from the row."""
     method = 'none' if smtp.smtp_auth is False else (smtp.smtp_auth_method or 'password')
-    target = {'smtp_host': smtp.smtp_host or '', 'smtp_port': smtp.smtp_port or 587,
+    target = {'smtp_host': smtp.smtp_host or '', 'smtp_port': smtp.smtp_port,
               'smtp_security': _smtp_security(smtp), 'smtp_auth_method': method,
               'from_email': smtp.smtp_from or ''}
     # The account that signs in sends the mail; its password alone stays write:settings
@@ -120,7 +120,7 @@ def _smtp_retarget_check(smtp, data):
     the unused ones, and the refresh token, that a moved target drops instead.
     """
     security = 'ssl' if smtp.smtp_use_ssl else ('starttls' if smtp.smtp_use_tls else 'none')
-    server = {'smtp_host': smtp.smtp_host, 'smtp_port': smtp.smtp_port or 587,
+    server = {'smtp_host': smtp.smtp_host, 'smtp_port': smtp.smtp_port,
               'smtp_username': smtp.smtp_user, 'smtp_security': security}
     if 'smtp_security' not in data:
         server.update(smtp_tls=bool(smtp.smtp_use_tls), smtp_ssl=bool(smtp.smtp_use_ssl))
@@ -132,8 +132,6 @@ def _smtp_retarget_check(smtp, data):
     request_view = dict(data)
     if not request_view.get('smtp_username'):
         request_view.pop('smtp_username', None)  # turning authentication off clears it
-    if 'smtp_port' in request_view:
-        request_view['smtp_port'] = request_view['smtp_port'] or 587  # no port is the default one, as the row's
     if request_view.get('smtp_oauth_provider'):
         request_view['smtp_oauth_provider'] = str(request_view['smtp_oauth_provider']).lower()
 
@@ -186,7 +184,7 @@ def update_email_settings():
         if err:
             return err
     if not smtp:
-        smtp = SMTPConfig()
+        smtp = SMTPConfig(smtp_port=587)  # the default one, before the flush too: not a move
         db.session.add(smtp)
     target_before = _smtp_target(smtp)
 

@@ -1750,7 +1750,7 @@
         "est": "Réglages EST",
         "scep": "Réglages SCEP",
         "wstep": "Réglages WSTEP",
-        "tsa": "Paramètres d’Horodatage"
+        "tsa": "Paramètres de la page Horodatage"
       },
       "createRoot": "Mode CA/Browser Forum (Baseline Requirements TLS)",
       "createRootHint": "Exige une URL de base des protocoles en http et un nom de domaine d’émetteur CAA ; télécharge les listes Debian de clés faibles.",
@@ -5308,6 +5308,8 @@
     "clearBackupPasswordScheduleOff": "Effacer le mot de passe de sauvegarde ? Les sauvegardes planifiées sont désactivées jusqu’à ce qu’un nouveau mot de passe soit défini.",
     "expiryAlertsNoRecipient": "Les alertes d’expiration sont activées mais n’ont aucun destinataire : aucun e-mail n’est envoyé.",
     "emailOff": "L’envoi des e-mails est désactivé : aucun e-mail n’est envoyé.",
+    "emailNoPort": "Aucun port n’est enregistré : aucun e-mail ne part tant qu’il manque.",
+    "emailNoSender": "Aucune adresse d’expéditeur n’est enregistrée : aucun e-mail ne part tant qu’elle manque.",
     "expiryCheckNoRecipient": "Aucun e-mail envoyé : les alertes d’expiration n’ont aucun destinataire.",
     "httpsNameMismatchTitle": "Le certificat ne correspond pas au nom de ce serveur",
     "httpsNameMismatchBody": "Le certificat couvre {{names}} mais cette interface est atteinte par {{hosts}}. Les navigateurs afficheront une erreur de certificat.",
