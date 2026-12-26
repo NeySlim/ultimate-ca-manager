@@ -6,10 +6,10 @@ export default {
     sections: [
       {
         title: 'Disposición de la página',
-        content: 'Una sección por pantalla. El menú de la izquierda las lista en cuatro grupos: Instancia, Seguridad, Alertas y registros, Mantenimiento (en un teléfono, la lista Ir a la sección). El despliegue, la renovación automática y todo lo relativo a Windows tienen sus propias páginas en Módulos.',
+        content: 'Una sección por pantalla. El menú de la izquierda las lista en cuatro grupos: Instancia, Seguridad, Alertas y registros, Mantenimiento (en un teléfono, la lista Ir a la sección). El despliegue, la renovación automática y todo lo relativo a Windows tienen sus propias páginas en el grupo Inscripción del menú.',
         items: [
           { label: 'Buscar un ajuste', text: 'El campo de arriba encuentra un ajuste por su nombre, su sección o su clave, y lo abre: una parte plegada se abre en el ajuste encontrado. Las flechas eligen, Intro abre, Escape borra' },
-          { label: 'Guardar', text: 'Una barra aparece al pie de la sección con el primer cambio: nombra lo que cambió, con Deshacer los cambios y Guardar. Guardar, o Intro en un campo, almacena esta sección. Las partes con una ruta propia (syslog, mTLS, alertas de expiración) se guardan o se rechazan por separado; lo rechazado queda en pantalla con su motivo' },
+          { label: 'Guardar', text: 'Una barra aparece con el primer cambio, en la cabecera de la página, encima del formulario (al pie de la página en un teléfono): nombra lo que cambió, con Deshacer los cambios y Guardar. Guardar, o Intro en un campo, almacena esta sección. Las partes con una ruta propia (syslog, mTLS, alertas de expiración) se guardan o se rechazan por separado; lo rechazado queda en pantalla con su motivo' },
           { label: 'Salir', text: 'Con cambios pendientes o rechazados, abrir otra sección u otra página, volver atrás o cerrar la pestaña pregunta antes: seguir editando, descartar los cambios, o guardar y salir' },
           { label: 'Valor rechazado', text: 'Un valor fuera de límites (un puerto fuera de 1 a 65535, una duración, un servidor obligatorio, una dirección o una URL mal formada) se marca en su campo con lo que se espera, y no se envía nada hasta corregirlo' },
           { label: 'Acciones propias', text: 'Una prueba, una importación, una generación o una lista (proveedores, webhooks, copias de seguridad) actúa de inmediato, sin la barra. Una prueba lee los valores guardados: guarde primero sus cambios' },

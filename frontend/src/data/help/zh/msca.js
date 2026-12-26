@@ -85,7 +85,7 @@ UCM 与 Microsoft Active Directory 证书服务（AD CS）集成，使用现有�
 
 ## 设置连接
 
-1. 进入**模块 → Windows → Microsoft CA**
+1. 进入**注册 → Windows → Microsoft CA**
 2. 点击**添加连接**
 3. 输入**连接名称**和 **CA 服务器主机名**
 4. 可选输入 **CA 通用名称**（留空则使用服务器主机名）

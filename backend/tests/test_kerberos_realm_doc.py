@@ -85,10 +85,10 @@ def test_texts_say_a_kerberos_renewal_keeps_its_template():
     en = (help_dir / 'helpGuides.js').read_text()
     assert "renews it when it names that certificate's template" in en
     assert 'A request naming another template is an enrollment' in en
-    fr = (help_dir / 'help' / 'fr' / 'settings.js').read_text()
+    fr = (help_dir / 'help' / 'fr' / 'windows.js').read_text()
     assert 'le renouvelle quand elle nomme le modèle de ce certificat' in fr
     assert 'Une demande qui nomme un autre modèle est un enrôlement' in fr
-    es = (help_dir / 'help' / 'es' / 'settings.js').read_text()
+    es = (help_dir / 'help' / 'es' / 'windows.js').read_text()
     assert 'lo renueva cuando nombra la plantilla de ese certificado' in es
     assert 'Una solicitud que nombra otra plantilla es una inscripción' in es
 
@@ -109,12 +109,12 @@ def test_texts_say_how_a_former_ca_renews_and_how_to_cut_it():
     assert '**Windows renewal after a change of CA.**' in (root / 'CHANGELOG.md').read_text()
     help_dir = root / 'frontend' / 'src' / 'data'
     for path, phrase in ((help_dir / 'helpGuides.js', 'A former CA taken off the list, revoked or deleted renews nothing'),
-                         (help_dir / 'help' / 'fr' / 'settings.js',
+                         (help_dir / 'help' / 'fr' / 'windows.js',
                           'Une ancienne AC retirée de la liste, révoquée ou supprimée ne renouvelle plus rien'),
-                         (help_dir / 'help' / 'es' / 'settings.js',
+                         (help_dir / 'help' / 'es' / 'windows.js',
                           'anterior quitada de la lista, revocada o eliminada no renueva nada desde ese momento'),
-                         (help_dir / 'help' / 'ru' / 'settings.js',
+                         (help_dir / 'help' / 'ru' / 'windows.js',
                           'Прежний ЦС, убранный из списка, отозванный или удалённый, с этого момента ничего не продлевает'),
-                         (help_dir / 'help' / 'zh' / 'settings.js',
+                         (help_dir / 'help' / 'zh' / 'windows.js',
                           '被移出列表、已吊销或已删除的原 CA 自此不再续期任何证书')):
         assert phrase in path.read_text(), path

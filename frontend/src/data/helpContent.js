@@ -159,8 +159,8 @@ export const helpContent = {
       },
     ],
     tips: [
-      'Your pins follow you to every browser and device you sign in from',
-      'A pinned page you lose the right to open is hidden, and returns if the right is restored before you change your pins',
+      'The menu, folded or whole, follows you to every browser and device you sign in from',
+      'A page you have no right to open is left out of the menu; it comes back with the right',
     ],
     related: ['Overview', 'Certificates', 'Settings']
   },
@@ -440,7 +440,7 @@ export const helpContent = {
       {
         title: 'Deployment (v2.215)',
         icon: CloudArrowUp,
-        content: 'Push this certificate to remote hosts over SSH/SFTP or to an HTTP API, admin-only, targets are managed in Modules › Deployment.',
+        content: 'Push this certificate to remote hosts over SSH/SFTP or to an HTTP API, admin-only, targets are managed in Enrollment › Deployment.',
         items: [
           { label: 'Attach target', text: 'From the certificate detail view: pick a deploy target and set absolute destination paths for the certificate, private key and/or full chain (at least one). The full chain leaves out the root CA unless Include Root CA is ticked' },
           { label: 'HTTP API (v2.252)', text: 'An HTTP target takes no paths: on issuance, renewal and Deploy now, UCM sends one request built from the target\'s body template (certificate, chain, subject, serial, and the private key only when the target allows it)' },
@@ -1309,10 +1309,10 @@ export const helpContent = {
     sections: [
       {
         title: 'Page layout',
-        content: 'One section per screen. The menu on the left lists them in four groups: Instance, Security, Alerts and logs, Maintenance (on a phone, the Go to section list). Deployment and automatic renewal, and everything about Windows, have their own pages under Modules.',
+        content: 'One section per screen. The menu on the left lists them in four groups: Instance, Security, Alerts and logs, Maintenance (on a phone, the Go to section list). Deployment and automatic renewal, and everything about Windows, have their own pages in the Enrollment group of the menu.',
         items: [
           { label: 'Find a setting', text: 'The field at the top finds a setting by its name, its section or its key, and opens it: a folded part opens on the setting found. The arrows choose, Enter opens, Escape clears' },
-          { label: 'Saving', text: 'A bar comes at the foot of the section with the first change: it names what changed, with Undo changes and Save. Save, or Enter in a field, stores this section. The parts with a route of their own (syslog, mTLS, expiry alerts) are saved or refused apart; what is refused stays on screen with its reason' },
+          { label: 'Saving', text: 'A bar comes with the first change, in the page head, above the form (at the bottom of the page on a phone): it names what changed, with Undo changes and Save. Save, or Enter in a field, stores this section. The parts with a route of their own (syslog, mTLS, expiry alerts) are saved or refused apart; what is refused stays on screen with its reason' },
           { label: 'Leaving', text: 'With changes pending or refused, opening another section or page, going back or closing the tab asks first: keep editing, discard the changes, or save and leave' },
           { label: 'Value refused', text: 'A value out of bounds (a port out of 1 to 65535, a duration, a required server, an address or a URL badly formed) is marked on its field with what it expects, and nothing is sent until it is corrected' },
           { label: 'Own actions', text: 'A test, an import, a generation or a list (providers, webhooks, backups) acts at once, without the bar. A test reads the saved values, so save your changes first' },
@@ -1544,7 +1544,7 @@ export const helpContent = {
       {
         title: 'Deploy hooks (v2.215)',
         icon: CloudArrowUp,
-        content: 'Modules › Deployment (admin-only): reusable SSH/SFTP connections, or HTTP API requests, for certificate and CRL deployments. Paths and optional reload commands are configured on each SSH deployment.',
+        content: 'Enrollment › Deployment (admin-only): reusable SSH/SFTP connections, or HTTP API requests, for certificate and CRL deployments. Paths and optional reload commands are configured on each SSH deployment.',
         items: [
           { label: 'Target', text: 'Host, port, SSH user. UCM generates an ed25519 key (install the shown public key on the target) or accepts an imported private key, stored encrypted' },
           { label: 'HTTP API target (v2.252)', text: 'URL, method (POST, PUT, PATCH), request headers stored encrypted and never shown again, and a body template with {{cert_pem}}, {{fullchain_pem}}, {{cn}}, {{serial}}... plus |json, |jsonstr, |b64 and |urlencode filters. A JSON body is checked at save time. The private key ({{key_pem}}) leaves only with the target\'s explicit opt-in and an https URL; the TLS certificate is always verified, against a pasted trust anchor if the appliance is self-signed. Redirects are refused, cloud-metadata and loopback addresses blocked. Certificates only: CRLs stay on SSH targets' },

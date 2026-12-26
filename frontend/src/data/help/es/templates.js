@@ -91,7 +91,7 @@ Al emitir un certificado o firmar un CSR, seleccione una plantilla del menú des
 
 ## Indicadores de autoinscripción de Windows
 
-Las plantillas llevan tres indicadores opcionales utilizados por los protocolos de autoinscripción de Windows (XCEP/WSTEP, configurados por realm en **Módulos → Windows → Inscripción automática**):
+Las plantillas llevan tres indicadores opcionales utilizados por los protocolos de autoinscripción de Windows (XCEP/WSTEP, configurados por realm en **Inscripción → Windows → Inscripción automática**):
 
 - **Permitir autoinscripción**: Anuncia la plantilla como \`autoEnroll=true\` en la Directiva de inscripción de certificados, de modo que los clientes autenticados por GPO/Kerberos la soliciten automáticamente al iniciar sesión sin acción del usuario. Desactivado de forma predeterminada: como en un ADCS real, una plantilla puede seguir inscribiéndose manualmente (MMC «Solicitar nuevo certificado», \`certreq\`) sin este indicador, ya que Inscribir y Autoinscribir son permisos separados.
 - **Crear sujeto desde Active Directory**: Para la autoinscripción GPO desatendida: deriva el sujeto y el SAN del certificado a partir del objeto de AD del solicitante (mediante el conector de AD) en lugar de exigir que el cliente proporcione uno. En los endpoints Kerberos, un sujeto indicado en la solicitud se ignora y las cuentas de equipo se rechazan; las plantillas de equipo toman siempre el nombre DNS del equipo.

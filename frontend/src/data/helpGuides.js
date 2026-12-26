@@ -451,7 +451,7 @@ Export formats:
 3. **Files**: where the server receives the files; **Queue the deployment** saves it and queues the first delivery
 4. **Delivery and renewal**: the first delivery, and what automatic renewal will do for this certificate; where that global setting is off and would renew it, a box turns it on for every certificate whose key UCM holds
 
-**Deploy a certificate**, in Modules › Deployment, opens the same assistant, which asks for the certificate at its third step.
+**Deploy a certificate**, in Enrollment › Deployment, opens the same assistant, which asks for the certificate at its third step.
 
 ## Hybrid Certificate Pairs (RFC 9763)
 
@@ -770,7 +770,7 @@ When issuing a certificate or signing a CSR, select a template from the dropdown
 
 ## Windows Autoenrollment Flags
 
-Templates carry three opt-in flags used by the Windows autoenrollment protocols (XCEP/WSTEP, configured per realm under **Modules → Windows → Automatic enrollment**):
+Templates carry three opt-in flags used by the Windows autoenrollment protocols (XCEP/WSTEP, configured per realm under **Enrollment → Windows → Automatic enrollment**):
 
 - **Allow autoenrollment**: Advertise the template as \`autoEnroll=true\` in Certificate Enrollment Policy, so GPO/Kerberos-authenticated clients request it automatically at logon with no user action. Off by default: like real ADCS, a template can still be enrolled manually (MMC "Request New Certificate", \`certreq\`) without this, since Enroll and Autoenroll are separate permissions.
 - **Build subject from Active Directory**: For unattended GPO autoenrollment: derive the certificate's subject and SAN from the requester's AD object (via the AD Connector) instead of requiring the client to supply one. On the Kerberos endpoints a subject named in the request is ignored and computer accounts are refused; machine templates always take the computer's DNS name.
@@ -2528,7 +2528,7 @@ A certificate template can opt into **Build subject from Active Directory** (Tem
 
 UCM's own LDAP connection to Active Directory, independent of any LDAP provider configured under SSO. That one is for logging into UCM; this one is used for certificate-related AD lookups and works whether or not SSO is configured at all.
 
-- **Connectors**: One per directory (forest or domain), listed under Modules → Windows → Active Directory with its name, its realm, the domain SID that was read and its health. A Windows enrollment profile names the connector that serves its realm; a connector that profiles use cannot be deleted, and the refusal lists them, each a link to its editor
+- **Connectors**: One per directory (forest or domain), listed under Enrollment → Windows → Active Directory with its name, its realm, the domain SID that was read and its health. A Windows enrollment profile names the connector that serves its realm; a connector that profiles use cannot be deleted, and the refusal lists them, each a link to its editor
 - **Purpose**: Resolves a Kerberos machine or user principal to its AD object, so UCM can derive a certificate subject/SAN the same way a real Windows CA would
 - **Domain Controllers**: One per row, each by its own hostname, without port or scheme, tried in order: lookups fail over to the next one when a DC is down. A bare domain name fails certificate verification, since a domain controller certificate names only its own host
 - **LDAPS**: Toggle to use LDAP over SSL/TLS; **Verify SSL Certificate** validates the DC's certificate (optionally against a custom CA bundle when it isn't publicly trusted)
@@ -2537,7 +2537,7 @@ UCM's own LDAP connection to Active Directory, independent of any LDAP provider 
 - **Health Check Interval**: Each domain controller is probed with a real bind at this interval; an unreachable one is skipped at enrollment time until it recovers. The verdict shows on the connector's row and against each DC
 - **Disabled connector**: A disabled connector looks nothing up, but its base DN still names the realm of the default profile as a last resort, when no enabled connector, SPN or keytab does
 
-The Certificate Enrollment Policy URLs to register in Group Policy are the same for every profile and are shown under Modules → Windows → Automatic enrollment.
+The Certificate Enrollment Policy URLs to register in Group Policy are the same for every profile and are shown under Enrollment → Windows → Automatic enrollment.
 `
   },
 
@@ -3680,7 +3680,7 @@ UCM integrates with Microsoft Active Directory Certificate Services (AD CS) to s
 
 ## Setting Up a Connection
 
-1. Go to **Modules → Windows → Microsoft CA**
+1. Go to **Enrollment → Windows → Microsoft CA**
 2. Click **Add Connection**
 3. Enter the **Connection Name** and **CA Server Hostname**
 4. Optionally enter the **CA Common Name** (the server hostname is used if empty)

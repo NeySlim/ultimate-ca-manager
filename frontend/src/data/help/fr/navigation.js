@@ -98,8 +98,8 @@ export default {
       },
     ],
     tips: [
-      'Vos épingles vous suivent dans tous les navigateurs et appareils depuis lesquels vous vous connectez',
-      'Une page épinglée que vous n’avez plus le droit d’ouvrir est masquée, et revient si le droit est rétabli avant que vous ne changiez vos épingles',
+      'Le menu, replié ou entier, vous suit dans tous les navigateurs et appareils depuis lesquels vous vous connectez',
+      'Une page que vous n’avez pas le droit d’ouvrir est absente du menu ; elle revient avec le droit',
     ],
   },
 }

@@ -91,7 +91,7 @@ export default {
 
 ## Windows 自动注册标志
 
-模板带有三个可选启用的标志，供 Windows 自动注册协议使用（XCEP/WSTEP，按 realm 在**模块 → Windows → 自动注册**下配置）：
+模板带有三个可选启用的标志，供 Windows 自动注册协议使用（XCEP/WSTEP，按 realm 在**注册 → Windows → 自动注册**下配置）：
 
 - **允许自动注册**: 在证书注册策略中将模板通告为 \`autoEnroll=true\`，使经 GPO/Kerberos 认证的客户端在登录时自动请求它，无需用户操作。默认关闭: 与真实 ADCS 一样，没有此标志的模板仍可手动注册（MMC「申请新证书」、\`certreq\`），因为 Enroll 和 Autoenroll 是独立的权限。
 - **从 Active Directory 构建主题**: 用于无人值守的 GPO 自动注册：从请求者的 AD 对象（通过 AD 连接器）派生证书的主题和 SAN，而不要求客户端提供。在 Kerberos 端点上，请求中指明的主题会被忽略，计算机账户会被拒绝；机器模板始终取计算机的 DNS 名称。

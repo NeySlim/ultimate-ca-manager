@@ -14,7 +14,7 @@ export default {
       },
       {
         title: 'Hooks de déploiement (v2.215)',
-        content: "Modules › Déploiement (réservé aux admins) : connexions SSH/SFTP réutilisables, ou requêtes d’API HTTP, pour les déploiements de certificats et de CRL. Les chemins et la commande de rechargement facultative se règlent sur chaque déploiement SSH.",
+        content: "Enrôlement › Déploiement (réservé aux admins) : connexions SSH/SFTP réutilisables, ou requêtes d’API HTTP, pour les déploiements de certificats et de CRL. Les chemins et la commande de rechargement facultative se règlent sur chaque déploiement SSH.",
         items: [
           { label: 'Cible', text: "Hôte, port, utilisateur SSH. UCM génère une clé ed25519 (installez la clé publique affichée sur la cible) ou accepte une clé privée importée, stockée chiffrée" },
           { label: 'Cible API HTTP (v2.252)', text: "URL, méthode (POST, PUT, PATCH), en-têtes de requête stockés chiffrés et jamais réaffichés, et un modèle de corps avec {{cert_pem}}, {{fullchain_pem}}, {{cn}}, {{serial}}... ainsi que les filtres |json, |jsonstr, |b64 et |urlencode. Un corps JSON est vérifié à l’enregistrement. La clé privée ({{key_pem}}) ne part qu’avec l’accord explicite de la cible et une URL https ; le certificat TLS est toujours vérifié, contre une ancre de confiance collée si l’appliance est auto-signée. Les redirections sont refusées, les adresses de métadonnées cloud et de loopback bloquées. Certificats uniquement : les CRL restent sur les cibles SSH" },

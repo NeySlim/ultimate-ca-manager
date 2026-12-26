@@ -85,7 +85,7 @@ UCM s’intègre avec Microsoft Active Directory Certificate Services (AD CS) po
 
 ## Configurer une connexion
 
-1. Allez dans **Modules → Windows → AC Microsoft**
+1. Allez dans **Enrôlement → Windows → AC Microsoft**
 2. Cliquez sur **Ajouter une connexion**
 3. Entrez le **nom de la connexion** et le **nom d’hôte du serveur AC**
 4. Entrez optionnellement le **nom commun de l’AC** (le nom d’hôte du serveur est utilisé si vide)

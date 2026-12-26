@@ -158,7 +158,7 @@ Un modèle de certificat peut choisir **Construire le sujet depuis Active Direct
 
 Connexion LDAP propre à UCM à Active Directory, indépendante de tout fournisseur LDAP configuré sous SSO. Celui-ci sert à se connecter à UCM ; celui-ci est utilisé pour les recherches AD liées aux certificats et fonctionne indépendamment du fait que le SSO soit configuré ou non.
 
-- **Connecteurs** : Un par annuaire (forêt ou domaine), listé sous Modules › Windows › Active Directory avec son nom, son realm, le SID de domaine lu et son état de santé. Un profil d’inscription Windows nomme le connecteur qui sert son realm ; un connecteur que des profils utilisent ne peut pas être supprimé, et le refus les liste, chacun avec un lien vers son éditeur
+- **Connecteurs** : Un par annuaire (forêt ou domaine), listé sous Enrôlement › Windows › Active Directory avec son nom, son realm, le SID de domaine lu et son état de santé. Un profil d’inscription Windows nomme le connecteur qui sert son realm ; un connecteur que des profils utilisent ne peut pas être supprimé, et le refus les liste, chacun avec un lien vers son éditeur
 - **Objectif** : Résout un principal de machine ou d’utilisateur Kerberos vers son objet AD, afin qu’UCM puisse dériver un sujet/SAN de certificat comme le ferait une vraie AC Windows
 - **Contrôleurs de domaine** : Un par ligne, chacun par son propre nom d’hôte, sans port ni schéma, essayés dans l’ordre : les recherches basculent sur le suivant quand un DC est hors service. Un nom de domaine seul échoue à la vérification du certificat, car le certificat d’un contrôleur de domaine ne nomme que son propre hôte
 - **LDAPS** : Activer pour utiliser LDAP sur SSL/TLS ; **Vérifier le certificat SSL** valide le certificat du DC (éventuellement par rapport à un bundle d’AC personnalisé lorsqu’il n’est pas approuvé publiquement)
@@ -167,7 +167,7 @@ Connexion LDAP propre à UCM à Active Directory, indépendante de tout fourniss
 - **Intervalle de contrôle d’état** : Chaque contrôleur de domaine est sondé par une vraie liaison à cet intervalle ; un contrôleur injoignable est ignoré lors de l’inscription jusqu’à son rétablissement. Le verdict s’affiche sur la ligne du connecteur et pour chaque DC
 - **Connecteur désactivé** : Un connecteur désactivé ne fait aucune recherche, mais son DN de base nomme encore le realm du profil par défaut en dernier recours, quand ni un connecteur activé, ni le SPN, ni le keytab ne le nomment
 
-Les URL de stratégie d’inscription à enregistrer dans la stratégie de groupe sont les mêmes pour tous les profils ; elles s’affichent sous Modules › Windows › Auto-inscription.
+Les URL de stratégie d’inscription à enregistrer dans la stratégie de groupe sont les mêmes pour tous les profils ; elles s’affichent sous Enrôlement › Windows › Auto-inscription.
 `
   }
 }

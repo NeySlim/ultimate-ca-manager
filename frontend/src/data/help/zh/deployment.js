@@ -14,7 +14,7 @@ export default {
       },
       {
         title: '部署钩子（v2.215）',
-        content: '模块 › 部署（仅管理员）：用于证书和 CRL 部署的可复用 SSH/SFTP 连接或 HTTP API 请求。路径和可选的重载命令在每个 SSH 部署上单独配置。',
+        content: '注册 › 部署（仅管理员）：用于证书和 CRL 部署的可复用 SSH/SFTP 连接或 HTTP API 请求。路径和可选的重载命令在每个 SSH 部署上单独配置。',
         items: [
           { label: '目标', text: '主机、端口、SSH 用户。UCM 会生成一个 ed25519 密钥（将显示的公钥安装到目标主机上），也接受导入的私钥，均加密存储' },
           { label: 'HTTP API 目标 (v2.252)', text: 'URL、方法（POST、PUT、PATCH）、加密存储且不再显示的请求标头，以及带有 {{cert_pem}}、{{fullchain_pem}}、{{cn}}、{{serial}}…… 以及 |json、|jsonstr、|b64 和 |urlencode 过滤器的正文模板。JSON 正文在保存时检查。私钥（{{key_pem}}）仅在目标明确启用且使用 https URL 时才会发出；始终会验证 TLS 证书，若设备为自签名，则对照粘贴的信任锚验证。拒绝重定向，阻止云元数据地址和环回地址。仅限证书：CRL 仍使用 SSH 目标' },

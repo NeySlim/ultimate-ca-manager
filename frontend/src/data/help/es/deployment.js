@@ -14,7 +14,7 @@ export default {
       },
       {
         title: 'Hooks de despliegue (v2.215)',
-        content: 'Módulos › Despliegue (solo administradores): conexiones SSH/SFTP reutilizables, o solicitudes a una API HTTP, para los despliegues de certificados y de CRL. Las rutas y el comando de recarga opcional se configuran en cada despliegue SSH.',
+        content: 'Inscripción › Despliegue (solo administradores): conexiones SSH/SFTP reutilizables, o solicitudes a una API HTTP, para los despliegues de certificados y de CRL. Las rutas y el comando de recarga opcional se configuran en cada despliegue SSH.',
         items: [
           { label: 'Destino', text: 'Host, puerto, usuario SSH. UCM genera una clave ed25519 (instale la clave pública mostrada en el destino) o acepta una clave privada importada, almacenada cifrada' },
           { label: 'Destino de API HTTP (v2.252)', text: "URL, método (POST, PUT, PATCH), cabeceras de la solicitud almacenadas cifradas y que no se vuelven a mostrar, y una plantilla de cuerpo con {{cert_pem}}, {{fullchain_pem}}, {{cn}}, {{serial}}... más los filtros |json, |jsonstr, |b64 y |urlencode. Un cuerpo JSON se valida al guardar. La clave privada ({{key_pem}}) solo sale con la aceptación explícita del destino y una URL https; el certificado TLS siempre se verifica, contra un ancla de confianza pegada si el equipo es autofirmado. Se rechazan las redirecciones y se bloquean las direcciones de metadatos de la nube y de loopback. Solo certificados: las CRL permanecen en destinos SSH" },

@@ -143,7 +143,7 @@ Una plantilla de certificado puede optar por **Construir el sujeto desde Active 
 
 Conexión LDAP propia de UCM a Active Directory, independiente de cualquier proveedor LDAP configurado en SSO. Ese sirve para iniciar sesión en UCM; este se usa para las consultas de AD relacionadas con certificados y funciona tenga o no SSO configurado.
 
-- **Conectores**: Uno por directorio (bosque o dominio), listado en Módulos → Windows → Active Directory con su nombre, su realm, el SID de dominio leído y su estado. Un perfil de inscripción de Windows nombra el conector que sirve su realm; un conector que usan perfiles no se puede eliminar, y el rechazo los enumera, cada uno con un enlace a su editor
+- **Conectores**: Uno por directorio (bosque o dominio), listado en Inscripción → Windows → Active Directory con su nombre, su realm, el SID de dominio leído y su estado. Un perfil de inscripción de Windows nombra el conector que sirve su realm; un conector que usan perfiles no se puede eliminar, y el rechazo los enumera, cada uno con un enlace a su editor
 - **Propósito**: Resuelve una entidad de seguridad de máquina o usuario Kerberos a su objeto de AD, para que UCM pueda derivar un sujeto/SAN de certificado de la misma forma que lo haría una CA de Windows real
 - **Controladores de dominio**: Uno por fila, cada uno por su propio nombre de host, sin puerto ni esquema, probados en orden: las consultas pasan al siguiente cuando un DC está caído. Un nombre de dominio simple falla en la verificación del certificado, ya que el certificado de un controlador de dominio nombra solo su propio host
 - **LDAPS**: Interruptor para usar LDAP sobre SSL/TLS; **Verificar certificado SSL** valida el certificado del DC (opcionalmente contra un paquete de CA personalizado cuando no es de confianza pública)
@@ -152,7 +152,7 @@ Conexión LDAP propia de UCM a Active Directory, independiente de cualquier prov
 - **Intervalo de comprobación de estado**: Cada controlador de dominio se sondea con un bind real a este intervalo; uno inalcanzable se omite en el momento de la inscripción hasta que se recupere. El veredicto se muestra en la fila del conector y junto a cada DC
 - **Conector desactivado**: Un conector desactivado no consulta nada, pero su base DN sigue nombrando el realm del perfil predeterminado como último recurso, cuando ningún conector activado, SPN o keytab lo hace
 
-Las URL de la directiva de inscripción de certificados que se registran en la Directiva de grupo son las mismas para todos los perfiles y se muestran en Módulos → Windows → Inscripción automática.
+Las URL de la directiva de inscripción de certificados que se registran en la Directiva de grupo son las mismas para todos los perfiles y se muestran en Inscripción → Windows → Inscripción automática.
 `
   }
 }

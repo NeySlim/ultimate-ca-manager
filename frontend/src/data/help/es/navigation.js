@@ -98,8 +98,8 @@ export default {
       },
     ],
     tips: [
-      'Los módulos fijados siguen a la cuenta en todos los navegadores y dispositivos desde los que se inicia sesión',
-      'Una página fijada a la que se pierde el derecho de acceso se oculta, y vuelve si el derecho se restablece antes de cambiar los módulos fijados',
+      'El menú, plegado o completo, sigue a la cuenta en todos los navegadores y dispositivos desde los que se inicia sesión',
+      'Una página que no se tiene derecho a abrir no aparece en el menú; vuelve con el derecho',
     ],
   },
 }

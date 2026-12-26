@@ -85,7 +85,7 @@ UCM se integra con Microsoft Active Directory Certificate Services (AD CS) para 
 
 ## Configurar una conexión
 
-1. Vaya a **Módulos → Windows → CA de Microsoft**
+1. Vaya a **Inscripción → Windows → CA de Microsoft**
 2. Pulse **Agregar conexión**
 3. Introduzca el **Nombre de conexión** y el **Nombre de host del servidor CA**
 4. Opcionalmente, introduzca el **Nombre común de la CA** (si queda vacío, se usa el nombre de host del servidor)
