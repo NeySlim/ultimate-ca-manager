@@ -35,7 +35,8 @@ test('a key requested, approved by another administrator, then recovered', async
   // The requester downloads the key, before the deadline its row shows
   await page.goto('/key-recovery')
   const row = page.getByRole('listitem').filter({ hasText: cert.common_name })
-  await expect(row).toContainText('Expires in 6 d')
+  // A day begun counts, as in every list
+  await expect(row).toContainText('Expires in 7 d')
   await page.getByRole('button', { name: `Recover the key of ${cert.common_name}` }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('PKCS#12 password').fill('Recover-pass-123')

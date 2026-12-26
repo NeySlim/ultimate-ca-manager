@@ -91,10 +91,12 @@ test.describe('phone', () => {
       await page.goto(path)
       const toolbar = page.locator('.atl .page-content .toolbar').first()
       await expect(toolbar.locator('.search')).toBeVisible()
-      // The pills take the line under the search: the button ends theirs
-      const chips = toolbar.locator('.state-chips')
-      const field = (await (await chips.count() ? chips : toolbar.locator('.search')).boundingBox())!
-      const button = (await toolbar.locator('> .icon-btn').boundingBox())!
+      // Read at once, the list there: the pills take the line under the search, and the button ends theirs
+      await page.waitForLoadState('networkidle')
+      const { field, button } = await toolbar.evaluate((el) => {
+        const box = (e: Element) => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height } }
+        return { field: box(el.querySelector('.state-chips') || el.querySelector('.search')!), button: box(el.querySelector(':scope > .icon-btn')!) }
+      })
       expect(button.y, path).toBeLessThan(field.y + field.height)
       expect(button.x + button.width, path).toBeLessThanOrEqual(390)
     }
