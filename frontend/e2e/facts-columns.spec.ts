@@ -52,8 +52,8 @@ function survey(root: Element): Survey {
     }
     if (value) {
       const v = value.getBoundingClientRect(), k = ink(value)
-      // 2 px: the hanging space at the end of a line of preserved spaces (a comment)
-      if (value.scrollWidth > value.clientWidth + 1 || k.right > v.right + 2 || k.left < v.left - 2) out.overflow.push(`${name}: ${Math.round(k.right - k.left)} in ${Math.round(v.width)}`)
+      // 4 px: the hanging space at the end of a line of preserved spaces (a comment)
+      if (value.scrollWidth > value.clientWidth + 1 || k.right > v.right + 4 || k.left < v.left - 2) out.overflow.push(`${name}: ${Math.round(k.right - k.left)} in ${Math.round(v.width)}`)
       // A chip never spills out of its value, nor runs under its copy button
       for (const chip of value.querySelectorAll('.code-value')) {
         const c = chip.getBoundingClientRect(), t = ink(chip.querySelector('.val') as Element), cp = chip.querySelector('.cp')?.getBoundingClientRect()

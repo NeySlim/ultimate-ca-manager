@@ -277,7 +277,7 @@ test('an authority window of 770 px folds its facts on their column, no word cut
   await expect(side.locator('.kvg dl.kv').first()).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   expect(await brokenWords(side)).toEqual([])
-  // A column under 380 px puts a row's action under its value, as a narrow panel does
+  // A column under 410 px puts a row's action under its value, as a narrow panel does
   const rows = await side.locator('.kvg dl.kv > .row:has(> dd.act)').evaluateAll((els) => els.map((row) => {
     const v = row.querySelector(':scope > :is(dd.v, dd.absent)')!.getBoundingClientRect()
     const a = row.querySelector(':scope > dd.act')!.getBoundingClientRect()

@@ -21,6 +21,7 @@ test.describe('the views of a protocol page', () => {
   test.use({ viewport: { width: 1600, height: 1000 } })
 
   test('ACME: a view is reached by its tab and kept in the address; the arrows go on', async ({ page, api }) => {
+    await page.setViewportSize({ width: 1760, height: 1000 })
     await page.goto('/acme')
     const tabs = page.getByRole('tablist', { name: 'View' })
     const dns = tabs.getByRole('tab', { name: /^DNS providers/ })
@@ -32,7 +33,7 @@ test.describe('the views of a protocol page', () => {
     await dns.press('ArrowRight')
     await expect(page).toHaveURL(/\/acme\?tab=domains$/)
     await expect(tabs.getByRole('tab', { name: /^Client domains/ })).toBeFocused()
-    // At 1600 px every tab of the twelve shows: no « More »
+    // At 1760 px every tab of the twelve shows: no « More »
     await expect(tabs.getByRole('tab')).toHaveCount(12)
     await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
   })

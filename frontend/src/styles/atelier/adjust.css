@@ -288,7 +288,7 @@
 :root .atl .props>dd .text-link[data-write]{display:block;width:fit-content;margin-top:2px;text-align:left}
 :root .atl .props>dd+dd{grid-column:2;border-top:0;padding-top:0;color:var(--muted);font-size:var(--fs-text);font-weight:400}
 /* A narrow panel: a technical value or a value with its help goes under its term, on the whole width. */
-@container (max-width:380px){
+@container (max-width:410px){
   :root .atl .props>dt:is(:has(+dd.mono),:has(+dd>.mono),:has(+dd>p)){grid-column:1/-1;padding-bottom:0}
   :root .atl .props>dt:is(:has(+dd.mono),:has(+dd>.mono),:has(+dd>p))+dd{grid-column:1/-1;border-top:0;padding-top:2px}
 }
@@ -298,7 +298,7 @@
 :root .atl .ca-side>:is(.kvg,section){container-type:inline-size}
 
 /* Facts (Detail.jsx): a row per fact, its term, its value (or the absence), its action apart, its help folded; rows on a
-   subgrid so a group's sections share the term column; long values under their term below 380 px, a list below 260 px. */
+   subgrid so a group's sections share the term column; long values under their term below 410 px, a list below 260 px. */
 :root .atl .kv,:root .atl .kvg{display:grid;grid-template-columns:fit-content(42%) minmax(auto,1fr) auto;column-gap:14px}
 :root .atl .kv{margin:0;font-size:var(--fs-text);line-height:1.45}
 /* The issue form's hint: each term over its value, on the hint's width, the mockup's 14 px around the block and 6 px under a term */
@@ -347,7 +347,7 @@
 :root .atl .kv>.row.wide>dt{grid-column:1/3}
 :root .atl .kv>.row.wide>:is(dd.v,dd.absent){grid-column:1/-1;margin-top:4px}
 /* A long value beside an action reads on the column's whole width, under its term; the action on the term's line */
-@container (width>380px){
+@container (width>410px){
   :root .atl .kv>.row.long:has(>dd.act)>dt{grid-row:1}
   :root .atl .kv>.row.long:has(>dd.act)>dd.act{grid-column:2/-1;grid-row:1}
   :root .atl .kv>.row.long:has(>dd.act)>:is(dd.v,dd.absent){grid-column:1/-1;grid-row:2;margin-top:4px}
@@ -355,7 +355,7 @@
 /* A link of a value starts at its left, on two lines too; a count stands apart from the list under it */
 :root .atl .kv>.row>dd.v .text-link{text-align:left}
 :root .atl .kv .counter+.link-list{margin-top:6px}
-@container (max-width:380px){
+@container (max-width:410px){
   :root .atl .kv>.row.long>dt{grid-column:1/-1}
   :root .atl .kv>.row.long>:is(dd.v,dd.absent){grid-column:1/-1;margin-top:4px}
   :root .atl .kv>.row>dd.act{grid-column:2/-1;justify-self:start;margin-top:5px}
