@@ -212,6 +212,27 @@ describe('the CRL / OCSP dock', () => {
     expect(within(dock).getByRole('button', { name: 'common.download' })).toBeInTheDocument()
   })
 
+  it('downloads the CRL in force, published elsewhere since the panel opened', async () => {
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'Services CA' }))
+    const dock = await screen.findByRole('complementary', { name: /atelier.detailOf/ })
+    const button = await within(dock).findByRole('button', { name: 'common.download' })
+    const files = []
+    const url = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { files.push(blob); return 'blob:x' })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      svc.getForCA.mockResolvedValue({ data: { crl_pem: 'the next one' } })
+      fireEvent.click(button)
+      await waitFor(() => expect(files).toHaveLength(1))
+      expect(await files[0].text()).toBe('the next one')
+      // Not read, nothing is saved in its place
+      svc.getForCA.mockRejectedValueOnce(new Error('unreachable'))
+      fireEvent.click(button)
+      await waitFor(() => expect(notify.showError).toHaveBeenCalledWith('unreachable'))
+      expect(files).toHaveLength(1)
+    } finally { url.mockRestore(); click.mockRestore() }
+  })
+
   it('lists the violations of a CRL the mode refuses to sign, not one English line', async () => {
     svc.regenerate.mockRejectedValueOnce(Object.assign(new Error('Refused by the CA/Browser Forum mode'), {
       status: 400, data: { type: 'urn:ucm:problem:cabf-refused', details: { br_version: '2.3.2', violations: [

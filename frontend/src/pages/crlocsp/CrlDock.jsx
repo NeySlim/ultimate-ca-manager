@@ -58,6 +58,17 @@ export default function CrlDock({ ca: open, section, onSection, onClose, stats, 
     setRegenerating(false)
   }
 
+  // The CRL in force, read at the click: another may have been published since the panel opened
+  const download = async () => {
+    try {
+      const now = (await crlService.getForCA(open.id)).data
+      setCrl(now || null)
+      if (now?.crl_pem) downloadBlob(new Blob([now.crl_pem], { type: 'application/x-pem-file' }), `${open.descr || 'crl'}.crl`)
+    } catch (error) {
+      showError(error.message || t('messages.errors.loadFailed.crl'))
+    }
+  }
+
   const name = nameOf(open)
   const pill = <CrlPill ca={open} />
   const number = open.has_crl ? t('crlOcsp.numberOf', { number: open.crl_number }) : t('crlOcsp.noCRL')
@@ -79,7 +90,7 @@ export default function CrlDock({ ca: open, section, onSection, onClose, stats, 
             </Btn>
           )}
           {crl?.crl_pem && (
-            <Btn icon="download" id="crl-download" onClick={() => downloadBlob(new Blob([crl.crl_pem], { type: 'application/x-pem-file' }), `${open.descr || 'crl'}.crl`)}>{t('common.download')}</Btn>
+            <Btn icon="download" id="crl-download" onClick={download}>{t('common.download')}</Btn>
           )}
         </>}>
         {section === 'overview' && (
