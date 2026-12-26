@@ -290,6 +290,19 @@ describe('the drawer', () => {
       expect(screen.getByTestId('where')).toHaveTextContent('/cas')
     } finally { window.removeEventListener('popstate', heard) }
   })
+  it('leaves a click with a key held to the browser, which opens a tab of its own', async () => {
+    const user = draw()
+    await user.click(screen.getByRole('button', { name: 'open' }))
+    // Kept from jsdom, which has no tab to open
+    let taken
+    const last = (e) => { taken = e.defaultPrevented; e.preventDefault() }
+    document.addEventListener('click', last)
+    fireEvent.click(link('acme'), { ctrlKey: true })
+    document.removeEventListener('click', last)
+    expect(taken).toBe(false)
+    expect(drawer()).not.toBeNull()
+    expect(screen.getByTestId('where')).toHaveTextContent('/cas')
+  })
   it('closes on a click beside it', async () => {
     const user = draw()
     await user.click(screen.getByRole('button', { name: 'open' }))
