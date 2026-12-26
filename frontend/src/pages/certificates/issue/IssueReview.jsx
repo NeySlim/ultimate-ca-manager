@@ -61,7 +61,7 @@ export function IssueReview({
               <Icon name="left" />{t(`${P}back`)}
             </button>
             {/* Its words stay while the request is out, so Modify does not slide; the wait is told aloud */}
-            <button type="button" ref={submitRef} className="btn primary" onClick={onIssue} disabled={issuing}
+            <button type="button" ref={submitRef} className="btn primary" data-write="" onClick={onIssue} disabled={issuing}
               aria-busy={issuing ? 'true' : undefined} data-testid="issue-submit">
               <Icon name="check" />{t(action)}
             </button>

@@ -5,16 +5,10 @@
  */
 import { useEffect } from 'react'
 
-// What reads as a write: a primary or danger action, a form submission, or an explicit marker.
-// A primary control that only reads (retry a load, export, close) opts out with data-write="false".
+// What reads as a write: a form submission, or an explicit marker, which Btn puts on a primary or danger
+// action by itself. A control that only reads (retry a load, export, close) opts out with data-write="false".
 export const WRITE_SELECTOR = [
   '[data-write]',
-  '.lv-btn.is-primary',
-  '.lv-btn.is-danger',
-  '.wk-btn.is-primary',
-  '.wk-btn.is-danger',
-  '.shell-btn.is-primary',
-  '.btn-gradient',
   'button[type="submit"]',
   'input[type="submit"]',
 ].join(',')

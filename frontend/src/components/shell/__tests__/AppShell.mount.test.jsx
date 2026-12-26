@@ -70,7 +70,7 @@ function setup(path = '/') {
         <Routes>
           <Route element={<AppShell />}>
             <Route path="/zone" element={<Zone><h1>zone body</h1></Zone>} />
-            <Route path="*" element={<p>page body <button type="button" className="lv-btn is-primary">Issue</button></p>} />
+            <Route path="*" element={<p>page body <button type="button" className="btn primary" data-write="">Issue</button></p>} />
           </Route>
         </Routes>
       </MemoryRouter>

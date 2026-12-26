@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { LABEL, P, choose, field, openAdvanced, reviewAndIssue, toReview, type } from './issueFormTestUtils'
 import { DRAFT_FIELDS, keepDraft, takeDraft } from '../issue/issueDrafts'
 import { apiContract } from '../../../test/apiContract'
+import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
 
 const mocks = vi.hoisted(() => ({ getEffective: vi.fn(), decodeCsr: vi.fn(), templates: [] }))
 
@@ -100,6 +101,8 @@ describe('IssueCertificateForm steps', () => {
     type(`${P}extValue`, '0500')
     const review = await toReview()
     const shown = review.dataset.fields.split(' ')
+    // The one button of the wizard that writes waits while writes are suspended
+    expect(blockedWhileSuspended(screen.getByTestId('issue-submit'))).toBe(true)
     fireEvent.click(screen.getByTestId('issue-submit'))
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
     const body = onSubmit.mock.calls[0][0]
