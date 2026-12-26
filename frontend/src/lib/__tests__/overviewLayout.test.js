@@ -1,7 +1,7 @@
 /** Overview layout: the mockup's cards and presets, a stored preference stays readable, a card moves onto another. */
 import { describe, it, expect } from 'vitest'
 import {
-  CARD_IDS, PRESETS, moveCard, normalizeLayout, presetActive, presetLayout, setCardHidden, visibleCards,
+  CARD_IDS, PRESETS, moveCard, normalizeLayout, presetActive, presetLayout, setCardFolded, setCardHidden, visibleCards,
 } from '../overviewLayout'
 
 const SIX = ['queue', 'health', 'hierarchy', 'horizon', 'compliance', 'activity']
@@ -26,7 +26,7 @@ describe('stored layout', () => {
 
   it('drops unknown and duplicate ids, and reads garbage as the default', () => {
     expect(normalizeLayout({ order: ['queue', 'nope', 'queue'], hidden: ['nope', 'queue', 'queue'] }))
-      .toEqual({ order: ['queue', ...CARD_IDS.filter((c) => c !== 'queue')], hidden: ['queue'], queueShowAll: false })
+      .toEqual({ order: ['queue', ...CARD_IDS.filter((c) => c !== 'queue')], hidden: ['queue'], folded: [], queueShowAll: false })
     expect(normalizeLayout('x').order).toEqual(CARD_IDS)
   })
 
@@ -35,11 +35,29 @@ describe('stored layout', () => {
     for (const cards of Object.values(PRESETS)) for (const id of cards) expect(CARD_IDS).toContain(id)
   })
 
-  it('stays within what the server accepts: three keys, at most 20 short ids', () => {
+  it('stays within what the server accepts: four keys, at most 20 short ids', () => {
     const layout = presetLayout('manager', normalizeLayout(null))
-    expect(Object.keys(layout).sort()).toEqual(['hidden', 'order', 'queueShowAll'])
+    expect(Object.keys(layout).sort()).toEqual(['folded', 'hidden', 'order', 'queueShowAll'])
     expect(layout.order.length).toBeLessThanOrEqual(20)
     for (const id of layout.order) expect(id.length).toBeLessThanOrEqual(30)
+  })
+})
+
+describe('folded cards', () => {
+  it('the statistics start folded, on an overview nobody arranged only', () => {
+    expect(normalizeLayout(null).folded).toEqual(['issuance', 'revocation', 'hierarchy', 'activity', 'authorities', 'revocations'])
+    expect(normalizeLayout({ queueShowAll: true }).folded).not.toEqual([])
+    expect(normalizeLayout({ order: ['queue', 'activity'] }).folded).toEqual([])
+    expect(normalizeLayout({ hidden: ['health'] }).folded).toEqual([])
+    expect(normalizeLayout({ folded: [] }).folded).toEqual([])
+  })
+
+  it('a card folds and unfolds, what waits for an action never; a preset opens its cards', () => {
+    const layout = setCardFolded(normalizeLayout({ folded: ['queue', 'nope'] }), 'health', true)
+    expect(layout.folded).toEqual(['health'])
+    expect(setCardFolded(layout, 'health', false).folded).toEqual([])
+    expect(presetActive('operator', setCardFolded(presetLayout('operator', layout), 'health', true))).toBe(false)
+    expect(presetLayout('operator', layout).folded).toEqual([])
   })
 })
 

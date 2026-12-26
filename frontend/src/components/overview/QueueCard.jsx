@@ -1,16 +1,17 @@
 /**
- * The mockup's queueCard() and queueRow() over GET /dashboard/queue: chips per type, the
- * interventions by urgency (six shown, the others folded), then the rows only to watch.
+ * GET /dashboard/queue: chips per type, what this account can act on by urgency (six shown, the
+ * others folded), then the rows only to watch. An account that acts on nothing has only the latter.
  */
-import { useContext, useEffect, useState } from 'react'
+import { Suspense, lazy, useContext, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { Icon, QueueDue } from '../atelier'
 import { acmeService, certificatesService, crlService, overviewService } from '../../services'
 import { usePermission } from '../../hooks/usePermission'
 import { listHref } from '../../lib/overviewFilters'
-import { GROUP_OF, QUEUE_GROUPS, SINCE_KINDS, UNDATED_KINDS, isWatch } from '../../lib/overviewQueue'
-import { askRenewal } from '../../lib/renewalPrompt'
+import { GROUP_OF, QUEUE_GROUPS, SINCE_KINDS, UNDATED_KINDS, actsOn, isWatch, onlyWatches, queueSplit, toAct } from '../../lib/overviewQueue'
+import { requestTitle, requestedLine } from '../../lib/approvalNaming'
+import { confirmMscaRenewal } from '../../lib/renewalPrompt'
 import { compactAgo, compactDue, dueTone } from '../../lib/relativeTime'
 import { DAY_MS, countdownShare } from '../../lib/overviewQueue'
 import { formatDate } from '../../lib/utils'
@@ -18,6 +19,8 @@ import { serverMs } from '../../lib/serverTime'
 import { cabfRefusalOf } from '../../lib/cabf'
 import { showCabfRefusal } from '../../lib/cabfReport'
 import { CardEmpty, OverviewCard, OverviewContext, num, useCardData } from './shared'
+
+const IssueCertificateDialog = lazy(() => import('../../pages/certificates/IssueCertificateDialog').then((m) => ({ default: m.IssueCertificateDialog })))
 
 const VISIBLE = 6
 // The mockup's queueTypes icons; a group the mockup has not (deployments) takes the server icon
@@ -32,9 +35,12 @@ const REVIEW_KINDS = ['approval_pending', 'scep_request_pending', 'key_recovery_
  */
 function useRowActions(reload) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const notify = useContext(OverviewContext)?.notify
   const { hasPermission, canAny } = usePermission()
   const [busy, setBusy] = useState(null)
+  // The certificate whose renewal form is open
+  const [renewing, setRenewing] = useState(null)
   const done = (message, type) => {
     notify.showSuccess(message)
     window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type } }))
@@ -68,9 +74,9 @@ function useRowActions(reload) {
     if (item.kind === 'manual_renewal_due' && (canAny ? canAny('write:certificates') : hasPermission('write:certificates'))) {
       return { icon: 'renew', label: t('common.renew'), run: run(item, async () => {
         const cert = (await certificatesService.getById(item.id))?.data
-        const body = await askRenewal(cert, { ...notify, t })
-        if (body === null) return
-        await certificatesService.renew(item.id, body)
+        if (cert?.source !== 'msca') { setRenewing(cert); return }
+        if (!await confirmMscaRenewal(cert, { ...notify, t })) return
+        await certificatesService.renew(item.id, {})
         done(t('certificates.renewed'), 'certificate')
       }) }
     }
@@ -88,7 +94,14 @@ function useRowActions(reload) {
     }
     return null
   }
-  return { actionOf, busy }
+  const renewal = renewing && (
+    <Suspense fallback={null}>
+      <IssueCertificateDialog open mode="renew" certificate={renewing} onOpenChange={() => setRenewing(null)}
+        onIssued={() => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'certificate' } })); reload() }}
+        onOpen={(cert) => navigate(`/certificates?item=${cert.id}`)} />
+    </Suspense>
+  )
+  return { actionOf, busy, renewal }
 }
 
 /** The row's deadline: a delay and the date, the countdown under it; a date that tells when it happened reads as « il y a ». */
@@ -101,7 +114,7 @@ function Due({ item }) {
   const share = since ? null : countdownShare(at)
   return (
     <QueueDue due={item.due_at} tone={tone}
-      label={since ? compactAgo(item.due_at, t) : compactDue(item.due_at, t)} date={formatDate(item.due_at, { time: true })}>
+      label={since ? compactAgo(item.due_at, t, { minutes: true }) : compactDue(item.due_at, t)} date={formatDate(item.due_at, { time: true })}>
       {share !== null && (
         <span className="countdown" data-tone={tone || 'neutral'} role="img"
           aria-label={t('overview.queue.countdown', { count: Math.ceil((at - Date.now()) / DAY_MS) })}>
@@ -112,18 +125,19 @@ function Due({ item }) {
   )
 }
 
-function Row({ item, actions, hidden }) {
+function Row({ item, actions, hidden, acts }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const to = item.href_hint || null
   const group = GROUP_OF[item.kind]
   const critical = item.tier === 'critical'
   const kind = t(`overview.kind.${item.kind}`, { defaultValue: item.kind })
-  const name = item.label || kind
+  // An approval is named as on its page: what is asked for, on what, and by whom
+  const name = item.request ? requestTitle(item.request, t) : item.label || kind
   const action = actions.actionOf(item)
   const key = `${item.kind}-${item.id}`
-  const cause = t(`overview.cause.${item.kind}`, { defaultValue: '' })
-  const open = REVIEW_KINDS.includes(item.kind)
+  const cause = item.request ? requestedLine(item.request, t) : t(`overview.cause.${item.kind}`, { defaultValue: '' })
+  const open = REVIEW_KINDS.includes(item.kind) && acts(item.kind)
     ? { icon: 'approve', label: t('overview.queue.review') }
     : item.kind === 'ca_expiring' ? { icon: 'shield', label: t('overview.queue.viewCa') } : { icon: 'right', label: t('overview.queue.open') }
   return (
@@ -166,6 +180,8 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
   const state = useCardData((o) => overviewService.getQueue(100, { reuse: o?.mount }), ['certificate', 'ca', 'truststore'], 'queue',
     () => overviewService.peekQueue(100))
   const actions = useRowActions(state.refresh)
+  const acts = actsOn(usePermission())
+  const watcher = onlyWatches(acts)
   const [open, setOpen] = useState(defaultOpen)
   const [watchOpen, setWatchOpen] = useState(false)
   const [group, setGroup] = useState('')
@@ -195,20 +211,24 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
   const data = state.data || {}
   const items = Array.isArray(data.items) ? data.items : []
   const counts = data.counts && typeof data.counts === 'object' ? data.counts : {}
-  const groupTotal = (g) => QUEUE_GROUPS[g].reduce((sum, k) => sum + (Number(counts[k]) || 0), 0)
+  const split = queueSplit(data, acts)
+  const inGroup = (g, of) => QUEUE_GROUPS[g].reduce((sum, k) => sum + of(k), 0)
+  const listed = (k) => Number(counts[k]) || 0
+  // What the title counts: the rows to act on, or to watch for who only watches
+  const groupTotal = (g) => inGroup(g, watcher ? listed : (k) => toAct(data, k, acts))
   // A type asked for stays chosen at 0 rows, said empty; only a wholly empty queue drops it
   const whole = typeof data.total === 'number' ? data.total : items.length
   const active = QUEUE_GROUPS[group] && whole > 0 ? group : ''
   const groups = Object.keys(QUEUE_GROUPS).filter((g) => groupTotal(g) > 0 || g === active)
   const shown = active ? items.filter((i) => GROUP_OF[i.kind] === active) : items
-  const act = shown.filter((i) => !isWatch(i))
-  const watch = shown.filter(isWatch)
+  const act = watcher ? shown : shown.filter((i) => !isWatch(i, acts))
+  const watch = watcher ? [] : shown.filter((i) => isWatch(i, acts))
   const capped = act.length > VISIBLE && !open
   // A chip that keeps only rows to watch unfolds them: folded, it would show nothing
   const forced = Boolean(active) && act.length === 0
   const watchShown = forced || watchOpen
-  const expected = active ? groupTotal(active) : (typeof data.total === 'number' ? data.total : shown.length)
-  const renewals = Number(counts.manual_renewal_due) || 0
+  const expected = active ? inGroup(active, listed) : (typeof data.total === 'number' ? data.total : shown.length)
+  const renewals = toAct(data, 'manual_renewal_due', acts)
   const renewalsHref = listHref(data.filter_hints?.manual_renewal_due)
   const groupName = (g) => t(`overview.queue.group.${g}`)
 
@@ -233,7 +253,7 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
         <span className="queue-icon" aria-hidden="true"><Icon name="clock" /></span>
         <p className="queue-group-text" id="queue-watch-label">
           <strong>{t('overview.queue.watch', { count: watch.length })}</strong>
-          <span className="queue-group-note">{t('overview.queue.watchNote')}</span>
+          <span className="queue-group-note">{t(watch.every((i) => acts(i.kind)) ? 'overview.queue.watchNote' : 'overview.queue.watchNoteOthers')}</span>
         </p>
         {!forced && (
           <button type="button" className="btn queue-watch-btn" id="queue-watch-toggle" aria-expanded={watchShown} aria-controls="queue-watch"
@@ -244,7 +264,7 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
         )}
       </div>
       <ol className="queue-list queue-watch" id="queue-watch" aria-labelledby="queue-watch-label" hidden={!watchShown}>
-        {watch.map((item) => <Row key={`${item.kind}-${item.id}`} item={item} actions={actions} />)}
+        {watch.map((item) => <Row key={`${item.kind}-${item.id}`} item={item} actions={actions} acts={acts} />)}
       </ol>
     </>
   )
@@ -257,18 +277,17 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
   )
 
   return (
-    <OverviewCard id="queue" state={state} route="GET /api/v2/dashboard/queue" count={num(data.total)}
-      sub={active
-        ? t('overview.queue.subFiltered', { shown: shown.length, total: num(data.total), name: groupName(active) })
-        : t('overview.queue.sub')}
+    <>
+    <OverviewCard id="queue" state={state} route="GET /api/v2/dashboard/queue" count={num(watcher ? data.total : split.act)}
+      title={watcher ? t('overview.queue.watcherTitle') : undefined}
       tools={renewals > 0 && renewalsHref && (
         <button type="button" className="text-link" data-dashboard-link="renewal" onClick={() => navigate(renewalsHref)}>
           {t('overview.queue.toRenew', { count: renewals })} <Icon name="right" />
         </button>
       )}>
-      {groups.length > 0 && (
+      {(groups.length > 1 || active) && (
         <div className="queue-filters" role="group" aria-label={t('overview.queue.filterLabel')}>
-          {chip('', t('overview.queue.group.all'), data.total)}
+          {chip('', t('overview.queue.group.all'), watcher ? data.total : split.act)}
           {groups.map((g) => chip(g, groupName(g), groupTotal(g)))}
         </div>
       )}
@@ -276,7 +295,7 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
         <>
           {act.length > 0 && (
             <ol className="queue-list" id="queue-list" aria-label={t('overview.queue.listLabel')}>
-              {act.map((item, n) => <Row key={`${item.kind}-${item.id}`} item={item} actions={actions} hidden={capped && n >= VISIBLE} />)}
+              {act.map((item, n) => <Row key={`${item.kind}-${item.id}`} item={item} actions={actions} acts={acts} hidden={capped && n >= VISIBLE} />)}
             </ol>
           )}
           {act.length === 0 && !active && <p className="queue-none"><Icon name="check" />{t('overview.queue.none')}</p>}
@@ -288,5 +307,7 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
         <p className="queue-none" data-partial="">{t('overview.queue.partial', { shown: shown.length, total: expected })}</p>
       )}
     </OverviewCard>
+    {actions.renewal}
+    </>
   )
 }

@@ -22,6 +22,7 @@ import { SSH_VALIDITY_PRESETS, sshCustomRange, sshLastLocalEnd, sshPresetWithin,
 import { serverMs } from '../lib/serverTime'
 import { sanitizeDownloadName } from '../lib/filename'
 import { SSH_EDDSA_KEY_TYPES, SSH_FIPS_DEFAULT_KEY_TYPE, sshEddsaRefused, sshKeyOptions, useKeyPlatform } from '../lib/policyAlgorithms'
+import { askDeletion } from '../lib/confirmDeletion'
 
 // ============= CONSTANTS =============
 
@@ -196,9 +197,15 @@ export default function SSHCertificatesPage() {
   }
 
   const handleDelete = async (cert) => {
-    const confirmed = await showConfirm(t('sshCertificates.deleteConfirm'), {
-      title: t('sshCertificates.deleteCertificate'), confirmText: t('common.delete'), variant: 'danger',
-    })
+    // The server refuses it while valid: the KRL is built from these rows
+    if (!cert.revoked && getStatus(cert, t).key === 'valid') {
+      const revokeFirst = canWrite('ssh') && await showConfirm(t('sshCertificates.deleteNeedsRevoke'), {
+        title: t('certificates.stillValidTitle', { name: cert.key_id }), confirmText: t('sshCertificates.revokeCertificate'), variant: 'danger',
+      })
+      if (revokeFirst) handleRevoke(cert)
+      if (canWrite('ssh')) return
+    }
+    const confirmed = await askDeletion(showConfirm, t, 'sshCertificate', cert.key_id)
     if (!confirmed) return
     try {
       muteToasts()

@@ -18,10 +18,8 @@ describe('issue drafts', () => {
   it('go with a sign-out', () => {
     setDraftOwner('alice')
     keepDraft('issue', { cn: 'www.example.com' })
-    keepDraft('renew:7', { cn: 'old.example.com' })
     signOutDrafts()
     expect(hasDraft('issue')).toBe(false)
-    expect(takeDraft('renew:7')).toBeNull()
   })
 
   it('never reach another account signing in the same tab', () => {

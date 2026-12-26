@@ -215,6 +215,21 @@ class ApprovalRequest(db.Model):
             self.status = 'rejected'
             self.resolved_at = utc_now()
     
+    def naming(self):
+        """What names the request (its object and who asked), in the shape of ``to_dict``."""
+        try:
+            stored = json.loads(self.request_data or '{}')
+        except ValueError:
+            stored = None
+        stored = stored if isinstance(stored, dict) else {}
+        return {
+            'id': self.id, 'request_type': self.request_type,
+            'requester_username': self.requester.username if self.requester else stored.get('requested_by') or None,
+            'request_summary': {'cn': stored.get('cn'), 'reason_only': stored.get('reason_only') is True,
+                                'trigger': stored.get('trigger')},
+            'created_at': utc_isoformat(self.created_at),
+        }
+
     def to_dict(self):
         result = {
             'id': self.id,

@@ -11,14 +11,15 @@ import { extractCN, formatDate } from '../../lib/utils'
 import { certificateKeyLabel } from '../../lib/certificateDetail'
 import { sourceOf, sourceLabel } from './certificateSources'
 import { ValidationTypeMark } from './ValidationTypeMark'
-import { NoRevocationMark } from './NoRevocationMark'
+import { ShortLivedMark } from './ShortLivedMark'
+import { isShortLived } from '../../lib/shortLived'
 
 export const issuerOf = (row) => extractCN(row?.issuer) || row?.issuer_name || ''
 export const sourceIconOf = (row) => SOURCE_ICONS[sourceOf(row)] || 'cert'
 
 const roleKey = (row) => ({ classical: 'certificates.hybrid.roleClassical', pq: 'certificates.hybrid.rolePq' }[row.hybrid_role] || 'certificates.hybrid.relatedCertificate')
 
-/** Marks after the name: the key held by UCM (the mockup's), then the product's validation type, no revocation, linked pair, orphan and archived. */
+/** Marks after the name: the key held by UCM (the mockup's), then the product's validation type, short life, linked pair, orphan and archived. */
 function marks(row, t) {
   const mark = (key, icon, label, text) => (
     <span key={key} className="key-presence" role="img" title={label} aria-label={label}><Icon name={icon} />{text}</span>
@@ -27,7 +28,7 @@ function marks(row, t) {
     <>
       {row.has_private_key && mark('key', 'key', t('certificates.keyHeld'))}
       <ValidationTypeMark item={row} t={t} />
-      <NoRevocationMark item={row} t={t} />
+      <ShortLivedMark item={row} t={t} />
       {row.related_certificate_id != null && mark('pair', 'link', t(roleKey(row)))}
       {row.isOrphan && mark('orphan', 'warning', t('certificates.orphanDescription'))}
       {row.archived && mark('archived', 'archive', t('certificates.archivedMark'))}
@@ -40,7 +41,7 @@ export function certificateColumns(t) {
   return [
     { id: 'name', label: t('common.commonName'), sort: 'name', kind: 'entity', priority: 1, always: true, icon: () => 'cert', cell: (r) => r.cn,
       extra: (r) => marks(r, t), skeleton: { base: 55, spread: 35 } },
-    { id: 'description', label: t('common.description'), sort: 'description', kind: 'text', priority: 4, grow: true, tone: 'muted', cell: (r) => r.subtitle || '',
+    { id: 'description', label: t('common.description'), sort: 'description', kind: 'text', priority: 4, grow: true, dropEmpty: true, tone: 'muted', cell: (r) => r.subtitle || '',
       title: (r) => r.subtitle || '', skeleton: { base: 45, spread: 40 } },
     { id: 'status', label: t('certificates.state'), sort: 'status', kind: 'fit', priority: 1, always: true, cell: (r) => <CertBadge cert={r} t={t} />, skeleton: { width: '74px', kind: 'pill' } },
     { id: 'ca', label: t('common.issuer'), sort: 'ca', kind: 'text', priority: 3, labelled: true, tone: 'muted', cell: (r) => issuerOf(r) || '—', title: (r) => issuerOf(r), skeleton: { base: 50, spread: 40 } },
@@ -76,13 +77,14 @@ export function certificateCard(t) {
   return (row) => ({
     description: row.subtitle || '',
     meta: cardFacts(facts, row),
-    note: (row.has_private_key || row.isOrphan) && (
+    note: (row.has_private_key || row.isOrphan || isShortLived(row)) && (
       <>
+        <ShortLivedMark item={row} t={t} />
         {row.has_private_key && <span className="key-note"><Icon name="key" />{t('certificates.keyInUcm')}</span>}
         {row.isOrphan && <span className="key-note"><Icon name="warning" />{t('certificates.orphan')}</span>}
       </>
     ),
     status: <CertBadge cert={row} t={t} />,
-    end: row.valid_to ? labelledFact(t('certificates.expiry'), formatDate(row.valid_to, { time: false })) : undefined,
+    end: row.valid_to ? labelledFact(t('certificates.expiry'), formatDate(row.valid_to, { time: isShortLived(row) })) : undefined,
   })
 }

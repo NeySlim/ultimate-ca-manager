@@ -255,7 +255,7 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
     fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.moreActions:web.example.com' }))
     fireEvent.click(within(await screen.findByTestId('action-menu')).getByText('inspector.cert.revokeAction'))
     const dialog = await screen.findByTestId('revoke-dialog')
-    expect(dialog.querySelector('.notice.warn')).toHaveTextContent('revocation.notice')
+    expect(dialog.querySelector('.notice.warn')).toHaveTextContent('revocation.permanent')
     fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'keyCompromise' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'revocation.confirm' }))
     await waitFor(() => expect(mocks.revoke).toHaveBeenCalledWith(7, 'keyCompromise', undefined))

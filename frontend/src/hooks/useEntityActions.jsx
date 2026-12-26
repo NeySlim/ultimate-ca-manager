@@ -35,14 +35,12 @@ import { canExportPrivateKey } from '../lib/exportPermissions'
 import { keyKept } from '../pages/certificates/certificateSources'
 import { localOnlyRevocationWarning } from '../lib/revocationOutcome'
 import { downloadExport } from '../lib/exportDownload'
-import { askRenewal } from '../lib/renewalPrompt'
+import { confirmMscaRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
 import { showNotices } from '../lib/notices'
 import { reportFailure } from '../lib/cabfReport'
+import { askDeletion } from '../lib/confirmDeletion'
 import { duplicateCA, duplicateCertificate, isCaCertificate } from '../lib/duplicateCertificate'
-
-// Entity type -> messages.confirm.delete.* key; every locale defines these
-const CONFIRM_DELETE_KEY = { certificate: 'certificate', user_certificate: 'certificate', ca: 'ca', truststore: 'truststore' }
 
 // The rights of a certificate that may hold on some CAs only (#464): judged on its own CA
 const CERT_SCOPED = ['write:certificates', 'delete:certificates', 'read:private_keys', 'write:key_recovery']
@@ -270,11 +268,10 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       setRenewOpen(true)
       return
     }
-    const body = await askRenewal(data, { showPrompt, showConfirm, showError, t })
-    if (!body) return
+    if (!await confirmMscaRenewal(data, { showConfirm, t })) return
     try {
       onMutate?.()
-      const res = await certificatesService.renew(id, body)
+      const res = await certificatesService.renew(id, {})
       if (res?.data?.approval_required) {
         showWarning(t('certificates.approvalRequired', { policy: res.data.policy_name }))
       } else if (res?.meta?.msca_status === 'pending') {
@@ -345,7 +342,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     const unpublished = isCert && data?.revocation_published === false
     if ((isCert || isUserCert) && data && status !== 'revoked' && status !== 'expired' && !unpublished) {
       const revokeFirst = await showConfirm(t('certificates.deleteNeedsRevoke'), {
-        title: t('common.deleteCertificate'),
+        title: t('certificates.stillValidTitle', { name: title }),
         confirmText: t('certificates.revokeThenDelete'),
         variant: 'danger'
       })
@@ -363,14 +360,11 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       }
     }
     const stillValid = unpublished && status !== 'revoked' && status !== 'expired'
-    const confirmed = await showConfirm(
-      stillValid ? t(data?.no_rev_avail === true ? 'certificates.deleteNoRevAvail' : 'certificates.deleteWithoutRevocation') : t(`messages.confirm.delete.${CONFIRM_DELETE_KEY[type] || 'generic'}`),
-      {
-        title: t('common.confirmDelete', 'Confirm Delete'),
-        confirmText: t('common.delete', 'Delete'),
-        variant: 'danger'
-      }
-    )
+    const confirmed = stillValid
+      ? await showConfirm(t('certificates.deleteUnrevocable'), {
+        title: t('confirmDelete.title', { name: title }), confirmText: t('common.delete'), variant: 'danger',
+      })
+      : await askDeletion(showConfirm, t, isUserCert ? 'clientCertificate' : type, title)
     if (!confirmed) return
     try {
       onMutate?.()

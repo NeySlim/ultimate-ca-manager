@@ -89,7 +89,7 @@ describe('TrustStorePage bulk removal (#388)', () => {
     fireEvent.click(await box(2))
     fireEvent.click(screen.getByText('trustStore.deleteSelected'))
     await waitFor(() => expect(bulkDelete).toHaveBeenCalledWith([1, 2]))
-    expect(confirm).toHaveBeenCalledWith('trustStore.confirmBulkRemove:2', expect.anything())
+    expect(confirm).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ title: 'trustStore.confirmBulkRemove:2' }))
     await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('trustStore.bulkRemoved:2'))
     await waitFor(() => expect(getAll).toHaveBeenCalledTimes(2))
   })

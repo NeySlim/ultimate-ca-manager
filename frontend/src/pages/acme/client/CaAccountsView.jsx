@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { SkeletonPanel } from '../../../components/atelier'
 import { useNotification } from '../../../contexts'
 import { usePermission } from '../../../hooks'
+import { askDeletion } from '../../../lib/confirmDeletion'
 import { publicBaseUrl } from '../../../lib/utils'
 import { acmeService } from '../../../services'
 import { failureText } from '../../../services/connectionTest'
@@ -12,7 +13,7 @@ import { useServiceActions } from '../../protocols/useServiceActions'
 
 export default function CaAccountsView({ data, creating, onCreating }) {
   const { t } = useTranslation()
-  const { showSuccess, showError } = useNotification()
+  const { showSuccess, showError, showConfirm } = useNotification()
   const { canWrite, canDelete } = usePermission()
   const { accounts, settings, loading, reload } = data
   const { run, confirmed } = useServiceActions(reload)
@@ -45,7 +46,7 @@ export default function CaAccountsView({ data, creating, onCreating }) {
       onRegister={register}
       onSetDefault={(id) => run(() => acmeService.setDefaultCaAccount(id), 'acme.caAccountDefaultSet', 'messages.errors.updateFailed.generic')}
       // The account key goes with a deletion
-      onDelete={async (id) => await confirmed(t('acme.confirmDeleteCaAccount'), t('common.confirmDelete'))
+      onDelete={async (id) => await askDeletion(showConfirm, t, 'acmeCaAccount', accounts.find((a) => a.id === id)?.label || `#${id}`)
         && run(() => acmeService.deleteCaAccount(id), 'acme.caAccountDeleted', 'messages.errors.deleteFailed.generic')}
       onDeactivate={async (id) => await confirmed(t('acme.confirmDeactivateCaAccount'), t('acme.deactivateAccountTitle'), t('common.deactivateAccount'))
         && run(() => acmeService.deactivateCaAccount(id), 'acme.caAccountDeactivated', 'acme.accountDeactivationFailed')} />

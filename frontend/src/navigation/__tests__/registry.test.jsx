@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { render, screen, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, cleanup } from '@testing-library/react'
 import { MemoryRouter, createRoutesFromChildren, useLocation } from 'react-router'
 
 const auth = vi.hoisted(() => ({ value: {} }))
@@ -82,7 +82,8 @@ describe('registry and router agree (a)', () => {
     for (const m of MODULES.filter(x => x.guard === 'admin' || x.guard.permission)) {
       auth.value = { isAuthenticated: true, loading: false, sessionChecked: true, permissions: ['read:other'] }
       const { unmount } = render(<MemoryRouter initialEntries={[m.path]}><AppRoutes /><Where /></MemoryRouter>)
-      await waitFor(() => expect(screen.getByTestId('where').textContent, m.id).toBe('/'))
+      expect(await screen.findByTestId('forbidden-page'), m.id).toBeTruthy()
+      expect(screen.queryByTestId('module-page'), m.id).toBeNull()
       unmount()
     }
   })
@@ -155,9 +156,14 @@ describe('guards are those of the router before the registry', () => {
     expect(screen.getByTestId('page')).toBeTruthy()
   })
 
+  const denied = () => {
+    expect(screen.getByTestId('forbidden-page')).toBeTruthy()
+    expect(screen.queryByTestId('page')).toBeNull()
+  }
+
   it('admin admits the wildcard only', () => {
     at('admin', ['read:settings'])
-    expect(screen.getByTestId('where').textContent).toBe('/')
+    denied()
     cleanup()
     at('admin', ['*'])
     expect(screen.getByTestId('page')).toBeTruthy()
@@ -165,7 +171,7 @@ describe('guards are those of the router before the registry', () => {
 
   it('a permission module admits that permission, the wildcard, and no other', () => {
     at({ permission: 'read:hsm' }, ['read:audit'])
-    expect(screen.getByTestId('where').textContent).toBe('/')
+    denied()
     cleanup()
     at({ permission: 'read:hsm' }, ['read:hsm'])
     expect(screen.getByTestId('page')).toBeTruthy()
@@ -181,7 +187,7 @@ describe('guards are those of the router before the registry', () => {
       cleanup()
     }
     at({ permission: 'read:cas' }, [])
-    expect(screen.getByTestId('where').textContent).toBe('/')
+    denied()
   })
 })
 

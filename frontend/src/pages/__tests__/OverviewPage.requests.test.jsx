@@ -46,7 +46,7 @@ const value = (id) => metric(id).querySelector('.value').textContent
 
 beforeEach(() => {
   vi.clearAllMocks()
-  store.prefs = {}
+  store.prefs = { dashboard: { folded: [] } }
   api.getQueue.mockResolvedValue({ data: { items: [{ kind: 'manual_renewal_due', tier: 'warning', id: 1, label: 'cert-one', href_hint: '/certificates/1' }], counts: { manual_renewal_due: 1 }, total: 1 } })
   api.getHealth.mockResolvedValue({ data: { days: 7, protocols: { acme: { periods: [{ date: 'd', ok: 1, failed: 2 }], last_status: 'ok' } } } })
   api.getCompliance.mockResolvedValue({ data: { total: 1, counters: {}, by_key_algorithm: [] } })
@@ -72,14 +72,19 @@ describe('requests of the overview', () => {
     render(<MemoryRouter><OverviewPage /></MemoryRouter>)
     await loaded()
     expect(calls()).toEqual(ONCE)
-    // Both readers got the answer
-    expect(value('queue')).toBe('1')
     expect(screen.getByText('cert-one')).toBeTruthy()
     expect(value('certificates')).toBe('4')
     expect(document.getElementById('card-horizon')).not.toBeNull()
     // The strip, the hierarchy, the flow and the tiles read one issuance window, the strip and the health card one health window
     expect(api.getIssuance).toHaveBeenCalledWith(30)
     expect(api.getHealth).toHaveBeenCalledWith(30)
+  })
+
+  it('a folded card asks nothing', async () => {
+    store.prefs = {}
+    render(<MemoryRouter><OverviewPage /></MemoryRouter>)
+    await loaded()
+    expect(calls()).toEqual({ ...ONCE, getCas: 0, getActivity: 0, getRevocation: 0, getCrls: 0, getProviders: 0 })
   })
 
   it('the refresh button asks each card route once more, not twice', async () => {
@@ -103,13 +108,6 @@ describe('requests of the overview', () => {
     await waitFor(() => expect(document.getElementById('card-queue')).not.toBeNull())
     fireEvent.click(metric('failures'))
     await waitFor(() => expect(document.getElementById('card-health')).not.toBeNull())
-  })
-
-  it('a figure of the strip leads to its card when the card is shown', async () => {
-    render(<MemoryRouter><OverviewPage /></MemoryRouter>)
-    await loaded()
-    fireEvent.click(metric('queue'))
-    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('card-queue-title')))
   })
 
   it('the failures figure shows the Automation health card again and focuses it, the queue left as it was', async () => {
@@ -177,10 +175,10 @@ describe('requests of the overview', () => {
   })
 
   it('a failure shared by two readers reaches both', async () => {
-    api.getQueue.mockRejectedValue(Object.assign(new Error('down'), { status: 500 }))
+    api.getHealth.mockRejectedValue(Object.assign(new Error('down'), { status: 500 }))
     render(<MemoryRouter><OverviewPage /></MemoryRouter>)
-    await waitFor(() => expect(document.getElementById('card-queue').textContent).toContain('overview.state.errorTitle'))
-    expect(value('queue')).toBe('–')
-    expect(api.getQueue).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(document.getElementById('card-health').textContent).toContain('overview.state.errorTitle'))
+    expect(value('failures')).toBe('–')
+    expect(api.getHealth).toHaveBeenCalledTimes(1)
   })
 })

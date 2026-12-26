@@ -85,7 +85,7 @@ function open(props = {}) {
   return { ...view, ...handlers }
 }
 
-const next = () => fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.next' }))
+const next = () => fireEvent.click(screen.getByRole('button', { name: /^atelier\.wizard\.(next|act\.\w+)$/ }))
 const title = () => document.getElementById('proxy-wizard-step-title').textContent
 const atStep = (key) => waitFor(() => expect(title()).toBe(`${P}${key}`))
 const names = () => calls.map((c) => c[0])
@@ -215,7 +215,7 @@ describe('step 1: DNS provider', () => {
     const { onClose } = open()
     next()
     next()
-    expect(screen.getByRole('button', { name: 'atelier.wizard.next' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^atelier\.wizard\.(next|act\.\w+)$/ })).toBeDisabled()
     // The dialog stays open while a call is in flight
     fireEvent.click(screen.getByRole('button', { name: 'common.closeWindow' }))
     expect(onClose).not.toHaveBeenCalled()
@@ -737,7 +737,7 @@ describe('step 3: an account left behind', () => {
       if (!screen.getByLabelText(/acme\.proxyWizard\.tosAccept/).checked) fireEvent.click(screen.getByLabelText(/acme\.proxyWizard\.tosAccept/))
       next()
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('CA refused'))
-      await waitFor(() => expect(screen.getByRole('button', { name: 'atelier.wizard.next' })).not.toBeDisabled())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^atelier\.wizard\.(next|act\.\w+)$/ })).not.toBeDisabled())
     }
     expect(notices()).toHaveLength(0)
     next()

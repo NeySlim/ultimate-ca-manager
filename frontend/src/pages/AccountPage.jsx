@@ -38,6 +38,7 @@ import { TotpSecret } from '../components/TotpSecret'
 import { useAccountProof } from '../hooks/useAccountProof'
 import { chooseLanguage } from '../lib/chooseLanguage'
 import { useInFlight } from '../hooks/useInFlight'
+import { askDeletion } from '../lib/confirmDeletion'
 
 // Profile edit left pending, kept for the tab (lib/draftMemory)
 const PROFILE_DRAFT = 'account:profile'
@@ -393,12 +394,8 @@ export default function AccountPage() {
     }
   }
 
-  const handleDeleteWebAuthn = async (credentialId) => {
-    const confirmed = await showConfirm(t('account.deleteKeyConfirm'), {
-      title: t('account.deleteSecurityKey'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+  const handleDeleteWebAuthn = async (credentialId, name) => {
+    const confirmed = await askDeletion(showConfirm, t, 'securityKey', name)
     if (!confirmed) return
     
     try {
@@ -448,9 +445,11 @@ export default function AccountPage() {
     }
   }
 
+  const apiKeyName = (id) => apiKeys.find((key) => key.id === id)?.name || `#${id}`
+
   const handleRevokeApiKey = async (keyId) => {
     const confirmed = await showConfirm(t('account.revokeAPIKeyConfirm'), {
-      title: t('account.revokeAPIKey'),
+      title: t('account.revokeAPIKeyTitle', { name: apiKeyName(keyId) }),
       confirmText: t('common.revoke'),
       variant: 'danger'
     })
@@ -466,11 +465,7 @@ export default function AccountPage() {
   }
 
   const handleDeleteApiKey = async (keyId) => {
-    const confirmed = await showConfirm(t('account.deleteAPIKeyConfirm'), {
-      title: t('account.deleteAPIKey'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+    const confirmed = await askDeletion(showConfirm, t, 'apiKey', apiKeyName(keyId))
     if (!confirmed) return
 
     try {
@@ -483,12 +478,8 @@ export default function AccountPage() {
   }
 
   // mTLS handlers
-  const handleDeleteMTLS = async (certId) => {
-    const confirmed = await showConfirm(t('account.deleteCertConfirm'), {
-      title: t('common.deleteCertificate'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+  const handleDeleteMTLS = async (certId, name) => {
+    const confirmed = await askDeletion(showConfirm, t, 'clientCertificate', name)
     if (!confirmed) return
     
     try {
@@ -747,7 +738,7 @@ export default function AccountPage() {
           {webauthnCredentials.map((cred) => (
             <RecordRow key={cred.id} title={cred.name || t('account.securityKey')}
               meta={[`${t('account.added')} ${formatDate(cred.created_at)}`, cred.last_used_at && `${t('common.used')} ${formatDate(cred.last_used_at)}`].filter(Boolean).join(' · ')}
-              action={<IconBtn icon="trash" write label={`${t('common.delete')} ${cred.name || t('account.securityKey')}`} onClick={() => handleDeleteWebAuthn(cred.id)} />} />
+              action={<IconBtn icon="trash" write label={`${t('common.delete')} ${cred.name || t('account.securityKey')}`} onClick={() => handleDeleteWebAuthn(cred.id, cred.name || t('account.securityKey'))} />} />
           ))}
         </RecordList>
         <div className="settings-actions">
@@ -770,7 +761,7 @@ export default function AccountPage() {
                 action={<span className="row-actions">
                   <IconBtn icon="download" label={`${t('common.export')} ${name}`}
                     onClick={() => setExportCert({ id: cert.id, name, hasPrivateKey: true, keyAlgorithm: cert.key_algorithm })} />
-                  <IconBtn icon="trash" write label={`${t('common.delete')} ${name}`} onClick={() => handleDeleteMTLS(cert.id)} />
+                  <IconBtn icon="trash" write label={`${t('common.delete')} ${name}`} onClick={() => handleDeleteMTLS(cert.id, name)} />
                 </span>} />
             )
           })}

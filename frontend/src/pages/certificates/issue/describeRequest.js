@@ -2,11 +2,10 @@
  * The rows of the Review step, read from the request about to be sent: every field of its
  * body is named by the `fields` of one row, so the step shows exactly what the server gets.
  */
-import { certificateKeyLabel, keyLabel } from '../../../lib/certificateDetail'
+import { keyLabel } from '../../../lib/certificateDetail'
 import { issueKeyLabel } from '../../../lib/policyAlgorithms'
 import { extractCN, formatDate, subjectText } from '../../../lib/utils'
 import { HOURS_BELOW_SECONDS, durationWords } from '../../../lib/duration'
-import { originalDurationSeconds } from '../../../lib/renewalPrompt'
 
 export const SAN_FIELDS = [['san_dns', 'DNS'], ['san_ip', 'IP'], ['san_email', 'Email'], ['san_uri', 'URI'], ['san_upn', 'UPN']]
 const SUBJECT_FIELDS = [['country', 'C'], ['state', 'ST'], ['locality', 'L'], ['organization', 'O'], ['organizational_unit', 'OU'], ['email', 'E']]
@@ -68,7 +67,7 @@ function secondsLine(seconds, t, now) {
 const caName = (ca) => ca?.descr || ca?.common_name || ca?.name || ''
 
 /** "Services CA · level 2, under Example Root CA" parts for a CA of *cas*. */
-function caLine(ca, cas, t) {
+export function caLine(ca, cas, t) {
   const byId = new Map((cas || []).map((c) => [String(c.id), c]))
   const parent = ca.parent_id != null ? byId.get(String(ca.parent_id)) : null
   let level = 1
@@ -87,42 +86,17 @@ const sameSubject = (a = {}, b = {}) => SUBJECT_FIELDS.every(([f]) => (a[f] || '
 
 /**
  * Rows `{ id, label, lines: [{ text, muted? }], fields }` for *request*
- * (`{ kind: 'issue' | 'csr' | 'renew', body, csrInfo? }`). `defaults` are what the template (or no
- * template) gives the Advanced panel: `{ cert_type, subject }`; `defaultEkus` its EKU OIDs.
+ * (`{ kind: 'issue' | 'csr', body, csrInfo? }`). `defaults` are what the template (or no
+ * template) gives the Advanced panel: `{ cert_type, subject }`; `defaultEkus` its EKU OIDs, `appliedUsages` its key usage bits.
  */
 export function describeRequest(request, {
-  t, templates = [], cas = [], certificate = null, now = Date.now(), ekuLabel = (oid) => oid, defaultEkus = [], defaults = {},
+  t, templates = [], cas = [], now = Date.now(), ekuLabel = (oid) => oid, defaultEkus = [], appliedUsages = [], defaults = {},
 }) {
   const { kind, body = {}, csrInfo = null } = request
   const rows = []
   const row = (id, label, lines, fields = []) => rows.push({ id, label, lines: [].concat(lines), fields })
   const none = (key) => ({ text: t(key), muted: true })
   const byId = (caId) => (cas || []).find((c) => String(c.id) === String(caId))
-
-  if (kind === 'renew') {
-    const original = certificate?.valid_from && certificate?.valid_to
-      ? Math.floor((Date.parse(certificate.valid_to) - Date.parse(certificate.valid_from)) / DAY_MS) : null
-    const issuer = (cas || []).find((c) => certificate?.caref && c.refid === certificate.caref)
-    // Whole days sent in seconds (a year, 48 hours) read as those days, never the original's
-    const days = body.validity_days ?? (body.validity_seconds ? body.validity_seconds / (DAY_MS / 1000) : original)
-    // A sent duration in seconds, else the one the server keeps from the original
-    const seconds = body.validity_seconds ?? (body.validity_days ? null : originalDurationSeconds(certificate))
-    row('operation', t(`${P}operation`), { text: t(`${P}operationRenew`) })
-    row('template', t(`${P}template`), certificate?.template_name ? { text: certificate.template_name } : none(`${P}none`))
-    row('ca', t(`${P}authority`), issuer ? caLine(issuer, cas, t) : { text: certificate?.issuer_name || '' })
-    const description = certificate?.descr || certificate?.description
-    row('description', t(`${P}description`), description ? { text: description } : none(`${P}noneFem`))
-    row('keySource', t(`${P}keySource`), { text: t(`${P}keySourceRenew`) })
-    row('key', t(`${P}keyAlgorithm`), { text: certificateKeyLabel(certificate, t) || '' })
-    row('validity', t(`${P}validity`), secondsLine(seconds, t, now) || (days
-      ? { text: t(`${P}validityUntil`, { days, date: endDate(days, now) }) }
-      : { text: t(`${P}validityOriginalUnknown`) }),
-    ['validity_days', 'validity_seconds'])
-    const names = SAN_FIELDS.flatMap(([field, type]) => listOf(certificate?.[field]).map((v) => `${type} : ${v}`))
-    row('sans', t(`${P}sans`), names.length ? names.map((text) => ({ text })) : none(`${P}noneMasc`))
-    row('advanced', t(`${P}advanced`), { text: t(`${P}advancedRenew`) })
-    return { title: certificate?.cn || certificate?.common_name || '', rows }
-  }
 
   const template = templates.find((tpl) => String(tpl.id) === String(body.template_id))
   const ca = byId(body.ca_id)
@@ -167,10 +141,10 @@ export function describeRequest(request, {
   }, [...(typeChanged ? [] : ['cert_type']), ...(subjectShown ? [] : subjectFields)])
   if (typeChanged) row('certType', t(`${P}certType`), { text: t(`certificates.certType${CERT_TYPE_KEYS[body.cert_type] || 'Custom'}`) }, ['cert_type'])
   if (subjectShown) row('subject', t(`${P}subject`), { text: subject.join(', ') }, subjectFields)
-  if (body.extra_ekus?.length) {
-    const all = [...new Set([...defaultEkus, ...body.extra_ekus])]
-    row('ekus', t(`${P}ekuRow`), all.map((oid) => ({ text: ekuLabel(oid) })), ['extra_ekus'])
-  }
+  // The usages the certificate gets are always said, chosen or given by the type (an issuance)
+  const ekus = [...new Set([...(kind === 'issue' || body.extra_ekus?.length ? defaultEkus : []), ...(body.extra_ekus || [])])]
+  if (ekus.length) row('ekus', t(`${P}ekuRow`), ekus.map((oid) => ({ text: ekuLabel(oid) })), body.extra_ekus?.length ? ['extra_ekus'] : [])
+  if (!body.key_usage?.length && appliedUsages.length) row('keyUsage', t(`${P}keyUsage`), appliedUsages.map((name) => ({ text: name, mono: true })))
   if (body.key_usage?.length) row('keyUsage', t(`${P}keyUsage`), body.key_usage.map((name) => ({ text: name, mono: true })), ['key_usage'])
   if (body.ocsp_must_staple) row('ocsp', t('certificates.ocspMustStaple'), { text: t(`${P}yes`) }, ['ocsp_must_staple'])
   if (body.custom_extensions?.length) {

@@ -13,21 +13,21 @@ export const helpGuides = {
     content: `
 ## Overview
 
-The Overview is the home page: a strip of four figures and three counts under it, then the cards of the overview over the live data of your PKI. Each card loads on its own and shows its own loading, empty, error or missing-permission state.
+The Overview is the home page: the **To handle** card with what waits for you, then a strip of figures and three counts, then the other cards over the live data of your PKI. Statistics start folded at the foot of the page: a click on their title opens them. Each card loads on its own and shows its own loading, empty, error or missing-permission state.
 
 ## First steps
 On an instance without any certificate, an administrator sees three steps above the figures: create a root CA, then an issuing CA, then set up a protocol (ACME, SCEP or EST). Each step leads to the screen that does it (the first two open **Set up a PKI**); a step waits for the one before. **Later** folds the steps into one line that keeps the progress, **Resume** brings them back. Once the three are done, **Issue a first certificate** opens the certificate form and **Hide** closes the steps for good.
 
 ## Figures
-Four figures head the page, each with what situates it. **Certificates**: the full inventory, a curve of the certificates issued per day over 30 days, how many were issued and how many are active (valid or expiring). **To handle**: the items to handle, split in a bar into critical, to do and to watch. **Expiring within 30 days**: the certificates that expire in the coming 30 days, the next 30 UTC days in weekly columns with the busiest day named, and those already expired under it. **Failures today**: the ACME, SCEP and EST failures of the current UTC day, 14 days in columns and the gap with yesterday, a rise in red. Pointing at a figure, or focusing it, shows its details. Certificates and Expiring open the certificate list; To handle shows the To handle card, bringing it back if you had hidden it; the failures show the Automation health card, one row per protocol. A figure the server did not give reads as a dash. Under the figures, one line counts the pending signing requests, the revoked certificates and the SSH certificates; each count opens its list (the pending requests, the certificates filtered on Revoked, the SSH certificates for who may read them).
+Three figures follow, each with what situates it, and a fourth, To handle, while its card is hidden. **Certificates**: the full inventory, a curve of the certificates issued per day over 30 days, how many were issued and how many are active (valid or expiring). **To handle**: the items to handle, split in a bar into critical, to do and to watch. **Expiring within 30 days**: the certificates that expire in the coming 30 days, the next 30 UTC days in weekly columns with the busiest day named, and those already expired under it. **Failures today**: the ACME, SCEP and EST failures of the current UTC day, 14 days in columns and the gap with yesterday, a rise in red. Pointing at a figure, or focusing it, shows its details. Certificates and Expiring open the certificate list; To handle shows the To handle card, bringing it back if you had hidden it; the failures show the Automation health card, one row per protocol. A figure the server did not give reads as a dash. Under the figures, one line counts the pending signing requests, the revoked certificates and the SSH certificates; each count opens its list (the pending requests, the certificates filtered on Revoked, the SSH certificates for who may read them).
 
 ## Cards
 
 ### To handle
-The interventions by urgency, critical first, then by due date; six are shown and **Show the others** lists the rest. Each row has two lines: the name with its type, then the cause. On the right, a short delay ("in 12 d", "overdue by 3 d") with the exact date under it, and a button: **Renew** for a manual renewal, **Retry** for a renewal the ACME client failed, **Publish now** for a CRL due or missing, each with the matching write permission; then the name opens the record. Any other row has **Review** (a request waiting for approval), **View the CA** or **Open**. A Retry or a publication that fails leaves a message with **Retry**, to start it again. A deadline still to come carries, under its date, a thin bar that empties over its last 30 days, in the colour of its delay. The chips above the list filter by type and carry the total of each, and a link in the head of the card opens the manual renewals due. What needs no action today (certificates their client renews, authorities and trust anchors still far from expiry) is counted on a line of its own, **Show** unfolds it; a critical item is never put there. With the right to read the trust store, the trust store certificates that expire within 90 days or have already expired are listed too (the expired ones as critical).
+The interventions by urgency, critical first, then by due date; six are shown and **Show the others** lists the rest. Each row has two lines: the name with its type, then the cause. On the right, a short delay ("in 12 d", "overdue by 3 d") with the exact date under it, and a button: **Renew** for a manual renewal, **Retry** for a renewal the ACME client failed, **Publish now** for a CRL due or missing, each with the matching write permission; then the name opens the record. Any other row has **Review** (a request waiting for approval, named by its object and who asked), **View the CA** or **Open**. A Retry or a publication that fails leaves a message with **Retry**, to start it again. A deadline still to come carries, under its date, a thin bar that empties over its last 30 days, in the colour of its delay. The chips above the list filter by type and carry the total of each, and a link in the head of the card opens the manual renewals due. What needs no action today (certificates their client renews, authorities and trust anchors still far from expiry), or needs a right your account does not hold, is counted on a line of its own, **Show** unfolds it. With the right to read the trust store, the trust store certificates that expire within 90 days or have already expired are listed too (the expired ones as critical).
 
 ### Automation health
-Per protocol (ACME, SCEP, EST), over 30 UTC days: the last operation, one bar per day, the successes rising in the colour of the protocol and the failures dropping in red, a day without operation as a grey dash, and the success rate with the successes and failures of the period. Pointing at a day, or focusing the chart and pressing the arrow keys (Home and End for the ends), shows the figures of that day; Escape closes them. The ACME success rate opens the To handle card on its ACME rows; a day with ACME failures opens the Audit Logs page on that UTC day's failed ACME operations, or the To handle card for who may not read the audit trail. A failed or unknown last state is said beside the name. Below, as pills, the TSA signer while the TSA is enabled (a warning while the CA certificate signs, since those tokens do not satisfy RFC 3161), the scheduler with its number of tasks and its last run, its pill pulsing when a reload brings a newer run, and, with the right to read settings, whether email, webhooks and auto-renewal are set up: a setting that is not configured is information, not an alert; email configured but disabled or incomplete, or webhooks with none active, show as alerts. A line under the card counts the lines that report a problem.
+Per protocol (ACME, SCEP, EST), over 30 UTC days: the last operation, one bar per day, the successes rising in the colour of the protocol and the failures dropping in red, a day without operation as a grey dash, and the success rate with the successes and failures of the period. Pointing at a day, or focusing the chart and pressing the arrow keys (Home and End for the ends), shows the figures of that day; Escape closes them. The ACME success rate opens the To handle card on its ACME rows; a day with ACME failures opens the Audit Logs page on that UTC day's failed ACME operations, or the To handle card for who may not read the audit trail. A failed or unknown last state is said beside the name. Below, only what is in default; one line counts the protocols without operation and the services with nothing to report, and a click shows them. The services are the TSA signer while the TSA is enabled (a warning while the CA certificate signs, since those tokens do not satisfy RFC 3161), the scheduler with its number of tasks and its last run, its pill pulsing when a reload brings a newer run, and, with the right to read settings, whether email, webhooks and auto-renewal are set up: a setting that is not configured is information, not an alert; email configured but disabled or incomplete, or webhooks with none active, show as alerts. A line under the card counts the lines that report a problem.
 
 ### Hierarchy
 At most ten authorities, whatever the installation holds, one column per root: the trees that issued most over 7 days come first, then the largest. A root gives its offline mark, its CRL and the cross-signing; each authority under it gives its CRL, its OCSP responder and its issuances over 7 days. An authority whose children are not all shown says how many are below, and the line under the title says how many are shown. Each authority opens its page; **Explore** opens the Certificate Authorities page.
@@ -60,7 +60,7 @@ The menu of a card with a chart (Automation health, Expiry horizon, Issuances by
 Every figure that has a list opens the Certificates page filtered to exactly the certificates it counts. The filter appears as a chip above the table; remove it with its x. An interval picked on the expiry horizon or on the issuances (a day, a week) reads as one chip giving its dates, whose x removes both bounds.
 
 ## Choosing and ordering the cards
-Pick the **Operator** preset (To handle, Automation health, Hierarchy, Expiry horizon) or the **Manager** preset (Compliance, Expiry horizon, Hierarchy, Latest operations) in the page header, or open **Cards** to tick the cards to show, move them up and down, or apply a preset (**All cards** shows every card in the initial order). The menu of a card hides it, the Cards button showing it again, or opens the same dialog. The order and the hidden cards are saved with your account and follow you across browsers; with every card hidden, the page says so and offers the Cards button.
+Open **Cards** to tick the cards to show, move them up and down, or apply a preset: **Operator** (To handle, Automation health, Hierarchy, Expiry horizon), **Manager** (Compliance, Expiry horizon, Hierarchy, Latest operations) or **All cards** (every card in the initial order). The menu of a card folds it at the foot of the page, where its title opens it again, hides it, or opens the same dialog. The order, the folded and the hidden cards are saved with your account and follow you across browsers; with every card hidden, the page says so and offers the Cards button.
 
 ## Quick actions
 The header offers **Issue**, which opens the certificate form, to who may issue certificates.
@@ -114,7 +114,7 @@ A **Tag** is a free word on a CA (a client, a site, production, test) that sorts
 3. **Issuing CA**: an existing issuing CA under that root, or a new one; the first CRLs are produced
 4. **Check**: the pointers the issuing CA's certificate actually carries, and those of the certificates it will issue
 
-An intermediate's certificate copies its parent's pointers when it is signed, and nothing adds them afterwards: this is why the root's are turned on first. Each step saves on **Next**; closing keeps what was created, and a reopening picks it up. An HSM key, a CA signed by an external CA or advanced settings go to **Create CA**.
+An intermediate's certificate copies its parent's pointers when it is signed, and nothing adds them afterwards: this is why the root's are turned on first. The button of each step says what it saves; closing keeps what was created, and a reopening picks it up. An HSM key, a CA signed by an external CA or advanced settings go to **Create CA**.
 
 ### Create Root CA
 1. Click **Create CA** and choose the root type in the dialog
@@ -406,7 +406,7 @@ Since v2.214, renewal updates the certificate **in place**:
 
 1. Select the certificate → **Revoke**
 2. Choose a revocation reason (Key Compromise, CA Compromise, Affiliation Changed, Superseded, Cessation of Operation, Certificate Hold, etc.)
-3. Confirm the revocation
+3. Read what the revocation will change for this certificate (on the CRL, over OCSP or in UCM only, for good or not), then confirm
 
 Revoked certificates are published in the CRL on next regeneration.
 
@@ -448,7 +448,7 @@ Export formats:
 **Deploy to a server**, in the ⋯ menu of a certificate's details or beside **Attach target** in its **Deployment** section (administrators), links the certificate to an SSH or HTTP target in four steps:
 1. **Target**: an existing target, or a new one
 2. **Access**: for SSH, UCM's public key and the command that authorizes it on the server, then a connection test; for HTTP, a test of the API
-3. **Files**: where the server receives the files; **Next** saves the deployment and queues the first delivery
+3. **Files**: where the server receives the files; **Queue the deployment** saves it and queues the first delivery
 4. **Delivery and renewal**: the first delivery, and what automatic renewal will do for this certificate; where that global setting is off and would renew it, a box turns it on for every certificate whose key UCM holds
 
 **Deploy a certificate**, in Settings › Deployment, opens the same assistant, which asks for the certificate at its third step.
@@ -1392,7 +1392,7 @@ ACME Proxy lets internal clients request certificates from a public CA (Let's En
 - Audit and tracking of all public certificate issuance
 
 ### Setup dialog
-**Set up the proxy** does it in four steps; each saves on **Next**, so closing keeps what was saved:
+**Set up the proxy** does it in four steps; the button of each says what it saves, so closing keeps what was saved:
 1. **DNS provider**: an existing provider, or a new one, created then tested
 2. **Domains**: each new zone is tested with that provider, then added
 3. **Upstream CA account**: an existing account, or a new one from a preset (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA or another CA), tested, registered with the CA and put on the proxy
@@ -2992,7 +2992,7 @@ An HSM key backs one authority, X.509 or SSH. Creating a CA on an HSM key needs 
 SSO allows users to authenticate using their organization's Identity Provider (IDP), eliminating the need for separate UCM credentials. UCM supports **SAML 2.0**, **OAuth2/OIDC**, and **LDAP**.
 
 ## Setup wizard
-**Configure**, on a protocol without a provider, opens a wizard in five steps: **Type** (a preset: Microsoft Entra ID, Google, GitHub or another OpenID Connect provider; SAML by metadata URL or by hand; Active Directory, OpenLDAP or another directory), **Exchange** (the values to declare at the provider and to copy from it; the provider is saved disabled), **Trial** (a real sign-in on that saved provider; for LDAP, a read of a named user and their groups), **Roles** (rules from the groups the trial received, the default role and account creation) and **Activation**. Each step saves on **Next**. **Resume setup**, on a disabled provider, reopens the wizard where it stood. Options the wizard does not carry stay in the full form (**Edit**).
+**Configure**, on a protocol without a provider, opens a wizard in five steps: **Type** (a preset: Microsoft Entra ID, Google, GitHub or another OpenID Connect provider; SAML by metadata URL or by hand; Active Directory, OpenLDAP or another directory), **Exchange** (the values to declare at the provider and to copy from it; the provider is saved disabled), **Trial** (a real sign-in on that saved provider; for LDAP, a read of a named user and their groups), **Roles** (rules from the groups the trial received, the default role and account creation) and **Activation**. The button of each step says what it saves. **Resume setup**, on a disabled provider, reopens the wizard where it stood. Options the wizard does not carry stay in the full form (**Edit**).
 
 ## SAML 2.0
 
@@ -3608,8 +3608,8 @@ Run an analysis on demand with **Analyse now** in its dock, or let the scheduler
 
 ## Result Statuses
 
-- **In UCM**: The certificate's SHA-256 fingerprint matches a certificate in UCM's inventory
-- **Unknown to UCM**: Found on the network but not in the inventory: a candidate for bringing under management
+- **In inventory**: The certificate's SHA-256 fingerprint matches a certificate in UCM's inventory
+- **Not in inventory**: Found on the network but not in the inventory: a candidate for bringing under management
 - **In error**: The endpoint answered but its TLS handshake or certificate failed (SNI rejected, unreadable certificate). A refused connection, a timeout, a DNS or network failure is not recorded
 
 ### Change Detection
@@ -3617,7 +3617,7 @@ When an endpoint presents a different certificate than the previous scan, the ch
 
 ## Filtering & Export
 
-- **State chips**: All, In UCM, Unknown to UCM, Expiring within 30 days, Expired, In error. The two expiry chips count and list the certificates ending within 30 days or already past their end date, rows in error left out
+- **State chips**: All, In inventory, Not in inventory, Expiring within 30 days, Expired, In error. The two expiry chips count and list the certificates ending within 30 days or already past their end date, rows in error left out
 - **Profile filter**: Restrict results to one scan profile
 - **Export**: Download, as CSV, the found certificates the search, state and analysis filters show
 - **Retry**: Re-scan individual error targets, or **Retry all errors** shown on the current page

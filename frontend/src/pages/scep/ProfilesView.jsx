@@ -8,6 +8,7 @@ import { AtelierDialog, Btn, FilterChips, Icon, ListView, NoMatch, Pill, Toolbar
 import { useDockId } from '../../components/atelier/useDockParam'
 import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks'
+import { askDeletion } from '../../lib/confirmDeletion'
 import { scepService } from '../../services'
 import { SlotDock } from '../protocols/dockSlot'
 import { useServiceActions } from '../protocols/useServiceActions'
@@ -19,10 +20,10 @@ const TESTS = { '': () => true, active: (p) => p.enabled, disabled: (p) => !p.en
 
 export default function ProfilesView({ data, rows, empty, error, onEdit, onValues, onSettings }) {
   const { t } = useTranslation()
-  const { showSuccess, showError } = useNotification()
+  const { showSuccess, showError, showConfirm } = useNotification()
   const { copy } = useClipboard()
   const { loading, reload, setProfile } = data
-  const { run, confirmed } = useServiceActions(reload)
+  const { run } = useServiceActions(reload)
   const { openId, setOpenId } = useDockId()
   const [state, setState] = useState('')
   const [busy, setBusy] = useState(false)
@@ -61,7 +62,7 @@ export default function ProfilesView({ data, rows, empty, error, onEdit, onValue
     // A new RA certificate now; the former one keeps decrypting until it expires, so no client breaks
     onRenewRa: holding(() => run(() => scepService.rotateProfileRa(opened.id), 'scep.raRenewed', 'common.saveFailed')),
     onDelete: async () => {
-      if (!await confirmed(t('scep.profileDeleteConfirm', { name: opened.name }), t('common.confirmDelete'))) return
+      if (!await askDeletion(showConfirm, t, 'scepProfile', opened.name)) return
       if (await run(() => scepService.deleteProfile(opened.id), 'scep.profileDeleted', 'messages.errors.deleteFailed.generic')) close()
     },
   }

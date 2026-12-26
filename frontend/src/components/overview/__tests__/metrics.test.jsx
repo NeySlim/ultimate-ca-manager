@@ -10,6 +10,7 @@ vi.mock('react-i18next', () => ({
   Trans: ({ i18nKey }) => i18nKey,
   useTranslation: () => ({ t: (k, o) => (o && Object.keys(o).length > 0 ? `${k}:${Object.values(o).join(',')}` : k) }),
 }))
+const can = vi.hoisted(() => ({ has: vi.fn(() => true) }))
 const api = vi.hoisted(() => ({ getDashStats: vi.fn(), getQueue: vi.fn(), getHealth: vi.fn(), getIssuance: vi.fn(), getExpirations: vi.fn() }))
 vi.mock('../../../services', () => ({
   dashboardService: { getStats: api.getDashStats },
@@ -19,7 +20,7 @@ vi.mock('../../../hooks/useWebSocket', () => ({
   useWebSocket: () => ({ connectionState: 'connected' }),
   ConnectionState: { CONNECTED: 'connected', DISCONNECTED: 'disconnected', CONNECTING: 'connecting', ERROR: 'error' },
 }))
-vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: () => true }) }))
+vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: can.has }) }))
 
 import { MetricStrip } from '..'
 
@@ -29,6 +30,7 @@ const value = (id) => metric(id).querySelector('.value')
 
 beforeEach(() => {
   vi.clearAllMocks()
+  can.has.mockReturnValue(true)
   api.getDashStats.mockResolvedValue({ data: { total_certificates: 282, total_cas: 139, pending_csrs: 2, ssh_certificates: 0, expired: 55, expiring_soon: 11, valid: 200 } })
   api.getIssuance.mockResolvedValue({ data: { days: 3, to: '2026-11-22', by_ca: [
     { caref: 'a', periods: [{ date: '2026-11-20', issued: 1 }, { date: '2026-11-21', issued: 5 }, { date: '2026-11-22', issued: 2 }] },
@@ -70,7 +72,7 @@ describe('figures strip', () => {
     // The gap held to the word after it by a no-break space: it never ends a narrow line alone
     expect(metric('certificates').querySelector('small .keep-with').textContent).toBe('+\u00a08\u00a0overview.metrics.issuedSub:30')
     expect(metric('certificates').querySelector('svg.spark-trend').getAttribute('aria-label')).toBe('overview.metrics.issuedAlt:3,2')
-    expect(value('queue').textContent).toBe('20')
+    expect(value('queue').textContent).toBe('17')
     expect(value('expiring').textContent).toBe('11')
     expect(metric('expiring').querySelector('small').textContent).toContain('overview.metrics.alreadyExpired:55')
     // Today only: the last day of each protocol series, the scheduler has none
@@ -79,7 +81,7 @@ describe('figures strip', () => {
 
   it('splits the queue in critical, to do and to watch, the critical ones said first', async () => {
     render(<MemoryRouter><MetricStrip /></MemoryRouter>)
-    await waitFor(() => expect(value('queue').textContent).toBe('20'))
+    await waitFor(() => expect(value('queue').textContent).toBe('17'))
     expect([...metric('queue').querySelectorAll('.split-bar i')].map((i) => [i.dataset.part, i.style.flexGrow])).toEqual([['critical', '1'], ['todo', '16'], ['watch', '3']])
     expect(metric('queue').querySelector('small .delta.bad').textContent).toBe('overview.metrics.critical:1')
     // On a phone a wrapped line never starts with its separator: each mid-dot is glued to the part before it
@@ -138,7 +140,7 @@ describe('figures strip', () => {
   it('the queue figure shows the whole queue, the failures figure the Automation health card, one row per protocol', async () => {
     const showCard = vi.fn()
     render(<MemoryRouter><MetricStrip showCard={showCard} /></MemoryRouter>)
-    await waitFor(() => expect(value('queue').textContent).toBe('20'))
+    await waitFor(() => expect(value('queue').textContent).toBe('17'))
     expect(metric('queue').getAttribute('href')).toBe('#card-queue')
     fireEvent.click(metric('queue'))
     expect(showCard).toHaveBeenLastCalledWith('queue', { group: '' })
@@ -160,13 +162,27 @@ describe('figures strip', () => {
     api.getDashStats.mockRejectedValue(Object.assign(new Error('x'), { status: 500 }))
     api.getHealth.mockRejectedValue(Object.assign(new Error('x'), { status: 403 }))
     render(<MemoryRouter><MetricStrip showCard={() => {}} /></MemoryRouter>)
-    await waitFor(() => expect(value('queue').textContent).toBe('20'))
+    await waitFor(() => expect(value('queue').textContent).toBe('17'))
     expect(value('certificates').textContent).toBe('–')
     expect(metric('certificates').hasAttribute('href')).toBe(false)
     expect(value('expiring').textContent).toBe('–')
     expect(value('failures').textContent).toBe('–')
     expect(metric('failures').hasAttribute('href')).toBe(false)
     expect(value('failures').className).toBe('value')
+  })
+
+  it('leaves the count to the queue card while it is on the page', async () => {
+    render(<MemoryRouter><MetricStrip queueShown /></MemoryRouter>)
+    await waitFor(() => expect(value('certificates').textContent).toBe('282'))
+    expect([...document.querySelector('.metric-strip').children].map((x) => x.dataset.metric)).toEqual(['certificates', 'expiring', 'failures'])
+  })
+
+  it('who can act on nothing has rows to watch, not a task to handle', async () => {
+    can.has.mockReturnValue(false)
+    render(<MemoryRouter><MetricStrip /></MemoryRouter>)
+    await waitFor(() => expect(value('queue').textContent).toBe('20'))
+    expect(metric('queue').querySelector('.label').textContent).toBe('overview.queue.watcherTitle')
+    expect(value('queue').className).toBe('value')
   })
 
   it('nothing to handle is a plain zero', async () => {

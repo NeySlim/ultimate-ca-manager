@@ -217,3 +217,26 @@ describe('the SSH certificate dock in typed rows', () => {
     expect(rowIn(dock, 'force-command').querySelector('dd.v .code-value')).toHaveTextContent('/bin/true')
   })
 })
+
+describe('deleting an SSH certificate', () => {
+  const clickDelete = async () => {
+    page()
+    const row = (await screen.findByRole('button', { name: 'alice' })).closest('tr')
+    pickAction(within(row).getByRole('button', { name: 'inspector.moreActions' }), 'common.delete')
+  }
+
+  it('offers to revoke a valid one first, which the server would refuse to delete', async () => {
+    const ask = vi.spyOn(stable.notify, 'showConfirm').mockResolvedValue(true)
+    await clickDelete()
+    expect(await screen.findByRole('heading', { name: 'sshCertificates.revokeCertificate' })).toBeInTheDocument()
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(ask).toHaveBeenCalledWith('sshCertificates.deleteNeedsRevoke', expect.anything())
+  })
+
+  it('asks the plain question for an expired one', async () => {
+    getAll.mockResolvedValue({ data: [{ ...ALICE, status: 'expired' }], meta: { total: 1 } })
+    const ask = vi.spyOn(stable.notify, 'showConfirm').mockResolvedValue(false)
+    await clickDelete()
+    await waitFor(() => expect(ask).toHaveBeenCalledWith('confirmDelete.effect.sshCertificate', expect.anything()))
+  })
+})

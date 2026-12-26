@@ -55,7 +55,7 @@ export default {
       {
         title: 'Proxy ACME',
         items: [
-          { label: 'Configurar el proxy', text: 'Configurar el proxy lo hace en cuatro pasos: un proveedor DNS (creado y luego probado), sus zonas (cada una probada y luego añadida), una cuenta de CA de origen (existente, o creada desde un preajuste: Let\'s Encrypt por defecto, ZeroSSL, Google Trust Services, HARICA, otra CA; probada, creada, registrada y luego puesta en /acme/proxy/directory o en su propia ruta), y por último la URL del proxy y las configuraciones de certbot, acme.sh y Traefik para copiar. Cada paso guarda al pulsar Siguiente: cerrar conserva lo guardado y la siguiente apertura lo retoma' },
+          { label: 'Configurar el proxy', text: 'Configurar el proxy lo hace en cuatro pasos: un proveedor DNS (creado y luego probado), sus zonas (cada una probada y luego añadida), una cuenta de CA de origen (existente, o creada desde un preajuste: Let\'s Encrypt por defecto, ZeroSSL, Google Trust Services, HARICA, otra CA; probada, creada, registrada y luego puesta en /acme/proxy/directory o en su propia ruta), y por último la URL del proxy y las configuraciones de certbot, acme.sh y Traefik para copiar. El botón de cada paso dice lo que guarda: cerrar conserva lo guardado y la siguiente apertura lo retoma' },
           { label: 'Cuenta de CA de origen', text: 'Seleccione una de las cuentas de Cuentas de CA: su URL de directorio (Let\'s Encrypt, ZeroSSL, cualquier CA RFC 8555) y las credenciales EAB se definen en esa cuenta' },
           { label: 'Estado de cuenta', text: 'Muestra si UCM está registrado con la CA upstream. Las cuentas se registran automáticamente en la primera solicitud proxy' },
           { label: 'Probar conexión', text: 'Verifique la conectividad con la CA upstream y compruebe si se requieren credenciales EAB' },
@@ -245,7 +245,7 @@ El proxy ACME permite a los clientes internos solicitar certificados de una CA p
 - Auditoría y seguimiento de todas las emisiones de certificados públicos
 
 ### Diálogo de configuración
-**Configurar el proxy** lo hace en cuatro pasos; cada uno guarda al pulsar **Siguiente**, así que cerrar conserva lo guardado:
+**Configurar el proxy** lo hace en cuatro pasos; el botón de cada uno dice lo que guarda, así que cerrar conserva lo guardado:
 1. **Proveedor DNS**: un proveedor existente, o uno nuevo, creado y luego probado
 2. **Dominios**: cada zona nueva se prueba con ese proveedor y luego se añade
 3. **Cuenta de la CA de origen**: una cuenta existente, o una nueva desde un preajuste (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA u otra CA), probada, registrada en la CA y puesta en el proxy

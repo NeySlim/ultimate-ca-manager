@@ -540,6 +540,16 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
   const bodies = [renderTarget, renderAccess, renderFiles, renderSend]
   const nexts = [nextTarget, nextAccess, nextFiles]
   const filesPending = step === 2 && pair && checkedPair !== pair
+  const changed = step === 2 && binding && Object.keys(changedBindingFields(bindingPayload(form, { httpTarget: isHttp, editing: binding }), binding)).length > 0
+  const nextAct = [
+    mode === 'new' ? (createdTargetId ? 'saveTarget' : 'createTarget') : undefined,
+    'test',
+    !binding ? 'queue' : changed ? 'saveDeliver' : undefined,
+  ][step]
+  // A delivery still waiting, or failed, is not a finished deployment
+  const finishAct = offerRenewal && enableRenewal ? 'enableRenewal'
+    : queuedNone || last?.status === 'delivered' ? undefined
+      : last?.status === 'failed' || last?.last_error ? 'closeFailed' : 'closeWaiting'
 
   return (
     <>
@@ -548,8 +558,8 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
         onGo={(i) => goTo(i)} onClose={close} titleId="deploy-wizard-step-title" intro={ready ? intro : undefined}
         carried={carried} carriedTone="success" error={error} errorId="deploy-wizard-error"
         problem={verdictBody} problemKeys={[verdict]} problemTestId="deploy-wizard-problem"
-        onPrevious={() => goTo(step - 1)} onNext={nexts[step]} nextId="deploy-wizard-next" nextDisabled={!ready || Boolean(filesPending)}
-        onFinish={finish} finishId="deploy-wizard-finish" finishWrite={offerRenewal && enableRenewal}>
+        onPrevious={() => goTo(step - 1)} onNext={nexts[step]} nextAct={nextAct} nextId="deploy-wizard-next" nextDisabled={!ready || Boolean(filesPending)}
+        onFinish={finish} finishId="deploy-wizard-finish" finishAct={finishAct} finishWrite={offerRenewal && enableRenewal}>
         {ready ? bodies[step]() : <p className="small muted" role="status">{t('common.loading')}</p>}
       </WizardDialog>
       <CertificatePickerModal isOpen={pickerOpen} onClose={() => setPickerOpen(false)} onSelect={pickCertificate}

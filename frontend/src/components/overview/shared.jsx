@@ -12,7 +12,7 @@ import { remembered } from '../../lib/sharedRequest'
 import { ChartTable, EmptyLine } from './viz'
 
 /**
- * What the page gives its cards: `share(key, run)` (one request for two readers), `hide(id)`,
+ * What the page gives its cards: `share(key, run)` (one request for two readers), `fold(id)`, `hide(id)`,
  * `customize(id)`, `showCard(id, ask)`, `showQueue(group)`, `notify` (toasts and prompts). Null for a card rendered alone.
  */
 export const OverviewContext = createContext(null)
@@ -173,7 +173,7 @@ export function CardEmpty({ id, icon = 'check', title, text, children }) {
  * replaces the body; `missing` lists the parts of the card that did not load; `table` (a function
  * giving [{caption, columns, rows}]) adds the table view of its figures to the card's menu.
  */
-export function OverviewCard({ id, count, sub, tools, state, route, empty, missing, table, children }) {
+export function OverviewCard({ id, title: own, count, sub, tools, state, route, empty, missing, table, children }) {
   const { t } = useTranslation()
   const page = useContext(OverviewContext)
   const { hasPermission } = usePermission()
@@ -196,7 +196,7 @@ export function OverviewCard({ id, count, sub, tools, state, route, empty, missi
       document.getElementById(`card-${id}-title`)?.focus({ preventScroll: true })
     })
   }, [asked, loading, id])
-  const title = t(`overview.cards.${id}`)
+  const title = own || t(`overview.cards.${id}`)
   if (loading) return <CardSkeleton id={id} title={title} />
   const ready = state.status === 'ready'
   let body
@@ -234,6 +234,7 @@ export function OverviewCard({ id, count, sub, tools, state, route, empty, missi
   return (
     <Card id={id} title={title} count={ready ? count : undefined} sub={ready && !empty ? sub : undefined}
       tools={ready ? tools : undefined}
+      onFold={page?.fold && id !== 'queue' ? () => page.fold(id) : undefined}
       onHide={page?.hide ? () => page.hide(id) : undefined}
       onCustomize={page?.customize ? () => page.customize(id) : undefined}
       onTable={tableable ? toggle : undefined} tableShown={tableable && asTable}>

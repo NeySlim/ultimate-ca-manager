@@ -1,7 +1,7 @@
 """The overview layout is a per-user preference under the `dashboard` key."""
 import pytest
 
-GOOD = {'order': ['queue', 'health'], 'hidden': ['issuance'], 'queueShowAll': True}
+GOOD = {'order': ['queue', 'health'], 'hidden': ['issuance'], 'folded': ['activity'], 'queueShowAll': True}
 
 
 def _put(client, value):
@@ -16,7 +16,7 @@ def test_the_layout_is_stored_and_read_back(auth_client):
     _put(auth_client, {})
 
 
-@pytest.mark.parametrize('bad', ['x', ['queue'], {'order': 'queue'}, {'order': [1]}, {'other': 1},
+@pytest.mark.parametrize('bad', ['x', ['queue'], {'order': 'queue'}, {'order': [1]}, {'other': 1}, {'folded': 'activity'}, {'folded': [2]},
                                  {'queueShowAll': 'yes'}, {'hidden': ['x' * 31]}, {'order': ['a'] * 21}])
 def test_an_invalid_layout_is_dropped(auth_client, bad):
     assert 'dashboard' not in _put(auth_client, bad)

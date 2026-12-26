@@ -44,6 +44,15 @@ class SMTPConfig(db.Model):
     smtp_oauth_redirect_uri = db.Column(db.String(512))          # optional override
 
     @property
+    def delivery_state(self):
+        """``not_configured`` (no host), ``disabled``, ``incomplete`` (no port or From) or ``ready`` to send."""
+        if not (self.smtp_host or '').strip():
+            return 'not_configured'
+        if not self.enabled:
+            return 'disabled'
+        return 'ready' if self.smtp_port and (self.smtp_from or '').strip() else 'incomplete'
+
+    @property
     def smtp_oauth_client_secret(self):
         if not self._smtp_oauth_client_secret:
             return None

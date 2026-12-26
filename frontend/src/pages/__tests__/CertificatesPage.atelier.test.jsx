@@ -328,7 +328,8 @@ describe('CertificatesPage: the toolbar (tableView)', () => {
 
   it('pages on the server: size, next, jump', async () => {
     await mount()
-    expect(zone().querySelector('footer.table-footer')).toHaveTextContent('certificates.range:276/1/12')
+    expect(zone().querySelector('footer.table-footer')).toHaveTextContent('certificates.range:276/1/25')
+    expect(lastParams()).toMatchObject({ page: 1, per_page: 25 })
     fireEvent.click(screen.getByRole('button', { name: 'table.nextPage' }))
     await waitFor(() => expect(lastParams().page).toBe(2))
     fireEvent.change(screen.getByRole('combobox', { name: 'certificates.perPageLabel' }), { target: { value: '50' } })
@@ -341,6 +342,12 @@ describe('CertificatesPage: the toolbar (tableView)', () => {
 })
 
 describe('CertificatesPage: the rows', () => {
+  it('draws no description column while no certificate shown has one', async () => {
+    await mount('/certificates', [{ ...WEB, descr: null, description: null, friendly_name: null }, SOON].map((c) => ({ ...c, descr: null })))
+    expect(zone().querySelector('th.col-name')).not.toBeNull()
+    expect(zone().querySelector('th.col-description')).toBeNull()
+  })
+
   it('reads name, description, state, issuer, source, expiry and algorithm across the row', async () => {
     await mount()
     const cells = [...row('web.example.com').querySelectorAll('td')].map((td) => td.textContent)

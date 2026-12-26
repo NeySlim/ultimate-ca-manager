@@ -1,7 +1,7 @@
 /**
- * Overview: the mockup's dashboard(), a strip of figures and self-contained cards over the
- * aggregates of /dashboard/*. The layout (order, hidden cards) is a per-user server preference,
- * key `dashboard`; cards are shown, hidden and reordered from the Cards dialog.
+ * Overview: what waits for an action first, then a strip of figures and self-contained cards over
+ * the aggregates of /dashboard/*. The layout (order, hidden and folded cards) is a per-user server
+ * preference, key `dashboard`; the Cards dialog shows, hides, reorders and applies a preset.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,14 +19,13 @@ import { useNotification } from '../contexts/NotificationContext'
 import { usePermission } from '../hooks/usePermission'
 import { REFRESH_EVENT } from '../lib/overviewRefresh'
 import { getPreferences, persistPreference, subscribePreferences } from '../stores/userPreferencesStore'
-import { normalizeLayout, presetActive, presetLayout, setCardHidden, visibleCards } from '../lib/overviewLayout'
+import { normalizeLayout, setCardFolded, setCardHidden, visibleCards } from '../lib/overviewLayout'
 
 const CARDS = {
   queue: QueueCard, health: HealthCard, hierarchy: HierarchyCard, horizon: HorizonCard,
   compliance: ComplianceCard, activity: ActivityCard, issuance: IssuanceCard, authorities: AuthoritiesCard,
   revocation: RevocationCard, revocations: RevocationsCard,
 }
-const HEAD_PRESETS = ['operator', 'manager']
 
 export default function OverviewPage() {
   const { t } = useTranslation()
@@ -49,16 +48,21 @@ export default function OverviewPage() {
 
   const save = useCallback((next) => { setLayout(next); persistPreference('dashboard', next) }, [])
   const shown = visibleCards(layout)
+  const folded = shown.filter((id) => layout.folded.includes(id))
+  const open = shown.filter((id) => !folded.includes(id))
+  // The queue, first in the order, comes before the figures: the first thing on a phone too
+  const lead = open[0] === 'queue' ? open.splice(0, 1) : []
   const title = useCallback((id) => t(`overview.cards.${id}`), [t])
 
   const page = useMemo(() => {
-    // A hidden card is shown again first, then scrolled to and focused once loaded;
+    // A hidden or folded card is shown again first, then scrolled to and focused once loaded;
     // the queue also takes the type asked for (the mockup's showQueue)
     const showCard = (id, ask = {}) => {
       if (current.current.hidden.includes(id)) {
         save(setCardHidden(current.current, id, false))
         notify.showInfo(t('overview.layout.cardShown', { name: title(id) }))
       }
+      if (current.current.folded.includes(id)) save(setCardFolded(current.current, id, false))
       if (id === 'queue') {
         const group = ask.group || ''
         queueAsk.current = { group }
@@ -75,6 +79,10 @@ export default function OverviewPage() {
         if (!map.has(key)) map.set(key, Promise.resolve().then(run).finally(() => map.delete(key)))
         return map.get(key)
       },
+      fold: (id) => {
+        save(setCardFolded(current.current, id, true))
+        requestAnimationFrame(() => document.getElementById(`card-unfold-${id}`)?.focus())
+      },
       hide: (id) => {
         save(setCardHidden(current.current, id, true))
         requestAnimationFrame(() => document.getElementById('dash-cards-button')?.focus())
@@ -87,6 +95,12 @@ export default function OverviewPage() {
       takeCardAsk: (id) => { if (cardAsk.current !== id) return false; cardAsk.current = null; return true },
     }
   }, [save, t, title, notify])
+  const card = (id) => {
+    const Card = CARDS[id]
+    return id === 'queue'
+      ? <Card key={id} defaultOpen={layout.queueShowAll} onToggle={(all) => save({ ...current.current, queueShowAll: all })} />
+      : <Card key={id} />
+  }
   const context = useMemo(() => ({ ...page, notify }), [page, notify])
 
   return (
@@ -95,18 +109,9 @@ export default function OverviewPage() {
         <CardsDialog layout={layout} onChange={save} returnTo={dialog.returnTo} onClose={() => setDialog(null)} />
       )}>
         <KeyEncryptionBanner />
-        <PageHead title={t('overview.title')} total={window.location.host} intent={t('overview.intent')}
+        <PageHead title={t('overview.title')} total={window.location.host}
           actions={(
             <>
-              <span className="preset-label" aria-hidden="true">{t('overview.presets.short')}</span>
-              <div className="segmented preset-switch" role="group" aria-label={t('overview.presets.label')}>
-                {HEAD_PRESETS.map((name) => (
-                  <button key={name} type="button" id={`head-preset-${name}`} data-dash-preset={name}
-                    aria-pressed={presetActive(name, layout)} onClick={() => save(presetLayout(name, layout))}>
-                    {t(`overview.presets.${name}`)}
-                  </button>
-                ))}
-              </div>
               <IconBtn quiet icon="refresh" data-action="refresh" label={t('overview.refresh')}
                 onClick={() => window.dispatchEvent(new Event(REFRESH_EVENT))} />
               <button type="button" className="btn cards-button" id="dash-cards-button" data-action="dash-cards"
@@ -120,17 +125,17 @@ export default function OverviewPage() {
           )} />
         <div className="scroll-view" id="view-scroll">
           <SetupWizard admin={isAdmin()} share={page.share} />
-          <MetricStrip showCard={page.showCard} />
-          {shown.length > 0 ? (
-            <div className="dash-cards">
-              {shown.map((id) => {
-                const Card = CARDS[id]
-                return id === 'queue'
-                  ? <Card key={id} defaultOpen={layout.queueShowAll} onToggle={(open) => save({ ...current.current, queueShowAll: open })} />
-                  : <Card key={id} />
-              })}
+          {lead.length > 0 && <div className="dash-cards dash-lead">{lead.map(card)}</div>}
+          <MetricStrip showCard={page.showCard} queueShown={shown.includes('queue')} />
+          {open.length > 0 && <div className="dash-cards">{open.map(card)}</div>}
+          {folded.length > 0 && (
+            <div className="dash-folded" role="group" aria-label={t('overview.layout.folded')}>
+              {folded.map((id) => (
+                <Btn key={id} icon="down" id={`card-unfold-${id}`} aria-expanded="false" onClick={() => page.showCard(id)}>{title(id)}</Btn>
+              ))}
             </div>
-          ) : (
+          )}
+          {shown.length === 0 && (
             <div className="queue-empty dash-empty">
               <Icon name="cards" />
               <h3>{t('overview.allHiddenTitle')}</h3>

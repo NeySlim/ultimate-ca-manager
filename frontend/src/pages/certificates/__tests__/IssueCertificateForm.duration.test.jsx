@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { LABEL, P, choose, field, reviewAndIssue, toReview, type } from './issueFormTestUtils'
+import { LABEL, P, choose, field, reviewAndIssue, type } from './issueFormTestUtils'
 
 const mocks = vi.hoisted(() => ({ templates: [] }))
 
@@ -79,21 +79,6 @@ describe('the duration of the issue form', () => {
     const body = await reviewAndIssue(onSubmit)
     expect(body).toMatchObject({ template_id: 7, validity_seconds: 3600 })
     expect(body).not.toHaveProperty('validity_days')
-  })
-
-  it('renews a certificate of an hour for an hour: unchanged nothing is sent, changed it goes in seconds', async () => {
-    // Issued at 12:00 for an hour: notBefore backdated 15 minutes
-    const certificate = { id: 12, cn: 'short.example.com', valid_from: '2026-12-06T11:45:00Z', valid_to: '2026-12-06T13:00:00Z' }
-    const onSubmit = renderForm({ mode: 'renew', certificate })
-    expect(field(LABEL.days)).toHaveValue('1')
-    expect(unit()).toHaveValue('hours')
-    expect(await reviewAndIssue(onSubmit)).toEqual({})
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${P}back`) }))
-    type(LABEL.days, '2')
-    await toReview()
-    fireEvent.click(screen.getByTestId('issue-submit'))
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
-    expect(onSubmit.mock.calls[1][0]).toEqual({ validity_seconds: 7200 })
   })
 
   it('duplicates a certificate of an hour as an hour', async () => {

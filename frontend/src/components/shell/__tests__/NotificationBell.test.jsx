@@ -40,7 +40,8 @@ const SERVED = apiContract('dashboard_queue')
 const [FAILED, PENDING, OVERDUE] = SERVED.items
 const QUEUE = { data: { ...SERVED, items: [
   { ...FAILED, id: 7, label: 'web.example', due_at: '2026-11-09T10:00:00Z', href_hint: '/acme?tab=localorders&order=7' },
-  { ...PENDING, id: 3, label: 'Sign CSR', due_at: '2026-11-01T10:00:00Z', href_hint: '/approvals?request=3' },
+  { ...PENDING, id: 3, due_at: '2026-11-08T10:00:00Z', href_hint: '/approvals?request=3',
+    request: { ...PENDING.request, id: 3, created_at: '2026-11-01T10:00:00Z' } },
   { ...OVERDUE, id: 9, label: 'noise', due_at: '2026-11-11T10:00:00Z', href_hint: '/certificates/9' },
 ] } }
 const LOGS = { data: [
@@ -119,6 +120,19 @@ describe('NotificationBell', () => {
     const panel = screen.getByRole('complementary', { name: 'shell.bell.title' })
     const links = within(panel).getAllByRole('link').map(a => a.getAttribute('href'))
     expect(links).toEqual(expect.arrayContaining(['/certificates/12?binding=5', '/settings?tab=https']))
+  })
+
+  it('names an approval by what is asked for and by whom, dated when it was asked', async () => {
+    m.getQueue.mockResolvedValue({ data: { counts: {}, items: [
+      { ...PENDING, id: 3, due_at: '2099-01-01T00:00:00Z', href_hint: '/approvals?request=3', request: { ...PENDING.request, id: 3 } }] } })
+    const user = setup()
+    await waitFor(() => expect(m.getQueue).toHaveBeenCalled())
+    await user.click(bell())
+    const line = document.querySelector('[data-notif="approval_pending:3"]')
+    expect(line.querySelector('.notif-title').textContent).toContain('queue-calm.test')
+    expect(line.querySelector('.notif-title').textContent).toContain('approvals.work.what.renewal')
+    expect(line.querySelector('.notif-detail').textContent).toContain('approvals.work.requestedBy')
+    expect(line.querySelector('time')).toHaveAttribute('datetime', '2026-12-01T19:58:30.076Z')
   })
 
   it('counts an expired trust anchor, names it and links to it; one expiring later stays out', async () => {

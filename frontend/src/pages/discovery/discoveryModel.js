@@ -48,6 +48,13 @@ export const FOUND_TONES = { managed: 'good', unmanaged: 'warn', error: 'bad' }
 export const EXPIRY_VIEWS = ['expiring', 'expired']
 export const foundFilter = (view) => (!view ? {} : EXPIRY_VIEWS.includes(view) ? { expiry: view } : { status: [view] })
 export const foundState = (c) => (FOUND_TONES[c.status] ? c.status : 'error')
+// Its validity, apart from its place in the inventory, over the 30 days the server counts as expiring
+export const VALIDITY_TONES = { valid: 'good', expiring: 'warn', expired: 'bad' }
+export function foundValidity(c) {
+  if (foundState(c) === 'error' || !c.not_after) return null
+  if (c.is_expired) return 'expired'
+  return c.days_until_expiry != null && c.days_until_expiry <= 30 ? 'expiring' : 'valid'
+}
 
 export const SCHEDULES = [0, 60, 360, 720, 1440, 10080]
 export const PORT_PRESETS = [

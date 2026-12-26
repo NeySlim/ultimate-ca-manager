@@ -1,7 +1,7 @@
 /**
  * The frame of an assistant in steps (the ACME proxy setup first): the step bar, the step title,
  * its introduction, the notes carried from the step before, the problem at the head of the step,
- * the body and the foot (Fermer, Précédent, Suivant or Terminer). `useWizardRun` runs one call at a time.
+ * the body and the foot (Fermer, Précédent, then Suivant or Terminer). `useWizardRun` runs one call at a time.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -47,13 +47,14 @@ const sameKeys = (a, b) => !!a && a.length === b.length && a.every((k, i) => Obj
  * `steps`: the step labels; `onGo(i)` back to a step done, refused during a call. The problem zone shows
  * while `error` or `problem` is set, and comes into view focused whenever `error` or one of `problemKeys` changes.
  * `finishWrite` marks Terminer a write (as Suivant is); `finishDisabled` holds it as `nextDisabled` holds Suivant;
+ * `nextAct`, `finishAct`: what the button writes (atelier.wizard.act.*); Suivant alone only moves on, it is no write;
  * `carriedTone`: warn (default), success or info; `subtitle`: the object the assistant works on, under the title.
  */
 export function WizardDialog({
   title, subtitle, testId, steps, step, progressLabel, busy = false, onGo, onClose,
   titleId, intro, carried, error, errorId, problem, problemKeys = [], problemTestId,
   keptNote = true, onPrevious, onNext, onFinish, nextId, finishId, nextDisabled = false, finishWrite = false, finishDisabled = false,
-  carriedTone = 'warn', children,
+  carriedTone = 'warn', nextAct, finishAct, children,
 }) {
   const { t } = useTranslation()
   const last = step >= steps.length - 1
@@ -97,8 +98,8 @@ export function WizardDialog({
         <button type="button" className="btn" data-action="close-modal" onClick={onClose} disabled={busy || undefined}>{t('atelier.wizard.close')}</button>
         {step > 0 && <Btn icon="left" onClick={onPrevious} disabled={busy || undefined}>{t('atelier.wizard.previous')}</Btn>}
         {!last
-          ? <Btn tone="primary" write icon="right" id={nextId} onClick={onNext} disabled={busy || nextDisabled || undefined} aria-busy={busy || undefined}>{t('atelier.wizard.next')}</Btn>
-          : <Btn tone="primary" write={finishWrite} icon="check" id={finishId} onClick={onFinish} disabled={busy || finishDisabled || undefined} aria-busy={busy || undefined}>{t('atelier.wizard.finish')}</Btn>}
+          ? <Btn tone="primary" write={!!nextAct} icon="right" id={nextId} onClick={onNext} disabled={busy || nextDisabled || undefined} aria-busy={busy || undefined}>{t(nextAct ? `atelier.wizard.act.${nextAct}` : 'atelier.wizard.next')}</Btn>
+          : <Btn tone="primary" write={finishWrite} icon="check" id={finishId} onClick={onFinish} disabled={busy || finishDisabled || undefined} aria-busy={busy || undefined}>{t(finishAct ? `atelier.wizard.act.${finishAct}` : 'atelier.wizard.finish')}</Btn>}
       </div>
     </AtelierDialog>
   )

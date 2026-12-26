@@ -28,15 +28,15 @@ export default {
       {
         title: 'Statuts des résultats',
         items: [
-          { label: 'Dans UCM', text: 'L’empreinte SHA-256 du certificat correspond à un certificat de l’inventaire UCM' },
-          { label: 'Inconnu d’UCM', text: 'Trouvé sur le réseau mais absent de l’inventaire, candidat à une prise en gestion' },
+          { label: 'En inventaire', text: 'L’empreinte SHA-256 du certificat correspond à un certificat de l’inventaire UCM' },
+          { label: 'Hors inventaire', text: 'Trouvé sur le réseau mais absent de l’inventaire, candidat à une prise en gestion. Cela ne dit que sa place dans l’inventaire : sa date de fin porte sa validité, en jours à l’approche, ou Expiré' },
           { label: 'En erreur', text: 'Le terminal a répondu mais sa poignée de main TLS ou son certificat a échoué (SNI rejeté, certificat illisible). Une connexion refusée, un délai dépassé, un échec DNS ou réseau ne laisse aucune ligne. Relancez une ligne, ou Réessayer toutes les erreurs de la page courante' },
           { label: 'Modifié', text: 'Un terminal présentant un certificat différent du scan précédent est signalé avec un horodatage Dernier changement' },
         ]
       },
     ],
     tips: [
-      'Filtrez les certificats trouvés avec les pastilles d’état : Tous, Dans UCM, Inconnu d’UCM, Expirent sous 30 jours, Expirés, En erreur. Les deux pastilles d’expiration laissent de côté les lignes en erreur',
+      'Filtrez les certificats trouvés avec les pastilles d’état : Tous, En inventaire, Hors inventaire, Expirent sous 30 jours, Expirés, En erreur. Les deux pastilles d’expiration laissent de côté les lignes en erreur',
       'L’export télécharge en CSV les certificats trouvés que montrent la recherche, l’état et le filtre par analyse',
       'Planifiez un scan quotidien de vos sous-réseaux serveurs avec la notification de nouveau certificat activée',
     ],
@@ -88,8 +88,8 @@ Lancez une analyse à la demande avec **Analyser maintenant** dans son panneau d
 
 ## Statuts des résultats
 
-- **Dans UCM** : L’empreinte SHA-256 du certificat correspond à un certificat de l’inventaire UCM
-- **Inconnu d’UCM** : Trouvé sur le réseau mais absent de l’inventaire : candidat à une prise en gestion
+- **En inventaire** : L’empreinte SHA-256 du certificat correspond à un certificat de l’inventaire UCM
+- **Hors inventaire** : Trouvé sur le réseau mais absent de l’inventaire : candidat à une prise en gestion
 - **En erreur** : Le terminal a répondu mais sa poignée de main TLS ou son certificat a échoué (SNI rejeté, certificat illisible). Une connexion refusée, un délai dépassé, un échec DNS ou réseau n’est pas enregistré
 
 ### Détection des changements
@@ -97,7 +97,7 @@ Lorsqu’un terminal présente un certificat différent du scan précédent, le 
 
 ## Filtrage et export
 
-- **Pastilles d’état** : Tous, Dans UCM, Inconnu d’UCM, Expirent sous 30 jours, Expirés, En erreur. Les deux pastilles d’expiration comptent et listent les certificats qui expirent dans les 30 jours ou ont déjà dépassé leur date de fin, sans les lignes en erreur
+- **Pastilles d’état** : Tous, En inventaire, Hors inventaire, Expirent sous 30 jours, Expirés, En erreur. Les deux pastilles d’expiration comptent et listent les certificats qui expirent dans les 30 jours ou ont déjà dépassé leur date de fin, sans les lignes en erreur
 - **Filtre par profil** : Restreindre les résultats à un profil de scan
 - **Export** : Télécharger en CSV les certificats trouvés que montrent la recherche, l’état et le filtre par analyse
 - **Réessayer** : Relancer individuellement les cibles en erreur, ou **Réessayer toutes les erreurs** affichées sur la page courante

@@ -101,6 +101,13 @@ test.describe('phone, PKI', () => {
       total: 20, counts: { manual_renewal_due: 16, ca_expiring: 4 },
       items: Array.from({ length: 10 }, (_, i) => ({ kind: 'ca_expiring', tier: 'critical', id: 900 + i, label: `CA ${i}`, due_at: null, href_hint: '/cas' })),
     } } }))
+    // The figure is drawn while the queue card, which says its own count, is hidden
+    await page.route('**/api/v2/auth/verify', async (route) => {
+      const response = await route.fetch()
+      const body = await response.json()
+      if (body?.data) body.data.preferences = { ...(body.data.preferences || {}), dashboard: { hidden: ['queue'] } }
+      await route.fulfill({ response, json: body })
+    })
     await page.goto('/')
     await expect(page.locator('.metric-strip [data-metric="queue"] small')).toContainText('critical')
     await expect(page.locator('.metric-strip .metric').first()).toBeVisible()
@@ -130,6 +137,10 @@ test.describe('desktop, PKI and protocols', () => {
     await createCA(api)
     await createCA(api)
     await page.goto('/')
+    // Folded until asked for
+    const unfold = page.locator('#card-unfold-hierarchy')
+    await expect(unfold.or(page.locator('#card-hierarchy'))).toBeVisible()
+    if (await unfold.count()) await unfold.click()
     const trees = page.locator('.hier-columns > .hier-tree')
     await expect(trees.nth(1)).toBeVisible()
     const gaps = await trees.evaluateAll((els) => {

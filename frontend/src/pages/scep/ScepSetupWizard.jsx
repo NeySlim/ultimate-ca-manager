@@ -786,6 +786,10 @@ export default function ScepSetupWizard({
 
   const bodies = { client: renderClient, app: renderApp, profile: renderProfile, values: renderValues }
   const nexts = { client: nextClient, app: nextApp, profile: nextProfile }
+  const nextAct = {
+    app: appMode !== 'new' && apps.length ? 'test' : createdApp ? 'saveTest' : 'createTest',
+    profile: profile ? 'saveProfile' : 'createProfile',
+  }[stepKey]
   const noCa = stepKey === 'profile' && !listed.length
   const intro = stepKey === 'values' ? t(`${P}intro_values_${vType === 'intune' ? 'intune' : 'other'}`) : t(`${P}intro_${stepKey}`)
 
@@ -794,7 +798,7 @@ export default function ScepSetupWizard({
       busy={busy} onGo={sheet ? undefined : (i) => goTo(i)} onClose={close} titleId="scep-wizard-step-title" intro={intro}
       carried={carried.length > 0 && carried.map((n) => <span key={n} style={{ display: 'block' }}>{n}</span>)} carriedTone="info"
       error={error} errorId="scep-wizard-error" problem={problem} problemKeys={[appVerdict, raRefused, loaded?.error]}
-      problemTestId="scep-wizard-problem" onPrevious={() => goTo(step - 1)} onNext={nexts[stepKey]} nextId="scep-wizard-next"
+      problemTestId="scep-wizard-problem" onPrevious={() => goTo(step - 1)} onNext={nexts[stepKey]} nextAct={nextAct} nextId="scep-wizard-next"
       nextDisabled={loading || !ready || noCa} onFinish={() => onFinish?.(valuesProfile?.id ?? profileId)} finishId="scep-wizard-finish">
       {loading ? <p className="small muted">{t('common.loading')}</p> : bodies[stepKey]()}
     </WizardDialog>

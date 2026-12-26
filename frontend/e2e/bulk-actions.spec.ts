@@ -20,7 +20,8 @@ test('two certificates deleted together: the valid one is refused with its reaso
 
   const bar = main.getByRole('group', { name: 'Selection' })
   await bar.getByRole('button', { name: 'Delete', exact: true }).click()
-  const confirm = page.getByRole('dialog', { name: 'Confirm Bulk Operation' })
+  const confirm = page.getByRole('dialog', { name: 'Delete 2 certificates?' })
+  await expect(confirm).toContainText('1 is still valid')
   await expect(confirm).toContainText(`${tag}-valid.example.com`)
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
 
@@ -61,7 +62,7 @@ test('an intermediate and its root selected together are deleted, the intermedia
   await table.getByRole('checkbox', { name: `Select ${root.common_name}` }).check()
   await table.getByRole('checkbox', { name: `Select ${inter.common_name}` }).check()
   await page.getByRole('group', { name: 'Selection' }).getByRole('button', { name: 'Delete', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Confirm Bulk Operation' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Delete 2 CAs?' }).getByRole('button', { name: 'Delete', exact: true }).click()
 
   await expect(table.getByRole('row', { name: new RegExp(tag) })).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: 'Some items were refused' })).toHaveCount(0)

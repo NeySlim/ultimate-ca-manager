@@ -83,6 +83,10 @@ test('overview: the Revocations per day card counts a revocation on its UTC day'
   const today = new Date().toISOString().slice(0, 10)
   await page.goto('/')
   const card = page.getByRole('region', { name: 'Revocations per day' })
+  // A statistic: folded until asked for
+  const unfold = page.locator('#card-unfold-revocations')
+  await expect(unfold.or(card)).toBeVisible()
+  if (await unfold.count()) await unfold.click()
   const revoked = card.getByRole('link', { name: 'Revoked certificates' })
   await expect(revoked).toBeVisible()
   // A card loading above moves the others between press and release: every card has loaded first

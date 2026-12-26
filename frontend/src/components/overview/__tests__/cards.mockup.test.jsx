@@ -58,7 +58,8 @@ describe('queue ceiling and folded total', () => {
     show(<QueueCard />)
     await screen.findByText('cert-1')
     expect(document.querySelector('#card-queue-title .counter').textContent).toBe('140')
-    expect(screen.getByText('overview.queue.group.renew').closest('button').textContent).toContain('140')
+    // One type only: no chip to choose from
+    expect(document.querySelector('.queue-filters')).toBeNull()
     expect(screen.getByText('overview.queue.partial')).toBeTruthy()
   })
 

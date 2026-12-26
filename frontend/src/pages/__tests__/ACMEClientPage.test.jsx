@@ -131,7 +131,7 @@ describe('the proxy assistant', () => {
     fireEvent.click(setup())
     const dialog = await screen.findByTestId('acme-proxy-wizard')
     const loads = acmeService.getCaAccounts.mock.calls.length
-    fireEvent.click(within(dialog).getByRole('button', { name: 'atelier.wizard.next' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /^atelier\.wizard\.(next|act\.\w+)$/ }))
     await waitFor(() => expect(document.getElementById('proxy-wizard-step-title')).toHaveTextContent('acme.proxyWizard.stepDomains'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'atelier.wizard.close' }))
     await waitFor(() => expect(screen.queryByTestId('acme-proxy-wizard')).toBeNull())
@@ -169,7 +169,7 @@ describe('the removal of a CA account', () => {
     at('/acme-client?tab=accounts&item=9')
     const dock = await screen.findByRole('complementary', { name: /atelier.detailOf/ })
     fireEvent.click(within(dock).getByRole('button', { name: 'common.delete' }))
-    await waitFor(() => expect(notificationSpies.showConfirm).toHaveBeenCalledWith('acme.confirmDeleteCaAccount', expect.objectContaining({ variant: 'danger' })))
+    await waitFor(() => expect(notificationSpies.showConfirm).toHaveBeenCalledWith('confirmDelete.effect.acmeCaAccount', expect.objectContaining({ title: expect.stringMatching(/^confirmDelete\.title/), variant: 'danger' })))
   }
 
   it('is asked first: refused, nothing is sent', async () => {

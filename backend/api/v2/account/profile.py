@@ -36,11 +36,12 @@ def _valid_inspector(v):
 
 
 def _valid_dashboard(value):
-    """Overview layout: card ids in display order, hidden card ids, and two flags."""
+    """Overview layout: card ids in display order, hidden and folded card ids, and the queue's unfolding."""
     ids = lambda v: isinstance(v, list) and len(v) <= 20 and all(  # noqa: E731
         isinstance(i, str) and 1 <= len(i) <= 30 for i in v)
-    return (isinstance(value, dict) and set(value) <= {'order', 'hidden', 'queueShowAll'}
+    return (isinstance(value, dict) and set(value) <= {'order', 'hidden', 'folded', 'queueShowAll'}
             and ids(value.get('order', [])) and ids(value.get('hidden', []))
+            and ids(value.get('folded', []))
             and isinstance(value.get('queueShowAll', False), bool))
 
 

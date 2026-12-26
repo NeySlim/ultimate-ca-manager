@@ -21,13 +21,16 @@ _MAX_ALERT_DAYS = 3650  # mirrors NotificationConfig.MAX_ALERT_DAYS
 
 
 def _alert_payload(config):
-    from models.email_notification import NotificationConfig
+    from models.email_notification import NotificationConfig, SMTPConfig
+    smtp = SMTPConfig.query.first()
     return {
         'enabled': bool(config.enabled) if config else False,
         'alert_days': config.get_alert_days() if config else list(NotificationConfig.DEFAULT_ALERT_DAYS),
         'include_revoked': bool(config.include_revoked) if config else False,
         'exclude_acme': bool(config.exclude_acme) if config else False,
         'recipients': _json.loads(config.recipients) if config and config.recipients else [],
+        # Alerts leave only through a mail server ready to send
+        'delivery': smtp.delivery_state if smtp else 'not_configured',
     }
 
 

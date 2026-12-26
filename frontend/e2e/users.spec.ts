@@ -13,11 +13,10 @@ test('an operator neither sees nor opens the administration pages', async ({ api
   await expect(menu.locator('a[href="/templates"]')).toBeVisible()
   for (const m of ADMIN_ONLY) await expect(menu.locator(`a[href="${m.path}"]`)).toHaveCount(0)
 
-  // The route sends the operator back to the overview
+  // The route says the page is for administrators, and leads back
   for (const m of ADMIN_ONLY) {
     await page.goto(m.path)
-    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
-    await expect(page).toHaveURL(url => url.pathname === '/')
+    await expect(page.getByTestId('forbidden-page')).toContainText('reserved for administrators')
   }
   expect(await own.status('GET', '/users')).toBe(403)
   expect(await own.status('GET', '/rbac/roles')).toBe(403)

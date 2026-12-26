@@ -83,8 +83,7 @@ function Certificates({ state }) {
           action={{ label: 'Ouvrir l’assistant de configuration', icon: 'right', to: '/', primary: true }} />}
         card={(r) => ({ description: r.description, meta: [r.ca, r.source], note: r.key && <span className="key-note"><Icon name="key" />Clé privée dans UCM</span>, status: <Pill label={r.status} tone={r.tone} />, end: r.expiry })}
         footer={<TableFooter range={state === 'empty' ? '0–0 sur 0 certificats' : C.range}
-          pagination={{ page: 1, pages: state === 'empty' ? 1 : 4, perPage: 12, sizes: [12, 24, 50], onPage: () => {}, onPerPage: () => {}, perPageLabel: 'Certificats par page' }} />}
-        captionNote={C.caption[0]} />
+          pagination={{ page: 1, pages: state === 'empty' ? 1 : 4, perPage: 12, sizes: [12, 24, 50], onPage: () => {}, onPerPage: () => {}, perPageLabel: 'Certificats par page' }} />} />
     </Zone>
   )
 }

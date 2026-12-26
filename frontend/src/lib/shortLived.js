@@ -5,6 +5,7 @@
  */
 import { serverMs } from './serverTime'
 import { isNoExpiry } from './expiry'
+import { formatDate } from './utils'
 
 export const SHORT_LIVED_MAX_SECONDS = 7 * 86400
 
@@ -37,8 +38,24 @@ export function inLastThird(cert, now = Date.now()) {
   return left > 0 && left <= (to - from) / 3
 }
 
+/** When a short-lived certificate enters its last third, from which it reads as to renew; null for any other. */
+export function renewalWindowStart(cert) {
+  if (!isShortLived(cert)) return null
+  const to = msOf(cert.valid_to)
+  return new Date(to - (to - msOf(cert.valid_from)) / 3)
+}
+
 /** The status a list shows: a short-lived certificate the server calls expiring stays valid until its last third. */
 export function shortLivedStatus(cert, now = Date.now()) {
   if (cert?.status === 'expiring' && isShortLived(cert) && !inLastThird(cert, now)) return 'valid'
   return cert?.status
+}
+
+/** What the chip stands for, in a sentence or two: the inspector writes it out. */
+export function shortLivedRule(item, t) {
+  const from = renewalWindowStart(item)
+  return [
+    from && t('certificates.shortLived.rule', { date: formatDate(from.toISOString(), { time: true }) }),
+    item?.no_rev_avail === true && t('certificates.shortLived.noRevocation'),
+  ].filter(Boolean).join(' ')
 }

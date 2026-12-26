@@ -5,6 +5,7 @@ import { SkeletonPanel } from '../../../components/atelier'
 import { Modal } from '../../../components/atelier/Form'
 import { useNotification } from '../../../contexts'
 import { usePermission } from '../../../hooks'
+import { askDeletion } from '../../../lib/confirmDeletion'
 import { acmeService } from '../../../services'
 import { failureText } from '../../../services/connectionTest'
 import DnsProviderForm from '../DnsProviderForm'
@@ -37,7 +38,7 @@ export default function DnsProvidersView({ data, creating, onCreating }) {
     }
   }
   const remove = async (provider) => {
-    if (await showConfirm(t('acme.confirmDeleteDnsProvider', { name: provider.name }))) {
+    if (await askDeletion(showConfirm, t, 'dnsProvider', provider.name)) {
       await run(() => acmeService.deleteDnsProvider(provider.id), 'acme.dnsProviderDeleted', 'messages.errors.deleteFailed.generic')
     }
   }

@@ -11,7 +11,7 @@ import { formatDate, extractCN } from '../../../lib/utils'
 import { validityFacts, chainNodes, chainCompleteness, chainRevocation, lastAcmeFailure, certificateKeyLevelLabel, serialHex, certTypeLabel, originLabel, complianceReasonLabel } from '../../../lib/certificateDetail'
 import { compactAgo, relativeShort } from '../../../lib/relativeTime'
 import { durationWords } from '../../../lib/duration'
-import { inLastThird, isShortLived } from '../../../lib/shortLived'
+import { inLastThird, isShortLived, shortLivedRule } from '../../../lib/shortLived'
 import { serverMs } from '../../../lib/serverTime'
 import { signatureHashName } from '../../../lib/signatureName'
 import { sourceLabel, sourceOf, SOURCE_LABEL_KEYS } from '../certificateSources'
@@ -133,7 +133,8 @@ function Validity({ cert }) {
         : cert.ocsp_answers_revocation === false ? 'inspector.cert.revokedLocalUnansweredNotice' : 'inspector.cert.revokedLocalNotice')}</p>
         : chain ? <p className="mini-notice bad" data-testid="chain-revoked-notice"><Icon name="warning" />{t('inspector.cert.chainRevokedWarning')} {chainRevocationText(chain, t)}</p>
         : due && hours ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoonIn', { duration: durationWords(Math.max(60, Math.floor(leftMs / 1000)), t) })}</p>
-          : due ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoon', { count: f.days })}</p> : null}
+          : due ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoon', { count: f.days })}</p>
+            : short && !expired ? <p className="mini-notice plain"><Icon name="clock" />{shortLivedRule(cert, t)}</p> : null}
       {failure && (
         // The error is a sentence: a long row, the order, its domain and its age under it
         <Facts className="last-failure" data-testid="acme-last-failure" items={[{

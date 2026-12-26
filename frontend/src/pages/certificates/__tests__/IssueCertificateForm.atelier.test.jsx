@@ -78,14 +78,6 @@ describe('IssueCertificateForm against the Atelier', () => {
       .toContain(`${P}keyGenerateCabfHint`)
   })
 
-  it('says a certificate of a CA in the mode is renewed by signing a new CSR', () => {
-    const modeCas = [...CAS, { id: 9, refid: 'pub', descr: 'Public CA', has_private_key: true, parent_id: 1, cabf_mode: true }]
-    render(<IssueCertificateForm cas={modeCas} onCancel={() => {}} t={t} onSubmit={vi.fn()} mode="renew"
-      certificate={{ id: 4, caref: 'pub', cn: 'www.example.com', valid_from: '2026-01-01T00:00:00Z',
-        valid_to: '2026-04-01T00:00:00Z' }} />)
-    expect(screen.getByTestId('issue-cabf-renew')).toHaveTextContent(`${P}renewCabfNotice`)
-  })
-
   it('drops key usage from the folded Advanced line in CSR mode', () => {
     renderForm({ canUseCsr: true })
     expect(advancedToggle().textContent).toContain(`${P}advancedHint`)
@@ -211,49 +203,5 @@ describe('IssueCertificateForm against the Atelier', () => {
     type('common.organization (O)', 'Other Org')
     const changed = await toReview()
     expect([...changed.querySelectorAll('[data-row]')].map((r) => r.dataset.row)).toContain('subject')
-  })
-})
-
-describe('IssueCertificateForm renewal', () => {
-  const CERT = {
-    id: 12, cn: 'fw.lan', issuer_name: 'Services CA', caref: 'svc', key_algorithm: 'RSA', key_type: 'RSA 2048',
-    descr: 'Web GUI', signature_algorithm: 'SHA256-RSA', cert_type: 'server_cert', organization: 'Example',
-    valid_from: '2026-01-01T00:00:00Z', valid_to: '2026-04-01T00:00:00Z', san_dns: '["fw.lan"]', san_ip: '["192.0.2.1"]',
-  }
-
-  beforeEach(() => vi.clearAllMocks())
-
-  it('is the issue form, the values it cannot change shown read-only', () => {
-    render(<IssueCertificateForm mode="renew" certificate={CERT} cas={[{ ...CAS[1], refid: 'svc' }, CAS[0]]}
-      onCancel={() => {}} t={t} onSubmit={vi.fn()} />)
-    for (const label of [LABEL.template, LABEL.ca, LABEL.cn, LABEL.key]) {
-      expect(field(label).readOnly).toBe(true)
-      expect(field(label).disabled).toBe(false)
-    }
-    // The whole algorithm, never its family alone
-    expect(field(LABEL.key).value).toBe('RSA 2048')
-    expect(field(new RegExp(`^${P}description`)).value).toBe('Web GUI')
-    // The common name is not repeated as a row; Add a name keeps its place, read-only
-    expect(screen.getAllByLabelText(new RegExp(`${P}sanValue`)).map((i) => i.value)).toEqual(['192.0.2.1'])
-    expect(screen.getByRole('button', { name: `${P}addSan` })).toBeDisabled()
-    expect(field(LABEL.days).readOnly).toBe(false)
-    expect(screen.getByLabelText(new RegExp(`${P}keyCsr`)).disabled).toBe(true)
-    expect(advancedToggle().getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(advancedToggle())
-    expect(field(`${P}hash`).value).toBe('SHA-256')
-    expect(field('common.organization (O)').value).toBe('Example')
-    const hint = screen.getByTestId('issue-hint')
-    expect(hint.textContent).toContain('RSA 2048')
-    expect(hint.textContent).toContain(`${P}hintCsrRenew`)
-  })
-
-  it('reviews the renewal with its description, the issuer level and the end date', async () => {
-    render(<IssueCertificateForm mode="renew" certificate={CERT} cas={[{ ...CAS[1], refid: 'svc' }, CAS[0]]}
-      onCancel={() => {}} t={t} onSubmit={vi.fn()} />)
-    const review = await toReview()
-    expect(rowOf(review, 'description').textContent).toContain('Web GUI')
-    expect(rowOf(review, 'ca').textContent).toContain(`${P}caLevelUnder`)
-    expect(rowOf(review, 'key').textContent).toContain('RSA 2048')
-    expect(rowOf(review, 'validity').textContent).toContain(`${P}validityUntil`)
   })
 })

@@ -41,6 +41,7 @@ import { issueWithSubjectOverride } from '../lib/uniqueSubject'
 import { dateOf } from './admin/adminDates'
 import { CsrSections, csrSections, csrName as csrNameOf, csrSubject as csrSubjectOf, csrPill as csrPillOf, csrBadges, csrRequester, csrKey } from './csrs/CsrSections'
 import { useDetached } from '../components/detached/useDetached'
+import { askDeletion } from '../lib/confirmDeletion'
 
 const DEFAULT_CSR_KEY_TYPE = findAlgorithm(CSR_LABELS[0]).csr
 
@@ -584,15 +585,11 @@ export default function CSRsPage() {
     setGenSans([{ type: 'DNS', value: '' }])
   }
 
-  const handleDelete = async (id) => {
-    const confirmed = await showConfirm(t('messages.confirm.delete.csr'), {
-      title: t('csrs.deleteCSR'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+  const handleDelete = async (csr) => {
+    const confirmed = await askDeletion(showConfirm, t, 'certificate', csr.common_name || csr.cn || csr.descr || `#${csr.id}`)
     if (!confirmed) return
     try {
-      await csrsService.delete(id)
+      await csrsService.delete(csr.id)
       showSuccess(t('messages.success.delete.csr'))
       loadData()
       setSelectedCSR(null)
@@ -965,7 +962,7 @@ export default function CSRsPage() {
     openSigned && write && canReadCertificates && { id: 'sign-again', icon: 'stamp', label: t('csrs.signAgain'), write: true, onClick: () => handleSignAgain(open) },
     // The id and keys stay 'rekey': tests and the certificate page's prefill source name it
     write && { id: 'rekey', icon: 'duplicate', label: t('csrs.rekey'), write: true, onClick: () => handleRekey(open) },
-    !openSigned && any('delete:csrs') && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open.id) },
+    !openSigned && any('delete:csrs') && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open) },
   ].filter(Boolean) : []
 
   const dock = open && (

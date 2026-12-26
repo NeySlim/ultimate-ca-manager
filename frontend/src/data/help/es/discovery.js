@@ -28,15 +28,15 @@ export default {
       {
         title: 'Estados de los resultados',
         items: [
-          { label: 'En UCM', text: 'La huella SHA-256 del certificado coincide con un certificado del inventario de UCM' },
-          { label: 'Desconocido para UCM', text: 'Encontrado en la red pero no en el inventario, un candidato para pasar a la gestión' },
+          { label: 'En el inventario', text: 'La huella SHA-256 del certificado coincide con un certificado del inventario de UCM' },
+          { label: 'Fuera del inventario', text: 'Encontrado en la red pero no en el inventario, un candidato para pasar a la gestión. Esto solo indica su lugar en el inventario: su fecha de fin lleva su validez, en días al acercarse, o Expirado' },
           { label: 'Con error', text: 'El punto final respondió pero falló su negociación TLS o su certificado (SNI rechazado, certificado ilegible). Una conexión rechazada, un tiempo de espera agotado o un fallo de DNS o de red no dejan ninguna fila. Reintentar una fila, o Reintentar errores en la página actual' },
           { label: 'Cambiado', text: 'Un punto final que presenta un certificado distinto del escaneo anterior se marca con una marca de tiempo de Último cambio' },
         ]
       },
     ],
     tips: [
-      'Filtrar los certificados encontrados con los chips de estado: Todos, En UCM, Desconocido para UCM, Expiran en 30 días, Expirados, Con error. Los dos chips de caducidad dejan fuera las filas con error',
+      'Filtrar los certificados encontrados con los chips de estado: Todos, En el inventario, Fuera del inventario, Expiran en 30 días, Expirados, Con error. Los dos chips de caducidad dejan fuera las filas con error',
       'Exportar descarga, como CSV, los certificados encontrados que muestran los filtros de búsqueda, estado y análisis',
       'Programar un escaneo diario de las subredes de servidores con la notificación de certificados nuevos activada',
     ],
@@ -88,8 +88,8 @@ Ejecutar un análisis a demanda con **Analizar ahora** en su panel, o dejar que 
 
 ## Estados de los resultados
 
-- **En UCM**: la huella SHA-256 del certificado coincide con un certificado del inventario de UCM
-- **Desconocido para UCM**: encontrado en la red pero no en el inventario: un candidato para pasar a la gestión
+- **En el inventario**: la huella SHA-256 del certificado coincide con un certificado del inventario de UCM
+- **Fuera del inventario**: encontrado en la red pero no en el inventario: un candidato para pasar a la gestión
 - **Con error**: el punto final respondió pero falló su negociación TLS o su certificado (SNI rechazado, certificado ilegible). Una conexión rechazada, un tiempo de espera agotado o un fallo de DNS o de red no se registran
 
 ### Detección de cambios
@@ -97,7 +97,7 @@ Cuando un punto final presenta un certificado distinto del escaneo anterior, el 
 
 ## Filtrado y exportación
 
-- **Chips de estado**: Todos, En UCM, Desconocido para UCM, Expiran en 30 días, Expirados, Con error. Los dos chips de caducidad cuentan y listan los certificados que expiran en los próximos 30 días o que ya pasaron su fecha de fin, sin las filas con error
+- **Chips de estado**: Todos, En el inventario, Fuera del inventario, Expiran en 30 días, Expirados, Con error. Los dos chips de caducidad cuentan y listan los certificados que expiran en los próximos 30 días o que ya pasaron su fecha de fin, sin las filas con error
 - **Filtro de perfil**: limitar los resultados a un perfil de escaneo
 - **Exportar**: descargar, como CSV, los certificados encontrados que muestran los filtros de búsqueda, estado y análisis
 - **Reintentar**: volver a escanear objetivos con error concretos, o **Reintentar errores** mostrados en la página actual

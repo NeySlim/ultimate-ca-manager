@@ -1,20 +1,26 @@
 /**
- * The dialog around IssueCertificateForm, for an issuance (Certificates page) or a renewal
- * (inspector): it sends the reviewed request, then says what came of it in a result screen
+ * The dialog of an issuance (IssueCertificateForm) or of a renewal (RenewForm): it sends the reviewed request, then says what came of it in a result screen
  * (issued, renewed, or held for approval). The focus goes back to the opener when it closes.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog } from '../../components/atelier/AtelierDialog'
+import { EmptyBlock } from '../../components/atelier/EmptyBlock'
 import { Icon } from '../../components/atelier/Icon'
+import { deployWizardOffered } from '../../components/deploy/deployForms'
 import { certificatesService, csrsService, casService } from '../../services'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
 import { issueWithSubjectOverride } from '../../lib/uniqueSubject'
 import { noticesOf } from '../../lib/notices'
 import { duplicateCertificate } from '../../lib/duplicateCertificate'
+import { signingCas } from '../../lib/caSelection'
+import { CertificateDownload } from './dialogs/CertificateDownload'
 import { IssueCertificateForm } from './IssueCertificateForm'
+import { RenewForm } from './issue/RenewForm'
+
+const DeployWizard = lazy(() => import('../../components/deploy/DeployWizard'))
 
 const P = 'certificates.issueForm.'
 
@@ -27,8 +33,15 @@ function ViewApproval({ id, onDone, t }) {
   )
 }
 
-/** The screen after the request went out: what happened, and where to look at it. */
-function Result({ result, onClose, onOpen, canSeeApprovals, inRouter, t }) {
+/** No authority can sign: the way to one instead of a form that cannot be sent. */
+function NoAuthority({ limited, canCreate, onDone, t }) {
+  const navigate = useNavigate()
+  const to = canCreate ? { label: t('cas.pkiWizard.open'), icon: 'layers', primary: true, onClick: () => { onDone(); navigate('/cas?action=setup-pki') } } : undefined
+  return <EmptyBlock id="no-authority" icon="shield" title={t(`${P}noAuthority.title`)} text={t(`${P}noAuthority.${limited ? 'limited' : canCreate ? 'text' : 'ask'}`)} action={to} />
+}
+
+/** The screen after the request went out: what happened, and what to do with the certificate. */
+function Result({ result, onClose, onOpen, onDownload, onDeploy, canSeeApprovals, inRouter, t }) {
   const held = result.kind === 'approval'
   const waiting = result.kind === 'pending'
   const strong = (key, params) => {
@@ -53,6 +66,12 @@ function Result({ result, onClose, onOpen, canSeeApprovals, inRouter, t }) {
         <button type="button" className="btn" data-action="close-modal" onClick={onClose}>{t('common.close')}</button>
         {held && result.approvalId != null && canSeeApprovals && inRouter && (
           <ViewApproval id={result.approvalId} onDone={onClose} t={t} />
+        )}
+        {!held && !waiting && result.certificate && onDeploy && (
+          <button type="button" className="btn" data-write="false" data-action="deploy" onClick={onDeploy}><Icon name="upload" />{t(`${P}resultDeploy`)}</button>
+        )}
+        {!held && !waiting && result.certificate && (
+          <button type="button" className="btn" data-write="false" data-action="download" onClick={onDownload}><Icon name="download" />{t('common.download')}</button>
         )}
         {!held && !waiting && result.certificate && (
           <button type="button" className="btn primary" data-write="false" data-result-open={result.certificate.id} onClick={() => onOpen(result.certificate)}>{t(`${P}resultViewCertificate`)}</button>
@@ -92,10 +111,15 @@ export function IssueCertificateDialog({
   const inRouter = useInRouterContext()
   const [step, setStep] = useState(1)
   const [result, setResult] = useState(null)
+  // What the result screen opens above itself: 'download' or 'deploy'
+  const [next, setNext] = useState(null)
+  const [deployResume, setDeployResume] = useState({})
   // While the request is out the dialog stays: its answer always reaches the result screen
   const sendingRef = useRef(false)
   const [loadedCas, setLoadedCas] = useState([])
   const [casRead, setCasRead] = useState(false)
+  // A list that could not be read says nothing about the authorities
+  const [casFailed, setCasFailed] = useState(false)
   // One upload per CSR text: a retry after a refused signature signs the request already uploaded
   const [uploaded, setUploaded] = useState({ pem: null, id: null })
   const renew = mode === 'renew'
@@ -106,7 +130,7 @@ export function IssueCertificateDialog({
     if (!open || !limited) return undefined
     let cancelled = false
     casService.getAll({ for: 'write:certificates' })
-      .then((res) => { if (!cancelled) setScopedCas(res?.data || []) }, () => { if (!cancelled) setScopedCas([]) })
+      .then((res) => { if (!cancelled) setScopedCas(res?.data || []) }, () => { if (!cancelled) { setScopedCas([]); setCasFailed(true) } })
     return () => { cancelled = true }
   }, [open, limited])
   const offeredCas = limited ? (scopedCas || []).filter((ca) => canOnCa('write:certificates', ca.id)) : (cas || loadedCas)
@@ -121,11 +145,11 @@ export function IssueCertificateDialog({
     let cancelled = false
     // A renewal reads them only to name the issuer's level: a failure leaves its name alone
     Promise.resolve().then(() => casService.getAll())
-      .then((res) => { if (!cancelled) setLoadedCas(res?.data || []) }).catch(() => {})
+      .then((res) => { if (!cancelled) setLoadedCas(res?.data || []) }).catch(() => { if (!cancelled) setCasFailed(true) })
       .finally(() => { if (!cancelled) setCasRead(true) })
     return () => { cancelled = true }
   }, [open, cas, limited])
-  useEffect(() => { if (!open) { setStep(1); setResult(null); setFromFile(null) } }, [open])
+  useEffect(() => { if (!open) { setStep(1); setResult(null); setFromFile(null); setNext(null); setDeployResume({}) } }, [open])
   const prefillFile = useCallback((detail, file) => {
     setFromFile((prev) => ({ initialData: duplicateCertificate(detail, { file }).initialData, n: (prev?.n || 0) + 1 }))
   }, [])
@@ -135,7 +159,6 @@ export function IssueCertificateDialog({
   const changeOpen = (next) => { if (next || !sendingRef.current) onOpenChange(next) }
   const busy = (on) => { sendingRef.current = on }
 
-  // The form names its operation; without it, the dialog's mode decides
   const submit = useCallback(async (body, { kind = renew ? 'renew' : 'issue', csr } = {}) => {
     onMutate?.()
     const name = certificate?.cn || certificate?.common_name || body.cn || ''
@@ -197,31 +220,35 @@ export function IssueCertificateDialog({
     setTimeout(() => closeButton()?.focus())
   }, [])
 
+  const noAuthority = !renew && casLoaded && !casFailed && signingCas(offeredCas).length === 0
   const title = result ? t(`${P}result.${result.kind}.head`)
-    : step === 2 ? t(`${P}titleReview`) : t(renew ? `${P}titleRenew` : duplicate && !duplicate.file ? `${P}titleDuplicate` : `${P}titleIssue`)
+    : step === 2 ? t(`${P}titleReview`) : renew ? t(`${P}titleRenew`, { name: certificate?.cn || certificate?.common_name || '' }) : t(duplicate && !duplicate.file ? `${P}titleDuplicate` : `${P}titleIssue`)
   const subtitle = duplicate?.file ? t(`${P}subtitleFromFile`, { file: duplicate.file })
     : duplicate ? t(`${P}subtitleDuplicate`, { name: duplicate.name })
-    : t(renew ? `${P}subtitleRenew` : `${P}subtitleIssue`)
+    : t(`${P}subtitleIssue`)
   if (!open) return null
+  const issued = result?.certificate
+  const send = async (...args) => { busy(true); try { return await submit(...args) } finally { busy(false) } }
   return (
-    <AtelierDialog title={title} subtitle={step === 1 && !result ? subtitle : undefined}
-      size={result ? 'narrow' : 'wide'} onClose={() => changeOpen(false)} testId="issue-dialog">
-      <>
+    <>
+      <AtelierDialog title={title} subtitle={step === 1 && !result && !renew && !noAuthority ? subtitle : undefined}
+        size={result || noAuthority ? 'narrow' : renew ? '' : 'wide'} onClose={() => changeOpen(false)} testId="issue-dialog">
         {result && (
           <Result result={result} t={t} inRouter={inRouter} canSeeApprovals={hasPermission('read:approvals')}
-            onClose={close} onOpen={(issued) => { close(); onOpen?.(issued) }} />
+            onClose={close} onOpen={(shown) => { close(); onOpen?.(shown) }} onDownload={() => setNext('download')}
+            onDeploy={hasPermission('write:deploy') && deployWizardOffered(issued) ? () => setNext('deploy') : undefined} />
         )}
-        {!result && (
+        {!result && renew && <RenewForm certificate={certificate} cas={offeredCas} onSubmit={send} onSent={sent} onCancel={close} t={t} />}
+        {!result && noAuthority && inRouter && <NoAuthority limited={limited} canCreate={hasPermission('write:cas')} onDone={close} t={t} />}
+        {!result && !renew && !(noAuthority && inRouter) && (
           <IssueCertificateForm
             key={fromFile?.n || 0}
-            mode={mode}
-            certificate={certificate}
             cas={offeredCas}
             initialData={prefill}
-            onPrefillFile={renew ? undefined : prefillFile}
+            onPrefillFile={prefillFile}
             casLoaded={casLoaded}
-            canUseCsr={!renew && (canAny ? canAny('write:csrs') : hasPermission('write:csrs'))}
-            onSubmit={async (...args) => { busy(true); try { return await submit(...args) } finally { busy(false) } }}
+            canUseCsr={canAny ? canAny('write:csrs') : hasPermission('write:csrs')}
+            onSubmit={send}
             onSent={sent}
             onCancel={close}
             onStepChange={setStep}
@@ -229,7 +256,14 @@ export function IssueCertificateDialog({
             t={t}
           />
         )}
-      </>
-    </AtelierDialog>
+      </AtelierDialog>
+      {next === 'download' && issued && <CertificateDownload certificate={issued} cas={offeredCas} onClose={() => setNext(null)} />}
+      {next === 'deploy' && issued && (
+        <Suspense fallback={null}>
+          <DeployWizard certificate={issued} resume={deployResume} onResume={(patch) => setDeployResume((r) => ({ ...r, ...patch }))}
+            onClose={() => setNext(null)} onFinish={() => { setDeployResume({}); setNext(null) }} />
+        </Suspense>
+      )}
+    </>
   )
 }

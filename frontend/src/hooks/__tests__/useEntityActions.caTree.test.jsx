@@ -51,7 +51,7 @@ describe('deleting a CA', () => {
     render(<ActionsHarness type="ca" entity={CA} permissions={BOTH} />)
     clickDelete()
     await waitFor(() => expect(notify.showConfirm).toHaveBeenCalled())
-    expect(notify.showConfirm.mock.calls[0][0]).toBe('messages.confirm.delete.ca')
+    expect(notify.showConfirm.mock.calls[0][0]).toBe('confirmDelete.effect.ca')
     expect(screen.queryByTestId('ca-delete-tree-dialog')).toBeNull()
   })
 

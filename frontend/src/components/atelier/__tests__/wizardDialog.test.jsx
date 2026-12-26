@@ -109,6 +109,8 @@ describe('WizardDialog', () => {
     expect(screen.getByRole('button', { name: 'atelier.wizard.close' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'atelier.wizard.previous' })).toBeInTheDocument()
     expect(document.getElementById('wiz-next')).toHaveTextContent('atelier.wizard.next')
+    // It only moves on: no write for the write guard
+    expect(document.getElementById('wiz-next')).toHaveAttribute('data-write', 'false')
     expect(document.getElementById('wiz-finish')).toBeNull()
   })
 

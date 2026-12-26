@@ -67,12 +67,12 @@ vi.mock('../../components/atelier', async (orig) => ({
 
 import OperationsPage from '../OperationsPage'
 
-const deleteSelection = async () => {
+const deleteSelection = async (type) => {
   render(<MemoryRouter><OperationsPage /></MemoryRouter>)
   fireEvent.click(await screen.findByRole('link', { name: 'operations.bulkActions' }))
   fireEvent.click(await screen.findByText('select'))
   fireEvent.click(await screen.findByRole('button', { name: 'common.delete' }))
-  const dialog = (await screen.findByText('operations.confirmDelete:2')).closest('dialog')
+  const dialog = (await screen.findByText(`bulk.ask.delete.${type}:2`)).closest('dialog')
   fireEvent.click(within(dialog).getByRole('button', { name: 'common.delete' }))
 }
 
@@ -83,7 +83,7 @@ describe('OperationsPage: the report of a bulk action', () => {
     localStorage.setItem('ucm-ops-resource-type', 'certificates')
     mocks.selection = [1, 2]
     mocks.certBulkDelete.mockResolvedValue({ data: { success: [1], failed: [{ id: 2, error: 'Cannot delete a valid certificate: revoke it first' }] } })
-    await deleteSelection()
+    await deleteSelection('certificates')
     await waitFor(() => expect(mocks.certBulkDelete).toHaveBeenCalledWith([1, 2]))
     const report = (await screen.findByText('bulk.reportTitle')).closest('dialog')
     expect(report.querySelector('[data-refused="2"]')).toHaveTextContent('b.example.com')
@@ -95,7 +95,7 @@ describe('OperationsPage: the report of a bulk action', () => {
     localStorage.setItem('ucm-ops-resource-type', 'cas')
     mocks.selection = [1, 2]
     mocks.caBulkDelete.mockResolvedValue({ data: { success: [2, 1], failed: [] } })
-    await deleteSelection()
+    await deleteSelection('cas')
     await waitFor(() => expect(mocks.caBulkDelete).toHaveBeenCalledWith([2, 1]))
     expect(screen.queryByText('bulk.reportTitle')).toBeNull()
   })

@@ -23,6 +23,7 @@ import { findAlgorithm, isUsable, GROUP_RSA, GROUP_NIST } from '../lib/keyAlgori
 import { sanitizeFilename } from '../lib/exportDownload'
 import { HsmNoProviders, HsmProviderState } from '../components/cas/HsmProviderState'
 import { hsmConnected, hsmProviderLabel, initialHsmProviderId } from '../lib/hsmProviders'
+import { askDeletion } from '../lib/confirmDeletion'
 
 const KEY_ALGORITHM_OPTIONS = [
   { value: 'ed25519', label: 'Ed25519' },
@@ -165,9 +166,7 @@ export default function SSHCAsPage() {
   }
 
   const handleDelete = async (ca) => {
-    const confirmed = await showConfirm(t('messages.confirm.delete.sshCa'), {
-      title: t('sshCas.deleteCA'), confirmText: t('common.delete'), variant: 'danger',
-    })
+    const confirmed = await askDeletion(showConfirm, t, 'sshCa', ca.descr)
     if (!confirmed) return
     try {
       await sshCasService.delete(ca.id)

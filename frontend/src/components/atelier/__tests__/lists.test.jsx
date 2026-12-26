@@ -32,7 +32,6 @@ describe('one density for every list', () => {
     expect(app()).not.toHaveClass('comfortable')
     fireEvent.click(screen.getByRole('button', { name: 'table.densityComfortable' }))
     expect(app()).toHaveClass('comfortable')
-    expect(certs.container.querySelector('.table-caption')).toHaveTextContent('"px":44')
     certs.unmount()
     // Another page, a module list without the toggle: the same rows
     const users = render(

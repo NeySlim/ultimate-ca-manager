@@ -4,12 +4,13 @@
  */
 import { useTranslation } from 'react-i18next'
 import { ActionMenu } from './ActionMenu'
+import { Icon } from './Icon'
 
 /**
- * id: the card (card-<id>, the mockup's per-card rules); onHide, onCustomize: the two items of its menu;
+ * id: the card (card-<id>, the mockup's per-card rules); onFold: a button that folds it away; onHide, onCustomize: the two items of its menu;
  * onTable: a third item between them, the card's figures as a table and back (tableShown says which).
  */
-export function Card({ id, title, count, sub, tools, onHide, onCustomize, onTable, tableShown = false, children }) {
+export function Card({ id, title, count, sub, tools, onFold, onHide, onCustomize, onTable, tableShown = false, children }) {
   const { t } = useTranslation()
   const menu = [
     onTable && { id: 'card-table', icon: tableShown ? 'chart' : 'rows', label: t(tableShown ? 'atelier.chartView' : 'atelier.tableView'), onClick: onTable },
@@ -25,6 +26,12 @@ export function Card({ id, title, count, sub, tools, onHide, onCustomize, onTabl
         </div>
         <div className="card-tools">
           {tools}
+          {onFold && (
+            <button type="button" className="icon-btn quiet card-fold" id={`card-fold-${id}`} aria-expanded="true" aria-label={t('atelier.foldCard', { name: title })}
+              title={t('atelier.foldCardTitle')} onClick={onFold}>
+              <Icon name="up" />
+            </button>
+          )}
           <ActionMenu label={t('atelier.cardOptions', { name: title })} name={title} items={menu} id={`card-menu-btn-${id}`} data-card-menu={id} />
         </div>
       </header>

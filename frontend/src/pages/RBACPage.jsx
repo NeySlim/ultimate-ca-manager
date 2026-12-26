@@ -19,6 +19,7 @@ import { scopeState, withScopeState, sameSet, caLabel, includedBy, shownScopeSta
 import {
   groupPermissions, normalizePermissions, ignoredPermissions, appliedPermissions, describePermissions,
 } from '../lib/rbacPermissions'
+import { askDeletion } from '../lib/confirmDeletion'
 
 /** A resource's check box: checked when every action is, mixed when only some are. */
 function CategoryBox({ label, all, some, disabled, onChange }) {
@@ -138,7 +139,7 @@ export default function RBACPage() {
       showError(t('messages.confirm.rbac.systemRole'))
       return
     }
-    const confirmed = await showConfirm(t('messages.confirm.rbac.deleteRole', { name: role.name }), { variant: 'danger', confirmText: t('common.delete') })
+    const confirmed = await askDeletion(showConfirm, t, 'role', role.name)
     if (!confirmed) return
     try {
       await rolesService.deleteRole(role.id)

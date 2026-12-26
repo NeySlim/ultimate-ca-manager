@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Icon } from '../atelier/Icon'
 import { formatDate } from '../../lib/utils'
+import { requestTitle, requestedLine } from '../../lib/approvalNaming'
 import { cabfRefusalOf, findingLabel } from '../../lib/cabf'
 import { serverMs } from '../../lib/serverTime'
 import { getAppTimezone } from '../../stores/timezoneStore'
@@ -32,8 +33,8 @@ const toneOf = (item) => item.kind === 'approval_pending' ? 'accent'
   : item.kind.startsWith('session_') || item.kind.startsWith('crl_') ? 'warn'
     : item.tier === 'critical' ? 'bad' : 'warn'
 
-// A CRL line is named after its authority, as the mockup's "CRL de <autorité>"
-const titleOf = (item, t) => (item.kind.startsWith('crl_') && item.title ? t('shell.bell.crlTitle', { name: item.title }) : item.title)
+// A CRL line is named after its authority, an approval as on its page (what, on what)
+const titleOf = (item, t) => (item.request ? requestTitle(item.request, t) : item.kind.startsWith('crl_') && item.title ? t('shell.bell.crlTitle', { name: item.title }) : item.title)
 
 // Behind the full-screen panel of a phone, the rest of the shell leaves the tab order and the reading
 const COVERED = '.shell-app .skip, #menu-button, .masthead .brand, .masthead .search-command, .global-tools > :not(.notif-button), .shell-main'
@@ -49,16 +50,20 @@ const dayKey = (ms, timeZone) => Number(new Intl.DateTimeFormat('en-CA', { timeZ
   .format(ms).replace(/\D/g, ''))
 
 function useMailState(canSettings) {
-  const [enabled, setEnabled] = useState(null)
+  const [state, setState] = useState(null)
   useEffect(() => {
     if (!canSettings) return undefined
     let alive = true
     settingsService.getExpiryAlerts()
-      .then(res => { if (alive) setEnabled(!!(res?.data ?? res)?.enabled) })
+      .then(res => {
+        const { enabled, delivery } = (res?.data ?? res) || {}
+        // Enabled alerts leave only through a mail server ready to send
+        if (alive) setState(!enabled ? 'mailOff' : delivery === 'ready' ? 'mailOn' : 'mailNoServer')
+      })
       .catch(() => {})
     return () => { alive = false }
   }, [canSettings])
-  return enabled
+  return state
 }
 
 export function NotificationBell({ can }) {
@@ -207,7 +212,7 @@ export function NotificationBell({ can }) {
                 const tone = toneOf(item)
                 const title = titleOf(item, t)
                 const name = title || kindLabel(item)
-                const detail = item.detail || t(`overview.cause.${item.kind}`, { defaultValue: '' })
+                const detail = item.request ? requestedLine(item.request, t) : item.detail || t(`overview.cause.${item.kind}`, { defaultValue: '' })
                 const action = actionOf(item)
                 return (
                   <li key={item.key} className={`notif-item${item.unread ? ' unread' : ''}`} data-notif={item.key}>
@@ -255,9 +260,9 @@ export function NotificationBell({ can }) {
       <p className="sr-only" role="status">{said}</p>
       {canSettings && (
         <footer className="notif-foot">
-          <Icon name="send" />
+          <Icon name={mail === 'mailNoServer' ? 'warning' : 'send'} />
           <p>
-            {mail === null ? null : <>{mail ? t('shell.bell.mailOn') : t('shell.bell.mailOff')} </>}
+            {mail && <>{t(`shell.bell.${mail}`)} </>}
             <Link className="text-link" to="/settings?tab=email" data-notif-settings="" onClick={() => close()}>{t('shell.bell.mailSettings')}</Link>
           </p>
         </footer>

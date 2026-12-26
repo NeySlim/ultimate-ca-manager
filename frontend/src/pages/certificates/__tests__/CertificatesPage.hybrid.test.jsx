@@ -61,15 +61,15 @@ vi.mock('../../../services', () => ({
     create: (...args) => mocks.create(...args),
     getById: (...args) => mocks.getById(...args),
   },
-  casService: { getAll: vi.fn().mockResolvedValue({ data: [{ id: 1, refid: 'ca-1', descr: 'CA 1' }] }) },
+  casService: { getAll: vi.fn().mockResolvedValue({ data: [{ id: 1, refid: 'ca-1', descr: 'CA 1', has_private_key: true }] }) },
   truststoreService: { addFromCA: vi.fn().mockResolvedValue({ data: {} }) },
 }))
 
 vi.mock('../IssueCertificateForm', () => ({
-  IssueCertificateForm: ({ onSubmit, onSent, mode }) => (
-    <button type="button" onClick={async () => onSent(await onSubmit(mode === 'renew' ? {} : {
+  IssueCertificateForm: ({ onSubmit, onSent }) => (
+    <button type="button" onClick={async () => onSent(await onSubmit({
       cn: 'pair.example.com', hybrid: { classical: 'EC-P256', pq: 'ML-DSA-65' },
-    }))}>{mode === 'renew' ? 'submit-renew' : 'submit-issue'}</button>
+    }))}>submit-issue</button>
   ),
 }))
 

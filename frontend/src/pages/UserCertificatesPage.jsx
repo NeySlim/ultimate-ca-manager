@@ -32,6 +32,7 @@ import { ExportDialog } from './certificates/dialogs/ExportDialog'
 import { RevokeDialog } from './certificates/dialogs/RevokeDialog'
 import { STATES as CERT_STATES } from './certificates/certState'
 import { ChainRevokedMark } from './certificates/ChainRevokedMark'
+import { askDeletion } from '../lib/confirmDeletion'
 
 // The states the server filters on, in the order of the chips (a certificate's states, as the Certificates zone draws them)
 const STATES = { valid: CERT_STATES.valid, expiring: CERT_STATES.expiring, expired: CERT_STATES.expired, revoked: CERT_STATES.revoked }
@@ -199,8 +200,7 @@ export default function UserCertificatesPage() {
   }
 
   const handleDelete = async (cert) => {
-    const confirmed = await showConfirm(t('userCertificates.deleteDescription', { name: userCertName(cert) }),
-      { title: t('userCertificates.deleteTitle'), variant: 'danger', confirmText: t('common.delete') })
+    const confirmed = await askDeletion(showConfirm, t, 'clientCertificate', userCertName(cert))
     if (!confirmed) return
     try {
       // Its certificate is revoked first: the issuing CA may not have been told

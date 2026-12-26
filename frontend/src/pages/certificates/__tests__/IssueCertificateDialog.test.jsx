@@ -4,7 +4,7 @@
  * uploaded once and signed.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { LABEL, P, choose, reviewAndIssue, toReview, type } from './issueFormTestUtils'
 import {
@@ -35,7 +35,15 @@ vi.mock('../../../services', () => ({
   toolsService: { decodeCsr: mocks.decodeCsr },
 }))
 
+vi.mock('../dialogs/CertificateDownload', () => ({
+  CertificateDownload: ({ certificate, onClose }) => <div data-testid="download-stub">{certificate.id}<button type="button" onClick={onClose}>close-download</button></div>,
+}))
+vi.mock('../../../components/deploy/DeployWizard', () => ({ default: ({ certificate }) => <div data-testid="deploy-stub">{certificate.id}</div> }))
+
 import { IssueCertificateDialog } from '../IssueCertificateDialog'
+import { casService } from '../../../services'
+
+const casGetAll = casService.getAll
 
 const CAS = [{ id: 3, descr: 'Services CA', has_private_key: true }]
 const heading = () => screen.getByRole('heading', { level: 2 }).textContent
@@ -271,14 +279,16 @@ describe('IssueCertificateDialog', () => {
     })
   })
 
-  it('renews: the title says so and only the duration travels', async () => {
+  const renewNow = () => fireEvent.click(screen.getByTestId('issue-submit'))
+
+  it('renews on one screen: the title names the certificate and only the duration travels', async () => {
     mocks.renew.mockResolvedValue({ data: { id: 12 } })
     const certificate = { id: 12, cn: 'old.example.com', valid_from: '2026-01-01T00:00:00Z', valid_to: '2026-04-01T00:00:00Z' }
     const { onIssued } = renderDialog({ mode: 'renew', certificate, cas: undefined })
     expect(heading()).toBe(`${P}titleRenew`)
     type(LABEL.days, '30')
-    await reviewAndIssue(mocks.renew)
-    expect(mocks.renew).toHaveBeenCalledWith(12, { validity_days: 30 })
+    renewNow()
+    await waitFor(() => expect(mocks.renew).toHaveBeenCalledWith(12, { validity_days: 30 }))
     await waitFor(() => expect(onIssued).toHaveBeenCalled())
     await screen.findByTestId('issue-result')
     expect(heading()).toBe(`${P}result.renewed.head`)
@@ -290,17 +300,71 @@ describe('IssueCertificateDialog', () => {
     const certificate = { id: 12, cn: 'ad.example.com', valid_from: '2016-01-01T00:00:00Z', valid_to: '2026-11-13T00:00:00Z' }
     renderDialog({ mode: 'renew', certificate, cas: undefined })
     expect(screen.getByLabelText(LABEL.days).value).toBe('3969')
-    await reviewAndIssue(mocks.renew)
-    expect(mocks.renew).toHaveBeenCalledWith(12, {})
+    renewNow()
+    await waitFor(() => expect(mocks.renew).toHaveBeenCalledWith(12, {}))
   })
 
   it('refuses a typed renewal duration ending past 9999 (#497)', async () => {
     const certificate = { id: 12, cn: 'ad.example.com', valid_from: '2016-01-01T00:00:00Z', valid_to: '2026-11-13T00:00:00Z' }
     renderDialog({ mode: 'renew', certificate, cas: undefined })
     type(LABEL.days, '10000000')
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${P}toReview`) }))
+    renewNow()
     expect(await screen.findByText('common.duration.pastEnd')).toBeTruthy()
-    expect(screen.queryByTestId('issue-review')).toBeNull()
+    expect(mocks.renew).not.toHaveBeenCalled()
+  })
+
+  it('offers Download and Deploy beside View once issued, and comes back to them', async () => {
+    mocks.scopes = ['write:deploy']
+    mocks.create.mockResolvedValue({ data: { id: 41, cn: 'service.example.com', pem: 'PEM', valid_to: '2099-01-01T00:00:00Z' } })
+    renderDialog()
+    choose(LABEL.ca, '3')
+    type(LABEL.cn, 'service.example.com')
+    await reviewAndIssue(mocks.create)
+    await screen.findByTestId('issue-result')
+    expect(within(result()).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'common.close', `${P}resultDeploy`, 'common.download', `${P}resultViewCertificate`])
+    const download = button('common.download')
+    download.focus()
+    fireEvent.click(download)
+    expect(screen.getByTestId('download-stub')).toHaveTextContent('41')
+    fireEvent.click(button('close-download'))
+    expect(screen.queryByTestId('download-stub')).toBeNull()
+    fireEvent.click(button(`${P}resultDeploy`))
+    expect(await screen.findByTestId('deploy-stub')).toHaveTextContent('41')
+    expect(result()).toBeInTheDocument()
+  })
+
+  it('offers no Deploy without the right to it', async () => {
+    mocks.create.mockResolvedValue({ data: { id: 41, cn: 'service.example.com', pem: 'PEM' } })
+    renderDialog()
+    choose(LABEL.ca, '3')
+    type(LABEL.cn, 'service.example.com')
+    await reviewAndIssue(mocks.create)
+    await screen.findByTestId('issue-result')
+    expect(screen.queryByRole('button', { name: `${P}resultDeploy` })).toBeNull()
+  })
+
+  it.each([
+    ['who may create one goes to the assistant', ['write:cas'], 'text', '/cas?action=setup-pki'],
+    ['who may not is told whom to ask', [], 'ask', null],
+  ])('without an authority that signs, no form: %s', async (_, scopes, text, to) => {
+    mocks.scopes = ['read:cas', ...scopes]
+    const { onOpenChange } = renderDialog({ cas: [{ id: 9, descr: 'Offline root' }] })
+    expect(screen.queryByLabelText(LABEL.cn)).toBeNull()
+    expect(screen.getByText(`${P}noAuthority.${text}`)).toBeInTheDocument()
+    const go = screen.queryByRole('button', { name: 'cas.pkiWizard.open' })
+    if (!to) { expect(go).toBeNull(); return }
+    fireEvent.click(go)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(screen.getByTestId('where')).toHaveTextContent(to)
+  })
+
+  it('a list of authorities that could not be read is not « none »', async () => {
+    casGetAll.mockRejectedValueOnce(new Error('down'))
+    renderDialog({ cas: undefined })
+    await act(async () => {})
+    expect(screen.getByLabelText(LABEL.cn)).toBeInTheDocument()
+    expect(screen.queryByText(/noAuthority/)).toBeNull()
   })
 
   it('does not close while the request is out: Escape and the close button wait for the answer', async () => {

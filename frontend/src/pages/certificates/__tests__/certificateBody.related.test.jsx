@@ -35,9 +35,9 @@ vi.mock('../../../services', () => ({
   truststoreService: { getById: vi.fn(), delete: vi.fn() },
 }))
 vi.mock('../../../components/deploy/CertDeploySection', () => ({ CertDeploySection: () => null }))
-// Renewal goes through the issue form, stubbed here: its Review step sends an unchanged duration
-vi.mock('../IssueCertificateForm', () => ({
-  IssueCertificateForm: ({ onSubmit, onSent }) => (
+// Renewal goes through its form, stubbed here: an unchanged duration
+vi.mock('../issue/RenewForm', () => ({
+  RenewForm: ({ onSubmit, onSent }) => (
     <button type="button" onClick={async () => onSent(await onSubmit({}))}>submit-renew</button>
   ),
 }))

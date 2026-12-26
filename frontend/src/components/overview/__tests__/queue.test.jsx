@@ -31,6 +31,14 @@ vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPerm
 const nav = vi.hoisted(() => vi.fn())
 vi.mock('react-router', async (orig) => ({ ...(await orig()), useNavigate: () => nav }))
 
+vi.mock('../../../pages/certificates/IssueCertificateDialog', () => ({
+  IssueCertificateDialog: ({ mode, certificate, onIssued, onOpenChange }) => (
+    <div data-testid="renewal-stub">{mode}:{certificate.common_name}
+      <button type="button" onClick={() => onIssued(certificate)}>renewed</button><button type="button" onClick={() => onOpenChange(false)}>close</button>
+    </div>
+  ),
+}))
+
 import { QueueCard } from '..'
 import { OverviewContext } from '../shared'
 
@@ -55,6 +63,18 @@ beforeEach(() => {
   api.can.mockReturnValue(true)
 })
 afterEach(() => { vi.useRealTimers() })
+
+describe('an approval', () => {
+  it('is named by what is asked for, on what and by whom, as on its page', async () => {
+    api.getQueue.mockResolvedValue(answer([row('approval_pending', 3, { label: 'certificate', request: {
+      id: 3, request_type: 'certificate', requester_username: 'olivia', created_at: at(-1),
+      request_summary: { cn: 'payments.example.com', reason_only: false, trigger: null } } })], { approval_pending: 1 }))
+    show()
+    expect(await screen.findByText('approvals.work.what.certificatework.seppayments.example.com')).toBeInTheDocument()
+    expect(rows()[0].querySelector('.queue-detail').textContent).toContain('approvals.work.requestedBy:olivia,')
+    expect(screen.getByRole('button', { name: 'overview.queue.review approvals.work.what.certificatework.seppayments.example.com' })).toBeInTheDocument()
+  })
+})
 
 describe('chips', () => {
   const mixed = () => answer([
@@ -81,7 +101,6 @@ describe('chips', () => {
     fireEvent.click(screen.getByText('overview.queue.group.renew'))
     expect(names()).toEqual(['manual_renewal_due-1', 'manual_renewal_due-5'])
     expect(screen.getByText('overview.queue.group.renew').closest('button').getAttribute('aria-pressed')).toBe('true')
-    expect(document.getElementById('card-queue').textContent).toContain('overview.queue.subFiltered:2,5,overview.queue.group.renew')
     fireEvent.click(screen.getByText('overview.queue.group.all'))
     expect(rows()).toHaveLength(5)
   })
@@ -230,34 +249,41 @@ describe('row operations', () => {
     expect(control(0).textContent).toBe('overview.queue.open')
   })
 
-  it('Renew asks for the duration, renews, says so and reloads the queue', async () => {
+  it('Renew opens the renewal of that certificate; once done the queue reads again', async () => {
     api.getQueue.mockResolvedValue(three())
-    api.getById.mockResolvedValue({ data: { id: 7, valid_from: at(-100), valid_to: at(12) } })
-    notify.showPrompt.mockResolvedValue('90')
-    api.renew.mockResolvedValue({ data: {} })
+    api.getById.mockResolvedValue({ data: { id: 7, common_name: 'web.example.com' } })
     const changed = vi.fn()
     window.addEventListener('ucm:data-changed', changed)
     show()
     await screen.findByText('manual_renewal_due-7')
     fireEvent.click(control(0))
-    await waitFor(() => expect(api.renew).toHaveBeenCalledWith(7, { validity_days: 90 }))
-    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('certificates.renewed'))
+    const form = await screen.findByTestId('renewal-stub')
+    expect(api.getById).toHaveBeenCalledWith(7)
+    expect(form).toHaveTextContent('renew:web.example.com')
+    expect(api.renew).not.toHaveBeenCalled()
+    expect(api.getQueue).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(form).getByText('renewed'))
     window.removeEventListener('ucm:data-changed', changed)
     expect(changed.mock.calls[0][0].detail).toEqual({ type: 'certificate' })
-    expect(api.getQueue).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(api.getQueue).toHaveBeenCalledTimes(2))
+    fireEvent.click(within(form).getByText('close'))
+    expect(screen.queryByTestId('renewal-stub')).toBeNull()
   })
 
-  it('a cancelled prompt renews nothing', async () => {
+  it('a certificate of a Microsoft CA is only confirmed, refused nothing is sent', async () => {
     api.getQueue.mockResolvedValue(three())
-    api.getById.mockResolvedValue({ data: { id: 7 } })
-    notify.showPrompt.mockResolvedValue(null)
+    api.getById.mockResolvedValue({ data: { id: 7, common_name: 'web.example.com', source: 'msca' } })
+    notify.showConfirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    api.renew.mockResolvedValue({})
     show()
     await screen.findByText('manual_renewal_due-7')
     fireEvent.click(control(0))
-    await waitFor(() => expect(notify.showPrompt).toHaveBeenCalled())
+    await waitFor(() => expect(notify.showConfirm).toHaveBeenCalledWith('certificates.confirmRenewMsca', expect.anything()))
     await waitFor(() => expect(control(0).disabled).toBe(false))
     expect(api.renew).not.toHaveBeenCalled()
-    expect(notify.showSuccess).not.toHaveBeenCalled()
+    fireEvent.click(control(0))
+    await waitFor(() => expect(api.renew).toHaveBeenCalledWith(7, {}))
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('certificates.renewed'))
   })
 
   it('Retry and Publish call their route with the row id; a refusal is shown with a way to start again', async () => {
@@ -279,7 +305,7 @@ describe('row operations', () => {
     await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('notifications.crlRegenerated:crl_due-9'))
   })
 
-  it('a failed renewal offers no start again: its prompt is the way to try again', async () => {
+  it('a certificate that cannot be read offers no start again', async () => {
     api.getQueue.mockResolvedValue(three())
     api.getById.mockRejectedValue(new Error('gone'))
     show()
@@ -321,12 +347,14 @@ describe('to watch', () => {
     expect(rows()).toHaveLength(2)
   })
 
-  it('a chip that keeps only rows to watch shows them unfolded', async () => {
+  it('a type asked for that has only rows to watch shows them unfolded', async () => {
     api.getQueue.mockResolvedValue(answer([row('manual_renewal_due', 2), row('truststore_expiring', 5), row('ca_expiring', 4)],
       { manual_renewal_due: 1, truststore_expiring: 1, ca_expiring: 1 }))
     show()
     await screen.findByText('manual_renewal_due-2')
-    fireEvent.click(screen.getByText('overview.queue.group.ca'))
+    // Nothing to act on in that type: no chip, another card's request still shows its rows
+    expect(document.getElementById('queue-chip-ca')).toBeNull()
+    act(() => { window.dispatchEvent(new CustomEvent('ucm:overview-queue', { detail: { group: 'ca' } })) })
     expect(names()).toEqual(['truststore_expiring-5', 'ca_expiring-4'])
     expect(screen.queryByRole('button', { name: /overview\.queue\.watch(Show|Hide)/ })).toBeNull()
   })
@@ -336,6 +364,44 @@ describe('to watch', () => {
     show()
     expect(await screen.findByText('overview.queue.none')).toBeTruthy()
     expect(document.querySelectorAll('#queue-list')).toHaveLength(0)
+  })
+})
+
+describe('what the account may do', () => {
+  const served = () => answer([row('crl_missing', 1, { tier: 'critical' }), row('manual_renewal_due', 2), row('ca_expiring', 3)],
+    { crl_missing: 1, manual_renewal_due: 1, ca_expiring: 1 })
+  const title = () => document.getElementById('card-queue-title').textContent
+
+  it('the title counts the rows to act on, what is only to watch is said apart', async () => {
+    api.getQueue.mockResolvedValue(served())
+    show()
+    await screen.findByText('manual_renewal_due-2')
+    expect(title()).toBe('overview.cards.queue2')
+    expect(document.getElementById('queue-chip-all').textContent).toBe('overview.queue.group.all2')
+    expect(screen.getByText('overview.queue.watch:1')).toBeInTheDocument()
+    expect(screen.getByText('overview.queue.watchNote')).toBeInTheDocument()
+  })
+
+  it('a row the account cannot settle is no task of its own, critical or not', async () => {
+    api.can.mockImplementation((p) => p === 'write:certificates')
+    api.getQueue.mockResolvedValue(served())
+    show()
+    await screen.findByText('manual_renewal_due-2')
+    expect(title()).toBe('overview.cards.queue1')
+    expect(names()).toEqual(['manual_renewal_due-2'])
+    expect(screen.getByText('overview.queue.watch:2')).toBeInTheDocument()
+    expect(screen.getByText('overview.queue.watchNoteOthers')).toBeInTheDocument()
+  })
+
+  it('an account that can act on nothing reads a list to watch, not tasks', async () => {
+    api.can.mockReturnValue(false)
+    api.getQueue.mockResolvedValue(served())
+    show()
+    await screen.findByText('manual_renewal_due-2')
+    expect(title()).toBe('overview.queue.watcherTitle3')
+    expect(names()).toEqual(['crl_missing-1', 'manual_renewal_due-2', 'ca_expiring-3'])
+    expect(document.getElementById('queue-watch-group')).toBeNull()
+    expect(screen.queryByText(/overview\.queue\.toRenew/)).toBeNull()
   })
 })
 

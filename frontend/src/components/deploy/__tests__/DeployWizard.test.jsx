@@ -63,6 +63,8 @@ let mine
 const stepTitle = () => document.getElementById('deploy-wizard-step-title')?.textContent
 const next = () => fireEvent.click(document.getElementById('deploy-wizard-next'))
 const problem = () => screen.queryByTestId('deploy-wizard-problem')
+const nextLabel = () => document.getElementById('deploy-wizard-next').textContent
+const finishLabel = () => document.getElementById('deploy-wizard-finish').textContent
 
 function open(props = {}) {
   const calls = { onClose: vi.fn(), onFinish: vi.fn(), onResume: vi.fn(), onAutoRenewalChanged: vi.fn() }
@@ -322,7 +324,9 @@ describe('7 binding post or patch', () => {
     await toFiles()
     await screen.findByText('deploy.wizard.bindingExists')
     expect(document.getElementById('deploy-wizard-cert-path')).toHaveValue('/etc/ssl/app.pem')
+    expect(nextLabel()).toBe('atelier.wizard.next')
     fireEvent.change(document.getElementById('deploy-wizard-reload'), { target: { value: 'systemctl reload nginx' } })
+    expect(nextLabel()).toBe('atelier.wizard.act.saveDeliver')
     next()
     await waitFor(() => expect(stepTitle()).toBe('deploy.wizard.stepSend'))
     expect(m.deploy.updateBinding).toHaveBeenCalledWith(5, { reload_command: 'systemctl reload nginx' })
@@ -444,6 +448,7 @@ describe('9 first delivery', () => {
     await flush()
     expect(stepTitle()).toBe('deploy.wizard.stepSend')
     expect(screen.getByText('deploy.wizard.waiting')).toBeInTheDocument()
+    expect(finishLabel()).toBe('atelier.wizard.act.closeWaiting')
     expect(m.deploy.getDeliveries).toHaveBeenCalledWith({ binding_id: 5, binding_type: 'certificate', limit: 5 })
     expect(m.deploy.getDeliveries).toHaveBeenCalledTimes(1)
     await later(3000)
@@ -451,6 +456,7 @@ describe('9 first delivery', () => {
     expect(screen.getByTestId('deploy-wizard-delivery')).toHaveTextContent('deploy.wizard.delivered|')
     expect(screen.getByTestId('deploy-wizard-delivery')).toHaveTextContent('/etc/ssl/app.pem')
     expect(screen.getByTestId('deploy-wizard-delivery')).toHaveTextContent('deploy.wizard.reloadExit|0')
+    expect(finishLabel()).toBe('atelier.wizard.finish')
     await later(30000)
     expect(m.deploy.getDeliveries).toHaveBeenCalledTimes(2)
   })
@@ -493,6 +499,7 @@ describe('9 first delivery', () => {
     expect(block).toHaveTextContent('deploy.wizard.deliveryFailed|Permission denied')
     expect(block).toHaveTextContent('deploy.nextRetry|')
     expect(block).toHaveTextContent('nginx: bad')
+    expect(finishLabel()).toBe('atelier.wizard.act.closeFailed')
     expect(m.deploy.getDeliveries).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'deploy.deployNow' }))
@@ -595,8 +602,10 @@ describe('9 first delivery', () => {
     await toFiles()
     const certPath = await waitFor(() => { const el = document.getElementById('deploy-wizard-cert-path'); expect(el).not.toBeNull(); return el })
     fireEvent.change(certPath, { target: { value: '/etc/ssl/app.pem' } })
+    expect(nextLabel()).toBe('atelier.wizard.act.queue')
     next()
     expect(await screen.findByText('deploy.wizard.noneQueued')).toBeInTheDocument()
+    expect(finishLabel()).toBe('atelier.wizard.finish')
   })
 })
 

@@ -4,9 +4,13 @@
  * left so a logout from the prompt does not land back on it.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Link, MemoryRouter, useLocation } from 'react-router'
 
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k, o) => (o?.permission ? `${k}|${o.permission}` : k), i18n: { language: 'en' } }),
+  initReactI18next: { type: '3rdParty', init: () => {} }, Trans: ({ i18nKey }) => i18nKey,
+}))
 const auth = vi.hoisted(() => ({ value: {} }))
 
 vi.mock('../../contexts', () => ({
@@ -93,6 +97,36 @@ describe('AppRoutes under the forced gates', () => {
   it('mounts the pages once nothing is pending', async () => {
     renderAt('/dashboard', {})
     expect(await screen.findByText('dashboard-page')).toBeTruthy()
+  })
+})
+
+describe('AppRoutes: a page the account may not open', () => {
+  it.each([
+    ['/hsm', [], 'forbiddenPage.permission|read:hsm'],
+    ['/approvals', ['read:hsm'], 'forbiddenPage.permission|read:approvals'],
+    ['/users', ['read:hsm'], 'forbiddenPage.admin'],
+    ['/settings', [], 'forbiddenPage.admin'],
+  ])('%s says what is missing, keeps its address and offers the overview', async (path, permissions, said) => {
+    renderAt(path, { permissions })
+    expect(await screen.findByTestId('forbidden-page')).toHaveTextContent(said)
+    expect(screen.getByTestId('where').textContent).toBe(path)
+    expect(screen.queryByRole('button', { name: 'common.back' })).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'forbiddenPage.home' }))
+    expect(await screen.findByText('dashboard-page')).toBeTruthy()
+  })
+
+  it('says nothing of the object its address names', async () => {
+    renderAt('/truststore/4711?tab=secret', { permissions: [] })
+    expect((await screen.findByTestId('forbidden-page')).textContent).not.toMatch(/4711|secret/)
+  })
+
+  it('goes back to the page it was opened from', async () => {
+    auth.value = { isAuthenticated: true, loading: false, sessionChecked: true, permissions: [] }
+    render(<MemoryRouter initialEntries={['/dashboard']}><AppRoutes /><Link to="/hsm">to-hsm</Link><Where /></MemoryRouter>)
+    fireEvent.click(await screen.findByText('to-hsm'))
+    fireEvent.click(await screen.findByRole('button', { name: 'common.back' }))
+    expect(await screen.findByText('dashboard-page')).toBeTruthy()
+    expect(screen.getByTestId('where').textContent).toBe('/dashboard')
   })
 })
 

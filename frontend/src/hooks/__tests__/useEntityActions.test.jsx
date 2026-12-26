@@ -128,10 +128,10 @@ describe('what a list row leaves to the detail', () => {
     const r = run('certificate', { ...CERT, source: 'msca' }, ALL)
     await act(async () => { await r.actions.find(a => a.id === 'renew').onClick() })
     expect(svc.certs.renew).toHaveBeenCalledWith(4, {})
-    expect(notify.showConfirm.mock.calls[0][1].title).toBe('certificates.renewCertificate')
+    expect(notify.showConfirm.mock.calls[0][1].title).toBe('certificates.issueForm.titleRenew')
   })
 
-  it('renews a certificate UCM signed through the issue form, in two steps', async () => {
+  it('renews a certificate UCM signed through the renewal form, on one screen', async () => {
     svc.certs.renew.mockResolvedValue({ data: { id: 4 } })
     function Harness() {
       const r = useEntityActions({ type: 'certificate', entity: CERT, permissions: ALL, onClose: vi.fn() })
@@ -141,7 +141,6 @@ describe('what a list row leaves to the detail', () => {
     fireEvent.click(screen.getByText('action-renew'))
     expect(await screen.findByRole('heading', { name: 'certificates.issueForm.titleRenew' })).toBeTruthy()
     expect(notify.showPrompt).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: /issueForm.toReview/ }))
     fireEvent.click(await screen.findByTestId('issue-submit'))
     await waitFor(() => expect(svc.certs.renew).toHaveBeenCalledWith(4, {}))
   })
@@ -158,7 +157,6 @@ describe('what a list row leaves to the detail', () => {
     }
     const renewOnce = async () => {
       fireEvent.click(screen.getByText('action-renew'))
-      fireEvent.click(await screen.findByRole('button', { name: /issueForm.toReview/ }))
       fireEvent.click(await screen.findByTestId('issue-submit'))
       return screen.findByTestId('issue-result')
     }
@@ -198,16 +196,16 @@ describe('certificates of a CA whose revocations UCM does not publish', () => {
     svc.certs.delete.mockResolvedValue({})
     const r = run('certificate', { ...CERT, revocation_published: false }, ALL)
     await act(async () => { await r.actions.find(a => a.id === 'delete').onClick() })
-    expect(notify.showConfirm.mock.calls[0][0]).toBe('certificates.deleteWithoutRevocation')
+    expect(notify.showConfirm.mock.calls[0][0]).toBe('certificates.deleteUnrevocable')
     expect(svc.certs.delete).toHaveBeenCalledWith(4)
     expect(svc.certs.revoke).not.toHaveBeenCalled()
   })
 
-  it('says a short-lived certificate is deleted unrevoked for its noRevAvail, not for its CA (#477)', async () => {
+  it('says it too of a short-lived certificate, naming it (#477)', async () => {
     notify.showConfirm.mockResolvedValueOnce(false)
     const r = run('certificate', { ...CERT, revocation_published: false, no_rev_avail: true }, ALL)
     await act(async () => { await r.actions.find(a => a.id === 'delete').onClick() })
-    expect(notify.showConfirm.mock.calls[0][0]).toBe('certificates.deleteNoRevAvail')
+    expect(notify.showConfirm.mock.calls[0][0]).toBe('certificates.deleteUnrevocable')
     expect(svc.certs.delete).not.toHaveBeenCalled()
   })
 

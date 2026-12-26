@@ -8,19 +8,6 @@ const CARDS = [
   'Hierarchy', 'Latest operations', 'Authorities and HSM', 'Revocations per day',
 ]
 
-test('the overview cards load their data', async ({ page, api }) => {
-  const ca = await createCA(api)
-  await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
-  for (const name of CARDS) {
-    const card = page.getByRole('region', { name })
-    await expect(card.getByRole('heading', { name })).toBeVisible()
-    await expect(card.locator('.sk-body')).toHaveCount(0)
-  }
-  // The activity card reports what the test just did
-  await expect(page.getByRole('region', { name: 'Latest operations' }).getByText(ca.common_name).first()).toBeVisible()
-})
-
 test('a queue entry opens the object it names', async ({ page, api }) => {
   // A CA that expires within a year is an item to handle
   const ca = await createCA(api, { validityDays: 100 })
@@ -45,10 +32,11 @@ test('a queue entry opens the object it names', async ({ page, api }) => {
 const DEFAULT_ORDER = ['queue', 'health', 'issuance', 'horizon', 'compliance', 'revocation', 'hierarchy', 'activity', 'authorities', 'revocations']
 const shownOrder = (page: Page) => page.locator('.dash-cards > .dash-card').evaluateAll(cards => cards.map(c => c.getAttribute('data-card')))
 
-/** Runs `body` on the cards in `order`, then puts the administrator's own preference back. */
-async function withLayout(api: Api, order: string[], body: () => Promise<void>) {
+/** Runs `body` on the cards in `order`, all open (null: as an account that never arranged them), then puts the administrator's own preference back. */
+async function withLayout(api: Api, order: string[] | null, body: () => Promise<void>) {
   const before = (await api.get('/account/preferences')) || {}
-  await api.put('/account/preferences', { ...before, dashboard: { order, hidden: [], queueShowAll: false } })
+  const { dashboard: _saved, ...others } = before
+  await api.put('/account/preferences', order ? { ...others, dashboard: { order, hidden: [], folded: [], queueShowAll: false } } : others)
   try {
     await body()
   } finally {
@@ -58,6 +46,44 @@ async function withLayout(api: Api, order: string[], body: () => Promise<void>) 
   expect(((await api.get('/account/preferences')) || {}).dashboard).toEqual(before.dashboard)
 }
 const withDefaultLayout = (api: Api, body: () => Promise<void>) => withLayout(api, DEFAULT_ORDER, body)
+
+test('the overview cards load their data', async ({ page, api }) => {
+  const ca = await createCA(api)
+  await withDefaultLayout(api, async () => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+    for (const name of CARDS) {
+      const card = page.getByRole('region', { name })
+      await expect(card.getByRole('heading', { name })).toBeVisible()
+      await expect(card.locator('.sk-body')).toHaveCount(0)
+    }
+    // The activity card reports what the test just did
+    await expect(page.getByRole('region', { name: 'Latest operations' }).getByText(ca.common_name).first()).toBeVisible()
+  })
+})
+
+test('the page opens on what waits, the statistics folded; a card folds, unfolds and stays as left', async ({ page, api }) => {
+  await withLayout(api, null, async () => {
+    await page.goto('/')
+    await expect(page.locator('.dash-cards > .dash-card')).toHaveCount(4)
+    expect(await shownOrder(page)).toEqual(['queue', 'health', 'horizon', 'compliance'])
+    // The queue comes before the figures
+    const [queue, strip] = await Promise.all(['#card-queue', '.metric-strip'].map((s) => page.locator(s).boundingBox()))
+    expect(queue!.y).toBeLessThan(strip!.y)
+    await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
+    const saved = () => page.waitForResponse(r => r.url().endsWith('/account/preferences') && r.request().method() === 'PUT' && r.ok())
+    let put = saved()
+    await page.getByRole('button', { name: 'Revocation coverage', exact: true }).click()
+    await put
+    await expect(page.locator('#card-revocation-title')).toBeFocused()
+    put = saved()
+    await page.getByRole('button', { name: 'Fold the Compliance card' }).click()
+    await put
+    await expect(page.locator('#card-unfold-compliance')).toBeFocused()
+    await page.reload()
+    await expect.poll(() => shownOrder(page)).toEqual(['queue', 'health', 'horizon', 'revocation'])
+  })
+})
 
 /** Each card's box in the grid, and the grid's width */
 const cardBoxes = (page: Page) => page.evaluate(() => {
@@ -149,10 +175,11 @@ test('a card moves in the Cards dialog, keeps the focus, and the order survives 
   })
 })
 
-test('a head preset shows its cards and reads as pressed', async ({ page, api }) => {
+test('a preset of the Cards dialog shows its cards and reads as pressed', async ({ page, api }) => {
   await withDefaultLayout(api, async () => {
     await page.goto('/')
-    const manager = page.locator('#head-preset-manager')
+    await page.locator('#dash-cards-button').click()
+    const manager = page.locator('#preset-manager')
     await expect(manager).toHaveAttribute('aria-pressed', 'false')
     // The preset is saved: wait for it, or the save lands after the restore below
     const put = page.waitForResponse(r => r.url().endsWith('/account/preferences') && r.request().method() === 'PUT' && r.ok())

@@ -111,8 +111,8 @@ export function mount(Wizard, state, props = {}) {
   return { ...view, ...handlers }
 }
 
-export const next = () => fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.next' }))
-export const nextButton = () => screen.getByRole('button', { name: 'atelier.wizard.next' })
+export const next = () => fireEvent.click(screen.getByRole('button', { name: /^atelier\.wizard\.(next|act\.\w+)$/ }))
+export const nextButton = () => screen.getByRole('button', { name: /^atelier\.wizard\.(next|act\.\w+)$/ })
 export const title = () => document.getElementById('pki-wizard-step-title').textContent
 export const atStep = (key) => waitFor(() => expect(title()).toBe(`${P}${key}`))
 export const names = (state) => state.calls.map((c) => c[0])

@@ -46,7 +46,8 @@ test.describe('the handle of a column', () => {
 
   test('grabbed 2 px right of its line it widens the column on its left and sorts nothing', async ({ page, api }) => {
     const ca = await createCA(api)
-    await issueCert(api, ca.id)
+    // Described and first to expire: the description column is drawn, and gives the room taken
+    await issueCert(api, ca.id, { description: 'Front door', validity_days: 1 })
     await page.goto('/certificates')
     await settled(page, '#cert-scroll')
     const heads = page.locator('#cert-scroll thead th')

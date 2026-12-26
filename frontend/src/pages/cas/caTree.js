@@ -11,13 +11,14 @@ import { matchesTag } from '../../lib/caTags'
 
 export const nameOfCA = (ca) => ca?.name || ca?.descr || ca?.common_name || ''
 
-/** 'pending' | 'revoked' | 'expired' | 'expiring' | 'active': the one state a node shows. */
+/** 'pending' | 'revoked' | 'expired' | 'offline' | 'expiring' | 'active': the one state a node shows, what keeps it from signing first. */
 export function caState(ca, now) {
   if (ca.status === 'Pending') return 'pending'
   if (ca.status === 'Revoked' || ca.revoked) return 'revoked'
   if (ca.status === 'Expired') return 'expired'
   const bucket = expiryBucket(daysRemaining(ca.valid_to || ca.not_after, now), EXPIRY_WINDOW_DAYS)
   if (bucket === 'expired') return 'expired'
+  if (ca.offline) return 'offline'
   return bucket === 'expiring' ? 'expiring' : 'active'
 }
 
@@ -124,15 +125,20 @@ export const CA_STATES = {
   expiring: { tone: 'warn', icon: 'clock', key: 'cas.state.expiring' },
   expired: { tone: 'bad', icon: 'warning', key: 'cas.state.expired' },
   revoked: { tone: 'bad', icon: 'block', key: 'cas.state.revoked' },
+  offline: { tone: 'muted', icon: 'lock', key: 'cas.offline' },
   pending: { tone: 'warn', icon: 'clock', key: 'cas.awaitingCertificate' },
 }
+
+/** Why, else how, an authority was taken offline. */
+export const offlineWhy = (ca, t) => ca.offline_reason
+  || t(ca.offline_mode === 'file_exported' ? 'cas.offlineFileExported' : 'cas.offlinePasswordProtected')
 
 /** The marks an authority carries, as [{ id, icon, label, title, tone, cross }]. */
 export function caMarks(ca, t, { orphan = false } = {}) {
   const marks = []
-  if (ca.offline) {
-    const mode = ca.offline_mode === 'file_exported' ? t('cas.offlineFileExported') : t('cas.offlinePasswordProtected')
-    marks.push({ id: 'offline', icon: 'lock', label: t('cas.offline'), title: ca.offline_reason || mode })
+  // Its state already says it, unless something worse does
+  if (ca.offline && caState(ca) !== 'offline') {
+    marks.push({ id: 'offline', icon: 'lock', label: t('cas.offline'), title: offlineWhy(ca, t) })
   }
   if (ca.uses_hsm) {
     const where = [ca.hsm_provider_name, ca.hsm_key_label].filter(Boolean).join(' / ')

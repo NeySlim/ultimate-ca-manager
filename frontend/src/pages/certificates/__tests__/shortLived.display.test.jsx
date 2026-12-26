@@ -1,7 +1,7 @@
 /**
  * A short-lived certificate in the list and the inspector (#477): what is left in hours and minutes,
- * the end with its hour, « expiring » only in the last third of its life, the « No revocation »
- * mark of a noRevAvail certificate, and a revocation said to stay in UCM.
+ * the end with its hour, « expiring » only in the last third of its life, the « Short-lived »
+ * mark that says so, and a revocation said to stay in UCM.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -22,7 +22,7 @@ vi.mock('../../../components/deploy/CertDeploySection', () => ({ CertDeploySecti
 
 import { OverviewPanel } from '../inspector/OverviewPanel'
 import { CertBadge, ExpiryCell } from '../CertBadge'
-import { NoRevocationMark } from '../NoRevocationMark'
+import { ShortLivedMark } from '../ShortLivedMark'
 import { certificateColumns } from '../certificateRows'
 import { RevokeDialog } from '../dialogs/RevokeDialog'
 
@@ -49,27 +49,29 @@ describe('in the list', () => {
     expect(screen.getByText(en.certificates.views.expiring)).toBeInTheDocument()
   })
 
-  it('marks a noRevAvail certificate « No revocation » after its name, nothing without the field', () => {
+  it('marks a certificate of 7 days or less « Short-lived » after its name, with its rule', () => {
     const name = certificateColumns(t).find((c) => c.id === 'name')
     const { rerender } = render(<div>{name.extra(HOUR)}</div>)
-    const mark = screen.getByTestId('no-revocation-badge')
-    expect(mark).toHaveTextContent(en.certificates.noRevocation)
-    expect(mark).toHaveAttribute('title', en.certificates.noRevocationHint)
+    const mark = () => screen.queryByTestId('short-lived-badge')
+    expect(mark()).toHaveTextContent('Short-lived')
+    // Its last third starts at 12:35 UTC
+    expect(mark().title).toMatch(/reads “To renew” from .*(35)/)
+    expect(mark().title).toContain(en.certificates.shortLived.noRevocation)
     rerender(<div>{name.extra({ ...HOUR, no_rev_avail: undefined })}</div>)
-    expect(screen.queryByTestId('no-revocation-badge')).toBeNull()
-    rerender(<NoRevocationMark item={{ no_rev_avail: false }} t={t} />)
-    expect(screen.queryByTestId('no-revocation-badge')).toBeNull()
+    expect(mark().title).not.toContain(en.certificates.shortLived.noRevocation)
+    rerender(<ShortLivedMark item={{ valid_from: '2026-12-01T00:00:00Z', valid_to: '2027-12-01T00:00:00Z', no_rev_avail: false }} t={t} />)
+    expect(mark()).toBeNull()
   })
 })
 
 describe('in the inspector', () => {
   const validity = () => screen.getByText(en.inspector.cert.validity).closest('section')
 
-  it('reads what is left in minutes, no renewal notice before the last third', () => {
+  it('reads what is left in minutes and says from when it is to renew, before the last third', () => {
     render(<OverviewPanel cert={HOUR} title="short" />)
     expect(validity().querySelector('.validity-head strong')).toHaveTextContent('50 min')
     expect(validity().querySelector('.validity-head strong')).not.toHaveClass('warn')
-    expect(validity().querySelector('.mini-notice')).toBeNull()
+    expect(validity().querySelector('.mini-notice')).toHaveTextContent('It reads “To renew” from')
   })
 
   it('warns in the last third of its life with the time left in words', () => {
@@ -91,22 +93,16 @@ describe('in the inspector', () => {
 })
 
 describe('the revocation of a noRevAvail certificate', () => {
-  it('is said to stay in UCM, and not for another certificate', () => {
+  it('says what it changes, and never that a CRL lists it', () => {
     const { rerender } = render(<RevokeDialog open certificate={HOUR} onClose={() => {}} onConfirm={() => {}} />)
-    expect(screen.getByTestId('revoke-local-only')).toHaveTextContent(en.certificates.revokeLocalOnly)
-    rerender(<RevokeDialog open certificate={{ ...HOUR, no_rev_avail: false }} onClose={() => {}} onConfirm={() => {}} />)
-    expect(screen.queryByTestId('revoke-local-only')).toBeNull()
+    expect(screen.getByTestId('revoke-effect')).toHaveTextContent(en.revocation.effect.shortOcsp)
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('CRL')
+    rerender(<RevokeDialog open certificate={{ ...HOUR, ocsp_answers_revocation: false }} onClose={() => {}} onConfirm={() => {}} />)
+    expect(screen.getByTestId('revoke-effect')).toHaveTextContent(en.revocation.effect.shortLocal)
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('CRL')
   })
 
-  it('says no OCSP answer carries it under a CA UCM does not sign for', () => {
-    render(<RevokeDialog open certificate={{ ...HOUR, ocsp_answers_revocation: false }} onClose={() => {}} onConfirm={() => {}} />)
-    expect(screen.getByTestId('revoke-local-only')).toHaveTextContent(en.certificates.revokeLocalOnlyUnanswered)
-  })
-})
-
-describe('what a noRevAvail revocation reaches', () => {
-  it('the English texts say the responder answers revoked', () => {
-    for (const key of ['revokeLocalOnly', 'noRevocationHint']) expect(en.certificates[key]).toMatch(/answers revoked if asked/)
+  it('once revoked, the inspector says the responder answers', () => {
     expect(en.inspector.cert.revokedLocalNotice).toMatch(/answers revoked if asked/)
   })
 })

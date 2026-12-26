@@ -6,7 +6,7 @@ import fr from '../../i18n/locales/fr.json'
 // A missing key surfaces as the key itself, never as the English fallback
 const lookup = (key) => key.split('.').reduce((node, part) => (node == null ? node : node[part]), fr)
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key) => (typeof lookup(key) === 'string' ? lookup(key) : key) }),
+  useTranslation: () => ({ t: (key, vars) => (typeof lookup(key) === 'string' ? lookup(key).replace(/{{(\w+)}}/g, (_, k) => vars?.[k] ?? `{{${k}}}`) : key) }),
   initReactI18next: { type: '3rdParty', init: () => {} },
   Trans: ({ children }) => children,
 }))
@@ -91,11 +91,10 @@ describe('translated messages of the entity actions', () => {
     expect(notify.showError).not.toHaveBeenCalled()
   })
 
-  // Renewal goes through the issue form: Configure, then Review, where alone it is sent
+  // Renewal goes through its one-screen form
   const renewThroughForm = async () => {
     render(<ActionsHarness entity={CERT} permissions={ALLOW} />)
     fireEvent.click(screen.getByText(fr.common.renew))
-    fireEvent.click(await screen.findByRole('button', { name: new RegExp(fr.certificates.issueForm.toReview) }))
     fireEvent.click(await screen.findByTestId('issue-submit'))
   }
 
@@ -109,21 +108,22 @@ describe('translated messages of the entity actions', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(said.head)
   })
 
-  it('reports a failed renewal in the locale, in the Review step', async () => {
+  it('reports a failed renewal in the locale, in the form', async () => {
     svc.certs.renew.mockRejectedValue(new Error(''))
     await renewThroughForm()
     expect((await screen.findByRole('alert')).textContent).toContain(fr.common.operationFailed)
   })
 
   it.each([
-    ['certificate', EXPIRED, fr.messages.confirm.delete.certificate],
-    ['ca', { id: 9, common_name: 'Sub CA', type: 'intermediate', has_private_key: true }, fr.messages.confirm.delete.ca],
-    ['truststore', { id: 1, name: 'root' }, fr.messages.confirm.delete.truststore],
-  ])('asks before deleting a %s in the locale', async (type, entity, question) => {
+    ['certificate', EXPIRED, fr.confirmDelete.effect.certificate, EXPIRED.common_name],
+    ['ca', { id: 9, common_name: 'Sub CA', type: 'intermediate', has_private_key: true }, fr.confirmDelete.effect.ca, 'Sub CA'],
+    ['truststore', { id: 1, name: 'root' }, fr.confirmDelete.effect.truststore, 'root'],
+  ])('names the %s it deletes and what goes with it, in the locale', async (type, entity, effect, name) => {
     notify.showConfirm.mockResolvedValue(false)
     render(<ActionsHarness type={type} entity={entity} permissions={ALLOW} />)
     fireEvent.click(screen.getByRole('button', { name: fr.common.delete }))
     await waitFor(() => expect(notify.showConfirm).toHaveBeenCalled())
-    expect(notify.showConfirm.mock.calls[0][0]).toBe(question)
+    expect(notify.showConfirm.mock.calls[0][0]).toBe(effect)
+    expect(notify.showConfirm.mock.calls[0][1].title).toBe(`Supprimer « ${name} » ?`)
   })
 })

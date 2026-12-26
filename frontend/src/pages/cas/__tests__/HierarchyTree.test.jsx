@@ -111,7 +111,7 @@ describe('HierarchyTree: structure', () => {
 })
 
 describe('HierarchyTree: state', () => {
-  it('says the state in words, with a sign of its own, and offline with its mark', () => {
+  it('says the state in words, with a sign of its own, offline among them', () => {
     renderTree([
       ...smallHierarchy(),
       ca(7, { name: 'Soon', valid_to: new Date(Date.now() + 5 * 86400000).toISOString(), certs: 1 }),
@@ -127,7 +127,10 @@ describe('HierarchyTree: state', () => {
     expect(stateOf('Soon')).toHaveTextContent('cas.state.expiring')
     expect(stateOf('Waiting')).toHaveTextContent('cas.awaitingCertificate')
     for (const name of ['Example Root', 'Legacy', 'Soon', 'Waiting']) expect(stateOf(name).querySelector('svg')).not.toBeNull()
-    expect(item('Second Root').querySelector('.chip[data-mark="offline"]')).toHaveTextContent('cas.offline')
+    // Offline is the state itself: no « Active » beside it, no second mark
+    expect(stateOf('Second Root')).toHaveTextContent('cas.offline')
+    expect(stateOf('Second Root').dataset.state).toBe('offline')
+    expect(item('Second Root').querySelector('[data-mark="offline"]')).toBeNull()
   })
 
   it('writes the marks of a card in words', () => {
@@ -138,7 +141,6 @@ describe('HierarchyTree: state', () => {
       ca(4, { name: 'Under lost', type: 'intermediate', parent_id: 3 }),
     ])
     const root = item('Root')
-    expect(root.querySelector('[data-mark="offline"]')).toHaveTextContent('cas.offline')
     expect(root.querySelector('[data-mark="hsm"]')).toHaveTextContent('HSM')
     expect(root.querySelector('[data-mark="cross"]')).toHaveTextContent('crossCerts.badge')
     expect(item('Sub').querySelector('[data-mark="chain"]')).toHaveTextContent('cas.chainRevoked')

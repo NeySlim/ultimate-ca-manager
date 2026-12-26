@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import './pageRenderingSetup.jsx'
 
-import { ProviderModal } from '../HSMPage'
+import { ProviderModal } from '../hsm/HsmModals'
 
 const CASES = [
   ['pkcs11', { pkcs11_library_path: '/usr/lib/softhsm/libsofthsm2.so', pkcs11_token_label: 'UCM-Default', pkcs11_pin: '***' }, 'user_pin'],

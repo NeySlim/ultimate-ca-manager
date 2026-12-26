@@ -30,6 +30,8 @@ import { certificateKeyLabel, serialHex } from '../lib/certificateDetail'
 import { dateOf, dateTimeOf } from './admin/adminDates'
 import { PemPanel } from './certificates/inspector/PemPanel'
 import { trustStoreText } from './pki/systemTexts'
+import { askDeletion } from '../lib/confirmDeletion'
+import { BulkItemList } from '../components/bulk/BulkDialogs'
 
 
 // A managed CA is a root when its certificate is self-issued, as the CA page reads it (CASide)
@@ -226,11 +228,7 @@ export default function TrustStorePage() {
   }
 
   const handleDelete = async (cert) => {
-    const confirmed = await showConfirm(t('messages.confirm.delete.truststore'), {
-      title: t('trustStore.confirmRemove'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+    const confirmed = await askDeletion(showConfirm, t, 'truststore', cert.name)
     if (!confirmed) return
     
     try {
@@ -251,8 +249,9 @@ export default function TrustStorePage() {
     const visible = new Set(filteredCertificates.map(c => c.id))
     const ids = [...selectedIds].filter(id => visible.has(id))
     if (ids.length === 0) return
-    const confirmed = await showConfirm(t('trustStore.confirmBulkRemove', { count: ids.length }), {
-      title: t('trustStore.confirmRemove'),
+    const named = filteredCertificates.filter((c) => selectedIds.has(c.id))
+    const confirmed = await showConfirm(<>{t('confirmDelete.effect.truststore')}<BulkItemList items={named} /></>, {
+      title: t('trustStore.confirmBulkRemove', { count: ids.length }),
       confirmText: t('common.delete'),
       variant: 'danger'
     })

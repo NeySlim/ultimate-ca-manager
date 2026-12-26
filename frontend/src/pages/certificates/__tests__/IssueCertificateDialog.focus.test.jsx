@@ -51,12 +51,12 @@ const openWithKeyboard = () => {
 describe('IssueCertificateDialog focus', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('gives the focus to the first field of a renewal, inside the dialog', async () => {
+  it('gives the focus to the duration of a renewal, the one entry it has', async () => {
     render(<Opener mode="renew" />)
     openWithKeyboard()
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
-    expect(document.activeElement).toBe(screen.getByLabelText(LABEL.template))
+    expect(document.activeElement).toBe(screen.getByLabelText(LABEL.days))
   })
 
   it('gives the focus back to the button that opened it', async () => {

@@ -22,6 +22,8 @@ function Node({ ca, tree, issued, t }) {
   const hidden = (tree.kids.get(ca.id) || []).length - children.length
   const count = issued === null ? '–' : (issued.get(ca.refid) ?? 0)
   const state = String(ca.status || 'active').toLowerCase()
+  // Offline is the state of an authority with nothing worse to say
+  const offline = !!ca.offline && state === 'active'
   const [tone, icon] = STATE_BADGE[state] || ['warn', 'warning']
   const crl = <span><Icon name={ca.cdp_enabled ? 'check' : 'block'} />{t(ca.cdp_enabled ? 'overview.hierarchy.crlOn' : 'overview.hierarchy.crlOff')}</span>
   return (
@@ -30,7 +32,7 @@ function Node({ ca, tree, issued, t }) {
         <span className="hier-head">
           <Icon name={ca.parent_id ? 'branch' : 'shield'} />
           <strong>{nameOf(ca)}</strong>
-          {state === 'active'
+          {offline ? <span className="badge muted"><Icon name="lock" />{t('overview.hierarchy.offline')}</span> : state === 'active'
             ? <span className="sr-only">{t('overview.hierarchy.active')}</span>
             : <span className={`badge ${tone}`}><Icon name={icon} />{stateLabel(t, ca.status)}</span>}
         </span>
@@ -43,7 +45,7 @@ function Node({ ca, tree, issued, t }) {
             </>
           ) : (
             <>
-              {ca.offline && <span><Icon name="lock" />{t('overview.hierarchy.offline')}</span>}
+              {ca.offline && !offline && <span><Icon name="lock" />{t('overview.hierarchy.offline')}</span>}
               {crl}
               {ca.cross_certificate_count > 0 && <span><Icon name="link" />{t('overview.hierarchy.crossSigned')}</span>}
             </>

@@ -30,7 +30,7 @@ export function queueItems(data) {
     .filter(i => i && (i.tier === 'critical' || i.kind === 'approval_pending'))
     .map(i => ({
       key: keyOf(i.kind, i.id), source: 'queue', kind: i.kind, tier: i.tier, id: i.id, title: i.label || '',
-      at: i.due_at || null, href: typeof i.href_hint === 'string' && i.href_hint.startsWith('/') ? i.href_hint : null,
+      request: i.request || null, at: i.request?.created_at || i.due_at || null, href: typeof i.href_hint === 'string' && i.href_hint.startsWith('/') ? i.href_hint : null,
     }))
 }
 

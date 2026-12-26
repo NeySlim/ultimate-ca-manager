@@ -48,14 +48,23 @@ def _brief(w):
 READY = dict(smtp_host='mail.example.com', smtp_port=587, smtp_from='ucm@example.com', enabled=True)
 
 
-@pytest.mark.parametrize('smtp, expected', [
+SMTP_STATES = [
     (None, ('not_configured', False)),
     (dict(smtp_host='', enabled=True), ('not_configured', False)),
     ({**READY, 'enabled': False}, ('disabled', True)),
     ({**READY, 'smtp_from': ''}, ('incomplete', True)),
     ({**READY, 'smtp_port': 0}, ('incomplete', True)),
     (READY, ('ready', False)),
-])
+]
+
+
+@pytest.mark.parametrize('smtp, expected', SMTP_STATES)
+def test_the_alert_settings_say_whether_mail_can_leave(app, auth_client, settings, smtp, expected):
+    settings(smtp=smtp)
+    assert auth_client.get('/api/v2/system/alerts/expiry').get_json()['data']['delivery'] == expected[0]
+
+
+@pytest.mark.parametrize('smtp, expected', SMTP_STATES)
 def test_smtp_states(app, settings, smtp, expected):
     settings(smtp=smtp)
     assert _brief(_witnesses(app)['smtp']) == expected

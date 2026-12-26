@@ -10,6 +10,7 @@ import { Modal } from '../../../components/atelier/Form'
 import { asId, useDockSelection } from '../../../components/atelier/useDockParam'
 import { useNotification } from '../../../contexts'
 import { usePermission } from '../../../hooks'
+import { askDeletion } from '../../../lib/confirmDeletion'
 import { fetchListing } from '../../../lib/fetchAllPages'
 import { stateLabel } from '../../../lib/stateLabel'
 import { acmeService } from '../../../services'
@@ -31,7 +32,7 @@ const STATES = ['valid', 'deactivated', 'revoked']
 export default function AccountsView({ creating, onCreating, onTotal, needsCa }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
-  const { showError } = useNotification()
+  const { showError, showConfirm } = useNotification()
   const { hasPermission } = usePermission()
   const [accounts, setAccounts] = useState([])
   const [partial, setPartial] = useState(null)
@@ -81,7 +82,7 @@ export default function AccountsView({ creating, onCreating, onTotal, needsCa })
     return () => { live = false }
   }, [item, loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { run, confirmed } = useServiceActions(load)
+  const { run } = useServiceActions(load)
   const create = async (data) => {
     const created = await run(() => acmeService.createAccount(data), 'acme.accountCreatedSuccess', 'acme.accountCreationFailed')
     if (!created) return
@@ -93,7 +94,8 @@ export default function AccountsView({ creating, onCreating, onTotal, needsCa })
     if (await run(() => acmeService.deactivateAccount(id), 'acme.accountDeactivatedSuccess', 'acme.accountDeactivationFailed')) select(null)
   }
   const remove = async (id) => {
-    if (!await confirmed(t('acme.confirmDelete'), t('common.deleteAccount'))) return
+    const account = accounts.find((a) => a.id === id) || selected || { id }
+    if (!await askDeletion(showConfirm, t, 'acmeAccount', accountContact(account) || accountLabel(account))) return
     if (await run(() => acmeService.deleteAccount(id), 'acme.accountDeletedSuccess', 'messages.errors.deleteFailed.generic')) select(null)
   }
 

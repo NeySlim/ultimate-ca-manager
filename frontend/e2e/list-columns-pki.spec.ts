@@ -28,7 +28,8 @@ const seed = (api) => seedOnce('list-columns-pki', () => make(api))
 
 async function make(api) {
   const ca = await createCA(api, { commonName: `Regional Issuing Authority for the West ${uid('ca')}` })
-  await issueCert(api, ca.id, { cn: `${uid('a-long-service-name')}.internal.example.com` })
+  // Described and first to expire: the first page has a description, without which the column is not drawn
+  await issueCert(api, ca.id, { cn: `${uid('a-long-service-name')}.internal.example.com`, description: 'Front door of the regional services', validity_days: 1 })
   const pending = await api.post('/csrs', { cn: `${uid('csr-long-subject-name')}.internal.example.com`, key_type: 'RSA 2048' })
   const signed = await api.post('/csrs', { cn: `${uid('csr-signed')}.internal.example.com`, key_type: 'RSA 2048' })
   await api.post(`/csrs/${signed.id}/sign`, { ca_id: ca.id, validity_days: 30 })
