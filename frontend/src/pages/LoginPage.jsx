@@ -422,8 +422,9 @@ export default function LoginPage() {
       // One message for every refusal, the browser's or the server's: its cause would tell whether the account
       // exists or holds a key. An outage (no answer, 5xx) keeps its own words.
       // A session locked in another tab is this browser's own state: it is named too.
-      const told = error?.status === 0 || error?.status >= 500 || isLockedRefusal(error)
-      setKeyError(told && error.message ? { text: error.message } : { name: username.trim() })
+      if (isLockedRefusal(error)) { setKeyError({ text: t('auth.page.lockedTitle') }); return }
+      const down = error?.status === 0 || error?.status >= 500
+      setKeyError(down && error.message ? { text: error.message } : { name: username.trim() })
     }
   }, [username, login, navigate, showSuccess, showInfo, t]) // eslint-disable-line react-hooks/exhaustive-deps
 
