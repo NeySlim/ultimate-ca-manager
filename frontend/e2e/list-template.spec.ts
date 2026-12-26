@@ -73,8 +73,9 @@ for (const width of [1000, 1280, 1600]) {
   })
 }
 
-test.describe('the columns at 1600 px', () => {
-  test.use({ viewport: { width: 1600, height: 1000 } })
+// A page of 1572 px beside the side menu
+test.describe('the columns at 1860 px', () => {
+  test.use({ viewport: { width: 1860, height: 1000 } })
 
   test('one column takes the room left: the description, else the name; a number reads at the right', async ({ page, api }) => {
     await createCA(api)
@@ -458,7 +459,7 @@ test.describe('the column handles', () => {
   test('beside the dock, a widened issuer keeps its width while other columns fold first; the Columns dialog resets it', async ({ page, api }) => {
     const ca = await createCA(api, { commonName: `Production Intermediate Authority ${uid('ca')}` })
     const cert = await issueCert(api, ca.id)
-    await page.setViewportSize({ width: 1406, height: 809 })
+    await page.setViewportSize({ width: 1626, height: 809 })
     await dockRight(page)
     await page.goto('/certificates')
     await page.getByRole('main').getByRole('searchbox').fill(cert.common_name)

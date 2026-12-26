@@ -12,9 +12,9 @@ test('an administrator goes from one tab to the other, Activity lit on both, the
   await tabs(page).getByRole('link', { name: 'System logs' }).click()
   await expect(page).toHaveURL((url) => url.pathname === '/logs')
   await expect(page.locator('#logs-scroll')).toBeVisible()
-  await expect(page).toHaveTitle('System Logs · UCM')
+  await expect(page).toHaveTitle(/^System Logs · UCM$/i)
   await expect(tabs(page).getByRole('link', { name: 'System logs' })).toHaveAttribute('aria-current', 'page')
-  await expect(bar(page).getByRole('link', { name: 'Activity', exact: true })).toHaveClass(/active/)
+  await expect(bar(page).getByRole('link', { name: 'Activity', exact: true })).toHaveAttribute('aria-current', /page|true/)
   // The row of tabs holds its place from one page to the other
   const then = (await tabs(page).boundingBox())!
   expect(Math.abs(then.y - at.y)).toBeLessThanOrEqual(1)
@@ -27,22 +27,6 @@ test('an administrator goes from one tab to the other, Activity lit on both, the
   await expect(page).toHaveURL((url) => url.pathname === '/logs')
   await page.goto('/logs?sort=time&order=asc')
   await expect(page.locator('#logs-scroll th[aria-sort]')).toHaveAttribute('aria-sort', 'ascending')
-})
-
-test('a pin of the system logs made before keeps opening the tab, and can be removed', async ({ api, signIn }) => {
-  const user = await createUser(api, 'admin')
-  const { page, api: own } = await signIn(user.username, user.password)
-  await own.put('/account/preferences', { pins: ['logs'] })
-  await page.goto('/')
-  await bar(page).getByRole('link', { name: 'System Logs' }).click()
-  await expect(page).toHaveURL((url) => url.pathname === '/logs')
-  await expect(bar(page).getByRole('link', { name: 'Activity', exact: true })).toHaveClass(/active/)
-  await page.locator('#modules-button').click()
-  await page.locator('#pin-logs').click()
-  await expect(bar(page).getByRole('link', { name: 'System Logs' })).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await page.locator('#modules-button').click()
-  await expect(page.locator('#modules-menu a[data-module="logs"]')).toHaveCount(0)
 })
 
 test('a reader of the audit log without the system logs sees no row of tabs', async ({ api, signIn }) => {

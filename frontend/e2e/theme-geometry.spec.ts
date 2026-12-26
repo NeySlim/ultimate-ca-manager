@@ -7,8 +7,8 @@ import { freezeApi, type Frozen } from './support/frozen'
 test.use({ viewport: { width: 1600, height: 1000 } })
 
 const CERTIFICATES = [
-  '.masthead', '.main-nav > *', '.statusbar', '.view-btn', '.table-container', 'table.cert-table thead th',
-  'table.cert-table tbody tr', 'table.cert-table tbody td', '.badge', '#inspector', '.detail-tabs [role=tab]', '.open-tab',
+  '.masthead', '.side-link', '.side-foot', '.view-btn', '.table-container', 'table.cert-table thead th',
+  'table.cert-table tbody tr', 'table.cert-table tbody td', '.badge', '#inspector', '.detail-tabs [role=tab]',
 ]
 
 // One test per palette against Atelier dark: four palettes in one test took most of the time limit on two cores
@@ -45,12 +45,12 @@ for (const [family, mode] of PALETTES.slice(1)) {
 }
 
 // The glow of the focus ring: a shadow with a blur, in the colour of --glow, beside the halo
-async function focusModules(page) {
+async function focusEntry(page) {
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab')
-    if (await page.evaluate(() => document.activeElement?.id === 'modules-button')) break
+    if (await page.evaluate(() => (document.activeElement as HTMLElement)?.dataset.module === 'certificates')) break
   }
-  await expect(page.locator('#modules-button')).toBeFocused()
+  await expect(page.locator('#side-menu a[data-module="certificates"]')).toBeFocused()
 }
 const ring = (page) => page.evaluate(() => {
   const el = document.activeElement as HTMLElement
@@ -71,7 +71,7 @@ test('the focus ring glows in Aurore and not in Atelier, its outline kept in bot
     await page.goto('/certificates')
     await expectPalette(page, family, mode)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await focusModules(page)
+    await focusEntry(page)
     // Asked until it holds: Aurore eases its shadows in
     if (family === 'aurore') await expect.poll(async () => (await ring(page)).glow, `${family}-${mode}`).toBe(true)
     else expect((await ring(page)).shadow, `${family}-${mode}`).toBe('none')

@@ -1,8 +1,5 @@
 import { test, expect, createCA, issueCert, uid, type Api } from './support/fixtures'
-import { MODULES, REDIRECTS, MAIN_IDS, menuLabelKey } from '../src/navigation/registry.js'
-import { readFileSync } from 'node:fs'
-
-const en = JSON.parse(readFileSync(new URL('../src/i18n/locales/en.json', import.meta.url), 'utf8'))
+import { MODULES, REDIRECTS } from '../src/navigation/registry.js'
 
 // Every route the registry declares, detail routes with an object the test creates
 type Route = { module: string; path: string }
@@ -24,8 +21,6 @@ const DETAIL: Record<string, (api: Api) => Promise<{ id: number; name: string }>
     return { id: entry.id, name }
   },
 }
-
-const translate = (key: string) => key.split('.').reduce((o: any, k) => o?.[k], en) as string | undefined
 
 test('the routes of the registry are all covered here', () => {
   const params = ROUTES.filter(r => r.path.includes(':')).map(r => r.path)
@@ -73,57 +68,5 @@ for (const redirect of REDIRECTS) {
     const [pathname, search] = redirect.to.split('?')
     await expect(page).toHaveURL(url => url.pathname === pathname && url.search === (search ? `?${search}` : ''))
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  })
-}
-
-test('the Modules menu offers every grouped module but the main pages, under its translated label', async ({ page, api }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Modules' }).click()
-  const menu = page.getByRole('navigation', { name: translate('shell.modulesMenuLabel') })
-  const grouped = MODULES.filter(m => m.group && !m.tabOf && !MAIN_IDS.includes(m.id))
-  for (const m of grouped) {
-    const label = translate(menuLabelKey(m))
-    expect(label, `${menuLabelKey(m)} has an English text`).toBeTruthy()
-    expect(translate(m.descKey), `${m.descKey} has an English text`).toBeTruthy()
-    // The link reads its label then the line that says what the page is for
-    await expect(menu.locator(`a[data-module="${m.id}"] strong`)).toHaveText(label!)
-    await expect(menu.locator(`a[data-module="${m.id}"]`)).toHaveAttribute('href', m.path)
-  }
-  // A tab of another page (the system logs, in Activity) has no entry
-  for (const m of MODULES.filter(m => m.tabOf)) await expect(menu.locator(`a[data-module="${m.id}"]`)).toHaveCount(0)
-  // The main pages are links of the bar, not of the menu
-  for (const id of MAIN_IDS) await expect(menu.locator(`a[data-module="${id}"]`)).toHaveCount(0)
-  const bar = page.getByRole('navigation', { name: 'Main navigation' })
-  await expect(bar.getByRole('link', { name: translate('shell.bar.activity'), exact: true })).toHaveAttribute('href', '/audit')
-  // A module opens from the menu
-  const target = grouped.find(m => m.id === 'templates')!
-  await menu.locator(`a[data-module="${target.id}"]`).click()
-  await expect(page).toHaveURL(new RegExp(`${target.path}$`))
-  await expect(page.getByRole('heading', { level: 1, name: translate('common.templates') })).toBeVisible()
-})
-
-for (const [width, height] of [[1240, 900], [1440, 900], [1920, 1080]]) {
-  test(`the Modules menu at ${width} px: SSH in one row under four columns, the menu whole without a scroll`, async ({ page, api: _api }) => {
-    await page.setViewportSize({ width, height })
-    await page.goto('/')
-    await page.locator('#modules-button').click()
-    const at = await page.locator('#modules-menu .menu-group').evaluateAll((els) => Object.fromEntries(els.map((e) => {
-      const r = e.querySelector('h2')!.getBoundingClientRect()
-      const last = e.querySelector('li:last-child')!.getBoundingClientRect()
-      return [(e as HTMLElement).dataset.group, { x: Math.round(r.x), top: r.top, bottom: last.bottom }]
-    })))
-    expect(Object.keys(at)).toEqual(['pki', 'protocols', 'governance', 'admin', 'ssh'])
-    expect(at.ssh.x).toBe(at.pki.x)
-    // Under the tallest column, right after it; its pages side by side, on the columns above
-    const lowest = Math.max(...['pki', 'protocols', 'governance', 'admin'].map((g) => at[g].bottom))
-    expect(at.ssh.top).toBeGreaterThan(lowest)
-    expect(at.ssh.top - lowest).toBeLessThanOrEqual(32)
-    const pages = await page.locator('#modules-menu [data-group=ssh] li').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.x), Math.round(r.y)]))
-    const columns = await page.locator('#modules-menu :is([data-group=pki],[data-group=protocols],[data-group=governance]) ul').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().x)))
-    expect(pages.map((p) => p[0])).toEqual(columns)
-    expect(new Set(pages.map((p) => p[1])).size).toBe(1)
-    expect(new Set([at.pki.x, at.protocols.x, at.governance.x, at.admin.x]).size).toBe(4)
-    for (const g of ['protocols', 'governance', 'admin']) expect(Math.abs(at[g].top - at.pki.top), g).toBeLessThanOrEqual(1)
-    expect(await page.locator('#modules-menu').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1)
   })
 }

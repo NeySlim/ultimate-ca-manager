@@ -2,7 +2,7 @@ import { test, expect, createCA, seedOnce, type Api } from './support/fixtures'
 import type { Page } from '@playwright/test'
 
 // The protocol lists (ACME, SCEP, EST, TSA, CRL / OCSP) measured on the list template: at
-// 1600, 1406 with the dock on the right, 1280, 1000 and 390 px, no list scrolls sideways, every chevron stays in view,
+// 1860, 1406 with the dock on the right, 1280, 1000 and 390 px, no list scrolls sideways, every chevron stays in view,
 // no header is clipped, no fit cell is cut, a cut text keeps its whole value in a title, one column takes the room left
 // (the name, or a free text that is long), one column is sorted from the first render, a short header stays near its
 // values; on a phone every record keeps its chevron and names its dates. The lists are fed by routing the rows the
@@ -211,7 +211,7 @@ async function make(api: Api) {
   }
 }
 
-for (const [width, dock] of [[1600, false], [1406, true], [1280, false], [1000, false]] as const) {
+for (const [width, dock] of [[1860, false], [1406, true], [1280, false], [1000, false]] as const) {
   test.describe(`protocol lists at ${width} px${dock ? ', dock on the right' : ''}`, () => {
     test.use({ viewport: { width, height: dock ? 809 : 900 } })
 
@@ -234,10 +234,10 @@ for (const [width, dock] of [[1600, false], [1406, true], [1280, false], [1000, 
         expect.soft({ lost: m.lost, clipped: m.clipped, fitCut: m.fitCut, untitled: m.untitled }, list.name)
           .toEqual({ lost: 0, clipped: [], fitCut: [], untitled: [] })
         expect.soft(m.sorted, list.name).toEqual(list.sorted ? [list.sorted] : [])
-        if (width === 1600) {
+        if (width === 1860) {
           expect.soft(m.grows, list.name).toEqual([list.grows])
           expect.soft(wide(list, m.wideHeads), list.name).toEqual([])
-          // At 1600 px nothing folds and nothing is cut
+          // At 1860 px nothing folds and nothing is cut
           expect.soft({ folded: m.folded, cut: m.cut }, list.name).toEqual({ folded: '', cut: 0 })
         }
       })

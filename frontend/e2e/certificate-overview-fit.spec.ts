@@ -1,4 +1,5 @@
 import { test, expect, createCA, issueCert, uid } from './support/fixtures'
+import { panelOption } from './support/shell'
 
 // The overview of an ordinary certificate (four alternative names, a chain of three levels) shows
 // « More details » without a scroll: in a floating window at its default size and at 840 x 500, and
@@ -57,7 +58,7 @@ test.describe('in a floating window', () => {
   test('at its default size and at 840 x 500', async ({ page, api }) => {
     const cert = await ordinaryCertificate(api)
     const dock = await openInDock(page, cert.common_name)
-    await dock.getByRole('button', { name: 'Detach into a window' }).click()
+    await panelOption(dock, 'dock-detach')
     const win = page.getByRole('dialog', { name: cert.common_name })
     await expect(win.locator('[data-testid=certificate-overview]')).toBeVisible()
     let r = (await win.boundingBox())!
@@ -73,7 +74,8 @@ test.describe('in a floating window', () => {
   })
 })
 
-for (const [w, h] of [[1440, 900], [1280, 800]]) {
+// 460 px, less where the list beside it needs its 560
+for (const [w, h, own] of [[1440, 900, 460], [1280, 800, 436]]) {
   test.describe(`in the dock at the right at ${w} x ${h}`, () => {
     test.use({ viewport: { width: w, height: h } })
 
@@ -81,7 +83,7 @@ for (const [w, h] of [[1440, 900], [1280, 800]]) {
       const cert = await ordinaryCertificate(api)
       await dockRight(page)
       const dock = await openInDock(page, cert.common_name)
-      expect(Math.round((await dock.boundingBox())!.width)).toBe(460)
+      expect(Math.round((await dock.boundingBox())!.width)).toBe(own)
       await expectMoreDetailsInView(dock)
     })
   })

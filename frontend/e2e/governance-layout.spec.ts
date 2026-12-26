@@ -175,10 +175,9 @@ test.describe('phone', () => {
     expect(m.y + m.height).toBeLessThanOrEqual(h1.y + 60)
     await more.click()
     await expect(head.getByRole('menuitem', { name: 'Export the list' })).toBeVisible()
-    await head.getByRole('menuitem', { name: 'Groups' }).click()
+    await page.keyboard.press('Escape')
+    await page.locator('.page-tabs').getByRole('link', { name: 'Groups' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Groups' })).toBeVisible()
-    await head.getByRole('button', { name: 'Other actions' }).click()
-    await expect(head.getByRole('menuitem', { name: 'Accounts' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 

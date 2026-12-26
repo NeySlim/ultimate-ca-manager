@@ -1,6 +1,6 @@
 import { test, expect, createUser } from './support/fixtures'
 
-// Geometry of the Atelier shell: bars, Modules menu and notification panel, measured in the browser
+// Geometry of the Atelier shell: the bar and the notification panel (the side menu: side-nav.spec.ts), measured in the browser
 const EPS = 1
 type Box = { x: number; y: number; width: number; height: number }
 const box = async (locator): Promise<Box> => {
@@ -11,49 +11,18 @@ const box = async (locator): Promise<Box> => {
   return b as Box
 }
 
-test('the top bar, its links and the status bar keep the mockup heights', async ({ page, api }) => {
+test('the top bar is 52 px high over the page, the service in the foot of the menu', async ({ page, api: _api }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
   await page.goto('/certificates')
   const top = await box(page.locator('.masthead'))
   expect(top.y).toBeLessThanOrEqual(EPS)
-  expect(Math.abs(top.height - 62)).toBeLessThanOrEqual(EPS)
-  const nav = page.getByRole('navigation', { name: 'Main navigation' })
-  // The four main pages, Activity last, as links of the bar's full height
-  const links = nav.locator(':scope > a[data-nav]')
-  await expect(links.nth(3)).toHaveAttribute('href', '/audit')
-  for (const link of await links.all()) {
-    const b = await box(link)
-    expect(b.y).toBeLessThanOrEqual(EPS)
-    expect(Math.abs(b.y + b.height - (top.y + top.height))).toBeLessThanOrEqual(2)
-  }
-  const status = await box(page.getByRole('contentinfo'))
-  expect(Math.abs(status.height - 25)).toBeLessThanOrEqual(EPS)
-  expect(Math.abs(status.y + status.height - 1000)).toBeLessThanOrEqual(EPS)
-  // The live connection lives in the status bar, not the top bar
-  await expect(page.locator('.masthead #ws-button')).toHaveCount(0)
-  await expect(page.locator('.statusbar #ws-button')).toHaveCount(1)
-})
-
-test('the Modules menu opens under its button, inside the window', async ({ page, api }) => {
-  await page.setViewportSize({ width: 1600, height: 1000 })
-  await page.goto('/')
-  // The bar is complete once the rights are in: the last fixed link is there
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Activity' })).toBeVisible()
-  const button = page.getByRole('button', { name: 'Modules' })
-  await button.click()
-  const menu = page.getByRole('navigation', { name: 'Product modules' })
-  await expect(menu).toBeVisible()
-  const b = await box(button)
-  const m = await box(menu)
-  const top = await box(page.locator('.masthead'))
-  expect(Math.abs(m.y - (top.y + top.height))).toBeLessThanOrEqual(2)
-  expect(m.x).toBeGreaterThanOrEqual(16 - EPS)
-  expect(m.x + m.width).toBeLessThanOrEqual(1600 - 16 + EPS)
-  expect(m.x).toBeLessThanOrEqual(b.x + EPS)
-  // Every item carries the line that says what its page is for
-  const items = menu.locator('a[data-module]')
-  expect(await items.count()).toBeGreaterThan(0)
-  for (const item of await items.all()) await expect(item.locator('small')).toHaveText(/\S/)
+  expect(Math.abs(top.height - 52)).toBeLessThanOrEqual(EPS)
+  const service = page.locator('#side-menu .side-service')
+  await expect(service).toContainText('Service running')
+  const s = await box(service)
+  expect(s.y + s.height).toBeLessThanOrEqual(1000)
+  // The live connection says something only when it is lost
+  await expect(page.locator('#ws-button')).toHaveCount(0)
 })
 
 for (const width of [1600, 390]) {
@@ -69,8 +38,7 @@ for (const width of [1600, 390]) {
     expect(Math.abs(p.width - Math.min(420, width))).toBeLessThanOrEqual(EPS)
     if (width > 700) {
       expect(Math.abs(p.y - (top.y + top.height))).toBeLessThanOrEqual(EPS)
-      const status = await box(page.getByRole('contentinfo'))
-      expect(Math.abs(p.y + p.height - status.y)).toBeLessThanOrEqual(EPS)
+      expect(Math.abs(p.y + p.height - 900)).toBeLessThanOrEqual(EPS)
     } else {
       // On a phone the panel covers the screen, bars included
       expect(p.y).toBeLessThanOrEqual(EPS)
@@ -81,75 +49,43 @@ for (const width of [1600, 390]) {
   })
 }
 
-// Intermediate widths fold the bar as the mockup: pins leave at 1100 px, icons and help at 1000 px
 for (const width of [1250, 1100, 1000, 900, 801]) {
-  test(`the top bar folds without overlap or empty box at ${width}px`, async ({ api: admin, signIn }) => {
-    // Its own administrator: pins are a preference of the account, and the other tests share one
-    const user = await createUser(admin, 'admin')
-    const { page, api } = await signIn(user.username, user.password)
-    await api.put('/account/preferences', { ...((await api.get('/account/preferences')) || {}), pins: ['reports', 'users', 'hsm'] })
+  test(`the bar keeps its five parts apart at ${width}px`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/certificates')
-    const nav = page.getByRole('navigation', { name: 'Main navigation' })
-    if (width <= 1100) for (const pin of await nav.locator('.pinned-link').all()) await expect(pin).toBeHidden()
-    else await expect(nav.locator('.pinned-link')).toHaveCount(3)
-    // Every visible item of the bar shows something, and none runs over the search
-    const search = await box(page.locator('.search-command'))
-    for (const item of await nav.locator(':scope > a').all()) {
-      if (!(await item.isVisible())) continue
-      const b = await box(item)
-      expect(b.x + b.width).toBeLessThanOrEqual(search.x + EPS)
-      expect(b.width).toBeGreaterThan(30)
-    }
-    if (width <= 1000) for (const help of await page.locator('.help-button').all()) await expect(help).toBeHidden()
+    const parts = []
+    for (const sel of ['#shell-search', '#notif-button', '.help-button', '#user-button']) parts.push(await box(page.locator(sel)))
+    for (let i = 1; i < parts.length; i++) expect(parts[i].x).toBeGreaterThanOrEqual(parts[i - 1].x + parts[i - 1].width - EPS)
+    expect(parts[3].x + parts[3].width).toBeLessThanOrEqual(width)
   })
 }
 
-test('the search field, its key and the status dot keep the mockup sizes', async ({ page, api }) => {
+test('the search field and its key keep their sizes', async ({ page, api: _api }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
   await page.goto('/certificates')
   const search = await box(page.locator('.search-command'))
-  expect(Math.abs(search.width - 177)).toBeLessThanOrEqual(EPS)
+  expect(search.width).toBeLessThanOrEqual(420 + EPS)
   expect(Math.abs(search.height - 35)).toBeLessThanOrEqual(EPS)
   expect(Math.abs((await box(page.locator('.search-command kbd'))).height - 21)).toBeLessThanOrEqual(EPS)
-  const dot = await box(page.locator('.statusbar .live .dot'))
-  expect(Math.abs(dot.width - 6)).toBeLessThanOrEqual(0.5)
 })
 
-test('wide screens give the bars and the page 34 px margins', async ({ page, api }) => {
-  await page.setViewportSize({ width: 1920, height: 1000 })
-  await page.goto('/certificates')
-  expect(Math.abs((await box(page.locator('.masthead .brand'))).x - 34)).toBeLessThanOrEqual(EPS)
-  expect(Math.abs((await box(page.locator('.statusbar .live .dot'))).x - 34)).toBeLessThanOrEqual(EPS)
-})
-
-test('a phone keeps the picker beside the brand, the mockup targets and scrolls the whole document', async ({ page, api }) => {
+test('a phone keeps the menu button before the brand, the targets and scrolls the whole document', async ({ page, api: _api }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/certificates')
-  const picker = page.getByRole('combobox', { name: 'Navigate' })
-  const p = await box(picker)
-  // The mockup's 133 px picker covers the brand: here it sits between the brand and the tools, over neither
+  const menu = await box(page.locator('#menu-button'))
   const brand = await box(page.locator('.masthead .brand'))
   const tools = await box(page.locator('.global-tools'))
-  expect(p.x).toBeGreaterThanOrEqual(brand.x + brand.width)
-  expect(p.x + p.width).toBeLessThanOrEqual(tools.x)
-  expect(p.width).toBeGreaterThanOrEqual(100)
-  expect(await picker.evaluate(el => getComputedStyle(el).fontSize)).toBe('12px')
-  for (const target of await page.locator('.global-tools > *:visible, .global-tools .pop-wrap > button').all()) {
+  expect(menu.x + menu.width).toBeLessThanOrEqual(brand.x + EPS)
+  expect(brand.x + brand.width).toBeLessThanOrEqual(tools.x)
+  for (const target of await page.locator('#menu-button, #shell-search, .global-tools > *:visible, .global-tools .pop-wrap > button').all()) {
     if (!(await target.isVisible())) continue
-    const b = await box(target)
-    // The mockup's top bar targets: 32 to 38 px, above the 24 px of WCAG 2.5.8
-    expect(b.height).toBeGreaterThanOrEqual(32 - EPS)
+    // Above the 24 px of WCAG 2.5.8
+    expect((await box(target)).height).toBeGreaterThanOrEqual(32 - EPS)
   }
-  await expect(page.locator('.help-button')).toBeHidden()
-  // The status bar ends the document; the top bar sticks while it scrolls
-  // Asked until it holds: the list still grows the document while its rows arrive
-  await expect.poll(async () => {
-    const docHeight = await page.evaluate(() => document.documentElement.scrollHeight)
-    const status = await box(page.getByRole('contentinfo'))
-    return Math.abs(status.y + status.height - docHeight)
-  }).toBeLessThanOrEqual(1)
-  await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' }))
+  // The document scrolls under the bar, which sticks
+  await expect(page.locator('.mobile-record').first()).toBeVisible()
+  await page.evaluate(() => { document.querySelector<HTMLElement>('.shell-main')!.style.minHeight = '2000px'; window.scrollTo({ top: 400, behavior: 'instant' }) })
+  expect(await page.evaluate(() => window.scrollY)).toBe(400)
   expect(Math.abs((await box(page.locator('.masthead'))).y)).toBeLessThanOrEqual(EPS)
 })
 

@@ -33,8 +33,9 @@ test.describe('desktop', () => {
     })
   }
 
-  test('a trust anchor opens in the dock under the list, and Escape gives the focus back to its name', async ({ page, api }) => {
-    await createCA(api)
+  test('a trust anchor opens in the panel beside the list, and Escape gives the focus back to its name', async ({ page, api }) => {
+    const ca = await createCA(api)
+    await api.post(`/truststore/add-from-ca/${ca.refid}`, { purpose: 'root_ca' })
     await page.goto('/truststore')
     const zone = page.locator('.atl')
     const name = zone.locator('tbody .entity-name').first()
@@ -42,11 +43,11 @@ test.describe('desktop', () => {
     await name.click()
     const dock = zone.locator('#inspector')
     await expect(dock).toBeVisible()
-    // The dock sits under the table, the full width of the page content
+    // Beside the table, 16 px apart, at its default width
     const list = await box(zone.locator('.table-container'))
     const frame = await box(dock)
-    expect(frame.y).toBeGreaterThan(list.y + list.height - 1)
-    expect(Math.round(frame.width)).toBe(Math.round(list.width))
+    expect(Math.round(frame.x - (list.x + list.width))).toBeGreaterThanOrEqual(16)
+    expect(Math.round(frame.width)).toBe(460)
     await expect(dock.getByRole('tab')).toHaveText(['Overview', 'Details', 'PEM'])
     await page.keyboard.press('Escape')
     await expect(dock).toBeHidden()

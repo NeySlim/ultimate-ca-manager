@@ -47,18 +47,14 @@ for (const [family, mode] of PALETTES) {
   test.describe(`${family} ${mode}`, () => {
     test.use({ viewport: { width: 1600, height: 1000 } })
 
-    test('the count of certificates due on the navigation keeps 4.5:1', async ({ page, api }) => {
+    test('the count of the certificates to renew in the menu keeps 4.5:1', async ({ page, api: _api }) => {
       await usePalette(page, family, mode)
-      await page.route('**/api/v2/certificates/stats', async (route) => {
-        const response = await route.fetch()
-        const body = await response.json()
-        await route.fulfill({ response, json: { ...body, data: { ...(body?.data || {}), expiring: 65, expired: 0 } } })
-      })
+      await page.route('**/api/v2/dashboard/queue*', (route) => route.fulfill({ json: { data: { total: 65, counts: { manual_renewal_due: 65 }, items: [] } } }))
       await page.goto('/policies')
       await expectPalette(page, family, mode)
-      const count = page.locator('.main-nav .nav-count')
-      await expect(count).toHaveText('65')
-      const [measured] = await contrasts(page, '.main-nav .nav-count')
+      const count = '#side-menu a[data-module="certificates"] .side-count'
+      await expect(page.locator(count)).toHaveText('65')
+      const [measured] = await contrasts(page, count)
       expect(measured.unknown).toBe(false)
       expect(measured.ratio).toBeGreaterThanOrEqual(4.5)
     })

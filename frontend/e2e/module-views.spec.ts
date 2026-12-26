@@ -18,7 +18,7 @@ const reachable = (locator) => locator.evaluate((el) => {
 })
 
 test.describe('the views of a protocol page', () => {
-  test.use({ viewport: { width: 1600, height: 1000 } })
+  test.use({ viewport: { width: 1860, height: 1000 } })
 
   test('ACME: a view is reached by its tab and kept in the address; the arrows go on', async ({ page, api }) => {
     await page.goto('/acme')
@@ -32,7 +32,7 @@ test.describe('the views of a protocol page', () => {
     await dns.press('ArrowRight')
     await expect(page).toHaveURL(/\/acme\?tab=domains$/)
     await expect(tabs.getByRole('tab', { name: /^Client domains/ })).toBeFocused()
-    // At 1600 px every tab of the twelve shows: no « More »
+    // At 1860 px every tab of the twelve shows: no « More »
     await expect(tabs.getByRole('tab')).toHaveCount(12)
     await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
   })

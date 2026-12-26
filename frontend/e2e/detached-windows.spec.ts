@@ -1,6 +1,7 @@
 import { test, expect, createCA, issueCert, uid } from './support/fixtures'
+import { panelOption } from './support/shell'
 
-// The detached windows and the comparison of certificates, and the activity of the status bar
+// The detached windows and the comparison of certificates, and the foot of the side menu that lists them
 
 async function openInInspector(page, cn: string) {
   await page.getByRole('main').getByRole('searchbox').fill(cn)
@@ -18,7 +19,7 @@ test('two certificates detached into windows move, come in front and close', asy
   await page.goto('/certificates')
 
   await openInInspector(page, a.common_name)
-  await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+  await panelOption(page.locator('#inspector'), 'dock-detach')
   const winA = page.getByRole('dialog', { name: a.common_name })
   await expect(winA).toBeVisible()
   await expect(winA).toHaveAttribute('aria-modal', 'false')
@@ -32,14 +33,14 @@ test('two certificates detached into windows move, come in front and close', asy
   const t = await box(title)
   await page.mouse.move(t.x + 10, t.y + t.height / 2)
   await page.mouse.down()
-  await page.mouse.move(t.x + 610, t.y + t.height / 2 + 120, { steps: 8 })
+  await page.mouse.move(t.x + 410, t.y + t.height / 2 + 160, { steps: 8 })
   await page.mouse.up()
   const moved = await box(winA)
-  expect(Math.round(moved.x - ra.x)).toBe(600)
-  expect(Math.round(moved.y - ra.y)).toBe(120)
+  expect(Math.round(moved.x - ra.x)).toBe(400)
+  expect(Math.round(moved.y - ra.y)).toBe(160)
 
   await openInInspector(page, b.common_name)
-  await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+  await panelOption(page.locator('#inspector'), 'dock-detach')
   const winB = page.getByRole('dialog', { name: b.common_name })
   await expect(winB).toBeVisible()
   // Cascaded: the second opens down and right of where the first opened, in front of it
@@ -61,7 +62,7 @@ test('two certificates detached into windows move, come in front and close', asy
   await page.keyboard.press('Shift+ArrowDown')
   expect(Math.round((await box(winA)).height - moved.height)).toBe(20)
 
-  // Inside the visible area, the status bar left free
+  // Inside the visible area
   const view = page.viewportSize()!
   for (const w of [winA, winB]) {
     const r = await box(w)
@@ -70,8 +71,8 @@ test('two certificates detached into windows move, come in front and close', asy
     expect(r.y + r.height).toBeLessThanOrEqual(view.height)
   }
 
-  // The status bar lists both and brings one back in front
-  const bar = page.locator('footer.statusbar')
+  // The menu's foot lists both and brings one back in front
+  const bar = page.locator('#side-menu')
   // By the keyboard (a message of another test may sit over the bar): the front window first
   await bar.getByRole('button', { name: '2 windows' }).focus()
   await page.keyboard.press('Enter')
@@ -95,7 +96,7 @@ test('a detached window stays when the page changes and keeps its place after a 
   const cert = await issueCert(api, (await createCA(api)).id)
   await page.goto('/certificates')
   await openInInspector(page, cert.common_name)
-  await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+  await panelOption(page.locator('#inspector'), 'dock-detach')
   const win = page.getByRole('dialog', { name: cert.common_name })
   await win.getByRole('button', { name: 'Move or resize the window' }).focus()
   await page.keyboard.press('ArrowDown')
@@ -107,16 +108,15 @@ test('a detached window stays when the page changes and keeps its place after a 
   expect(Math.round((await box(win)).y)).toBe(Math.round(placed.y))
 })
 
-// Maximized: the work area under the masthead and over the status bar, inside the stage's margins (24 px here)
+// Maximized: the page beside the menu and under the bar, inside the stage's margins (24 px here)
 async function expectMaximized(page, win) {
   const view = page.viewportSize()!
   const main = await box(page.locator('.shell-main'))
-  const bar = await box(page.locator('footer.statusbar'))
   const r = await box(win)
-  expect(Math.round(r.x)).toBe(24)
+  expect(Math.round(r.x)).toBe(Math.round(main.x) + 24)
   expect(Math.round(r.y)).toBe(Math.round(main.y) + 24)
   expect(Math.round(r.x + r.width)).toBe(view.width - 24)
-  expect(Math.round(r.y + r.height)).toBe(Math.round(bar.y) - 24)
+  expect(Math.round(r.y + r.height)).toBe(view.height - 24)
 }
 
 for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 700 }]) {
@@ -125,7 +125,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 700 }])
     const cert = await issueCert(api, (await createCA(api)).id)
     await page.goto('/certificates')
     await openInInspector(page, cert.common_name)
-    await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+    await panelOption(page.locator('#inspector'), 'dock-detach')
     const win = page.getByRole('dialog', { name: cert.common_name })
     await expect(win).toBeVisible()
 
@@ -176,7 +176,7 @@ test('an authority and a request detach from their pages into windows of their o
   await page.goto('/csrs')
   await page.getByRole('main').getByRole('row').filter({ hasText: cn }).locator('.entity-name').click()
   await expect(page.locator('#inspector').getByText(cn).first()).toBeVisible()
-  await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+  await panelOption(page.locator('#inspector'), 'dock-detach')
   // The request leaves the dock for its window, which shows the same sections
   await expect(page.locator('#inspector')).toHaveCount(0)
   const csrWin = page.locator(`[data-detached="csr:${csr.id}"]`)
@@ -288,39 +288,6 @@ test('four certificates compared on a phone: the dialog scrolls the columns unde
   await expect(table.locator('tbody tr:not(.different)')).toHaveCount(0)
 })
 
-test('the status bar sums up a pending approval and an entry of the queue, each a way to its page', async ({ page, api }) => {
-  void api
-  // The shared instance keeps its approvals empty for the other tests: the two reads answer here
-  await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 1 } } }))
-  await page.route('**/api/v2/dashboard/queue*', async (route) => {
-    let response, body
-    try {
-      response = await route.fetch()
-      body = await response.json()
-    } catch {
-      return // the page closed while the read was answered: nobody is left to show it
-    }
-    body.data = {
-      ...body.data,
-      items: [{ kind: 'approval_pending', tier: 'warning', id: 1, label: 'web', due_at: null, href_hint: '/approvals' }],
-      counts: { ...(body.data?.counts || {}), approval_pending: 1, crl_missing: 0, ca_expiring: 0, truststore_expiring: 0, client_renewal_overdue: 0 },
-      total: 1,
-    }
-    return route.fulfill({ response, json: body }).catch(() => {})
-  })
-  await page.goto('/certificates')
-  const activity = page.locator('footer.statusbar').getByRole('group', { name: 'Activity' })
-  await expect(activity.getByRole('link', { name: '1 approval pending' })).toBeVisible()
-  await expect(activity.getByRole('link', { name: '1 to act on' })).toBeVisible()
-  await expect(activity.getByText('Nothing pending')).toHaveCount(0)
-  await activity.getByRole('link', { name: '1 approval pending' }).click()
-  await expect(page).toHaveURL((url) => url.pathname === '/approvals')
-  await activity.getByRole('link', { name: '1 to act on' }).click()
-  await expect(page).toHaveURL((url) => url.pathname === '/')
-  // The overview reads the queue again: no handler may still run once the context closes
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
-})
-
 test('no Detach button and no window at phone width', async ({ page, api }) => {
   const cert = await issueCert(api, (await createCA(api)).id)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -328,21 +295,21 @@ test('no Detach button and no window at phone width', async ({ page, api }) => {
   await page.getByRole('main').getByRole('searchbox').fill(cert.common_name)
   await page.getByRole('main').getByRole('button', { name: cert.common_name, exact: true }).first().click()
   await expect(page.locator('#inspector').getByRole('heading', { name: cert.common_name })).toBeVisible()
-  await expect(page.locator('#inspector').getByRole('button', { name: 'Detach into a window' })).toHaveCount(0)
+  // Nothing of the panel's options has a meaning there
+  await expect(page.locator('#inspector [data-action="dock-detach"]')).toHaveCount(0)
 })
 
-// The window inside the work area: under the masthead, above the status bar, within the browser's width;
+// The window inside the work area: beside the menu, under the bar, within the browser;
 // awaited, since a reload draws the window once before the shell around it is laid out
 async function expectInWorkArea(page, win) {
   const view = page.viewportSize()!
   await expect(async () => {
     const main = await box(page.locator('.shell-main'))
-    const bar = await box(page.locator('footer.statusbar'))
     const r = await box(win)
-    expect(r.x).toBeGreaterThanOrEqual(0)
+    expect(r.x).toBeGreaterThanOrEqual(main.x)
     expect(r.x + r.width).toBeLessThanOrEqual(view.width)
     expect(r.y).toBeGreaterThanOrEqual(main.y)
-    expect(r.y + r.height).toBeLessThanOrEqual(bar.y)
+    expect(r.y + r.height).toBeLessThanOrEqual(view.height)
   }).toPass({ timeout: 5000 })
 }
 
@@ -351,7 +318,7 @@ test('a window keeps the place chosen across a smaller browser, a reload and a p
   const cert = await issueCert(api, (await createCA(api)).id)
   await page.goto('/certificates')
   await openInInspector(page, cert.common_name)
-  await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+  await panelOption(page.locator('#inspector'), 'dock-detach')
   const win = page.getByRole('dialog', { name: cert.common_name })
   await win.getByRole('button', { name: 'Move or resize the window' }).focus()
   for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight')
@@ -389,7 +356,7 @@ const onTop = (page, sel: string) => page.locator(sel).evaluate((el) => {
   return [0.15, 0.5, 0.85].every((f) => el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height * f)))
 })
 
-test('with a window maximized, the list of the windows, the notifications, the account and the modules open in front', async ({ page, api }) => {
+test('with a window maximized, the list of the windows, the notifications and the account open in front, the menu uncovered', async ({ page, api }) => {
   await page.setViewportSize({ width: 1489, height: 900 })
   const ca = await createCA(api)
   const tag = uid('layers')
@@ -420,80 +387,17 @@ test('with a window maximized, the list of the windows, the notifications, the a
   expect(await onTop(page, '#user-menu')).toBe(true)
   await page.locator('#user-account').click({ trial: true })
 
-  await page.locator('#modules-button').click()
-  await expect(page.locator('#modules-menu')).toBeVisible()
-  expect(await onTop(page, '#modules-menu')).toBe(true)
-  await page.locator('#modules-menu a').last().click({ trial: true })
+  expect(await onTop(page, '#side-menu')).toBe(true)
 })
 
-test('the status bar keeps one line from 801 to 1000 px in French beside the dock, the list of the windows within reach', async ({ page, api }) => {
-  await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'fr') } catch { /* noop */ } })
-  await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 1 } } }))
-  const ca = await createCA(api)
-  const tag = uid('bar')
-  const certs = []
-  for (const s of ['a', 'b', 'c', 'd']) certs.push(await issueCert(api, ca.id, { cn: `${tag}-${s}.example.com` }))
-  // Three windows open in the session, low on the right, clear of the list; the fourth certificate in the dock
-  await seedWindows(page, certs.slice(0, 3), [0, 1, 2].map((i) => ({ x: 540 + 28 * i, y: 400 + 10 * i, w: 380, h: 230 })))
-  await page.setViewportSize({ width: 1000, height: 700 })
-  await page.goto('/certificates')
-  await openInInspector(page, certs[3].common_name)
-  await expect(page.locator('#detached-button')).toBeVisible()
-
-  for (const width of [801, 809, 820, 900, 1000]) {
-    await page.setViewportSize({ width, height: 700 })
-    const m = await page.locator('footer.statusbar').evaluate((bar) => ({
-      bar: bar.getBoundingClientRect().height,
-      parts: [...bar.children].map((k) => Math.round(k.getBoundingClientRect().height)),
-      button: document.querySelector('#detached-button')!.getBoundingClientRect().bottom,
-    }))
-    expect(m.bar, `${width} px`).toBeLessThanOrEqual(26)
-    for (const h of m.parts) expect(h, `${width} px`).toBeLessThanOrEqual(m.bar)
-    expect(m.button, `${width} px`).toBeLessThanOrEqual(700)
-    await page.locator('#detached-button').click({ trial: true })
-  }
-})
-
-for (const lang of ['de', 'fr']) {
-  test(`a loaded status bar from 801 px in ${lang} keeps the live connection and the list of the windows in view`, async ({ page, api }) => {
-    await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
-    await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 3 } } }))
-    await page.route('**/api/v2/dashboard/queue*', (route) => route.fulfill({ json: { data: { total: 25, counts: {}, items: [] } } }))
-    await page.route('**/api/v2/system/jobs*', (route) => (route.request().method() === 'GET'
-      ? route.fulfill({ json: { data: [{ id: 1, kind: 'backup' }, { id: 2, kind: 'discovery_dns' }] } }) : route.fallback()))
-    const cert = await issueCert(api, (await createCA(api)).id)
-    await seedWindows(page, [cert], [{ x: 400, y: 200, w: 380, h: 260 }])
-    await page.setViewportSize({ width: 1000, height: 700 })
-    await page.goto('/certificates')
-    await quietMessages(page)
-    await expect(page.locator('#detached-button')).toBeVisible()
-    await expect(page.locator('footer.statusbar [data-job]')).toHaveCount(2)
-    await expect(page.locator('footer.statusbar [data-dashboard-link="queue"]')).toBeVisible()
-    // Drawn whole and on top at its centre, inside the browser
-    const shown = (sel: string) => page.locator(sel).evaluate((el) => {
-      const r = el.getBoundingClientRect()
-      return r.width > 0 && r.right <= innerWidth && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
-    })
-    for (const width of [801, 820, 900, 1000]) {
-      await page.setViewportSize({ width, height: 700 })
-      for (const sel of ['#ws-button', 'footer.statusbar .live .dot', '#detached-button']) expect(await shown(sel), `${sel} at ${width} px`).toBe(true)
-      const bar = await page.locator('footer.statusbar').evaluate((el) => [el.getBoundingClientRect().height, el.scrollWidth - el.clientWidth])
-      expect(bar[0], `${width} px`).toBeLessThanOrEqual(26)
-      expect(bar[1], `${width} px`).toBeLessThanOrEqual(0)
-    }
-  })
-}
-
-// In HA with a long node name, the node gives way to an ellipsis: the activity keeps its icons, no part covers another
-test('a loaded status bar in HA with a long node name keeps the activity\'s icons and no part over another', async ({ page, api }) => {
+// The foot of the menu, folded or whole: jobs, cluster, windows and service, each on its line and in the window
+test('a loaded foot of the menu stays whole at every width, the entries scrolling above it', async ({ page, api }) => {
   await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'de') } catch { /* noop */ } })
   await page.route('**/api/v2/health', async (route) => {
     const real = await (await route.fetch()).json()
     await route.fulfill({ json: { ...real, ha: true, node_id: 'ucm-production-node-01.pki.example.internal', leader: true,
       cluster: { nodes: 3, stale: 0, leader_node_id: 'ucm-production-node-01.pki.example.internal' } } })
   })
-  await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 3 } } }))
-  await page.route('**/api/v2/dashboard/queue*', (route) => route.fulfill({ json: { data: { total: 25, counts: {}, items: [] } } }))
   await page.route('**/api/v2/system/jobs*', (route) => (route.request().method() === 'GET'
     ? route.fulfill({ json: { data: ['backup', 'restore', 'audit_verify', 'discovery_dns'].map((kind, id) => ({ id, kind })) } }) : route.fallback()))
   const cert = await issueCert(api, (await createCA(api)).id)
@@ -502,28 +406,25 @@ test('a loaded status bar in HA with a long node name keeps the activity\'s icon
   await page.goto('/certificates')
   await quietMessages(page)
   await expect(page.locator('#ha-button')).toBeVisible()
-  await expect(page.locator('footer.statusbar .ha-node')).toBeAttached()
-  await expect(page.locator('footer.statusbar [data-job]')).toHaveCount(4)
-  for (const width of [801, 820, 900, 1000, 1280]) {
+  await expect(page.locator('#side-menu [data-job]')).toHaveCount(4)
+  for (const width of [801, 1000, 1200, 1440]) {
     await page.setViewportSize({ width, height: 700 })
-    const m = await page.locator('footer.statusbar').evaluate((bar) => {
+    const m = await page.locator('#side-menu').evaluate((menu) => {
       const box = (el: Element) => el.getBoundingClientRect()
-      const links = [...bar.querySelectorAll('.status-activity > :not(.detached-wrap), #detached-button')]
-      const parts = [...bar.querySelectorAll('.live, .status-activity > *, #ha-button, .shortcut')]
-        .map(box).filter((r) => r.width > 0).sort((a, b) => a.left - b.left)
+      const parts = [...menu.querySelectorAll('.side-foot .side-link, .side-service')].map(box)
+      const of = box(menu)
       return {
-        height: box(bar).height,
-        scroll: bar.scrollWidth - bar.clientWidth,
-        icons: links.map((a) => { const l = box(a); const i = box(a.querySelector('.icon')!); return i.width > 0 && i.left >= l.left && i.right <= l.right + 0.5 }),
-        overlaps: parts.slice(1).map((r, i) => parts[i].right - r.left).filter((d) => d > 0.5),
-        ws: box(document.querySelector('#ws-button')!).right <= innerWidth,
+        out: parts.filter((r) => r.left < of.left || r.right > of.right || r.bottom > innerHeight + 0.5).length,
+        overlaps: parts.slice(1).map((r, i) => parts[i].bottom - r.top).filter((d) => d > 0.5),
+        entries: box(menu.querySelector('.side-scroll')!).height,
+        cut: [...menu.querySelectorAll('.side-foot .side-label')].filter((el) => !menu.classList.contains('rail') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline').map((el) => el.textContent),
       }
     })
-    expect(m.height, `${width} px`).toBeLessThanOrEqual(26)
-    expect(m.scroll, `${width} px`).toBeLessThanOrEqual(0)
-    expect(m.icons, `${width} px`).not.toContain(false)
+    expect(m.out, `${width} px`).toBe(0)
     expect(m.overlaps, `${width} px`).toEqual([])
-    expect(m.ws, `${width} px`).toBe(true)
+    expect(m.cut, `${width} px`).toEqual([])
+    expect(m.entries, `${width} px`).toBeGreaterThan(200)
+    await page.locator('#detached-button').click({ trial: true })
   }
 })
 
@@ -555,7 +456,7 @@ const coveredBy = (page, panel: string) => page.locator('.kofi-card').evaluate((
   return p.contains(document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2)) ? 'panel' : 'card'
 }, panel)
 
-test('the Ko-fi card stays under the notifications, the modules menu and the account menu', async ({ page, api }) => {
+test('the Ko-fi card stays under the notifications, the menu\'s drawer and the account menu', async ({ page, api }) => {
   void api
   await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'de') } catch { /* noop */ } })
   await showSupportCard(page)
@@ -569,9 +470,9 @@ test('the Ko-fi card stays under the notifications, the modules menu and the acc
   await expect(page.locator('#notif-panel')).toBeVisible()
   expect(await coveredBy(page, '#notif-panel')).toBe('panel')
   await page.locator('#notif-close').click()
-  await page.locator('#modules-button').click()
-  await expect(page.locator('#modules-menu')).toBeVisible()
-  expect(await coveredBy(page, '#modules-menu')).toBe('panel')
+  await page.locator('#side-toggle').click()
+  await expect(page.getByTestId('menu-drawer')).toBeVisible()
+  expect(await onTop(page, '[data-testid="menu-drawer"]')).toBe(true)
   await page.keyboard.press('Escape')
 
   // On a phone the card does not float at all: the overview alone shows it, in its flow
@@ -592,7 +493,7 @@ test('the Ko-fi card stays under a window opened after it and maximized', async 
   await quietMessages(page)
   await expect(page.locator('.kofi-card')).toBeVisible()
   await openInInspector(page, cert.common_name)
-  await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+  await panelOption(page.locator('#inspector'), 'dock-detach')
   const win = page.getByRole('dialog', { name: cert.common_name })
   await win.getByRole('button', { name: 'Maximize the window' }).click()
   await expectMaximized(page, win)

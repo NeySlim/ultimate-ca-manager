@@ -1,4 +1,5 @@
 import { test, expect, createCA, issueCert, createUser, uid } from './support/fixtures'
+import { panelOption } from './support/shell'
 
 // The column template after its last measure (COL-FIX): the handle grabbed right of its line, the layout measured again
 // after a change of language, the trust store's subject kept readable beside the dock, the scheduler's inspector,
@@ -86,16 +87,17 @@ test('a change of language measures the columns again: no sideways scroll, every
   await page.goto('/certificates')
   await settled(page, '#cert-scroll')
   expect(await geometry(page, '#cert-scroll')).toEqual({ over: 0, lost: 0 })
-  await page.locator('#language-button').click()
-  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+  await page.locator('#user-button').click()
+  await page.locator('#user-language').selectOption('de')
   await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
   await expect(page.locator('#cert-scroll table.measuring')).toHaveCount(0)
   await expect.poll(async () => (await geometry(page, '#cert-scroll')).over).toBeLessThanOrEqual(1)
   expect((await geometry(page, '#cert-scroll')).lost).toBe(0)
 })
 
-test.describe('beside the dock at 1406 px', () => {
-  test.use({ viewport: { width: 1406, height: 809 } })
+// A list of 882 px beside the menu and the dock
+test.describe('beside the dock at 1626 px', () => {
+  test.use({ viewport: { width: 1626, height: 809 } })
 
   test('the trust store keeps 160 px of subject: a column of priority 3 or 4 folds first', async ({ page, api }) => {
     const ca = await createCA(api, { commonName: `Regional Issuing Authority for the West ${uid('ts')}` })
@@ -170,7 +172,7 @@ test.describe('an inspector in a floating window (container queries)', () => {
     await page.goto('/certificates')
     await page.getByRole('main').getByRole('searchbox').fill(cert.common_name)
     await page.getByRole('main').getByRole('button', { name: cert.common_name, exact: true }).click()
-    await page.locator('#inspector').getByRole('button', { name: 'Detach into a window' }).click()
+    await panelOption(page.locator('#inspector'), 'dock-detach')
     const win = page.getByRole('dialog', { name: cert.common_name })
     await expect(win).toBeVisible()
     const edge = win.locator('.float-edge-e')

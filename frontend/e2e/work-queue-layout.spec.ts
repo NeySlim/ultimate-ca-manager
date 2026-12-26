@@ -4,6 +4,8 @@ import { test, expect } from './support/fixtures'
 const W = 1600
 const H = 1000
 const GUTTER = 24
+// The side menu
+const MENU = 220
 type Box = { x: number; y: number; width: number; height: number }
 const box = async (locator): Promise<Box> => {
   const b = await locator.boundingBox()
@@ -26,7 +28,7 @@ test('the queue groups, rows, due dates and history keep the mockup geometry', a
 
     // Panels at the page margins, 16 px apart
     const g = await box(group)
-    expect(Math.abs(g.x - GUTTER)).toBeLessThanOrEqual(1)
+    expect(Math.abs(g.x - MENU - GUTTER)).toBeLessThanOrEqual(1)
     expect(Math.abs(W - (g.x + g.width) - GUTTER)).toBeLessThanOrEqual(1)
     expect(await css(group, 'border-radius')).toBe('5px')
 
@@ -72,10 +74,10 @@ test('the queue groups, rows, due dates and history keep the mockup geometry', a
   }
 })
 
-// The reports not scheduled are a catalog: two abreast, 48 px apart, from 1550 px of window (1500 px of panel), one per line under it
-// 1280 and 1549 are guards against regression (one column on the base as after); 1550 and up prove the switch
-for (const width of [1280, 1549, 1550, 1600, 1920, 2560]) {
-  test(`at ${width}px the reports not scheduled take ${width >= 1550 ? 'two columns' : 'one column'}`, async ({ page, api: _api }) => {
+// The reports not scheduled are a catalog: two abreast, 48 px apart, from 1770 px of window (1500 px of panel), one per line under it
+// 1280 and 1769 are guards against regression (one column on the base as after); 1770 and up prove the switch
+for (const width of [1280, 1769, 1770, 1799, 1920, 2560]) {
+  test(`at ${width}px the reports not scheduled take ${width >= 1770 ? 'two columns' : 'one column'}`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: H })
     await page.goto('/reports')
     // Unfolded by itself while no report is scheduled, as other tests leave the schedule
@@ -89,7 +91,7 @@ for (const width of [1280, 1549, 1550, 1600, 1920, 2560]) {
       return { x: r.x, y: r.y, width: r.width, right: r.right, actions: last.right, name: name.x, rule: parseFloat(getComputedStyle(el).borderBottomWidth) }
     }))
     expect(rows.length).toBeGreaterThan(6)
-    const two = width >= 1550
+    const two = width >= 1770
     const col = two ? (inner.width - 48) / 2 : inner.width
     for (const [i, r] of rows.entries()) {
       expect(Math.abs(r.width - col), `row ${i} width`).toBeLessThanOrEqual(1)

@@ -1,7 +1,8 @@
 import { test, expect, createCA, issueCert, createUser } from './support/fixtures'
+import { panelOption } from './support/shell'
 
-// The one dock of the interface: one account preference for every page, the right anchoring from
-// 1200 px, on a phone a modal dialog that keeps the focus and gives it back to the row
+// The one dock of the interface: one account preference for every page, at the right unless the
+// account puts it under the list, on a phone a modal dialog that keeps the focus and gives it back to the row
 const opener = (page) => page.locator('.atl button[data-open]:visible').first()
 const app = (page) => page.locator('.atl #app')
 
@@ -20,27 +21,26 @@ test.describe('desktop', () => {
   test.use({ viewport: { width: 1600, height: 1000 } })
 
   // The preference is written on an account of this test's own: the shared one is read by specs running beside it
-  test('the right anchoring chosen on Certificates holds on Templates, and back', async ({ api, signIn }) => {
+  test('the bottom chosen on Certificates holds on Templates, after a reload too, and back', async ({ api, signIn }) => {
     const cert = await issueCert(api, (await createCA(api)).id)
     const user = await createUser(api, 'admin')
     const { page, api: own } = await signIn(user.username, user.password)
     await page.goto('/certificates')
     await page.getByRole('main').getByRole('searchbox').fill(cert.common_name)
     await page.getByRole('main').getByRole('button', { name: cert.common_name, exact: true }).click()
-    await page.locator('#inspector').getByRole('button', { name: 'Dock on the right' }).click()
     await expect(app(page)).toHaveClass(/dock-right/)
-    await expect.poll(async () => (await own.get('/account/preferences'))?.inspector?.position).toBe('right')
-
-    const { dock } = await openFirst(page, '/templates')
-    await expect(app(page)).toHaveClass(/dock-right/)
-    await dock.getByRole('button', { name: 'Dock at the bottom' }).click()
-    await expect(app(page)).not.toHaveClass(/dock-right/)
-
-    // The account holds it: after a reload another page opens at the bottom too
-    await page.reload()
-    await openFirst(page, '/users')
+    await panelOption(page.locator('#inspector'), 'dock-side')
     await expect(app(page)).not.toHaveClass(/dock-right/)
     await expect.poll(async () => (await own.get('/account/preferences'))?.inspector?.position).toBe('bottom')
+
+    await openFirst(page, '/templates')
+    await expect(app(page)).not.toHaveClass(/dock-right/)
+    await page.reload()
+    const { dock } = await openFirst(page, '/users')
+    await expect(app(page)).not.toHaveClass(/dock-right/)
+    await panelOption(dock, 'dock-side')
+    await expect(app(page)).toHaveClass(/dock-right/)
+    await expect.poll(async () => (await own.get('/account/preferences'))?.inspector?.position).toBe('right')
   })
 
   test('the open certificates stay open across pages by default', async ({ page, api }) => {
@@ -56,19 +56,20 @@ test.describe('desktop', () => {
   })
 })
 
-for (const width of [1199, 1200]) {
+// The list keeps 560 px beside the panel's 360 at least, or is covered; the menu is folded under 1200 px, whole from there
+for (const [width, side] of [[1036, 'dock-cover'], [1040, 'dock-right'], [1200, 'dock-cover'], [1204, 'dock-right']] as const) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height: 900 } })
     // `api` signs the page in: without it the page is the sign-in screen
-    test(`offers the right anchoring only from 1200 px (${width})`, async ({ page, api }) => {
-      const { dock } = await openFirst(page, '/templates')
-      await expect(dock.getByRole('button', { name: 'Dock on the right' })).toHaveCount(width >= 1200 ? 1 : 0)
+    test(`the panel is ${side === 'dock-cover' ? 'over' : 'beside'} the list (${width})`, async ({ page, api: _api }) => {
+      await openFirst(page, '/templates')
+      await expect(app(page)).toHaveClass(new RegExp(side))
     })
   })
 }
 
-test.describe('at 1200 px with the dock at the right', () => {
-  test.use({ viewport: { width: 1200, height: 900 } })
+test.describe('at 1240 px with the dock at the right', () => {
+  test.use({ viewport: { width: 1240, height: 900 } })
   // Beside the right dock the list folds its secondary columns and its toolbar: no horizontal scroll, the chevron in view.
   // The page alone reads the dock at the right: the shared account's preference is never written.
   test('the lists fit beside the dock', async ({ page, api }) => {

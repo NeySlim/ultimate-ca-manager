@@ -22,7 +22,7 @@ const CHECK = {
   checked_at: '2026-11-29T00:00:00Z', update_campaign: null, major_upgrade: null, ha_mode: false,
 }
 
-for (const { width, height } of [{ width: 1570, height: 1060 }, { width: 1920, height: 1060 }, { width: 1280, height: 1000 }, { width: 390, height: 844 }]) {
+for (const { width, height } of [{ width: 1790, height: 1060 }, { width: 1920, height: 1060 }, { width: 1280, height: 1000 }, { width: 390, height: 844 }]) {
   test(`at ${width}px the release notes and their group stay in the group's column`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height })
     await page.route('**/api/v2/system/updates/check**', (route) => route.fulfill({ json: { data: CHECK } }))
@@ -50,7 +50,7 @@ for (const { width, height } of [{ width: 1570, height: 1060 }, { width: 1920, h
     expect(m.over).toEqual([])
     expect(m.groupRight).toBeLessThanOrEqual(m.cardRight + EPS)
     // two columns from a 1278 px card: the group holds one of them, 48 px apart
-    expect(m.columns).toBe(width >= 1570 ? '2' : 'auto')
+    expect(m.columns).toBe(width >= 1790 ? '2' : 'auto')
     if (m.columns === '2') expect(Math.abs(m.groupWidth - (m.cardInner - 48) / 2)).toBeLessThanOrEqual(EPS)
     // the notes keep their bounded height and scroll down; a command line scrolls in its own block, not the notes
     expect(m.height).toBeLessThanOrEqual(320 + EPS)

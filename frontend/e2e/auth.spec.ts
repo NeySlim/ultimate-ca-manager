@@ -275,18 +275,17 @@ test.describe('preferences', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'atelier')
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
-    await page.getByRole('button', { name: /^Theme: / }).click()
-    await expect(page.getByRole('menu', { name: 'Theme' }).getByRole('menuitemradio', { name: 'Light', exact: true }))
-      .toHaveAttribute('aria-checked', 'true')
+    await page.locator('#user-button').click()
+    await expect(page.locator('#user-mode')).toHaveValue('light')
     expect((await own.get('/account/preferences')).theme_family).toBe('purple')
   })
 
-  test('dark mode chosen in the theme menu applies and survives a reload', async ({ api, signIn }) => {
+  test('dark mode chosen in the account menu applies and survives a reload', async ({ api, signIn }) => {
     const user = await createUser(api, 'viewer')
     const { page } = await signIn(user.username, user.password)
     await page.goto('/')
-    await page.getByRole('button', { name: /^Theme: / }).click()
-    await page.getByRole('menu', { name: 'Theme' }).getByRole('menuitemradio', { name: 'Dark', exact: true }).click()
+    await page.locator('#user-button').click()
+    await page.locator('#user-mode').selectOption('dark')
 
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark')
     await page.reload()
