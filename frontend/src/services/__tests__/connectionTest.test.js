@@ -151,7 +151,7 @@ describe('failureText', () => {
       record_create_failed: 'The provider refused to create the test record.',
       record_delete_failed: 'The test record was created but could not be deleted.',
       failed: 'The test failed.',
-      loopback_blocked: 'This address is on this machine (loopback). Turn on "Allow loopback ACME CA" in the ACME client settings to use a CA hosted here.',
+      loopback_blocked: 'This address is on this machine (loopback). Turn on "Allow loopback ACME CA" in the settings of “Public certificates” to use a CA hosted here.',
       forbidden_target: 'This address is a cloud metadata endpoint and cannot be used.',
       not_https: 'The directory URL must start with https://.',
     }
@@ -176,7 +176,7 @@ describe('failureText', () => {
   it('puts a typed refusal in words, and leaves any other refusal as the server wrote it', async () => {
     const t = await translator('en')
     expect(failureText(t, refused('URL is on this machine', { reason: 'loopback_blocked', field: 'url' })))
-      .toBe('This address is on this machine (loopback). Turn on "Allow loopback ACME CA" in the ACME client settings to use a CA hosted here. Answer: URL is on this machine')
+      .toBe('This address is on this machine (loopback). Turn on "Allow loopback ACME CA" in the settings of “Public certificates” to use a CA hosted here. Answer: URL is on this machine')
     expect(failureText(t, refused('Set a password', { reason: 'backup_password_required' }))).toBe('Set a password')
     expect(failureText(t, refused('Provider not found'))).toBe('Provider not found')
     expect(failureText(t, new Error('Network Error'))).toBe('Network Error')
