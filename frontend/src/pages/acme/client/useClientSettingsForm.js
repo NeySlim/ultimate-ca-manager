@@ -56,7 +56,7 @@ export function useClientSettingsForm({ settings, proxy = false, canWrite, onSav
     if (count) {
       setAnnounce(t('scep.fixBeforeSaving', { count }))
       requestAnimationFrame(() => document.querySelector('#settings-form [aria-invalid="true"]')?.focus())
-      return
+      return false
     }
     setSaving(true)
     try {
@@ -65,8 +65,10 @@ export function useClientSettingsForm({ settings, proxy = false, canWrite, onSav
       setAnnounce(t('messages.success.update.settings'))
       await onSaved?.(res?.data || {}, changed)
       stateRef.current?.focus()
+      return true
     } catch (error) {
       showError(error.message || t('messages.errors.updateFailed.settings'))
+      return false
     } finally {
       setSaving(false)
     }

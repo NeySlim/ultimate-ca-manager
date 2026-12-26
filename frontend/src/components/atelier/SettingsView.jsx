@@ -14,6 +14,7 @@ import { DurationField } from './DurationField'
 import { HelpTip, WithTip } from './HelpTip'
 import { hintAsTip } from './hintRule'
 import { HeadBar, useFocusKept } from './HeadBar'
+import { PendingLeave } from './LeaveQuestion'
 
 /** A field's error under it: the warning icon and the words, named by aria-describedby. */
 export function FieldError({ id, message }) {
@@ -384,7 +385,7 @@ export function SettingsLayout({ toc, history, onSubmit, onKeyDown, children }) 
  * @param {object} p.errors  field key -> message
  * @param {string[]} p.changed  keys of the fields changed against the saved values
  * @param {(key, value) => void} p.onChange
- * @param {() => void} p.onSave  the form's submit (Enregistrer)
+ * @param {() => Promise<boolean>} p.onSave  the form's submit (Enregistrer): whether it was saved
  * @param {() => void} p.onReset  Annuler les modifications
  * @param {string[]} [p.failed]  sections whose save failed
  * @param {string} [p.announce]  the polite announcement after a save or a refusal
@@ -398,6 +399,7 @@ export function SettingsView({ sections, values, errors = {}, changed = [], onCh
     const keys = keysOf(s)
     return [s.id, keys.some((k) => errors[k]) || s.error ? 'error' : keys.some((k) => changed.includes(k)) ? 'modified' : '']
   }))
+  const names = changed.map((k) => labelOf[k] || k)
   return (
     <SettingsLayout
       toc={<SettingsToc sections={sections} flags={flags} current={current} label={tocLabel} onJump={onJump} />}
@@ -408,11 +410,12 @@ export function SettingsView({ sections, values, errors = {}, changed = [], onCh
       {sections.map((s) => <SettingsSection key={s.id} section={s} values={values} errors={errors} onChange={onChange} />)}
       <HeadBar>
         {(head) => (changed.length > 0 || saving) && (
-          <PendingBar head={head} pending={changed.map((k) => labelOf[k] || k)} failed={failed}
+          <PendingBar head={head} pending={names} failed={failed}
             saving={saving} onReset={onReset} stateRef={stateRef} />
         )}
       </HeadBar>
       <p className="sr-only" id="settings-announce" role="status" aria-live="polite">{announce}</p>
+      {changed.length > 0 && <PendingLeave labels={names} onSave={onSave} onDiscard={onReset} />}
     </SettingsLayout>
   )
 }

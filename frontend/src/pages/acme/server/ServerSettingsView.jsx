@@ -29,8 +29,9 @@ export default function ServerSettingsView({ settings, onSaved }) {
   const update = (key, value) => setDraft((d) => ({ ...d, [key]: value }))
   const save = async () => {
     setSaving(true)
-    await run(() => acmeService.updateSettings(changedBody(draft, settings)), 'messages.success.update.settings', 'messages.errors.updateFailed.settings')
+    const answer = await run(() => acmeService.updateSettings(changedBody(draft, settings)), 'messages.success.update.settings', 'messages.errors.updateFailed.settings')
     setSaving(false)
+    return Boolean(answer)
   }
   const toggleRevoke = (on) => {
     if (on && revokeSuperseded && draft.superseded_count > 0) { setConfirming(true); return }

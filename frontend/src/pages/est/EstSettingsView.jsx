@@ -66,14 +66,14 @@ export default function EstSettingsView({ config, cas, edits, onEdits, onSaved }
   const changed = [...Object.keys(saved).filter((k) => !same(draft[k], saved[k])), ...(same(labels, savedLabels) && !repeated.size ? [] : ['labels'])]
 
   const save = async () => {
-    if (!canEdit) return
+    if (!canEdit) return false
     setTried(true)
     const basic = Object.entries(basicProblems(draft, config))[0]
     const problem = repeated.size ? t('est.labelsRepeated') : durationProblem(draft.validity) ? durationErrorText(draft.validity, t) : basic && t(basic[1])
     if (problem) {
       setAnnounce(problem)
       if (basic) requestAnimationFrame(() => document.getElementById(`set-${basic[0]}`)?.focus())
-      return
+      return false
     }
     setSaving(true)
     setFailed([])
@@ -90,11 +90,13 @@ export default function EstSettingsView({ config, cas, edits, onEdits, onSaved }
       await onSaved()
       onEdits({})
       stateRef.current?.focus()
+      return true
     } catch (error) {
       const known = BASIC_REFUSALS[error?.data?.details?.reason]
       if (known) setRefused({ [known[0]]: known[1] })
       setFailed([known ? t('est.basicAuth') : t('est.serverSettings')])
       showError(known ? t(known[1]) : error.message || t('messages.errors.updateFailed.settings'))
+      return false
     } finally {
       setSaving(false)
     }

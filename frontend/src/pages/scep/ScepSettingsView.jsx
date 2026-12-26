@@ -78,14 +78,14 @@ export default function ScepSettingsView({ data, cas, edits, onEdits }) {
     }
   }
   const save = async () => {
-    if (!canEdit) return
+    if (!canEdit) return false
     const e = await validate()
     setErrors(e)
     const wrong = Object.keys(e).length
     if (wrong) {
       setAnnounce(t('scep.fixBeforeSaving', { count: wrong }))
       requestAnimationFrame(() => document.querySelector('#settings-form [aria-invalid="true"]')?.focus())
-      return
+      return false
     }
     setSaving(true)
     setFailed([])
@@ -96,11 +96,13 @@ export default function ScepSettingsView({ data, cas, edits, onEdits }) {
       await reload()
       onEdits({})
       stateRef.current?.focus()
+      return true
     } catch (error) {
       const { reason, ca_id: ca } = error?.data?.details || {}
       if (reason === 'scep_challenge_required') setErrors({ auto_approve: needsChallenge(ca ?? form.ca_id) })
       setFailed([t(reason === 'scep_challenge_required' ? 'common.securitySettings' : 'scep.serverSettings')])
       showError(reason === 'scep_challenge_required' ? needsChallenge(ca ?? form.ca_id) : error.message || t('messages.errors.updateFailed.settings'))
+      return false
     } finally {
       setSaving(false)
     }

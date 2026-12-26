@@ -38,7 +38,7 @@ export default function TsaSettingsView({ config, cas, candidates, edits, onEdit
   const draft = { ...saved, ...edits }
   const changed = Object.keys(saved).filter((k) => draft[k] !== saved[k])
   const save = async () => {
-    if (!canEdit) return
+    if (!canEdit) return false
     setSaving(true)
     setFailed([])
     try {
@@ -50,9 +50,11 @@ export default function TsaSettingsView({ config, cas, candidates, edits, onEdit
       await onSaved()
       onEdits({})
       stateRef.current?.focus()
+      return true
     } catch (error) {
       setFailed([t('tsa.sections.service')])
       showError(error.message || t('messages.errors.updateFailed.settings'))
+      return false
     } finally {
       setSaving(false)
     }

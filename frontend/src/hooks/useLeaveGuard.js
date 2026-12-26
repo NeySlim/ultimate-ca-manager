@@ -63,14 +63,19 @@ export function useLeaveGuard(active, leaves = leavesView) {
   // The view the answer led to: a page still mounted there asks again at its next change
   useEffect(() => { passing.current = false }, [location])
 
+  const pass = (go) => {
+    passing.current = true
+    setBlocked(null)
+    go?.()
+  }
   return {
     blocked: Boolean(blocked),
     stay: () => setBlocked(null),
-    proceed: () => {
-      passing.current = true
-      setBlocked(null)
-      blocked?.go()
-    },
+    proceed: () => pass(blocked?.go),
+    /** `go()`, asked first while something is pending: for a step that touches the form before it navigates. */
+    ask: (go) => (active ? setBlocked({ go }) : go()),
+    /** `go()` without the question: what was pending is gone. */
+    pass,
   }
 }
 

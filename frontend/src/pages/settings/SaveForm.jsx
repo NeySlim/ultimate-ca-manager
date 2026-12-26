@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AtelierDialog, Btn, HeadBar, Icon } from '../../components/atelier'
+import { Btn, HeadBar, Icon, LeaveQuestion, namedFields } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { SaveFormContext, useSaveFormState } from '../../hooks/useSaveParts'
 import { useLeaveGuard } from '../../hooks/useLeaveGuard'
@@ -12,8 +12,6 @@ import { changedLabels } from './fieldLabels'
 import { revealField } from './revealField'
 import '../../components/settings/settings.css'
 
-// The fields the bar and the question name; the others are counted
-const NAMED = 3
 // Enter saves from a text field; these take it for themselves
 const NO_ENTER_SAVE = ['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'search', 'color']
 
@@ -28,7 +26,7 @@ export default function SaveForm({ children }) {
   const [refused, setRefused] = useState(0)
 
   const labels = changedLabels(changed, t)
-  const fields = [labels.slice(0, NAMED).join(', '), labels.length > NAMED && t('settings.save.more', { count: labels.length - NAMED })].filter(Boolean).join(' ')
+  const fields = namedFields(labels, t)
 
   // The bar goes with the last change: the focus it held goes to the section's title, else the page's
   const inBar = () => Boolean(document.activeElement?.closest?.('.settings-savebar'))
@@ -89,20 +87,7 @@ export default function SaveForm({ children }) {
         </HeadBar>
         <p className="sr-only" id="settings-announce" role="status" aria-live="polite">{announce}</p>
       </div>
-      {leave.blocked && (
-        <AtelierDialog size="narrow" title={t('settings.leave.title')} onClose={leave.stay} testId="leave-form">
-          <p>{t('settings.leave.text', { fields })}</p>
-          {refusal && <p className="field-error"><Icon name="warning" /><span>{refusal}</span></p>}
-          <div className="modal-actions">
-            <button type="button" className="btn" data-autofocus="" disabled={saving || undefined} onClick={leave.stay}>{t('settings.leave.stay')}</button>
-            <Btn tone="danger" write={false} disabled={saving || undefined} onClick={() => { reset(); leave.proceed() }}>{t('settings.leave.discard')}</Btn>
-            <Btn tone="primary" disabled={saving || undefined}
-              onClick={async () => { if (await run() === 'saved') leave.proceed(); else leave.stay() }}>
-              {saving ? t('sectioned.saving') : t('settings.leave.save')}
-            </Btn>
-          </div>
-        </AtelierDialog>
-      )}
+      <LeaveQuestion leave={leave} labels={labels} refusal={refusal} onSave={async () => await run() === 'saved'} onDiscard={reset} />
     </SaveFormContext.Provider>
   )
 }

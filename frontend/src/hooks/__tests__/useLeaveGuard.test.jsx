@@ -14,6 +14,7 @@ function Form({ active }) {
     <>
       <Link to="/elsewhere">away</Link>
       <Link to="/form?tab=b">tab-b</Link>
+      <Link to="/form?tab=c" replace>tab-c</Link>
       <Link to="/form?tab=a&sort=name">sort</Link>
       <Link to="/form?tab=a#field">field</Link>
       {leave.blocked && (
@@ -70,6 +71,18 @@ describe('useLeaveGuard', () => {
     await click('tab-b')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(where()).toBe('/form?tab=a#field')
+  })
+
+  it('holds a view that replaces the one shown, as the tabs of a page do', async () => {
+    mount()
+    await click('open')
+    await click('tab-c')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(where()).toBe('/form?tab=a')
+    const steps = window.history.length
+    await click('leave')
+    expect(where()).toBe('/form?tab=c')
+    expect(window.history.length).toBe(steps)
   })
 
   it('holds the Back button and puts the address back, then goes back once the answer is to leave', async () => {
