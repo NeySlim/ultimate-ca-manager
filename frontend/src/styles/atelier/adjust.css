@@ -616,11 +616,9 @@
 @media(max-width:480px){:root .atl .global-tools .notif-count{right:-2px}}
 /* The Modules menu's foot link: a 24 px target in the foot's line. */
 :root .atl .modules-menu .menu-foot>.text-link{padding-block:5px;margin-block:-5px}
-/* Five groups in the menu's four columns: SSH, the shortest, under PKI, the others over both rows. */
-:root .atl .menu-groups{grid-template-rows:auto 1fr}
-:root .atl .menu-group{grid-row:1/span 2}
-:root .atl .menu-group[data-group=pki]{grid-area:1/1}
-:root .atl .menu-group[data-group=ssh]{grid-area:2/1;margin-top:8px}
+/* Five groups in the menu's four columns: SSH, the shortest, in one row under the others, its pages on their columns. */
+:root .atl .menu-group[data-group=ssh]{grid-area:2/1/auto/-1;margin-top:8px}
+:root .atl .menu-group[data-group=ssh] ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 12px;align-items:start}
 /* The approvals link's warning sign in the warning colour, its words in the accent; a count of certificates due in the warning fill,
    its ink above the mockup's white count of Aurore light (4.5:1 in every palette). */
 :root .atl .statusbar .status-link[data-dashboard-link=queue]>.icon{color:var(--warn)}

@@ -92,7 +92,8 @@ describe('Modules menu: what each role sees', () => {
     await user.click(button())
     const groups = menuGroupsFor(canFor(ROLES.admin))
     const counters = within(menu()).getAllByRole('heading', { level: 2 }).map(h => h.querySelector('.counter').textContent)
-    expect(counters).toEqual(groups.map(g => String(g.modules.length)))
+    const inMenu = [...groups.filter(g => g.id !== 'ssh'), ...groups.filter(g => g.id === 'ssh')]
+    expect(counters).toEqual(inMenu.map(g => String(g.modules.length)))
     const pages = groups.reduce((n, g) => n + g.modules.length, 0)
     expect(within(menu()).getByText(new RegExp(`shell\\.modulePages`)).textContent).toContain('shell.pinCount')
     expect(pages).toBe(linkIds(menu()).length)
@@ -107,12 +108,12 @@ describe('Modules menu: what each role sees', () => {
     }
   })
 
-  it('gives an administrator the five groups, SSH after PKI', async () => {
+  it('gives an administrator the five groups, SSH in the last row', async () => {
     const user = setup({ permissions: ROLES.admin })
     await user.click(button())
     const titles = within(menu()).getAllByRole('heading', { level: 2 }).map(h => h.textContent)
     expect(titles.map(t => t.replace(/\d+$/, ''))).toEqual([
-      'common.navPki', 'common.navSsh', 'common.navProtocols', 'common.navGovernance', 'common.navAdmin',
+      'common.navPki', 'common.navProtocols', 'common.navGovernance', 'common.navAdmin', 'common.navSsh',
     ])
   })
 

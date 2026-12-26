@@ -59,7 +59,8 @@ export function ModulesMenu({ menu, can, pins, onTogglePin, activeId, onOpenHelp
   const [held, setHeld] = useState(pins)
   const pinned = pins.join()
   useEffect(() => { if (!menu.open) setHeld(pinned.split(',')) }, [menu.open, pinned])
-  const groups = menuGroupsFor(can, [...held, ...pins])
+  // SSH, drawn in the last row, is also the last one the keyboard reaches
+  const groups = menuGroupsFor(can, [...held, ...pins]).sort((a, b) => (a.id === 'ssh') - (b.id === 'ssh'))
   const pages = groups.reduce((n, g) => n + g.modules.length, 0)
   const full = pins.length >= MAX_PINS
 

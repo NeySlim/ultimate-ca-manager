@@ -103,7 +103,7 @@ test('the Modules menu offers every grouped module but the main pages, under its
 })
 
 for (const [width, height] of [[1240, 900], [1440, 900], [1920, 1080]]) {
-  test(`the Modules menu at ${width} px: SSH under PKI, four columns, the menu whole without a scroll`, async ({ page, api: _api }) => {
+  test(`the Modules menu at ${width} px: SSH in one row under four columns, the menu whole without a scroll`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/')
     await page.locator('#modules-button').click()
@@ -112,11 +112,16 @@ for (const [width, height] of [[1240, 900], [1440, 900], [1920, 1080]]) {
       const last = e.querySelector('li:last-child')!.getBoundingClientRect()
       return [(e as HTMLElement).dataset.group, { x: Math.round(r.x), top: r.top, bottom: last.bottom }]
     })))
-    expect(Object.keys(at)).toEqual(['pki', 'ssh', 'protocols', 'governance', 'admin'])
+    expect(Object.keys(at)).toEqual(['pki', 'protocols', 'governance', 'admin', 'ssh'])
     expect(at.ssh.x).toBe(at.pki.x)
-    expect(at.ssh.top).toBeGreaterThan(at.pki.bottom)
-    // Right under the group before it: the tall columns beside do not push it down
-    expect(at.ssh.top - at.pki.bottom).toBeLessThanOrEqual(32)
+    // Under the tallest column, right after it; its pages side by side, on the columns above
+    const lowest = Math.max(...['pki', 'protocols', 'governance', 'admin'].map((g) => at[g].bottom))
+    expect(at.ssh.top).toBeGreaterThan(lowest)
+    expect(at.ssh.top - lowest).toBeLessThanOrEqual(32)
+    const pages = await page.locator('#modules-menu [data-group=ssh] li').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.x), Math.round(r.y)]))
+    const columns = await page.locator('#modules-menu :is([data-group=pki],[data-group=protocols],[data-group=governance]) ul').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().x)))
+    expect(pages.map((p) => p[0])).toEqual(columns)
+    expect(new Set(pages.map((p) => p[1])).size).toBe(1)
     expect(new Set([at.pki.x, at.protocols.x, at.governance.x, at.admin.x]).size).toBe(4)
     for (const g of ['protocols', 'governance', 'admin']) expect(Math.abs(at[g].top - at.pki.top), g).toBeLessThanOrEqual(1)
     expect(await page.locator('#modules-menu').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1)

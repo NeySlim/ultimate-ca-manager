@@ -13,6 +13,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Authorities: the actions of a CA are now in a bar under its name that stays in view while the panel scrolls: **Restore CA** when it is offline, **Upload certificate** while it awaits its certificate, **Issue** otherwise, then **Certificates**. Everything else is under **⋯**.
 - In the panel under a list, the actions of the open object now sit beside its name instead of at the far end of the page.
+- Sign-in: the security key button names the account it signs in, and a refusal is explained under the button, in the same words whatever its cause.
+- Activity: the system logs are now a second tab of the page, for administrators. `/audit` and `/logs` still work.
+- Modules menu: the three SSH pages have their own **SSH** group instead of sitting under Administration.
+- Settings: the table of contents shows its four groups, and **About** comes last.
+- Reports: the list of reports is unfolded while none is scheduled.
 
 ### Fixed
 
