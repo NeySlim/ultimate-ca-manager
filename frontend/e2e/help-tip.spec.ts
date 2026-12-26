@@ -65,6 +65,14 @@ async function eachBubble(page: Page, scope: Locator, check: (bubble: Locator) =
   }
 }
 
+// The groups a section folds, opened: their fields have help too
+async function unfold(section: Locator) {
+  await expect(section.locator('.settings-grid').first()).toBeAttached()
+  const folded = section.locator('.fold-toggle[aria-expanded="false"]')
+  // By the keyboard: a pointer left there would hover the help a scroll brings under it
+  while (await folded.count()) await folded.first().press('Enter')
+}
+
 // What covers each corner of the bubble, a pixel inside it: the bubble itself, never the page around it
 const hiddenCorners = (bubble: Locator) => bubble.evaluate((el) => {
   const r = el.getBoundingClientRect()
@@ -81,6 +89,7 @@ test.describe('Verre, its panels behind a backdrop filter', () => {
       await page.goto(`/settings?tab=${tab}`)
       await expectPalette(page, 'verre', 'light')
       const section = page.locator(`#set-sec-${tab}`)
+      await unfold(section)
       await expect(section.locator('.help-tip-btn').first()).toBeVisible()
       await eachBubble(page, section, async (bubble) => {
         expect(await hiddenCorners(bubble), `${await bubble.textContent()} at ${JSON.stringify(await bubble.boundingBox())}`).toBe(0)
@@ -93,6 +102,7 @@ test.describe('Verre, its panels behind a backdrop filter', () => {
 test('a bubble stays in the window when a scroll takes its button out of it', async ({ page, api }) => {
   void api
   await page.goto('/settings?tab=security')
+  await unfold(page.locator('#set-sec-security'))
   const help = page.locator('#set-sec-security .help-tip-btn:visible').first()
   await expect(help).toBeVisible()
   // Room to scroll the button out by either edge, whatever the section holds

@@ -461,7 +461,7 @@ test.describe('the column handles', () => {
   test('beside the dock, a widened issuer keeps its width while other columns fold first; the Columns dialog resets it', async ({ page, api }) => {
     const ca = await createCA(api, { commonName: `Production Intermediate Authority ${uid('ca')}` })
     const cert = await issueCert(api, ca.id)
-    await page.setViewportSize({ width: 1626, height: 809 })
+    await page.setViewportSize({ width: 1800, height: 809 })
     await dockRight(page)
     await page.goto('/certificates')
     await page.getByRole('main').getByRole('searchbox').fill(cert.common_name)
@@ -477,7 +477,9 @@ test.describe('the column handles', () => {
     await page.evaluate(() => localStorage.setItem('ucm-certs-table-widths', JSON.stringify({ ca: 320 })))
     await page.reload()
     await expect(page.locator('.atl #app')).toHaveClass(/dock-right/)
-    await expect(page.locator('#cert-scroll tbody tr').first()).toBeVisible()
+    // The same single row: what the other tests issue meanwhile would ask for more room
+    await page.getByRole('main').getByRole('searchbox').fill(cert.common_name)
+    await expect(page.locator('#cert-scroll tbody tr')).toHaveCount(1)
     await expect.poll(() => issuer.evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(320)
     // The columns that folded without it are still folded, more may be, never the issuer
     const after = await folded()
