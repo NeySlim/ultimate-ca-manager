@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next'
 import { lazyWithRetry } from '../navigation/pages'
 import TabbedSettings from './settings/TabbedSettings'
+import { titleKey } from '../navigation/registry'
 
 const TABS = [
   { id: 'autoenrollment', labelKey: 'windows.autoenrollment', card: true, Panel: lazyWithRetry(() => import('./settings/XcepWstepSection')) },
@@ -11,5 +12,5 @@ const TABS = [
 
 export default function WindowsPage() {
   const { t } = useTranslation()
-  return <TabbedSettings id="windows" title={t('common.windows')} tabs={TABS} />
+  return <TabbedSettings id="windows" title={t(titleKey('windows'))} tabs={TABS} />
 }

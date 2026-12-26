@@ -70,7 +70,7 @@ test('a certificate chosen in the search on another page opens in the Certificat
   const cert = await issueCert(api, (await createCA(api)).id)
   await page.goto('/cas')
   // A Ctrl K pressed before the session is checked waits for it; the palette then opens
-  await expect(page.getByRole('heading', { name: 'Certificate Authorities', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Authorities', level: 1 })).toBeVisible()
   await page.keyboard.press('Control+k')
   const palette = page.getByTestId('command-palette')
   await palette.getByPlaceholder('Certificate, page or action…').fill(cert.common_name)

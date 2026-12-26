@@ -40,6 +40,7 @@ import { WithTip } from '../components/atelier/HelpTip'
 import { hintAsTip } from '../components/atelier/hintRule'
 import { useAccountProof } from '../hooks/useAccountProof'
 import { askDeletion } from '../lib/confirmDeletion'
+import { titleKey } from '../navigation/registry'
 
 const NONE = []
 const USER_SECTIONS = ['profile', 'permissions', 'keys', 'security', 'mtls']
@@ -934,7 +935,7 @@ export default function UsersGroupsPage() {
         </AtelierDialog>
         )}
       </>}>
-        <PageHead title={groupsTab ? t('common.groups') : t('users.title')}
+        <PageHead title={t(titleKey('users', groupsTab ? 'groups' : null))}
           more={[
             !groupsTab && { id: 'users-export', icon: 'download', label: t('users.exportList'), disabled: !users.length, onClick: handleExport },
           ]}

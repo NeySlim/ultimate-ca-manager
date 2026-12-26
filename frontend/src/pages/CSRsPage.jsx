@@ -42,6 +42,7 @@ import { dateOf } from './admin/adminDates'
 import { CsrSections, csrSections, csrName as csrNameOf, csrSubject as csrSubjectOf, csrPill as csrPillOf, csrBadges, csrRequester, csrKey } from './csrs/CsrSections'
 import { useDetached } from '../components/detached/useDetached'
 import { askDeletion } from '../lib/confirmDeletion'
+import { titleKey } from '../navigation/registry'
 
 const DEFAULT_CSR_KEY_TYPE = findAlgorithm(CSR_LABELS[0]).csr
 
@@ -1006,7 +1007,7 @@ export default function CSRsPage() {
     <Zone dock={dock} testId="csrs-zone" after={<>
       {dialogs}
     </>}>
-      <PageHead title={t('common.csrs')}
+      <PageHead title={t(titleKey('csrs'))}
         more={[write && importAnywhere && { id: 'import', icon: 'upload', label: t('common.import'), write: true, button: { id: 'csr-import', tone: 'quiet' }, onClick: () => setShowImportModal(true) }]}
         actions={write && <Btn tone="primary" icon="plus" id="csr-generate" onClick={() => openModal('generate')}>{t('csrs.generateCSR')}</Btn>} />
       <ListView label={t('common.csrs')} caption={t('csrs.module.caption')} icon="file" rows={rows} loading={loading}

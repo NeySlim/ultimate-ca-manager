@@ -86,7 +86,7 @@ describe('CSRs list', () => {
   it('draws the module head, the two lists as counted chips and the rows in the mockup\'s columns', async () => {
     const { container } = renderAt()
     const row = (await screen.findByRole('button', { name: 'CSR-139' })).closest('tr')
-    expect(container.querySelector('.atl h1#main-title')).toHaveTextContent('Certificate Signing Requests')
+    expect(container.querySelector('.atl h1#main-title')).toHaveTextContent('Signing requests')
     const chips = [...container.querySelectorAll('.state-chips .state-chip')].map((b) => b.textContent)
     expect(chips).toEqual(['Pending6', 'Signed38'])
     expect([...container.querySelectorAll('thead th')].map((th) => th.textContent).slice(0, 6)).toEqual(['Name', 'Subject', 'Requester', 'Key', 'Submitted', 'State'])

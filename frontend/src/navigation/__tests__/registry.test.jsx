@@ -239,7 +239,7 @@ describe('module icons', () => {
 
 describe('labels (c)', () => {
   const keys = [
-    ...MODULES.flatMap(m => [m.labelKey, m.menuKey, m.tabKey, ...(m.tabs || []).map(([, k]) => k)]),
+    ...MODULES.flatMap(m => [m.labelKey, m.formerKey, m.tabKey, ...(m.tabs || []).map(([, k]) => k)]),
     ...GROUPS.map(g => g.labelKey),
     ...paletteCommands().flatMap(c => [c.labelKey, c.categoryKey]),
     ...paletteViews().flatMap(c => [c.labelKey, c.pageKey, c.categoryKey]), 'commands.viewOf',

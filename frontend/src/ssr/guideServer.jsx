@@ -8,7 +8,6 @@ import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router'
 import App from '../App'
 import i18n from '../i18n'
-import { chapterText } from '../components/help'
 import { HELP_TRANSLATED_LANGUAGES } from '../data/helpLanguages'
 import { helpLanguage, loadEnglishHelp, loadTranslatedPage } from '../data/helpData'
 import { GUIDE_CHAPTERS, guideChapter } from '../navigation/guide'
@@ -25,7 +24,7 @@ export async function renderChapter(lang, chapter) {
   if (!current || !LANGUAGES.includes(lang)) throw new Error(`guide prerender: no chapter ${lang}/${chapter}`)
   await i18n.changeLanguage(lang)
   const help = helpLanguage(lang)
-  const [, english, page] = await Promise.all([GuidePage.preload(), loadEnglishHelp(), loadTranslatedPage(help, chapter)])
+  await Promise.all([GuidePage.preload(), loadEnglishHelp(), loadTranslatedPage(help, chapter)])
   const path = `/guide/${chapter}`
   setServedPage(path)
   const html = renderToString(
@@ -35,6 +34,6 @@ export async function renderChapter(lang, chapter) {
   )
   setServedPage(null)
   // The titles GuidePage gives the tab (useTabTitle), from the same text
-  const chapterTitle = chapterText(chapter, english, help ? page : null, help)?.title || i18n.t(current.labelKey)
+  const chapterTitle = i18n.t(current.labelKey)
   return { html, title: i18n.t('guide.tabTitle', { chapter: chapterTitle }), chapterTitle }
 }

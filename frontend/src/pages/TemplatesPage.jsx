@@ -42,6 +42,7 @@ import { CustomExtensionsEditor } from '../components/CustomExtensionsEditor'
 import { CN_PATTERN_VARIABLES, cnPatternNonUnique, cnPatternSource } from '../lib/cnPattern'
 import { templateText } from './pki/systemTexts'
 import { askDeletion } from '../lib/confirmDeletion'
+import { titleKey } from '../navigation/registry'
 
 const TEMPLATE_SECTIONS = ['overview', 'subject', 'extensions', 'enrollment']
 const BY_NAME = { key: 'name', asc: true }
@@ -421,7 +422,7 @@ export default function TemplatesPage() {
     <Zone dock={dock} testId="templates-zone" after={<>
       {dialogs}
     </>}>
-      <PageHead title={t('common.templates')}
+      <PageHead title={t(titleKey('templates'))}
         more={[write && { id: 'import', icon: 'upload', label: t('common.import'), write: true, button: { id: 'template-import', tone: 'quiet' }, onClick: () => setShowImportModal(true) }]}
         actions={write && <Btn tone="primary" icon="plus" id="template-new" onClick={create.onClick}>{create.label}</Btn>} />
       <ListView label={t('common.templates')} caption={t('templates.module.caption')} icon="template" list={tplList} loading={loading}

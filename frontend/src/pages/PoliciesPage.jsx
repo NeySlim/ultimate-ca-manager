@@ -24,6 +24,7 @@ import { daysDuration, daysView, durationErrorText, durationFromStored, duration
 import { formatDate } from '../lib/utils'
 import { useKeyPlatform } from '../lib/policyAlgorithms'
 import { KEY_ALGORITHMS, KEY_GROUPS, isBrainpool, isUsable } from '../lib/keyAlgorithms'
+import { titleKey } from '../navigation/registry'
 
 // Operations a policy governs
 const POLICY_TYPES = [
@@ -555,7 +556,7 @@ export default function PoliciesPage() {
         </AtelierDialog>
       )}
     </>}>
-      <PageHead title={t('common.policies')}
+      <PageHead title={t(titleKey('policies'))}
         actions={create && <Btn tone="primary" icon="plus" id="policy-new" onClick={create.onClick}>{create.label}</Btn>} />
       {platform.fips && (
         <div className="notice" role="note"><Icon name="shield" /><span><strong>{t('policies.fipsRulesTitle')}</strong> {t('policies.fipsRulesDesc')}</span></div>

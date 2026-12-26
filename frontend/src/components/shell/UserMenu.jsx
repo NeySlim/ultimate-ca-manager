@@ -16,7 +16,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useTheme } from '../../contexts/ThemeContext'
 import { languages } from '../../i18n'
 import { chooseLanguage } from '../../lib/chooseLanguage'
-import { glyphOf, isVisible, menuLabelKey, moduleById } from '../../navigation/registry'
+import { glyphOf, isVisible, moduleById } from '../../navigation/registry'
 import { authService } from '../../services/auth.service'
 import { formatDate } from '../../lib/utils'
 import { useDisclosure, moveFocus } from './useDisclosure'
@@ -194,7 +194,7 @@ export function UserMenu({ can }) {
         </button>
         {showSettings && (
           <button type="button" className="pop-item" id="user-settings" data-action="settings" onClick={() => { close(); navigate(settings.path) }}>
-            <Icon name={glyphOf(settings)} />{t(menuLabelKey(settings))}
+            <Icon name={glyphOf(settings)} />{t(settings.labelKey)}
           </button>
         )}
         <div role="separator" className="pop-sep" />

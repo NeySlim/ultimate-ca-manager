@@ -33,6 +33,7 @@ import { RevokeDialog } from './certificates/dialogs/RevokeDialog'
 import { STATES as CERT_STATES } from './certificates/certState'
 import { ChainRevokedMark } from './certificates/ChainRevokedMark'
 import { askDeletion } from '../lib/confirmDeletion'
+import { titleKey } from '../navigation/registry'
 
 // The states the server filters on, in the order of the chips (a certificate's states, as the Certificates zone draws them)
 const STATES = { valid: CERT_STATES.valid, expiring: CERT_STATES.expiring, expired: CERT_STATES.expired, revoked: CERT_STATES.revoked }
@@ -324,7 +325,7 @@ export default function UserCertificatesPage() {
       />
       {shared.modals}
     </>}>
-      <PageHead title={t('userCertificates.title')}
+      <PageHead title={t(titleKey('user-certificates'))}
         more={[{ id: 'export-list', icon: 'download', label: t('userCertificates.module.exportList'), disabled: !total, button: { 'data-action': 'user-certs-export' }, onClick: () => setListExport(true) }]} />
       <ListView label={t('userCertificates.title')} caption={t('userCertificates.module.caption')} icon="cert" rows={certificates} loading={loading}
         toolbar={(

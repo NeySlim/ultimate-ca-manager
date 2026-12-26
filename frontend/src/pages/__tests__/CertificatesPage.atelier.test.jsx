@@ -128,7 +128,7 @@ afterEach(() => { vi.useRealTimers() })
 describe('CertificatesPage: the page head (pageHead)', () => {
   it('shows the title alone: the chips and the footer say how many', async () => {
     await mount()
-    expect(within(head()).getByRole('heading', { level: 1, name: 'common.certificates' })).toHaveAttribute('id', 'main-title')
+    expect(within(head()).getByRole('heading', { level: 1, name: 'shell.bar.certificates' })).toHaveAttribute('id', 'main-title')
     expect(head().querySelector('.total, p')).toBeNull()
   })
 

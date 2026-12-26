@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { guideChapter } from '../../navigation/guide'
 import { Icon } from '../atelier/Icon'
 import { loadGuideIndex } from './guideIndex'
 import { markText } from './highlight'
@@ -18,6 +19,7 @@ const SHOWN = 60
 /** lang: the help language (null for English). */
 export function GuideSearch({ lang }) {
   const { t } = useTranslation()
+  const nameOf = (chapter) => t(guideChapter(chapter).labelKey)
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(null)
@@ -104,13 +106,13 @@ export function GuideSearch({ lang }) {
               <>
                 <p className="guide-results-count">{t('guide.results', { count: found.length })}{found.length > SHOWN && ` ${t('guide.resultsShown', { shown: SHOWN })}`}</p>
                 {groups.map((g) => (
-                  <section key={g.chapter} className="guide-results-group" aria-label={g.chapterTitle}>
-                    <h2 className="guide-results-head">{g.chapterTitle}</h2>
+                  <section key={g.chapter} className="guide-results-group" aria-label={nameOf(g.chapter)}>
+                    <h2 className="guide-results-head">{nameOf(g.chapter)}</h2>
                     <ul>
                       {g.results.map((r, i) => (
                         <li key={`${r.id}-${i}`}>
                           <button type="button" className="command-result guide-result" onClick={() => go(r)}>
-                            <span className="name">{markText(r.title, terms)}</span>
+                            <span className="name">{markText(r.title ?? nameOf(r.chapter), terms)}</span>
                             <span className="guide-excerpt">{markText(excerpt(r.text, terms), terms)}</span>
                           </button>
                         </li>

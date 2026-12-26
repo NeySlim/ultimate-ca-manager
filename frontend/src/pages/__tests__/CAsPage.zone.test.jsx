@@ -137,7 +137,7 @@ describe('CAsPage: page head and state filters', () => {
     const { container } = renderAt()
     await loaded()
     expect(container.querySelector('.atl > #app main.stage .page-content > header.page-head')).not.toBeNull()
-    expect(screen.getByRole('heading', { level: 1, name: 'common.cas' })).toHaveAttribute('id', 'main-title')
+    expect(screen.getByRole('heading', { level: 1, name: 'shell.bar.cas' })).toHaveAttribute('id', 'main-title')
     expect(container.querySelector('.page-head .total, .page-head p')).toBeNull()
     pickAction(/^atelier\.pageActions/, 'cas.help.title')
     expect(within(screen.getByTestId('cas-help')).getByText('cas.help.text')).toBeInTheDocument()

@@ -20,6 +20,7 @@ import { usePermission } from '../hooks/usePermission'
 import { REFRESH_EVENT } from '../lib/overviewRefresh'
 import { getPreferences, persistPreference, subscribePreferences } from '../stores/userPreferencesStore'
 import { normalizeLayout, setCardFolded, setCardHidden, visibleCards } from '../lib/overviewLayout'
+import { titleKey } from '../navigation/registry'
 
 const CARDS = {
   queue: QueueCard, health: HealthCard, hierarchy: HierarchyCard, horizon: HorizonCard,
@@ -109,7 +110,7 @@ export default function OverviewPage() {
         <CardsDialog layout={layout} onChange={save} returnTo={dialog.returnTo} onClose={() => setDialog(null)} />
       )}>
         <KeyEncryptionBanner />
-        <PageHead title={t('overview.title')} total={window.location.host}
+        <PageHead title={t(titleKey('dashboard'))} total={window.location.host}
           actions={(
             <>
               <IconBtn quiet icon="refresh" data-action="refresh" label={t('overview.refresh')}

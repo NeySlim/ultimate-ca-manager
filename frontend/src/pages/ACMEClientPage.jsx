@@ -16,6 +16,7 @@ import { proxyAccount, proxyDirectoryUrl, proxyIsUnset } from './acme/proxySetup
 import { ProtocolStatus, ProtocolStatusWaiting } from './protocols/ProtocolStatus'
 import { ViewSwitch } from './protocols/atelierParts'
 import { DockSlot, DockSlotProvider } from './protocols/dockSlot'
+import { titleKey } from '../navigation/registry'
 
 const CaAccountsView = lazyWithRetry(() => import('./acme/client/CaAccountsView'))
 const DnsProvidersView = lazyWithRetry(() => import('./acme/client/DnsProvidersView'))
@@ -90,7 +91,7 @@ export default function ACMEClientPage() {
   return (
     <DockSlotProvider>
       <Zone dock={<DockSlot />}>
-        <PageHead title={t('common.acmeClient')}
+        <PageHead title={t(titleKey('acme-client'))}
           more={[actions?.proxy && { id: 'proxy', icon: 'settings', label: t('acme.proxyWizard.open'), button: { id: 'acme-proxy-setup' }, onClick: setupProxy }]}
           actions={<>
             {actions?.request && <Btn tone="primary" icon="plus" id="acme-request" disabled={!ready || undefined} onClick={request.onClick}>{request.label}</Btn>}

@@ -98,7 +98,7 @@ describe('HelpDialog', () => {
     expect(grid).toHaveTextContent('A tip')
     expect(grid).toHaveTextContent('A warning')
     // A « see also » entry is the chapter it names, under its title in the language
-    expect(grid).toHaveTextContent('common.certificates')
+    expect(grid).toHaveTextContent('shell.bar.certificates')
   })
 
   it('renders the guide\'s markdown in the help vocabulary', () => {

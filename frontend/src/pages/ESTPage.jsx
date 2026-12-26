@@ -8,6 +8,7 @@ import { lazyWithRetry } from '../navigation/pages'
 import { casService, estService } from '../services'
 import { ServicePage } from './protocols/ServicePage'
 import { useService } from './protocols/useService'
+import { titleKey } from '../navigation/registry'
 
 const EstSettingsView = lazyWithRetry(() => import('./est/EstSettingsView'))
 
@@ -36,7 +37,7 @@ export default function ESTPage() {
   } : null
 
   return (
-    <ServicePage id="est" icon="plug" title="EST" service={service} view={view} write="write:est" status={status}
+    <ServicePage id="est" icon="plug" title={t(titleKey('est'))} service={service} view={view} write="write:est" status={status}
       onView={(v) => setParams(v === 'config' ? { tab: v } : {}, { replace: true })}
       settings={<EstSettingsView config={config} cas={cas} onSaved={reload} />}
       sheet={<>

@@ -26,6 +26,7 @@ import { rowTime, eventDate } from './activity/activityDates'
 import { EventDialog } from './activity/EventDialog'
 import { ExportDialog, CleanupDialog } from './activity/JournalDialogs'
 import { FiltersDialog } from './activity/FiltersDialog'
+import { titleKey } from '../navigation/registry'
 
 const PAGE_SIZES = [10, 25, 50, 100]
 // A journal sorts by its time only, the newest first, by the server, kept in the address
@@ -400,7 +401,7 @@ export default function AuditLogsPage() {
           onClose={() => setDialog(null)} />
       )}
     </>}>
-      <PageHead title={t('audit.pageTitle')}
+      <PageHead title={t(titleKey('audit'))}
         more={[
           { id: 'export', icon: 'download', label: t('audit.exportJournal'), button: { 'data-action': 'export-events' }, onClick: () => setDialog('export') },
           { id: 'verify', icon: 'shield', label: t('audit.verifyIntegrity'), disabled: verifying, onClick: handleVerifyIntegrity },

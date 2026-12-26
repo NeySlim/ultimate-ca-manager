@@ -19,6 +19,7 @@ import { dateTimeOf } from './admin/adminDates'
 import { copyRow, fact } from '../components/atelier/facts'
 import { askDeletion } from '../lib/confirmDeletion'
 import { KeyModal, PROVIDER_TYPES, Pkcs11Notice, ProviderModal } from './hsm/HsmModals'
+import { titleKey } from '../navigation/registry'
 
 // The provider's status as the server records it after a test; the state chips keep this order
 const STATES = { connected: 'good', error: 'bad', disconnected: 'muted', unknown: 'muted' }
@@ -369,7 +370,7 @@ export default function HSMPage() {
       {modal?.kind === 'provider' && <ProviderModal provider={modal.provider} hsmStatus={hsmStatus} onSave={handleSave} onClose={() => setModal(null)} />}
       {modal?.kind === 'key' && open && <KeyModal provider={open} onSave={handleGenerateKey} onClose={() => setModal(null)} />}
     </>}>
-      <PageHead title={t('shell.moduleLabel.hsm')}
+      <PageHead title={t(titleKey('hsm'))}
         actions={create && <Btn tone="primary" icon="plus" id="hsm-new" onClick={create.onClick}>{create.label}</Btn>} />
       {hsmStatus && !hsmStatus.ready && usesLocalPkcs11 && <Pkcs11Notice status={hsmStatus} />}
       <ListView label={t('shell.moduleLabel.hsm')} caption={t('hsm.caption')} icon="chip" list={list} nameSort="name" loading={loading}

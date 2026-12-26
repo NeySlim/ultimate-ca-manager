@@ -45,7 +45,7 @@ describe('index and matching', () => {
 
   it('cuts a chapter at its headings, in plain text, with the ids of the guide', () => {
     expect(sections.map((s) => [s.id, s.title])).toEqual([
-      [null, 'Authorities'], ['cas-overview', 'Overview'], ['cas-revocation', 'Revocation'], ['cas-second', 'Second'],
+      [null, null], ['cas-overview', 'Overview'], ['cas-revocation', 'Revocation'], ['cas-second', 'Second'],
     ])
     expect(sections[0].text).toBe('Intro line about roots.')
     expect(sections[1].text).toBe('A root CA signs. Col · Val Key · RSA')
@@ -59,10 +59,12 @@ describe('index and matching', () => {
     expect(searchIndex(index, queryTerms('révocation crl')).map((e) => e.id)).toEqual(['cas-revocation'])
     expect(searchIndex(index, queryTerms('root nothing'))).toEqual([])
     expect(searchIndex(index, queryTerms('second'))).toHaveLength(1)
+    // The chapter itself, by its name
+    expect(searchIndex(index, queryTerms('authorities')).map((e) => [e.id, e.title])).toEqual([[null, null]])
   })
 
   it('groups the results by chapter in order', () => {
-    const r = [{ chapter: 'a', chapterTitle: 'A' }, { chapter: 'a', chapterTitle: 'A' }, { chapter: 'b', chapterTitle: 'B' }]
+    const r = [{ chapter: 'a' }, { chapter: 'a' }, { chapter: 'b' }]
     expect(groupByChapter(r).map((g) => [g.chapter, g.results.length])).toEqual([['a', 2], ['b', 1]])
   })
 

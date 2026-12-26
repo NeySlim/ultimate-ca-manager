@@ -19,6 +19,7 @@ import CrlPill from './crlocsp/CrlPill'
 import { STATE_ORDER, crlRows, nameOf, ocspText } from './crlocsp/crlRows'
 import { ProtocolStatus, ProtocolStatusWaiting } from './protocols/ProtocolStatus'
 import { crlState } from './protocols/protocolStates'
+import { titleKey } from '../navigation/registry'
 
 const CrlDock = lazyWithRetry(() => import('./crlocsp/CrlDock'))
 
@@ -87,7 +88,7 @@ export default function CRLOCSPPage() {
   })
   const chips = [{ id: '', label: t('common.all'), count: rows.length },
     ...STATE_ORDER.map((s) => ({ id: s, label: t(`crlOcsp.states.${s}`), count: rows.filter((r) => crlState(r) === s).length }))]
-  const title = t('shell.moduleLabel.crlOcsp')
+  const title = t(titleKey('crl-ocsp'))
 
   return (
     <Zone dock={open && (

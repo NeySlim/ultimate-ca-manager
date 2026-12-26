@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { GROUPS, MODULES, menuLabelKey, tabsOf } from '../navigation/registry'
+import { GROUPS, MODULES, tabsOf } from '../navigation/registry'
 import en from '../i18n/locales/en.json'
 import { BELL_KINDS, FAILURE_ACTIONS, SESSION_ACTIONS } from '../components/shell/notifications'
 
@@ -15,7 +15,7 @@ const docsDir = path.resolve(__dirname, '../../../docs')
 const lookup = (key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), en)
 
 const groupLabel = Object.fromEntries(GROUPS.map(g => [g.id, lookup(g.labelKey)]))
-const moduleLabels = (m) => [...new Set([lookup(menuLabelKey(m)), lookup(m.labelKey)])]
+const moduleLabels = (m) => [lookup(m.labelKey)]
 const admin = { isAdmin: () => true, hasPermission: () => true }
 // The tab of an entry a step names: { mod, view } or undefined
 const tabNamed = (m, step) => tabsOf(m.id, admin).find(x => leading(step, [lookup(x.labelKey)]))
@@ -62,8 +62,11 @@ const labelCache = {}
 const pageLabels = (mod) => (labelCache[mod.id] ??= labelsOf(mod))
 
 // Roots the earlier console had and this one has not: a path under one of them is always stale
-const GONE = ['Modules', 'System', 'Admin', 'Dashboard']
-const ROOTS = [...GONE, ...Object.values(groupLabel), ...MODULES.flatMap(moduleLabels), ...settingsTabs]
+// and so is one under the former name of a page
+const NAMES = [...Object.values(groupLabel), ...MODULES.flatMap(moduleLabels), ...settingsTabs]
+const FORMER = MODULES.flatMap(m => (m.formerKey ? [lookup(m.formerKey)] : [])).filter(n => !NAMES.includes(n))
+const GONE = ['Modules', 'System', 'Admin', ...FORMER]
+const ROOTS = [...GONE, ...NAMES]
   .filter((r, i, all) => all.indexOf(r) === i)
   .sort((a, b) => b.length - a.length)
 const ROOT_RE = new RegExp(`(?:^|[^\\w])(${ROOTS.map(r => r.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})((?:\\s*(?:>|→)\\s*[A-Z][^>→()\`*,.;:|\\n]*)+)`, 'g')
@@ -139,6 +142,8 @@ describe('documented navigation paths', () => {
     const found = pathsIn(fs.readFileSync(path.join(repoDir, file), 'utf8'))
     const bad = found.map(steps => [steps.join(' > '), problemsWith(steps)])
       .filter(([text, p]) => p && !ELSEWHERE.includes(text))
+      // The notes of a release keep the names of their version
+      .filter(([text]) => !(file.startsWith(path.join('docs', 'releases')) && FORMER.includes(text.split(' > ')[0])))
     expect(bad).toEqual([])
   })
 
@@ -203,7 +208,7 @@ describe('user guide navigation', () => {
 
   // An entry alone in a group of its name (SSH) is its own path
   it.each(MODULES.filter(m => m.group && !m.menu && !m.tabOf))('names $id by its path in the side menu', (m) => {
-    const label = lookup(menuLabelKey(m))
+    const label = lookup(m.labelKey)
     const group = groupLabel[m.group]
     const hit = group === label ? userGuide.includes(`**${label}**`)
       : guidePaths.some(([g, page]) => g === group && page && (page === label || page.startsWith(label + ' ')))
@@ -211,7 +216,7 @@ describe('user guide navigation', () => {
   })
 
   it.each(MODULES.filter(m => m.menu))('names $id, an entry of the side menu out of any group', (m) => {
-    expect(userGuide).toContain(`**${lookup(menuLabelKey(m))}**`)
+    expect(userGuide).toContain(`**${lookup(m.labelKey)}**`)
   })
 
   it('names the system logs as a tab of Activity', () => {
@@ -390,7 +395,7 @@ describe('user guide button names', () => {
     ['Audit Logs', [en.audit.verifyIntegrity]],
     ['Settings', [en.scheduler.runNow]],
     ['Enabling 2FA (TOTP)', [en.common.enable2FA]],
-    ['HSM Management', [en.hsm.newProvider, en.common.test]],
+    ['HSM', [en.hsm.newProvider, en.common.test]],
     ['Adding WebAuthn Key', [en.account.addKey]],
   ])('%s names the buttons of its page', (title, labels) => {
     const text = section(title)
@@ -399,7 +404,7 @@ describe('user guide button names', () => {
 
   it.each([
     ['Certificate Authorities', [en.importExport.importCA]],
-    ['HSM Management', [en.common.addDnsProvider, 'Test Connection']],
+    ['HSM', [en.common.addDnsProvider, 'Test Connection']],
   ])('%s does not name buttons of another page', (title, labels) => {
     const text = section(title)
     for (const label of labels) expect(text, label).not.toContain(`**${label}**`)

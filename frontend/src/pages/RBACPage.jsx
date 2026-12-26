@@ -23,6 +23,7 @@ import {
   groupPermissions, normalizePermissions, ignoredPermissions, appliedPermissions, describePermissions,
 } from '../lib/rbacPermissions'
 import { askDeletion } from '../lib/confirmDeletion'
+import { titleKey } from '../navigation/registry'
 
 /** A resource's check box: checked when every action is, mixed when only some are. */
 function CategoryBox({ label, all, some, disabled, onChange }) {
@@ -396,7 +397,7 @@ export default function RBACPage() {
         />
       </FormModal>
     </>}>
-      <PageHead title={t('common.rbac')}
+      <PageHead title={t(titleKey('rbac'))}
         actions={<Btn tone="primary" icon="plus" id="rbac-new" onClick={create.onClick}>{create.label}</Btn>} />
       <ListView label={t('common.rbac')} caption={t('rbac.caption')} icon="shield" list={list} nameSort="name" loading={loading}
         toolbar={(

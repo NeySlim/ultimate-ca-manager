@@ -17,6 +17,7 @@ import { clientAddress } from './acme/formerViews'
 import { ProtocolStatus, ProtocolStatusWaiting } from './protocols/ProtocolStatus'
 import { ViewSwitch } from './protocols/atelierParts'
 import { DockSlot, DockSlotProvider } from './protocols/dockSlot'
+import { titleKey } from '../navigation/registry'
 
 const LocalOrdersView = lazyWithRetry(() => import('./acme/server/LocalOrdersView'))
 const LocalDomainsView = lazyWithRetry(() => import('./acme/server/LocalDomainsView'))
@@ -79,7 +80,7 @@ function AcmeServer() {
   return (
     <DockSlotProvider>
       <Zone dock={<DockSlot />}>
-        <PageHead title={t('common.acmeServer')}
+        <PageHead title={t(titleKey('acme'))}
           more={[offered && !add.primary && { id: 'add', icon: 'plus', label: t(add.label), write: true, button: { id: add.id }, onClick: open }]}
           actions={offered && add.primary && <Btn tone="primary" icon="plus" id={add.id} onClick={open}>{t(add.label)}</Btn>} />
         {!settings && <ProtocolStatusWaiting />}

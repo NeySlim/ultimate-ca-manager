@@ -40,6 +40,7 @@ import { useDetached } from '../components/detached/useDetached'
 import { FiltersDialog } from './certificates/dialogs/FiltersDialog'
 import { CATagFilter } from '../components/cas/CATag'
 import { tagsOf } from '../lib/caTags'
+import { titleKey } from '../navigation/registry'
 
 const NONE = []
 // The CAs whose certificates the account reads, for an account reading some CAs only (#464)
@@ -424,7 +425,7 @@ export default function CertificatesPage() {
   const start = total ? (page - 1) * perPage + 1 : 0
   const range = total ? t('certificates.range', { start: number.format(start), end: number.format(Math.min(page * perPage, total)), count: total }) : t('certificates.noneInRange')
   const head = (
-    <PageHead title={t('common.certificates')}
+    <PageHead title={t(titleKey('certificates'))}
       more={[issueAnywhere && importAnywhere && { id: 'import', icon: 'upload', label: t('common.import'), write: true, button: { 'data-action': 'import', tone: 'quiet' }, onClick: () => setDialog('import') }]}
       actions={issueAnywhere && <Btn tone="primary" icon="plus" data-action="issue" onClick={() => setDialog('issue')}>{t('certificates.issue')}</Btn>} />
   )

@@ -23,6 +23,7 @@ import {
   ScanDock, RunDock, FoundDock, FoundActions, ScanPill, RunPill, FoundEnd, FoundPill,
 } from './discovery/DiscoveryDocks'
 import { lastRuns, scanState, runState, SCAN_TONES, RUN_TONES, durationLabel, cnOf, useScanFacts, runTitle, foundTitle, hostNameOf, addressOf, foundFilter } from './discovery/discoveryModel'
+import { titleKey } from '../navigation/registry'
 
 const VIEWS = ['profiles', 'discovered', 'history']
 const DISCOVERY_SECTIONS = ['overview', 'runs']
@@ -385,7 +386,7 @@ export default function DiscoveryPage() {
           confirm={dialog.kind === 'removeAll' ? t('discovery.deleteAll') : t('common.delete')} />
       )}
     </>}>
-      <PageHead title={t(view === 'profiles' ? 'shell.moduleLabel.discovery' : `discovery.views.${view}`)}
+      <PageHead title={t(view === 'profiles' ? titleKey('discovery') : `discovery.views.${view}`)}
         actions={<>
           {switches}
           {quick && <Btn icon="radar" id="scan-quick" disabled={scanning || undefined} onClick={quick.onClick}>{quick.label}</Btn>}

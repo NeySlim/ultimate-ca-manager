@@ -73,8 +73,10 @@ export function HelpDialog({ open, onClose, pageKey, returnTo }) {
   }, [pageKey, translation, defaultHelpGuides])
 
   if (!open || (!quick && !guide)) return null
+  // The page's name, as its chapter bears it in the guide
+  const name = guideChapter(pageKey)?.labelKey
   return (
-    <AtelierDialog title={quick?.title || guide?.title || t('common.help')} subtitle={quick?.subtitle || undefined}
+    <AtelierDialog title={name ? t(name) : quick?.title || guide?.title || t('common.help')} subtitle={quick?.subtitle || undefined}
       size="wide" onClose={onClose} returnTo={returnTo} testId="help-dialog">
       <HelpBody key={pageKey} pageKey={pageKey} quick={quick} guide={guide} englishNotice={englishNotice} onSection={setSection}
         guideLink={guideChapter(pageKey) ? guideHref(pageKey, section) : null} />

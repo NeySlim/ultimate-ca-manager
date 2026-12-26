@@ -16,8 +16,8 @@ test('the help dialog opens the guide on the page\'s chapter in a new tab', asyn
   const [guide] = await Promise.all([context.waitForEvent('page'), link.click()])
   await guide.waitForLoadState()
   expect(new URL(guide.url()).pathname).toBe('/guide/cas')
-  await expect(guide.getByRole('heading', { level: 1 })).toHaveText('Certificate Authorities')
-  await expect(guide).toHaveTitle('Certificate Authorities · Guide · UCM')
+  await expect(guide.getByRole('heading', { level: 1 })).toHaveText('Authorities')
+  await expect(guide).toHaveTitle('Authorities · Guide · UCM')
   expect(consoleErrors).toEqual([])
 })
 

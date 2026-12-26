@@ -23,6 +23,7 @@ import { serverMs } from '../lib/serverTime'
 import { sanitizeDownloadName } from '../lib/filename'
 import { SSH_EDDSA_KEY_TYPES, SSH_FIPS_DEFAULT_KEY_TYPE, sshEddsaRefused, sshKeyOptions, useKeyPlatform } from '../lib/policyAlgorithms'
 import { askDeletion } from '../lib/confirmDeletion'
+import { titleKey } from '../navigation/registry'
 
 // ============= CONSTANTS =============
 
@@ -390,7 +391,7 @@ export default function SSHCertificatesPage() {
         </AtelierDialog>
       )}
     </>}>
-      <PageHead title={t('sshCertificates.title')}
+      <PageHead title={t(titleKey('ssh-certificates'))}
         more={[
           canWrite('ssh') && { id: 'import', icon: 'upload', label: t('common.import'), write: true, group: 'use', onClick: () => setDialog('import') },
         ]}

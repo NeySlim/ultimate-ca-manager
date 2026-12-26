@@ -24,6 +24,7 @@ import { sanitizeFilename } from '../lib/exportDownload'
 import { HsmNoProviders, HsmProviderState } from '../components/cas/HsmProviderState'
 import { hsmConnected, hsmProviderLabel, initialHsmProviderId } from '../lib/hsmProviders'
 import { askDeletion } from '../lib/confirmDeletion'
+import { titleKey } from '../navigation/registry'
 
 const KEY_ALGORITHM_OPTIONS = [
   { value: 'ed25519', label: 'Ed25519' },
@@ -384,7 +385,7 @@ export default function SSHCAsPage() {
         <Input label={t('common.notes')} name="comment" full />
       </FormModal>
     </>}>
-      <PageHead title={t('sshCas.title')}
+      <PageHead title={t(titleKey('ssh-cas'))}
         more={[
           canWrite('ssh_cas') && { id: 'import', icon: 'upload', label: t('common.import'), write: true, group: 'use', onClick: () => setShowImportModal(true) },
         ]}

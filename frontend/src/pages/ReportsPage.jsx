@@ -18,6 +18,7 @@ import {
 } from './reports/reportModel'
 import { useReportActions } from './reports/useReportActions'
 import { ReportDock } from './reports/ReportDetail'
+import { titleKey } from '../navigation/registry'
 
 const REPORT_SECTIONS = ['report', 'runs', 'preview']
 
@@ -114,7 +115,7 @@ export default function ReportsPage() {
 
   return (
     <Zone dock={dock} after={actions.dialog}>
-      <PageHead title={t('reports.title')}
+      <PageHead title={t(titleKey('reports'))}
         more={[canExport && { id: 'report-pdf', icon: 'file', label: t('reports.work.customPdf'), button: { id: 'report-pdf' }, onClick: () => actions.openPdf('report-pdf') }]}
         actions={canSchedule && <Btn tone="primary" icon="plus" id="report-schedule" data-action="report-schedule" onClick={() => actions.openSchedule()}>{t('reports.work.schedule')}</Btn>} />
       <WorkView

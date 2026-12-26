@@ -36,6 +36,7 @@ import { soleImported } from '../lib/importResult'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { buildForest, filterCAs, viewCounts, chainNeedsAttention, nameOfCA, layoutRoots } from './cas/caTree'
 import { useSetup, setupPending, openSetupAction } from '../components/shell/useSetup'
+import { titleKey } from '../navigation/registry'
 
 const VIEW_MODES = ['tree', 'list']
 // 'org' and 'columns' are views the tree replaced: a stored choice of them opens the tree
@@ -460,7 +461,7 @@ export default function CAsPage() {
       </>
     )}>
       <PageHead
-        title={t('common.cas')}
+        title={t(titleKey('cas'))}
         more={[
           canSetupPki && { id: 'setup-pki', icon: 'layers', label: t('cas.pkiWizard.open'), write: true, group: 'use', disabled: !setupReady, button: { 'data-action': 'setup-pki' }, onClick: () => setPkiOpen(true) },
           canImport && { id: 'import', icon: 'upload', label: t('common.import'), write: true, group: 'use', onClick: () => setShowImportModal(true) },

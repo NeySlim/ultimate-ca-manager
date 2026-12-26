@@ -14,6 +14,7 @@ import { ViewSwitch } from './protocols/atelierParts'
 import { DockSlot, DockSlotProvider } from './protocols/dockSlot'
 import ProfilesView from './scep/ProfilesView'
 import { useScepData, useScepLists } from './scep/useScepData'
+import { titleKey } from '../navigation/registry'
 
 const RequestsView = lazyWithRetry(() => import('./scep/RequestsView'))
 const IntuneAppsView = lazyWithRetry(() => import('./scep/IntuneAppsView'))
@@ -75,7 +76,7 @@ function ScepPageBody() {
   return (
     <>
       <Zone dock={<DockSlot />}>
-        <PageHead title={t('common.scep')}
+        <PageHead title={t(titleKey('scep'))}
           more={[second && { id: 'setup', ...setup, button: { id: 'scep-wizard-open' } }]}
           actions={adds && <Btn tone="primary" icon="plus" id={adds.id} onClick={adds.onClick}>{adds.label}</Btn>} />
         {loading && <ProtocolStatusWaiting />}

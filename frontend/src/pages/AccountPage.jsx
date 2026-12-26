@@ -39,6 +39,7 @@ import { useAccountProof } from '../hooks/useAccountProof'
 import { chooseLanguage } from '../lib/chooseLanguage'
 import { useInFlight } from '../hooks/useInFlight'
 import { askDeletion } from '../lib/confirmDeletion'
+import { titleKey } from '../navigation/registry'
 
 // Profile edit left pending, kept for the tab (lib/draftMemory)
 const PROFILE_DRAFT = 'account:profile'
@@ -656,7 +657,7 @@ export default function AccountPage() {
     { id: 'security', label: t('common.security'), description: t('account.manageAccountSecurity'), icon: 'lock' },
     { id: 'api-keys', label: t('account.apiKeys'), description: t('account.apiKeysIntent'), icon: 'key' },
   ]
-  const head = (bar) => <PageHead title={t('common.account')} total={accountData.username || user?.username} bar={bar} />
+  const head = (bar) => <PageHead title={t(titleKey('account'))} total={accountData.username || user?.username} bar={bar} />
 
   if (loading) {
     return (

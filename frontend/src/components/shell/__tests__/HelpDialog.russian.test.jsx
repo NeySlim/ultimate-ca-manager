@@ -29,14 +29,14 @@ describe('HelpDialog in Russian', () => {
   it('shows the Russian page and no English-only notice', async () => {
     await open('ru')
     expect(i18n.resolvedLanguage).toBe('ru')
-    await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(ruHsm.helpContent.title))
-    expect(ruHsm.helpContent.title).not.toBe(helpContent.hsm.title)
+    await waitFor(() => expect(document.querySelector('.modal-head p').textContent).toBe(ruHsm.helpContent.subtitle))
+    expect(ruHsm.helpContent.subtitle).not.toBe(helpContent.hsm.subtitle)
     expect(screen.queryByText(ru.help.englishOnlyNotice)).toBeNull()
   })
 
   it('keeps English and the notice for a language without help', async () => {
     await open('de')
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(helpContent.hsm.title)
+    expect(document.querySelector('.modal-head p').textContent).toBe(helpContent.hsm.subtitle)
     expect(screen.getByText(de.help.englishOnlyNotice)).toBeTruthy()
   })
 })

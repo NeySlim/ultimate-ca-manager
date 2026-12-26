@@ -112,7 +112,7 @@ function GuideHead({ children, barRef }) {
 }
 
 function GuideChapter({ chapter }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { hash, search, pathname } = useLocation()
   // The terms of the search that led here stay marked in the chapter
@@ -150,7 +150,7 @@ function GuideChapter({ chapter }) {
   const current = guideChapter(chapter)
   const label = (c) => t(c.labelKey)
 
-  const chapterTitle = text?.title || label(current)
+  const chapterTitle = label(current)
   useTabTitle(t('guide.tabTitle', { chapter: chapterTitle }), chapterTitle)
 
   // React Router does not scroll to an anchor: the section asked for is reached once the text is in,
@@ -267,7 +267,7 @@ function GuideChapter({ chapter }) {
                   <li aria-current="page">{label(current)}</li>
                 </ol>
               </nav>
-              <h1 id="guide-title" ref={titleRef} tabIndex={-1}>{chapterTitle}</h1>
+              <h1 id="guide-title" ref={titleRef} tabIndex={-1} lang={i18n.resolvedLanguage}>{chapterTitle}</h1>
               {text?.subtitle && <p className="guide-subtitle">{text.subtitle}</p>}
               {!text ? (
                 <div className="guide-wait" role="status" aria-label={t('common.loading')}><LoadingSpinner size="lg" /></div>
@@ -295,7 +295,7 @@ function GuideChapter({ chapter }) {
 
 /** Every chapter one after the other, each starting a printed page. */
 function GuidePrintAll() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { lang, englishNotice } = useHelpLanguage()
   const english = useEnglishHelp()
   const [pages, setPages] = useState({ at: null, all: {} })
@@ -328,7 +328,7 @@ function GuidePrintAll() {
             if (!text) return null
             return (
               <article key={c.key} className="panel guide-article guide-print-chapter" aria-labelledby={`guide-title-${c.key}`} data-chapter={c.key} lang={text.lang}>
-                <h1 id={`guide-title-${c.key}`}>{text.title}</h1>
+                <h1 id={`guide-title-${c.key}`} lang={i18n.resolvedLanguage}>{t(c.labelKey)}</h1>
                 {text.subtitle && <p className="guide-subtitle">{text.subtitle}</p>}
                 {text.quick ? <QuickHelp content={text.quick} />
                   : <div className="guide-body"><GuideContent chapter={c.key} markdown={text.markdown} englishMarkdown={text.english} levelOffset={0} /></div>}

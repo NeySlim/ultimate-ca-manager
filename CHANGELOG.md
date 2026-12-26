@@ -13,6 +13,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Navigation: a side menu in groups replaces the Modules menu, the pinned pages and the status bar. It folds to its icons, opens over the page on a phone, and counts the approvals you may decide and the certificates to renew by hand.
 - Navigation: pages that go together are tabs under one title: users, groups and roles; approvals and key recovery; certificates and user certificates; the audit log and the system logs; the three SSH pages. Former addresses still work.
+- Navigation: a page, its browser tab, its help and its chapter of the guide bear the name of its menu entry, where **Timestamping** opened "TSA" and **Import and export** opened "Operations". The search still finds the former names.
 - Details open beside the list, or over the page when there is no room, one object at a time; **Keep open** keeps several certificates. The main action sits beside the name of the object, for a CA in a bar that stays in view, and the rest is in one ⋯ menu, the same everywhere, dangerous actions last.
 - Readability: text is 14 px and help 13 px, the contrast of texts, field borders and disabled controls is higher in every theme, and one icon has one meaning.
 - Overview: it opens on what waits for you, names each approval by its object and requester, lists the services only when they need attention and folds the statistics.

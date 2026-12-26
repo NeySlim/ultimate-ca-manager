@@ -14,6 +14,7 @@ import SettingsSearch from './settings/SettingsSearch'
 import { SECTION_GROUPS, movedTo, sectionHref } from './settings/sections'
 import { fieldById } from './settings/fieldLabels'
 import { revealWhenDrawn } from './settings/revealField'
+import { titleKey } from '../navigation/registry'
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -51,7 +52,7 @@ export default function SettingsPage() {
     // A section's inspector (the scheduler's tasks) is drawn where the zone draws its dock
     <DockSlotProvider>
       <Zone testId="settings-page" dock={<DockSlot />}>
-        <PageHead title={t('common.settings')} actions={<SettingsSearch sections={known} />} />
+        <PageHead title={t(titleKey('settings'))} actions={<SettingsSearch sections={known} />} />
         <SettingsLayout toc={<SettingsToc label={t('settings.tocLabel')} sections={sections} current={current.id} hrefFor={sectionHref} onJump={open} />}>
           <SettingsJump sections={sections} current={current.id} onJump={open} />
           <SaveForm key={current.id}>

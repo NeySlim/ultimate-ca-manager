@@ -23,14 +23,16 @@ beforeAll(async () => { await loadEnglishHelp() })
 import { helpContent } from '../../../data/helpContent'
 import { HELP_TRANSLATED_LANGUAGES } from '../../../data/helpLanguages'
 
-const en = helpContent.acme.title
+const en = helpContent.acme.subtitle
+// The help's own first words; the title above them is the page's name, in the interface's language
+const shown = () => document.querySelector('.modal-head p').textContent
 const open = (pageKey = 'acme') => render(<HelpDialog open onClose={() => {}} pageKey={pageKey} />)
 
 describe('HelpDialog help languages', () => {
   beforeEach(() => {
     h.load.mockReset()
     h.resolved = null
-    h.load.mockResolvedValue({ default: { helpContent: { title: 'TRADUIT' } } })
+    h.load.mockResolvedValue({ default: { helpContent: { subtitle: 'TRADUIT' } } })
   })
 
   it('lists exactly es, fr, ru and zh', () => {
@@ -40,7 +42,7 @@ describe('HelpDialog help languages', () => {
   it.each(['es-ES', 'fr', 'ru', 'zh-CN'])('merges the translation for %s', async (lang) => {
     h.lang = lang
     open()
-    await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('TRADUIT'))
+    await waitFor(() => expect(shown()).toBe('TRADUIT'))
     expect(h.load).toHaveBeenCalledWith(lang.slice(0, 2), 'acme')
     expect(screen.queryByText('NOTICE')).toBeNull()
   })
@@ -48,7 +50,7 @@ describe('HelpDialog help languages', () => {
   it.each(['de', 'it', 'ja', 'pt', 'uk'])('shows English with no import for %s, with the notice', async (lang) => {
     h.lang = lang
     open()
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(en)
+    expect(shown()).toBe(en)
     expect(screen.getByText('NOTICE')).toBeTruthy()
     await Promise.resolve()
     expect(h.load).not.toHaveBeenCalled()
@@ -57,7 +59,7 @@ describe('HelpDialog help languages', () => {
   it('shows English without notice for en', () => {
     h.lang = 'en'
     open()
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(en)
+    expect(shown()).toBe(en)
     expect(screen.queryByText('NOTICE')).toBeNull()
     expect(h.load).not.toHaveBeenCalled()
   })
@@ -78,8 +80,8 @@ describe('HelpDialog help languages', () => {
     const { rerender } = open('dashboard')
     h.lang = 'de'
     rerender(<HelpDialog open onClose={() => {}} pageKey="dashboard" />)
-    await act(async () => { resolveFr({ default: { helpContent: { title: 'TRADUIT' } } }) })
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(helpContent.dashboard.title)
+    await act(async () => { resolveFr({ default: { helpContent: { subtitle: 'TRADUIT' } } }) })
+    expect(shown()).toBe(helpContent.dashboard.subtitle)
     expect(screen.getByText('NOTICE')).toBeTruthy()
   })
 
@@ -89,30 +91,30 @@ describe('HelpDialog help languages', () => {
     open()
     await Promise.resolve()
     expect(h.load).not.toHaveBeenCalled()
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(en)
+    expect(shown()).toBe(en)
   })
 
   it('keeps a shown zh translation when a superseded fr load fails late', async () => {
     let rejectFr
     h.load.mockReturnValueOnce(new Promise((_, rej) => { rejectFr = rej }))
-    h.load.mockResolvedValueOnce({ default: { helpContent: { title: 'ZH-TITRE' } } })
+    h.load.mockResolvedValueOnce({ default: { helpContent: { subtitle: 'ZH-TITRE' } } })
     h.lang = 'fr'
     const { rerender } = open('settings')
     h.lang = 'zh'
     rerender(<HelpDialog open onClose={() => {}} pageKey="settings" />)
-    await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('ZH-TITRE'))
+    await waitFor(() => expect(shown()).toBe('ZH-TITRE'))
     await act(async () => { rejectFr(new Error('late')) })
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('ZH-TITRE')
+    expect(shown()).toBe('ZH-TITRE')
   })
 
   it('does not mix the previous language translation into the page while a new one loads', async () => {
-    h.load.mockResolvedValueOnce({ default: { helpContent: { title: 'FR-TITRE' } } })
+    h.load.mockResolvedValueOnce({ default: { helpContent: { subtitle: 'FR-TITRE' } } })
     h.lang = 'fr'
     const { rerender } = open('security')
-    await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('FR-TITRE'))
+    await waitFor(() => expect(shown()).toBe('FR-TITRE'))
     h.load.mockReturnValueOnce(new Promise(() => {}))
     h.lang = 'zh'
     rerender(<HelpDialog open onClose={() => {}} pageKey="security" />)
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(helpContent.security.title)
+    expect(shown()).toBe(helpContent.security.subtitle)
   })
 })

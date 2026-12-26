@@ -24,6 +24,7 @@ import { digestHex } from '../lib/digestHex'
 import { SettingsLayout, SettingsToc, SettingsJump, SettingsFrame, SettingsGroup, SettingsTest } from '../components/atelier/SettingsView'
 import { Input, NumberInput, Notice, PemField, SecretInput, Select, Textarea, ToggleSwitch } from '../components/atelier/Form'
 import { useSectionParam } from '../components/atelier/useSectionParam'
+import { titleKey } from '../navigation/registry'
 
 // 'RSA 2048-bit', 'EC secp384r1', 'ML-DSA-65 (level 3)': no size for a key that has none
 function publicKeyText(pk, t, bitSuffix = '') {
@@ -659,7 +660,7 @@ export default function CertificateToolsPage() {
 
   return (
     <Zone testId="tools-page">
-      <PageHead title={t('common.tools')} />
+      <PageHead title={t(titleKey('tools'))} />
       <SettingsLayout
         toc={<SettingsToc label={t('tools.tocLabel')} sections={sections} current={activeTool}
           hrefFor={(id) => (id === firstTool ? '/tools' : `/tools?tab=${id}`)} onJump={handleToolChange} />}

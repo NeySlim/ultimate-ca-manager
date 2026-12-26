@@ -32,6 +32,7 @@ import { PemPanel } from './certificates/inspector/PemPanel'
 import { trustStoreText } from './pki/systemTexts'
 import { askDeletion } from '../lib/confirmDeletion'
 import { BulkItemList } from '../components/bulk/BulkDialogs'
+import { titleKey } from '../navigation/registry'
 
 
 // A managed CA is a root when its certificate is self-issued, as the CA page reads it (CASide)
@@ -476,7 +477,7 @@ export default function TrustStorePage() {
     <Zone dock={dock} testId="truststore-zone" after={<>
       {dialogs}
     </>}>
-      <PageHead title={t('shell.moduleLabel.truststore')}
+      <PageHead title={t(titleKey('truststore'))}
         more={[
           write && { id: 'sync', icon: 'refresh', label: syncing ? t('trustStore.syncing') : t('trustStore.sync'), write: true, group: 'use', disabled: syncing, button: { id: 'truststore-sync' }, onClick: () => openModal('sync') },
           certificates.length > 0 && { id: 'bundle', icon: 'download', label: t('trustStore.exportBundle'), onClick: () => handleExportBundle('pem') },

@@ -21,6 +21,7 @@ import {
 import { ApprovalDock, DecisionButtons } from './approvals/ApprovalDetail'
 import { useApprovalDecision } from './approvals/useApprovalDecision'
 import { decidesOn, refusalOf } from '../lib/caScope'
+import { titleKey } from '../navigation/registry'
 
 // The decided requests the history shows, newest first
 const HISTORY_SIZE = 100
@@ -156,7 +157,7 @@ export default function ApprovalsPage() {
 
   return (
     <Zone dock={dock} after={decision.dialog}>
-      <PageHead title={t('common.approvals')} />
+      <PageHead title={t(titleKey('approvals'))} />
       <WorkView
         state={state}
         error={(

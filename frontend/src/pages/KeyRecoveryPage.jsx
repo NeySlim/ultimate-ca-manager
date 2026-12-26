@@ -19,6 +19,7 @@ import { compactAgo, compactDue } from '../lib/relativeTime'
 import { recoveryRights, recoveryState, recoveryGroups, recoveryName as nameOf } from './keyRecovery/recoveryRules'
 import { useRecoveryActions } from './keyRecovery/useRecoveryActions'
 import { KeyRecoveryDock, RecoveryButtons } from './keyRecovery/KeyRecoveryDetail'
+import { titleKey } from '../navigation/registry'
 const when = (d) => formatDate(d, { time: true })
 
 // Past on a page left open: the server reads the request as expired, its next answer says so
@@ -171,7 +172,7 @@ export default function KeyRecoveryPage() {
 
   return (
     <Zone dock={dock} after={actions.dialog}>
-      <PageHead title={t('keyRecovery.title')} />
+      <PageHead title={t(titleKey('keyRecovery'))} />
       <WorkView
         state={state}
         error={(

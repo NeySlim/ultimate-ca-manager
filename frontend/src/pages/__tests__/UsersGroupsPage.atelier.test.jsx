@@ -105,7 +105,7 @@ describe('the account list', () => {
   it('draws the mockup columns and the state chips, SSO included', async () => {
     const { container } = page()
     await screen.findByRole('button', { name: 'Chloé Durand' })
-    expect(container.querySelector('h1#main-title')).toHaveTextContent('users.title')
+    expect(container.querySelector('h1#main-title')).toHaveTextContent('shell.moduleLabel.users')
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent))
       .toEqual(['atelier.name', 'users.login', 'users.email', 'users.source', 'common.role', 'atelier.state', 'users.lastSeen', 'common.actions'])
     const chips = within(screen.getByRole('group', { name: 'users.filterByState' })).getAllByRole('button').map((b) => b.textContent)

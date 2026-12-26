@@ -18,8 +18,8 @@ describe('see also', () => {
     render(<MemoryRouter><QuickHelp content={content} /></MemoryRouter>)
     const links = within(seeAlso()).getAllByRole('link')
     expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['t:common.dashboard', '/guide/dashboard'],
-      ['t:common.certificates', '/guide/certificates'],
+      ['t:shell.bar.dashboard', '/guide/dashboard'],
+      ['t:shell.bar.certificates', '/guide/certificates'],
       ['t:common.settings', '/guide/settings'],
     ])
     expect(within(seeAlso()).getByText('Nowhere').tagName).toBe('LI')

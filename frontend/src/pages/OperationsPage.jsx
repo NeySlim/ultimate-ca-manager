@@ -33,6 +33,7 @@ import { Input, NumberInput, Notice, SecretInput, Select, ToggleSwitch } from '.
 import { useSectionParam } from '../components/atelier/useSectionParam'
 import { ROLE_KEYS } from './users/userFacts'
 import { keepDraft, readDraft } from '../lib/draftMemory'
+import { titleKey } from '../navigation/registry'
 
 // The tab keeps the connection only; the API key and secret stay in memory (draftMemory), dropped at sign-out
 const STORAGE_KEY = 'opnsense_connection'
@@ -653,7 +654,7 @@ export default function OperationsPage() {
   return (
     <>
       <Zone testId="operations-page" after={dialogs}>
-        <PageHead title={t('operations.title')} />
+        <PageHead title={t(titleKey('operations'))} />
         <SettingsLayout
           toc={<SettingsToc label={t('operations.tocLabel')} sections={TABS} current={activeTab}
             hrefFor={(id) => (id === 'import' ? '/operations' : `/operations?tab=${id}`)} onJump={setActiveTab} />}

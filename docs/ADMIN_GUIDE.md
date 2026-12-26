@@ -1517,7 +1517,7 @@ UCM has no default password. When the database holds no user, the start creates 
 
 #### Initial password lost before the first login
 
-Nobody can log in to use the database reset or another administrator's password reset, and nothing has been configured yet: start again from an empty database. Stop UCM, remove the SQLite file `DATA_DIR/ucm.db` (with PostgreSQL, drop and recreate the database), start UCM: the first start creates the administrator and a new file. Once someone has logged in, the usual procedures apply: **Users > Reset Password** by another administrator, or the emailed reset link.
+Nobody can log in to use the database reset or another administrator's password reset, and nothing has been configured yet: start again from an empty database. Stop UCM, remove the SQLite file `DATA_DIR/ucm.db` (with PostgreSQL, drop and recreate the database), start UCM: the first start creates the administrator and a new file. Once someone has logged in, the usual procedures apply: **Users and roles > Reset Password** by another administrator, or the emailed reset link.
 
 
 ### Password Reset

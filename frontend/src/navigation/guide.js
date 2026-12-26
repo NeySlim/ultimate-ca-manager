@@ -16,7 +16,7 @@ const MODULE_OF = {
   sso: 'settings', security: 'settings', msca: 'windows',
 }
 const TAB_OF = { sso: 'sso', security: 'security', msca: 'microsoftCA' }
-// Chapters not named after a module: the label of the tab they describe
+// Chapters not named after a module: the label of the tab they describe. Any other bears its module's, as the page does
 const LABEL_OF = { navigation: 'commands.categories.navigation', sso: 'settings.tabs.sso', security: 'settings.tabs.security', msca: 'settings.tabs.microsoftCA' }
 // The console as a whole, before the groups of the registry
 const GENERAL = ['navigation', 'dashboard', 'account', 'security']

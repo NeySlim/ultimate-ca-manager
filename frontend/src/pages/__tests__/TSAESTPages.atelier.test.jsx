@@ -74,7 +74,7 @@ const factRow = (term) => {
 describe('the TSA page', () => {
   it('is one sheet, neither a list nor a filter: its CA and address in the state line, what signs, the policy, the figures', async () => {
     at('/tsa-config', TSAPage)
-    const line = await screen.findByRole('region', { name: 'common.tsa' })
+    const line = await screen.findByRole('region', { name: 'shell.moduleLabel.tsa' })
     expect(within(line).getByRole('link', { name: 'Services CA' })).toHaveAttribute('href', '/cas?item=1')
     expect(line.querySelector('.code-value .val').textContent).toMatch(/\/tsa$/)
     expect(document.querySelector('table, .toolbar, .state-chips, .table-footer')).toBeNull()
@@ -92,7 +92,7 @@ describe('the TSA page', () => {
   it('warns while the CA certificate signs, which strict verifiers refuse', async () => {
     tsa.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, ca_name: 'Services CA', ca_refid: 'r1', require_dedicated_cert: false, signer: { configured: false } } })
     at('/tsa-config', TSAPage)
-    expect(await screen.findByRole('region', { name: 'common.tsa' })).toHaveTextContent('protocols.status.active')
+    expect(await screen.findByRole('region', { name: 'shell.moduleLabel.tsa' })).toHaveTextContent('protocols.status.active')
     expect(screen.getByRole('alert')).toHaveTextContent('tsa.caSignerWarning')
     expect(factRow('tsa.signingCert')).toHaveTextContent('tsa.signingCertCa')
     expect(factRow('tsa.signingCert')).toHaveClass('long')
@@ -100,7 +100,7 @@ describe('the TSA page', () => {
 
   it('opens without what only its settings read', async () => {
     at('/tsa-config', TSAPage)
-    await screen.findByRole('region', { name: 'common.tsa' })
+    await screen.findByRole('region', { name: 'shell.moduleLabel.tsa' })
     expect(tsa.getSignerCandidates).not.toHaveBeenCalled()
     expect(cas.getAll).not.toHaveBeenCalled()
   })
@@ -108,13 +108,13 @@ describe('the TSA page', () => {
   it('on without a CA nor a certificate to sign: needs a CA, chosen in the settings; a dedicated certificate is enough', async () => {
     tsa.getConfig.mockResolvedValue({ data: { enabled: true, ca_refid: '', signer: { configured: false } } })
     const { unmount } = at('/tsa-config', TSAPage)
-    const line = await screen.findByRole('region', { name: 'common.tsa' })
+    const line = await screen.findByRole('region', { name: 'shell.moduleLabel.tsa' })
     expect(line).toHaveTextContent('protocols.status.needsCa')
     expect(within(line).getByRole('link', { name: 'protocols.status.chooseCa' })).toHaveAttribute('href', '/tsa-config?tab=config')
     unmount()
     tsa.getConfig.mockResolvedValue({ data: { enabled: true, ca_refid: '', signer: { configured: true, subject: 'CN=Signer' } } })
     at('/tsa-config', TSAPage)
-    expect(await screen.findByRole('region', { name: 'common.tsa' })).toHaveTextContent('protocols.status.active')
+    expect(await screen.findByRole('region', { name: 'shell.moduleLabel.tsa' })).toHaveTextContent('protocols.status.active')
   })
 
   it('keeps a change not saved while the sheet is looked at', async () => {
@@ -153,7 +153,7 @@ describe('the TSA page', () => {
 describe('the EST page', () => {
   it('is one sheet: the authentication the server accepts, the validity, one address per CA label, every operation folded', async () => {
     at('/est-config', ESTPage)
-    const line = await screen.findByRole('region', { name: 'EST' })
+    const line = await screen.findByRole('region', { name: 'common.est' })
     expect(line.querySelector('.code-value .val').textContent).toMatch(/\/\.well-known\/est$/)
     expect(document.querySelector('table, .toolbar, .state-chips, .table-footer')).toBeNull()
     // mTLS or Basic, never both at once (RFC 7030 §3.2.3)
@@ -171,7 +171,7 @@ describe('the EST page', () => {
   it('says client certificate only when no Basic credentials are saved', async () => {
     est.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, labels: {} } })
     at('/est-config', ESTPage)
-    await screen.findByRole('region', { name: 'EST' })
+    await screen.findByRole('region', { name: 'common.est' })
     expect(factRow('est.columns.auth').querySelector('dd')).toHaveTextContent(/^est\.auth\.cert$/)
   })
 
@@ -240,7 +240,7 @@ describe('the EST and TSA views', () => {
   })
 })
 
-it.each([['TSA', TSAPage, '/tsa-config?item=tsa', 'common.tsa'], ['EST', ESTPage, '/est-config?item=iot', 'EST']])('%s: the former address of its detail shows the sheet', async (_name, Page, path, label) => {
+it.each([['TSA', TSAPage, '/tsa-config?item=tsa', 'shell.moduleLabel.tsa'], ['EST', ESTPage, '/est-config?item=iot', 'common.est']])('%s: the former address of its detail shows the sheet', async (_name, Page, path, label) => {
   at(path, Page)
   expect(await screen.findByRole('region', { name: label })).toBeInTheDocument()
 })
@@ -296,7 +296,7 @@ describe('nothing configured yet (the mockup\'s emptyBlock)', () => {
     r.unmount()
     est.getConfig.mockResolvedValue({ data: { ...NONE_EST.data, labels: { iot: { ca_refid: 'ca-2' } } } })
     at('/est-config', ESTPage)
-    await screen.findByRole('region', { name: 'EST' })
+    await screen.findByRole('region', { name: 'common.est' })
     expect(factRow('iot')).toBeInTheDocument()
     expect(document.getElementById('empty-est')).toBeNull()
   })

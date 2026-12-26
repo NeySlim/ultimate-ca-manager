@@ -63,20 +63,20 @@ describe('GuidePage: a chapter and its anchor', () => {
   it('opens a chapter with its title as the page\'s h1 and its sections as h2 and h3', async () => {
     show('/guide/cas')
     const title = await screen.findByRole('heading', { level: 1 })
-    expect(title).toHaveTextContent(helpGuides.cas.title)
+    expect(title).toHaveTextContent('shell.bar.cas')
     const article = document.getElementById('guide-article')
     const [first] = casHeads()
     expect(within(article).getAllByRole('heading', { level: 2 })[0]).toHaveAttribute('id', first.id)
-    expect(document.title).toBe(`${helpGuides.cas.title} · Guide · UCM`)
+    expect(document.title).toBe('shell.bar.cas · Guide · UCM')
   })
 
   it('gives the tab its title back when the page is left', async () => {
     document.title = 'Before · UCM'
     const { unmount } = show('/guide/cas')
     await screen.findByRole('heading', { level: 1 })
-    expect(document.title).toBe(`${helpGuides.cas.title} · Guide · UCM`)
+    expect(document.title).toBe('shell.bar.cas · Guide · UCM')
     // A reader view takes its title from og:title: the chapter's, without the tab's « · Guide · UCM »
-    expect(document.head.querySelector('meta[property="og:title"]')).toHaveAttribute('content', helpGuides.cas.title)
+    expect(document.head.querySelector('meta[property="og:title"]')).toHaveAttribute('content', 'shell.bar.cas')
     unmount()
     expect(document.title).toBe('Before · UCM')
     expect(document.head.querySelector('meta[property="og:title"]')).toBeNull()
@@ -88,8 +88,8 @@ describe('GuidePage: a chapter and its anchor', () => {
     await screen.findByRole('heading', { level: 1 })
     const main = document.getElementById('main')
     const crumbs = within(article()).getByRole('navigation', { name: 'guide.breadcrumbLabel' })
-    expect([...crumbs.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['common.navPki', 'common.cas'])
-    expect(crumbs.querySelector('[aria-current="page"]')).toHaveTextContent('common.cas')
+    expect([...crumbs.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['common.navPki', 'shell.bar.cas'])
+    expect(crumbs.querySelector('[aria-current="page"]')).toHaveTextContent('shell.bar.cas')
     expect(crumbs.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // The chapter's actions, its neighbours and its sections are the article's siblings in main, the actions first
     const open = screen.getByRole('link', { name: 'guide.openPage' })
@@ -225,7 +225,7 @@ describe('GuidePage: the contents', () => {
     window.scrollTo.mockClear()
     fireEvent.change(screen.getByLabelText('guide.jumpChapter'), { target: { value: 'tsa' } })
     await waitFor(() => expect(where()).toBe('/guide/tsa'))
-    await screen.findByRole('heading', { level: 1, name: helpGuides.tsa.title })
+    await screen.findByRole('heading', { level: 1, name: 'shell.moduleLabel.tsa' })
     // Another chapter opens at its top: the document scrolls back
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
     const target = guideHeadings('tsa', helpGuides.tsa.content)[1]
@@ -274,7 +274,7 @@ describe('GuidePage: the foot of a chapter', () => {
 describe('GuidePage: the navigation chapter', () => {
   it('is the quick help of the navigation', async () => {
     show('/guide/navigation')
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(helpContent.navigation.title)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('commands.categories.navigation')
     const grid = document.querySelector('#guide-article .help-grid')
     expect(grid).toBeTruthy()
     expect(grid).toHaveTextContent(helpContent.navigation.sections[0].title)
@@ -286,7 +286,7 @@ describe('GuidePage: languages', () => {
   it.each(['de', 'ja', 'uk'])('shows English with the notice for %s, without loading a translation', async (lang) => {
     h.lang = lang
     show('/guide/cas')
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(helpGuides.cas.title)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('shell.bar.cas')
     expect(screen.getByText('help.englishOnlyNotice')).toBeTruthy()
     expect(article().contains(screen.getByText('help.englishOnlyNotice'))).toBe(false)
     expect(article()).toHaveAttribute('lang', 'en')
@@ -310,8 +310,8 @@ describe('GuidePage: languages', () => {
     expect(document.getElementById(target.id)).toBeNull()
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
     const translated = helpGuides.cas.content.replace(/^(#{2,3}) (.+)$/gm, '$1 FR $2')
-    await act(async () => { resolve({ default: { helpGuides: { title: 'Autorités', content: translated } } }) })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Autorités' })).toBeTruthy()
+    await act(async () => { resolve({ default: { helpGuides: { content: translated } } }) })
+    expect(await screen.findByRole('heading', { level: 1, name: 'shell.bar.cas' })).toHaveAttribute('lang', 'fr')
     const node = document.getElementById(target.id)
     expect(node.textContent).toBe(`FR ${target.text}`)
     await waitFor(() => expect(document.activeElement).toBe(node))
@@ -322,7 +322,7 @@ describe('GuidePage: languages', () => {
     h.lang = 'fr'
     h.load.mockRejectedValue(new Error('no file'))
     show('/guide/tsa')
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(helpGuides.tsa.title)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('shell.moduleLabel.tsa')
     expect(article()).toHaveAttribute('lang', 'en')
   })
 })
@@ -341,17 +341,17 @@ describe('GuidePage: the words of a search', () => {
   // Each language below is read by one test only: a translated page is loaded once per language and kept
   it('are marked whatever their accents in a translated chapter', async () => {
     h.lang = 'zh'
-    h.load.mockResolvedValue({ default: { helpGuides: { title: 'Autorités', content: '## Autorité racine\nUne autorité signe.' } } })
+    h.load.mockResolvedValue({ default: { helpGuides: { content: '## Autorité racine\nUne autorité signe.' } } })
     show('/guide/cas?q=autorite')
-    await screen.findByRole('heading', { level: 1, name: 'Autorités' })
+    await screen.findByRole('heading', { level: 1, name: 'shell.bar.cas' })
     expect([...document.querySelectorAll('#guide-article mark')].map((m) => m.textContent)).toEqual(['Autorité', 'autorité'])
   })
 
   it('loads no index before the search is used, every chapter at its first focus', async () => {
     h.lang = 'ru'
-    h.load.mockResolvedValue({ default: { helpGuides: { title: 'Autorités', content: '## Vue\ntexte' } } })
+    h.load.mockResolvedValue({ default: { helpGuides: { content: '## Vue\ntexte' } } })
     show('/guide/cas')
-    await screen.findByRole('heading', { level: 1, name: 'Autorités' })
+    await screen.findByRole('heading', { level: 1, name: 'shell.bar.cas' })
     expect(h.load.mock.calls.map((c) => c[1])).toEqual(['cas'])
     fireEvent.focus(screen.getByRole('searchbox', { name: 'guide.searchLabel' }))
     await waitFor(() => expect(new Set(h.load.mock.calls.map((c) => c[1]))).toEqual(new Set(GUIDE_CHAPTERS.map((c) => c.key))))

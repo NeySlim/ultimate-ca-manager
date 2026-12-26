@@ -9,6 +9,7 @@ import { dateTimeOf } from './admin/adminDates'
 import { ServicePage } from './protocols/ServicePage'
 import { Notice } from './protocols/atelierParts'
 import { useService } from './protocols/useService'
+import { titleKey } from '../navigation/registry'
 
 const TsaSettingsView = lazyWithRetry(() => import('./tsa/TsaSettingsView'))
 
@@ -45,7 +46,7 @@ export default function TSAPage() {
   } : null
 
   return (
-    <ServicePage id="tsa" icon="stamp" title={t('common.tsa')} service={service} view={view} write="write:settings" status={status}
+    <ServicePage id="tsa" icon="stamp" title={t(titleKey('tsa'))} service={service} view={view} write="write:settings" status={status}
       onView={(v) => setParams(v === 'config' ? { tab: v } : {}, { replace: true })}
       settings={<TsaSettingsView config={config} cas={cas} candidates={candidates} onSaved={reload} />}
       sheet={<>

@@ -15,7 +15,7 @@ import { StateBanners } from './shell/StateBanners'
 import { NodesDialog } from './shell/NodesDialog'
 import { haState, useHealth, useWriteGuard } from './shell/health'
 import { useCentralWriteGuard } from './shell/writeGuard'
-import { entryIdOf, menuLabelKey, moduleById, tabsOf } from '../navigation/registry'
+import { entryIdOf, moduleById, tabsOf, titleKey } from '../navigation/registry'
 import { prefetchMenuAtIdle } from '../navigation/prefetch'
 import { resolveActivePageId } from './shell/activePage'
 import { CommandPalette, useKeyboardShortcuts } from './CommandPalette'
@@ -126,8 +126,9 @@ export function AppShell() {
   // No arrival notice on expiries: the state counters and the bell already say them
 
   // The tab names the page; the browser chrome takes the theme's background
-  const pageModule = moduleById(activePage === '' ? 'dashboard' : activePage)
-  const pageName = pageModule ? t(entryIdOf(pageModule.id) === pageModule.id ? menuLabelKey(pageModule) : pageModule.labelKey) : ''
+  const view = new URLSearchParams(location.search).get('tab')
+  const pageKey = titleKey(activePage || 'dashboard', view)
+  const pageName = pageKey ? t(pageKey) : ''
   useEffect(() => {
     document.title = pageName ? `${pageName} · UCM` : 'UCM'
   }, [pageName])
@@ -165,9 +166,8 @@ export function AppShell() {
 
   // The pages that share the menu entry of this one; a view of a page (?tab=) is one of them when it is named so
   const tabs = tabsOf(activePage, can)
-  const view = new URLSearchParams(location.search).get('tab')
   const pageTabs = tabs.length
-    ? { label: t(menuLabelKey(moduleById(entryIdOf(activePage)))), tabs, current: tabs.some((x) => x.id === view) ? view : activePage }
+    ? { label: t(titleKey(entryIdOf(activePage))), tabs, current: tabs.some((x) => x.id === view) ? view : activePage }
     : null
 
   const menu = { can, activeId: activePage || 'dashboard', work, onShowNodes: showNodes }

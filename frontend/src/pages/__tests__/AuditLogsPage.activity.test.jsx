@@ -89,7 +89,7 @@ describe('the journal as the mockup draws it', () => {
   it('shows the page head, the summary and one row per entry', async () => {
     renderPage()
     await ready()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('audit.pageTitle')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('shell.bar.activity')
     expect(document.querySelector('.page-head .total')).toBeNull()
     expect(screen.getByText(/audit\.since/)).toBeInTheDocument()
     expect(screen.getByText(/audit\.last30.*"success":"10".*"failed":"2"/)).toBeInTheDocument()

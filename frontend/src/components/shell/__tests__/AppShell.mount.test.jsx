@@ -47,6 +47,7 @@ vi.mock('../../KofiSupportCard', () => ({ KofiSupportCard: () => <div data-testi
 
 import { AppShell } from '../../AppShell'
 import { helpContent } from '../../../data/helpContent'
+import { guideChapter } from '../../../navigation/guide'
 import { Zone } from '../../atelier/Zone'
 import { resetHealthForTests } from '../health'
 import { InspectorProvider, useInspector } from '../../../contexts/InspectorContext'
@@ -217,7 +218,7 @@ describe('AppShell', () => {
   it.each([['/windows', 'windows'], ['/deployment', 'deployment']])('has the help button of %s on its own chapter', async (path, chapter) => {
     const user = setup(path)
     await user.click(screen.getByRole('button', { name: 'common.help' }))
-    expect(within(helpDialog()).getByRole('heading', { level: 2 })).toHaveTextContent(helpContent[chapter].title)
+    expect(within(helpDialog()).getByRole('heading', { level: 2 })).toHaveTextContent(guideChapter(chapter).labelKey)
   })
 
   it('opens the help of the current page in the wide dialog with ?, closes it with ? and Back to the console', async () => {
@@ -227,7 +228,7 @@ describe('AppShell', () => {
     const dialog = helpDialog()
     expect(dialog.tagName).toBe('DIALOG')
     expect(dialog).toHaveClass('wide')
-    expect(within(dialog).getByRole('heading', { level: 2 })).toHaveTextContent(helpContent.certificates.title)
+    expect(within(dialog).getByRole('heading', { level: 2 })).toHaveTextContent('shell.bar.certificates')
     expect(dialog.querySelector('.help-grid section h3')).toBeTruthy()
     expect(document.querySelector('.fixed')).toBeNull()
     await user.keyboard('?')
@@ -242,14 +243,14 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('button', { name: 'shell.search' }))
     await user.click(screen.getByRole('button', { name: 'palette help' }))
     expect(screen.getByTestId('palette')).toHaveAttribute('data-open', 'false')
-    expect(within(helpDialog()).getByRole('heading', { level: 2 })).toHaveTextContent(helpContent.certificates.title)
+    expect(within(helpDialog()).getByRole('heading', { level: 2 })).toHaveTextContent('shell.bar.certificates')
   })
 
   // The system logs have a guide chapter: the bar gives its help as on every documented page
   it('gives the system logs their help in the bar', async () => {
     const user = setup('/logs')
     await user.click(screen.getByRole('button', { name: 'common.help' }))
-    expect(within(helpDialog()).getByRole('heading', { level: 2 })).toHaveTextContent(helpContent.systemLogs.title)
+    expect(within(helpDialog()).getByRole('heading', { level: 2 })).toHaveTextContent('common.systemLogs')
   })
 
   it('marks the module of the URL current in the menu', () => {

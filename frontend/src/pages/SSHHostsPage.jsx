@@ -17,6 +17,7 @@ import { useInFlight } from '../hooks/useInFlight'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { copyRow, fact } from '../components/atelier/facts'
 import { formatDate } from '../lib/utils'
+import { titleKey } from '../navigation/registry'
 
 const HOST_SECTIONS = ['overview', 'agent']
 const VALIDITY_PRESETS = [
@@ -228,7 +229,7 @@ export default function SSHHostsPage() {
         </AtelierDialog>
       )}
     </>}>
-      <PageHead title={view === 'hosts' ? t('sshHosts.title') : t('sshHosts.token.title')}
+      <PageHead title={view === 'hosts' ? t(titleKey('ssh-hosts')) : t('sshHosts.token.title')}
         intent={view === 'tokens' && t('sshHosts.token.intent')}
         more={[
           view === 'hosts' ? { id: 'tokens', icon: 'key', label: t('sshHosts.token.title'), button: { id: 'ssh-hosts-tokens', tone: 'quiet' }, onClick: () => setView('tokens') }

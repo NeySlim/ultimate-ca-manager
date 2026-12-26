@@ -69,9 +69,9 @@ describe('SystemLogsPage', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('bears the title of Activity, whose second tab it is', async () => {
+  it('bears its own name, as each page behind a tab', async () => {
     await renderPage()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('audit.pageTitle')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('common.systemLogs')
   })
 
   it('heads the table with the column names', async () => {
