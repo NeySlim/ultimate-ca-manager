@@ -43,7 +43,7 @@ test.describe('phone', () => {
 
   test('ACME EAB: the « require EAB » box stays on the page', async ({ page, api }) => {
     await page.goto('/acme?tab=eab')
-    const box = page.locator('label.eab-required')
+    const box = page.locator('.eab-required')
     await expect(box).toBeVisible()
     const b = await box.boundingBox()
     expect(b!.width).toBeGreaterThan(40)
@@ -52,7 +52,7 @@ test.describe('phone', () => {
 
   test('ACME client: the proxy card is no wider than the page, its URLs and lists whole', async ({ page, api }) => {
     await feedProxy(page)
-    await page.goto('/acme?tab=letsencrypt')
+    await page.goto('/acme-client?tab=proxy')
     const card = page.locator('#set-sec-proxy')
     await card.scrollIntoViewIfNeeded()
     await expect(card.locator('.acme-proxy')).toBeVisible()
@@ -146,15 +146,19 @@ test.describe('desktop, PKI and protocols', () => {
     expect(gaps.every((g) => g <= 16)).toBe(true)
   })
 
-  test('ACME: the filters rows have one height, with counters, without, or with the EAB setting', async ({ page, api }) => {
+  test('ACME: the row of views keeps its height and place, whatever the view', async ({ page, api }) => {
     expect(api).toBeTruthy()
     const heights: number[] = []
     for (const tab of ['accounts', 'history', 'eab']) {
       await page.goto(`/acme?tab=${tab}`)
-      const row = page.locator('.filters-row').first()
+      const row = page.locator('.page-views')
       await expect(row).toBeVisible()
-      heights.push(Math.round((await row.boundingBox())!.height))
+      // Once the state line is read and the tabs count
+      await expect(page.getByRole('region', { name: 'ACME server' })).toBeVisible()
+      const b = (await row.boundingBox())!
+      heights.push(Math.round(b.y), Math.round(b.height))
     }
-    expect(new Set(heights).size).toBe(1)
+    // One place and one height, three times
+    expect(heights).toEqual([...heights.slice(0, 2), ...heights.slice(0, 2), ...heights.slice(0, 2)])
   })
 })

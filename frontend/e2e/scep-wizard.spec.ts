@@ -14,10 +14,14 @@ async function deviceProfile(page, api: Api) {
   const ca = await createCA(api)
   const name = uid('Routers')
   await page.goto('/scep-config')
-  // The head's button, or its twin under the view on a phone
-  const open = page.locator('#scep-wizard-open:visible, #scep-wizard-open-phone:visible').first()
-  await expect(open).toBeEnabled()
-  await open.click()
+  // The head's button (the assistant leads while nothing is set up), in the menu of the actions on a phone
+  await expect(page.locator('.page-head .btn:visible, #empty-scep').first()).toBeVisible()
+  await expect(page.getByRole('tabpanel').locator('.sk')).toHaveCount(0)
+  const menu = page.locator('.page-head [data-action="page-more"]').filter({ visible: true })
+  if (await menu.count()) {
+    await menu.click()
+    await page.locator('[data-more="setup"]').click()
+  } else await page.getByRole('button', { name: 'SCEP setup' }).filter({ visible: true }).first().click()
   const dialog = page.getByTestId('scep-wizard')
   await dialog.getByRole('radio', { name: 'Network device or SCEP client' }).check()
   await dialog.getByRole('button', { name: 'Next' }).click()

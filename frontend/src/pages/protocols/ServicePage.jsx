@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { LoadCause, LoadError, PageHead, SkeletonPanel, Zone } from '../../components/atelier'
 import { SetupEmptyBlock } from '../../components/shell/SetupEmptyBlock'
 import { usePermission } from '../../hooks'
-import { ProtocolStatus } from './ProtocolStatus'
+import { ProtocolStatus, ProtocolStatusWaiting } from './ProtocolStatus'
 import { ViewSwitch } from './atelierParts'
 
 /**
@@ -24,6 +24,7 @@ export function ServicePage({ id, icon, title, service, view, onView, write, sta
   return (
     <Zone>
       <PageHead title={title} total="" />
+      {loading && <ProtocolStatusWaiting />}
       {!loading && !error && status && <ProtocolStatus label={title} lastOperation={stats.last_operation_at} lastFailure={stats.last_failure_at} {...status} />}
       <ViewSwitch id={`${id}-view`} label={t('protocols.view')} value={view} onChange={onView}
         options={[{ value: 'sheet', label: t('protocols.service') }, { value: 'config', label: t('common.settings') }]}>

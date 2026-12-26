@@ -49,6 +49,16 @@ export function ProtocolStatus({ label, stateLabel, enabled, needsCa, needs, tur
   )
 }
 
+/** The place of the state line while its figures are read, so the page below does not move when they come. */
+export function ProtocolStatusWaiting() {
+  const bar = (width) => <span className="sk" style={{ width }} />
+  return (
+    <div className="protocol-status" aria-hidden="true">
+      <dl>{[70, 130, 260].map((w) => <Cell key={w} label={bar(60)}>{bar(w)}</Cell>)}</dl>
+    </div>
+  )
+}
+
 function Cell({ label, wide, children }) {
   return <div className={wide ? 'wide' : undefined}><dt>{label}</dt><dd>{children}</dd></div>
 }

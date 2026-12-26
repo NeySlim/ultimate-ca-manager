@@ -1,7 +1,7 @@
 import { test, expect, createCA, seedOnce, type Api } from './support/fixtures'
 import type { Page } from '@playwright/test'
 
-// The protocol lists (ACME, SCEP, EST, TSA, CRL / OCSP) measured on the list template: at
+// The protocol lists (ACME, public certificates, SCEP, CRL / OCSP) measured on the list template: at
 // 1600, 1406 with the dock on the right, 1280, 1000 and 390 px, no list scrolls sideways, every chevron stays in view,
 // no header is clipped, no fit cell is cut, a cut text keeps its whole value in a title, one column takes the room left
 // (the name, or a free text that is long), one column is sorted from the first render, a short header stays near its
@@ -63,11 +63,6 @@ const INTUNE = [
   { id: 1, name: 'Corporate tenant', tenant_id: '72f988bf-86f1-41af-91ab-2d7cd011db47', client_id: '0b5e1c3d-8f6a-4e2b-9d7c-1a2b3c4d5e6f', profile_count: 1, last_test_at: at(-2), last_test_result: 'ok' },
   { id: 2, name: 'Lab tenant', tenant_id: 'lab.onmicrosoft.com', client_id: '5f6e7d8c-9b0a-4c1d-8e2f-3a4b5c6d7e8f', profile_count: 0 },
 ]
-const EST_CONFIG = {
-  enabled: true, ca_id: null, ca_name: 'Corporate Issuing CA', validity_days: 365, username: 'est-client', password_set: true,
-  labels: { iot: { ca_refid: 'r2', ca_name: 'IoT Devices Issuing Authority' }, routers: { ca_refid: 'r1', ca_name: 'Corporate Issuing CA' } },
-}
-const TSA_CONFIG = { enabled: true, ca_refid: 'r1', ca_name: 'Timestamping Authority', policy_oid: '1.3.6.1.4.1.55555.1', require_dedicated_cert: false, signer: { configured: false } }
 
 // A listing the server pages (page, per_page) as it does, with its total
 const paged = (rows: unknown[], url: URL, size: number) => {
@@ -88,9 +83,6 @@ const FEEDS: [RegExp, (url: URL) => unknown][] = [
   [/^\/api\/v2\/scep\/profiles$/, () => ({ data: SCEP_PROFILES })],
   [/^\/api\/v2\/scep\/requests$/, () => ({ data: SCEP_REQUESTS, meta: { total: SCEP_REQUESTS.length, page: 1, per_page: 25 } })],
   [/^\/api\/v2\/scep\/intune-apps$/, () => ({ data: INTUNE })],
-  [/^\/api\/v2\/scep\/challenge\/\d+$/, () => ({ data: { challenge: 'a1b2c3d4e5f6' } })],
-  [/^\/api\/v2\/est\/config$/, () => ({ data: EST_CONFIG })],
-  [/^\/api\/v2\/tsa\/config$/, () => ({ data: TSA_CONFIG })],
 ]
 
 // With `right`, the page alone reads the dock anchored at the right: the shared account's preference is never written
@@ -124,17 +116,14 @@ const LISTS: List[] = [
   { name: 'acme-local-orders', url: '/acme?tab=localorders', grows: 'Name', sorted: 'Created' },
   { name: 'acme-local-domains', url: '/acme?tab=localdomains', grows: 'Name', sorted: 'Name' },
   { name: 'acme-eab', url: '/acme?tab=eab', grows: 'Allowed domains', sorted: 'Created' },
-  { name: 'acme-client-orders', url: '/acme?tab=letsencryptorders', grows: 'Name', sorted: 'Created' },
-  { name: 'acme-upstream', url: '/acme?tab=upstream', grows: 'ACME Directory URL', sorted: 'Name' },
-  { name: 'acme-dns', url: '/acme?tab=dns', grows: 'Name', sorted: 'Name' },
-  { name: 'acme-domains', url: '/acme?tab=domains', grows: 'Name', sorted: 'Name' },
+  { name: 'acme-client-orders', url: '/acme-client', grows: 'Name', sorted: 'Created' },
+  { name: 'acme-upstream', url: '/acme-client?tab=accounts', grows: 'ACME Directory URL', sorted: 'Name' },
+  { name: 'acme-dns', url: '/acme-client?tab=dns', grows: 'Name', sorted: 'Name' },
+  { name: 'acme-domains', url: '/acme-client?tab=domains', grows: 'Name', sorted: 'Name' },
   { name: 'acme-history', url: '/acme?tab=history', grows: 'Name', sorted: 'Issued' },
   { name: 'scep-profiles', url: '/scep-config', grows: 'Name', sorted: 'Name' },
   { name: 'scep-requests', url: '/scep-config?tab=requests', grows: 'Name', sorted: 'Requested' },
-  { name: 'scep-challenges', url: '/scep-config?tab=challenges', grows: 'Subject', sorted: 'Name' },
   { name: 'scep-intune', url: '/scep-config?tab=intune', grows: 'Name', sorted: 'Name' },
-  { name: 'est', url: '/est-config', grows: 'Name', sorted: 'Name' },
-  { name: 'tsa', url: '/tsa-config', grows: 'Name', sorted: null },
   { name: 'crl-ocsp', url: '/crl-ocsp', grows: 'Name', sorted: 'Next update' },
 ]
 const REGION = '#module-scroll'
@@ -204,7 +193,7 @@ const measure = (page: Page) => page.locator(REGION).evaluate((el) => {
 const seed = (api: Api) => seedOnce('protocol-lists', () => make(api))
 
 async function make(api: Api) {
-  // Two real authorities with a published CRL, for the CRL / OCSP and SCEP challenge lists
+  // Two real authorities with a published CRL, for the CRL / OCSP list
   for (const ca of [await createCA(api, { commonName: 'Regional Issuing Authority for the West' }), await createCA(api)]) {
     await api.post(`/crl/${ca.id}/regenerate`)
     await expect.poll(async () => (await api.get(`/crl/${ca.id}`))?.crl_number).toBeGreaterThan(0)
@@ -215,7 +204,7 @@ for (const [width, dock] of [[1600, false], [1406, true], [1280, false], [1000, 
   test.describe(`protocol lists at ${width} px${dock ? ', dock on the right' : ''}`, () => {
     test.use({ viewport: { width, height: dock ? 809 : 900 } })
 
-    // One test per list: sixteen lists opened in turn overran the default timeout
+    // One test per list: thirteen lists opened in turn overran the default timeout
     for (const list of LISTS) {
       test(`${list.name}: no sideways scroll, chevrons in view, headers whole, fit cells whole, cut text titled, one column sorted`, async ({ page, api }) => {
         await seed(api)
@@ -298,19 +287,19 @@ test.describe('the sort of a protocol list', () => {
   test('a header sorts, the address keeps it, a reload gives it back; a view change drops it', async ({ page, api }) => {
     await seed(api)
     await feed(page)
-    await page.goto('/acme?tab=upstream')
+    await page.goto('/acme-client?tab=accounts')
     const head = (name: string) => page.locator(`${REGION} thead th`).filter({ has: page.getByRole('button', { name, exact: true }) })
     await expect(head('Name')).toHaveAttribute('aria-sort', 'ascending')
     await head('ACME Directory URL').getByRole('button').click()
-    await expect(page).toHaveURL(/tab=upstream&sort=directory&order=asc/)
+    await expect(page).toHaveURL(/tab=accounts&sort=directory&order=asc/)
     const names = () => page.locator(`${REGION} tbody tr .entity-name`).allTextContents()
     await expect.poll(names).toEqual(['Actalis', "Let's Encrypt", 'ZeroSSL'])
     await page.reload()
     await expect(head('ACME Directory URL')).toHaveAttribute('aria-sort', 'ascending')
     await expect(page.locator(`${REGION} tbody tr .entity-name`)).toHaveCount(3)
     expect(await names()).toEqual(['Actalis', "Let's Encrypt", 'ZeroSSL'])
-    await page.getByRole('tab', { name: /^Accounts/ }).click()
-    await expect(page).toHaveURL(/\/acme$/)
+    await page.getByRole('tab', { name: /^Orders/ }).click()
+    await expect(page).toHaveURL(/\/acme-client$/)
     // The header is named by its full label
     await expect(head('Creation date')).toHaveAttribute('aria-sort', 'descending')
   })

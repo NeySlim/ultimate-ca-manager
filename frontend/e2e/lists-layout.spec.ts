@@ -84,18 +84,30 @@ test.describe('phone', () => {
   })
 
   // `api` signs the page in
-  test('a toolbar of a search field and one icon button keeps them on one line', async ({ page, api }) => {
+  test('a toolbar of a search field and one icon button keeps them on one line, or the button beside the state pills', async ({ page, api }) => {
+    await feedAcme(page)
+    await seedOnce('lists-layout-crl', () => createCA(api))
     for (const path of ['/acme', '/crl-ocsp']) {
       await page.goto(path)
       const toolbar = page.locator('.atl .page-content .toolbar').first()
       await expect(toolbar.locator('.search')).toBeVisible()
-      const field = (await toolbar.locator('.search').boundingBox())!
+      // The pills take the line under the search: the button ends theirs
+      const chips = toolbar.locator('.state-chips')
+      const field = (await (await chips.count() ? chips : toolbar.locator('.search')).boundingBox())!
       const button = (await toolbar.locator('> .icon-btn').boundingBox())!
       expect(button.y, path).toBeLessThan(field.y + field.height)
       expect(button.x + button.width, path).toBeLessThanOrEqual(390)
     }
   })
 })
+
+/** One ACME account and one certificate, fed to the page alone: an empty ACME list shows no toolbar. */
+const feedAcme = async (page) => {
+  const listed = (path: string, row: object) => page.route((url) => url.pathname === path, (route) => route.request().method() !== 'GET' ? route.continue()
+    : route.fulfill({ json: { data: [{ id: 1, created_at: new Date().toISOString(), ...row }], meta: { total: 1, page: 1, per_page: 100, cas: [] } } }))
+  await listed('/api/v2/acme/accounts', { account_id: 'e2e-account', contact: ['mailto:ops@example.com'], status: 'valid', orders_count: 0, key_type: 'EC-P256' })
+  await listed('/api/v2/acme/history', { common_name: 'www.example.com', source: 'acme', issuer: 'E2E CA', valid_to: new Date(Date.now() + 864e5 * 60).toISOString(), order: {} })
+}
 
 // Wide windows: a list's search field stops at 540 px, its filters follow it, its tools sit at the right edge
 const SEARCH_MAX = 540
@@ -106,6 +118,7 @@ for (const width of [1280, 1600, 1920, 2560]) {
     test.setTimeout(120_000)
     // A CA name that widens the CA filter to its cap, whatever the other files left
     await seedOnce('lists-layout-long-ca', () => createCA(api, { commonName: 'A certification authority named at length for the filter' }))
+    await feedAcme(page)
     await page.setViewportSize({ width, height: 1000 })
     let tooled = 0
     for (const path of LISTS) {

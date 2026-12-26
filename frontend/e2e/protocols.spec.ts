@@ -24,7 +24,7 @@ test('SCEP: a configuration saved on screen is read back', async ({ page, api })
 
 test('ACME: a local server setting saved on screen is read back', async ({ page, api }) => {
   await page.goto('/acme')
-  await page.getByRole('tablist', { name: 'View' }).getByRole('tab', { name: 'Server settings' }).click()
+  await page.getByRole('tablist', { name: 'View' }).getByRole('tab', { name: 'Settings' }).click()
   const issuer = `${uid('caa')}.example.com`
   await page.getByLabel('CAA issuer identifiers').fill(issuer)
   await save(page)
@@ -37,20 +37,20 @@ test('ACME: a local server setting saved on screen is read back', async ({ page,
 test.describe('a phone of 360 px', () => {
   test.use({ viewport: { width: 360, height: 800 } })
 
-  const openDefaultEndpoint = async (page, api) => {
+  const openOperations = async (page, api) => {
     const ca = await createCA(api)
     await api.patch('/est/config', { enabled: true, ca_id: ca.id })
     await page.goto('/est-config')
-    await page.getByRole('button', { name: 'Default endpoint' }).first().click()
-    const dock = page.locator('#inspector')
-    await expect(dock.locator('dl.kv .row.long .code-value.url')).toHaveCount(5)
-    return dock
+    const more = page.locator('details.service-more')
+    await more.locator('summary').click()
+    await expect(more.locator('dl.kv .row.long .code-value.url')).toHaveCount(5)
+    return page.locator('.service-sheet')
   }
 
   test('EST: each endpoint URL in its chip, copied whole, no word cut', async ({ page, api }) => {
-    const dock = await openDefaultEndpoint(page, api)
+    const sheet = await openOperations(page, api)
     // The terms and plain values break no word; a technical value wraps in its chip
-    const cut = await dock.evaluate((aside) => {
+    const cut = await sheet.evaluate((aside) => {
       const out: string[] = []
       for (const cell of aside.querySelectorAll('dl.kv > .row > :is(dt, dd.v, dd.absent)')) {
         const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
@@ -73,15 +73,15 @@ test.describe('a phone of 360 px', () => {
       ;(window as any).__copied = copied
       navigator.clipboard.writeText = (text: string) => { copied.push(text); return Promise.resolve() }
     })
-    const enroll = dock.locator('.row', { has: page.locator('dt', { hasText: /^Simple Enroll$/ }) })
+    const enroll = sheet.locator('.row', { has: page.locator('dt', { hasText: /^Simple Enroll$/ }) })
     await expect(enroll.locator('.val')).toHaveAttribute('title', /\/\.well-known\/est\/simpleenroll$/)
     await enroll.getByRole('button', { name: 'Copy Simple Enroll' }).press('Enter')
     await expect.poll(() => page.evaluate(() => (window as any).__copied)).toEqual([await enroll.locator('.val').getAttribute('title')])
   })
 
   test('EST: a URL cut in its middle stays on one line', async ({ page, api }) => {
-    const dock = await openDefaultEndpoint(page, api)
-    const lines = await dock.locator('dl.kv .code-value.url .val').evaluateAll((vals) => vals.map((val) =>
+    const sheet = await openOperations(page, api)
+    const lines = await sheet.locator('details.service-more .code-value.url .val').evaluateAll((vals) => vals.map((val) =>
       Math.round(val.getBoundingClientRect().height / parseFloat(getComputedStyle(val).lineHeight))))
     expect(lines).toEqual([1, 1, 1, 1, 1])
   })

@@ -13,7 +13,7 @@ import { lazyWithRetry } from '../navigation/pages'
 import { clientActivity, isUnset, useClientData } from './acme/client/useClientData'
 import OrdersView from './acme/client/OrdersView'
 import { proxyAccount, proxyDirectoryUrl, proxyIsUnset } from './acme/proxySetup'
-import { ProtocolStatus } from './protocols/ProtocolStatus'
+import { ProtocolStatus, ProtocolStatusWaiting } from './protocols/ProtocolStatus'
 import { ViewSwitch } from './protocols/atelierParts'
 import { DockSlot, DockSlotProvider } from './protocols/dockSlot'
 
@@ -94,6 +94,7 @@ export default function ACMEClientPage() {
             {actions?.request && <Btn tone="primary" icon="plus" id="acme-request" disabled={!ready || undefined} onClick={request.onClick}>{request.label}</Btn>}
             {actions?.add && <Btn tone="primary" icon="plus" id="acme-add" onClick={() => setDialog('add')}>{t(ADDS[view])}</Btn>}
           </>} />
+        {loading && !ready && <ProtocolStatusWaiting />}
         {ready && !unset && (
           <ProtocolStatus label={t('common.acmeClient')} stateLabel={t('acme.autoRenewal')} enabled={settings.renewal_enabled !== false} turnOn="/acme-client?tab=config"
             authority={authority && { name: authority.label, to: `/acme-client?tab=accounts&item=${authority.id}` }}

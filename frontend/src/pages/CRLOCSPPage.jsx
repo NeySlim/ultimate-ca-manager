@@ -17,7 +17,7 @@ import { casService, crlService } from '../services'
 import { dateTimeOf } from './admin/adminDates'
 import CrlPill from './crlocsp/CrlPill'
 import { STATE_ORDER, crlRows, nameOf, ocspText } from './crlocsp/crlRows'
-import { ProtocolStatus } from './protocols/ProtocolStatus'
+import { ProtocolStatus, ProtocolStatusWaiting } from './protocols/ProtocolStatus'
 import { crlState } from './protocols/protocolStates'
 
 const CrlDock = lazyWithRetry(() => import('./crlocsp/CrlDock'))
@@ -96,6 +96,7 @@ export default function CRLOCSPPage() {
       </Suspense>
     )}>
       <PageHead title={title} total="" />
+      {loading && <ProtocolStatusWaiting />}
       {!loading && !error && rows.length > 0 && (
         <ProtocolStatus label={t('crlOcsp.responder')} stateLabel={t('crlOcsp.responder')} enabled={!!responder.enabled}
           facts={[{ id: 'requests', label: t('crlOcsp.requestsAnswered'), value: String(stats.total_requests || 0) }]} />

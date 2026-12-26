@@ -9,7 +9,7 @@ import { Btn, LoadCause, LoadError, PageHead, SkeletonPanel, Zone } from '../com
 import { SetupEmptyBlock } from '../components/shell/SetupEmptyBlock'
 import { usePermission } from '../hooks'
 import { lazyWithRetry } from '../navigation/pages'
-import { ProtocolStatus } from './protocols/ProtocolStatus'
+import { ProtocolStatus, ProtocolStatusWaiting } from './protocols/ProtocolStatus'
 import { ViewSwitch } from './protocols/atelierParts'
 import { DockSlot, DockSlotProvider } from './protocols/dockSlot'
 import ProfilesView from './scep/ProfilesView'
@@ -82,6 +82,7 @@ function ScepPageBody() {
             {second && <Btn icon="settings" id="scep-wizard-open" onClick={setup.onClick}>{setup.label}</Btn>}
             <Btn tone="primary" icon="plus" id={adds.id} onClick={adds.onClick}>{adds.label}</Btn>
           </>} />
+        {loading && <ProtocolStatusWaiting />}
         {ready && !unset && (
           <ProtocolStatus label={t('common.scep')} enabled={config.enabled} turnOn={SETTINGS}
             authority={config.ca_id ? { name: config.ca_name, to: `/cas?item=${config.ca_id}` } : undefined}

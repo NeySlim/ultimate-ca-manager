@@ -73,7 +73,7 @@ test.describe('a row opens its object from anywhere on it', () => {
 test.describe('the ACME views beside the right dock at 1406 px', () => {
   test.use({ viewport: { width: 1406, height: 900 } })
 
-  test('the views past the room are in « More », the shown one stays in the row', async ({ page, api }) => {
+  test('the row of views keeps to its column, the shown one in sight', async ({ page, api }) => {
     await dockRight(page)
     // One account to open, fed to the page alone: the listing whatever its query, never an account's own routes
     const listing = (url: URL) => url.pathname === '/api/v2/acme/accounts'
@@ -91,22 +91,14 @@ test.describe('the ACME views beside the right dock at 1406 px', () => {
     await expect(page.locator('#app.dock-right')).toHaveCount(1)
     await expect(page.locator('#inspector')).toBeVisible()
     const tabs = page.getByRole('tablist', { name: 'View' })
-    expect(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-    const shown = await tabs.getByRole('tab').count()
-    expect(shown).toBeLessThan(11)
+    await expect(tabs.getByRole('tab')).toHaveCount(7)
     const frame = await box(page.locator('.page-views'))
-    const more = page.getByRole('button', { name: 'More', exact: true })
-    const m = await box(more)
-    expect(m.x + m.width).toBeLessThanOrEqual(frame.x + frame.width + EPS)
-    await more.click()
-    const menu = page.getByRole('menu', { name: 'Other views' })
-    // The row settles once the dock's transition ends: every view is either in it or in the menu
-    await expect.poll(async () => (await tabs.getByRole('tab').count()) + (await menu.getByRole('menuitem').count())).toBe(12)
-    await expect(menu.getByRole('menuitem')).not.toHaveCount(0)
-    expect(await onTop(menu)).toBe(true)
-    await menu.getByRole('menuitem', { name: /^Issued certificates/ }).click()
-    await expect(tabs.getByRole('tab', { name: /^Issued certificates/ })).toHaveAttribute('aria-selected', 'true')
-    expect(await onTop(tabs.getByRole('tab', { name: /^Issued certificates/ }))).toBe(true)
+    const inspector = await box(page.locator('#inspector'))
+    expect(frame.x + frame.width).toBeLessThanOrEqual(inspector.x + EPS)
+    const certificates = tabs.getByRole('tab', { name: /^Certificates/ })
+    await certificates.click()
+    await expect(certificates).toHaveAttribute('aria-selected', 'true')
+    expect(await onTop(certificates)).toBe(true)
   })
 })
 

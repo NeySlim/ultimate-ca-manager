@@ -481,12 +481,20 @@ test.describe('a SCEP challenge in the dock at the right', () => {
       if (request.method() === 'GET' && url.pathname === `/api/v2/scep/challenge/${ca.id}`) return json({ data: { ca_id: ca.id, challenge: TOKEN } })
       return route.continue()
     })
-    await page.goto(`/scep-config?tab=challenges&item=${ca.id}`)
+    // The challenge of the CA the default address serves
+    await page.route((url) => url.pathname === '/api/v2/scep/config', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      const response = await route.fetch()
+      const body = await response.json()
+      body.data = { ...(body.data || {}), enabled: true, ca_id: ca.id, ca_name: ca.common_name }
+      return route.fulfill({ response, json: body })
+    })
+    await page.goto('/scep-config?item=default')
     await expect(page.locator('.atl #app')).toHaveClass(/dock-right/)
     const dock = page.locator('#inspector')
     await dock.locator('#scep-ca-show').click()
     await expect(dock.locator('#scep-ca-hide')).toBeVisible()
-    await expect(dock.locator('.code-value')).toContainText(TOKEN.slice(0, 20))
+    await expect(dock.locator('.code-value', { hasText: TOKEN.slice(0, 20) })).toContainText(TOKEN.slice(0, 20))
     await page.evaluate(() => document.fonts.ready)
     for (const dl of await dock.locator('dl.kv').all()) {
       expect(await dl.evaluate((el) => el.scrollWidth - el.clientWidth), 'a row of facts wider than its panel').toBeLessThanOrEqual(1)

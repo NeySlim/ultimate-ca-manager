@@ -14,7 +14,7 @@ import { publicBaseUrl } from '../lib/utils'
 import { lazyWithRetry } from '../navigation/pages'
 import AccountsView from './acme/server/AccountsView'
 import { clientAddress } from './acme/formerViews'
-import { ProtocolStatus } from './protocols/ProtocolStatus'
+import { ProtocolStatus, ProtocolStatusWaiting } from './protocols/ProtocolStatus'
 import { ViewSwitch } from './protocols/atelierParts'
 import { DockSlot, DockSlotProvider } from './protocols/dockSlot'
 
@@ -81,6 +81,7 @@ function AcmeServer() {
         <PageHead title={t('common.acmeServer')} total=""
           more={[offered && !add.primary && { id: 'add', icon: 'plus', label: t(add.label), onClick: open }]}
           actions={offered && <Btn tone={add.primary ? 'primary' : undefined} write icon="plus" id={add.id} onClick={open}>{t(add.label)}</Btn>} />
+        {!settings && <ProtocolStatusWaiting />}
         {settings && !settings.failed && (
           <ProtocolStatus label={t('common.acmeServer')} enabled={settings.enabled} turnOn="/acme?tab=config" needsCa={signer ? undefined : '/acme?tab=config'}
             authority={signer && { name: signer.name, to: `/cas?item=${signer.id}` }}
