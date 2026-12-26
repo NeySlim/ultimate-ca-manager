@@ -240,3 +240,17 @@ describe('deleting an SSH certificate', () => {
     await waitFor(() => expect(ask).toHaveBeenCalledWith('confirmDelete.effect.sshCertificate', expect.anything()))
   })
 })
+
+describe('the name of a certificate', () => {
+  const host = (over) => ({ ...ALICE, id: 9, cert_type: 'host', key_id: 'web01.example.com@Hosts CA', principals: ['web01.example.com'], ca_name: 'Hosts CA', ...over })
+  it.each([
+    ['its host alone when the CA set its key ID', {}, 'web01.example.com'],
+    ['each of its hosts', { key_id: 'web01.example.com,10.0.0.1@Hosts CA', principals: ['web01.example.com', '10.0.0.1'] }, 'web01.example.com, 10.0.0.1'],
+    ['the key ID someone chose', { key_id: 'rack-4' }, 'rack-4'],
+    ['the key ID of a user, whatever it holds', { cert_type: 'user', key_id: 'ops@Users CA', principals: ['ops'] }, 'ops@Users CA'],
+  ])('is %s', async (_what, over, name) => {
+    getAll.mockResolvedValue({ data: [host(over)], meta: { total: 1 } })
+    page()
+    expect(await screen.findByRole('button', { name })).toBeInTheDocument()
+  })
+})

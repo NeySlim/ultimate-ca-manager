@@ -42,6 +42,11 @@ const DEFAULT_EXTENSIONS = [
 ]
 
 // The columns the server sorts, by its keys (the principals ask nothing of it); the nearest expiry first
+// The name of a certificate: its key ID; the host alone when the CA set it (host@CA), the CA having its own column
+const nameOf = (c) => {
+  const host = c.cert_type === 'host' && (c.principals || []).join(',')
+  return host && c.key_id?.startsWith(`${host}@`) ? c.principals.join(', ') : c.key_id
+}
 const SORTS = { name: 'key_id', type: 'cert_type', expires: 'valid_to', ca: 'ca', status: 'status' }
 const BY_EXPIRY = { key: 'valid_to', asc: true }
 
@@ -294,13 +299,13 @@ export default function SSHCertificatesPage() {
 
   const dock = open && (
     <Dock label={t('atelier.detailOf', { name: t('sshCertificates.title') })} tabsLabel={t('atelier.openItem')} activeKey={open.id}
-      tabs={[{ key: open.id, title: open.key_id || t('common.unnamed'), icon: 'terminal' }]} onClose={() => setSelectedCert(null)}>
-      <DockBody icon="terminal" title={open.key_id || t('common.unnamed')} badge={statusPill(open)}
-        section={section} onSection={setSection} sectionsLabel={t('atelier.sectionsOf', { name: open.key_id || '' })}
+      tabs={[{ key: open.id, title: nameOf(open) || t('common.unnamed'), icon: 'terminal' }]} onClose={() => setSelectedCert(null)}>
+      <DockBody icon="terminal" title={nameOf(open) || t('common.unnamed')} badge={statusPill(open)}
+        section={section} onSection={setSection} sectionsLabel={t('atelier.sectionsOf', { name: nameOf(open) || '' })}
         sections={[['overview', t('atelier.overview')], ['grants', t('sshCertificates.grants')], ['certificate', t('sshCertificates.certificate')]]}
         actions={<>
           <Btn icon="download" id="ssh-cert-export" onClick={() => handleExport(open)}>{t('common.export')}</Btn>
-          <ActionMenu label={t('sshCertificates.moreActions', { name: open.key_id || '' })} name={open.key_id || t('common.unnamed')} data-ssh-cert-menu={open.id}
+          <ActionMenu label={t('sshCertificates.moreActions', { name: nameOf(open) || '' })} name={nameOf(open) || t('common.unnamed')} data-ssh-cert-menu={open.id}
             items={[
               canWrite('ssh') && openStatus.key === 'valid' && { id: 'revoke', icon: 'block', label: t('sshCertificates.revokeCertificate'), danger: true, write: true, onClick: () => handleRevoke(open) },
               canDelete('ssh') && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open) },
@@ -404,7 +409,7 @@ export default function SSHCertificatesPage() {
             )}
           </Toolbar>
         )}
-        title={(c) => c.key_id || t('common.unnamed')} status={statusPill} openedId={open?.id} onOpen={openCert}
+        title={(c) => nameOf(c) || t('common.unnamed')} status={statusPill} openedId={open?.id} onOpen={openCert}
         sort={sort} onSort={onSort} nameSort={SORTS.name}
         nameExtra={(c) => (c.serial_shared_with?.length > 0 ? <> <Pill label={t('sshCertificates.serialShared')} tone="warn" icon="warning" /></> : null)}
         columns={[
