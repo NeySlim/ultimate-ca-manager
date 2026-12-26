@@ -40,7 +40,6 @@ import {
 import { customExtensionsPayload, rowsFromStored, truncateHex } from '../lib/customExtensions'
 import { CustomExtensionsEditor } from '../components/CustomExtensionsEditor'
 import { CN_PATTERN_VARIABLES, cnPatternNonUnique, cnPatternSource } from '../lib/cnPattern'
-import { PhoneMoreActions } from './pki/PhoneMoreActions'
 import { templateText } from './pki/systemTexts'
 
 const TEMPLATE_SECTIONS = ['overview', 'subject', 'extensions', 'enrollment']
@@ -426,11 +425,8 @@ export default function TemplatesPage() {
       {dialogs}
     </>}>
       <PageHead title={t('common.templates')} total={t('templates.module.unit', { count: templates.length })} intent={t('shell.moduleDesc.templates')}
-        actions={write && <>
-          <Btn tone="quiet" icon="upload" id="template-import" write onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>
-          <PhoneMoreActions title={t('common.templates')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setShowImportModal(true) }]} />
-          <Btn tone="primary" icon="plus" id="template-new" onClick={create.onClick}>{create.label}</Btn>
-        </>} />
+        more={[write && { id: 'import', icon: 'upload', label: t('common.import'), write: true, button: { id: 'template-import', tone: 'quiet' }, onClick: () => setShowImportModal(true) }]}
+        actions={write && <Btn tone="primary" icon="plus" id="template-new" onClick={create.onClick}>{create.label}</Btn>} />
       <ListView label={t('common.templates')} caption={t('templates.module.caption')} icon="template" list={tplList} loading={loading}
         filters={{ views, active, onChange: setState, label: t('templates.module.filterByState') }}
         toolbar={(

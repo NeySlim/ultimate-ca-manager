@@ -462,23 +462,12 @@ export default function CAsPage() {
         total={loaded && !loadError ? t('cas.total', { count: cas.length }) : ''}
         intent={t('cas.intent')}
         more={[
-          canSetupPki && { id: 'setup-pki', icon: 'layers', label: t('cas.pkiWizard.open'), write: true, group: 'use', phone: true, disabled: !listReady, onClick: () => setPkiOpen(true) },
+          canSetupPki && { id: 'setup-pki', icon: 'layers', label: t('cas.pkiWizard.open'), write: true, group: 'use', disabled: !listReady, button: { 'data-action': 'setup-pki' }, onClick: () => setPkiOpen(true) },
           canImport && { id: 'import', icon: 'upload', label: t('common.import'), write: true, group: 'use', onClick: () => setShowImportModal(true) },
           { id: 'help', icon: 'help', label: t('cas.help.title'), onClick: () => setHelpOpen(true) },
           chainRepair && !repairNeeded && { id: 'chain-repair', icon: 'link', label: t('dashboard.chainRepair'), onClick: () => setRepairOpen((v) => !v) },
         ]}
-        actions={(
-          <>
-            {canWriteCAs && (
-              <>
-                {canSetupPki && (
-                  <Btn icon="layers" write data-action="setup-pki" disabled={!listReady || undefined} onClick={() => setPkiOpen(true)}>{t('cas.pkiWizard.open')}</Btn>
-                )}
-                <Btn tone="primary" icon="plus" data-action="create-ca" onClick={() => openCreate()}>{t('common.createCA')}</Btn>
-              </>
-            )}
-          </>
-        )}
+        actions={canWriteCAs && <Btn tone="primary" icon="plus" data-action="create-ca" onClick={() => openCreate()}>{t('common.createCA')}</Btn>}
       />
       {showRepair && (
         <ChainRepairBar data={chainRepair} running={repairRunning} onRun={runChainRepair} canRunRepair={canWriteCAs} t={t} locale={i18n?.language}

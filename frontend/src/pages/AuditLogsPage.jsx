@@ -404,12 +404,11 @@ export default function AuditLogsPage() {
     </>}>
       <PageHead title={t('audit.pageTitle')} total={journalTotal === null ? '' : t('audit.events', { count: journalTotal })} intent={t('audit.intent')}
         more={[
-          { id: 'export', icon: 'download', label: t('audit.exportJournal'), phone: true, onClick: () => setDialog('export') },
+          { id: 'export', icon: 'download', label: t('audit.exportJournal'), button: { 'data-action': 'export-events' }, onClick: () => setDialog('export') },
           { id: 'verify', icon: 'shield', label: t('audit.verifyIntegrity'), disabled: verifying, onClick: handleVerifyIntegrity },
           canDelete('audit') && { id: 'cleanup', icon: 'trash', label: t('audit.cleanupLogsEllipsis'), danger: true, write: true, onClick: () => setDialog('cleanup') },
         ]}
-        moreNote={t('audit.integrityNote')}
-        actions={<Btn icon="download" data-action="export-events" onClick={() => setDialog('export')}>{t('audit.exportJournal')}</Btn>} />
+        moreNote={t('audit.integrityNote')} />
       {isVisible(moduleById('logs'), { isAdmin, hasPermission }) && <ActivityTabs current="audit" />}
 
       <Toolbar>

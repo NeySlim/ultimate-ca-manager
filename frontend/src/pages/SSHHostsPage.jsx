@@ -16,7 +16,6 @@ import { usePermission, useClipboard } from '../hooks'
 import { useInFlight } from '../hooks/useInFlight'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { copyRow, fact } from '../components/atelier/facts'
-import { PhoneMoreActions } from './pki/PhoneMoreActions'
 import { formatDate } from '../lib/utils'
 
 const HOST_SECTIONS = ['overview', 'agent']
@@ -210,10 +209,6 @@ export default function SSHHostsPage() {
     </Dock>
   )
 
-  const switchView = view === 'hosts'
-    ? <Btn tone="quiet" icon="key" id="ssh-hosts-tokens" onClick={() => setView('tokens')}>{t('sshHosts.token.title')}</Btn>
-    : <Btn tone="quiet" icon="terminal" id="ssh-hosts-list" onClick={() => setView('hosts')}>{t('sshHosts.title')}</Btn>
-
   return (
     <Zone dock={hostDock} after={<>
       {dialog === 'token' && (
@@ -225,15 +220,12 @@ export default function SSHHostsPage() {
       <PageHead title={view === 'hosts' ? t('sshHosts.title') : t('sshHosts.token.title')}
         total={view === 'hosts' ? t('sshHosts.subtitle', { count: counts.total || 0 }) : t('sshHosts.token.subtitle', { count: tokens.length })}
         intent={view === 'hosts' ? t('sshHosts.intent') : t('sshHosts.token.intent')}
-        actions={<>
-          {switchView}
-          <PhoneMoreActions title={t('sshHosts.title')} items={[
-            view === 'hosts' ? { id: 'tokens', icon: 'key', label: t('sshHosts.token.title'), onClick: () => setView('tokens') }
-              : { id: 'hosts', icon: 'terminal', label: t('sshHosts.title'), onClick: () => setView('hosts') },
-            { id: 'ssh-cas', icon: 'terminal', label: t('sshCas.title'), onClick: () => navigate('/ssh/cas') },
-          ]} />
-          {newToken && <Btn tone="primary" icon="plus" id="ssh-token-new" onClick={newToken.onClick}>{newToken.label}</Btn>}
-        </>} />
+        more={[
+          view === 'hosts' ? { id: 'tokens', icon: 'key', label: t('sshHosts.token.title'), button: { id: 'ssh-hosts-tokens', tone: 'quiet' }, onClick: () => setView('tokens') }
+            : { id: 'hosts', icon: 'terminal', label: t('sshHosts.title'), button: { id: 'ssh-hosts-list', tone: 'quiet' }, onClick: () => setView('hosts') },
+          { id: 'ssh-cas', icon: 'terminal', label: t('sshCas.title'), onClick: () => navigate('/ssh/cas') },
+        ]}
+        actions={newToken && <Btn tone="primary" icon="plus" id="ssh-token-new" onClick={newToken.onClick}>{newToken.label}</Btn>} />
       {view === 'hosts' ? (
         <ListView label={t('sshHosts.title')} caption={t('sshHosts.caption')} icon="terminal" rows={hosts} loading={loading && !hosts.length}
           filters={{

@@ -479,14 +479,11 @@ export default function TrustStorePage() {
     </>}>
       <PageHead title={t('shell.moduleLabel.truststore')} total={t('trustStore.module.unit', { count: certificates.length })} intent={t('shell.moduleDesc.truststore')}
         more={[
-          write && { id: 'sync', icon: 'refresh', label: t('trustStore.sync'), write: true, group: 'use', phone: true, disabled: syncing, onClick: () => openModal('sync') },
+          write && { id: 'sync', icon: 'refresh', label: syncing ? t('trustStore.syncing') : t('trustStore.sync'), write: true, group: 'use', disabled: syncing, button: { id: 'truststore-sync' }, onClick: () => openModal('sync') },
           certificates.length > 0 && { id: 'bundle', icon: 'download', label: t('trustStore.exportBundle'), onClick: () => handleExportBundle('pem') },
           canImport && { id: 'import', icon: 'upload', label: t('common.import'), write: true, group: 'use', onClick: () => setShowImportModal(true) },
         ]}
-        actions={<>
-          {write && <Btn icon="refresh" id="truststore-sync" write disabled={syncing || undefined} onClick={() => openModal('sync')}>{syncing ? t('trustStore.syncing') : t('trustStore.sync')}</Btn>}
-          {write && <Btn tone="primary" icon="plus" id="truststore-add" onClick={handleOpenAddModal}>{t('trustStore.add')}</Btn>}
-        </>} />
+        actions={write && <Btn tone="primary" icon="plus" id="truststore-add" onClick={handleOpenAddModal}>{t('trustStore.add')}</Btn>} />
       <ListView label={t('shell.moduleLabel.truststore')} caption={t('trustStore.module.caption')} icon="anchor" list={list} loading={loading}
         filters={{ views, active, onChange: setState, label: t('trustStore.module.filterByState') }}
         toolbar={<>

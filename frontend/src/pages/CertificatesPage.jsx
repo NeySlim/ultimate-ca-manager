@@ -41,7 +41,6 @@ import { FiltersDialog } from './certificates/dialogs/FiltersDialog'
 import { CATagFilter } from '../components/cas/CATag'
 import { sameTag, tagsOf } from '../lib/caTags'
 import { certificateKeyLabel } from '../lib/certificateDetail'
-import { PhoneMoreActions } from './pki/PhoneMoreActions'
 
 const NONE = []
 // The CAs whose certificates the account reads, for an account reading some CAs only (#464)
@@ -568,13 +567,8 @@ export default function CertificatesPage() {
       // No count before the first read: a zero there would be a claim
       total={failed || !counted ? '' : t('certificates.total', { count: certStats.total })}
       intent={t('certificates.intent')}
-      actions={issueAnywhere && (
-        <>
-          {importAnywhere && <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setDialog('import')}>{t('common.import')}</Btn>}
-          {importAnywhere && <PhoneMoreActions title={t('common.certificates')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setDialog('import') }]} />}
-          <Btn tone="primary" icon="plus" data-action="issue" onClick={() => setDialog('issue')}>{t('certificates.issue')}</Btn>
-        </>
-      )} />
+      more={[issueAnywhere && importAnywhere && { id: 'import', icon: 'upload', label: t('common.import'), write: true, button: { 'data-action': 'import', tone: 'quiet' }, onClick: () => setDialog('import') }]}
+      actions={issueAnywhere && <Btn tone="primary" icon="plus" data-action="issue" onClick={() => setDialog('issue')}>{t('certificates.issue')}</Btn>} />
   )
 
   const issueDialog = (

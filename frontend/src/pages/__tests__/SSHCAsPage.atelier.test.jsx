@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -155,7 +156,7 @@ describe('the SSH CA list', () => {
     page()
     const row = (await screen.findByRole('button', { name: 'Users CA' })).closest('tr')
     expect(screen.queryByText('sshCas.createCA')).toBeNull()
-    expect(screen.queryByText('common.import')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'atelier.pageActions' })).toBeNull()
     // The one action left is a named button, no menu
     expect(within(row).getByRole('button', { name: 'table.rowAction' })).toHaveTextContent('sshCas.downloadPublicKey')
     expect(within(row).queryByRole('button', { name: 'inspector.moreActions' })).toBeNull()
@@ -216,7 +217,7 @@ describe('the SSH CA dock', () => {
   it('opens the import dialog in the mockup frame, its key in monospace', async () => {
     page()
     await screen.findByRole('button', { name: 'Users CA' })
-    fireEvent.click(screen.getByRole('button', { name: 'common.import' }))
+    pickAction(/^atelier\.pageActions/, 'common.import')
     const dialog = document.querySelector('dialog')
     expect(dialog).toHaveClass('wide')
     expect(within(dialog).getByLabelText('sshCas.privateKey')).toHaveClass('mono')

@@ -117,13 +117,8 @@ export default function ReportsPage() {
     <Zone dock={dock} after={actions.dialog}>
       <PageHead title={t('reports.title')} total={state === 'ready' ? t('reports.work.total', { count: scheduledCount }) : ''}
         intent={t('reports.work.intent')}
-        more={[canExport && { id: 'report-pdf', phone: true, icon: 'file', label: t('reports.work.customPdf'), onClick: () => actions.openPdf() }]}
-        actions={(canExport || canSchedule) && (
-          <>
-            {canExport && <Btn icon="file" id="report-pdf" onClick={() => actions.openPdf('report-pdf')}>{t('reports.work.customPdf')}</Btn>}
-            {canSchedule && <Btn tone="primary" icon="plus" id="report-schedule" data-action="report-schedule" onClick={() => actions.openSchedule()}>{t('reports.work.schedule')}</Btn>}
-          </>
-        )} />
+        more={[canExport && { id: 'report-pdf', icon: 'file', label: t('reports.work.customPdf'), button: { id: 'report-pdf' }, onClick: () => actions.openPdf('report-pdf') }]}
+        actions={canSchedule && <Btn tone="primary" icon="plus" id="report-schedule" data-action="report-schedule" onClick={() => actions.openSchedule()}>{t('reports.work.schedule')}</Btn>} />
       <WorkView
         state={state}
         error={(

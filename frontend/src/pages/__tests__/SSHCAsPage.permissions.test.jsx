@@ -2,7 +2,7 @@
  * SSH CA actions follow the ssh_cas scopes, not the SSH certificate ones.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const authState = vi.hoisted(() => ({ permissions: [] }))
@@ -57,12 +57,13 @@ describe('SSHCAsPage permissions', () => {
   it('offers no create or import with the SSH certificate scopes alone', async () => {
     await renderPage(['read:ssh_cas', 'read:ssh', 'write:ssh', 'delete:ssh'])
     expect(screen.queryAllByText('sshCas.createCA')).toHaveLength(0)
-    expect(screen.queryAllByText('common.import')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /^atelier\.pageActions/ })).toBeNull()
   })
 
   it('offers create and import with write:ssh_cas', async () => {
     await renderPage(['read:ssh_cas', 'write:ssh_cas'])
     expect(screen.getAllByText('sshCas.createCA').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('common.import').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: /^atelier\.pageActions/ }))
+    expect(screen.getByRole('menuitem', { name: 'common.import' })).toBeInTheDocument()
   })
 })

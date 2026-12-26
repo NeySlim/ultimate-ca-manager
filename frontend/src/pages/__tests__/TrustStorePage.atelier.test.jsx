@@ -140,7 +140,7 @@ describe('Trust Store list', () => {
     const { container } = renderPage()
     await screen.findAllByText('Bank Root')
     const head = container.querySelector('.page-head .actions')
-    expect([...head.querySelectorAll('button[id]')].map((b) => b.id)).toEqual(['truststore-sync', 'truststore-add'])
+    expect([...head.querySelectorAll('button[id]')].map((b) => b.id)).toEqual(['truststore-add'])
     fireEvent.click(head.querySelector('[data-action="page-more"]'))
     expect(screen.getAllByRole('menuitem').map((b) => b.dataset.action)).toEqual(['sync', 'bundle'])
   })

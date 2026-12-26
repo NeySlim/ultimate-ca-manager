@@ -50,7 +50,7 @@ describe('copyRow and yesNoState', () => {
   it('reads a rule as a state, and tells what is missing', () => {
     const t = (k) => k
     expect(yesNoState(t, true)).toEqual(['', 'common.yes', 'check'])
-    expect(yesNoState(t, false)).toEqual(['muted', 'common.no', 'block'])
+    expect(yesNoState(t, false)).toEqual(['muted', 'common.no', 'none'])
     expect([null, undefined, '', false, 0, 'x'].map(isMissing)).toEqual([true, true, true, true, false, false])
   })
 })

@@ -230,7 +230,7 @@ describe('the account list', () => {
   it('exports the whole list, a formula-like cell neutralised', async () => {
     page()
     await screen.findByRole('button', { name: 'Chloé Durand' })
-    fireEvent.click(screen.getByRole('button', { name: 'users.exportList' }))
+    pickAction(document.querySelector('.page-head [data-action="page-more"]'), 'users.exportList')
     expect(m.download).toHaveBeenCalledTimes(1)
     const [blob, name] = m.download.mock.calls[0]
     expect(name).toBe('users.csv')
