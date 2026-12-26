@@ -9,6 +9,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Changed
+
+- Authorities: the actions of a CA are now in a bar under its name that stays in view while the panel scrolls: **Restore CA** when it is offline, **Upload certificate** while it awaits its certificate, **Issue** otherwise, then **Certificates**. Everything else is under **⋯**.
+- In the panel under a list, the actions of the open object now sit beside its name instead of at the far end of the page.
+
 ### Fixed
 
 - Detached windows: a window could stay without its layout until the page was reloaded, when the browser failed to load their style sheet; that sheet now comes with the main one. A window whose code cannot be loaded says so and offers to retry, instead of replacing the whole console.

@@ -27,6 +27,8 @@ for (const [family, mode] of PALETTES.slice(1)) {
       await expectPalette(page, f, m)
       const main = page.getByRole('main')
       await main.getByRole('searchbox').fill(cert.common_name)
+      // The list measured once the search has filtered it
+      await expect(main.locator('table.cert-table tbody tr')).toHaveCount(1)
       await main.getByRole('button', { name: cert.common_name, exact: true }).click()
       await expect(page.locator('#inspector').getByRole('heading', { name: cert.common_name })).toBeVisible()
       await expect(main.locator('table.cert-table tbody tr.opened')).toHaveCount(1)
