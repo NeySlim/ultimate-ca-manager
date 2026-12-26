@@ -489,8 +489,9 @@ test.describe('the column handles', () => {
     expect(after.length).toBeGreaterThanOrEqual(before.length)
     const g = await geometry(page, '#cert-scroll')
     expect([g.over <= 1, g.page <= 0, g.lost]).toEqual([true, true, 0])
-    // The Columns dialog of the certificates resets the widths and the hidden columns
-    await page.getByRole('main').getByRole('button', { name: 'Columns', exact: true }).click()
+    // The Columns dialog of the certificates, in the tools' menu beside the panel, resets the widths and the hidden columns
+    await page.getByRole('main').getByRole('button', { name: 'More list tools', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Columns', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Reset columns' }).click()
     await expect.poll(() => issuer.evaluate((el) => Math.round(el.getBoundingClientRect().width))).not.toBe(320)
     expect(await page.evaluate(() => localStorage.getItem('ucm-certs-table-widths'))).toBeNull()
