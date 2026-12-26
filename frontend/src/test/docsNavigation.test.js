@@ -121,7 +121,7 @@ function bestLabel(element) {
 }
 
 function moduleIn(groupId, element) {
-  return MODULES.filter(m => m.group === groupId).find(m => leading(element, moduleLabels(m)))
+  return MODULES.filter(m => m.group === groupId && !m.tabOf).find(m => leading(element, moduleLabels(m)))
 }
 
 const repoDir = path.resolve(docsDir, '..')
@@ -198,7 +198,7 @@ describe('user guide navigation', () => {
   })
 
   // The top bar holds the main modules; the Modules menu lists every other one
-  it.each(MODULES.filter(m => m.group && !MAIN_IDS.includes(m.id)))('names $id by its path in the Modules menu', (m) => {
+  it.each(MODULES.filter(m => m.group && !m.tabOf && !MAIN_IDS.includes(m.id)))('names $id by its path in the Modules menu', (m) => {
     const label = lookup(m.labelKey)
     const hit = guidePaths.some(([root, g, page]) =>
       root === 'Modules' && g === groupLabel[m.group] && page && (page === label || page.startsWith(label + ' ')))
@@ -207,6 +207,11 @@ describe('user guide navigation', () => {
 
   it.each(MODULES.filter(m => MAIN_IDS.includes(m.id)))('opens $id from the top bar', (m) => {
     expect(userGuide).toContain(`Open **${lookup(m.barKey)}** in the top bar`)
+  })
+
+  it('names the system logs as a tab of Activity, no longer a page of the Modules menu', () => {
+    expect(userGuide).toContain(`Open **${en.shell.bar.activity}** in the top bar, then its **${en.logs.title}** tab`)
+    expect(pathsIn('Open **Modules** > **Administration** > **System Logs**').map(problemsWith)).toEqual(['System Logs is not a module of the Administration group'])
   })
 
   it('names the account page, which sits outside the menu', () => {

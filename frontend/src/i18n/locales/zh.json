@@ -4427,6 +4427,7 @@
     "integrityIntactRotated": "审计日志自记录 #{{id}} 起完整；主密钥已在记录 #{{rotation}} 处更换，之前由旧密钥封印的 {{older}} 条记录已无法证明",
     "integrityRotationUnattested": "未发现违规，但主密钥在记录 #{{rotation}} 处发生了更换，而本服务器没有相关记录：之前由另一密钥封印的 {{older}} 条记录无法证明",
     "pageTitle": "活动",
+    "tabAudit": "审计",
     "events_one": "{{count, number}} 个事件",
     "events_other": "{{count, number}} 个事件",
     "intent": "UCM 的各项操作，从证书到日志。",

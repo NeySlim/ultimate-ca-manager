@@ -4427,6 +4427,7 @@
     "integrityIntactRotated": "監査ログはエントリ #{{id}} 以降は正常です。マスターキーはエントリ #{{rotation}} で変更されており、以前のキーで封印された {{older}} 件のエントリはもう証明できません",
     "integrityRotationUnattested": "違反は見つかりませんでしたが、マスターキーがエントリ #{{rotation}} で変更されており、このサーバーにはその記録がありません。別のキーで封印されたそれ以前の {{older}} 件のエントリは証明できません",
     "pageTitle": "アクティビティ",
+    "tabAudit": "監査",
     "events_one": "{{count, number}} 件のイベント",
     "events_other": "{{count, number}} 件のイベント",
     "intent": "証明書からログまで、UCMの操作。",

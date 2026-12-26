@@ -2,7 +2,7 @@ export default {
   helpContent: {
     title: 'Navigation',
     subtitle: 'La barre supérieure, le menu Modules et les modules épinglés',
-    overview: 'La barre supérieure contient les pages principales (Vue d’ensemble, Certificats, Autorités et Activité, le journal d’audit pour qui peut le lire), jusqu’à trois modules que vous épinglez, le menu Modules, la recherche et votre compte. Le menu Modules liste toutes les autres pages que vous pouvez ouvrir, en quatre groupes avec leur nombre, chacune avec une ligne qui dit à quoi elle sert ; les pages auxquelles vous n’avez pas droit ne sont pas affichées.',
+    overview: 'La barre supérieure contient les pages principales (Vue d’ensemble, Certificats, Autorités et Activité, le journal d’audit pour qui peut le lire, avec un onglet Journaux système pour les administrateurs), jusqu’à trois modules que vous épinglez, le menu Modules, la recherche et votre compte. Le menu Modules liste toutes les autres pages que vous pouvez ouvrir, en quatre groupes avec leur nombre, chacune avec une ligne qui dit à quoi elle sert ; les pages auxquelles vous n’avez pas droit ne sont pas affichées.',
     sections: [
       {
         title: 'Menu Modules',

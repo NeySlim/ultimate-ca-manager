@@ -40,7 +40,7 @@ export function usePermission() {
   const canRead = (resource) => hasPermission(`read:${resource}`)
   const canWrite = (resource) => hasPermission(`write:${resource}`)
   const canDelete = (resource) => hasPermission(`delete:${resource}`)
-  const isAdmin = () => permissions.includes('*')
+  const isAdmin = () => !!permissions?.includes('*')
 
   // CA ids where `required` is held on some CAs only (#464): never wider than the session says
   const limitedTo = (required) => {

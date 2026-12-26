@@ -80,7 +80,7 @@ test('the Modules menu offers every grouped module but the main pages, under its
   await page.goto('/')
   await page.getByRole('button', { name: 'Modules' }).click()
   const menu = page.getByRole('navigation', { name: translate('shell.modulesMenuLabel') })
-  const grouped = MODULES.filter(m => m.group && !MAIN_IDS.includes(m.id))
+  const grouped = MODULES.filter(m => m.group && !m.tabOf && !MAIN_IDS.includes(m.id))
   for (const m of grouped) {
     const label = translate(menuLabelKey(m))
     expect(label, `${menuLabelKey(m)} has an English text`).toBeTruthy()
@@ -89,6 +89,8 @@ test('the Modules menu offers every grouped module but the main pages, under its
     await expect(menu.locator(`a[data-module="${m.id}"] strong`)).toHaveText(label!)
     await expect(menu.locator(`a[data-module="${m.id}"]`)).toHaveAttribute('href', m.path)
   }
+  // A tab of another page (the system logs, in Activity) has no entry
+  for (const m of MODULES.filter(m => m.tabOf)) await expect(menu.locator(`a[data-module="${m.id}"]`)).toHaveCount(0)
   // The main pages are links of the bar, not of the menu
   for (const id of MAIN_IDS) await expect(menu.locator(`a[data-module="${id}"]`)).toHaveCount(0)
   const bar = page.getByRole('navigation', { name: 'Main navigation' })

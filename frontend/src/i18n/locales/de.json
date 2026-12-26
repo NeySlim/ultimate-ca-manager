@@ -4427,6 +4427,7 @@
     "integrityIntactRotated": "Audit-Protokoll ab Eintrag #{{id}} intakt; der Hauptschlüssel wurde bei Eintrag #{{rotation}} geändert, und die {{older}} früheren Einträge, die mit einem vorherigen Schlüssel versiegelt wurden, können nicht mehr bestätigt werden",
     "integrityRotationUnattested": "Kein Verstoß gefunden, aber der Hauptschlüssel wurde bei Eintrag #{{rotation}} geändert, ohne dass dieser Server dies aufgezeichnet hat: Die {{older}} früheren Einträge unter einem anderen Schlüssel können nicht bestätigt werden",
     "pageTitle": "Aktivität",
+    "tabAudit": "Audit",
     "events_one": "{{count, number}} Ereignis",
     "events_other": "{{count, number}} Ereignisse",
     "intent": "UCM-Vorgänge, vom Zertifikat bis zum Protokoll.",

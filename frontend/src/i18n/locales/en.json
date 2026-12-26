@@ -4427,6 +4427,7 @@
     "integrityIntactRotated": "Audit log intact from entry #{{id}}; the master key was changed at entry #{{rotation}}, and the {{older}} earlier entries sealed under a previous key can no longer be attested",
     "integrityRotationUnattested": "No violation found, but the master key changed at entry #{{rotation}} without this server having a record of it: the {{older}} earlier entries under another key cannot be attested",
     "pageTitle": "Activity",
+    "tabAudit": "Audit",
     "events_one": "{{count, number}} event",
     "events_other": "{{count, number}} events",
     "intent": "UCM operations, from certificate to log.",
@@ -9337,7 +9338,7 @@
     "dismiss": "Dismiss"
   },
   "logs": {
-    "title": "System Logs",
+    "title": "System logs",
     "subtitle": "The server's own application log, newest first.",
     "level": "Log level",
     "lines": "Lines",

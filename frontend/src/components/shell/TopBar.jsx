@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Icon } from '../atelier/Icon'
 import { markSrc } from '../atelier/icons'
-import { familyOf, glyphOf, isVisible, moduleById } from '../../navigation/registry'
+import { barIdOf, familyOf, glyphOf, isVisible, moduleById } from '../../navigation/registry'
 import { prefetchModule } from '../../navigation/prefetch'
 import { FIXED_IDS } from './pins'
 import { ModulesButton, ModulesMenu } from './ModulesMenu'
@@ -38,7 +38,7 @@ export function TopBar({ can, pins, onTogglePin, activeId, onOpenSearch, onOpenH
       </Link>
       <nav className="main-nav" ref={navRef} aria-label={t('shell.mainNav')}>
         {fixed.map(m => {
-          const active = current === m.id
+          const active = barIdOf(current) === m.id
           const badged = m.id === 'certificates' && expiring > 0
           // The product's expiry count sits on the link, out of its layout (shell.css); following the link dismisses it
           return (
@@ -49,7 +49,7 @@ export function TopBar({ can, pins, onTogglePin, activeId, onOpenSearch, onOpenH
               data-module={m.id}
               data-family={familyOf(m)}
               className={active ? 'active' : undefined}
-              aria-current={active ? 'page' : undefined}
+              aria-current={current === m.id ? 'page' : active ? 'true' : undefined}
               onClick={badged ? dismiss : undefined}
               onMouseEnter={() => prefetchModule(m.id, can)}
               onFocus={() => prefetchModule(m.id, can)}

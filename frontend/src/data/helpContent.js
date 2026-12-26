@@ -53,7 +53,7 @@ export const helpContent = {
   navigation: {
     title: 'Navigation',
     subtitle: 'The top bar, the Modules menu and pinned modules',
-    overview: 'The top bar holds the main pages (Overview, Certificates, Authorities and Activity, the audit log for who may read it), up to three modules you pin, the Modules menu, search and your account. The Modules menu lists every other page you may open, in four groups with their count, each with one line saying what it is for; pages you have no right to are not shown.',
+    overview: 'The top bar holds the main pages (Overview, Certificates, Authorities and Activity, the audit log for who may read it, with a System logs tab for administrators), up to three modules you pin, the Modules menu, search and your account. The Modules menu lists every other page you may open, in four groups with their count, each with one line saying what it is for; pages you have no right to are not shown.',
     sections: [
       {
         title: 'Modules menu',
@@ -1190,7 +1190,7 @@ export const helpContent = {
   systemLogs: {
     title: 'System Logs',
     subtitle: 'The server\'s own application log',
-    overview: 'Reads back what UCM itself wrote, without shell access to the host. This is the log that explains a protocol failure the request never reached a record for: a SCEP enrolment refused during validation is rejected before a request row exists, so it appears here and nowhere else.',
+    overview: 'The second tab of Activity, for administrators. Reads back what UCM itself wrote, without shell access to the host. This is the log that explains a protocol failure the request never reached a record for: a SCEP enrolment refused during validation is rejected before a request row exists, so it appears here and nowhere else.',
     sections: [
       {
         title: 'Sources',
@@ -1241,7 +1241,7 @@ export const helpContent = {
   auditLogs: {
     title: 'Activity',
     subtitle: 'The audit log of every operation',
-    overview: 'Every operation performed in UCM, from certificate to log: who did what, when, from where, with what result. The list reads the server page by page; the filters, the export, the integrity check and the clean-up act on the whole log.',
+    overview: 'Every operation performed in UCM, from certificate to log: who did what, when, from where, with what result. The list reads the server page by page; the filters, the export, the integrity check and the clean-up act on the whole log. Administrators also have the System logs tab, the server\'s own log.',
     sections: [
       {
         title: 'Find an entry',

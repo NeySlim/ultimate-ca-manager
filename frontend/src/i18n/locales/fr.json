@@ -1042,6 +1042,7 @@
     "integrityIntactRotated": "Journal d’audit intact à partir de l’entrée #{{id}} ; la clé maître a été changée à l’entrée #{{rotation}}, et les {{older}} entrées antérieures scellées sous une ancienne clé ne peuvent plus être attestées",
     "integrityRotationUnattested": "Aucune violation trouvée, mais la clé maître a été changée à l’entrée #{{rotation}} sans que ce serveur en ait gardé trace : les {{older}} entrées antérieures sous une autre clé ne peuvent pas être attestées",
     "pageTitle": "Activité",
+    "tabAudit": "Audit",
     "events_one": "{{count, number}} événement",
     "events_other": "{{count, number}} événements",
     "intent": "Les opérations d’UCM, du certificat au journal.",

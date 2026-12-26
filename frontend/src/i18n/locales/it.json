@@ -4427,6 +4427,7 @@
     "integrityIntactRotated": "Log di audit integro dalla voce #{{id}}; la chiave principale è stata cambiata alla voce #{{rotation}} e le {{older}} voci precedenti sigillate con una chiave anteriore non possono più essere attestate",
     "integrityRotationUnattested": "Nessuna violazione trovata, ma la chiave principale è stata cambiata alla voce #{{rotation}} senza che questo server ne abbia traccia: le {{older}} voci precedenti sigillate con un'altra chiave non possono essere attestate",
     "pageTitle": "Attività",
+    "tabAudit": "Audit",
     "events_one": "{{count, number}} evento",
     "events_other": "{{count, number}} eventi",
     "intent": "Le operazioni di UCM, dal certificato al log.",

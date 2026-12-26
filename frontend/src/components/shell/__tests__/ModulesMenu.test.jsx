@@ -53,7 +53,7 @@ describe('Modules menu: what each role sees', () => {
     const user = setup({ permissions: ROLES[role] })
     await user.click(button())
     const ids = linkIds(menu()).sort()
-    const expected = groupsFor(canFor(ROLES[role])).flatMap(g => g.modules.map(m => m.id)).filter(id => !MAIN_IDS.includes(id))
+    const expected = groupsFor(canFor(ROLES[role])).flatMap(g => g.modules.map(m => m.id)).filter(id => !MAIN_IDS.includes(id) && id !== 'logs')
     expect(ids).toEqual(expected.sort())
   })
 
@@ -61,6 +61,24 @@ describe('Modules menu: what each role sees', () => {
     const user = setup({ permissions: ROLES.admin })
     await user.click(button())
     for (const id of MAIN_IDS) expect(linkIds(menu())).not.toContain(id)
+  })
+
+  it('leaves the system logs to the Activity page, keeping them listed where they are pinned so the pin can go', async () => {
+    const user = setup({ permissions: ROLES.admin })
+    await user.click(button())
+    expect(linkIds(menu())).not.toContain('logs')
+    cleanup()
+    const again = setup({ permissions: ROLES.admin, initialPins: ['logs'] })
+    await again.click(button())
+    expect(linkIds(menu())).toContain('logs')
+    const pin = screen.getByRole('button', { name: 'shell.pinModule|common.systemLogs' })
+    await again.click(pin)
+    // Unpinned, the entry holds its place and the focus until the menu closes
+    expect(pin).toHaveAttribute('aria-pressed', 'false')
+    expect(document.activeElement).toBe(pin)
+    await again.keyboard('{Escape}')
+    await again.click(button())
+    expect(linkIds(menu())).not.toContain('logs')
   })
 
   it('shows a viewer the three signed-in modules and nothing guarded', async () => {
@@ -124,6 +142,9 @@ describe('Modules menu: what each role sees', () => {
     expect(button().className).toContain('active')
     cleanup()
     setup({ activeId: 'audit' })
+    expect(button().className).not.toContain('active')
+    cleanup()
+    setup({ activeId: 'logs' })
     expect(button().className).not.toContain('active')
     cleanup()
     setup({ activeId: 'reports', initialPins: ['reports'] })

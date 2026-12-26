@@ -4427,6 +4427,7 @@
     "integrityIntactRotated": "Registro de auditoria íntegro a partir da entrada #{{id}}; a chave mestra foi alterada na entrada #{{rotation}}, e as {{older}} entradas anteriores seladas por uma chave anterior já não podem ser atestadas",
     "integrityRotationUnattested": "Nenhuma violação encontrada, mas a chave mestra foi alterada na entrada #{{rotation}} sem que este servidor tenha registro disso: as {{older}} entradas anteriores, seladas por outra chave, não podem ser atestadas",
     "pageTitle": "Atividade",
+    "tabAudit": "Auditoria",
     "events_one": "{{count, number}} evento",
     "events_other": "{{count, number}} eventos",
     "intent": "Operações do UCM, do certificado ao registro.",

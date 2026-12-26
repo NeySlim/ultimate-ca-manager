@@ -331,7 +331,7 @@ Open **Activity** in the top bar (shown to accounts that may read the audit log)
 
 ### System Logs
 
-Open **Modules** > **Administration** > **System Logs** (administrators). It reads back the server's own log without shell access: the application log, and on native installs the access and error logs and the service journal. Filter by component, level, text and date. It explains failures that never reached a record, such as a SCEP enrollment refused during validation.
+Open **Activity** in the top bar, then its **System logs** tab (administrators; the tabs show only for them), or **System Logs** from the search (`Ctrl K`). It reads back the server's own log without shell access: the application log, and on native installs the access and error logs and the service journal. Filter by component, level, text and date. It explains failures that never reached a record, such as a SCEP enrollment refused during validation. A pin made while this page was in the **Modules** menu still opens it, and the menu lists the page as long as it is pinned, so that you can unpin it.
 
 ### SSH CAs and SSH Certificates
 
@@ -457,7 +457,7 @@ On a narrow screen the top bar shows a single list of pages in place of the link
 1. Check username/password
 2. Clear browser cache
 3. Try incognito mode
-4. Check server logs: `journalctl -u ucm -f`, or **Modules** > **Administration** > **System Logs**
+4. Check server logs: `journalctl -u ucm -f`, or the **System logs** tab of **Activity**
 
 ### Certificate Creation Fails
 

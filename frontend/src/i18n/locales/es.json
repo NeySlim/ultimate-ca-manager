@@ -4428,6 +4428,7 @@
     "integrityIntactRotated": "Registro de auditoría íntegro desde la entrada #{{id}}; la clave maestra se cambió en la entrada #{{rotation}}, y las {{older}} entradas anteriores selladas con una clave previa ya no se pueden certificar",
     "integrityRotationUnattested": "No se encontró ninguna infracción, pero la clave maestra cambió en la entrada #{{rotation}} sin que este servidor tenga constancia de ello: las {{older}} entradas anteriores bajo otra clave no se pueden certificar",
     "pageTitle": "Actividad",
+    "tabAudit": "Auditoría",
     "events_one": "{{count, number}} evento",
     "events_other": "{{count, number}} eventos",
     "intent": "Las operaciones de UCM, del certificado al registro.",

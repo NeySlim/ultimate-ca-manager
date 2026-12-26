@@ -2035,6 +2035,8 @@ The account then sees only its CAs: lists, searches, counts, the overview, repor
     content: `
 ## Overview
 
+The **System logs** tab of **Activity**, for administrators; **System Logs** in the search (Ctrl K) opens it too.
+
 Reads back what UCM itself wrote, without shell access to the host. It is the log that explains a failure no record was ever created for: a SCEP enrolment refused during validation is rejected before a request row exists, so it appears here and nowhere else.
 
 Lines are shown newest first, and every filter is applied on the server, so a filter never hides lines that were simply not fetched.
