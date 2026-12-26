@@ -157,6 +157,16 @@ def test_turning_mtls_on_with_required_already_stored_is_checked(app, auth_clien
     _refused(_put(auth_client, {'enabled': True}))
 
 
+def test_turning_mtls_on_while_clearing_the_ca_is_not_judged_on_the_former_one(app, auth_client, guard):
+    """The certificate held under the stored CA does not count once the request clears that CA."""
+    mtls_ca, _other = guard
+    _enrol(auth_client, mtls_ca)
+    r = _put(auth_client, {'enabled': False, 'required': True, 'trusted_ca_id': mtls_ca['refid']})
+    assert r.status_code == 200, r.data
+    _refused(_put(auth_client, {'enabled': True, 'trusted_ca_id': None}))
+    assert auth_client.get('/api/v2/mtls/settings').get_json()['data']['trusted_ca_id'] == mtls_ca['refid']
+
+
 def test_changing_the_anchor_alone_under_required_is_checked(app, auth_client, guard):
     """Required on with a certificate of the mTLS CA, then the anchor moved to another CA."""
     mtls_ca, other = guard

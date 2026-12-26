@@ -181,7 +181,7 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.13
 
-- **API: `PUT /api/v2/mtls/settings` (#522).** `trusted_ca_id` sent as `null` now clears the stored CA, as on the other CA settings; until 3.12 it changed nothing. Leave the key out to keep the CA. `enabled` or `required` sent as anything but a boolean answers `400`; until 3.12 they were read by their truth value (`"false"` turned mTLS on).
+- **API: `PUT /api/v2/mtls/settings` (#522).** `trusted_ca_id` sent as `null` now clears the stored CA, as on the other CA settings; until 3.12 it changed nothing. Leave the key out to keep the CA. `enabled` or `required` sent as anything but a boolean answers `400`; until 3.12 they were read by their truth value (`"false"` turned mTLS on). A `trusted_ca_id` that names no CA answers `404` with mTLS off too, where it was stored, and a request without a JSON body answers `400` instead of `415`.
 
 ### Upgrading to v3.12
 

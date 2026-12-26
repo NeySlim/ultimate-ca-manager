@@ -114,16 +114,6 @@ def test_an_instance_already_on_without_a_ca_can_turn_mtls_off(app, auth_client)
     assert _stored(app, 'mtls_enabled') == 'false'
 
 
-def test_required_is_not_judged_on_the_ca_the_request_clears(app, auth_client, create_ca):
-    """Required stored, mTLS off: turning it on while clearing must not pass on the former CA."""
-    ca = create_ca(cn='Former anchor')
-    _store(app, mtls_enabled='false', mtls_required='true', mtls_trusted_ca_id=ca['refid'])
-    r = auth_client.put(SETTINGS, json={'enabled': True, 'trusted_ca_id': None})
-    assert r.status_code == 400, r.data
-    assert r.get_json()['message'].startswith('Cannot require mTLS')
-    assert _stored(app) == ca['refid']
-
-
 @pytest.mark.parametrize('enabled', [False, True])
 def test_an_unknown_ca_is_not_stored(app, auth_client, enabled):
     _store(app, mtls_enabled='true' if enabled else 'false', mtls_required='false', mtls_trusted_ca_id='')
