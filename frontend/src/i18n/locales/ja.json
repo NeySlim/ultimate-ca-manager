@@ -9753,6 +9753,8 @@
       "inDays_other": "{{count}} 日後",
       "toRenew_one": "手動で更新するもの {{count}} 件",
       "toRenew_other": "手動で更新するもの {{count}} 件",
+      "manualCount_one": "手動 {{count}} 件",
+      "manualCount_other": "手動 {{count}} 件",
       "automaticCount_one": "自動 {{count}} 件",
       "automaticCount_other": "自動 {{count}} 件",
       "casCount_one": "認証局 {{count}} 件の期限が切れます",

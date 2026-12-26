@@ -9753,6 +9753,8 @@
       "inDays_other": "{{count}} 天后",
       "toRenew_one": "{{count}} 个需手动续期",
       "toRenew_other": "{{count}} 个需手动续期",
+      "manualCount_one": "{{count}} 个手动",
+      "manualCount_other": "{{count}} 个手动",
       "automaticCount_one": "{{count}} 个自动",
       "automaticCount_other": "{{count}} 个自动",
       "casCount_one": "{{count}} 个证书颁发机构即将到期",

@@ -37,26 +37,35 @@ beforeEach(() => {
   ] } })
   api.getQueue.mockResolvedValue({ data: { total: 20, counts: { manual_renewal_due: 16, ca_expiring: 4 }, items: [{ kind: 'ca_expiring', tier: 'critical', id: 1 }] } })
   api.getHealth.mockResolvedValue({ data: { protocols: { acme: { periods: days(2) }, scep: { periods: days(0) }, est: { periods: days(1) }, scheduler: { periods: null } } } })
-  // 30 UTC days from a Wednesday: five Monday-first weeks, the third with the busiest day
+  // 31 UTC days from a Wednesday: five Monday-first weeks, the third with the busiest day
   const from = Date.parse('2026-11-25T00:00:00Z')
-  const periods = Array.from({ length: 30 }, (_, i) => ({ date: new Date(from + i * 86400000).toISOString().slice(0, 10), total: 0 }))
+  const periods = Array.from({ length: 31 }, (_, i) => ({ date: new Date(from + i * 86400000).toISOString().slice(0, 10), total: 0 }))
   periods[0].total = 1
   periods[19].total = 10 // Monday 14 December
   periods[20].total = 2
-  api.getExpirations.mockResolvedValue({ data: { from: '2026-11-25', periods } })
+  api.getExpirations.mockResolvedValue({ data: { from: '2026-11-25', total: 13, to_renew: 0, periods, filter_hint: { status: ['valid', 'expiring'], expires_to: '2026-12-26' } } })
 })
 
 describe('the expiring figure', () => {
-  it('draws the next 30 UTC days in weekly columns, names the peak day and keeps the stock already expired under it', async () => {
+  it('draws today and the next 30 UTC days in weekly columns, the current week lit, names the peak day and keeps the stock already expired under it', async () => {
     render(<MemoryRouter><MetricStrip /></MemoryRouter>)
     await waitFor(() => expect(metric('expiring').querySelector('svg.mini-bars')).not.toBeNull())
-    expect(api.getExpirations).toHaveBeenCalledWith(30)
+    expect(api.getExpirations).toHaveBeenCalledWith(31)
     const bars = [...metric('expiring').querySelectorAll('svg.mini-bars rect')]
     expect(bars).toHaveLength(5)
     expect(bars.map((r) => Number(r.getAttribute('height')) > 1.5)).toEqual([true, false, false, true, false])
+    expect(bars.map((r) => r.classList.contains('now'))).toEqual([true, false, false, false, false])
     expect(metric('expiring').querySelector('small').textContent).toBe('overview.metrics.expiryPeak:10,Dec 14\u00a0· overview.metrics.alreadyExpired:55')
     fireEvent.focus(metric('expiring'))
     await waitFor(() => expect(document.querySelector('.chart-tip')?.textContent).toContain('overview.horizon.week:Nov 25'))
+  })
+
+  it('names no peak when all of them end that day: the figure says it', async () => {
+    const { data } = await api.getExpirations()
+    data.periods.forEach((p, i) => { p.total = i === 19 ? 13 : 0 })
+    render(<MemoryRouter><MetricStrip /></MemoryRouter>)
+    await waitFor(() => expect(value('expiring').textContent).toBe('13'))
+    expect(metric('expiring').querySelector('small').textContent).toBe('overview.metrics.alreadyExpired:55')
   })
 })
 
@@ -73,7 +82,7 @@ describe('figures strip', () => {
     expect(metric('certificates').querySelector('small .keep-with').textContent).toBe('+\u00a08\u00a0overview.metrics.issuedSub:30')
     expect(metric('certificates').querySelector('svg.spark-trend').getAttribute('aria-label')).toBe('overview.metrics.issuedAlt:3,2')
     expect(value('queue').textContent).toBe('17')
-    expect(value('expiring').textContent).toBe('11')
+    await waitFor(() => expect(value('expiring').textContent).toBe('13'))
     expect(metric('expiring').querySelector('small').textContent).toContain('overview.metrics.alreadyExpired:55')
     // Today only: the last day of each protocol series, the scheduler has none
     expect(value('failures').textContent).toBe('3')
@@ -126,7 +135,7 @@ describe('figures strip', () => {
     render(<MemoryRouter><MetricStrip /></MemoryRouter>)
     await waitFor(() => expect(value('certificates').textContent).toBe('282'))
     expect(metric('certificates').getAttribute('href')).toBe('/certificates')
-    expect(metric('expiring').getAttribute('href')).toBe('/certificates?status=expiring')
+    await waitFor(() => expect(metric('expiring').getAttribute('href')).toBe('/certificates?status=valid&status=expiring&expires_to=2026-12-26'))
   })
 
   it('colours a figure only when it calls for attention, the legend saying what it is', async () => {
@@ -161,11 +170,13 @@ describe('figures strip', () => {
   it('a route that fails leaves a dash, not a zero, and no link', async () => {
     api.getDashStats.mockRejectedValue(Object.assign(new Error('x'), { status: 500 }))
     api.getHealth.mockRejectedValue(Object.assign(new Error('x'), { status: 403 }))
+    api.getExpirations.mockRejectedValue(Object.assign(new Error('x'), { status: 500 }))
     render(<MemoryRouter><MetricStrip showCard={() => {}} /></MemoryRouter>)
     await waitFor(() => expect(value('queue').textContent).toBe('17'))
     expect(value('certificates').textContent).toBe('–')
     expect(metric('certificates').hasAttribute('href')).toBe(false)
     expect(value('expiring').textContent).toBe('–')
+    expect(metric('expiring').hasAttribute('href')).toBe(false)
     expect(value('failures').textContent).toBe('–')
     expect(metric('failures').hasAttribute('href')).toBe(false)
     expect(value('failures').className).toBe('value')

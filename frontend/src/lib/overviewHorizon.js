@@ -42,14 +42,14 @@ export function expiryCalendar(periods, from) {
     const days = Array.from({ length: 7 }, (__, d) => {
       const date = iso(monday + (w * 7 + d) * DAY)
       const p = byDate.get(date)
-      if (!p) return { date, out: true, total: 0, manual: 0, automatic: 0, cas: 0, signers: 0 }
-      return { date, out: false, total: n(p.total), manual: n(p.manual), automatic: n(p.automatic), cas: n(p.cas),
+      if (!p) return { date, out: true, total: 0, manual: 0, automatic: 0, toRenew: 0, cas: 0, signers: 0 }
+      return { date, out: false, total: n(p.total), manual: n(p.manual), automatic: n(p.automatic), toRenew: n(p.to_renew), cas: n(p.cas),
         signers: n(p.signers), infrastructure: Boolean(p.infrastructure) || n(p.cas) > 0 || n(p.signers) > 0 }
     })
     const inside = days.filter((d) => !d.out)
     const sum = (k) => inside.reduce((s, d) => s + d[k], 0)
     return { start: days[0].date, from: inside[0]?.date ?? null, to: inside.at(-1)?.date ?? null, days,
-      total: sum('total'), manual: sum('manual'), automatic: sum('automatic'), cas: sum('cas'), signers: sum('signers') }
+      total: sum('total'), manual: sum('manual'), automatic: sum('automatic'), toRenew: sum('toRenew'), cas: sum('cas'), signers: sum('signers') }
   })
 }
 

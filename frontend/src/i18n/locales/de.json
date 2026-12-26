@@ -9753,6 +9753,8 @@
       "inDays_other": "in {{count}} Tagen",
       "toRenew_one": "{{count}} von Hand zu erneuern",
       "toRenew_other": "{{count}} von Hand zu erneuern",
+      "manualCount_one": "{{count}} manuell",
+      "manualCount_other": "{{count}} manuell",
       "automaticCount_one": "{{count}} automatisch",
       "automaticCount_other": "{{count}} automatisch",
       "casCount_one": "{{count}} Zertifizierungsstelle läuft ab",

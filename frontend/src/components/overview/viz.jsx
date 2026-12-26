@@ -188,8 +188,9 @@ export function Spark({ values, label, w = 120, h = 34 }) {
   )
 }
 
-/** Columns for rare counts: the past in the retreat grey, today in `tone`; a day at zero is a tick. */
-export function MiniBars({ values, label, tone = 'var(--accent)', w = 100, h = 34 }) {
+/** Columns for rare counts: the past in the retreat grey, today (`now`: the last column, or the
+ * first of a series ahead) in `tone`; a day at zero is a tick. */
+export function MiniBars({ values, label, tone = 'var(--accent)', w = 100, h = 34, now = values.length - 1 }) {
   const max = Math.max(1, ...values)
   const pad = 4
   const slot = (w - pad * 2) / Math.max(1, values.length)
@@ -198,10 +199,10 @@ export function MiniBars({ values, label, tone = 'var(--accent)', w = 100, h = 3
   return (
     <svg className="mini-bars" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={label}>
       {values.map((v, i) => {
-        const last = i === values.length - 1
+        const current = i === now
         return (
-          <rect key={i} className={last ? 'bar now' : 'bar'} x={pad + i * slot} y={v ? y(v) : h - pad - 1.5} width={bw}
-            height={v ? h - pad - y(v) : 1.5} rx="1.5" style={{ fill: last ? tone : 'var(--s0)' }} />
+          <rect key={i} className={current ? 'bar now' : 'bar'} x={pad + i * slot} y={v ? y(v) : h - pad - 1.5} width={bw}
+            height={v ? h - pad - y(v) : 1.5} rx="1.5" style={{ fill: current ? tone : 'var(--s0)' }} />
         )
       })}
     </svg>

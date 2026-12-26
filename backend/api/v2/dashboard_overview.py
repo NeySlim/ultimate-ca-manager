@@ -111,7 +111,8 @@ def get_compliance():
 @require_auth(['read:dashboard'], ca_scoped=True)
 def get_expirations():
     """Per UTC day from today over ``days`` (1-365, 90 by default): certificates expiring,
-    split manual and automatic by source, the signers and active CAs expiring that day."""
+    split manual and automatic by source, those to renew by hand now (``to_renew``, the queue's
+    ``manual_renewal_due``), the signers and active CAs expiring that day."""
     from services.dashboard_horizon import expirations
     days = _days(EXPIRATIONS_MAX_DAYS, '90')
     if days is None:

@@ -33,7 +33,7 @@ function busiest(weeks) {
 }
 
 /** The certificates of the chosen interval, the soonest first, and the link to all of them. */
-function SideList({ query, count, automatic, t }) {
+function SideList({ query, count, toRenew, automatic, t }) {
   const { hasPermission, canAny } = usePermission()
   // Read on some CAs lists theirs: the server answers within the scope (#464)
   const allowed = canAny ? canAny('read:certificates') : hasPermission('read:certificates')
@@ -54,10 +54,12 @@ function SideList({ query, count, automatic, t }) {
         <ul className="side-list" aria-label={t('overview.horizon.listLabel')}>
           {rows.map((c) => {
             const source = sourceOf(c)
+            // Amber once it is due: a short-lived one early in its life, or one months away, is not
+            const due = toRenew > 0 && c.status === 'expiring' && !automatic.includes(source)
             return (
               <li key={c.id}>
                 <Link to={`/certificates/${c.id}`}>{c.common_name || c.cn || c.descr || `#${c.id}`}</Link>
-                <span className={automatic.includes(source) ? 'chip' : 'chip warn'}>{sourceLabel(source, t)}</span>
+                <span className={due ? 'chip warn' : 'chip'}>{sourceLabel(source, t)}</span>
                 <small>{extractCN(c.issuer) || c.issuer || '–'}</small>
               </li>
             )
@@ -171,12 +173,13 @@ export function HorizonCard() {
             {SEP}{inDays === 0 ? t('overview.activity.today') : t('overview.horizon.inDays', { count: inDays })}
           </p>
           <p className="side-chips">
-            {x.manual > 0 && <span className="chip warn"><Icon name="warning" />{t('overview.horizon.toRenew', { count: x.manual })}</span>}
+            {x.toRenew > 0 ? <span className="chip warn"><Icon name="warning" />{t('overview.horizon.toRenew', { count: x.toRenew })}</span>
+              : x.manual > 0 && <span className="chip">{t('overview.horizon.manualCount', { count: x.manual })}</span>}
             {x.automatic > 0 && <span className="chip">{t('overview.horizon.automaticCount', { count: x.automatic })}</span>}
             {x.cas > 0 && <span className="chip warn"><i className="mark" aria-hidden="true" />{t('overview.horizon.casCount', { count: x.cas })}</span>}
           </p>
         </div>
-        <SideList key={`${from}-${to}`} query={query(from, to)} count={x.total} automatic={automatic} t={t} />
+        <SideList key={`${from}-${to}`} query={query(from, to)} count={x.total} toRenew={x.toRenew} automatic={automatic} t={t} />
       </>
     )
   }

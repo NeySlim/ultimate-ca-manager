@@ -9754,6 +9754,8 @@
       "inDays_other": "en {{count}} días",
       "toRenew_one": "{{count}} por renovar a mano",
       "toRenew_other": "{{count}} por renovar a mano",
+      "manualCount_one": "{{count}} manual",
+      "manualCount_other": "{{count}} manuales",
       "automaticCount_one": "{{count}} automático",
       "automaticCount_other": "{{count}} automáticos",
       "casCount_one": "{{count}} autoridad caduca",

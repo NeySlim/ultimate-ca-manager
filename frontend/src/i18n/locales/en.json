@@ -9753,6 +9753,8 @@
       "inDays_other": "in {{count}} days",
       "toRenew_one": "{{count}} to renew by hand",
       "toRenew_other": "{{count}} to renew by hand",
+      "manualCount_one": "{{count}} manual",
+      "manualCount_other": "{{count}} manual",
       "automaticCount_one": "{{count}} automatic",
       "automaticCount_other": "{{count}} automatic",
       "casCount_one": "{{count}} authority expires",

@@ -9753,6 +9753,8 @@
       "inDays_other": "tra {{count}} giorni",
       "toRenew_one": "{{count}} da rinnovare a mano",
       "toRenew_other": "{{count}} da rinnovare a mano",
+      "manualCount_one": "{{count}} manuale",
+      "manualCount_other": "{{count}} manuali",
       "automaticCount_one": "{{count}} automatico",
       "automaticCount_other": "{{count}} automatici",
       "casCount_one": "{{count}} autorità scade",
