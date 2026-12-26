@@ -102,7 +102,7 @@ function Due({ item }) {
   const share = since ? null : countdownShare(at)
   return (
     <QueueDue due={item.due_at} tone={tone}
-      label={since ? compactAgo(item.due_at, t) : compactDue(item.due_at, t)} date={formatDate(item.due_at, { time: true })}>
+      label={since ? compactAgo(item.due_at, t, { minutes: true }) : compactDue(item.due_at, t)} date={formatDate(item.due_at, { time: true })}>
       {share !== null && (
         <span className="countdown" data-tone={tone || 'neutral'} role="img"
           aria-label={t('overview.queue.countdown', { count: Math.ceil((at - Date.now()) / DAY_MS) })}>

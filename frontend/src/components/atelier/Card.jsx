@@ -41,7 +41,7 @@ export function Card({ id, title, count, sub, tools, onFold, onHide, onCustomize
         <div className="card-tools">
           {tools}
           {onFold && (
-            <button type="button" className="icon-btn quiet" id={`card-fold-${id}`} aria-expanded="true" aria-label={t('atelier.foldCard', { name: title })}
+            <button type="button" className="icon-btn quiet card-fold" id={`card-fold-${id}`} aria-expanded="true" aria-label={t('atelier.foldCard', { name: title })}
               title={t('atelier.foldCardTitle')} onClick={onFold}>
               <Icon name="up" />
             </button>

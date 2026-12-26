@@ -358,3 +358,11 @@
 .atl .dash-lead{margin-bottom:20px}
 .atl .dash-folded{display:flex;flex-wrap:wrap;gap:8px}
 .atl .dash-cards+.dash-folded{margin-top:20px}
+.atl .dash-card>.panel-heading:not(:has(>div:first-child>p)){align-items:center}
+/* With every service quiet the card is short: it keeps its height beside a tall one */
+.atl .card-health{align-self:start}
+/* On a phone the button that folds a card stands beside its menu, not on a line of its own */
+@media(max-width:800px){
+.atl .dash-card>.panel-heading:has(.card-fold){padding-right:96px}
+.atl .card-tools>.card-fold{position:absolute;top:10px;right:48px;width:40px;min-height:40px}
+}

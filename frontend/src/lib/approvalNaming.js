@@ -24,5 +24,5 @@ export function requesterOf(req, t) {
   return req?.request_summary?.trigger === 'auto' ? t('approvals.work.scheduler') : t('approvals.work.unknownRequester')
 }
 
-/** "Requested by alice 2 h ago". */
-export const requestedLine = (req, t) => t('approvals.work.requestedBy', { user: requesterOf(req, t), ago: compactAgo(req?.created_at, t) })
+/** "Requested by alice 2 h ago", in minutes under an hour. */
+export const requestedLine = (req, t) => t('approvals.work.requestedBy', { user: requesterOf(req, t), ago: compactAgo(req?.created_at, t, { minutes: true }) })
