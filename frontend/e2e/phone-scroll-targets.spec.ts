@@ -31,6 +31,27 @@ test('a CA tapped in the tree brings its panel title below the masthead', async 
   expect(await clearOfMasthead(title)).toMatchObject({ scrolled: true, below: true, drawn: true })
 })
 
+// The queue on the page has no figure of its own: the failures of ACME lead back up to it
+test('the failures of the health card bring the To handle title below the masthead', async ({ page, api }) => {
+  await createCA(api, { validityDays: 100 })
+  await page.route('**/api/v2/dashboard/health*', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const periods = body.data.protocols.acme.periods
+    expect(periods.length).toBeGreaterThan(0)
+    periods[periods.length - 1].failed = 3
+    await route.fulfill({ response, json: body })
+  })
+  await page.goto('/')
+  const title = page.locator('#card-queue-title')
+  await expect(title).toBeVisible()
+  await expect(page.locator('.metric[data-metric="queue"]')).toHaveCount(0)
+  await page.locator('#card-health .fail-link').tap()
+  await expect(title).toBeFocused()
+  expect(await clearOfMasthead(title)).toMatchObject({ scrolled: true, below: true, drawn: true })
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 /**
  * The queue card hidden in this page only: the account's layout is read with the card hidden and
  * the layout the page saves never reaches the server, so the shared administrator keeps its own.

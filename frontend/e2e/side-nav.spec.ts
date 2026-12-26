@@ -42,10 +42,13 @@ test.describe('what each role is offered', () => {
       for (const id of shown as string[]) {
         const href = await entry(page, id).getAttribute('href')
         await entry(page, id).click()
-        // A page refused sends back to the overview
         await expect(page).toHaveURL((url) => url.pathname === href)
         await expect(page.locator('h1#main-title')).toBeVisible()
+        // A page refused keeps its address and its title
+        await expect(page.getByTestId('forbidden-page'), id).toHaveCount(0)
       }
+      await open(page, '/users')
+      await expect(page.getByTestId('forbidden-page')).toBeVisible()
     })
   }
 

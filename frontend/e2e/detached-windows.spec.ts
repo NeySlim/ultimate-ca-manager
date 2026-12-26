@@ -390,6 +390,39 @@ test('with a window maximized, the list of the windows, the notifications and th
   expect(await onTop(page, '#side-menu')).toBe(true)
 })
 
+test('a lost live connection shows in the foot of the menu at every width, and goes once it is back', async ({ page, api }) => {
+  await page.route('**/api/v2/system/jobs*', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { data: [{ id: 1, kind: 'backup' }, { id: 2, kind: 'discovery_dns' }] } }) : route.fallback()))
+  let cut = true
+  // The transport opens and the server refuses the session, as a proxy that cuts it would leave it
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    if (!cut) { ws.connectToServer(); return }
+    ws.onMessage((m) => { if (String(m).startsWith('40')) ws.send('44{"message":"refused"}') })
+    ws.send('0{"sid":"cut","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}')
+  })
+  const cert = await issueCert(api, (await createCA(api)).id)
+  await seedWindows(page, [cert], [{ x: 400, y: 200, w: 380, h: 260 }])
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await page.goto('/certificates')
+  await quietMessages(page)
+  const lost = page.locator('#ws-button')
+  await expect(lost).toBeVisible({ timeout: 20_000 })
+  await expect(lost).toHaveAccessibleName(/\S/)
+  // Drawn whole and on top at its centre, inside the menu
+  const shown = (sel: string) => page.locator(sel).evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const menu = document.querySelector('#side-menu')!.getBoundingClientRect()
+    return r.width > 0 && r.left >= menu.left && r.right <= menu.right && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+  })
+  for (const width of [801, 820, 1000, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 700 })
+    for (const sel of ['#ws-button', '#side-menu .side-service .dot', '#detached-button']) expect(await shown(sel), `${sel} at ${width} px`).toBe(true)
+  }
+  cut = false
+  await lost.click()
+  await expect(lost).toHaveCount(0, { timeout: 20_000 })
+})
+
 // The foot of the menu, folded or whole: jobs, cluster, windows and service, each on its line and in the window
 test('a loaded foot of the menu stays whole at every width, the entries scrolling above it', async ({ page, api }) => {
   await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'de') } catch { /* noop */ } })
