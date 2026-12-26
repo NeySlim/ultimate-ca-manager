@@ -7864,9 +7864,7 @@
     }
   },
   "est": {
-    "title": "Protocole EST",
     "enableEst": "Activer le serveur EST",
-    "enableEstDesc": "Autoriser l’inscription de certificats via le protocole EST (RFC 7030)",
     "serverSettings": "Paramètres du serveur",
     "validityDays": "Validité",
     "validityDaysHelp": "Période de validité par défaut pour les certificats inscrits via EST",
@@ -7874,67 +7872,41 @@
     "basicAuthDesc": "Identifiants pour l’authentification client EST (alternative au mTLS)",
     "username": "Nom d’utilisateur",
     "password": "Mot de passe",
-    "endpoints": "Points d’accès EST",
-    "endpointsDesc": "Utilisez ces URLs dans la configuration de votre client EST",
     "cacerts": "Certificats AC",
-    "cacertsDesc": "Obtenir la chaîne de certificats AC (PKCS#7)",
     "simpleenroll": "Inscription simple",
-    "simpleenrollDesc": "Inscrire un nouveau certificat (envoyer une CSR PKCS#10)",
     "simplereenroll": "Réinscription simple",
-    "simplereenrollDesc": "Renouveler un certificat existant",
     "csrattrs": "Attributs CSR",
-    "csrattrsDesc": "Obtenir les attributs CSR requis",
     "serverkeygen": "Génération de clé serveur",
-    "serverkeygenDesc": "Le serveur génère la paire de clés et le certificat",
-    "copied": "URL copiée dans le presse-papiers",
-    "estDisabled": "EST est désactivé",
-    "estDisabledDesc": "Activez EST dans les paramètres pour permettre l’inscription",
-    "aboutEst": "À propos d’EST",
-    "aboutEstDesc": "Enrollment over Secure Transport (EST, RFC 7030) fournit l’inscription et la gestion de certificats en utilisant TLS et PKCS#10. Il prend en charge l’authentification mTLS et HTTP Basic Auth.",
-    "stats": "Statistiques",
-    "totalEnrollments": "Inscriptions totales",
-    "successfulEnrollments": "Réussies",
-    "failedEnrollments": "Échouées",
-    "noStats": "Aucune donnée d’inscription",
-    "groups": {
-      "management": "Gestion",
-      "settings": "Paramètres"
-    },
     "labels": "Libellés d’AC",
     "labelsDesc": "Servir des AC supplémentaires sous /.well-known/est/<libellé>/. Seules les AC listées ici sont accessibles ; un libellé inconnu est rejeté.",
     "labelName": "Libellé",
     "labelPlaceholder": "ex. agence",
     "responseIncludeChain": "Inclure la chaîne AC dans les réponses d’enrôlement",
     "responseIncludeChainHelp": "Les réponses RFC 7030 ne contiennent que le certificat émis ; à activer pour les clients legacy qui construisent leur bundle depuis la réponse d’enrôlement au lieu de /cacerts.",
-    "unit_one": "{{count}} point d’enrôlement",
-    "unit_other": "{{count}} points d’enrôlement",
-    "range_one": "{{shown}} sur {{count}} point d’enrôlement",
-    "range_other": "{{shown}} sur {{count}} points d’enrôlement",
-    "caption": "EST. Activez un nom pour ouvrir son détail.",
     "defaultEndpoint": "Point par défaut",
     "columns": {
-      "auth": "Authentification",
-      "authShort": "Authentification"
+      "auth": "Authentification"
     },
     "auth": {
       "cert": "Certificat client",
       "certOrPassword": "Certificat client ou mot de passe"
     },
-    "aside": "{{total}} enrôlements, {{failed}} en échec",
-    "summaryTotals": "{{total}} enrôlements depuis le début sur tous les points, {{successful}} réussis, {{failed}} en échec.",
     "labelsRepeated": "Deux libellés sont identiques : renommez-en un avant d’enregistrer.",
     "removeLabel": "Retirer le libellé {{label}}",
     "addLabel": "Ajouter un libellé",
     "passwordKept": "Un mot de passe est enregistré : laissez vide pour le garder.",
-    "views": {
-      "list": "Points d’enrôlement"
-    },
     "emptyTitle": "Aucun point EST configuré",
     "emptyText": "EST enrôle les équipements par HTTPS avec un certificat client ; il demande une AC émettrice.",
     "passwordRequired": "Saisissez un mot de passe, ou videz le nom d’utilisateur.",
     "usernameColon": "Le nom d’utilisateur ne peut pas contenir de deux-points (:).",
     "usernameHint": "Laissez vide pour n’accepter que les certificats clients.",
-    "basicWithoutPassword": "Un nom d’utilisateur est enregistré sans mot de passe : l’authentification par mot de passe est désactivée."
+    "basicWithoutPassword": "Un nom d’utilisateur est enregistré sans mot de passe : l’authentification par mot de passe est désactivée.",
+    "sections": {
+      "enrollment": "Enrôlement"
+    },
+    "issued": "Certificats émis",
+    "refused": "Demandes refusées",
+    "operations": "Adresse de chaque opération"
   },
   "discovery": {
     "adHocScan": "Scan ponctuel",
@@ -8717,10 +8689,7 @@
     }
   },
   "tsa": {
-    "title": "Protocole TSA",
     "enableTsa": "Activer le serveur TSA",
-    "enableTsaDesc": "Autoriser les requêtes d’horodatage via le protocole TSA (RFC 3161)",
-    "serverSettings": "Paramètres du serveur",
     "signingCA": "AC de signature",
     "selectCA": "Sélectionnez une AC pour la signature d’horodatage",
     "policyOid": "OID de politique",
@@ -8755,42 +8724,22 @@
     "signerGeneratedSelected": "Certificat de signature TSA émis et sélectionné comme signataire dédié.",
     "signerGenerateFailed": "Échec de la génération du certificat de signature TSA.",
     "signerGenerateRenewalNote": "Ce certificat est émis avec la source \"manual\". Le renouvellement automatique ne le couvre que si vous ajoutez \"manual\" aux sources de renouvellement dans Paramètres > Renouvellement automatique ; sinon, renouvelez-le vous-même avant son expiration.",
-    "endpoint": "Point d’accès TSA",
-    "tsaDisabled": "TSA est désactivé",
-    "tsaDisabledDesc": "Activez TSA dans les paramètres pour autoriser les requêtes d’horodatage",
-    "totalRequests": "Total des requêtes",
     "usage": "Exemples d’utilisation",
     "usageCreateRequest": "1. Créer une requête d’horodatage :",
     "usageSendRequest": "2. Envoyer la requête au TSA :",
     "usageVerify": "3. Vérifier l’horodatage :",
-    "groups": {
-      "settings": "Paramètres",
-      "info": "Informations"
-    },
-    "serviceName": "Service d’horodatage",
-    "unit_one": "{{count}} service",
-    "unit_other": "{{count}} services",
-    "range_one": "{{shown}} sur {{count}} service",
-    "range_other": "{{shown}} sur {{count}} services",
-    "caption": "TSA. Activez un nom pour ouvrir son détail.",
-    "filterByState": "Filtrer par état",
     "columns": {
-      "ca": "Autorité",
       "digest": "Hachage",
       "policy": "Politique"
     },
-    "configure": "Configurer",
-    "summaryTotals": "{{total}} demandes reçues depuis le début, {{successful}} servies par un jeton, {{failed}} refusées.",
     "sections": {
       "service": "Service",
       "signer": "Signature des jetons"
     },
-    "views": {
-      "list": "Services",
-      "config": "Configuration"
-    },
     "emptyTitle": "Aucun service d’horodatage",
-    "emptyText": "Un service d’horodatage s’appuie sur une AC émettrice et une politique d’horodatage."
+    "emptyText": "Un service d’horodatage s’appuie sur une AC émettrice et une politique d’horodatage.",
+    "answered": "Horodatages émis",
+    "refused": "Demandes refusées"
   },
   "sshCas": {
     "title": "Autorités de certification SSH",
@@ -10419,7 +10368,9 @@
       "lastOperation": "Dernière opération",
       "lastFailure": "Dernier échec",
       "none": "Aucune pour l’instant"
-    }
+    },
+    "service": "Service",
+    "activity": "Activité"
   },
   "guide": {
     "title": "Guide",

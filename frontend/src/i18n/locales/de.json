@@ -7864,9 +7864,7 @@
     }
   },
   "est": {
-    "title": "EST-Protokoll",
     "enableEst": "EST-Server aktivieren",
-    "enableEstDesc": "Zertifikatsregistrierung über EST-Protokoll (RFC 7030) erlauben",
     "serverSettings": "Servereinstellungen",
     "validityDays": "Gültigkeit",
     "validityDaysHelp": "Standard-Gültigkeitsdauer für über EST ausgestellte Zertifikate",
@@ -7874,67 +7872,41 @@
     "basicAuthDesc": "Anmeldedaten für EST-Client-Authentifizierung (Alternative zu mTLS)",
     "username": "Benutzername",
     "password": "Passwort",
-    "endpoints": "EST-Endpunkte",
-    "endpointsDesc": "Verwenden Sie diese URLs in Ihrer EST-Client-Konfiguration",
     "cacerts": "CA-Zertifikate",
-    "cacertsDesc": "CA-Zertifikatskette abrufen (PKCS#7)",
     "simpleenroll": "Einfache Registrierung",
-    "simpleenrollDesc": "Neues Zertifikat registrieren (PKCS#10 CSR senden)",
     "simplereenroll": "Einfache Neuregistrierung",
-    "simplereenrollDesc": "Bestehendes Zertifikat erneuern",
     "csrattrs": "CSR-Attribute",
-    "csrattrsDesc": "Erforderliche CSR-Attribute abrufen",
     "serverkeygen": "Server-Schlüsselgenerierung",
-    "serverkeygenDesc": "Server generiert Schlüsselpaar und Zertifikat",
-    "copied": "URL in Zwischenablage kopiert",
-    "estDisabled": "EST ist deaktiviert",
-    "estDisabledDesc": "Aktivieren Sie EST in den Einstellungen, um die Registrierung zu ermöglichen",
-    "aboutEst": "Über EST",
-    "aboutEstDesc": "Enrollment over Secure Transport (EST, RFC 7030) bietet Zertifikatsregistrierung und -verwaltung über TLS und PKCS#10. Es unterstützt sowohl mTLS als auch HTTP Basic Auth zur Client-Authentifizierung.",
-    "stats": "Statistiken",
-    "totalEnrollments": "Gesamtregistrierungen",
-    "successfulEnrollments": "Erfolgreich",
-    "failedEnrollments": "Fehlgeschlagen",
-    "noStats": "Noch keine Registrierungsdaten",
-    "groups": {
-      "management": "Verwaltung",
-      "settings": "Einstellungen"
-    },
     "labels": "CA-Labels",
     "labelsDesc": "Weitere CAs unter /.well-known/est/<label>/ bereitstellen. Nur die hier aufgeführten CAs sind erreichbar; ein unbekanntes Label wird abgelehnt.",
     "labelName": "Bezeichnung",
     "labelPlaceholder": "z. B. filiale",
     "responseIncludeChain": "CA-Kette in Enroll-Antworten aufnehmen",
     "responseIncludeChainHelp": "RFC-7030-Antworten enthalten nur das ausgestellte Zertifikat; für Legacy-Clients aktivieren, die ihr Bundle aus der Enroll-Antwort statt aus /cacerts erstellen.",
-    "unit_one": "{{count}} Registrierungsendpunkt",
-    "unit_other": "{{count}} Registrierungsendpunkte",
-    "range_one": "{{shown}} von {{count}} Endpunkt",
-    "range_other": "{{shown}} von {{count}} Endpunkten",
-    "caption": "EST. Aktivieren Sie einen Namen, um die Details zu öffnen.",
     "defaultEndpoint": "Standardendpunkt",
     "columns": {
-      "auth": "Authentifizierung",
-      "authShort": "Authentisierung"
+      "auth": "Authentifizierung"
     },
     "auth": {
       "cert": "Clientzertifikat",
       "certOrPassword": "Clientzertifikat oder Passwort"
     },
-    "aside": "{{total}} Registrierungen, {{failed}} fehlgeschlagen",
-    "summaryTotals": "{{total}} Registrierungen seit dem Start an allen Endpunkten, {{successful}} erfolgreich, {{failed}} fehlgeschlagen.",
     "labelsRepeated": "Zwei Labels sind identisch: Benennen Sie eines vor dem Speichern um.",
     "removeLabel": "Label {{label}} entfernen",
     "addLabel": "Label hinzufügen",
     "passwordKept": "Ein Passwort ist gespeichert: Leer lassen, um es zu behalten.",
-    "views": {
-      "list": "Endpunkte"
-    },
     "emptyTitle": "Kein EST-Endpunkt konfiguriert",
     "emptyText": "EST registriert Geräte über HTTPS mit einem Clientzertifikat; es benötigt eine ausstellende CA.",
     "passwordRequired": "Geben Sie ein Passwort ein oder löschen Sie den Benutzernamen.",
     "usernameColon": "Der Benutzername darf keinen Doppelpunkt (:) enthalten.",
     "usernameHint": "Leer lassen, um nur Clientzertifikate zu akzeptieren.",
-    "basicWithoutPassword": "Ein Benutzername ist ohne Passwort gespeichert: Die Passwortauthentifizierung ist aus."
+    "basicWithoutPassword": "Ein Benutzername ist ohne Passwort gespeichert: Die Passwortauthentifizierung ist aus.",
+    "sections": {
+      "enrollment": "Registrierung"
+    },
+    "issued": "Ausgestellte Zertifikate",
+    "refused": "Abgelehnte Anfragen",
+    "operations": "Adresse jeder Operation"
   },
   "discovery": {
     "adHocScan": "Ad-hoc-Scan",
@@ -8717,10 +8689,7 @@
     }
   },
   "tsa": {
-    "title": "TSA-Protokoll",
     "enableTsa": "TSA-Server aktivieren",
-    "enableTsaDesc": "Zeitstempelanfragen über TSA-Protokoll (RFC 3161) erlauben",
-    "serverSettings": "Servereinstellungen",
     "signingCA": "Signatur-CA",
     "selectCA": "CA für Zeitstempelsignierung auswählen",
     "policyOid": "Richtlinien-OID",
@@ -8755,42 +8724,22 @@
     "signerGeneratedSelected": "TSA-Signaturzertifikat ausgestellt und als dedizierter Signierer ausgewählt.",
     "signerGenerateFailed": "TSA-Signaturzertifikat konnte nicht erzeugt werden.",
     "signerGenerateRenewalNote": "Dieses Zertifikat wird mit der Quelle \"manual\" ausgestellt. Die automatische Erneuerung erfasst es nur, wenn Sie \"manual\" unter Einstellungen > Automatische Erneuerung zu den Erneuerungsquellen hinzufügen; andernfalls erneuern Sie es selbst rechtzeitig vor Ablauf.",
-    "endpoint": "TSA-Endpunkt",
-    "tsaDisabled": "TSA ist deaktiviert",
-    "tsaDisabledDesc": "Aktivieren Sie TSA in den Einstellungen, um Zeitstempelanfragen zuzulassen",
-    "totalRequests": "Gesamtanfragen",
     "usage": "Verwendungsbeispiele",
     "usageCreateRequest": "1. Zeitstempelanfrage erstellen:",
     "usageSendRequest": "2. Anfrage an TSA senden:",
     "usageVerify": "3. Zeitstempel überprüfen:",
-    "groups": {
-      "settings": "Einstellungen",
-      "info": "Informationen"
-    },
-    "serviceName": "Zeitstempeldienst",
-    "unit_one": "{{count}} Dienst",
-    "unit_other": "{{count}} Dienste",
-    "range_one": "{{shown}} von {{count}} Dienst",
-    "range_other": "{{shown}} von {{count}} Diensten",
-    "caption": "TSA. Aktivieren Sie einen Namen, um die Details zu öffnen.",
-    "filterByState": "Nach Status filtern",
     "columns": {
-      "ca": "CA",
       "digest": "Hash",
       "policy": "Richtlinie"
     },
-    "configure": "Konfigurieren",
-    "summaryTotals": "{{total}} Anfragen seit dem Start empfangen, {{successful}} mit einem Token beantwortet, {{failed}} abgelehnt.",
     "sections": {
       "service": "Dienst",
       "signer": "Token-Signierung"
     },
-    "views": {
-      "list": "Dienste",
-      "config": "Konfiguration"
-    },
     "emptyTitle": "Kein Zeitstempeldienst",
-    "emptyText": "Ein Zeitstempeldienst stützt sich auf eine ausstellende CA und eine Zeitstempelrichtlinie."
+    "emptyText": "Ein Zeitstempeldienst stützt sich auf eine ausstellende CA und eine Zeitstempelrichtlinie.",
+    "answered": "Ausgestellte Zeitstempel",
+    "refused": "Abgelehnte Anfragen"
   },
   "sshCas": {
     "title": "SSH-Zertifizierungsstellen",
@@ -10419,7 +10368,9 @@
       "lastOperation": "Letzter Vorgang",
       "lastFailure": "Letzter Fehler",
       "none": "Noch keiner"
-    }
+    },
+    "service": "Dienst",
+    "activity": "Aktivität"
   },
   "guide": {
     "title": "Handbuch",

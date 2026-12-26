@@ -65,6 +65,7 @@ vi.mock('../../services/tsa.service', () => ({
 
 import TSAPage from '../TSAPage'
 import { tsaService } from '../../services/tsa.service'
+import './protocolViews'
 
 const CANDIDATES = [
   {

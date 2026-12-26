@@ -643,3 +643,8 @@
 /* SSO setup wizard: a block title spans the step's fields; the groups received are chips, one action each */
 .atl .form-fields>.wizard-block{grid-column:1/-1;margin:6px 0 0;font-size:13px;font-weight:600}
 .atl ul.wizard-groups{list-style:none;padding:0;margin:6px 0 0}
+/* The sheet of a single service: two columns of facts, what is long or folded across them */
+.atl .service-sheet .wide,.atl .service-sheet>.notice{grid-column:1/-1}
+.atl .service-sheet>.notice{margin:0}
+.atl .service-more>summary{cursor:pointer;font-weight:600;color:var(--text)}
+.atl .service-more[open]>summary{margin-bottom:10px}

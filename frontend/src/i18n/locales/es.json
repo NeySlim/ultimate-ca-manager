@@ -7865,9 +7865,7 @@
     }
   },
   "est": {
-    "title": "Protocolo EST",
     "enableEst": "Habilitar servidor EST",
-    "enableEstDesc": "Permitir la inscripción de certificados mediante el protocolo EST (RFC 7030)",
     "serverSettings": "Configuración del servidor",
     "validityDays": "Validez",
     "validityDaysHelp": "Período de validez predeterminado para certificados inscritos vía EST",
@@ -7875,67 +7873,41 @@
     "basicAuthDesc": "Credenciales para la autenticación del cliente EST (alternativa a mTLS)",
     "username": "Nombre de usuario",
     "password": "Contraseña",
-    "endpoints": "Endpoints EST",
-    "endpointsDesc": "Use estas URLs en la configuración de su cliente EST",
     "cacerts": "Certificados CA",
-    "cacertsDesc": "Obtener cadena de certificados CA (PKCS#7)",
     "simpleenroll": "Inscripción simple",
-    "simpleenrollDesc": "Inscribir un nuevo certificado (enviar CSR PKCS#10)",
     "simplereenroll": "Reinscripción simple",
-    "simplereenrollDesc": "Renovar un certificado existente",
     "csrattrs": "Atributos CSR",
-    "csrattrsDesc": "Obtener atributos CSR requeridos",
     "serverkeygen": "Generación de clave en servidor",
-    "serverkeygenDesc": "El servidor genera el par de claves y el certificado",
-    "copied": "URL copiada al portapapeles",
-    "estDisabled": "EST está deshabilitado",
-    "estDisabledDesc": "Habilite EST en la configuración para permitir la inscripción",
-    "aboutEst": "Acerca de EST",
-    "aboutEstDesc": "Enrollment over Secure Transport (EST, RFC 7030) proporciona inscripción y gestión de certificados usando TLS y PKCS#10. Soporta tanto mTLS como HTTP Basic Auth para autenticación de clientes.",
-    "stats": "Estadísticas",
-    "totalEnrollments": "Inscripciones totales",
-    "successfulEnrollments": "Exitosas",
-    "failedEnrollments": "Fallidas",
-    "noStats": "Sin datos de inscripción aún",
-    "groups": {
-      "management": "Gestión",
-      "settings": "Configuración"
-    },
     "labels": "Etiquetas de CA",
     "labelsDesc": "Servir CAs adicionales en /.well-known/est/<etiqueta>/. Solo las CAs listadas aquí son accesibles; una etiqueta desconocida se rechaza.",
     "labelName": "Etiqueta",
     "labelPlaceholder": "p. ej. sucursal",
     "responseIncludeChain": "Incluir la cadena CA en las respuestas de inscripción",
     "responseIncludeChainHelp": "Las respuestas RFC 7030 contienen solo el certificado emitido; actívelo para clientes legados que construyen su paquete desde la respuesta en lugar de /cacerts.",
-    "unit_one": "{{count}} punto de inscripción",
-    "unit_other": "{{count}} puntos de inscripción",
-    "range_one": "{{shown}} de {{count}} punto",
-    "range_other": "{{shown}} de {{count}} puntos",
-    "caption": "EST. Active un nombre para abrir su detalle.",
     "defaultEndpoint": "Punto de acceso predeterminado",
     "columns": {
-      "auth": "Autenticación",
-      "authShort": "Autenticación"
+      "auth": "Autenticación"
     },
     "auth": {
       "cert": "Certificado de cliente",
       "certOrPassword": "Certificado de cliente o contraseña"
     },
-    "aside": "{{total}} inscripciones, {{failed}} fallidas",
-    "summaryTotals": "{{total}} inscripciones desde el inicio en todos los puntos, {{successful}} correctas, {{failed}} fallidas.",
     "labelsRepeated": "Dos etiquetas son iguales: cambie el nombre de una antes de guardar.",
     "removeLabel": "Quitar la etiqueta {{label}}",
     "addLabel": "Añadir una etiqueta",
     "passwordKept": "Hay una contraseña guardada: déjelo vacío para conservarla.",
-    "views": {
-      "list": "Puntos de acceso"
-    },
     "emptyTitle": "Ningún punto de acceso EST configurado",
     "emptyText": "EST inscribe dispositivos por HTTPS con un certificado de cliente; requiere una CA emisora.",
     "passwordRequired": "Introduzca una contraseña o borre el nombre de usuario.",
     "usernameColon": "El nombre de usuario no puede contener dos puntos (:).",
     "usernameHint": "Déjelo vacío para aceptar solo certificados de cliente.",
-    "basicWithoutPassword": "Se guarda un nombre de usuario sin contraseña: la autenticación por contraseña está desactivada."
+    "basicWithoutPassword": "Se guarda un nombre de usuario sin contraseña: la autenticación por contraseña está desactivada.",
+    "sections": {
+      "enrollment": "Inscripción"
+    },
+    "issued": "Certificados emitidos",
+    "refused": "Solicitudes rechazadas",
+    "operations": "Dirección de cada operación"
   },
   "discovery": {
     "adHocScan": "Escaneo puntual",
@@ -8718,10 +8690,7 @@
     }
   },
   "tsa": {
-    "title": "Protocolo TSA",
     "enableTsa": "Habilitar servidor TSA",
-    "enableTsaDesc": "Permitir solicitudes de marca de tiempo a través del protocolo TSA (RFC 3161)",
-    "serverSettings": "Configuración del servidor",
     "signingCA": "CA de firma",
     "selectCA": "Seleccione una CA para la firma de marcas de tiempo",
     "policyOid": "OID de política",
@@ -8756,42 +8725,22 @@
     "signerGeneratedSelected": "Certificado de firma TSA emitido y seleccionado como firmante dedicado.",
     "signerGenerateFailed": "No se pudo generar el certificado de firma TSA.",
     "signerGenerateRenewalNote": "Este certificado se emite con el origen \"manual\". La renovación automática solo lo cubre si añades \"manual\" a los orígenes de renovación en Configuración > Renovación automática; de lo contrario, renuévalo tú mismo antes de que caduque.",
-    "endpoint": "Punto de acceso TSA",
-    "tsaDisabled": "TSA está deshabilitado",
-    "tsaDisabledDesc": "Habilite TSA en la configuración para permitir solicitudes de marca de tiempo",
-    "totalRequests": "Total de solicitudes",
     "usage": "Ejemplos de uso",
     "usageCreateRequest": "1. Crear una solicitud de marca de tiempo:",
     "usageSendRequest": "2. Enviar solicitud al TSA:",
     "usageVerify": "3. Verificar la marca de tiempo:",
-    "groups": {
-      "settings": "Configuración",
-      "info": "Información"
-    },
-    "serviceName": "Servicio de sellado de tiempo",
-    "unit_one": "{{count}} servicio",
-    "unit_other": "{{count}} servicios",
-    "range_one": "{{shown}} de {{count}} servicio",
-    "range_other": "{{shown}} de {{count}} servicios",
-    "caption": "TSA. Active un nombre para abrir su detalle.",
-    "filterByState": "Filtrar por estado",
     "columns": {
-      "ca": "Autoridad",
       "digest": "Hash",
       "policy": "Política"
     },
-    "configure": "Configurar",
-    "summaryTotals": "{{total}} solicitudes recibidas desde el inicio, {{successful}} respondidas con un token, {{failed}} rechazadas.",
     "sections": {
       "service": "Servicio",
       "signer": "Firma de tokens"
     },
-    "views": {
-      "list": "Servicios",
-      "config": "Configuración"
-    },
     "emptyTitle": "Ningún servicio de sellado de tiempo",
-    "emptyText": "Un servicio de sellado de tiempo se apoya en una CA emisora y en una política de sellado de tiempo."
+    "emptyText": "Un servicio de sellado de tiempo se apoya en una CA emisora y en una política de sellado de tiempo.",
+    "answered": "Sellos de tiempo emitidos",
+    "refused": "Solicitudes rechazadas"
   },
   "sshCas": {
     "title": "Autoridades de certificación SSH",
@@ -10420,7 +10369,9 @@
       "lastOperation": "Última operación",
       "lastFailure": "Último fallo",
       "none": "Ninguna por ahora"
-    }
+    },
+    "service": "Servicio",
+    "activity": "Actividad"
   },
   "guide": {
     "title": "Guía",

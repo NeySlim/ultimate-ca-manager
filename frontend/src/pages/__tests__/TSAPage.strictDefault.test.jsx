@@ -73,6 +73,7 @@ vi.mock('../../services/cas.service', () => ({
 
 import TSAPage from '../TSAPage'
 import { tsaService } from '../../services/tsa.service'
+import './protocolViews'
 
 const STRICT_NO_SIGNER = {
   enabled: true, ca_refid: 'ca-tsa-probe', policy_oid: '1.3.6.1.4.1.55555.1',

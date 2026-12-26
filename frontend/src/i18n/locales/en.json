@@ -7864,9 +7864,7 @@
     }
   },
   "est": {
-    "title": "EST Protocol",
     "enableEst": "Enable EST Server",
-    "enableEstDesc": "Allow certificate enrollment via EST (RFC 7030) protocol",
     "serverSettings": "Server Settings",
     "validityDays": "Validity",
     "validityDaysHelp": "Default validity period for EST-enrolled certificates",
@@ -7874,67 +7872,41 @@
     "basicAuthDesc": "Credentials for EST client authentication (alternative to mTLS)",
     "username": "Username",
     "password": "Password",
-    "endpoints": "EST Endpoints",
-    "endpointsDesc": "Use these URLs in your EST client configuration",
     "cacerts": "CA Certificates",
-    "cacertsDesc": "Get CA certificate chain (PKCS#7)",
     "simpleenroll": "Simple Enroll",
-    "simpleenrollDesc": "Enroll a new certificate (send PKCS#10 CSR)",
     "simplereenroll": "Simple Re-enroll",
-    "simplereenrollDesc": "Renew an existing certificate",
     "csrattrs": "CSR Attributes",
-    "csrattrsDesc": "Get required CSR attributes",
     "serverkeygen": "Server Key Generation",
-    "serverkeygenDesc": "Server generates key pair and certificate",
-    "copied": "URL copied to clipboard",
-    "estDisabled": "EST is disabled",
-    "estDisabledDesc": "Enable EST in settings to allow enrollment",
-    "aboutEst": "About EST",
-    "aboutEstDesc": "Enrollment over Secure Transport (EST, RFC 7030) provides certificate enrollment and management using TLS and PKCS#10. It supports both mTLS and HTTP Basic Auth for client authentication.",
-    "stats": "Statistics",
-    "totalEnrollments": "Total Enrollments",
-    "successfulEnrollments": "Successful",
-    "failedEnrollments": "Failed",
-    "noStats": "No enrollment data yet",
-    "groups": {
-      "management": "Management",
-      "settings": "Settings"
-    },
     "labels": "CA labels",
     "labelsDesc": "Serve additional CAs under /.well-known/est/<label>/. Only the CAs listed here are reachable; an unknown label is rejected.",
     "labelName": "Label",
     "labelPlaceholder": "e.g. branch-office",
     "responseIncludeChain": "Include CA chain in enroll responses",
     "responseIncludeChainHelp": "RFC 7030 responses contain only the issued certificate; enable for legacy clients that build their bundle from the enroll response instead of /cacerts.",
-    "unit_one": "{{count}} enrollment endpoint",
-    "unit_other": "{{count}} enrollment endpoints",
-    "range_one": "{{shown}} of {{count}} endpoint",
-    "range_other": "{{shown}} of {{count}} endpoints",
-    "caption": "EST. Activate a name to open its detail.",
     "defaultEndpoint": "Default endpoint",
     "columns": {
-      "auth": "Authentication",
-      "authShort": "Authentication"
+      "auth": "Authentication"
     },
     "auth": {
       "cert": "Client certificate",
       "certOrPassword": "Client certificate or password"
     },
-    "aside": "{{total}} enrollments, {{failed}} failed",
-    "summaryTotals": "{{total}} enrollments since the start on every endpoint, {{successful}} succeeded, {{failed}} failed.",
     "labelsRepeated": "Two labels are the same: rename one before saving.",
     "removeLabel": "Remove label {{label}}",
     "addLabel": "Add a label",
     "passwordKept": "A password is saved: leave empty to keep it.",
-    "views": {
-      "list": "Endpoints"
-    },
     "emptyTitle": "No EST endpoint configured",
     "emptyText": "EST enrols devices over HTTPS with a client certificate; it needs an issuing CA.",
     "passwordRequired": "Enter a password, or clear the username.",
     "usernameColon": "The username cannot contain a colon (:).",
     "usernameHint": "Leave empty to accept client certificates only.",
-    "basicWithoutPassword": "A username is saved without a password: password authentication is off."
+    "basicWithoutPassword": "A username is saved without a password: password authentication is off.",
+    "sections": {
+      "enrollment": "Enrollment"
+    },
+    "issued": "Certificates issued",
+    "refused": "Requests refused",
+    "operations": "Address of each operation"
   },
   "discovery": {
     "adHocScan": "Ad-hoc Scan",
@@ -8717,10 +8689,7 @@
     }
   },
   "tsa": {
-    "title": "TSA Protocol",
     "enableTsa": "Enable TSA Server",
-    "enableTsaDesc": "Allow timestamp requests via TSA (RFC 3161) protocol",
-    "serverSettings": "Server Settings",
     "signingCA": "Signing CA",
     "selectCA": "Select a CA for timestamp signing",
     "policyOid": "Policy OID",
@@ -8755,42 +8724,22 @@
     "signerGeneratedSelected": "TSA signing certificate issued and selected as the dedicated signer.",
     "signerGenerateFailed": "Failed to generate the TSA signing certificate.",
     "signerGenerateRenewalNote": "This certificate is issued with source \"manual\". Automatic renewal only covers it if you add \"manual\" to the renewal sources in Settings > Automatic Renewal; otherwise renew it yourself before it expires.",
-    "endpoint": "TSA Endpoint",
-    "tsaDisabled": "TSA is disabled",
-    "tsaDisabledDesc": "Enable TSA in settings to allow timestamp requests",
-    "totalRequests": "Total Requests",
     "usage": "Usage Examples",
     "usageCreateRequest": "1. Create a timestamp request:",
     "usageSendRequest": "2. Send request to TSA:",
     "usageVerify": "3. Verify the timestamp:",
-    "groups": {
-      "settings": "Settings",
-      "info": "Information"
-    },
-    "serviceName": "Time-stamping service",
-    "unit_one": "{{count}} service",
-    "unit_other": "{{count}} services",
-    "range_one": "{{shown}} of {{count}} service",
-    "range_other": "{{shown}} of {{count}} services",
-    "caption": "TSA. Activate a name to open its detail.",
-    "filterByState": "Filter by state",
     "columns": {
-      "ca": "Authority",
       "digest": "Hash",
       "policy": "Policy"
     },
-    "configure": "Configure",
-    "summaryTotals": "{{total}} requests received since the start, {{successful}} answered with a token, {{failed}} refused.",
     "sections": {
       "service": "Service",
       "signer": "Token signing"
     },
-    "views": {
-      "list": "Services",
-      "config": "Configuration"
-    },
     "emptyTitle": "No time-stamping service",
-    "emptyText": "A time-stamping service relies on an issuing CA and a time-stamping policy."
+    "emptyText": "A time-stamping service relies on an issuing CA and a time-stamping policy.",
+    "answered": "Time-stamps issued",
+    "refused": "Requests refused"
   },
   "sshCas": {
     "title": "SSH Certificate Authorities",
@@ -10419,7 +10368,9 @@
       "lastOperation": "Last operation",
       "lastFailure": "Last failure",
       "none": "None yet"
-    }
+    },
+    "service": "Service",
+    "activity": "Activity"
   },
   "guide": {
     "title": "Guide",

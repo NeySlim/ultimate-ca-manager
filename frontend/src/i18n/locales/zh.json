@@ -7864,9 +7864,7 @@
     }
   },
   "est": {
-    "title": "EST 协议",
     "enableEst": "启用 EST 服务器",
-    "enableEstDesc": "允许通过 EST（RFC 7030）协议进行证书注册",
     "serverSettings": "服务器设置",
     "validityDays": "有效期",
     "validityDaysHelp": "通过 EST 注册的证书的默认有效期",
@@ -7874,67 +7872,41 @@
     "basicAuthDesc": "EST 客户端认证凭据（mTLS 的替代方案）",
     "username": "用户名",
     "password": "密码",
-    "endpoints": "EST 端点",
-    "endpointsDesc": "在您的 EST 客户端配置中使用这些 URL",
     "cacerts": "CA 证书",
-    "cacertsDesc": "获取 CA 证书链（PKCS#7）",
     "simpleenroll": "简单注册",
-    "simpleenrollDesc": "注册新证书（发送 PKCS#10 CSR）",
     "simplereenroll": "简单重新注册",
-    "simplereenrollDesc": "续期现有证书",
     "csrattrs": "CSR 属性",
-    "csrattrsDesc": "获取所需的 CSR 属性",
     "serverkeygen": "服务器密钥生成",
-    "serverkeygenDesc": "服务器生成密钥对和证书",
-    "copied": "URL 已复制到剪贴板",
-    "estDisabled": "EST 已禁用",
-    "estDisabledDesc": "在设置中启用 EST 以允许注册",
-    "aboutEst": "关于 EST",
-    "aboutEstDesc": "安全传输注册（EST，RFC 7030）使用 TLS 和 PKCS#10 提供证书注册和管理。它支持 mTLS 和 HTTP Basic Auth 进行客户端认证。",
-    "stats": "统计",
-    "totalEnrollments": "总注册数",
-    "successfulEnrollments": "成功",
-    "failedEnrollments": "失败",
-    "noStats": "暂无注册数据",
-    "groups": {
-      "management": "管理",
-      "settings": "设置"
-    },
     "labels": "CA 标签",
     "labelsDesc": "在 /.well-known/est/<label>/ 下提供其他 CA。仅此处列出的 CA 可访问；未知标签将被拒绝。",
     "labelName": "标签",
     "labelPlaceholder": "例如 branch-office",
     "responseIncludeChain": "在注册响应中包含 CA 链",
     "responseIncludeChainHelp": "RFC 7030 响应仅包含签发的证书；为从注册响应（而非 /cacerts）构建证书包的旧客户端启用。",
-    "unit_one": "{{count}} 个注册端点",
-    "unit_other": "{{count}} 个注册端点",
-    "range_one": "{{shown}} / {{count}} 个端点",
-    "range_other": "{{shown}} / {{count}} 个端点",
-    "caption": "EST。选择名称可打开详情。",
     "defaultEndpoint": "默认端点",
     "columns": {
-      "auth": "认证",
-      "authShort": "认证"
+      "auth": "认证"
     },
     "auth": {
       "cert": "客户端证书",
       "certOrPassword": "客户端证书或密码"
     },
-    "aside": "{{total}} 次注册，{{failed}} 次失败",
-    "summaryTotals": "自启动以来所有端点共 {{total}} 次注册，{{successful}} 次成功，{{failed}} 次失败。",
     "labelsRepeated": "有两个标签相同：保存前请重命名其中一个。",
     "removeLabel": "移除标签 {{label}}",
     "addLabel": "添加标签",
     "passwordKept": "已保存密码：留空则保留。",
-    "views": {
-      "list": "注册端点"
-    },
     "emptyTitle": "未配置 EST 端点",
     "emptyText": "EST 通过 HTTPS 使用客户端证书注册设备，需要一个签发 CA。",
     "passwordRequired": "请输入密码，或清空用户名。",
     "usernameColon": "用户名不能包含冒号（:）。",
     "usernameHint": "留空则仅接受客户端证书。",
-    "basicWithoutPassword": "已保存用户名但没有密码：密码认证处于关闭状态。"
+    "basicWithoutPassword": "已保存用户名但没有密码：密码认证处于关闭状态。",
+    "sections": {
+      "enrollment": "注册"
+    },
+    "issued": "已签发证书",
+    "refused": "已拒绝请求",
+    "operations": "各操作的地址"
   },
   "discovery": {
     "adHocScan": "临时扫描",
@@ -8717,10 +8689,7 @@
     }
   },
   "tsa": {
-    "title": "TSA 协议",
     "enableTsa": "启用 TSA 服务器",
-    "enableTsaDesc": "允许通过 TSA（RFC 3161）协议发送时间戳请求",
-    "serverSettings": "服务器设置",
     "signingCA": "签名 CA",
     "selectCA": "选择用于时间戳签名的 CA",
     "policyOid": "策略 OID",
@@ -8755,42 +8724,22 @@
     "signerGeneratedSelected": "已签发 TSA 签名证书并选为专用签名者。",
     "signerGenerateFailed": "生成 TSA 签名证书失败。",
     "signerGenerateRenewalNote": "此证书以来源 \"manual\" 签发。仅当您在“设置 > 自动续期”的续期来源中添加 \"manual\" 时，自动续期才会涵盖它；否则请在到期前自行续期。",
-    "endpoint": "TSA 端点",
-    "tsaDisabled": "TSA 已禁用",
-    "tsaDisabledDesc": "在设置中启用 TSA 以允许时间戳请求",
-    "totalRequests": "总请求数",
     "usage": "使用示例",
     "usageCreateRequest": "1. 创建时间戳请求：",
     "usageSendRequest": "2. 向 TSA 发送请求：",
     "usageVerify": "3. 验证时间戳：",
-    "groups": {
-      "settings": "设置",
-      "info": "信息"
-    },
-    "serviceName": "时间戳服务",
-    "unit_one": "{{count}} 个服务",
-    "unit_other": "{{count}} 个服务",
-    "range_one": "{{shown}} / {{count}} 个服务",
-    "range_other": "{{shown}} / {{count}} 个服务",
-    "caption": "TSA。选择名称可打开详情。",
-    "filterByState": "按状态筛选",
     "columns": {
-      "ca": "机构",
       "digest": "摘要",
       "policy": "策略"
     },
-    "configure": "配置",
-    "summaryTotals": "自启动以来共收到 {{total}} 个请求，{{successful}} 个已签发令牌，{{failed}} 个被拒绝。",
     "sections": {
       "service": "服务",
       "signer": "令牌签名"
     },
-    "views": {
-      "list": "服务",
-      "config": "配置"
-    },
     "emptyTitle": "没有时间戳服务",
-    "emptyText": "时间戳服务依赖于签发 CA 和时间戳策略。"
+    "emptyText": "时间戳服务依赖于签发 CA 和时间戳策略。",
+    "answered": "已签发时间戳",
+    "refused": "已拒绝请求"
   },
   "sshCas": {
     "title": "SSH 证书颁发机构",
@@ -10419,7 +10368,9 @@
       "lastOperation": "最近操作",
       "lastFailure": "最近失败",
       "none": "暂无"
-    }
+    },
+    "service": "服务",
+    "activity": "活动"
   },
   "guide": {
     "title": "指南",

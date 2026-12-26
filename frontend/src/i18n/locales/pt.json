@@ -7864,9 +7864,7 @@
     }
   },
   "est": {
-    "title": "Protocolo EST",
     "enableEst": "Ativar servidor EST",
-    "enableEstDesc": "Permitir inscrição de certificados via protocolo EST (RFC 7030)",
     "serverSettings": "Configurações do servidor",
     "validityDays": "Validade",
     "validityDaysHelp": "Período de validade padrão para certificados inscritos via EST",
@@ -7874,67 +7872,41 @@
     "basicAuthDesc": "Credenciais para autenticação de cliente EST (alternativa ao mTLS)",
     "username": "Nome de usuário",
     "password": "Senha",
-    "endpoints": "Endpoints EST",
-    "endpointsDesc": "Use estes URLs na configuração do seu cliente EST",
     "cacerts": "Certificados CA",
-    "cacertsDesc": "Obter cadeia de certificados CA (PKCS#7)",
     "simpleenroll": "Inscrição simples",
-    "simpleenrollDesc": "Inscrever um novo certificado (enviar CSR PKCS#10)",
     "simplereenroll": "Reinscrição simples",
-    "simplereenrollDesc": "Renovar um certificado existente",
     "csrattrs": "Atributos CSR",
-    "csrattrsDesc": "Obter atributos CSR necessários",
     "serverkeygen": "Geração de chave no servidor",
-    "serverkeygenDesc": "O servidor gera par de chaves e certificado",
-    "copied": "URL copiado para a área de transferência",
-    "estDisabled": "EST está desativado",
-    "estDisabledDesc": "Ative o EST nas configurações para permitir a inscrição",
-    "aboutEst": "Sobre o EST",
-    "aboutEstDesc": "Enrollment over Secure Transport (EST, RFC 7030) fornece inscrição e gerenciamento de certificados usando TLS e PKCS#10. Suporta tanto mTLS como HTTP Basic Auth para autenticação de clientes.",
-    "stats": "Estatísticas",
-    "totalEnrollments": "Inscrições totais",
-    "successfulEnrollments": "Bem-sucedidas",
-    "failedEnrollments": "Falhadas",
-    "noStats": "Sem dados de inscrição ainda",
-    "groups": {
-      "management": "Gerenciamento",
-      "settings": "Configurações"
-    },
     "labels": "Rótulos de CA",
     "labelsDesc": "Servir CAs adicionais em /.well-known/est/<rótulo>/. Apenas as CAs listadas aqui são acessíveis; um rótulo desconhecido é rejeitado.",
     "labelName": "Rótulo",
     "labelPlaceholder": "ex.: filial",
     "responseIncludeChain": "Incluir a cadeia CA nas respostas de inscrição",
     "responseIncludeChainHelp": "As respostas RFC 7030 contêm apenas o certificado emitido; ative para clientes legados que constroem o pacote a partir da resposta em vez de /cacerts.",
-    "unit_one": "{{count}} endpoint de inscrição",
-    "unit_other": "{{count}} endpoints de inscrição",
-    "range_one": "{{shown}} de {{count}} endpoint",
-    "range_other": "{{shown}} de {{count}} endpoints",
-    "caption": "EST. Ative um nome para abrir o respectivo detalhe.",
     "defaultEndpoint": "Endpoint padrão",
     "columns": {
-      "auth": "Autenticação",
-      "authShort": "Autenticação"
+      "auth": "Autenticação"
     },
     "auth": {
       "cert": "Certificado de cliente",
       "certOrPassword": "Certificado de cliente ou senha"
     },
-    "aside": "{{total}} inscrições, {{failed}} com falha",
-    "summaryTotals": "{{total}} inscrições desde a inicialização em todos os endpoints, {{successful}} com êxito, {{failed}} com falha.",
     "labelsRepeated": "Duas etiquetas são iguais: mude o nome de uma antes de salvar.",
     "removeLabel": "Remover a etiqueta {{label}}",
     "addLabel": "Adicionar uma etiqueta",
     "passwordKept": "Está salva uma senha: deixe vazio para a manter.",
-    "views": {
-      "list": "Endpoints"
-    },
     "emptyTitle": "Nenhum endpoint EST configurado",
     "emptyText": "O EST inscreve dispositivos por HTTPS com um certificado de cliente; requer uma CA emissora.",
     "passwordRequired": "Digite uma senha ou apague o nome de usuário.",
     "usernameColon": "O nome de usuário não pode conter dois-pontos (:).",
     "usernameHint": "Deixe vazio para aceitar somente certificados de cliente.",
-    "basicWithoutPassword": "Um nome de usuário está salvo sem senha: a autenticação por senha está desativada."
+    "basicWithoutPassword": "Um nome de usuário está salvo sem senha: a autenticação por senha está desativada.",
+    "sections": {
+      "enrollment": "Inscrição"
+    },
+    "issued": "Certificados emitidos",
+    "refused": "Pedidos recusados",
+    "operations": "Endereço de cada operação"
   },
   "discovery": {
     "adHocScan": "Varredura pontual",
@@ -8717,10 +8689,7 @@
     }
   },
   "tsa": {
-    "title": "Protocolo TSA",
     "enableTsa": "Habilitar servidor TSA",
-    "enableTsaDesc": "Permitir solicitações de carimbo de data/hora via protocolo TSA (RFC 3161)",
-    "serverSettings": "Configurações do servidor",
     "signingCA": "CA de assinatura",
     "selectCA": "Selecione uma CA para assinatura de carimbos de data/hora",
     "policyOid": "OID de política",
@@ -8755,42 +8724,22 @@
     "signerGeneratedSelected": "Certificado de assinatura TSA emitido e selecionado como assinador dedicado.",
     "signerGenerateFailed": "Falha ao gerar o certificado de assinatura TSA.",
     "signerGenerateRenewalNote": "Este certificado é emitido com a origem \"manual\". A renovação automática só o cobre se adicionar \"manual\" às origens de renovação em Configurações > Renovação automática; caso contrário, renove-o você mesmo antes de expirar.",
-    "endpoint": "Endpoint TSA",
-    "tsaDisabled": "TSA está desabilitado",
-    "tsaDisabledDesc": "Habilite o TSA nas configurações para permitir solicitações de carimbo de data/hora",
-    "totalRequests": "Total de solicitações",
     "usage": "Exemplos de uso",
     "usageCreateRequest": "1. Criar uma solicitação de carimbo de data/hora:",
     "usageSendRequest": "2. Enviar solicitação ao TSA:",
     "usageVerify": "3. Verificar o carimbo de data/hora:",
-    "groups": {
-      "settings": "Configurações",
-      "info": "Informações"
-    },
-    "serviceName": "Serviço de carimbo de data/hora",
-    "unit_one": "{{count}} serviço",
-    "unit_other": "{{count}} serviços",
-    "range_one": "{{shown}} de {{count}} serviço",
-    "range_other": "{{shown}} de {{count}} serviços",
-    "caption": "TSA. Ative um nome para abrir o respectivo detalhe.",
-    "filterByState": "Filtrar por estado",
     "columns": {
-      "ca": "Autoridade",
       "digest": "Hash",
       "policy": "Política"
     },
-    "configure": "Configurar",
-    "summaryTotals": "{{total}} pedidos recebidos desde a inicialização, {{successful}} respondidos com um token, {{failed}} recusados.",
     "sections": {
       "service": "Serviço",
       "signer": "Assinatura de tokens"
     },
-    "views": {
-      "list": "Serviços",
-      "config": "Configuração"
-    },
     "emptyTitle": "Nenhum serviço de carimbo de data/hora",
-    "emptyText": "Um serviço de carimbo de data/hora assenta em uma CA emissora e em uma política de carimbo de data/hora."
+    "emptyText": "Um serviço de carimbo de data/hora assenta em uma CA emissora e em uma política de carimbo de data/hora.",
+    "answered": "Carimbos emitidos",
+    "refused": "Pedidos recusados"
   },
   "sshCas": {
     "title": "Autoridades de certificação SSH",
@@ -10419,7 +10368,9 @@
       "lastOperation": "Última operação",
       "lastFailure": "Última falha",
       "none": "Nenhuma ainda"
-    }
+    },
+    "service": "Serviço",
+    "activity": "Atividade"
   },
   "guide": {
     "title": "Guia",

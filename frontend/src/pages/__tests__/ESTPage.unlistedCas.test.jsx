@@ -34,6 +34,7 @@ vi.mock('../../components', async (orig) => ({
 }))
 
 import ESTPage from '../ESTPage'
+import './protocolViews'
 
 const CAS = [
   { id: 1, refid: 'ca-sign', name: 'Signing CA', has_private_key: true },

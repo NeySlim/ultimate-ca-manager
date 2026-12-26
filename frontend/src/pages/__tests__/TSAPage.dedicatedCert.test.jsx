@@ -104,6 +104,7 @@ vi.mock('../../services/cas.service', () => ({
 
 import TSAPage from '../TSAPage'
 import { tsaService } from '../../services/tsa.service'
+import './protocolViews'
 
 /** Render the page and open the Settings tab (the layout starts on the
  *  mobile tab menu under jsdom's matchMedia mock). */

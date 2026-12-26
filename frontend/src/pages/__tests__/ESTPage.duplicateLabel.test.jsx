@@ -35,6 +35,7 @@ vi.mock('../../components', async (orig) => ({
 import { MemoryRouter } from 'react-router'
 import ESTPage from '../ESTPage'
 import { apiContract } from '../../test/apiContract.js'
+import './protocolViews'
 
 describe('ESTPage label mapping', () => {
   it('refuses to save while two rows share a label, naming the second', async () => {

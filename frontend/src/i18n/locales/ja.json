@@ -7864,9 +7864,7 @@
     }
   },
   "est": {
-    "title": "ESTプロトコル",
     "enableEst": "ESTサーバーを有効にする",
-    "enableEstDesc": "EST（RFC 7030）プロトコルによる証明書登録を許可",
     "serverSettings": "サーバー設定",
     "validityDays": "有効期間",
     "validityDaysHelp": "EST登録証明書のデフォルト有効期間",
@@ -7874,67 +7872,41 @@
     "basicAuthDesc": "ESTクライアント認証用の資格情報（mTLSの代替）",
     "username": "ユーザー名",
     "password": "パスワード",
-    "endpoints": "ESTエンドポイント",
-    "endpointsDesc": "ESTクライアント設定でこれらのURLを使用してください",
     "cacerts": "CA証明書",
-    "cacertsDesc": "CA証明書チェーンを取得（PKCS#7）",
     "simpleenroll": "簡易登録",
-    "simpleenrollDesc": "新しい証明書を登録（PKCS#10 CSRを送信）",
     "simplereenroll": "簡易再登録",
-    "simplereenrollDesc": "既存の証明書を更新",
     "csrattrs": "CSR属性",
-    "csrattrsDesc": "必要なCSR属性を取得",
     "serverkeygen": "サーバー鍵生成",
-    "serverkeygenDesc": "サーバーが鍵ペアと証明書を生成",
-    "copied": "URLをクリップボードにコピーしました",
-    "estDisabled": "ESTは無効です",
-    "estDisabledDesc": "登録を許可するには設定でESTを有効にしてください",
-    "aboutEst": "ESTについて",
-    "aboutEstDesc": "Enrollment over Secure Transport（EST、RFC 7030）は、TLSとPKCS#10を使用した証明書の登録と管理を提供します。クライアント認証にmTLSとHTTP Basic Authの両方をサポートしています。",
-    "stats": "統計",
-    "totalEnrollments": "総登録数",
-    "successfulEnrollments": "成功",
-    "failedEnrollments": "失敗",
-    "noStats": "登録データがまだありません",
-    "groups": {
-      "management": "管理",
-      "settings": "設定"
-    },
     "labels": "CA ラベル",
     "labelsDesc": "/.well-known/est/<label>/ で追加の CA を提供します。ここに登録された CA のみ利用可能で、未知のラベルは拒否されます。",
     "labelName": "ラベル",
     "labelPlaceholder": "例: branch-office",
     "responseIncludeChain": "登録応答にCAチェーンを含める",
     "responseIncludeChainHelp": "RFC 7030の応答には発行された証明書のみが含まれます。/cacertsではなく登録応答からバンドルを構築するレガシークライアント向けに有効化してください。",
-    "unit_one": "{{count}} 件の登録エンドポイント",
-    "unit_other": "{{count}} 件の登録エンドポイント",
-    "range_one": "{{count}} 件中 {{shown}} 件のエンドポイント",
-    "range_other": "{{count}} 件中 {{shown}} 件のエンドポイント",
-    "caption": "EST。名前を操作すると詳細が開きます。",
     "defaultEndpoint": "既定のエンドポイント",
     "columns": {
-      "auth": "認証",
-      "authShort": "認証"
+      "auth": "認証"
     },
     "auth": {
       "cert": "クライアント証明書",
       "certOrPassword": "クライアント証明書またはパスワード"
     },
-    "aside": "登録 {{total}} 件、失敗 {{failed}} 件",
-    "summaryTotals": "すべてのエンドポイントで起動以降の登録 {{total}} 件、成功 {{successful}} 件、失敗 {{failed}} 件。",
     "labelsRepeated": "ラベルが重複しています。保存前にどちらかの名前を変更してください。",
     "removeLabel": "ラベル {{label}} を削除",
     "addLabel": "ラベルを追加",
     "passwordKept": "パスワードは保存済みです。変更しない場合は空欄のままにしてください。",
-    "views": {
-      "list": "エンドポイント"
-    },
     "emptyTitle": "ESTエンドポイントが設定されていません",
     "emptyText": "ESTはクライアント証明書を使ってHTTPS経由でデバイスを登録します。発行CAが必要です。",
     "passwordRequired": "パスワードを入力するか、ユーザー名を消去してください。",
     "usernameColon": "ユーザー名にコロン（:）は使用できません。",
     "usernameHint": "空欄の場合、クライアント証明書のみを受け付けます。",
-    "basicWithoutPassword": "ユーザー名がパスワードなしで保存されます。パスワード認証は無効です。"
+    "basicWithoutPassword": "ユーザー名がパスワードなしで保存されます。パスワード認証は無効です。",
+    "sections": {
+      "enrollment": "登録"
+    },
+    "issued": "発行済み証明書",
+    "refused": "拒否された要求",
+    "operations": "各操作のアドレス"
   },
   "discovery": {
     "adHocScan": "アドホックスキャン",
@@ -8717,10 +8689,7 @@
     }
   },
   "tsa": {
-    "title": "TSAプロトコル",
     "enableTsa": "TSAサーバーを有効化",
-    "enableTsaDesc": "TSA（RFC 3161）プロトコルによるタイムスタンプリクエストを許可",
-    "serverSettings": "サーバー設定",
     "signingCA": "署名CA",
     "selectCA": "タイムスタンプ署名用のCAを選択",
     "policyOid": "ポリシーOID",
@@ -8755,42 +8724,22 @@
     "signerGeneratedSelected": "TSA 署名証明書を発行し、専用署名者として選択しました。",
     "signerGenerateFailed": "TSA 署名証明書の生成に失敗しました。",
     "signerGenerateRenewalNote": "この証明書はソース \"manual\" で発行されます。自動更新の対象にするには、[設定] > [自動更新] の更新ソースに \"manual\" を追加してください。追加しない場合は、有効期限が切れる前に手動で更新してください。",
-    "endpoint": "TSAエンドポイント",
-    "tsaDisabled": "TSAは無効です",
-    "tsaDisabledDesc": "タイムスタンプリクエストを許可するには設定でTSAを有効にしてください",
-    "totalRequests": "総リクエスト数",
     "usage": "使用例",
     "usageCreateRequest": "1. タイムスタンプリクエストを作成:",
     "usageSendRequest": "2. TSAにリクエストを送信:",
     "usageVerify": "3. タイムスタンプを検証:",
-    "groups": {
-      "settings": "設定",
-      "info": "情報"
-    },
-    "serviceName": "タイムスタンプサービス",
-    "unit_one": "{{count}} 件のサービス",
-    "unit_other": "{{count}} 件のサービス",
-    "range_one": "{{count}} 件中 {{shown}} 件のサービス",
-    "range_other": "{{count}} 件中 {{shown}} 件のサービス",
-    "caption": "TSA。名前を操作すると詳細が開きます。",
-    "filterByState": "状態で絞り込む",
     "columns": {
-      "ca": "認証局",
       "digest": "ハッシュ",
       "policy": "ポリシー"
     },
-    "configure": "設定",
-    "summaryTotals": "起動以降に受信したリクエスト {{total}} 件、トークンで応答 {{successful}} 件、拒否 {{failed}} 件。",
     "sections": {
       "service": "サービス",
       "signer": "トークンの署名"
     },
-    "views": {
-      "list": "サービス",
-      "config": "設定"
-    },
     "emptyTitle": "タイムスタンプサービスがありません",
-    "emptyText": "タイムスタンプサービスには、発行CAとタイムスタンプポリシーが必要です。"
+    "emptyText": "タイムスタンプサービスには、発行CAとタイムスタンプポリシーが必要です。",
+    "answered": "発行済みタイムスタンプ",
+    "refused": "拒否された要求"
   },
   "sshCas": {
     "title": "SSH認証局",
@@ -10419,7 +10368,9 @@
       "lastOperation": "最後の操作",
       "lastFailure": "最後の失敗",
       "none": "まだありません"
-    }
+    },
+    "service": "サービス",
+    "activity": "アクティビティ"
   },
   "guide": {
     "title": "ガイド",

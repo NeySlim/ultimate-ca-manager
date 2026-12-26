@@ -64,6 +64,7 @@ vi.mock('../../services/tsa.service', () => ({
 
 import TSAPage from '../TSAPage'
 import { tsaService } from '../../services/tsa.service'
+import './protocolViews'
 
 async function openSettings(ca_refid) {
   tsaService.getConfig.mockResolvedValue({
