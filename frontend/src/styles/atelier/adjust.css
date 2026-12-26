@@ -158,6 +158,15 @@
    the view keeps the window's height, the hierarchy (or list) and the panel each scroll inside it. */
 @media(min-width:1001px){:root .atl .scroll-view:has(>.ca-layout){display:flex;flex-direction:column;overflow:hidden}:root .atl .ca-layout{flex:1;min-height:0;align-items:stretch}:root .atl .ca-layout>:is(.ca-tree-panel,.ca-side){min-height:0;overflow:auto;scrollbar-width:thin}}
 
+/* The actions of an open object follow its name and its pill, never at the panel's far end. In the panel under the page a
+   long name is cut (its tooltip gives it whole) before it pushes them; on the right, in a window, narrower, they wrap. */
+:root .atl .dock-heading{justify-content:flex-start}
+:root .atl #app:not(.dock-right) .inspector .dock-heading{flex-wrap:wrap;gap:10px 20px}
+@media(min-width:1001px){
+  :root .atl #app:not(.dock-right) .inspector .dock-heading{flex-wrap:nowrap}
+  :root .atl #app:not(.dock-right) .inspector :is(.dock-heading>.actions,.detail-title>:not(h2)){flex-shrink:0}
+  :root .atl #app:not(.dock-right) .inspector .detail-title h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 /* The actions of an authority stay in view under its name while its panel scrolls, on an opaque ground in every theme:
    the bar alone where height is short (a phone, under its masthead; a low screen or window)... The panel has no top
    padding: a scroller's padding would let the facts show above what sticks to its top. */
