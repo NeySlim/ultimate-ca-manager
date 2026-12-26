@@ -125,7 +125,9 @@ describe.each(PAGES)('%s, saved then not read again', (_name, Page, address, ser
     await waitFor(() => expect(service[read]).toHaveBeenCalled())
     await waitFor(() => expect(pending()).toBe(false))
     expect(field.value()).toBe(typed)
+    // Said last: one message shows at a time
     expect(notificationSpies.showError).toHaveBeenCalled()
+    expect(notificationSpies.showError.mock.invocationCallOrder.at(-1)).toBeGreaterThan(notificationSpies.showSuccess.mock.invocationCallOrder.at(-1))
     // What is shown stays: no Retry in its place
     expect(document.querySelector('[id^="retry-"]')).toBeNull()
     await act(async () => { other.set() })

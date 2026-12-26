@@ -41,8 +41,8 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
   const canWrite = hasPermission('write:xcep')
 
   const read = useRef({})
-  // `sent`: what a save has just stored; any other change survives the read
-  const load = useCallback(async (sent) => {
+  // `sent`: what a save has just stored; any other change survives the read. `unread(message)`: told instead of shown
+  const load = useCallback(async (sent, unread = showError) => {
     setLoadError(null)
     try {
       const response = await windowsProfilesService.getSettings()
@@ -59,7 +59,7 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
         setSettings((s) => ({ ...s, ...changedBody(sent, sharedOf(s)) }))
         read.current = sent
       }
-      showError(error.message || t('messages.errors.loadFailed.generic'))
+      unread(error.message || t('messages.errors.loadFailed.generic'))
     }
   }, [onLoaded, showError, t])
 
@@ -86,8 +86,9 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
       // A switch the account may not write, or the server does not have, is not editable: never among the changes
       const response = await windowsProfilesService.updateSettings(changedBody(draft, loaded))
       if (response.data?.listener_reload === 'failed') showWarning(response.message)
-      await load(draft)
-      return { ok: true }
+      let after
+      await load(draft, (message) => { after = () => showError(message) })
+      return { ok: true, after }
     } catch (error) {
       return { ok: false, message: error.message || t('messages.errors.updateFailed.settings') }
     }

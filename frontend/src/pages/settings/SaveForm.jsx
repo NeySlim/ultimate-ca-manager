@@ -19,7 +19,7 @@ export default function SaveForm({ children }) {
   const { t } = useTranslation()
   const { showSuccess } = useNotification()
   const root = useRef(null)
-  const { context, changed, errors, refusal, saving, save, reset, pending } = useSaveFormState({ fallbackMessage: t('messages.errors.updateFailed.settings') })
+  const { context, changed, errors, refusal, saving, save, tellAfter, reset, pending } = useSaveFormState({ fallbackMessage: t('messages.errors.updateFailed.settings') })
   const dirty = changed.length > 0
   // While a save runs too: a field put back is about to be stored as it was sent
   const leave = useLeaveGuard(dirty || saving)
@@ -44,6 +44,7 @@ export default function SaveForm({ children }) {
       setAnnounce('')
       showSuccess(t('sectioned.savedToast'))
     } else if (outcome === 'invalid') setRefused((n) => n + 1)
+    tellAfter()
     return outcome
   }
   const undo = () => { if (inBar()) leaveBar(); reset(); setAnnounce('') }

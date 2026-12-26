@@ -1,6 +1,7 @@
 /**
  * One form, several routes: each part of a section saves by its own route and keeps its own draft.
- * part: { changed: [field keys], check?() -> { field: message }, save() -> { ok, message }, reset() }.
+ * part: { changed: [field keys], check?() -> { field: message }, save() -> { ok, message, after? }, reset() }; `after()` tells
+ * what a save that went through left to say, once its success is said.
  * A part registers through the form's context; its latest closures are the ones a save calls.
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -17,6 +18,7 @@ export function useSaveFormState({ fallbackMessage }) {
   const [errors, setErrors] = useState({})
   const [refusal, setRefusal] = useState(null)
   const [saving, setSaving] = useState(false)
+  const left = useRef([])
 
   const api = useMemo(() => {
     const read = () => {
@@ -37,6 +39,7 @@ export function useSaveFormState({ fallbackMessage }) {
   // Resolves 'saved', 'invalid' (nothing sent) or 'refused' (a route said no: its draft is kept)
   const save = useSharedRun(async () => {
     const pending = [...parts.current.values()].filter((p) => p.changed.length)
+    left.current = []
     if (!pending.length) return 'saved'
     const problems = Object.assign({}, ...pending.map((p) => p.check?.()))
     setErrors(problems)
@@ -47,6 +50,7 @@ export function useSaveFormState({ fallbackMessage }) {
       for (const part of pending) {
         const result = await part.save()
         if (!result?.ok) refused.push(result?.message || fallbackMessage)
+        else if (result.after) left.current.push(result.after)
       }
     } finally {
       setSaving(false)
@@ -62,7 +66,8 @@ export function useSaveFormState({ fallbackMessage }) {
   const context = useMemo(() => ({ api, errors }), [api, errors])
   // Read from the parts themselves, not from their last count
   const pending = () => [...parts.current.values()].some((part) => part.changed.length > 0)
-  return { context, changed, errors, refusal: changed.length ? refusal : null, saving, save, reset, pending }
+  const tellAfter = () => left.current.forEach((tell) => tell())
+  return { context, changed, errors, refusal: changed.length ? refusal : null, saving, save, tellAfter, reset, pending }
 }
 
 /** Registers a part of the form around; outside a form the part is simply not counted. */

@@ -38,8 +38,8 @@ export default function EmailPanel({ hasPermission }) {
 
   const notify = useRef(null)
   notify.current = (e) => showError(refusalMessage(e, t, t('messages.errors.loadFailed.settings')))
-  // `sent`: what a save has just stored; any other change, or a newer one, survives the read
-  const load = useCallback(async (sent) => {
+  // `sent`: what a save has just stored; any other change, or a newer one, survives the read. `unread(e)`: it is not read again
+  const load = useCallback(async (sent, unread) => {
     setError(null)
     try {
       const saved = readEmail((await settingsService.getEmailSettings())?.data)
@@ -53,7 +53,7 @@ export default function EmailPanel({ hasPermission }) {
           const saved = storedEmail(sent, m.saved)
           return { saved, draft: keepNewer(m.draft, sent, saved) }
         })
-        notify.current(e)
+        unread?.(e)
       }
       return null
     }
@@ -87,8 +87,9 @@ export default function EmailPanel({ hasPermission }) {
     }
     try {
       await settingsService.updateEmailSettings(emailBody(draft, saved, mayMove))
-      await load(draft)
-      return { ok: true }
+      let after
+      await load(draft, (e) => { after = () => notify.current(e) })
+      return { ok: true, after }
     } catch (e) {
       return { ok: false, message: refusalMessage(e, t, t('messages.errors.updateFailed.settings')) }
     }
@@ -160,6 +161,7 @@ export default function EmailPanel({ hasPermission }) {
       if (oauthDirty) {
         const saved = await save()
         if (!saved.ok) { showError(saved.message); return }
+        saved.after?.()
       }
       const res = await settingsService.getSmtpOAuthAuthorizeUrl(mail.draft.smtp_oauth_redirect_uri || '')
       const url = res?.data?.authorize_url || res?.authorize_url
