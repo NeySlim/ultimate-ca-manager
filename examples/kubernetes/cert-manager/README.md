@@ -47,8 +47,8 @@ on renewal — UCM only requires EAB for **account creation**).
 
 ### Step 1 — Enable EAB in UCM
 1. Log in to UCM as **admin**.
-2. **ACME → EAB credentials** → enable **Require External Account Binding**.
-3. **ACME → EAB credentials → New EAB**. UCM returns once:
+2. **ACME server → EAB credentials** → enable **Require External Account Binding**.
+3. **ACME server → EAB credentials → New EAB**. UCM returns once:
    ```
    kid:  XPD3ZsFCbGrWWib9pWYIMw
    hmac: sVbRLYu-AHNZz52yq69Leld02zVMU68GIIkLjHbVzlM
@@ -93,7 +93,7 @@ UCM can also act as an ACME proxy: cert-manager asks UCM at
 `https://<ucm-host>:8443/acme/proxy/<slug>/directory`, and UCM gets the
 certificate from an external CA such as Let's Encrypt. UCM creates the
 `_acme-challenge` TXT record itself through the DNS provider set in
-**ACME → Domains**, so the cluster needs no DNS credentials.
+**Public certificates → Domains**, so the cluster needs no DNS credentials.
 
 cert-manager has no no-op solver, so `clusterissuer-ucm-proxy-acmedns-stub.yaml`
 uses the built-in `acmeDNS` solver with a small nginx stub that answers
@@ -170,6 +170,6 @@ kubectl logs -n cert-manager deploy/cert-manager --tail=200 | grep -i <name>
 - **Account key change** (RFC 8555 §7.3.5) is supported and audited.
 - **Audit**: account creation, order creation, finalize, certificate
   revoke, challenge final state, and key change are written to UCM's
-  audit log (Activity in the top bar).
+  audit log (Governance → Activity).
 - **Renewal**: cert-manager renews based on `renewBefore` (default
   2/3 of cert lifetime). UCM has no rate limit on renewals.

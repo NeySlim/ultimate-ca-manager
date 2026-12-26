@@ -590,7 +590,7 @@ Content-Type: application/json
 
 { "language": "fr", "theme_mode": "dark" }
 ```
-Any authenticated user, for their own account. Without `theme_family` or `theme_mode` the account follows the instance theme for that value (see Instance Theme). `PUT` replaces the stored preferences with the object sent; keys the server does not know are dropped and the persisted object is returned. `400` for a body that is not JSON, a `pins` list that is not at most 3 distinct module ids, a `notifications_read` list that is not distinct item keys, or an invalid `inspector` value.
+Any authenticated user, for their own account. Without `theme_family` or `theme_mode` the account follows the instance theme for that value (see Instance Theme). `PUT` replaces the stored preferences with the object sent; keys the server does not know are dropped and the persisted object is returned. `sidebar_collapsed` (boolean) keeps the side menu folded to its icons, and `dashboard` holds the layout of the overview: `order`, `hidden` and `folded` (lists of card ids) and `queueShowAll` (boolean). `pins`, the pinned pages of 3.0 to 3.12, is no longer a known key: it is dropped, whatever its value. `400` for a body that is not JSON, a `notifications_read` list that is not distinct item keys, or an invalid `inspector` value.
 
 ### Sessions
 
@@ -1282,6 +1282,8 @@ GET /api/v2/certificates?search=example.com
 | `sort_order` | string | `asc` (default) or `desc` |
 | `page` | integer | Page number (default: 1) |
 | `per_page` | integer | Items per page (default: 20, max: 100) |
+
+Each item carries `revocation_published`, as the certificate itself does: `true` when a revocation would reach clients, and a valid certificate is then deleted only once revoked.
 
 ### Issue Certificate
 ```http
@@ -2306,6 +2308,7 @@ GET /api/v2/truststore/export?format=pem&purpose=all
 ```http
 GET /api/v2/acme/settings
 ```
+`signing_ca` (`{id, name}`) is the CA that signs the orders today: the one chosen (`issuing_ca_id`), else the first able to sign. It is `null` when the chosen CA cannot sign, or when none can.
 
 ### Update Settings
 ```http
@@ -2349,6 +2352,10 @@ certificate; `auto` is tried first.
 ```http
 GET /api/v2/acme/stats
 ```
+`read:acme`. Counts of the ACME server: `total_orders`, `pending_orders`, `valid_orders`, `invalid_orders`, `active_accounts`, `total_accounts`, `local_domains`, `eab_credentials`, `devices` and `issued_certificates`, with the [last operation and failure](#last-operation-and-last-failure).
+
+#### Last operation and last failure
+The `stats` routes of ACME, SCEP, EST and the TSA answer `last_operation_at` and `last_failure_at`: when the protocol last served or refused a client, and when it last refused one (ISO 8601, UTC, `null` when there is none). A change of settings is not an operation.
 
 ### List ACME Accounts
 ```http
@@ -2361,7 +2368,7 @@ GET /api/v2/acme/accounts?page=1&per_page=100&sort_by=created_at&sort_order=desc
 GET /api/v2/acme/orders
 GET /api/v2/acme/orders/{order_pk}
 ```
-The list filters on `status` and `domain`, pages with `page` and `per_page` (default 50) and sorts by `sort_by`: `created_at` (default, newest first), `expires`, `status` (pending, ready, processing, valid, invalid), `account`, `domain`; see [Sorting](#sorting). The second form reads one local order (`read:acme`), whatever its age; 404 when it does not exist.
+The list filters on `status` and `domain`, pages with `page` and `per_page` (default 50) and sorts by `sort_by`: `created_at` (default, newest first), `expires`, `status` (pending, ready, processing, valid, invalid), `account`, `domain`; see [Sorting](#sorting). `meta.states` counts the orders per status, for the `domain` asked and whatever the `status`. The second form reads one local order (`read:acme`), whatever its age; 404 when it does not exist.
 
 ### ACME Proxy Upstream Account
 The proxy's upstream account is a CA account of the [ACME Client](#acme-client-lets-encrypt) (`acme_account_id`, or the one selected as proxy account).
@@ -2414,7 +2421,7 @@ DELETE /api/v2/acme/orders/{order_pk}
 POST /api/v2/acme/orders/purge
 GET /api/v2/acme/history?source=all
 ```
-`DELETE` (`delete:acme`) removes one local order with its authorizations and challenges (`404` when unknown). `purge` (`delete:acme`) runs the expired-order purge now and returns the counts of orders, authorizations and challenges removed. `history` (`read:acme`) lists certificates issued through ACME, local and external CAs; `source` filters. `history` filters on `status` (`valid` or `revoked`), `ca` (an issuer name listed in `meta.cas`) and `search`, sorts by `sort_by` (`common_name`, `valid_to`, `source`, `status`, `created_at`; `status` puts valid before revoked) and `sort_order` (rows with no value come last in both directions), and pages with `page` and `per_page` (default 50, 100 at most); `meta` carries `total` and `cas`.
+`DELETE` (`delete:acme`) removes one local order with its authorizations and challenges (`404` when unknown). `purge` (`delete:acme`) runs the expired-order purge now and returns the counts of orders, authorizations and challenges removed. `history` (`read:acme`) lists certificates issued through ACME, local and external CAs; `source` filters: `acme` (UCM's own server), `external` (UCM as the client of an outside CA: the sources `acme_client` and `letsencrypt`, which can also be asked one by one) or `all` (default, also for any other value). `history` filters on `status` (`valid` or `revoked`), `ca` (an issuer name listed in `meta.cas`) and `search`, sorts by `sort_by` (`common_name`, `valid_to`, `source`, `status`, `created_at`; `status` puts valid before revoked) and `sort_order` (rows with no value come last in both directions), and pages with `page` and `per_page` (default 50, 100 at most); `meta` carries `total` and `cas`.
 
 ### Attested Devices
 Devices allowed to obtain a certificate by ACME device attestation (`device-attest-01`, an IETF draft). See the
@@ -2432,7 +2439,7 @@ PATCH /api/v2/acme/devices/settings
 ```
 Reads need `read:acme`, writes and the import `write:acme`, `DELETE` `delete:acme`.
 
-- The list answers `items` and `meta` (`page`, `per_page`, `total`); `search` looks in the identifier and the name, `enabled` takes `true` or `false`, `sort_by` one of `created_at` (default, newest first), `name`, `identifier`, `enabled`, `last_issued_at`. Each item carries `last_certificate_id`.
+- The list answers `items` and `meta` (`page`, `per_page`, `total`, and `states`, the `enabled` and `disabled` devices the search finds, whatever the `enabled` filter); `search` looks in the identifier and the name, `enabled` takes `true` or `false`, `sort_by` one of `created_at` (default, newest first), `name`, `identifier`, `enabled`, `last_issued_at`. Each item carries `last_certificate_id`.
 - `POST` body: `identifier` (serial number or UDID, 255 bytes at most, no slash, its case kept) and `name` (the CN of the certificates, 64 bytes at most in UTF-8: an accented letter takes two) required; `san_dns` and `san_email` (lists, 20 names each at most) and `enabled` (a boolean, default `true`) optional. `409` when the identifier is already listed; `400` with `details.field` for a refused value.
 - `PATCH` takes the same fields except `identifier`, which never changes (`400`).
 - Reading one device adds `valid_certificates` (`id`, `serial_number`, `subject`, `valid_from`, `valid_to`). `DELETE` answers the same list: those certificates stay valid, `POST /api/v2/certificates/bulk/revoke` revokes them.
@@ -2476,6 +2483,7 @@ Response:
   "data": {
     "enabled": true,
     "ca_id": 2,
+    "ca_name": "Issuing CA",
     "auto_approve": false,
     "auto_approve_blocked": false,
     "no_challenge_allowed": false,
@@ -2503,6 +2511,7 @@ Turning `auto_approve` on, or changing `ca_id` while it is on, toward a CA that 
 ```http
 GET /api/v2/scep/stats
 ```
+`read:scep`. Returns the requests, `total`, `pending`, `approved` and `rejected`, with the [last operation and failure](#last-operation-and-last-failure).
 
 ### List Requests
 ```http
@@ -2603,7 +2612,7 @@ GET /api/v2/est/stats
 - `GET` returns `enabled`, `ca_refid`, `ca_id`, `ca_name`, `username`, `password_set`, `validity_days`, `validity_seconds` (the duration issued; `validity_days` is its ceiling in days), `response_include_chain`, `csrattrs_legacy_encoding`, `allow_empty_username`, `ignore_challenge_password` and `labels` (RFC 7030 section 3.2.2 CA labels, each with `ca_refid` and `ca_name`).
 - `PATCH` changes any of `enabled`, `ca_id` or `ca_refid` (`ca_id` wins when both are sent; `404` for an unknown CA, `400` when it cannot sign), `username`, `password` (stored hashed), `validity_days` (an integer), `validity_seconds` (at least 60, ending before 9999-12-31T23:59:59Z, which must agree with `validity_days` sent beside it, else `400`; `null` keeps the days alone; `validity_days` alone equal to the stored one keeps the seconds), and `labels` (an object of at most 50 labels, each a CA refid or `{ca_refid}`). `csrattrs_legacy_encoding`, `allow_empty_username` and `ignore_challenge_password` must be JSON booleans (`400` otherwise).
 - HTTP Basic needs a password: a request that changes `username`, `password` or `allow_empty_username` and leaves a username, or the empty username allowed, with no password saved or sent answers `400` with `details.reason` `est_password_required` and `details.field` `password`, and changes nothing. A new `username` containing a colon answers `400` with `details.reason` `est_username_invalid` (RFC 7617 section 2). `username` is stored without its surrounding spaces; an empty one turns Basic off and keeps the saved password unused. A configuration already saved with a username and no password is kept while the request leaves these fields as they are.
-- `stats` returns `total`, `successful` and `failed` enrollments counted from the audit log.
+- `stats` returns `successful` (the certificates issued over EST that UCM holds), `failed` (the refusals recorded in the audit log, those of `serverkeygen`) and `total`, their sum, with the [last operation and failure](#last-operation-and-last-failure).
 
 ---
 
@@ -2622,7 +2631,7 @@ GET /api/v2/tsa/stats
 - `PATCH /config` changes any of `enabled`, `ca_id` or `ca_refid`, `policy_oid` (`400` unless a valid OID), `require_dedicated_cert` and `signer_cert_refid`; `400` when the chosen signer cannot sign time stamps, when the chosen CA cannot issue, or, with `require_dedicated_cert` off and no dedicated signer (including a request that turns it off), when the CA cannot sign time stamps.
 - `signer-candidates` lists the certificates eligible as the dedicated signer.
 - `signer-certificate` (`write:settings` and `write:certificates`) issues a dedicated TSA signing certificate in one step. Optional body: `ca_refid` or `ca_id`, `cn` (a string), `validity_days`, `key_type`, `key_size`, `curve`, and `select` (a boolean: make it the signer; defaults to selecting it when the current signer is not usable).
-- `stats` returns `total`, `successful` and `failed` requests counted from the audit log.
+- `stats` returns `total`, `successful` and `failed` requests counted from the audit log, with the [last operation and failure](#last-operation-and-last-failure).
 
 ---
 
@@ -2865,7 +2874,7 @@ CRL bindings need an SSH target (`400` otherwise). `POST` takes `target_id` and 
 GET /api/v2/deploy/deliveries?binding_id=1&certificate_id=2&binding_type=certificate
 POST /api/v2/deploy/deliveries/{delivery_id}/retry
 ```
-`binding_type` is `certificate` (default) or `crl`, else `400`. `retry` requeues a failed delivery; any other status answers `400`.
+`GET` needs `read:deploy` and lists the newest first, `limit` of them (50 by default, 200 at most). Each delivery carries `target_id`, `target_name`, the `certificate_id` or `ca_id` it sends and `object_name`, its name, `null` for a caller without `read:certificates` (`read:cas` for a CRL); the ids and names are `null`, without `certificate_id` or `ca_id`, once the deployment is removed. `binding_type` is `certificate` (default) or `crl`, else `400`. `retry` (`write:deploy`) requeues a failed delivery; any other status answers `400`.
 
 ---
 
@@ -3371,7 +3380,7 @@ GET /api/v2/dashboard/revocation?limit=10
 ```
 Scope `read:dashboard`. A `days` outside its range is refused with 400.
 
-`queue` lists `{kind, tier, id, label, due_at, href_hint}` items, critical first then by `due_at` (at most `limit`, 100); an expired trust anchor comes after the other critical items, the most recently expired first, with the full total per kind in `counts`. A repeated `kind` restricts the items, not the counts, to those kinds; an unknown kind is refused with 400:
+`queue` lists `{kind, tier, id, label, due_at, href_hint}` items, critical first then by `due_at` (at most `limit`, 100); an expired trust anchor comes after the other critical items, the most recently expired first, with the full total per kind in `counts`. A repeated `kind` restricts the items, not the counts, to those kinds; an unknown kind is refused with 400. An `approval_pending` item adds `request`, which names it as `GET /api/v2/approvals` does: `id`, `request_type`, `requester_username`, `request_summary` (`cn`, `reason_only`, `trigger`) and `created_at`. A `crl_due` or `crl_missing` item adds `can_publish`, `false` when the CA is offline or has no key, and so cannot sign its CRL.
 
 | kind | critical | warning |
 |------|----------|---------|
@@ -4139,7 +4148,8 @@ committed and the number of `removals` listed, and each node then reconciles its
 [Administration Guide](ADMIN_GUIDE.md#files-after-a-restore)). A successful restore answers `restart_detail` "Rolling restart requested: the nodes
 restart one at a time". Both restore routes also answer `data.todo`, a list of strings with one line per warning
 (sections not restored, a CA whose CRL could not be signed, a secret to enter again); it is empty when there is
-nothing to do. The backup listing's `meta.restore_limits` gives `upload_bytes` (archives before v4) and
+nothing to do. `data.todo_info` repeats the lines of `todo` that only tell what was done (a row restored under another
+name, a dependent row removed) and ask nothing. The backup listing's `meta.restore_limits` gives `upload_bytes` (archives before v4) and
 `archive_bytes` (v4, `0` for no ceiling), the sizes a restore accepts.
 
 Both restore routes start a background job of kind `restore` (see Background Jobs). The route
@@ -4426,7 +4436,7 @@ Content-Type: application/json
 POST /api/v2/system/alerts/expiry/check
 ```
 
-A `PUT` that changes `enabled` or the addresses and leaves the alerts on without a recipient (blank addresses count for nothing) answers `400` with `details.reason` `recipients_required` (`details.field` `recipients`) and changes nothing; a `PUT` that sends them back unchanged passes on a row already stored that way, so the whole object read by `GET` can be sent back with a new threshold. Without a stored row, `GET` answers `enabled: false` and a `PUT` that creates the row starts from off. While the alerts are on without a recipient, the check (manual or scheduled) sends nothing and its `cert_expiring` result carries `skipped: "no_recipients"`.
+A `PUT` that changes `enabled` or the addresses and leaves the alerts on without a recipient (blank addresses count for nothing) answers `400` with `details.reason` `recipients_required` (`details.field` `recipients`) and changes nothing; a `PUT` that sends them back unchanged passes on a row already stored that way, so the whole object read by `GET` can be sent back with a new threshold. Without a stored row, `GET` answers `enabled: false` and a `PUT` that creates the row starts from off. While the alerts are on without a recipient, the check (manual or scheduled) sends nothing and its `cert_expiring` result carries `skipped: "no_recipients"`. `GET` and `PUT` also answer `delivery`, whether a mail server can send the alerts: `ready`, `not_configured`, `disabled` or `incomplete` (no port or From address). Only `ready` sends.
 
 ### Updates
 ```http
@@ -6152,6 +6162,7 @@ Content-Type: application/json
 ```http
 GET /api/v2/approvals/stats
 ```
+`read:approvals`. Counts the requests the caller may read: `pending`, `approved`, `rejected`, `expired`, `cancelled` and `total`. `decidable` counts the pending ones it may approve itself: it holds `write:approvals` on their CA, belongs to the approval group when the policy names one (an administrator need not), has not voted yet and is not the requester.
 
 ---
 
@@ -6489,7 +6500,7 @@ These endpoints are not part of the `/api/v2` management API. Clients such as AC
 | ACME HTTP-01 | `/.well-known/acme-challenge/{token}` | [Admin guide](ADMIN_GUIDE.md#acme-client-http-01-challenges) |
 | SCEP | `/scep/pkiclient.exe`, `/scep/{profile_slug}/pkiclient.exe`, `/cgi-bin/pkiclient.exe` | [User guide](USER_GUIDE.md#scep), [admin guide](ADMIN_GUIDE.md#scep-administration), [Intune](integrations/intune-scep.md) |
 | EST (RFC 7030) | `/.well-known/est/` and `/.well-known/est/{label}/` followed by `cacerts`, `csrattrs`, `simpleenroll`, `simplereenroll`, `serverkeygen`, `fullcmc` | [User guide](USER_GUIDE.md#est), [admin guide](ADMIN_GUIDE.md#est-administration) |
-| OCSP (RFC 6960) | `/ocsp` (POST), `/ocsp/{encoded_request}` (GET) | [User guide](USER_GUIDE.md#crl--ocsp), [admin guide](ADMIN_GUIDE.md#ocsp-configuration) |
+| OCSP (RFC 6960) | `/ocsp` (POST), `/ocsp/{encoded_request}` (GET) | [User guide](USER_GUIDE.md#crl-and-ocsp), [admin guide](ADMIN_GUIDE.md#ocsp-configuration) |
 | CRL distribution | `/cdp/{ca_ref}.crl`, `/cdp/{ca_ref}-delta.crl` | [Admin guide](ADMIN_GUIDE.md#crl-distribution) |
 | CA issuers (AIA) | `/ca/{ca_ref}.cer`, `/ca/{ca_ref}.pem`, `/ca/{ca_ref}.p7c`, `/ca/{ca_ref}/cross/{xid}.cer` | [AIA CA Issuers](#aia-ca-issuers) |
 | Time stamping (RFC 3161) | `/tsa` (POST) | [Time Stamping (TSA)](#time-stamping-tsa) |

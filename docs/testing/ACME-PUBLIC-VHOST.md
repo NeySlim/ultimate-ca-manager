@@ -238,8 +238,8 @@ npm run check:i18n
    - `acme_public_tls_cert_id` = ID of a `*.ucm.example.com` cert (optional)
 2. Save → reload (`Ctrl+Shift+R`) → values persisted
 3. Check the **helpers** (concrete hostname, DNS/TLS warning) in at least **fr** and **en**
-4. **ACME → Local ACME**: directory `https://acme.ucm.example.com:8443/acme/directory`
-5. **ACME → Let's Encrypt**: proxy base `https://acme.ucm.example.com:8443/acme/proxy/...`
+4. **Enrollment → ACME server**: directory `https://acme.ucm.example.com:8443/acme/directory`
+5. **Public certificates → ACME Proxy**: proxy base `https://acme.ucm.example.com:8443/acme/proxy/...`
 
 ### 2. REST API
 
@@ -267,7 +267,7 @@ Expected after PATCH: the URLs above reflect `acme.ucm.example.com:8443`.
 | es, fr, ru, zh | `help/<lang>/settings.js` | `<lang>.json` |
 | de, it, ja, pt, uk | English `helpContent.js` / `helpGuides.js` with a notice | `<lang>.json` |
 
-1. Open **Settings** → floating help panel
+1. Open **Settings**, then the help of the page
 2. **"Public ACME vhost"** section (or translated equivalent) visible
 3. Content: `admin.ucm.example.com`, `acme.ucm.example.com`, `*.ucm.example.com` wildcard, apex not covered
 

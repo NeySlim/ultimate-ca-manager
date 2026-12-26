@@ -51,7 +51,7 @@ npm test -- --run src/i18n/__tests__/issuerSignatureI18n.test.js
 3. Type **Email**, same CN → auto **email** SAN `fred@fred.fr`
 4. Add SAN type **IP** with `www.example.com` → client error (translated)
 5. Key type **ECDSA** + **NIST P-521** → certificate issued
-6. Open the certificate's inspector: **Key Algorithm** shows the EC P-521 key and **Signature** shows `SHA-256`, the hash the RSA CA signed with
+6. Open the certificate: **Key Algorithm** shows the EC P-521 key and **Signature** shows `SHA-256`, the hash the RSA CA signed with
 7. In Certificate Tools, the Trust Store or Discovery, hover the **Issuer Signature Algorithm** label: hint visible in all 10 languages
 
 ## Lab API smoke (optional)

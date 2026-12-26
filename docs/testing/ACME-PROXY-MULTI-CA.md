@@ -34,19 +34,19 @@ The full suite is run by CI.
 
 ### 1. CA account selection (global proxy)
 
-1. ACME → Client settings → **ACME Proxy** section
+1. **Public certificates → ACME Proxy**
 2. Enable the proxy
-3. Check that the **Upstream CA account** selector lists the accounts of **ACME → Upstream CAs** (the **Certificate Authorities (CA)** list)
+3. Check that the **Upstream CA account** selector lists the accounts of **Public certificates → CA accounts**
 4. Pick an account → the directory URL is shown under the selector
 5. Reload the page → selection persists
 
 ### 2. Dedicated endpoint per account (slug)
 
-1. **ACME → Upstream CAs** → edit an account (e.g. Actalis Production)
+1. **Public certificates → CA accounts** → edit an account (e.g. Actalis Production)
 2. Enable **Expose via ACME proxy**
 3. Set a unique slug (e.g. `actalis-production`), no reserved slug (`directory`, `challenge`, …)
 4. Save → a `/acme/proxy/actalis-production/directory` badge appears on the account card
-5. Proxy section → **Dedicated proxy URL** + **All enabled proxy endpoints** list
+5. **ACME Proxy** view → **Dedicated proxy URL** + **All enabled proxy endpoints** list
 6. Copy the URL → `curl -sk …/acme/proxy/actalis-production/directory` returns the upstream directory
 
 ### 3. Connection test
@@ -60,7 +60,7 @@ The full suite is run by CI.
 1. Select an unregistered account (`is_registered: false`)
 2. Enter a public email (e.g. `you@gmail.com`)
 3. **Register account** → success, "Account registered" badge
-4. Check in **ACME → Upstream CAs** that the same account shows as registered
+4. Check in **Public certificates → CA accounts** that the same account shows as registered
 
 ### 5. Switching between CAs
 
@@ -76,7 +76,7 @@ The full suite is run by CI.
 
 ### 7. `preferred_chain` (alternate chains), optional
 
-1. In **ACME → Upstream CAs**, edit the CA account you use for the proxy (e.g. Let's Encrypt).
+1. In **Public certificates → CA accounts**, edit the CA account you use for the proxy (e.g. Let's Encrypt).
 2. In the **Preferred chain** field, enter the **trust anchor CN** (e.g. `ISRG Root X1`).
    - UCM matches **case-insensitively** against the **CN of the last certificate** provided in the PEM: **subject CN** *or* **issuer CN** (supports "short" chains where the root is omitted).
 3. Issue a certificate via Certbot against `/acme/proxy/<slug>/directory`.

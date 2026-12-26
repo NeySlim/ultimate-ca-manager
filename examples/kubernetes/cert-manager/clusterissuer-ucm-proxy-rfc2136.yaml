@@ -9,8 +9,8 @@
 #
 # Prerequisites:
 #   - UCM: the DNS UPDATE listener is on (Helm: dnsUpdate.enabled=true;
-#     Docker: UCM_DNS_UPDATE_PORT=8053; or the setting in ACME > Let's Encrypt).
-#   - UCM: the domain is in ACME > Domains, with a DNS provider.
+#     Docker: UCM_DNS_UPDATE_PORT=8053; or the setting in Public certificates > ACME Proxy).
+#   - UCM: the domain is in Public certificates > Domains, with a DNS provider.
 #   - UCM: a DNS UPDATE key exists for the proxy account. The secret is shown
 #     once. Use hmac-sha256 (HMACSHA256 here). cert-manager does not offer
 #     sha384, and UCM refuses the cert-manager default (HMACMD5).

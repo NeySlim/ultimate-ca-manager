@@ -9,9 +9,9 @@ The ACME proxy of UCM has an optional DNS UPDATE listener. DNS-01 clients that s
 1. The client asks the proxy for a certificate and fetches the DNS-01 challenge.
 2. The client sends a TSIG-signed DNS UPDATE for `_acme-challenge.<name>` to UCM, with its TXT value.
 3. UCM accepts the update only if the value is the one expected for a pending proxy order of the key's scope.
-4. The listener writes **nothing** to DNS. UCM publishes the challenge record through its DNS provider (ACME > Domains). The update tells UCM that the client holds the right value.
+4. The listener writes **nothing** to DNS. UCM publishes the challenge record through its DNS provider (Public certificates > Domains). The update tells UCM that the client holds the right value.
 
-The domain must be in **ACME > Domains**.
+The domain must be in **Public certificates > Domains**.
 
 The SOA query is answered while a challenge is pending, and for 24 hours after the expected value expires. This is also true after the validation failed or the certificate was downloaded. Clients can then find the zone again when they clean up. Adding a record still needs a pending order.
 
