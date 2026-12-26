@@ -52,14 +52,14 @@ export default {
       {
         title: 'Notifications',
         items: [
-          { label: 'Cloche', text: 'Le compteur est le nombre d’éléments non lus du panneau : éléments critiques et approbations de la file de la vue d’ensemble, et sauvegardes planifiées échouées, restaurations échouées ou sessions révoquées du journal d’audit' },
+          { label: 'Cloche', text: 'Le compteur est le nombre d’éléments non lus du panneau : éléments critiques et approbations (chacune avec son objet et son demandeur) de la file de la vue d’ensemble, et sauvegardes planifiées échouées, restaurations échouées ou sessions révoquées du journal d’audit' },
           { label: 'Ordre', text: 'Le panneau groupe les éléments par jour, du plus récent au plus ancien : aujourd’hui, hier, puis la date' },
           { label: 'Actions', text: 'Un renouvellement ACME échoué propose Relancer et une CRL à publier propose Publier, pour qui peut le faire ; les autres éléments ouvrent seulement leur page' },
           { label: 'Droits', text: 'Vous ne voyez que les éléments des sources que vous pouvez lire ; une source sur laquelle vous n’avez aucun droit n’affiche rien' },
           { label: 'Lu', text: 'Marquez un élément ou tous comme lus ; les marques sont enregistrées avec vos préférences, et un élément résolu quitte le panneau' },
           { label: 'Clavier', text: 'Échap ferme le panneau où que soit le focus et revient à la cloche ; un clic à l’extérieur ou un autre menu de la barre le ferme aussi. Un seul menu ou panneau de la barre est ouvert à la fois : en ouvrir un autre, l’aide ou la recherche ferme celui qui l’était. Après Marquer lu, le focus reste sur la ligne, après Tout marquer lu il va au titre' },
           { label: 'Ouvrir', text: 'Ouvrir mène à la page de l’élément et le marque lu ; les approbations se décident sur leur propre page' },
-          { label: 'E-mail', text: 'Pour qui peut lire les paramètres, le pied du panneau dit si la notification par e-mail est activée et mène à ses réglages' },
+          { label: 'E-mail', text: 'Pour qui peut lire les paramètres, le pied du panneau dit si les notifications partent vraiment par e-mail : activées seulement si le serveur d’envoi est configuré aussi ; il mène à leurs réglages' },
         ]
       },
       {

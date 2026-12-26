@@ -52,14 +52,14 @@ export default {
       {
         title: 'Notificaciones',
         items: [
-          { label: 'Campana', text: 'El número es el de elementos sin leer del panel: elementos críticos y aprobaciones de la cola de la vista general, y copias de seguridad programadas fallidas, restauraciones fallidas o sesiones revocadas del registro de auditoría' },
+          { label: 'Campana', text: 'El número es el de elementos sin leer del panel: elementos críticos y aprobaciones (cada una con su objeto y quién la pidió) de la cola de la vista general, y copias de seguridad programadas fallidas, restauraciones fallidas o sesiones revocadas del registro de auditoría' },
           { label: 'Orden', text: 'El panel agrupa los elementos por día, el más reciente primero: hoy, ayer, luego la fecha' },
           { label: 'Acciones', text: 'Una renovación ACME fallida ofrece Reintentar y una CRL por publicar ofrece Publicar, para quien puede hacerlo; los demás elementos solo abren su página' },
           { label: 'Derechos', text: 'Solo se ven los elementos de las fuentes que se pueden leer; una fuente sobre la que no se tiene derecho no muestra nada' },
           { label: 'Leído', text: 'Marcar un elemento o todos como leídos; las marcas se guardan con las preferencias, y un elemento que se resuelve sale del panel' },
           { label: 'Teclado', text: 'Esc cierra el panel estando el foco donde esté y vuelve a la campana; un clic fuera u otro menú de la barra también lo cierra. Solo hay un menú o panel de la barra abierto a la vez: abrir otro, la ayuda o la búsqueda cierra el que estaba abierto. Tras Marcar como leído el foco se queda en la línea, tras Marcar todo como leído pasa al título' },
           { label: 'Abrir', text: 'Abrir va a la página del elemento y lo marca como leído; las aprobaciones se deciden en su propia página' },
-          { label: 'Correo', text: 'Para quien puede leer la configuración, el pie indica si la notificación por correo está activada y enlaza con su configuración' },
+          { label: 'Correo', text: 'Para quien puede leer la configuración, el pie indica si las notificaciones se envían de verdad por correo: activadas solo si el servidor de envío también está configurado; enlaza con su configuración' },
         ]
       },
       {

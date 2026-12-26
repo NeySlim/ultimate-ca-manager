@@ -7,7 +7,7 @@ export default {
       {
         title: 'Onglets',
         items: [
-          { label: 'Services', text: 'Le service d’horodatage avec son Autorité, son Hachage (les empreintes qu’une demande peut porter), sa Politique et son État. Son détail donne le signataire, l’URL /tsa, les totaux de demandes et l’usage d’OpenSSL' },
+          { label: 'Services', text: 'Le service d’horodatage avec son Autorité, son Hachage (les empreintes qu’une demande peut porter), sa Politique et son État. L’état dit quand il est activé mais ne peut pas répondre : AC à choisir, ou Certificat de signature à choisir en mode strict. Son détail donne le signataire, l’URL /tsa, les totaux de demandes et l’usage d’OpenSSL' },
           { label: 'Configuration', text: 'Activer TSA, AC de signature, OID de politique, certificat de signature et mode strict, dans un formulaire avec sa barre d’enregistrement ; Générer un certificat de signature reste dans sa section' },
         ]
       },

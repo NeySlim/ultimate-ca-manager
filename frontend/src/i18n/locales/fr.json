@@ -156,7 +156,7 @@
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",
     "apiKeyAllowedFrom": "Autorisée depuis",
     "apiKeyAnyAddress": "Toute adresse",
-    "revokeAPIKeyTitle": "Révoquer « {{name}} » ?"
+    "revokeAPIKeyTitle": "Révoquer « {{name}} » ?"
   },
   "acme": {
     "title": "Protocole ACME",
@@ -2528,11 +2528,11 @@
       "isCa": "C’est un certificat d’AC : préremplissez Créer une autorité de certification avec lui, dans la page Autorités de certification.",
       "notCa": "Ce n’est pas un certificat d’AC : préremplissez Émettre un certificat avec lui, dans la page Certificats."
     },
-    "stillValidTitle": "« {{name}} » est encore valide",
+    "stillValidTitle": "« {{name}} » est encore valide",
     "deleteUnrevocable": "Le supprimer ne le révoque pas : UCM ne publie aucune révocation pour lui, les clients continuent donc de l’accepter jusqu’à son expiration.",
     "shortLived": {
       "mark": "Courte durée",
-      "rule": "Il passe « À renouveler » à partir du {{date}}, le dernier tiers de sa vie.",
+      "rule": "Il passe « À renouveler » à partir du {{date}}, le dernier tiers de sa vie.",
       "noRevocation": "Il ne porte aucune information de révocation : on le laisse expirer."
     },
     "renewForm": {
@@ -3553,7 +3553,7 @@
     "bulkRevokedLocallyOnly": "{{count}} certificats révoqués dans UCM uniquement ({{ids}}) : l’AC émettrice n’a pas confirmé. Une révocation qu’une AC ACME n’a pas confirmée est renvoyée automatiquement ; sinon, révoquez-les directement auprès de l’AC.",
     "effectCount": "{{count}} sur {{total}} :",
     "permanent": "Définitif : une révocation ne s’annule pas.",
-    "temporary": "Temporaire : « Lever la suspension » le rend de nouveau valide.",
+    "temporary": "Temporaire : « Lever la suspension » le rend de nouveau valide.",
     "effect": {
       "published": "Les clients qui vérifient la révocation le refusent, par la CRL de l’AC et son répondeur OCSP.",
       "crl": "Les clients qui lisent la CRL de l’AC le refusent. Aucune réponse OCSP ne le signale.",
@@ -11102,7 +11102,7 @@
     }
   },
   "confirmDelete": {
-    "title": "Supprimer « {{name}} » ?",
+    "title": "Supprimer « {{name}} » ?",
     "effect": {
       "certificate": "Retiré d’UCM, avec la clé privée qu’UCM détient. Cette action est irréversible.",
       "ca": "Retirée d’UCM, avec la clé privée qu’UCM détient : plus rien ne peut être signé avec elle.",
