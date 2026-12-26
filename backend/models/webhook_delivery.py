@@ -21,8 +21,8 @@ class WebhookDelivery(db.Model):
     # is defined in services/ and isn't in this metadata at mapper-config time.
     endpoint_id = db.Column(db.Integer, nullable=False, index=True)
     event_type = db.Column(db.String(64), nullable=False)
-    # JSON of the event 'data' payload, plus the original event timestamp so every attempt
-    # sends the same body and HMAC signature (a row queued before 3.4 gains its Z once, in 3.4)
+    # JSON of the event 'data' and its original timestamp: every attempt tells the same event. The body is
+    # built at the attempt, by the template of the webhook as it is then (#526), and signed as sent
     payload = db.Column(db.Text, nullable=False)
     event_timestamp = db.Column(db.String(40), nullable=False)
 

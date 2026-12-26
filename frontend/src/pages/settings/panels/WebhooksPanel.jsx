@@ -32,7 +32,11 @@ export default function WebhooksPanel({ hasPermission }) {
       showSuccess(t(editing.id ? 'webhooks.updateSuccess' : 'webhooks.createSuccess'))
       setEditing(null)
       load()
-    } catch (error) { showError(error.message || t('webhooks.saveFailed')) }
+    } catch (error) {
+      if (error.data?.details?.field === 'payload_template') return { payload_template: error.message }
+      showError(error.message || t('webhooks.saveFailed'))
+    }
+    return undefined
   }
   const remove = () => runDelete(async () => {
     try {

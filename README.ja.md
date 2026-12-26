@@ -57,7 +57,7 @@
 - **HSM** -- SoftHSM 同梱、PKCS#11、Azure Key Vault、Google Cloud KMS、OpenBao/Vault Transit。エクスポート不可の署名鍵を持つ **HSM 保管の CA**、PKCS#11 上の RSA-PSS と Brainpool、EU コンプライアンスプロファイルが検査する、宣言されたデバイス認証 (Common Criteria、EUCC、FIPS 140-3)。接続テストでは、PKCS#11 モジュールが報告する内容 (ライブラリ、製造元、ファームウェア) を確認できます
 - **Kubernetes / cert-manager** -- `examples/kubernetes/cert-manager/` 配下の、ClusterIssuer (EAB つきの HTTP-01 + DNS-01)、Certificate のサンプル、Secret テンプレートの参照マニフェスト
 - **DNS プロバイダー** -- ACME DNS-01 チャレンジ向けの Cloudflare、Route53、Azure DNS、Plesk など
-- **Webhook** -- 証明書ライフサイクルイベント (15 種類以上) のイベント駆動通知、**エンドポイントごとの配信履歴と手動再試行**、指数バックオフつきの永続的な非同期配信キュー、履歴が際限なく増えないようにする保持期間
+- **Webhook** -- 証明書ライフサイクルイベント (15 種類以上) のイベント駆動通知、**エンドポイントごとのカスタム JSON ペイロード**、**エンドポイントごとの配信履歴と手動再試行**、指数バックオフつきの永続的な非同期配信キュー、履歴が際限なく増えないようにする保持期間
 
 ### セキュリティとアクセス
 - **認証** -- パスワード、WebAuthn/FIDO2 (TOTP と併用または代替の第 2 要素としても)、TOTP 2FA (1 回限りの**バックアップコード**をサインイン時とセッションのロック解除時に使用でき、アカウントから再生成可能)、mTLS、API キー (`X-API-Key` または `Authorization: Bearer`)

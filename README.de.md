@@ -57,7 +57,7 @@
 - **HSM** -- SoftHSM enthalten, PKCS#11, Azure Key Vault, Google Cloud KMS, OpenBao/Vault Transit; **HSM-gestützte CAs** mit nicht exportierbaren Signaturschlüsseln, RSA-PSS und Brainpool über PKCS#11 sowie einer deklarierten Gerätezertifizierung (Common Criteria, EUCC, FIPS 140-3), die vom EU-Compliance-Profil geprüft wird; ein Verbindungstest zeigt, was ein PKCS#11-Modul meldet (Bibliothek, Hersteller, Firmware)
 - **Kubernetes / cert-manager** -- Referenzmanifeste für ClusterIssuer (HTTP-01 + DNS-01 mit EAB), Beispiel-Certificate, Secret-Vorlage unter `examples/kubernetes/cert-manager/`
 - **DNS-Anbieter** -- Cloudflare, Route53, Azure DNS, Plesk und weitere für ACME-DNS-01-Challenges
-- **Webhooks** -- Ereignisgesteuerte Benachrichtigungen zu Ereignissen im Zertifikatslebenszyklus (15+ Ereignistypen), **Zustellverlauf pro Endpunkt mit manueller Wiederholung**, dauerhafte asynchrone Zustellwarteschlange mit exponentiellem Backoff und ein Aufbewahrungsfenster für den Verlauf, damit er nicht unbegrenzt wächst
+- **Webhooks** -- Ereignisgesteuerte Benachrichtigungen zu Ereignissen im Zertifikatslebenszyklus (15+ Ereignistypen), **eigener JSON-Inhalt pro Endpunkt**, **Zustellverlauf pro Endpunkt mit manueller Wiederholung**, dauerhafte asynchrone Zustellwarteschlange mit exponentiellem Backoff und ein Aufbewahrungsfenster für den Verlauf, damit er nicht unbegrenzt wächst
 
 ### Sicherheit & Zugriff
 - **Authentifizierung** -- Passwort, WebAuthn/FIDO2 (auch als zweiter Faktor, neben oder anstelle von TOTP), TOTP-2FA (einmalig verwendbare **Backup-Codes** werden bei der Anmeldung und zum Entsperren der Sitzung angenommen und lassen sich im Konto neu erzeugen), mTLS, API-Schlüssel (`X-API-Key` oder `Authorization: Bearer`)

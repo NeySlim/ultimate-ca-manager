@@ -6554,7 +6554,15 @@
     "dropCustomHeaders": "カスタムヘッダーを削除する",
     "customHeadersFollowUrl": "カスタムヘッダーは保存済みの URL に紐づいています。URL を変更するには削除するか、API で再入力してください。",
     "url": "URL",
-    "searchPlaceholder": "名前、URL、イベントで検索..."
+    "searchPlaceholder": "名前、URL、イベントで検索...",
+    "payload": {
+      "title": "カスタムペイロード",
+      "label": "JSON テンプレート",
+      "hint": "UCM の標準の本文の代わりに送信する JSON 本文です。空欄の場合は標準の本文のままです。",
+      "valueHint": "変数は引用符の中に書きます。JSON の値全体を出力する場合は、引用符なしで {{example}} と書きます。",
+      "variables": "変数：",
+      "insertExample": "例を挿入"
+    }
   },
   "safeMode": {
     "title": "セーフモード",

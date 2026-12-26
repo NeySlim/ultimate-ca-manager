@@ -5971,7 +5971,52 @@ Content-Type: application/json
   }
 }
 ```
-`name` and `url` are required. `secret` is generated when omitted. Optional `auth_type` is one of `none`, `bearer`, `basic`, `api_key`, `custom`, with `auth_token` and related fields.
+`name` and `url` are required. `secret` is generated when omitted. Optional `auth_type` is one of `none`, `bearer`, `basic`, `api_key`, `custom`, with `auth_token` and related fields. `payload_template` (text or `null`, 65,536 characters at most) replaces the body: see [Custom payload](#custom-payload).
+
+### Custom payload
+
+Without a `payload_template`, a delivery carries `{"event": ..., "timestamp": ..., "data": {...}}`. With one, the template is the whole JSON body:
+
+```json
+{"title": "UCM: {{event}}", "desp": "{{summary}}", "tags": ["UCM"]}
+```
+
+| Variable | Value |
+|---|---|
+| `{{event}}` | Event name, `certificate.issued`; `test` for a test |
+| `{{timestamp}}` | Time of the event, UTC (`2026-12-01T10:00:00.123456Z`) |
+| `{{summary}}` | One sentence in English: `Certificate www.example.com was issued` |
+| `{{data}}` | The whole `data` object |
+| `{{data.certificate.common_name}}` | One field of `data`, by its path; a number is a place in a list (`{{data.domains.0}}`) |
+
+`data` holds, per event:
+
+| Event | Fields of `data` |
+|---|---|
+| `certificate.*` | `certificate`; also `reason` (revoked), `previous_certificate`, `binding` and `reason` (binding left behind) |
+| `certificate.expiring` | `days_left`, and a shorter `certificate`: `id`, `serial_number`, `common_name` (the display name), `subject`, `valid_to`, `days_until_expiry`, `issuer_ca_id` (the refid of the CA), `revoked` |
+| `ca.*` | `ca` |
+| `csr.submitted` | `csr`, the request as the API reads it |
+| `csr.approved`, `csr.rejected` | `csr`, the approval request (`id`, `request_type`, `request_summary.cn`); also `reason` (rejected) |
+| `crl.updated` | `crl` (`id`, `ca_id`, `crl_number`, `is_external`). Sent to the webhooks subscribed to `*`; it cannot be named in `events` |
+| `template.*` | `template` |
+| `acme.preflight` | `domains`, `ok`, `mode`, `steps` |
+| `acme_order.renewal_failed` | `order`, `renewal_failures`, `error`, `retry_daily` |
+| `acme_order.revocation_failed` | `order`, `serial_number`, `error`, `attempts` |
+| `system.update_*` | `update` (`current_version`, `latest_version`; also `error` and `step` when it failed) |
+| `test` | `message`, `endpoint_name`, `test_timestamp` |
+
+For a cross-certificate, `certificate.expiring` and `certificate.expired` carry in `certificate`: `type` (`ca_cross_certificate`), `cross_certificate_id`, `ca_id`, `ca_refid`, `subject`, `issuer`, `serial_number`, `served`, `valid_to`, `days_until_expiry`.
+
+- Without a filter a value is escaped for the inside of a JSON string: write it between quotes. An object or a list is then its JSON text. This is the filter `jsonstr`.
+- `{{name|json}}` writes a whole JSON value, without quotes around it: `{"left": {{data.days_left|json}}, "cert": {{data.certificate|json}}}`.
+- `{{name|b64}}` writes the value in base64, `{{name|urlencode}}` for the inside of a URL (`%20`, `%26`).
+- Variables are for values: one in the name of a field, `{"{{event}}": 1}`, is refused.
+- A template uses variables 200 times at most, and a body is 1 MiB at most: past it the delivery fails and its history says so. An event about a certificate of 1,000 names fits twice.
+- A field the event does not carry is empty, or `null` with `|json`; it never stops a delivery.
+- A template that would not always give valid JSON, that names an unknown variable or filter, or that is over a bound, answers `400` with `details.field` `payload_template`.
+- `X-UCM-Signature` covers the bytes sent. The body is built at each attempt, so a retry follows the template as it is then. A template that cannot be rendered fails that delivery with the reason in its history.
+- The template is readable with `read:settings`: keep a key of the receiving service in the authentication of the webhook. The secret, the token and the headers of the webhook are never available to a template.
 
 ### Update Webhook
 ```http
@@ -5985,6 +6030,7 @@ Content-Type: application/json
   "enabled": true
 }
 ```
+A `payload_template` left out is kept; `null` or an empty text goes back to the UCM body.
 
 ### Delete Webhook
 ```http
@@ -6020,7 +6066,7 @@ GET /api/v2/webhooks/{endpoint_id}/deliveries?status=failed&page=1&per_page=25
 ```
 Delivery history of one endpoint, newest first. `status` is `pending`, `delivered` or `failed`; `per_page` is at most 100. `404` for an unknown endpoint.
 
-The `certificate` of a `certificate.*` event is the certificate as the API reads it, its `comment` included: a comment written for operators reaches every endpoint subscribed to the event.
+The `certificate` of a `certificate.*` event (except `certificate.expiring`, see [Custom payload](#custom-payload)) is the certificate as the API reads it, its `comment` included: a comment written for operators reaches every endpoint subscribed to the event.
 
 ### Retry Delivery
 ```http

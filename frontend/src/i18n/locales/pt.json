@@ -6554,7 +6554,15 @@
     "dropCustomHeaders": "Remover os cabeçalhos personalizados",
     "customHeadersFollowUrl": "Os cabeçalhos personalizados ficam vinculados à URL salva: remova-os para alterá-la ou digite-os novamente pela API.",
     "url": "URL",
-    "searchPlaceholder": "Pesquisar por nome, URL ou evento..."
+    "searchPlaceholder": "Pesquisar por nome, URL ou evento...",
+    "payload": {
+      "title": "Conteúdo personalizado",
+      "label": "Modelo JSON",
+      "hint": "O corpo JSON a enviar no lugar do corpo do UCM; vazio, o do UCM é mantido.",
+      "valueHint": "Uma variável fica entre aspas, ou como {{example}} sem aspas para um valor JSON inteiro.",
+      "variables": "Variáveis:",
+      "insertExample": "Inserir um exemplo"
+    }
   },
   "safeMode": {
     "title": "Modo seguro",

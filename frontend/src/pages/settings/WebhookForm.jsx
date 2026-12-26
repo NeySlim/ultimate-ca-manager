@@ -1,7 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Btn, Icon, Pill } from '../../components/atelier'
-import { Input, SecretInput, Select, ToggleSwitch, Notice } from '../../components/atelier/Form'
+import { Fold, Input, SecretInput, Select, Textarea, ToggleSwitch, Notice } from '../../components/atelier/Form'
 import { FieldError } from '../../components/atelier/SettingsView'
 import { changedTargets, secretRequiredForTarget } from '../../lib/secretTarget'
 import { useInFlight } from '../../hooks/useInFlight'
@@ -75,6 +75,14 @@ const AUTH_TYPE_OPTIONS = [
 
 const TOKEN_MAX_BYTES = 8192
 
+// Literal template syntax: a {{ }} inside a locale string would be interpolated
+const PAYLOAD_VARIABLES = '{{event}} {{timestamp}} {{summary}} {{data}} {{data.certificate.common_name}}'
+const PAYLOAD_EXAMPLE = `{
+  "title": "UCM: {{event}}",
+  "message": "{{summary}}",
+  "tags": ["UCM"]
+}`
+
 function byteLength(str) {
   return new TextEncoder().encode(str).length
 }
@@ -111,10 +119,22 @@ export default function WebhookForm({ webhook, onSave, onCancel }) {
     auth_token_set: webhook?.auth_token_set || false,
     auth_token_cleared: false, // tracks explicit "clear" action
     drop_custom_headers: false,
+    payload_template: webhook?.payload_template || '',
   })
 
   const [validationErrors, setValidationErrors] = useState({})
   const [previewRevealed, setPreviewRevealed] = useState(false)
+
+  // A refused template is shown even when its group was folded again (Fold opens on `invalid`)
+  const payloadError = validationErrors.payload_template
+  useEffect(() => {
+    if (validationErrors.payload_template) document.getElementById('webhook-payload')?.dispatchEvent(new Event('invalid'))
+  }, [validationErrors])
+
+  const insertPayloadExample = () => {
+    handleChange('payload_template', PAYLOAD_EXAMPLE)
+    document.getElementById('webhook-payload')?.focus()
+  }
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -131,7 +151,7 @@ export default function WebhookForm({ webhook, onSave, onCancel }) {
       auth_token: '',
       auth_token_cleared: false,
     }))
-    setValidationErrors({})
+    setValidationErrors(prev => Object.fromEntries(Object.entries(prev).filter(([field]) => !field.startsWith('auth_'))))
     setPreviewRevealed(false)
   }
 
@@ -216,7 +236,7 @@ export default function WebhookForm({ webhook, onSave, onCancel }) {
     const { auth_token_set: _ignored, auth_token_cleared, auth_token, auth_username, auth_header_name,
       drop_custom_headers, ...rest } = formData
 
-    const payload = { ...rest }
+    const payload = { ...rest, payload_template: rest.payload_template.trim() ? rest.payload_template : null }
     if (drop_custom_headers && urlMoved) payload.custom_headers = {}
 
     // auth_token: cleared → null, new value → include, otherwise omit (preserve)
@@ -240,7 +260,11 @@ export default function WebhookForm({ webhook, onSave, onCancel }) {
       payload.auth_header_name = null
     }
 
-    runSave(() => onSave(payload))
+    // The page answers with the messages of the fields the server refused, by field
+    runSave(async () => {
+      const refused = await onSave(payload)
+      if (refused) setValidationErrors(refused)
+    })
   }
 
   // Preview logic: compute outgoing header from current form state
@@ -399,6 +423,15 @@ export default function WebhookForm({ webhook, onSave, onCancel }) {
         </fieldset>
 
         <ToggleSwitch checked={formData.enabled} onChange={(val) => handleChange('enabled', val)} label={t('webhooks.enableOnCreate')} />
+
+        <Fold id="webhook-payload-group" title={t('webhooks.payload.title')} defaultOpen={Boolean(webhook?.payload_template)}>
+          <Textarea id="webhook-payload" mono rows={8} spellCheck={false} label={t('webhooks.payload.label')}
+            value={formData.payload_template} onChange={e => handleChange('payload_template', e.target.value)} error={payloadError}
+            hint={<>{t('webhooks.payload.hint')}{' '}{t('webhooks.payload.valueHint', { example: '{{data|json}}' })}{' '}{t('webhooks.payload.variables')}{' '}<span className="mono">{PAYLOAD_VARIABLES}</span></>}
+            after={!formData.payload_template && (
+              <button type="button" className="text-link" onClick={insertPayloadExample}>{t('webhooks.payload.insertExample')}</button>
+            )} />
+        </Fold>
       </div>
 
       <div className="modal-actions">

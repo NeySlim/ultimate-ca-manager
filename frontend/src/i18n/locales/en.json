@@ -6554,7 +6554,15 @@
     "dropCustomHeaders": "Remove the custom headers",
     "customHeadersFollowUrl": "Custom headers stay with the saved URL: remove them to change it, or re-enter them through the API.",
     "url": "URL",
-    "searchPlaceholder": "Search by name, URL or event..."
+    "searchPlaceholder": "Search by name, URL or event...",
+    "payload": {
+      "title": "Custom payload",
+      "label": "JSON template",
+      "hint": "The JSON body to send instead of the UCM one; empty keeps the UCM one.",
+      "valueHint": "A variable goes inside quotes, or as {{example}} without quotes for a whole JSON value.",
+      "variables": "Variables:",
+      "insertExample": "Insert an example"
+    }
   },
   "safeMode": {
     "title": "Safe Mode",

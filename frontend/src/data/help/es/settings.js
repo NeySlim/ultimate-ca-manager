@@ -132,6 +132,7 @@ export default {
           { label: 'HTTPS', text: 'Certificado TLS para la interfaz web de UCM. El certificado aplicado se recuerda y se vuelve a aplicar cuando se renueva (v2.217); el certificado vinculado se muestra con un botón para desvincularlo y dejar de seguir las renovaciones (v2.218). Una renovación por protocolo cuya clave UCM no posee deja HTTPS en el certificado anterior y lo indica, hasta que se importe la clave del certificado renovado. Un certificado elegido se compara con los nombres por los que se accede a esta interfaz (la dirección del navegador, la URL base, UCM_FQDN o FQDN): un nombre que su nombre alternativo del sujeto no cubra se indica bajo el selector, y Aplicar certificado seleccionado pide una segunda confirmación, Aplicar de todos modos, que precisa, si HSTS está activado, que los navegadores rechazarán la conexión; no se comprueba nada tras un proxy inverso' },
           { label: 'Actualizaciones', text: 'Buscar nuevas versiones, ver registro de cambios, comprobación diaria programada con instalación desatendida opcional (DEB/RPM)' },
           { label: 'Webhooks', text: 'Webhooks HTTP para eventos de certificados (emisión, revocación, expiración): se permiten URL internas de la LAN; las IP de metadatos de la nube están bloqueadas. Autenticación saliente opcional: Bearer, Basic, API key o encabezado personalizado' },
+          { label: 'Contenido personalizado', text: 'Un webhook puede enviar el cuerpo JSON que espera su receptor: una plantilla con el evento, un resumen legible y cualquier campo del evento' },
           { label: 'Nombres de webhook únicos (v2.251)', text: 'Se rechaza (409) un nombre de webhook ya en uso, al crear y al renombrar. La actualización renombró los duplicados anteriores como «nombre (2)», «nombre (3)», empezando por el más antiguo' },
           { label: 'Actualizaciones e información', text: 'Información del sistema, Enlaces y recursos y Apoyar UCM enlazan a Ko-fi (los administradores ven además una tarjeta de Ko-fi descartable una vez por versión de UCM). Con admin:system, Comprobar la preparación para FIPS enumera lo que el modo FIPS rechazaría en esta instancia, con un remedio para cada caso, y no modifica nada' },
           { label: 'Perfiles de cumplimiento', text: 'En Actualizaciones e información, con admin:system: Comprobar el perfil enumera lo que ANSSI, BSI o EU ACM (reglas alineadas con un texto de referencia) rechazaría o desaconsejaría en esta instancia, sin modificar nada. Con admin:settings, Perfil predeterminado para las CA nuevas define el perfil que recibe una CA cuando no se elige ninguno; las CA existentes no se modifican' },
@@ -386,6 +387,18 @@ Los tokens se almacenan cifrados y nunca se devuelven en la interfaz.
 4. Elija el **tipo de autenticación** y proporcione las credenciales (opcional)
 5. Opcionalmente defina un **secreto** para la verificación de la firma HMAC
 6. Haga clic en **Crear**
+
+### Contenido personalizado
+Si el servicio receptor espera sus propios campos, abra **Contenido personalizado** al final del formulario y escriba el cuerpo JSON que necesita. Vacío, se envía el cuerpo de UCM.
+
+\`\`\`json
+{"title": "UCM: {{event}}", "desp": "{{summary}}", "tags": ["UCM"]}
+\`\`\`
+
+- \`{{event}}\`, \`{{timestamp}}\`, \`{{summary}}\` (una frase legible, en inglés), \`{{data}}\` y cualquier campo del evento por su ruta: \`{{data.certificate.common_name}}\`
+- Entre comillas, un valor se escapa y no puede romper el cuerpo; \`{{data|json}}\`, sin comillas, escribe un valor JSON completo
+- Un campo que el evento no lleva queda vacío, o \`null\` con \`|json\`
+- Una plantilla que no diera un JSON válido se rechaza al guardar; la prueba y los reintentos usan la plantilla, y la firma cubre el cuerpo enviado
 
 ### Pruebas
 Haga clic en **Probar** para enviar un evento de ejemplo a la URL del webhook y verificar que es alcanzable.

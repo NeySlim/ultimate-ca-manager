@@ -6554,7 +6554,15 @@
     "dropCustomHeaders": "Supprimer les en-têtes personnalisés",
     "customHeadersFollowUrl": "Les en-têtes personnalisés restent liés à l’URL enregistrée : supprimez-les pour la modifier, ou ressaisissez-les via l’API.",
     "url": "URL",
-    "searchPlaceholder": "Rechercher par nom, URL ou événement..."
+    "searchPlaceholder": "Rechercher par nom, URL ou événement...",
+    "payload": {
+      "title": "Contenu personnalisé",
+      "label": "Modèle JSON",
+      "hint": "Le corps JSON à envoyer à la place de celui d’UCM ; vide, celui d’UCM est conservé.",
+      "valueHint": "Une variable s’écrit entre guillemets, ou {{example}} sans guillemets pour une valeur JSON entière.",
+      "variables": "Variables :",
+      "insertExample": "Insérer un exemple"
+    }
   },
   "safeMode": {
     "title": "Mode sans échec",
