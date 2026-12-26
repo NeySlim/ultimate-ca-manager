@@ -546,8 +546,9 @@
 @media(min-width:1300px){:root .atl .toolbar:not(.folded)>.filter-select{max-width:230px}}
 /* Short of room the sentence folds, not the actions beside it. */
 @media not all and (max-width:800px){:root .atl .page-head>.actions{flex-shrink:0;max-width:66%}}
-/* On a narrow phone the filters go two by two, their choice whole, from the edge (an empty status leaves its gap). */
-@media(max-width:480px){:root .atl .toolbar>.search-status:empty{margin-right:-8px}:root .atl .toolbar>.filter-select{flex:1 1 calc(50% - 4px)}}
+/* On a phone an empty status leaves no gap before the filters; a narrow one takes them two by two, their choice whole. */
+@media(max-width:800px){:root .atl .toolbar>.search-status:empty{margin-right:-8px}}
+@media(max-width:480px){:root .atl .toolbar>.filter-select{flex:1 1 calc(50% - 4px)}}
 /* The « … » of a phone's head, as tall as the main button beside it. */
 @media(max-width:800px){:root .atl .page-head .actions>.icon-btn{width:40px;min-height:40px}}
 /* On a phone a page title of one long word (German) folds, hyphenated in the page's language, instead of running under

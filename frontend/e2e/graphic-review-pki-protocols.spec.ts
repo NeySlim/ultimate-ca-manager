@@ -34,10 +34,10 @@ test.describe('phone', () => {
       await page.goto(path)
       const head = page.locator('.page-head')
       await expect(head.locator('.btn.primary')).toBeVisible()
-      const more = head.locator('[data-action="page-actions"]')
+      const more = head.getByRole('button', { name: 'Other actions' })
       await expect(more).toBeVisible()
       await more.click()
-      await expect(page.getByRole('dialog').getByRole('button', { name, exact: true })).toBeVisible()
+      await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible()
     })
   }
 
