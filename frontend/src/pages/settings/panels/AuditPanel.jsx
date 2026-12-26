@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { settingsService } from '../../../services'
 import { useNotification } from '../../../contexts'
-import { changedBody, changedKeys, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
+import { changedBody, changedKeys, keepNewer, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
 import { useSettingsDraft } from '../useSettingsDraft'
 import { fieldMessages } from '../fieldChecks'
 import AuditSection from '../AuditSection'
@@ -41,7 +41,7 @@ export default function AuditPanel({ hasPermission }) {
         const response = await settingsService.updateSyslogConfig('protocol' in body || 'tls' in body ? { ...body, framing: draft.framing } : body)
         const stored = { ...draft, ...response?.data }
         setSaved(stored)
-        setDraft((now) => (now === draft ? stored : now))
+        setDraft((now) => keepNewer(now, draft, stored))
         return { ok: true }
       } catch (e) { return { ok: false, message: e.message || t('settings.syslogSaveFailed') } }
     },

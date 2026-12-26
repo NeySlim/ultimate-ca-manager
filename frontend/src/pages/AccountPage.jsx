@@ -159,7 +159,8 @@ export default function AccountPage() {
   }
 
   // A field edited but not saved keeps its draft across a reload; the others follow the server
-  const loadAccount = async ({ keepPending = true } = {}) => {
+  // `sent`: what a save has just stored
+  const loadAccount = async ({ sent } = {}) => {
     const before = accountDataRef.current
     try {
       const response = await accountService.getProfile()
@@ -169,9 +170,7 @@ export default function AccountPage() {
       const kept = keptProfile.current
       keptProfile.current = null
       const server = { full_name: data.full_name || '', email: data.email || '' }
-      setFormData((prev) => kept || (keepPending
-        ? Object.fromEntries(Object.keys(server).map((k) => [k, prev[k] !== (before[k] || '') ? prev[k] : server[k]]))
-        : server))
+      setFormData((prev) => kept || Object.fromEntries(Object.keys(server).map((k) => [k, prev[k] !== (sent ? sent[k] : before[k] || '') ? prev[k] : server[k]])))
     } catch (error) {
       showError(error.message || t('messages.errors.loadFailed.generic'))
     }
@@ -215,7 +214,7 @@ export default function AccountPage() {
     try {
       await accountService.updateProfile({ ...formData, ...proof })
       showSuccess(t('messages.success.update.user'))
-      await loadAccount({ keepPending: false })
+      await loadAccount({ sent: formData })
       setAnnounce(t('account.profileSaved'))
       requestAnimationFrame(() => saveState.current?.focus())
     } catch (error) {

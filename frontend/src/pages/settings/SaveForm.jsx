@@ -19,7 +19,7 @@ export default function SaveForm({ children }) {
   const { t } = useTranslation()
   const { showSuccess } = useNotification()
   const root = useRef(null)
-  const { context, changed, errors, refusal, saving, save, reset } = useSaveFormState({ fallbackMessage: t('messages.errors.updateFailed.settings') })
+  const { context, changed, errors, refusal, saving, save, reset, pending } = useSaveFormState({ fallbackMessage: t('messages.errors.updateFailed.settings') })
   const dirty = changed.length > 0
   const leave = useLeaveGuard(dirty)
   const [announce, setAnnounce] = useState('')
@@ -87,7 +87,7 @@ export default function SaveForm({ children }) {
         </HeadBar>
         <p className="sr-only" id="settings-announce" role="status" aria-live="polite">{announce}</p>
       </div>
-      <LeaveQuestion leave={leave} labels={labels} refusal={refusal} onSave={async () => await run() === 'saved'} onDiscard={reset} />
+      <LeaveQuestion leave={leave} labels={labels} pending={pending} refusal={refusal} onSave={async () => await run() === 'saved'} onDiscard={reset} />
     </SaveFormContext.Provider>
   )
 }

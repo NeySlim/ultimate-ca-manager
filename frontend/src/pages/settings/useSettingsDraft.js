@@ -33,7 +33,8 @@ export function useSettingsDraft({ onSaved } = {}) {
       const res = await settingsService.getAll()
       const saved = res?.data || res || {}
       setState((s) => {
-        const pending = s.draft ? pendingOf(s.draft, s.saved).filter((k) => !(k in sent) || s.draft[k] !== sent[k]) : []
+        const changed = s.draft ? pendingOf(s.draft, s.saved).filter((k) => !(k in sent)) : []
+        const pending = [...changed, ...Object.keys(sent).filter((k) => s.draft[k] !== sent[k])]
         return { saved, draft: { ...saved, ...pick(s.draft, pending) }, error: null }
       })
     } catch (error) {

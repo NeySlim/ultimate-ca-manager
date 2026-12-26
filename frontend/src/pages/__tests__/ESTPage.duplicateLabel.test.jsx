@@ -3,7 +3,7 @@
  * and nothing reaches the server until it is resolved.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({ getConfig: vi.fn(), getAll: vi.fn(), updateConfig: vi.fn() }))
 
@@ -51,7 +51,7 @@ describe('ESTPage label mapping', () => {
     const keys = () => screen.getAllByPlaceholderText('est.labelPlaceholder')
     fireEvent.change(keys()[1], { target: { value: 'web' } })
 
-    fireEvent.click(screen.getByText('common.save'))
+    await act(async () => { fireEvent.click(screen.getByText('common.save')) })
     expect(screen.getByText('common.duplicateKey:web')).toBeInTheDocument()
     expect(mocks.updateConfig).not.toHaveBeenCalled()
 

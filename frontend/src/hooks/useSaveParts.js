@@ -3,7 +3,7 @@
  * part: { changed: [field keys], check?() -> { field: message }, save() -> { ok, message }, reset() }.
  * A part registers through the form's context; its latest closures are the ones a save calls.
  */
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 const NO_FORM = { api: null, errors: {} }
 export const SaveFormContext = createContext(NO_FORM)
@@ -17,8 +17,6 @@ export function useSaveFormState({ fallbackMessage }) {
   const [errors, setErrors] = useState({})
   const [refusal, setRefusal] = useState(null)
   const [saving, setSaving] = useState(false)
-  // The save under way: one asked meanwhile hears how it ends
-  const running = useRef(null)
 
   const api = useMemo(() => {
     const read = () => {
@@ -37,11 +35,7 @@ export function useSaveFormState({ fallbackMessage }) {
   }, [])
 
   // Resolves 'saved', 'invalid' (nothing sent) or 'refused' (a route said no: its draft is kept)
-  const save = () => {
-    running.current ||= saveAll().finally(() => { running.current = null })
-    return running.current
-  }
-  const saveAll = async () => {
+  const save = useSharedRun(async () => {
     const pending = [...parts.current.values()].filter((p) => p.changed.length)
     if (!pending.length) return 'saved'
     const problems = Object.assign({}, ...pending.map((p) => p.check?.()))
@@ -59,14 +53,16 @@ export function useSaveFormState({ fallbackMessage }) {
     }
     setRefusal(refused.length ? [...new Set(refused)].join(' ') : null)
     return refused.length ? 'refused' : 'saved'
-  }
+  })
   const reset = () => {
     for (const part of parts.current.values()) if (part.changed.length) part.reset()
     setErrors({})
     setRefusal(null)
   }
   const context = useMemo(() => ({ api, errors }), [api, errors])
-  return { context, changed, errors, refusal: changed.length ? refusal : null, saving, save, reset }
+  // Read from the parts themselves, not from their last count
+  const pending = () => [...parts.current.values()].some((part) => part.changed.length > 0)
+  return { context, changed, errors, refusal: changed.length ? refusal : null, saving, save, reset, pending }
 }
 
 /** Registers a part of the form around; outside a form the part is simply not counted. */
@@ -91,6 +87,20 @@ export function changedKeys(draft, saved, keys) {
 /** Of the body a form makes, what differs from the body of the values it read: all a save sends. */
 export function changedBody(body, saved) {
   return Object.fromEntries(changedKeys(body, saved, Object.keys(body)).map((k) => [k, body[k]]))
+}
+
+/** After a save of `sent`, which the server now holds as `stored`: a value changed meanwhile is kept, still to save. */
+export const keepNewer = (now, sent, stored = {}) => ({ ...stored, ...Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== sent[k])) })
+
+/** `fn`, one run at a time: a call made meanwhile hears how the run under way ends. */
+export function useSharedRun(fn) {
+  const latest = useRef(fn)
+  latest.current = fn
+  const running = useRef(null)
+  return useCallback(() => {
+    running.current ||= Promise.resolve(latest.current()).finally(() => { running.current = null })
+    return running.current
+  }, [])
 }
 
 /** While `active`, a reload or a close of the tab asks the browser first. */

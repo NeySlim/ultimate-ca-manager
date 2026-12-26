@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNotification } from '../../../contexts'
 import { ACME_CLIENT_LABELS } from '../../../lib/keyAlgorithms'
 import { acmeService } from '../../../services'
+import { keepNewer } from '../../../hooks/useSaveParts'
 import { parseDnsUpdatePort } from '../dnsUpdatePort'
 
 // Bounds of the integer settings, as the server checks them
@@ -32,12 +33,12 @@ export function useClientSettingsForm({ settings, proxy = false, canWrite, onSav
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const saved = valuesOf(settings, proxy)
-  const [draft, setDraft] = useState(saved)
+  const [edits, setEdits] = useState({})
+  const draft = { ...saved, ...edits }
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [announce, setAnnounce] = useState('')
   const stateRef = useRef(null)
-  useEffect(() => { setDraft(valuesOf(settings, proxy)) }, [settings, proxy])
   const changed = Object.keys(saved).filter((k) => String(draft[k]) !== String(saved[k]))
 
   const validate = () => {
@@ -63,7 +64,7 @@ export function useClientSettingsForm({ settings, proxy = false, canWrite, onSav
       const res = await acmeService.updateClientSettings(Object.fromEntries(changed.map((k) => [k, sent(k, draft[k])])))
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
-      await onSaved?.(res?.data || {}, changed)
+      if (await onSaved?.(res?.data || {}, changed) !== false) setEdits((now) => keepNewer(now, edits))
       stateRef.current?.focus()
       return true
     } catch (error) {
@@ -74,14 +75,14 @@ export function useClientSettingsForm({ settings, proxy = false, canWrite, onSav
     }
   }
   const change = (k, v) => {
-    setDraft((d) => ({ ...d, [k]: v }))
+    setEdits((e) => ({ ...e, [k]: v }))
     if (errors[k]) setErrors(({ [k]: _fixed, ...rest }) => rest)
   }
   return {
     draft, errors, change,
     props: {
       values: draft, errors, changed, onChange: change, onSave: canWrite ? save : undefined,
-      onReset: () => { setDraft(saved); setErrors({}) }, saving, announce, stateRef,
+      onReset: () => { setEdits({}); setErrors({}) }, saving, announce, stateRef,
     },
   }
 }

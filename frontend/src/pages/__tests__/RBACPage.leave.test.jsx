@@ -16,13 +16,17 @@ import RBACPage from '../RBACPage'
 const role = (id, name) => ({ id, name, description: '', is_system: false, permissions: ['read:certificates'], all_permissions: ['read:certificates'],
   inherited_permissions: [], inherited_scopes: {}, scoped_permissions: [], ca_ids: [], user_count: 0 })
 
+// The roles as the server holds them
+let held
+const store = (id, body) => { held = held.map((r) => (r.id === id ? { ...r, ...body } : r)); return { data: held.find((r) => r.id === id) } }
 beforeEach(() => {
+  held = [role(11, 'Helpdesk'), role(12, 'Auditors')]
   notificationSpies.showConfirm = vi.fn().mockResolvedValue(true)
   casService.getAll = vi.fn().mockResolvedValue({ data: [] })
   Object.assign(rolesService, {
-    listRoles: vi.fn().mockResolvedValue({ data: [role(11, 'Helpdesk'), role(12, 'Auditors')] }),
+    listRoles: vi.fn(async () => ({ data: held })),
     listPermissions: vi.fn().mockResolvedValue({ data: ['read:certificates', 'read:audit'], meta: { scopable: [] } }),
-    updateRole: vi.fn().mockResolvedValue({ data: {} }), deleteRole: vi.fn().mockResolvedValue({}),
+    updateRole: vi.fn(async (id, body) => store(id, body)), deleteRole: vi.fn().mockResolvedValue({}),
   })
 })
 const panel = () => screen.queryByRole('complementary')
@@ -65,6 +69,24 @@ describe('a role left with a change', () => {
     await answer('save')
     expect(rolesService.updateRole).toHaveBeenCalledWith(11, expect.objectContaining({ permissions: expect.arrayContaining(['read:audit']) }))
     await waitFor(() => expect(open()).toBe('Auditors'))
+  })
+
+  it('left while a slow save runs, saves the permission changed meanwhile too', async () => {
+    const answers = []
+    rolesService.updateRole = vi.fn((id, body) => new Promise((resolve) => { answers.push(() => resolve(store(id, body))) }))
+    await edited()
+    await act(async () => { fireEvent.click(document.getElementById('rbac-save')) })
+    await act(async () => { fireEvent.click(boxes()[0]) })
+    const kept = boxes().map((b) => b.checked)
+    expect(kept).toContain(false)
+    fireEvent.click(screen.getByText('elsewhere'))
+    await answer('save')
+    await act(async () => { answers[0]() })
+    await waitFor(() => expect(rolesService.updateRole).toHaveBeenCalledTimes(2))
+    expect(boxes().map((b) => b.checked)).toEqual(kept)
+    expect(rolesService.updateRole.mock.calls[1][1].permissions).toHaveLength(1)
+    await act(async () => { answers[1]() })
+    await waitFor(() => expect(screen.getByText('another page')).toBeInTheDocument())
   })
 
   it('stays when the server refuses it', async () => {

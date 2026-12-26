@@ -232,6 +232,21 @@ describe('AccountPage sections', () => {
     expect(m.updateProfile).not.toHaveBeenCalled()
   })
 
+  it('keeps a name changed while a save runs', async () => {
+    let end
+    m.updateProfile.mockImplementation(() => new Promise((resolve) => { end = () => resolve({}) }))
+    open()
+    const name = await screen.findByLabelText('account.fullName')
+    fireEvent.change(name, { target: { value: 'Alice' } })
+    fireEvent.click(document.getElementById('settings-save'))
+    fireEvent.change(name, { target: { value: 'Alice B' } })
+    await waitFor(() => expect(m.updateProfile).toHaveBeenCalledWith({ full_name: 'Alice', email: '' }))
+    end()
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalled())
+    await waitFor(() => expect(document.getElementById('settings-save')).toBeEnabled())
+    expect(screen.getByLabelText('account.fullName')).toHaveValue('Alice B')
+  })
+
   it('offers the inspector preference "close on navigate" as a check box with its hint', async () => {
     open()
     const box = await screen.findByRole('checkbox', { name: 'account.closeInspectorOnNav' })

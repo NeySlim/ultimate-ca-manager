@@ -14,10 +14,13 @@ export function useScepData() {
   const reload = useCallback(async () => {
     try {
       const [config, stats, profiles] = await Promise.all([scepService.getConfig(), scepService.getStats(), scepService.getProfiles()])
-      setData({ config: config.data || {}, stats: stats.data || {}, profiles: profiles.data || NONE, loading: false, error: null })
+      setData({ config: config.data || {}, stats: stats.data || {}, profiles: profiles.data || NONE, loading: false, error: null, held: true })
+      return true
     } catch (error) {
-      setData((d) => ({ ...d, loading: false, error }))
+      // A later read that fails keeps what is shown, and what is being edited
+      setData((d) => ({ ...d, loading: false, error: d.held ? null : error }))
       showError(error.message || t('messages.errors.loadFailed.scep'))
+      return false
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { reload() }, [reload])

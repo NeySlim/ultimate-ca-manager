@@ -37,6 +37,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME proxy: its upstream CA account can no longer be deleted or deactivated while the proxy is set to use it (`409`), a setting left on a deleted account is emptied by the upgrade, and under SQLite the id of a deleted account is never given to a new one (#524, reported by @Hemsby).
 - Settings, ACME, EST, SCEP and TSA: the save bar stands in the page head, where it no longer covers the field being typed in (#525, reported by @Hemsby).
 - Settings, SCEP, EST and TSA: a save sent the whole form and could undo what another administrator, or another tab, had changed meanwhile. It now sends only what was changed, and a save asked while another is running waits for its answer.
+- Settings, protocols, roles and account: a field changed while a slow save was running could be lost when the answer came, or when the page was left with **Save**. It now stays, and leaving waits until it is written too.
 - Settings: a section whose values could not be read showed its defaults, which a save would have stored. It now says so and offers **Retry**, with nothing to edit.
 - Audit: `PUT /api/v2/system/audit/syslog` put back to its default every key the request left out; it now keeps the stored value.
 - SSH hosts and metrics: revoking an enrollment token and turning the metrics endpoint off took effect at once; both now ask first and say what stops working.

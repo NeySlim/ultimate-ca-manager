@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { SettingsView, SkeletonPanel } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
-import { changedBody } from '../../hooks/useSaveParts'
+import { changedBody, keepNewer } from '../../hooks/useSaveParts'
 import { scepPickerCas, unlistedScepPickerCas, withLevels } from '../../lib/caSelection'
 import { extractData } from '../../lib/utils'
 import { scepService } from '../../services'
@@ -80,6 +80,7 @@ export default function ScepSettingsView({ data, cas }) {
   }
   const save = async () => {
     if (!canEdit) return false
+    const sent = edits
     const e = await validate()
     setErrors(e)
     const wrong = Object.keys(e).length
@@ -94,8 +95,7 @@ export default function ScepSettingsView({ data, cas }) {
       await scepService.updateConfig(changedBody(bodyOf(form), bodyOf(saved)))
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
-      await reload()
-      onEdits({})
+      if (await reload() !== false) onEdits((now) => keepNewer(now, sent))
       stateRef.current?.focus()
       return true
     } catch (error) {

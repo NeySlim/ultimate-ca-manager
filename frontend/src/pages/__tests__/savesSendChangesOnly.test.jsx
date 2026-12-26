@@ -13,11 +13,12 @@ vi.mock('../../hooks/usePermission', () => ({
 }))
 
 import './pageRenderingSetup.jsx'
-import { acmeService, apiClient, estService, scepService, settingsService, tsaService, windowsProfilesService } from '../../services'
+import { acmeService, apiClient, casService, estService, mtlsService, scepService, settingsService, tsaService, windowsProfilesService } from '../../services'
 import SaveForm from '../settings/SaveForm'
 import EmailPanel from '../settings/panels/EmailPanel'
 import AuditPanel from '../settings/panels/AuditPanel'
 import CTPanel from '../settings/panels/CTPanel'
+import SecurityPanel from '../settings/panels/SecurityPanel'
 import AutoRenewalPanel from '../settings/panels/AutoRenewalPanel'
 import AutoUpdateSettings from '../settings/AutoUpdateSettings'
 import WindowsSettingsPanel from '../settings/WindowsSettingsPanel'
@@ -106,5 +107,32 @@ describe('a save sends what was changed, and that alone', () => {
     await change('set-expiry_include_revoked')
     await save()
     await waitFor(() => expect(settingsService.updateExpiryAlerts).toHaveBeenCalledWith({ include_revoked: true }))
+  })
+})
+
+/** A slow save answered after another field changed: that change stays on screen, still to save. */
+describe('a change made while a save runs outlives its answer', () => {
+  const LATER = [
+    ['the forwarding', settingsService, 'updateSyslogConfig', <AuditPanel hasPermission={may} />, 'set-syslog_port', '1514', ['set-syslog_host', 'later.example.com'], { ...SYSLOG, port: 1514 }],
+    ['auto-renewal', settingsService, 'updateAutoRenewalSettings', <AutoRenewalPanel />, 'set-ar_days_before_expiry', '20', ['set-ar_notify_on_failure', undefined],
+      { enabled: true, days_before_expiry: 20, renewal_sources: ['scep'], notify_emails: [], notify_on_failure: false }],
+    ['Windows', windowsProfilesService, 'updateSettings', <WindowsSettingsPanel hasPermission={may} />, 'set-kerberos_spn', 'HTTP/ca.example.com', ['set-xcep_enabled', undefined], {}],
+    ['mTLS', mtlsService, 'updateSettings', <SecurityPanel hasPermission={may} />, 'set-mtls_trusted_ca_id', 'ca-1', ['set-mtls_enabled', undefined], { enabled: false, required: false, trusted_ca_id: 'ca-1' }],
+  ]
+  it.each(LATER)('%s', async (_name, service, method, node, first, value, [later, laterValue], stored) => {
+    settingsService.getSecurityAnomalies = ok({ anomalies: [] })
+    mtlsService.getSettings = ok({ enabled: false, required: false, trusted_ca_id: 'ca-0' })
+    casService.getAll = ok(CAS)
+    let answer
+    service[method] = vi.fn(() => new Promise((resolve) => { answer = () => resolve({ data: stored }) }))
+    draw(inForm(node))
+    await change(first, value)
+    await save()
+    await change(later, laterValue)
+    const shown = () => { const el = document.getElementById(later); return el.type === 'checkbox' ? el.checked : el.value }
+    const typed = shown()
+    await act(async () => { answer() })
+    await waitFor(() => expect(document.getElementById('settings-save')).toBeEnabled())
+    expect(shown()).toBe(typed)
   })
 })

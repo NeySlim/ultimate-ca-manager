@@ -16,6 +16,7 @@ import { useModals, usePersistedState } from '../hooks'
 import { useDockSelection } from '../components/atelier/useDockParam'
 import { LeaveQuestion } from '../components/atelier/LeaveQuestion'
 import { useLeaveGuard } from '../hooks/useLeaveGuard'
+import { useSharedRun } from '../hooks/useSaveParts'
 import { rolesService, casService } from '../services'
 import { scopeState, withScopeState, sameSet, caLabel, includedBy, shownScopeState, limitedOf, withIncluded } from '../lib/caScope'
 import {
@@ -52,6 +53,8 @@ const editable = (role) => ({
   scoped_permissions: role.scoped_permissions || [],
   ca_ids: role.ca_ids || [],
 })
+
+const EDITED = ['permissions', 'scoped_permissions', 'ca_ids']
 
 export default function RBACPage() {
   const { t } = useTranslation()
@@ -122,7 +125,9 @@ export default function RBACPage() {
     }
   }
 
-  const handleUpdate = async () => {
+  const shown = useRef(null)
+  shown.current = selectedRole
+  const handleUpdate = useSharedRun(async () => {
     if (!selectedRole || selectedRole.is_system) return false
     try {
       const res = await rolesService.updateRole(selectedRole.id, {
@@ -133,14 +138,20 @@ export default function RBACPage() {
       })
       showSuccess(t('messages.success.update.role'))
       // The server may store the draft otherwise (a read:cas limit beside write:cas, #504): read its role
-      if (res?.data?.id === selectedRole.id) setSelectedRole(editable(res.data))
-      loadRoles()
+      const stored = res?.data?.id === selectedRole.id && editable(res.data)
+      await loadRoles()
+      // Changed meanwhile: kept over it, still to save
+      const now = shown.current
+      if (stored && now?.id === stored.id) {
+        const later = EDITED.filter((k) => !sameSet(now[k], selectedRole[k]))
+        setSelectedRole({ ...stored, ...Object.fromEntries(later.map((k) => [k, now[k]])) })
+      }
       return true
     } catch (error) {
       showError(error.message || t('messages.errors.updateFailed.role'))
       return false
     }
-  }
+  })
 
   const handleDelete = async (role) => {
     if (role.is_system) {

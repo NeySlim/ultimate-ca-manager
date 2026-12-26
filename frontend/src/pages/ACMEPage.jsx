@@ -59,8 +59,9 @@ function AcmeServer() {
   const [creating, setCreating] = useState(false)
 
   const loadStats = useCallback(() => acmeService.getStats().then((res) => setStats(res.data || {})).catch(() => setStats({})), [])
-  const loadSettings = useCallback(() => acmeService.getSettings().then((res) => setSettings(res.data || {}))
-    .catch((error) => { setSettings({ failed: true }); showError(error.message || t('messages.errors.loadFailed.acme')) }), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const loadSettings = useCallback(() => acmeService.getSettings().then((res) => { setSettings(res.data || {}); return true })
+    // A later read that fails keeps what is shown, and what is being edited
+    .catch((error) => { setSettings((s) => (s && !s.failed ? s : { failed: true })); showError(error.message || t('messages.errors.loadFailed.acme')); return false }), []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadSettings(); loadStats() }, [loadSettings, loadStats])
 
   // The new view's address carries no object: its dock closes
@@ -99,7 +100,7 @@ function AcmeServer() {
             {view === 'history' && <IssuedCertificatesView source="acme" onTotal={onTotal} />}
             {view === 'config' && (!settings ? <SkeletonPanel label={t('common.loading')} />
               : settings.failed ? <LoadError id="acme-settings" title={t('messages.errors.loadFailed.acme')} onRetry={loadSettings} />
-                : <ServerSettingsView settings={settings} onSaved={() => { loadSettings(); loadStats() }} />)}
+                : <ServerSettingsView settings={settings} onSaved={() => { loadStats(); return loadSettings() }} />)}
           </Suspense>
         </ViewSwitch>
       </Zone>

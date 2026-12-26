@@ -15,6 +15,7 @@ import { HelpTip, WithTip } from './HelpTip'
 import { hintAsTip } from './hintRule'
 import { HeadBar, useFocusKept } from './HeadBar'
 import { PendingLeave } from './LeaveQuestion'
+import { useSharedRun } from '../../hooks/useSaveParts'
 
 /** A field's error under it: the warning icon and the words, named by aria-describedby. */
 export function FieldError({ id, message }) {
@@ -400,11 +401,12 @@ export function SettingsView({ sections, values, errors = {}, changed = [], onCh
     return [s.id, keys.some((k) => errors[k]) || s.error ? 'error' : keys.some((k) => changed.includes(k)) ? 'modified' : '']
   }))
   const names = changed.map((k) => labelOf[k] || k)
+  const save = useSharedRun(() => onSave?.())
   return (
     <SettingsLayout
       toc={<SettingsToc sections={sections} flags={flags} current={current} label={tocLabel} onJump={onJump} />}
       history={history && <SettingsHistory title={history.title} text={history.text}>{history.children}</SettingsHistory>}
-      onSubmit={() => onSave?.()}
+      onSubmit={save}
     >
       <SettingsJump sections={sections} current={current} onJump={onJump} />
       {sections.map((s) => <SettingsSection key={s.id} section={s} values={values} errors={errors} onChange={onChange} />)}
@@ -415,7 +417,7 @@ export function SettingsView({ sections, values, errors = {}, changed = [], onCh
         )}
       </HeadBar>
       <p className="sr-only" id="settings-announce" role="status" aria-live="polite">{announce}</p>
-      {changed.length > 0 && <PendingLeave labels={names} onSave={onSave} onDiscard={onReset} />}
+      {changed.length > 0 && <PendingLeave labels={names} onSave={onSave && save} onDiscard={onReset} />}
     </SettingsLayout>
   )
 }

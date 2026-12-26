@@ -262,6 +262,40 @@ describe('SettingsPage: a section left with a change pending', () => {
   })
 })
 
+describe('SettingsPage: left while a slow save runs', () => {
+  // A saved, B typed while its answer is awaited, then a link
+  const typedMeanwhile = async () => {
+    const answers = []
+    settingsService.updateBulk = vi.fn(() => new Promise((resolve, reject) => { answers.push({ resolve, reject }) }))
+    open()
+    await type('system-name', 'A')
+    await press('common.save')
+    await type('system-name', 'AB')
+    await act(async () => { fireEvent.click(screen.getByText('elsewhere')) })
+    await answer('settings.leave.save')
+    expect(settingsService.updateBulk.mock.calls).toEqual([[{ system_name: 'A' }]])
+    await act(async () => { answers[0].resolve({ data: {} }) })
+    await waitFor(() => expect(settingsService.updateBulk).toHaveBeenCalledTimes(2))
+    expect(settingsService.updateBulk).toHaveBeenLastCalledWith({ system_name: 'AB' })
+    expect(at.url).toBe('/settings')
+    return answers[1]
+  }
+  it('goes once what was typed meanwhile is written too', async () => {
+    const second = await typedMeanwhile()
+    await act(async () => { second.resolve({ data: {} }) })
+    await waitFor(() => expect(at.url).toBe('/certificates'))
+    expect(settingsService.updateBulk).toHaveBeenCalledTimes(2)
+  })
+  it('stays with the draft when that one is refused', async () => {
+    const second = await typedMeanwhile()
+    await act(async () => { second.reject(new Error('Name refused')) })
+    await waitFor(() => expect(leaving()).toBeNull())
+    expect(at.url).toBe('/settings')
+    expect(screen.getByLabelText('system-name')).toHaveValue('AB')
+    expect(bar()).toHaveTextContent('Name refused')
+  })
+})
+
 describe('SettingsPage: the syslog test', () => {
   it('tests the saved forwarding and keeps the result beside the button', async () => {
     settingsService.testSyslog = vi.fn().mockResolvedValue({ message: 'sent' })

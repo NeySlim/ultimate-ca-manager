@@ -19,6 +19,8 @@ export function useClientData() {
   const [data, setData] = useState(EMPTY)
   const [state, setState] = useState({ loading: true, ready: false, errors: {} })
   const seq = useRef(0)
+  // A later read of the settings that fails keeps what is shown, and what is being edited
+  const held = useRef(null)
   const reload = useCallback(async () => {
     const turn = ++seq.current
     setState((s) => ({ ...s, loading: true }))
@@ -32,13 +34,17 @@ export function useClientData() {
     ])
     // An answer older than the last reading asked is dropped
     if (turn !== seq.current) return
+    const known = settings?.data || held.current
+    held.current = known
+    const [failed] = Object.values(errors)
+    if (known) delete errors.settings
     setData({
       orders: orders.rows, partial: orders.complete ? null : { loaded: orders.rows.length, total: orders.total },
-      accounts: rowsOf(accounts), providers: rowsOf(providers), domains: rowsOf(domains), settings: settings?.data || {},
+      accounts: rowsOf(accounts), providers: rowsOf(providers), domains: rowsOf(domains), settings: known || {},
     })
-    setState({ loading: false, ready: Boolean(settings), errors })
-    const [failed] = Object.values(errors)
+    setState({ loading: false, ready: Boolean(known), errors })
     if (failed) showError(failed.message || t('messages.errors.loadFailed.acme'))
+    return Boolean(settings)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { reload() }, [reload])
   const setOrder = useCallback((order) => setData((d) => ({ ...d, orders: d.orders.map((o) => (o.id === order.id ? order : o)) })), [])

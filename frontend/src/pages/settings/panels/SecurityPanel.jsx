@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ServiceReconnectOverlay } from '../../../components'
 import { useNotification } from '../../../contexts'
 import { useServiceReconnect } from '../../../hooks'
-import { changedBody, changedKeys, useSavePart } from '../../../hooks/useSaveParts'
+import { changedBody, changedKeys, keepNewer, useSavePart } from '../../../hooks/useSaveParts'
 import { casService, mtlsService, settingsService, systemService } from '../../../services'
 import { reportSilentFailure } from '../../../lib/silentFailure'
 import { useKeyEncryption } from '../useKeyEncryption'
@@ -53,8 +53,9 @@ export default function SecurityPanel({ hasPermission }) {
     try {
       const body = changedBody(mtlsBody(mtls), mtlsBody(savedMtls))
       const data = (await mtlsService.updateSettings(body)).data || {}
-      setMtls((prev) => ({ ...prev, ...data }))
-      setSavedMtls({ ...mtls, ...data })
+      const stored = { ...mtls, ...data }
+      setMtls((now) => keepNewer(now, mtls, stored))
+      setSavedMtls(stored)
       // A hot reload keeps the service up, a Docker install restarts by itself: only a real restart is awaited (#452)
       if (data.listener_reload === 'reloading') showInfo(data.restart_message)
       else if (data.needs_restart && data.listener_reload !== 'failed' && !await inDocker()) waitForRestart()

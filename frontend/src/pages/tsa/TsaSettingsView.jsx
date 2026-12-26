@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Btn, SettingsView, SkeletonPanel } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
-import { changedBody } from '../../hooks/useSaveParts'
+import { changedBody, keepNewer } from '../../hooks/useSaveParts'
 import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 import { certificateLabel } from '../../lib/utils'
 import { tsaService } from '../../services'
@@ -40,6 +40,7 @@ export default function TsaSettingsView({ config, cas, candidates, onSaved }) {
   const changed = Object.keys(saved).filter((k) => draft[k] !== saved[k])
   const save = async () => {
     if (!canEdit) return false
+    const sent = edits
     setSaving(true)
     setFailed([])
     try {
@@ -48,8 +49,7 @@ export default function TsaSettingsView({ config, cas, candidates, onSaved }) {
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
       // Read again so the resolved signer status (expiry, chain, usability) gates the strict mode
-      await onSaved()
-      onEdits({})
+      if (await onSaved() !== false) onEdits((now) => keepNewer(now, sent))
       stateRef.current?.focus()
       return true
     } catch (error) {

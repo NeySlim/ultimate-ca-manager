@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon, IconBtn, SettingsView, SkeletonPanel } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
-import { changedBody } from '../../hooks/useSaveParts'
+import { changedBody, keepNewer } from '../../hooks/useSaveParts'
 import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 import { durationBody, durationErrorText, durationFromStored, durationProblem } from '../../lib/duration'
 import { estService } from '../../services'
@@ -68,6 +68,7 @@ export default function EstSettingsView({ config, cas, onSaved }) {
 
   const save = async () => {
     if (!canEdit) return false
+    const sent = edits
     setTried(true)
     const basic = Object.entries(basicProblems(draft, config))[0]
     const problem = repeated.size ? t('est.labelsRepeated') : durationProblem(draft.validity) ? durationErrorText(draft.validity, t) : basic && t(basic[1])
@@ -88,8 +89,7 @@ export default function EstSettingsView({ config, cas, onSaved }) {
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
       setTried(false)
-      await onSaved()
-      onEdits({})
+      if (await onSaved() !== false) onEdits((now) => keepNewer(now, sent))
       stateRef.current?.focus()
       return true
     } catch (error) {

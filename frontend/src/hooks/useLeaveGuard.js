@@ -69,6 +69,7 @@ export function useLeaveGuard(active, leaves = leavesView) {
     go?.()
   }
   return {
+    active,
     blocked: Boolean(blocked),
     stay: () => setBlocked(null),
     proceed: () => pass(blocked?.go),

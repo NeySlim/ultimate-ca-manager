@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Pill, RecordList } from '../../components/atelier'
@@ -9,7 +9,7 @@ import { useNotification } from '../../contexts'
 import { groupEntriesByRealm } from '../../lib/windowsProfile'
 import CopyableUrl from './CopyableUrl'
 import SectionWait from './SectionWait'
-import { changedBody, changedKeys, useSavePart } from '../../hooks/useSaveParts'
+import { changedBody, keepNewer, changedKeys, useSavePart } from '../../hooks/useSaveParts'
 
 // The switches and the SPN as the form edits them
 const sharedOf = (s) => ({
@@ -40,12 +40,17 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
   const [loadError, setLoadError] = useState(null)
   const canWrite = hasPermission('write:xcep')
 
-  const load = useCallback(async () => {
+  const read = useRef({})
+  // `sent`: what a save has just stored; any other change survives the read
+  const load = useCallback(async (sent) => {
     setLoadError(null)
     try {
       const response = await windowsProfilesService.getSettings()
       setSettings(response.data)
-      setDraft(sharedOf(response.data))
+      const stored = sharedOf(response.data)
+      const before = read.current
+      read.current = stored
+      setDraft((now) => keepNewer(now, sent || before, stored))
       onLoaded?.(response.data)
     } catch (error) {
       setLoadError(error)
@@ -76,7 +81,7 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
       // A switch the account may not write, or the server does not have, is not editable: never among the changes
       const response = await windowsProfilesService.updateSettings(changedBody(draft, loaded))
       if (response.data?.listener_reload === 'failed') showWarning(response.message)
-      await load()
+      await load(draft)
       return { ok: true }
     } catch (error) {
       return { ok: false, message: error.message || t('messages.errors.updateFailed.settings') }
@@ -88,7 +93,7 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
   useEffect(() => { onPending?.(changed.length) }, [onPending, changed.length])
   useSavePart('xcepWstep', { changed, save: handleSave, reset: () => setDraft(loaded) })
 
-  if (!settings) return loadError && <SectionWait id="windows" error={loadError} onRetry={load} />
+  if (!settings) return loadError && <SectionWait id="windows" error={loadError} onRetry={() => load()} />
 
   const defaultProfile = settings.default_profile
   const kerberosSet = Boolean(draft.kerberos_enabled || draft.kerberos_spn || settings.keytab_set)

@@ -22,11 +22,11 @@ import TSAPage from '../TSAPage'
 
 const ok = (data = {}) => vi.fn().mockResolvedValue({ data })
 const PAGES = [
-  ['the ACME server', ACMEPage, '/acme', acmeService, 'updateSettings', 'set-caa_enforce', 'accounts'],
-  ['the ACME client', ACMEClientPage, '/acme-client', acmeService, 'updateClientSettings', 'set-debug_logging', 'accounts'],
-  ['SCEP', SCEPPage, '/scep-config', scepService, 'updateConfig', 'set-getcacert_chain', 'requests'],
-  ['EST', ESTPage, '/est-config', estService, 'updateConfig', 'set-response_include_chain', 'sheet'],
-  ['time-stamping', TSAPage, '/tsa-config', tsaService, 'updateConfig', 'set-require_dedicated_cert', 'sheet'],
+  ['the ACME server', ACMEPage, '/acme', acmeService, 'updateSettings', 'set-caa_enforce', 'accounts', ['set-dns_persist_enabled', { dns_persist_enabled: true }]],
+  ['the ACME client', ACMEClientPage, '/acme-client', acmeService, 'updateClientSettings', 'set-debug_logging', 'accounts', ['set-allow_loopback_upstream', { allow_loopback_upstream: true }]],
+  ['SCEP', SCEPPage, '/scep-config', scepService, 'updateConfig', 'set-getcacert_chain', 'requests', ['set-plain_http', { plain_http: true }]],
+  ['EST', ESTPage, '/est-config', estService, 'updateConfig', 'set-response_include_chain', 'sheet', ['set-enabled', { enabled: false }]],
+  ['time-stamping', TSAPage, '/tsa-config', tsaService, 'updateConfig', 'set-require_dedicated_cert', 'sheet', ['set-enabled', { enabled: false }]],
 ]
 beforeEach(() => {
   casService.getAll = ok([])
@@ -58,7 +58,7 @@ const edited = async (Page, path, field) => {
   await act(async () => { fireEvent.click(byId(field)) })
 }
 
-describe.each(PAGES)('%s', (_name, Page, path, service, method, field, other) => {
+describe.each(PAGES)('%s', (_name, Page, path, service, method, field, other, [later, laterBody]) => {
   beforeEach(() => { service[method] = ok() })
 
   it('asks before another tab, which waits; then throws the change away', async () => {
@@ -85,6 +85,55 @@ describe.each(PAGES)('%s', (_name, Page, path, service, method, field, other) =>
     await answer('save')
     await waitFor(() => expect(screen.getByText('another page')).toBeInTheDocument())
     expect(service[method]).toHaveBeenCalledTimes(1)
+  })
+
+  describe('left while a slow save runs, another field changed meanwhile', () => {
+    const typedMeanwhile = async () => {
+      const answers = []
+      service[method] = vi.fn(() => new Promise((resolve, reject) => { answers.push({ resolve, reject }) }))
+      await edited(Page, path, field)
+      const drawn = byId(later).checked
+      await act(async () => { fireEvent.submit(byId('settings-form')) })
+      await waitFor(() => expect(service[method]).toHaveBeenCalledTimes(1))
+      await act(async () => { fireEvent.click(byId(later)) })
+      fireEvent.click(screen.getByText('elsewhere'))
+      await answer('save')
+      await act(async () => { answers[0].resolve({ data: {} }) })
+      await waitFor(() => expect(service[method]).toHaveBeenCalledTimes(2))
+      expect(service[method]).toHaveBeenLastCalledWith(laterBody)
+      expect(where()).toBe(`${path}?tab=config`)
+      expect(byId(later).checked).toBe(!drawn)
+      return { second: answers[1], drawn }
+    }
+    it('leaves once both are written', async () => {
+      const { second } = await typedMeanwhile()
+      await act(async () => { second.resolve({ data: {} }) })
+      await waitFor(() => expect(screen.getByText('another page')).toBeInTheDocument())
+      expect(service[method]).toHaveBeenCalledTimes(2)
+    })
+    it('stays with the later change when the server refuses it', async () => {
+      const { second, drawn } = await typedMeanwhile()
+      await act(async () => { second.reject(new Error('refused')) })
+      await waitFor(() => expect(question()).toBeNull())
+      expect(where()).toBe(`${path}?tab=config`)
+      expect(byId(later).checked).toBe(!drawn)
+      expect(byId('settings-savebar')).toBeInTheDocument()
+    })
+  })
+
+  it('keeps the form and what was changed when it cannot be read again after a save', async () => {
+    let end
+    service[method] = vi.fn(() => new Promise((resolve) => { end = () => resolve({ data: {} }) }))
+    await edited(Page, path, field)
+    const drawn = byId(later).checked
+    await act(async () => { fireEvent.submit(byId('settings-form')) })
+    await act(async () => { fireEvent.click(byId(later)) })
+    const read = { updateSettings: 'getSettings', updateClientSettings: 'getClientSettings' }[method] || 'getConfig'
+    service[read] = vi.fn().mockRejectedValue(new Error('unreachable'))
+    await act(async () => { end() })
+    await waitFor(() => expect(service[read]).toHaveBeenCalled())
+    await waitFor(() => expect(byId('settings-save')).toBeEnabled())
+    expect(byId(later).checked).toBe(!drawn)
   })
 
   it('stays, the change kept, when the server refuses it', async () => {

@@ -4,7 +4,7 @@ import { settingsService } from '../../../services'
 import { useAuth, useNotification } from '../../../contexts'
 import { useMobile } from '../../../contexts/MobileContext'
 import { usePermission } from '../../../hooks'
-import { changedBody, changedKeys, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
+import { changedBody, changedKeys, keepNewer, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
 import { secretRequiredForTarget, smtpSecretTargets } from '../../../lib/secretTarget'
 import { fieldMessages, hasRecipient, refusalMessage } from '../fieldChecks'
 import { emailBody, readEmail } from '../emailFields'
@@ -37,13 +37,12 @@ export default function EmailPanel({ hasPermission }) {
   const [testResult, setTestResult] = useState(null)
 
   // `sent`: what a save has just stored; any other change, or a newer one, survives the read
-  const load = useCallback(async (sent = {}) => {
+  const load = useCallback(async (sent) => {
     setError(null)
     try {
       const saved = readEmail((await settingsService.getEmailSettings())?.data)
       setMail((m) => {
-        const kept = m.draft ? changedKeys(m.draft, m.saved, keysOf(m.saved, m.draft)).filter((k) => !(k in sent) || m.draft[k] !== sent[k]) : []
-        return { saved, draft: { ...saved, ...Object.fromEntries(kept.map((k) => [k, m.draft[k]])) } }
+        return { saved, draft: m.draft ? keepNewer(m.draft, sent || m.saved, saved) : saved }
       })
       return saved
     } catch (e) {
@@ -175,7 +174,7 @@ export default function EmailPanel({ hasPermission }) {
     } catch (e) { showError(e.message || t('messages.errors.updateFailed.settings')) }
   }
 
-  if (!mail.draft) return <SectionWait error={error} onRetry={load} />
+  if (!mail.draft) return <SectionWait error={error} onRetry={() => load()} />
   return (
     <EmailSection hasPermission={hasPermission} canWrite={canWrite} settings={mail.draft} savedEmail={mail.saved} fieldErrors={errors} updateSetting={update} isMobile={isMobile}
       testRecipient={recipient} setTestRecipient={setRecipient} defaultTestRecipient={defaultRecipient} emailTesting={testing} emailTestResult={testResult} handleTestEmail={test}

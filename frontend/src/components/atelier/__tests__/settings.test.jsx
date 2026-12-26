@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -86,11 +86,12 @@ describe('the configuration form', () => {
     expect(screen.getByLabelText('Port')).toHaveValue('587')
     expect(container.querySelector('#settings-savebar')).toBeNull()
   })
-  it('saves by the form, Enter in a field included', () => {
+  it('saves by the form, Enter in a field included', async () => {
     const onSave = vi.fn()
     render(<Page onSave={onSave} />, { wrapper: MemoryRouter })
     fireEvent.change(screen.getByLabelText('Nom de l’instance'), { target: { value: 'UCM 2' } })
-    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'common.save' })) })
+    expect(onSave).toHaveBeenCalledTimes(1)
     fireEvent.submit(screen.getByLabelText('Nom de l’instance').closest('form'))
     expect(onSave).toHaveBeenCalledTimes(2)
   })
