@@ -10,6 +10,8 @@ const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1440, height:
 const RESTORE = /backup-restore\.spec\.ts/
 // The overview lists the six latest operations: its tests need to be the only ones acting
 const OVERVIEW = /overview\.spec\.ts/
+// Saving mTLS settings reloads the TLS listener under every other test, and it switches services off
+const MTLS = /settings-mtls-ca\.spec\.ts/
 const LAB = lab ? [] : ['lab/**']
 
 export default defineConfig({
@@ -37,9 +39,13 @@ export default defineConfig({
     navigationTimeout: 30_000,
   },
   projects: [
-    { name: 'chromium', use: desktop, testIgnore: [...LAB, RESTORE, OVERVIEW] },
+    { name: 'chromium', use: desktop, testIgnore: [...LAB, RESTORE, OVERVIEW, MTLS] },
     { name: 'overview', use: desktop, testMatch: [OVERVIEW], dependencies: ['chromium'], fullyParallel: false },
-    // A restore replaces the database under every other test: it runs alone, last
-    ...(managed ? [{ name: 'restore', use: desktop, testMatch: [RESTORE], dependencies: ['overview'], fullyParallel: false }] : []),
+    // These change the whole instance: they run alone, last, and only on the script's own
+    ...(managed ? [
+      { name: 'mtls', use: desktop, testMatch: [MTLS], dependencies: ['overview'], fullyParallel: false },
+      // A restore replaces the database under every other test
+      { name: 'restore', use: desktop, testMatch: [RESTORE], dependencies: ['mtls'], fullyParallel: false },
+    ] : []),
   ],
 })

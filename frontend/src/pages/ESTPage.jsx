@@ -224,7 +224,8 @@ export default function ESTPage() {
         fields: [
           { key: 'enabled', label: t('est.enableEst'), checkbox: true, disabled: off },
           {
-            key: 'ca_id', label: t('common.issuingCA'), disabled: off || !draft.enabled,
+            // A saved CA holds its deletion: it can be cleared with the service off
+            key: 'ca_id', label: t('common.issuingCA'), disabled: off || (!draft.enabled && !config.ca_id),
             hint: unlistedPickerCas(cas, config.ca_id) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, config.ca_id) }) : undefined,
             options: [['', t('common.acmeSelectCA')], ...withLevels(t, cas, pickerCas(cas, config.ca_id), (ca) => ca.name || ca.subject).map((ca) => [String(ca.id), ca.levelLabel])],
           },

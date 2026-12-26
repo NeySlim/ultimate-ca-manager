@@ -155,15 +155,36 @@ describe('TSAPage — dedicated signer certificate (#312)', () => {
   })
 
 
-  it('sends signer_cert_refid in the PATCH payload on save', async () => {
+  // The server judges a signer whenever it is sent: an expired one left as it is would refuse the save
+  it('leaves an unchanged signer out of the PATCH payload', async () => {
     setConfig({ signer_cert_refid: 'cert-ts-1', signer: USABLE_SIGNER })
     await openSettingsTab()
-    // Saving needs a change (the form's save bar): the signer stays in the payload
     fireEvent.change(screen.getByRole('textbox', { name: 'tsa.policyOid' }), { target: { value: '1.3.6.1.4.1.55555.9' } })
     fireEvent.click(await screen.findByText('common.save'))
     await waitFor(() => expect(tsaService.updateConfig).toHaveBeenCalled())
-    expect(tsaService.updateConfig).toHaveBeenCalledWith(
-      expect.objectContaining({ signer_cert_refid: 'cert-ts-1' })
-    )
+    expect(tsaService.updateConfig.mock.calls[0][0]).not.toHaveProperty('signer_cert_refid')
+    expect(tsaService.updateConfig.mock.calls[0][0]).toMatchObject({ ca_refid: 'ca-tsa' })
+  })
+
+  it('shows a saved signer no longer offered, so that it can be dropped', async () => {
+    tsaService.getSignerCandidates.mockResolvedValue({ data: [] })
+    setConfig({ signer_cert_refid: 'cert-ts-1', signer: { ...USABLE_SIGNER, usable: false } })
+    await openSettingsTab()
+    const select = await screen.findByRole('combobox', { name: 'tsa.signingCert' })
+    expect(select.value).toBe('cert-ts-1')
+    expect(select.options[select.selectedIndex].textContent).toBe('CN=UCM Timestamp Signer')
+    fireEvent.change(select, { target: { value: '' } })
+    fireEvent.click(await screen.findByText('common.save'))
+    await waitFor(() => expect(tsaService.updateConfig).toHaveBeenCalled())
+    expect(tsaService.updateConfig.mock.calls[0][0]).toMatchObject({ signer_cert_refid: '' })
+  })
+
+  it('sends a changed signer in the PATCH payload', async () => {
+    setConfig({ signer_cert_refid: 'cert-ts-1', signer: USABLE_SIGNER })
+    await openSettingsTab()
+    fireEvent.change(await screen.findByRole('combobox', { name: 'tsa.signingCert' }), { target: { value: '' } })
+    fireEvent.click(await screen.findByText('common.save'))
+    await waitFor(() => expect(tsaService.updateConfig).toHaveBeenCalled())
+    expect(tsaService.updateConfig.mock.calls[0][0]).toMatchObject({ signer_cert_refid: '' })
   })
 })

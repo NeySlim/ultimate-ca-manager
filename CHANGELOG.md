@@ -21,6 +21,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- EST, TSA and ACME: the CA field stays editable while the service is off and a CA is saved, so that the CA can be released and deleted; on TSA, an expired or revoked dedicated signer no longer refuses that save, and stays listed (#522, by @Hemsby).
+- mTLS: the trusted CA can be cleared (**None** in the Security settings, or `null` in `PUT /api/v2/mtls/settings`), so the CA can be deleted, and the refusal says where. A non-boolean `enabled` or `required`, or a body that is not a JSON object, answers `400` (#522, reported by @ByteAfterlife, by @Hemsby).
 - Detached windows: a window could stay without its layout until the page was reloaded, when the browser failed to load their style sheet; that sheet now comes with the main one. A window whose code cannot be loaded says so and offers to retry, instead of replacing the whole console.
 - Pages: when the code of a page could not be loaded, the console reloaded in a loop. It now asks again, reloads once, then shows the error.
 

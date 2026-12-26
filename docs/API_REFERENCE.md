@@ -513,7 +513,7 @@ Served under `/api/v2/mtls/` (not under `/account/`). Except for the two setting
 ```http
 GET /api/v2/mtls/settings
 ```
-Permission `read:settings`. Returns `enabled`, `required`, `trusted_ca_id` and `trusted_ca` (`refid`, `name`, `valid_to`, `has_private_key`, or `null`).
+Permission `read:settings`. Returns `enabled`, `required`, `trusted_ca_id` (a CA refid, or `null`) and `trusted_ca` (`refid`, `name`, `valid_to`, `has_private_key`, or `null`).
 
 ```http
 PUT /api/v2/mtls/settings
@@ -521,7 +521,7 @@ Content-Type: application/json
 
 { "enabled": true, "required": false, "trusted_ca_id": "<CA refid>" }
 ```
-Permission `admin:system`. Every field is optional; an empty body answers `400`. Unknown `trusted_ca_id` when enabling answers `404`. A change that leaves `required` and `enabled` true (the fields sent, the stored values otherwise) answers `400` unless the caller holds an enabled, unexpired, unrevoked enrolled certificate issued by the trusted CA (the one sent, else the stored one) or by a CA under it, no CA of that chain revoked or expired. A change that turns mTLS off closes every session a client certificate opened or unlocked, the caller's included, audited as `session_revoke`. The change reloads the TLS listener, in a container too (in HA mode a rolling restart is queued instead): the response carries `needs_restart`, `restart_message` and `listener_reload`, as for `POST /api/v2/system/https/apply`.
+Permission `admin:system`. Every field is optional; an empty body, or one that is not a JSON object, answers `400`. `enabled` and `required` are booleans, and `null` keeps the stored value; `trusted_ca_id` is a string. Another type answers `400`. `trusted_ca_id` left out keeps the stored CA; `null` or `""` clears it. A `trusted_ca_id` that names no CA answers `404` when it differs from the stored one, or comes with `enabled` as `true`. A change that leaves `required` and `enabled` true (the fields sent, the stored values otherwise) answers `400` unless the caller holds an enabled, unexpired, unrevoked enrolled certificate issued by the trusted CA (the one sent, else the stored one) or by a CA under it, no CA of that chain revoked or expired. A change that turns mTLS off closes every session a client certificate opened or unlocked, the caller's included, audited as `session_revoke`. The change reloads the TLS listener, in a container too (in HA mode a rolling restart is queued instead): the response carries `needs_restart`, `restart_message` and `listener_reload`, as for `POST /api/v2/system/https/apply`.
 
 ```http
 GET /api/v2/mtls/certificates

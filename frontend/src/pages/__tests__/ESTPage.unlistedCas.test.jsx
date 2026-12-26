@@ -4,7 +4,7 @@
  */
 import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({ getConfig: vi.fn(), getAll: vi.fn() }))
 
@@ -82,5 +82,23 @@ describe('ESTPage CA pickers (#426)', () => {
     expect(within(labels).getAllByRole('combobox').map((s) => s.value)).toEqual(['ca-sign', 'ca-keyless'])
     expect(labelOptions(labels)).toEqual(['Signing CA', 'Keyless root'])
     expect(labels).toHaveTextContent('cas.notListedForSigning:1')
+  })
+})
+
+describe('ESTPage default CA with EST off (#522)', () => {
+  const select = (field) => within(field).getByRole('combobox')
+
+  it('stays editable while a CA is saved, so that the CA can be released', async () => {
+    const { caField } = await renderPage({ enabled: false, ca_id: 1 })
+    expect(select(caField)).not.toBeDisabled()
+    // Still editable once emptied and not yet saved
+    fireEvent.change(select(caField), { target: { value: '' } })
+    expect(select(caField).value).toBe('')
+    expect(select(caField)).not.toBeDisabled()
+  })
+
+  it('is greyed with the other settings while none is saved', async () => {
+    const { caField } = await renderPage({ enabled: false })
+    expect(select(caField)).toBeDisabled()
   })
 })

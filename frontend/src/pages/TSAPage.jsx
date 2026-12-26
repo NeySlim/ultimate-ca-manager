@@ -108,7 +108,10 @@ export default function TSAPage() {
     setSaving(true)
     setFailed([])
     try {
-      await tsaService.updateConfig({ ...config, ...draft })
+      const payload = { ...config, ...draft }
+      // The signer is judged whenever it is sent: an expired one left as it is would refuse the save
+      if (!changed.includes('signer_cert_refid')) delete payload.signer_cert_refid
+      await tsaService.updateConfig(payload)
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
       // Re-read so the resolved signer status (expiry, chain, usability) gates the strict mode
@@ -152,6 +155,10 @@ export default function TSAPage() {
 
   // config.signer describes what is SAVED: its status counts only for the current selection
   const signerStatus = config.signer && config.signer.refid === draft.signer_cert_refid ? config.signer : null
+  // A saved signer no longer offered (revoked, expired) stays an option, not shown as the CA certificate
+  const unlistedSigner = saved.signer_cert_refid && !signerCandidates.some((c) => c.refid === saved.signer_cert_refid)
+    ? [[saved.signer_cert_refid, (config.signer?.refid === saved.signer_cert_refid && config.signer.subject) || saved.signer_cert_refid]]
+    : []
   const selectionUnsaved = Boolean(draft.signer_cert_refid) && !signerStatus
   const dedicatedSignerReady = Boolean(signerStatus?.usable)
   const strictMode = draft.require_dedicated_cert
@@ -220,7 +227,8 @@ openssl ts -reply -in response.tsr -text`}</pre>
         fields: [
           { key: 'enabled', label: t('tsa.enableTsa'), checkbox: true, disabled: off },
           {
-            key: 'ca_refid', label: t('tsa.signingCA'), disabled: off || !draft.enabled,
+            // A saved CA holds its deletion: it can be cleared with the service off
+            key: 'ca_refid', label: t('tsa.signingCA'), disabled: off || (!draft.enabled && !config.ca_refid),
             hint: unlistedPickerCas(cas, draft.ca_refid) > 0 ? t('cas.notListedForSigning', { count: unlistedPickerCas(cas, draft.ca_refid) }) : undefined,
             options: [['', t('tsa.selectCA')], ...withLevels(t, cas, pickerCas(cas, draft.ca_refid), (ca) => ca.name || ca.subject).map((ca) => [ca.refid || String(ca.id), ca.levelLabel])],
           },
@@ -237,7 +245,8 @@ openssl ts -reply -in response.tsr -text`}</pre>
           {
             key: 'signer_cert_refid', label: t('tsa.signingCert'), hint: t('tsa.signingCertHelp'), disabled: off || !draft.enabled,
             options: [['', t('tsa.signingCertCa')], ...signerCandidates.map((c) => [c.refid,
-              `${certificateLabel(c) || c.subject}${c.key_type ? ` (${c.key_type})` : ''}${c.eku_critical_exclusive ? `: ${t('tsa.signerStrictBadge')}` : ''}`])],
+              `${certificateLabel(c) || c.subject}${c.key_type ? ` (${c.key_type})` : ''}${c.eku_critical_exclusive ? `: ${t('tsa.signerStrictBadge')}` : ''}`]),
+              ...unlistedSigner],
           },
           {
             key: 'require_dedicated_cert', label: t('tsa.requireDedicatedCert'), checkbox: true,
