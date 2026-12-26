@@ -31,9 +31,14 @@ def make_audit_log(**overrides):
 @pytest.fixture
 def forwarder():
     fwd = SyslogForwarder()
+    kept = dict(fwd.__dict__)
     fwd._initialize()
     fwd._protocol = 'udp'
-    return fwd
+    yield fwd
+    # A singleton: the next test finds it as it was
+    fwd._close()
+    fwd.__dict__.clear()
+    fwd.__dict__.update(kept)
 
 
 class TestSdEscape:
