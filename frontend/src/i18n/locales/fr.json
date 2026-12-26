@@ -4962,6 +4962,8 @@
       "enable": "Activer",
       "rotate": "Renouveler",
       "disable": "Désactiver",
+      "disableTitle": "Désactiver l’accès aux métriques",
+      "disableConfirm": "Son jeton est supprimé et la supervision qui lit /metrics est refusée aussitôt. Pour le réactiver, il faut un jeton, à reporter aussi dans la supervision.",
       "enabled": "Point de terminaison de métriques activé",
       "disabled": "Point de terminaison de métriques désactivé"
     },
@@ -8751,6 +8753,7 @@
       "created": "Jeton d’enrôlement créé",
       "revoked": "Jeton {{prefix}} révoqué",
       "revoke": "Révoquer le jeton",
+      "revokeConfirm": "Révoquer le jeton d’enrôlement « {{name}} » ({{prefix}}…) ? Le serveur auquel il est destiné ne pourra plus s’enrôler avec lui et devra en recevoir un nouveau. Les serveurs déjà enrôlés gardent leur certificat et continuent de le renouveler.",
       "prefix": "Jeton",
       "expires": "Expiration",
       "noData": "Aucun jeton d’enrôlement",

@@ -5002,6 +5002,8 @@
       "enable": "启用",
       "rotate": "轮换",
       "disable": "禁用",
+      "disableTitle": "停用指标端点",
+      "disableConfirm": "其令牌将被删除，读取 /metrics 的监控会立即被拒绝。重新启用需要一个令牌，并在监控中同步设置。",
       "enabled": "指标端点已启用",
       "disabled": "指标端点已禁用"
     },
@@ -8751,6 +8753,7 @@
       "created": "已创建注册令牌",
       "revoked": "已吊销令牌 {{prefix}}",
       "revoke": "吊销令牌",
+      "revokeConfirm": "要吊销注册令牌“{{name}}”（{{prefix}}…）吗？其对应的服务器将无法再用它注册，需要新的令牌。已注册的服务器保留其证书并继续续期。",
       "prefix": "令牌",
       "expires": "过期时间",
       "noData": "没有注册令牌",

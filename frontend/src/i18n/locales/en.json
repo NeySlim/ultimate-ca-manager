@@ -5002,6 +5002,8 @@
       "enable": "Enable",
       "rotate": "Rotate",
       "disable": "Disable",
+      "disableTitle": "Disable the metrics endpoint",
+      "disableConfirm": "Its token is deleted and the monitoring that reads /metrics is refused at once. Turning it on again takes a token, to set in the monitoring too.",
       "enabled": "Metrics endpoint enabled",
       "disabled": "Metrics endpoint disabled"
     },
@@ -8751,6 +8753,7 @@
       "created": "Enrollment token created",
       "revoked": "Token {{prefix}} revoked",
       "revoke": "Revoke token",
+      "revokeConfirm": "Revoke the enrollment token “{{name}}” ({{prefix}}…)? The server it was made for can no longer enroll with it and needs a new one. Servers already enrolled keep their certificate and go on renewing.",
       "prefix": "Token",
       "expires": "Expires",
       "noData": "No enrollment token",

@@ -77,7 +77,7 @@ function PinsBody({ onOpenChange, ca, t }) {
                 )}
                 // A deactivated template can be unpinned, not pinned: the server refuses it
                 action={(template.is_pinned || template.is_active !== false) && (
-                  <button type="button" className={template.is_pinned ? 'btn danger' : 'btn'} data-write="" disabled={saving[template.id] || undefined}
+                  <button type="button" className="btn" data-write="" disabled={saving[template.id] || undefined}
                     onClick={() => handleTogglePin(template)}>
                     {saving[template.id] ? t('common.loading') : template.is_pinned ? t('templates.unpinFromCA') : t('templates.pinToCA')}
                   </button>

@@ -5002,6 +5002,8 @@
       "enable": "Attiva",
       "rotate": "Ruota",
       "disable": "Disattiva",
+      "disableTitle": "Disattivare l’accesso alle metriche",
+      "disableConfirm": "Il suo token viene eliminato e il monitoraggio che legge /metrics viene rifiutato subito. Per riattivarlo serve un token, da impostare anche nel monitoraggio.",
       "enabled": "Endpoint metriche attivato",
       "disabled": "Endpoint metriche disattivato"
     },
@@ -8751,6 +8753,7 @@
       "created": "Token di registrazione creato",
       "revoked": "Token {{prefix}} revocato",
       "revoke": "Revoca token",
+      "revokeConfirm": "Revocare il token di registrazione “{{name}}” ({{prefix}}…)? Il server a cui era destinato non potrà più registrarsi con esso e ne avrà bisogno di uno nuovo. I server già registrati conservano il certificato e continuano a rinnovarlo.",
       "prefix": "Token",
       "expires": "Scade",
       "noData": "Nessun token di registrazione",

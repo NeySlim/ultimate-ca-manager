@@ -3,7 +3,7 @@
  * follow write:ssh; an enrollment token is shown once, with the command that carries it.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
@@ -171,6 +171,12 @@ describe('SSHHostsPage', () => {
     expect((await screen.findAllByText('sshHosts.token.state.used')).length).toBeGreaterThan(0)
     // The used token has nothing left to revoke: one menu for the two rows
     expect(document.querySelectorAll('[data-testid="tokens"] [aria-haspopup="menu"], tbody [aria-haspopup="menu"]')).toHaveLength(1)
+    // Refused, the question leaves the token as it was
+    notify.showConfirm.mockResolvedValueOnce(false)
+    pickAction(rowMenu(), 'sshHosts.token.revoke')
+    await waitFor(() => expect(notify.showConfirm).toHaveBeenCalledWith(expect.stringContaining('sshHosts.token.revokeConfirm'), expect.objectContaining({ variant: 'danger' })))
+    await act(async () => {})
+    expect(svc.revokeToken).not.toHaveBeenCalled()
     pickAction(rowMenu(), 'sshHosts.token.revoke')
     await waitFor(() => expect(svc.revokeToken).toHaveBeenCalledWith(5))
   })

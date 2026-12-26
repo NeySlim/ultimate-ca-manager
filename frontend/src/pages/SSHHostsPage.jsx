@@ -126,7 +126,12 @@ export default function SSHHostsPage() {
     }
   }
 
+  const tokenName = (tk) => tk.descr || (tk.principals || [])[0] || tk.token_prefix
   const revokeToken = async (token) => {
+    const confirmed = await showConfirm(t('sshHosts.token.revokeConfirm', { name: tokenName(token), prefix: token.token_prefix }), {
+      title: t('sshHosts.token.revoke'), confirmText: t('sshHosts.token.revoke'), variant: 'danger',
+    })
+    if (!confirmed) return
     try {
       await sshHostsService.revokeToken(token.id)
       showSuccess(t('sshHosts.token.revoked', { prefix: token.token_prefix }))
@@ -265,7 +270,7 @@ export default function SSHHostsPage() {
           } : undefined} />
       ) : (
         <ListView label={t('sshHosts.token.title')} caption={t('sshHosts.token.caption')} icon="key" rows={tokens} loading={loading && !tokens.length}
-          title={(tk) => tk.descr || (tk.principals || [])[0] || tk.token_prefix} status={(tk) => pill(tokenStatus(tk, t))}
+          title={tokenName} status={(tk) => pill(tokenStatus(tk, t))}
           columns={[
             { id: 'prefix', label: t('sshHosts.token.prefix'), cell: (tk) => <span className="mono">{tk.token_prefix}…</span>, kind: 'fit', priority: 3 },
             { id: 'principals', label: t('sshCertificates.principals'), cell: principals, kind: 'text', grow: true, priority: 3 },

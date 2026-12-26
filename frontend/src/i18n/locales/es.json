@@ -5003,6 +5003,8 @@
       "enable": "Activar",
       "rotate": "Rotar",
       "disable": "Desactivar",
+      "disableTitle": "Desactivar el acceso a las métricas",
+      "disableConfirm": "Su token se elimina y la supervisión que lee /metrics se rechaza de inmediato. Para activarlo de nuevo hace falta un token, que también debe indicarse en la supervisión.",
       "enabled": "Endpoint de métricas activado",
       "disabled": "Endpoint de métricas desactivado"
     },
@@ -8752,6 +8754,7 @@
       "created": "Token de inscripción creado",
       "revoked": "Token {{prefix}} revocado",
       "revoke": "Revocar token",
+      "revokeConfirm": "¿Revocar el token de inscripción «{{name}}» ({{prefix}}…)? El servidor al que estaba destinado ya no podrá inscribirse con él y necesitará uno nuevo. Los servidores ya inscritos conservan su certificado y siguen renovándolo.",
       "prefix": "Token",
       "expires": "Caduca",
       "noData": "Ningún token de inscripción",

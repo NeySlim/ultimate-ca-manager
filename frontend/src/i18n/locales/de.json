@@ -5002,6 +5002,8 @@
       "enable": "Aktivieren",
       "rotate": "Rotieren",
       "disable": "Deaktivieren",
+      "disableTitle": "Metrik-Endpunkt deaktivieren",
+      "disableConfirm": "Sein Token wird gelöscht, und die Überwachung, die /metrics liest, wird sofort abgewiesen. Zum erneuten Aktivieren ist ein Token nötig, das auch in der Überwachung einzutragen ist.",
       "enabled": "Metriken-Endpunkt aktiviert",
       "disabled": "Metriken-Endpunkt deaktiviert"
     },
@@ -8751,6 +8753,7 @@
       "created": "Registrierungstoken erstellt",
       "revoked": "Token {{prefix}} widerrufen",
       "revoke": "Token widerrufen",
+      "revokeConfirm": "Registrierungstoken „{{name}}“ ({{prefix}}…) widerrufen? Der Server, für den es bestimmt war, kann sich damit nicht mehr registrieren und braucht ein neues. Bereits registrierte Server behalten ihr Zertifikat und erneuern es weiter.",
       "prefix": "Token",
       "expires": "Läuft ab",
       "noData": "Kein Registrierungstoken",

@@ -5002,6 +5002,8 @@
       "enable": "Ativar",
       "rotate": "Rodar",
       "disable": "Desativar",
+      "disableTitle": "Desativar o acesso às métricas",
+      "disableConfirm": "O seu token é eliminado e a monitorização que lê /metrics é recusada de imediato. Para o reativar é preciso um token, a definir também na monitorização.",
       "enabled": "Endpoint de métricas ativado",
       "disabled": "Endpoint de métricas desativado"
     },
@@ -8751,6 +8753,7 @@
       "created": "Token de inscrição criado",
       "revoked": "Token {{prefix}} revogado",
       "revoke": "Revogar token",
+      "revokeConfirm": "Revogar o token de registo “{{name}}” ({{prefix}}…)? O servidor a que se destinava já não poderá registar-se com ele e precisará de um novo. Os servidores já registados mantêm o certificado e continuam a renová-lo.",
       "prefix": "Token",
       "expires": "Expira",
       "noData": "Nenhum token de inscrição",
