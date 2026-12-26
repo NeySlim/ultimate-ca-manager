@@ -350,7 +350,7 @@ In an account's **Profile**, what its role allows folds behind the help button a
 
 Open **Administration** > **Users and roles** > **Roles** (administrators). Custom roles are built from a permission matrix by category; the five system roles are built in. A custom role or a group can limit the certificate, CSR, CA, private key, approval and key recovery permissions it grants to chosen CAs, in its **Scope: CA** section; an account limited in what it reads takes the built-in role **No access**. See [Access Control](RBAC.md).
 
-### HSM Management
+### HSM
 
 Open **Administration** > **HSM**. Providers hold CA private keys in hardware or a key service: PKCS#11, AWS CloudHSM, Azure Key Vault, Google Cloud KMS and OpenBao/Vault Transit. **New Provider** configures one, **Test** checks it and a key can be generated directly on the module. A provider never reached, whose keys are not known yet, reads **Not read yet**: test it, then sync its keys. **Sync keys** in the provider details reads the keys of the token again: it adds the new ones and removes those gone from the token, except keys a CA uses, which are kept; if the token listing fails, nothing is removed. The message gives the counts of each case. In a Docker deployment see [HSM in Docker](HSM_DOCKER.md).
 
@@ -358,7 +358,7 @@ Creating a CA on an HSM key, an existing one or one generated for it, needs the 
 
 ### Import and Export
 
-Open **Administration** > **Import and export** (administrators). The **Import** tab imports certificates from files or from OPNsense (Smart Import detects the file type, and reads the files of a ZIP, TAR or TAR.GZ archive), **Export** downloads bundles and **Bulk Actions** acts on many items at once.
+Open **Administration** > **Import and export** (administrators). The list on the left chooses the operation: **Import** takes certificates from files or from OPNsense (Smart Import detects the file type, and reads the files of a ZIP, TAR or TAR.GZ archive), **Export** downloads bundles and **Bulk Actions** acts on many items at once.
 
 An archive added to Smart Import is one file of the list. The server opens it in memory and reads each `.pem`, `.crt`, `.cer`, `.key`, `.csr`, `.p7b`, `.p7c`, `.der`, `.p12` or `.pfx` file inside, in any folder, as if it had been added alone; the preview names a file as `archive.zip/folder/file.pem`. Its password field is for the encrypted keys and PKCS#12 files inside. Other files and links are named in a warning and left out. The whole archive is refused, with the reason, when it is damaged, when an entry is encrypted or uses a compression method other than deflate, when a `.zip`, `.tar.gz` or similar file inside, or one named as a certificate or a key, is another archive, or when it holds nothing to import. One import takes 5 MB of files once unpacked and 1000 files, archives included. The archives as sent are limited to 5 MB too, and a binary file (DER, PKCS#12) counts for its size in base64, a third more than on disk.
 
@@ -409,7 +409,7 @@ Configure SSO in **Settings** > **Single sign-on** (administrators only). Each p
 
 ## My Account
 
-Open **My Account** from the account menu (your initials, right end of the top bar). Its tabs are **Profile** (name, e-mail, account information), **Security** (password, two-factor authentication, security keys, client certificates for mutual TLS) and **API Keys** (create a key with a scope, optionally expiring, and revoke it). The **Language** is chosen in the account menu, in the Profile tab and on the sign-in page.
+Open **My Account** from the account menu (your initials, right end of the top bar). It is one page, and the list on its left goes to each section: **Profile** (name, e-mail, account information), **Security** (password, two-factor authentication, security keys, client certificates for mutual TLS) and **API Keys** (create a key with a scope, optionally expiring, and revoke it). The **Language** is chosen in the account menu, in the Profile section and on the sign-in page.
 
 ### Enabling 2FA (TOTP)
 

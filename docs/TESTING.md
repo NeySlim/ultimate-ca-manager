@@ -199,7 +199,7 @@ One file per domain under `frontend/e2e/`; every test creates its own objects th
 | `navigation.spec.ts` | Every route of `src/navigation/registry.js` (detail routes with a created object) opens with a heading, no error screen and no console error; the legacy URLs; the side menu |
 | `overview.spec.ts` | The overview cards load; a queue entry opens the object it names |
 | `cas.spec.ts` | A root then an intermediate created on screen, seen in the hierarchy |
-| `certificates.spec.ts` | Issue, inspector detail, renew, revoke (the next CRL lists the serial), PEM export |
+| `certificates.spec.ts` | Issue, the detail panel, renew, revoke (the next CRL lists the serial), PEM export |
 | `csrs.spec.ts`, `templates.spec.ts`, `crl-ocsp.spec.ts` | CSR import and signing, template creation, CRL generation and OCSP switch |
 | `protocols.spec.ts` | ACME, SCEP and EST settings saved and read back |
 | `truststore.spec.ts` | A managed CA added to the trust store, the certificate decoder |
