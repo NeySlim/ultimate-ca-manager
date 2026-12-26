@@ -36,7 +36,7 @@ test('on a phone, the help dialog keeps the guide\'s button in sight at its top,
 test('On this page reaches a section, which takes the focus and enters the address', async ({ page, api: _api, consoleErrors }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/guide/acme')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ACME')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ACME server')
   const contents = page.getByRole('navigation', { name: 'Contents of the guide' })
   await expect(contents.locator('a[aria-current="page"]')).toHaveAttribute('href', '/guide/acme')
   await expect(contents.locator('a[href^="#"]')).toHaveCount(0)
@@ -98,7 +98,7 @@ test('the search finds sections over the whole guide and marks the words in the 
 test('the page has no horizontal scroll on a phone', async ({ page, api: _api }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/guide/acme')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ACME')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ACME server')
   await expect(page.getByLabel('Chapter', { exact: true })).toBeVisible()
   // On this page folds above the chapter, outside its article
   const fold = page.locator('details.guide-onpage-fold')
@@ -121,9 +121,9 @@ test('the chapter\'s text is in the page at DOMContentLoaded, and React takes it
     })
   })
   const raw = await (await page.request.get('/guide/acme')).text()
-  expect(raw).toContain('<title>ACME · Guide · UCM</title>')
-  expect(raw).toContain('<meta property="og:title" content="ACME" />')
-  expect(raw).toMatch(/<h1 id="guide-title"[^>]*>ACME<\/h1>/)
+  expect(raw).toContain('<title>ACME server · Guide · UCM</title>')
+  expect(raw).toContain('<meta property="og:title" content="ACME server" />')
+  expect(raw).toMatch(/<h1 id="guide-title"[^>]*>ACME server<\/h1>/)
   expect(raw).not.toContain('Open the page')
   await page.goto('/guide/acme', { waitUntil: 'domcontentloaded' })
   const seen = await page.evaluate(() => (window as unknown as { atContentLoaded: { text: number, sections: number } }).atContentLoaded)
@@ -131,7 +131,7 @@ test('the chapter\'s text is in the page at DOMContentLoaded, and React takes it
   expect(seen.sections).toBeGreaterThan(3)
   // Taken over: the account's rights add the page of the chapter
   await expect(page.locator('.guide-actions').getByRole('link', { name: 'Open the page' })).toHaveAttribute('href', '/acme')
-  await expect(page).toHaveTitle('ACME · Guide · UCM')
+  await expect(page).toHaveTitle('ACME server · Guide · UCM')
   await expect(page.locator('meta[property="og:title"]')).toHaveCount(1)
   // The node the server sent is the one React holds: hydrated, not drawn again
   expect(await page.evaluate(() => {
