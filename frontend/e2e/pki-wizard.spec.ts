@@ -58,7 +58,7 @@ test.describe('Set up a PKI', () => {
     await expect(dialog).toBeHidden()
     await expect(page.getByRole('complementary', { name: issuingName })).toBeVisible()
 
-    const list = await api.get('/cas?per_page=500')
+    const list = await api.get('/cas')
     const cas = (Array.isArray(list) ? list : list.items || list.cas) as any[]
     const root = cas.find((c) => c.common_name === rootName)
     expect(root.ocsp_enabled && root.aia_ca_issuers_enabled && root.cdp_enabled).toBeTruthy()

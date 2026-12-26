@@ -1,7 +1,7 @@
 import { test, expect, uid, createCA, issueCert } from './support/fixtures'
 
 async function listCAs(api) {
-  const data = await api.get('/cas?per_page=500')
+  const data = await api.get('/cas')
   return (Array.isArray(data) ? data : data.items || data.cas) as any[]
 }
 

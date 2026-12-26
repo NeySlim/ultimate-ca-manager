@@ -34,7 +34,7 @@ test('a backup created on screen is restored on screen and the report says what 
     .toBeVisible({ timeout: RESTORE_ANSWER_MS })
 
   const fresh = await Api.login(request, ADMIN_USER, ADMIN_PASSWORD)
-  const names = JSON.stringify(await fresh.get('/cas?per_page=500'))
+  const names = JSON.stringify(await fresh.get('/cas'))
   expect(names).toContain(kept.common_name)
   expect(names).not.toContain(later.common_name)
 })
@@ -67,7 +67,7 @@ test('a restore that runs as a job signs the page out and shows its report after
   const report = page.getByRole('dialog', { name: 'Restore report' })
   await expect(report.getByText(/Backup restored successfully/)).toBeVisible({ timeout: 60_000 })
   const fresh = await Api.login(request, ADMIN_USER, ADMIN_PASSWORD)
-  const names = JSON.stringify(await fresh.get('/cas?per_page=500'))
+  const names = JSON.stringify(await fresh.get('/cas'))
   expect(names).toContain(kept.common_name)
   expect(names).not.toContain(later.common_name)
 })

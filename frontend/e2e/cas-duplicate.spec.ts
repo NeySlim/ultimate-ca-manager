@@ -27,7 +27,7 @@ test('an intermediate duplicated on screen is a new CA under the same parent, wi
   // The new authority is the one the side panel shows
   await expect(page.getByRole('complementary', { name })).toBeVisible()
 
-  const list = await api.get('/cas?per_page=500')
+  const list = await api.get('/cas')
   const cas = (Array.isArray(list) ? list : list.items || list.cas) as any[]
   const copy = cas.find((c) => c.common_name === name)
   expect(copy.caref).toBe(root.refid)
