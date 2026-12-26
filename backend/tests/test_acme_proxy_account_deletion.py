@@ -223,6 +223,10 @@ CHOOSE = {
     'register': lambda client, n: client.post('/api/v2/acme/client/proxy/register',
                                               json={'acme_account_id': n, 'email': 'ops@example.com'}),
 }
+REMOVE = {
+    'delete': lambda client, n: client.delete(f'{ACCOUNTS}/{n}'),
+    'deactivate': lambda client, n: _deactivate(client, n),
+}
 # Where each request is stopped: once it has decided, before its write
 CASES = {
     'deletion first': 'DELETE FROM acme_client_accounts',
@@ -232,13 +236,14 @@ CASES = {
 
 @pytest.mark.parametrize('held', CASES)
 @pytest.mark.parametrize('how', CHOOSE)
-def test_a_choice_and_a_deletion_at_once_leave_no_dangling_id(app, race, how, held):
+@pytest.mark.parametrize('removal', REMOVE)
+def test_a_choice_and_a_removal_at_once_leave_no_dangling_id(app, race, removal, how, held):
     engine, (one, two), account_id = race
 
     def delete():
         if held == 'choice first':
             assert reached.wait(10)
-        return one.delete(f'{ACCOUNTS}/{account_id}')
+        return REMOVE[removal](one, account_id)
 
     def choose():
         if held == 'deletion first':
@@ -247,6 +252,7 @@ def test_a_choice_and_a_deletion_at_once_leave_no_dangling_id(app, race, how, he
 
     with patch('services.acme.acme_client_service.AcmeClientService.register_account',
                return_value=(True, 'ok', 'https://ca.example/acct/new')), \
+            patch(DEACTIVATE, return_value=(True, 'Account deactivated')), \
             _held_before(engine, CASES[held]) as (reached, _release):
         deleted, chosen = _together(delete, choose)
     row, stored = _outcome(app, account_id)
