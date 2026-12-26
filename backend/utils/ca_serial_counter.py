@@ -54,7 +54,7 @@ def is_serial_collision(exc) -> bool:
 
 def rollback_unless_serial_collision(exc):
     """Roll the session back, except on a serial collision: retry_on_serial_collision
-    then rolls back its savepoint only, keeping what the caller flushed before."""
+    then undoes its attempt only, keeping what the caller flushed before."""
     from models import db
     if not is_serial_collision(exc):
         db.session.rollback()
@@ -75,10 +75,22 @@ def log_commit_failure(log, message: str, exc) -> None:
     log.error(f"{message}: {exc}", exc_info=True)
 
 
+def _attempt_savepoint():
+    """The savepoint of one attempt; None on SQLite while the transaction has written nothing.
+    There a savepoint would open the transaction and freeze what it reads: a write another process
+    commits during the signature would then refuse the certificate (SQLITE_BUSY_SNAPSHOT)."""
+    from models import db
+    db.session.flush()  # the caller's pending rows belong to its transaction, not to the attempt
+    if db.session.get_bind().dialect.name == 'sqlite' \
+            and not db.session.connection().connection.driver_connection.in_transaction:
+        return None
+    return db.session.begin_nested()
+
+
 def retry_on_serial_collision(issue):
     """Sign once more with a fresh random serial when the first one is already
-    taken under the CA. Each attempt runs in a savepoint: a collision undoes that
-    attempt only, never the caller's transaction; a second collision is raised."""
+    taken under the CA. A collision undoes that attempt only, never what the caller
+    wrote before in its transaction; a second collision is raised."""
     import functools
     import logging
 
@@ -86,7 +98,7 @@ def retry_on_serial_collision(issue):
     def issue_with_retry(*args, **kwargs):
         from models import db
         for attempt in (1, 2):
-            savepoint = db.session.begin_nested()
+            savepoint = _attempt_savepoint()
             token = _RETRY_FOLLOWS.set(attempt == 1)
             try:
                 return issue(*args, **kwargs)
@@ -94,7 +106,9 @@ def retry_on_serial_collision(issue):
                 if not is_serial_collision(exc):
                     raise
                 # A savepoint already released by the attempt's commit has nothing to undo
-                if db.session().get_nested_transaction() is savepoint:
+                if savepoint is None:
+                    db.session.rollback()  # the caller had written nothing
+                elif db.session().get_nested_transaction() is savepoint:
                     savepoint.rollback()
                 if attempt == 2:
                     raise
