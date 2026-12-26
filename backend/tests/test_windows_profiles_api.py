@@ -601,7 +601,7 @@ def test_a_default_designation_losing_the_sqlite_write_lock_gets_the_409(app, au
             raise OperationalError('INSERT', {}, Exception('database is locked'))
         return real_flush(*args, **kwargs)
     monkeypatch.setattr(windows_profiles, 'default_profile', lambda: None if not raised else real_default())
-    monkeypatch.setattr(db.session, 'flush', locked)
+    monkeypatch.setitem(vars(db.session), 'flush', locked)
     r = _new(auth_client, is_default=True)
     assert raised and r.status_code == 409, r.data
     assert first['name'] in r.get_json()['message']

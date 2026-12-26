@@ -517,7 +517,7 @@ def test_R6_flush_error_in_savepoint_keeps_get_authz_neg(app, env, monkeypatch, 
                 raise error
             return real_flush(*args, **kwargs)
 
-        monkeypatch.setattr(db.session, 'flush', _flush_once)
+        monkeypatch.setitem(vars(db.session), 'flush', _flush_once)
         authz, ident = _get_authz(svc)
         assert calls == [1]
         assert ident['value'] == IDENT and authz['challenges']
@@ -537,7 +537,7 @@ def _conflict_on(monkeypatch, order_ids):
             raise IntegrityError('INSERT', {}, Exception('dup'))
         return real_flush(*args, **kwargs)
 
-    monkeypatch.setattr(db.session, 'flush', _flush)
+    monkeypatch.setitem(vars(db.session), 'flush', _flush)
 
 
 def _persist(orders):
