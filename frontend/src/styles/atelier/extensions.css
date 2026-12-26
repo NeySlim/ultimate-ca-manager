@@ -641,6 +641,7 @@
 .atl .renew-compare thead :is(th,td){padding-top:0;color:var(--muted);font-size:12px}
 .atl .renew-compare tbody th{color:var(--muted)}
 .atl .renew-compare tr>:first-child{width:26%}
+.atl .renew-compare tbody tr:last-child th{border-bottom:0}
 .atl .mini-notice.plain{color:var(--muted)}
 .atl [data-testid=renew-form] .duration-control{max-width:340px}
 .atl [data-testid=renew-form] :is(.notice,.advanced){margin-top:18px}
