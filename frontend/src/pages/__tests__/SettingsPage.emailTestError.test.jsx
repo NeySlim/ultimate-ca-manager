@@ -8,16 +8,16 @@
  * this with `typeof data.error === 'string'`; this pins the same guard here.
  *
  * EmailSection is stubbed so the test drives `handleTestEmail` directly instead
- * of hunting for a button inside a 1700-line settings page.
+ * of hunting for a button inside the settings page.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, act, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/EmailSection', () => ({
-  default: ({ updateSetting, emailTestResult, handleTestEmail }) => (
+  default: ({ setTestRecipient, emailTestResult, handleTestEmail }) => (
     <div>
-      <button onClick={() => updateSetting('_testRecipient', 'ops@example.com')}>set-recipient</button>
+      <button onClick={() => setTestRecipient('ops@example.com')}>set-recipient</button>
       <button onClick={handleTestEmail}>run-test-email</button>
       {/* Rendered raw, exactly like EmailSection does — a boolean shows as ''. */}
       <div data-testid="email-test-message">{emailTestResult?.message}</div>

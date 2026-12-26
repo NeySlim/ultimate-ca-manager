@@ -10,7 +10,6 @@ import { useNotification } from '../../contexts'
 import { useServiceReconnect } from '../../hooks'
 import { usePermission } from '../../hooks'
 import { fact } from '../../components/atelier/facts'
-import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 export default function ServiceStatusWidget() {
   const { t, i18n } = useTranslation()
@@ -32,12 +31,11 @@ export default function ServiceStatusWidget() {
     }
   }
 
-  const track = useSectionLoad()
   useEffect(() => {
-    track(fetchStatus(true))
+    fetchStatus(true)
     const interval = setInterval(() => fetchStatus(), 30000)
     return () => clearInterval(interval)
-  }, [track]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleRestart = async () => {
     const confirmed = await showConfirm(t('settings.restartConfirmMessage'), {
@@ -62,7 +60,7 @@ export default function ServiceStatusWidget() {
       {reconnecting && (
         <ServiceReconnectOverlay status={reconnectStatus} attempt={attempt} countdown={countdown} onCancel={cancel} />
       )}
-      <SettingsGroup legend={t('settings.serviceStatus')} grid={false}>
+      <SettingsGroup legend={t('settings.serviceStatus')} legendHidden grid={false}>
         {loading ? (
           <SkeletonPanel label={t('common.loading')} />
         ) : status ? (

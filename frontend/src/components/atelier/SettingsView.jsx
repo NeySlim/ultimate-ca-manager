@@ -9,7 +9,7 @@ import { Component, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { CodeValue } from './Detail'
-import { jumpTo, SECTION_JUMP } from './helpers'
+import { jumpTo } from './helpers'
 import { DurationField } from './DurationField'
 import { HelpTip, WithTip } from './HelpTip'
 import { hintAsTip } from './hintRule'
@@ -203,105 +203,6 @@ const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: redu
 
 const plainClick = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
 
-// A section has begun once its top (less its scroll margin) is within a line of the top of the scroll area, as in the guide
-const READ_LINE = 34
-const BY_HAND = ['wheel', 'touchstart', 'keydown', 'pointerdown']
-// A jump ends at its scrollend, or once its scroll has paused this long (no scrollend, or a jump that moved nothing)
-const SETTLE_MS = 150
-const SETTLE_SCROLLEND_MS = 1000
-
-/** What scrolls the page: its scroll area when that scrolls, the document otherwise. */
-function scrollerOf(from) {
-  const view = from?.closest('.scroll-view')
-  const own = !!view && view.scrollHeight > view.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(view).overflowY)
-  return { view, own, box: own ? view : document.scrollingElement || document.documentElement }
-}
-
-const atFoot = (box) => box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2
-
-/** The section being read: the last one begun, or the last of all once the page is scrolled to its foot. */
-function sectionAt(ids, from) {
-  const { view, own, box } = scrollerOf(from)
-  if (atFoot(box)) return ids[ids.length - 1]
-  const top = (own ? view.getBoundingClientRect().top : 0) + (parseFloat(getComputedStyle(box).scrollPaddingTop) || 0)
-  let at = ids[0]
-  for (const id of ids) {
-    const node = document.getElementById(`set-sec-${id}`)
-    if (!node) continue
-    if (node.getBoundingClientRect().top - (parseFloat(getComputedStyle(node).scrollMarginTop) || 0) > top + READ_LINE) break
-    at = id
-  }
-  return at
-}
-
-/**
- * With `follow`, the section to mark: the section being read, measured once a frame on a scroll, a resize or a change of
- * the page's height, and only while `ref` is shown. A jump (holdSection) is held through its own scroll, and stays marked
- * after it until the next scroll. The address is not touched.
- */
-function useSectionInView(ref, sections, current, follow) {
-  const [shown, setShown] = useState(current)
-  const jump = useRef({ held: false, pinned: false, timer: 0 })
-  const last = useRef(current)
-  useEffect(() => {
-    if (last.current === current) return
-    last.current = current
-    jump.current.pinned = true
-    setShown(current)
-  }, [current])
-  const ids = sections.map((s) => s.id).join('\n')
-  useEffect(() => {
-    if (!follow) return undefined
-    const list = ids.split('\n')
-    const j = jump.current
-    const settle = 'onscrollend' in window ? SETTLE_SCROLLEND_MS : SETTLE_MS
-    let frame = 0
-    const release = () => { clearTimeout(j.timer); j.held = false }
-    // A jump over: a scroll the hold swallowed (scroll bar, reader) has moved the page off it, so the mark follows again
-    const settled = () => {
-      release()
-      if (!j.pinned || !ref.current?.offsetParent || atFoot(scrollerOf(ref.current).box)) return
-      if (sectionAt(list, ref.current) !== j.id) { j.pinned = false; later() }
-    }
-    const arm = () => { clearTimeout(j.timer); j.timer = setTimeout(settled, settle) }
-    const mark = () => {
-      frame = 0
-      if (j.held || j.pinned || !ref.current?.offsetParent) return
-      setShown(sectionAt(list, ref.current))
-    }
-    const later = () => { if (!frame) frame = requestAnimationFrame(mark) }
-    const ours = (e) => e.target === document || e.target === ref.current?.closest('.scroll-view')
-    const onJump = (e) => { j.held = true; j.pinned = true; j.id = e.detail; setShown(e.detail); arm() }
-    const onScroll = (e) => {
-      if (!ours(e)) return
-      if (j.held) { arm(); return }
-      j.pinned = false
-      later()
-    }
-    const onEnd = (e) => { if (ours(e) && j.held) settled() }
-    const onResize = () => { if (!j.held) later() }
-    const area = ref.current?.closest('.settings-layout')
-    const observer = typeof ResizeObserver === 'undefined' || !area ? null : new ResizeObserver(onResize)
-    observer?.observe(area)
-    window.addEventListener(SECTION_JUMP, onJump)
-    window.addEventListener('resize', onResize)
-    BY_HAND.forEach((n) => window.addEventListener(n, release, { capture: true, passive: true }))
-    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
-    document.addEventListener('scrollend', onEnd, { capture: true, passive: true })
-    return () => {
-      observer?.disconnect()
-      if (frame) cancelAnimationFrame(frame)
-      clearTimeout(j.timer)
-      window.removeEventListener(SECTION_JUMP, onJump)
-      window.removeEventListener('resize', onResize)
-      BY_HAND.forEach((n) => window.removeEventListener(n, release, { capture: true }))
-      document.removeEventListener('scroll', onScroll, { capture: true })
-      document.removeEventListener('scrollend', onEnd, { capture: true })
-    }
-  }, [follow, ids, ref])
-  return follow ? shown : current
-}
-
 // Consecutive sections of one `group` (its title) together; those of no group in a run without a title
 const runsOf = (sections) => sections.reduce((runs, s) => {
   const last = runs.at(-1)
@@ -312,13 +213,12 @@ const runsOf = (sections) => sections.reduce((runs, s) => {
 
 /**
  * The table of contents: a link per section, under its group's title when the sections name one (`group`), marked « À corriger » or « Modifié »; `current` is the
- * shown one, or with `follow` the one being read as the page scrolls. `hrefFor` gives a link that opens
+ * shown one. `hrefFor` gives a link that opens
  * the section in a new tab (the mockup's anchor otherwise).
  */
-export function SettingsToc({ sections, flags = {}, current, label, onJump, hrefFor, follow = false }) {
+export function SettingsToc({ sections, flags = {}, current, label, onJump, hrefFor }) {
   const { t } = useTranslation()
   const ref = useRef(null)
-  const marked = useSectionInView(ref, sections, current, follow)
   // Sticky at the top of the scroll area, never taller than what it shows: its last entries stay reachable
   useEffect(() => {
     const toc = ref.current
@@ -338,7 +238,7 @@ export function SettingsToc({ sections, flags = {}, current, label, onJump, href
   const first = useRef(true)
   useEffect(() => {
     const toc = ref.current
-    const link = marked && toc?.querySelector(`[data-jump="${attrValue(marked)}"]`)
+    const link = current && toc?.querySelector(`[data-jump="${attrValue(current)}"]`)
     const instant = first.current
     first.current = false
     if (!link || !toc.clientHeight) return
@@ -349,12 +249,12 @@ export function SettingsToc({ sections, flags = {}, current, label, onJump, href
     const to = top < toc.scrollTop + TOC_MARGIN ? top - TOC_MARGIN
       : bottom > toc.scrollTop + toc.clientHeight - TOC_MARGIN ? bottom - toc.clientHeight + TOC_MARGIN : null
     if (to !== null) toc.scrollTo?.({ top: Math.max(0, to), behavior: instant || reducedMotion() ? 'auto' : 'smooth' })
-  }, [marked, sections.length])
+  }, [current, sections.length])
   const list = (items, labelledBy) => (
     <ul aria-labelledby={labelledBy}>
       {items.map((s) => (
         <li key={s.id}>
-          <a href={hrefFor ? hrefFor(s.id) : `#set-sec-${s.id}`} data-jump={s.id} aria-current={marked === s.id ? 'true' : undefined}
+          <a href={hrefFor ? hrefFor(s.id) : `#set-sec-${s.id}`} data-jump={s.id} aria-current={current === s.id ? 'true' : undefined}
             onClick={(e) => {
               if (!plainClick(e)) return
               e.preventDefault()
@@ -382,16 +282,14 @@ export function SettingsToc({ sections, flags = {}, current, label, onJump, href
   )
 }
 
-/** The table of contents of a phone: `.field.settings-jump`, a select that jumps to the section (`follow`: as SettingsToc). */
-export function SettingsJump({ sections, current, onJump, follow = false }) {
+/** The table of contents of a phone: `.field.settings-jump`, a select that jumps to the section. */
+export function SettingsJump({ sections, current, onJump }) {
   const { t } = useTranslation()
-  const ref = useRef(null)
-  const marked = useSectionInView(ref, sections, current, follow)
   const option = (s) => <option key={s.id} value={s.id}>{s.label}</option>
   return (
-    <div className="field settings-jump" ref={ref}>
+    <div className="field settings-jump">
       <label htmlFor="settings-jump">{t('sectioned.jumpLabel')}</label>
-      <select id="settings-jump" value={marked || sections[0]?.id || ''} onChange={(e) => { jumpTo(e.target.value); onJump?.(e.target.value) }}>
+      <select id="settings-jump" value={current || sections[0]?.id || ''} onChange={(e) => { jumpTo(e.target.value); onJump?.(e.target.value) }}>
         {runsOf(sections).map((r) => (r.title
           ? <optgroup key={r.items[0].id} label={r.title}>{r.items.map(option)}</optgroup> : r.items.map(option)))}
       </select>

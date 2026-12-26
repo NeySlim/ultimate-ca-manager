@@ -15,7 +15,7 @@ vi.mock('react-i18next', () => ({
 }))
 const notify = vi.hoisted(() => ({ showWarning: vi.fn(), showError: vi.fn(), showInfo: vi.fn(), showSuccess: vi.fn(), showConfirm: vi.fn() }))
 vi.mock('../../../contexts', () => ({ useNotification: () => notify }))
-vi.mock('../../../hooks/useSaveParts', () => ({ useSavePart: () => {}, keptPartDraft: () => ({}) }))
+vi.mock('../../../hooks/useSaveParts', async (original) => ({ ...await original(), useSavePart: () => {} }))
 const api = vi.hoisted(() => ({ settings: vi.fn(), list: vi.fn() }))
 vi.mock('../../../services', () => ({
   casService: { getAll: () => Promise.resolve({ data: [] }) },

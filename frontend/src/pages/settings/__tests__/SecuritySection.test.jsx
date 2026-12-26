@@ -17,26 +17,21 @@ vi.mock('../../../components', () => ({
 
 
 import SecuritySection from '../SecuritySection'
+import { encryptionProp } from './encryptionProp'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
 
-const renderSection = (encryptionStatus, extra = {}) => render(
+const renderSection = (status, extra = {}, encryption = {}) => render(
   <SecuritySection
     settings={{}}
     updateSetting={vi.fn()}
-    handleSave={vi.fn()}
-    saving={false}
     hasPermission={() => true}
-    encryptionStatus={encryptionStatus}
-    setShowEnableEncryptionModal={vi.fn()}
-    setShowDisableEncryptionModal={vi.fn()}
+    encryption={encryptionProp(status, encryption)}
     anomalies={[]}
     anomaliesLoading={false}
     loadAnomalies={vi.fn()}
     mtlsSettings={{}}
     setMtlsSettings={vi.fn()}
     mtlsLoading={false}
-    mtlsSaving={false}
-    handleMtlsSave={vi.fn()}
     cas={[]}
     {...extra}
   />
@@ -110,16 +105,15 @@ describe('SecuritySection encrypting the remaining keys', () => {
   }
 
   it('offers it while encryption is on and keys are still in the clear', () => {
-    const handleEncryptRemainingKeys = vi.fn()
-    renderSection(status, { handleEncryptRemainingKeys })
+    const encryptRemaining = vi.fn()
+    renderSection(status, {}, { encryptRemaining })
 
     fireEvent.click(screen.getByText('settings.encryptRemainingKeys'))
-    expect(handleEncryptRemainingKeys).toHaveBeenCalledOnce()
+    expect(encryptRemaining).toHaveBeenCalledOnce()
   })
 
   it('is not offered when every key is encrypted', () => {
-    renderSection({ ...status, encrypted_count: 5, unencrypted_count: 0 },
-      { handleEncryptRemainingKeys: vi.fn() })
+    renderSection({ ...status, encrypted_count: 5, unencrypted_count: 0 })
 
     expect(screen.queryByText('settings.encryptRemainingKeys')).not.toBeInTheDocument()
   })
@@ -152,20 +146,19 @@ describe('SecuritySection disabling encryption', () => {
   })
 
   it('shows a disable left half-way and offers to run it again, not to rotate', () => {
-    const setShow = vi.fn()
-    renderSection({ ...status, key_source: 'env', disabling: true },
-      { setShowDisableEncryptionModal: setShow, handleRotateDataKey: vi.fn() })
+    const ask = vi.fn()
+    renderSection({ ...status, key_source: 'env', disabling: true }, {}, { ask })
     expect(screen.getByText('settings.encryptionDisabling')).toBeInTheDocument()
     expect(screen.getByText('settings.encryptionDisablingHint')).toBeInTheDocument()
-    expect(screen.queryByText('common.enabled')).not.toBeInTheDocument()
+    expect(screen.queryByText('common.enabled', { selector: '.row *' })).not.toBeInTheDocument()
     expect(screen.queryByText('settings.rotateDataKey')).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('settings.runDisableAgain'))
-    expect(setShow).toHaveBeenCalledWith(true)
+    expect(ask).toHaveBeenCalledWith('disable')
   })
   it('names the end of a disable grace period and holds enabling until then', () => {
     renderSection({ ...status, enabled: false, key_source: 'env',
       enable_available_after: '2026-11-12T10:00:00Z' })
-    expect(screen.getByText('common.disabled')).toBeInTheDocument()
+    expect(screen.getByText('common.disabled', { selector: '.row *' })).toBeInTheDocument()
     expect(screen.getByText('settings.enableAvailableAfter')).toBeInTheDocument()
     expect(screen.getByText('settings.enableEncryption').closest('button')).toBeDisabled()
   })
@@ -200,22 +193,22 @@ describe('SecuritySection data key rotation', () => {
   }
 
   it('shows the fingerprint and version and offers the rotation', () => {
-    const handleRotateDataKey = vi.fn()
-    renderSection(status, { handleRotateDataKey })
+    const rotateDataKey = vi.fn()
+    renderSection(status, {}, { rotateDataKey })
     expect(screen.getByText('0123456789abcdef')).toBeInTheDocument()
     fireEvent.click(screen.getByText('settings.rotateDataKey'))
-    expect(handleRotateDataKey).toHaveBeenCalledOnce()
+    expect(rotateDataKey).toHaveBeenCalledOnce()
   })
 
   it('offers to finish a rotation in progress', () => {
-    renderSection({ ...status, rotation_in_progress: true }, { handleRotateDataKey: vi.fn() })
+    renderSection({ ...status, rotation_in_progress: true })
     expect(screen.getByText('settings.dekRotationInProgress')).toBeInTheDocument()
     expect(screen.getByText('settings.resumeDataKeyRotation')).toBeInTheDocument()
   })
 
   it('names the end of the grace period and holds the next rotation until then', () => {
     renderSection({ ...status, rotation_available: false,
-      rotation_available_after: '2026-11-12T10:00:00Z' }, { handleRotateDataKey: vi.fn() })
+      rotation_available_after: '2026-11-12T10:00:00Z' })
     expect(screen.getByText('settings.rotationAvailableAfter')).toBeInTheDocument()
     expect(screen.queryByText('settings.rotationAvailable')).not.toBeInTheDocument()
     expect(screen.getByText('settings.rotateDataKey').closest('button')).toBeDisabled()
@@ -223,7 +216,7 @@ describe('SecuritySection data key rotation', () => {
 
   it('says the next rotation waits for every node while the end is not known', () => {
     renderSection({ ...status, rotation_available: false, rotation_available_after: null,
-      rotation_waits_for_nodes: true }, { handleRotateDataKey: vi.fn() })
+      rotation_waits_for_nodes: true })
     expect(screen.getByText('settings.rotationAvailableAfterNodesReload')).toBeInTheDocument()
     expect(screen.getByText('settings.rotateDataKey').closest('button')).toBeDisabled()
   })
@@ -232,7 +225,7 @@ describe('SecuritySection data key rotation', () => {
     renderSection({ ...status, rotation_available: true, retained_keys: [
       { version: 1, retire_after: '2026-11-19T10:00:00Z' },
       { version: 2, retire_after: '2026-11-20T10:00:00Z' },
-    ] }, { handleRotateDataKey: vi.fn() })
+    ] })
     expect(screen.getByText('settings.rotationAvailable')).toBeInTheDocument()
     expect(screen.getByText('settings.retainedDataKeys')).toBeInTheDocument()
     expect(screen.getAllByText('settings.retainedDataKey')).toHaveLength(2)
@@ -240,7 +233,7 @@ describe('SecuritySection data key rotation', () => {
   })
 
   it('is not offered while encryption is off', () => {
-    renderSection({ ...status, enabled: false }, { handleRotateDataKey: vi.fn() })
+    renderSection({ ...status, enabled: false })
     expect(screen.queryByText('settings.rotateDataKey')).not.toBeInTheDocument()
   })
 })
@@ -271,20 +264,14 @@ describe('SecuritySection admin access allowlist', () => {
     <SecuritySection
       settings={settings}
       updateSetting={vi.fn()}
-      handleSave={vi.fn()}
-      saving={false}
       hasPermission={() => true}
-      encryptionStatus={null}
-      setShowEnableEncryptionModal={vi.fn()}
-      setShowDisableEncryptionModal={vi.fn()}
+      encryption={encryptionProp()}
       anomalies={[]}
       anomaliesLoading={false}
       loadAnomalies={vi.fn()}
       mtlsSettings={{}}
       setMtlsSettings={vi.fn()}
       mtlsLoading={false}
-      mtlsSaving={false}
-      handleMtlsSave={vi.fn()}
       cas={[]}
       {...extra}
     />
@@ -304,10 +291,9 @@ describe('SecuritySection admin access allowlist', () => {
     expect(screen.queryByText('settings.adminAllowlistActive')).not.toBeInTheDocument()
   })
 
-  it('stores the edited text and saves its own card', () => {
+  it('stores the edited text', () => {
     const updateSetting = vi.fn()
-    const handleSave = vi.fn()
-    renderAllowlist({ admin_allowed_networks: [] }, { updateSetting, handleSave })
+    renderAllowlist({ admin_allowed_networks: [] }, { updateSetting })
 
     fireEvent.change(screen.getByLabelText('settings.adminAllowlistNetworks'), { target: { value: '192.0.2.0/24' } })
     expect(updateSetting).toHaveBeenCalledWith('admin_allowed_networks', '192.0.2.0/24')
@@ -332,9 +318,9 @@ describe('SecuritySection admin access allowlist', () => {
 describe('SecuritySection session key', () => {
   it('says the stored key rotates without a restart and names the grace end', () => {
     const rotate = vi.fn()
-    renderSection(null, {
-      secretsStatus: { session_secret: { source: 'database', rotation: 'database', previous_accepted_until: '2026-11-13T10:00:00Z' } },
-      handleRotateSessionKey: rotate,
+    renderSection(null, {}, {
+      secrets: { session_secret: { source: 'database', rotation: 'database', previous_accepted_until: '2026-11-13T10:00:00Z' } },
+      rotateSessionKey: rotate,
     })
     expect(screen.getByText('settings.sessionKeyFromDatabase')).toBeTruthy()
     expect(screen.getByText('settings.sessionKeyRotateStoredDesc')).toBeTruthy()
@@ -347,9 +333,9 @@ describe('SecuritySection session key', () => {
 
   it('says the file rotation restarts the service without encryption', () => {
     const rotate = vi.fn()
-    renderSection(null, {
-      secretsStatus: { session_secret: { source: 'environment', rotation: 'environment_file', previous_accepted_until: null } },
-      handleRotateSessionKey: rotate,
+    renderSection(null, {}, {
+      secrets: { session_secret: { source: 'environment', rotation: 'environment_file', previous_accepted_until: null } },
+      rotateSessionKey: rotate,
     })
     expect(screen.getByText('settings.sessionKeyFromEnvironment')).toBeTruthy()
     expect(screen.getByText('settings.sessionKeyRotateFileDesc')).toBeTruthy()
@@ -360,9 +346,9 @@ describe('SecuritySection session key', () => {
 
   it('disables the file rotation in HA and says why', () => {
     const rotate = vi.fn()
-    renderSection(null, {
-      secretsStatus: { session_secret: { source: 'environment', rotation: 'environment_file', ha: true, previous_accepted_until: null } },
-      handleRotateSessionKey: rotate,
+    renderSection(null, {}, {
+      secrets: { session_secret: { source: 'environment', rotation: 'environment_file', ha: true, previous_accepted_until: null } },
+      rotateSessionKey: rotate,
     })
     expect(screen.getByText('settings.sessionKeyRotateHaRefused')).toBeTruthy()
     expect(screen.queryByText('settings.sessionKeyRotateFileDesc')).toBeNull()
@@ -372,9 +358,9 @@ describe('SecuritySection session key', () => {
 
   it('blocks the rotation while a disable is unfinished and says why', () => {
     const rotate = vi.fn()
-    renderSection(null, {
-      secretsStatus: { session_secret: { source: 'database', rotation: 'blocked', ha: false, previous_accepted_until: null } },
-      handleRotateSessionKey: rotate,
+    renderSection(null, {}, {
+      secrets: { session_secret: { source: 'database', rotation: 'blocked', ha: false, previous_accepted_until: null } },
+      rotateSessionKey: rotate,
     })
     expect(screen.getByText('settings.sessionKeyRotateBlocked')).toBeTruthy()
     expect(screen.queryByText('settings.sessionKeyRotateFileDesc')).toBeNull()
@@ -384,9 +370,9 @@ describe('SecuritySection session key', () => {
 
   it('disables the file rotation in Docker and says why', () => {
     const rotate = vi.fn()
-    renderSection(null, {
-      secretsStatus: { session_secret: { source: 'environment', rotation: 'environment_file', ha: false, docker: true, previous_accepted_until: null } },
-      handleRotateSessionKey: rotate,
+    renderSection(null, {}, {
+      secrets: { session_secret: { source: 'environment', rotation: 'environment_file', ha: false, docker: true, previous_accepted_until: null } },
+      rotateSessionKey: rotate,
     })
     expect(screen.getByText('settings.sessionKeyRotateDockerRefused')).toBeTruthy()
     expect(screen.queryByText('settings.sessionKeyRotateFileDesc')).toBeNull()
@@ -397,9 +383,9 @@ describe('SecuritySection session key', () => {
 
   it('keeps the stored rotation available in Docker', () => {
     const rotate = vi.fn()
-    renderSection(null, {
-      secretsStatus: { session_secret: { source: 'database', rotation: 'database', ha: false, docker: true, previous_accepted_until: null } },
-      handleRotateSessionKey: rotate,
+    renderSection(null, {}, {
+      secrets: { session_secret: { source: 'database', rotation: 'database', ha: false, docker: true, previous_accepted_until: null } },
+      rotateSessionKey: rotate,
     })
     expect(screen.getByText('settings.sessionKeyRotateStoredDesc')).toBeTruthy()
     fireEvent.click(screen.getByText('settings.rotateSessionKey'))
@@ -408,9 +394,9 @@ describe('SecuritySection session key', () => {
 
   it('keeps the stored rotation available in HA', () => {
     const rotate = vi.fn()
-    renderSection(null, {
-      secretsStatus: { session_secret: { source: 'database', rotation: 'database', ha: true, previous_accepted_until: null } },
-      handleRotateSessionKey: rotate,
+    renderSection(null, {}, {
+      secrets: { session_secret: { source: 'database', rotation: 'database', ha: true, previous_accepted_until: null } },
+      rotateSessionKey: rotate,
     })
     fireEvent.click(screen.getByText('settings.rotateSessionKey'))
     expect(rotate).toHaveBeenCalled()
@@ -418,12 +404,12 @@ describe('SecuritySection session key', () => {
 })
 
 describe('SecuritySection revocation settings', () => {
-  // The OCSP and purge settings are no part of HSTS: their own fieldset, under their own legend
+  // The OCSP and purge settings are no part of HSTS: their own part, under their own name
   it('groups the OCSP and revocation settings apart from HSTS', () => {
     renderSection({ enabled: false })
-    const legend = (text) => screen.getByText(text, { selector: 'legend, legend *' }).closest('fieldset')
-    const hsts = legend('settings.hstsTitle')
-    const ocsp = legend('settings.ocspRevocationTitle')
+    const part = (text) => screen.getByRole('button', { name: new RegExp(text) }).closest('.settings-fold')
+    const hsts = part('settings.hstsTitle')
+    const ocsp = part('settings.ocspRevocationTitle')
     expect(ocsp).not.toBe(hsts)
     expect(ocsp.querySelector('#set-ocsp_response_validity_hours')).not.toBeNull()
     expect(hsts.querySelector('#set-ocsp_response_validity_hours')).toBeNull()

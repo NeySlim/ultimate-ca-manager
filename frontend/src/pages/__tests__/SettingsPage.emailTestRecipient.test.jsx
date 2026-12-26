@@ -7,12 +7,12 @@ import { render, screen, act, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/EmailSection', () => ({
-  default: ({ settings, updateSetting, handleTestEmail, handleSave, defaultTestRecipient }) => (
+  default: ({ testRecipient, setTestRecipient, updateSetting, handleTestEmail, defaultTestRecipient }) => (
     <div>
-      <button onClick={() => updateSetting('_testRecipient', 'ops@example.com')}>set-recipient</button>
+      <button onClick={() => setTestRecipient('ops@example.com')}>set-recipient</button>
       <button onClick={handleTestEmail}>run-test-email</button>
-      <button onClick={() => handleSave('email')}>save</button>
-      <div data-testid="recipient">{settings._testRecipient || ''}</div>
+      <button onClick={() => updateSetting('smtp_from_name', 'PKI')}>rename</button>
+      <div data-testid="recipient">{testRecipient}</div>
       <div data-testid="placeholder">{defaultTestRecipient || ''}</div>
     </div>
   ),
@@ -49,11 +49,11 @@ describe('#386 test email recipient', () => {
   it('keeps a typed recipient after saving', async () => {
     settingsService.updateEmailSettings = vi.fn().mockResolvedValue({})
     renderSettings()
-    // The sections show once every first load has answered, not when the email one is sent
     await screen.findByText('set-recipient')
     await click('set-recipient')
     const loads = settingsService.getEmailSettings.mock.calls.length
-    await click('save')
+    await click('rename')
+    await click('common.save')
     await waitFor(() => expect(settingsService.getEmailSettings.mock.calls.length).toBeGreaterThan(loads))
     expect(screen.getByTestId('recipient').textContent).toBe('ops@example.com')
     await click('run-test-email')

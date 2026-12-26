@@ -115,7 +115,7 @@ describe('CabfModeSection', () => {
     const dialog = await openDialog()
     const row = (await within(dialog).findByText(/^cabf\.codes\.ocsp_validity/)).closest('li')
     fireEvent.click(within(row).getByText('cas.cabf.fix.securitySettings'))
-    expect(mocks.navigate).toHaveBeenCalledWith('/settings?tab=security')
+    expect(mocks.navigate).toHaveBeenCalledWith('/settings?tab=security#set-ocsp_response_validity_hours')
   })
 
   it('offers no action without the right to change the CA', () => {

@@ -8,14 +8,15 @@ import { Btn, Facts, Notice } from '../../components/atelier'
 import { AtelierDialog } from '../../components/atelier/AtelierDialog'
 import { Input } from '../../components/atelier/Form'
 import { SettingsGroup, SettingsTest } from '../../components/atelier/SettingsView'
+import SettingsFold from '../../components/settings/SettingsFold'
 import { useRefocusAfter } from '../../hooks/useRefocus'
 import { formatBytes } from '../../lib/fileSize'
 import { accountService, databaseService } from '../../services'
 import { useNotification } from '../../contexts'
 import { fact } from '../../components/atelier/facts'
-import { useSectionLoad } from '../../hooks/useSectionLoad'
 
-export default function DatabaseBackendSection() {
+/** `more`: facts the page adds to the list. */
+export default function DatabaseBackendSection({ more = [] }) {
   const { t, i18n } = useTranslation()
   const { showError, showSuccess, showWarning } = useNotification()
   const testButton = useRef(null)
@@ -53,8 +54,7 @@ export default function DatabaseBackendSection() {
     } catch { /* the server asks again and says why */ }
   }
 
-  const track = useSectionLoad()
-  useEffect(() => { track(Promise.all([loadStatus(), loadProofKind()])) }, [track]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { Promise.all([loadStatus(), loadProofKind()]) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openConfirm = (action) => { setProofValue(''); setConfirmAction(action) }
   const proof = () => ({ [proofKind]: proofKind === 'code' ? proofValue.trim() : proofValue })
@@ -146,16 +146,21 @@ export default function DatabaseBackendSection() {
           fact(t('settings.backend.tableCount'), status?.table_count),
           fact(t('settings.backend.size'), status ? formatBytes(status.size_bytes, i18n?.language) : null),
           fact(t('settings.backend.uri'), status?.uri_redacted, { kind: 'url' }),
+          ...more,
           { label: t('settings.backend.health'), state: status?.healthy ? ['good', t('settings.backend.healthy')] : ['bad', t('settings.backend.unhealthy')] },
         ]} />
         {status?.error && <Notice tone="bad">{status.error}</Notice>}
       </SettingsGroup>
 
-      <SettingsGroup legend={t('settings.backend.switchTitle')} hint={inDocker ? t('settings.backend.dockerHint') : t('settings.backend.switchHint')}>
+      <SettingsFold title={t('settings.backend.switchTitle')} hint={inDocker ? t('settings.backend.dockerHint') : t('settings.backend.switchHint')}>
         <Input id="set-db_target_url" full mono label={t('settings.backend.targetUrl')}
           placeholder="postgresql://user:password@host:5432/dbname" value={targetUrl}
-          onChange={(e) => { setTargetUrl(e.target.value); setTestResult(null) }}
-          hint={`${t('settings.backend.urlExample')}${t('work.sep')}postgresql://ucm:secret@db.example.com:5432/ucm`} />
+          onChange={(e) => { setTargetUrl(e.target.value); setTestResult(null) }} />
+        <div className="field full">
+          <SettingsTest id="database" label={t('settings.backend.test')} icon="plug" onTest={handleTest} busy={testing || !targetUrl.trim()}
+            buttonRef={testButton} write={false} result={testResult ? { ok: !!testResult.success, text: testResult.message } : null}
+            hint={t('settings.backend.testHint')} />
+        </div>
         <Notice tone="warn"><strong>{t('settings.backend.warningTitle')}</strong>{' '}{t('settings.backend.warningBody')}</Notice>
         <div className="settings-actions">
           <Btn icon="upload" write onClick={() => openConfirm('migrate')} disabled={!testResult?.success || working}>
@@ -167,11 +172,7 @@ export default function DatabaseBackendSection() {
             </Btn>
           )}
         </div>
-      </SettingsGroup>
-      {/* The test as the mockup's test zone: the button, then its result on the line */}
-      <SettingsTest id="database" label={t('settings.backend.test')} icon="plug" onTest={handleTest} busy={testing || !targetUrl.trim()}
-        buttonRef={testButton} write={false} result={testResult ? { ok: !!testResult.success, text: testResult.message } : null}
-        hint={t('settings.backend.testHint')} />
+      </SettingsFold>
 
       {confirmAction && (
         <AtelierDialog size="narrow" onClose={() => { if (!working) setConfirmAction(null) }}

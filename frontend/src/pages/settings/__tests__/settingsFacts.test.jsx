@@ -22,6 +22,7 @@ import HttpsSection from '../HttpsSection'
 import DatabaseSection from '../DatabaseSection'
 import DatabaseBackendSection from '../DatabaseBackendSection'
 import SecuritySection from '../SecuritySection'
+import { encryptionProp } from './encryptionProp'
 import SignInTestReport from '../sso/SignInTestReport'
 import MappingTestResult from '../sso/MappingTestResult'
 import { UpdateCampaignStatus } from '../../../components/UpdateCampaignStatus'
@@ -91,8 +92,10 @@ describe('the HTTPS certificate', () => {
 })
 
 describe('the database', () => {
-  it('says the statistics it does not have apart from the values', () => {
+  it('says the statistics it does not have apart from the values', async () => {
+    db.getStatus.mockResolvedValue({ data: { backend: 'sqlite', healthy: true } })
     render(<DatabaseSection dbStats={{ certificates: 12 }} handleOptimizeDb={vi.fn()} handleIntegrityCheck={vi.fn()} handleExportDb={vi.fn()} handleResetDb={vi.fn()} />)
+    await screen.findByText('settings.totalCertificates')
     expect(row('settings.totalCertificates').querySelector('dd')).toHaveClass('v')
     expect(row('settings.lastOptimized').querySelector('dd')).toHaveClass('absent')
   })
@@ -111,8 +114,7 @@ describe('the database', () => {
 })
 
 describe('the key encryption', () => {
-  const show = (enc) => render(<SecuritySection settings={{}} updateSetting={vi.fn()} hasPermission={() => false} encryptionStatus={enc}
-    setShowEnableEncryptionModal={vi.fn()} setShowDisableEncryptionModal={vi.fn()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
+  const show = (enc) => render(<SecuritySection settings={{}} updateSetting={vi.fn()} hasPermission={() => false} encryption={encryptionProp(enc)} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
     mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]} />)
 
   it('reads its state as a pill, its key file as a path to copy and its master key fingerprint as a digest', async () => {

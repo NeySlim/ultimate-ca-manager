@@ -8,7 +8,7 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 vi.mock('../../../contexts', () => ({ useNotification: () => ({ showWarning: vi.fn(), showError: vi.fn(), showInfo: vi.fn() }) }))
-vi.mock('../../../hooks/useSaveParts', () => ({ useSavePart: () => {}, keptPartDraft: () => ({}) }))
+vi.mock('../../../hooks/useSaveParts', async (original) => ({ ...await original(), useSavePart: () => {} }))
 const state = vi.hoisted(() => ({ xcep: true, mtls: false }))
 const getMtls = vi.hoisted(() => vi.fn())
 vi.mock('../../../services', () => ({
@@ -62,7 +62,7 @@ describe('mTLS notice under the Certificate URL', () => {
     expect(notice).not.toBeNull()
     const link = screen.getByRole('link', { name: 'xcepWstep.urlCertificateMtlsLink' })
     expect(notice).toContainElement(link)
-    expect(link).toHaveAttribute('href', '/settings?tab=security')
+    expect(link).toHaveAttribute('href', '/settings?tab=security#set-mtls_enabled')
   })
 
   it('is absent while mTLS is on', async () => {

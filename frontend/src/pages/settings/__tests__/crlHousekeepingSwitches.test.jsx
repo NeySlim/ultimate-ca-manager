@@ -22,6 +22,8 @@ vi.mock('../../../components', () => ({
 }))
 
 import SecuritySection from '../SecuritySection'
+import { encryptionProp } from './encryptionProp'
+import { openFolds } from './openFolds'
 
 const OPERATOR = ['read:settings', 'write:settings']
 const ADMIN = [...OPERATOR, 'admin:settings']
@@ -32,13 +34,13 @@ function renderSecurity(perms, settings = {}, updateSetting = vi.fn()) {
   render(
     <SecuritySection
       settings={{ hsts_env_locked: [], ...settings }}
-      updateSetting={updateSetting} handleSave={vi.fn()} saving={false}
-      hasPermission={(p) => perms.includes(p)} encryptionStatus={null}
+      updateSetting={updateSetting}
+      hasPermission={(p) => perms.includes(p)} encryption={encryptionProp()}
       anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
-      mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} mtlsSaving={false}
-      handleMtlsSave={vi.fn()} cas={[]}
+      mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]}
     />
   )
+  openFolds()
   return updateSetting
 }
 
@@ -83,7 +85,7 @@ describe('CRL housekeeping switches', () => {
 
   it('sit after the OCSP responder settings, in the same group', () => {
     renderSecurity(ADMIN)
-    const card = toggle(DELETE).closest('fieldset')
+    const card = toggle(DELETE).closest('.settings-fold')
     const ocsp = toggle('settings.ocspResponderAutoRenew')
     expect(card.contains(ocsp)).toBe(true)
     const order = [ocsp, toggle(DELETE), toggle(PURGE)]

@@ -37,7 +37,7 @@ vi.mock('../../../contexts/MobileContext', () => ({ useMobile: () => mocks.mobil
 vi.mock('../../../contexts/ThemeContext', () => ({ useTheme: () => mocks.theme }))
 vi.mock('../../../lib/chooseLanguage', () => ({ chooseLanguage: mocks.chooseLanguage }))
 vi.mock('../../../i18n', () => ({ languages: [{ code: 'en', name: 'English' }, { code: 'fr', name: 'Français' }] }))
-vi.mock('../../../hooks/useSaveParts', () => ({ useSavePart: () => {}, keptPartDraft: () => ({}) }))
+vi.mock('../../../hooks/useSaveParts', async (original) => ({ ...await original(), useSavePart: () => {} }))
 
 import BackupSection from '../BackupSection'
 import DatabaseBackendSection from '../DatabaseBackendSection'
@@ -46,14 +46,16 @@ import AutoUpdateSettings from '../AutoUpdateSettings'
 import FipsPreflightPanel from '../FipsPreflightPanel'
 import AuditSection from '../AuditSection'
 import { BackupDialog, RestoreDialog } from '../BackupDialogs'
+import { openFolds } from './openFolds'
+import { rowAction, rowMenu } from './rowActions'
 
 const all = () => true
 const backup = (props = {}) => {
   const p = {
     settings: { auto_backup_enabled: true, backup_frequency: 'weekly' }, updateSetting: vi.fn(), hasPermission: all,
-    backups: [], backupMeta: {}, updateBackupQuery: vi.fn(), setShowRestoreModal: vi.fn(), setRestoreFile: vi.fn(),
+    backups: [], backupMeta: {}, updateBackupQuery: vi.fn(), onRestoreFile: vi.fn(), onCreate: vi.fn(),
     toggleSelectBackup: vi.fn(), toggleSelectAllBackups: vi.fn(), clearBackupSelection: vi.fn(), handleBulkDeleteBackups: vi.fn(),
-    handleDownloadBackup: vi.fn(), handleDeleteBackup: vi.fn(), setShowBackupModal: vi.fn(), ...props,
+    handleDownloadBackup: vi.fn(), handleDeleteBackup: vi.fn(), ...props,
   }
   render(<BackupSection {...p} />)
   return p
@@ -96,8 +98,8 @@ describe('Backup: the restore file', () => {
     const p = backup({ backupMeta: { restore_limits: { archive_bytes: 10, upload_bytes: 10 } } })
     const input = document.getElementById('set-restore_file')
     await act(async () => { fireEvent.change(input, { target: { files: [new File(['x'.repeat(20)], 'big.ucmbkp')] } }) })
-    expect(p.setShowRestoreModal).not.toHaveBeenCalled()
-    const pick = screen.getByRole('button', { name: /settings.restoreChooseFile/ })
+    expect(p.onRestoreFile).not.toHaveBeenCalled()
+    const pick = screen.getByRole('button', { name: /settings.restoreFromFile/ })
     expect(pick).toHaveAccessibleDescription('settings.restoreTooLarge')
     expect(document.getElementById('err-set-restore_file')).toHaveTextContent('settings.restoreTooLarge')
   })
@@ -108,11 +110,10 @@ describe('Backup: the restore file', () => {
     // The button opens the hidden file input
     const input = document.getElementById('set-restore_file')
     const click = vi.spyOn(input, 'click')
-    fireEvent.click(screen.getByRole('button', { name: /settings.restoreChooseFile/ }))
+    fireEvent.click(screen.getByRole('button', { name: /settings.restoreFromFile/ }))
     expect(click).toHaveBeenCalled()
     await act(async () => { fireEvent.change(input, { target: { files: [file] } }) })
-    expect(p.setRestoreFile).toHaveBeenCalledWith(file)
-    expect(p.setShowRestoreModal).toHaveBeenCalledWith(true)
+    expect(p.onRestoreFile).toHaveBeenCalledWith(file)
   })
 })
 
@@ -145,8 +146,11 @@ describe('Backup: the archives in the module table', () => {
   it('keeps the selection and the delete from a reader without admin:system', () => {
     backup({ backups: archives, hasPermission: (perm) => perm !== 'admin:system' })
     expect(document.querySelector('[data-select]')).toBeNull()
-    expect(screen.queryByTitle('common.delete')).toBeNull()
-    expect(screen.getAllByTitle('common.download')).toHaveLength(2)
+    for (const name of ['a.ucmbkp', 'b.ucmbkp']) {
+      const row = screen.getByText(name).closest('tr')
+      expect(rowMenu(row, 'common.delete')).toBeNull()
+      expect(rowAction(row, 'common.download')).not.toBeNull()
+    }
   })
 
   it('keeps download and delete on each card of a phone', () => {
@@ -158,9 +162,9 @@ describe('Backup: the archives in the module table', () => {
     const card = name.closest('.mobile-record')
     // Its date and its size named by their columns
     expect([...card.querySelectorAll('.row-meta .fact-label')].map((l) => l.textContent)).toEqual(['table.fullCreated', 'settings.backupSize'])
-    fireEvent.click(within(card).getByTitle('common.download'))
+    fireEvent.click(rowAction(card, 'common.download'))
     expect(p.handleDownloadBackup).toHaveBeenCalledWith('a.ucmbkp')
-    fireEvent.click(within(card).getByTitle('common.delete'))
+    fireEvent.click(rowMenu(card, 'common.delete'))
     expect(p.handleDeleteBackup).toHaveBeenCalledWith('a.ucmbkp')
   })
 })
@@ -174,7 +178,9 @@ describe('Database: change of backend', () => {
 
   const openConfirm = async (action) => {
     render(<DatabaseBackendSection />)
-    fireEvent.change(await screen.findByLabelText('settings.backend.targetUrl'), { target: { value: 'postgresql://u:p@db:5432/ucm' } })
+    const url = await screen.findByLabelText('settings.backend.targetUrl')
+    openFolds()
+    fireEvent.change(url, { target: { value: 'postgresql://u:p@db:5432/ucm' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /settings.backend.test/ })) })
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`settings.backend.${action}`) }))
     return screen.findByRole('dialog')
@@ -184,6 +190,7 @@ describe('Database: change of backend', () => {
     mocks.testConnection.mockResolvedValue({ data: { success: true, message: 'PostgreSQL 16 reachable' } })
     render(<DatabaseBackendSection />)
     const url = await screen.findByLabelText('settings.backend.targetUrl')
+    openFolds()
     const migrate = screen.getByRole('button', { name: /settings.backend.migrateData/ })
     expect(migrate).toBeDisabled()
     expect(screen.getByRole('button', { name: /settings.backend.test/ })).toBeDisabled()
@@ -204,7 +211,9 @@ describe('Database: change of backend', () => {
         data: { success: false, message: 'connection refused' } },
     }))
     render(<DatabaseBackendSection />)
-    fireEvent.change(await screen.findByLabelText('settings.backend.targetUrl'), { target: { value: 'postgresql://u:p@db:5432/ucm' } })
+    const url = await screen.findByLabelText('settings.backend.targetUrl')
+    openFolds()
+    fireEvent.change(url, { target: { value: 'postgresql://u:p@db:5432/ucm' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /settings.backend.test/ })) })
     expect(screen.getByRole('status')).toHaveTextContent('connection refused')
     expect(screen.getByRole('status')).toHaveClass('bad')
@@ -368,7 +377,7 @@ describe('Tests and the write guard', () => {
   it('lets a read-only check run (FIPS preflight), holds a test that sends (syslog)', () => {
     render(<FipsPreflightPanel />)
     expect(screen.getByRole('button', { name: /settings.fipsPreflight.run/ })).not.toHaveAttribute('data-write')
-    render(<AuditSection settings={{}} updateSetting={vi.fn()} hasPermission={all} syslogConfig={{ categories: [] }}
+    render(<AuditSection settings={{}} updateSetting={vi.fn()} hasPermission={all} syslogConfig={{ enabled: true, categories: [] }}
       updateSyslogConfig={vi.fn()} handleTestSyslog={vi.fn()} />)
     expect(screen.getByRole('button', { name: /settings.syslogTest/ })).toHaveAttribute('data-write')
   })
@@ -392,9 +401,25 @@ describe('Backup and restore dialogs', () => {
 
   it('creates from a password it accepts, the field focused at the opening', () => {
     const p = create({ password: 'a long enough passphrase' })
-    expect(document.activeElement).toBe(screen.getByLabelText('settings.encryptionPassword'))
-    fireEvent.submit(screen.getByLabelText('settings.encryptionPassword').closest('form'))
+    const field = screen.getByLabelText('settings.encryptionPassword')
+    expect(document.activeElement).toBe(field)
+    fireEvent.change(screen.getByLabelText('settings.backupPasswordAgain'), { target: { value: 'a long enough passphrase' } })
+    fireEvent.submit(field.closest('form'))
     expect(p.onCreate).toHaveBeenCalledOnce()
+  })
+
+  it('creates nothing while the password typed again differs, and says so once that field is left', () => {
+    const p = create({ password: 'a long enough passphrase' })
+    const again = screen.getByLabelText('settings.backupPasswordAgain')
+    fireEvent.submit(again.closest('form'))
+    fireEvent.change(again, { target: { value: 'a long enough' } })
+    expect(screen.queryByText('settings.backupPasswordDiffers')).toBeNull()
+    fireEvent.blur(again)
+    expect(again).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('settings.backupPasswordDiffers')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /settings.createAndDownload/ })).toBeDisabled()
+    fireEvent.submit(again.closest('form'))
+    expect(p.onCreate).not.toHaveBeenCalled()
   })
 
   it('restores only with a password of 12 characters or more', () => {

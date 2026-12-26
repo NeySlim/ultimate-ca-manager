@@ -90,13 +90,17 @@ describe('SchedulerSection column widths', () => {
     api.getSchedulerTasks.mockResolvedValue({ data: { tasks: [
       { name: 'a', label: 'A', interval: 60, last_status: 'skipped', last_reason: 'not configured or disabled', run_count: 1 },
       { name: 'b', label: 'B', interval: 60, last_error: 'boom', run_count: 1 },
-      { name: 'c', label: 'C', interval: 60, run_count: 1 },
-    ], total: 3, warnings: 1 } })
+      { name: 'c', label: 'C', interval: 60, last_run: at(-60000), run_count: 1 },
+      { name: 'd', label: 'D', interval: 60, run_count: 0 },
+    ], total: 4, warnings: 1 } })
     render(<SchedulerSection hasPermission={() => false} />)
     const state = async (name) => within((await screen.findByText(name)).closest('tr')).getByText(/scheduler\.status/).closest('.badge')
     expect(await state('A')).toHaveClass('muted')
     expect(await state('B')).toHaveClass('warn')
     expect(await state('C')).toHaveClass('good')
+    // Never run: neither a success nor a failure to report
+    expect(await state('D')).toHaveClass('muted')
+    expect(await state('D')).toHaveTextContent('scheduler.statusNever')
     expect(screen.getByText('boom')).toHaveClass('mono')
     expect(screen.getByText('scheduler.warningsCount:1').closest('legend')).not.toBeNull()
   })

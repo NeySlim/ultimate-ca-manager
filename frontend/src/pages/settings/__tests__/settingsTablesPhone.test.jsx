@@ -3,9 +3,10 @@
  * form a record opens does not hold (deliveries, test, enable, delete).
  */
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, within } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import WebhooksSection from '../WebhooksSection'
+import { rowAction, rowMenu } from './rowActions'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key, i18n: { language: 'en', changeLanguage: vi.fn(), on: vi.fn(), off: vi.fn() } }),
@@ -30,10 +31,9 @@ describe('webhooks on a phone', () => {
       { wrapper: MemoryRouter },
     )
     const card = document.querySelector('.mobile-record')
-    for (const label of ['webhooks.deliveries.title', 'webhooks.test', 'common.edit', 'common.delete']) {
-      expect(within(card).getByTitle(label)).toBeInTheDocument()
-    }
-    fireEvent.click(within(card).getByTitle('common.disable'))
+    expect(rowAction(card, 'webhooks.test')).not.toBeNull()
+    expect(rowMenu(card)).toEqual(['webhooks.deliveries.open', 'common.edit', 'common.disable', 'common.delete'])
+    fireEvent.click(rowMenu(card, 'common.disable'))
     expect(handleWebhookToggle).toHaveBeenCalledWith(HOOK)
   })
 })

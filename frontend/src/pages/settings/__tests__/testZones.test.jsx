@@ -1,5 +1,5 @@
 /**
- * Test zones of the sections, as the mockup's: the button stays shown (syslog off included),
+ * Test zones of the sections, as the mockup's: the button,
  * its result on the same line in the tone of the outcome, a hint at rest.
  */
 import { describe, it, expect, vi } from 'vitest'
@@ -9,7 +9,7 @@ import AuditSection from '../AuditSection'
 import AutoRenewalSection from '../AutoRenewalSection'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
 
-const syslog = { enabled: false, host: '', port: 514, protocol: 'udp', categories: [] }
+const syslog = { enabled: true, host: '', port: 514, protocol: 'udp', categories: [] }
 const audit = (props) => render(
   <AuditSection settings={{}} updateSetting={vi.fn()} hasPermission={() => true} syslogConfig={syslog}
     updateSyslogConfig={vi.fn()} handleTestSyslog={vi.fn()} {...props} />,
@@ -17,10 +17,15 @@ const audit = (props) => render(
 const ar = { enabled: true, days_before_expiry: 30, renewal_sources: ['acme'], notify_on_renewal: true, notify_on_failure: true, notify_emails: [] }
 
 describe('section test zones', () => {
-  it('keeps the syslog test button while syslog is off, with the hint at rest', () => {
-    audit()
+  it('offers the syslog test once syslog is on, with the hint at rest; off, its fields and its test are out of the way', () => {
+    const { unmount } = audit()
     expect(screen.getByRole('button', { name: /settings.syslogTest/ })).toBeEnabled()
     expect(screen.getByText('settings.syslogTestSavedHint').closest('.test-result')).toHaveClass('muted')
+    unmount()
+    audit({ syslogConfig: { ...syslog, enabled: false } })
+    expect(document.getElementById('set-syslog_enabled')).not.toBeNull()
+    expect(document.getElementById('set-syslog_host')).toBeNull()
+    expect(screen.queryByRole('button', { name: /settings.syslogTest/ })).toBeNull()
   })
 
   it('shows the syslog test result beside the button in its tone', () => {

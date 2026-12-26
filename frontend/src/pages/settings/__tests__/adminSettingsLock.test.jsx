@@ -34,6 +34,8 @@ vi.mock('../PublicEndpointsPanel', () => ({ default: () => null }))
 
 import GeneralSection from '../GeneralSection'
 import SecuritySection from '../SecuritySection'
+import { encryptionProp } from './encryptionProp'
+import { openFolds } from './openFolds'
 import BackupSection from '../BackupSection'
 import AuditSection from '../AuditSection'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
@@ -61,57 +63,50 @@ describe('GeneralSection', () => {
     system_name: 'PKI', base_url: 'https://pki.example.com',
     protocol_base_url: 'http://pki.example.com:8080', http_protocol_port: 8080,
     acme_public_vhost: 'acme.example.com', acme_public_port: 443, acme_public_tls_cert_id: 7,
-    session_timeout: 3600, max_login_attempts: 5, lockout_duration: 900,
   }
   const MAIN_LOCKED = ['settings.baseUrl', 'settings.protocolBaseUrl', 'settings.acmePublicVhost',
     'settings.acmePublicPort', 'settings.acmePublicTlsCertId']
-  const SESSION_LOCKED = ['settings.sessionTimeout', 'settings.maxLoginAttempts', 'settings.lockoutDuration']
 
   const renderGeneral = (props) => render(
-    <GeneralSection settings={settings} updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
+    <GeneralSection settings={settings} updateSetting={vi.fn()}
       canWrite={() => true} {...props} />
   )
 
   it('locks the reserved fields for an operator and keeps their values', () => {
     renderGeneral({ hasPermission: granting(OPERATOR) })
-    for (const key of [...MAIN_LOCKED, ...SESSION_LOCKED]) {
+    for (const key of MAIN_LOCKED) {
       expect(field(key).control.disabled, key).toBe(true)
       expect(field(key).locked, key).toBe(true)
     }
     expect(field('settings.baseUrl').control.value).toBe('https://pki.example.com')
-    expect(field('settings.sessionTimeout').control.value).toBe('60')
-    for (const key of ['settings.systemName', 'settings.httpProtocolPort', 'settings.timezone', 'settings.dateFormat']) {
+    for (const key of ['settings.httpProtocolPort', 'settings.timezone', 'settings.dateFormat']) {
       expect(field(key).control.disabled, key).toBeFalsy()
       expect(field(key).locked, key).toBe(false)
     }
-    expect(screen.getByText('settings.adminFieldsLocked')).toBeInTheDocument()
   })
 
   it('leaves the save to the page bar: no card button for an operator', () => {
     renderGeneral({ hasPermission: granting(OPERATOR) })
     expect(saveButtons()).toHaveLength(0)
-    expect(field('settings.systemName').control.disabled).toBeFalsy()
+    expect(field('settings.timezone').control.disabled).toBeFalsy()
   })
 
   it('treats a missing hasPermission as no admin:settings', () => {
     renderGeneral({})
     expect(field('settings.baseUrl').control.disabled).toBe(true)
-    expect(screen.getByText('settings.adminFieldsLocked')).toBeInTheDocument()
   })
 
   it('leaves everything open for a settings administrator', () => {
     renderGeneral({ hasPermission: granting(ADMIN) })
-    for (const key of [...MAIN_LOCKED, ...SESSION_LOCKED]) {
+    for (const key of MAIN_LOCKED) {
       expect(field(key).control.disabled, key).toBeFalsy()
       expect(field(key).locked, key).toBe(false)
     }
-    expect(screen.queryByText('settings.adminFieldsLocked')).not.toBeInTheDocument()
   })
 
-  it('shows no notice to a user who cannot save', () => {
+  it('shows no save button to a user who cannot save', () => {
     renderGeneral({ hasPermission: () => false, canWrite: () => false })
     expect(saveButtons()).toHaveLength(0)
-    expect(screen.queryByText('settings.adminFieldsLocked')).not.toBeInTheDocument()
   })
 })
 
@@ -119,22 +114,23 @@ describe('SecuritySection', () => {
   const renderSecurity = (perms, settings = {}) => render(
     <SecuritySection
       settings={{ hsts_env_locked: [], hsts_enabled: true, hsts_max_age: 600,
-        min_password_length: 12, session_max_lifetime: 7200, key_recovery_approval_hours: 48, ...settings }}
-      updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
+        min_password_length: 12, session_timeout: 3600, session_max_lifetime: 7200, key_recovery_approval_hours: 48, ...settings }}
+      updateSetting={vi.fn()}
       hasPermission={granting(perms)}
-      encryptionStatus={null}
+      encryption={encryptionProp()}
       anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
-      mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} mtlsSaving={false}
-      handleMtlsSave={vi.fn()} cas={[]}
+      mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]}
     />
   )
   const LOCKED_SWITCHES = ['settings.enforce2fa', 'settings.hstsEnabled', 'settings.hstsIncludeSubdomains',
     'settings.ocspResponderAutoRenew', 'settings.crlAutoDeleteExpiredRevoked', 'settings.crlAutoPurgeStaleSerials',
     'settings.keyRecoveryDualControl', 'settings.requireUppercase', 'settings.requireNumbers', 'settings.requireSpecial']
-  const LOCKED_FIELDS = ['settings.hstsMaxAge', 'settings.keyRecoveryApprovalHours', 'settings.minPasswordLength', 'settings.sessionDuration']
+  const LOCKED_FIELDS = ['settings.hstsMaxAge', 'settings.keyRecoveryApprovalHours', 'settings.minPasswordLength', 'settings.sessionDuration',
+    'settings.sessionTimeout', 'settings.maxLoginAttempts', 'settings.lockoutDuration']
 
   it('locks the reserved settings for an operator, values kept', () => {
     renderSecurity(OPERATOR)
+    openFolds()
     for (const key of LOCKED_SWITCHES) expect(toggle(key).disabled, key).toBe(true)
     for (const key of LOCKED_FIELDS) {
       expect(field(key).control.disabled, key).toBe(true)
@@ -142,6 +138,7 @@ describe('SecuritySection', () => {
     }
     expect(field('settings.hstsMaxAge').control.value).toBe('600')
     expect(field('settings.minPasswordLength').control.value).toBe('12')
+    expect(field('settings.sessionTimeout').control.value).toBe('60')
     expect(field('settings.keyRecoveryApprovalHours').control.value).toBe('48')
     expect(field('settings.ocspResponseValidity').control.disabled).toBeFalsy()
     expect(field('settings.ocspResponseValidity').locked).toBe(false)
@@ -151,7 +148,7 @@ describe('SecuritySection', () => {
     render(
       <SecuritySection
         settings={{ hsts_env_locked: [] }} updateSetting={vi.fn()}
-        hasPermission={granting(OPERATOR)} encryptionStatus={null}
+        hasPermission={granting(OPERATOR)} encryption={encryptionProp()}
         anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
         mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]}
       />
@@ -164,11 +161,12 @@ describe('SecuritySection', () => {
     render(
       <SecuritySection
         settings={{ hsts_env_locked: [] }} updateSetting={vi.fn()}
-        hasPermission={granting(['read:settings', 'write:settings', 'admin:settings'])} encryptionStatus={null}
+        hasPermission={granting(['read:settings', 'write:settings', 'admin:settings'])} encryption={encryptionProp()}
         anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
         mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]}
       />
     )
+    openFolds()
     for (const key of LOCKED_SWITCHES) expect(toggle(key).disabled, key).toBeFalsy()
     for (const key of LOCKED_FIELDS) expect(field(key).locked, key).toBe(false)
     expect(saveButtons()).toHaveLength(0)
@@ -176,6 +174,7 @@ describe('SecuritySection', () => {
 
   it('keeps the environment locks for an administrator', () => {
     renderSecurity(ADMIN, { hsts_env_locked: ['hsts_enabled'], key_recovery_dual_control_locked: true })
+    openFolds()
     expect(toggle('settings.hstsEnabled').disabled).toBe(true)
     expect(toggle('settings.hstsIncludeSubdomains').disabled).toBeFalsy()
     expect(toggle('settings.keyRecoveryDualControl').disabled).toBe(true)
@@ -188,7 +187,7 @@ describe('BackupSection', () => {
   const renderBackup = (perms) => render(
     <BackupSection
       settings={{ auto_backup_enabled: true, backup_frequency: 'weekly', backup_retention_days: 14 }}
-      updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
+      updateSetting={vi.fn()}
       hasPermission={granting(perms)} backups={[]}
       handleRunRetention={vi.fn()} setShowBackupModal={vi.fn()}
     />
@@ -227,7 +226,7 @@ describe('BackupSection', () => {
 describe('AuditSection', () => {
   const renderAudit = (perms) => render(
     <AuditSection
-      settings={{ audit_retention_days: 90 }} updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
+      settings={{ audit_retention_days: 90 }} updateSetting={vi.fn()}
       hasPermission={granting(perms)}
       syslogConfig={{ enabled: false, host: '', port: 514, categories: [] }}
       updateSyslogConfig={vi.fn()} syslogSaving={false} syslogTesting={false}
@@ -250,7 +249,7 @@ describe('AuditSection', () => {
 
 describe('GeneralSection write guard', () => {
   it('suspends Generate (metrics token) with the other writes', () => {
-    render(<GeneralSection settings={{}} updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
+    render(<GeneralSection settings={{}} updateSetting={vi.fn()}
       canWrite={() => true} hasPermission={granting(ADMIN)} />)
     expect(blockedWhileSuspended(screen.getByText('settings.metrics.generate').closest('button'))).toBe(true)
   })

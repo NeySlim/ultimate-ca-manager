@@ -10,7 +10,18 @@ export default function CTSection({ ctSettings, setCtSettings, ctLoading, ctNewL
   return (
     <>
       {/* The logs as the mockup's record list; a new one typed in a full-width field, its button under it */}
-      <SettingsGroup legend={t('settings.ct')} grid={false} wide>
+      <SettingsGroup legend={t('settings.ct')} legendHidden grid={false} wide>
+        <div className="settings-grid">
+          <ToggleSwitch id="set-ct_enabled" label={t('settings.ctEnabled')} checked={ctSettings.enabled} onChange={set('enabled')} />
+          <ToggleSwitch id="set-ct_auto_submit" label={t('settings.ctAutoSubmit')} checked={ctSettings.auto_submit} onChange={set('auto_submit')} />
+          {ctSettings.enabled && (
+            <ToggleSwitch id="set-ct_embed_sct" label={t('settings.ctEmbedSct')} checked={ctSettings.embed_sct ?? false} onChange={set('embed_sct')} />
+          )}
+          {ctSettings.enabled && ctSettings.embed_sct && (
+            <ToggleSwitch id="set-ct_required" label={t('settings.ctRequired')} checked={ctSettings.required ?? false} onChange={set('required')} />
+          )}
+          {ctSettings.enabled && ctSettings.embed_sct && ctSettings.required && <Notice tone="warn">{t('settings.ctRequiredWarning')}</Notice>}
+        </div>
         {ctSettings.log_urls?.length > 0 && (
           <RecordList label={t('settings.ctLogUrls')}>
             {ctSettings.log_urls.map((url, i) => (
@@ -26,17 +37,6 @@ export default function CTSection({ ctSettings, setCtSettings, ctLoading, ctNewL
         </div>
         <div className="settings-actions">
           <Btn icon="plus" write onClick={handleCtAddLogUrl}>{t('settings.ctAddLogUrl')}</Btn>
-        </div>
-        <div className="settings-grid">
-          <ToggleSwitch id="set-ct_auto_submit" label={t('settings.ctAutoSubmit')} checked={ctSettings.auto_submit} onChange={set('auto_submit')} />
-          <ToggleSwitch id="set-ct_enabled" label={t('settings.ctEnabled')} checked={ctSettings.enabled} onChange={set('enabled')} />
-          {ctSettings.enabled && (
-            <ToggleSwitch id="set-ct_embed_sct" label={t('settings.ctEmbedSct')} checked={ctSettings.embed_sct ?? false} onChange={set('embed_sct')} />
-          )}
-          {ctSettings.enabled && ctSettings.embed_sct && (
-            <ToggleSwitch id="set-ct_required" label={t('settings.ctRequired')} checked={ctSettings.required ?? false} onChange={set('required')} />
-          )}
-          {ctSettings.enabled && ctSettings.embed_sct && ctSettings.required && <Notice tone="warn">{t('settings.ctRequiredWarning')}</Notice>}
         </div>
       </SettingsGroup>
     </>

@@ -4,7 +4,7 @@
  * checked once changed; syslog fields only while syslog is on.
  */
 import { describe, expect, it } from 'vitest'
-import { fieldBounds, fieldProblems, fieldSection, refusalMessage } from '../fieldChecks'
+import { fieldBounds, fieldProblems, refusalMessage } from '../fieldChecks'
 
 const draft = (settings, syslog = { enabled: false }, ar = {}, expiry = {}) => ({ settings, syslog, ar, expiry })
 const keyOf = (out, field) => out[field]?.key
@@ -62,11 +62,7 @@ describe('fieldProblems', () => {
     for (const v of ['', 'https://pki.example.com']) expect(fieldProblems(draft({ base_url: v }), ['base_url'])).toEqual({})
   })
 
-  it('names the section of each field and gives the input its bounds', () => {
-    expect(fieldSection('syslog.port')).toBe('audit')
-    expect(fieldSection('smtp_port')).toBe('email')
-    expect(fieldSection('session_max_lifetime')).toBe('security')
-    expect(fieldSection('ar.days_before_expiry')).toBe('autoRenewal')
+  it('gives the input its bounds', () => {
     expect(fieldBounds('session_timeout')).toEqual({ min: 5, max: 1440 })
     expect(fieldBounds('hsts_max_age')).toEqual({ min: 0 })
     expect(fieldBounds('base_url')).toEqual({})
@@ -78,7 +74,6 @@ describe('how long a key recovery approval stands (#520)', () => {
     const problems = (v) => fieldProblems(draft({ key_recovery_approval_hours: v }), ['key_recovery_approval_hours'])
     for (const v of [1, 168, 720]) expect(problems(v), v).toEqual({})
     for (const v of [0, 721, '', 'never', 1.5]) expect(keyOf(problems(v), 'key_recovery_approval_hours'), v).toBe('settings.check.range_hours')
-    expect(fieldSection('key_recovery_approval_hours')).toBe('security')
     expect(fieldBounds('key_recovery_approval_hours')).toEqual({ min: 1, max: 720 })
   })
 })
@@ -87,7 +82,6 @@ describe('states a save may not enter', () => {
   it('turning scheduled backups on needs a password stored or typed', () => {
     const on = (extra) => fieldProblems(draft({ auto_backup_enabled: true, ...extra }), ['auto_backup_enabled'])
     expect(keyOf(on({}), 'backup_password')).toBe('settings.check.backupPasswordRequired')
-    expect(fieldSection('backup_password')).toBe('backup')
     expect(on({ backup_password: 'Typed-Pass-2026!' })).toEqual({})
     expect(on({ backup_password_set: true })).toEqual({})
     expect(fieldProblems(draft({ auto_backup_enabled: false }), ['auto_backup_enabled'])).toEqual({})
@@ -101,7 +95,6 @@ describe('states a save may not enter', () => {
     const alerts = (expiry, changed) => fieldProblems(draft({}, undefined, {}, expiry), changed)
     expect(keyOf(alerts({ enabled: true, recipients: [] }, ['expiry.enabled']), 'expiry.recipients')).toBe('settings.check.expiryRecipientsRequired')
     expect(keyOf(alerts({ enabled: true, recipients: ['  '] }, ['expiry.recipients']), 'expiry.recipients')).toBe('settings.check.expiryRecipientsRequired')
-    expect(fieldSection('expiry.recipients')).toBe('email')
     expect(alerts({ enabled: true, recipients: ['ops@example.org'] }, ['expiry.enabled'])).toEqual({})
     expect(alerts({ enabled: false, recipients: [] }, ['expiry.enabled'])).toEqual({})
     // Stored that way and left alone: a threshold change passes

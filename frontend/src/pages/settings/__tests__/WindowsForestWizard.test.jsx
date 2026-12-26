@@ -375,7 +375,7 @@ describe('step 2: AD connector', () => {
     api.ad.testSaved = record('testSaved', () => { throw verdict('down') })
     next()
     const problem = await screen.findByTestId('forest-wizard-problem')
-    expect(within(problem).getByRole('link', { name: `${P}connectorFixLink` })).toHaveAttribute('href', '/settings?tab=adConnector')
+    expect(within(problem).getByRole('link', { name: `${P}connectorFixLink` })).toHaveAttribute('href', '/windows?tab=adConnector')
     expect(within(problem).getByRole('button', { name: 'atelier.wizard.continueAnyway' })).not.toHaveAttribute('data-write')
     fireEvent.click(within(problem).getByRole('button', { name: 'atelier.wizard.continueAnyway' }))
     await atStep('stepProfile')

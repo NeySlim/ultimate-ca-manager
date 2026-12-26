@@ -1,47 +1,21 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import ReactMarkdown from 'react-markdown'
-import { Btn, ListView, Toolbar, SearchField, EmptyBlock, NoMatch, Pill, useClientList, useSortParam } from '../../components/atelier'
-import { Notice } from '../../components/atelier/Form'
+import { Btn, EmptyBlock, Pill } from '../../components/atelier'
+import ObjectList from '../../components/settings/ObjectList'
 import { formatDate } from '../../lib/utils'
 
-// The help's paragraphs run inline in the notice; its list keeps its items
-const NOTICE_MARKDOWN = { p: ({ children }) => <>{children} </> }
 // A connection's authentication method in the words of its form
 const AUTH_WORDS = { certificate: 'msca.authCertificate', kerberos: 'msca.authKerberos', basic: 'msca.authBasic' }
-// The connections by name, the sort in the address under this list's scope (the settings stack their sections)
-const BY_NAME = { key: 'name', asc: true }
-const SORT_KEYS = ['name', 'server', 'template', 'auth', 'test', 'state']
 
 export default function MicrosoftCASection({ mscaConnections, mscaLoading, mscaTesting, handleMscaCreate, handleMscaEdit, handleMscaToggle, handleMscaTest, handleMscaSyncCrl, handleMscaPublishCrl, handleMscaInventorySync, handleMscaCaControl, setMscaConfirmDelete, hasPermission }) {
   const { t } = useTranslation()
-  const [search, setSearch] = useState('')
-  // The outcome of a test or a sync in words, not a check mark
-  const outcome = (ok) => t(ok ? 'common.success' : 'common.failed')
   // Test, enable and edit write the connection (write:settings), deleting it is delete:settings
   const canWrite = hasPermission('write:settings')
-  const canDelete = hasPermission('delete:settings')
   const admin = hasPermission('admin:system')
   const sep = t('work.sep')
+  // The outcome of a test or a sync in words, not a check mark
+  const outcome = (ok) => t(ok ? 'common.success' : 'common.failed')
   const auth = (row) => (AUTH_WORDS[row.auth_method] ? t(AUTH_WORDS[row.auth_method]) : row.auth_method)
-
-  // The search reads the name, the server, the CA's name and the template
-  const needle = search.trim().toLowerCase()
-  const shown = needle
-    ? mscaConnections.filter((c) => [c.name, c.server, c.ca_name, c.default_template].some((v) => (v || '').toLowerCase().includes(needle)))
-    : mscaConnections
-  const sortParam = useSortParam(BY_NAME, SORT_KEYS, { scope: 'msca' })
-  const list = useClientList(shown, {
-    sortParam,
-    resetKey: needle,
-    sorts: {
-      name: (r) => r.name, server: (r) => r.server, template: (r) => r.default_template || null, auth: auth,
-      test: (r) => (r.last_test_at ? Date.parse(r.last_test_at) : null), state: (r) => (r.enabled ? 0 : 1),
-    },
-  })
-
-  const lastTest = (row) => (row.last_test_at
-    ? `${outcome(row.last_test_result === 'success')}, ${formatDate(row.last_test_at)}` : '—')
+  const lastTest = (row) => (row.last_test_at ? `${outcome(row.last_test_result === 'success')}, ${formatDate(row.last_test_at)}` : '—')
   // The syncs and the admin channel a connection runs, each on its line
   const runs = (row) => {
     const lines = [
@@ -53,57 +27,36 @@ export default function MicrosoftCASection({ mscaConnections, mscaLoading, mscaT
     ].filter(Boolean)
     return lines.length ? lines.map((line) => <span key={line} className="rl-meta">{line}</span>) : '—'
   }
-  const rowActions = (row) => [
-    ...(canWrite ? [{ icon: 'send', label: t('msca.testConnection'), disabled: mscaTesting, onClick: () => handleMscaTest(row) }] : []),
-    ...(row.winrm_enabled && admin ? [{ icon: 'activity', label: t('msca.caControl'), disabled: !row.enabled, onClick: () => handleMscaCaControl(row) }] : []),
-    ...(row.crl_sync_enabled && hasPermission('write:certificates')
-      ? [{ icon: 'refresh', label: t('msca.syncCrlNow'), write: true, disabled: mscaTesting || !row.enabled, onClick: () => handleMscaSyncCrl(row) }] : []),
-    ...(row.winrm_enabled && admin
-      ? [{ icon: 'crl', label: t('msca.publishCrl'), write: true, disabled: mscaTesting || !row.enabled, onClick: () => handleMscaPublishCrl(row) }] : []),
-    ...(row.inventory_sync_enabled && admin
-      ? [{ icon: 'download', label: t('msca.inventorySyncNow'), write: true, disabled: mscaTesting || !row.enabled, onClick: () => handleMscaInventorySync(row) }] : []),
-    ...(canWrite ? [
-      { icon: row.enabled ? 'block' : 'check', label: row.enabled ? t('common.disable') : t('common.enable'), write: true, onClick: () => handleMscaToggle(row) },
-      { icon: 'settings', label: t('common.edit'), onClick: () => handleMscaEdit(row) },
-    ] : []),
-    ...(canDelete ? [{ icon: 'close', label: t('common.delete'), write: true, onClick: () => setMscaConfirmDelete(row) }] : []),
-  ]
-
-  // The module list of the Active Directory section, under the help
+  const actions = (row) => {
+    const off = mscaTesting || !row.enabled
+    return {
+      main: canWrite && { id: 'test', icon: 'send', label: t('msca.testConnection'), disabled: mscaTesting, onClick: () => handleMscaTest(row) },
+      more: [
+        canWrite && { id: 'edit', icon: 'settings', label: t('common.edit'), onClick: () => handleMscaEdit(row) },
+        row.winrm_enabled && admin && { id: 'control', icon: 'activity', label: t('msca.caControl'), disabled: !row.enabled, onClick: () => handleMscaCaControl(row) },
+        row.crl_sync_enabled && hasPermission('write:certificates') && { id: 'sync-crl', icon: 'refresh', label: t('msca.syncCrlNow'), write: true, disabled: off, onClick: () => handleMscaSyncCrl(row) },
+        row.winrm_enabled && admin && { id: 'publish-crl', icon: 'crl', label: t('msca.publishCrl'), write: true, disabled: off, onClick: () => handleMscaPublishCrl(row) },
+        row.inventory_sync_enabled && admin && { id: 'inventory', icon: 'download', label: t('msca.inventorySyncNow'), write: true, disabled: off, onClick: () => handleMscaInventorySync(row) },
+        canWrite && { id: 'toggle', icon: row.enabled ? 'block' : 'check', label: t(row.enabled ? 'common.disable' : 'common.enable'), write: true, onClick: () => handleMscaToggle(row) },
+        hasPermission('delete:settings') && { id: 'delete', icon: 'close', label: t('common.delete'), write: true, danger: true, onClick: () => setMscaConfirmDelete(row) },
+      ],
+    }
+  }
   return (
-    <>
-      <Notice><strong>{t('msca.helpTitle')}</strong>{' '}<ReactMarkdown components={NOTICE_MARKDOWN}>{t('msca.helpDescription')}</ReactMarkdown></Notice>
-      <ListView label={t('settings.tabs.microsoftCA')} icon="plug" list={list} nameSort="name" loading={mscaLoading} scrollId="msca-scroll" cardActions
-        title={(row) => row.name}
-        status={(row) => <Pill tone={row.enabled ? 'good' : 'muted'} label={row.enabled ? t('common.enabled') : t('common.disabled')} />}
-        onOpen={canWrite ? handleMscaEdit : undefined}
-        toolbar={(
-          <Toolbar>
-            <SearchField id="msca-search" label={t('common.search')} placeholder={t('msca.searchPlaceholder')} value={search} onChange={setSearch} />
-          </Toolbar>
-        )}
-        columns={[
-          { id: 'server', label: t('msca.serverColumn'), cell: (row) => <span className="mono">{row.server}{row.ca_name ? ` · ${row.ca_name}` : ''}</span>,
-            title: (row) => row.server, kind: 'text', priority: 2, grow: true, sort: 'server' },
-          { id: 'template', label: t('msca.templateColumn'), cell: (row) => row.default_template || '—', kind: 'text', priority: 3, sort: 'template' },
-          { id: 'auth', label: t('msca.authColumn'), cell: (row) => <Pill icon="key" label={auth(row)} />, kind: 'fit', priority: 3, sort: 'auth' },
-          { id: 'test', label: t('msca.lastTestColumn'), cell: lastTest, kind: 'fit', priority: 3, labelled: true, sort: 'test' },
-          { id: 'runs', label: t('msca.runsColumn'), cell: runs, kind: 'text', priority: 4 },
-          { status: true, sort: 'state' },
-        ]}
-        rowActions={rowActions}
-        empty={mscaConnections.length ? (
-          <NoMatch title={t('common.noResults')} resetLabel={t('common.clear')} onReset={() => setSearch('')} />
-        ) : (
-          <EmptyBlock id="msca" icon="plug" title={t('msca.noConnections')} text={t('msca.noConnectionsDesc')}
-            action={admin ? { label: t('msca.addConnection'), icon: 'plus', onClick: handleMscaCreate, primary: true } : undefined} />
-        )}
-        footer={list.paged ? { range: t('table.range', { start: list.start, end: list.end, total: list.total }) } : undefined} />
-      {admin && mscaConnections.length > 0 && (
-        <div className="settings-actions">
-          <Btn tone="primary" icon="plus" onClick={handleMscaCreate}>{t('msca.addConnection')}</Btn>
-        </div>
-      )}
-    </>
+    <ObjectList scope="msca" icon="plug" label={t('settings.tabs.microsoftCA')} rows={mscaConnections} loading={mscaLoading}
+      words={(row) => [row.name, row.server, row.ca_name, row.default_template]} searchLabel={t('msca.searchPlaceholder')}
+      columns={[
+        { id: 'server', label: t('msca.serverColumn'), cell: (row) => <span className="mono">{row.server}{row.ca_name ? ` · ${row.ca_name}` : ''}</span>,
+          title: (row) => row.server, kind: 'text', priority: 2, grow: true, sort: 'server', by: (row) => row.server },
+        { id: 'template', label: t('msca.templateColumn'), cell: (row) => row.default_template || '—', kind: 'text', priority: 3, sort: 'template', by: (row) => row.default_template || null },
+        { id: 'auth', label: t('msca.authColumn'), cell: (row) => <Pill icon="key" label={auth(row)} />, kind: 'fit', priority: 3, sort: 'auth', by: auth },
+        { id: 'test', label: t('msca.lastTestColumn'), cell: lastTest, kind: 'fit', priority: 3, labelled: true, sort: 'test', by: (row) => (row.last_test_at ? Date.parse(row.last_test_at) : null) },
+        { id: 'runs', label: t('msca.runsColumn'), cell: runs, kind: 'text', priority: 4 },
+      ]}
+      status={(row) => <Pill tone={row.enabled ? 'good' : 'muted'} label={t(row.enabled ? 'common.enabled' : 'common.disabled')} />} stateRank={(row) => (row.enabled ? 0 : 1)}
+      actions={actions} onOpen={canWrite ? handleMscaEdit : undefined}
+      add={admin && <Btn tone="primary" icon="plus" onClick={handleMscaCreate}>{t('msca.addConnection')}</Btn>}
+      empty={<EmptyBlock id="msca" icon="plug" title={t('msca.noConnections')} text={t('msca.noConnectionsDesc')}
+        action={admin ? { label: t('msca.addConnection'), icon: 'plus', onClick: handleMscaCreate, primary: true } : undefined} />} />
   )
 }

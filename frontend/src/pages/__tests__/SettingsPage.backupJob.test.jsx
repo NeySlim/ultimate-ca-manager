@@ -8,8 +8,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/BackupSection', () => ({
-  default: ({ setShowBackupModal, backupRunning }) => (
-    <button onClick={() => setShowBackupModal(true)}>{backupRunning ? 'open-running' : 'open-backup'}</button>
+  default: ({ onCreate, backupRunning }) => (
+    <button onClick={onCreate}>{backupRunning ? 'open-running' : 'open-backup'}</button>
   ),
 }))
 
@@ -63,6 +63,7 @@ async function startBackup() {
   await act(async () => { target.click() })
   fireEvent.change(screen.getByPlaceholderText('settings.min12Characters'),
     { target: { value: 'A-long-enough-Passw0rd!' } })
+  fireEvent.change(screen.getByLabelText('settings.backupPasswordAgain'), { target: { value: 'A-long-enough-Passw0rd!' } })
   await act(async () => { screen.getByText('settings.createAndDownload').click() })
 }
 

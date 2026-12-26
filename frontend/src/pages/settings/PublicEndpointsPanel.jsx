@@ -4,11 +4,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Btn, IconBtn, Pill, Notice, RecordList, RecordRow, Section } from '../../components/atelier'
-import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks/useClipboard'
 import { settingsService } from '../../services'
-import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 // The state of one check as the mockup's badge: tone and icon, so the colour is never the only signal
 const STATUS = { ok: ['good', 'statusOk'], fail: ['bad', 'statusFail'], warn: ['warn', 'statusWarn'] }
@@ -34,30 +32,25 @@ function UrlRecord({ label, value, description }) {
   )
 }
 
-export default function PublicEndpointsPanel({ settings, updateSetting, refreshKey = 0, adminLocked = false }) {
+export default function PublicEndpointsPanel({ refreshKey = 0 }) {
   const { t } = useTranslation()
   const { showError, showSuccess } = useNotification()
   const [effective, setEffective] = useState(null)
   const [preflight, setPreflight] = useState(null)
-  const [loading, setLoading] = useState(false)
   const [checking, setChecking] = useState(false)
 
   const loadEffective = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await settingsService.getPublicEndpoints()
       setEffective(res.data || res)
     } catch (e) {
       showError(e.message || t('settings.publicEndpoints.loadFailed'))
-    } finally {
-      setLoading(false)
     }
   }, [showError, t])
 
-  const track = useSectionLoad()
   useEffect(() => {
-    track(loadEffective())
-  }, [track, loadEffective, refreshKey, settings.base_url, settings.acme_public_vhost])
+    loadEffective()
+  }, [loadEffective, refreshKey])
 
   const runPreflight = async () => {
     setChecking(true)
@@ -72,14 +65,6 @@ export default function PublicEndpointsPanel({ settings, updateSetting, refreshK
     }
   }
 
-  const detectFromBrowser = () => {
-    const { protocol, hostname, port } = window.location
-    if (!hostname) return
-    const p = port ? `:${port}` : ''
-    updateSetting('base_url', `${protocol}//${hostname}${p}`)
-    showSuccess(t('settings.publicEndpoints.detected'))
-  }
-
   const eff = effective || {}
 
   const checks = (c) => [
@@ -89,14 +74,7 @@ export default function PublicEndpointsPanel({ settings, updateSetting, refreshK
   ))
 
   return (
-    <SettingsGroup legend={t('settings.publicEndpoints.title')} hint={t('settings.publicEndpoints.subtitle')} grid={false}>
-      <div className="settings-actions">
-        <Btn onClick={detectFromBrowser} disabled={adminLocked}>{t('settings.publicEndpoints.detectFromBrowser')}</Btn>
-        <Btn icon="search" onClick={runPreflight} disabled={checking}>
-          {checking ? t('common.loading') : t('settings.publicEndpoints.runPreflight')}
-        </Btn>
-        <Btn tone="quiet" icon="refresh" onClick={loadEffective} disabled={loading}>{t('settings.publicEndpoints.refresh')}</Btn>
-      </div>
+    <div className="settings-stack">
       {eff.env_locked?.fqdn_env && <Notice tone="warn">{t('settings.publicEndpoints.fqdnEnvLocked')}</Notice>}
       {eff.host_role_ok === false && (
         <Notice tone="warn">{t('settings.publicEndpoints.wrongHost', { host: eff.request_host, admin: eff.admin?.host })}</Notice>
@@ -114,6 +92,11 @@ export default function PublicEndpointsPanel({ settings, updateSetting, refreshK
         {eff.acme?.proxy_url && <UrlRecord label={t('settings.publicEndpoints.acmeProxy')} value={eff.acme.proxy_url} />}
       </ul>
       {eff.acme?.split_topology && <p className="group-hint"><Pill tone="muted" icon="help" label={t('settings.publicEndpoints.splitTopology')} /></p>}
+      <div className="settings-actions">
+        <Btn icon="search" onClick={runPreflight} disabled={checking}>
+          {checking ? t('common.loading') : t('settings.publicEndpoints.runPreflight')}
+        </Btn>
+      </div>
       {preflight?.checks?.length > 0 && (
         <Section title={t('settings.publicEndpoints.preflightResults')}>
           {preflight.corporate_dns_servers?.length > 0 && (
@@ -133,6 +116,6 @@ export default function PublicEndpointsPanel({ settings, updateSetting, refreshK
           </RecordList>
         </Section>
       )}
-    </SettingsGroup>
+    </div>
   )
 }

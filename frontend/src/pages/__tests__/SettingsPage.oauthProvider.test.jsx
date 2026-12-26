@@ -9,13 +9,13 @@ import { render, screen, act, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/EmailSection', () => ({
-  default: ({ settings, updateSetting, handleSave, setOauthDirty, handleSmtpOAuthAuthorize }) => (
+  default: ({ settings, updateSetting, handleSmtpOAuthAuthorize }) => (
     <div>
       <div data-testid="smtp-method">{settings.smtp_auth_method}</div>
       <button onClick={() => updateSetting('smtp_auth_method', 'oauth2')}>pick-oauth2</button>
       <button onClick={() => updateSetting('smtp_oauth_client_secret', 'typed-secret')}>type-secret</button>
-      <button onClick={() => handleSave('email')}>save-email</button>
-      <button onClick={() => setOauthDirty(true)}>touch-oauth</button>
+      <button onClick={() => updateSetting('smtp_from_name', 'PKI')}>rename</button>
+      <button onClick={() => updateSetting('smtp_oauth_client_id', 'client-2')}>touch-oauth</button>
       <button onClick={() => handleSmtpOAuthAuthorize()}>authorize</button>
     </div>
   ),
@@ -43,12 +43,14 @@ function mockEmailApi(emailData) {
   settingsService.getSmtpOAuthAuthorizeUrl = vi.fn().mockResolvedValue({ data: { authorize_url: 'https://idp.example/auth' } })
 }
 
-async function clickSave(emailData, before) {
+const pressSave = () => act(async () => { screen.getByRole('button', { name: 'common.save' }).click() })
+
+async function clickSave(emailData, before = 'rename') {
   mockEmailApi(emailData)
   render(<MemoryRouter initialEntries={['/settings?tab=email']}><SettingsPage /></MemoryRouter>)
   await waitFor(() => expect(screen.getByTestId('smtp-method').textContent).toBe(emailData.smtp_auth_method))
-  if (before) await act(async () => { screen.getByText(before).click() })
-  await act(async () => { screen.getByText('save-email').click() })
+  await act(async () => { screen.getByText(before).click() })
+  await pressSave()
 }
 
 async function save(emailData, before) {
@@ -87,11 +89,11 @@ describe('SettingsPage: SMTP OAuth2 provider', () => {
     const stored = { smtp_auth: true, smtp_auth_method: 'oauth2', smtp_oauth_provider: '',
       has_oauth_client_secret: true }
     await clickSave(stored)
-    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('common.secretRequiredForTarget'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('common.secretRequiredForTarget')
     expect(settingsService.updateEmailSettings).not.toHaveBeenCalled()
 
     await act(async () => { screen.getByText('type-secret').click() })
-    await act(async () => { screen.getByText('save-email').click() })
+    await pressSave()
     await waitFor(() => expect(settingsService.updateEmailSettings).toHaveBeenCalled())
     const body = settingsService.updateEmailSettings.mock.calls[0][0]
     expect(body.smtp_oauth_provider).toBe('google')

@@ -10,7 +10,6 @@ import WindowsProfileList from './WindowsProfileList'
 import WindowsProfileEditor from './WindowsProfileEditor'
 import WindowsForestWizard from './WindowsForestWizard'
 import WindowsWithdrawal from './WindowsWithdrawal'
-import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 /** Windows autoenrollment: the shared switches, then the enrollment profiles, one per realm. */
 export default function XcepWstepSection({ hasPermission }) {
@@ -43,14 +42,13 @@ export default function XcepWstepSection({ hasPermission }) {
     setSearchParams((params) => { params.delete('profile'); return params }, { replace: true })
   }, [linked, setSearchParams, showError, t])
 
-  const track = useSectionLoad()
   useEffect(() => {
     let cancelled = false
-    track(casService.getAll({ reuse: true })
+    casService.getAll({ reuse: true })
       .then(response => { if (!cancelled) setCas(response.data || []) })
-      .catch(() => {}))
+      .catch(() => {})
     return () => { cancelled = true }
-  }, [track])
+  }, [])
 
   const canWrite = hasPermission('write:xcep')
   const canUploadKeytab = canWrite && hasPermission('write:kerberos')

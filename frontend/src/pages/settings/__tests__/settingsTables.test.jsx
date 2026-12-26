@@ -10,6 +10,7 @@ import '../../__tests__/pageRenderingSetup.jsx'
 import WebhooksSection from '../WebhooksSection'
 import MicrosoftCASection from '../MicrosoftCASection'
 import AnomalyList from '../AnomalyList'
+import { rowAction, rowMenu } from './rowActions'
 
 vi.mock('../WebhookDeliveriesModal', () => ({ default: ({ webhook }) => (webhook ? <p>deliveries-of-{webhook.name}</p> : null) }))
 
@@ -43,11 +44,11 @@ describe('webhooks table', () => {
 
   it('finds a webhook by its address or an event', () => {
     hooks(HOOKS, can('read:settings'))
-    search('webhook-search', 'h17.example')
+    search('webhooks-search', 'h17.example')
     expect(names()).toEqual(['hook-17'])
-    search('webhook-search', 'certificate.revoked')
+    search('webhooks-search', 'certificate.revoked')
     expect(names()).toEqual(['hook-07'])
-    search('webhook-search', 'nowhere')
+    search('webhooks-search', 'nowhere')
     expect(screen.getByText('common.noResults')).toBeInTheDocument()
   })
 
@@ -62,7 +63,7 @@ describe('webhooks table', () => {
   it('shows the common empty block when there is no webhook', () => {
     hooks([], can('read:settings', 'admin:system'))
     expect(document.getElementById('empty-webhooks')).toHaveTextContent('webhooks.noWebhooks')
-    expect(rows()).toHaveLength(1)
+    expect(rows()).toHaveLength(0)
   })
 
   it('keeps the row actions and their permissions', () => {
@@ -70,19 +71,19 @@ describe('webhooks table', () => {
     const setWebhookConfirmDelete = vi.fn()
     hooks(HOOKS.slice(0, 2), can('read:settings', 'write:settings'), { handleWebhookTest, setWebhookConfirmDelete })
     const [row] = rows()
-    fireEvent.click(within(row).getByTitle('webhooks.test'))
+    fireEvent.click(rowAction(row, 'webhooks.test'))
     expect(handleWebhookTest).toHaveBeenCalledWith(HOOKS[0])
-    expect(within(row).queryByTitle('common.delete')).toBeNull()
-    fireEvent.click(within(row).getByTitle('webhooks.deliveries.title'))
+    expect(rowMenu(row, 'common.delete')).toBeNull()
+    fireEvent.click(rowMenu(row, 'webhooks.deliveries.open'))
     expect(screen.getByText('deliveries-of-hook-01')).toBeInTheDocument()
   })
 
   it('keeps the write actions from a reader', () => {
     hooks(HOOKS.slice(0, 1), can('read:settings'))
     const [row] = rows()
-    expect(within(row).queryByTitle('webhooks.test')).toBeNull()
-    expect(within(row).queryByTitle('common.edit')).toBeNull()
-    expect(within(row).getByTitle('webhooks.deliveries.title')).toBeInTheDocument()
+    expect(rowAction(row, 'webhooks.test')).toBeNull()
+    expect(rowMenu(row)).toEqual([])
+    expect(rowAction(row, 'webhooks.deliveries.open')).not.toBeNull()
   })
 })
 
@@ -146,17 +147,17 @@ describe('Microsoft AC table', () => {
     const handleMscaTest = vi.fn()
     msca(CONNS.slice(0, 1), can('read:settings', 'write:settings', 'write:certificates'), { handleMscaTest })
     const [row] = rows()
-    fireEvent.click(within(row).getByTitle('msca.testConnection'))
+    fireEvent.click(rowAction(row, 'msca.testConnection'))
     expect(handleMscaTest).toHaveBeenCalledWith(CONNS[0])
-    expect(within(row).getByTitle('msca.syncCrlNow')).toBeInTheDocument()
+    expect(rowMenu(row, 'msca.syncCrlNow')).not.toBeNull()
     document.body.innerHTML = ''
     msca(CONNS.slice(0, 1), can('read:settings', 'write:settings', 'write:certificates'), {}, { mscaTesting: true })
-    expect(within(rows()[0]).getByTitle('msca.testConnection')).toBeDisabled()
-    expect(within(rows()[0]).getByTitle('msca.syncCrlNow')).toBeDisabled()
+    expect(rowAction(rows()[0], 'msca.testConnection')).toBeDisabled()
+    expect(rowMenu(rows()[0], 'msca.syncCrlNow')).toBeDisabled()
     document.body.innerHTML = ''
     msca(CONNS.slice(0, 1), can('read:settings'))
-    expect(within(rows()[0]).queryByTitle('common.edit')).toBeNull()
-    expect(within(rows()[0]).queryByTitle('msca.testConnection')).toBeNull()
+    expect(rowMenu(rows()[0])).toEqual([])
+    expect(rowAction(rows()[0], 'msca.testConnection')).toBeNull()
   })
 })
 

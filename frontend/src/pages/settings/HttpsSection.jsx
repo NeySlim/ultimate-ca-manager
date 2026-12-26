@@ -79,7 +79,7 @@ export default function HttpsSection({ httpsInfo, selectedHttpsCert, httpsNameCh
         )}
         <div className="settings-actions">
           <Btn icon="search" onClick={() => setShowCertPicker(true)}>{t('settings.chooseCertificate')}</Btn>
-          <Btn tone="primary" icon="shield" onClick={handleApplyUcmCert} disabled={!selectedHttpsCert}>{t('settings.applySelectedCertificate')}</Btn>
+          {selectedHttpsCert && <Btn tone="primary" icon="shield" onClick={handleApplyUcmCert}>{t('settings.applySelectedCertificate')}</Btn>}
         </div>
       </SettingsGroup>
 

@@ -11,6 +11,8 @@ import WebhooksSection from '../WebhooksSection'
 import MicrosoftCASection from '../MicrosoftCASection'
 import BackupSection from '../BackupSection'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
+import { openFolds } from './openFolds'
+import { rowAction, rowMenu } from './rowActions'
 
 vi.mock('../WebhookDeliveriesModal', () => ({ default: () => null }))
 
@@ -42,16 +44,14 @@ describe('settings record lists', () => {
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(3)
     expect(items[0].closest('ul')).toHaveClass('record-list')
-    for (const name of ['sso.testConnection', 'sso.disable', 'common.edit', 'common.delete']) {
-      expect(within(items[0]).getByRole('button', { name })).toBeInTheDocument()
-    }
+    expect(rowAction(items[0], 'sso.testConnection')).toBeInTheDocument()
+    expect(rowMenu(items[0])).toEqual(['common.edit', 'sso.disable', 'common.delete'])
   })
 
   it('keeps the SSO write and delete actions from a reader', () => {
     sso(can('read:sso'))
     const [ldap] = screen.getAllByRole('listitem')
-    expect(within(ldap).queryByRole('button', { name: 'common.edit' })).toBeNull()
-    expect(within(ldap).queryByRole('button', { name: 'common.delete' })).toBeNull()
+    expect(within(ldap).queryAllByRole('button')).toEqual([])
   })
 
   it('lines up the states and actions of the SSO list in columns', () => {
@@ -65,13 +65,13 @@ describe('settings record lists', () => {
         backups={[{ filename: 'ucm_backup_1.ucmbkp', size: '1.5 MB', size_bytes: 1.5 * 1024 * 1024, created_at: '2026-11-20 10:05:00 UTC' }]}
         backupMeta={{ total: 1, total_size_bytes: 1.5 * 1024 * 1024 }} updateBackupQuery={noop} />,
     )
-    // The mockup's module table: one row per archive, its icon actions at the end
+    // The mockup's module table: one row per archive, its actions at the end
     const row = screen.getByText('ucm_backup_1.ucmbkp').closest('tr')
     expect(row.closest('table')).toHaveClass('module-table')
     expect(row.textContent).not.toContain('UTC')
     expect(row.textContent).toMatch(/1[.,]5\s?(MB|Mo)/)
-    expect(within(row).getByTitle('common.download')).toBeInTheDocument()
-    expect(within(row).getByTitle('common.delete')).toHaveAttribute('data-write')
+    expect(rowAction(row, 'common.download')).toBeInTheDocument()
+    expect(rowMenu(row, 'common.delete')).toHaveAttribute('data-write')
   })
 })
 
@@ -92,6 +92,7 @@ describe('settings record lists: write guard', () => {
         backups={[{ filename: 'ucm_backup_1.ucmbkp', size: '1.5 MB', size_bytes: 1.5 * 1024 * 1024, created_at: '2026-11-20 10:05:00 UTC' }]}
         backupMeta={{ total: 1, total_size_bytes: 1.5 * 1024 * 1024 }} updateBackupQuery={noop} setShowBackupModal={noop} handleRunRetention={noop} />,
     )
+    openFolds()
     expect(blockedWhileSuspended(screen.getByRole('button', { name: /settings.createBackup/ }))).toBe(true)
     expect(blockedWhileSuspended(screen.getByRole('button', { name: /settings.backupCleanupNow/ }))).toBe(true)
   })

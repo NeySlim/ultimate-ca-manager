@@ -1,13 +1,11 @@
 /**
  * Appearance and language of this browser: theme family and mode as the mockup's segmented
- * choices, the desktop layout as a check line, the language, and what is in force; then the
+ * choices, the desktop layout as a check line, then the language and the
  * instance's default theme, which an account without a choice and the sign-in page take (#485).
  */
 import { useTranslation } from 'react-i18next'
-import { Facts } from '../../components/atelier'
 import { Select, ToggleSwitch, SegmentedField } from '../../components/atelier/Form'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
-import { Icon } from '../../components/atelier/Icon'
 import { chooseLanguage } from '../../lib/chooseLanguage'
 import { languages } from '../../i18n'
 import { useMobile } from '../../contexts'
@@ -63,21 +61,19 @@ export default function AppearanceSettings({ canWrite, settings, updateSetting }
   const { forceDesktop, setForceDesktop, screenWidth, breakpoints } = useMobile()
 
   const modeOptions = [
-    { value: 'system', label: t('settings.followSystem'), description: t('settings.followSystemDesc') },
-    { value: 'light', label: t('settings.light'), description: t('settings.lightDesc') },
-    { value: 'dark', label: t('settings.dark'), description: t('settings.darkDesc') },
+    { value: 'system', label: t('settings.followSystem') },
+    { value: 'light', label: t('settings.light') },
+    { value: 'dark', label: t('settings.dark') },
   ]
-  const currentMode = modeOptions.find((o) => o.value === mode)
-  const family = themes.find((th) => th.id === themeFamily)
   const following = ownFamily === null
 
   return (
     <>
-      <SettingsGroup legend={t('settings.theme')} hint={t('settings.colorThemeDesc')}>
+      <SettingsGroup legend={t('settings.theme')}>
         {/* The theme's own accent is a value of the theme, shown as its swatch; first, the instance's default */}
         <SegmentedField id="set-theme_family" label={t('settings.colorTheme')}
           options={[
-            { value: INSTANCE, label: <><Icon name="server" />{t('shell.theme.instance')}</> },
+            { value: INSTANCE, label: t('shell.theme.instance') },
             ...themes.map((theme) => ({
               value: theme.id,
               label: <><span className="swatch" style={{ background: theme.accent }} aria-hidden="true" />{t(theme.nameKey)}</>,
@@ -85,32 +81,20 @@ export default function AppearanceSettings({ canWrite, settings, updateSetting }
           ]}
           pressed={(id) => (id === INSTANCE ? following : !following && themeFamily === id)}
           onPick={(id) => (id === INSTANCE ? followInstance() : setThemeFamily(id))} />
-        <SegmentedField id="set-theme_mode" label={t('settings.appearanceMode')} hint={currentMode?.description}
+        <SegmentedField id="set-theme_mode" label={t('settings.appearanceMode')}
           options={modeOptions} pressed={(value) => mode === value} onPick={setMode} />
       </SettingsGroup>
 
-      <SettingsGroup legend={t('settings.layoutMode')} hint={t('settings.layoutModeDesc')}>
+      <SettingsGroup legend={t('settings.layoutMode')}>
         <ToggleSwitch id="set-force_desktop" checked={forceDesktop} onChange={(on) => setForceDesktop(on)} label={t('settings.forceDesktopLayout')}
           description={forceDesktop
             ? t('settings.desktopLayoutEnabled')
             : t('settings.mobileLayoutActivates', { breakpoint: breakpoints.lg, current: screenWidth })} />
       </SettingsGroup>
 
-      <SettingsGroup legend={t('settings.language')} hint={t('settings.languageDesc')}>
+      <SettingsGroup legend={t('settings.language')}>
         <Select id="set-language" label={t('settings.interfaceLanguage')} value={i18n.language?.split('-')[0] || 'en'}
           onChange={(code) => chooseLanguage(i18n, code)} options={languages.map((lang) => ({ value: lang.code, label: lang.name }))} />
-      </SettingsGroup>
-
-      <SettingsGroup legend={t('settings.preview')} grid={false}>
-        <Facts items={[[t('settings.currentSettings'), (
-          <>
-            {following ? t('settings.instanceTheme.following', { theme: t(family?.nameKey) }) : t(family?.nameKey)}
-            {' · '}
-            {mode === 'system' ? t('settings.followingSystemPreference') : mode === 'dark' ? t('settings.darkMode') : t('settings.lightMode')}
-            {forceDesktop && <>{' · '}{t('settings.desktopForced')}</>}
-          </>
-        )]]} />
-        {forceDesktop && <p className="group-hint">{t('settings.settingSavedInBrowser')}</p>}
       </SettingsGroup>
 
       <InstanceThemeSettings canWrite={canWrite} settings={settings} updateSetting={updateSetting} />

@@ -8,8 +8,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/BackupSection', () => ({
-  default: ({ setRestoreFile, setShowRestoreModal }) => (
-    <button onClick={() => { setRestoreFile(new File(['x'], 'a.ucmbkp')); setShowRestoreModal(true) }}>
+  default: ({ onRestoreFile }) => (
+    <button onClick={() => onRestoreFile(new File(['x'], 'a.ucmbkp'))}>
       pick-archive
     </button>
   ),
@@ -110,6 +110,7 @@ describe('SettingsPage: restore as a job', () => {
     window.localStorage.setItem(PENDING_RESTORE_KEY, JSON.stringify({ id: 'job-old', account: 'someone-else' }))
     jobsApi.get.mockResolvedValue({ data: { ...succeeded, id: 'job-old' } })
     renderPage()
+    await screen.findByText('pick-archive')
     await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
     expect(jobsApi.get).not.toHaveBeenCalled()
     expect(screen.queryByText('Sign the CRL of Root CA')).toBeNull()
@@ -192,6 +193,7 @@ describe('SettingsPage: restore as a job', () => {
     jobsApi.get.mockResolvedValueOnce({ data: { ...running, phase: 'applying' } })
       .mockRejectedValue(Object.assign(new Error('Service unavailable'), { status: 503 }))
     renderPage()
+    await screen.findByText('pick-archive')
     await act(async () => { await vi.advanceTimersByTimeAsync(12000) })
     expect(notificationSpies.showError).toHaveBeenCalledWith('settings.restoreContactLost')
   })

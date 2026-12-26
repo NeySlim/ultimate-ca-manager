@@ -19,7 +19,7 @@ const OAUTH_CONSOLES = {
 const ALERT_DAYS = [90, 60, 30, 14, 7, 3, 1]
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
-export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, saving, canWrite, isMobile, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, setOauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryWithoutRecipient = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
+export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, canWrite, isMobile, testRecipient = '', setTestRecipient, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryWithoutRecipient = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
   const { t } = useTranslation()
   const testButton = useRef(null)
   useRefocusAfter(emailTesting, testButton)
@@ -28,7 +28,7 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
   const { copy } = useClipboard()
   const method = settings.smtp_auth_method || 'password'
   const provider = settings.smtp_oauth_provider || 'google'
-  const oauth = (key) => (e) => { updateSetting(key, e.target.value); setOauthDirty(true) }
+  const oauth = (key) => (e) => updateSetting(key, e.target.value)
   // Where mail and its reset links go: the API moves it for admin:settings only
   const locked = hasPermission ? !hasPermission('admin:settings') : false
   const lockedLabel = (key) => <AdminLockLabel text={t(key)} locked={locked} mockup />
@@ -48,17 +48,11 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
           onChange={(e) => updateSetting('smtp_from_email', e.target.value)} error={fieldErrors.smtp_from_email}
           placeholder={t('settings.fromEmailPlaceholder')} />
         <Select id="set-smtp_auth_method" label={lockedLabel('settings.smtpAuthMethod')} disabled={locked} value={method}
-          onChange={(next) => { updateSetting('smtp_auth_method', next); setOauthDirty((prev) => prev || next === 'oauth2') }}
+          onChange={(next) => updateSetting('smtp_auth_method', next)}
           options={['password', 'oauth2', 'none'].map((value) => ({ value, label: t(`settings.smtpAuthMethod_${value}`) }))} />
         <Select id="set-smtp_content_type" label={t('settings.emailFormat')} value={settings.smtp_content_type || 'html'}
           onChange={(fmt) => updateSetting('smtp_content_type', fmt)}
           options={['html', 'text', 'both'].map((value) => ({ value, label: t(`settings.emailFormat_${value}`) }))} />
-        {/* Where the test of the relay sends its message */}
-        {canWrite('settings') && (
-          <Input id="set-test_recipient" label={t('settings.testRecipient')} type="email" value={settings._testRecipient || ''}
-            onChange={(e) => updateSetting('_testRecipient', e.target.value)} placeholder={defaultTestRecipient || 'admin@example.com'} />
-        )}
-
         {/* Authentication: what the chosen method asks */}
         {method === 'none' && <Notice>{t('settings.smtpNoAuthHint')}</Notice>}
         {/* Saving without authentication deletes the stored OAuth2 credentials (api/v2/settings/email) */}
@@ -116,7 +110,7 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
             <Input id="set-smtp_oauth_redirect_uri" full label={lockedLabel('settings.smtpOauthRedirectUri')} disabled={locked} value={settings.smtp_oauth_redirect_uri || ''}
               onChange={oauth('smtp_oauth_redirect_uri')} placeholder={defaultRedirect} hint={t('settings.smtpOauthRedirectUriHint')} />
             <div className="settings-actions">
-              <Btn disabled={locked || undefined} onClick={() => { updateSetting('smtp_oauth_redirect_uri', defaultRedirect); setOauthDirty(true) }}>
+              <Btn disabled={locked || undefined} onClick={() => updateSetting('smtp_oauth_redirect_uri', defaultRedirect)}>
                 {t('settings.smtpOauthRedirectUriUseDefault')}
               </Btn>
               <Btn tone="quiet" icon="copy" disabled={!settings.smtp_oauth_redirect_uri}
@@ -136,7 +130,7 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
             <div className="settings-actions">
               <Pill tone={settings.has_oauth_refresh_token ? 'good' : 'muted'}
                 label={settings.has_oauth_refresh_token ? t('settings.smtpOauthStatusAuthorized') : t('settings.smtpOauthStatusNotAuthorized')} />
-              <Btn tone="primary" icon="key" onClick={handleSmtpOAuthAuthorize} disabled={locked || !settings.smtp_oauth_client_id || saving}
+              <Btn tone="primary" icon="key" onClick={handleSmtpOAuthAuthorize} disabled={locked || !settings.smtp_oauth_client_id}
                 title={oauthDirty ? t('settings.smtpOauthAutoSaveHint') : undefined}>
                 {oauthDirty ? t('settings.smtpOauthSaveAndAuthorize') : t('settings.smtpOauthAuthorize')}
               </Btn>
@@ -148,19 +142,18 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
         )}
       </SettingsGroup>
 
-      {/* The group's legend names the template: its sentence and its button under it, the name not said twice */}
-      <SettingsGroup legend={t('settings.emailTemplate')} hint={isMobile ? t('settings.templateDesktopOnly') : t('settings.templateDescription')} grid={false}>
-        <div className="settings-actions">
-          <Btn icon="file" id="email-template-edit" onClick={() => setShowTemplateEditor(true)} disabled={isMobile}>{t('settings.editTemplate')}</Btn>
-        </div>
-      </SettingsGroup>
-      {showTemplateEditor && (
-        <EmailTemplateDialog locked={locked} onClose={() => setShowTemplateEditor(false)} />
+      {/* The test sends through the saved relay */}
+      {canWrite('settings') && settings.smtp_host && (
+        <SettingsTest id="email" label={t('settings.testEmail')} onTest={handleTestEmail} busy={emailTesting} buttonRef={testButton}
+          result={emailTestResult ? { ok: emailTestResult.success, text: emailTestResult.message } : null} hint={t('settings.testEmailSavedHint')}>
+          <Input id="set-test_recipient" label={t('settings.testRecipient')} type="email" value={testRecipient}
+            onChange={(e) => setTestRecipient(e.target.value)} placeholder={defaultTestRecipient || 'admin@example.com'} />
+        </SettingsTest>
       )}
 
       <SettingsGroup legend={t('settings.expiryAlerts')}>
         {!settings.smtp_host ? (
-          <Notice tone="warn">{t('settings.smtpRequiredForAlerts')}</Notice>
+          <p className="group-hint">{t('settings.smtpRequiredForAlerts')}</p>
         ) : (
           <>
             {/* The stored state, not the draft: on with no address sends nothing */}
@@ -193,11 +186,15 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
           </>
         )}
       </SettingsGroup>
-      {/* Test of the saved relay, last in the frame as in the mockup: the button and its result */}
-      {canWrite('settings') && (
-        <SettingsTest id="email" label={t('settings.testEmail')} onTest={handleTestEmail} busy={emailTesting} buttonRef={testButton}
-          result={emailTestResult ? { ok: emailTestResult.success, text: emailTestResult.message } : null}
-          hint={t('settings.testEmailSavedHint')} />
+
+      {/* The group's legend names the template: its sentence and its button under it, the name not said twice */}
+      <SettingsGroup legend={t('settings.emailTemplate')} hint={isMobile ? t('settings.templateDesktopOnly') : undefined} grid={false}>
+        <div className="settings-actions">
+          <Btn icon="file" id="email-template-edit" onClick={() => setShowTemplateEditor(true)} disabled={isMobile}>{t('settings.editTemplate')}</Btn>
+        </div>
+      </SettingsGroup>
+      {showTemplateEditor && (
+        <EmailTemplateDialog locked={locked} onClose={() => setShowTemplateEditor(false)} />
       )}
     </>
   )

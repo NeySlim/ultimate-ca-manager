@@ -39,7 +39,7 @@ beforeEach(() => {
   api.getSchedulerTasks.mockResolvedValue({ data: { tasks: [
     { name: 'scheduled_backup', label: 'Scheduled backups', interval: 86400, last_run: '2026-11-20T10:00:00Z', next_run: '2026-11-21T10:00:00Z',
       last_duration_ms: 1400, run_count: 7, last_status: 'skipped', last_reason: 'not configured or disabled' },
-    { name: 'crl_refresh', label: 'CRL refresh', interval: 3600, run_count: 2 },
+    { name: 'crl_refresh', label: 'CRL refresh', interval: 3600, run_count: 0 },
   ], total: 2, warnings: 0 } })
   api.runSchedulerTask.mockResolvedValue({ data: {} })
 })
@@ -74,7 +74,7 @@ describe('the scheduler inspector', () => {
     expect(within(dock).getByRole('heading', { level: 2 })).toHaveTextContent('CRL refresh')
     // Its state in a pill, what it never did in grey
     const row = (term) => [...dock.querySelectorAll('dl.kv dt')].find((d) => d.textContent === term).closest('.row')
-    expect(row('atelier.state').querySelector('dd.v .badge.good')).toHaveTextContent('scheduler.statusOk')
+    expect(row('atelier.state').querySelector('dd.v .badge.muted')).toHaveTextContent('scheduler.statusNever')
     for (const term of ['scheduler.colNote', 'scheduler.colLastRun', 'scheduler.colNextRun', 'scheduler.colDuration']) {
       expect(row(term).querySelector('dd.absent')).toHaveTextContent('—')
     }

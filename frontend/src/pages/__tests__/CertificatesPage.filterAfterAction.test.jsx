@@ -164,7 +164,7 @@ describe('backupPasswordProblem — counts characters like the server (#346 revi
   const t = (key, opts) => (opts ? `${key}:${opts.distinct}/${opts.required}` : key)
 
   it('counts code points, not UTF-16 units', async () => {
-    const { backupPasswordProblem } = await import('../SettingsPage')
+    const { backupPasswordProblem } = await import('../settings/backupPassword')
     // 6 emoji: 12 UTF-16 units but 6 characters, which the server refuses
     expect(backupPasswordProblem('\u{1F510}'.repeat(6), t)).toBe('settings.passwordMinLength')
     // 12 distinct characters, emoji included
@@ -172,7 +172,7 @@ describe('backupPasswordProblem — counts characters like the server (#346 revi
   })
 
   it('applies the distinct-character floor, relaxed once long', () => {
-    return import('../SettingsPage').then(({ backupPasswordProblem }) => {
+    return import('../settings/backupPassword').then(({ backupPasswordProblem }) => {
       expect(backupPasswordProblem('abcabcabcabc', t)).toContain('backupPasswordTooRepetitive')
       expect(backupPasswordProblem('Start.01Start.01', t)).toBeNull()
       expect(backupPasswordProblem('aaaaaaaaaaaaaaaa', t)).toContain('backupPasswordTooRepetitive')

@@ -34,6 +34,7 @@ vi.mock('../../../services', () => ({
 }))
 
 import AdConnectorSection from '../AdConnectorSection'
+import { rowMenu } from './rowActions'
 
 const CONNECTORS = [
   {
@@ -62,7 +63,7 @@ describe('AdConnectorSection', () => {
     expect(screen.getByText('adConnector.healthStateDown')).toBeInTheDocument()
     expect(screen.getByText('adConnector.healthStateUp')).toBeInTheDocument()
     // Its own region among the settings' lists
-    expect(screen.getByText('forest-a').closest('.table-scroll')).toHaveAttribute('id', 'ad-connectors-scroll')
+    expect(screen.getByText('forest-a').closest('.table-scroll')).toHaveAttribute('id', 'ad-scroll')
   })
 
   it('names the profiles that use a connector whose deletion is refused', async () => {
@@ -72,7 +73,7 @@ describe('AdConnectorSection', () => {
     mocks.remove.mockRejectedValue(error)
     render(<AdConnectorSection hasPermission={() => true} />)
     await screen.findByText('forest-a')
-    fireEvent.click(screen.getAllByTitle('common.delete')[0])
+    fireEvent.click(rowMenu(screen.getByText('forest-a').closest('tr'), 'common.delete'))
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(1))
     const list = await screen.findByTestId('refusal-profiles')
     expect(within(list).getByText('corp')).toBeInTheDocument()
@@ -86,10 +87,10 @@ describe('AdConnectorSection', () => {
     }))
     render(<AdConnectorSection hasPermission={() => true} />)
     await screen.findByText('forest-a')
-    fireEvent.click(screen.getAllByTitle('common.delete')[0])
+    fireEvent.click(rowMenu(screen.getByText('forest-a').closest('tr'), 'common.delete'))
     const list = await screen.findByTestId('refusal-profiles')
-    expect(within(list).getByRole('link', { name: 'corp' })).toHaveAttribute('href', '/settings?tab=xcepWstep&profile=4')
-    expect(within(list).getByRole('link', { name: 'branch' })).toHaveAttribute('href', '/settings?tab=xcepWstep&profile=5')
+    expect(within(list).getByRole('link', { name: 'corp' })).toHaveAttribute('href', '/windows?profile=4')
+    expect(within(list).getByRole('link', { name: 'branch' })).toHaveAttribute('href', '/windows?profile=5')
     fireEvent.click(within(list).getByRole('link', { name: 'corp' }))
     await waitFor(() => expect(screen.queryByTestId('refusal-profiles')).not.toBeInTheDocument())
   })
@@ -101,7 +102,7 @@ describe('AdConnectorSection', () => {
     }))
     render(<AdConnectorSection hasPermission={() => true} />)
     await screen.findByText('forest-a')
-    fireEvent.click(screen.getAllByTitle('common.delete')[0])
+    fireEvent.click(rowMenu(screen.getByText('forest-a').closest('tr'), 'common.delete'))
     await screen.findByTestId('refusal-profiles')
     expect(screen.getByText('adConnector.deleteRefused|count=150')).toBeInTheDocument()
     expect(screen.getByText('adConnector.deleteRefusedMore|count=100')).toBeInTheDocument()
@@ -113,7 +114,7 @@ describe('AdConnectorSection', () => {
     }))
     render(<AdConnectorSection hasPermission={() => true} />)
     await screen.findByText('forest-a')
-    fireEvent.click(screen.getAllByTitle('common.delete')[0])
+    fireEvent.click(rowMenu(screen.getByText('forest-a').closest('tr'), 'common.delete'))
     await screen.findByTestId('refusal-profiles')
     expect(screen.queryByText(/deleteRefusedMore/)).not.toBeInTheDocument()
   })

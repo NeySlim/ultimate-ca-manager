@@ -16,9 +16,9 @@ vi.mock('../settings/BackupSection', () => ({
   ),
 }))
 vi.mock('../settings/EmailSection', () => ({
-  default: ({ setExpiryAlerts, fieldErrors = {} }) => (
+  default: ({ expiryAlerts, setExpiryAlerts, fieldErrors = {} }) => (
     <>
-      <button type="button" onClick={() => setExpiryAlerts((prev) => ({ ...prev, enabled: true }))}>alerts-on</button>
+      <button type="button" onClick={() => setExpiryAlerts({ ...expiryAlerts, enabled: true })}>alerts-on</button>
       {fieldErrors['expiry.recipients'] && <p data-testid="expiry-error">{fieldErrors['expiry.recipients']}</p>}
     </>
   ),
@@ -33,7 +33,6 @@ vi.mock('../../hooks/usePermission', () => ({
 import { notificationSpies } from './pageRenderingSetup.jsx'
 import SettingsPage from '../SettingsPage'
 import { settingsService } from '../../services/settings.service'
-import { dropAllDrafts } from '../../lib/draftMemory'
 
 const saveButton = () => within(document.getElementById('settings-savebar')).getByRole('button', { name: 'common.save' })
 
@@ -44,28 +43,24 @@ beforeEach(() => {
   settingsService.updateBulk = vi.fn().mockResolvedValue({ data: {} })
   settingsService.updateExpiryAlerts = vi.fn().mockResolvedValue({ data: {} })
   notificationSpies.showConfirm = vi.fn().mockResolvedValue(false)
-  window.history.replaceState(null, '', '/settings')
 })
-afterEach(() => { vi.clearAllMocks(); dropAllDrafts() })
+afterEach(() => vi.clearAllMocks())
 
-async function loaded() {
-  render(<MemoryRouter><SettingsPage /></MemoryRouter>)
-  await screen.findByText('backup-on', {}, { timeout: 5000 })
-  await screen.findByText('alerts-on', {}, { timeout: 5000 })
+async function opened(tab, action) {
+  render(<MemoryRouter initialEntries={[`/settings?tab=${tab}`]}><SettingsPage /></MemoryRouter>)
+  fireEvent.click(await screen.findByText(action, {}, { timeout: 5000 }))
 }
 
 describe('SettingsPage: states a save may not enter', { timeout: 20000 }, () => {
   it('turning scheduled backups on with no password stops the save on the password field', async () => {
-    await loaded()
-    fireEvent.click(screen.getByText('backup-on'))
+    await opened('backup', 'backup-on')
     await act(async () => { fireEvent.click(saveButton()) })
     expect(screen.getByTestId('backup-error')).toHaveTextContent('settings.check.backupPasswordRequired')
     expect(settingsService.updateBulk).not.toHaveBeenCalled()
   })
 
   it('turning expiry alerts on with no recipient stops the save on the recipients', async () => {
-    await loaded()
-    fireEvent.click(screen.getByText('alerts-on'))
+    await opened('email', 'alerts-on')
     await act(async () => { fireEvent.click(saveButton()) })
     expect(screen.getByTestId('expiry-error')).toHaveTextContent('settings.check.expiryRecipientsRequired')
     expect(settingsService.updateExpiryAlerts).not.toHaveBeenCalled()
@@ -76,10 +71,9 @@ describe('SettingsPage: states a save may not enter', { timeout: 20000 }, () => 
       { status: 400, data: { details: { reason: 'recipients_required', field: 'recipients' } } })
     settingsService.getExpiryAlerts = vi.fn().mockResolvedValue({ data: { enabled: false, alert_days: [30], recipients: ['ops@example.org'], include_revoked: false, exclude_acme: false } })
     settingsService.updateExpiryAlerts = vi.fn().mockRejectedValue(refused)
-    await loaded()
-    fireEvent.click(screen.getByText('alerts-on'))
+    await opened('email', 'alerts-on')
     await act(async () => { fireEvent.click(saveButton()) })
     await waitFor(() => expect(settingsService.updateExpiryAlerts).toHaveBeenCalled())
-    await waitFor(() => expect(screen.getAllByText('settings.check.expiryRecipientsRequired').length).toBeGreaterThan(0))
+    expect(await screen.findByRole('alert')).toHaveTextContent('settings.check.expiryRecipientsRequired')
   })
 })

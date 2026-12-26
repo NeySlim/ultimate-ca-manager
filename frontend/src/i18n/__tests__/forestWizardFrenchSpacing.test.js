@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import fr from '../locales/fr.json'
-import frSettings from '../../data/help/fr/settings'
+import frWindows from '../../data/help/fr/windows'
 
 const PLAIN_BEFORE = / [:;]/
 const KEYS = ['gpoAuto', 'gpoPolicy', 'stationErrors', 'gpoWhere']
@@ -17,7 +17,7 @@ describe('French spacing of the forest wizard', () => {
   })
 
   it('the help list of the labels of a French Windows has a no-break space before : and ;', () => {
-    const lines = frSettings.helpGuides.content.split('\n')
+    const lines = frWindows.helpGuides.content.split('\n')
     const start = lines.findIndex((l) => l.startsWith('Sur un Windows en français'))
     const end = lines.findIndex((l, i) => i > start && l === '')
     const block = lines.slice(start, end)

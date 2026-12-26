@@ -8,12 +8,12 @@ import { ServiceReconnectOverlay } from '../components'
 import { Btn, Facts, Pill, RecordList, RecordRow } from './atelier'
 import { Select, Notice } from './atelier/Form'
 import { SettingsGroup } from './atelier/SettingsView'
+import SettingsFold from './settings/SettingsFold'
 import { compactAgo, compactRun } from '../lib/relativeTime'
 import { apiClient } from '../services'
 import { useNotification } from '../contexts'
 import { useServiceReconnect, UPDATE_MAX_WAIT_MS } from '../hooks'
 import { UpdateCampaignStatus } from './UpdateCampaignStatus'
-import { useSectionLoad } from '../hooks/useSectionLoad'
 
 // A rolling update moves one node every minute at most: the screen follows it at this pace
 const CAMPAIGN_POLL_MS = 10000
@@ -158,11 +158,10 @@ export function UpdateChecker() {
   }, [campaignRunning])
 
   const firstRender = React.useRef(true)
-  const track = useSectionLoad()
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false
-      track(checkForUpdates())
+      checkForUpdates()
     } else {
       setUpdateInfo(null)
       checkForUpdates(false, true)
@@ -185,6 +184,11 @@ export function UpdateChecker() {
     )
   }
 
+  const channels = [
+    { value: 'stable', label: t('settings.channelStable') },
+    { value: 'prerelease', label: t('settings.channelPrerelease') },
+    { value: 'dev', label: t('settings.channelDev') },
+  ]
   const legend = updateInfo?.update_available ? t('settings.updateAvailableTitle') : t('settings.upToDateTitle')
   return (
     <>
@@ -196,7 +200,7 @@ export function UpdateChecker() {
         <>{legend}{updateInfo?.prerelease && <>{' '}<Pill tone="warn" icon="sparkles" label={t('settings.prerelease')} /></>}</>
       )}>
         <Facts items={[
-          updateInfo?.current_version ? [t('settings.updates.installed'), updateInfo.current_version] : { label: t('settings.updates.installed'), absent: '—' },
+          [t('settings.updates.installed'), updateInfo?.current_version || __APP_VERSION__],
           updateInfo?.checked_at && [t('settings.updates.lastChecked'), compactRun(updateInfo.checked_at, t)],
           updateInfo?.update_available && [t('settings.updates.latest'), `v${updateInfo.latest_version}`],
           updateInfo?.update_available && updateInfo?.published_at && [t('settings.updates.published'), ago(updateInfo.published_at)],
@@ -270,23 +274,17 @@ export function UpdateChecker() {
           </details>
         )}
 
-        {/* Versions the check looks at; the scheduled channel is set under automatic updates */}
-        <div className="settings-grid">
-          <Select id="set-update_check_channel" label={t('settings.updates.checkChannel')} value={includeChannel}
-            onChange={(value) => setIncludeChannel(value)}
-            options={[
-              { value: 'stable', label: t('settings.channelStable') },
-              { value: 'prerelease', label: t('settings.channelPrerelease') },
-              { value: 'dev', label: t('settings.channelDev') },
-            ]} />
-          {includeChannel === 'dev' && <Notice tone="warn">{t('settings.channelDevWarning')}</Notice>}
-        </div>
         {updateInfo?.html_url && (
           <p className="group-hint">
             <a className="text-link" href={updateInfo.html_url} target="_blank" rel="noopener noreferrer">{t('settings.viewOnGithub')}</a>
           </p>
         )}
       </SettingsGroup>
+      {/* Versions this check looks at; the scheduled channel is set under automatic updates */}
+      <SettingsFold title={t('settings.updates.checkChannel')} state={[undefined, channels.find((c) => c.value === includeChannel).label]}>
+        <Select id="set-update_check_channel" label={t('settings.updates.checkChannel')} value={includeChannel} onChange={(value) => setIncludeChannel(value)} options={channels} />
+        {includeChannel === 'dev' && <Notice tone="warn">{t('settings.channelDevWarning')}</Notice>}
+      </SettingsFold>
     </>
   )
 }
