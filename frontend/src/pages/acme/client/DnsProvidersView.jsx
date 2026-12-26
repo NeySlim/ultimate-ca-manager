@@ -37,11 +37,9 @@ export default function DnsProvidersView({ data, creating, onCreating }) {
       showError(failureText(t, error) || t('common.dnsProviderTestFailed'))
     }
   }
-  const remove = async (provider) => {
-    if (await askDeletion(showConfirm, t, 'dnsProvider', provider.name)) {
-      await run(() => acmeService.deleteDnsProvider(provider.id), 'acme.dnsProviderDeleted', 'messages.errors.deleteFailed.generic')
-    }
-  }
+  // True once deleted: the panel closes then, not at the question
+  const remove = async (provider) => await askDeletion(showConfirm, t, 'dnsProvider', provider.name)
+    && run(() => acmeService.deleteDnsProvider(provider.id), 'acme.dnsProviderDeleted', 'messages.errors.deleteFailed.generic')
   if (loading && !providers.length) return <SkeletonPanel label={t('common.loading')} />
   return (
     <>

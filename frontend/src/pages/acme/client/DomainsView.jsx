@@ -29,11 +29,9 @@ export default function DomainsView({ data, creating, onCreating }) {
       : await run(() => acmeService.createDomain(body), 'acme.domainCreatedSuccess', 'acme.domainCreateFailed')
     if (saved) close()
   }
-  const remove = async (domain) => {
-    if (await confirmed(t('acme.confirmDeleteDomain', { domain: domain.domain }), t('acme.deleteDomain'))) {
-      await run(() => acmeService.deleteDomain(domain.id), 'acme.domainDeletedSuccess', 'messages.errors.deleteFailed.generic')
-    }
-  }
+  // True once deleted: the panel closes then, not at the question
+  const remove = async (domain) => await confirmed(t('acme.confirmDeleteDomain', { domain: domain.domain }), t('acme.deleteDomain'))
+    && run(() => acmeService.deleteDomain(domain.id), 'acme.domainDeletedSuccess', 'messages.errors.deleteFailed.generic')
   const test = async (domain) => {
     try {
       const result = await acmeService.testDomainAccess(domain.domain)

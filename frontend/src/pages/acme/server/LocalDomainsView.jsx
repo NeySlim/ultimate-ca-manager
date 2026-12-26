@@ -34,11 +34,9 @@ export default function LocalDomainsView({ creating, onCreating, onTotal }) {
       : await run(() => acmeService.createLocalDomain(data), 'acme.domainCreatedSuccess', 'acme.domainCreateFailed')
     if (saved) close()
   }
-  const remove = async (domain) => {
-    if (await confirmed(t('acme.confirmDeleteDomain', { domain: domain.domain }), t('acme.deleteDomain'))) {
-      await run(() => acmeService.deleteLocalDomain(domain.id), 'acme.domainDeletedSuccess', 'messages.errors.deleteFailed.generic')
-    }
-  }
+  // True once deleted: the panel closes then, not at the question
+  const remove = async (domain) => await confirmed(t('acme.confirmDeleteDomain', { domain: domain.domain }), t('acme.deleteDomain'))
+    && run(() => acmeService.deleteLocalDomain(domain.id), 'acme.domainDeletedSuccess', 'messages.errors.deleteFailed.generic')
   if (!domains) return <SkeletonPanel label={t('common.loading')} />
   return (
     <>

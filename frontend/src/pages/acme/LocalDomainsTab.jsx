@@ -34,7 +34,7 @@ export default function LocalDomainsTab({ localDomains, onAdd, onEdit, onDelete,
         actions={<>
           {canWrite && <Btn icon="edit" write onClick={() => onEdit(open)}>{t('common.edit')}</Btn>}
           <ActionMenu label={t('inspector.moreActions', { name: open.domain })} name={open.domain} items={[
-            canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => { onDelete(open); setOpenId(null) } },
+            canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: async () => { if (await onDelete(open)) setOpenId(null) } },
           ]} />
         </>}>
         <div className="module-detail">

@@ -41,7 +41,7 @@ export default function DnsProvidersTab({ dnsProviders, providerTypes = [], onAd
           <Btn icon="send" onClick={() => onTestProvider(open)}>{t('common.test')}</Btn>
           {canWrite && <Btn icon="edit" write onClick={() => onEditProvider(open)}>{t('common.edit')}</Btn>}
           <ActionMenu label={t('inspector.moreActions', { name: open.name })} name={open.name} items={[
-            canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => { onDeleteProvider(open); setOpenId(null) } },
+            canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: async () => { if (await onDeleteProvider(open)) setOpenId(null) } },
           ]} />
         </>}>
         <div className="module-detail">

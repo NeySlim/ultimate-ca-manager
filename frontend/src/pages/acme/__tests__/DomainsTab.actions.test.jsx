@@ -11,8 +11,8 @@
  * table, and rendered inside the card on a narrow screen.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
-import { pickAction } from '../../../test/moreActions'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
+import { pickAction, pickPanelAction } from '../../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 // The shared page setup keeps i18n working while stubbing the services away.
@@ -20,6 +20,7 @@ import '../../__tests__/pageRenderingSetup.jsx'
 
 import { renderAtUrl } from '../../../test/dockUrl'
 import { WithDockSlot } from '../../protocols/__tests__/withDockSlot'
+import DnsProvidersTab from '../DnsProvidersTab'
 import DomainsTab from '../DomainsTab'
 import LocalDomainsTab from '../LocalDomainsTab'
 
@@ -96,6 +97,20 @@ describe.each([
     r.unmount()
     const again = renderAtUrl(<WithDockSlot><Tab {...props} /></WithDockSlot>, '/acme?tab=domains&item=1')
     expect(within(await again.dock()).getByRole('heading', { level: 2 })).toHaveTextContent(name)
+  })
+})
+
+describe.each([['DomainsTab', DomainsTab, 'onDelete'], ['LocalDomainsTab', LocalDomainsTab, 'onDelete'], ['DnsProvidersTab', DnsProvidersTab, 'onDeleteProvider']])('%s panel', (_name, Tab, asks) => {
+  it.each([['stays while the question is open and once refused', false, '/acme?item=1'], ['closes once the deletion is done', {}, '/acme']])('%s', async (_what, answer, where) => {
+    let reply
+    const ask = vi.fn(() => new Promise((resolve) => { reply = resolve }))
+    const props = { acmeDomains: DOMAINS, localDomains: LOCAL_DOMAINS, dnsProviders: [{ id: 1, name: 'cf', provider_type: 'cloudflare' }], providerTypes: [], cas: [], canWrite: true, canDelete: true, [asks]: ask }
+    const r = renderAtUrl(<WithDockSlot><Tab {...props} /></WithDockSlot>, '/acme?item=1')
+    pickPanelAction(await r.dock(), 'common.delete')
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(r.where()).toBe('/acme?item=1')
+    await act(async () => reply(answer))
+    expect(r.where()).toBe(where)
   })
 })
 
