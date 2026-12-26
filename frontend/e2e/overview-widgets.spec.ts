@@ -191,3 +191,44 @@ for (const lang of ['en', 'fr', 'de', 'ru']) {
     expect(await button.evaluate((b) => { const w = b.getBoundingClientRect().width; (b as HTMLElement).style.width = 'max-content'; return b.getBoundingClientRect().width - w })).toBeLessThanOrEqual(0)
   })
 }
+
+// What a figure's line breaks of a line of text: a character off the baseline of the one before, or further than a space
+const linesOf = (page: Page) => page.locator('.metric-strip small').evaluateAll((els) => els.flatMap((el) => {
+  const size = parseFloat(getComputedStyle(el).fontSize)
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  const found: string[] = []
+  let prev: DOMRect | null = null
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    for (let i = 0; i < n.data.length; i++) {
+      if (/\s/.test(n.data[i])) continue
+      const r = document.createRange()
+      r.setStart(n, i)
+      r.setEnd(n, i + 1)
+      const rect = r.getBoundingClientRect()
+      const sameLine = prev && rect.left >= prev.left && Math.abs(rect.top - prev.top) < prev.height / 2
+      if (sameLine && Math.abs(rect.bottom - prev!.bottom) > 0.6) found.push(`baseline: ${el.textContent}`)
+      if (sameLine && rect.left - prev!.right > size * 0.45) found.push(`gap: ${el.textContent}`)
+      prev = rect
+    }
+  }
+  return [...new Set(found)]
+}))
+
+for (const width of [1440, 390]) {
+  test(`what situates a figure is one line of text, in every language at ${width} px`, async ({ page, api }) => {
+    const ca = await createCA(api)
+    await issueCert(api, ca.id)
+    await page.setViewportSize({ width, height: 900 })
+    await defaultLayout(page)
+    for (const lang of ['en', 'fr', 'de', 'es', 'it', 'pt', 'uk', 'ru', 'zh', 'ja']) {
+      await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
+      await page.goto('/')
+      await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
+      await expect(page.locator('html')).toHaveAttribute('lang', lang)
+      await expect(page.locator('.metric-strip [data-metric="certificates"] .delta.good')).toBeVisible()
+      await expect(page.locator('.metric-strip [data-metric="failures"] .delta')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      expect(await linesOf(page), lang).toEqual([])
+    }
+  })
+}

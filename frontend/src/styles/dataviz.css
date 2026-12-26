@@ -55,7 +55,7 @@
 .atl .metric.stat .value{grid-area:value;line-height:1;font-variant-numeric:proportional-nums}
 .atl .metric.stat .metric-chart{grid-area:chart;display:flex;justify-content:flex-end;align-items:flex-end;min-width:0}
 .atl .metric.stat .metric-chart svg{max-width:100%;height:auto}
-.atl .metric.stat small{grid-area:sub;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-top:2px}
+.atl .metric.stat small{grid-area:sub;display:block;margin-top:2px}
 .atl .metric.stat[href]:hover .value,.atl .metric.stat[href]:focus-visible .value{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 /* Under the strip: the counts without a figure of their own, one line that wraps, each a link to its list */
 .atl .metric-strip.with-more{margin-bottom:0}
@@ -63,8 +63,9 @@
 .atl .metric-more>*{color:inherit;text-decoration:none;white-space:nowrap}
 .atl .metric-more b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
 .atl .metric-more a:hover b,.atl .metric-more a:focus-visible b{text-decoration:underline;text-underline-offset:3px}
-.atl .delta{display:inline-flex;align-items:center;gap:3px;font-weight:500}
-.atl .delta .icon{width:12px;height:12px}
+/* A gap sits on the baseline of its sentence, its arrow centred on it */
+.atl .delta{display:inline-flex;align-items:baseline;gap:3px;font-weight:500}
+.atl .delta .icon{align-self:center;width:12px;height:12px}
 .atl .delta.good{color:var(--good)}
 .atl .delta.bad{color:var(--bad)}
 .atl .delta.muted{color:var(--muted)}
