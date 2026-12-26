@@ -148,7 +148,7 @@ describe('the bulk routes and the report', () => {
     await page()
     tick(1, 2)
     fireEvent.click(barButton('common.delete'))
-    const confirm = await dialogOf('operations.confirmDelete:2')
+    const confirm = await dialogOf('bulk.ask.delete.certificates:2')
     expect(within(confirm).getByTestId('bulk-confirm-items')).toHaveTextContent('c1.example.com')
     expect(within(confirm).getByTestId('bulk-confirm-items')).toHaveTextContent('c2.example.com')
     const reads = m.getAll.mock.calls.length
@@ -165,6 +165,19 @@ describe('the bulk routes and the report', () => {
     expect(screen.queryByRole('group', { name: 'table.selection' })).toBeNull()
   })
 
+  it('says how many are still valid and offers to revoke those first', async () => {
+    m.certs = [CERT(1), { ...CERT(2), status: 'expired' }, CERT(3)]
+    await page()
+    tick(1, 2, 3)
+    fireEvent.click(barButton('common.delete'))
+    const confirm = await dialogOf('bulk.ask.delete.certificates:3')
+    expect(confirm).toHaveTextContent('bulk.stillValid:2')
+    fireEvent.click(within(confirm).getByRole('button', { name: 'bulk.revokeFirst' }))
+    const revoke = await dialogOf('bulk.ask.revoke.certificates:2')
+    expect(within(revoke).getByTestId('bulk-confirm-items')).not.toHaveTextContent('c2.example.com')
+    expect(m.bulkDelete).not.toHaveBeenCalled()
+  })
+
   it('tells apart two refusals of the same name by a link that opens each', async () => {
     const same = { common_name: 'same.example.com', cn: 'same.example.com' }
     m.certs = [{ ...CERT(1), ...same }, { ...CERT(2), ...same }, CERT(3)]
@@ -173,7 +186,7 @@ describe('the bulk routes and the report', () => {
     await screen.findByText('c3.example.com')
     tick(1, 2, 3)
     fireEvent.click(barButton('common.delete'))
-    const confirm = await dialogOf('operations.confirmDelete:3')
+    const confirm = await dialogOf('bulk.ask.delete.certificates:3')
     fireEvent.click(within(confirm).getByRole('button', { name: 'common.delete' }))
     const report = await dialogOf('bulk.reportTitle')
     expect(report).not.toHaveTextContent('#')
@@ -250,7 +263,7 @@ describe('the bulk routes and the report', () => {
     await page()
     tick(1, 2)
     fireEvent.click(barButton('common.renew'))
-    const confirm = await dialogOf('operations.confirmRenew:2')
+    const confirm = await dialogOf('bulk.ask.renew.certificates:2')
     fireEvent.click(within(confirm).getByRole('button', { name: 'common.renew' }))
     await waitFor(() => expect(m.bulkRenew).toHaveBeenCalledWith([1, 2], expect.anything()))
     const report = await dialogOf('bulk.reportTitle')

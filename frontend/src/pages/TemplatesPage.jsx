@@ -43,6 +43,7 @@ import { CN_PATTERN_VARIABLES, cnPatternNonUnique, cnPatternSource } from '../li
 import { CertMenu } from './certificates/inspector/CertMenu'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 import { templateText } from './pki/systemTexts'
+import { askDeletion } from '../lib/confirmDeletion'
 
 const TEMPLATE_SECTIONS = ['overview', 'subject', 'extensions', 'enrollment']
 const BY_NAME = { key: 'name', asc: true }
@@ -124,11 +125,7 @@ export default function TemplatesPage() {
   }
 
   const handleDeleteTemplate = async (template) => {
-    const confirmed = await showConfirm(t('messages.confirm.delete.template'), {
-      title: t('templates.deleteTemplate'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+    const confirmed = await askDeletion(showConfirm, t, 'template', template.name)
     if (!confirmed) return
     try {
       await templatesService.delete(template.id)

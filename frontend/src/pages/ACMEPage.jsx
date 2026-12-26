@@ -45,6 +45,7 @@ import ProxySetupWizard from './acme/ProxySetupWizard'
 import { Notice, ViewSwitch } from './protocols/atelierParts'
 import { DockSlot, DockSlotProvider, SlotDock } from './protocols/dockSlot'
 import { ACCOUNT_TONES, accountLabel, accountContact } from './protocols/protocolStates'
+import { askDeletion } from '../lib/confirmDeletion'
 
 // The order list pages by 100 rows; the tab shows and filters all of them
 const CLIENT_ORDERS_MAX = 5000
@@ -542,11 +543,7 @@ export default function ACMEPage() {
 
   const handleDeleteCaAccount = async (id) => {
     // The account key goes with it; the sibling Deactivate already asked.
-    const confirmed = await showConfirm(t('acme.confirmDeleteCaAccount'), {
-      title: t('common.confirmDelete'),
-      confirmText: t('common.delete'),
-      variant: 'danger',
-    })
+    const confirmed = await askDeletion(showConfirm, t, 'acmeCaAccount', caAccounts.find((a) => a.id === id)?.label || `#${id}`)
     if (!confirmed) return
     try {
       await acmeService.deleteCaAccount(id)
@@ -798,7 +795,7 @@ export default function ACMEPage() {
   }
   
   const handleDeleteDnsProvider = async (provider) => {
-    const confirmed = await showConfirm(t('acme.confirmDeleteDnsProvider', { name: provider.name }))
+    const confirmed = await askDeletion(showConfirm, t, 'dnsProvider', provider.name)
     if (!confirmed) return
     try {
       await acmeService.deleteDnsProvider(provider.id)
@@ -835,11 +832,8 @@ export default function ACMEPage() {
   }
 
   const handleDelete = async (id) => {
-    const confirmed = await showConfirm(t('acme.confirmDelete'), {
-      title: t('common.deleteAccount'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+    const account = accounts.find((a) => a.id === id) || { id }
+    const confirmed = await askDeletion(showConfirm, t, 'acmeAccount', accountContact(account) || accountLabel(account))
     if (!confirmed) return
     try {
       await acmeService.deleteAccount(id)

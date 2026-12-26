@@ -2,7 +2,7 @@
  * Hooks - Centralized exports
  */
 export { usePermission } from './usePermission'
-export { useModals, usePagination } from './useCommon'
+export { useModals } from './useCommon'
 export { useWebSocket, WebSocketProvider, EventType, ConnectionState } from './useWebSocket'
 export { useRecentHistory, useAllRecentHistory } from './useRecentHistory'
 export { useFavorites, useAllFavorites } from './useFavorites'

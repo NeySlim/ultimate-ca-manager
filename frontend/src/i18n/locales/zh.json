@@ -529,12 +529,6 @@
     "bulkPartialFail": "{{count}} 个项目失败",
     "bulkPendingApproval": "{{count}} 个项目已提交审批",
     "bulkFailed": "批量操作失败",
-    "confirmBulk": "确认批量操作",
-    "confirmRevoke": "吊销 {{count}} 张证书？此操作不可撤销。",
-    "confirmRenew": "续期 {{count}} 张证书？将生成新密钥。",
-    "confirmDelete": "删除 {{count}} 个项目？此操作不可撤销。",
-    "confirmExport": "导出 {{count}} 个项目？",
-    "confirmSign": "签署 {{count}} 个 CSR？",
     "signCSRs": "签署 {{count}} 个 CSR",
     "selectCAForSign": "选择用于签署 CSR 的 CA：",
     "available": "可用",
@@ -759,10 +753,8 @@
     "archived": "已归档",
     "archivedDescription": "已被续期或重新注册取代，保留作为历史记录",
     "noCertificates": "未找到证书",
-    "confirmRevoke": "确定要吊销此证书吗？",
     "confirmRenew": "确定要续期此证书吗？",
     "confirmRenewKeeping": "按当前有效期 {{duration}} 续期此证书？如需选择其他有效期，请打开证书并使用“续期”。",
-    "revokeReason": "吊销原因",
     "selectCA": "选择签发 CA",
     "selectTemplate": "选择模板",
     "generateKey": "生成新密钥对",
@@ -774,8 +766,6 @@
     "includeChain": "包含证书链",
     "sanPlaceholder": "DNS:example.com",
     "subtitle": "{{count}} 张证书",
-    "revokeWarning": "吊销证书是永久性操作，不可撤销。该证书将被添加到 CRL 中，任何检查吊销状态的客户端都将不再信任该证书。请确认此证书确实需要被永久作废后再继续操作。",
-    "revokeMscaWarning": "此证书由 Microsoft CA 签发。UCM 无法将吊销操作传播到 AD CS：该证书仅会在 UCM 中被标记为已吊销。请记得同时在 Windows CA 上吊销该证书。",
     "renewPendingMsca": "续期请求已提交至 Microsoft CA：等待批准",
     "renewDaysPrompt": "续期后证书的有效期（天）。已预填当前有效期。",
     "renewDaysInvalid": "请输入 {{min}} 到 {{max}} 之间的整数天数。",
@@ -890,7 +880,7 @@
     "modifiedFromTemplate": "偏离模板",
     "template": "模板",
     "templateOverridesHint": "与模板“{{name}}”的差异项：{{fields}}",
-    "deleteNeedsRevoke": "此证书仍然有效，因此无法单独删除：删除后它会从 UCM 中消失，但对任何不检查吊销状态的客户端而言仍受信任。请先吊销，使 CRL 和 OCSP 响应器反映该撤回，然后再删除。",
+    "deleteNeedsRevoke": "请先吊销：仅删除时，客户端在其到期前仍会接受它。吊销后 UCM 会立即删除它。",
     "revokeThenDelete": "先吊销，再删除",
     "liftLocalRevocation": "解除吊销",
     "liftLocalRevocationTitle": "解除本地吊销",
@@ -899,8 +889,6 @@
     "liftLocalRevocationKeyStaysRefused": "其密钥已因泄露而被吊销：解除吊销后，UCM 仍会继续拒绝该密钥。",
     "localRevocationLifted": "已解除吊销",
     "liftLocalRevocationFailed": "解除吊销失败",
-    "deleteWithoutRevocation": "UCM 不会为此证书发布吊销：其 CA 仅被保存而没有密钥，或不在 UCM 中。删除并不会吊销该证书：在任何信任它的地方它仍然有效。",
-    "deleteNoRevAvail": "此短期证书不含吊销信息 (RFC 9608)：任何 CRL 都不会列出其吊销。删除并不会吊销该证书：在到期之前，在任何信任它的地方它仍然有效。",
     "noKeyTypeAllowedByPolicy": "此 CA 和模板的策略不允许任何密钥类型。",
     "revocationApprovalRequired": "吊销已提交审批（策略：{{policy}}）",
     "hybrid": {
@@ -1289,8 +1277,6 @@
     "validationTypeHint": "{{label}}，策略 OID {{oid}}",
     "noRevocation": "无吊销",
     "noRevocationHint": "不含吊销信息的短期证书 (noRevAvail，RFC 9608)：任何 CRL 都不会列出它，也不发布 OCSP 指针；响应器在被查询时会答复已吊销",
-    "revokeLocalOnly": "此短期证书不含吊销信息 (RFC 9608)：UCM 不再信任它；任何 CRL 都不会列出该吊销，也不发布 OCSP 指针，但 OCSP 响应器在被查询时会答复已吊销。",
-    "revokeLocalOnlyUnanswered": "此短期证书不含吊销信息 (RFC 9608)：UCM 不再信任它，但 UCM 不为其 CA 签名，因此任何 CRL 和 OCSP 响应都不会包含该吊销：吊销仅保留在 UCM 中。",
     "chainRevoked": {
       "mark": "CA 已吊销",
       "markBroken": "链已损坏",
@@ -1312,7 +1298,9 @@
       "isCa": "这是 CA 证书：请在“证书颁发机构”页面用它预填“创建 CA”。",
       "notCa": "这不是 CA 证书：请在“证书”页面用它预填“签发证书”。"
     },
-    "renewDaysInvalidEnd": "请输入大于零的整数天数，须在 9999 年 12 月 31 日之前结束。"
+    "renewDaysInvalidEnd": "请输入大于零的整数天数，须在 9999 年 12 月 31 日之前结束。",
+    "stillValidTitle": "“{{name}}”仍然有效",
+    "deleteUnrevocable": "删除并不等于吊销：UCM 不会为它发布吊销信息，因此客户端在其到期前仍会接受它。"
   },
   "cas": {
     "chainRevoked": "上游已吊销",
@@ -1445,7 +1433,7 @@
     "offlineFailed": "将 CA 设为离线失败",
     "restoreFailed": "恢复 CA 失败",
     "revoke": "吊销 CA",
-    "revokeWarning": "吊销 CA 是永久性的。其序列号将发布到上级 CA 的 CRL 和 OCSP 响应器中，该 CA 将无法再签署证书、CSR 或子 CA。它签发的证书将不再被验证证书链的客户端信任。",
+    "revokeWarning": "它不能再签发证书、CSR 或下级 CA，验证证书链的客户端会拒绝它已签发的证书。",
     "revokeSuccess": "CA 已吊销",
     "revokeFailed": "吊销 CA 失败",
     "revokedBanner": "于 {{date}} 吊销（{{reason}}）。已发布到上级 CA 的 CRL 和 OCSP；此 CA 无法再签署。",
@@ -2372,7 +2360,6 @@
     "usernamePlaceholder": "zhangsan",
     "emailPlaceholder": "zhangsan@example.com",
     "namePlaceholder": "张三",
-    "confirmDelete": "删除用户“{{name}}”？",
     "userToggled": "用户 {{action}}",
     "confirmResetPassword": "重置用户“{{name}}”的密码？",
     "resetPasswordFailed": "重置密码失败",
@@ -2421,7 +2408,6 @@
       "generateFailed": "证书生成失败",
       "imported": "证书导入成功",
       "importFailed": "证书导入失败",
-      "deleteConfirm": "确定要删除此 mTLS 证书吗？",
       "deleted": "证书已删除",
       "deleteFailed": "证书删除失败",
       "assigned": "已将证书分配给用户",
@@ -2511,7 +2497,6 @@
     "membersUpdated": "成员已更新：新增 {{added}} 个，移除 {{removed}} 个",
     "namePlaceholder": "开发人员",
     "descriptionPlaceholder": "开发团队",
-    "confirmDelete": "删除组“{{name}}”？",
     "memberCount_one": "{{count}} 个成员",
     "memberCount_other": "{{count}} 个成员",
     "memberCount": "{{count}} 个成员",
@@ -2582,7 +2567,6 @@
     "certbotUsage": "在 certbot 中使用此 URL：",
     "deactivateAccountTitle": "停用此 ACME 账户？",
     "confirmDeactivate": "确认停用此 ACME 账户？",
-    "confirmDelete": "确认删除此 ACME 账户？",
     "confirmUnregisterProxy": "注销 Let's Encrypt 代理账户？",
     "createAccountTitle": "创建 ACME 账户",
     "agreeToTerms": "我同意 ACME 服务条款",
@@ -2728,7 +2712,6 @@
     "dnsProviderCreated": "DNS 提供商已创建",
     "dnsProviderDeleted": "DNS 提供商已删除",
     "dnsProviderTestSuccess": "连接测试成功",
-    "confirmDeleteDnsProvider": "删除 DNS 提供商 \"{{name}}\"？",
     "providerNamePlaceholder": "例如：我的 Cloudflare 账户",
     "credentials": "API 凭据",
     "missingCredentials": "缺少必需的凭据：{{fields}}",
@@ -3089,7 +3072,6 @@
     "caAccountDefaultSet": "已更新默认 ACME CA",
     "caAccountRegistered": "已注册 ACME CA 账户",
     "confirmDeactivateCaAccount": "在 CA 处停用此账户（RFC 8555 §7.3.6）？此操作不可撤销：CA 将拒绝该账户今后的任何使用，成功后本地记录将被删除。",
-    "confirmDeleteCaAccount": "删除此 ACME CA 账户？其账户密钥将从 UCM 中移除且无法恢复，需要重新向该 CA 注册。",
     "caAccountDeactivated": "账户已在 CA 处停用并已删除",
     "importAccountKey": "导入现有账户密钥（可选）",
     "importAccountKeyHelper": "粘贴未加密的 RSA 或 ECDSA 私钥（PEM）以注册现有 ACME 账户。支持 PKCS#8（BEGIN PRIVATE KEY）、SEC1/X9.62（BEGIN EC PRIVATE KEY）和 PKCS#1（BEGIN RSA PRIVATE KEY）格式。密钥算法将自动推断。",
@@ -3485,7 +3467,6 @@
     "profileCreated": "已创建 SCEP 配置文件",
     "profileUpdated": "已更新 SCEP 配置文件",
     "profileDeleted": "已删除 SCEP 配置文件",
-    "profileDeleteConfirm": "删除 SCEP 配置文件“{{name}}”？通过其 URL 注册的设备将被拒绝。",
     "unit_one": "{{count}} 个配置",
     "unit_other": "{{count}} 个配置",
     "range_one": "{{shown}} / {{count}} 个配置",
@@ -5651,14 +5632,12 @@
     "registrationCancelled": "注册已取消或超时",
     "keyRegistered": "安全密钥注册成功",
     "deleteSecurityKey": "删除安全密钥",
-    "deleteKeyConfirm": "确认删除此安全密钥？",
     "keyDeleted": "安全密钥已删除",
     "added": "已添加",
     "clientCertificates": "客户端证书 (mTLS)",
     "addCertificate": "添加证书",
     "useMTLSCerts": "使用 X.509 客户端证书进行双向 TLS 认证",
     "noCertificatesEnrolled": "未注册客户端证书",
-    "deleteCertConfirm": "确认删除此客户端证书？",
     "certificateDeleted": "证书已删除",
     "yourAPIKeys": "您的 API 密钥",
     "createAPIKey": "创建 API 密钥",
@@ -5671,9 +5650,8 @@
     "createKeyToAccess": "创建访问 UCM API 的密钥",
     "apiKeyCreated": "API 密钥已创建。密钥：{{key}}",
     "revokeAPIKey": "吊销 API 密钥",
-    "revokeAPIKeyConfirm": "吊销此 API 密钥？它将立即停止工作。之后您可以永久删除它。",
+    "revokeAPIKeyConfirm": "使用它的程序会立即被拒绝。之后可以将其删除。",
     "deleteAPIKey": "删除 API 密钥",
-    "deleteAPIKeyConfirm": "永久删除此 API 密钥？此操作无法撤销。",
     "loadingAccount": "正在加载账户…",
     "codePlaceholder": "000000",
     "registrationFailed": "注册安全密钥失败",
@@ -5768,7 +5746,8 @@
     "allowedNetworksHint": "使用该密钥的 IP 地址或 CIDR 网络，以逗号或换行分隔。留空：任意地址。",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",
     "apiKeyAllowedFrom": "允许来源",
-    "apiKeyAnyAddress": "任意地址"
+    "apiKeyAnyAddress": "任意地址",
+    "revokeAPIKeyTitle": "吊销“{{name}}”？"
   },
   "rbac": {
     "title": "基于角色的访问控制",
@@ -6429,16 +6408,11 @@
     "invalidFormat": "格式无效"
   },
   "revocation": {
-    "reasonHelpNoHold": "原因将发布在父 CA 的 CRL 中且无法更改；CA 的吊销是永久性的。",
-    "title": "吊销证书",
     "dialogTitle": "吊销此证书？",
-    "notice": "此操作将使证书无法使用。",
     "reasonLabel": "吊销原因",
     "reason": "原因",
     "chooseReason": "选择原因",
     "cabfNote": "签发 CA 处于 CA/Browser Forum 模式：仅提供 BR 7.2.2 允许的原因",
-    "reasonHelp": "记录在证书上并发布到 CRL（RFC 5280 原因代码）。除证书暂停外，吊销无法撤销。",
-    "bulkReasonHelp": "应用于每个选中的证书。",
     "confirm": "吊销",
     "reasons": {
       "unspecified": "未指定",
@@ -6458,7 +6432,6 @@
       "affiliationChanged": "主体的名称或隶属关系已变更；密钥未受怀疑。",
       "superseded": "已被新证书替代；密钥未受怀疑。",
       "cessationOfOperation": "不再需要；密钥未受怀疑。",
-      "certificateHold": "临时暂停，之后可通过“解除暂停”恢复。",
       "privilegeWithdrawn": "证书授予的某项权限已被撤回。",
       "aACompromise": "某个属性机构的密钥已泄露。"
     },
@@ -6472,7 +6445,23 @@
     "revokedLocallyOnly": "证书仅在 UCM 中吊销：签发 CA 未收到通知。",
     "bulkRelatedRevoked": "已随所选项一并吊销 {{count}} 张关联证书",
     "bulkRelatedRevokeFailed": "有 {{count}} 张关联证书无法随所选项一并吊销（{{ids}}）：请单独吊销",
-    "bulkRevokedLocallyOnly": "{{count}} 张证书仅在 UCM 中吊销（{{ids}}）：签发 CA 未确认。ACME CA 未确认的吊销会自动再次发送；否则请直接在该 CA 处吊销。"
+    "bulkRevokedLocallyOnly": "{{count}} 张证书仅在 UCM 中吊销（{{ids}}）：签发 CA 未确认。ACME CA 未确认的吊销会自动再次发送；否则请直接在该 CA 处吊销。",
+    "effectCount": "{{total}} 个中的 {{count}} 个：",
+    "permanent": "永久生效：吊销无法撤消。",
+    "temporary": "临时：解除暂停后重新有效。",
+    "effect": {
+      "published": "检查吊销状态的客户端会通过该 CA 的 CRL 和 OCSP 响应器拒绝它。",
+      "crl": "读取该 CA 的 CRL 的客户端会拒绝它。OCSP 响应不会体现。",
+      "ocsp": "查询 OCSP 响应器的客户端会拒绝它。没有 CRL 列出它。",
+      "offline": "其 CA 处于离线状态：恢复并签署下一份 CRL 后，客户端才会拒绝它。",
+      "shortOcsp": "短期证书，不含吊销信息：除非查询 OCSP 响应器，否则客户端在其到期前仍会接受它。",
+      "shortLocal": "短期证书，不含吊销信息：客户端在其到期前仍会接受它，只有 UCM 会拒绝。",
+      "local": "没有 CRL 或 OCSP 响应体现它：只有 UCM 会拒绝，客户端在其到期前仍会接受它。",
+      "microsoft": "UCM 会将其转交给 Microsoft CA 并由其发布。如果该 CA 在 UCM 中没有管理通道，请同时在那里吊销。",
+      "acme": "UCM 会将其转交给签发它的 ACME CA 并由其发布。",
+      "acmeHold": "ACME CA 没有保留状态：只有 UCM 会拒绝，客户端仍会接受它。",
+      "unsure": "UCM 没有其 CA 的密钥：吊销可能无法传达给任何客户端。"
+    }
   },
   "details": {
     "pemCertificate": "PEM 证书",
@@ -6921,7 +6910,33 @@
     "reportSummary": "{{action}}：完成 {{done}} 项，拒绝 {{refused}} 项。",
     "reportLead": "每个被拒绝的项目及服务器给出的原因：",
     "refusedItems": "被拒绝的项目",
-    "noReason": "未给出原因"
+    "noReason": "未给出原因",
+    "renewEffect": "每个证书都会替换为带有新密钥的证书。",
+    "revokeFirst": "先吊销",
+    "stillValid_one": "{{count}} 个仍然有效：UCM 仅在吊销后才删除有效证书。",
+    "stillValid_other": "{{count}} 个仍然有效：UCM 仅在吊销后才删除有效证书。",
+    "ask": {
+      "revoke": {
+        "certificates_one": "吊销 {{count}} 个证书？",
+        "certificates_other": "吊销 {{count}} 个证书？"
+      },
+      "renew": {
+        "certificates_one": "续期 {{count}} 个证书？",
+        "certificates_other": "续期 {{count}} 个证书？"
+      },
+      "delete": {
+        "certificates_one": "删除 {{count}} 个证书？",
+        "certificates_other": "删除 {{count}} 个证书？",
+        "cas_one": "删除 {{count}} 个CA？",
+        "cas_other": "删除 {{count}} 个CA？",
+        "csrs_one": "删除 {{count}} 个签名请求？",
+        "csrs_other": "删除 {{count}} 个签名请求？",
+        "templates_one": "删除 {{count}} 个模板？",
+        "templates_other": "删除 {{count}} 个模板？",
+        "users_one": "删除 {{count}} 个帐户？",
+        "users_other": "删除 {{count}} 个帐户？"
+      }
+    }
   },
   "table": {
     "noResults": "没有匹配的结果",
@@ -7196,26 +7211,7 @@
   },
   "messages": {
     "confirm": {
-      "delete": {
-        "ca": "确定要删除此 CA 吗？",
-        "certificate": "确定要删除此证书吗？",
-        "csr": "确定要删除此 CSR 吗？",
-        "generic": "确定要删除此项目吗？",
-        "group": "确定要删除此用户组吗？",
-        "template": "确定要删除此模板吗？",
-        "truststore": "确定要从信任存储中移除此证书吗？",
-        "user": "确定要删除此用户吗？",
-        "sshCa": "您确定删除该 SSH CA 吗？此操作无法撤销。"
-      },
-      "hsm": {
-        "deleteKey": "销毁密钥“{{name}}”？此操作不可撤销。",
-        "deleteProvider": "删除 HSM 提供商“{{name}}”？"
-      },
-      "policy": {
-        "delete": "删除策略“{{name}}”？此操作不可撤销。"
-      },
       "rbac": {
-        "deleteRole": "删除角色“{{name}}”？拥有此角色的用户将被设为“查看者”。",
         "systemRole": "无法删除系统角色"
       }
     },
@@ -7880,7 +7876,6 @@
     "revokeSuccess": "证书吊销成功",
     "revokeFailed": "证书吊销失败",
     "deleteTitle": "删除证书",
-    "deleteDescription": "确定要永久删除 {{name}} 吗？此操作无法撤销。",
     "deleteSuccess": "证书删除成功",
     "deleteFailed": "证书删除失败",
     "exportError": "证书导出失败",
@@ -8967,7 +8962,6 @@
     "revokedWithKeyId": "SSH 证书已吊销，其 CA 中所有密钥 ID 为 {{keyId}} 的证书一并吊销",
     "revokedWithKeyIdAndSerials": "SSH 证书已吊销，其 CA 中所有密钥 ID 为 {{keyId}} 的证书及其序列号的所有持有者一并吊销",
     "revokeSerialZero": "序列号 0 不是有效的序列号：KRL 按密钥 ID {{keyId}} 吊销此证书，这会吊销此 CA 中所有具有该密钥 ID 的证书，无论其序列号为何。",
-    "deleteConfirm": "确定要删除此 SSH 证书吗？",
     "caInfo": "CA 信息",
     "selectCa": "选择 SSH CA",
     "issueNeedsCaRead": "选择 SSH CA 需要 read:ssh_cas 权限，而您的账户没有该权限：请向管理员申请。",
@@ -9015,7 +9009,8 @@
     "moreActions": "{{name}} 的其他操作",
     "actionsTitle": "SSH 证书操作",
     "noExpiryWarning": "该证书永不过期：只有部署在服务器上的 KRL 才能将其撤销。",
-    "endPastLast": "日期必须早于 9999-12-31T23:59:59Z，该时刻保留给无到期时间。"
+    "endPastLast": "日期必须早于 9999-12-31T23:59:59Z，该时刻保留给无到期时间。",
+    "deleteNeedsRevoke": "请先吊销，使 KRL 拒绝它。到期后即可删除。"
   },
   "sshHosts": {
     "title": "SSH 主机",
@@ -11095,6 +11090,29 @@
         "label": "DNS 传播延迟（秒）",
         "help": "创建 TXT 记录后，等待这么久再开始 ACME 验证"
       }
+    }
+  },
+  "confirmDelete": {
+    "title": "删除“{{name}}”？",
+    "effect": {
+      "certificate": "将从 UCM 中移除，连同 UCM 保存的私钥。此操作无法撤消。",
+      "ca": "将从 UCM 中移除，连同 UCM 保存的私钥：之后无法再用它签名。",
+      "truststore": "UCM 验证证书链时不再信任它。",
+      "template": "签发时不再提供。若仍有证书或注册配置使用它，将被拒绝。",
+      "sshCa": "将连同其私钥、主机和注册令牌一并移除。若仍有证书，将被拒绝。",
+      "sshCertificate": "其记录将从 UCM 中移除。KRL 吊销的内容不变。",
+      "securityKey": "它将无法再用于登录您的帐户。",
+      "apiKey": "仍在使用它的程序将被拒绝。此操作无法撤消。",
+      "clientCertificate": "先吊销再删除：持有者将无法再用它登录。",
+      "user": "该帐户及其 API 密钥将被删除，其客户端证书将被吊销。",
+      "group": "成员保留其帐户，但会失去此组赋予的权限。",
+      "role": "若仍有帐户、其他角色或 SSO 映射使用它，将被拒绝。",
+      "hsmProvider": "UCM 将移除此连接及其密钥信息，密钥仍保留在 HSM 中。若仍有 CA 使用其中之一，将被拒绝。",
+      "hsmKey": "将在 HSM 中销毁。此操作无法撤消。若仍有 CA 使用它，将被拒绝。",
+      "scepProfile": "通过其地址注册的设备将被拒绝。",
+      "acmeAccount": "其订单和授权将被删除：客户端必须重新注册。其证书仍然有效。",
+      "acmeCaAccount": "其帐户密钥将被永久移除：UCM 必须重新向该 CA 注册。若仍有证书通过它续期，将被拒绝。",
+      "dnsProvider": "UCM 将无法再通过它发布验证记录。若仍有订单使用它，将被拒绝。"
     }
   }
 }

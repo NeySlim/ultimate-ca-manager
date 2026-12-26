@@ -91,7 +91,7 @@ describe('the list of the Authorities and its selection', () => {
     tick(table, 'Example Root', 'Services', 'Internal')
     expect(bar()).toHaveTextContent('table.selectedCount:3')
     fireEvent.click(within(bar()).getByRole('button', { name: 'common.delete' }))
-    const confirm = await dialogOf('operations.confirmDelete:3')
+    const confirm = await dialogOf('bulk.ask.delete.cas:3')
     // After the confirmation, the authorities are gone: the next read has the other three
     m.getAll.mockResolvedValue({ data: smallHierarchy().filter((c) => ![1, 2, 3].includes(c.id)) })
     fireEvent.click(within(confirm).getByRole('button', { name: 'common.delete' }))
@@ -108,7 +108,7 @@ describe('the list of the Authorities and its selection', () => {
     const table = await renderList()
     tick(table, 'Second Root', 'Legacy')
     fireEvent.click(within(bar()).getByRole('button', { name: 'common.delete' }))
-    const confirm = await dialogOf('operations.confirmDelete:2')
+    const confirm = await dialogOf('bulk.ask.delete.cas:2')
     fireEvent.click(within(confirm).getByRole('button', { name: 'common.delete' }))
     await waitFor(() => expect(m.bulkDelete).toHaveBeenCalledWith([4, 6]))
     const report = await dialogOf('bulk.reportTitle')

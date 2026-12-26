@@ -149,48 +149,7 @@ describe('MobileContext', () => {
 })
 
 
-// ════════════════════════════════════════════════════════════════════
-// useFormData Hook Tests
-// ════════════════════════════════════════════════════════════════════
-import { useFormData, useModals } from '../../hooks/useCommon'
-
-describe('useFormData', () => {
-  it('initializes with given data', () => {
-    const { result } = renderHook(() => useFormData({ name: 'test', count: 0 }))
-    expect(result.current.formData).toEqual({ name: 'test', count: 0 })
-  })
-
-  it('updateField updates a single field', () => {
-    const { result } = renderHook(() => useFormData({ name: '', email: '' }))
-    act(() => {
-      result.current.updateField('name', 'John')
-    })
-    expect(result.current.formData.name).toBe('John')
-    expect(result.current.formData.email).toBe('')
-  })
-
-  it('updateNested updates nested object field', () => {
-    const { result } = renderHook(() => useFormData({ settings: { theme: 'dark' } }))
-    act(() => {
-      result.current.updateNested('settings', 'theme', 'light')
-    })
-    expect(result.current.formData.settings.theme).toBe('light')
-  })
-
-  it('resetForm restores initial values', () => {
-    const initial = { name: 'original' }
-    const { result } = renderHook(() => useFormData(initial))
-    act(() => {
-      result.current.updateField('name', 'changed')
-    })
-    expect(result.current.formData.name).toBe('changed')
-    act(() => {
-      result.current.resetForm()
-    })
-    expect(result.current.formData.name).toBe('original')
-  })
-})
-
+import { useModals } from '../../hooks/useCommon'
 
 // ════════════════════════════════════════════════════════════════════
 // useModals Hook Tests

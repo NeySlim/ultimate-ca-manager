@@ -91,22 +91,17 @@ describe('in the inspector', () => {
 })
 
 describe('the revocation of a noRevAvail certificate', () => {
-  it('is said to stay in UCM, and not for another certificate', () => {
+  it('says what it changes, and never that a CRL lists it', () => {
     const { rerender } = render(<RevokeDialog open certificate={HOUR} onClose={() => {}} onConfirm={() => {}} />)
-    expect(screen.getByTestId('revoke-local-only')).toHaveTextContent(en.certificates.revokeLocalOnly)
-    rerender(<RevokeDialog open certificate={{ ...HOUR, no_rev_avail: false }} onClose={() => {}} onConfirm={() => {}} />)
-    expect(screen.queryByTestId('revoke-local-only')).toBeNull()
+    expect(screen.getByTestId('revoke-effect')).toHaveTextContent(en.revocation.effect.shortOcsp)
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('CRL')
+    rerender(<RevokeDialog open certificate={{ ...HOUR, ocsp_answers_revocation: false }} onClose={() => {}} onConfirm={() => {}} />)
+    expect(screen.getByTestId('revoke-effect')).toHaveTextContent(en.revocation.effect.shortLocal)
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('CRL')
   })
 
-  it('says no OCSP answer carries it under a CA UCM does not sign for', () => {
-    render(<RevokeDialog open certificate={{ ...HOUR, ocsp_answers_revocation: false }} onClose={() => {}} onConfirm={() => {}} />)
-    expect(screen.getByTestId('revoke-local-only')).toHaveTextContent(en.certificates.revokeLocalOnlyUnanswered)
-  })
-})
-
-describe('what a noRevAvail revocation reaches', () => {
-  it('the English texts say the responder answers revoked', () => {
-    for (const key of ['revokeLocalOnly', 'noRevocationHint']) expect(en.certificates[key]).toMatch(/answers revoked if asked/)
+  it('the mark says no CRL lists it and the responder answers', () => {
+    expect(en.certificates.noRevocationHint).toMatch(/answers revoked if asked/)
     expect(en.inspector.cert.revokedLocalNotice).toMatch(/answers revoked if asked/)
   })
 })

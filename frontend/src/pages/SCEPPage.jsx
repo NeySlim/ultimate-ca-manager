@@ -33,6 +33,7 @@ import { parseDN } from './protocols/protocolStates'
 import ScepProfileForm from './scep/ScepProfileForm'
 import IntuneAppForm from './scep/IntuneAppForm'
 import ScepSetupWizard from './scep/ScepSetupWizard'
+import { askDeletion } from '../lib/confirmDeletion'
 
 const VIEWS = ['profiles', 'requests', 'challenges', 'intune', 'config']
 // The former tab names of /scep-config?tab=… keep their place
@@ -297,9 +298,7 @@ export default function SCEPPage() {
   }
 
   const deleteProfile = async (p) => {
-    const confirmed = await showConfirm(t('scep.profileDeleteConfirm', { name: p.name }), {
-      title: t('common.confirmDelete'), confirmText: t('common.delete'), variant: 'danger',
-    })
+    const confirmed = await askDeletion(showConfirm, t, 'scepProfile', p.name)
     if (!confirmed) return
     try {
       await scepService.deleteProfile(p.id)

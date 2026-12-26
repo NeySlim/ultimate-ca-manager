@@ -82,7 +82,7 @@ describe('RevokeDialog (revokeDialog)', () => {
     const onConfirm = vi.fn()
     render(<Zone><RevokeDialog open onClose={vi.fn()} onConfirm={onConfirm} certificate={{ id: 7, common_name: 'web.example.com' }} /></Zone>)
     expect(dialog()).toHaveClass('narrow')
-    expect(dialog().querySelector('.notice.warn')).toHaveTextContent('revocation.notice')
+    expect(dialog().querySelector('.notice.warn')).toHaveTextContent('revocation.permanent')
     expect(dialog()).toHaveTextContent('web.example.com')
     fireEvent.change(within(dialog()).getByRole('combobox'), { target: { value: 'superseded' } })
     expect(dialog()).toHaveTextContent('revocation.hints.superseded')

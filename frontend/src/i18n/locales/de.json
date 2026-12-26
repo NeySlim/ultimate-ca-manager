@@ -529,12 +529,6 @@
     "bulkPartialFail": "{{count}} Einträge fehlgeschlagen",
     "bulkPendingApproval": "{{count}} Einträge zur Genehmigung eingereicht",
     "bulkFailed": "Massenaktion fehlgeschlagen",
-    "confirmBulk": "Massenaktion bestätigen",
-    "confirmRevoke": "{{count}} Zertifikat(e) widerrufen? Dies kann nicht rückgängig gemacht werden.",
-    "confirmRenew": "{{count}} Zertifikat(e) erneuern? Neue Schlüssel werden generiert.",
-    "confirmDelete": "{{count}} Element(e) löschen? Dies kann nicht rückgängig gemacht werden.",
-    "confirmExport": "{{count}} Element(e) exportieren?",
-    "confirmSign": "{{count}} CSR signieren?",
     "signCSRs": "{{count}} CSR signieren",
     "selectCAForSign": "Wählen Sie eine CA zum Signieren der CSRs:",
     "available": "Verfügbar",
@@ -759,10 +753,8 @@
     "archived": "Archiviert",
     "archivedDescription": "Durch eine Erneuerung oder erneute Registrierung ersetzt, zur Historie aufbewahrt",
     "noCertificates": "Keine Zertifikate gefunden",
-    "confirmRevoke": "Möchten Sie dieses Zertifikat wirklich widerrufen?",
     "confirmRenew": "Möchten Sie dieses Zertifikat wirklich erneuern?",
     "confirmRenewKeeping": "Dieses Zertifikat für {{duration}}, seine aktuelle Laufzeit, erneuern? Um eine andere Laufzeit zu wählen, öffnen Sie das Zertifikat und verwenden Sie Erneuern.",
-    "revokeReason": "Widerrufsgrund",
     "selectCA": "Ausstellende CA auswählen",
     "selectTemplate": "Vorlage auswählen",
     "generateKey": "Neues Schlüsselpaar generieren",
@@ -774,8 +766,6 @@
     "includeChain": "Zertifikatskette einschließen",
     "sanPlaceholder": "DNS:beispiel.com\nDNS:www.beispiel.com\nIP:192.168.1.1",
     "subtitle": "{{count}} Zertifikate",
-    "revokeWarning": "Das Widerrufen eines Zertifikats ist dauerhaft und kann nicht rückgängig gemacht werden. Das Zertifikat wird zur CRL hinzugefügt und von keinem Client mehr als vertrauenswürdig eingestuft, der den Widerrufsstatus prüft. Fahren Sie nur fort, wenn Sie sicher sind, dass dieses Zertifikat dauerhaft ungültig gemacht werden soll.",
-    "revokeMscaWarning": "Dieses Zertifikat wurde von einer Microsoft-CA ausgestellt. UCM kann den Widerruf nicht an AD CS weitergeben: es wird nur in UCM als widerrufen markiert. Denken Sie daran, es auch auf der Windows-CA zu widerrufen.",
     "renewPendingMsca": "Erneuerung an die Microsoft-CA übermittelt. Genehmigung ausstehend",
     "renewDaysPrompt": "Gültigkeit des erneuerten Zertifikats in Tagen. Die aktuelle Laufzeit ist vorausgefüllt.",
     "renewDaysInvalid": "Geben Sie eine ganze Zahl von Tagen zwischen {{min}} und {{max}} ein.",
@@ -890,7 +880,7 @@
     "issuedFromTemplate": "Ausgestellt aus Vorlage: {{name}}",
     "windowsProfile": "Windows-Profil",
     "templateOverridesHint": "Weicht von Vorlage '{{name}}' ab in: {{fields}}",
-    "deleteNeedsRevoke": "Dieses Zertifikat ist noch gültig und kann daher nicht allein gelöscht werden: Es würde aus UCM verschwinden, während jeder Client, der den Sperrstatus nicht prüft, ihm weiter vertraut. Widerrufen Sie es zuerst, damit CRL und OCSP-Responder den Widerruf tragen, danach wird es gelöscht.",
+    "deleteNeedsRevoke": "Widerrufen Sie es zuerst: Nur gelöscht, würden Clients es bis zum Ablauf weiter akzeptieren. UCM löscht es direkt danach.",
     "revokeThenDelete": "Widerrufen, dann löschen",
     "liftLocalRevocation": "Widerruf aufheben",
     "liftLocalRevocationTitle": "Lokalen Widerruf aufheben",
@@ -899,8 +889,6 @@
     "liftLocalRevocationKeyStaysRefused": "Sein Schlüssel wurde als kompromittiert widerrufen: UCM lehnt diesen Schlüssel auch nach dem Aufheben weiterhin ab.",
     "localRevocationLifted": "Widerruf aufgehoben",
     "liftLocalRevocationFailed": "Widerruf konnte nicht aufgehoben werden",
-    "deleteWithoutRevocation": "UCM veröffentlicht für dieses Zertifikat keinen Widerruf: Die zugehörige CA liegt ohne Schlüssel vor oder ist nicht in UCM vorhanden. Das Löschen widerruft es nicht: Es bleibt überall gültig, wo ihm vertraut wird.",
-    "deleteNoRevAvail": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): Keine CRL würde seinen Widerruf aufführen. Das Löschen widerruft es nicht: Es bleibt bis zu seinem Ablauf überall gültig, wo ihm vertraut wird.",
     "noKeyTypeAllowedByPolicy": "Die Richtlinien dieser CA und dieser Vorlage erlauben keinen Schlüsseltyp.",
     "revocationApprovalRequired": "Widerruf zur Genehmigung eingereicht (Richtlinie: {{policy}})",
     "hybrid": {
@@ -1289,8 +1277,6 @@
     "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}",
     "noRevocation": "Kein Widerruf",
     "noRevocationHint": "Kurzlebiges Zertifikat ohne Widerrufsinformationen (noRevAvail, RFC 9608): keine CRL führt es auf und kein OCSP-Verweis wird veröffentlicht; der Responder antwortet auf Anfrage mit „widerrufen“",
-    "revokeLocalOnly": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): UCM vertraut ihm nicht mehr; keine CRL führt den Widerruf auf und kein OCSP-Verweis wird veröffentlicht, aber der OCSP-Responder antwortet auf Anfrage mit „widerrufen“.",
-    "revokeLocalOnlyUnanswered": "Dieses kurzlebige Zertifikat enthält keine Widerrufsinformationen (RFC 9608): UCM vertraut ihm nicht mehr, signiert aber nicht für seine CA, daher enthält weder eine CRL noch eine OCSP-Antwort den Widerruf: Er bleibt in UCM.",
     "chainRevoked": {
       "mark": "CA widerrufen",
       "markBroken": "Kette defekt",
@@ -1312,7 +1298,9 @@
       "isCa": "Dies ist ein CA-Zertifikat: Füllen Sie daraus CA erstellen aus, auf der Seite Zertifizierungsstellen.",
       "notCa": "Dies ist kein CA-Zertifikat: Füllen Sie daraus Zertifikat ausstellen aus, auf der Seite Zertifikate."
     },
-    "renewDaysInvalidEnd": "Geben Sie eine ganze Zahl von Tagen größer als null ein, Ende vor dem 31. Dezember 9999."
+    "renewDaysInvalidEnd": "Geben Sie eine ganze Zahl von Tagen größer als null ein, Ende vor dem 31. Dezember 9999.",
+    "stillValidTitle": "„{{name}}“ ist noch gültig",
+    "deleteUnrevocable": "Löschen widerruft es nicht: UCM veröffentlicht dafür keinen Widerruf, Clients akzeptieren es daher bis zum Ablauf."
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -1445,7 +1433,7 @@
     "offlineFailed": "Fehler beim Offline-Schalten der CA",
     "restoreFailed": "Fehler bei der Wiederherstellung der CA",
     "revoke": "CA widerrufen",
-    "revokeWarning": "Der Widerruf einer CA ist endgültig. Ihre Seriennummer wird auf der CRL und dem OCSP-Responder der übergeordneten CA veröffentlicht, und sie kann keine Zertifikate, CSRs oder Sub-CAs mehr signieren. Von ihr ausgestellte Zertifikate werden von Clients, die die Kette prüfen, nicht mehr akzeptiert.",
+    "revokeWarning": "Sie kann keine Zertifikate, CSRs oder Sub-CAs mehr signieren, und Clients, die die Kette prüfen, lehnen die von ihr ausgestellten Zertifikate ab.",
     "revokeSuccess": "CA widerrufen",
     "revokeFailed": "CA konnte nicht widerrufen werden",
     "revokedBanner": "Widerrufen am {{date}} ({{reason}}). Auf CRL und OCSP der übergeordneten CA veröffentlicht; diese CA kann nicht mehr signieren.",
@@ -2372,7 +2360,6 @@
     "usernamePlaceholder": "maxmustermann",
     "emailPlaceholder": "max@beispiel.com",
     "namePlaceholder": "Max Mustermann",
-    "confirmDelete": "Benutzer \"{{name}}\" löschen?",
     "userToggled": "Benutzer {{action}}",
     "confirmResetPassword": "Passwort für \"{{name}}\" zurücksetzen?",
     "resetPasswordFailed": "Fehler beim Zurücksetzen des Passworts",
@@ -2421,7 +2408,6 @@
       "generateFailed": "Generierung des Zertifikats fehlgeschlagen",
       "imported": "Zertifikat erfolgreich importiert",
       "importFailed": "Import des Zertifikats fehlgeschlagen",
-      "deleteConfirm": "Möchten Sie dieses mTLS-Zertifikat wirklich löschen?",
       "deleted": "Zertifikat gelöscht",
       "deleteFailed": "Löschen des Zertifikats fehlgeschlagen",
       "assigned": "Zertifikat dem Benutzer zugewiesen",
@@ -2511,7 +2497,6 @@
     "membersUpdated": "Mitglieder aktualisiert: {{added}} hinzugefügt, {{removed}} entfernt",
     "namePlaceholder": "entwickler",
     "descriptionPlaceholder": "Entwicklungsteam",
-    "confirmDelete": "Gruppe \"{{name}}\" löschen?",
     "memberCount_one": "{{count}} Mitglied",
     "memberCount_other": "{{count}} Mitglieder",
     "memberCount": "{{count}} Mitglieder",
@@ -2582,7 +2567,6 @@
     "certbotUsage": "Diese URL mit certbot verwenden:",
     "deactivateAccountTitle": "Dieses ACME-Konto deaktivieren?",
     "confirmDeactivate": "Dieses ACME-Konto deaktivieren?",
-    "confirmDelete": "Dieses ACME-Konto löschen?",
     "confirmUnregisterProxy": "Let's Encrypt Proxy-Konto abmelden?",
     "createAccountTitle": "ACME-Konto erstellen",
     "agreeToTerms": "Ich stimme den ACME-Nutzungsbedingungen zu",
@@ -2728,7 +2712,6 @@
     "dnsProviderCreated": "DNS-Anbieter erstellt",
     "dnsProviderDeleted": "DNS-Anbieter gelöscht",
     "dnsProviderTestSuccess": "Verbindungstest erfolgreich",
-    "confirmDeleteDnsProvider": "DNS-Anbieter \"{{name}}\" löschen?",
     "providerNamePlaceholder": "z.B. Mein Cloudflare-Konto",
     "credentials": "API-Zugangsdaten",
     "missingCredentials": "Fehlende Zugangsdaten: {{fields}}",
@@ -3089,7 +3072,6 @@
     "caAccountDefaultSet": "Standard-ACME-CA aktualisiert",
     "caAccountRegistered": "ACME-CA-Konto registriert",
     "confirmDeactivateCaAccount": "Dieses Konto bei der CA deaktivieren (RFC 8555 §7.3.6)? Dies ist endgültig: die CA wird jede weitere Nutzung des Kontos ablehnen und der lokale Eintrag wird bei Erfolg entfernt.",
-    "confirmDeleteCaAccount": "Dieses ACME-CA-Konto löschen? Sein Kontoschlüssel wird aus UCM entfernt und ist nicht wiederherstellbar; eine erneute Registrierung bei der CA wäre nötig.",
     "caAccountDeactivated": "Konto bei der CA deaktiviert und entfernt",
     "importAccountKey": "Vorhandenen Kontoschlüssel importieren (optional)",
     "importAccountKeyHelper": "Fügen Sie einen unverschlüsselten RSA- oder ECDSA-Private-Key (PEM) ein, um ein bestehendes ACME-Konto zu registrieren. Die Formate PKCS#8 (BEGIN PRIVATE KEY), SEC1/X9.62 (BEGIN EC PRIVATE KEY) und PKCS#1 (BEGIN RSA PRIVATE KEY) werden akzeptiert. Der Schlüsselalgorithmus wird automatisch ermittelt.",
@@ -3485,7 +3467,6 @@
     "profileCreated": "SCEP-Profil erstellt",
     "profileUpdated": "SCEP-Profil aktualisiert",
     "profileDeleted": "SCEP-Profil gelöscht",
-    "profileDeleteConfirm": "SCEP-Profil \"{{name}}\" löschen? Geräte, die sich über dessen URL registrieren, werden abgewiesen.",
     "unit_one": "{{count}} Profil",
     "unit_other": "{{count}} Profile",
     "range_one": "{{shown}} von {{count}} Profil",
@@ -5651,14 +5632,12 @@
     "registrationCancelled": "Registrierung abgebrochen oder Zeitüberschreitung",
     "keyRegistered": "Sicherheitsschlüssel erfolgreich registriert",
     "deleteSecurityKey": "Sicherheitsschlüssel löschen",
-    "deleteKeyConfirm": "Diesen Sicherheitsschlüssel löschen?",
     "keyDeleted": "Sicherheitsschlüssel gelöscht",
     "added": "Hinzugefügt",
     "clientCertificates": "Client-Zertifikate (mTLS)",
     "addCertificate": "Zertifikat hinzufügen",
     "useMTLSCerts": "X.509-Client-Zertifikate für mutual TLS-Authentifizierung verwenden",
     "noCertificatesEnrolled": "Keine Client-Zertifikate registriert",
-    "deleteCertConfirm": "Dieses Client-Zertifikat löschen?",
     "certificateDeleted": "Zertifikat gelöscht",
     "yourAPIKeys": "Ihre API-Schlüssel",
     "createAPIKey": "API-Schlüssel erstellen",
@@ -5671,9 +5650,8 @@
     "createKeyToAccess": "Erstellen Sie einen Schlüssel für den Zugriff auf die UCM-API",
     "apiKeyCreated": "API-Schlüssel erstellt. Schlüssel: {{key}}",
     "revokeAPIKey": "API-Schlüssel widerrufen",
-    "revokeAPIKeyConfirm": "Diesen API-Schlüssel widerrufen? Er funktioniert sofort nicht mehr. Sie können ihn danach endgültig löschen.",
+    "revokeAPIKeyConfirm": "Programme, die ihn nutzen, werden sofort abgelehnt. Danach können Sie ihn löschen.",
     "deleteAPIKey": "API-Schlüssel löschen",
-    "deleteAPIKeyConfirm": "Diesen API-Schlüssel endgültig löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
     "loadingAccount": "Konto wird geladen...",
     "codePlaceholder": "000000",
     "registrationFailed": "Fehler beim Registrieren des Sicherheitsschlüssels",
@@ -5768,7 +5746,8 @@
     "allowedNetworksHint": "IP-Adressen oder CIDR-Netze, von denen aus der Schlüssel verwendet wird, durch Kommas oder Zeilen getrennt. Leer: jede Adresse.",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",
     "apiKeyAllowedFrom": "Erlaubt von",
-    "apiKeyAnyAddress": "Jede Adresse"
+    "apiKeyAnyAddress": "Jede Adresse",
+    "revokeAPIKeyTitle": "„{{name}}“ widerrufen?"
   },
   "rbac": {
     "title": "Rollenbasierte Zugriffskontrolle",
@@ -6429,16 +6408,11 @@
     "invalidFormat": "Ungültiges Format"
   },
   "revocation": {
-    "reasonHelpNoHold": "Der Grund wird in der CRL der übergeordneten CA veröffentlicht und kann nicht geändert werden; die Sperrung einer CA ist endgültig.",
-    "title": "Zertifikat widerrufen",
     "dialogTitle": "Dieses Zertifikat widerrufen?",
-    "notice": "Diese Aktion macht das Zertifikat unbrauchbar.",
     "reasonLabel": "Widerrufsgrund",
     "reason": "Grund",
     "chooseReason": "Grund auswählen",
     "cabfNote": "Die ausstellende CA ist im CA/Browser-Forum-Modus: nur die nach BR 7.2.2 zulässigen Gründe werden angeboten",
-    "reasonHelp": "Wird am Zertifikat gespeichert und in der CRL veröffentlicht (RFC-5280-Grundcode). Ein Widerruf ist unumkehrbar, außer bei einer Sperre.",
-    "bulkReasonHelp": "Gilt für jedes ausgewählte Zertifikat.",
     "confirm": "Widerrufen",
     "reasons": {
       "unspecified": "Nicht angegeben",
@@ -6458,7 +6432,6 @@
       "affiliationChanged": "Name oder Zugehörigkeit des Inhabers haben sich geändert; der Schlüssel steht nicht unter Verdacht.",
       "superseded": "Durch ein neues Zertifikat ersetzt; der Schlüssel steht nicht unter Verdacht.",
       "cessationOfOperation": "Nicht mehr benötigt; der Schlüssel steht nicht unter Verdacht.",
-      "certificateHold": "Vorübergehende Sperre, die später mit „Sperre aufheben“ aufgehoben werden kann.",
       "privilegeWithdrawn": "Eine durch das Zertifikat gewährte Berechtigung wurde entzogen.",
       "aACompromise": "Der Schlüssel einer Attributautorität wurde kompromittiert."
     },
@@ -6472,7 +6445,23 @@
     "revokeRelatedBulkHint": "Ausgewählte Mitglieder eines hybriden Paars ziehen das andere Mitglied mit. Deaktivieren, damit die anderen Mitglieder gültig bleiben.",
     "bulkRelatedRevoked": "{{count}} verknüpfte Zertifikate zusammen mit der Auswahl widerrufen",
     "bulkRelatedRevokeFailed": "{{count}} verknüpfte Zertifikate konnten nicht zusammen mit der Auswahl widerrufen werden ({{ids}}): Widerrufen Sie sie separat",
-    "bulkRevokedLocallyOnly": "{{count}} Zertifikate nur in UCM widerrufen ({{ids}}): Die ausstellende CA hat nicht bestätigt. Ein von einer ACME-CA nicht bestätigter Widerruf wird automatisch erneut gesendet; andernfalls widerrufen Sie die Zertifikate direkt bei der CA."
+    "bulkRevokedLocallyOnly": "{{count}} Zertifikate nur in UCM widerrufen ({{ids}}): Die ausstellende CA hat nicht bestätigt. Ein von einer ACME-CA nicht bestätigter Widerruf wird automatisch erneut gesendet; andernfalls widerrufen Sie die Zertifikate direkt bei der CA.",
+    "effectCount": "{{count}} von {{total}}:",
+    "permanent": "Endgültig: Ein Widerruf lässt sich nicht rückgängig machen.",
+    "temporary": "Vorübergehend: Nach Aufheben der Sperre ist es wieder gültig.",
+    "effect": {
+      "published": "Clients, die den Widerruf prüfen, lehnen es über die CRL der CA und ihren OCSP-Responder ab.",
+      "crl": "Clients, die die CRL der CA lesen, lehnen es ab. Keine OCSP-Antwort meldet es.",
+      "ocsp": "Clients, die den OCSP-Responder fragen, lehnen es ab. Keine CRL führt es auf.",
+      "offline": "Seine CA ist offline: Clients lehnen es ab, sobald sie wiederhergestellt ist und ihre nächste CRL signiert.",
+      "shortOcsp": "Kurzlebig, ohne Widerrufsinformationen: Clients akzeptieren es bis zum Ablauf, außer sie fragen den OCSP-Responder.",
+      "shortLocal": "Kurzlebig, ohne Widerrufsinformationen: Clients akzeptieren es bis zum Ablauf. Nur UCM lehnt es ab.",
+      "local": "Keine CRL und keine OCSP-Antwort meldet es: Nur UCM lehnt es ab, Clients akzeptieren es bis zum Ablauf.",
+      "microsoft": "UCM gibt ihn an die Microsoft-CA weiter, die ihn veröffentlicht. Hat diese CA keinen Verwaltungskanal in UCM, widerrufen Sie es auch dort.",
+      "acme": "UCM gibt ihn an die ausstellende ACME-CA weiter, die ihn veröffentlicht.",
+      "acmeHold": "Eine ACME-CA kennt keine Sperre: Nur UCM lehnt es ab, Clients akzeptieren es weiter.",
+      "unsure": "UCM besitzt den Schlüssel seiner CA nicht: Der Widerruf erreicht möglicherweise keinen Client."
+    }
   },
   "details": {
     "pemCertificate": "PEM-Zertifikat",
@@ -6921,7 +6910,33 @@
     "reportSummary": "{{action}}: {{done}} erledigt, {{refused}} abgelehnt.",
     "reportLead": "Jedes abgelehnte Element, mit dem Grund, den der Server angegeben hat:",
     "refusedItems": "Abgelehnte Elemente",
-    "noReason": "Kein Grund angegeben"
+    "noReason": "Kein Grund angegeben",
+    "renewEffect": "Jedes wird durch ein Zertifikat mit neuem Schlüssel ersetzt.",
+    "revokeFirst": "Zuerst widerrufen",
+    "stillValid_one": "{{count}} ist noch gültig: UCM löscht ein gültiges Zertifikat erst nach dem Widerruf.",
+    "stillValid_other": "{{count}} sind noch gültig: UCM löscht ein gültiges Zertifikat erst nach dem Widerruf.",
+    "ask": {
+      "revoke": {
+        "certificates_one": "{{count}} Zertifikat widerrufen?",
+        "certificates_other": "{{count}} Zertifikate widerrufen?"
+      },
+      "renew": {
+        "certificates_one": "{{count}} Zertifikat erneuern?",
+        "certificates_other": "{{count}} Zertifikate erneuern?"
+      },
+      "delete": {
+        "certificates_one": "{{count}} Zertifikat löschen?",
+        "certificates_other": "{{count}} Zertifikate löschen?",
+        "cas_one": "{{count}} CA löschen?",
+        "cas_other": "{{count}} CAs löschen?",
+        "csrs_one": "{{count}} Signieranfrage löschen?",
+        "csrs_other": "{{count}} Signieranfragen löschen?",
+        "templates_one": "{{count}} Vorlage löschen?",
+        "templates_other": "{{count}} Vorlagen löschen?",
+        "users_one": "{{count}} Konto löschen?",
+        "users_other": "{{count}} Konten löschen?"
+      }
+    }
   },
   "table": {
     "noResults": "Keine passenden Ergebnisse",
@@ -7196,26 +7211,7 @@
   },
   "messages": {
     "confirm": {
-      "delete": {
-        "ca": "Möchten Sie diese CA wirklich löschen?",
-        "certificate": "Möchten Sie dieses Zertifikat wirklich löschen?",
-        "csr": "Möchten Sie diesen CSR wirklich löschen?",
-        "generic": "Möchten Sie dieses Element wirklich löschen?",
-        "group": "Möchten Sie diese Gruppe wirklich löschen?",
-        "template": "Möchten Sie diese Vorlage wirklich löschen?",
-        "truststore": "Dieses Zertifikat aus dem Trust Store entfernen?",
-        "user": "Möchten Sie diesen Benutzer wirklich löschen?",
-        "sshCa": "Möchten Sie diese SSH-CA wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden."
-      },
-      "hsm": {
-        "deleteKey": "Schlüssel \"{{name}}\" zerstören? Dies kann nicht rückgängig gemacht werden.",
-        "deleteProvider": "HSM-Provider \"{{name}}\" löschen?"
-      },
-      "policy": {
-        "delete": "Richtlinie \"{{name}}\" löschen? Dies kann nicht rückgängig gemacht werden."
-      },
       "rbac": {
-        "deleteRole": "Rolle \"{{name}}\" löschen? Benutzer mit dieser Rolle werden auf 'Betrachter' zurückgesetzt.",
         "systemRole": "Systemrolle kann nicht gelöscht werden"
       }
     },
@@ -7880,7 +7876,6 @@
     "revokeSuccess": "Zertifikat erfolgreich widerrufen",
     "revokeFailed": "Zertifikat konnte nicht widerrufen werden",
     "deleteTitle": "Zertifikat löschen",
-    "deleteDescription": "Möchten Sie {{name}} wirklich dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
     "deleteSuccess": "Zertifikat erfolgreich gelöscht",
     "deleteFailed": "Zertifikat konnte nicht gelöscht werden",
     "exportError": "Zertifikatexport fehlgeschlagen",
@@ -8967,7 +8962,6 @@
     "revokedWithKeyId": "SSH-Zertifikat widerrufen, zusammen mit jedem Zertifikat seiner CA mit der Schlüssel-ID {{keyId}}",
     "revokedWithKeyIdAndSerials": "SSH-Zertifikat widerrufen, zusammen mit jedem Zertifikat seiner CA mit der Schlüssel-ID {{keyId}} und jedem Inhaber ihrer Seriennummern",
     "revokeSerialZero": "Seriennummer 0 ist keine echte Seriennummer: Die KRL widerruft dieses Zertifikat über seine Schlüssel-ID {{keyId}}, was jedes Zertifikat dieser CA mit dieser Schlüssel-ID widerruft, unabhängig von der Seriennummer.",
-    "deleteConfirm": "Möchten Sie dieses SSH-Zertifikat wirklich löschen?",
     "caInfo": "CA-Informationen",
     "selectCa": "SSH-CA auswählen",
     "issueNeedsCaRead": "Für die Auswahl einer SSH-CA ist die Berechtigung read:ssh_cas nötig, die Ihrem Konto fehlt: Bitten Sie einen Administrator darum.",
@@ -9015,7 +9009,8 @@
     "moreActions": "Weitere Aktionen für {{name}}",
     "actionsTitle": "Aktionen des SSH-Zertifikats",
     "noExpiryWarning": "Dieses Zertifikat läuft nie ab: Nur die auf den Servern bereitgestellte KRL zieht es zurück.",
-    "endPastLast": "Die Daten müssen vor 9999-12-31T23:59:59Z liegen, dem für „kein Ablauf“ reservierten Zeitpunkt."
+    "endPastLast": "Die Daten müssen vor 9999-12-31T23:59:59Z liegen, dem für „kein Ablauf“ reservierten Zeitpunkt.",
+    "deleteNeedsRevoke": "Widerrufen Sie es zuerst, damit die KRL es ablehnt. Nach dem Ablauf lässt es sich löschen."
   },
   "sshHosts": {
     "title": "SSH-Hosts",
@@ -11095,6 +11090,29 @@
         "label": "DNS-Propagierungsverzögerung (Sekunden)",
         "help": "So lange nach dem Erstellen des TXT-Eintrags warten, bevor die ACME-Validierung beginnt"
       }
+    }
+  },
+  "confirmDelete": {
+    "title": "„{{name}}“ löschen?",
+    "effect": {
+      "certificate": "Wird aus UCM entfernt, mit dem privaten Schlüssel, den UCM hält. Dies lässt sich nicht rückgängig machen.",
+      "ca": "Wird aus UCM entfernt, mit dem privaten Schlüssel, den UCM hält: Damit lässt sich nichts mehr signieren.",
+      "truststore": "UCM vertraut ihm beim Prüfen einer Zertifikatskette nicht mehr.",
+      "template": "Wird beim Ausstellen nicht mehr angeboten. Abgelehnt, solange ein Zertifikat oder ein Registrierungsprofil sie nutzt.",
+      "sshCa": "Wird mit privatem Schlüssel, Hosts und Registrierungstoken entfernt. Abgelehnt, solange sie noch Zertifikate hat.",
+      "sshCertificate": "Der Eintrag verlässt UCM. Was die KRL widerruft, ändert sich nicht.",
+      "securityKey": "Damit ist keine Anmeldung an Ihrem Konto mehr möglich.",
+      "apiKey": "Programme, die ihn noch nutzen, werden abgelehnt. Dies lässt sich nicht rückgängig machen.",
+      "clientCertificate": "Es wird widerrufen und dann gelöscht: Der Inhaber kann sich damit nicht mehr anmelden.",
+      "user": "Das Konto und seine API-Schlüssel werden gelöscht, seine Client-Zertifikate widerrufen.",
+      "group": "Die Mitglieder behalten ihre Konten, verlieren aber die Rechte dieser Gruppe.",
+      "role": "Abgelehnt, solange ein Konto, eine andere Rolle oder eine SSO-Zuordnung sie nutzt.",
+      "hsmProvider": "UCM vergisst diese Verbindung und ihre Schlüssel, die im HSM bleiben. Abgelehnt, solange eine CA einen davon nutzt.",
+      "hsmKey": "Wird im HSM zerstört. Dies lässt sich nicht rückgängig machen. Abgelehnt, solange eine CA ihn nutzt.",
+      "scepProfile": "Geräte, die sich über seine Adresse registrieren, werden abgelehnt.",
+      "acmeAccount": "Seine Bestellungen und Autorisierungen werden gelöscht: Der Client muss sich neu registrieren. Seine Zertifikate bleiben gültig.",
+      "acmeCaAccount": "Sein Kontoschlüssel wird endgültig entfernt: UCM muss sich bei dieser CA neu registrieren. Abgelehnt, solange Zertifikate darüber erneuert werden.",
+      "dnsProvider": "UCM kann darüber keine Validierungseinträge mehr veröffentlichen. Abgelehnt, solange eine Bestellung ihn nutzt."
     }
   }
 }

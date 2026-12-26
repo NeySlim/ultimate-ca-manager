@@ -198,16 +198,16 @@ describe('certificates of a CA whose revocations UCM does not publish', () => {
     svc.certs.delete.mockResolvedValue({})
     const r = run('certificate', { ...CERT, revocation_published: false }, ALL)
     await act(async () => { await r.actions.find(a => a.id === 'delete').onClick() })
-    expect(notify.showConfirm.mock.calls[0][0]).toBe('certificates.deleteWithoutRevocation')
+    expect(notify.showConfirm.mock.calls[0][0]).toBe('certificates.deleteUnrevocable')
     expect(svc.certs.delete).toHaveBeenCalledWith(4)
     expect(svc.certs.revoke).not.toHaveBeenCalled()
   })
 
-  it('says a short-lived certificate is deleted unrevoked for its noRevAvail, not for its CA (#477)', async () => {
+  it('says it too of a short-lived certificate, naming it (#477)', async () => {
     notify.showConfirm.mockResolvedValueOnce(false)
     const r = run('certificate', { ...CERT, revocation_published: false, no_rev_avail: true }, ALL)
     await act(async () => { await r.actions.find(a => a.id === 'delete').onClick() })
-    expect(notify.showConfirm.mock.calls[0][0]).toBe('certificates.deleteNoRevAvail')
+    expect(notify.showConfirm.mock.calls[0][0]).toBe('certificates.deleteUnrevocable')
     expect(svc.certs.delete).not.toHaveBeenCalled()
   })
 

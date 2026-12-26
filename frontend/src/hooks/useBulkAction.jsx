@@ -7,7 +7,7 @@
  * ask(action, items) opens the confirmation of revoke, renew or delete; execute(action, items, send)
  * runs `send(ids, { relatedOf, find })` with the same report (a page's own dialog, as Operations' signing).
  * `nameOf(item)` names an item; `lookup(id)` gives an item the page holds besides the selection;
- * `open(id)` opens one in the dock, from the report.
+ * `open(id)` opens one in the dock, from the report; `canRevoke`: a deletion offers to revoke the valid ones first.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -20,9 +20,11 @@ import { BulkConfirmDialog, BulkReportDialog } from '../components/bulk/BulkDial
 
 // The data-changed type a bulk on these items announces: the list and the dock read them again
 const CHANGED = { certificates: 'certificate', cas: 'ca' }
-const CONFIRM = { revoke: 'operations.confirmRevoke', renew: 'operations.confirmRenew', delete: 'operations.confirmDelete' }
+// What a deletion of the type takes with it (confirmDelete.effect.*)
+const EFFECT = { certificates: 'certificate', csrs: 'certificate', cas: 'ca', templates: 'template', users: 'user' }
+const stillValid = (item) => !item.revoked && !['revoked', 'expired'].includes(item.status)
 
-export function useBulkAction({ type, nameOf, lookup, open, onDone }) {
+export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, onDone }) {
   const { t } = useTranslation()
   const { showSuccess, showError, showWarning, showInfo } = useNotification()
   const [asked, setAsked] = useState(null)
@@ -147,18 +149,22 @@ export function useBulkAction({ type, nameOf, lookup, open, onDone }) {
   }), { reason, revokeRelated: choice?.revokeRelated })
   const close = () => { if (!busy) setAsked(null) }
   const count = asked?.items.length || 0
+  const title = asked && t(asked.action === 'delete' ? `bulk.ask.delete.${type}` : `bulk.ask.${asked.action}.certificates`, { count })
+  const named = asked?.items.map((item) => ({ id: item.id, name: nameOf(item), certificate: item }))
+  // The server refuses a valid certificate until it is revoked
+  const valid = type === 'certificates' && asked?.action === 'delete' ? asked.items.filter(stillValid) : []
 
   const dialogs = (
     <>
       {asked?.action === 'revoke' && (
-        <RevokeDialog open count={count} title={t('operations.confirmBulk')} warning={t(CONFIRM.revoke, { count })}
-          items={asked.items.map((item) => ({ id: item.id, name: nameOf(item) }))}
+        <RevokeDialog open title={title} items={named}
           pairs={selectionHasPairs} loading={busy || partnersLoading} onClose={close} onConfirm={revoke} />
       )}
       {(asked?.action === 'renew' || asked?.action === 'delete') && (
-        <BulkConfirmDialog title={t('operations.confirmBulk')} message={t(CONFIRM[asked.action], { count })}
-          items={asked.items.map((item) => ({ id: item.id, name: nameOf(item) }))}
-          confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
+        <BulkConfirmDialog title={title} message={t(asked.action === 'delete' ? `confirmDelete.effect.${EFFECT[type]}` : 'bulk.renewEffect')}
+          note={valid.length > 0 && t('bulk.stillValid', { count: valid.length })}
+          alternative={valid.length > 0 && canRevoke && { label: t('bulk.revokeFirst'), onClick: () => setAsked({ action: 'revoke', items: valid }) }}
+          items={named} confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
           onConfirm={() => execute(asked.action, asked.items, SEND[`${type}:${asked.action}`])} onClose={close} />
       )}
       {report && <BulkReportDialog report={report} onClose={() => setReport(null)} />}

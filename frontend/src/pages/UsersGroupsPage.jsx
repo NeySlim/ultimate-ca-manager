@@ -39,6 +39,7 @@ import { useDockSelection, asId } from '../components/atelier/useDockParam'
 import { WithTip } from '../components/atelier/HelpTip'
 import { hintAsTip } from '../components/atelier/hintRule'
 import { useAccountProof } from '../hooks/useAccountProof'
+import { askDeletion } from '../lib/confirmDeletion'
 
 const NONE = []
 const USER_SECTIONS = ['profile', 'permissions', 'keys', 'security', 'mtls']
@@ -185,11 +186,7 @@ export default function UsersGroupsPage() {
   }
 
   const handleDeleteUser = async (user) => {
-    const confirmed = await showConfirm(t('users.confirmDelete', { name: user.username }), {
-      title: t('users.deleteUser'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+    const confirmed = await askDeletion(showConfirm, t, 'user', user.username)
     if (!confirmed) return
     try {
       muteToasts()
@@ -428,11 +425,7 @@ export default function UsersGroupsPage() {
   }
 
   const handleDeleteGroup = async (group) => {
-    const confirmed = await showConfirm(t('groups.confirmDelete', { name: group.name }), {
-      title: t('groups.deleteGroup'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+    const confirmed = await askDeletion(showConfirm, t, 'group', group.name)
     if (!confirmed) return
     try {
       muteToasts()
@@ -578,11 +571,8 @@ export default function UsersGroupsPage() {
 
   const handleDeleteUserMtls = async (certId) => {
     if (!selectedUser) return
-    const confirmed = await showConfirm(t('users.mtls.deleteConfirm'), {
-      title: t('common.deleteCertificate'),
-      confirmText: t('common.delete'),
-      variant: 'danger'
-    })
+    const cert = userMtlsCerts.find((c) => c.id === certId)
+    const confirmed = await askDeletion(showConfirm, t, 'clientCertificate', cert?.name || cert?.cert_subject || `#${certId}`)
     if (!confirmed) return
     try {
       const localOnly = localOnlyRevocationWarning(

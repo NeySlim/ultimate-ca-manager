@@ -529,12 +529,6 @@
     "bulkPartialFail": "{{count}} itens falharam",
     "bulkPendingApproval": "{{count}} itens enviados para aprovação",
     "bulkFailed": "Operação em massa falhou",
-    "confirmBulk": "Confirmar operação em massa",
-    "confirmRevoke": "Revogar {{count}} certificado(s)? Esta ação não pode ser desfeita.",
-    "confirmRenew": "Renovar {{count}} certificado(s)? Novas chaves serão geradas.",
-    "confirmDelete": "Excluir {{count}} item(ns)? Esta ação não pode ser desfeita.",
-    "confirmExport": "Exportar {{count}} item(ns)?",
-    "confirmSign": "Assinar {{count}} CSR?",
     "signCSRs": "Assinar {{count}} CSR",
     "selectCAForSign": "Selecione uma CA para assinar os CSRs:",
     "available": "Disponíveis",
@@ -759,10 +753,8 @@
     "archived": "Arquivado",
     "archivedDescription": "Substituído por uma renovação ou reinscrição, mantido para histórico",
     "noCertificates": "Sem certificados",
-    "confirmRevoke": "Tem certeza que quer revogar este certificado?",
     "confirmRenew": "Tem certeza que quer renovar este certificado?",
     "confirmRenewKeeping": "Renovar este certificado por {{duration}}, a sua duração atual? Para escolher outra duração, abra o certificado e use Renovar.",
-    "revokeReason": "Motivo da revogação",
     "selectCA": "Selecionar CA emissora",
     "selectTemplate": "Selecionar modelo",
     "generateKey": "Gerar novo par de chaves",
@@ -774,8 +766,6 @@
     "includeChain": "Incluir cadeia de certificados",
     "sanPlaceholder": "DNS:exemplo.com\nDNS:www.exemplo.com\nIP:192.168.1.1",
     "subtitle": "{{count}} certificados",
-    "revokeWarning": "A revogação de um certificado é permanente e não pode ser desfeita. O certificado será adicionado à CRL e não será mais confiável por nenhum cliente que verifique o status de revogação. Prossiga apenas se tiver certeza de que este certificado deve ser permanentemente invalidado.",
-    "revokeMscaWarning": "Este certificado foi emitido por uma CA da Microsoft. O UCM não pode propagar a revogação para o AD CS: ele será marcado como revogado apenas no UCM. Lembre-se de revogá-lo também na CA do Windows.",
     "renewPendingMsca": "Renovação enviada à CA da Microsoft: aguardando aprovação",
     "renewDaysPrompt": "Validade do certificado renovado, em dias. A duração atual vem preenchida.",
     "renewDaysInvalid": "Insira um número inteiro de dias entre {{min}} e {{max}}.",
@@ -890,7 +880,7 @@
     "issuedFromTemplate": "Emitido a partir do modelo: {{name}}",
     "windowsProfile": "Perfil do Windows",
     "templateOverridesHint": "Diverge do modelo '{{name}}' em: {{fields}}",
-    "deleteNeedsRevoke": "Este certificado ainda é válido, por isso não pode ser excluído sozinho: desapareceria do UCM continuando a ser confiável para qualquer cliente que não verifique a revogação. Revogue-o primeiro, para que a CRL e o respondedor OCSP levem a retirada, e depois será excluído.",
+    "deleteNeedsRevoke": "Revogue-o primeiro: apenas excluído, continuaria aceito pelos clientes até expirar. O UCM o exclui logo em seguida.",
     "revokeThenDelete": "Revogar e depois excluir",
     "liftLocalRevocation": "Levantar a revogação",
     "liftLocalRevocationTitle": "Levantar uma revogação local",
@@ -899,8 +889,6 @@
     "liftLocalRevocationKeyStaysRefused": "Sua chave foi revogada como comprometida: o UCM continua recusando essa chave depois de levantar a revogação.",
     "localRevocationLifted": "Revogação levantada",
     "liftLocalRevocationFailed": "Falha ao levantar a revogação",
-    "deleteWithoutRevocation": "O UCM não publica nenhuma revogação para este certificado: a CA dele é mantida sem a sua chave ou não está no UCM. Excluí-lo não o revoga: ele continua válido onde quer que seja confiável.",
-    "deleteNoRevAvail": "Este certificado de curta duração não contém informação de revogação (RFC 9608): nenhuma CRL listaria a sua revogação. Excluí-lo não o revoga: ele continua válido onde quer que seja confiável até expirar.",
     "noKeyTypeAllowedByPolicy": "Nenhum tipo de chave é permitido pelas políticas desta CA e deste modelo.",
     "revocationApprovalRequired": "Revogação enviada para aprovação (política: {{policy}})",
     "hybrid": {
@@ -1289,8 +1277,6 @@
     "validationTypeHint": "{{label}}, OID de política {{oid}}",
     "noRevocation": "Sem revogação",
     "noRevocationHint": "Certificado de curta duração sem informação de revogação (noRevAvail, RFC 9608): nenhuma CRL o lista e nenhum ponteiro OCSP é publicado; o respondedor responde revogado se for consultado",
-    "revokeLocalOnly": "Este certificado de curta duração não contém informação de revogação (RFC 9608): o UCM deixa de confiar nele; nenhuma CRL lista a revogação e nenhum ponteiro OCSP é publicado, mas o respondedor OCSP responde revogado se for consultado.",
-    "revokeLocalOnlyUnanswered": "Este certificado de curta duração não contém informação de revogação (RFC 9608): o UCM deixa de confiar nele, mas o UCM não assina pela CA dele, por isso nenhuma CRL e nenhuma resposta OCSP contém a revogação: ela fica no UCM.",
     "chainRevoked": {
       "mark": "CA revogada",
       "markBroken": "Cadeia quebrada",
@@ -1312,7 +1298,9 @@
       "isCa": "Este é um certificado de CA: preencha Criar uma CA a partir dele, na página Autoridades de certificação.",
       "notCa": "Este não é um certificado de CA: preencha Emitir um certificado a partir dele, na página Certificados."
     },
-    "renewDaysInvalidEnd": "Introduza um número inteiro de dias superior a zero, terminando antes de 31 de dezembro de 9999."
+    "renewDaysInvalidEnd": "Introduza um número inteiro de dias superior a zero, terminando antes de 31 de dezembro de 9999.",
+    "stillValidTitle": "\"{{name}}\" ainda é válido",
+    "deleteUnrevocable": "Excluí-lo não o revoga: o UCM não publica revogação para ele, portanto os clientes continuam a aceitá-lo até expirar."
   },
   "cas": {
     "chainRevoked": "Revogada a montante",
@@ -1445,7 +1433,7 @@
     "offlineFailed": "Falha ao colocar CA offline",
     "restoreFailed": "Falha ao restaurar CA",
     "revoke": "Revogar CA",
-    "revokeWarning": "A revogação de uma CA é definitiva. Seu número de série é publicado na CRL e no respondedor OCSP da CA superior, e deixa de poder assinar certificados, CSR ou sub-CA. Os certificados que emitiu deixam de ser aceitos pelos clientes que validam a cadeia.",
+    "revokeWarning": "Já não pode assinar certificados, CSR nem sub-CA, e os clientes que validam a cadeia recusam os certificados que emitiu.",
     "revokeSuccess": "CA revogada",
     "revokeFailed": "Falha ao revogar a CA",
     "revokedBanner": "Revogada em {{date}} ({{reason}}). Publicada na CRL e no OCSP da CA superior; esta CA já não pode assinar.",
@@ -2372,7 +2360,6 @@
     "usernamePlaceholder": "joaosilva",
     "emailPlaceholder": "joao@exemplo.com",
     "namePlaceholder": "João Silva",
-    "confirmDelete": "Excluir usuário \"{{name}}\"?",
     "userToggled": "Usuário {{action}}",
     "confirmResetPassword": "Redefinir senha para \"{{name}}\"?",
     "resetPasswordFailed": "Falha ao redefinir senha",
@@ -2421,7 +2408,6 @@
       "generateFailed": "Falha ao gerar o certificado",
       "imported": "Certificado importado com sucesso",
       "importFailed": "Falha ao importar o certificado",
-      "deleteConfirm": "Tem certeza de que deseja excluir este certificado mTLS?",
       "deleted": "Certificado excluído",
       "deleteFailed": "Falha ao excluir o certificado",
       "assigned": "Certificado atribuído ao usuário",
@@ -2511,7 +2497,6 @@
     "membersUpdated": "Membros atualizados: {{added}} adicionados, {{removed}} removidos",
     "namePlaceholder": "desenvolvedores",
     "descriptionPlaceholder": "Equipe de desenvolvimento",
-    "confirmDelete": "Excluir grupo \"{{name}}\"?",
     "memberCount_one": "{{count}} membro",
     "memberCount_other": "{{count}} membros",
     "memberCount": "{{count}} membros",
@@ -2582,7 +2567,6 @@
     "certbotUsage": "Use este URL com certbot:",
     "deactivateAccountTitle": "Desativar esta conta ACME?",
     "confirmDeactivate": "Desativar esta conta ACME?",
-    "confirmDelete": "Excluir esta conta ACME?",
     "confirmUnregisterProxy": "Cancelar o registro da conta proxy Let's Encrypt?",
     "createAccountTitle": "Criar ACME Conta",
     "agreeToTerms": "Aceito os Termos de serviço do ACME",
@@ -2728,7 +2712,6 @@
     "dnsProviderCreated": "Provedor DNS criado",
     "dnsProviderDeleted": "Provedor DNS excluído",
     "dnsProviderTestSuccess": "Teste de conexão bem-sucedido",
-    "confirmDeleteDnsProvider": "Excluir provedor DNS \"{{name}}\"?",
     "providerNamePlaceholder": "ex., Minha conta Cloudflare",
     "credentials": "Credenciais da API",
     "missingCredentials": "Credenciais ausentes: {{fields}}",
@@ -3089,7 +3072,6 @@
     "caAccountDefaultSet": "CA ACME padrão atualizada",
     "caAccountRegistered": "Conta de CA ACME registrada",
     "confirmDeactivateCaAccount": "Desativar esta conta na AC (RFC 8555 §7.3.6)? É permanente: a AC rejeitará qualquer uso futuro desta conta e o registro local será removido em caso de sucesso.",
-    "confirmDeleteCaAccount": "Excluir esta conta de AC ACME? A respectiva chave de conta é removida do UCM e não pode ser recuperada, portanto seria necessário registrar-se novamente na AC.",
     "caAccountDeactivated": "Conta desativada na AC e removida",
     "importAccountKey": "Importar chave de conta existente (opcional)",
     "importAccountKeyHelper": "Cole uma chave privada RSA ou ECDSA não criptografada (PEM) para registrar uma conta ACME existente. São aceitos os formatos PKCS#8 (BEGIN PRIVATE KEY), SEC1/X9.62 (BEGIN EC PRIVATE KEY) e PKCS#1 (BEGIN RSA PRIVATE KEY). O algoritmo da chave é derivado automaticamente.",
@@ -3485,7 +3467,6 @@
     "profileCreated": "Perfil SCEP criado",
     "profileUpdated": "Perfil SCEP atualizado",
     "profileDeleted": "Perfil SCEP excluído",
-    "profileDeleteConfirm": "Excluir o perfil SCEP \"{{name}}\"? Os dispositivos que se inscrevem pelo seu URL serão recusados.",
     "unit_one": "{{count}} perfil",
     "unit_other": "{{count}} perfis",
     "range_one": "{{shown}} de {{count}} perfil",
@@ -5651,14 +5632,12 @@
     "registrationCancelled": "Registration cancelled ou timed out",
     "keyRegistered": "Chave de segurança registrada com sucesso",
     "deleteSecurityKey": "Excluir Chave de Segurança",
-    "deleteKeyConfirm": "Excluir esta chave de segurança?",
     "keyDeleted": "Chave de segurança excluída",
     "added": "Adicionado",
     "clientCertificates": "Certificados de Cliente (mTLS)",
     "addCertificate": "Adicionar Certificado",
     "useMTLSCerts": "Utilizar certificados de cliente X.509 para autenticação TLS mútua",
     "noCertificatesEnrolled": "Nenhum certificado de cliente inscrito",
-    "deleteCertConfirm": "Excluir este certificado de cliente?",
     "certificateDeleted": "Certificado excluído",
     "yourAPIKeys": "Suas chaves de API",
     "createAPIKey": "Criar chave API",
@@ -5671,9 +5650,8 @@
     "createKeyToAccess": "Criar uma chave para acessar a API do UCM",
     "apiKeyCreated": "Chave de API criada. Chave: {{key}}",
     "revokeAPIKey": "Revogar Chave de API",
-    "revokeAPIKeyConfirm": "Revogar esta chave de API? Ela deixará de funcionar imediatamente. Você poderá excluí-la permanentemente depois.",
+    "revokeAPIKeyConfirm": "Os programas que a usam são recusados de imediato. Depois poderá excluí-la.",
     "deleteAPIKey": "Excluir Chave de API",
-    "deleteAPIKeyConfirm": "Excluir permanentemente esta chave de API? Esta ação não pode ser desfeita.",
     "loadingAccount": "Carregando a conta...",
     "codePlaceholder": "000000",
     "registrationFailed": "Falha ao registrar a chave de segurança",
@@ -5768,7 +5746,8 @@
     "allowedNetworksHint": "Endereços IP ou redes CIDR a partir dos quais a chave é usada, separados por vírgulas ou linhas. Vazio: qualquer endereço.",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",
     "apiKeyAllowedFrom": "Permitida a partir de",
-    "apiKeyAnyAddress": "Qualquer endereço"
+    "apiKeyAnyAddress": "Qualquer endereço",
+    "revokeAPIKeyTitle": "Revogar \"{{name}}\"?"
   },
   "rbac": {
     "title": "Controle de acesso baseado em funções",
@@ -6429,16 +6408,11 @@
     "invalidFormat": "Formato inválido"
   },
   "revocation": {
-    "reasonHelpNoHold": "O motivo é publicado na CRL da CA pai e não pode ser alterado; a revogação de uma CA é permanente.",
-    "title": "Revogar certificado",
     "dialogTitle": "Revogar este certificado?",
-    "notice": "Esta ação torna o certificado inutilizável.",
     "reasonLabel": "Motivo da revogação",
     "reason": "Motivo",
     "chooseReason": "Escolha um motivo",
     "cabfNote": "A CA emissora está em modo CA/Browser Forum: só são propostos os motivos que o BR 7.2.2 admite",
-    "reasonHelp": "Registrado no certificado e publicado na CRL (código de motivo RFC 5280). A revogação é irreversível, exceto a suspensão.",
-    "bulkReasonHelp": "Aplicado a cada certificado selecionado.",
     "confirm": "Revogar",
     "reasons": {
       "unspecified": "Não especificado",
@@ -6458,7 +6432,6 @@
       "affiliationChanged": "O nome ou a afiliação do titular mudou; a chave não é suspeita.",
       "superseded": "Substituído por um novo certificado; a chave não é suspeita.",
       "cessationOfOperation": "Já não é necessário; a chave não é suspeita.",
-      "certificateHold": "Suspensão temporária que pode ser levantada depois com Remover suspensão.",
       "privilegeWithdrawn": "Um privilégio concedido pelo certificado foi retirado.",
       "aACompromise": "A chave de uma autoridade de atributos foi comprometida."
     },
@@ -6472,7 +6445,23 @@
     "revokeRelatedBulkHint": "Os membros selecionados de um par híbrido levam o outro membro consigo. Desmarque para manter válidos os outros membros.",
     "bulkRelatedRevoked": "{{count}} certificados vinculados revogados com a seleção",
     "bulkRelatedRevokeFailed": "{{count}} certificados vinculados não puderam ser revogados com a seleção ({{ids}}): revogue-os separadamente",
-    "bulkRevokedLocallyOnly": "{{count}} certificados revogados apenas no UCM ({{ids}}): a CA emissora não confirmou. Uma revogação não confirmada por uma CA ACME é reenviada automaticamente; caso contrário, revogue-os diretamente na CA."
+    "bulkRevokedLocallyOnly": "{{count}} certificados revogados apenas no UCM ({{ids}}): a CA emissora não confirmou. Uma revogação não confirmada por uma CA ACME é reenviada automaticamente; caso contrário, revogue-os diretamente na CA.",
+    "effectCount": "{{count}} de {{total}}:",
+    "permanent": "Definitivo: uma revogação não pode ser anulada.",
+    "temporary": "Temporário: ao remover a suspensão volta a ser válido.",
+    "effect": {
+      "published": "Os clientes que verificam a revogação recusam-no, através da CRL da CA e do seu respondedor OCSP.",
+      "crl": "Os clientes que leem a CRL da CA recusam-no. Nenhuma resposta OCSP o indica.",
+      "ocsp": "Os clientes que consultam o respondedor OCSP recusam-no. Nenhuma CRL o lista.",
+      "offline": "A sua CA está offline: os clientes recusam-no quando for restaurada e assinar a próxima CRL.",
+      "shortOcsp": "De curta duração, sem informação de revogação: os clientes continuam a aceitá-lo até expirar, exceto se consultarem o respondedor OCSP.",
+      "shortLocal": "De curta duração, sem informação de revogação: os clientes continuam a aceitá-lo até expirar. Só o UCM o recusa.",
+      "local": "Nenhuma CRL nem resposta OCSP o indica: só o UCM o recusa, os clientes continuam a aceitá-lo até expirar.",
+      "microsoft": "O UCM transmite-a à CA da Microsoft, que a publica. Se essa CA não tiver canal de administração no UCM, revogue-o também lá.",
+      "acme": "O UCM transmite-a à CA ACME que o emitiu, que a publica.",
+      "acmeHold": "Uma CA ACME não conhece a suspensão: só o UCM o recusa, os clientes continuam a aceitá-lo.",
+      "unsure": "O UCM não tem a chave da sua CA: a revogação pode não chegar a nenhum cliente."
+    }
   },
   "details": {
     "pemCertificate": "Certificado PEM",
@@ -6921,7 +6910,33 @@
     "reportSummary": "{{action}}: {{done}} concluídos, {{refused}} recusados.",
     "reportLead": "Cada item recusado, com o motivo indicado pelo servidor:",
     "refusedItems": "Itens recusados",
-    "noReason": "Nenhum motivo indicado"
+    "noReason": "Nenhum motivo indicado",
+    "renewEffect": "Cada um é substituído por um certificado com uma chave nova.",
+    "revokeFirst": "Revogá-los primeiro",
+    "stillValid_one": "{{count}} ainda é válido: o UCM só exclui um certificado válido depois de revogado.",
+    "stillValid_other": "{{count}} ainda são válidos: o UCM só exclui um certificado válido depois de revogado.",
+    "ask": {
+      "revoke": {
+        "certificates_one": "Revogar {{count}} certificado?",
+        "certificates_other": "Revogar {{count}} certificados?"
+      },
+      "renew": {
+        "certificates_one": "Renovar {{count}} certificado?",
+        "certificates_other": "Renovar {{count}} certificados?"
+      },
+      "delete": {
+        "certificates_one": "Excluir {{count}} certificado?",
+        "certificates_other": "Excluir {{count}} certificados?",
+        "cas_one": "Excluir {{count}} CA?",
+        "cas_other": "Excluir {{count}} CAs?",
+        "csrs_one": "Excluir {{count}} pedido de assinatura?",
+        "csrs_other": "Excluir {{count}} pedidos de assinatura?",
+        "templates_one": "Excluir {{count}} modelo?",
+        "templates_other": "Excluir {{count}} modelos?",
+        "users_one": "Excluir {{count}} conta?",
+        "users_other": "Excluir {{count}} contas?"
+      }
+    }
   },
   "table": {
     "noResults": "Sem resultados correspondentes",
@@ -7196,26 +7211,7 @@
   },
   "messages": {
     "confirm": {
-      "delete": {
-        "ca": "Tem certeza de que deseja excluir esta CA?",
-        "certificate": "Tem certeza de que deseja excluir este certificado?",
-        "csr": "Tem certeza de que deseja excluir este CSR?",
-        "generic": "Tem certeza de que deseja excluir este item?",
-        "group": "Tem certeza de que deseja excluir este grupo?",
-        "template": "Tem certeza de que deseja excluir este modelo?",
-        "truststore": "Remover este certificado do trust store?",
-        "user": "Tem certeza de que deseja excluir este usuário?",
-        "sshCa": "Tem certeza de que quer excluir esta CA SSH? Esta ação não pode ser anulada."
-      },
-      "hsm": {
-        "deleteKey": "Destruir chave \"{{name}}\"? Esta ação não pode ser desfeita.",
-        "deleteProvider": "Excluir provedor HSM \"{{name}}\"?"
-      },
-      "policy": {
-        "delete": "Excluir política \"{{name}}\"? Esta ação não pode ser desfeita."
-      },
       "rbac": {
-        "deleteRole": "Excluir função \"{{name}}\"? Usuários com esta função serão definidos como 'visualizador'.",
         "systemRole": "Não é possível excluir função do sistema"
       }
     },
@@ -7880,7 +7876,6 @@
     "revokeSuccess": "Certificado revogado com sucesso",
     "revokeFailed": "Falha ao revogar certificado",
     "deleteTitle": "Excluir certificado",
-    "deleteDescription": "Tem certeza que deseja excluir permanentemente {{name}}?",
     "deleteSuccess": "Certificado excluído com sucesso",
     "deleteFailed": "Falha ao excluir certificado",
     "exportError": "Falha ao exportar certificado",
@@ -8967,7 +8962,6 @@
     "revokedWithKeyId": "Certificado SSH revogado, junto com todos os certificados da sua CA com o ID de chave {{keyId}}",
     "revokedWithKeyIdAndSerials": "Certificado SSH revogado, junto com todos os certificados da sua CA com o ID de chave {{keyId}} e todos os titulares dos respectivos números de série",
     "revokeSerialZero": "O número de série 0 não é um número: a KRL revoga este certificado pelo seu ID de chave {{keyId}}, o que revoga todos os certificados desta CA com esse ID de chave, qualquer que seja o número de série.",
-    "deleteConfirm": "Tem certeza de que deseja excluir este certificado SSH?",
     "caInfo": "Informações da CA",
     "selectCa": "Selecionar CA SSH",
     "issueNeedsCaRead": "Escolher uma CA SSH requer a permissão read:ssh_cas, que sua conta não tem: peça-a a um administrador.",
@@ -9015,7 +9009,8 @@
     "moreActions": "Outras ações para {{name}}",
     "actionsTitle": "Ações do certificado SSH",
     "noExpiryWarning": "Este certificado nunca expira: só a KRL implantada nos servidores o retira.",
-    "endPastLast": "As datas devem ser anteriores a 9999-12-31T23:59:59Z, o instante reservado para sem expiração."
+    "endPastLast": "As datas devem ser anteriores a 9999-12-31T23:59:59Z, o instante reservado para sem expiração.",
+    "deleteNeedsRevoke": "Revogue-o primeiro, para que a KRL o recuse. Poderá ser excluído depois de expirar."
   },
   "sshHosts": {
     "title": "Hosts SSH",
@@ -11095,6 +11090,29 @@
         "label": "Atraso de propagação DNS (segundos)",
         "help": "Aguarda este tempo após criar o registro TXT antes de iniciar a validação ACME"
       }
+    }
+  },
+  "confirmDelete": {
+    "title": "Excluir \"{{name}}\"?",
+    "effect": {
+      "certificate": "Removido do UCM, com a chave privada que o UCM guarda. Não pode ser desfeito.",
+      "ca": "Removida do UCM, com a chave privada que o UCM guarda: nada mais poderá ser assinado com ela.",
+      "truststore": "O UCM deixa de confiar nele ao verificar uma cadeia de certificados.",
+      "template": "Deixa de ser oferecido na emissão. Recusado enquanto um certificado ou perfil de registro o usar.",
+      "sshCa": "Removida com a chave privada, os hosts e os tokens de registro. Recusado enquanto tiver certificados.",
+      "sshCertificate": "O seu registro sai do UCM. O que a KRL revoga não muda.",
+      "securityKey": "Deixa de servir para entrar na sua conta.",
+      "apiKey": "Um programa que ainda a use é recusado. Não pode ser desfeito.",
+      "clientCertificate": "É revogado e depois excluído: o titular já não pode entrar com ele.",
+      "user": "A conta e as suas chaves de API são excluídas, e os seus certificados de cliente são revogados.",
+      "group": "Os membros mantêm a conta, mas perdem os direitos que este grupo lhes dava.",
+      "role": "Recusado enquanto uma conta, outra função ou um mapeamento SSO a usar.",
+      "hsmProvider": "O UCM esquece esta conexão e as suas chaves, que ficam no HSM. Recusado enquanto uma CA usar alguma.",
+      "hsmKey": "Destruída no HSM. Não pode ser desfeito. Recusado enquanto uma CA a usar.",
+      "scepProfile": "Os dispositivos que se registram pelo seu endereço serão recusados.",
+      "acmeAccount": "Os seus pedidos e autorizações são excluídos: o cliente tem de se registrar novamente. Os seus certificados continuam válidos.",
+      "acmeCaAccount": "A sua chave de conta é removida para sempre: o UCM terá de se registrar novamente nessa CA. Recusado enquanto houver certificados renovados por ela.",
+      "dnsProvider": "O UCM já não pode publicar registros de validação por ele. Recusado enquanto um pedido o usar."
     }
   }
 }

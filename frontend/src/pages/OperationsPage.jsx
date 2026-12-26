@@ -414,6 +414,7 @@ export default function OperationsPage() {
     type: bulkResourceType,
     nameOf: (item) => rowName(bulkResourceType, item, t),
     lookup: (id) => seenItemsRef.current.get(id),
+    canRevoke: ACTIONS[bulkResourceType].includes('revoke'),
     onDone: () => { setBulkAction(null); setSelectedIds(new Set()); loadBulkData() },
   })
   const selectedItems = () => [...selectedIds].map((id) => seenItemsRef.current.get(id) || { id })

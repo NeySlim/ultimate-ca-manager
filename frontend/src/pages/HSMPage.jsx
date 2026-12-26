@@ -21,6 +21,7 @@ import { useFipsMode, useKeyPlatform } from '../lib/policyAlgorithms'
 import { BrainpoolNotice, UntestedKeyNotice } from '../components/BrainpoolNotice'
 import { dateTimeOf } from './admin/adminDates'
 import { copyRow, fact } from '../components/atelier/facts'
+import { askDeletion } from '../lib/confirmDeletion'
 
 const PROVIDER_TYPES = [
   { value: 'pkcs11', label: 'PKCS#11 (Local HSM)' },
@@ -203,7 +204,7 @@ export default function HSMPage() {
   }
 
   const handleDelete = async (provider) => {
-    const confirmed = await showConfirm(t('messages.confirm.hsm.deleteProvider', { name: provider.name }), { variant: 'danger', confirmText: t('common.delete') })
+    const confirmed = await askDeletion(showConfirm, t, 'hsmProvider', provider.name)
     if (!confirmed) return
     try {
       await hsmService.deleteProvider(provider.id)
@@ -289,7 +290,7 @@ export default function HSMPage() {
   }
 
   const handleDeleteKey = async (key) => {
-    const confirmed = await showConfirm(t('messages.confirm.hsm.deleteKey', { name: key.label }), { variant: 'danger', confirmText: t('common.delete') })
+    const confirmed = await askDeletion(showConfirm, t, 'hsmKey', key.label)
     if (!confirmed) return
     try {
       await hsmService.deleteKey(key.id)

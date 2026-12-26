@@ -26,7 +26,7 @@ function ConfirmBody({ dialog, t, onAnswer }) {
   return (
     <>
       {danger
-        ? <div className="notice warn"><Icon name="warning" /><span>{dialog.message}</span></div>
+        ? <div className="notice warn"><Icon name="warning" />{typeof dialog.message === 'string' ? <span>{dialog.message}</span> : <div>{dialog.message}</div>}</div>
         : typeof dialog.message === 'string' ? <p className="event-detail">{dialog.message}</p>
           // A message built of blocks (a list of violations) is not a paragraph
           : <div className="event-detail">{dialog.message}</div>}

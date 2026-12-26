@@ -529,12 +529,6 @@
     "bulkPartialFail": "{{count}} 件失敗",
     "bulkPendingApproval": "{{count}} 件を承認に提出しました",
     "bulkFailed": "一括操作に失敗しました",
-    "confirmBulk": "一括操作の確認",
-    "confirmRevoke": "{{count}} 件の証明書を失効しますか？この操作は元に戻せません。",
-    "confirmRenew": "{{count}} 件の証明書を更新しますか？新しい鍵が生成されます。",
-    "confirmDelete": "{{count}} 件のアイテムを削除しますか？この操作は元に戻せません。",
-    "confirmExport": "{{count}} 件のアイテムをエクスポートしますか？",
-    "confirmSign": "{{count}} 件のCSRに署名しますか？",
     "signCSRs": "{{count}} 件のCSRに署名",
     "selectCAForSign": "CSRに署名するCAを選択してください：",
     "available": "利用可能",
@@ -759,10 +753,8 @@
     "archived": "アーカイブ済み",
     "archivedDescription": "更新または再登録により置き換えられ、履歴として保持されています",
     "noCertificates": "証明書が見つかりません",
-    "confirmRevoke": "この証明書を失効させますか？",
     "confirmRenew": "この証明書を更新しますか？",
     "confirmRenewKeeping": "この証明書を現在の有効期間 {{duration}} で更新しますか？別の期間を選ぶには、証明書を開いて「更新」を使用してください。",
-    "revokeReason": "失効理由",
     "selectCA": "発行CAを選択",
     "selectTemplate": "テンプレートを選択",
     "generateKey": "新しいキーペアを生成",
@@ -774,8 +766,6 @@
     "includeChain": "証明書チェーンを含める",
     "sanPlaceholder": "DNS:example.com\nDNS:www.example.com\nIP:192.168.1.1",
     "subtitle": "{{count}} 件の証明書",
-    "revokeWarning": "証明書の失効は永久的であり、元に戻すことはできません。証明書はCRLに追加され、失効ステータスを確認するすべてのクライアントから信頼されなくなります。この証明書を永久に無効化する必要がある場合のみ続行してください。",
-    "revokeMscaWarning": "この証明書は Microsoft CA によって発行されました。UCM は失効を AD CS に伝達できないため、UCM 内でのみ失効としてマークされます。Windows CA 側でも忘れずに失効させてください。",
     "renewPendingMsca": "更新リクエストを Microsoft CA に送信しました: 承認待ちです",
     "renewDaysPrompt": "更新後の証明書の有効期間（日数）。現在の期間があらかじめ入力されています。",
     "renewDaysInvalid": "{{min}} から {{max}} までの整数の日数を入力してください。",
@@ -890,7 +880,7 @@
     "issuedFromTemplate": "テンプレートから発行: {{name}}",
     "windowsProfile": "Windowsプロファイル",
     "templateOverridesHint": "テンプレート '{{name}}' との相違: {{fields}}",
-    "deleteNeedsRevoke": "この証明書はまだ有効なため、単独では削除できません。削除すると UCM からは消えますが、失効を確認しないクライアントからは引き続き信頼されます。まず失効させて CRL と OCSP レスポンダに反映させ、そのうえで削除します。",
+    "deleteNeedsRevoke": "先に失効させてください。削除だけでは、期限までクライアントに受け入れられ続けます。UCM は失効後すぐに削除します。",
     "revokeThenDelete": "失効させてから削除",
     "liftLocalRevocation": "失効を解除",
     "liftLocalRevocationTitle": "ローカル失効の解除",
@@ -899,8 +889,6 @@
     "liftLocalRevocationKeyStaysRefused": "この鍵は侵害として失効されています。失効を解除した後も、UCM はこの鍵を拒否し続けます。",
     "localRevocationLifted": "失効を解除しました",
     "liftLocalRevocationFailed": "失効の解除に失敗しました",
-    "deleteWithoutRevocation": "UCM はこの証明書の失効を公開しません。この CA は秘密鍵なしで保持されているか、UCM に存在しません。削除しても失効にはならず、信頼されている場所では有効のままです。",
-    "deleteNoRevAvail": "この短期証明書は失効情報を持ちません (RFC 9608)。失効はどの CRL にも掲載されません。削除しても失効にはならず、有効期限まで信頼されている場所では有効のままです。",
     "noKeyTypeAllowedByPolicy": "この CA とテンプレートのポリシーで許可されている鍵タイプはありません。",
     "revocationApprovalRequired": "失効を承認に提出しました（ポリシー: {{policy}}）",
     "hybrid": {
@@ -1289,8 +1277,6 @@
     "validationTypeHint": "{{label}}、ポリシー OID {{oid}}",
     "noRevocation": "失効情報なし",
     "noRevocationHint": "失効情報を持たない短期証明書 (noRevAvail、RFC 9608): どの CRL にも掲載されず、OCSP ポインターも公開されません。レスポンダーは問い合わせがあれば失効と応答します",
-    "revokeLocalOnly": "この短期証明書は失効情報を持ちません (RFC 9608): UCM は信頼しなくなります。失効はどの CRL にも掲載されず、OCSP ポインターも公開されませんが、OCSP レスポンダーは問い合わせがあれば失効と応答します。",
-    "revokeLocalOnlyUnanswered": "この短期証明書は失効情報を持ちません (RFC 9608)。UCM は信頼しなくなりますが、UCM はこの CA のために署名しないため、失効はどの CRL にも OCSP 応答にも含まれず、UCM 内にとどまります。",
     "chainRevoked": {
       "mark": "CA 失効済み",
       "markBroken": "チェーン破損",
@@ -1312,7 +1298,9 @@
       "isCa": "これは CA 証明書です。認証局ページの「CA を作成」から入力してください。",
       "notCa": "これは CA 証明書ではありません。証明書ページの「証明書を発行」から入力してください。"
     },
-    "renewDaysInvalidEnd": "0 より大きい整数の日数を入力してください。9999 年 12 月 31 日より前に終了する必要があります。"
+    "renewDaysInvalidEnd": "0 より大きい整数の日数を入力してください。9999 年 12 月 31 日より前に終了する必要があります。",
+    "stillValidTitle": "「{{name}}」はまだ有効です",
+    "deleteUnrevocable": "削除しても失効しません。UCM はこの証明書の失効を公開しないため、クライアントは期限まで受け入れ続けます。"
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -1445,7 +1433,7 @@
     "offlineFailed": "CAのオフライン化に失敗しました",
     "restoreFailed": "CAの復元に失敗しました",
     "revoke": "CAを失効",
-    "revokeWarning": "CAの失効は取り消せません。シリアル番号は親CAのCRLとOCSPレスポンダーに公開され、証明書、CSR、サブCAへの署名はできなくなります。このCAが発行した証明書は、チェーンを検証するクライアントから信頼されなくなります。",
+    "revokeWarning": "証明書、CSR、下位 CA に署名できなくなり、チェーンを検証するクライアントは発行済みの証明書を拒否します。",
     "revokeSuccess": "CAを失効しました",
     "revokeFailed": "CAの失効に失敗しました",
     "revokedBanner": "{{date}} に失効（{{reason}}）。親CAのCRLとOCSPに公開済み。このCAは署名できません。",
@@ -2372,7 +2360,6 @@
     "usernamePlaceholder": "yamadataro",
     "emailPlaceholder": "yamada@example.com",
     "namePlaceholder": "山田太郎",
-    "confirmDelete": "ユーザー「{{name}}」を削除しますか？",
     "userToggled": "ユーザーが{{action}}されました",
     "confirmResetPassword": "「{{name}}」のパスワードをリセットしますか？",
     "resetPasswordFailed": "パスワードのリセットに失敗しました",
@@ -2421,7 +2408,6 @@
       "generateFailed": "証明書の生成に失敗しました",
       "imported": "証明書を正常にインポートしました",
       "importFailed": "証明書のインポートに失敗しました",
-      "deleteConfirm": "このmTLS証明書を削除してもよろしいですか？",
       "deleted": "証明書を削除しました",
       "deleteFailed": "証明書の削除に失敗しました",
       "assigned": "ユーザーに証明書を割り当てました",
@@ -2511,7 +2497,6 @@
     "membersUpdated": "メンバーを更新しました: {{added}} 件追加、{{removed}} 件削除",
     "namePlaceholder": "開発者",
     "descriptionPlaceholder": "開発チーム",
-    "confirmDelete": "グループ「{{name}}」を削除しますか？",
     "memberCount_one": "{{count}} 人のメンバー",
     "memberCount_other": "{{count}} 人のメンバー",
     "memberCount": "{{count}}人のメンバー",
@@ -2582,7 +2567,6 @@
     "certbotUsage": "certbotでこのURLを使用：",
     "deactivateAccountTitle": "このACMEアカウントを無効化しますか？",
     "confirmDeactivate": "このACMEアカウントを無効化しますか？",
-    "confirmDelete": "このACMEアカウントを削除しますか？",
     "confirmUnregisterProxy": "Let's Encryptプロキシアカウントの登録を解除しますか？",
     "createAccountTitle": "ACMEアカウントの作成",
     "agreeToTerms": "ACME利用規約に同意します",
@@ -2728,7 +2712,6 @@
     "dnsProviderCreated": "DNSプロバイダーを作成しました",
     "dnsProviderDeleted": "DNSプロバイダーを削除しました",
     "dnsProviderTestSuccess": "接続テストに成功しました",
-    "confirmDeleteDnsProvider": "DNSプロバイダー「{{name}}」を削除しますか？",
     "providerNamePlaceholder": "例：マイCloudflareアカウント",
     "credentials": "API資格情報",
     "missingCredentials": "必要な資格情報が不足: {{fields}}",
@@ -3089,7 +3072,6 @@
     "caAccountDefaultSet": "デフォルトの ACME CA を更新しました",
     "caAccountRegistered": "ACME CA アカウントを登録しました",
     "confirmDeactivateCaAccount": "このアカウントを CA で無効化しますか（RFC 8555 §7.3.6）？これは元に戻せません: CA は今後このアカウントの使用をすべて拒否し、成功時にはローカルレコードが削除されます。",
-    "confirmDeleteCaAccount": "この ACME CA アカウントを削除しますか？アカウント鍵は UCM から削除され復元できないため、CA への再登録が必要になります。",
     "caAccountDeactivated": "アカウントを CA で無効化し、削除しました",
     "importAccountKey": "既存のアカウントキーをインポート（任意）",
     "importAccountKeyHelper": "暗号化されていない RSA または ECDSA の秘密鍵（PEM）を貼り付けて、既存の ACME アカウントを登録します。PKCS#8（BEGIN PRIVATE KEY）、SEC1/X9.62（BEGIN EC PRIVATE KEY）、PKCS#1（BEGIN RSA PRIVATE KEY）の各形式に対応しています。鍵アルゴリズムは自動的に推定されます。",
@@ -3485,7 +3467,6 @@
     "profileCreated": "SCEPプロファイルを作成しました",
     "profileUpdated": "SCEPプロファイルを更新しました",
     "profileDeleted": "SCEPプロファイルを削除しました",
-    "profileDeleteConfirm": "SCEPプロファイル「{{name}}」を削除しますか？このURL経由で登録するデバイスは拒否されます。",
     "unit_one": "{{count}} 件のプロファイル",
     "unit_other": "{{count}} 件のプロファイル",
     "range_one": "{{count}} 件中 {{shown}} 件のプロファイル",
@@ -5651,14 +5632,12 @@
     "registrationCancelled": "登録がキャンセルされたか、タイムアウトしました",
     "keyRegistered": "セキュリティキーが正常に登録されました",
     "deleteSecurityKey": "セキュリティキーの削除",
-    "deleteKeyConfirm": "このセキュリティキーを削除しますか？",
     "keyDeleted": "セキュリティキーが削除されました",
     "added": "追加されました",
     "clientCertificates": "クライアント証明書 (mTLS)",
     "addCertificate": "証明書の追加",
     "useMTLSCerts": "相互TLS認証にX.509クライアント証明書を使用する",
     "noCertificatesEnrolled": "登録されたクライアント証明書はありません",
-    "deleteCertConfirm": "このクライアント証明書を削除しますか？",
     "certificateDeleted": "証明書が削除されました",
     "yourAPIKeys": "あなたのAPIキー",
     "createAPIKey": "APIキーを作成",
@@ -5671,9 +5650,8 @@
     "createKeyToAccess": "UCM APIにアクセスするためのキーを作成",
     "apiKeyCreated": "APIキーが作成されました。キー: {{key}}",
     "revokeAPIKey": "APIキーの失効",
-    "revokeAPIKeyConfirm": "このAPIキーを失効させますか？即座に使用できなくなります。その後、完全に削除することもできます。",
+    "revokeAPIKeyConfirm": "使用中のプログラムは直ちに拒否されます。その後、削除できます。",
     "deleteAPIKey": "APIキーの削除",
-    "deleteAPIKeyConfirm": "このAPIキーを完全に削除しますか？この操作は元に戻せません。",
     "loadingAccount": "アカウントを読み込み中...",
     "codePlaceholder": "000000",
     "registrationFailed": "セキュリティキーの登録に失敗しました",
@@ -5768,7 +5746,8 @@
     "allowedNetworksHint": "キーを使用する IP アドレスまたは CIDR ネットワーク（カンマまたは改行で区切る）。空欄の場合はすべてのアドレス。",
     "allowedNetworksPlaceholder": "192.0.2.0/24, 2001:db8::/32",
     "apiKeyAllowedFrom": "許可元",
-    "apiKeyAnyAddress": "すべてのアドレス"
+    "apiKeyAnyAddress": "すべてのアドレス",
+    "revokeAPIKeyTitle": "「{{name}}」を失効させますか？"
   },
   "rbac": {
     "title": "ロールベースアクセス制御",
@@ -6429,16 +6408,11 @@
     "invalidFormat": "形式が無効です"
   },
   "revocation": {
-    "reasonHelpNoHold": "理由は親 CA の CRL に公開され、変更できません。CA の失効は恒久的です。",
-    "title": "証明書を失効",
     "dialogTitle": "この証明書を失効させますか？",
-    "notice": "この操作により、証明書は使用できなくなります。",
     "reasonLabel": "失効理由",
     "reason": "理由",
     "chooseReason": "理由を選択",
     "cabfNote": "発行 CA は CA/Browser Forum モードです: BR 7.2.2 が認める理由のみ表示されます",
-    "reasonHelp": "証明書に記録され、CRL に公開されます（RFC 5280 の理由コード）。失効は一時停止を除いて取り消せません。",
-    "bulkReasonHelp": "選択したすべての証明書に適用されます。",
     "confirm": "失効",
     "reasons": {
       "unspecified": "未指定",
@@ -6458,7 +6432,6 @@
       "affiliationChanged": "サブジェクトの名前や所属が変わりました。鍵は疑われていません。",
       "superseded": "新しい証明書に置き換えられました。鍵は疑われていません。",
       "cessationOfOperation": "不要になりました。鍵は疑われていません。",
-      "certificateHold": "一時的な停止で、後で「停止解除」により解除できます。",
       "privilegeWithdrawn": "証明書で付与された権限が取り消されました。",
       "aACompromise": "属性認証局の鍵が危殆化しました。"
     },
@@ -6472,7 +6445,23 @@
     "revokeRelatedBulkHint": "選択したハイブリッドペアのメンバーは、もう一方も一緒に失効します。チェックを外すと、他のメンバーは有効なまま残ります。",
     "bulkRelatedRevoked": "選択した証明書と共に、リンクされた証明書 {{count}} 件を失効させました",
     "bulkRelatedRevokeFailed": "選択した証明書と共に、リンクされた証明書 {{count}} 件を失効できませんでした（{{ids}}）：個別に失効させてください",
-    "bulkRevokedLocallyOnly": "{{count}} 件の証明書を UCM 内でのみ失効しました（{{ids}}）。発行元の CA は確認していません。ACME CA が確認していない失効は自動的に再送されます。それ以外は CA 側で直接失効させてください。"
+    "bulkRevokedLocallyOnly": "{{count}} 件の証明書を UCM 内でのみ失効しました（{{ids}}）。発行元の CA は確認していません。ACME CA が確認していない失効は自動的に再送されます。それ以外は CA 側で直接失効させてください。",
+    "effectCount": "{{total}} 件中 {{count}} 件:",
+    "permanent": "取り消し不可: 失効は元に戻せません。",
+    "temporary": "一時的: 一時停止を解除すると再び有効になります。",
+    "effect": {
+      "published": "失効を確認するクライアントは、CA の CRL と OCSP レスポンダーを通じて拒否します。",
+      "crl": "CA の CRL を読むクライアントは拒否します。OCSP 応答には現れません。",
+      "ocsp": "OCSP レスポンダーに問い合わせるクライアントは拒否します。CRL には載りません。",
+      "offline": "CA がオフラインです。復元されて次の CRL に署名すると、クライアントが拒否します。",
+      "shortOcsp": "失効情報を持たない短期証明書です。OCSP レスポンダーに問い合わせない限り、クライアントは期限まで受け入れ続けます。",
+      "shortLocal": "失効情報を持たない短期証明書です。クライアントは期限まで受け入れ続け、拒否するのは UCM だけです。",
+      "local": "CRL にも OCSP 応答にも現れません。拒否するのは UCM だけで、クライアントは期限まで受け入れ続けます。",
+      "microsoft": "UCM が Microsoft CA に伝え、CA が公開します。UCM にその CA の管理チャネルがない場合は、CA 側でも失効させてください。",
+      "acme": "UCM が発行元の ACME CA に伝え、CA が公開します。",
+      "acmeHold": "ACME CA には保留がありません。拒否するのは UCM だけで、クライアントは受け入れ続けます。",
+      "unsure": "UCM はこの CA の鍵を保持していません。失効がどのクライアントにも届かない可能性があります。"
+    }
   },
   "details": {
     "pemCertificate": "PEM証明書",
@@ -6921,7 +6910,33 @@
     "reportSummary": "{{action}}: {{done}} 件完了、{{refused}} 件拒否。",
     "reportLead": "拒否された各項目と、サーバーが示した理由:",
     "refusedItems": "拒否された項目",
-    "noReason": "理由は示されていません"
+    "noReason": "理由は示されていません",
+    "renewEffect": "それぞれ新しい鍵の証明書に置き換えられます。",
+    "revokeFirst": "先に失効させる",
+    "stillValid_one": "{{count}} 件はまだ有効です。UCM は有効な証明書を失効後にのみ削除します。",
+    "stillValid_other": "{{count}} 件はまだ有効です。UCM は有効な証明書を失効後にのみ削除します。",
+    "ask": {
+      "revoke": {
+        "certificates_one": "{{count}} 件の証明書を失効させますか？",
+        "certificates_other": "{{count}} 件の証明書を失効させますか？"
+      },
+      "renew": {
+        "certificates_one": "{{count}} 件の証明書を更新しますか？",
+        "certificates_other": "{{count}} 件の証明書を更新しますか？"
+      },
+      "delete": {
+        "certificates_one": "{{count}} 件の証明書を削除しますか？",
+        "certificates_other": "{{count}} 件の証明書を削除しますか？",
+        "cas_one": "{{count}} 件のCAを削除しますか？",
+        "cas_other": "{{count}} 件のCAを削除しますか？",
+        "csrs_one": "{{count}} 件の署名要求を削除しますか？",
+        "csrs_other": "{{count}} 件の署名要求を削除しますか？",
+        "templates_one": "{{count}} 件のテンプレートを削除しますか？",
+        "templates_other": "{{count}} 件のテンプレートを削除しますか？",
+        "users_one": "{{count}} 件のアカウントを削除しますか？",
+        "users_other": "{{count}} 件のアカウントを削除しますか？"
+      }
+    }
   },
   "table": {
     "noResults": "一致する結果がありません",
@@ -7196,26 +7211,7 @@
   },
   "messages": {
     "confirm": {
-      "delete": {
-        "ca": "このCAを削除してもよろしいですか？",
-        "certificate": "この証明書を削除してもよろしいですか？",
-        "csr": "このCSRを削除してもよろしいですか？",
-        "generic": "この項目を削除してもよろしいですか？",
-        "group": "このグループを削除してもよろしいですか？",
-        "template": "このテンプレートを削除してもよろしいですか？",
-        "truststore": "この証明書をトラストストアから削除しますか？",
-        "user": "このユーザーを削除してもよろしいですか？",
-        "sshCa": "このSSH CAを削除してもよろしいですか？この操作は元に戻せません。"
-      },
-      "hsm": {
-        "deleteKey": "鍵「{{name}}」を破棄しますか？この操作は元に戻せません。",
-        "deleteProvider": "HSMプロバイダー「{{name}}」を削除しますか？"
-      },
-      "policy": {
-        "delete": "ポリシー「{{name}}」を削除しますか？この操作は元に戻せません。"
-      },
       "rbac": {
-        "deleteRole": "ロール「{{name}}」を削除しますか？このロールのユーザーは「viewer」に設定されます。",
         "systemRole": "システムロールは削除できません"
       }
     },
@@ -7880,7 +7876,6 @@
     "revokeSuccess": "証明書の失効に成功",
     "revokeFailed": "証明書の失効に失敗",
     "deleteTitle": "証明書を削除",
-    "deleteDescription": "{{name}}を完全に削除してよろしいですか？",
     "deleteSuccess": "証明書の削除に成功",
     "deleteFailed": "証明書の削除に失敗",
     "exportError": "証明書のエクスポートに失敗しました",
@@ -8967,7 +8962,6 @@
     "revokedWithKeyId": "SSH 証明書を失効しました。同じ CA でキー ID {{keyId}} を持つすべての証明書も失効しました",
     "revokedWithKeyIdAndSerials": "SSH 証明書を失効しました。同じ CA でキー ID {{keyId}} を持つすべての証明書と、それらのシリアル番号を持つすべての証明書も失効しました",
     "revokeSerialZero": "シリアル 0 は番号ではありません：KRL はこの証明書をキー ID {{keyId}} で失効します。これにより、シリアルに関係なく、この CA でそのキー ID を持つすべての証明書が失効します。",
-    "deleteConfirm": "このSSH証明書を削除してもよろしいですか？",
     "caInfo": "CA情報",
     "selectCa": "SSH CAを選択",
     "issueNeedsCaRead": "SSH CA を選択するには read:ssh_cas 権限が必要ですが、お使いのアカウントにはありません: 管理者に付与を依頼してください。",
@@ -9015,7 +9009,8 @@
     "moreActions": "{{name}} のその他の操作",
     "actionsTitle": "SSH 証明書の操作",
     "noExpiryWarning": "この証明書は期限切れになりません。サーバーに配置された KRL によってのみ無効化されます。",
-    "endPastLast": "日付は 9999-12-31T23:59:59Z より前である必要があります。この時刻は有効期限なしのために予約されています。"
+    "endPastLast": "日付は 9999-12-31T23:59:59Z より前である必要があります。この時刻は有効期限なしのために予約されています。",
+    "deleteNeedsRevoke": "先に失効させて、KRL で拒否されるようにしてください。期限切れ後に削除できます。"
   },
   "sshHosts": {
     "title": "SSHホスト",
@@ -11095,6 +11090,29 @@
         "label": "DNS 伝播待機時間（秒）",
         "help": "TXT レコード作成後、ACME 検証を開始するまでこの時間待機します"
       }
+    }
+  },
+  "confirmDelete": {
+    "title": "「{{name}}」を削除しますか？",
+    "effect": {
+      "certificate": "UCM が保持する秘密鍵とともに UCM から削除されます。元に戻せません。",
+      "ca": "UCM が保持する秘密鍵とともに UCM から削除され、以後は何も署名できません。",
+      "truststore": "UCM は証明書チェーンの検証でこれを信頼しなくなります。",
+      "template": "発行時に選べなくなります。証明書または登録プロファイルが使用中の場合は拒否されます。",
+      "sshCa": "秘密鍵、ホスト、登録トークンとともに削除されます。証明書が残っている間は拒否されます。",
+      "sshCertificate": "記録が UCM から削除されます。KRL の失効内容は変わりません。",
+      "securityKey": "このキーではアカウントにサインインできなくなります。",
+      "apiKey": "まだ使用しているプログラムは拒否されます。元に戻せません。",
+      "clientCertificate": "失効させてから削除します。所有者はこれでサインインできなくなります。",
+      "user": "アカウントと API キーが削除され、クライアント証明書は失効します。",
+      "group": "メンバーのアカウントは残りますが、このグループによる権限は失われます。",
+      "role": "アカウント、他のロール、SSO マッピングが使用中の場合は拒否されます。",
+      "hsmProvider": "UCM からこの接続と鍵の情報が削除されます。鍵は HSM に残ります。CA が使用中の場合は拒否されます。",
+      "hsmKey": "HSM 内で破棄されます。元に戻せません。CA が使用中の場合は拒否されます。",
+      "scepProfile": "この URL で登録するデバイスは拒否されます。",
+      "acmeAccount": "注文と認可が削除され、クライアントは再登録が必要です。証明書は有効なままです。",
+      "acmeCaAccount": "アカウント鍵は完全に削除され、その CA への再登録が必要です。これで更新する証明書がある間は拒否されます。",
+      "dnsProvider": "UCM はこれで検証用レコードを公開できなくなります。注文が使用中の場合は拒否されます。"
     }
   }
 }

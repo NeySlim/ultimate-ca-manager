@@ -631,3 +631,6 @@
 /* SSO setup wizard: a block title spans the step's fields; the groups received are chips, one action each */
 .atl .form-fields>.wizard-block{grid-column:1/-1;margin:6px 0 0;font-size:13px;font-weight:600}
 .atl ul.wizard-groups{list-style:none;padding:0;margin:6px 0 0}
+/* A notice of several statements, one per line; the object a dialog acts on */
+.atl .notice-lines{display:grid;gap:6px;min-width:0}.atl .notice-lines p{margin:0}
+.atl .revoke-name{font-weight:600;margin-bottom:14px;overflow-wrap:anywhere}
