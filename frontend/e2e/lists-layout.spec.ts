@@ -148,7 +148,8 @@ for (const width of [1280, 1600, 1920, 2560]) {
       if (!full) {
         expect(m.search.width, `${path}: field of ${m.search.width} px`).toBeLessThan(SEARCH_MAX)
         expect(m.search.width, `${path}: field of ${m.search.width} px`).toBeGreaterThanOrEqual(m.floor)
-        expect(m.firstTool && m.beforeTools ? m.firstTool.x - m.beforeTools.right : Infinity,
+        // A toolbar without tools is filled to its right edge
+        expect(m.firstTool && m.beforeTools ? m.firstTool.x - m.beforeTools.right : m.right - m.last.right,
           `${path}: field of ${m.search.width} px with room left before the tools`).toBeLessThanOrEqual(8 + 3 + 1)
       }
       // what follows the field that is not a tool (a filter, a switch of view) starts a gap after it, two past an empty status

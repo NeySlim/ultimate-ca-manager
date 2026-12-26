@@ -124,7 +124,9 @@ test.describe('row actions under 1250 px', () => {
     const ca = await createCA(api)
     await issueCert(api, ca.id)
     await open(page, LISTS[1])
-    const module = page.locator('#ca-list-scroll tbody tr').first().locator('.table-actions')
+    // This test's own: an authority waiting for its certificate has no action
+    await page.getByRole('searchbox', { name: 'Search the authorities' }).fill(ca.common_name)
+    const module = page.locator('#ca-list-scroll tbody tr').filter({ hasText: ca.common_name }).locator('.table-actions')
     await expect(module.locator('[aria-haspopup="menu"]')).toBeVisible()
     await expect(module.locator('button[data-open]')).toBeVisible()
     await open(page, LISTS[0])

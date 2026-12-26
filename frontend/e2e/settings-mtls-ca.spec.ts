@@ -19,6 +19,7 @@ test('a CA left as mTLS trusted CA is cleared on screen, then deleted (#522)', a
     await page.goto('/settings?tab=security')
     const field = page.locator('#set-mtls_trusted_ca_id')
     await expect(field).toHaveValue(ca.refid)
+    await page.getByRole('button', { name: /^mTLS Authentication/ }).click()
     await field.selectOption({ label: 'None' })
     await page.locator('#settings-savebar').getByRole('button', { name: 'Save', exact: true }).click()
     await expect.poll(async () => (await settings().catch(() => ({ trusted_ca_id: 'reloading' }))).trusted_ca_id).toBeNull()
