@@ -1,0 +1,129 @@
+/**
+ * The console's menu, down the left side: the registry's plan (menuOf) as the account sees it, the entry of the
+ * current page lit, what waits for the account counted on its entry, then the tools, the running work and the
+ * service. Folded (`rail`), it keeps its icons, each named by a tip on hover and on focus. On a phone, and when
+ * the window is too narrow for it, MenuDrawer shows the whole menu over the page.
+ */
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useLocation } from 'react-router'
+import { AtelierDialog } from '../atelier/AtelierDialog'
+import { Icon } from '../atelier/Icon'
+import { markSrc } from '../atelier/icons'
+import { entryIdOf, familyOf, glyphOf, menuOf } from '../../navigation/registry'
+import { prefetchModule } from '../../navigation/prefetch'
+import { MenuStatus } from './MenuStatus'
+import './side-menu.css'
+
+const COUNT_KEYS = { approvals: 'shell.count.approvals', certificates: 'shell.count.renewals' }
+
+function Entry({ entry, activeId, count, can }) {
+  const { t } = useTranslation()
+  const { id, module, path } = entry
+  const label = t(entry.labelKey)
+  const waiting = count > 0 ? t(COUNT_KEYS[id], { count }) : ''
+  const lit = entryIdOf(activeId) === id
+  const warm = () => prefetchModule(module.id, can)
+  return (
+    <li>
+      {/* `page` on the entry's own page, `true` on a page drawn as one of its tabs */}
+      <Link to={path} className="side-link" data-module={id} data-family={familyOf(module)} data-tip={waiting ? `${label} · ${waiting}` : label}
+        aria-current={activeId === id ? 'page' : lit ? 'true' : undefined} onMouseEnter={warm} onFocus={warm}>
+        <Icon name={glyphOf(module)} /><span className="side-label">{label}</span>
+        {waiting && <><span className="side-count" aria-hidden="true">{count > 99 ? '99+' : count}</span><span className="sr-only">{waiting}</span></>}
+      </Link>
+    </li>
+  )
+}
+
+/** The entries and the foot, the same in the menu and in the drawer; idPrefix keeps the ids of the two apart. */
+function MenuBody({ can, activeId, work, onShowNodes, modules, idPrefix = 'side' }) {
+  const { t } = useTranslation()
+  const { top, groups, foot } = menuOf(can, modules)
+  const ref = useRef(null)
+  const list = (entries, labelledBy) => (
+    <ul aria-labelledby={labelledBy}>
+      {entries.map((e) => <Entry key={e.id} entry={e} activeId={activeId} count={work.counts[e.id]} can={can} />)}
+    </ul>
+  )
+  // The current entry is in view, whatever the height of the window
+  useEffect(() => { ref.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' }) }, [activeId])
+  return (
+    <>
+      <div className="side-scroll" ref={ref}>
+        <div className="side-group">{list(top)}</div>
+        {groups.map((g) => {
+          const title = `${idPrefix}-group-${g.id}`
+          // A title that would only repeat its single entry is not drawn
+          const alone = g.entries.length === 1 && t(g.entries[0].labelKey) === t(g.labelKey)
+          return (
+            <div key={g.id} className="side-group" data-group={g.id}>
+              {!alone && <p className="side-title" id={title}>{t(g.labelKey)}</p>}
+              {list(g.entries, alone ? undefined : title)}
+            </div>
+          )
+        })}
+      </div>
+      <div className="side-foot">
+        {list(foot)}
+        <MenuStatus jobs={work.jobs} onShowNodes={onShowNodes} idPrefix={idPrefix} />
+      </div>
+    </>
+  )
+}
+
+/** The name of the entry pointed at or focused, beside the folded menu; Escape takes it away. */
+function useTip(on) {
+  const [tip, setTip] = useState(null)
+  const show = (e) => {
+    const el = e.target.closest?.('[data-tip]')
+    const box = el?.getBoundingClientRect()
+    setTip(box ? { text: el.dataset.tip, top: box.top + box.height / 2, left: box.right + 8 } : null)
+  }
+  const hide = () => setTip(null)
+  useEffect(() => { if (!on) setTip(null) }, [on])
+  return [on && tip, on ? { onMouseOver: show, onMouseLeave: hide, onFocus: show, onBlur: hide, onScrollCapture: hide, onKeyDown: (e) => { if (e.key === 'Escape') hide() } } : {}]
+}
+
+/** onToggle folds and unfolds; `narrow`, the window has no room for the whole menu and onOpenDrawer shows it over the page. */
+export function SideMenu({ can, activeId, work, rail, narrow, onToggle, onOpenDrawer, onShowNodes, modules }) {
+  const { t } = useTranslation()
+  const [tip, tipProps] = useTip(rail)
+  const label = t(rail ? 'shell.menu.expand' : 'shell.menu.collapse')
+  return (
+    <nav className={rail ? 'side-menu rail' : 'side-menu'} id="side-menu" aria-label={t('shell.mainNav')} {...tipProps}>
+      <div className="side-head">
+        <Link to="/" className="brand" aria-label="UCM" data-nav="dashboard"><img src={markSrc} width="28" height="32" alt="" /><strong>UCM</strong></Link>
+        <button type="button" className="icon-btn quiet" id="side-toggle" data-action="side-toggle" data-tip={rail ? label : undefined} aria-label={label}
+          title={rail ? undefined : label} {...(narrow ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': !rail })} onClick={narrow ? onOpenDrawer : onToggle}>
+          <Icon name="dockRight" />
+        </button>
+      </div>
+      <MenuBody can={can} activeId={activeId} work={work} onShowNodes={onShowNodes} modules={modules} />
+      {tip && <span className="side-tip" aria-hidden="true" style={{ top: tip.top, left: tip.left }}>{tip.text}</span>}
+    </nav>
+  )
+}
+
+/** The whole menu over the page: a modal dialog (the focus held, Escape), closed by a page chosen or a click beside it. */
+export function MenuDrawer({ onClose, ...menu }) {
+  const { t } = useTranslation()
+  const ref = useRef(null)
+  const { pathname } = useLocation()
+  const opened = useRef(pathname)
+  useEffect(() => { if (pathname !== opened.current) onClose() }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const dialog = ref.current?.closest('dialog')
+    const beside = (e) => { if (e.target === dialog) onClose() }
+    dialog?.addEventListener('click', beside)
+    return () => dialog?.removeEventListener('click', beside)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <AtelierDialog title={t('common.menu')} size="side-drawer" onClose={onClose} testId="menu-drawer">
+      {/* The entry of the current page chosen again changes no address: the click closes the drawer too */}
+      <nav className="side-menu" ref={ref} aria-label={t('shell.mainNav')} onClick={(e) => { if (e.target.closest('a')) onClose() }}>
+        <MenuBody {...menu} idPrefix="drawer" />
+      </nav>
+    </AtelierDialog>
+  )
+}

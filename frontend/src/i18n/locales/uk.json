@@ -153,9 +153,9 @@
     "groups": "Групи",
     "crlOcsp": "CRL та OCSP",
     "trustStore": "Сховище довіри",
-    "navPki": "PKI",
+    "navPki": "Сертифікати",
     "navSsh": "SSH",
-    "navProtocols": "Протоколи",
+    "navProtocols": "Реєстрація",
     "navGovernance": "Управління",
     "navAdmin": "Адміністрування",
     "importExport": "Імпорт / Експорт",
@@ -329,7 +329,7 @@
     "imported": "Імпортовано",
     "acme": "ACME",
     "scep": "SCEP",
-    "rbac": "Контроль доступу",
+    "rbac": "Ролі",
     "operations": "Операції",
     "logout": "Вийти",
     "allCAs": "Усі ЦС",
@@ -345,17 +345,6 @@
     "usersShort": "Користув.",
     "cert": "Сертифікат",
     "clear": "Очистити",
-    "dashboardShort": "Панель",
-    "acmeShort": "ACME",
-    "scepShort": "SCEP",
-    "crlOcspShort": "CRL/OCSP",
-    "trustStoreShort": "Довіра",
-    "operationsShort": "Опер.",
-    "toolsShort": "Інстр.",
-    "rbacShort": "RBAC",
-    "hsmShort": "HSM",
-    "auditShort": "Аудит",
-    "settingsShort": "Налашт.",
     "add": "Додати",
     "allRoles": "Усі ролі",
     "approvals": "Затвердження",
@@ -364,12 +353,8 @@
     "discovery": "Виявлення сертифікатів",
     "exporting": "Експорт...",
     "exported": "Експортовано",
-    "policiesShort": "Політики",
-    "approvalsShort": "Затвердження",
-    "reportsShort": "Звіти",
     "auditor": "Аудитор",
     "est": "EST",
-    "estShort": "EST",
     "new": "новий",
     "completed": "Завершено",
     "notBefore": "Не раніше",
@@ -995,8 +980,6 @@
     "bulkExported_other": "Експортовано {{count}} сертифіката",
     "listLabel": "Список сертифікатів",
     "uploadKey": "Завантажити приватний ключ",
-    "listNote": "Відкриті сертифікати залишаються доступними в інспекторі.",
-    "listNoteCloseOnNav": "Відкриті сертифікати закриваються під час переходу на іншу сторінку (налаштування в розділі «Мій обліковий запис»).",
     "loadFailed": "Не вдалося завантажити сертифікати",
     "loadFailedCause": "Причина: {{message}}. Інші подання та інспектор залишаються доступними.",
     "viewLog": "Переглянути журнал",
@@ -2565,7 +2548,6 @@
     "email": "Електронна пошта",
     "lastSeen": "Останній доступ",
     "exportList": "Експортувати список",
-    "accounts": "Облікові записи",
     "tabs": {
       "profile": "Профіль",
       "permissions": "Дозволи"
@@ -7117,22 +7099,18 @@
     "maximize": "Максимізувати"
   },
   "inspector": {
-    "region": "Інспектор",
-    "regionCertificate": "Інспектор сертифіката",
+    "regionCertificate": "Відомості про сертифікат",
     "certificatesLabel": "Відкриті сертифікати",
     "sectionsLabel": "Розділи",
     "certificateSections": "Розділи сертифіката",
     "closeTab": "Закрити {{name}}",
-    "close": "Закрити інспектор",
-    "more": "Усі відкриті об'єкти",
+    "close": "Закрити панель",
     "dockBottom": "Закріпити знизу",
     "dockRight": "Закріпити праворуч",
-    "grow": "Збільшити інспектор",
-    "shrink": "Зменшити інспектор",
-    "changeHeight": "Змінити висоту",
-    "changeWidth": "Змінити ширину",
-    "resizeHeight": "Висота інспектора",
-    "resizeWidth": "Ширина інспектора",
+    "grow": "Збільшити панель",
+    "shrink": "Зменшити панель",
+    "resizeHeight": "Висота панелі",
+    "resizeWidth": "Ширина панелі",
     "loadFailed": "Не вдалося завантажити цей об'єкт.",
     "types": {
       "certificate": "Сертифікат",
@@ -7154,17 +7132,12 @@
     "moreOpen_few": "Ще {{count}} відкриті об'єкти",
     "moreOpen_many": "Ще {{count}} відкритих об'єктів",
     "moreOpen_other": "Ще {{count}} відкритих об'єктів",
-    "hiddenObjects": "Відкриті об'єкти не показано",
-    "moreOpenCertificates_one": "Ще {{count}} відкритий сертифікат",
-    "moreOpenCertificates_other": "Ще {{count}} відкритих сертифікатів",
-    "moreOpenCertificates_few": "Ще {{count}} відкриті сертифікати",
-    "moreOpenCertificates_many": "Ще {{count}} відкритих сертифікатів",
     "hiddenObjectsCount_one": "+{{count}} відкритий об'єкт не показано",
     "hiddenObjectsCount_few": "+{{count}} відкриті об'єкти не показано",
     "hiddenObjectsCount_many": "+{{count}} відкритих об'єктів не показано",
     "hiddenObjectsCount_other": "+{{count}} відкритих об'єктів не показано",
-    "expand": "Розгорнути інспектор",
-    "collapse": "Згорнути інспектор",
+    "expand": "Розгорнути панель",
+    "collapse": "Згорнути панель",
     "moreActions": "Інші дії для {{name}}",
     "cert": {
       "validity": "Термін дії сертифіката",
@@ -7246,7 +7219,9 @@
       "auditFailed": "Не вдалося прочитати журнал аудиту: показано лише дати запису сертифіката.",
       "scope": "Останні {{count}} записів журналу аудиту для цього сертифіката та дати запису сертифіката."
     },
-    "detach": "Відкріпити у вікно"
+    "detach": "Відкріпити у вікно",
+    "panelMenu": "Параметри панелі",
+    "keepOpen": "Не закривати"
   },
   "bulk": {
     "selectedItems": "Вибрані елементи",
@@ -9158,12 +9133,7 @@
   },
   "websocket": {
     "status": {
-      "active": "Оновлення в реальному часі активні",
-      "connecting": "Підключення…",
-      "disabled": "Оновлення в реальному часі вимкнені",
-      "error": "Помилка з'єднання",
-      "live": "Наживо",
-      "offline": "Офлайн"
+      "error": "Помилка з'єднання"
     }
   },
   "tsa": {
@@ -9936,19 +9906,8 @@
   "shell": {
     "mainNav": "Головна навігація",
     "skipToContent": "Перейти до вмісту",
-    "modules": "Модулі",
-    "modulesMenuLabel": "Модулі продукту",
-    "pinCount": "{{count}} / {{max}} закріплено на панелі",
-    "pinModule": "Закріпити {{name}}",
-    "pinAdd": "Закріпити на панелі",
-    "pinRemove": "Прибрати з панелі",
-    "pinFull": "Не більше трьох модулів: відкріпіть один, щоб закріпити інший.",
-    "pinHint": "Закріпіть до трьох модулів: вони з’являться після «Активності» в основній панелі.",
-    "navHelp": "Як працює навігація",
     "search": "Пошук і навігація",
-    "escapeKey": "Esc",
     "searchPlaceholder": "Пошук…",
-    "navigate": "Перейти",
     "accountLabel": "Обліковий запис: {{name}}, {{role}}",
     "accountLabelName": "Обліковий запис: {{name}}",
     "signOut": "Вийти",
@@ -9964,10 +9923,6 @@
     "mfaMethod": {
       "totp": "застосунок-автентифікатор"
     },
-    "expiringCount_one": "{{count}} сертифікат закінчується або прострочений",
-    "expiringCount_few": "{{count}} сертифікати закінчуються або прострочені",
-    "expiringCount_many": "{{count}} сертифікатів закінчуються або прострочені",
-    "expiringCount_other": "{{count}} сертифіката закінчуються або прострочені",
     "statusRunning": "Служба працює",
     "statusUnreachable": "Служба недоступна",
     "statusSafeMode": "Безпечний режим",
@@ -9983,10 +9938,6 @@
     "haLate_few": "{{count}} вузли відстають",
     "haLate_many": "{{count}} вузлів відстають",
     "haLate_other": "{{count}} вузлів відстають",
-    "approvalsPending_one": "{{count}} схвалення очікує",
-    "approvalsPending_few": "{{count}} схвалення очікують",
-    "approvalsPending_many": "{{count}} схвалень очікують",
-    "approvalsPending_other": "{{count}} схвалення очікують",
     "theme": {
       "menu": "Тема",
       "label": "Тема: {{theme}}",
@@ -10057,11 +10008,6 @@
       "cas": "Центри",
       "activity": "Активність"
     },
-    "modulePages_one": "{{count}} сторінка",
-    "modulePages_few": "{{count}} сторінки",
-    "modulePages_many": "{{count}} сторінок",
-    "modulePages_other": "{{count}} сторінок",
-    "pinFullTitle": "Закріплено не більше трьох модулів",
     "moduleDesc": {
       "csrs": "Приймання, перевірка та підпис CSR.",
       "templates": "Профілі випуску, розширення та терміни.",
@@ -10074,26 +10020,24 @@
       "tsa": "Позначки часу для документів і підписів.",
       "crlOcsp": "Списки відкликання та відповідач OCSP.",
       "policies": "Правила випуску та обмеження імен.",
-      "approvals": "Запити, що очікують підтвердження.",
-      "keyRecovery": "Відновлення архівних закритих ключів.",
-      "reports": "Планові інвентаризації та терміни.",
       "discovery": "Пошук сертифікатів, доступних у мережі.",
-      "sshCas": "Центри, що підписують ключі SSH.",
-      "sshCertificates": "Сертифікати SSH облікових записів і вузлів.",
       "operations": "Імпорт, експорт і масові операції.",
-      "users": "Облікові записи та групи користувачів.",
       "rbac": "Ролі та дозволи.",
       "hsm": "Апаратні модулі та сховища ключів.",
-      "audit": "Журнал операцій і входів.",
-      "logs": "Технічні журнали служби.",
-      "settings": "Загальне налаштування екземпляра.",
-      "sshHosts": "Сервери, зареєстровані агентом SSH, та їхні сертифікати хоста"
+      "settings": "Загальне налаштування екземпляра."
     },
     "moduleLabel": {
-      "crlOcsp": "CRL / OCSP",
+      "crlOcsp": "CRL і OCSP",
       "truststore": "Сховище довіри",
       "discovery": "Виявлення",
-      "hsm": "HSM"
+      "hsm": "HSM",
+      "csrs": "Запити на підпис",
+      "acme": "Сервер ACME",
+      "tsa": "Позначки часу",
+      "sshHosts": "Хости",
+      "users": "Користувачі та ролі",
+      "operations": "Імпорт і експорт",
+      "tools": "Інструменти"
     },
     "haMaintenanceShort": "Триває обслуговування",
     "haIndicatorLabel": "Висока доступність: {{state}}. Показати вузли",
@@ -10213,10 +10157,6 @@
       "lockInHours": "Блокується після {{hours}} год бездіяльності"
     },
     "activity": {
-      "label": "Активність",
-      "calm": "Нічого не очікує",
-      "queue_one": "{{count}} потребує дії",
-      "queue_other": "{{count}} потребують дії",
       "windows_one": "{{count}} вікно",
       "windows_other": "{{count}} вікон",
       "windowsLabel": "Відкріплені вікна",
@@ -10227,10 +10167,23 @@
         "other": "Триває фонове завдання",
         "discovery_dns": "Триває визначення імен"
       },
-      "queue_few": "{{count}} потребують дії",
-      "queue_many": "{{count}} потребують дії",
       "windows_few": "{{count}} вікна",
       "windows_many": "{{count}} вікон"
+    },
+    "menu": {
+      "collapse": "Згорнути меню",
+      "expand": "Розгорнути меню",
+      "open": "Відкрити меню"
+    },
+    "count": {
+      "approvals_one": "{{count}} запит чекає рішення",
+      "approvals_other": "{{count}} запиту чекають рішення",
+      "approvals_few": "{{count}} запити чекають рішення",
+      "approvals_many": "{{count}} запитів чекають рішення",
+      "renewals_one": "{{count}} сертифікат потрібно поновити",
+      "renewals_other": "{{count}} сертифіката потрібно поновити",
+      "renewals_few": "{{count}} сертифікати потрібно поновити",
+      "renewals_many": "{{count}} сертифікатів потрібно поновити"
     }
   },
   "overview": {

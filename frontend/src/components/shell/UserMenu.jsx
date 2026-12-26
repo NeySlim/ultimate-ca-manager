@@ -3,8 +3,8 @@
  * maintainer: the identity is the lock screen's account card (.auth-user: the avatar's initials, the name,
  * role and login) over the session's facts read from the server at each opening (e-mail, sign-in method
  * and provider, second factors, inactivity lock and end of the session, as .props); Settings after
- * My account for who may see it, a separator before Lock (also Alt+Shift+L) and Sign out. The language is
- * chosen from the bar's globe menu (from this menu on a phone), the account preferences and the sign-in pages.
+ * My account for who may see it, a separator before Lock (also Alt+Shift+L) and Sign out. The language and the
+ * theme are chosen here, in the account preferences and on the sign-in pages.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,7 @@ import { Icon } from '../atelier/Icon'
 import { Facts } from '../atelier/Detail'
 import { Breakable } from '../atelier/Breakable'
 import { useAuth } from '../../contexts/AuthContext'
+import { useTheme } from '../../contexts/ThemeContext'
 import { languages } from '../../i18n'
 import { chooseLanguage } from '../../lib/chooseLanguage'
 import { glyphOf, isVisible, menuLabelKey, moduleById } from '../../navigation/registry'
@@ -53,10 +54,21 @@ const readFacts = () => authService.getCurrentUser()
 const isLockKey = (e) => e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyL' || e.key?.toLowerCase() === 'l')
 const inTextField = (el) => el?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el?.tagName)
 
-export function UserMenu({ can, onOpenHelp }) {
+/** A choice of the menu: its icon, its name and a select, applied at once with the menu left open. */
+function Choice({ id, icon, label, ...select }) {
+  return (
+    <div className="pop-item user-choice">
+      <Icon name={icon} /><label className="pop-label" htmlFor={id}>{label}</label>
+      <select id={id} {...select} />
+    </div>
+  )
+}
+
+export function UserMenu({ can }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { user, logout, lock, authMethod } = useAuth()
+  const { themeFamily, setThemeFamily, mode, setMode, themes = [], ownFamily, followInstance, resolvedMode } = useTheme()
   const { open, setOpen, close, buttonRef, rootProps } = useDisclosure()
   const panelRef = useRef(null)
   const [facts, setFacts] = useState(null)
@@ -93,7 +105,7 @@ export function UserMenu({ can, onOpenHelp }) {
   const onKeyDown = (e) => {
     rootProps.onKeyDown(e)
     if (e.defaultPrevented) return
-    // The language list keeps its own arrows
+    // A list keeps its own arrows
     if (open && panelRef.current?.contains(e.target) && e.target.tagName !== 'SELECT') moveFocus(e, items())
   }
 
@@ -164,19 +176,19 @@ export function UserMenu({ can, onOpenHelp }) {
             ]} />
           ) : null}
         </div>
-        {/* On a phone the bar has no room for the language menu: it moves here (adjust.css) */}
-        <div className="pop-item user-lang">
-          <Icon name="globe" /><label className="pop-label" htmlFor="user-language">{t('settings.language')}</label>
-          <select id="user-language" value={i18n.language?.split('-')[0] || 'en'} onChange={(e) => { chooseLanguage(i18n, e.target.value); close(true) }}>
-            {languages.map(l => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
-          </select>
-        </div>
-        {/* Under 1000 px the bar hides its help button: the page's help is reached from here (adjust.css) */}
-        {onOpenHelp && (
-          <button type="button" className="pop-item user-help" id="user-help" data-action="help-menu" onClick={() => { close(); onOpenHelp() }}>
-            <Icon name="help" />{t('commandPalette.pageHelp')}
-          </button>
-        )}
+        <Choice id="user-language" icon="globe" label={t('settings.language')} value={i18n.language?.split('-')[0] || 'en'}
+          onChange={(e) => chooseLanguage(i18n, e.target.value)}>
+          {languages.map(l => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
+        </Choice>
+        <Choice id="user-theme" icon="monitor" label={t('shell.theme.family')} value={ownFamily === null ? 'instance' : themeFamily}
+          onChange={(e) => (e.target.value === 'instance' ? followInstance() : setThemeFamily(e.target.value))}>
+          <option value="instance">{t('shell.theme.instance')}</option>
+          {themes.map(th => <option key={th.id} value={th.id}>{t(th.nameKey)}</option>)}
+        </Choice>
+        <Choice id="user-mode" icon={resolvedMode === 'light' ? 'sun' : 'moon'} label={t('shell.theme.mode')} value={mode} onChange={(e) => setMode(e.target.value)}>
+          {['system', 'dark', 'light'].map(m => <option key={m} value={m}>{t(`shell.theme.${m}`)}</option>)}
+        </Choice>
+        <div role="separator" className="pop-sep" />
         <button type="button" className="pop-item" id="user-account" data-action="my-account" onClick={() => { close(); navigate('/account') }}>
           <Icon name="users" />{t('common.account')}
         </button>

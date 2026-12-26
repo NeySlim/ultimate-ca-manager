@@ -299,17 +299,18 @@ Keyframe animations (Tailwind): `animate-slide-up`, `animate-slide-in-right`,
 
 ## Application shell (`components/shell/`)
 
-Top bar, Modules mega-menu, account popover and status bar, styled in
+Side menu, top bar and account menu, styled in `components/shell/side-menu.css` and
 `components/shell/shell.css` with tokens only (no hex, no `rgba()`).
 
 | Part | Contract |
 |------|----------|
-| Bar | `header` landmark, `nav` "Main navigation": Dashboard, Certificates, CAs, up to three pinned modules, then the Modules button. The active entry carries `aria-current="page"` |
-| Modules menu | Disclosure, not an ARIA menu: button with `aria-expanded` + `aria-controls`, panel `nav` with one link per visible module (`groupsFor(can)`). ArrowDown opens, arrows/Home/End move, Escape closes and refocuses the button, outside click, focus leaving and a route change close it |
-| Pins | Server preference `pins`, three ids at most, shown in stored order. A fourth is refused with a status message in the menu; a module whose right was withdrawn is hidden, not an error. Dashboard, Certificates and CAs are never pinned (always in the bar) |
-| Account popover | Same disclosure pattern; theme family, mode and language groups use `aria-pressed` buttons |
-| Status bar | Only what `/api/v2/health` reports; a missing field renders nothing |
-| Phone (<= 800px) | Bar links and mega-menu give way to one native select over the same modules; touch targets are at least 44px |
+| Side menu | `nav` "Main navigation", one entry per page the account may open (`menuOf(can)`), in titled groups; a page drawn as a tab of another (`tabOf`) has no entry. `aria-current="page"` on the page, `"true"` when one of its tabs is open. Folded to icons (`sidebar_collapsed`, or under 1200 px), each has a tip on hover and on focus |
+| Counts | Work left for this account only, never cleared by a click; hidden at zero, read out by the entry |
+| Foot | Running jobs, detached windows, cluster, and what `/api/v2/health` reports; a missing field renders nothing |
+| Phone (<= 800px) | The same menu in a modal drawer opened from the bar; touch targets are at least 44px |
+| Page tabs | `PageTabs`, drawn by `PageHead` under the title from the registry; links, `aria-current="page"` on the open one |
+| Detail panel | At the right by default, over the list when it leaves it under `LIST_MIN`, at the bottom when chosen; one object at a time unless kept open |
+| Account menu | Disclosure: language, theme and mode in native selects |
 
 Aurore (`:root[data-theme="aurore"]`) adds a drifting glow behind the page and
 glass on the bars and popovers, built from `--grad-a`, `--grad-b`, `--bg` and

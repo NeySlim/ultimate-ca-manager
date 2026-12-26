@@ -37,7 +37,7 @@ const ATELIER_STEPS = [
 
 // Aurore's accents: the gradient's two ends under the active tabs (page, dock), the sorted column (raised header)
 // and beside the open row (selected), 3:1; the module icons tinted by family on every ground of the bar,
-// the Modules menu and the palette, 3:1 (WCAG 1.4.11)
+// the side menu and the palette, 3:1 (WCAG 1.4.11)
 const AURORE_PAIRS = [
   ...['grad-a', 'grad-b'].flatMap((c) => ['bg', 'panel', 'raised', 'selected'].map((s) => [c, s, 3])),
   ...['pki', 'protocols', 'governance', 'admin'].flatMap((f) => SURFACES.map((s) => [`fam-${f}`, s, 3])),

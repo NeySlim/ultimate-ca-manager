@@ -153,9 +153,9 @@
     "groups": "Gruppi",
     "crlOcsp": "CRL e OCSP",
     "trustStore": "Archivio attendibilità",
-    "navPki": "PKI",
+    "navPki": "Certificati",
     "navSsh": "SSH",
-    "navProtocols": "Protocolli",
+    "navProtocols": "Iscrizione",
     "navGovernance": "Governance",
     "navAdmin": "Amministrazione",
     "importExport": "Importa / esporta",
@@ -327,7 +327,7 @@
     "imported": "Importato",
     "acme": "ACME",
     "scep": "SCEP",
-    "rbac": "Controllo accessi",
+    "rbac": "Ruoli",
     "operations": "Operazioni",
     "logout": "Esci",
     "allCAs": "Tutte le CA",
@@ -343,17 +343,6 @@
     "usersShort": "Utenti",
     "cert": "Certificato",
     "clear": "Cancella",
-    "dashboardShort": "Home",
-    "acmeShort": "ACME",
-    "scepShort": "SCEP",
-    "crlOcspShort": "CRL/OCSP",
-    "trustStoreShort": "Attendibilità",
-    "operationsShort": "Oper.",
-    "toolsShort": "Strum.",
-    "rbacShort": "RBAC",
-    "hsmShort": "HSM",
-    "auditShort": "Audit",
-    "settingsShort": "Impost.",
     "add": "Aggiungi",
     "allRoles": "Tutti i ruoli",
     "approvals": "Approvazioni",
@@ -362,12 +351,8 @@
     "discovery": "Rilevamento certificati",
     "exporting": "Esportazione...",
     "exported": "Esportato",
-    "policiesShort": "Policy",
-    "approvalsShort": "Approvazioni",
-    "reportsShort": "Report",
     "auditor": "Revisore",
     "est": "EST",
-    "estShort": "EST",
     "new": "nuovo",
     "completed": "Completato",
     "notBefore": "Non prima di",
@@ -981,8 +966,6 @@
     "bulkExported_other": "{{count}} certificati esportati",
     "listLabel": "Elenco dei certificati",
     "uploadKey": "Carica la chiave privata",
-    "listNote": "I certificati aperti restano disponibili nell'ispettore.",
-    "listNoteCloseOnNav": "I certificati aperti si chiudono quando cambi pagina (impostazione in Il mio account).",
     "loadFailed": "Impossibile caricare i certificati",
     "loadFailedCause": "Causa: {{message}}. Le altre viste e l'ispettore restano utilizzabili.",
     "viewLog": "Visualizza il log",
@@ -2465,7 +2448,6 @@
     "email": "Email",
     "lastSeen": "Ultimo accesso",
     "exportList": "Esporta l'elenco",
-    "accounts": "Account",
     "tabs": {
       "profile": "Profilo",
       "permissions": "Permessi"
@@ -6795,22 +6777,18 @@
     "maximize": "Massimizza"
   },
   "inspector": {
-    "region": "Ispettore",
-    "regionCertificate": "Ispettore del certificato",
+    "regionCertificate": "Dettagli del certificato",
     "certificatesLabel": "Certificati aperti",
     "sectionsLabel": "Sezioni",
     "certificateSections": "Sezioni del certificato",
     "closeTab": "Chiudi {{name}}",
-    "close": "Chiudi l'ispettore",
-    "more": "Tutti gli oggetti aperti",
+    "close": "Chiudi il pannello",
     "dockBottom": "Ancora in basso",
     "dockRight": "Ancora a destra",
-    "grow": "Ingrandisci l'ispettore",
-    "shrink": "Riduci l'ispettore",
-    "changeHeight": "Cambia l'altezza",
-    "changeWidth": "Cambia la larghezza",
-    "resizeHeight": "Altezza dell'ispettore",
-    "resizeWidth": "Larghezza dell'ispettore",
+    "grow": "Ingrandisci il pannello",
+    "shrink": "Riduci il pannello",
+    "resizeHeight": "Altezza del pannello",
+    "resizeWidth": "Larghezza del pannello",
     "loadFailed": "Impossibile caricare questo oggetto.",
     "types": {
       "certificate": "Certificato",
@@ -6830,13 +6808,10 @@
     },
     "moreOpen_one": "{{count}} altro oggetto aperto",
     "moreOpen_other": "{{count}} altri oggetti aperti",
-    "hiddenObjects": "Oggetti aperti non mostrati",
-    "moreOpenCertificates_one": "{{count}} altro certificato aperto",
-    "moreOpenCertificates_other": "{{count}} altri certificati aperti",
     "hiddenObjectsCount_one": "+{{count}} oggetto aperto non mostrato",
     "hiddenObjectsCount_other": "+{{count}} oggetti aperti non mostrati",
-    "expand": "Espandi l'ispettore",
-    "collapse": "Comprimi l'ispettore",
+    "expand": "Espandi il pannello",
+    "collapse": "Comprimi il pannello",
     "moreActions": "Altre azioni per {{name}}",
     "cert": {
       "validity": "Validità del certificato",
@@ -6912,7 +6887,9 @@
       "auditFailed": "Impossibile leggere il log di audit: vengono mostrate solo le date del record del certificato.",
       "scope": "Le ultime {{count}} voci del log di audit per questo certificato, e le date del record del certificato."
     },
-    "detach": "Stacca in una finestra"
+    "detach": "Stacca in una finestra",
+    "panelMenu": "Opzioni del pannello",
+    "keepOpen": "Mantieni aperto"
   },
   "bulk": {
     "selectedItems": "Elementi selezionati",
@@ -8750,12 +8727,7 @@
   },
   "websocket": {
     "status": {
-      "active": "Aggiornamenti in tempo reale attivi",
-      "connecting": "Connessione...",
-      "disabled": "Aggiornamenti in tempo reale disabilitati",
-      "error": "Errore di connessione",
-      "live": "In diretta",
-      "offline": "Offline"
+      "error": "Errore di connessione"
     }
   },
   "tsa": {
@@ -9490,19 +9462,8 @@
   "shell": {
     "mainNav": "Navigazione principale",
     "skipToContent": "Vai al contenuto",
-    "modules": "Moduli",
-    "modulesMenuLabel": "Moduli del prodotto",
-    "pinCount": "{{count}} / {{max}} fissati nella barra",
-    "pinModule": "Fissa {{name}}",
-    "pinAdd": "Fissa nella barra",
-    "pinRemove": "Rimuovi dalla barra",
-    "pinFull": "Al massimo tre moduli: sganciane uno per fissarne un altro.",
-    "pinHint": "Fissa fino a tre moduli: appaiono dopo Attività nella barra principale.",
-    "navHelp": "Come funziona la navigazione",
     "search": "Cerca e naviga",
-    "escapeKey": "Esc",
     "searchPlaceholder": "Cerca…",
-    "navigate": "Vai a",
     "accountLabel": "Account: {{name}}, {{role}}",
     "accountLabelName": "Account: {{name}}",
     "signOut": "Esci",
@@ -9518,8 +9479,6 @@
     "mfaMethod": {
       "totp": "app di autenticazione"
     },
-    "expiringCount_one": "{{count}} certificato in scadenza o scaduto",
-    "expiringCount_other": "{{count}} certificati in scadenza o scaduti",
     "statusRunning": "Servizio in esecuzione",
     "statusUnreachable": "Servizio non raggiungibile",
     "statusSafeMode": "Modalità provvisoria",
@@ -9531,8 +9490,6 @@
     "haNodes_other": "{{count}} nodi · tutti aggiornati",
     "haLate_one": "{{count}} nodo in ritardo",
     "haLate_other": "{{count}} nodi in ritardo",
-    "approvalsPending_one": "{{count}} approvazione in attesa",
-    "approvalsPending_other": "{{count}} approvazioni in attesa",
     "theme": {
       "menu": "Tema",
       "label": "Tema: {{theme}}",
@@ -9599,9 +9556,6 @@
       "cas": "Autorità",
       "activity": "Attività"
     },
-    "modulePages_one": "{{count}} pagina",
-    "modulePages_other": "{{count}} pagine",
-    "pinFullTitle": "Al massimo tre moduli fissati",
     "moduleDesc": {
       "csrs": "Ricevere, verificare e firmare CSR.",
       "templates": "Profili di emissione, estensioni e durate.",
@@ -9614,26 +9568,24 @@
       "tsa": "Marcatura temporale di documenti e firme.",
       "crlOcsp": "Liste di revoca e risponditore OCSP.",
       "policies": "Regole di emissione e vincoli sui nomi.",
-      "approvals": "Richieste in attesa di convalida.",
-      "keyRecovery": "Recupero delle chiavi private archiviate.",
-      "reports": "Inventari e scadenze pianificati.",
       "discovery": "Individuare i certificati esposti in rete.",
-      "sshCas": "Autorità che firmano le chiavi SSH.",
-      "sshCertificates": "Certificati SSH di account e host.",
       "operations": "Importazioni, esportazioni e operazioni massive.",
-      "users": "Account e gruppi di utenti.",
       "rbac": "Ruoli e permessi.",
       "hsm": "Moduli hardware e archivi di chiavi.",
-      "audit": "Registro delle operazioni e degli accessi.",
-      "logs": "Log tecnici del servizio.",
-      "settings": "Configurazione generale dell’istanza.",
-      "sshHosts": "Server registrati dall'agente SSH e i loro certificati host"
+      "settings": "Configurazione generale dell’istanza."
     },
     "moduleLabel": {
-      "crlOcsp": "CRL / OCSP",
+      "crlOcsp": "CRL e OCSP",
       "truststore": "Archivio attendibilità",
       "discovery": "Rilevamento",
-      "hsm": "HSM"
+      "hsm": "HSM",
+      "csrs": "Richieste di firma",
+      "acme": "Server ACME",
+      "tsa": "Marcatura temporale",
+      "sshHosts": "Host",
+      "users": "Utenti e ruoli",
+      "operations": "Import ed export",
+      "tools": "Strumenti"
     },
     "haMaintenanceShort": "Manutenzione in corso",
     "haIndicatorLabel": "Alta disponibilità: {{state}}. Vedi i nodi",
@@ -9739,10 +9691,6 @@
       "lockInHours": "Si blocca dopo {{hours}} h di inattività"
     },
     "activity": {
-      "label": "Attività",
-      "calm": "Nulla in sospeso",
-      "queue_one": "{{count}} su cui intervenire",
-      "queue_other": "{{count}} su cui intervenire",
       "windows_one": "{{count}} finestra",
       "windows_other": "{{count}} finestre",
       "windowsLabel": "Finestre staccate",
@@ -9753,6 +9701,17 @@
         "other": "Attività in background in corso",
         "discovery_dns": "Risoluzione dei nomi in corso"
       }
+    },
+    "menu": {
+      "collapse": "Comprimi il menu",
+      "expand": "Espandi il menu",
+      "open": "Apri il menu"
+    },
+    "count": {
+      "approvals_one": "{{count}} richiesta da decidere",
+      "approvals_other": "{{count}} richieste da decidere",
+      "renewals_one": "{{count}} certificato da rinnovare",
+      "renewals_other": "{{count}} certificati da rinnovare"
     }
   },
   "overview": {

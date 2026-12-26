@@ -1,5 +1,5 @@
 /**
- * The one open panel of the shell: the bar's menus (modules, language, theme, account), the notifications,
+ * The one open panel of the shell: the account menu, the drawer of the side menu, the notifications,
  * the help and the palette. Opening one closes the one open before; a module state, so the sign-in pages'
  * menus share it without the shell.
  */

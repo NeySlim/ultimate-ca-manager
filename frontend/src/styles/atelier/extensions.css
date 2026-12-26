@@ -156,6 +156,9 @@
 .atl .page-views{position:relative;display:flex;align-items:center;border-bottom:1px solid var(--line);margin-bottom:13px;flex-shrink:0;min-width:0}
 .atl .page-views-row{position:relative;display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;overflow:hidden}
 .atl .page-views-row .view-btn:first-child{padding-left:2px}
+/* The pages of one entry of the side menu (PageTabs): all on screen, on a second line if need be */
+.atl .page-tabs .page-views-row{flex-wrap:wrap}
+.atl .page-tabs .view-btn{font-size:13px}
 .atl .page-views-row .tools-divider{flex-shrink:0}
 /* A tab or divider past the room keeps its width for the measure, out of the row, the reading and the pointer */
 .atl .page-views-row>[data-overflow]{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
@@ -318,7 +321,7 @@
 .atl .guide-layout{grid-template-columns:220px minmax(0,740px);justify-content:center;gap:32px}
 /* The chapters stay at hand under the masthead, and scroll themselves when longer than the window. */
 .atl .guide-toc{top:86px;max-height:calc(100dvh - 110px);overflow:auto;scrollbar-width:thin;padding-bottom:12px}
-/* A group of chapters under its name, as the Modules menu groups the modules. */
+/* A group of chapters under its name, as the side menu groups the pages. */
 .atl .guide-toc-group+.guide-toc-group{margin-top:14px}
 /* The group's name: small and muted, aligned with the links. */
 .atl .guide-toc-head{font-size:12px;font-weight:600;color:var(--muted);padding:0 10px 4px}
@@ -434,7 +437,7 @@
 .atl .guide-results-count,.atl .guide-results-note{font-size:12px;color:var(--muted);padding:4px 8px 8px}
 /* A chapter's results under its name. */
 .atl .guide-results-group+.guide-results-group{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
-/* The chapter's name, small and muted, as a group of the Modules menu. */
+/* The chapter's name, small and muted, as a group of the side menu. */
 .atl .guide-results-head{font-size:12px;font-weight:600;color:var(--muted);padding:6px 8px 2px}
 /* The results' list without its marks. */
 .atl .guide-results ul{list-style:none;margin:0;padding:0}

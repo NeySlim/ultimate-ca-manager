@@ -40,7 +40,7 @@ describe('CommandPalette, the mockup palette', () => {
 
   it('lists the pages the menu had and the palette lacked', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} />)
-    for (const key of ['shell.moduleLabel.truststore', 'userCertificates.title', 'common.tsa',
+    for (const key of ['shell.moduleLabel.truststore', 'userCertificates.title', 'shell.moduleLabel.tsa',
       'shell.moduleLabel.crlOcsp', 'common.keyRecovery', 'shell.moduleLabel.discovery', 'common.systemLogs']) {
       expect(names(), key).toContain(key)
     }

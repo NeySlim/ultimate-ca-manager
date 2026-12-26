@@ -2,7 +2,7 @@
  * Open state of the shell's popovers, one open at a time (openPanel.js): closes on Escape (focus back
  * to the button), on a click outside, when focus leaves, on a route change and when another panel opens.
  * `{ light: false }` keeps a side panel open when the focus leaves it. `partRef` marks a panel drawn apart
- * from the root (the Modules menu after the bar's links, the notifications in their slot): inside too.
+ * from the root (the notifications in their slot): inside too.
  */
 import { useCallback, useEffect, useId, useRef } from 'react'
 import { useLocation } from 'react-router'

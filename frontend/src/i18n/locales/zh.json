@@ -153,9 +153,9 @@
     "groups": "组",
     "crlOcsp": "CRL 与 OCSP",
     "trustStore": "信任存储",
-    "navPki": "PKI",
+    "navPki": "证书",
     "navSsh": "SSH",
-    "navProtocols": "协议",
+    "navProtocols": "注册",
     "navGovernance": "治理",
     "navAdmin": "管理",
     "importExport": "导入/导出",
@@ -327,7 +327,7 @@
     "imported": "已导入",
     "acme": "ACME",
     "scep": "SCEP",
-    "rbac": "访问控制",
+    "rbac": "角色",
     "operations": "操作",
     "logout": "退出登录",
     "allCAs": "所有 CA",
@@ -343,17 +343,6 @@
     "usersShort": "用户",
     "cert": "证书",
     "clear": "清除",
-    "dashboardShort": "首页",
-    "acmeShort": "ACME",
-    "scepShort": "SCEP",
-    "crlOcspShort": "CRL/OCSP",
-    "trustStoreShort": "信任",
-    "operationsShort": "操作",
-    "toolsShort": "工具",
-    "rbacShort": "RBAC",
-    "hsmShort": "HSM",
-    "auditShort": "审计",
-    "settingsShort": "设置",
     "add": "添加",
     "allRoles": "所有角色",
     "approvals": "审批",
@@ -362,12 +351,8 @@
     "discovery": "证书发现",
     "exporting": "导出中…",
     "exported": "已导出",
-    "policiesShort": "策略",
-    "approvalsShort": "审批",
-    "reportsShort": "报告",
     "auditor": "审计员",
     "est": "EST",
-    "estShort": "EST",
     "new": "新",
     "completed": "已完成",
     "notBefore": "生效日期",
@@ -981,8 +966,6 @@
     "bulkExported_other": "已导出 {{count}} 张证书",
     "listLabel": "证书列表",
     "uploadKey": "上传私钥",
-    "listNote": "已打开的证书仍可在检查器中查看。",
-    "listNoteCloseOnNav": "切换页面时会关闭已打开的证书（可在“我的账户”中设置）。",
     "loadFailed": "无法加载证书",
     "loadFailedCause": "原因：{{message}}。其他视图和检查器仍可使用。",
     "viewLog": "查看日志",
@@ -2465,7 +2448,6 @@
     "email": "邮箱",
     "lastSeen": "上次访问",
     "exportList": "导出列表",
-    "accounts": "账户",
     "tabs": {
       "profile": "资料",
       "permissions": "权限"
@@ -6795,22 +6777,18 @@
     "maximize": "最大化"
   },
   "inspector": {
-    "region": "检查器",
-    "regionCertificate": "证书检查器",
+    "regionCertificate": "证书详细信息",
     "certificatesLabel": "已打开的证书",
     "sectionsLabel": "分区",
     "certificateSections": "证书部分",
     "closeTab": "关闭 {{name}}",
-    "close": "关闭检查器",
-    "more": "所有已打开的对象",
+    "close": "关闭面板",
     "dockBottom": "停靠在底部",
     "dockRight": "停靠在右侧",
-    "grow": "放大检查器",
-    "shrink": "缩小检查器",
-    "changeHeight": "更改高度",
-    "changeWidth": "更改宽度",
-    "resizeHeight": "检查器高度",
-    "resizeWidth": "检查器宽度",
+    "grow": "放大面板",
+    "shrink": "缩小面板",
+    "resizeHeight": "面板高度",
+    "resizeWidth": "面板宽度",
     "loadFailed": "无法加载此对象。",
     "types": {
       "certificate": "证书",
@@ -6830,13 +6808,10 @@
     },
     "moreOpen_one": "另有 {{count}} 个已打开的对象",
     "moreOpen_other": "另有 {{count}} 个已打开的对象",
-    "hiddenObjects": "未显示的已打开对象",
-    "moreOpenCertificates_one": "另外 {{count}} 个已打开的证书",
-    "moreOpenCertificates_other": "另外 {{count}} 个已打开的证书",
     "hiddenObjectsCount_one": "+{{count}} 个已打开的对象未显示",
     "hiddenObjectsCount_other": "+{{count}} 个已打开的对象未显示",
-    "expand": "展开检查器",
-    "collapse": "折叠检查器",
+    "expand": "展开面板",
+    "collapse": "折叠面板",
     "moreActions": "{{name}} 的其他操作",
     "cert": {
       "validity": "证书有效期",
@@ -6912,7 +6887,9 @@
       "auditFailed": "无法读取审计日志：仅显示证书记录中的日期。",
       "scope": "此证书最近 {{count}} 条审计日志条目，以及证书记录中的日期。"
     },
-    "detach": "分离为窗口"
+    "detach": "分离为窗口",
+    "panelMenu": "面板选项",
+    "keepOpen": "保持打开"
   },
   "bulk": {
     "selectedItems": "已选项目",
@@ -8750,12 +8727,7 @@
   },
   "websocket": {
     "status": {
-      "active": "实时更新已激活",
-      "connecting": "连接中…",
-      "disabled": "实时更新已禁用",
-      "error": "连接错误",
-      "live": "实时",
-      "offline": "离线"
+      "error": "连接错误"
     }
   },
   "tsa": {
@@ -9490,19 +9462,8 @@
   "shell": {
     "mainNav": "主导航",
     "skipToContent": "跳到主要内容",
-    "modules": "模块",
-    "modulesMenuLabel": "产品模块",
-    "pinCount": "已在栏中固定 {{count}} / {{max}}",
-    "pinModule": "固定 {{name}}",
-    "pinAdd": "固定到栏中",
-    "pinRemove": "从栏中移除",
-    "pinFull": "最多三个模块：取消固定一个才能固定另一个。",
-    "pinHint": "最多固定三个模块：它们显示在主栏中“活动”之后。",
-    "navHelp": "导航的使用方式",
     "search": "搜索和导航",
-    "escapeKey": "Esc",
     "searchPlaceholder": "搜索…",
-    "navigate": "导航",
     "accountLabel": "账户：{{name}}，{{role}}",
     "accountLabelName": "账户：{{name}}",
     "signOut": "退出登录",
@@ -9518,8 +9479,6 @@
     "mfaMethod": {
       "totp": "身份验证器应用"
     },
-    "expiringCount_one": "{{count}} 张证书即将到期或已过期",
-    "expiringCount_other": "{{count}} 张证书即将到期或已过期",
     "statusRunning": "服务运行中",
     "statusUnreachable": "服务无法访问",
     "statusSafeMode": "安全模式",
@@ -9531,8 +9490,6 @@
     "haNodes_other": "{{count}} 个节点 · 全部已同步",
     "haLate_one": "{{count}} 个节点滞后",
     "haLate_other": "{{count}} 个节点滞后",
-    "approvalsPending_one": "{{count}} 项审批待处理",
-    "approvalsPending_other": "{{count}} 项审批待处理",
     "theme": {
       "menu": "主题",
       "label": "主题：{{theme}}",
@@ -9599,9 +9556,6 @@
       "cas": "证书颁发机构",
       "activity": "活动"
     },
-    "modulePages_one": "{{count}} 个页面",
-    "modulePages_other": "{{count}} 个页面",
-    "pinFullTitle": "最多固定三个模块",
     "moduleDesc": {
       "csrs": "接收、检查并签署 CSR。",
       "templates": "签发配置文件、扩展与有效期。",
@@ -9614,26 +9568,24 @@
       "tsa": "文档和签名的时间戳。",
       "crlOcsp": "吊销列表和 OCSP 响应器。",
       "policies": "签发规则和名称约束。",
-      "approvals": "等待审批的请求。",
-      "keyRecovery": "恢复已归档的私钥。",
-      "reports": "计划的清单和到期日。",
       "discovery": "查找网络上暴露的证书。",
-      "sshCas": "签署 SSH 密钥的颁发机构。",
-      "sshCertificates": "账户和主机的 SSH 证书。",
       "operations": "导入、导出和批量操作。",
-      "users": "用户账户和组。",
       "rbac": "角色和权限。",
       "hsm": "硬件模块和密钥库。",
-      "audit": "操作和登录日志。",
-      "logs": "服务的技术日志。",
-      "settings": "实例的常规配置。",
-      "sshHosts": "SSH 代理注册的服务器及其主机证书"
+      "settings": "实例的常规配置。"
     },
     "moduleLabel": {
-      "crlOcsp": "CRL / OCSP",
+      "crlOcsp": "CRL 和 OCSP",
       "truststore": "信任存储",
       "discovery": "发现",
-      "hsm": "HSM"
+      "hsm": "HSM",
+      "csrs": "签名请求",
+      "acme": "ACME 服务器",
+      "tsa": "时间戳",
+      "sshHosts": "主机",
+      "users": "用户和角色",
+      "operations": "导入和导出",
+      "tools": "工具"
     },
     "haMaintenanceShort": "正在维护",
     "haIndicatorLabel": "高可用：{{state}}。查看节点",
@@ -9739,10 +9691,6 @@
       "lockInHours": "无操作 {{hours}} 小时后锁定"
     },
     "activity": {
-      "label": "活动",
-      "calm": "无待处理项",
-      "queue_one": "{{count}} 项待处理",
-      "queue_other": "{{count}} 项待处理",
       "windows_one": "{{count}} 个窗口",
       "windows_other": "{{count}} 个窗口",
       "windowsLabel": "分离的窗口",
@@ -9753,6 +9701,17 @@
         "other": "后台任务进行中",
         "discovery_dns": "正在解析名称"
       }
+    },
+    "menu": {
+      "collapse": "折叠菜单",
+      "expand": "展开菜单",
+      "open": "打开菜单"
+    },
+    "count": {
+      "approvals_one": "{{count}} 个请求待您决定",
+      "approvals_other": "{{count}} 个请求待您决定",
+      "renewals_one": "{{count}} 个证书待续期",
+      "renewals_other": "{{count}} 个证书待续期"
     }
   },
   "overview": {

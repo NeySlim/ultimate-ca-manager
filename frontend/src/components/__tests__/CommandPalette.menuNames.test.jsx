@@ -1,6 +1,6 @@
 /**
- * The palette lists each page under the name the bar or the Modules menu gives it, its menu group as the
- * hint (the mockup's commandResults, M:1305: « Vue d'ensemble · Navigation », « Modèles · PKI »), and
+ * The palette lists each page under the name the side menu gives it, its group there as the
+ * hint (« Vue d'ensemble · Navigation », « Modèles · Certificats »), and
  * typing that name finds the page, in each of the ten languages.
  */
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -24,28 +24,31 @@ vi.mock('../../hooks', () => ({
 vi.mock('../../services', () => ({ searchService: { globalSearch: vi.fn().mockResolvedValue({}) } }))
 
 import { CommandPalette } from '../CommandPalette'
-import { MAIN_IDS, menuGroupsFor, menuLabelKey, moduleById } from '../../navigation/registry'
+import { menuOf } from '../../navigation/registry'
 
 const localesDir = join(dirname(fileURLToPath(import.meta.url)), '../../i18n/locales')
 const locales = Object.fromEntries(readdirSync(localesDir).filter((f) => f.endsWith('.json'))
   .map((f) => [f.replace('.json', ''), JSON.parse(readFileSync(join(localesDir, f), 'utf8'))]))
 
-// Every page of the bar and of the Modules menu: [its name there, its group there]
-const menuPages = () => [
-  ...MAIN_IDS.map((id) => [moduleById(id).barKey, 'commands.categories.navigation']),
-  ...menuGroupsFor().flatMap((g) => g.modules.map((m) => [menuLabelKey(m), g.labelKey])),
-]
+// Every entry of the side menu: [its name there, its group there]
+const menuPages = () => {
+  const { top, groups, foot } = menuOf({ isAdmin: () => true, hasPermission: () => true })
+  return [
+    ...[...top, ...foot].map((e) => [e.labelKey, 'commands.categories.navigation']),
+    ...groups.flatMap((g) => g.entries.map((e) => [e.labelKey, g.labelKey])),
+  ]
+}
 const results = () => [...document.querySelectorAll('.command-result')]
   .map((b) => `${b.querySelector('.name').textContent} · ${b.querySelector('.hint')?.textContent}`)
 
 describe('the palette under the names of the menu', () => {
   beforeEach(() => { lang.tree = locales.fr })
 
-  it('names the pages as the mockup does (fr)', () => {
+  it('names the pages as the menu does (fr)', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} />)
     expect(results()).toEqual(expect.arrayContaining([
-      'Vue d’ensemble · Navigation', 'Certificats · Navigation', 'Autorités · Navigation', 'Activité · Navigation',
-      'Modèles · PKI', 'ACME · Protocoles', 'CRL / OCSP · Protocoles', 'Trust Store · PKI', 'HSM · Administration',
+      'Vue d’ensemble · Navigation', 'Approbations · Navigation', 'Outils · Navigation', 'Certificats · Certificats', 'Autorités · Certificats',
+      'Modèles · Certificats', 'Serveur ACME · Enrôlement', 'CRL et OCSP · Certificats', 'SSH · SSH', 'Activité · Gouvernance', 'HSM · Administration',
     ]))
   })
 

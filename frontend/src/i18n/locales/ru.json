@@ -155,9 +155,9 @@
     "groups": "Группы",
     "crlOcsp": "CRL и OCSP",
     "trustStore": "Хранилище доверия",
-    "navPki": "PKI",
+    "navPki": "Сертификаты",
     "navSsh": "SSH",
-    "navProtocols": "Протоколы",
+    "navProtocols": "Регистрация",
     "navGovernance": "Управление",
     "navAdmin": "Администрирование",
     "importExport": "Импорт / экспорт",
@@ -332,7 +332,7 @@
     "imported": "Импортирован",
     "acme": "ACME",
     "scep": "SCEP",
-    "rbac": "Управление доступом",
+    "rbac": "Роли",
     "operations": "Операции",
     "policies": "Политики",
     "approvals": "Утверждения",
@@ -352,25 +352,10 @@
     "usersShort": "Польз.",
     "cert": "Сертиф.",
     "clear": "Очистить",
-    "dashboardShort": "Главная",
-    "acmeShort": "ACME",
-    "scepShort": "SCEP",
-    "crlOcspShort": "CRL/OCSP",
-    "trustStoreShort": "Доверие",
-    "operationsShort": "Опер.",
-    "toolsShort": "Инстр.",
-    "rbacShort": "RBAC",
-    "hsmShort": "HSM",
-    "auditShort": "Аудит",
-    "settingsShort": "Настройки",
     "allRoles": "Все роли",
     "exporting": "Экспорт...",
     "exported": "Экспортировано",
-    "policiesShort": "Политики",
-    "approvalsShort": "Утв.",
-    "reportsShort": "Отчёты",
     "est": "EST",
-    "estShort": "EST",
     "new": "новое",
     "completed": "Завершено",
     "notBefore": "Не ранее",
@@ -995,8 +980,6 @@
     "bulkExported_other": "Экспортировано {{count}} сертификата",
     "listLabel": "Список сертификатов",
     "uploadKey": "Загрузить закрытый ключ",
-    "listNote": "Открытые сертификаты остаются доступны в инспекторе.",
-    "listNoteCloseOnNav": "Открытые сертификаты закрываются при смене страницы (настройка в разделе «Моя учётная запись»).",
     "loadFailed": "Не удалось загрузить сертификаты",
     "loadFailedCause": "Причина: {{message}}. Другие разделы и инспектор остаются доступны.",
     "viewLog": "Открыть журнал",
@@ -2565,7 +2548,6 @@
     "email": "Почта",
     "lastSeen": "Последний доступ",
     "exportList": "Экспортировать список",
-    "accounts": "Учётные записи",
     "tabs": {
       "profile": "Профиль",
       "permissions": "Права"
@@ -7117,22 +7099,18 @@
     "maximize": "Развернуть на весь экран"
   },
   "inspector": {
-    "region": "Инспектор",
-    "regionCertificate": "Инспектор сертификата",
+    "regionCertificate": "Сведения о сертификате",
     "certificatesLabel": "Открытые сертификаты",
     "sectionsLabel": "Разделы",
     "certificateSections": "Разделы сертификата",
     "closeTab": "Закрыть {{name}}",
-    "close": "Закрыть инспектор",
-    "more": "Все открытые объекты",
+    "close": "Закрыть панель",
     "dockBottom": "Закрепить внизу",
     "dockRight": "Закрепить справа",
-    "grow": "Увеличить инспектор",
-    "shrink": "Уменьшить инспектор",
-    "changeHeight": "Изменить высоту",
-    "changeWidth": "Изменить ширину",
-    "resizeHeight": "Высота инспектора",
-    "resizeWidth": "Ширина инспектора",
+    "grow": "Увеличить панель",
+    "shrink": "Уменьшить панель",
+    "resizeHeight": "Высота панели",
+    "resizeWidth": "Ширина панели",
     "loadFailed": "Не удалось загрузить этот объект.",
     "types": {
       "certificate": "Сертификат",
@@ -7154,17 +7132,12 @@
     "moreOpen_few": "Ещё {{count}} открытых объекта",
     "moreOpen_many": "Ещё {{count}} открытых объектов",
     "moreOpen_other": "Ещё {{count}} открытого объекта",
-    "hiddenObjects": "Скрытые открытые объекты",
-    "moreOpenCertificates_one": "Ещё {{count}} открытый сертификат",
-    "moreOpenCertificates_other": "Ещё {{count}} открытых сертификата",
-    "moreOpenCertificates_few": "Ещё {{count}} открытых сертификата",
-    "moreOpenCertificates_many": "Ещё {{count}} открытых сертификатов",
     "hiddenObjectsCount_one": "+{{count}} открытый объект не показан",
     "hiddenObjectsCount_few": "+{{count}} открытых объекта не показаны",
     "hiddenObjectsCount_many": "+{{count}} открытых объектов не показаны",
     "hiddenObjectsCount_other": "+{{count}} открытого объекта не показано",
-    "expand": "Развернуть инспектор",
-    "collapse": "Свернуть инспектор",
+    "expand": "Развернуть панель",
+    "collapse": "Свернуть панель",
     "moreActions": "Другие действия для {{name}}",
     "cert": {
       "validity": "Срок действия сертификата",
@@ -7246,7 +7219,9 @@
       "auditFailed": "Не удалось прочитать журнал аудита: показаны только даты из записи сертификата.",
       "scope": "Последние {{count}} записей журнала аудита для этого сертификата и даты из записи сертификата."
     },
-    "detach": "Открепить в отдельное окно"
+    "detach": "Открепить в отдельное окно",
+    "panelMenu": "Параметры панели",
+    "keepOpen": "Не закрывать"
   },
   "bulk": {
     "selectedItems": "Выбранные элементы",
@@ -9158,12 +9133,7 @@
   },
   "websocket": {
     "status": {
-      "active": "Обновления в реальном времени включены",
-      "connecting": "Подключение…",
-      "disabled": "Обновления в реальном времени отключены",
-      "error": "Ошибка подключения",
-      "live": "Онлайн",
-      "offline": "Не в сети"
+      "error": "Ошибка подключения"
     }
   },
   "tsa": {
@@ -9936,19 +9906,8 @@
   "shell": {
     "mainNav": "Главная навигация",
     "skipToContent": "Перейти к содержимому",
-    "modules": "Модули",
-    "modulesMenuLabel": "Модули продукта",
-    "pinCount": "Закреплено на панели: {{count}} из {{max}}",
-    "pinModule": "Закрепить {{name}}",
-    "pinAdd": "Закрепить на панели",
-    "pinRemove": "Убрать с панели",
-    "pinFull": "Не более трёх модулей: открепите один, чтобы закрепить другой.",
-    "pinHint": "Закрепите до трёх модулей: они появятся после «Активности» в основной панели.",
-    "navHelp": "Как работает навигация",
     "search": "Поиск и переходы",
-    "escapeKey": "Esc",
     "searchPlaceholder": "Поиск…",
-    "navigate": "Перейти",
     "accountLabel": "Учётная запись: {{name}}, {{role}}",
     "accountLabelName": "Учётная запись: {{name}}",
     "signOut": "Выйти",
@@ -9964,10 +9923,6 @@
     "mfaMethod": {
       "totp": "приложение-аутентификатор"
     },
-    "expiringCount_one": "{{count}} сертификат истекает или истёк",
-    "expiringCount_few": "{{count}} сертификата истекают или истекли",
-    "expiringCount_many": "{{count}} сертификатов истекают или истекли",
-    "expiringCount_other": "{{count}} сертификата истекают или истекли",
     "statusRunning": "Служба работает",
     "statusUnreachable": "Служба недоступна",
     "statusSafeMode": "Безопасный режим",
@@ -9983,10 +9938,6 @@
     "haLate_few": "{{count}} узла отстают",
     "haLate_many": "{{count}} узлов отстают",
     "haLate_other": "{{count}} узлов отстают",
-    "approvalsPending_one": "{{count}} одобрение ожидает",
-    "approvalsPending_few": "{{count}} одобрения ожидают",
-    "approvalsPending_many": "{{count}} одобрений ожидают",
-    "approvalsPending_other": "{{count}} одобрения ожидают",
     "theme": {
       "menu": "Тема",
       "label": "Тема: {{theme}}",
@@ -10057,11 +10008,6 @@
       "cas": "Центры",
       "activity": "Активность"
     },
-    "modulePages_one": "{{count}} страница",
-    "modulePages_few": "{{count}} страницы",
-    "modulePages_many": "{{count}} страниц",
-    "modulePages_other": "{{count}} страниц",
-    "pinFullTitle": "Закреплено не более трёх модулей",
     "moduleDesc": {
       "csrs": "Приём, проверка и подпись CSR.",
       "templates": "Профили выпуска, расширения и сроки.",
@@ -10074,26 +10020,24 @@
       "tsa": "Метки времени для документов и подписей.",
       "crlOcsp": "Списки отзыва и ответчик OCSP.",
       "policies": "Правила выпуска и ограничения имён.",
-      "approvals": "Запросы, ожидающие подтверждения.",
-      "keyRecovery": "Восстановление архивных закрытых ключей.",
-      "reports": "Плановые инвентаризации и сроки.",
       "discovery": "Поиск сертификатов, доступных в сети.",
-      "sshCas": "Центры, подписывающие ключи SSH.",
-      "sshCertificates": "Сертификаты SSH учётных записей и узлов.",
       "operations": "Импорт, экспорт и массовые операции.",
-      "users": "Учётные записи и группы пользователей.",
       "rbac": "Роли и разрешения.",
       "hsm": "Аппаратные модули и хранилища ключей.",
-      "audit": "Журнал операций и входов.",
-      "logs": "Технические журналы службы.",
-      "settings": "Общая настройка экземпляра.",
-      "sshHosts": "Серверы, зарегистрированные агентом SSH, и их сертификаты хоста"
+      "settings": "Общая настройка экземпляра."
     },
     "moduleLabel": {
       "crlOcsp": "CRL и OCSP",
       "truststore": "Хранилище доверия",
       "discovery": "Обнаружение",
-      "hsm": "HSM"
+      "hsm": "HSM",
+      "csrs": "Запросы на подпись",
+      "acme": "Сервер ACME",
+      "tsa": "Метки времени",
+      "sshHosts": "Хосты",
+      "users": "Пользователи и роли",
+      "operations": "Импорт и экспорт",
+      "tools": "Инструменты"
     },
     "haMaintenanceShort": "Идёт обслуживание",
     "haIndicatorLabel": "Высокая доступность: {{state}}. Показать узлы",
@@ -10213,12 +10157,6 @@
       "lockInHours": "Блокировка после {{hours}} ч бездействия"
     },
     "activity": {
-      "label": "Активность",
-      "calm": "Ничего не ожидает",
-      "queue_one": "{{count}} к обработке",
-      "queue_few": "{{count}} к обработке",
-      "queue_many": "{{count}} к обработке",
-      "queue_other": "{{count}} к обработке",
       "windows_one": "{{count}} окно",
       "windows_few": "{{count}} окна",
       "windows_many": "{{count}} окон",
@@ -10231,6 +10169,21 @@
         "other": "Выполняется фоновая задача",
         "discovery_dns": "Идёт определение имён"
       }
+    },
+    "menu": {
+      "collapse": "Свернуть меню",
+      "expand": "Развернуть меню",
+      "open": "Открыть меню"
+    },
+    "count": {
+      "approvals_one": "{{count}} запрос ждёт решения",
+      "approvals_other": "{{count}} запроса ждут решения",
+      "approvals_few": "{{count}} запроса ждут решения",
+      "approvals_many": "{{count}} запросов ждут решения",
+      "renewals_one": "{{count}} сертификат нужно продлить",
+      "renewals_other": "{{count}} сертификата нужно продлить",
+      "renewals_few": "{{count}} сертификата нужно продлить",
+      "renewals_many": "{{count}} сертификатов нужно продлить"
     }
   },
   "overview": {

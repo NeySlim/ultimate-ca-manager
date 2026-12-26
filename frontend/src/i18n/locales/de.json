@@ -153,9 +153,9 @@
     "groups": "Gruppen",
     "crlOcsp": "CRL & OCSP",
     "trustStore": "Vertrauensspeicher",
-    "navPki": "PKI",
+    "navPki": "Zertifikate",
     "navSsh": "SSH",
-    "navProtocols": "Protokolle",
+    "navProtocols": "Registrierung",
     "navGovernance": "Governance",
     "navAdmin": "Verwaltung",
     "importExport": "Import / Export",
@@ -327,7 +327,7 @@
     "imported": "Importiert",
     "acme": "ACME",
     "scep": "SCEP",
-    "rbac": "Zugriffskontrolle",
+    "rbac": "Rollen",
     "operations": "Operationen",
     "logout": "Abmelden",
     "allCAs": "Alle CAs",
@@ -343,17 +343,6 @@
     "usersShort": "Benutzer",
     "cert": "Zertifikat",
     "clear": "Löschen",
-    "dashboardShort": "Start",
-    "acmeShort": "ACME",
-    "scepShort": "SCEP",
-    "crlOcspShort": "CRL/OCSP",
-    "trustStoreShort": "Vertrauen",
-    "operationsShort": "Betrieb",
-    "toolsShort": "Werkzeuge",
-    "rbacShort": "RBAC",
-    "hsmShort": "HSM",
-    "auditShort": "Audit",
-    "settingsShort": "Config",
     "add": "Hinzufügen",
     "allRoles": "Alle Rollen",
     "approvals": "Genehmigungen",
@@ -362,12 +351,8 @@
     "discovery": "Zertifikatserkennung",
     "exporting": "Exportieren...",
     "exported": "Exportiert",
-    "policiesShort": "Richtlinien",
-    "approvalsShort": "Freigaben",
-    "reportsShort": "Berichte",
     "auditor": "Auditor",
     "est": "EST",
-    "estShort": "EST",
     "new": "neu",
     "completed": "Abgeschlossen",
     "notBefore": "Nicht vor",
@@ -981,8 +966,6 @@
     "bulkExported_other": "{{count}} Zertifikate exportiert",
     "listLabel": "Liste der Zertifikate",
     "uploadKey": "Privaten Schlüssel hochladen",
-    "listNote": "Geöffnete Zertifikate bleiben im Inspektor verfügbar.",
-    "listNoteCloseOnNav": "Geöffnete Zertifikate werden beim Seitenwechsel geschlossen (Einstellung unter Mein Konto).",
     "loadFailed": "Die Zertifikate konnten nicht geladen werden",
     "loadFailedCause": "Ursache: {{message}}. Die anderen Ansichten und der Inspektor bleiben nutzbar.",
     "viewLog": "Protokoll anzeigen",
@@ -2465,7 +2448,6 @@
     "email": "E-Mail",
     "lastSeen": "Letzter Zugriff",
     "exportList": "Liste exportieren",
-    "accounts": "Konten",
     "tabs": {
       "profile": "Profil",
       "permissions": "Berechtigungen"
@@ -6795,22 +6777,18 @@
     "maximize": "Maximieren"
   },
   "inspector": {
-    "region": "Inspektor",
-    "regionCertificate": "Zertifikatsinspektor",
+    "regionCertificate": "Zertifikatsdetails",
     "certificatesLabel": "Geöffnete Zertifikate",
     "sectionsLabel": "Abschnitte",
     "certificateSections": "Abschnitte des Zertifikats",
     "closeTab": "{{name}} schließen",
-    "close": "Inspektor schließen",
-    "more": "Alle geöffneten Objekte",
+    "close": "Bereich schließen",
     "dockBottom": "Unten andocken",
     "dockRight": "Rechts andocken",
-    "grow": "Inspektor vergrößern",
-    "shrink": "Inspektor verkleinern",
-    "changeHeight": "Höhe ändern",
-    "changeWidth": "Breite ändern",
-    "resizeHeight": "Höhe des Inspektors",
-    "resizeWidth": "Breite des Inspektors",
+    "grow": "Bereich vergrößern",
+    "shrink": "Bereich verkleinern",
+    "resizeHeight": "Höhe des Bereichs",
+    "resizeWidth": "Breite des Bereichs",
     "loadFailed": "Dieses Objekt konnte nicht geladen werden.",
     "types": {
       "certificate": "Zertifikat",
@@ -6830,13 +6808,10 @@
     },
     "moreOpen_one": "{{count}} weiteres geöffnetes Objekt",
     "moreOpen_other": "{{count}} weitere geöffnete Objekte",
-    "hiddenObjects": "Geöffnete Objekte nicht angezeigt",
-    "moreOpenCertificates_one": "{{count}} weiteres geöffnetes Zertifikat",
-    "moreOpenCertificates_other": "{{count}} weitere geöffnete Zertifikate",
     "hiddenObjectsCount_one": "+{{count}} geöffnetes Objekt nicht angezeigt",
     "hiddenObjectsCount_other": "+{{count}} geöffnete Objekte nicht angezeigt",
-    "expand": "Inspektor ausklappen",
-    "collapse": "Inspektor einklappen",
+    "expand": "Bereich ausklappen",
+    "collapse": "Bereich einklappen",
     "moreActions": "Weitere Aktionen für {{name}}",
     "cert": {
       "validity": "Gültigkeit des Zertifikats",
@@ -6912,7 +6887,9 @@
       "auditFailed": "Das Audit-Protokoll konnte nicht gelesen werden: Es werden nur die Daten des Zertifikatseintrags angezeigt.",
       "scope": "Die letzten {{count}} Einträge des Audit-Protokolls zu diesem Zertifikat sowie die Daten des Zertifikatseintrags."
     },
-    "detach": "In ein Fenster lösen"
+    "detach": "In ein Fenster lösen",
+    "panelMenu": "Optionen des Bereichs",
+    "keepOpen": "Geöffnet lassen"
   },
   "bulk": {
     "selectedItems": "Ausgewählte Elemente",
@@ -8750,12 +8727,7 @@
   },
   "websocket": {
     "status": {
-      "active": "Echtzeit-Updates aktiv",
-      "connecting": "Verbindung wird hergestellt...",
-      "disabled": "Echtzeit-Updates deaktiviert",
-      "error": "Verbindungsfehler",
-      "live": "Live",
-      "offline": "Offline"
+      "error": "Verbindungsfehler"
     }
   },
   "tsa": {
@@ -9490,19 +9462,8 @@
   "shell": {
     "mainNav": "Hauptnavigation",
     "skipToContent": "Zum Inhalt springen",
-    "modules": "Module",
-    "modulesMenuLabel": "Produktmodule",
-    "pinCount": "{{count}} / {{max}} in der Leiste angeheftet",
-    "pinModule": "{{name}} anheften",
-    "pinAdd": "An die Leiste anheften",
-    "pinRemove": "Aus der Leiste entfernen",
-    "pinFull": "Höchstens drei Module: Lösen Sie eines, um ein anderes anzuheften.",
-    "pinHint": "Heften Sie bis zu drei Module an: Sie erscheinen nach Aktivität in der Hauptleiste.",
-    "navHelp": "So funktioniert die Navigation",
     "search": "Suchen und navigieren",
-    "escapeKey": "Esc",
     "searchPlaceholder": "Suchen…",
-    "navigate": "Navigieren",
     "accountLabel": "Konto: {{name}}, {{role}}",
     "accountLabelName": "Konto: {{name}}",
     "signOut": "Abmelden",
@@ -9518,8 +9479,6 @@
     "mfaMethod": {
       "totp": "Authenticator-App"
     },
-    "expiringCount_one": "{{count}} Zertifikat läuft ab oder ist abgelaufen",
-    "expiringCount_other": "{{count}} Zertifikate laufen ab oder sind abgelaufen",
     "statusRunning": "Dienst läuft",
     "statusUnreachable": "Dienst nicht erreichbar",
     "statusSafeMode": "Abgesicherter Modus",
@@ -9531,8 +9490,6 @@
     "haNodes_other": "{{count}} Knoten · alle aktuell",
     "haLate_one": "{{count}} Knoten im Rückstand",
     "haLate_other": "{{count}} Knoten im Rückstand",
-    "approvalsPending_one": "{{count}} Genehmigung ausstehend",
-    "approvalsPending_other": "{{count}} Genehmigungen ausstehend",
     "theme": {
       "menu": "Design",
       "label": "Design: {{theme}}",
@@ -9599,9 +9556,6 @@
       "cas": "Zertifizierungsstellen",
       "activity": "Aktivität"
     },
-    "modulePages_one": "{{count}} Seite",
-    "modulePages_other": "{{count}} Seiten",
-    "pinFullTitle": "Höchstens drei Module angeheftet",
     "moduleDesc": {
       "csrs": "CSRs empfangen, prüfen und signieren.",
       "templates": "Ausstellungsprofile, Erweiterungen und Laufzeiten.",
@@ -9614,26 +9568,24 @@
       "tsa": "Zeitstempel für Dokumente und Signaturen.",
       "crlOcsp": "Sperrlisten und OCSP-Responder.",
       "policies": "Ausstellungsregeln und Namenseinschränkungen.",
-      "approvals": "Anfragen, die auf Freigabe warten.",
-      "keyRecovery": "Wiederherstellung archivierter privater Schlüssel.",
-      "reports": "Geplante Inventare und Fälligkeiten.",
       "discovery": "Im Netz erreichbare Zertifikate finden.",
-      "sshCas": "Stellen, die SSH-Schlüssel signieren.",
-      "sshCertificates": "SSH-Zertifikate von Konten und Hosts.",
       "operations": "Importe, Exporte und Massenvorgänge.",
-      "users": "Benutzerkonten und Gruppen.",
       "rbac": "Rollen und Berechtigungen.",
       "hsm": "Hardwaremodule und Schlüsseltresore.",
-      "audit": "Protokoll der Vorgänge und Anmeldungen.",
-      "logs": "Technische Protokolle des Dienstes.",
-      "settings": "Allgemeine Konfiguration der Instanz.",
-      "sshHosts": "Vom SSH-Agenten registrierte Server und ihre Host-Zertifikate"
+      "settings": "Allgemeine Konfiguration der Instanz."
     },
     "moduleLabel": {
-      "crlOcsp": "CRL / OCSP",
+      "crlOcsp": "CRL und OCSP",
       "truststore": "Vertrauensspeicher",
       "discovery": "Erkennung",
-      "hsm": "HSM"
+      "hsm": "HSM",
+      "csrs": "Zertifikatsanforderungen",
+      "acme": "ACME-Server",
+      "tsa": "Zeitstempel",
+      "sshHosts": "Hosts",
+      "users": "Benutzer und Rollen",
+      "operations": "Import und Export",
+      "tools": "Werkzeuge"
     },
     "haMaintenanceShort": "Wartung läuft",
     "haIndicatorLabel": "Hochverfügbarkeit: {{state}}. Knoten anzeigen",
@@ -9739,10 +9691,6 @@
       "lockInHours": "Sperrt nach {{hours}} Std. Inaktivität"
     },
     "activity": {
-      "label": "Aktivität",
-      "calm": "Nichts ausstehend",
-      "queue_one": "{{count}} zu bearbeiten",
-      "queue_other": "{{count}} zu bearbeiten",
       "windows_one": "{{count}} Fenster",
       "windows_other": "{{count}} Fenster",
       "windowsLabel": "Abgelöste Fenster",
@@ -9753,6 +9701,17 @@
         "other": "Hintergrundaufgabe läuft",
         "discovery_dns": "Namensauflösung läuft"
       }
+    },
+    "menu": {
+      "collapse": "Menü einklappen",
+      "expand": "Menü ausklappen",
+      "open": "Menü öffnen"
+    },
+    "count": {
+      "approvals_one": "{{count}} Anfrage zu entscheiden",
+      "approvals_other": "{{count}} Anfragen zu entscheiden",
+      "renewals_one": "{{count}} Zertifikat zu erneuern",
+      "renewals_other": "{{count}} Zertifikate zu erneuern"
     }
   },
   "overview": {

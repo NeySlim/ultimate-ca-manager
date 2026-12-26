@@ -1,112 +1,80 @@
 /**
- * Single description of every console module: the router, the Modules menu, the
- * command palette and the page title read it. Pure data and helpers; pages are
- * bound in ./pages.js so this file never loads them.
+ * Single description of every console module: the router, the side menu, the command palette, the
+ * tabs of a page and its title read it. Pure data and helpers; pages are bound in ./pages.js so
+ * this file never loads them.
  *
  * guard: 'auth' (signed in) | 'admin' (wildcard permission) | { permission, scoped? }. `scoped`: the server
  *   filters the module by CA, so the permission held on some CAs only opens it (#464).
- * group: the console group (see GROUPS), null for modules outside any menu.
- * barKey: label of a page of the main bar (MAIN_IDS).
- * descKey: one line under the module in the Modules menu; menuKey: its menu and pin label when shorter.
- * tabOf: module drawn as a tab of that one: no entry of its own in the Modules menu, still searched, pinned and guided.
+ * group: its group of the side menu and of the guide, and its family (tint); null outside any menu.
+ * menu: 'top' (above the groups) or 'foot' (under them) when the side menu does not draw it in its group.
+ * menuKey: its label in the side menu, when it is not labelKey.
+ * tabOf: module drawn as a tab of that one: no entry of its own in the menu, still searched and guided.
+ * tabKey: its label in the row of tabs, when it is not the menu's; tabs: the views of the page itself drawn
+ *   as tabs there, [?tab= value, label key].
  * paths: extra routes of the module (detail routes, aliases).
- * palette: listed by the command palette under its bar or menu name (id, icon, pro may differ from the module's).
+ * palette.views: the views of a page past its first one, [?tab= value, label key], searched under these names.
  */
-// Module icons follow the mockup's (data.js): refresh, globe, plug, stamp, balance, approve, radar, users, chip, sliders, template, anchor
-import {
-  House, Certificate, ShieldCheck, FileText, Key, UserCircle,
-  Lightning, ClockCounterClockwise, UsersThree, Shield, FileX, Vault,
-  Wrench, Globe, Stamp, ChartBar, Stack, Terminal,
-  ArrowClockwise, Plug, Scales, CheckCircle, Target, Users, Cpu, SlidersHorizontal, Layout, Anchor,
-} from '@phosphor-icons/react'
-
 export const GROUPS = [
   { id: 'pki', labelKey: 'common.navPki' },
-  { id: 'ssh', labelKey: 'common.navSsh' },
   { id: 'protocols', labelKey: 'common.navProtocols' },
+  { id: 'ssh', labelKey: 'common.navSsh' },
   { id: 'governance', labelKey: 'common.navGovernance' },
   { id: 'admin', labelKey: 'common.navAdmin' },
 ]
 
-// The palette's hint of the bar's pages and of those outside any menu (the mockup's « Navigation »)
+// The palette's hint of the pages outside any menu
 const NAV = 'commands.categories.navigation'
 
-// Menu order within each group is the order of this list
-// palette.views: the views of a page past its first one, [?tab= value, label key], as its tabs name them
+// Menu order within each group, and the order of a page's tabs, is the order of this list
 const RAW_MODULES = [
-  { id: 'dashboard', path: '/', paths: ['/dashboard'], labelKey: 'common.dashboard', barKey: 'shell.bar.dashboard', shortKey: 'common.dashboardShort', icon: House, group: null, guard: 'auth',
-    palette: {} },
-  { id: 'certificates', path: '/certificates', paths: ['/certificates/:id'], labelKey: 'common.certificates', barKey: 'shell.bar.certificates', shortKey: 'common.certificatesShort', icon: Certificate, group: 'pki', guard: 'auth', pinnable: true,
-    palette: {} },
-  { id: 'cas', path: '/cas', paths: ['/cas/:id'], labelKey: 'common.cas', barKey: 'shell.bar.cas', shortKey: 'common.casShort', icon: ShieldCheck, group: 'pki', guard: 'auth', pinnable: true,
-    palette: {} },
-  { id: 'csrs', path: '/csrs', labelKey: 'common.csrs', descKey: 'shell.moduleDesc.csrs', shortKey: 'common.csrsShort', icon: FileText, group: 'pki', guard: 'auth', pinnable: true,
-    palette: {} },
-  { id: 'templates', path: '/templates', labelKey: 'common.templates', descKey: 'shell.moduleDesc.templates', shortKey: 'common.templatesShort', icon: Layout, group: 'pki', guard: 'auth', pinnable: true,
-    palette: {} },
-  { id: 'ssh-cas', path: '/ssh/cas', labelKey: 'common.sshCas', descKey: 'shell.moduleDesc.sshCas', icon: Key, group: 'ssh', guard: { permission: 'read:ssh_cas' }, pinnable: true,
-    palette: { icon: Terminal } },
-  { id: 'ssh-certificates', path: '/ssh/certificates', labelKey: 'common.sshCertificates', descKey: 'shell.moduleDesc.sshCertificates', icon: Certificate, group: 'ssh', guard: { permission: 'read:ssh' }, pinnable: true,
-    palette: { icon: Terminal } },
-  { id: 'ssh-hosts', path: '/ssh/hosts', labelKey: 'common.sshHosts', descKey: 'shell.moduleDesc.sshHosts', icon: Terminal, group: 'ssh', guard: { permission: 'read:ssh' }, pinnable: true,
-    palette: { icon: Terminal } },
-  { id: 'acme', path: '/acme', labelKey: 'common.acme', descKey: 'shell.moduleDesc.acme', shortKey: 'common.acmeShort', icon: ArrowClockwise, group: 'protocols', guard: { permission: 'read:acme' }, pinnable: true,
+  { id: 'dashboard', path: '/', paths: ['/dashboard'], labelKey: 'common.dashboard', menuKey: 'shell.bar.dashboard', group: null, menu: 'top', guard: 'auth' },
+  { id: 'approvals', path: '/approvals', labelKey: 'common.approvals', group: 'governance', menu: 'top', guard: { permission: 'read:approvals', scoped: true } },
+  { id: 'keyRecovery', path: '/key-recovery', labelKey: 'common.keyRecovery', group: 'governance', tabOf: 'approvals', guard: { permission: 'read:key_recovery', scoped: true } },
+  { id: 'certificates', path: '/certificates', paths: ['/certificates/:id'], labelKey: 'common.certificates', menuKey: 'shell.bar.certificates', group: 'pki', guard: 'auth' },
+  { id: 'user-certificates', path: '/user-certificates', labelKey: 'userCertificates.title', group: 'pki', tabOf: 'certificates', guard: { permission: 'read:user_certificates' } },
+  { id: 'cas', path: '/cas', paths: ['/cas/:id'], labelKey: 'common.cas', menuKey: 'shell.bar.cas', group: 'pki', guard: 'auth' },
+  { id: 'csrs', path: '/csrs', labelKey: 'common.csrs', menuKey: 'shell.moduleLabel.csrs', group: 'pki', guard: 'auth' },
+  { id: 'templates', path: '/templates', labelKey: 'common.templates', group: 'pki', guard: 'auth' },
+  { id: 'truststore', path: '/truststore', paths: ['/truststore/:id'], labelKey: 'common.trustStore', menuKey: 'shell.moduleLabel.truststore', group: 'pki', guard: { permission: 'read:truststore' } },
+  { id: 'crl-ocsp', path: '/crl-ocsp', labelKey: 'common.crlOcsp', menuKey: 'shell.moduleLabel.crlOcsp', group: 'pki', guard: { permission: 'read:crl' } },
+  { id: 'discovery', path: '/discovery', labelKey: 'common.discovery', menuKey: 'shell.moduleLabel.discovery', group: 'pki', guard: { permission: 'read:certificates' } },
+  { id: 'acme', path: '/acme', labelKey: 'common.acme', menuKey: 'shell.moduleLabel.acme', group: 'protocols', guard: { permission: 'read:acme' },
     palette: { views: [
       ['localorders', 'acme.views.localorders'], ['localdomains', 'acme.views.localdomains'], ['eab', 'acme.views.eab'], ['devices', 'acme.views.devices'], ['config', 'acme.views.config'],
       ['letsencrypt', 'acme.views.letsencrypt'], ['letsencryptorders', 'acme.views.letsencryptorders'], ['upstream', 'acme.views.upstream'],
       ['dns', 'acme.views.dns'], ['domains', 'acme.views.domains'], ['history', 'acme.views.history'],
     ] } },
-  { id: 'scep', path: '/scep-config', labelKey: 'common.scep', descKey: 'shell.moduleDesc.scep', shortKey: 'common.scepShort', icon: Globe, group: 'protocols', guard: { permission: 'read:scep' }, pinnable: true,
+  { id: 'scep', path: '/scep-config', labelKey: 'common.scep', group: 'protocols', guard: { permission: 'read:scep' },
     palette: { views: [['requests', 'scep.requests'], ['challenges', 'scep.views.challenges'], ['intune', 'scep.intuneApps'], ['config', 'common.config']] } },
-  { id: 'est', path: '/est-config', labelKey: 'common.est', descKey: 'shell.moduleDesc.est', shortKey: 'common.estShort', icon: Plug, group: 'protocols', guard: { permission: 'read:est' }, pinnable: true,
+  { id: 'est', path: '/est-config', labelKey: 'common.est', group: 'protocols', guard: { permission: 'read:est' },
     palette: { views: [['config', 'tsa.views.config']] } },
-  { id: 'tsa', path: '/tsa-config', labelKey: 'common.tsa', descKey: 'shell.moduleDesc.tsa', icon: Stamp, group: 'protocols', guard: { permission: 'read:settings' }, pinnable: true,
+  { id: 'tsa', path: '/tsa-config', labelKey: 'common.tsa', menuKey: 'shell.moduleLabel.tsa', group: 'protocols', guard: { permission: 'read:settings' },
     palette: { views: [['config', 'tsa.views.config']] } },
-  { id: 'crl-ocsp', path: '/crl-ocsp', labelKey: 'common.crlOcsp', descKey: 'shell.moduleDesc.crlOcsp', menuKey: 'shell.moduleLabel.crlOcsp', shortKey: 'common.crlOcspShort', icon: FileX, group: 'protocols', guard: { permission: 'read:crl' }, pinnable: true,
-    palette: {} },
-  { id: 'truststore', path: '/truststore', paths: ['/truststore/:id'], labelKey: 'common.trustStore', descKey: 'shell.moduleDesc.truststore', menuKey: 'shell.moduleLabel.truststore', shortKey: 'common.trustStoreShort', icon: Anchor, group: 'pki', guard: { permission: 'read:truststore' }, pinnable: true,
-    palette: {} },
-  { id: 'operations', path: '/operations', labelKey: 'common.operations', descKey: 'shell.moduleDesc.operations', shortKey: 'common.operationsShort', icon: Lightning, group: 'admin', guard: 'admin', pinnable: true,
-    palette: { id: 'import' } },
-  { id: 'tools', path: '/tools', labelKey: 'common.tools', descKey: 'shell.moduleDesc.tools', shortKey: 'common.toolsShort', icon: Wrench, group: 'pki', guard: 'auth', pinnable: true,
-    palette: {} },
-  { id: 'policies', path: '/policies', labelKey: 'common.policies', descKey: 'shell.moduleDesc.policies', shortKey: 'common.policiesShort', icon: Scales, group: 'governance', guard: { permission: 'read:policies' }, pinnable: true,
-    palette: {} },
-  { id: 'approvals', path: '/approvals', labelKey: 'common.approvals', descKey: 'shell.moduleDesc.approvals', shortKey: 'common.approvalsShort', icon: CheckCircle, group: 'governance', guard: { permission: 'read:approvals', scoped: true }, pinnable: true,
-    palette: {} },
-  { id: 'keyRecovery', path: '/key-recovery', labelKey: 'common.keyRecovery', descKey: 'shell.moduleDesc.keyRecovery', icon: Vault, group: 'governance', guard: { permission: 'read:key_recovery', scoped: true }, pinnable: true,
-    palette: {} },
-  { id: 'reports', path: '/reports', labelKey: 'common.reports', descKey: 'shell.moduleDesc.reports', shortKey: 'common.reportsShort', icon: ChartBar, group: 'governance', guard: { permission: 'read:audit' }, pinnable: true,
-    palette: {} },
-  { id: 'discovery', path: '/discovery', labelKey: 'common.discovery', descKey: 'shell.moduleDesc.discovery', menuKey: 'shell.moduleLabel.discovery', icon: Target, group: 'governance', guard: { permission: 'read:certificates' }, pinnable: true,
-    palette: {} },
-  { id: 'users', path: '/users', labelKey: 'common.users', descKey: 'shell.moduleDesc.users', shortKey: 'common.usersShort', icon: Users, group: 'admin', guard: 'admin', pinnable: true,
-    palette: {} },
-  { id: 'rbac', path: '/rbac', labelKey: 'common.rbac', descKey: 'shell.moduleDesc.rbac', shortKey: 'common.rbacShort', icon: Shield, group: 'admin', guard: 'admin', pinnable: true,
-    palette: { pro: true } },
-  { id: 'hsm', path: '/hsm', labelKey: 'common.hsm', descKey: 'shell.moduleDesc.hsm', menuKey: 'shell.moduleLabel.hsm', shortKey: 'common.hsmShort', icon: Cpu, group: 'admin', guard: { permission: 'read:hsm' }, pinnable: true,
-    palette: { pro: true } },
-  { id: 'audit', path: '/audit', labelKey: 'common.audit', barKey: 'shell.bar.activity', descKey: 'shell.moduleDesc.audit', shortKey: 'common.auditShort', icon: ClockCounterClockwise, group: 'admin', guard: { permission: 'read:audit' }, pinnable: true,
-    palette: {} },
-  { id: 'logs', path: '/logs', labelKey: 'common.systemLogs', descKey: 'shell.moduleDesc.logs', icon: Stack, group: 'admin', tabOf: 'audit', guard: 'admin', pinnable: true,
-    palette: {} },
-  { id: 'user-certificates', path: '/user-certificates', labelKey: 'userCertificates.title', descKey: 'shell.moduleDesc.userCertificates', icon: Certificate, group: 'pki', guard: { permission: 'read:user_certificates' }, pinnable: true,
-    palette: {} },
-  { id: 'settings', path: '/settings', labelKey: 'common.settings', descKey: 'shell.moduleDesc.settings', shortKey: 'common.settingsShort', icon: SlidersHorizontal, group: 'admin', guard: 'admin', pinnable: true,
-    palette: {} },
-  { id: 'account', path: '/account', labelKey: 'common.account', icon: UserCircle, group: null, guard: 'auth',
-    palette: {} },
+  { id: 'ssh-cas', path: '/ssh/cas', labelKey: 'common.sshCas', menuKey: 'common.navSsh', tabKey: 'shell.bar.cas', group: 'ssh', guard: { permission: 'read:ssh_cas' } },
+  { id: 'ssh-certificates', path: '/ssh/certificates', labelKey: 'common.sshCertificates', tabKey: 'shell.bar.certificates', group: 'ssh', tabOf: 'ssh-cas', guard: { permission: 'read:ssh' } },
+  { id: 'ssh-hosts', path: '/ssh/hosts', labelKey: 'common.sshHosts', tabKey: 'shell.moduleLabel.sshHosts', group: 'ssh', tabOf: 'ssh-cas', guard: { permission: 'read:ssh' } },
+  { id: 'policies', path: '/policies', labelKey: 'common.policies', group: 'governance', guard: { permission: 'read:policies' } },
+  { id: 'reports', path: '/reports', labelKey: 'common.reports', group: 'governance', guard: { permission: 'read:audit' } },
+  { id: 'audit', path: '/audit', labelKey: 'common.audit', menuKey: 'shell.bar.activity', tabKey: 'audit.tabAudit', group: 'governance', guard: { permission: 'read:audit' } },
+  { id: 'logs', path: '/logs', labelKey: 'common.systemLogs', tabKey: 'logs.title', group: 'governance', tabOf: 'audit', guard: 'admin' },
+  { id: 'users', path: '/users', labelKey: 'common.users', menuKey: 'shell.moduleLabel.users', tabKey: 'common.users', tabs: [['groups', 'common.groups']], group: 'admin', guard: 'admin' },
+  { id: 'rbac', path: '/rbac', labelKey: 'common.rbac', group: 'admin', tabOf: 'users', guard: 'admin' },
+  { id: 'hsm', path: '/hsm', labelKey: 'common.hsm', menuKey: 'shell.moduleLabel.hsm', group: 'admin', guard: { permission: 'read:hsm' } },
+  { id: 'operations', path: '/operations', labelKey: 'common.operations', menuKey: 'shell.moduleLabel.operations', group: 'admin', guard: 'admin' },
+  { id: 'settings', path: '/settings', labelKey: 'common.settings', group: 'admin', guard: 'admin' },
+  { id: 'tools', path: '/tools', labelKey: 'common.tools', menuKey: 'shell.moduleLabel.tools', group: 'pki', menu: 'foot', guard: 'auth' },
+  { id: 'account', path: '/account', labelKey: 'common.account', group: null, guard: 'auth' },
 ]
 
-export const MODULES = RAW_MODULES.map(m => ({ paths: [], keywords: [], pinnable: false, ...m }))
+export const MODULES = RAW_MODULES.map(m => ({ paths: [], ...m }))
 
 // Legacy URLs still answered; `palette` lists the ones the command palette offers, under `labelKey`
 export const REDIRECTS = [
   { from: '/import', to: '/operations' },
   { from: '/groups', to: '/users?tab=groups',
-    palette: { id: 'groups', path: '/users?tab=groups', labelKey: 'common.groups', icon: UsersThree } },
+    palette: { id: 'groups', path: '/users?tab=groups', labelKey: 'common.groups' } },
   { from: '/sso', to: '/settings?tab=sso',
-    palette: { id: 'sso', path: '/sso', labelKey: 'settings.tabs.sso', icon: Key, pro: true } },
+    palette: { id: 'sso', path: '/sso', labelKey: 'settings.tabs.sso' } },
   { from: '/security', to: '/settings?tab=security' },
 ]
 
@@ -140,25 +108,43 @@ export function visibleModules(can) {
   return MODULES.filter(m => isVisible(m, can))
 }
 
-/** Console groups with the modules `can` sees, empty groups dropped. */
-export function groupsFor(can) {
-  const visible = visibleModules(can)
-  return GROUPS
-    .map(g => ({ ...g, modules: visible.filter(m => m.group === g.id) }))
-    .filter(g => g.modules.length > 0)
-}
+/** Label of a module in the side menu and in the palette. */
+export const menuLabelKey = (mod) => mod.menuKey || mod.labelKey
 
-// Pages of the main bar, in its order: never listed in the Modules menu nor pinned
-export const MAIN_IDS = ['dashboard', 'certificates', 'cas', 'audit']
+/** The module and its tabs, the first of them the page itself. */
+const familyOfTabs = (mod, modules) => [mod, ...modules.filter(m => m.tabOf === mod.id)]
 
 /**
- * Groups of the Modules menu: those of groupsFor without the pages of the main bar nor the tabs of another page.
- * `pinned`: such a tab stays listed while its id is there, the menu being the only place that removes a pin.
+ * The side menu `can` sees: { top, groups, foot }, each entry { id, module, labelKey, path }. An entry stands for
+ * its page and the tabs of that page: it leads to the first one the account may open, takes the name of the only
+ * one it may open, and is absent when there is none.
  */
-export function menuGroupsFor(can, pinned = []) {
-  return groupsFor(can)
-    .map(g => ({ ...g, modules: g.modules.filter(m => !MAIN_IDS.includes(m.id) && (!m.tabOf || pinned.includes(m.id))) }))
-    .filter(g => g.modules.length > 0)
+export function menuOf(can, modules = MODULES) {
+  const entries = modules.filter(m => !m.tabOf).flatMap(module => {
+    const open = familyOfTabs(module, modules).filter(m => isVisible(m, can))
+    return open.length ? [{ id: module.id, module, path: open[0].path, labelKey: menuLabelKey(open.length > 1 ? module : open[0]) }] : []
+  })
+  const placed = (place) => entries.filter(e => (e.module.menu || e.module.group) === place)
+  return {
+    top: placed('top'),
+    groups: GROUPS.map(g => ({ ...g, entries: placed(g.id) })).filter(g => g.entries.length > 0),
+    foot: placed('foot'),
+  }
+}
+
+/** The entry of the side menu a page belongs to: its own id, or the module it is a tab of. */
+export const entryIdOf = (id) => moduleById(id)?.tabOf || id
+
+/** The row of tabs of the page `id` as `can` sees it, [{ id, labelKey, to }]; none when it would hold a single tab. */
+export function tabsOf(id, can, modules = MODULES) {
+  const page = modules.find(m => m.id === id)
+  const parent = page?.tabOf ? modules.find(m => m.id === page.tabOf) : page
+  if (!parent) return []
+  const tabs = familyOfTabs(parent, modules).filter(m => isVisible(m, can)).flatMap(m => [
+    { id: m.id, labelKey: m.tabKey || menuLabelKey(m), to: m.path },
+    ...(m.tabs || []).map(([view, labelKey]) => ({ id: view, labelKey, to: `${m.path}?tab=${view}` })),
+  ])
+  return tabs.length > 1 ? tabs : []
 }
 
 // The mockup's icon names (components/atelier/icons.js) for the shell: its own where the mockup has the module,
@@ -175,12 +161,6 @@ export const glyphOf = (mod) => GLYPHS[mod?.id] || 'cert'
 
 // The family of a module, its console group: Aurore tints its icon by it (data-family); none outside the groups
 export const familyOf = (mod) => mod?.group || undefined
-
-/** The entry of the bar a page belongs to: its own id, or the module it is a tab of. */
-export const barIdOf = (id) => moduleById(id)?.tabOf || id
-
-/** Label of a module in the Modules menu and the bar. */
-export const menuLabelKey = (mod) => mod.menuKey || mod.labelKey
 
 export function moduleById(id) {
   return MODULES.find(m => m.id === id)
@@ -214,34 +194,28 @@ const groupLabelKey = (id) => GROUPS.find(g => g.id === id)?.labelKey || NAV
 
 /**
  * Command palette entries, in display order; with `can`, only what the account may open (as isVisible).
- * As the mockup's commandResults() (M:1305): the bar's pages, then the Modules menu's in its order, each
- * under its name there with its menu group as the hint; then the pages outside the menus, then the actions.
+ * The menu's entries first, in its order and under its names, their group as the hint (and their former
+ * names still found); then the pages drawn as tabs and those outside the menu, then the actions.
  */
 export function paletteCommands(can) {
-  const entry = (m, labelKey, categoryKey) => {
-    const p = m.palette
-    const icon = p.icon || m.icon
-    return { id: p.id || m.id, labelKey, icon, path: m.path, categoryKey, ...(p.pro && { pro: true }) }
-  }
-  const shown = (m) => m?.palette && isVisible(m, can)
-  const entries = [
-    ...MAIN_IDS.map(moduleById).filter(shown).map(m => entry(m, m.barKey, NAV)),
-    ...menuGroupsFor(can).flatMap(g => g.modules.filter(shown).map(m => entry(m, menuLabelKey(m), g.labelKey))),
-    ...MODULES.filter(m => (!m.group || m.tabOf) && !MAIN_IDS.includes(m.id) && shown(m)).map(m => entry(m, m.labelKey, NAV)),
-  ]
-  for (const r of REDIRECTS) {
-    const p = r.palette
-    const target = moduleForPath(r.to.split('?')[0])
-    // An alias is guarded as the page it leads to, and hinted by its group
-    if (!p || !isVisible(target, can)) continue
-    const { icon } = p
-    entries.push({ id: p.id, labelKey: p.labelKey, icon, path: p.path, categoryKey: groupLabelKey(target.group), ...(p.pro && { pro: true }) })
-  }
-  const actions = PALETTE_ACTIONS.filter(a => isVisible(moduleById(a.moduleId), can) && isVisible(a, can)).map(a => {
-    const m = moduleById(a.moduleId)
-    const icon = m.icon
-    return { id: a.id, labelKey: a.labelKey, icon, path: `${m.path}?${a.query}`, action: a.action, categoryKey: ACTION_CATEGORY, ...(a.matchKeys && { matchKeys: a.matchKeys }) }
+  const entry = (m, labelKey, path) => ({
+    id: m.id, labelKey, path, categoryKey: m.menu ? NAV : groupLabelKey(m.group),
+    ...(m.labelKey !== labelKey && { matchKeys: [m.labelKey] }),
   })
+  const { top, groups, foot } = menuOf(can)
+  const entries = [...top, ...groups.flatMap(g => g.entries), ...foot].map(e => entry(e.module, e.labelKey, e.path))
+  const named = new Set(entries.map(e => e.labelKey))
+  entries.push(...MODULES.filter(m => (m.tabOf || !(m.group || m.menu)) && isVisible(m, can) && !named.has(m.labelKey))
+    .map(m => entry(m, m.labelKey, m.path)))
+  for (const { to, palette } of REDIRECTS) {
+    const target = moduleForPath(to.split('?')[0])
+    // An alias is guarded as the page it leads to, and hinted by its group
+    if (palette && isVisible(target, can)) entries.push({ ...palette, categoryKey: groupLabelKey(target.group) })
+  }
+  const actions = PALETTE_ACTIONS.filter(a => isVisible(moduleById(a.moduleId), can) && isVisible(a, can)).map(a => ({
+    id: a.id, labelKey: a.labelKey, path: `${moduleById(a.moduleId).path}?${a.query}`, action: a.action, categoryKey: ACTION_CATEGORY,
+    ...(a.matchKeys && { matchKeys: a.matchKeys }),
+  }))
   return [...entries, ...actions]
 }
 

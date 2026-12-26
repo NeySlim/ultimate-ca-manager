@@ -10,31 +10,28 @@ const ORIGIN = { x: 96, y: 72 }
 
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi))
 
-/** The viewport as the windows see it: above the status bar, which stays reachable under them. */
-export const viewport = () => {
-  const bar = document.querySelector('.shell-app .statusbar')?.getBoundingClientRect().height || 0
-  return { w: window.innerWidth, h: Math.max(0, window.innerHeight - bar) }
-}
+export const viewport = () => ({ w: window.innerWidth, h: window.innerHeight })
 
-/** The stage's margin at a viewport width, as the mockup sets it (.stage padding). */
+/** The stage's margin at a window width, as the mockup sets it (.stage padding). */
 export const stageMargin = (width) => (width >= 1800 ? 34 : width <= 1000 ? 18 : 24)
 
-/** Past 1920 px the page holds 1852 px, centred (adjust.css --page-max): its side margin is what the measure leaves. */
+/** Past a 1920 px window the page holds 1852 px, centred beside the menu (adjust.css --page-max): its side margin is what the measure leaves. */
 export const PAGE_MAX = 1852
-export const stageSide = (width) => (width > 1920 ? (width - PAGE_MAX) / 2 : stageMargin(width))
+export const stageSide = (room, width = room) => Math.max(stageMargin(width), width > 1920 ? (room - PAGE_MAX) / 2 : 0)
 
-/** The work area: the stage between the masthead and the status bar, the whole viewport without a shell. */
+/** The work area: the page, beside the menu and under the bar; the whole viewport without a shell. */
 export const workArea = () => {
   const main = document.querySelector('.shell-app > .shell-main')?.getBoundingClientRect()
   const view = viewport()
   if (!main || main.height <= 0) return { x: 0, y: 0, w: view.w, h: view.h }
-  return { x: 0, y: Math.round(main.top), w: view.w, h: Math.max(0, view.h - Math.round(main.top)) }
+  const [x, y] = [Math.round(main.left), Math.round(main.top)]
+  return { x, y, w: Math.max(0, view.w - x), h: Math.max(0, view.h - y) }
 }
 
 /** A maximized window: the work area inside the stage's margins, the shell left uncovered. */
 export function maxRect(area, width) {
   const m = stageMargin(width)
-  const s = stageSide(width)
+  const s = stageSide(area.w, width)
   return { x: area.x + s, y: area.y + m, w: Math.max(0, area.w - 2 * s), h: Math.max(0, area.h - 2 * m) }
 }
 
@@ -50,7 +47,7 @@ export function clampRect(rect, area) {
 export function cascadeRect(n, size, view) {
   const step = (n % 8) * CASCADE
   const shift = stageSide(view.w) - stageMargin(view.w)
-  return clampRect({ x: ORIGIN.x + shift + step, y: ORIGIN.y + step, w: size.w, h: size.h }, view)
+  return clampRect({ x: (view.x || 0) + ORIGIN.x + shift + step, y: ORIGIN.y + step, w: size.w, h: size.h }, view)
 }
 
 /** A drag of the edge (n, s, e, w or a corner such as 'se') by dx, dy: the opposite edges stay put, inside the area. */

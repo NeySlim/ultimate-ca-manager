@@ -1,5 +1,5 @@
 /**
- * The inactivity lock counts the user's gestures only. The console's own polls (status bar,
+ * The inactivity lock counts the user's gestures only. The console's own polls (side menu,
  * badges, health) keep the server session fresh, so the server is not asked whether the
  * session still lives: at the end of the idle time the tab locks. A gesture in another tab
  * of the same session counts too.

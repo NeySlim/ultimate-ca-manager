@@ -42,15 +42,15 @@ describe('the views of the protocol pages in the palette', () => {
   it('lists no view before a search', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} />)
     expect(results().some((r) => r.includes('DNS providers'))).toBe(false)
-    expect(results().some((r) => r.startsWith('ACME · '))).toBe(true)
+    expect(results().some((r) => r.startsWith('ACME server · '))).toBe(true)
   })
 
   it('finds a view by its name and opens it at its address', () => {
     const onOpenChange = vi.fn()
     render(<CommandPalette open onOpenChange={onOpenChange} />)
     type('dns prov')
-    expect(results()).toEqual(['ACME: DNS providers · Protocols'])
-    fireEvent.click(screen.getByRole('button', { name: /ACME: DNS providers/ }))
+    expect(results()).toEqual(['ACME server: DNS providers · Enrollment'])
+    fireEvent.click(screen.getByRole('button', { name: /ACME server: DNS providers/ }))
     expect(nav.navigate).toHaveBeenCalledWith('/acme?tab=dns')
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
@@ -58,20 +58,20 @@ describe('the views of the protocol pages in the palette', () => {
   it('names the page of each view, which tells the configurations apart', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} />)
     type('configuration')
-    expect(results()).toEqual(expect.arrayContaining(['SCEP: Configuration · Protocols', 'EST: Configuration · Protocols', 'TSA: Configuration · Protocols']))
+    expect(results()).toEqual(expect.arrayContaining(['SCEP: Configuration · Enrollment', 'EST: Configuration · Enrollment', 'Timestamping: Configuration · Enrollment']))
   })
 
   it('finds a view by its page name too, in the language of the interface', () => {
     lang.tree = locale('fr')
     render(<CommandPalette open onOpenChange={vi.fn()} />)
     type('acme')
-    expect(results()).toEqual(expect.arrayContaining(['ACME : Réglages du serveur · Protocoles', 'ACME : Certificats émis · Protocoles']))
+    expect(results()).toEqual(expect.arrayContaining(['Serveur ACME : Réglages du serveur · Enrôlement', 'Serveur ACME : Certificats émis · Enrôlement']))
   })
 
   it('offers no view of a page the account may not open', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} can={can(['read:certificates', 'read:scep'])} />)
     type('configuration')
-    expect(results()).toEqual(['SCEP: Configuration · Protocols'])
+    expect(results()).toEqual(['SCEP: Configuration · Enrollment'])
   })
 
   it('names the family of the module each page, view or record belongs to (Aurore tints its icon)', () => {
@@ -79,11 +79,11 @@ describe('the views of the protocol pages in the palette', () => {
     const families = () => Object.fromEntries([...document.querySelectorAll('.command-result')]
       .map((b) => [b.querySelector('.name').textContent, b.getAttribute('data-family')]))
     type('dns prov')
-    expect(families()).toEqual({ 'ACME: DNS providers': 'protocols' })
+    expect(families()).toEqual({ 'ACME server: DNS providers': 'protocols' })
     type('')
     const listed = families()
     expect(listed.Certificates).toBe('pki')
-    expect(listed.ACME).toBe('protocols')
+    expect(listed['ACME server']).toBe('protocols')
     expect(Object.values(listed)).toEqual(expect.arrayContaining(['pki', 'protocols', 'governance', 'admin']))
   })
 })

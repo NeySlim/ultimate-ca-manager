@@ -43,15 +43,14 @@ const setup = () => render(<DetachedProvider><Grab /><DetachedLayer /></Detached
 const win = (name) => screen.getByRole('dialog', { name })
 const box = (el) => ({ x: parseInt(el.style.left, 10), y: parseInt(el.style.top, 10), w: parseInt(el.style.width, 10), h: parseInt(el.style.height, 10), z: Number(el.style.zIndex) })
 
-// The shell around the windows: the masthead's 62 px above the stage, the status bar's 25 px under it
+// The shell around the windows: the bar's 62 px above the stage
 function shell() {
   const app = document.createElement('div')
   app.className = 'shell-app'
-  app.innerHTML = '<div class="shell-main"></div><footer class="statusbar"></footer>'
+  app.innerHTML = '<div class="shell-main"></div>'
   document.body.appendChild(app)
   const at = (top, bottom) => () => ({ top, bottom, left: 0, right: window.innerWidth, x: 0, y: top, width: window.innerWidth, height: bottom - top })
-  app.querySelector('.shell-main').getBoundingClientRect = () => at(62, window.innerHeight - 25)()
-  app.querySelector('.statusbar').getBoundingClientRect = () => at(window.innerHeight - 25, window.innerHeight)()
+  app.querySelector('.shell-main').getBoundingClientRect = () => at(62, window.innerHeight)()
   return app
 }
 const maxButton = (w) => w.querySelector('[data-action="float-max"]')
@@ -188,7 +187,7 @@ describe('detached windows', () => {
       const now = box(win('compare 1,2'))
       expect(now.y).toBeGreaterThanOrEqual(62)
       expect(now.x + now.w).toBeLessThanOrEqual(width)
-      expect(now.y + now.h).toBeLessThanOrEqual(height - 25)
+      expect(now.y + now.h).toBeLessThanOrEqual(height)
       // Touched without being moved, it comes in front and keeps the place chosen
       fireEvent.pointerDown(win('compare 1,2').querySelector('.float-title'), { clientX: 300, clientY: 200, button: 0 })
       fireEvent.pointerUp(window)
@@ -226,7 +225,7 @@ describe('detached windows', () => {
     }))
     setup()
     const drawn = box(await screen.findByRole('dialog', { name: 'cert 7' }))
-    expect(drawn).toMatchObject({ x: 380, y: 175, w: 620, h: 500 })
+    expect(drawn).toMatchObject({ x: 380, y: 200, w: 620, h: 500 })
     const press = (dx, dy) => {
       fireEvent.pointerDown(win('cert 7').querySelector('.float-title'), { clientX: 600, clientY: 200, button: 0 })
       fireEvent.pointerMove(window, { clientX: 600 + dx, clientY: 200 + dy })
@@ -240,9 +239,9 @@ describe('detached windows', () => {
     expect(box(win('cert 7'))).toMatchObject(stored)
     act(() => { window.innerWidth = 1000; window.innerHeight = 700; window.dispatchEvent(new Event('resize')) })
     press(-100, -20)
-    expect(api.rects['certificate:7']).toEqual({ x: 280, y: 155, w: 620, h: 500 })
+    expect(api.rects['certificate:7']).toEqual({ x: 280, y: 180, w: 620, h: 500 })
     act(() => { window.innerWidth = 1600; window.innerHeight = 1000; window.dispatchEvent(new Event('resize')) })
-    expect(box(win('cert 7'))).toMatchObject({ x: 280, y: 155, w: 620, h: 500 })
+    expect(box(win('cert 7'))).toMatchObject({ x: 280, y: 180, w: 620, h: 500 })
   })
 
   // A window whose place in the session is unreadable is dropped, not kept counted and never drawn
@@ -272,7 +271,7 @@ describe('detached windows', () => {
     const now = box(await screen.findByRole('dialog', { name: 'cert 7' }))
     expect(now.x + now.w).toBeLessThanOrEqual(1000)
     expect(now.y).toBeGreaterThanOrEqual(62)
-    expect(now.y + now.h).toBeLessThanOrEqual(700 - 25)
+    expect(now.y + now.h).toBeLessThanOrEqual(700)
     expect(JSON.parse(sessionStorage.getItem('ucm-detached')).rects['certificate:7']).toEqual(stored)
   })
 
@@ -326,8 +325,8 @@ describe('detached windows', () => {
     expect(handleIcon).not.toBe(maxIcon)
     fireEvent.click(within(a).getByRole('button', { name: 'detached.maximize' }))
     expect([handleIcon, maxIcon]).not.toContain(drawn(maxButton(win('cert 7'))))
-    // Under the masthead, above the status bar, inside the stage's 24 px margins at 1600 px
-    expect(box(win('cert 7'))).toMatchObject({ x: 24, y: 62 + 24, w: 1600 - 48, h: 1000 - 62 - 25 - 48 })
+    // Under the bar, inside the stage's 24 px margins at 1600 px
+    expect(box(win('cert 7'))).toMatchObject({ x: 24, y: 62 + 24, w: 1600 - 48, h: 1000 - 62 - 48 })
     expect(win('cert 7')).toHaveClass('maximized')
     // Maximized, it neither moves nor resizes: no edges, its title bar and its handle hold still
     expect(win('cert 7').querySelector('[data-edge]')).toBeNull()
@@ -361,7 +360,7 @@ describe('detached windows', () => {
     expect(box(win('cert 7')).z).toBeGreaterThan(box(win('cert 8')).z)
     expect(win('cert 8')).not.toHaveClass('maximized')
     act(() => { window.innerWidth = 1200; window.innerHeight = 800; window.dispatchEvent(new Event('resize')) })
-    expect(box(win('cert 7'))).toMatchObject({ x: 24, y: 86, w: 1200 - 48, h: 800 - 62 - 25 - 48 })
+    expect(box(win('cert 7'))).toMatchObject({ x: 24, y: 86, w: 1200 - 48, h: 800 - 62 - 48 })
     first.unmount()
     setup()
     expect(await screen.findByRole('dialog', { name: 'cert 7' })).toHaveClass('maximized')
