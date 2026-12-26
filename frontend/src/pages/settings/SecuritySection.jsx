@@ -33,6 +33,8 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
   // A CA selected or saved that the list does not hold (it failed to load) stays an option, not None
   const unlistedAnchors = [...new Set([mtlsSettings?.trusted_ca_id, savedMtls?.trusted_ca_id].filter(Boolean))]
     .filter((id) => !(cas || []).some((ca) => ca.refid === id))
+  const encState = !enc ? undefined : enc.disabling ? ['warn', t('settings.encryptionDisabling')]
+    : [enc.enabled ? 'good' : 'warn', t(enc.enabled ? 'common.enabled' : 'common.disabled')]
   const restricted = networksList(settings.admin_allowed_networks).length > 0
   return (
     <>
@@ -65,12 +67,18 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
             onChange={(val) => updateSetting('password_require_special', val)} label={t('settings.requireSpecial')} disabled={adminLocked} />
         </div>
       </SettingsGroup>
-      <SettingsGroup legend={t('settings.keyEncryption')} hint={t('settings.encryptionDesc')} grid={false}>
+      <SettingsGroup grid={false} wide
+        legend={<>{t('settings.anomalyDetection')}{anomalies.length > 0 && <>{' '}<Pill tone="warn" label={String(anomalies.length)} /></>}</>}>
+        {anomalies.length === 0 && !anomaliesLoading
+          ? <p className="group-hint">{t('settings.noAnomaliesDesc')}</p> : <AnomalyList anomalies={anomalies} loading={anomaliesLoading} />}
+        <div className="settings-actions">
+          <Btn icon="refresh" onClick={loadAnomalies} disabled={anomaliesLoading}>{t('common.refresh')}</Btn>
+        </div>
+      </SettingsGroup>
+      <SettingsFold title={t('settings.keyEncryption')} hint={t('settings.encryptionDesc')} grid={false} state={encState}>
         {enc ? (
           <>
             <Facts items={[
-              { label: t('common.status'), state: enc.disabling ? ['warn', t('settings.encryptionDisabling')]
-                : [enc.enabled ? 'good' : 'warn', enc.enabled ? t('common.enabled') : t('common.disabled')] },
               // The API gives the key file's path whatever the source: a key from the environment names its variable
               enc.enabled && enc.key_source && (enc.key_source === 'env'
                 ? { label: t('settings.keySource'), value: t('settings.keySourceEnv', { name: 'KEY_ENCRYPTION_KEY' }) }
@@ -149,15 +157,7 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
         ) : (
           <SkeletonPanel label={t('common.loading')} />
         )}
-      </SettingsGroup>
-      <SettingsGroup grid={false} wide
-        legend={<>{t('settings.anomalyDetection')}{anomalies.length > 0 && <>{' '}<Pill tone="warn" label={String(anomalies.length)} /></>}</>}>
-        {anomalies.length === 0 && !anomaliesLoading
-          ? <p className="group-hint">{t('settings.noAnomaliesDesc')}</p> : <AnomalyList anomalies={anomalies} loading={anomaliesLoading} />}
-        <div className="settings-actions">
-          <Btn icon="refresh" onClick={loadAnomalies} disabled={anomaliesLoading}>{t('common.refresh')}</Btn>
-        </div>
-      </SettingsGroup>
+      </SettingsFold>
       <SettingsFold title={t('settings.adminAllowlistTitle')} hint={t('settings.adminAllowlistDesc')}
         state={settings.admin_allowlist_disabled ? ['warn', t('settings.adminAllowlistDisabled')] : restricted ? ['good', t('settings.adminAllowlistActive')] : undefined}>
         <div className="field full"><Facts items={[fact(t('settings.adminAllowlistYourIp'), settings.admin_client_ip)]} /></div>

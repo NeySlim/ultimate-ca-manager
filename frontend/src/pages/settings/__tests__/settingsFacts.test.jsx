@@ -117,9 +117,17 @@ describe('the key encryption', () => {
   const show = (enc) => render(<SecuritySection settings={{}} updateSetting={vi.fn()} hasPermission={() => false} encryption={encryptionProp(enc)} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
     mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]} />)
 
+  it('is folded, its state alone in view: the path of the key file waits inside', () => {
+    show({ enabled: true, key_source: 'file', key_file_path: '/etc/ucm/master.key', total_keys: 0, key_files_on_disk: 0 })
+    const fold = screen.getByRole('button', { name: /^settings\.keyEncryption/ })
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    expect(fold.querySelector('.badge.good')).toHaveTextContent('common.enabled')
+    expect(row('settings.keySource')).not.toBeVisible()
+  })
+
   it('reads its state as a pill, its key file as a path to copy and its master key fingerprint as a digest', async () => {
     show({ enabled: true, key_source: 'file', key_file_path: '/etc/ucm/master.key', kek_fingerprint: 'd40223ab994955cb', dek_version: 1, total_keys: 0, key_files_on_disk: 0 })
-    expect(row('common.status').querySelector('dd.v .badge.good')).toHaveTextContent('common.enabled')
+    fireEvent.click(screen.getByRole('button', { name: /^settings\.keyEncryption/ }))
     const path = row('settings.keySource')
     expect(path.querySelector('dd.v .code-value.url')).not.toBeNull()
     fireEvent.click(within(path).getByRole('button', { name: /protocols\.copyValue/ }))

@@ -119,6 +119,8 @@ describe('SecuritySection encrypting the remaining keys', () => {
   })
 })
 
+const encryption = () => screen.getByRole('button', { name: /^settings\.keyEncryption/ })
+
 describe('SecuritySection disabling encryption', () => {
   const status = {
     enabled: true,
@@ -150,7 +152,7 @@ describe('SecuritySection disabling encryption', () => {
     renderSection({ ...status, key_source: 'env', disabling: true }, {}, { ask })
     expect(screen.getByText('settings.encryptionDisabling')).toBeInTheDocument()
     expect(screen.getByText('settings.encryptionDisablingHint')).toBeInTheDocument()
-    expect(screen.queryByText('common.enabled', { selector: '.row *' })).not.toBeInTheDocument()
+    expect(encryption().querySelector('.badge')).toHaveTextContent('settings.encryptionDisabling')
     expect(screen.queryByText('settings.rotateDataKey')).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('settings.runDisableAgain'))
     expect(ask).toHaveBeenCalledWith('disable')
@@ -158,7 +160,7 @@ describe('SecuritySection disabling encryption', () => {
   it('names the end of a disable grace period and holds enabling until then', () => {
     renderSection({ ...status, enabled: false, key_source: 'env',
       enable_available_after: '2026-11-12T10:00:00Z' })
-    expect(screen.getByText('common.disabled', { selector: '.row *' })).toBeInTheDocument()
+    expect(encryption().querySelector('.badge')).toHaveTextContent('common.disabled')
     expect(screen.getByText('settings.enableAvailableAfter')).toBeInTheDocument()
     expect(screen.getByText('settings.enableEncryption').closest('button')).toBeDisabled()
   })
