@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, EmptyBlock, LoadCause, LoadError, Pill } from '../../components/atelier'
+import { Btn, EmptyBlock, HeadActions, LoadCause, LoadError, Pill } from '../../components/atelier'
 import { Modal } from '../../components/atelier/Form'
 import ObjectList from '../../components/settings/ObjectList'
 import { DeployTargetFields } from '../../components/deploy/DeployTargetFields'
@@ -155,6 +155,12 @@ export default function DeploySection() {
   if (loadError && !targets.length) return <LoadError id="deploy" title={t('deploy.loadFailed')} cause={<LoadCause error={loadError} />} onRetry={load} />
   return (
     <>
+      {targets.length > 0 && (
+        <HeadActions>
+          <Btn icon="plus" write onClick={openCreate}>{t('deploy.addTarget')}</Btn>
+          {canDeploy && <Btn tone="primary" write={false} icon="upload" data-action="deploy-wizard" disabled={loading || undefined} onClick={() => setWizardOpen(true)}>{t('deploy.wizard.openSettings')}</Btn>}
+        </HeadActions>
+      )}
       <ObjectList scope="deploy" icon="upload" label={t('deploy.targets')} rows={targets} loading={loading}
         words={(target) => [target.name, target.host, target.url, target.username]} searchLabel={t('deploy.searchPlaceholder')}
         columns={[
@@ -173,12 +179,6 @@ export default function DeploySection() {
           </span>
         )}
         stateRank={(target) => (target.enabled ? 0 : 1)} actions={actions} onOpen={openEdit}
-        add={(
-          <>
-            <Btn icon="plus" write onClick={openCreate}>{t('deploy.addTarget')}</Btn>
-            {canDeploy && <Btn tone="primary" write={false} icon="upload" data-action="deploy-wizard" disabled={loading || undefined} onClick={() => setWizardOpen(true)}>{t('deploy.wizard.openSettings')}</Btn>}
-          </>
-        )}
         empty={(
           <EmptyBlock id="deploy" icon="upload" title={t('deploy.noTargets')} text={t('deploy.noTargetsDescription')}
             action={[

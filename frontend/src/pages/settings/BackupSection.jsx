@@ -3,7 +3,7 @@
  * ceiling, the key derivation) is folded.
  */
 import { useTranslation } from 'react-i18next'
-import { Btn, IconBtn, Pill, Notice, DataTable, TableFooter, Toolbar, SearchField, BatchBar } from '../../components/atelier'
+import { Btn, Pill, Notice, DataTable, TableFooter, Toolbar, SearchField, BatchBar } from '../../components/atelier'
 import { Breakable } from '../../components/atelier/Breakable'
 import { Field, NumberInput, Select } from '../../components/atelier/Form'
 import { SettingsGroup } from '../../components/atelier/SettingsView'

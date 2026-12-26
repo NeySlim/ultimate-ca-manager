@@ -680,6 +680,7 @@
 :root .atl .page-head .settings-savebar .btn{flex-shrink:0}
 /* The bar's place in the head: its box is the bar's own; the head's actions keep to their side of it */
 :root .atl .head-bar{display:contents}
+:root .atl .page-head>.actions:empty{display:none}
 :root .atl .page-head:has(.settings-savebar)>.actions{grid-column:3;justify-self:end}
 /* Phone: the document's scroll padding (index.css) already clears the sticky masthead, a section adds nothing to it. */
 @media(max-width:800px){:root .atl .settings-section{scroll-margin-top:0}}

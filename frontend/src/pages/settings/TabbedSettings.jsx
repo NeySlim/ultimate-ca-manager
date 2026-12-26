@@ -29,7 +29,7 @@ export default function TabbedSettings({ id, title, tabs }) {
   const content = <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}><Panel hasPermission={hasPermission} /></Suspense>
   return (
     <Zone testId={`${id}-page`}>
-      <PageHead title={title} />
+      <PageHead title={title} slot />
       <ViewSwitch id={id} label={title} value={current.id} options={tabs.map((tab) => ({ value: tab.id, label: t(tab.labelKey) }))}
         onChange={(tab) => setParams(tab === tabs[0].id ? {} : { tab })}>
         <div className="scroll-view" id={`${id}-body`}>

@@ -39,7 +39,6 @@ vi.mock('../../../services', () => ({
 import DeploySection from '../DeploySection'
 import { rowAction, rowMenu } from './rowActions'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
-import { actionNames, pickAction } from '../../../test/moreActions'
 
 describe('DeploySection same-host preset', () => {
   it('fills the local SFTP target fields', async () => {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Btn, EmptyBlock, Pill, RecordList, RecordRow } from '../../components/atelier'
+import { Btn, EmptyBlock, HeadActions, Pill, RecordList, RecordRow } from '../../components/atelier'
 import { Modal } from '../../components/atelier/Form'
 import ObjectList from '../../components/settings/ObjectList'
 import { adConnectorsService } from '../../services'
@@ -135,6 +135,7 @@ export default function AdConnectorSection({ hasPermission }) {
   })
   return (
     <>
+      {canWrite && connectors.length > 0 && <HeadActions><Btn tone="primary" icon="plus" onClick={() => setEditing({})}>{t('adConnector.add')}</Btn></HeadActions>}
       <ObjectList scope="ad" icon="globe" label={t('adConnector.title')} rows={connectors} loading={loading}
         words={(row) => [row.name, row.realm]} searchLabel={t('adConnector.searchPlaceholder')}
         columns={[
@@ -146,7 +147,6 @@ export default function AdConnectorSection({ hasPermission }) {
           { id: 'test', label: t('adConnector.lastTest'), cell: lastTest, kind: 'fit', priority: 3, labelled: true, sort: 'test', by: (row) => (row.last_test_at ? Date.parse(row.last_test_at) : null) },
         ]}
         status={state} stateRank={(row) => (row.enabled ? 0 : 1)} actions={actions} onOpen={canWrite ? setEditing : undefined}
-        add={canWrite && <Btn tone="primary" icon="plus" onClick={() => setEditing({})}>{t('adConnector.add')}</Btn>}
         empty={<EmptyBlock id="ad-connectors" icon="globe" title={t('adConnector.notConfigured')} text={t('adConnector.notConfiguredDesc')}
           action={canWrite ? { label: t('adConnector.add'), icon: 'plus', onClick: () => setEditing({}), primary: true } : undefined} />} />
 

@@ -20,7 +20,7 @@ vi.mock('../settings/DeploySection', () => ({ default: () => <p>targets-body</p>
 import { notificationSpies } from './pageRenderingSetup.jsx'
 import WindowsPage from '../WindowsPage'
 import DeploymentPage from '../DeploymentPage'
-import { deployService } from '../../services'
+import { deployService, mscaService } from '../../services'
 import { settingsService } from '../../services/settings.service'
 
 const at = { url: '' }
@@ -61,6 +61,17 @@ describe('WindowsPage', () => {
     open(WindowsPage, '/windows?tab=microsoftCA')
     expect(tab('settings.tabs.microsoftCA')).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('msca.noConnections')).toBeInTheDocument()
+  })
+})
+
+describe('the actions of a tab', () => {
+  it('stand in the page head once its list holds something, and go with it', async () => {
+    mscaService.getAll = vi.fn().mockResolvedValue({ data: [{ id: 1, name: 'ADCS', server: 'ca.example.test', enabled: true }] })
+    open(WindowsPage, '/windows?tab=microsoftCA')
+    const add = await screen.findByRole('button', { name: 'msca.addConnection' })
+    expect(document.querySelector('.page-head .actions')).toContainElement(add)
+    fireEvent.click(tab('windows.autoenrollment'))
+    await waitFor(() => expect(document.querySelector('.page-head .actions')).toBeEmptyDOMElement())
   })
 })
 

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Btn, EmptyBlock, Pill } from '../../components/atelier'
+import { Btn, EmptyBlock, HeadActions, Pill } from '../../components/atelier'
 import ObjectList from '../../components/settings/ObjectList'
 import { formatDate } from '../../lib/utils'
 
@@ -43,20 +43,22 @@ export default function MicrosoftCASection({ mscaConnections, mscaLoading, mscaT
     }
   }
   return (
-    <ObjectList scope="msca" icon="plug" label={t('settings.tabs.microsoftCA')} rows={mscaConnections} loading={mscaLoading}
-      words={(row) => [row.name, row.server, row.ca_name, row.default_template]} searchLabel={t('msca.searchPlaceholder')}
-      columns={[
-        { id: 'server', label: t('msca.serverColumn'), cell: (row) => <span className="mono">{row.server}{row.ca_name ? ` · ${row.ca_name}` : ''}</span>,
-          title: (row) => row.server, kind: 'text', priority: 2, grow: true, sort: 'server', by: (row) => row.server },
-        { id: 'template', label: t('msca.templateColumn'), cell: (row) => row.default_template || '—', kind: 'text', priority: 3, sort: 'template', by: (row) => row.default_template || null },
-        { id: 'auth', label: t('msca.authColumn'), cell: (row) => <Pill icon="key" label={auth(row)} />, kind: 'fit', priority: 3, sort: 'auth', by: auth },
-        { id: 'test', label: t('msca.lastTestColumn'), cell: lastTest, kind: 'fit', priority: 3, labelled: true, sort: 'test', by: (row) => (row.last_test_at ? Date.parse(row.last_test_at) : null) },
-        { id: 'runs', label: t('msca.runsColumn'), cell: runs, kind: 'text', priority: 4 },
-      ]}
-      status={(row) => <Pill tone={row.enabled ? 'good' : 'muted'} label={t(row.enabled ? 'common.enabled' : 'common.disabled')} />} stateRank={(row) => (row.enabled ? 0 : 1)}
-      actions={actions} onOpen={canWrite ? handleMscaEdit : undefined}
-      add={admin && <Btn tone="primary" icon="plus" onClick={handleMscaCreate}>{t('msca.addConnection')}</Btn>}
-      empty={<EmptyBlock id="msca" icon="plug" title={t('msca.noConnections')} text={t('msca.noConnectionsDesc')}
-        action={admin ? { label: t('msca.addConnection'), icon: 'plus', onClick: handleMscaCreate, primary: true } : undefined} />} />
+    <>
+      {admin && mscaConnections.length > 0 && <HeadActions><Btn tone="primary" icon="plus" onClick={handleMscaCreate}>{t('msca.addConnection')}</Btn></HeadActions>}
+      <ObjectList scope="msca" icon="plug" label={t('settings.tabs.microsoftCA')} rows={mscaConnections} loading={mscaLoading}
+        words={(row) => [row.name, row.server, row.ca_name, row.default_template]} searchLabel={t('msca.searchPlaceholder')}
+        columns={[
+          { id: 'server', label: t('msca.serverColumn'), cell: (row) => <span className="mono">{row.server}{row.ca_name ? ` · ${row.ca_name}` : ''}</span>,
+            title: (row) => row.server, kind: 'text', priority: 2, grow: true, sort: 'server', by: (row) => row.server },
+          { id: 'template', label: t('msca.templateColumn'), cell: (row) => row.default_template || '—', kind: 'text', priority: 3, sort: 'template', by: (row) => row.default_template || null },
+          { id: 'auth', label: t('msca.authColumn'), cell: (row) => <Pill icon="key" label={auth(row)} />, kind: 'fit', priority: 3, sort: 'auth', by: auth },
+          { id: 'test', label: t('msca.lastTestColumn'), cell: lastTest, kind: 'fit', priority: 3, labelled: true, sort: 'test', by: (row) => (row.last_test_at ? Date.parse(row.last_test_at) : null) },
+          { id: 'runs', label: t('msca.runsColumn'), cell: runs, kind: 'text', priority: 4 },
+        ]}
+        status={(row) => <Pill tone={row.enabled ? 'good' : 'muted'} label={t(row.enabled ? 'common.enabled' : 'common.disabled')} />} stateRank={(row) => (row.enabled ? 0 : 1)}
+        actions={actions} onOpen={canWrite ? handleMscaEdit : undefined}
+        empty={<EmptyBlock id="msca" icon="plug" title={t('msca.noConnections')} text={t('msca.noConnectionsDesc')}
+          action={admin ? { label: t('msca.addConnection'), icon: 'plus', onClick: handleMscaCreate, primary: true } : undefined} />} />
+    </>
   )
 }
