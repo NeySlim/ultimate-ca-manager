@@ -46,12 +46,13 @@ test('a toast raised before a dialog opens stays above it and its button answers
     return route.fulfill({ status: 500, contentType: 'application/problem+json',
       body: JSON.stringify({ status: 500, detail: 'E2E: publication failed', message: 'E2E: publication failed' }) })
   })
-  // The queue shows six rows: this CA's row comes first, ahead of other tests' CAs on the shared instance
+  // The queue shows six rows of the hundred it sends: this CA's row comes first, whatever the other tests left
   await page.route('**/api/v2/dashboard/queue**', async (route) => {
     const response = await route.fetch()
     const body = await response.json()
     const items = body?.data?.items
-    if (Array.isArray(items)) body.data.items = [...items.filter((i) => i.label === ca.common_name), ...items.filter((i) => i.label !== ca.common_name)]
+    const crl = items?.find((i) => i.kind === 'crl')
+    if (crl) body.data.items = [{ ...crl, id: ca.id, label: ca.common_name }, ...items.filter((i) => i.label !== ca.common_name)]
     return route.fulfill({ response, json: body })
   })
   await page.goto('/')
