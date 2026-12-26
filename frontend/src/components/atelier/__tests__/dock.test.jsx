@@ -111,6 +111,21 @@ describe('the dock frame', () => {
       expect(document.querySelector('.page-content')).not.toHaveAttribute('inert')
     } finally { restore() }
   })
+  it('takes the focus from the page it covers, and leaves one that is elsewhere', () => {
+    const restore = stage(900)
+    try {
+      const dock = <Dock label="d" tabsLabel="t" tabs={[{ key: 1, title: 'vpn', icon: 'cert' }]} activeKey={1} onClose={() => {}} />
+      const page = (open) => <><input aria-label="outside" /><Zone dock={open ? dock : null}><button type="button">row</button></Zone></>
+      const { rerender } = render(page(false))
+      screen.getByRole('button', { name: 'row' }).focus()
+      rerender(page(true))
+      expect(screen.getByRole('button', { name: 'inspector.close' })).toHaveFocus()
+      rerender(page(false))
+      screen.getByRole('textbox', { name: 'outside' }).focus()
+      rerender(page(true))
+      expect(screen.getByRole('textbox', { name: 'outside' })).toHaveFocus()
+    } finally { restore() }
+  })
   it('enlarges over the list and back, its width untouched', () => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'inspector.grow' }))
