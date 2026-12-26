@@ -1568,15 +1568,15 @@ def _group_membership_of(user):
     return member_of
 
 
-def _decidable_count():
-    """Pending requests the caller sees and approve would accept from it: its work left, not all it reads."""
+def decidable_approvals() -> set:
+    """Ids of the pending requests the caller sees and approve would accept from it: its work left, not all it reads."""
     if not ca_scope.scope_of('write:approvals'):
-        return 0
+        return set()
     user = getattr(g, 'current_user', None)
     member_of = _group_membership_of(user)
     pending = (ApprovalRequest.query.options(db.joinedload(ApprovalRequest.policy))
                .filter(ApprovalRequest.status == 'pending', _approvals_seen(), _approvals_seen('write:approvals')))
-    return sum(_decision_rights(user, req, member_of)['approve'] is None for req in pending)
+    return {req.id for req in pending if _decision_rights(user, req, member_of)['approve'] is None}
 
 
 @bp.route('/api/v2/approvals', methods=['GET'])
@@ -1888,5 +1888,5 @@ def approval_stats():
              for status in ('pending', 'approved', 'rejected', 'expired', 'cancelled')}
     # The "all" list shows every request, whatever its status
     stats['total'] = sum(counts.values())
-    stats['decidable'] = _decidable_count() if stats['pending'] else 0
+    stats['decidable'] = len(decidable_approvals()) if stats['pending'] else 0
     return success_response(data=stats)

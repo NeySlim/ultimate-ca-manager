@@ -39,12 +39,13 @@ export const onlyWatches = (acts) => !Object.keys(RIGHT_OF).some(acts)
 
 const anyone = () => true
 
-/** To watch: what the account cannot act on, or what needs no action today (never a critical row). */
-export const isWatch = (item, acts = anyone) => !acts(item.kind) || (WATCH_KINDS.includes(item.kind) && item.tier !== 'critical')
+/** To watch: what the account cannot act on (its own approval request included), or what needs no action today (never a critical row). */
+export const isWatch = (item, acts = anyone) => !acts(item.kind) || item.decidable === false || (WATCH_KINDS.includes(item.kind) && item.tier !== 'critical')
 
 /** Rows of `kind` to act on in the whole queue: of the kinds only watched, the critical ones (loaded first). */
 export function toAct(data, kind, acts = anyone) {
   if (!acts(kind)) return 0
+  if (kind === 'approval_pending' && data?.decidable != null) return Number(data.decidable) || 0
   if (WATCH_KINDS.includes(kind)) return (data?.items || []).filter((i) => i.kind === kind && i.tier === 'critical').length
   return Number(data?.counts?.[kind]) || 0
 }

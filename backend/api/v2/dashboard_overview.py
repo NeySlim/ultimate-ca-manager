@@ -60,6 +60,8 @@ def get_queue():
     by ``due_at``, at most ``limit``; ``counts`` holds the full total per kind. A repeated
     ``kind`` restricts the items to those kinds (an unknown one is refused with 400).
     A ``crl_due`` or ``crl_missing`` row adds ``can_publish``: false for an offline CA or one without a key.
+    An ``approval_pending`` row adds ``decidable``: whether the caller may approve it; ``decidable`` beside
+    ``counts`` is their number, as ``GET /approvals/stats`` counts it.
 
     critical: ``acme_order_failed`` (last 7 days), ``acme_client_renewal_failed``,
     ``approval_pending`` expiring within 24 h, ``crl_due`` stale, ``crl_missing``, ``crl_refused``,
@@ -79,8 +81,13 @@ def get_queue():
     unknown = sorted(set(kinds or ()) - set(dashboard_aggregates.QUEUE_KINDS))
     if unknown:
         return error_response(f"unknown kind: {', '.join(unknown)}", 400)
-    return success_response(data=dashboard_aggregates.work_queue(
-        db.session, limit, kinds=kinds, scope=ca_scope.scope_of))
+    data = dashboard_aggregates.work_queue(db.session, limit, kinds=kinds, scope=ca_scope.scope_of)
+    from api.v2.policies import decidable_approvals
+    able = decidable_approvals() if data['counts'].get('approval_pending') else set()
+    for item in data['items']:
+        if item['kind'] == 'approval_pending':
+            item['decidable'] = item['id'] in able
+    return success_response(data={**data, 'decidable': len(able)})
 
 
 @bp.route('/api/v2/dashboard/health', methods=['GET'])

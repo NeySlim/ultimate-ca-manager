@@ -39,6 +39,13 @@ describe('queue groups', () => {
     expect(onlyWatches(can('write:scep'))).toBe(false)
   })
 
+  it('an approval the account may not decide (its own, or already voted) is to watch, as the side menu counts', () => {
+    const data = { total: 3, decidable: 1, counts: { approval_pending: 3 } }
+    expect(queueSplit(data, () => true)).toEqual({ total: 3, act: 1, watch: 2 })
+    expect(isWatch({ kind: 'approval_pending', tier: 'critical', decidable: false })).toBe(true)
+    expect(isWatch({ kind: 'approval_pending', tier: 'warning', decidable: true })).toBe(false)
+  })
+
   it('counts a right held on some CAs only', () => {
     expect(actsOn({ canAny: (p) => p === 'write:approvals', hasPermission: () => false })('approval_pending')).toBe(true)
   })

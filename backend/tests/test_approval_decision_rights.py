@@ -150,3 +150,14 @@ def test_the_stats_count_what_the_caller_may_decide_not_what_it_sees(app, create
     # The vote is the work: the count follows it, the request still pending
     assert bob.post(f'/api/v2/approvals/{setting["req"]}/approve', json={}).status_code == 200
     assert _decidable(bob) == before['bob'] - 1
+
+
+def test_the_queue_tells_the_approvals_the_caller_may_settle(app, setting):
+    """The overview's count and the side menu's are one: a request the caller asked for is not its work."""
+    for name, able in (('alice', False), ('bob', True), ('carol', False)):
+        client = _login(app, setting[name])
+        data = client.get('/api/v2/dashboard/queue?kind=approval_pending').get_json()['data']
+        listed = {i['id']: i['decidable'] for i in data['items']}
+        assert listed[setting['req']] is able, name
+        assert data['decidable'] == _decidable(client), name
+        assert data['counts']['approval_pending'] >= data['decidable']
