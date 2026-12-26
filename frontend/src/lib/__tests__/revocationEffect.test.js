@@ -36,6 +36,13 @@ describe('what a revocation reaches', () => {
     expect(revocationEffect({ caref: 'r' }, null)).toBe('unsure')
     expect(revocationEffect({ caref: 'r' }, { ...CA, has_private_key: false })).toBe('unsure')
   })
+  it('says it is not sure when nothing tells who answers, never that no OCSP answer carries it', () => {
+    const keyless = { ...CA, has_private_key: false }
+    expect(revocationEffect({ caref: 'r', revocation_published: true }, keyless)).toBe('unsure')
+    expect(revocationEffect({ caref: 'r', revocation_published: false }, keyless)).toBe('local')
+    // Without revocation information, no OCSP answer is promised either
+    expect(revocationEffect({ caref: 'r', no_rev_avail: true, revocation_published: false }, keyless)).toBe('shortLocal')
+  })
   it('groups a selection, the largest group first', () => {
     const cas = new Map([['r', CA]])
     expect(effectsOf([{ caref: 'r', no_rev_avail: true }, { caref: 'r' }, { caref: 'r' }], cas))

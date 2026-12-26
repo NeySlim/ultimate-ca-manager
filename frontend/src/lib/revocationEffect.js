@@ -1,6 +1,6 @@
 /**
  * What a revocation changes for the clients that trust *cert*, in one word the dialog translates.
- * The detail carries the server's answer (revocation_published, ocsp_answers_revocation); a list row
+ * A certificate carries the server's answer (revocation_published, ocsp_answers_revocation); an enrolment
  * does not, and is judged on its CA. issuer: the issuing CA, null when it cannot be read.
  */
 export function revocationEffect(cert, issuer, reason) {
@@ -11,8 +11,9 @@ export function revocationEffect(cert, issuer, reason) {
   const crl = issuer?.cdp_enabled !== false
   const ocsp = issuer?.ocsp_enabled !== false
   // RFC 9608: no CRL ever lists a noRevAvail certificate
-  if (cert.no_rev_avail) return signed === false || !ocsp ? 'shortLocal' : 'shortOcsp'
-  if (signed == null && cert.revocation_published == null) return 'unsure'
+  if (cert.no_rev_avail) return signed && ocsp ? 'shortOcsp' : 'shortLocal'
+  // Who answers is not known: nothing is promised, and only the server's « not published » is certain
+  if (signed == null) return cert.revocation_published === false ? 'local' : 'unsure'
   if (!signed) return cert.revocation_published ? 'crl' : 'local'
   if (issuer?.offline) return 'offline'
   if (crl) return ocsp ? 'published' : 'crl'

@@ -94,7 +94,7 @@ describe('in the inspector', () => {
 
 describe('the revocation of a noRevAvail certificate', () => {
   it('says what it changes, and never that a CRL lists it', () => {
-    const { rerender } = render(<RevokeDialog open certificate={HOUR} onClose={() => {}} onConfirm={() => {}} />)
+    const { rerender } = render(<RevokeDialog open certificate={{ ...HOUR, ocsp_answers_revocation: true }} onClose={() => {}} onConfirm={() => {}} />)
     expect(screen.getByTestId('revoke-effect')).toHaveTextContent(en.revocation.effect.shortOcsp)
     expect(screen.getByRole('dialog')).not.toHaveTextContent('CRL')
     rerender(<RevokeDialog open certificate={{ ...HOUR, ocsp_answers_revocation: false }} onClose={() => {}} onConfirm={() => {}} />)

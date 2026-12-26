@@ -31,6 +31,9 @@ def test_the_list_agrees_with_the_bulk_deletion(auth_client, two_issuers):
     tag, ids = two_issuers
     rows = auth_client.get(f'/api/v2/certificates?search=del-{tag}').get_json()['data']
     assert {r['id']: r['revocation_published'] for r in rows} == {ids['signing']: True, ids['keyless']: False}
+    # The dialog says of a selection what the detail says of each: whether an OCSP answer would carry it
+    detail = {i: auth_client.get(f'/api/v2/certificates/{i}').get_json()['data']['ocsp_answers_revocation'] for i in ids.values()}
+    assert {r['id']: r['ocsp_answers_revocation'] for r in rows} == detail == {ids['signing']: True, ids['keyless']: False}
     done = auth_client.post('/api/v2/certificates/bulk/delete', json={'ids': list(ids.values())}).get_json()['data']
     assert done['success'] == [ids['keyless']]
     assert [f['id'] for f in done['failed']] == [ids['signing']]

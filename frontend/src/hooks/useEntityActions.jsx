@@ -532,7 +532,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       )}
       {(isCert || isUserCert || isCA) && (
         <RevokeDialog
-          allowHold={!isCA && !onHold}
+          allowHold={!isCA && !onHold && !deleteAfterRevoke}
           caCertificate={isCA}
           open={revokeOpen}
           onClose={() => { setRevokeOpen(false); setDeleteAfterRevoke(false) }}

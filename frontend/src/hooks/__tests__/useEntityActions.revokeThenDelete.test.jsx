@@ -40,6 +40,16 @@ describe('revoke, then delete', () => {
     await waitFor(() => expect(certificatesService.delete).toHaveBeenCalledWith(21))
   })
 
+  it('offers no hold with a deletion: nothing would be left to lift it from', async () => {
+    const reasons = () => [...screen.getByTestId('revoke-reason').options].map((o) => o.value)
+    await askBoth()
+    expect(reasons()).not.toContain('certificateHold')
+    fireEvent.click(document.querySelector('[data-action="close-modal"]'))
+    fireEvent.click(screen.getByText('Revoke'))
+    await dialog()
+    expect(reasons()).toContain('certificateHold')
+  })
+
   it('forgets the deletion when the revocation is refused: the next revocation only revokes', async () => {
     certificatesService.revoke.mockRejectedValueOnce(Object.assign(new Error('refused'), { status: 409 }))
     await askBoth()
