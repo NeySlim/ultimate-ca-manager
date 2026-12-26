@@ -4,7 +4,7 @@
  */
 import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({ getConfig: vi.fn(), getAll: vi.fn() }))
 
@@ -90,6 +90,10 @@ describe('ESTPage default CA with EST off (#522)', () => {
 
   it('stays editable while a CA is saved, so that the CA can be released', async () => {
     const { caField } = await renderPage({ enabled: false, ca_id: 1 })
+    expect(select(caField)).not.toBeDisabled()
+    // Still editable once emptied and not yet saved
+    fireEvent.change(select(caField), { target: { value: '' } })
+    expect(select(caField).value).toBe('')
     expect(select(caField)).not.toBeDisabled()
   })
 

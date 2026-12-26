@@ -37,7 +37,7 @@ from services.mtls_enrollment import (
     certificate_row_for, enrolments_of, issuing_ca_for, made_for_account, normalized_fingerprint,
     enrolment_revoked, parse_validity_days, remove_enrolment, signs_in_under,
 )
-from utils.json_body import optional_json_object
+from utils.json_body import optional_json_object, sent_json_object
 from utils.response import success_response, error_response, created_response
 from utils.export_password import validate_export_password
 from utils.db_transaction import safe_commit
@@ -117,11 +117,8 @@ def update_mtls_settings():
     final_ca = ca_id if ca_sent else stored_ca
     final_enabled = enabled if enabled is not None else _get_mtls_config('mtls_enabled', 'false') == 'true'
 
-    # mTLS on without a CA authenticates nobody
-    if final_enabled and not final_ca and (enabled is not None or ca_sent):
-        return error_response('Choose a trusted CA, or turn mTLS off', 400)
-    if final_ca and (enabled or final_ca != stored_ca):
-        if not CA.query.filter_by(refid=final_ca).first():
+    if ca_id and (enabled or ca_id != stored_ca):
+        if not CA.query.filter_by(refid=ca_id).first():
             return error_response('Trusted CA not found', 404)
 
     # Required closes the listener to anyone without a certificate: the admin asking must hold
@@ -227,7 +224,7 @@ def create_mtls_certificate():
     """
 
     user = g.current_user
-    data, refused = optional_json_object()
+    data, refused = sent_json_object()
     if refused:
         return refused
 
@@ -640,7 +637,7 @@ def enroll_import_certificate():
     """Import a PEM certificate: create Certificate record + AuthCertificate enrollment."""
 
     user = g.current_user
-    data, refused = optional_json_object()
+    data, refused = sent_json_object()
     if refused:
         return refused
     pem_text = data.get('pem', '').strip()
@@ -869,7 +866,7 @@ def assign_certificate():
     Admin can assign to another user via user_id param."""
 
     user = g.current_user
-    data, refused = optional_json_object()
+    data, refused = sent_json_object()
     if refused:
         return refused
     cert_id = data.get('cert_id')

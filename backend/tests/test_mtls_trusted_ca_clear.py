@@ -2,7 +2,8 @@
 
 A CA named by a setting is not deleted, and the refusal says to clear the
 setting. Left out of the body the trusted CA is kept; ``null`` or ``""`` clears
-it, as on the other CA settings. mTLS is never left on without one.
+it, as on the other CA settings. mTLS may be on without one: behind a proxy that
+verifies the client certificates, sign-in needs no trusted CA.
 """
 import pytest
 
@@ -87,27 +88,23 @@ def test_a_trusted_ca_left_out_is_kept(app, auth_client, create_ca):
     assert _stored(app) == ca['refid']
 
 
-@pytest.mark.parametrize('body', [
-    {'trusted_ca_id': None},
-    {'trusted_ca_id': ''},
-    {'enabled': True, 'trusted_ca_id': None},
-])
-def test_clearing_while_mtls_is_on_is_refused(app, auth_client, create_ca, body):
-    ca = create_ca(cn='mTLS CA in use')
-    r = auth_client.put(SETTINGS, json={'enabled': True, 'required': False, 'trusted_ca_id': ca['refid']})
-    assert r.status_code == 200, r.data
-    r = auth_client.put(SETTINGS, json=body)
-    assert r.status_code == 400, r.data
-    assert r.get_json()['message'] == 'Choose a trusted CA, or turn mTLS off'
-    assert _stored(app) == ca['refid']
-
-
 @pytest.mark.parametrize('body', [{'enabled': True}, {'enabled': True, 'trusted_ca_id': None}])
-def test_mtls_is_not_turned_on_without_a_trusted_ca(app, auth_client, body):
+def test_mtls_is_turned_on_without_a_trusted_ca(app, auth_client, body):
+    """A proxy that verifies the client certificates needs none."""
     _store(app, mtls_enabled='false', mtls_required='false', mtls_trusted_ca_id='')
     r = auth_client.put(SETTINGS, json=body)
-    assert r.status_code == 400, r.data
-    assert _stored(app, 'mtls_enabled') == 'false'
+    assert r.status_code == 200, r.data
+    assert _stored(app, 'mtls_enabled') == 'true'
+
+
+def test_the_trusted_ca_is_cleared_with_mtls_on(app, auth_client, create_ca):
+    ca = create_ca(cn='mTLS CA cleared while on')
+    r = auth_client.put(SETTINGS, json={'enabled': True, 'required': False, 'trusted_ca_id': ca['refid']})
+    assert r.status_code == 200, r.data
+    r = auth_client.put(SETTINGS, json={'trusted_ca_id': None})
+    assert r.status_code == 200, r.data
+    assert _stored(app) == ''
+    assert auth_client.delete(f"/api/v2/cas/{ca['id']}").status_code == 204
 
 
 def test_an_instance_already_on_without_a_ca_can_turn_mtls_off(app, auth_client):
@@ -123,7 +120,7 @@ def test_required_is_not_judged_on_the_ca_the_request_clears(app, auth_client, c
     _store(app, mtls_enabled='false', mtls_required='true', mtls_trusted_ca_id=ca['refid'])
     r = auth_client.put(SETTINGS, json={'enabled': True, 'trusted_ca_id': None})
     assert r.status_code == 400, r.data
-    assert r.get_json()['message'] == 'Choose a trusted CA, or turn mTLS off'
+    assert r.get_json()['message'].startswith('Cannot require mTLS')
     assert _stored(app) == ca['refid']
 
 
@@ -153,11 +150,10 @@ def test_a_value_of_the_wrong_type_is_refused(app, auth_client, body):
     assert _stored(app) == ''
 
 
-def test_mtls_is_not_turned_on_with_a_stored_ca_that_is_gone(app, auth_client):
+def test_a_stored_ca_that_is_gone_does_not_hold_turning_mtls_on(app, auth_client):
     _store(app, mtls_enabled='false', mtls_required='false', mtls_trusted_ca_id='gone-ca')
     r = auth_client.put(SETTINGS, json={'enabled': True})
-    assert r.status_code == 404, r.data
-    assert _stored(app, 'mtls_enabled') == 'false'
+    assert r.status_code == 200, r.data
 
 
 def test_required_alone_is_not_held_on_an_instance_without_a_ca(app, auth_client):
@@ -181,6 +177,71 @@ def test_a_body_that_is_not_an_object_is_refused(app, auth_client, method, url, 
     r = getattr(auth_client, method)(url.format(me=me), json=body)
     assert r.status_code == 400, r.data
     assert r.get_json()['message'] == 'JSON body must be an object'
+
+
+ISSUING_ROUTES = [
+    '/api/v2/mtls/certificates',
+    '/api/v2/mtls/enroll-import',
+    '/api/v2/mtls/assign',
+    '/api/v2/users/{me}/mtls/certificates',
+]
+
+
+def _enrolled(app):
+    from models import Certificate
+    from models.auth_certificate import AuthCertificate
+    with app.app_context():
+        return AuthCertificate.query.count(), Certificate.query.count()
+
+
+@pytest.mark.parametrize('url', ISSUING_ROUTES)
+def test_a_request_without_a_body_is_refused_and_signs_nothing(app, auth_client, create_ca, url):
+    ca = create_ca(cn='Default issuer')
+    _store(app, mtls_trusted_ca_id=ca['refid'])
+    with app.app_context():
+        me = User.query.filter_by(username='admin').first().id
+    before = _enrolled(app)
+    r = auth_client.post(url.format(me=me))
+    assert r.status_code == 415, r.data
+    assert _enrolled(app) == before
+
+
+@pytest.mark.parametrize('broken', ['expired', 'revoked'])
+def test_tsa_releases_its_ca_under_a_signer_that_would_be_refused(app, auth_client, create_ca, create_cert, broken):
+    """What the TSA page sends with an unchanged signer: everything but the signer."""
+    from datetime import datetime, timedelta
+    from models import CA, Certificate
+    ca = create_ca(cn=f'TSA CA, signer {broken}')
+    signer = create_cert(cn=f'tsa-signer-{broken}', ca_id=ca['id'], extra_ekus=['1.3.6.1.5.5.7.3.8'])
+    keys = ('tsa_enabled', 'tsa_ca_refid', 'tsa_signer_cert_refid')
+    with app.app_context():
+        before = {r.key: r.value for r in SystemConfig.query.filter(SystemConfig.key.in_(keys))}
+        refid = db.session.get(CA, ca['id']).refid
+    try:
+        _store(app, tsa_enabled='false', tsa_ca_refid=refid, tsa_signer_cert_refid=signer['refid'])
+        with app.app_context():
+            row = Certificate.query.filter_by(refid=signer['refid']).first()
+            if broken == 'expired':
+                row.valid_to = datetime(2000, 1, 1)
+            else:
+                row.revoked, row.revoked_at = True, datetime(2000, 1, 1)
+            db.session.commit()
+        refused = auth_client.patch('/api/v2/tsa/config',
+                                    json={'ca_refid': '', 'signer_cert_refid': signer['refid']})
+        assert refused.status_code == 400, refused.data
+        r = auth_client.patch('/api/v2/tsa/config', json={'enabled': False, 'ca_refid': ''})
+        assert r.status_code == 200, r.data
+        # What still holds the CA is the signer it issued, as for any certificate
+        r = auth_client.delete(f"/api/v2/certificates/{signer['id']}")
+        assert r.status_code in (200, 204), r.data
+        r = auth_client.delete(f"/api/v2/cas/{ca['id']}")
+        assert r.status_code == 204, r.data
+    finally:
+        with app.app_context():
+            SystemConfig.query.filter(SystemConfig.key.in_(keys)).delete()
+            for key, value in before.items():
+                db.session.add(SystemConfig(key=key, value=value))
+            db.session.commit()
 
 
 def test_a_cleared_ca_stays_cleared_through_a_backup(app, auth_client, create_ca):

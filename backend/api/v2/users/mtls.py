@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives import serialization
 
 from auth.unified import refuse_api_key_on_own_account, require_auth
 from auth.session_reverify import confirm_account_holder
-from utils.json_body import optional_json_object
+from utils.json_body import sent_json_object
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.db_transaction import safe_commit
 from models import db, User, Certificate, CA
@@ -59,7 +59,7 @@ def create_user_mtls_certificate(user_id):
     if not target_user:
         return error_response('User not found', 404)
 
-    data, refused = optional_json_object()
+    data, refused = sent_json_object()
     if refused:
         return refused
 

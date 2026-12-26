@@ -28,6 +28,9 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
   const lockedLabel = (key) => <AdminLockLabel text={t(key)} locked={adminLocked} mockup />
   const enc = encryptionStatus
   const session = secretsStatus?.session_secret
+  // A CA selected or saved that the list does not hold (it failed to load) stays an option, not None
+  const unlistedAnchors = [...new Set([mtlsSettings?.trusted_ca_id, savedMtls?.trusted_ca_id].filter(Boolean))]
+    .filter((id) => !(cas || []).some((ca) => ca.refid === id))
   return (
     <>
       <SettingsGroup legend={t('settings.keyEncryption')} grid={false}>
@@ -240,13 +243,14 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
               onChange={(val) => setMtlsSettings((prev) => ({ ...prev, enabled: val }))} label={t('settings.mtls.enable')} />
             {savedMtls?.enabled && !mtlsSettings.enabled && <Notice tone="warn">{t('settings.mtls.offWarning')}</Notice>}
             {/* A CA still saved with mTLS off holds its deletion: it stays reachable to be cleared */}
-            {(mtlsSettings.enabled || savedMtls?.trusted_ca_id) && (
+            {(mtlsSettings.enabled || mtlsSettings.trusted_ca_id || savedMtls?.trusted_ca_id) && (
               <Select id="set-mtls_trusted_ca_id" label={t('settings.mtls.trustedCA')} value={mtlsSettings.trusted_ca_id || ''}
                 onChange={(val) => setMtlsSettings((prev) => ({ ...prev, trusted_ca_id: val }))}
                 placeholder={mtlsSettings.enabled ? t('settings.mtls.selectCA') : undefined}
                 options={[
                   ...(mtlsSettings.enabled ? [] : [{ value: '', label: t('common.none') }]),
                   ...withLevels(t, cas, anchorPickerCas(cas, mtlsSettings.trusted_ca_id, savedMtls?.trusted_ca_id), (ca) => ca.descr || ca.subject || ca.refid).map((ca) => ({ value: ca.refid, label: ca.levelLabel })),
+                  ...unlistedAnchors.map((id) => ({ value: id, label: savedMtls?.trusted_ca?.refid === id ? savedMtls.trusted_ca.name : id })),
                 ]} />
             )}
             {mtlsSettings.enabled && (

@@ -17,6 +17,17 @@ def optional_json_object():
     return data, None
 
 
+def sent_json_object():
+    """As optional_json_object, for a route that signs or enrols: a request without a body is refused
+    by get_json itself, so that a bare POST does nothing."""
+    data = request.get_json()
+    if data is None:
+        return {}, None
+    if not isinstance(data, dict):
+        return None, error_response('JSON body must be an object', 400)
+    return data, None
+
+
 def optional_json_text(field):
     """(text of *field*, None), '' when absent; (None, 400) for an unreadable body or a value that is no text."""
     data, refused = optional_json_object()

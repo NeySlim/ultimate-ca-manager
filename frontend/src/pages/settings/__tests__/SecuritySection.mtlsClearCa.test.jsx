@@ -55,7 +55,26 @@ describe('SecuritySection mTLS trusted CA', () => {
     expect(options().map((o) => o.value)).toContain('ca-1')
   })
 
-  it('offers no None with mTLS on, which needs a CA', () => {
+  it('stays on screen for a CA picked and then mTLS turned off before saving', () => {
+    renderMtls({ enabled: false, trusted_ca_id: 'ca-2' }, { enabled: false, trusted_ca_id: null })
+    expect(field().value).toBe('ca-2')
+    expect(options()[0].value).toBe('')
+  })
+
+  it('keeps a saved CA as an option, under its name, when the CA list did not load', () => {
+    const saved = { enabled: false, trusted_ca_id: 'ca-1', trusted_ca: { refid: 'ca-1', name: 'Saved Root' } }
+    renderMtls(saved, saved, [])
+    expect(field().value).toBe('ca-1')
+    expect([...field().options].map((o) => o.textContent)).toEqual([text('common.none'), 'Saved Root'])
+  })
+
+  it('names an unlisted CA by its refid when the name held is of another', () => {
+    renderMtls({ enabled: false, trusted_ca_id: 'ca-2' },
+      { enabled: false, trusted_ca_id: 'ca-2', trusted_ca: { refid: 'ca-1', name: 'Saved Root' } }, [])
+    expect([...field().options].map((o) => o.textContent)).toEqual([text('common.none'), 'ca-2'])
+  })
+
+  it('offers no None with mTLS on', () => {
     renderMtls({ enabled: true, trusted_ca_id: 'ca-1' }, { enabled: true, trusted_ca_id: 'ca-1' })
     expect(options().filter((o) => o.value === '' && !o.disabled)).toEqual([])
     expect([...field().options].map((o) => o.textContent)).not.toContain(text('common.none'))
