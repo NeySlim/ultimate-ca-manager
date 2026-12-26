@@ -19,7 +19,8 @@ vi.mock('../../../hooks/useWebSocket', () => ({
   useWebSocket: () => ({ connectionState: 'connected' }),
   ConnectionState: { CONNECTED: 'connected', DISCONNECTED: 'disconnected', CONNECTING: 'connecting', ERROR: 'error' },
 }))
-vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: () => true }) }))
+const allowed = vi.hoisted(() => ({ certificates: true }))
+vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPermission: () => allowed.certificates }) }))
 
 import { HorizonCard } from '..'
 import { horizonDays } from '../../../lib/overviewHorizon'
@@ -35,6 +36,7 @@ function answer() {
   list[0] = period(FROM, 1, 0) // Wednesday, today
   list[6] = period('2026-12-01', 3, 2) // Tuesday of the second week
   list[12] = period('2026-12-07', 0, 1, { cas: 1, infrastructure: true }) // Monday of the third week
+  list[13] = period('2026-12-08', 0, 0, { cas: 1, infrastructure: true }) // an authority alone
   const total = list.reduce((s, p) => s + p.total, 0)
   return { data: { days: list.length, from: FROM, to: list.at(-1).date, total, periods: list,
     automatic_sources: ['acme'], filter_hint: { status: ['valid', 'expiring'], expires_to: '2026-12-14' } } }
@@ -46,6 +48,7 @@ const day = (date) => card().querySelector(`button.day[data-date="${date}"]`)
 const side = () => screen.getByTestId('horizon-side')
 
 beforeEach(() => {
+  allowed.certificates = true
   api.getExpirations.mockReset().mockResolvedValue(answer())
   api.getAll.mockReset().mockResolvedValue({ data: [{ id: 4, common_name: 'web.example.com', source: 'manual', issuer: 'CN=Issuing' }] })
 })
@@ -106,6 +109,34 @@ describe('expiry horizon: a day or a week opens its list', () => {
     api.getAll.mockResolvedValue({ data: [{ id: 4, common_name: 'web.example.com', source: 'manual', issuer: 'CN=Issuing', valid_to: soon }] })
     await show()
     await waitFor(() => expect(side().querySelector('.side-head p').textContent).toMatch(/time\.inDays:9$/))
+  })
+
+  // No certificate to count from: the day itself, in whole days, as a date of no hour is
+  const delay = () => side().querySelector('.side-head p').textContent.split('·').pop().trim()
+  it('says how far a day is when only an authority expires on it', async () => {
+    await show()
+    fireEvent.click(day('2026-12-08'))
+    expect(day('2026-12-08').querySelector('.mark')).not.toBeNull()
+    await waitFor(() => expect(delay()).toBe('time.inDays:13'))
+  })
+  it('says how far a day is without the right to read the certificates', async () => {
+    allowed.certificates = false
+    await show()
+    await waitFor(() => expect(delay()).toBe('time.inDays:6'))
+    expect(api.getAll).not.toHaveBeenCalled()
+    fireEvent.click(day(FROM))
+    await waitFor(() => expect(delay()).toBe('overview.activity.today'))
+  })
+  it('counts a week from its first day on which something expires', async () => {
+    allowed.certificates = false
+    await show()
+    fireEvent.click(weeks()[1])
+    await waitFor(() => expect(delay()).toBe('time.inDays:6'))
+  })
+  it('says nothing while the certificates are being read, then their own count', async () => {
+    api.getAll.mockReturnValue(new Promise(() => {}))
+    await show()
+    expect(side().querySelector('.side-head p').textContent).not.toMatch(/time\./)
   })
 
   it('a week of the first column starts today, not on its Monday, and ends after its Sunday', async () => {

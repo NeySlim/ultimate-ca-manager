@@ -34,7 +34,7 @@ function busiest(weeks) {
 }
 
 /** What the chosen interval holds and when its first certificate expires, those certificates, the soonest first, and the link to all of them. */
-function Side({ title, figures: { total: count, toRenew, manual, automatic: renewed, cas }, query, automatic, t }) {
+function Side({ title, figures: { total: count, toRenew, manual, automatic: renewed, cas }, inDays, query, automatic, t }) {
   const { hasPermission, canAny } = usePermission()
   // Read on some CAs lists theirs: the server answers within the scope (#464)
   const allowed = canAny ? canAny('read:certificates') : hasPermission('read:certificates')
@@ -49,8 +49,8 @@ function Side({ title, figures: { total: count, toRenew, manual, automatic: rene
       .catch(() => { if (live) setRows([]) })
     return () => { live = false }
   }, [key, allowed, count]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Counted from the first to expire, as the queue and the lists count it
-  const due = relativeDue(rows?.[0]?.valid_to, t)
+  // Counted from the first to expire, as the queue and the lists count it; with none to read, from the day, which has no hour
+  const due = rows && (relativeDue(rows[0]?.valid_to, t) || (inDays > 0 ? t('time.inDays', { count: inDays }) : t('overview.activity.today')))
   return (
     <>
       <div className="side-head">
@@ -176,8 +176,10 @@ export function HorizonCard() {
     const x = selection.kind === 'week' ? selection.week : selection.day
     const from = selection.kind === 'week' ? x.from : x.date
     const to = selection.kind === 'week' ? x.to : x.date
+    // The first day of a week on which something expires
+    const day = selection.kind === 'week' ? x.days.find((d) => !d.out && (d.total || d.cas || d.signers))?.date || from : from
     return (
-      <Side key={`${from}-${to}`} title={selection.kind === 'week' ? weekName(x) : longDay(x.date)} figures={x} query={query(from, to)}
+      <Side key={`${from}-${to}`} inDays={Math.round((Date.parse(day) - Date.parse(today)) / DAY)} title={selection.kind === 'week' ? weekName(x) : longDay(x.date)} figures={x} query={query(from, to)}
         automatic={automatic} t={t} />
     )
   }
