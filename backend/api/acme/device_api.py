@@ -10,6 +10,7 @@ from api.acme import acme_api
 from api.acme.acme_api import acme_bp, acme_error, acme_response, get_acme_service
 from models import db
 from models.acme_models import AcmeAccount, AcmeOrder
+from services.acme import terms
 from services.acme.devices import config as device_config
 from services.acme.devices.identifier import TYPE, loggable, order_problem
 from utils.datetime_utils import utc_now
@@ -45,7 +46,7 @@ def device_directory():
     # RFC 8555 §7.4.1: a server without pre-authorization omits newAuthz
     del urls['newAuthz']
     urls['meta'] = {
-        'termsOfService': f'{service.base_url}/acme/terms',
+        **terms.directory_meta(service.base_url),
         'website': 'https://github.com/NeySlim/ultimate-ca-manager',
         'externalAccountRequired': False,
     }

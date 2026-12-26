@@ -501,8 +501,9 @@ def directory():
     eab_required = (eab_config.value if eab_config else 'false').lower() == 'true'
     
     # Add metadata
+    from services.acme import terms
     directory_data['meta'] = {
-        'termsOfService': f'{service.base_url}/acme/terms',
+        **terms.directory_meta(service.base_url),
         'website': 'https://github.com/NeySlim/ultimate-ca-manager',
         'caaIdentities': directory_caa_identities(request),
         'externalAccountRequired': eab_required

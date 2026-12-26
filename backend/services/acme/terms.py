@@ -21,3 +21,9 @@ def terms_of_service():
     if not isinstance(stored, dict):
         return dict(DEFAULT)
     return {field: str(stored.get(field) or '') for field in DEFAULT}
+
+
+def directory_meta(base_url):
+    """The directory's ``termsOfService`` (RFC 8555 §7.1.1, optional): absent when the terms are saved empty."""
+    held = terms_of_service()
+    return {'termsOfService': f'{base_url}/acme/terms'} if any(text.strip() for text in held.values()) else {}
