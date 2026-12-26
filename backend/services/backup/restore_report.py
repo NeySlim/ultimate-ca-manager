@@ -164,6 +164,21 @@ def with_restore_warnings(message: str, results: Dict[str, Any]) -> str:
     return message if message.endswith(('.', '?', '!')) else message + '.'
 
 
+def restore_info_lines(results: Dict[str, Any]) -> list:
+    """The facts of a restore that ask nothing of the operator, one line per element."""
+    results = results or {}
+    lines = [f"Restored under another name: {_RENAMED_KIND.get(e['section'], e['section'])} "
+             f"{e['from']} as {e['to']}" for e in results.get('renamed') or []]
+    for key, label in (('cleared_dependents', 'Deleted with a removed row'),
+                       ('closed_dependents', 'Open requests cancelled on a removed row'),
+                       ('unlinked_dependents', 'Lost their link to a removed row')):
+        lines += [f'{label}: {name} ({count})'
+                  for name, count in sorted((results.get(key) or {}).items())]
+    lines += [f'Archive warning: {w}' for w in results.get('warnings') or []]
+    lines += [f'Left out of an older archive: {row}' for row in results.get('left_out') or []]
+    return lines
+
+
 def restore_todo_lines(results: Dict[str, Any]) -> list:
     """What a restore left to the operator, one line per element (the screen's "to do" list).
 
@@ -179,13 +194,6 @@ def restore_todo_lines(results: Dict[str, Any]) -> list:
     lines += [f'Deploy binding of {name} was pinned to a cross-certificate absent here and now '
               'deploys the automatic chain: choose its chain again in the certificate\'s deployments'
               for name in results.get('chain_variant_fallbacks') or []]
-    lines += [f"Restored under another name: {_RENAMED_KIND.get(e['section'], e['section'])} "
-              f"{e['from']} as {e['to']}" for e in results.get('renamed') or []]
-    for key, label in (('cleared_dependents', 'Deleted with a removed row'),
-                       ('closed_dependents', 'Open requests cancelled on a removed row'),
-                       ('unlinked_dependents', 'Lost their link to a removed row')):
-        lines += [f'{label}: {name} ({count})'
-                  for name, count in sorted((results.get(key) or {}).items())]
     invalidated = results.get('invalidated') or {}
     if invalidated.get('crls_not_regenerated'):
         lines.append('The CRLs were not regenerated: the ones served may list the '
@@ -194,14 +202,12 @@ def restore_todo_lines(results: Dict[str, Any]) -> list:
               for name in invalidated.get('crls_failed') or []]
     lines += [f'The CRL was signed but its delta CRL was not, for: {name}'
               for name in invalidated.get('crls_delta_failed') or []]
-    lines += [f'Archive warning: {w}' for w in results.get('warnings') or []]
-    lines += [f'Left out of an older archive: {row}' for row in results.get('left_out') or []]
     lines += [f"Secret encrypted under another installation's key, enter it again: {name}"
               for name in results.get('dropped_secrets') or []]
     if results.get('admin_allowlist_cleared'):
         lines.append('The admin access allowlist from the archive would have locked out '
                      'this session and was cleared; set it again in Settings > Security')
-    return lines
+    return lines + restore_info_lines(results)
 
 
 def safe_restore_audit_details(filename: str, results: Dict[str, Any]) -> str:

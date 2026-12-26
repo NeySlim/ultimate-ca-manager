@@ -5,6 +5,7 @@ import pytest
 
 from config.settings import Config
 from services.backup import storage
+from services.backup.restore_completion import attach_restore_todo
 from services.backup.restore_report import restore_todo_lines
 from tests.fresh_app import fresh_app_fixtures
 from tests.restore_support import post_to_the_end
@@ -33,6 +34,26 @@ class TestTodoLines:
     def test_a_crl_pass_that_failed_as_a_whole_is_said(self):
         lines = restore_todo_lines({'invalidated': {'crls_not_regenerated': True}})
         assert len(lines) == 1 and 'CRL' in lines[0]
+
+
+class TestWhatAsksNothing:
+    """`todo_info`: the lines of `todo` that only tell, for the screen to fold."""
+
+    def test_a_fact_is_told_apart_from_a_task(self):
+        results = {**DEGRADED, 'warnings': ['an old format'], 'left_out': ['row 3'], 'cleared_dependents': {'approvals': 2},
+                   'renamed': [{'section': 'webhook_endpoints', 'from': 'hook', 'to': 'hook-2'}], 'admin_allowlist_cleared': True}
+        attach_restore_todo(results)
+        info = results['todo_info']
+        assert len(info) == 4 and all(line in results['todo'] for line in info)
+        for name in ('an old format', 'row 3', 'approvals', 'hook-2'):
+            assert sum(name in line for line in info) == 1, (name, info)
+        for name in ('hsm_providers', 'issuing-ca', 'Root CA', 'smtp password', 'allowlist'):
+            assert not any(name in line for line in info), (name, info)
+
+    def test_tasks_alone_leave_it_empty(self):
+        results = dict(DEGRADED)
+        attach_restore_todo(results)
+        assert results['todo_info'] == []
 
 
 class TestRoutesAnswerWithTheLines:
