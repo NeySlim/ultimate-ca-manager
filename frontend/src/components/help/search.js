@@ -77,7 +77,8 @@ export function chapterSections(chapter, title, markdown, english) {
   }
   return sections
     .map((s) => ({ id: s.id, title: s.title, text: s.lines.join(' ') }))
-    .filter((s) => s.id || s.text)
+    // The opening stays without text: it is by it that the chapter's name is found
+    .filter((s, i) => i === 0 || s.id || s.text)
 }
 
 /** The sections of a quick help (the navigation chapter): its overview, then a section per part. */
@@ -92,15 +93,23 @@ export function quickSections(quick) {
   return parts
 }
 
-/** An index entry per section: { chapter, id, title, text, haystack }; no title: the chapter itself, found by `chapterTitle` too. */
+/** An index entry per section: { chapter, id, title, text, haystack, head }; no title: the chapter itself, found by `chapterTitle` too; `head`: its opening. */
 export function indexEntries(chapter, chapterTitle, sections) {
-  return sections.map((s) => ({ chapter, id: s.id, title: s.title, text: s.text, haystack: fold(`${s.title ?? chapterTitle}\n${s.text}`) }))
+  return sections.map((s, i) => ({ chapter, head: i === 0, id: s.id, title: s.title, text: s.text, haystack: fold(`${s.title ?? chapterTitle}\n${s.text}`) }))
 }
 
-/** The sections holding every term, in the index's order. */
-export function searchIndex(index, terms) {
+/**
+ * The sections holding every term, in the index's order. `namesOf(chapter)`: the names it goes by in the interface; its
+ * opening is found by them, and a chapter so named comes before those that only speak of it.
+ */
+export function searchIndex(index, terms, namesOf = () => []) {
   if (!terms.length) return []
-  return index.filter((e) => terms.every((t) => e.haystack.includes(t)))
+  const names = {}
+  const nameOf = (e) => (names[e.chapter] ??= fold(namesOf(e.chapter).join('\n')))
+  const holds = (text) => terms.every((t) => text.includes(t))
+  const found = index.filter((e) => holds(e.head ? `${e.haystack}\n${nameOf(e)}` : e.haystack))
+  const named = (e) => holds(nameOf(e))
+  return [...found.filter(named), ...found.filter((e) => !named(e))]
 }
 
 /** Results by chapter, in the index's order: [{ chapter, results }]. */

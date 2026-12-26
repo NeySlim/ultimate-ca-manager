@@ -65,6 +65,14 @@ describe('GuideSearch', () => {
     expect(results()[0].querySelectorAll('mark.guide-hit').length).toBeGreaterThan(0)
   })
 
+  it('finds a chapter by the name on its page, first, and by its former one', async () => {
+    show()
+    for (const name of ['shell.moduleLabel.tsa', 'common.tsa']) {
+      type(name)
+      await waitFor(() => expect(results()[0]?.querySelector('.name')).toHaveTextContent('shell.moduleLabel.tsa'))
+    }
+  })
+
   it('folds the accents of the query and of the text, in the reading language', async () => {
     h.load.mockImplementation((lang, key) => (key === 'cas'
       ? Promise.resolve({ default: { helpGuides: { content: '## Révocation\nLa liste de révocation que publie l’autorité, mise à jour chaque nuit.' } } })

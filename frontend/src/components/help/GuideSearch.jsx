@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { guideChapter } from '../../navigation/guide'
+import { guideChapter, guideNameKeys } from '../../navigation/guide'
 import { Icon } from '../atelier/Icon'
 import { loadGuideIndex } from './guideIndex'
 import { markText } from './highlight'
@@ -53,7 +53,7 @@ export function GuideSearch({ lang }) {
   }, [open])
 
   const terms = queryTerms(query)
-  const found = index && terms.length ? searchIndex(index, terms) : []
+  const found = index && terms.length ? searchIndex(index, terms, (chapter) => guideNameKeys(chapter).map((key) => t(key))) : []
   const groups = groupByChapter(found.slice(0, SHOWN))
   const shown = open && terms.length > 0
 

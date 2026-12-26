@@ -54,6 +54,12 @@ export function guideGroups() {
 
 export const guideChapter = (key) => GUIDE_CHAPTERS.find((c) => c.key === key) || null
 
+/** The label keys a chapter goes by: its name, then the longer or former one of its module. */
+export function guideNameKeys(key) {
+  const c = guideChapter(key)
+  return [c?.labelKey, c?.labelKey === c?.module?.labelKey && c?.module?.formerKey].filter(Boolean)
+}
+
 /** The page a chapter describes, when the account may open it; null otherwise. */
 export function openPagePath(c, can) {
   if (!c?.module || !isVisible(c.module, can)) return null
