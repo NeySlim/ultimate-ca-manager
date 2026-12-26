@@ -499,7 +499,6 @@
     "pageHelp": "Hilfe zu dieser Seite"
   },
   "operations": {
-    "title": "Operationen",
     "importHeader": "Importieren",
     "importHeaderDesc": "Zertifikate, Schlüssel und Ketten aus Dateien oder externen Quellen importieren",
     "exportHeader": "Exportieren",
@@ -914,8 +913,8 @@
     "archivedMark": "Archiviert: durch eine Erneuerung oder erneute Registrierung ersetzt, zur Nachvollziehbarkeit aufbewahrt",
     "sourceAcmeRenewal": "ACME-Erneuerung",
     "sourceIssued": "Ausgestellt",
-    "loadFailedStatus": "Ursache: Der Server hat <mono>{{request}}</mono> mit {{status}} {{reason}} beantwortet. Die anderen Ansichten und der Inspektor bleiben nutzbar.",
-    "loadFailedNoAnswer": "Ursache: Der Server hat auf <mono>{{request}}</mono> nicht geantwortet. Die anderen Ansichten und der Inspektor bleiben nutzbar.",
+    "loadFailedStatus": "Ursache: Der Server hat <mono>{{request}}</mono> mit {{status}} {{reason}} beantwortet. Die anderen Ansichten und der Detailbereich bleiben nutzbar.",
+    "loadFailedNoAnswer": "Ursache: Der Server hat auf <mono>{{request}}</mono> nicht geantwortet. Die anderen Ansichten und der Detailbereich bleiben nutzbar.",
     "httpStatus401": "Nicht autorisiert",
     "httpStatus403": "Verboten",
     "httpStatus404": "Nicht gefunden",
@@ -946,7 +945,7 @@
     "listLabel": "Liste der Zertifikate",
     "uploadKey": "Privaten Schlüssel hochladen",
     "loadFailed": "Die Zertifikate konnten nicht geladen werden",
-    "loadFailedCause": "Ursache: {{message}}. Die anderen Ansichten und der Inspektor bleiben nutzbar.",
+    "loadFailedCause": "Ursache: {{message}}. Die anderen Ansichten und der Detailbereich bleiben nutzbar.",
     "viewLog": "Protokoll anzeigen",
     "issueForm": {
       "titleIssue": "Zertifikat ausstellen",
@@ -1159,7 +1158,7 @@
       }
     },
     "tableLabel": "Zertifikatstabelle",
-    "caption": "Zertifikate. Aktivieren Sie einen Namen, um den Inspektor zu öffnen.",
+    "caption": "Zertifikate. Aktivieren Sie einen Namen, um den Detailbereich zu öffnen.",
     "noneInRange": "Kein Zertifikat",
     "filterByCa": "Nach CA filtern",
     "caTag": "CA-Etikett",
@@ -4237,7 +4236,6 @@
     "integrityUnsealedAfterKey": "Kette des Audit-Protokolls bei Eintrag #{{id}} unterbrochen: Er ist nicht durch den Hauptschlüssel versiegelt und wurde daher ohne ihn geschrieben oder neu geschrieben ({{errors}} Fehler gefunden)",
     "integrityIntactRotated": "Audit-Protokoll ab Eintrag #{{id}} intakt; der Hauptschlüssel wurde bei Eintrag #{{rotation}} geändert, und die {{older}} früheren Einträge, die mit einem vorherigen Schlüssel versiegelt wurden, können nicht mehr bestätigt werden",
     "integrityRotationUnattested": "Kein Verstoß gefunden, aber der Hauptschlüssel wurde bei Eintrag #{{rotation}} geändert, ohne dass dieser Server dies aufgezeichnet hat: Die {{older}} früheren Einträge unter einem anderen Schlüssel können nicht bestätigt werden",
-    "pageTitle": "Aktivität",
     "tabAudit": "Audit",
     "events_one": "{{count, number}} Ereignis",
     "events_other": "{{count, number}} Ereignisse",
@@ -5396,8 +5394,8 @@
     "personalDetails": "Ihre persönlichen Kontodaten",
     "accountActivity": "Kontoaktivität",
     "preferences": "Einstellungen",
-    "closeInspectorOnNav": "Inspektor beim Navigieren schließen",
-    "closeInspectorOnNavHint": "Die im Inspektor geöffneten Objekte werden geschlossen, wenn Sie zu einer anderen Seite wechseln. In diesem Browser gespeichert.",
+    "closeInspectorOnNav": "Detailbereich beim Navigieren schließen",
+    "closeInspectorOnNavHint": "Die im Detailbereich geöffneten Objekte werden geschlossen, wenn Sie zu einer anderen Seite wechseln. In diesem Browser gespeichert.",
     "fullName": "Vollständiger Name",
     "accountCreated": "Konto erstellt",
     "totalLogins": "Gesamte Anmeldungen",
@@ -8957,7 +8955,7 @@
     "work": {
       "hint": "Markieren Sie mehrere Anfragen, um sie gemeinsam zu genehmigen oder abzulehnen; ein Zertifikat öffnet die Details.",
       "hintDual": "Vier-Augen-Prinzip: Eine Anfrage wird von einem anderen Administrator als ihrem Antragsteller genehmigt; ein Zertifikat öffnet die Details.",
-      "emptyText": "Eine Wiederherstellung wird im Inspektor eines Zertifikats mit einer Begründung angefordert.",
+      "emptyText": "Eine Wiederherstellung wird im Detailbereich eines Zertifikats mit einer Begründung angefordert.",
       "groups": {
         "approve": "Zu genehmigen",
         "approveOther": "Von einem anderen Administrator zu genehmigen",
@@ -9408,7 +9406,6 @@
     }
   },
   "overview": {
-    "title": "Übersicht",
     "allHidden": "Wählen Sie die anzuzeigenden Karten oder wenden Sie eine Voreinstellung an.",
     "presets": {
       "operator": "Operator",
@@ -10022,9 +10019,9 @@
       "ko": "fehlgeschlagen"
     },
     "cause": {
-      "status": "Ursache: Der Server hat <mono>{{request}}</mono> mit {{status}} {{reason}} beantwortet. Die anderen Ansichten und der Inspektor bleiben nutzbar.",
-      "noAnswer": "Ursache: Der Server hat auf <mono>{{request}}</mono> nicht geantwortet. Die anderen Ansichten und der Inspektor bleiben nutzbar.",
-      "message": "Ursache: {{message}}. Die anderen Ansichten und der Inspektor bleiben nutzbar."
+      "status": "Ursache: Der Server hat <mono>{{request}}</mono> mit {{status}} {{reason}} beantwortet. Die anderen Ansichten und der Detailbereich bleiben nutzbar.",
+      "noAnswer": "Ursache: Der Server hat auf <mono>{{request}}</mono> nicht geantwortet. Die anderen Ansichten und der Detailbereich bleiben nutzbar.",
+      "message": "Ursache: {{message}}. Die anderen Ansichten und der Detailbereich bleiben nutzbar."
     },
     "dialog": {
       "request": "Anfrage Nr. {{id}}",

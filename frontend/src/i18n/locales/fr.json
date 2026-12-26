@@ -4,8 +4,8 @@
     "apiKeys": "Clés API",
     "accountActivity": "Activité du compte",
     "preferences": "Préférences",
-    "closeInspectorOnNav": "Fermer l’inspecteur en naviguant",
-    "closeInspectorOnNavHint": "Les objets ouverts dans l’inspecteur se ferment quand vous changez de page. Réglage gardé dans ce navigateur.",
+    "closeInspectorOnNav": "Fermer le panneau de détail en naviguant",
+    "closeInspectorOnNavHint": "Les objets ouverts dans le panneau de détail se ferment quand vous changez de page. Réglage gardé dans ce navigateur.",
     "weak": "Faible",
     "fair": "Moyen",
     "good": "Bon",
@@ -960,7 +960,6 @@
     "integrityUnsealedAfterKey": "Chaîne du journal d’audit rompue à l’entrée #{{id}} : elle n’est pas scellée par la clé maître, elle a donc été écrite ou réécrite sans elle ({{errors}} erreurs trouvées)",
     "integrityIntactRotated": "Journal d’audit intact à partir de l’entrée #{{id}} ; la clé maître a été changée à l’entrée #{{rotation}}, et les {{older}} entrées antérieures scellées sous une ancienne clé ne peuvent plus être attestées",
     "integrityRotationUnattested": "Aucune violation trouvée, mais la clé maître a été changée à l’entrée #{{rotation}} sans que ce serveur en ait gardé trace : les {{older}} entrées antérieures sous une autre clé ne peuvent pas être attestées",
-    "pageTitle": "Activité",
     "tabAudit": "Audit",
     "events_one": "{{count, number}} événement",
     "events_other": "{{count, number}} événements",
@@ -2113,8 +2112,8 @@
     "archivedMark": "Archivé : remplacé par un renouvellement ou un ré-enrôlement, conservé pour l’historique",
     "sourceAcmeRenewal": "Renouvellement ACME",
     "sourceIssued": "Émis",
-    "loadFailedStatus": "Cause : le serveur a répondu {{status}} {{reason}} à <mono>{{request}}</mono>. Les autres vues et l’inspecteur restent utilisables.",
-    "loadFailedNoAnswer": "Cause : le serveur n’a pas répondu à <mono>{{request}}</mono>. Les autres vues et l’inspecteur restent utilisables.",
+    "loadFailedStatus": "Cause : le serveur a répondu {{status}} {{reason}} à <mono>{{request}}</mono>. Les autres vues et le panneau de détail restent utilisables.",
+    "loadFailedNoAnswer": "Cause : le serveur n’a pas répondu à <mono>{{request}}</mono>. Les autres vues et le panneau de détail restent utilisables.",
     "httpStatus401": "Non authentifié",
     "httpStatus403": "Accès interdit",
     "httpStatus404": "Introuvable",
@@ -2145,7 +2144,7 @@
     "listLabel": "Liste des certificats",
     "uploadKey": "Téléverser la clé privée",
     "loadFailed": "Impossible de charger les certificats",
-    "loadFailedCause": "Cause : {{message}}. Les autres vues et l’inspecteur restent utilisables.",
+    "loadFailedCause": "Cause : {{message}}. Les autres vues et le panneau de détail restent utilisables.",
     "viewLog": "Voir le journal",
     "issueForm": {
       "titleIssue": "Émettre un certificat",
@@ -2358,7 +2357,7 @@
       }
     },
     "tableLabel": "Tableau des certificats",
-    "caption": "Certificats. Activez un nom pour ouvrir son inspecteur.",
+    "caption": "Certificats. Activez un nom pour ouvrir son panneau de détail.",
     "noneInRange": "Aucun certificat",
     "filterByCa": "Filtrer par autorité",
     "caTag": "Étiquette d’AC",
@@ -3904,7 +3903,6 @@
     "pageHelp": "Aide de cette page"
   },
   "operations": {
-    "title": "Opérations",
     "importHeader": "Importer",
     "importHeaderDesc": "Importer des certificats, clés et chaînes depuis des fichiers ou sources externes.",
     "exportHeader": "Exporter",
@@ -8957,7 +8955,7 @@
     "work": {
       "hint": "Cochez plusieurs demandes pour les approuver ou les refuser ensemble ; un certificat ouvre le détail.",
       "hintDual": "Double contrôle : une demande est approuvée par un autre administrateur que son demandeur ; un certificat ouvre le détail.",
-      "emptyText": "Une récupération se demande depuis l’inspecteur d’un certificat, avec un motif.",
+      "emptyText": "Une récupération se demande depuis le panneau de détail d’un certificat, avec un motif.",
       "groups": {
         "approve": "À approuver",
         "approveOther": "À approuver par un autre administrateur",
@@ -9408,7 +9406,6 @@
     }
   },
   "overview": {
-    "title": "Vue d’ensemble",
     "allHidden": "Choisissez les cartes à afficher ou appliquez une présélection.",
     "presets": {
       "operator": "Opérateur",
@@ -10022,9 +10019,9 @@
       "ko": "échouée"
     },
     "cause": {
-      "status": "Cause : le serveur a répondu {{status}} {{reason}} à <mono>{{request}}</mono>. Les autres vues et l’inspecteur restent utilisables.",
-      "noAnswer": "Cause : le serveur n’a pas répondu à <mono>{{request}}</mono>. Les autres vues et l’inspecteur restent utilisables.",
-      "message": "Cause : {{message}}. Les autres vues et l’inspecteur restent utilisables."
+      "status": "Cause : le serveur a répondu {{status}} {{reason}} à <mono>{{request}}</mono>. Les autres vues et le panneau de détail restent utilisables.",
+      "noAnswer": "Cause : le serveur n’a pas répondu à <mono>{{request}}</mono>. Les autres vues et le panneau de détail restent utilisables.",
+      "message": "Cause : {{message}}. Les autres vues et le panneau de détail restent utilisables."
     },
     "dialog": {
       "request": "Demande #{{id}}",

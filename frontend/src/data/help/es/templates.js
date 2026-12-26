@@ -134,7 +134,7 @@ Una plantilla puede añadir extensiones para las que UCM no tiene ningún ajuste
 - Se rechazan las extensiones que UCM establece por sí mismo (uso de clave, EKU, nombres, identificadores de clave, punteros CRL y OCSP, políticas, restricciones de nombre, qcStatements...): use sus propios ajustes
 - Un cliente que no reconoce una extensión **crítica** debe rechazar el certificado (RFC 5280, sección 4.2). Déjela no crítica salvo que todas las partes que confían en el certificado la entiendan
 
-El inspector enumera esas extensiones para certificados y CA en la pestaña Extensiones, cada una con su OID, su nombre si se conoce, su criticidad y su valor; para un certificado, un botón copia el valor completo.
+El panel de detalle enumera esas extensiones para certificados y CA en la pestaña Extensiones, cada una con su OID, su nombre si se conoce, su criticidad y su valor; para un certificado, un botón copia el valor completo.
 
 ## Copiar plantillas
 

@@ -31,7 +31,7 @@ const entries = [
   ...Object.entries(helpContent).map(([k, v]) => [`content ${k}`, v]),
 ]
 
-// The SSH CAs and CRL & OCSP pages keep their own CA panel, outside the inspector
+// The SSH CAs and CRL & OCSP pages keep their own CA panel, outside the lists' detail panel
 const INSPECTOR_ONLY = /CA'?s? detail panels?/i
 
 describe('English help vs the 3.0 interface', () => {
@@ -43,9 +43,9 @@ describe('English help vs the 3.0 interface', () => {
     expect(hits).toEqual([])
   })
 
-  it('crlocsp points to the page CA panel, not the inspector', () => {
+  it('crlocsp points to the page CA panel, not the lists\' detail panel', () => {
     const text = [...strings(helpGuides.crlocsp), ...strings(helpContent.crlocsp)].join('\n')
-    expect(text).not.toMatch(/CA in the inspector/i)
+    expect(text).not.toMatch(/CA in the (inspector|detail panel)/i)
   })
 
   it('no entry still labels the overview "Dashboard"', () => {

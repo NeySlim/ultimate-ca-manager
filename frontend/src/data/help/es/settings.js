@@ -52,7 +52,7 @@ export default {
           { label: "Tareas", text: "Comprobaciones de expiración, actualización de CRL, entrega de webhooks, copias programadas, autorrenovación, etc." },
           { label: "Ejecutar ahora", text: "Desencadenar cualquier tarea bajo demanda" },
           { label: "Visibilidad", text: "Estado en palabras (correcta, fallida, omitida), última ejecución, última duración y número de ejecuciones por tarea; en un teléfono cada tarea es una tarjeta con su botón Ejecutar ahora" },
-          { label: "Inspector", text: "Una tarea se abre desde su fila en el inspector, que muestra todas las columnas de la lista, también las que una ventana estrecha pliega, y su botón Ejecutar ahora" },
+          { label: "Panel de detalle", text: "Una tarea se abre desde su fila en el panel de detalle, que muestra todas las columnas de la lista, también las que una ventana estrecha pliega, y su botón Ejecutar ahora" },
           { label: 'Proceso del planificador (v2.251)', text: 'Las tareas se ejecutan en un proceso propio del planificador, que arranca con el servicio y se reinicia en pocos segundos tras un fallo o una recarga, de modo que una tarea larga no retrasa ni las solicitudes ni los workers. Ocupa unos 150 MB de memoria' },
           { label: 'Estado obsoleto (v2.251)', text: 'Cuando el proceso del planificador lleva un tiempo sin informar, la pestaña avisa de que el estado mostrado puede estar desactualizado' },
           { label: 'Tareas largas (v2.251)', text: 'Ejecutar ahora espera hasta 30 segundos el resultado. Una tarea que sigue en curso se notifica como iniciada y en ejecución, y su resultado aparece en una actualización posterior' },

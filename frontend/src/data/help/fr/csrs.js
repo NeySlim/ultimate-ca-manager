@@ -146,7 +146,7 @@ Lors de la signature via AC Microsoft, vous pouvez inscrire pour le compte d’u
 Pour un certificat délivré par une AC publique ou tierce, conservez la clé dans UCM et n’envoyez que la demande :
 
 1. **Générer une CSR** dans UCM, puis **Télécharger la CSR** et soumettez-la à l’AC externe
-2. Au retour du certificat, importez-le depuis la page Certificats (**Importer**, fichier ou PEM collé) ou via **Opérations → Import intelligent**
+2. Au retour du certificat, importez-le depuis la page Certificats (**Importer**, fichier ou PEM collé) ou via **Import et export → Import intelligent**
 3. UCM reconnaît le certificat par sa clé publique, complète la CSR en attente et conserve sa clé privée : le certificat s’exporte alors avec la clé (PEM, PKCS#12, JKS) comme n’importe quel autre
 
 La CSR passe de **En attente** à **Historique**. Si le certificat doit être installé ailleurs, **Télécharger la clé privée** sur la CSR en attente fournit la clé (nécessite la permission read:private_keys, comme toute exportation directe de clé).

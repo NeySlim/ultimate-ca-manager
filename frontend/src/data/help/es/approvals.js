@@ -18,7 +18,7 @@ export default {
         title: 'De dónde vienen las solicitudes',
         items: [
           { label: 'Formulario de emisión', text: 'Una solicitud de certificado que coincide con una política que exige aprobación' },
-          { label: 'Firma de CSR y firma masiva', text: 'Firmar una solicitud almacenada, sola o desde Operaciones, se pone en cola de la misma manera; la aprobación realiza la firma' },
+          { label: 'Firma de CSR y firma masiva', text: 'Firmar una solicitud almacenada, sola o desde Importar y exportar, se pone en cola de la misma manera; la aprobación realiza la firma' },
           { label: 'Renovación', text: 'Renovar un certificado, solo o en masa, también se pone en cola; una renovación que no puede atenderse (revocada, clave no custodiada por el servidor) se rechaza de inmediato' },
           { label: 'Revocación', text: 'Revocar un certificado (solo, en masa, desde los certificados de usuario) o una CA intermedia bajo una política de revocación se pone en cola; la aprobación revoca con el motivo solicitado' },
           { label: 'Planificador', text: 'Bajo una política de renovación, el planificador pone la renovación en cola; la aprobación vuelve a firmar la clave que el servidor custodia, como lo habría hecho el planificador' },
@@ -70,7 +70,7 @@ Su solicitante realizó la acción directamente, o aprobó otra solicitud para e
 
 ## De dónde vienen las solicitudes
 Además del formulario de emisión, una política que exige aprobación también pone en cola:
-- La **firma de CSR** y la **firma masiva** desde Operaciones: la aprobación realiza la firma
+- La **firma de CSR** y la **firma masiva** desde Importar y exportar: la aprobación realiza la firma
 - **Renovar** y **renovar en masa**: la aprobación realiza la renovación; una renovación que no puede atenderse (certificado revocado, clave no custodiada por el servidor) se rechaza de inmediato en lugar de ponerse en cola
 - **Revocar** (un certificado, en masa, un certificado de usuario, una CA intermedia) bajo una política de revocación: la aprobación revoca con el motivo y la fecha de invalidez solicitados, tras una nueva comprobación (un certificado renovado desde la solicitud no se revoca)
 - El **planificador de renovaciones**, bajo una política de renovación: pone la renovación en cola una vez, y la aprobación la realiza como lo habría hecho el planificador
@@ -95,17 +95,17 @@ Una solicitud espera **siete días** una decisión. Pasado ese plazo se cierra c
 
 ## La cola
 
-Las solicitudes abiertas se agrupan por su plazo: **A tramitar en 48 h** y **Más adelante**, cada una con su número. Una solicitud que pasó su plazo está expirada: pasa a **Tramitadas recientemente** y ya no puede decidirse. Una fila indica lo que pide la solicitud y su sujeto, una etiqueta con su origen (CSR, certificado, renovación, revocación, CA, ACME, EST, SCEP, WSTEP), quién la pidió y cuándo, la política, la autoridad y el plazo en forma abreviada sobre su fecha exacta. Un sujeto abre la solicitud en el inspector, con sus secciones **Solicitud** y **Registro**.
+Las solicitudes abiertas se agrupan por su plazo: **A tramitar en 48 h** y **Más adelante**, cada una con su número. Una solicitud que pasó su plazo está expirada: pasa a **Tramitadas recientemente** y ya no puede decidirse. Una fila indica lo que pide la solicitud y su sujeto, una etiqueta con su origen (CSR, certificado, renovación, revocación, CA, ACME, EST, SCEP, WSTEP), quién la pidió y cuándo, la política, la autoridad y el plazo en forma abreviada sobre su fecha exacta. Un sujeto abre la solicitud en el panel de detalle, con sus secciones **Solicitud** y **Registro**.
 
 ## Aprobar una solicitud
 
-1. Hacer clic en **Aprobar…** en su fila, o en el inspector
+1. Hacer clic en **Aprobar…** en su fila, o en el panel de detalle
 2. Opcionalmente, indicar un motivo: se anota con la decisión
-3. Confirmar: lo que la aprobación emitió se abre en su página, un certificado en el inspector de la página Certificados, una CA en la página Autoridades
+3. Confirmar: lo que la aprobación emitió se abre en su página, un certificado en el panel de detalle de la página Certificados, una CA en la página Autoridades
 
 ## Rechazar una solicitud
 
-1. Hacer clic en **Rechazar…** en su fila, o en el inspector
+1. Hacer clic en **Rechazar…** en su fila, o en el panel de detalle
 2. Introducir un **motivo** de al menos cinco caracteres (obligatorio): se conserva en la cronología de la solicitud; un rechazo no escribe ninguna entrada en el registro de auditoría
 3. Confirmar: la solicitud se detiene de inmediato
 

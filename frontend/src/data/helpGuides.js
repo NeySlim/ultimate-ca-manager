@@ -27,7 +27,7 @@ Three figures follow, each with what situates it, and a fourth, To handle, while
 The interventions by urgency, critical first, then by due date; six are shown and **Show the others** lists the rest. Each row has two lines: the name with its type, then the cause. On the right, a short delay ("in 12 d", "overdue by 3 d") with the exact date under it, and a button: **Renew** for a manual renewal, **Retry** for a renewal the ACME client failed, **Publish now** for a CRL due or missing, each with the matching write permission; then the name opens the record. Any other row has **Review** (a request waiting for approval, named by its object and who asked), **View the CA** or **Open**. A Retry or a publication that fails leaves a message with **Retry**, to start it again. A deadline still to come carries, under its date, a thin bar that empties over its last 30 days, in the colour of its delay. The chips above the list filter by type and carry the total of each, and a link in the head of the card opens the manual renewals due. What needs no action today (certificates their client renews, authorities and trust anchors still far from expiry), or needs a right your account does not hold, is counted on a line of its own, **Show** unfolds it. With the right to read the trust store, the trust store certificates that expire within 90 days or have already expired are listed too (the expired ones as critical).
 
 ### Automation health
-Per protocol (ACME, SCEP, EST), over 30 UTC days: the last operation, one bar per day, the successes rising in the colour of the protocol and the failures dropping in red, a day without operation as a grey dash, and the success rate with the successes and failures of the period. Pointing at a day, or focusing the chart and pressing the arrow keys (Home and End for the ends), shows the figures of that day; Escape closes them. The ACME success rate opens the To handle card on its ACME rows; a day with ACME failures opens the Audit Logs page on that UTC day's failed ACME operations, or the To handle card for who may not read the audit trail. A failed or unknown last state is said beside the name. Below, only what is in default; one line counts the protocols without operation and the services with nothing to report, and a click shows them. The services are the TSA signer while the TSA is enabled (a warning while the CA certificate signs, since those tokens do not satisfy RFC 3161), the scheduler with its number of tasks and its last run, its pill pulsing when a reload brings a newer run, and, with the right to read settings, whether email, webhooks and auto-renewal are set up: a setting that is not configured is information, not an alert; email configured but disabled or incomplete, or webhooks with none active, show as alerts. A line under the card counts the lines that report a problem.
+Per protocol (ACME, SCEP, EST), over 30 UTC days: the last operation, one bar per day, the successes rising in the colour of the protocol and the failures dropping in red, a day without operation as a grey dash, and the success rate with the successes and failures of the period. Pointing at a day, or focusing the chart and pressing the arrow keys (Home and End for the ends), shows the figures of that day; Escape closes them. The ACME success rate opens the To handle card on its ACME rows; a day with ACME failures opens the Activity page on that UTC day's failed ACME operations, or the To handle card for who may not read the audit trail. A failed or unknown last state is said beside the name. Below, only what is in default; one line counts the protocols without operation and the services with nothing to report, and a click shows them. The services are the TSA signer while the TSA is enabled (a warning while the CA certificate signs, since those tokens do not satisfy RFC 3161), the scheduler with its number of tasks and its last run, its pill pulsing when a reload brings a newer run, and, with the right to read settings, whether email, webhooks and auto-renewal are set up: a setting that is not configured is information, not an alert; email configured but disabled or incomplete, or webhooks with none active, show as alerts. A line under the card counts the lines that report a problem.
 
 ### Hierarchy
 At most ten authorities, whatever the installation holds, one column per root: the trees that issued most over 7 days come first, then the largest. A root gives its offline mark, its CRL and the cross-signing; each authority under it gives its CRL, its OCSP responder and its issuances over 7 days. An authority whose children are not all shown says how many are below, and the line under the title says how many are shown. Each authority opens its page; **Explore** opens the Certificate Authorities page.
@@ -39,7 +39,7 @@ The expirations to come over 30 days, 90 days or a year, counted in UTC days. On
 A ring gives the average compliance score out of 100 with its grade, and a bar the grades A+ to F with their counts; the score, its grades and the gauges count the same certificates. Then one gauge per rule over the active certificates: RSA keys of at least 3072 bits, server validity of 398 days at most, safe signature hash, complete chain, private key kept in UCM. Each gauge gives the share that conforms and the count (22/211), the gap counted under its name, and its state as an icon: conform, to watch (90% and more conform), major gap; the private key is information only. A rule opens the certificate list filtered on its gaps.
 
 ### Latest operations
-The most recent operations on a timeline grouped by day (today, yesterday, then the date), one line each with the icon of its family, the operation, the object, who did it and the time; the exact date shows when pointing at it. Successive sign-ins of one user fold into one line, such as 5 sign-ins by admin, with their time span. Without **read:audit** you only see your own operations; with it, the object opens the Audit Logs page searched on that operation and **See all** opens the whole trail. **All**, **PKI** and **Access**, at the top of the card, keep every operation, the PKI operations only, or the sign-ins and account changes only; a filter that keeps nothing says so in one line.
+The most recent operations on a timeline grouped by day (today, yesterday, then the date), one line each with the icon of its family, the operation, the object, who did it and the time; the exact date shows when pointing at it. Successive sign-ins of one user fold into one line, such as 5 sign-ins by admin, with their time span. Without **read:audit** you only see your own operations; with it, the object opens the Activity page searched on that operation and **See all** opens the whole trail. **All**, **PKI** and **Access**, at the top of the card, keep every operation, the PKI operations only, or the sign-ins and account changes only; a filter that keeps nothing says so in one line.
 
 ### Issuances by source
 The certificates issued and renewed per UTC day over 7, 30 or 90 days, stacked by source: ACME, SCEP, EST, WSTEP, import and manual, WSTEP and import hatched in the colour of a neighbour. Above the chart, the total of the period, its gap with the period before and the share issued through a protocol. Pointing at a day, or focusing the chart and pressing the arrow keys, gives its figures per source; picking a day opens the Certificates page on the certificates created that day (a renewal that kept its certificate counts in the chart, not in that list). A period without any issuance shows a sentence instead of an empty chart.
@@ -247,7 +247,7 @@ UCM can store a CA's signing key on an external Hardware Security Module instead
 - Centralized key custody across multiple PKI tools
 
 ### Prerequisites
-1. Open **HSM Management** and configure a provider (PKCS#11 / OpenBao / etc.)
+1. Open **HSM** and configure a provider (PKCS#11 / OpenBao / etc.)
 2. Verify the provider is **Active** and **Connected**
 
 ### Step by step
@@ -256,7 +256,7 @@ UCM can store a CA's signing key on an external Hardware Security Module instead
 3. In **Key Storage**, switch from *Local* to **HSM**
 4. Pick the HSM provider
 5. Choose a key mode:
-   - **Generate new key**: provide a label (letters/digits/_/-) and pick the algorithm (RSA-2048/3072/4096 or EC-P256/P384/P521, RSA-3072 by default; Brainpool on PKCS#11, ML-DSA on the providers listed under HSM Management)
+   - **Generate new key**: provide a label (letters/digits/_/-) and pick the algorithm (RSA-2048/3072/4096 or EC-P256/P384/P521, RSA-3072 by default; Brainpool on PKCS#11, ML-DSA on the providers listed under HSM)
    - **Use existing key**: pick an unused signing key already present on the HSM
 6. Submit. UCM creates the CA certificate and binds it to the HSM key.
 
@@ -282,7 +282,7 @@ This is the standard way to protect a Root CA between rare ceremonies, while kee
 The password follows the standard UCM password complexity policy: minimum length, mix of character classes, no trivial sequences. The same rules as user passwords.
 
 ### Step by step. Take offline
-1. Open the CA in the inspector
+1. Open the CA in the detail panel
 2. Click **Take offline**
 3. Read the explanation, click **Continue**
 4. Pick a mode (*Password protected* or *File exported*)
@@ -290,7 +290,7 @@ The password follows the standard UCM password complexity policy: minimum length
 6. Confirm. For *File exported*, the encrypted key downloads immediately: store it safely.
 
 ### Step by step. Restore
-1. Open the offline CA in the inspector
+1. Open the offline CA in the detail panel
 2. Click **Restore CA**, under its name
 3. Enter the password
 4. For *File exported*: also select the previously downloaded key file
@@ -361,7 +361,7 @@ Central management for all X.509 certificates. Issue new certificates, import ex
 - **To renew**: Will expire within 30 days
 - **Expired**: Past the "Not After" date
 - **Revoked**: Explicitly revoked, published in CRL
-- **Revoked chain**: Not revoked itself, but its issuing CA or a CA above it is revoked, or the CA chain loops: the chain no longer validates (RFC 5280). The list and the inspector mark it **CA revoked** beside its state, with the CA and its revocation date in the tooltip; the **Chain** tab warns first and marks that CA with its date and reason. Counted apart, out of Valid and To renew; an expired or revoked one keeps that state
+- **Revoked chain**: Not revoked itself, but its issuing CA or a CA above it is revoked, or the CA chain loops: the chain no longer validates (RFC 5280). The list and the detail panel mark it **CA revoked** beside its state, with the CA and its revocation date in the tooltip; the **Chain** tab warns first and marks that CA with its date and reason. Counted apart, out of Valid and To renew; an expired or revoked one keeps that state
 - **Orphan**: Issuing CA no longer exists in UCM
 - **Archived**: Superseded by a renewal or re-enrollment that kept the old record for history (SCEP, EST, WSTEP, ACME, OCSP responder)
 
@@ -418,7 +418,7 @@ A certificate obtained over ACME (by the ACME client, or by the proxy under an u
 
 If a certificate was revoked with the **Certificate Hold** reason, it can be restored to valid status:
 
-1. Open the revoked certificate in the inspector
+1. Open the revoked certificate in the detail panel
 2. The **Remove Hold** button appears in the action bar (only for Certificate Hold revocations)
 3. Click **Remove Hold** to restore the certificate
 4. The certificate returns to valid status, the CRL is regenerated, and the OCSP cache is updated
@@ -483,11 +483,11 @@ Star ⭐ important certificates to bookmark them. Favorites are listed in the co
 
 Tick two to four certificates in the list and click **Compare** in the selection bar to see them side by side in a detached window (a dialog on a phone): subject, issuer, validity, key algorithm and size, alternative names, key usages, fingerprints, serial number and the other extensions, one column per certificate. A line identical for all is merged into one cell marked *Identical*; a line that differs is marked by a stroke beside its label, and in a list (names, usages, extensions) **+** marks the element not every certificate has. **Show only the differences** hides the identical lines.
 
-**Detach into a window**, in the options of the inspector, opens the certificate in a window over the page with the same sections and actions. Several windows stay open at once, even on other pages: drag one by its title bar, resize it by an edge or a corner, or use the move button at the start of its title bar with the arrow keys (Shift and the arrow keys resize). Its maximize button, or a double-click on the title bar, spreads it over the page, beside the menu, and gives back its place and size the next time; the comparison window has the same button. The foot of the side menu lists the open windows to bring one back in front; the cross or Escape closes it.
+**Detach into a window**, in the options of the detail panel, opens the certificate in a window over the page with the same sections and actions. Several windows stay open at once, even on other pages: drag one by its title bar, resize it by an edge or a corner, or use the move button at the start of its title bar with the arrow keys (Shift and the arrow keys resize). Its maximize button, or a double-click on the title bar, spreads it over the page, beside the menu, and gives back its place and size the next time; the comparison window has the same button. The foot of the side menu lists the open windows to bring one back in front; the cross or Escape closes it.
 
 ## Bulk Actions
 
-Tick certificates in the list and use **Renew**, **Revoke** or **Delete** in the selection bar to act on all of them at once, through the same routes as Operations. Each button shows to whoever holds its right on at least one CA: write:certificates for Renew and Revoke, delete:certificates for Delete. **Revoke** asks for the reason and, when the selection holds a member of a hybrid pair, whether to revoke the other member too. These actions take the ticked rows only: once **Select all N results** is chosen they are disabled, and only the export takes every result.
+Tick certificates in the list and use **Renew**, **Revoke** or **Delete** in the selection bar to act on all of them at once, through the same routes as Import and export. Each button shows to whoever holds its right on at least one CA: write:certificates for Renew and Revoke, delete:certificates for Delete. **Revoke** asks for the reason and, when the selection holds a member of a hybrid pair, whether to revoke the other member too. These actions take the ticked rows only: once **Select all N results** is chosen they are disabled, and only the export takes every result.
 
 A confirmation names the selected certificates. When the server refuses some of them, a report lists each one with its reason, for example a valid certificate under a CA that publishes its revocations, which must be revoked before it can be deleted. The list is then read again and the selection cleared.
 
@@ -497,15 +497,15 @@ A confirmation names the selected certificates. When the server refuses some of 
 - **CA filter**: Show certificates from a specific CA
 - **CA tag filter**: Show certificates whose issuing CA carries a tag, its own or a parent's, or none (**No tag**, certificates of no known CA included); offered once a CA carries a tag
 - **Source filter**: Filter by how the certificate entered UCM (issued, imported, ACME, SCEP, etc.)
-- **Validation type filter**: DV, OV, IV, EV or none, the CA/Browser Forum type read from the certificate's own policy OID. The list marks that type after the name, as text (its tooltip gives the full name and the OID), and the inspector's heading beside the state; the filter is part of the address
+- **Validation type filter**: DV, OV, IV, EV or none, the CA/Browser Forum type read from the certificate's own policy OID. The list marks that type after the name, as text (its tooltip gives the full name and the OID), and the detail panel's heading beside the state; the filter is part of the address
 - **Template filter** (in the **Filters** dialog at the end of the toolbar, a chip once on): Find certificates **modified from template**: issued from a template but with the key type or validity explicitly overridden at request time. The divergent fields are listed on the certificate detail; the record is frozen at issuance
 - **Text search**: Search by subject, issuer, display name, comment or serial number (SANs are not searched); the search runs once you stop typing and says how many results it found
 - **Saved filters**: the **Filters** dialog at the end of the toolbar saves the search, the state and the filters under a name in this browser, and applies a saved set again
 - **Export the list**: the export button of the toolbar exports every result, the selection bar's **Export…** the ticked certificates: in PEM, or their metadata in CSV or JSON. Once the whole page is ticked, **Select all N results** extends the selection to every result
 - **Sorting**: By name, expiry date, creation date, status
 - **Columns**: Common name, description, state, issuer, source, expiry and key algorithm by default; the **Columns** button adds the compliance grade, the hybrid link, the creation date and the comment
-- **Row actions**: Export on the row; the other actions in the inspector a click on the row opens: Export and Renew in its heading, Rename, Revoke, Delete and the rest in its ⋯ menu
-- **Inspector**: opens beside the list, or over it when the list would lose its main columns; another row takes its place. Its place and size follow your account on every page. A certificate opened from another page (the search, an approval, an authority) comes here, in this inspector. Drag its edge or use the arrow keys on it to resize it, or enlarge it over the page. Its ⋯ menu puts it under the list, detaches it, or keeps the certificate open: those kept stand as tabs, and those that do not fit go into a +N menu. Its tabs are Overview, Chain, Extensions, History and PEM; History lists the dates of the record and, with read:audit, the latest 100 audit entries of this certificate
+- **Row actions**: Export on the row; the other actions in the detail panel a click on the row opens: Export and Renew in its heading, Rename, Revoke, Delete and the rest in its ⋯ menu
+- **Detail panel**: opens beside the list, or over it when the list would lose its main columns; another row takes its place. Its place and size follow your account on every page. A certificate opened from another page (the search, an approval, an authority) comes here, in this detail panel. Drag its edge or use the arrow keys on it to resize it, or enlarge it over the page. Its ⋯ menu puts it under the list, detaches it, or keeps the certificate open: those kept stand as tabs, and those that do not fit go into a +N menu. Its tabs are Overview, Chain, Extensions, History and PEM; History lists the dates of the record and, with read:audit, the latest 100 audit entries of this certificate
 
 ## Conformance linting
 
@@ -703,7 +703,7 @@ When signing via Microsoft CA, you can enroll on behalf of another user:
 For a certificate from a public or third-party CA, keep the key in UCM and send only the request:
 
 1. **Generate CSR** in UCM, then **Download CSR** and submit it to the external CA
-2. When the certificate comes back, import it on the Certificates page (**Import**, file or pasted PEM) or through **Operations → Smart Import**
+2. When the certificate comes back, import it on the Certificates page (**Import**, file or pasted PEM) or through **Import and export → Smart Import**
 3. UCM recognises the certificate by its public key, completes the pending CSR and keeps its private key: the certificate then exports with the key (PEM, PKCS#12, JKS) like any other
 
 The CSR moves from **Pending** to **History**. If the certificate must be installed elsewhere, **Download Private Key** on the pending CSR provides the key (requires the read:private_keys permission, like every direct key export).
@@ -813,7 +813,7 @@ A template can add extensions UCM has no setting for. Each one is an **OID**, a 
 - Extensions UCM sets itself (key usage, EKU, names, key identifiers, CRL and OCSP pointers, policies, name constraints, qcStatements...) are refused: use their own settings
 - A client that does not recognise a **critical** extension must reject the certificate (RFC 5280, section 4.2). Leave it non-critical unless every relying party understands it
 
-The inspector lists such extensions for certificates and CAs on the Extensions tab, each with its OID, name when known, criticality and value; for a certificate, a button copies the whole value.
+The detail panel lists such extensions for certificates and CAs on the Extensions tab, each with its OID, name when known, criticality and value; for a certificate, a button copies the whole value.
 
 ## Copying Templates
 
@@ -2116,7 +2116,7 @@ Each row shows the time (the day too when it is not today), the operation (its t
 - **Action**: the code as the server stores it
 - **IP address** and **Client** (user agent), when they were recorded
 
-When the entry names a certificate or an authority, **Inspect the certificate** (or **View the authority**) opens it in the inspector.
+When the entry names a certificate or an authority, **Inspect the certificate** (or **View the authority**) opens it in the detail panel.
 
 On a phone each entry is a card with the same facts: a tap anywhere on it, or on its arrow, opens the detail.
 
@@ -3117,7 +3117,7 @@ When a provider is deleted, its attachments are kept as orphans and the other pr
 The **User Provisioning** section opens by itself and shows a warning when the provider has no rule.
 
 ### Diagnosing a refused sign-in
-A sign-in refused because no rule matches, or because the provider has no rule and no default role, is recorded in the **Audit Logs** as a failed login (quick filter **Failed Logins**). The entry gives the group values UCM read (at most 20, each cut at 64 characters) and where they were read: the ID token, UserInfo or both for OIDC, with the reason the ID token was not used; the attributes read for SAML; the group search base or \`memberOf\` for LDAP. When nothing was read through OIDC or SAML, it names the claims or attributes received that look like group lists, never their values: map one of them to \`groups\`. Then add a role mapping rule for one of the values, or set a default role. The refused user sees only the refusal message (no rule matched, or no default role and no role mapping rule), never the group values.
+A sign-in refused because no rule matches, or because the provider has no rule and no default role, is recorded in **Activity** as a failed login (quick filter **Failed Logins**). The entry gives the group values UCM read (at most 20, each cut at 64 characters) and where they were read: the ID token, UserInfo or both for OIDC, with the reason the ID token was not used; the attributes read for SAML; the group search base or \`memberOf\` for LDAP. When nothing was read through OIDC or SAML, it names the claims or attributes received that look like group lists, never their values: map one of them to \`groups\`. Then add a role mapping rule for one of the values, or set a default role. The refused user sees only the refusal message (no rule matched, or no default role and no role mapping rule), never the group values.
 
 ### Testing a sign-in
 **Test sign-in**, beside **Test Connection** on a saved OIDC or SAML provider, enabled or not, opens the IdP in a new window: sign in there with the identity to try. The IdP returns to the same redirect URI or ACS URL as a sign-in, and UCM runs the same checks and the same account decision. The provider screen then shows the identity and groups read, the verdict, the role, the account that would be opened or created and, for a refusal, its reason with the attributes to map to \`groups\`. Nobody is signed in and no account changes; the window only says the test is over. The test uses the saved provider (unsaved changes are announced, not sent); only the administrator who started it reads the result, for 10 minutes. The audit log records it as \`sso_sign_in_test\`, apart from sign-ins.
@@ -3279,7 +3279,7 @@ Certificate policies define the rules and constraints enforced when certificates
 
 ## The list
 
-The policies are listed by priority, the order the server applies them in, and by name between equal priorities, with their scope, operations, priority, approval and state (**Applied** or **Disabled**); the chips filter by state, the search and the operation filter narrow the list. A name opens the policy in the inspector, with its properties, rules and approval; **Edit**, **Disable** or **Enable** ask for write:policies, **Delete Policy…** for delete:policies and a confirmation.
+The policies are listed by priority, the order the server applies them in, and by name between equal priorities, with their scope, operations, priority, approval and state (**Applied** or **Disabled**); the chips filter by state, the search and the operation filter narrow the list. A name opens the policy in the detail panel, with its properties, rules and approval; **Edit**, **Disable** or **Enable** ask for write:policies, **Delete Policy…** for delete:policies and a confirmation.
 
 ## Operations
 
@@ -3329,7 +3329,7 @@ When **Require Approval** is enabled, certificate issuance is paused until the r
 
 ### Configuration
 - **Approval Group**: Select a user group responsible for approvals. **Anyone allowed to approve (no group)** lets every user holding the approval permission vote; administrators can always vote
-- **Min Approvers**: Number of approvals required, from 1 to 10 (e.g. 2 of 3 group members). It cannot exceed the users who can approve: the active administrators, and the active users holding write:approvals on every CA or on the policy's CA, members of the group when one is chosen. An active policy needing more is refused when saved; when they are exactly as many, it is saved with a warning, since nobody approves their own request. A policy already stored that can no longer be approved (its group emptied since, for instance) shows **Cannot be approved** in the list and the inspector, with the number of users who can approve
+- **Min Approvers**: Number of approvals required, from 1 to 10 (e.g. 2 of 3 group members). It cannot exceed the users who can approve: the active administrators, and the active users holding write:approvals on every CA or on the policy's CA, members of the group when one is chosen. An active policy needing more is refused when saved; when they are exactly as many, it is saved with a warning, since nobody approves their own request. A policy already stored that can no longer be approved (its group emptied since, for instance) shows **Cannot be approved** in the list and the detail panel, with the number of users who can approve
 - **Don't require approval for ACME renewals**: for a policy that governs issuance and not renewals. An ACME order is then issued without approval when it renews the newest certificate the same ACME account got from UCM's ACME server for the same names, CA and profile, with the same subject apart from the common name (CN), no added key usage and no dates asked for, while that certificate is valid, not revoked nor on hold, and in the last third of its lifetime or in the renewal window UCM announces for it (ARI, the earlier of the two; about the last 32 days of a 90-day certificate). A client that renews earlier is held, as is a first certificate. Each certificate exempts one order, every other matching policy requiring approval must have the option too, and the rules still apply. The audit log records each order let through (\`acme.order.approval_waived\`) with the policy and the previous certificate. Requests already waiting stay waiting
 - **Notifications**: e-mail when the policy refuses an operation (a rule broken) or holds one for approval. They go to the policy's notification addresses, else to its approvers (the members of its approval group, or every user who may approve). Each held request is reported once, with a link to it; the same refusal repeated, by an ACME client retrying for instance, once per hour. SMTP must be configured
 
@@ -3384,7 +3384,7 @@ Its requester performed the action directly, or approved another request for the
 
 ## Where requests come from
 Beyond the issue form, a policy that requires approval also queues:
-- **Sign CSR** and **bulk signing** from Operations: the approval performs the signing
+- **Sign CSR** and **bulk signing** from Import and export: the approval performs the signing
 - **Renew** and **bulk renew**: the approval performs the renewal; a renewal that could not be honoured (revoked certificate, key not held by the server) is refused at once instead of queued
 - **Revoke** (a certificate, in bulk, a user certificate, an intermediate CA) under a revocation policy: the approval revokes with the reason and invalidity date asked for, once checked again (a certificate renewed since the request is not revoked)
 - The **renewal scheduler**, under a renewal policy: it queues the renewal once, and the approval performs it as the scheduler would have
@@ -3409,17 +3409,17 @@ A request waits **seven days** for a decision. Past that it is closed as expired
 
 ## The queue
 
-Open requests are grouped by their deadline: **To handle within 48 h** and **Later**, each with its count. A request past its deadline is expired: it moves to **Recently handled** and can no longer be decided. A row gives what the request asks for and its subject, a pill naming its source (CSR, certificate, renewal, revocation, CA, ACME, EST, SCEP, WSTEP), who asked and when, the policy, the authority, and the deadline in short form above its exact date. A subject opens the request in the inspector, with its **Request** and **Log** sections.
+Open requests are grouped by their deadline: **To handle within 48 h** and **Later**, each with its count. A request past its deadline is expired: it moves to **Recently handled** and can no longer be decided. A row gives what the request asks for and its subject, a pill naming its source (CSR, certificate, renewal, revocation, CA, ACME, EST, SCEP, WSTEP), who asked and when, the policy, the authority, and the deadline in short form above its exact date. A subject opens the request in the detail panel, with its **Request** and **Log** sections.
 
 ## Approving a Request
 
-1. Click **Approve…** on its row, or in the inspector
+1. Click **Approve…** on its row, or in the detail panel
 2. Optionally give a reason: it is recorded with the decision
-3. Confirm: what the approval issued opens in its page, a certificate in the inspector of the Certificates page, a CA in the Authorities page
+3. Confirm: what the approval issued opens in its page, a certificate in the detail panel of the Certificates page, a CA in the Authorities page
 
 ## Rejecting a Request
 
-1. Click **Reject…** on its row, or in the inspector
+1. Click **Reject…** on its row, or in the detail panel
 2. Enter a **reason** of at least five characters (required): it is kept in the request's timeline; a rejection writes no audit log entry
 3. Confirm: the request is immediately stopped
 
@@ -3475,7 +3475,7 @@ An approval stands for a limited time, seven days by default. Past it the reques
 
 ## The queue
 
-The page lists the requests **to approve** (with dual control on, **to approve by another administrator**), then the keys **to recover**, each with the date its approval expires; closed requests (recovered, expired, rejected, cancelled) are folded under **Recently handled**. A row offers only what the server would accept from you: **Approve…** and **Reject…** with admin:key_recovery, never the approval of your own request while dual control is on; **Recover…** for the requester or an administrator of key recovery. Several requests can be approved or rejected together: each is decided in turn; one message says when all went through, otherwise the outcome lists them one by one. A rejection takes a reason of five characters at least, an approval an optional note; either stays with the decision. A certificate name opens the request in the inspector, with its **Request** and **Log** sections.
+The page lists the requests **to approve** (with dual control on, **to approve by another administrator**), then the keys **to recover**, each with the date its approval expires; closed requests (recovered, expired, rejected, cancelled) are folded under **Recently handled**. A row offers only what the server would accept from you: **Approve…** and **Reject…** with admin:key_recovery, never the approval of your own request while dual control is on; **Recover…** for the requester or an administrator of key recovery. Several requests can be approved or rejected together: each is decided in turn; one message says when all went through, otherwise the outcome lists them one by one. A rejection takes a reason of five characters at least, an approval an optional note; either stays with the decision. A certificate name opens the request in the detail panel, with its **Request** and **Log** sections.
 
 ## Requirements
 
@@ -3552,14 +3552,14 @@ Scheduled reports are grouped by their next run: **Next run within 24 h**, then 
 
 ## Viewing a report
 
-A report's name opens it in the inspector:
+A report's name opens it in the detail panel:
 - **Report**: its schedule and the current figure: for Expiring Certificates, the counters' figure (the 30-day window of the overview, revoked certificates left out); for the other data reports, **Compute**; the inventory, expiring and revoked reports offer **See these certificates**
 - **Runs**: the server serves no run history; the schedule and the next run are what is known
 - **Preview**: **Generate** builds the report now and shows its rows (the first 200; the download holds them all)
 
 ## Downloading Reports
 
-**Download** on a row, or in the inspector, generates the report now in the format of its schedule: CSV by default, JSON when chosen, PDF for a template. Ticking several rows downloads them one after the other: one message when all went through, otherwise the outcome says which failed.
+**Download** on a row, or in the detail panel, generates the report now in the format of its schedule: CSV by default, JSON when chosen, PDF for a template. Ticking several rows downloads them one after the other: one message when all went through, otherwise the outcome says which failed.
 
 > 💡 CSV reports are easier for non-technical stakeholders. JSON is better for scripts and API integrations.
 
@@ -3577,10 +3577,10 @@ Every data report and every PDF template can be scheduled, each with its own fre
 3. Give one or more recipients, separated by commas: without a recipient, nothing is sent
 4. Click **Schedule**
 
-Each scheduled report is attached to the email in its format: CSV or JSON for data reports, PDF for the PDF templates. **Change the schedule…** and **Suspend the schedule** are in the « ⋯ » menu of the inspector; ticking several rows suspends them together, in one update.
+Each scheduled report is attached to the email in its format: CSV or JSON for data reports, PDF for the PDF templates. **Change the schedule…** and **Suspend the schedule** are in the « ⋯ » menu of the detail panel; ticking several rows suspends them together, in one update.
 
 ### Test Send
-Before relying on a schedule, use **Send a test…** in the « ⋯ » menu of a report's inspector to send it to one email address. This verifies that SMTP is configured correctly and the report format meets your needs.
+Before relying on a schedule, use **Send a test…** in the « ⋯ » menu of a report's detail panel to send it to one email address. This verifies that SMTP is configured correctly and the report format meets your needs.
 
 > ⚠ Scheduled reports require SMTP to be configured in **Settings → Email**. Test send will fail if SMTP is not set up.
 
@@ -4135,7 +4135,7 @@ It needs \`ssh-keygen\` and \`curl\` or \`wget\`, and runs from a systemd timer,
 
 ## Following a KRL
 
-Open the user CA in **SSH CAs**, tab **Quick Install**, and run the **SSH agent** command on the server as root:
+Open the user CA in **SSH > Authorities**, section **Quick Install**, and run the **SSH agent** command on the server as root:
 
 \`\`\`bash
 curl -fsSL https://ucm.example.com:8443/ssh/setup/<refid>/agent | sudo sh

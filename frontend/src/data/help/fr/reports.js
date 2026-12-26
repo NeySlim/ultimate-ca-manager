@@ -91,14 +91,14 @@ Les rapports planifiés sont groupés par prochaine exécution : **Prochaine ex�
 
 ## Consulter un rapport
 
-Le nom d’un rapport l’ouvre dans l’inspecteur :
+Le nom d’un rapport l’ouvre dans le panneau de détail :
 - **Rapport** : sa planification et le chiffre actuel : pour les certificats expirants, celui des compteurs (la fenêtre de 30 jours de la vue d’ensemble, hors certificats révoqués) ; pour les autres rapports de données, **Calculer** ; l’inventaire, les certificats expirants et les certificats révoqués offrent **Voir ces certificats**
 - **Exécutions** : le serveur ne fournit pas d’historique des exécutions ; la planification et la prochaine exécution sont ce qui est connu
 - **Aperçu** : **Générer** produit le rapport maintenant et montre ses lignes (les 200 premières ; le téléchargement les contient toutes)
 
 ## Télécharger des rapports
 
-**Télécharger** sur une ligne, ou dans l’inspecteur, génère le rapport maintenant dans le format de sa planification : CSV par défaut, JSON s’il est choisi, PDF pour un modèle. Cocher plusieurs lignes les télécharge l’une après l’autre : un seul message quand toutes sont passées, sinon le bilan dit lesquelles ont échoué.
+**Télécharger** sur une ligne, ou dans le panneau de détail, génère le rapport maintenant dans le format de sa planification : CSV par défaut, JSON s’il est choisi, PDF pour un modèle. Cocher plusieurs lignes les télécharge l’une après l’autre : un seul message quand toutes sont passées, sinon le bilan dit lesquelles ont échoué.
 
 > 💡 Les rapports CSV sont plus faciles pour les parties prenantes non techniques. JSON est mieux adapté pour les scripts et les intégrations API.
 
@@ -116,10 +116,10 @@ Chaque rapport de données et chaque modèle PDF peut être planifié, avec sa p
 3. Indiquez un ou plusieurs destinataires, séparés par des virgules : sans destinataire, rien n’est envoyé
 4. Cliquez sur **Planifier**
 
-Chaque rapport programmé est joint à l’e-mail dans son format : CSV ou JSON pour les rapports de données, PDF pour les modèles PDF. **Modifier la planification…** et **Suspendre la planification** sont dans le menu « ⋯ » de l’inspecteur ; cocher plusieurs lignes les suspend ensemble, en une seule mise à jour.
+Chaque rapport programmé est joint à l’e-mail dans son format : CSV ou JSON pour les rapports de données, PDF pour les modèles PDF. **Modifier la planification…** et **Suspendre la planification** sont dans le menu « ⋯ » du panneau de détail ; cocher plusieurs lignes les suspend ensemble, en une seule mise à jour.
 
 ### Envoi test
-Avant de compter sur une planification, utilisez **Envoyer un test…** dans le menu « ⋯ » de l’inspecteur d’un rapport pour l’envoyer à une adresse e-mail. Cela vérifie que SMTP est correctement configuré et que le format du rapport répond à vos besoins.
+Avant de compter sur une planification, utilisez **Envoyer un test…** dans le menu « ⋯ » du panneau de détail d’un rapport pour l’envoyer à une adresse e-mail. Cela vérifie que SMTP est correctement configuré et que le format du rapport répond à vos besoins.
 
 > ⚠ Les rapports programmés nécessitent que SMTP soit configuré dans **Paramètres → E-mail**. L’envoi test échouera si SMTP n’est pas configuré.
 

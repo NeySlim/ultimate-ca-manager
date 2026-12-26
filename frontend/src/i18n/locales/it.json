@@ -499,7 +499,6 @@
     "pageHelp": "Guida per questa pagina"
   },
   "operations": {
-    "title": "Operazioni",
     "importHeader": "Importa",
     "importHeaderDesc": "Importa certificati, chiavi e catene da file o fonti esterne",
     "exportHeader": "Esporta",
@@ -914,8 +913,8 @@
     "archivedMark": "Archiviato: sostituito da un rinnovo o da una nuova registrazione, conservato per la cronologia",
     "sourceAcmeRenewal": "Rinnovo ACME",
     "sourceIssued": "Emesso",
-    "loadFailedStatus": "Causa: il server ha risposto {{status}} {{reason}} a <mono>{{request}}</mono>. Le altre viste e l'ispettore restano utilizzabili.",
-    "loadFailedNoAnswer": "Causa: il server non ha risposto a <mono>{{request}}</mono>. Le altre viste e l'ispettore restano utilizzabili.",
+    "loadFailedStatus": "Causa: il server ha risposto {{status}} {{reason}} a <mono>{{request}}</mono>. Le altre viste e il pannello di dettaglio restano utilizzabili.",
+    "loadFailedNoAnswer": "Causa: il server non ha risposto a <mono>{{request}}</mono>. Le altre viste e il pannello di dettaglio restano utilizzabili.",
     "httpStatus401": "Non autorizzato",
     "httpStatus403": "Vietato",
     "httpStatus404": "Non trovato",
@@ -946,7 +945,7 @@
     "listLabel": "Elenco dei certificati",
     "uploadKey": "Carica la chiave privata",
     "loadFailed": "Impossibile caricare i certificati",
-    "loadFailedCause": "Causa: {{message}}. Le altre viste e l'ispettore restano utilizzabili.",
+    "loadFailedCause": "Causa: {{message}}. Le altre viste e il pannello di dettaglio restano utilizzabili.",
     "viewLog": "Visualizza il log",
     "issueForm": {
       "titleIssue": "Emetti un certificato",
@@ -1159,7 +1158,7 @@
       }
     },
     "tableLabel": "Tabella dei certificati",
-    "caption": "Certificati. Attiva un nome per aprire il relativo ispettore.",
+    "caption": "Certificati. Attiva un nome per aprire il relativo pannello di dettaglio.",
     "noneInRange": "Nessun certificato",
     "filterByCa": "Filtra per autorità",
     "caTag": "Etichetta CA",
@@ -4237,7 +4236,6 @@
     "integrityUnsealedAfterKey": "Catena del log di audit interrotta alla voce #{{id}}: non è sigillata dalla chiave principale, quindi è stata scritta o riscritta senza di essa ({{errors}} errori trovati)",
     "integrityIntactRotated": "Log di audit integro dalla voce #{{id}}; la chiave principale è stata cambiata alla voce #{{rotation}} e le {{older}} voci precedenti sigillate con una chiave anteriore non possono più essere attestate",
     "integrityRotationUnattested": "Nessuna violazione trovata, ma la chiave principale è stata cambiata alla voce #{{rotation}} senza che questo server ne abbia traccia: le {{older}} voci precedenti sigillate con un'altra chiave non possono essere attestate",
-    "pageTitle": "Attività",
     "tabAudit": "Audit",
     "events_one": "{{count, number}} evento",
     "events_other": "{{count, number}} eventi",
@@ -5396,8 +5394,8 @@
     "personalDetails": "I dettagli personali del tuo account",
     "accountActivity": "Attività account",
     "preferences": "Preferenze",
-    "closeInspectorOnNav": "Chiudi l'ispettore durante la navigazione",
-    "closeInspectorOnNavHint": "Gli oggetti aperti nell'ispettore si chiudono quando passi a un'altra pagina. Conservato in questo browser.",
+    "closeInspectorOnNav": "Chiudi il pannello di dettaglio durante la navigazione",
+    "closeInspectorOnNavHint": "Gli oggetti aperti nel pannello di dettaglio si chiudono quando passi a un'altra pagina. Conservato in questo browser.",
     "fullName": "Nome Completo",
     "accountCreated": "Account Creato",
     "totalLogins": "Accessi Totali",
@@ -8957,7 +8955,7 @@
     "work": {
       "hint": "Seleziona più richieste per approvarle o rifiutarle insieme; un certificato apre il dettaglio.",
       "hintDual": "Doppio controllo: una richiesta è approvata da un amministratore diverso dal richiedente; un certificato apre il dettaglio.",
-      "emptyText": "Un recupero si richiede dall'ispettore di un certificato, indicando un motivo.",
+      "emptyText": "Un recupero si richiede dal pannello di dettaglio di un certificato, indicando un motivo.",
       "groups": {
         "approve": "Da approvare",
         "approveOther": "Da approvare da un altro amministratore",
@@ -9408,7 +9406,6 @@
     }
   },
   "overview": {
-    "title": "Panoramica",
     "allHidden": "Scegli le schede da mostrare o applica un preset.",
     "presets": {
       "operator": "Operatore",
@@ -10022,9 +10019,9 @@
       "ko": "non riuscita"
     },
     "cause": {
-      "status": "Causa: il server ha risposto {{status}} {{reason}} a <mono>{{request}}</mono>. Le altre viste e l'ispettore restano utilizzabili.",
-      "noAnswer": "Causa: il server non ha risposto a <mono>{{request}}</mono>. Le altre viste e l'ispettore restano utilizzabili.",
-      "message": "Causa: {{message}}. Le altre viste e l'ispettore restano utilizzabili."
+      "status": "Causa: il server ha risposto {{status}} {{reason}} a <mono>{{request}}</mono>. Le altre viste e il pannello di dettaglio restano utilizzabili.",
+      "noAnswer": "Causa: il server non ha risposto a <mono>{{request}}</mono>. Le altre viste e il pannello di dettaglio restano utilizzabili.",
+      "message": "Causa: {{message}}. Le altre viste e il pannello di dettaglio restano utilizzabili."
     },
     "dialog": {
       "request": "Richiesta #{{id}}",

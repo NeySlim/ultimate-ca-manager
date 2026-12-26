@@ -47,7 +47,7 @@ Cada fila muestra la hora (y también el día cuando no es hoy), la operación (
 - **Acción**: el código tal como lo almacena el servidor
 - **Dirección IP** y **Cliente** (user agent), cuando se registraron
 
-Cuando la entrada nombra un certificado o una autoridad, **Inspeccionar el certificado** (o **Ver la autoridad**) lo abre en el inspector.
+Cuando la entrada nombra un certificado o una autoridad, **Inspeccionar el certificado** (o **Ver la autoridad**) lo abre en el panel de detalle.
 
 En un teléfono cada entrada es una tarjeta con los mismos datos: un toque en cualquier punto, o en su flecha, abre el detalle.
 

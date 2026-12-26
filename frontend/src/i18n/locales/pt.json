@@ -499,7 +499,6 @@
     "pageHelp": "Ajuda desta página"
   },
   "operations": {
-    "title": "Operações",
     "importHeader": "Importar",
     "importHeaderDesc": "Importar certificados, chaves e cadeias de arquivos ou fontes externas",
     "exportHeader": "Exportar",
@@ -914,8 +913,8 @@
     "archivedMark": "Arquivado: substituído por uma renovação ou nova inscrição, mantido para o histórico",
     "sourceAcmeRenewal": "Renovação ACME",
     "sourceIssued": "Emitido",
-    "loadFailedStatus": "Causa: o servidor respondeu {{status}} {{reason}} a <mono>{{request}}</mono>. As outras visualizações e o inspetor continuam utilizáveis.",
-    "loadFailedNoAnswer": "Causa: o servidor não respondeu a <mono>{{request}}</mono>. As outras visualizações e o inspetor continuam utilizáveis.",
+    "loadFailedStatus": "Causa: o servidor respondeu {{status}} {{reason}} a <mono>{{request}}</mono>. As outras visualizações e o painel de detalhes continuam utilizáveis.",
+    "loadFailedNoAnswer": "Causa: o servidor não respondeu a <mono>{{request}}</mono>. As outras visualizações e o painel de detalhes continuam utilizáveis.",
     "httpStatus401": "Não autorizado",
     "httpStatus403": "Proibido",
     "httpStatus404": "Não encontrado",
@@ -946,7 +945,7 @@
     "listLabel": "Lista de certificados",
     "uploadKey": "Carregar chave privada",
     "loadFailed": "Não foi possível carregar os certificados",
-    "loadFailedCause": "Causa: {{message}}. As outras visualizações e o inspetor continuam utilizáveis.",
+    "loadFailedCause": "Causa: {{message}}. As outras visualizações e o painel de detalhes continuam utilizáveis.",
     "viewLog": "Ver o registro",
     "issueForm": {
       "titleIssue": "Emitir um certificado",
@@ -1159,7 +1158,7 @@
       }
     },
     "tableLabel": "Tabela de certificados",
-    "caption": "Certificados. Ative um nome para abrir o respectivo inspetor.",
+    "caption": "Certificados. Ative um nome para abrir o respectivo painel de detalhes.",
     "noneInRange": "Nenhum certificado",
     "filterByCa": "Filtrar por autoridade",
     "caTag": "Etiqueta da CA",
@@ -4237,7 +4236,6 @@
     "integrityUnsealedAfterKey": "Cadeia do registro de auditoria quebrada na entrada #{{id}}: não está selada pela chave mestra, portanto foi escrita ou reescrita sem ela ({{errors}} erros encontrados)",
     "integrityIntactRotated": "Registro de auditoria íntegro a partir da entrada #{{id}}; a chave mestra foi alterada na entrada #{{rotation}}, e as {{older}} entradas anteriores seladas por uma chave anterior já não podem ser atestadas",
     "integrityRotationUnattested": "Nenhuma violação encontrada, mas a chave mestra foi alterada na entrada #{{rotation}} sem que este servidor tenha registro disso: as {{older}} entradas anteriores, seladas por outra chave, não podem ser atestadas",
-    "pageTitle": "Atividade",
     "tabAudit": "Auditoria",
     "events_one": "{{count, number}} evento",
     "events_other": "{{count, number}} eventos",
@@ -5396,8 +5394,8 @@
     "personalDetails": "Detalhes da sua conta pessoal",
     "accountActivity": "Atividade da conta",
     "preferences": "Preferências",
-    "closeInspectorOnNav": "Fechar o inspetor ao navegar",
-    "closeInspectorOnNavHint": "Os objetos abertos no inspetor se fecham quando você vai para outra página. Mantido neste navegador.",
+    "closeInspectorOnNav": "Fechar o painel de detalhes ao navegar",
+    "closeInspectorOnNavHint": "Os objetos abertos no painel de detalhes se fecham quando você vai para outra página. Mantido neste navegador.",
     "fullName": "Full Nome",
     "accountCreated": "Conta Criada",
     "totalLogins": "Total de logins",
@@ -8957,7 +8955,7 @@
     "work": {
       "hint": "Marque vários pedidos para os aprovar ou rejeitar em conjunto; um certificado abre o detalhe.",
       "hintDual": "Controle duplo: um pedido é aprovado por um administrador diferente do solicitante; um certificado abre o detalhe.",
-      "emptyText": "Uma recuperação é pedida a partir do inspetor de um certificado, com um motivo.",
+      "emptyText": "Uma recuperação é pedida a partir do painel de detalhes de um certificado, com um motivo.",
       "groups": {
         "approve": "A aprovar",
         "approveOther": "Para aprovar por outro administrador",
@@ -9408,7 +9406,6 @@
     }
   },
   "overview": {
-    "title": "Visão geral",
     "allHidden": "Escolha os cartões a exibir ou aplique uma predefinição.",
     "presets": {
       "operator": "Operador",
@@ -10022,9 +10019,9 @@
       "ko": "falhado"
     },
     "cause": {
-      "status": "Causa: o servidor respondeu {{status}} {{reason}} a <mono>{{request}}</mono>. As outras visualizações e o inspetor continuam utilizáveis.",
-      "noAnswer": "Causa: o servidor não respondeu a <mono>{{request}}</mono>. As outras visualizações e o inspetor continuam utilizáveis.",
-      "message": "Causa: {{message}}. As outras visualizações e o inspetor continuam utilizáveis."
+      "status": "Causa: o servidor respondeu {{status}} {{reason}} a <mono>{{request}}</mono>. As outras visualizações e o painel de detalhes continuam utilizáveis.",
+      "noAnswer": "Causa: o servidor não respondeu a <mono>{{request}}</mono>. As outras visualizações e o painel de detalhes continuam utilizáveis.",
+      "message": "Causa: {{message}}. As outras visualizações e o painel de detalhes continuam utilizáveis."
     },
     "dialog": {
       "request": "Pedido nº {{id}}",

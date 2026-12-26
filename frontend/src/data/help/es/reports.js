@@ -91,14 +91,14 @@ Los informes programados se agrupan por su próxima ejecución: **Próxima ejecu
 
 ## Ver un informe
 
-El nombre de un informe lo abre en el inspector:
+El nombre de un informe lo abre en el panel de detalle:
 - **Informe**: su programación y la cifra actual: para Certificados por expirar, la cifra de los contadores (la ventana de 30 días de la vista general, sin los certificados revocados); para los demás informes de datos, **Calcular**; los informes de inventario, de expiración y de revocados ofrecen **Ver estos certificados**
 - **Ejecuciones**: el servidor no sirve ningún historial de ejecuciones; la programación y la próxima ejecución es lo que se conoce
 - **Vista previa**: **Generar** construye el informe ahora y muestra sus filas (las 200 primeras; la descarga las contiene todas)
 
 ## Descargar informes
 
-**Descargar** en una fila, o en el inspector, genera el informe ahora en el formato de su programación: CSV por defecto, JSON cuando se elige, PDF para una plantilla. Marcar varias filas las descarga una tras otra: un mensaje cuando todas se han tramitado, y si no el resultado indica cuáles fallaron.
+**Descargar** en una fila, o en el panel de detalle, genera el informe ahora en el formato de su programación: CSV por defecto, JSON cuando se elige, PDF para una plantilla. Marcar varias filas las descarga una tras otra: un mensaje cuando todas se han tramitado, y si no el resultado indica cuáles fallaron.
 
 > 💡 Los informes CSV son más fáciles para los interlocutores no técnicos. JSON es mejor para scripts e integraciones con la API.
 
@@ -116,10 +116,10 @@ Cada informe de datos y cada plantilla PDF puede programarse, cada uno con su pr
 3. Indicar uno o varios destinatarios, separados por comas: sin destinatario no se envía nada
 4. Hacer clic en **Programar**
 
-Cada informe programado se adjunta al correo en su formato: CSV o JSON para los informes de datos, PDF para las plantillas PDF. **Cambiar la programación…** y **Suspender la programación** están en el menú « ⋯ » del inspector; marcar varias filas las suspende juntas, en una sola actualización.
+Cada informe programado se adjunta al correo en su formato: CSV o JSON para los informes de datos, PDF para las plantillas PDF. **Cambiar la programación…** y **Suspender la programación** están en el menú « ⋯ » del panel de detalle; marcar varias filas las suspende juntas, en una sola actualización.
 
 ### Envío de prueba
-Antes de confiar en una programación, usar **Enviar una prueba…** en el menú « ⋯ » del inspector de un informe para enviarlo a una dirección de correo. Esto verifica que SMTP está bien configurado y que el formato del informe satisface las necesidades.
+Antes de confiar en una programación, usar **Enviar una prueba…** en el menú « ⋯ » del panel de detalle de un informe para enviarlo a una dirección de correo. Esto verifica que SMTP está bien configurado y que el formato del informe satisface las necesidades.
 
 > ⚠ Los informes programados requieren que SMTP esté configurado en **Configuración → Correo**. El envío de prueba fallará si SMTP no está configurado.
 

@@ -47,7 +47,7 @@ Chaque ligne montre l’heure (et le jour quand ce n’est pas aujourd’hui), l
 - **Action** : le code tel que le serveur le stocke
 - **Adresse IP** et **Client** (user agent), quand ils ont été enregistrés
 
-Quand l’entrée nomme un certificat ou une autorité, **Inspecter le certificat** (ou **Voir l’autorité**) l’ouvre dans l’inspecteur.
+Quand l’entrée nomme un certificat ou une autorité, **Inspecter le certificat** (ou **Voir l’autorité**) l’ouvre dans le panneau de détail.
 
 Sur un téléphone, chaque entrée est une carte qui montre les mêmes informations : un appui n’importe où sur elle, ou sur sa flèche, ouvre le détail.
 

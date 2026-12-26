@@ -13,7 +13,7 @@ export default {
           { label: 'Recherche', text: 'Filtre l’arbre et la liste sur le nom, le nom commun et le sujet ; l’arbre garde la branche qui mène à chaque résultat' },
           { label: 'Panneau latéral', text: 'À côté de l’arbre (dessous sur un téléphone) : identité, clé, émission et révocation de l’AC sélectionnée, son émetteur, ses sous-autorités et ses certificats croisés en liens, sa CRL (numéro, publication, prochaine mise à jour, alerte un jour avant) et l’état de son répondeur OCSP. Sous le nom, une barre qui reste visible quand le panneau défile porte l’action principale (Émettre, Restaurer l’AC quand elle est hors ligne, Importer le certificat tant qu’elle attend le sien) et Certificats, la liste de ce qu’elle a émis ; Autres actions (⋯) réunit le reste : Télécharger la chaîne, export, CSR, duplication, révocation, mise hors ligne, épinglages de modèles, suppression. Les autres détails (contraintes, extensions, empreintes, PEM, métadonnées) sont repliés dessous. Une AC ouverte depuis une autre page (chaîne d’un certificat, palette de commandes, approbation) s’ouvre ici' },
           { label: 'Vue liste', text: 'Tableau plat triable à côté du panneau latéral, 25 autorités par page (10, 50 ou 100 au choix) : une action par ligne (télécharger le certificat) et un chevron qui montre l’AC dans le panneau ; sur un téléphone, chaque AC est une carte qui s’ouvre d’un appui n’importe où' },
-          { label: 'Sélection dans la liste', text: 'Dans la vue liste (l’arbre n’en a pas), cochez des autorités pour les Exporter en PEM ou les Supprimer ensemble, comme dans Opérations. Supprimer demande delete:cas sur toutes les AC. Les AC filles cochées partent avant leurs parentes : une racine s’en va avec les intermédiaires cochées avec elle ; un rapport nomme chaque AC refusée par le serveur, avec son motif. Une recherche ou un onglet retire de la sélection les AC qu’il masque' },
+          { label: 'Sélection dans la liste', text: 'Dans la vue liste (l’arbre n’en a pas), cochez des autorités pour les Exporter en PEM ou les Supprimer ensemble, comme dans Import et export. Supprimer demande delete:cas sur toutes les AC. Les AC filles cochées partent avant leurs parentes : une racine s’en va avec les intermédiaires cochées avec elle ; un rapport nomme chaque AC refusée par le serveur, avec son motif. Une recherche ou un onglet retire de la sélection les AC qu’il masque' },
         ]
       },
       {
@@ -79,7 +79,7 @@ export default {
           { label: 'Générer une nouvelle clé', text: 'Créer une nouvelle clé de signature sur le fournisseur HSM sélectionné' },
           { label: 'Utiliser une clé existante', text: 'Lier l’AC à une clé de signature inutilisée déjà présente sur le HSM' },
           { label: 'Pas d’export de clé privée', text: 'Les clés adossées HSM ne quittent jamais le HSM, les exports PKCS#12, JKS et clé seule sont désactivés' },
-          { label: 'Prérequis', text: 'Configurer et connecter un fournisseur HSM dans la gestion HSM au préalable. Le formulaire liste tous les fournisseurs avec leur état ; un fournisseur non connecté dit pourquoi (jamais testé depuis sa création ou sa dernière modification, ou le message de son dernier test en échec) avec Tester la connexion pour qui a write:hsm, et l’AC ne peut pas être créée dessus tant qu’il n’est pas connecté' },
+          { label: 'Prérequis', text: 'Configurer et connecter un fournisseur HSM dans HSM au préalable. Le formulaire liste tous les fournisseurs avec leur état ; un fournisseur non connecté dit pourquoi (jamais testé depuis sa création ou sa dernière modification, ou le message de son dernier test en échec) avec Tester la connexion pour qui a write:hsm, et l’AC ne peut pas être créée dessus tant qu’il n’est pas connecté' },
           { label: 'Une autorité par clé', text: 'La liste des clés existantes ne propose que des clés inutilisées : une clé HSM sert une seule autorité, X.509 ou SSH. Une clé qu’une AC tient déjà est refusée (409) avec le nom de cette AC' },
           { label: 'Droit requis', text: 'Créer une AC sur une clé HSM exige read:hsm en plus de write:cas ; sans lui, le choix HSM est désactivé' },
         ]
@@ -328,7 +328,7 @@ UCM peut stocker la clé de signature d’une AC sur un module matériel de séc
 - Gestion centralisée des clés sur plusieurs outils PKI
 
 ### Prérequis
-1. Ouvrez **Gestion HSM** et configurez un fournisseur (PKCS#11 / OpenBao / etc.)
+1. Ouvrez **HSM** et configurez un fournisseur (PKCS#11 / OpenBao / etc.)
 2. Vérifiez que le fournisseur est **Actif** et **Connecté**
 
 ### Étape par étape
@@ -363,7 +363,7 @@ C’est la façon standard de protéger une AC racine entre des cérémonies rar
 Le mot de passe suit la politique de complexité standard UCM : longueur minimale, mélange de classes de caractères, pas de séquences triviales. Mêmes règles que les mots de passe utilisateurs.
 
 ### Étape par étape. Mettre hors ligne
-1. Ouvrez l’AC dans l’inspecteur
+1. Ouvrez l’AC dans le panneau de détail
 2. Cliquez sur **Mettre hors ligne**
 3. Lisez l’explication, cliquez sur **Continuer**
 4. Choisissez un mode (*Protégée par mot de passe* ou *Exportée en fichier*)
@@ -371,7 +371,7 @@ Le mot de passe suit la politique de complexité standard UCM : longueur minimal
 6. Confirmez. Pour *Exportée en fichier*, la clé chiffrée est téléchargée immédiatement : stockez-la en sécurité.
 
 ### Étape par étape. Restaurer
-1. Ouvrez l’AC hors ligne dans l’inspecteur
+1. Ouvrez l’AC hors ligne dans le panneau de détail
 2. Cliquez sur **Restaurer**
 3. Saisissez le mot de passe
 4. Pour *Exportée en fichier* : sélectionnez aussi le fichier de clé téléchargé précédemment

@@ -18,7 +18,7 @@ export default {
         title: 'Origine des demandes',
         items: [
           { label: 'Formulaire d’émission', text: 'Une demande de certificat correspondant à une politique qui exige une approbation' },
-          { label: 'Signature de CSR et signature en masse', text: 'La signature d’une requête stockée, seule ou depuis Opérations, est mise en file de la même façon ; l’approbation effectue la signature' },
+          { label: 'Signature de CSR et signature en masse', text: 'La signature d’une requête stockée, seule ou depuis Import et export, est mise en file de la même façon ; l’approbation effectue la signature' },
           { label: 'Renouvellement', text: 'Le renouvellement d’un certificat, seul ou en masse, est également mis en file ; un renouvellement impossible à honorer (révoqué, clé non détenue par le serveur) est refusé immédiatement' },
           { label: 'Révocation', text: 'La révocation d’un certificat (seul, en masse, depuis les certificats utilisateur) ou d’une AC intermédiaire sous une politique de révocation est mise en file ; l’approbation révoque avec le motif demandé' },
           { label: 'Planificateur', text: 'Sous une politique de renouvellement, le planificateur met le renouvellement en file ; l’approbation re-signe la clé détenue par le serveur, comme l’aurait fait le planificateur' },
@@ -71,7 +71,7 @@ Son demandeur a effectué l’action directement, ou approuvé une autre demande
 ## Origine des demandes
 
 Au-delà du formulaire d’émission, une politique qui exige une approbation met aussi en file :
-- **Signature de CSR** et **signature en masse** depuis Opérations : l’approbation effectue la signature
+- **Signature de CSR** et **signature en masse** depuis Import et export : l’approbation effectue la signature
 - **Renouvellement** et **renouvellement en masse** : l’approbation effectue le renouvellement ; un renouvellement impossible à honorer (certificat révoqué, clé non détenue par le serveur) est refusé immédiatement au lieu d’être mis en file
 - **Révocation** (d’un certificat, en masse, d’un certificat utilisateur, d’une AC intermédiaire) sous une politique de révocation : l’approbation révoque avec le motif et la date d’invalidité demandés, après une nouvelle vérification (un certificat renouvelé depuis la demande n’est pas révoqué)
 - Le **planificateur de renouvellement**, sous une politique de renouvellement : il met le renouvellement en file une fois, et l’approbation l’effectue comme l’aurait fait le planificateur
@@ -98,17 +98,17 @@ Une demande attend **sept jours** une décision. Passé ce délai, elle est clô
 
 ## La file
 
-Les demandes ouvertes sont groupées par échéance : **À traiter sous 48 h** et **Plus tard**, chacune avec son compteur. Une demande dont l’échéance est passée est expirée : elle rejoint **Traitées récemment** et ne peut plus être décidée. Une ligne donne ce que la demande demande et son sujet, une pastille qui nomme sa source (CSR, certificat, renouvellement, révocation, AC, ACME, EST, SCEP, WSTEP), qui l’a demandée et quand, la politique, l’autorité, et l’échéance en forme courte au-dessus de sa date exacte. Un sujet ouvre la demande dans l’inspecteur, avec ses sections **Demande** et **Journal**.
+Les demandes ouvertes sont groupées par échéance : **À traiter sous 48 h** et **Plus tard**, chacune avec son compteur. Une demande dont l’échéance est passée est expirée : elle rejoint **Traitées récemment** et ne peut plus être décidée. Une ligne donne ce que la demande demande et son sujet, une pastille qui nomme sa source (CSR, certificat, renouvellement, révocation, AC, ACME, EST, SCEP, WSTEP), qui l’a demandée et quand, la politique, l’autorité, et l’échéance en forme courte au-dessus de sa date exacte. Un sujet ouvre la demande dans le panneau de détail, avec ses sections **Demande** et **Journal**.
 
 ## Approuver une demande
 
-1. Cliquez sur **Approuver…** sur sa ligne, ou dans l’inspecteur
+1. Cliquez sur **Approuver…** sur sa ligne, ou dans le panneau de détail
 2. Donnez éventuellement un motif : il est enregistré avec la décision
-3. Confirmez : ce que l’approbation a émis s’ouvre dans sa page, un certificat dans l’inspecteur de la page Certificats, une AC dans la page des Autorités
+3. Confirmez : ce que l’approbation a émis s’ouvre dans sa page, un certificat dans le panneau de détail de la page Certificats, une AC dans la page des Autorités
 
 ## Rejeter une demande
 
-1. Cliquez sur **Refuser…** sur sa ligne, ou dans l’inspecteur
+1. Cliquez sur **Refuser…** sur sa ligne, ou dans le panneau de détail
 2. Entrez un **motif** d’au moins cinq caractères (requis) : il est conservé dans la chronologie de la demande ; un rejet n’écrit aucune entrée dans le journal d’audit
 3. Confirmez : la demande est immédiatement arrêtée
 

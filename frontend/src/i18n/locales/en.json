@@ -499,7 +499,6 @@
     "pageHelp": "Help for this page"
   },
   "operations": {
-    "title": "Operations",
     "importHeader": "Import",
     "importHeaderDesc": "Import certificates, keys, and chains from files or external sources.",
     "exportHeader": "Export",
@@ -914,8 +913,8 @@
     "archivedMark": "Archived: superseded by a renewal or re-enrollment, kept for history",
     "sourceAcmeRenewal": "ACME renewal",
     "sourceIssued": "Issued",
-    "loadFailedStatus": "Cause: the server answered {{status}} {{reason}} to <mono>{{request}}</mono>. The other views and the inspector stay usable.",
-    "loadFailedNoAnswer": "Cause: the server did not answer <mono>{{request}}</mono>. The other views and the inspector stay usable.",
+    "loadFailedStatus": "Cause: the server answered {{status}} {{reason}} to <mono>{{request}}</mono>. The other views and the detail panel stay usable.",
+    "loadFailedNoAnswer": "Cause: the server did not answer <mono>{{request}}</mono>. The other views and the detail panel stay usable.",
     "httpStatus401": "Unauthorized",
     "httpStatus403": "Forbidden",
     "httpStatus404": "Not Found",
@@ -946,7 +945,7 @@
     "listLabel": "List of certificates",
     "uploadKey": "Upload private key",
     "loadFailed": "Could not load the certificates",
-    "loadFailedCause": "Cause: {{message}}. The other views and the inspector stay usable.",
+    "loadFailedCause": "Cause: {{message}}. The other views and the detail panel stay usable.",
     "viewLog": "View the log",
     "issueForm": {
       "titleIssue": "Issue a certificate",
@@ -1159,7 +1158,7 @@
       }
     },
     "tableLabel": "Certificates table",
-    "caption": "Certificates. Activate a name to open its inspector.",
+    "caption": "Certificates. Activate a name to open its detail panel.",
     "noneInRange": "No certificate",
     "filterByCa": "Filter by authority",
     "caTag": "CA tag",
@@ -4237,7 +4236,6 @@
     "integrityUnsealedAfterKey": "Audit log chain broken at entry #{{id}}: it is not sealed by the master key, so it was written or rewritten without it ({{errors}} errors found)",
     "integrityIntactRotated": "Audit log intact from entry #{{id}}; the master key was changed at entry #{{rotation}}, and the {{older}} earlier entries sealed under a previous key can no longer be attested",
     "integrityRotationUnattested": "No violation found, but the master key changed at entry #{{rotation}} without this server having a record of it: the {{older}} earlier entries under another key cannot be attested",
-    "pageTitle": "Activity",
     "tabAudit": "Audit",
     "events_one": "{{count, number}} event",
     "events_other": "{{count, number}} events",
@@ -5396,8 +5394,8 @@
     "personalDetails": "Your personal account details.",
     "accountActivity": "Account Activity",
     "preferences": "Preferences",
-    "closeInspectorOnNav": "Close the inspector when navigating",
-    "closeInspectorOnNavHint": "The objects open in the inspector close when you go to another page. Kept in this browser.",
+    "closeInspectorOnNav": "Close the detail panel when navigating",
+    "closeInspectorOnNavHint": "The objects open in the detail panel close when you go to another page. Kept in this browser.",
     "fullName": "Full Name",
     "accountCreated": "Account Created",
     "totalLogins": "Total Logins",
@@ -8957,7 +8955,7 @@
     "work": {
       "hint": "Tick several requests to approve or reject them together; a certificate opens the detail.",
       "hintDual": "Dual control: a request is approved by another administrator than its requester; a certificate opens the detail.",
-      "emptyText": "A recovery is asked from a certificate's inspector, with a reason.",
+      "emptyText": "A recovery is asked from a certificate's detail panel, with a reason.",
       "groups": {
         "approve": "To approve",
         "approveOther": "To approve by another administrator",
@@ -9408,7 +9406,6 @@
     }
   },
   "overview": {
-    "title": "Overview",
     "allHidden": "Choose the cards to show or apply a preset.",
     "presets": {
       "operator": "Operator",
@@ -10022,9 +10019,9 @@
       "ko": "failed"
     },
     "cause": {
-      "status": "Cause: the server answered {{status}} {{reason}} to <mono>{{request}}</mono>. The other views and the inspector stay usable.",
-      "noAnswer": "Cause: the server did not answer <mono>{{request}}</mono>. The other views and the inspector stay usable.",
-      "message": "Cause: {{message}}. The other views and the inspector stay usable."
+      "status": "Cause: the server answered {{status}} {{reason}} to <mono>{{request}}</mono>. The other views and the detail panel stay usable.",
+      "noAnswer": "Cause: the server did not answer <mono>{{request}}</mono>. The other views and the detail panel stay usable.",
+      "message": "Cause: {{message}}. The other views and the detail panel stay usable."
     },
     "dialog": {
       "request": "Request #{{id}}",

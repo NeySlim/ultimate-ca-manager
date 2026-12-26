@@ -499,7 +499,6 @@
     "pageHelp": "このページのヘルプ"
   },
   "operations": {
-    "title": "オペレーション",
     "importHeader": "インポート",
     "importHeaderDesc": "ファイルまたは外部ソースから証明書、鍵、チェーンをインポート",
     "exportHeader": "エクスポート",
@@ -914,8 +913,8 @@
     "archivedMark": "アーカイブ済み: 更新または再登録で置き換えられ、履歴として保持されています",
     "sourceAcmeRenewal": "ACME更新",
     "sourceIssued": "発行済み",
-    "loadFailedStatus": "原因: サーバーが <mono>{{request}}</mono> に {{status}} {{reason}} を返しました。他のビューとインスペクターは引き続き使用できます。",
-    "loadFailedNoAnswer": "原因: サーバーが <mono>{{request}}</mono> に応答しませんでした。他のビューとインスペクターは引き続き使用できます。",
+    "loadFailedStatus": "原因: サーバーが <mono>{{request}}</mono> に {{status}} {{reason}} を返しました。他のビューと詳細パネルは引き続き使用できます。",
+    "loadFailedNoAnswer": "原因: サーバーが <mono>{{request}}</mono> に応答しませんでした。他のビューと詳細パネルは引き続き使用できます。",
     "httpStatus401": "認証が必要です",
     "httpStatus403": "アクセス禁止",
     "httpStatus404": "見つかりません",
@@ -946,7 +945,7 @@
     "listLabel": "証明書の一覧",
     "uploadKey": "秘密鍵をアップロード",
     "loadFailed": "証明書を読み込めませんでした",
-    "loadFailedCause": "原因: {{message}}。他のビューとインスペクターは引き続き使用できます。",
+    "loadFailedCause": "原因: {{message}}。他のビューと詳細パネルは引き続き使用できます。",
     "viewLog": "ログを表示",
     "issueForm": {
       "titleIssue": "証明書を発行",
@@ -1159,7 +1158,7 @@
       }
     },
     "tableLabel": "証明書の表",
-    "caption": "証明書。名前を操作するとインスペクターが開きます。",
+    "caption": "証明書。名前を操作すると詳細パネルが開きます。",
     "noneInRange": "証明書なし",
     "filterByCa": "認証局で絞り込む",
     "caTag": "CAタグ",
@@ -4237,7 +4236,6 @@
     "integrityUnsealedAfterKey": "監査ログのチェーンがエントリ #{{id}} で破損しています。このエントリはマスターキーで封印されておらず、マスターキーなしで書き込まれたか書き換えられています（{{errors}} 件のエラーが見つかりました）",
     "integrityIntactRotated": "監査ログはエントリ #{{id}} 以降は正常です。マスターキーはエントリ #{{rotation}} で変更されており、以前のキーで封印された {{older}} 件のエントリはもう証明できません",
     "integrityRotationUnattested": "違反は見つかりませんでしたが、マスターキーがエントリ #{{rotation}} で変更されており、このサーバーにはその記録がありません。別のキーで封印されたそれ以前の {{older}} 件のエントリは証明できません",
-    "pageTitle": "アクティビティ",
     "tabAudit": "監査",
     "events_one": "{{count, number}} 件のイベント",
     "events_other": "{{count, number}} 件のイベント",
@@ -5396,8 +5394,8 @@
     "personalDetails": "個人のアカウント詳細",
     "accountActivity": "アカウントアクティビティ",
     "preferences": "環境設定",
-    "closeInspectorOnNav": "ページ移動時にインスペクターを閉じる",
-    "closeInspectorOnNavHint": "別のページに移動すると、インスペクターで開いているオブジェクトが閉じます。このブラウザーに保存されます。",
+    "closeInspectorOnNav": "ページ移動時に詳細パネルを閉じる",
+    "closeInspectorOnNavHint": "別のページに移動すると、詳細パネルで開いているオブジェクトが閉じます。このブラウザーに保存されます。",
     "fullName": "氏名",
     "accountCreated": "アカウントが作成されました",
     "totalLogins": "総ログイン数",
@@ -8957,7 +8955,7 @@
     "work": {
       "hint": "複数のリクエストにチェックを付けると、まとめて承認または却下できます。証明書を選ぶと詳細が開きます。",
       "hintDual": "二重管理: リクエストは、申請者とは別の管理者が承認します。証明書を選ぶと詳細が開きます。",
-      "emptyText": "回復は、証明書のインスペクターから理由を添えて要求します。",
+      "emptyText": "回復は、証明書の詳細パネルから理由を添えて要求します。",
       "groups": {
         "approve": "承認待ち",
         "approveOther": "別の管理者の承認待ち",
@@ -9408,7 +9406,6 @@
     }
   },
   "overview": {
-    "title": "概要",
     "allHidden": "表示するカードを選ぶか、プリセットを適用してください。",
     "presets": {
       "operator": "オペレーター",
@@ -10022,9 +10019,9 @@
       "ko": "失敗"
     },
     "cause": {
-      "status": "原因: サーバーが <mono>{{request}}</mono> に {{status}} {{reason}} を返しました。他のビューとインスペクターは引き続き使用できます。",
-      "noAnswer": "原因: サーバーが <mono>{{request}}</mono> に応答しませんでした。他のビューとインスペクターは引き続き使用できます。",
-      "message": "原因: {{message}}。他のビューとインスペクターは引き続き使用できます。"
+      "status": "原因: サーバーが <mono>{{request}}</mono> に {{status}} {{reason}} を返しました。他のビューと詳細パネルは引き続き使用できます。",
+      "noAnswer": "原因: サーバーが <mono>{{request}}</mono> に応答しませんでした。他のビューと詳細パネルは引き続き使用できます。",
+      "message": "原因: {{message}}。他のビューと詳細パネルは引き続き使用できます。"
     },
     "dialog": {
       "request": "リクエスト #{{id}}",

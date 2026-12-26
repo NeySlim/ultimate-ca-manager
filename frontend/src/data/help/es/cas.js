@@ -13,7 +13,7 @@ export default {
           { label: "Buscar", text: "Filtra el árbol y la lista por el nombre, el nombre común y el sujeto; el árbol conserva la rama que lleva a cada coincidencia" },
           { label: "Panel lateral", text: "Junto al árbol (debajo en un teléfono): identidad, clave, emisión y revocación de la CA seleccionada, su emisor, sus subautoridades y sus certificados cruzados como enlaces, su CRL (número, publicación, próxima actualización, un aviso con un día de antelación) y si su respondedor OCSP está activo. Bajo el nombre, una barra que sigue visible al desplazar el panel lleva la acción principal (Emitir, Restaurar CA cuando está desconectada, Subir certificado mientras espera el suyo) y Certificados, la lista de lo que emitió; Otras acciones (⋯) reúne el resto: Descargar la cadena, exportar, CSR, duplicar, revocar, desconectar, fijación de plantillas, eliminar. Los demás detalles (restricciones, extensiones, huellas, PEM, metadatos) están plegados debajo. Una CA abierta desde otra página (una cadena de certificados, la paleta de comandos, una aprobación) se abre aquí" },
           { label: "Vista de lista", text: "Tabla plana ordenable junto al panel lateral, 25 autoridades por página (10, 50 o 100 a elección): una acción por fila (descargar el certificado) y un chevrón que muestra la CA en el panel; en un teléfono cada CA es una tarjeta, que se abre con un toque en cualquier punto" },
-          { label: 'Selección en la lista', text: 'En la vista de lista (el árbol no tiene), marque autoridades para Exportar PEM o Eliminarlas juntas, como en Operaciones. Eliminar requiere delete:cas en todas las CA. Las subCA marcadas se envían antes que sus CA padre, así que una raíz se elimina con las intermedias marcadas con ella; un informe nombra cada CA que el servidor rechazó, con su motivo. Una búsqueda o una pestaña quita de la selección las CA que oculta' },
+          { label: 'Selección en la lista', text: 'En la vista de lista (el árbol no tiene), marque autoridades para Exportar PEM o Eliminarlas juntas, como en Importar y exportar. Eliminar requiere delete:cas en todas las CA. Las subCA marcadas se envían antes que sus CA padre, así que una raíz se elimina con las intermedias marcadas con ella; un informe nombra cada CA que el servidor rechazó, con su motivo. Una búsqueda o una pestaña quita de la selección las CA que oculta' },
         ]
       },
       {
@@ -363,7 +363,7 @@ Es la forma estándar de proteger una CA raíz entre ceremonias poco frecuentes,
 La contraseña sigue la política estándar de complejidad de contraseñas de UCM: longitud mínima, mezcla de clases de caracteres, sin secuencias triviales. Las mismas reglas que para las contraseñas de usuario.
 
 ### Paso a paso. Desconectar
-1. Abra la CA en el inspector
+1. Abra la CA en el panel de detalle
 2. Haga clic en **Desconectar**
 3. Lea la explicación y haga clic en **Continuar**
 4. Elija un modo (*Protegido por contraseña* o *Archivo de clave exportado*)
@@ -371,7 +371,7 @@ La contraseña sigue la política estándar de complejidad de contraseñas de UC
 6. Confirme. Con *Archivo de clave exportado*, la clave cifrada se descarga de inmediato: guárdela en un lugar seguro.
 
 ### Paso a paso. Restaurar
-1. Abra la CA desconectada en el inspector
+1. Abra la CA desconectada en el panel de detalle
 2. Haga clic en **Restaurar CA**
 3. Introduzca la contraseña
 4. Con *Archivo de clave exportado*: seleccione además el archivo de clave descargado antes
