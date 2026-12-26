@@ -79,6 +79,26 @@ def get_syslog_config():
         return error_response("Failed to get syslog config", 500)
 
 
+def _syslog_types_refusal(data):
+    """Why a value given cannot be one of the forwarding, or None: a null never turns a check off nor moves the transport."""
+    if not isinstance(data, dict):
+        return 'Expected a JSON object'
+    for flag in ('enabled', 'tls', 'tls_verify'):
+        if flag in data and not isinstance(data[flag], bool):
+            return f'{flag} must be a boolean'
+    port = data.get('port', 0)
+    if isinstance(port, bool) or not isinstance(port, (int, str)) or (isinstance(port, str) and not port.strip().isdecimal()):
+        return 'Port must be a number between 1 and 65535'
+    if not isinstance(data.get('protocol', ''), str):
+        return "Protocol must be 'udp' or 'tcp'"
+    if not isinstance(data.get('host') or '', str):
+        return 'Host must be a string'
+    categories = data.get('categories') or []
+    if not isinstance(categories, list) or not all(isinstance(c, str) for c in categories):
+        return 'Categories must be a list of names'
+    return None
+
+
 @bp.route('/api/v2/system/audit/syslog', methods=['PUT'])
 @require_auth(['admin:system'])
 def update_syslog_config():
@@ -87,6 +107,9 @@ def update_syslog_config():
         data = request.get_json()
         if not data:
             return error_response("No data provided", 400)
+        refusal = _syslog_types_refusal(data)
+        if refusal:
+            return error_response(refusal, 400)
 
         # The stored values, not this process's forwarder, which may be late on another's save
         syslog_forwarder.load_from_db()
@@ -98,10 +121,8 @@ def update_syslog_config():
         # Validate the merged whole
         host = (data['host'] or '').strip()
         port = int(data['port'])
-        protocol = (data['protocol'] or 'udp').lower()
-        enabled = bool(data['enabled'])
-        tls = bool(data['tls'])
-        tls_verify = bool(data['tls_verify'])
+        protocol = data['protocol'].lower()
+        enabled, tls, tls_verify = data['enabled'], data['tls'], data['tls_verify']
         # Another transport takes its own framing (RFC 5425 §4.3 over TLS) unless the request says it
         framing = framing_given or (
             stored['framing'] if (protocol, tls) == transport

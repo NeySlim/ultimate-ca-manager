@@ -4413,7 +4413,7 @@ Content-Type: application/json
 POST /api/v2/system/audit/syslog/test
 ```
 
-The `PUT` changes only the keys it is given (`enabled`, `host`, `port`, `protocol`, `tls`, `tls_verify`, `framing`, `categories`): a key left out keeps its stored value, and the result as a whole is checked. When `protocol` or `tls` changes without a `framing`, the framing becomes that of the new transport: `octet` over TLS, `line` otherwise.
+The `PUT` changes only the keys it is given (`enabled`, `host`, `port`, `protocol`, `tls`, `tls_verify`, `framing`, `categories`): a key left out keeps its stored value, and the result as a whole is checked. A value of another type is refused (`400`), `null` included: `enabled`, `tls` and `tls_verify` are booleans, `port` a number, `protocol` a name; only `host` takes `null`, which clears it, and `categories`, which forwards every category. When `protocol` or `tls` changes without a `framing`, the framing becomes that of the new transport: `octet` over TLS, `line` otherwise.
 
 The syslog test follows the [connection test](#connection-tests) contract (`details.reason` `not_configured` without a host).
 

@@ -60,3 +60,14 @@ def test_another_transport_takes_its_own_framing_unless_told(auth_client, stored
     assert auth_client.put(URL, json={'tls': False}).get_json()['data']['framing'] == 'line'
     assert auth_client.put(URL, json={'tls': True}).get_json()['data']['framing'] == 'octet'
     assert auth_client.put(URL, json={'tls': False, 'framing': 'octet'}).get_json()['data']['framing'] == 'octet'
+
+
+@pytest.mark.parametrize('body', [
+    {'port': None}, {'port': 'abc'}, {'port': True}, {'tls_verify': None}, {'tls': None}, {'enabled': None},
+    {'tls_verify': 'false'}, {'protocol': None}, {'host': 5}, {'categories': 'ca'}, {'categories': [1]}, [1],
+], ids=str)
+def test_a_value_of_another_type_is_refused_and_changes_nothing(auth_client, stored, body):
+    before = auth_client.get(URL).get_json()['data']
+    r = auth_client.put(URL, json=body)
+    assert r.status_code == 400, r.data
+    assert auth_client.get(URL).get_json()['data'] == before
