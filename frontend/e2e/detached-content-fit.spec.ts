@@ -155,6 +155,18 @@ test.describe('an authority window in a browser of 1000 px', () => {
   })
 })
 
+test('a window whose code fails to load once is drawn after one reload, the console kept', async ({ page, api }) => {
+  const ca = await createCA(api)
+  const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 520, h: 600 })
+  // The console's error screen reloads once this answers: held, that screen would stay
+  await page.route('**/api/health', (route) => route.abort())
+  let asked = 0
+  await page.route('**/assets/CAFloat-*.js', (route) => (asked++ ? route.continue() : route.abort()))
+  await page.reload()
+  await expect.poll(() => asked).toBeGreaterThan(1)
+  await expect(win.getByTestId('ca-side').getByRole('heading', { name: 'Revocation' })).toBeVisible()
+})
+
 // Where the authority's sections stand: how many in each half of the panel, and the top of the first one of each half
 const sectionHalves = (side) => side.evaluate((el) => {
   const s = el.getBoundingClientRect()

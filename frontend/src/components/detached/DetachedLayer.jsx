@@ -3,8 +3,9 @@
  * sections keep their look. Each kind brings its body on demand, so the shell does not carry the
  * pages' code. Nothing is drawn on a phone.
  */
-import { Suspense, lazy, useEffect, useReducer } from 'react'
+import { Suspense, useEffect, useReducer } from 'react'
 import { useTranslation } from 'react-i18next'
+import { lazyWithRetry } from '../../navigation/pages'
 import { AtlScopeContext } from '../atelier/scope'
 import { SkeletonPanel } from '../atelier/Skeleton'
 import { DetachedWindow } from './DetachedWindow'
@@ -14,10 +15,10 @@ import { clampRect, maxRect, workArea } from './geometry'
 
 // The window's body for each kind, read when the first window of that kind opens; `label`: the type its bar names
 export const KINDS = {
-  certificate: { icon: KIND_ICONS.certificate, label: 'common.certificate', Body: lazy(() => import('../../pages/certificates/CertificateFloat')) },
-  ca: { icon: KIND_ICONS.ca, label: 'common.ca', Body: lazy(() => import('../../pages/cas/CAFloat')) },
-  csr: { icon: KIND_ICONS.csr, label: 'common.csr', Body: lazy(() => import('../../pages/csrs/CsrFloat')) },
-  compare: { icon: KIND_ICONS.compare, Body: lazy(() => import('../../pages/certificates/compare/CompareFloat')) },
+  certificate: { icon: KIND_ICONS.certificate, label: 'common.certificate', Body: lazyWithRetry(() => import('../../pages/certificates/CertificateFloat')) },
+  ca: { icon: KIND_ICONS.ca, label: 'common.ca', Body: lazyWithRetry(() => import('../../pages/cas/CAFloat')) },
+  csr: { icon: KIND_ICONS.csr, label: 'common.csr', Body: lazyWithRetry(() => import('../../pages/csrs/CsrFloat')) },
+  compare: { icon: KIND_ICONS.compare, Body: lazyWithRetry(() => import('../../pages/certificates/compare/CompareFloat')) },
 }
 
 // The windows' rank inside the layer, whose own place in the page's stacking is --z-detached (index.css)

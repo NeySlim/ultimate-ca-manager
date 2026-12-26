@@ -2,17 +2,18 @@
  * "Create template from certificate" (#474): the template editor seeded from a certificate, its own
  * state apart from any template being edited. Nothing is created before the operator saves.
  */
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '../../components/atelier/Form'
 import { Icon } from '../../components/atelier/Icon'
 import { SkeletonPanel } from '../../components/atelier'
+import { lazyWithRetry } from '../../navigation/pages'
 import { templatesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { templateSeedFromCertificate } from '../../lib/duplicateCertificate'
 
 // The editor lives with the Templates page: loaded when this dialog opens, not with the inspector
-const TemplateForm = lazy(() => import('../TemplatesPage').then((m) => ({ default: m.TemplateForm })))
+const TemplateForm = lazyWithRetry(() => import('../TemplatesPage').then((m) => ({ default: m.TemplateForm })))
 
 const SAN_LABEL = { dns: 'DNS', ip: 'IP', email: 'Email', uri: 'URI', upn: 'UPN' }
 
