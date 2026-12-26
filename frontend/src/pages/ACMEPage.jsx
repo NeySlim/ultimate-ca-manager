@@ -85,8 +85,7 @@ function AcmeServer() {
         {settings && !settings.failed && (
           <ProtocolStatus label={t('common.acmeServer')} enabled={settings.enabled} turnOn="/acme?tab=config" needsCa={signer ? undefined : '/acme?tab=config'}
             authority={signer && { name: signer.name, to: `/cas?item=${signer.id}` }}
-            // The devices have a directory of their own
-            address={`${base}${view === 'devices' ? '/device' : ''}/directory`}
+            address={`${base}/directory`}
             lastOperation={stats?.last_operation_at} lastFailure={stats?.last_failure_at} />
         )}
         <ViewSwitch id="acme-view" label={t('protocols.view')} value={view} onChange={show}

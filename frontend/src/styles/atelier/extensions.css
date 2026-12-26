@@ -165,7 +165,7 @@
 .atl .state-chip.active{border-color:var(--accent);background:var(--selected);color:var(--accent);font-weight:600}
 .atl .state-chip .chip-count{color:var(--muted);font-variant-numeric:tabular-nums}
 .atl .state-chip.active .chip-count{color:inherit}
-@media(max-width:800px){.atl .state-chips{flex:1 1 calc(100% - 48px);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 0}.atl .state-chip{min-height:40px;flex-shrink:0}}
+@media(max-width:800px){.atl .state-chips{flex:1 1 calc(100% - 72px);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 0}.atl .state-chip{min-height:40px;flex-shrink:0}}
 /* The state line of a protocol (ProtocolStatus): a few facts in one row, each its label over its value. */
 .atl .protocol-status{flex-shrink:0;margin-bottom:12px;padding:11px 16px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}
 .atl .protocol-status dl{display:flex;flex-wrap:wrap;gap:12px 32px;margin:0}
@@ -176,8 +176,10 @@
 .atl .protocol-status .is-late .icon{width:15px;height:15px;margin-right:5px;vertical-align:-3px}
 @media(max-width:800px){.atl .protocol-status{padding:12px 14px}.atl .protocol-status dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.atl .protocol-status .wide{grid-column:1/-1}}
 .atl .view-panel{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+/* The setting of the EAB view stands apart from the list it governs */
+.atl .eab-required{margin-bottom:12px}
 /* A view with a button in the head and one without start their page at the same height */
-@media(min-width:801px){.atl .page-head:has(~.page-views){min-height:71px}}
+@media not all and (max-width:800px){.atl .page-head:has(~.page-views){min-height:71px}}
 @media(max-width:800px){.atl .page-views{margin-bottom:12px}.atl .view-panel{display:block}}
 /* ACME server profiles: one row of six controls (name, description, validity, digest, template, remove); one column on a phone. */
 .atl .profile-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 180px 110px minmax(0,1.2fr) 36px;gap:8px;align-items:center}
@@ -650,4 +652,4 @@
 .atl .service-sheet .wide,.atl .service-sheet>.notice{grid-column:1/-1}
 .atl .service-sheet>.notice{margin:0}
 .atl .service-more>summary{cursor:pointer;font-weight:600;color:var(--text)}
-.atl .service-more[open]>summary{margin-bottom:10px}
+.atl .service-more[open]>summary{margin-bottom:10px}.atl .service-more>section+section{margin-top:20px}
