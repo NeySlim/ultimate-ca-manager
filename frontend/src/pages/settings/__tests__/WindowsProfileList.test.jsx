@@ -34,6 +34,7 @@ vi.mock('../../../services', () => ({
   windowsProfilesService: { list: mocks.list, update: vi.fn(), remove: vi.fn() },
 }))
 import WindowsProfileList from '../WindowsProfileList'
+import { actionNames, pickAction } from '../../../test/moreActions'
 
 const PROFILES = Array.from({ length: 150 }, (_, i) => ({
   id: i + 1,
@@ -125,15 +126,20 @@ describe('WindowsProfileList', () => {
     renderList({ canWrite: false })
     await screen.findByText('profile-001')
     expect(screen.queryByText('xcepWstep.addProfile')).not.toBeInTheDocument()
-    expect(screen.queryAllByTitle('common.disable')).toHaveLength(0)
+    expect(document.querySelectorAll('.table-actions [aria-haspopup="menu"]')).toHaveLength(0)
   })
 
   it('does not offer to delete the default profile', async () => {
     renderList()
     await screen.findByText('profile-001')
     // 25 rows, the default among them
-    expect(screen.getAllByTitle('common.disable')).toHaveLength(25)
-    expect(screen.getAllByTitle('common.delete')).toHaveLength(24)
+    const offered = [...document.querySelectorAll('table.module-table tbody tr')].map((row) => {
+      const names = actionNames(row)
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+      return names
+    })
+    expect(offered.filter((names) => names.includes('common.disable'))).toHaveLength(25)
+    expect(offered.filter((names) => names.includes('common.delete'))).toHaveLength(24)
   })
 
   it('offers to delete the default profile when it is the last one, and says a profile went', async () => {
@@ -144,7 +150,7 @@ describe('WindowsProfileList', () => {
     const onRemoved = vi.fn()
     renderList({ onRemoved })
     await screen.findByText('profile-001')
-    fireEvent.click(screen.getByTitle('common.delete'))
+    pickAction(document.querySelector('.table-actions [aria-haspopup="menu"]'), 'common.delete')
     await waitFor(() => expect(windowsProfilesService.remove).toHaveBeenCalledWith(1))
     await waitFor(() => expect(onRemoved).toHaveBeenCalled())
   })

@@ -81,15 +81,15 @@ describe('deleting a trust store entry from its actions', () => {
     // The route asks for delete:truststore, so this could only ever 403.
     authState.permissions = ['read:truststore', 'delete:certificates']
     await renderWindow()
-    expect(screen.queryByLabelText('common.delete')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'common.delete' })).toBeNull()
   })
 
   it('is offered to a principal holding delete:truststore', async () => {
     authState.permissions = ['read:truststore', 'delete:truststore']
     await renderWindow()
-    expect(screen.getByLabelText('common.delete')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'common.delete' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByLabelText('common.delete'))
+    fireEvent.click(screen.getByRole('button', { name: 'common.delete' }))
     await waitFor(() => expect(truststoreMocks.delete).toHaveBeenCalledWith(9))
   })
 
@@ -121,6 +121,6 @@ describe('deleting a trust store entry from its actions', () => {
   ])('still judges a certificate by delete:certificates (%o)', (permissions, offered) => {
     authState.permissions = permissions
     render(<ActionsHarness entity={{ id: 4, common_name: 'web.example.com' }} />)
-    expect(!!screen.queryByLabelText('common.delete') || !!screen.queryByText('common.delete')).toBe(offered)
+    expect(!!screen.queryByRole('button', { name: 'common.delete' })).toBe(offered)
   })
 })

@@ -29,7 +29,7 @@ import { ActionsHarness } from '../../test/ActionsHarness'
 const CA = { id: 9, common_name: 'Lab Root', type: 'root', has_private_key: true }
 const rights = (scopes) => ({ canWrite: () => false, canDelete: (r) => r === 'cas', hasPermission: (s) => scopes.includes(s) })
 const BOTH = rights(['delete:cas', 'delete:certificates'])
-const clickDelete = () => fireEvent.click(screen.getByLabelText('common.delete'))
+const clickDelete = () => fireEvent.click(screen.getByRole('button', { name: 'common.delete' }))
 
 beforeEach(() => {
   vi.clearAllMocks()

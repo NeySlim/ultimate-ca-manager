@@ -370,7 +370,7 @@
 :root[data-theme|=aurore] .atl .brand span{color:var(--accent);background:linear-gradient(90deg,var(--accent),var(--grad-b));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 :root[data-theme|=aurore] .atl :is(.metric .value,.tile-value strong,.validity-head strong){--fig-a:var(--text);--fig-b:var(--accent);color:var(--fig-a);background:linear-gradient(90deg,var(--fig-a),var(--fig-b));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 :root[data-theme|=aurore] .atl :is(.metric .value.warn,.tile-value.warn strong,.validity-head strong.warn){--fig-a:var(--warn);--fig-b:#fbe3a6}
-:root[data-theme|=aurore] .atl :is(.metric .value.bad,.tile-value.bad strong){--fig-a:var(--bad);--fig-b:#ffd0d8}
+:root[data-theme|=aurore] .atl :is(.metric .value.bad,.tile-value.bad strong,.validity-head strong.bad){--fig-a:var(--bad);--fig-b:#ffd0d8}
 :root[data-theme|=aurore] .atl :is(.metric .value.good,.tile-value.good strong){--fig-a:var(--good);--fig-b:#c6f7e4}
 /* :where keeps the base specificity, so local exceptions (.ca-node:focus, invalid fields) still apply. */
 :where(:root[data-theme|=aurore]) .atl :focus-visible{outline:2px solid var(--accent);box-shadow:0 0 0 5px rgba(107,120,224,.25)}
@@ -424,7 +424,7 @@
 :root[data-theme="aurore"][data-mode="light"] .atl .main-nav :is(a,button):not(.active):hover{background:rgba(79,91,213,.08)}
 :root[data-theme="aurore"][data-mode="light"] .atl tbody tr:not(.opened):not(.checked):hover,:root[data-theme="aurore"][data-mode="light"] .atl .queue-row:hover{background:linear-gradient(90deg,rgba(79,91,213,.08),transparent 70%)}
 :root[data-theme="aurore"][data-mode="light"] .atl :is(.metric .value.warn,.tile-value.warn strong,.validity-head strong.warn){--fig-b:#5c3a00}
-:root[data-theme="aurore"][data-mode="light"] .atl :is(.metric .value.bad,.tile-value.bad strong){--fig-b:#7a1f2e}
+:root[data-theme="aurore"][data-mode="light"] .atl :is(.metric .value.bad,.tile-value.bad strong,.validity-head strong.bad){--fig-b:#7a1f2e}
 :root[data-theme="aurore"][data-mode="light"] .atl :is(.metric .value.good,.tile-value.good strong){--fig-b:#0f4a35}
 :root[data-theme="aurore"][data-mode="light"] .atl :is(.horizon-seg.manual,.swatch.manual,.progress.warn span){background-image:linear-gradient(0deg,var(--warn-fill),#8f5a00)}
 /* The shared SVG gradient follows the tokens of this theme. */

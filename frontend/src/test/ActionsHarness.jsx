@@ -6,9 +6,7 @@ export function ActionsHarness({ type = 'certificate', entity, permissions, ...r
   return (
     <>
       {actions.filter((a) => a.visible && a.inBar !== false).map((a) => (
-        <button key={a.id} type="button" onClick={a.onClick} disabled={a.disabled} aria-label={a.iconOnly ? a.label : undefined}>
-          {!a.iconOnly && a.label}
-        </button>
+        <button key={a.id} type="button" onClick={a.onClick} disabled={a.disabled}>{a.label}</button>
       ))}
       {modals}
     </>

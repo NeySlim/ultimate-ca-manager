@@ -9,6 +9,14 @@ export function pickAction(button, name) {
   fireEvent.click(menuItem(name))
 }
 
+/** Every action a row or a card offers, the named button then the open « … » menu, by its words. */
+export function actionsOf(row) {
+  const more = row.querySelector('[aria-haspopup="menu"]')
+  if (more && more.getAttribute('aria-expanded') !== 'true') fireEvent.click(more)
+  return [...row.querySelectorAll('.btn-sm'), ...within(row).queryAllByRole('menuitem')]
+}
+export const actionNames = (row) => actionsOf(row).map((b) => b.textContent.trim())
+
 /** The « … » of the certificate shown in the dock. */
 export async function openMoreActions() {
   const trigger = await waitFor(() => {

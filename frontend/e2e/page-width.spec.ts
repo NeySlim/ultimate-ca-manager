@@ -346,3 +346,28 @@ for (const width of [1920, 3440]) {
     near((await box(page.locator('.guide-main'))).width, 972, 'guide reading column')
   })
 }
+
+// A 1440 px window zoomed to 200 %: the page reflows, nothing leaves its side nor needs a sideways scroll
+test('at 200 % zoom every page folds into the width and keeps its actions', async ({ page, api }) => {
+  const ca = await createCA(api)
+  const cert = await issueCert(api, ca.id)
+  await page.setViewportSize({ width: 720, height: 450 })
+  for (const path of ['/', '/certificates', '/cas', '/csrs', '/templates', '/ssh/cas', '/users', '/approvals', '/audit', '/settings', '/truststore']) {
+    await open(page, path)
+    await expect(page.locator('.atl .page-head h1')).toBeVisible()
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(over, `${path} scrolls sideways`).toBeLessThanOrEqual(0)
+    for (const b of await page.locator('.atl .page-head .actions button:visible').all()) {
+      const r = await box(b)
+      expect(r.x, path).toBeGreaterThanOrEqual(0)
+      expect(r.x + r.width, path).toBeLessThanOrEqual(720 + EPS)
+    }
+  }
+  await open(page, `/certificates?item=${cert.id}`)
+  await page.locator('[data-cert-menu]').first().click()
+  const menu = page.getByTestId('action-menu')
+  await expect(menu.getByRole('menuitem').last()).toHaveText(/Delete|Revoke/)
+  await menu.getByRole('menuitem').last().scrollIntoViewIfNeeded()
+  const last = await box(menu.getByRole('menuitem').last())
+  expect(last.y + last.height).toBeLessThanOrEqual(450 + EPS)
+})

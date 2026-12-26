@@ -69,7 +69,8 @@ test('the bundle exported on screen holds the anchors of the type filtered, and 
   await page.goto('/truststore')
   await page.getByRole('main').getByLabel('Filter by type').selectOption('root_ca')
   const download = page.waitForEvent('download')
-  await page.getByRole('main').getByRole('button', { name: 'Export Bundle' }).click()
+  await page.locator('.page-head').getByRole('button', { name: 'Other actions' }).click()
+  await page.getByRole('menuitem', { name: 'Export Bundle' }).click()
   const file = await download
   expect(file.suggestedFilename()).toBe('truststore-bundle.pem')
   const inside = fingerprints(readFileSync(await file.path(), 'utf8'))

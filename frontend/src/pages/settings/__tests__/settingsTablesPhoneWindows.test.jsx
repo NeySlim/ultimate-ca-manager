@@ -30,6 +30,7 @@ vi.mock('../../../services', () => ({ adConnectorsService: mocks.connectors, win
 
 import AdConnectorSection from '../AdConnectorSection'
 import WindowsProfileList from '../WindowsProfileList'
+import { actionNames } from '../../../test/moreActions'
 
 const render2 = (ui) => render(ui, { wrapper: MemoryRouter })
 
@@ -40,8 +41,8 @@ describe('settings lists on a phone', () => {
     const { findByText } = render2(<AdConnectorSection hasPermission={() => true} />)
     const card = (await findByText('corp')).closest('.mobile-record')
     expect(card).not.toBeNull()
-    for (const label of ['adConnector.testConnection', 'common.delete']) expect(within(card).getByTitle(label)).toBeInTheDocument()
-    fireEvent.click(within(card).getByTitle('common.disable'))
+    expect(actionNames(card)).toEqual(expect.arrayContaining(['adConnector.testConnection', 'common.delete']))
+    fireEvent.click(within(card).getByRole('menuitem', { name: 'common.disable' }))
     expect(mocks.connectors.update).toHaveBeenCalled()
   })
 
@@ -51,7 +52,6 @@ describe('settings lists on a phone', () => {
     const { findByText } = render2(<WindowsProfileList cas={[]} canWrite onEdit={vi.fn()} onCreate={vi.fn()} reloadKey={0} />)
     const card = (await findByText('branch')).closest('.mobile-record')
     expect(card).not.toBeNull()
-    expect(within(card).getByTitle('common.delete')).toBeInTheDocument()
-    expect(within(card).getByTitle('common.disable')).toBeInTheDocument()
+    expect(actionNames(card)).toEqual(['common.disable', 'common.delete'])
   })
 })

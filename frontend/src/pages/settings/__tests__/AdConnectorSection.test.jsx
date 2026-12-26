@@ -34,6 +34,7 @@ vi.mock('../../../services', () => ({
 }))
 
 import AdConnectorSection from '../AdConnectorSection'
+import { pickAction } from '../../../test/moreActions'
 
 const CONNECTORS = [
   {
@@ -72,7 +73,7 @@ describe('AdConnectorSection', () => {
     mocks.remove.mockRejectedValue(error)
     render(<AdConnectorSection hasPermission={() => true} />)
     await screen.findByText('forest-a')
-    fireEvent.click(screen.getAllByTitle('common.delete')[0])
+    pickAction(document.querySelector('.table-actions [aria-haspopup="menu"]'), 'common.delete')
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(1))
     const list = await screen.findByTestId('refusal-profiles')
     expect(within(list).getByText('corp')).toBeInTheDocument()
@@ -86,7 +87,7 @@ describe('AdConnectorSection', () => {
     }))
     render(<AdConnectorSection hasPermission={() => true} />)
     await screen.findByText('forest-a')
-    fireEvent.click(screen.getAllByTitle('common.delete')[0])
+    pickAction(document.querySelector('.table-actions [aria-haspopup="menu"]'), 'common.delete')
     const list = await screen.findByTestId('refusal-profiles')
     expect(within(list).getByRole('link', { name: 'corp' })).toHaveAttribute('href', '/settings?tab=xcepWstep&profile=4')
     expect(within(list).getByRole('link', { name: 'branch' })).toHaveAttribute('href', '/settings?tab=xcepWstep&profile=5')
@@ -101,7 +102,7 @@ describe('AdConnectorSection', () => {
     }))
     render(<AdConnectorSection hasPermission={() => true} />)
     await screen.findByText('forest-a')
-    fireEvent.click(screen.getAllByTitle('common.delete')[0])
+    pickAction(document.querySelector('.table-actions [aria-haspopup="menu"]'), 'common.delete')
     await screen.findByTestId('refusal-profiles')
     expect(screen.getByText('adConnector.deleteRefused|count=150')).toBeInTheDocument()
     expect(screen.getByText('adConnector.deleteRefusedMore|count=100')).toBeInTheDocument()
@@ -113,7 +114,7 @@ describe('AdConnectorSection', () => {
     }))
     render(<AdConnectorSection hasPermission={() => true} />)
     await screen.findByText('forest-a')
-    fireEvent.click(screen.getAllByTitle('common.delete')[0])
+    pickAction(document.querySelector('.table-actions [aria-haspopup="menu"]'), 'common.delete')
     await screen.findByTestId('refusal-profiles')
     expect(screen.queryByText(/deleteRefusedMore/)).not.toBeInTheDocument()
   })

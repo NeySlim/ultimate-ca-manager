@@ -17,7 +17,12 @@ async function findCerts(api: Api, cn: string) {
 
 async function openSmartImport(page: Page, path: string) {
   await page.goto(path)
-  await page.getByRole('main').getByRole('button', { name: 'Import', exact: true }).first().click()
+  // A button of the head where it is the second action, else an item of the head's menu
+  const button = page.locator('.page-head').getByRole('button', { name: 'Import', exact: true })
+  const more = page.locator('.page-head').getByRole('button', { name: 'Other actions' })
+  await expect(button.or(more).first()).toBeVisible()
+  if (!(await button.isVisible())) await more.click()
+  await button.or(page.getByRole('menuitem', { name: 'Import', exact: true })).click()
   return page.getByRole('dialog', { name: 'Smart Import' })
 }
 
