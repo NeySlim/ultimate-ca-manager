@@ -15,6 +15,7 @@ from utils.encryption import SecretUnreadable, decrypt_required
 from models import db, SCEPRequest, SystemConfig, CA
 from models.scep import auto_approve_blocked
 from services.audit_service import AuditService
+from services.protocol_activity import protocol_activity
 from services.policy_service import PolicyViolation
 from services.ad_connector.renewal_identity import RenewalAccountGone, RenewalIdentityUnresolved
 from datetime import datetime, timedelta, timezone
@@ -76,7 +77,7 @@ def _default_auto_approve_refusal(data):
     if ca is None or not auto_approve_blocked(True, False, bool(get_config(f'scep_challenge_{ca_id}'))):
         return None
     return error_response(
-        f'Auto-approval needs a challenge for the CA {ca.descr}: generate one under Challenges first.',
+        f'Auto-approval needs a challenge for the CA {ca.descr}: generate one first.',
         400, details={'reason': CHALLENGE_REQUIRED, 'field': 'auto_approve', 'ca_id': ca_id})
 
 
@@ -459,7 +460,8 @@ def get_scep_stats():
         'total': total,
         'pending': pending,
         'approved': approved,
-        'rejected': rejected
+        'rejected': rejected,
+        **protocol_activity('scep'),
     })
 
 

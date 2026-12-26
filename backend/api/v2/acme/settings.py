@@ -9,6 +9,7 @@ from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from utils.acme_public_url import get_acme_public_base, get_acme_public_host
 from services.acme import profiles as acme_profiles
+from services.protocol_activity import protocol_activity
 
 from . import bp, logger
 from services.acme import dns_persist as acme_dns_persist
@@ -366,8 +367,10 @@ def update_acme_settings():
 @bp.route('/api/v2/acme/stats', methods=['GET'])
 @require_auth(['read:acme'])
 def get_acme_stats():
-    """Get ACME statistics"""
+    """Orders by state, what each view of the ACME page lists, and the last operation"""
     from models import AcmeOrder as _AcmeOrder, AcmeAccount as _AcmeAccount
+    from models.acme_models import AcmeEabCredential, AcmeLocalDomain
+    from models.acme_device import AcmeDevice
     total_orders = _AcmeOrder.query.count()
     pending_orders = _AcmeOrder.query.filter_by(status='pending').count()
     valid_orders = _AcmeOrder.query.filter_by(status='valid').count()
@@ -379,5 +382,11 @@ def get_acme_stats():
         'pending_orders': pending_orders,
         'valid_orders': valid_orders,
         'invalid_orders': invalid_orders,
-        'active_accounts': active_accounts
+        'active_accounts': active_accounts,
+        'total_accounts': _AcmeAccount.query.count(),
+        'local_domains': AcmeLocalDomain.query.count(),
+        'eab_credentials': AcmeEabCredential.query.count(),
+        'devices': AcmeDevice.query.count(),
+        'issued_certificates': Certificate.query.filter_by(source='acme').count(),
+        **protocol_activity('acme'),
     })

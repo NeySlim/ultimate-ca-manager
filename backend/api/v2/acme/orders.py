@@ -296,7 +296,7 @@ def get_acme_history():
     Query params:
         page: Page number (default: 1)
         per_page: Items per page (default: 50, max: 100)
-        source: Filter by source ('acme', 'acme_client', 'letsencrypt', or 'all')
+        source: Filter by source ('acme', 'acme_client', 'letsencrypt', 'external' for both of the client's, or 'all')
         status: 'valid' or 'revoked' (repeatable)
         ca: issuer name as listed in meta.cas
         search: common name, serial number or issuer contains
@@ -312,7 +312,7 @@ def get_acme_history():
     # ``letsencrypt`` is retained for legacy rows. New certificates from any
     # external ACME CA (Actalis, Let's Encrypt, ZeroSSL, ...) use acme_client.
     external_sources = ['acme_client', 'letsencrypt']
-    valid_sources = ['all', 'acme', *external_sources]
+    valid_sources = ['all', 'external', 'acme', *external_sources]
     if source_filter not in valid_sources:
         source_filter = 'all'
 
@@ -320,6 +320,8 @@ def get_acme_history():
         query = Certificate.query.filter(
             Certificate.source.in_(['acme', *external_sources])
         )
+    elif source_filter == 'external':
+        query = Certificate.query.filter(Certificate.source.in_(external_sources))
     else:
         query = Certificate.query.filter_by(source=source_filter)
 
