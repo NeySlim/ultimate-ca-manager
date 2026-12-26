@@ -65,9 +65,31 @@ def test_another_transport_takes_its_own_framing_unless_told(auth_client, stored
 @pytest.mark.parametrize('body', [
     {'port': None}, {'port': 'abc'}, {'port': True}, {'tls_verify': None}, {'tls': None}, {'enabled': None},
     {'tls_verify': 'false'}, {'protocol': None}, {'host': 5}, {'categories': 'ca'}, {'categories': [1]}, [1],
-], ids=str)
+    {'enabled': 0}, {'tls': 1}, {'port': 514.0}, {'port': '9' * 5000}, {'port': 0},
+    {'framing': None}, {'framing': ''}, {'framing': 0}, {'framing': False},
+    {'host': 0}, {'host': False}, {'host': []}, {'categories': 0}, {'categories': ''}, {'categories': {}}, {'categories': False},
+], ids=lambda body: str(body)[:40])
 def test_a_value_of_another_type_is_refused_and_changes_nothing(auth_client, stored, body):
     before = auth_client.get(URL).get_json()['data']
     r = auth_client.put(URL, json=body)
     assert r.status_code == 400, r.data
     assert auth_client.get(URL).get_json()['data'] == before
+
+
+def test_a_number_no_json_reader_takes_is_refused(auth_client, stored):
+    before = auth_client.get(URL).get_json()['data']
+    r = auth_client.put(URL, data='{"port": %s}' % ('9' * 5000), content_type='application/json')
+    assert r.status_code == 400, r.data
+    assert auth_client.get(URL).get_json()['data'] == before
+
+
+@pytest.mark.parametrize('body, after', [
+    ({'host': None}, {'host': ''}),
+    ({'categories': None}, {'categories': syslog_forwarder.ALL_CATEGORIES}),
+    ({'categories': []}, {'categories': syslog_forwarder.ALL_CATEGORIES}),
+    ({'port': ' 1514 '}, {'port': 1514}),
+], ids=str)
+def test_what_clears_or_reads_as_documented(auth_client, stored, body, after):
+    r = auth_client.put(URL, json=body)
+    assert r.status_code == 200, r.get_json()
+    assert auth_client.get(URL).get_json()['data'] == {**FULL, **after}

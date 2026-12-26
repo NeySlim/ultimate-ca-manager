@@ -7,6 +7,7 @@ from flask import request, current_app
 from auth.unified import require_auth
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
+from utils.port_number import port_number
 from models import db
 from services.audit_service import AuditService
 from services.retention_service import (
@@ -86,15 +87,17 @@ def _syslog_types_refusal(data):
     for flag in ('enabled', 'tls', 'tls_verify'):
         if flag in data and not isinstance(data[flag], bool):
             return f'{flag} must be a boolean'
-    port = data.get('port', 0)
-    if isinstance(port, bool) or not isinstance(port, (int, str)) or (isinstance(port, str) and not port.strip().isdecimal()):
+    if 'port' in data and port_number(data['port']) is None:
         return 'Port must be a number between 1 and 65535'
     if not isinstance(data.get('protocol', ''), str):
         return "Protocol must be 'udp' or 'tcp'"
-    if not isinstance(data.get('host') or '', str):
+    if not isinstance(data.get('framing', ''), str):
+        return "Framing must be 'octet' or 'line'"
+    # These two alone take null: no host, every category
+    host, categories = data.get('host'), data.get('categories')
+    if host is not None and not isinstance(host, str):
         return 'Host must be a string'
-    categories = data.get('categories') or []
-    if not isinstance(categories, list) or not all(isinstance(c, str) for c in categories):
+    if categories is not None and not (isinstance(categories, list) and all(isinstance(c, str) for c in categories)):
         return 'Categories must be a list of names'
     return None
 
@@ -104,7 +107,8 @@ def _syslog_types_refusal(data):
 def update_syslog_config():
     """Update remote syslog configuration: a key left out keeps its stored value"""
     try:
-        data = request.get_json()
+        # Silent: a body that is not JSON is no data, not a failure of the server
+        data = request.get_json(silent=True)
         if not data:
             return error_response("No data provided", 400)
         refusal = _syslog_types_refusal(data)
@@ -115,26 +119,25 @@ def update_syslog_config():
         syslog_forwarder.load_from_db()
         stored = syslog_forwarder.config
         transport = (stored['protocol'], stored['tls'])
-        framing_given = data.get('framing')
+        framing_given = 'framing' in data
         data = {**stored, **data}
 
         # Validate the merged whole
         host = (data['host'] or '').strip()
-        port = int(data['port'])
+        port = port_number(data['port'])
         protocol = data['protocol'].lower()
         enabled, tls, tls_verify = data['enabled'], data['tls'], data['tls_verify']
         # Another transport takes its own framing (RFC 5425 §4.3 over TLS) unless the request says it
-        framing = framing_given or (
-            stored['framing'] if (protocol, tls) == transport
-            else 'octet' if protocol == 'tcp' and tls else 'line'
-        )
-        framing = framing.lower() if isinstance(framing, str) else ''
+        if framing_given or (protocol, tls) == transport:
+            framing = data['framing'].lower()
+        else:
+            framing = 'octet' if protocol == 'tcp' and tls else 'line'
         # No box checked forwards everything: save and show it as every box
         categories = data['categories'] or list(syslog_forwarder.ALL_CATEGORIES)
 
         if protocol not in ('udp', 'tcp'):
             return error_response("Protocol must be 'udp' or 'tcp'", 400)
-        if port < 1 or port > 65535:
+        if port is None:
             return error_response("Port must be between 1 and 65535", 400)
         if framing not in ('octet', 'line'):
             return error_response("Framing must be 'octet' or 'line'", 400)
