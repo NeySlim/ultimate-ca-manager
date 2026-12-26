@@ -25,7 +25,7 @@ export default {
           { label: "Importar CA", text: "Importa un certificado de CA existente (con o sin clave privada)" },
           { label: "Exportar", text: "PEM, DER o PKCS#12 (P12/PFX) con protección por contraseña" },
           { label: "Revocar", text: "Revoca una CA intermedia desde su CA padre: se publica en la CRL y el OCSP del padre, y la CA ya no puede firmar (permanente)" },
-          { label: "Reparación de cadena", text: "Corrige automáticamente las relaciones padre-hijo rotas. Su franja aparece sola cuando una CA queda huérfana, un registro espera su reparación o hay una reparación en curso; si no, el botón Reparación de cadena de la cabecera de la página la abre" },
+          { label: "Reparación de cadena", text: "Corrige automáticamente las relaciones padre-hijo rotas. Su franja aparece sola cuando una CA queda huérfana, un registro espera su reparación o hay una reparación en curso; si no, Reparación de cadena, en el menú ⋯ de la cabecera de la página, la abre" },
           { label: "Importar clave privada", text: "Adjunta la clave privada de una CA que solo tiene su certificado, para que pueda firmar" },
           { label: "Usar una clave del HSM", text: "Para una CA importada sin su clave, que quedó en un HSM: elija el proveedor y luego una de sus claves cuya clave pública sea la del certificado. Antes de que la CA la use, UCM comprueba que una firma de la clave elegida se verifica con el certificado; una clave que ya tiene otra CA se muestra, pero no se puede elegir" },
           { label: "Clave y validez", text: "RSA-3072 por defecto, local o HSM. Validez de 1, 2, 3, 5, 10, 15 o 20 años, Personalizada (días), o Sin expiración para una raíz o una intermedia bajo una CA sin expiración, fuera del modo CA/Browser Forum (notAfter 9999-12-31, RFC 5280). Se señala una CA RSA-2048 que sobreviviría a 2030: la ANSSI acepta RSA-2048 hasta finales de 2030, ETSI TS 119 312 hasta finales de 2026" },
@@ -288,7 +288,7 @@ Las claves privadas se almacenan en la base de datos de UCM, cifradas bajo la cl
 
 ## Reparación de cadena
 
-Si las relaciones padre-hijo están rotas (p. ej., tras una importación), use **Reparación de cadena** para reconstruir automáticamente la jerarquía a partir de la coincidencia Emisor/Sujeto. Su franja aparece sola mientras una CA está huérfana, un registro espera su reparación o hay una reparación en curso; si no, el botón **Reparación de cadena** de la cabecera de la página la abre.
+Si las relaciones padre-hijo están rotas (p. ej., tras una importación), use **Reparación de cadena** para reconstruir automáticamente la jerarquía a partir de la coincidencia Emisor/Sujeto. Su franja aparece sola mientras una CA está huérfana, un registro espera su reparación o hay una reparación en curso; si no, **Reparación de cadena**, en el menú ⋯ de la cabecera de la página, la abre.
 
 ## Renovar una CA
 

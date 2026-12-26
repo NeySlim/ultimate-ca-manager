@@ -207,7 +207,7 @@ Private keys are stored in the UCM database, encrypted under the master key that
 
 ## Chain Repair
 
-If parent-child relationships are broken (e.g., after import), use **Chain Repair** to automatically rebuild the hierarchy based on Issuer/Subject matching. Its strip shows by itself while a CA is orphaned, a record waits for its repair or a repair runs; otherwise the **Chain Repair** button of the page head opens it.
+If parent-child relationships are broken (e.g., after import), use **Chain Repair** to automatically rebuild the hierarchy based on Issuer/Subject matching. Its strip shows by itself while a CA is orphaned, a record waits for its repair or a repair runs; otherwise **Chain Repair**, in the ⋯ menu of the page head, opens it.
 
 ## Renewing a CA
 
