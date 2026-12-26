@@ -5364,7 +5364,6 @@
       "discard": "Discard changes",
       "save": "Save and leave"
     },
-    "actionsFor": "More actions: {{name}}",
     "datesTitle": "Dates and times",
     "protocolAddresses": "Addresses in certificates and ACME",
     "signInTitle": "Sign-in and sessions",

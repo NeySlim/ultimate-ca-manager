@@ -1,5 +1,5 @@
 /** The parts of a settings section: a row's named action with the others in a menu, and what a section folds. */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
@@ -9,13 +9,6 @@ vi.mock('react-i18next', () => ({
 
 import RowActions from '../RowActions'
 import SettingsFold from '../SettingsFold'
-
-// The test DOM hides a popover but cannot show one
-beforeEach(() => {
-  HTMLElement.prototype.showPopover = function show() { this.style.display = 'block' }
-  HTMLElement.prototype.hidePopover = function hide() { this.style.display = '' }
-})
-afterEach(() => { delete HTMLElement.prototype.showPopover; delete HTMLElement.prototype.hidePopover })
 
 describe('RowActions', () => {
   const show = (over = {}) => {
@@ -33,8 +26,8 @@ describe('RowActions', () => {
     )
     return on
   }
-  const button = () => screen.getByRole('button', { name: 'settings.actionsFor:ops' })
-  const menu = () => screen.queryByRole('menu', { name: 'settings.actionsFor:ops' })
+  const button = () => screen.getByRole('button', { name: 'inspector.moreActions:ops' })
+  const menu = () => screen.queryByRole('menu', { name: 'inspector.moreActions:ops' })
 
   it('shows the usual action by its name, tied to its object, and hides the others behind a named button', () => {
     const on = show()
@@ -52,7 +45,7 @@ describe('RowActions', () => {
     const on = show()
     fireEvent.click(button())
     expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Edit', 'Disable', 'Delete'])
-    expect(screen.getByRole('separator').nextElementSibling).toHaveTextContent('Delete')
+    expect(document.querySelector('[role=group][data-group=danger]')).toHaveTextContent(/^Delete$/)
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('data-write', '')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
     expect(on.edit).toHaveBeenCalledTimes(1)
@@ -78,20 +71,21 @@ describe('RowActions', () => {
     document.removeEventListener('keydown', outer)
     expect(menu()).toBeNull()
     expect(document.activeElement).toBe(button())
-    // The dialog around keeps its own Escape for the next one
-    expect(outer).not.toHaveBeenCalled()
+    // The dialog around leaves this Escape alone and waits for the next one
+    expect(outer.mock.calls[0][0].defaultPrevented).toBe(true)
   })
 
-  it('closes on a press elsewhere', () => {
-    show()
+  it('closes on a press elsewhere, which opens no row', () => {
+    const on = show()
     fireEvent.click(button())
-    fireEvent.pointerDown(screen.getByText('outside'))
+    fireEvent.click(document.querySelector('.action-layer'))
     expect(menu()).toBeNull()
+    expect(on.row).not.toHaveBeenCalled()
   })
 
   it('draws no menu button when nothing is left for it', () => {
     show({ more: [false, null] })
-    expect(screen.queryByRole('button', { name: 'settings.actionsFor:ops' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'inspector.moreActions:ops' })).toBeNull()
   })
 })
 

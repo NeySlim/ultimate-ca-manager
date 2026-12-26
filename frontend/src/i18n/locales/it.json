@@ -5364,7 +5364,6 @@
       "discard": "Ignora le modifiche",
       "save": "Salva ed esci"
     },
-    "actionsFor": "Altre azioni: {{name}}",
     "datesTitle": "Date e orari",
     "protocolAddresses": "Indirizzi nei certificati e in ACME",
     "signInTitle": "Accesso e sessioni",

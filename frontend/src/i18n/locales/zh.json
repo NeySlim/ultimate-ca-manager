@@ -5364,7 +5364,6 @@
       "discard": "放弃更改",
       "save": "保存并离开"
     },
-    "actionsFor": "更多操作：{{name}}",
     "datesTitle": "日期和时间",
     "protocolAddresses": "证书与 ACME 中的地址",
     "signInTitle": "登录与会话",

@@ -5364,7 +5364,6 @@
       "discard": "Änderungen verwerfen",
       "save": "Speichern und verlassen"
     },
-    "actionsFor": "Weitere Aktionen: {{name}}",
     "datesTitle": "Datum und Uhrzeit",
     "protocolAddresses": "Adressen in Zertifikaten und ACME",
     "signInTitle": "Anmeldung und Sitzungen",

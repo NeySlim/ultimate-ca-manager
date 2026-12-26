@@ -5568,7 +5568,6 @@
       "discard": "Скасувати зміни",
       "save": "Зберегти та вийти"
     },
-    "actionsFor": "Інші дії: {{name}}",
     "datesTitle": "Дата й час",
     "protocolAddresses": "Адреси в сертифікатах та ACME",
     "signInTitle": "Вхід і сеанси",

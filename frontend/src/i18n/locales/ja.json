@@ -5364,7 +5364,6 @@
       "discard": "変更を破棄",
       "save": "保存して移動"
     },
-    "actionsFor": "その他の操作：{{name}}",
     "datesTitle": "日付と時刻",
     "protocolAddresses": "証明書と ACME のアドレス",
     "signInTitle": "サインインとセッション",

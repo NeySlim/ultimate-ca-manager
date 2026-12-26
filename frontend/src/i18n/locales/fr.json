@@ -5324,7 +5324,6 @@
       "discard": "Abandonner les modifications",
       "save": "Enregistrer et quitter"
     },
-    "actionsFor": "Autres actions : {{name}}",
     "datesTitle": "Dates et heures",
     "protocolAddresses": "Adresses des certificats et d’ACME",
     "signInTitle": "Connexion et sessions",

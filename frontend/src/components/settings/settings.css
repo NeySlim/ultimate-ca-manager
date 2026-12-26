@@ -43,11 +43,6 @@
 /* A row's actions: the usual one named, the others in a menu drawn over the page (the browser's top layer) */
 :root .atl .object-actions,:root .atl .module-table td .object-actions{flex-wrap:nowrap;justify-content:flex-end;gap:6px}
 .atl .object-actions .btn{white-space:nowrap}
-.atl .row-menu{display:inline-flex}
-:root .atl .row-menu>.pop-menu{position:fixed;inset:auto;min-width:200px}
-.atl .row-menu .pop-item .icon{width:16px;height:16px;flex:none}
-.atl .row-menu .pop-item.danger{color:var(--bad)}
-.atl .row-menu .pop-item:disabled{opacity:.6;cursor:not-allowed}
 
 /* Backup: is there one, and its two actions */
 .atl .backup-status{display:grid;gap:14px}
@@ -67,6 +62,6 @@
   :root .atl .settings-search{flex:1 1 100%;width:100%}
   :root .atl .settings-search .search input{min-height:42px;font-size:var(--fs-h2)}
   :root .atl .settings-found{left:0;width:100%;max-width:none}
-  .atl .settings-found li,.atl .fold-toggle,.atl .row-menu .pop-item{min-height:44px}
+  .atl .settings-found li,.atl .fold-toggle{min-height:44px}
   .atl .settings-found li{flex-direction:column;gap:2px}
 }

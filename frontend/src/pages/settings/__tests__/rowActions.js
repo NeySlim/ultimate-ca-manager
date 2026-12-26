@@ -7,7 +7,7 @@ export const rowAction = (row, label) => within(row).queryByRole('button', { nam
 
 /** Opens the menu of a row and gives the entry `label`, or null; without a label, the labels it offers. */
 export function rowMenu(row, label) {
-  const button = row.querySelector('.row-menu > button')
+  const button = row.querySelector('.object-actions [aria-haspopup="menu"]')
   if (!button) return label === undefined ? [] : null
   if (button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button)
   const entries = [...row.querySelectorAll('[role="menuitem"]')]
