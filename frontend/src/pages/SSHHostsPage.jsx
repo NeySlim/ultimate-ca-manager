@@ -5,7 +5,7 @@
  */
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import {
   Zone, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, EmptyBlock, NoMatch, Input, Select, Textarea, AtelierDialog, Notice,
@@ -45,7 +45,6 @@ const enrollCommand = (origin, caRefid, token) => `curl -fsSL ${origin}/ssh/setu
 
 export default function SSHHostsPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'tokens' ? 'tokens' : 'hosts'
   const setView = (next) => setParams((p) => { const q = new URLSearchParams(p); if (next === 'tokens') q.set('view', 'tokens'); else q.delete('view'); q.delete('item'); return q })
@@ -229,7 +228,6 @@ export default function SSHHostsPage() {
           <PhoneMoreActions title={t('sshHosts.title')} items={[
             view === 'hosts' ? { id: 'tokens', icon: 'key', label: t('sshHosts.token.title'), onClick: () => setView('tokens') }
               : { id: 'hosts', icon: 'terminal', label: t('sshHosts.title'), onClick: () => setView('hosts') },
-            { id: 'ssh-cas', icon: 'terminal', label: t('sshCas.title'), onClick: () => navigate('/ssh/cas') },
           ]} />
           {newToken && <Btn tone="primary" icon="plus" id="ssh-token-new" onClick={newToken.onClick}>{newToken.label}</Btn>}
         </>} />

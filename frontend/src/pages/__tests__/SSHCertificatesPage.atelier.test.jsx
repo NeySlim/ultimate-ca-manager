@@ -95,19 +95,13 @@ describe('the SSH certificate list', () => {
     expect(within(chips).getByRole('button', { name: /sshCertificates\.statusExpired/ }).querySelector('.dot')).toBeNull()
   })
 
-  it('keeps the link to the authorities and Importer on a phone, in the page actions menu', async () => {
+  it('keeps Importer on a phone, in the page actions menu', async () => {
     m.mobile = true
     page()
     await screen.findAllByRole('button', { name: 'alice' })
     fireEvent.click(screen.getByRole('button', { name: 'atelier.pageActions' }))
     const menu = screen.getByTestId('inspector-actions-dialog')
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual(['sshCas.title', 'common.import'])
-  })
-
-  it('links to the SSH authorities at their registered address', async () => {
-    page()
-    await screen.findByRole('button', { name: 'alice' })
-    expect(screen.getByRole('link', { name: 'sshCas.title' })).toHaveAttribute('href', '/ssh/cas')
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual(['common.import'])
   })
 
   it('keeps a long principal list whole in its cell and its title, the ellipsis shortening it', async () => {

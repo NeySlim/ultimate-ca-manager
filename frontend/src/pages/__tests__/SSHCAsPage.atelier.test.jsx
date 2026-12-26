@@ -129,24 +129,15 @@ describe('the SSH CA list', () => {
     expect(recordFacts(record)).toContain('sshCas.stats.certificates 7')
   })
 
-  it('links to the SSH certificates at their registered address', async () => {
-    page()
-    await screen.findByRole('button', { name: 'Users CA' })
-    expect(screen.getByRole('link', { name: 'sshCertificates.title' })).toHaveAttribute('href', '/ssh/certificates')
-  })
-
-  it('keeps the link to the certificates and Importer on a phone, in the page actions menu', async () => {
+  it('keeps Importer on a phone, in the page actions menu', async () => {
     m.mobile = true
-    const at = renderAtUrl(<SSHCAsPage />, '/ssh/cas')
+    page()
     await screen.findAllByRole('button', { name: 'Users CA' })
     fireEvent.click(screen.getByRole('button', { name: 'atelier.pageActions' }))
     const menu = screen.getByTestId('inspector-actions-dialog')
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual(['sshCertificates.title', 'common.import'])
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual(['common.import'])
     fireEvent.click(within(menu).getByRole('button', { name: 'common.import' }))
     expect(await screen.findByText('sshCas.importCA')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'atelier.pageActions' }))
-    fireEvent.click(within(screen.getByTestId('inspector-actions-dialog')).getByRole('button', { name: 'sshCertificates.title' }))
-    expect(at.where()).toBe('/ssh/certificates')
   })
 
   it('gives a reader no create, import, edit or delete', async () => {
