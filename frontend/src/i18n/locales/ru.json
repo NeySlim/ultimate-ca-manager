@@ -8377,6 +8377,8 @@
     "verifySsl": "Проверять сертификат SSL",
     "caBundle": "Свой набор ЦС (PEM)",
     "testConnection": "Проверить подключение",
+    "enableFirst": "Сначала включите подключение.",
+    "testRunning": "Выполняется проверка подключения.",
     "testSuccess": "Подключение выполнено",
     "testSuccessWithTemplates": "Подключение выполнено: доступно шаблонов: {{count}}",
     "crlSyncEnable": "Синхронизировать отзывы из CRL ЦС",

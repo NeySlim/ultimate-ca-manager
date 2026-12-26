@@ -19,7 +19,8 @@ const ARIA_MARK = 'data-write-blocked-aria'
 
 const isWrite = (el) => el.matches(WRITE_SELECTOR) && el.getAttribute('data-write') !== 'false'
   && !!el.closest(GUARD_SCOPE) && !el.closest('[data-write-guard="off"]')
-const canDisable = (el) => 'disabled' in el && el.tagName !== 'A'
+// An entry of a menu keeps the focus, which reads why it waits: aria-disabled, its click stopped below
+const canDisable = (el) => 'disabled' in el && el.tagName !== 'A' && !el.matches('[role^="menuitem"]')
 
 function describe(el, noteId, add) {
   const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean).filter(id => id !== noteId)

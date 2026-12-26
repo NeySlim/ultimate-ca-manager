@@ -8005,6 +8005,8 @@
     "verifySsl": "SSL証明書を検証",
     "caBundle": "カスタムCAバンドル (PEM)",
     "testConnection": "接続テスト",
+    "enableFirst": "先に接続を有効にしてください。",
+    "testRunning": "接続テストを実行中です。",
     "testSuccess": "接続成功",
     "testSuccessWithTemplates": "接続成功: {{count}}個のテンプレートが利用可能",
     "crlSyncEnable": "CA の CRL から失効を同期する",

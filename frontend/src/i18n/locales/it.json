@@ -8005,6 +8005,8 @@
     "verifySsl": "Verifica certificato SSL",
     "caBundle": "Bundle CA personalizzato (PEM)",
     "testConnection": "Testa connessione",
+    "enableFirst": "Attivare prima la connessione.",
+    "testRunning": "È in corso un test di connessione.",
     "testSuccess": "Connessione riuscita",
     "testSuccessWithTemplates": "Connessione riuscita: {{count}} modelli disponibili",
     "crlSyncEnable": "Sincronizza le revoche dalla CRL della CA",

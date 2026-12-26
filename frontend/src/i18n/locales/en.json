@@ -8005,6 +8005,8 @@
     "verifySsl": "Verify SSL Certificate",
     "caBundle": "Custom CA Bundle (PEM)",
     "testConnection": "Test Connection",
+    "enableFirst": "Enable the connection first.",
+    "testRunning": "A connection test is running.",
     "testSuccess": "Connection successful",
     "testSuccessWithTemplates": "Connection successful: {{count}} templates available",
     "crlSyncEnable": "Sync revocations from the CA's CRL",

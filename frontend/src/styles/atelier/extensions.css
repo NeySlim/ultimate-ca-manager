@@ -667,7 +667,10 @@
 .atl .action-menu .pop-item:focus-visible{outline-offset:-2px}
 .atl .action-menu .pop-item .icon{flex-shrink:0;width:17px;height:17px;color:var(--muted)}
 .atl .action-menu .pop-item.danger,.atl .action-menu .pop-item.danger .icon{color:var(--bad)}
-.atl .action-menu .pop-item.danger:hover:not(:disabled){background:var(--badbg)}
+.atl .action-menu .pop-item.danger:hover:not([aria-disabled=true]){background:var(--badbg)}
+/* An entry that cannot run keeps its place and its reason */
+.atl .action-menu .pop-item[aria-disabled=true],.atl .action-menu .pop-item[aria-disabled=true] .icon{color:var(--control);cursor:not-allowed}
+.atl .action-menu .pop-why{display:block;font-size:var(--fs-aid);color:var(--muted)}
 .atl .action-menu-name{margin:0;padding:6px 10px 10px;font-weight:600;overflow-wrap:anywhere}
 .atl .action-menu-note{margin:6px 0 0;padding:9px 10px 5px;border-top:1px solid var(--line);color:var(--muted);line-height:1.5}
 .atl .action-layer:has(>.sheet){background:color-mix(in srgb,var(--scrim) 60%,transparent)}

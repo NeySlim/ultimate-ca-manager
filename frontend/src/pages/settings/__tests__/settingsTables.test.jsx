@@ -100,6 +100,23 @@ const msca = (list, perm, handlers = {}, extra = {}) => render(
 )
 
 describe('Microsoft AC table', () => {
+  it('says why an action waits: the connection off, a test running', () => {
+    const conn = { ...CONNS[0], winrm_enabled: true, crl_sync_enabled: true, inventory_sync_enabled: true }
+    const reasons = (extra, row = conn) => {
+      const { unmount } = msca([row], can('read:settings', 'write:settings', 'admin:system', 'write:certificates'), {}, extra)
+      fireEvent.click(rows()[0].querySelector('[aria-haspopup="menu"]'))
+      const said = Object.fromEntries(['control', 'sync-crl', 'publish-crl', 'inventory'].map((id) => {
+        const entry = document.querySelector(`[data-action="${id}"]`)
+        return [id, entry.getAttribute('aria-disabled') && entry.title]
+      }))
+      unmount()
+      return said
+    }
+    expect(reasons({}, { ...conn, enabled: false })).toEqual({ control: 'msca.enableFirst', 'sync-crl': 'msca.enableFirst', 'publish-crl': 'msca.enableFirst', inventory: 'msca.enableFirst' })
+    expect(reasons({ mscaTesting: true }, { ...conn, enabled: true })).toEqual({ control: null, 'sync-crl': 'msca.testRunning', 'publish-crl': 'msca.testRunning', inventory: 'msca.testRunning' })
+    expect(reasons({}, { ...conn, enabled: true })).toEqual({ control: null, 'sync-crl': null, 'publish-crl': null, inventory: null })
+  })
+
   it('pages past ten connections', () => {
     msca(CONNS, can('read:settings'))
     expect(document.querySelector('.record-list')).toBeNull()
@@ -153,7 +170,7 @@ describe('Microsoft AC table', () => {
     document.body.innerHTML = ''
     msca(CONNS.slice(0, 1), can('read:settings', 'write:settings', 'write:certificates'), {}, { mscaTesting: true })
     expect(rowAction(rows()[0], 'msca.testConnection')).toBeDisabled()
-    expect(rowMenu(rows()[0], 'msca.syncCrlNow')).toBeDisabled()
+    expect(rowMenu(rows()[0], 'msca.syncCrlNow')).toHaveAttribute('aria-disabled', 'true')
     document.body.innerHTML = ''
     msca(CONNS.slice(0, 1), can('read:settings'))
     expect(rowMenu(rows()[0])).toEqual([])

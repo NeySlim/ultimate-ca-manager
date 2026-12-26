@@ -28,15 +28,17 @@ export default function MicrosoftCASection({ mscaConnections, mscaLoading, mscaT
     return lines.length ? lines.map((line) => <span key={line} className="rl-meta">{line}</span>) : '—'
   }
   const actions = (row) => {
-    const off = mscaTesting || !row.enabled
+    const testing = mscaTesting ? t('msca.testRunning') : undefined
+    // What a disabled connection or a running test holds back says so
+    const why = row.enabled ? testing : t('msca.enableFirst')
     return {
-      main: canWrite && { id: 'test', icon: 'send', label: t('msca.testConnection'), disabled: mscaTesting, onClick: () => handleMscaTest(row) },
+      main: canWrite && { id: 'test', icon: 'send', label: t('msca.testConnection'), disabled: mscaTesting, title: testing, onClick: () => handleMscaTest(row) },
       more: [
         canWrite && { id: 'edit', icon: 'edit', label: t('common.edit'), onClick: () => handleMscaEdit(row) },
-        row.winrm_enabled && admin && { id: 'control', icon: 'activity', label: t('msca.caControl'), disabled: !row.enabled, onClick: () => handleMscaCaControl(row) },
-        row.crl_sync_enabled && hasPermission('write:certificates') && { id: 'sync-crl', icon: 'refresh', label: t('msca.syncCrlNow'), write: true, disabled: off, onClick: () => handleMscaSyncCrl(row) },
-        row.winrm_enabled && admin && { id: 'publish-crl', icon: 'crl', label: t('msca.publishCrl'), write: true, disabled: off, onClick: () => handleMscaPublishCrl(row) },
-        row.inventory_sync_enabled && admin && { id: 'inventory', icon: 'download', label: t('msca.inventorySyncNow'), write: true, disabled: off, onClick: () => handleMscaInventorySync(row) },
+        row.winrm_enabled && admin && { id: 'control', icon: 'activity', label: t('msca.caControl'), disabled: !row.enabled, title: row.enabled ? undefined : why, onClick: () => handleMscaCaControl(row) },
+        row.crl_sync_enabled && hasPermission('write:certificates') && { id: 'sync-crl', icon: 'refresh', label: t('msca.syncCrlNow'), write: true, disabled: !!why, title: why, onClick: () => handleMscaSyncCrl(row) },
+        row.winrm_enabled && admin && { id: 'publish-crl', icon: 'crl', label: t('msca.publishCrl'), write: true, disabled: !!why, title: why, onClick: () => handleMscaPublishCrl(row) },
+        row.inventory_sync_enabled && admin && { id: 'inventory', icon: 'download', label: t('msca.inventorySyncNow'), write: true, disabled: !!why, title: why, onClick: () => handleMscaInventorySync(row) },
         canWrite && { id: 'toggle', icon: row.enabled ? 'pause' : 'play', label: t(row.enabled ? 'common.disable' : 'common.enable'), write: true, onClick: () => handleMscaToggle(row) },
         hasPermission('delete:settings') && { id: 'delete', icon: 'trash', label: t('common.delete'), write: true, danger: true, onClick: () => setMscaConfirmDelete(row) },
       ],

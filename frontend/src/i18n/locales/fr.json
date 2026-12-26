@@ -8005,6 +8005,8 @@
     "verifySsl": "Vérifier le certificat SSL",
     "caBundle": "Bundle AC personnalisé (PEM)",
     "testConnection": "Tester la connexion",
+    "enableFirst": "Activez d’abord la connexion.",
+    "testRunning": "Un test de connexion est en cours.",
     "testSuccess": "Connexion réussie",
     "testSuccessWithTemplates": "Connexion réussie : {{count}} modèles disponibles",
     "crlSyncEnable": "Synchroniser les révocations depuis la CRL de l’AC",

@@ -50,6 +50,21 @@ describe('applyWriteGuard', () => {
     expect(link).toHaveAttribute('aria-describedby', NOTE)
   })
 
+  it('keeps the entry of a menu in the keyboard\'s path, its reason said, its click without effect', () => {
+    const publish = vi.fn()
+    function Menu() {
+      useCentralWriteGuard(SUSPENDED)
+      return <div className="shell-main"><div role="menu"><button type="button" role="menuitem" data-write="" onClick={publish}>Publish now</button></div></div>
+    }
+    render(<Menu />)
+    const entry = screen.getByRole('menuitem', { name: 'Publish now' })
+    expect(entry).toBeEnabled()
+    expect(entry).toHaveAttribute('aria-disabled', 'true')
+    expect(entry).toHaveAttribute('aria-describedby', NOTE)
+    fireEvent.click(entry)
+    expect(publish).not.toHaveBeenCalled()
+  })
+
   it('leaves alone what only reads, what opts out, and the shell bars', () => {
     render(<Page />)
     applyWriteGuard(SUSPENDED)

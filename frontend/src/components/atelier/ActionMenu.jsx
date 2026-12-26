@@ -33,6 +33,7 @@ function place(button, menu) {
 /**
  * @param {object} p
  * @param {Array<{id, icon, label, onClick, danger?, write?, group?: 'use'|'edit', disabled?, title?, checked?}|false>} p.items
+ *   an entry `disabled` stays in the arrows' path and says why in `title`, drawn under its name
  *   `write` marks the action for the write guard and puts it among the changes unless `group` says otherwise
  * @param {string} p.label  the button's and the menu's accessible name
  * @param {string} [p.name]  the object, named at the head of the phone's sheet
@@ -82,8 +83,8 @@ export function ActionMenu({ items, label, name, note, quiet = true, ...button }
                   {group === 'view' && <p className="action-menu-group" aria-hidden="true">{panel.label}</p>}
                   {list.map((a) => (
                     <button key={a.id} type="button" {...(a.checked === undefined ? { role: 'menuitem' } : { role: 'menuitemcheckbox', 'aria-checked': a.checked })} tabIndex={-1} className={a.danger ? 'pop-item danger' : 'pop-item'} data-action={a.id}
-                      data-write={a.write ? '' : undefined} disabled={a.disabled || undefined} title={a.title} onClick={() => pick(a)}>
-                      <Icon name={a.icon} />{a.label}{a.checked && <span className="pop-check"><Icon name="check" /></span>}
+                      data-write={a.write ? '' : undefined} aria-disabled={a.disabled ? true : undefined} title={a.title} onClick={() => { if (!a.disabled) pick(a) }}>
+                      <Icon name={a.icon} />{a.disabled && a.title ? <span>{a.label}<small className="pop-why" aria-hidden="true">{a.title}</small></span> : a.label}{a.checked && <span className="pop-check"><Icon name="check" /></span>}
                     </button>
                   ))}
                 </div>

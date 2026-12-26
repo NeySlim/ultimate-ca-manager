@@ -8005,6 +8005,8 @@
     "verifySsl": "验证 SSL 证书",
     "caBundle": "自定义 CA 包 (PEM)",
     "testConnection": "测试连接",
+    "enableFirst": "请先启用该连接。",
+    "testRunning": "正在测试连接。",
     "testSuccess": "连接成功",
     "testSuccessWithTemplates": "连接成功：{{count}} 个模板可用",
     "crlSyncEnable": "从 CA 的 CRL 同步吊销状态",

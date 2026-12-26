@@ -13,7 +13,7 @@ const items = [
   { id: 'copy', icon: 'copy', label: 'Copy the name', onClick: () => run('copy') },
   { id: 'rename', icon: 'edit', label: 'Rename', write: true, onClick: () => run('rename') },
   false,
-  { id: 'deploy', icon: 'upload', label: 'Deploy', disabled: true, onClick: () => run('deploy') },
+  { id: 'deploy', icon: 'upload', label: 'Deploy', disabled: true, title: 'Issue it first', onClick: () => run('deploy') },
   { id: 'activity', icon: 'activity', label: 'Activity', onClick: () => run('activity') },
 ]
 const draw = (props) => render(<ActionMenu label="Other actions for www" name="www" items={items} data-cert-menu="7" {...props} />)
@@ -40,17 +40,24 @@ describe('ActionMenu', () => {
     const menu = open()
     const groups = within(menu).getAllByRole('group')
     expect(groups.map((g) => g.dataset.group)).toEqual(['use', 'edit', 'danger'])
-    expect(names(menu)).toEqual(['Copy the name', 'Deploy', 'Activity', 'Rename', 'Delete'])
+    expect(names(menu)).toEqual(['Copy the name', 'DeployIssue it first', 'Activity', 'Rename', 'Delete'])
     expect(within(menu).getByRole('menuitem', { name: 'Delete' })).toHaveClass('danger')
     expect(within(menu).getByRole('menuitem', { name: 'Rename' })).toHaveAttribute('data-write', '')
     expect(within(menu).getByRole('menuitem', { name: 'Activity' })).not.toHaveAttribute('data-write')
   })
 
-  it('takes the focus on its first item, moves by the arrows past a disabled one, gives it back on Escape', () => {
+  it('takes the focus on its first item, moves by the arrows, gives it back on Escape', () => {
     draw()
     const menu = open()
     const item = (name) => within(menu).getByRole('menuitem', { name })
     expect(item('Copy the name')).toHaveFocus()
+    // One that cannot run is reached too: it says why, and does nothing
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
+    expect(item('Deploy')).toHaveFocus()
+    expect(item('Deploy')).toHaveAttribute('aria-disabled', 'true')
+    expect(item('Deploy')).toHaveAccessibleDescription('Issue it first')
+    fireEvent.click(item('Deploy'))
+    expect(run).not.toHaveBeenCalled()
     fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
     expect(item('Activity')).toHaveFocus()
     fireEvent.keyDown(document.activeElement, { key: 'End' })

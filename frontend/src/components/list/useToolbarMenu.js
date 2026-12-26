@@ -1,12 +1,13 @@
 /**
  * Keyboard of a pop menu of the mockup (theme menu, « +N »): opening puts the focus on the
  * first item, the arrows, Home and End move between items, Left and Right between the two
- * items of a line, Escape and Tab close it on its button. The key is marked handled, so a
+ * items of a line, Escape and Tab close it on its button. An entry that cannot run is reached too (aria-disabled),
+ * so that its reason is read. The key is marked handled, so a
  * layer under it (the inspector) only answers the next Escape.
  */
 import { useCallback, useEffect, useRef } from 'react'
 
-const ITEMS = ':is([role="menuitem"], [role="menuitemcheckbox"]):not(:disabled)'
+const ITEMS = ':is([role="menuitem"], [role="menuitemcheckbox"])'
 
 export function useToolbarMenu(open, setOpen) {
   const buttonRef = useRef(null)
