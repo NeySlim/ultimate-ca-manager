@@ -254,9 +254,9 @@ def update_tsa_config():
             if err:
                 return error_response(err, 400)
         elif stored_signer and 'ca_refid' not in data and 'ca_id' not in data:
-            # Dropping the dedicated signer hands the tokens to the configured CA
+            # Dropping the dedicated signer hands the tokens, or its issuance, to the configured CA
             ca = CA.query.filter_by(refid=get_config('tsa_ca_refid', '')).first()
-            problem = _ca_signer_refusal(ca) if ca is not None and not strict else None
+            problem = ca and (_cabf_refusal(ca) if strict else _ca_signer_refusal(ca))
             if problem:
                 return error_response(problem, 400)
         set_config('tsa_signer_cert_refid', refid)

@@ -47,3 +47,12 @@ def test_a_ca_in_the_mode_is_not_chosen_without_a_dedicated_signer(app, auth_cli
     r = auth_client.patch('/api/v2/tsa/config', content_type='application/json',
                           data=json.dumps({'ca_refid': plain}))
     assert r.status_code == 200, r.get_json()
+
+
+@pytest.mark.parametrize('with_ca', [True, False], ids=['ca-named', 'signer-alone'])
+def test_dropping_the_dedicated_signer_of_a_ca_in_the_mode_is_refused(app, auth_client, create_ca, tsa, with_ca):
+    """The same answer whether the request names the unchanged CA or the signer alone."""
+    refid = _ca(app, create_ca, True)
+    tsa(tsa_ca_refid=refid, tsa_signer_cert_refid=str(uuid.uuid4()), **{KEY: 'true'})
+    r = auth_client.patch('/api/v2/tsa/config', json={'signer_cert_refid': '', **({'ca_refid': refid} if with_ca else {})})
+    assert r.status_code == 400 and 'BR 7.1.2.3' in r.get_json()['message'], r.get_json()
