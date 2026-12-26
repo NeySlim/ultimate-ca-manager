@@ -1005,15 +1005,12 @@ Off by default. Turned on, the profile gets its own registration authority (RA) 
 - **CA/Browser Forum mode**: the RA certificate is no certificate profile of the Baseline Requirements (BR 7.1.2), so it cannot be turned on for a profile whose CA is in the mode, and the preflight names a profile that already has it; SCEP without RA keeps serving
 
 ### Challenge Passwords
-The **Challenges of the authorities** view shows the challenge passwords. Devices must include a valid challenge password in their enrollment request to authenticate.
+The challenge password of a profile is in its detail; the one of the default profile, kept per CA, is in the detail of **Default profile** and under its CA in the **Settings**. Devices must include a valid challenge password in their enrollment request to authenticate.
 
-- **View password**: Show the current challenge for a CA
+- **View password**: Show the current challenge of the default profile
 - **Regenerate**: Create a new challenge password (invalidates the old one for new enrollments)
 
 A renewal (RenewalReq) signed by a certificate that the same endpoint (profile or global) issued is authenticated by that certificate: its challenge password is not checked, so a regenerated secret does not stop enrolled devices from renewing (RFC 8894 §2.4). A certificate issued elsewhere, by another profile, ACME, EST or the UI, still needs the endpoint's challenge. An EC device still sends a password, which keys the encryption of its reply.
-
-### Information
-Displays the SCEP endpoint URL and integration instructions.
 
 ## SCEP Enrollment Flow
 
@@ -1614,9 +1611,9 @@ The private key comes as unencrypted PKCS#8 (\`application/pkcs8\`), protected b
 
 ## Endpoints
 
-The detail of an endpoint displays:
-- **Endpoint URLs**: Copy-paste ready URLs for each EST operation
-- **Enrollment Statistics**: total, successful and failed enrollments
+The page displays:
+- **Address**: the default address, one per CA label, and the ready-to-paste URL of each operation
+- **Activity**: certificates issued and requests refused, with the last operation and the last failure
 
 ## Integration Examples
 

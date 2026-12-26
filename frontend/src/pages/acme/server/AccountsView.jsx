@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyBlock, FilterChips, IconBtn, ListView, LoadCause, LoadError, NoMatch, Pill, SearchField, Toolbar, useClientList, useSortParam } from '../../../components/atelier'
+import { SetupEmptyBlock } from '../../../components/shell/SetupEmptyBlock'
 import { Modal } from '../../../components/atelier/Form'
 import { asId, useDockSelection } from '../../../components/atelier/useDockParam'
 import { useNotification } from '../../../contexts'
@@ -27,7 +28,7 @@ const SORT_KEYS = ['name', 'contact', 'created', 'state', 'orders']
 const SECTIONS = ['account', 'orders', 'challenges']
 const STATES = ['valid', 'deactivated', 'revoked']
 
-export default function AccountsView({ creating, onCreating, onTotal }) {
+export default function AccountsView({ creating, onCreating, onTotal, needsCa }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const { showError } = useNotification()
@@ -137,7 +138,10 @@ export default function AccountsView({ creating, onCreating, onTotal }) {
           // A count of one or two digits: an abbreviated header where the noun is long, the noun in its title
           { id: 'orders', label: t('acme.columns.orders'), labelFull: t('acme.orders'), cell: (a) => String(a.orders_count ?? 0), kind: 'number', priority: 3, sort: 'orders' },
         ]}
-        empty={blank ? <EmptyBlock id="acme" icon="refresh" title={t('acme.emptyAccountsTitle')} text={t('acme.emptyAccountsText')} /> : (
+        empty={blank ? (needsCa ? (
+          <SetupEmptyBlock id="acme" icon="refresh" title={t('acme.emptyAccountsTitle')} text={t('acme.emptyAccountsNeedsCa')}
+            action={{ label: t('protocols.status.chooseCa'), icon: 'ca', to: '/acme?tab=config', primary: true }} />
+        ) : <EmptyBlock id="acme" icon="refresh" title={t('acme.emptyAccountsTitle')} text={t('acme.emptyAccountsText')} />) : (
           <NoMatch title={t('table.noResults')} text={t('table.adjustFilters')} resetLabel={t('table.clearFilters')} onReset={() => { setQuery(''); setState('') }} />
         )}
         footer={{ range: t('acme.accountsRange', list.counts(accounts.length)) }} />

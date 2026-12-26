@@ -105,8 +105,7 @@ export function DefaultProfileDock({ profile, badge, onClose, onSettings, onChan
     <ProfileFrame profile={p} badge={badge} onClose={onClose}
       actions={<Btn icon="settings" id="scep-default-settings" onClick={onSettings}>{t('common.settings')}</Btn>}>
       <Section title={t('scep.sections.enrollment')}>
-        <Facts items={[copyRow(t('scep.enrollmentUrl'), p.url, 'url')]} />
-        <CaChallenge caId={p.ca_id} onChanged={onChanged} />
+        <CaChallenge caId={p.ca_id} onChanged={onChanged} lead={[copyRow(t('scep.enrollmentUrl'), p.url, 'url')]} />
         {p.enrollment_blocked && <Notice tone="bad" id="scep-profile-blocked">{t('scep.enrollmentRefusedNotice')}</Notice>}
       </Section>
       <Section title={t('scep.sections.issuance')}>

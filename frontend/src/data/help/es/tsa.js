@@ -7,7 +7,7 @@ export default {
       {
         title: 'Pestañas',
         items: [
-          { label: 'Servicios', text: 'El servicio de sellado de tiempo con su Autoridad, su Hash (los resúmenes que puede llevar una solicitud), su Política y su Estado. Su detalle indica el firmante, la URL /tsa, los totales de solicitudes y el uso de OpenSSL' },
+          { label: 'Servicio', text: 'La línea de estado da la CA, la URL /tsa para copiar y la última operación; la ficha da el certificado de firma, la política, los resúmenes que puede llevar una solicitud, los sellos emitidos y las solicitudes rechazadas y, plegado, el uso de OpenSSL' },
           { label: 'Configuración', text: 'Habilitar servidor TSA, CA de firma, OID de política, certificado de firma y modo estricto, en un formulario con su barra de guardado; Generar un certificado de firma permanece en su sección' },
         ]
       },

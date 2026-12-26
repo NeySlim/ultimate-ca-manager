@@ -127,6 +127,14 @@ describe('the ACME accounts', () => {
     expect(container.querySelector('table, .toolbar, .table-footer')).toBeNull()
   })
 
+  it('an empty server without a CA leads to choosing one before anything else', async () => {
+    acmeService.getAccounts = ok([])
+    acmeService.getSettings = ok({ enabled: true, signing_ca: null })
+    at('/acme')
+    const block = await screen.findByText('acme.emptyAccountsNeedsCa')
+    expect(within(block.closest('#empty-acme')).getByRole('link', { name: 'protocols.status.chooseCa' })).toHaveAttribute('href', '/acme?tab=config')
+  })
+
   it('its state line names the authority, the address to copy and the last operations', async () => {
     at('/acme')
     const line = await screen.findByRole('region', { name: 'common.acmeServer' })

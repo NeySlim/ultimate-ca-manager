@@ -629,7 +629,7 @@ export const helpContent = {
         title: 'CRL Management',
         icon: ClockCounterClockwise,
         items: [
-          { label: 'List and detail', text: 'Each authority with its CRL number, publication, next update, OCSP and a state read from the CRL dates (Up to date, Under 24 h, Expired, No CRL). A name opens its detail: Overview, Publication (schedule, delta CRL, deployment), OCSP (responder, delegated responder) and Distribution points (named URLs, CDP, OCSP and CA Issuers URLs, CPS)' },
+          { label: 'List and detail', text: 'A line above the list says whether the OCSP responder is active and how many requests it answered. Each authority with its CRL number, publication, next update, OCSP and a state read from the CRL dates (Up to date, Under 24 h, Expired, No CRL). A name opens its detail: Overview, Publication (schedule, delta CRL, deployment), OCSP (responder, delegated responder) and Distribution points (named URLs, CDP, OCSP and CA Issuers URLs, CPS)' },
           { label: 'Auto-Regeneration', text: 'Toggle automatic CRL regeneration per CA, in the Publication tab of its detail' },
           { label: 'Manual Regenerate', text: 'Force CRL regeneration immediately' },
           { label: 'Download CRL', text: 'Download the CRL as PEM (.crl file); the DER form is served at the CDP URL' },
@@ -675,12 +675,11 @@ export const helpContent = {
         title: 'Tabs',
         icon: ListChecks,
         items: [
+          { label: 'Profiles', text: 'The page opens on the profiles, under a line saying whether SCEP answers, the CA and address of the default profile and the last operation. A name opens its detail with Enable or Disable, Regenerate the password… (the new value is shown once, to copy before closing), Edit and Delete. While nothing is set up, the page offers SCEP setup instead of an empty list' },
+          { label: 'Default profile', text: 'The address without a profile name, /scep/pkiclient.exe, served by the CA chosen in the settings. Its detail holds the challenge password of that CA: Show, Copy, Regenerate, and the Cisco IOS example' },
           { label: 'Requests', text: 'Pending, approved and rejected SCEP enrollment requests, filtered by the state chips, searched and paged by the server; a request opens its detail with Approve and Reject' },
-          { label: 'Configuration', text: 'SCEP server settings in a form with its save bar: CA selection, auto-approve, challenge validity (a value outside the server range is refused before saving)' },
-          { label: 'Profiles', text: 'The page opens on the profiles: chips by state (All, Active, Disabled, Intune), then Authority, Template, Intune and State. A name opens its detail with Enable or Disable, Regenerate the password… (the new value is shown once, to copy before closing), Edit and Delete' },
           { label: 'Intune app registrations', text: 'Entra app registrations (tenant ID, client ID, client secret) shared by the profiles that validate Intune challenges; an empty secret on edit keeps the current one, Test connection requests a token and discovers the service without consuming any challenge, and an app still used by a profile cannot be deleted' },
-          { label: 'Challenges of the authorities', text: 'The challenge password of each CA-wide endpoint, in its detail with Copy and Regenerate' },
-          { label: 'Connection details', text: 'At the end of the configuration: the SCEP URL, the supported operations and the Cisco IOS example' },
+          { label: 'Settings', text: 'SCEP server settings in a form with its save bar: CA selection, auto-approve, challenge validity (a value outside the server range is refused before saving)' },
         ]
       },
       {
@@ -734,8 +733,8 @@ export const helpContent = {
         title: 'Tabs',
         icon: ListChecks,
         items: [
-          { label: 'Enrollment endpoints', text: 'The default endpoint and one per CA label (/.well-known/est/<label>/), with Authority, Authentication (client certificate, or client certificate or password once HTTP Basic credentials are saved) and State. An endpoint opens its detail with its five URLs and the enrollment totals' },
-          { label: 'Configuration', text: 'Enable EST, issuing CA, validity, chain in responses, CA labels and HTTP Basic credentials, in a form with its save bar; a repeated label blocks the save' },
+          { label: 'Service', text: 'The state line gives the CA, the address to copy and the last operation; the sheet below gives the authentication accepted (client certificate, or client certificate or password once HTTP Basic credentials are saved), the validity, the certificates issued and the requests refused, one address per CA label, and the address of each operation, folded' },
+          { label: 'Settings', text: 'Enable EST, issuing CA, validity, chain in responses, CA labels and HTTP Basic credentials, in a form with its save bar; a repeated label blocks the save' },
         ]
       },
       {
@@ -766,7 +765,7 @@ export const helpContent = {
       'EST is the modern replacement for SCEP: prefer EST for new deployments',
       'Use mTLS authentication for highest security. Basic Auth is a fallback',
       'The /simplereenroll endpoint requires the client to present its current certificate via mTLS',
-      'Copy endpoint URLs from the detail of an enrollment endpoint to configure your EST clients',
+      'Copy the addresses from the page to configure your EST clients',
     ],
     warnings: [
       'EST requires HTTPS: the client must trust the UCM server certificate or CA',
@@ -785,8 +784,8 @@ export const helpContent = {
         title: 'Tabs',
         icon: ListChecks,
         items: [
-          { label: 'Services', text: 'The time-stamping service with its Authority, Hash (the digests a request may carry), Policy and State. Its detail gives the signer, the /tsa URL, the request totals and the OpenSSL usage' },
-          { label: 'Configuration', text: 'Enable TSA, signing CA, policy OID, signing certificate and strict mode, in a form with its save bar; Generate a signing certificate stays in its section' },
+          { label: 'Service', text: 'The state line gives the CA, the /tsa URL to copy and the last operation; the sheet below gives the signing certificate, the policy, the hashes a request may carry, the time-stamps issued and the requests refused, and the OpenSSL usage, folded' },
+          { label: 'Settings', text: 'Enable TSA, signing CA, policy OID, signing certificate and strict mode, in a form with its save bar; Generate a signing certificate stays in its section' },
         ]
       },
       {

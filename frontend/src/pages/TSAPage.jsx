@@ -10,7 +10,7 @@ import { dateTimeOf } from './admin/adminDates'
 import { ServicePage } from './protocols/ServicePage'
 import { Notice } from './protocols/atelierParts'
 import { useService } from './protocols/useService'
-import { DEFAULT_POLICY_OID, signerWarning } from './tsa/tsaState'
+import { DEFAULT_POLICY_OID } from './tsa/tsaState'
 
 const TsaSettingsView = lazyWithRetry(() => import('./tsa/TsaSettingsView'))
 
@@ -38,9 +38,12 @@ export default function TSAPage() {
   const { signer } = config
   // A dedicated certificate signs without a CA of the service
   const signs = config.ca_id || signer?.configured
-  const warning = config.enabled && signs && signerWarning(config, config.require_dedicated_cert !== false)
+  // Strict without a dedicated certificate, /tsa refuses every request
+  const strict = config.require_dedicated_cert !== false
+  const unsigned = strict && !signer?.configured
   const status = config.enabled || config.ca_refid ? {
     enabled: config.enabled, turnOn: SETTINGS, needsCa: signs ? undefined : SETTINGS, address: url,
+    needs: unsigned ? { label: t('tsa.needsSigner'), action: t('tsa.signerGenerate'), to: SETTINGS } : undefined,
     authority: config.ca_id ? { name: config.ca_name, to: `/cas?item=${config.ca_id}` } : undefined,
   } : null
 
@@ -49,10 +52,11 @@ export default function TSAPage() {
       onView={(v) => setParams(v === 'config' ? { tab: v } : {}, { replace: true })}
       settings={<TsaSettingsView config={config} cas={cas} candidates={candidates} edits={edits} onEdits={setEdits} onSaved={reload} />}
       sheet={<>
-        {warning && <Notice tone="warn" role="alert">{t(warning)}</Notice>}
+        {config.enabled && !strict && !signer?.configured && <Notice tone="warn" role="alert">{t('tsa.caSignerWarning')}</Notice>}
         <Section title={t('tsa.sections.signer')}>
           <Facts items={[
-            { label: t('tsa.signingCert'), value: signer?.configured ? signer.subject || signer.refid : t('tsa.signingCertCa'), long: true },
+            unsigned ? { label: t('tsa.signingCert'), absent: t('common.none') }
+              : { label: t('tsa.signingCert'), value: signer?.configured ? signer.subject || signer.refid : t('tsa.signingCertCa'), long: true },
             signer?.not_after && fact(t('tsa.signerExpires'), dateTimeOf(signer.not_after, i18n?.language || 'en')),
             copyRow(t('tsa.columns.policy'), config.policy_oid || DEFAULT_POLICY_OID),
             [t('tsa.columns.digest'), DIGESTS],

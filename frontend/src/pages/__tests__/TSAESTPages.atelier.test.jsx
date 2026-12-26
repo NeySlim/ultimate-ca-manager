@@ -82,7 +82,20 @@ describe('the TSA page', () => {
     expect(factRow('tsa.columns.digest')).toHaveTextContent('SHA-256, SHA-384, SHA-512')
     expect(factRow('tsa.signingCert')).toHaveClass('long')
     expect([factRow('tsa.answered'), factRow('tsa.refused')].map((r) => r.querySelector('dd').textContent)).toEqual(['4', '1'])
-    expect(screen.getByRole('alert')).toHaveTextContent('tsa.strictNoSigner')
+    // Strict and no dedicated certificate: nothing signs, the state line says so and leads to the fix
+    expect(line).toHaveTextContent('tsa.needsSigner')
+    expect(line).not.toHaveTextContent('protocols.status.active')
+    expect(within(line).getByRole('link', { name: 'tsa.signerGenerate' })).toHaveAttribute('href', '/tsa-config?tab=config')
+    expect(factRow('tsa.signingCert')).toHaveTextContent('common.none')
+    expect(document.querySelector('.service-sheet .notice')).toBeNull()
+  })
+
+  it('warns while the CA certificate signs, which strict verifiers refuse', async () => {
+    tsa.getConfig.mockResolvedValue({ data: { enabled: true, ca_id: 1, ca_name: 'Services CA', ca_refid: 'r1', require_dedicated_cert: false, signer: { configured: false } } })
+    at('/tsa-config', TSAPage)
+    expect(await screen.findByRole('region', { name: 'common.tsa' })).toHaveTextContent('protocols.status.active')
+    expect(screen.getByRole('alert')).toHaveTextContent('tsa.caSignerWarning')
+    expect(factRow('tsa.signingCert')).toHaveTextContent('tsa.signingCertCa')
   })
 
   it('opens without what only its settings read', async () => {

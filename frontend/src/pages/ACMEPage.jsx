@@ -73,7 +73,7 @@ function AcmeServer() {
   const open = () => setCreating(true)
   const base = settings && publicBaseUrl(settings.acme_public_base_url, '/acme')
   const signer = settings?.signing_ca
-  const known = { onTotal, creating, onCreating: setCreating, profileNames: Object.keys(settings?.profiles || {}) }
+  const known = { onTotal, creating, onCreating: setCreating, needsCa: settings && !settings.failed && !signer, profileNames: Object.keys(settings?.profiles || {}) }
 
   return (
     <DockSlotProvider>

@@ -100,7 +100,7 @@ export default function ProxyView({ data, onSetup, setupDisabled = false }) {
               <span className="mono">{settings.proxy_account_url || selected.account_url || t('acme.accountRegistered')}</span>{' '}
               ({selected.label}, {selected.email})
             </Notice>
-          ) : accountId != null && <Notice>{t('acme.upstreamAccountNotRegistered')} {t('acme.willAutoRegister')}</Notice>}
+          ) : accountId != null && <Notice>{t('acme.willAutoRegister')}</Notice>}
           <div className="settings-test">
             <Btn icon="send" id="acme-proxy-test" disabled={testing || accountId == null || !canWrite || undefined} onClick={test}>{t('acme.testConnection')}</Btn>
             {result && (
@@ -118,12 +118,12 @@ export default function ProxyView({ data, onSetup, setupDisabled = false }) {
             </div>
           )}
           {canWrite && accountId != null && !registered && (
-            <div className="settings-grid">
+            <>
               <Field label={t('common.emailAddress')} hint={t('common.emailRequired')} id="acme-proxy-email">
                 {(p) => <input {...p} type="email" value={email || selected?.email || ''} placeholder={t('acme.emailPlaceholder')} onChange={(e) => setEmail(e.target.value)} />}
               </Field>
               <div className="copy-url"><Btn icon="key" write disabled={(!email && !selected?.email) || undefined} onClick={register}>{t('acme.registerAccount')}</Btn></div>
-            </div>
+            </>
           )}
           <Facts items={[
             copyRow(t('acme.proxyPathUrl'), directoryUrl, 'url'),

@@ -8,14 +8,16 @@ import { Btn, CodeValue, Facts, Pill, RowAction } from '../../components/atelier
 import { fact } from '../../components/atelier/facts'
 import { useNotification } from '../../contexts'
 import { useClipboard, usePermission } from '../../hooks'
-import { compactAgo } from '../../lib/relativeTime'
+import { compactRun } from '../../lib/relativeTime'
 import { extractData } from '../../lib/utils'
 import { scepService } from '../../services'
 import { dateTimeOf } from '../admin/adminDates'
 
+const NONE = []
 const stateOf = (c) => (c.expired ? ['scep.challengeExpired', 'bad'] : c.configured ? ['scep.challengeSet', 'good'] : ['scep.noChallengeSet', 'muted'])
 
-export default function CaChallenge({ caId, onChanged }) {
+/** `lead`: the facts its panel shows before it, in the same list. */
+export default function CaChallenge({ caId, onChanged, lead = NONE }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const { showSuccess, showError, showConfirm } = useNotification()
@@ -67,9 +69,10 @@ export default function CaChallenge({ caId, onChanged }) {
   return (
     <>
       <Facts items={[
+        ...lead,
         { label: t('scep.challenge'), value: <Pill label={t(state)} tone={tone} /> },
         challenge.configured && { label: t('scep.challengeGenerated'), ...(challenge.generated_at
-          ? { value: dateTimeOf(challenge.generated_at, locale), sub: compactAgo(challenge.generated_at, t) }
+          ? { value: dateTimeOf(challenge.generated_at, locale), sub: compactRun(challenge.generated_at, t) }
           : { absent: t('scep.challengeAgeUnknown') }) },
         challenge.expires_at && fact(t('scep.challengeExpires'), dateTimeOf(challenge.expires_at, locale)),
         challenge.configured && writable && {

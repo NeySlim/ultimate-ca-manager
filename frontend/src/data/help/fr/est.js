@@ -7,8 +7,8 @@ export default {
       {
         title: 'Onglets',
         items: [
-          { label: 'Points d’enrôlement', text: 'Le point par défaut et un par libellé d’AC (/.well-known/est/<libellé>/), avec Autorité, Authentification (certificat client, ou certificat client ou mot de passe dès que des identifiants HTTP Basic sont enregistrés) et État. Un point ouvre son détail avec ses cinq URL et les totaux d’enrôlement' },
-          { label: 'Configuration', text: 'Activer EST, AC émettrice, validité, chaîne dans les réponses, libellés d’AC et identifiants HTTP Basic, dans un formulaire avec sa barre d’enregistrement ; un libellé répété bloque l’enregistrement' },
+          { label: 'Service', text: 'La ligne d’état donne l’AC, l’adresse à copier et la dernière opération ; la fiche donne l’authentification acceptée (certificat client, ou certificat client ou mot de passe dès que des identifiants HTTP Basic sont enregistrés), la validité, les certificats émis et les demandes refusées, une adresse par libellé d’AC et, repliée, l’adresse de chaque opération' },
+          { label: 'Paramètres', text: 'Activer EST, AC émettrice, validité, chaîne dans les réponses, libellés d’AC et identifiants HTTP Basic, dans un formulaire avec sa barre d’enregistrement ; un libellé répété bloque l’enregistrement' },
         ]
       },
       {
@@ -37,7 +37,7 @@ export default {
       'EST est le remplacement moderne de SCEP : préférez EST pour les nouveaux déploiements',
       'Utilisez l’authentification mTLS pour la meilleure sécurité : Basic Auth est un repli',
       'Le point de terminaison /simplereenroll nécessite que le client présente son certificat actuel via mTLS',
-      'Copiez les URL des points de terminaison depuis le détail d’un point d’enrôlement pour configurer vos clients EST',
+      'Copiez les adresses depuis la page pour configurer vos clients EST',
     ],
     warnings: [
       'EST nécessite HTTPS : le client doit faire confiance au certificat du serveur UCM ou à l’AC',
@@ -141,9 +141,9 @@ La clé privée est livrée en PKCS#8 non chiffré (\`application/pkcs8\`), prot
 
 ## Points d’accès
 
-Le détail d’un point d’enrôlement affiche :
-- **URL des points de terminaison** : URL prêtes à copier-coller pour chaque opération EST
-- **Statistiques d’inscription** : inscriptions totales, réussies et en échec
+La page affiche :
+- **Adresse** : l’adresse par défaut, une par libellé d’AC, et l’URL prête à coller de chaque opération
+- **Activité** : certificats émis et demandes refusées, avec la dernière opération et le dernier échec
 
 ## Exemples d’intégration
 

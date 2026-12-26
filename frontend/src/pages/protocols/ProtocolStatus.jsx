@@ -12,6 +12,7 @@ import { formatDate } from '../../lib/utils'
  * @param {string} [stateLabel]  what the state is of, when it is not the whole service
  * @param {boolean} enabled
  * @param {string} [needsCa]  where a missing authority is chosen
+ * @param {{label: string, action: string, to: string}} [needs]  what else is missing for it to serve
  * @param {string} [turnOn]  where a disabled service is turned on
  * @param {{name: string, to?: string}} [authority]
  * @param {string} [address]  the one address clients are given; `addressLabel` when it needs its own name
@@ -19,22 +20,22 @@ import { formatDate } from '../../lib/utils'
  * @param {string|null} [lastFailure]
  * @param {Array<{id: string, label: string, value: import('react').ReactNode}>} [facts]  what one page adds
  */
-export function ProtocolStatus({ label, stateLabel, enabled, needsCa, turnOn, authority, address, addressLabel, lastOperation, lastFailure, facts = [] }) {
+export function ProtocolStatus({ label, stateLabel, enabled, needsCa, needs, turnOn, authority, address, addressLabel, lastOperation, lastFailure, facts = [] }) {
   const { t } = useTranslation()
   const say = (key) => t(`protocols.status.${key}`)
-  const missing = enabled && needsCa
-  const link = missing ? { to: needsCa, label: say('chooseCa') } : !enabled && turnOn ? { to: turnOn, label: say('turnOn') } : null
-  const state = !enabled ? { tone: 'muted', key: 'off' } : missing ? { tone: 'warn', key: 'needsCa' } : { tone: 'good', key: 'active' }
+  const missing = !enabled ? null : needsCa ? { label: say('needsCa'), action: say('chooseCa'), to: needsCa } : needs
+  const link = missing ? { to: missing.to, label: missing.action } : !enabled && turnOn ? { to: turnOn, label: say('turnOn') } : null
+  const [tone, state] = missing ? ['warn', missing.label] : enabled ? ['good', say('active')] : ['muted', say('off')]
   const late = lastFailure && !(Date.parse(lastOperation) > Date.parse(lastFailure))
   const when = (date) => <time dateTime={date} title={formatDate(date, { time: true })}>{compactRun(date, t)}</time>
   return (
     <section className="protocol-status" aria-label={label}>
       <dl>
         <Cell label={stateLabel || say('state')}>
-          <Pill tone={state.tone} label={say(state.key)} />
+          <Pill tone={tone} label={state} />
           {link && <TextLink to={link.to}>{link.label}</TextLink>}
         </Cell>
-        {authority && !missing && (
+        {authority && !(enabled && needsCa) && (
           <Cell label={say('authority')}>{authority.to ? <TextLink to={authority.to}>{authority.name}</TextLink> : authority.name}</Cell>
         )}
         {address && <Cell label={addressLabel || say('address')} wide><CodeValue value={address} label={addressLabel || say('address')} /></Cell>}

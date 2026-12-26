@@ -7,12 +7,11 @@ export default {
       {
         title: 'Onglets',
         items: [
+          { label: 'Profils', text: 'La page s’ouvre sur les profils, sous une ligne qui dit si SCEP répond, l’AC et l’adresse du profil par défaut et la dernière opération. Un nom ouvre son détail avec Activer ou Désactiver, Régénérer le mot de passe… (la nouvelle valeur est affichée une seule fois, à copier avant de fermer), Modifier et Supprimer. Tant que rien n’est configuré, la page propose l’assistant SCEP à la place d’une liste vide' },
+          { label: 'Profil par défaut', text: 'L’adresse sans nom de profil, /scep/pkiclient.exe, servie par l’AC choisie dans les paramètres. Son détail contient le mot de passe de défi de cette AC : Afficher, Copier, Régénérer, et l’exemple Cisco IOS' },
           { label: 'Requêtes', text: 'Requêtes d’inscription SCEP en attente, approuvées et rejetées, filtrées par les puces d’état, recherchées et paginées par le serveur ; une requête ouvre son détail avec Approuver et Rejeter' },
-          { label: 'Configuration', text: 'Paramètres du serveur SCEP dans un formulaire avec sa barre d’enregistrement : sélection d’AC, approbation automatique, validité du mot de passe de défi (une valeur hors des bornes du serveur est refusée avant l’enregistrement)' },
-          { label: 'Profils', text: 'La page s’ouvre sur les profils : puces par état (Tous, Actifs, Désactivés, Intune), puis Autorité, Modèle, Intune et État. Un nom ouvre son détail avec Activer ou Désactiver, Régénérer le mot de passe… (la nouvelle valeur est affichée une seule fois, à copier avant de fermer), Modifier et Supprimer' },
           { label: 'Inscriptions d’application Intune', text: 'Inscriptions d’application Entra (ID de locataire, ID client, secret client) partagées par les profils qui valident les challenges Intune ; un secret vide à l’édition conserve l’actuel, Tester la connexion demande un jeton et découvre le service sans consommer de challenge, et une app encore utilisée par un profil ne peut pas être supprimée' },
-          { label: 'Défis des autorités', text: 'Le mot de passe de défi du point d’enrôlement de chaque AC, dans son détail avec Copier et Régénérer' },
-          { label: 'Détails de connexion', text: 'À la fin de la configuration : l’URL SCEP, les opérations prises en charge et l’exemple Cisco IOS' },
+          { label: 'Paramètres', text: 'Paramètres du serveur SCEP dans un formulaire avec sa barre d’enregistrement : sélection d’AC, approbation automatique, validité du mot de passe de défi (une valeur hors des bornes du serveur est refusée avant l’enregistrement)' },
         ]
       },
       {
@@ -100,15 +99,12 @@ Désactivé par défaut. Activé, le profil reçoit son propre certificat d’au
 - **Mode CA/Browser Forum** : le certificat RA n’est pas un profil de certificat des Baseline Requirements (BR 7.1.2) ; il ne s’active donc pas sur un profil dont l’AC est dans le mode, et le contrôle préalable nomme un profil qui l’a déjà ; SCEP sans RA continue de servir
 
 ### Mots de passe de défi
-La vue **Défis des autorités** affiche les mots de passe de défi. Les appareils doivent inclure un mot de passe de défi valide dans leur requête d’inscription pour s’authentifier.
+Le mot de passe de défi d’un profil est dans son détail ; celui du profil par défaut, propre à chaque AC, est dans le détail de **Profil par défaut** et sous son AC dans les **Paramètres**. Les appareils doivent inclure un mot de passe de défi valide dans leur requête d’inscription pour s’authentifier.
 
-- **Voir le mot de passe** : Afficher le défi actuel pour une AC
+- **Voir le mot de passe** : Afficher le défi actuel du profil par défaut
 - **Régénérer** : Créer un nouveau mot de passe de défi (invalide l’ancien pour les nouvelles inscriptions)
 
 Un renouvellement (RenewalReq) signé par un certificat émis par le même endpoint (profil ou global) est authentifié par ce certificat : son mot de passe de défi n’est pas vérifié, donc un secret régénéré n’empêche pas les appareils enrôlés de renouveler (RFC 8894 §2.4). Un certificat émis ailleurs, par un autre profil, ACME, EST ou l’interface, a toujours besoin du défi de l’endpoint. Un appareil EC envoie quand même un mot de passe, qui sert de clé au chiffrement de sa réponse.
-
-### Informations
-Affiche l’URL du point de terminaison SCEP et les instructions d’intégration.
 
 ## Flux d’inscription SCEP
 

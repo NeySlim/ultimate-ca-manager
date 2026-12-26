@@ -48,6 +48,13 @@ describe('ProtocolStatus', () => {
     expect(cell(band, 'authority')).toBeNull()
   })
 
+  it('another missing piece than the authority says its own name, beside the authority', () => {
+    const band = show({ enabled: true, authority: { name: 'Web CA' }, needs: { label: 'Needs a signer', action: 'Generate', to: '/tsa-config?tab=config' } })
+    expect(cell(band, 'state').querySelector('.badge.warn')).toHaveTextContent('Needs a signer')
+    expect(within(band).getByRole('link', { name: 'Generate' })).toHaveAttribute('href', '/tsa-config?tab=config')
+    expect(cell(band, 'authority')).toHaveTextContent('Web CA')
+  })
+
   it('a service turned off says Off, never « Needs a CA », and leads to its switch', () => {
     const band = show({ enabled: false, needsCa: '/x', turnOn: '/est-config?tab=config' })
     expect(cell(band, 'state').querySelector('.badge.muted')).toHaveTextContent('protocols.status.off')

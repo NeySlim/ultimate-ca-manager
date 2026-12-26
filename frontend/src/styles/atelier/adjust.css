@@ -506,7 +506,6 @@
 :root .atl :is(.settings-group.stacked,.acme-proxy,.tsa-signer){display:grid;gap:12px;min-width:0}
 :root .atl :is(.settings-group.stacked,.acme-proxy,.tsa-signer)>:is(h3,h4){margin:4px 0 0}
 :root .atl :is(.acme-proxy,.tsa-signer) .copy-url{display:flex;flex-wrap:wrap;gap:8px}
-:root .atl .module-detail .summary+.tsa-usage-title{margin-top:16px}
 /* A block's help reads as a field's help: 12 px on 19. */
 :root .atl :is(.settings-group.stacked,.acme-proxy,.tsa-signer)>p.muted.small{line-height:19px}
 /* A read-only setting (an endpoint URL) is a copyable chip under its label, as wide as its text. */

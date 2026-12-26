@@ -45,7 +45,7 @@ describe('the palette under the names of the menu', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} />)
     expect(results()).toEqual(expect.arrayContaining([
       'Vue d’ensemble · Navigation', 'Certificats · Navigation', 'Autorités · Navigation', 'Activité · Navigation',
-      'Modèles · PKI', 'ACME · Protocoles', 'CRL / OCSP · Protocoles', 'Trust Store · PKI', 'HSM · Administration',
+      'Modèles · PKI', 'Serveur ACME · Protocoles', 'CRL / OCSP · Protocoles', 'Trust Store · PKI', 'HSM · Administration',
     ]))
   })
 
