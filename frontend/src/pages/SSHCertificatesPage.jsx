@@ -42,12 +42,12 @@ const DEFAULT_EXTENSIONS = [
   'permit-user-rc',
 ]
 
-// The columns the server sorts, by its keys (the principals ask nothing of it); the nearest expiry first
 // The name of a certificate: its key ID; the host alone when the CA set it (host@CA), the CA having its own column
 const nameOf = (c) => {
   const host = c.cert_type === 'host' && (c.principals || []).join(',')
-  return host && c.key_id?.startsWith(`${host}@`) ? c.principals.join(', ') : c.key_id
+  return host && c.ca_name && c.key_id === `${host}@${c.ca_name}` ? c.principals.join(', ') : c.key_id
 }
+// The columns the server sorts, by its keys (the principals ask nothing of it); the nearest expiry first
 const SORTS = { name: 'key_id', type: 'cert_type', expires: 'valid_to', ca: 'ca', status: 'status' }
 const BY_EXPIRY = { key: 'valid_to', asc: true }
 

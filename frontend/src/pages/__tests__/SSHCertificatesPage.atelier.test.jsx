@@ -246,6 +246,8 @@ describe('the name of a certificate', () => {
   it.each([
     ['its host alone when the CA set its key ID', {}, 'web01.example.com'],
     ['each of its hosts', { key_id: 'web01.example.com,10.0.0.1@Hosts CA', principals: ['web01.example.com', '10.0.0.1'] }, 'web01.example.com, 10.0.0.1'],
+    ['the key ID chosen after the host, whatever follows it', { key_id: 'web01.example.com@blue' }, 'web01.example.com@blue'],
+    ['the key ID when the CA is gone', { ca_name: null }, 'web01.example.com@Hosts CA'],
     ['the key ID someone chose', { key_id: 'rack-4' }, 'rack-4'],
     ['the key ID of a user, whatever it holds', { cert_type: 'user', key_id: 'ops@Users CA', principals: ['ops'] }, 'ops@Users CA'],
   ])('is %s', async (_what, over, name) => {
