@@ -2,6 +2,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+
+let mayWrite = true
+vi.mock('../../hooks/usePermission', () => ({
+  usePermission: () => ({
+    hasPermission: (p) => mayWrite || !p.startsWith('write:'), canRead: () => true, canWrite: () => mayWrite, canDelete: () => true, isAdmin: () => true, permissions: ['*'],
+  }),
+}))
+
 import './pageRenderingSetup.jsx'
 import SettingsPage from '../SettingsPage'
 import { settingsService } from '../../services/settings.service'
@@ -11,6 +19,7 @@ const { email: BLANK, expiry: ALERTS } = apiContract('settings_defaults')
 const SERVER = { ...BLANK, id: 1, enabled: true, smtp_host: 'mail.example.com', from_email: 'ucm@example.com' }
 let stored
 beforeEach(() => {
+  mayWrite = true
   settingsService.getAll = vi.fn().mockResolvedValue({ data: {} })
   settingsService.getSmtpOAuthProviders = vi.fn().mockResolvedValue({ data: { providers: {} } })
   settingsService.getExpiryAlerts = vi.fn().mockResolvedValue({ data: ALERTS })
@@ -53,6 +62,13 @@ describe('the switch of the mail server', () => {
     await waitFor(() => expect(screen.queryByText('settings.emailOff')).toBeNull())
     expect(turnOn()).toBeNull()
     expect(document.getElementById('set-smtp_from_email')).toHaveValue('pki@example.com')
+  })
+
+  it('is told, with no button, to who may not write the settings', async () => {
+    mayWrite = false
+    await open({ ...SERVER, enabled: false })
+    expect(screen.getByText('settings.emailOff')).toBeInTheDocument()
+    expect(turnOn()).toBeNull()
   })
 
   it('says nothing while the server is on', async () => {
