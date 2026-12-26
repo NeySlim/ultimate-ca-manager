@@ -97,12 +97,14 @@ test('an authority shows its CRL, its revoked count and its actions beside the t
   await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
   await expect(side.getByText('Of which revoked')).toBeVisible()
   // A root that holds its key issues
-  await expect(side.getByRole('button', { name: 'Issue with this CA' })).toBeEnabled()
+  await expect(side.getByRole('button', { name: 'Issue', exact: true })).toBeEnabled()
   await side.getByRole('button', { name: 'Other actions' }).click()
   const menu = page.getByRole('dialog', { name: 'Authority actions' })
+  // The chain first, then the actions of the authority
+  await expect(menu.locator('.columns-list button').first()).toHaveText('Download the chain')
   await expect(menu.getByRole('button', { name: /Export/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
-  await side.getByRole('button', { name: 'View certificates' }).click()
+  await side.getByRole('button', { name: 'Certificates', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/certificates\\?ca_id=${root.id}`))
 })

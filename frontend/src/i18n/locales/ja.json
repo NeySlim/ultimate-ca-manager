@@ -1730,8 +1730,6 @@
       "cdp": "CRL配布ポイント",
       "ocspUrl": "OCSP URL",
       "crlDue": "次回更新まで24時間未満です。新しいCRLが公開されないと、クライアントは期限切れのCRLを拒否します。",
-      "viewCertificates": "証明書を表示",
-      "issueWith": "このCAで発行",
       "downloadChain": "チェーンをダウンロード",
       "chainDownloaded": "チェーンをダウンロードしました",
       "moreActions": "その他の操作",

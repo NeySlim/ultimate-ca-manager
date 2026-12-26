@@ -158,6 +158,32 @@
    the view keeps the window's height, the hierarchy (or list) and the panel each scroll inside it. */
 @media(min-width:1001px){:root .atl .scroll-view:has(>.ca-layout){display:flex;flex-direction:column;overflow:hidden}:root .atl .ca-layout{flex:1;min-height:0;align-items:stretch}:root .atl .ca-layout>:is(.ca-tree-panel,.ca-side){min-height:0;overflow:auto;scrollbar-width:thin}}
 
+/* The actions of an authority stay in view under its name while its panel scrolls, on an opaque ground in every theme:
+   the bar alone where height is short (a phone, under its masthead; a low screen or window)... The panel has no top
+   padding: a scroller's padding would let the facts show above what sticks to its top. */
+:root .atl .ca-side-top{display:contents}
+:root .atl .ca-side{--side-pad:20px;padding-top:0}
+:root .atl .ca-side-head{padding-top:20px}
+:root .atl .ca-side-bar{position:sticky;top:0;z-index:2;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin:4px calc(-1*var(--side-pad)) 0;padding:10px var(--side-pad);background:var(--panel);border-bottom:1px solid var(--line)}
+:root .atl .ca-side-bar .btn,:root .atl .ca-side-bar .icon-btn{min-height:36px}
+:root .atl .ca-side-bar-end{display:flex;gap:8px}
+/* ... and with the name beside the hierarchy (detached.css: in a window tall enough), a very long one cut at three lines (its tooltip gives it whole) */
+@media not all and (max-width:800px){@media(min-height:701px){
+  :root .atl .ca-layout>.ca-side>.ca-side-top{display:block;position:sticky;top:0;z-index:2;grid-column:1/-1;margin:0 -20px;padding:0 20px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+  :root .atl .ca-layout>.ca-side .ca-side-bar{position:static;margin:14px 0 0;padding:0;background:none;border:0}
+  :root .atl .ca-layout>.ca-side .ca-side-head h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+}}
+/* A narrow panel: the buttons share its width, on two lines when a language needs them */
+@container (max-width:420px){:root .atl .ca-side-bar :is(.btn,.ca-side-bar-end){flex:1 1 auto}}
+/* A panel that does not scroll by itself clips without being a scroll container, so its bar sticks to the page's */
+@media(max-width:1000px){:root .atl .ca-layout>.ca-side{overflow:clip}}
+@media(max-width:800px){:root .atl .ca-side{--side-pad:16px}:root .atl .ca-layout>.ca-side .ca-side-bar{top:62px}:root .atl .ca-side-bar :is(.btn,.icon-btn){min-height:42px}}
+/* The bar's rule stands for the first section's (each column's first where there are two) */
+:root .atl .ca-side-top+.kvg>.kvg-col:first-child>.ca-side-section:first-child{border-top-color:transparent;margin-top:0}
+@media not all and (max-width:800px){@media(max-width:1000px){:root .atl .ca-layout>.ca-side>.ca-side-top+.kvg>.kvg-col>.ca-side-section:first-child{border-top-color:transparent;margin-top:0}}}
+/* What takes the focus stops under the bar, not behind it */
+:root .atl .ca-side>:not(.ca-side-top) :is(a,button,input,select,textarea,[tabindex]){scroll-margin-top:200px}
+
 /* Aurore set apart from Atelier: Atelier stays flat and tints its state pills on the box of Aurore's pills, so a change of
    theme moves nothing; Aurore's accents change no box either (auroreAccents.test.js, e2e/theme-geometry.spec.ts). */
 /* Atelier: a pill takes Aurore's box (its padding, a 1 px border), the badge the radius of Atelier's chips. */

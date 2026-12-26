@@ -97,7 +97,7 @@ The tabs under the title count the CAs (All, Roots, Intermediates, Expired, then
 The default view. Each root that heads a hierarchy is drawn with its sub-authorities on its right, folded beyond the first level; a node gives its state, the number of its certificates and of its sub-authorities, and a dotted line joins a CA to the one that cross-certified it. A root without a sub-authority takes a single line, and the roots that have no certificate either fold into one group once there are many. The arrow keys move through the tree, right and left unfold and fold, and Enter or a click selects the CA.
 
 ### Side panel
-Beside the tree (under it on a phone) the selected CA shows its identity, its key, what it issued and its revocation: issuer, sub-authorities and cross-certificates are links that select them, the CRL gives its number, its publication and its next update (with a warning a day ahead), and the OCSP responder reads active or inactive. **View certificates** opens the certificate list on this CA, **Issue with this CA** opens the issue form on it (disabled, with the reason, when the CA cannot sign), **Download the chain** downloads its PEM chain, and **Other actions** holds export, CSR, revocation, taking offline, restore, template pins and deletion. The other details (constraints, extensions, fingerprints, PEM, metadata) are folded below. A CA opened from another page opens here.
+Beside the tree (under it on a phone) the selected CA shows its identity, its key, what it issued and its revocation: issuer, sub-authorities and cross-certificates are links that select them, the CRL gives its number, its publication and its next update (with a warning a day ahead), and the OCSP responder reads active or inactive. Under the name, a bar that stays in view while the panel scrolls starts with the main action: **Issue** opens the issue form on this CA, **Restore CA** takes its place when the CA is offline, **Upload certificate** while it awaits its certificate. **Certificates** opens the certificate list on this CA. **Other actions** (⋯) holds the rest: **Download the chain** (its PEM chain), export, CSR, duplication, revocation, taking offline, template pins and deletion. The other details (constraints, extensions, fingerprints, PEM, metadata) are folded below. A CA opened from another page opens here.
 
 ### List View
 Flat table with sortable columns, beside the side panel, 25 authorities a page (10, 50 or 100 on choice). A row carries one action (download the certificate) and a chevron that shows the CA in the panel. On a phone each CA is a card with the same facts and its chevron; a tap anywhere on it shows the CA.
@@ -274,9 +274,9 @@ This is the standard way to protect a Root CA between rare ceremonies, while kee
 
 ### Two modes
 
-**Password protected**: the private key stays in the UCM database, wrapped (PKCS#8) under a password you choose. To bring the CA back online, click **Restore** and re-enter the password. Fast and convenient; security depends on the password's strength and on UCM not being compromised.
+**Password protected**: the private key stays in the UCM database, wrapped (PKCS#8) under a password you choose. To bring the CA back online, click **Restore CA** and re-enter the password. Fast and convenient; security depends on the password's strength and on UCM not being compromised.
 
-**File exported**: the private key is exported as a password-encrypted PEM file that downloads once. The key is then **removed from the database**. To bring the CA back online, click **Restore**, upload the file and enter the password. This is the strongest option (true air-gap) but you are fully responsible for the file: lose it and the key is unrecoverable.
+**File exported**: the private key is exported as a password-encrypted PEM file that downloads once. The key is then **removed from the database**. To bring the CA back online, click **Restore CA**, upload the file and enter the password. This is the strongest option (true air-gap) but you are fully responsible for the file: lose it and the key is unrecoverable.
 
 ### Password rules
 The password follows the standard UCM password complexity policy: minimum length, mix of character classes, no trivial sequences. The same rules as user passwords.
@@ -291,7 +291,7 @@ The password follows the standard UCM password complexity policy: minimum length
 
 ### Step by step. Restore
 1. Open the offline CA in the inspector
-2. Click **Restore**
+2. Click **Restore CA**, under its name
 3. Enter the password
 4. For *File exported*: also select the previously downloaded key file
 5. Confirm. Signing operations resume immediately.

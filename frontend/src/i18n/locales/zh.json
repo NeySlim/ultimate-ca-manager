@@ -1730,8 +1730,6 @@
       "cdp": "CRL 分发点",
       "ocspUrl": "OCSP URL",
       "crlDue": "下次更新将在 24 小时内到期：如不重新发布，客户端将拒绝过期的 CRL。",
-      "viewCertificates": "查看证书",
-      "issueWith": "使用此 CA 签发",
       "downloadChain": "下载证书链",
       "chainDownloaded": "证书链已下载",
       "moreActions": "其他操作",

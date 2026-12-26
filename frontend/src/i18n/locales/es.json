@@ -1730,8 +1730,6 @@
       "cdp": "Punto de distribución de CRL",
       "ocspUrl": "URL de OCSP",
       "crlDue": "La próxima actualización vence en menos de 24 h: sin una nueva publicación, los clientes rechazarán una CRL expirada.",
-      "viewCertificates": "Ver certificados",
-      "issueWith": "Emitir con esta CA",
       "downloadChain": "Descargar la cadena",
       "chainDownloaded": "Cadena descargada",
       "moreActions": "Otras acciones",
