@@ -11,18 +11,34 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Changed
 
-- Authorities: the actions of a CA are now in a bar under its name that stays in view while the panel scrolls: **Restore CA** when it is offline, **Upload certificate** while it awaits its certificate, **Issue** when it can sign, then **Certificates**. Everything else is under **⋯**.
-- In the panel under a list, the actions of the open object now sit beside its name instead of at the far end of the page.
-- Sign-in: the security key button names the account it signs in, and a refusal is explained under the button, in the same words whatever the reason the key is refused.
-- Activity: the system logs are now a second tab of the page, for administrators. `/audit` and `/logs` still work.
-- Modules menu: the three SSH pages have their own **SSH** group instead of sitting under Administration.
-- Settings: the table of contents shows its four groups, and **About** comes last.
+- Navigation: a side menu in groups replaces the Modules menu, the pinned pages and the status bar. It folds to its icons, opens over the page on a phone, and counts the approvals you may decide and the certificates to renew by hand.
+- Navigation: pages that go together are tabs under one title: users, groups and roles; approvals and key recovery; certificates and user certificates; the audit log and the system logs; the three SSH pages. Former addresses still work.
+- Details open beside the list, or over the page when there is no room, one object at a time; **Keep open** keeps several certificates. The main action sits beside the name of the object, for a CA in a bar that stays in view, and the rest is in one ⋯ menu, the same everywhere, dangerous actions last.
+- Readability: text is 14 px and help 13 px, the contrast of texts, field borders and disabled controls is higher in every theme, and one icon has one meaning.
+- Overview: it opens on what waits for you, names each approval by its object and requester, lists the services only when they need attention and folds the statistics.
+- ACME: the server and the client have a page each, **ACME server** and **Public certificates** (orders, CA accounts, DNS providers, domains, proxy, settings).
+- Protocols: each page opens on a line that says whether the service works or what it lacks, its CA, the address to copy, the last operation and the last failure. EST and time-stamping show their service at once instead of a list of one row.
+- SCEP: the challenge password of the address without a profile is in **Default profile**, and **SCEP setup** warns when the address of UCM cannot be reached from the network.
+- Windows enrollment and Deployment, with automatic renewal, have their own pages in the **Enrollment** group; their former addresses in the Settings lead there. The deployment history names the certificate and the target.
+- Settings: one section at a time, with a search by name. Leaving with changes pending asks whether to keep editing, discard or save.
+- Backup: the section says when the last backup was made, or that there is none, and asks for the password twice. The restore report starts with what is left to do.
+- Certificates: a renewal fits in one window with the end date before and after. Issuing shows the key usages applied, offers **Download** and **Deploy**, and leads to **Set up a PKI** when there is no CA.
+- Revocation and deletion: the confirmation names the object and says who will refuse it (CRL, OCSP or UCM alone) and whether it is permanent. Deleting a valid certificate offers to revoke it first.
+- Assistants: the button of each step says what it creates or saves.
+- Sign-in: the security key button names the account it signs in, and a refusal is explained under the button, in the same words whatever the reason.
 - Reports: the list of reports is unfolded while none is scheduled.
+- API: `stats` of ACME, SCEP, EST and the TSA give the last operation and the last failure; the overview queue names an approval (`request`) and says whether a CRL can be signed (`can_publish`); `GET /api/v2/approvals/stats` counts the requests the caller may approve (`decidable`). The `pins` preference is dropped.
 
 ### Fixed
 
 - EST, TSA and ACME: the CA field stays editable while the service is off and a CA is saved, so that the CA can be released and deleted; on TSA, an expired or revoked dedicated signer no longer refuses that save, and stays listed (#522, by @Hemsby).
 - mTLS: the trusted CA can be cleared (**None** in the Security settings, or `null` in `PUT /api/v2/mtls/settings`), so the CA can be deleted, and the refusal says where. A non-boolean `enabled` or `required`, or a body that is not a JSON object, answers `400` (#522, reported by @ByteAfterlife, by @Hemsby).
+- mTLS: turned on without a trusted CA, the section says that UCM asks for no client certificate and that nobody signs in with one, except behind a proxy that checks them.
+- ACME proxy: its upstream CA account can no longer be deleted or deactivated while the proxy is set to use it (`409`), a setting left on a deleted account is emptied by the upgrade, and under SQLite the id of a deleted account is never given to a new one (#524, reported by @Hemsby).
+- Settings, ACME, EST, SCEP and TSA: the save bar stands in the page head, where it no longer covers the field being typed in (#525, reported by @Hemsby).
+- EST: `GET /api/v2/est/stats` counted each enrollment twice and left out the refusals of `serverkeygen`.
+- States: an offline CA, a TSA without a signing certificate, an HSM never read and a certificate found by discovery now show what they really are, and the bell says e-mail alerts are on only when a mail server can send them.
+- A page the account may not open names the missing permission and leads back to the overview, and the sign-in page says in the user's language that a session is locked.
 - Detached windows: a window could stay without its layout until the page was reloaded, when the browser failed to load their style sheet; that sheet now comes with the main one. A window whose code cannot be loaded says so and offers to retry, instead of replacing the whole console.
 - Pages: when the code of a page could not be loaded, the console reloaded in a loop. It now asks again, reloads once, then shows the error.
 
