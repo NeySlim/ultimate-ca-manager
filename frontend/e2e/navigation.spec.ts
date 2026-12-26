@@ -107,6 +107,8 @@ for (const [width, height] of [[1240, 900], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height })
     await page.goto('/')
     await page.locator('#modules-button').click()
+    // The groups come with the account's rights
+    await expect(page.locator('#modules-menu .menu-group')).toHaveCount(5)
     const at = await page.locator('#modules-menu .menu-group').evaluateAll((els) => Object.fromEntries(els.map((e) => {
       const r = e.querySelector('h2')!.getBoundingClientRect()
       const last = e.querySelector('li:last-child')!.getBoundingClientRect()
