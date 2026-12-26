@@ -18,6 +18,7 @@ from services.audit_service import AuditService
 from services.acme.acme_client_service import (
     ACCOUNT_KEY_TYPES, CERT_KEY_TYPES, fips_key_type_refusal, get_stored_tls_alpn_port,
 )
+from services.acme.acme_proxy_account import lock_accounts
 from services.acme.dns_selfcheck import DNS_PROPAGATION_MAX_DELAY, dns_propagation_delay
 from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from security.encryption import encrypt_text
@@ -32,6 +33,10 @@ from utils.dns_txt_lookup import (
 from services.acme.dns_update import status as dns_update_status
 
 logger = logging.getLogger(__name__)
+
+# The settings whose change also writes an upstream CA account, or names one
+ACCOUNT_SETTINGS = frozenset({'environment', 'directory_url', 'proxy_acme_account_id', 'reset_proxy_account',
+                              'proxy_eab_kid', 'proxy_eab_hmac_key'})
 
 
 @bp.route('/api/v2/acme/client/settings', methods=['GET'])
@@ -155,15 +160,23 @@ def get_settings():
     })
 
 
-def _upstream_url_refusal(url: str, label: str, field: str):
+def _upstream_urls_refusal(data):
     """The 400 of an upstream URL the door refuses (an empty one clears the setting), or None.
-    Judged after allow_loopback_upstream of the same request is written: the result counts."""
-    if not url:
-        return None
-    try:
-        validate_upstream_directory_url(url, label=label)
-    except UpstreamUrlRefused as exc:
-        return error_response(str(exc), 400, details={'reason': exc.reason, 'field': field})
+    Judged with the allow_loopback_upstream the request sets, and before any lock or write: it resolves names."""
+    loopback = data.get('allow_loopback_upstream')
+    if 'allow_loopback_upstream' in data:
+        try:
+            loopback = _coerce_bool(loopback, False, strict=True)
+        except ValueError:
+            return error_response('allow_loopback_upstream must be a boolean', 400)
+    for field, label in (('directory_url', 'Directory URL'), ('proxy_upstream_url', 'Proxy upstream URL')):
+        url = (data.get(field) or '').strip()
+        if not url:
+            continue
+        try:
+            validate_upstream_directory_url(url, label=label, allow_loopback=loopback)
+        except UpstreamUrlRefused as exc:
+            return error_response(str(exc), 400, details={'reason': exc.reason, 'field': field})
     return None
 
 
@@ -175,7 +188,12 @@ def update_settings():
     if not data:
         return error_response('Request body required', 400)
 
+    refusal = _upstream_urls_refusal(data)
+    if refusal:
+        return refusal
+
     updates = []
+    account_ids = lock_accounts() if ACCOUNT_SETTINGS.intersection(data) else set()
 
     if 'email' in data:
         _set_config('acme.client.email', data['email'], 'ACME client contact email')
@@ -390,9 +408,6 @@ def update_settings():
 
     if 'directory_url' in data:
         url_val = (data['directory_url'] or '').strip()
-        refusal = _upstream_url_refusal(url_val, 'Directory URL', 'directory_url')
-        if refusal:
-            return refusal
         # Clear stale client account credentials when CA changes
         old_dir = SystemConfig.query.filter_by(key='acme.client.directory_url').first()
         old_val = old_dir.value if old_dir else ''
@@ -462,9 +477,9 @@ def update_settings():
                 account_id = int(raw)
             except (TypeError, ValueError):
                 return error_response('proxy_acme_account_id must be an integer', 400)
-            acct = db.session.get(AcmeClientAccount, account_id)
-            if not acct:
+            if account_id not in account_ids:
                 return error_response('ACME CA account not found', 404)
+            acct = db.session.get(AcmeClientAccount, account_id)
             _set_config(
                 'acme.proxy.acme_account_id',
                 str(account_id),
@@ -481,9 +496,6 @@ def update_settings():
 
     if 'proxy_upstream_url' in data:
         url_val = (data['proxy_upstream_url'] or '').strip()
-        refusal = _upstream_url_refusal(url_val, 'Proxy upstream URL', 'proxy_upstream_url')
-        if refusal:
-            return refusal
         _set_config('acme.proxy.upstream_url', url_val, 'ACME proxy upstream directory URL')
         updates.append('proxy_upstream_url')
 

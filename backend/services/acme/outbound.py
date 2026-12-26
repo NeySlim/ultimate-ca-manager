@@ -81,14 +81,18 @@ def upstream_refusal_reason(exc: ssrf_protection.ForbiddenTarget) -> str:
     return 'loopback_blocked' if exc.is_loopback else 'forbidden_target'
 
 
-def validate_upstream_directory_url(url: str, label: str = 'Directory URL') -> None:
+def validate_upstream_directory_url(url: str, label: str = 'Directory URL',
+                                    allow_loopback: Optional[bool] = None) -> None:
     """The one door to an upstream ACME directory: https (RFC 8555 §6.1), then the SSRF guard
-    with loopback as `acme.client.allow_loopback_upstream` says, the rule the transport follows."""
+    with loopback as `acme.client.allow_loopback_upstream` says, the rule the transport follows,
+    or as *allow_loopback* says for a request that also sets it."""
+    if allow_loopback is None:
+        allow_loopback = acme_allow_loopback_upstream()
     if not (url or '').startswith('https://'):
         raise UpstreamUrlRefused(f'{label} must use HTTPS', 'not_https')
     try:
         ssrf_protection.validate_url_not_cloud_metadata(
-            url, allow_loopback=acme_allow_loopback_upstream())
+            url, allow_loopback=allow_loopback)
     except ssrf_protection.HostUnresolvable as exc:
         raise UpstreamUrlRefused(f'{label} cannot be resolved: {exc}', 'unresolvable') from exc
     except ssrf_protection.ForbiddenTarget as exc:

@@ -5232,6 +5232,9 @@ Content-Type: application/json
 than two thirds of a certificate's lifetime, that certificate is renewed in the last third of
 its lifetime instead.
 
+`proxy_acme_account_id` is the id of the CA account the ACME proxy uses upstream, or `null` for
+none; an id no account has answers `404` and changes nothing.
+
 Fields of the DNS UPDATE (RFC 2136) listener of the ACME proxy:
 
 | Field | Method | Description |
@@ -5471,7 +5474,7 @@ POST /api/v2/acme/client/accounts/{account_id}/deactivate
 POST /api/v2/acme/client/accounts/{account_id}/default
 POST /api/v2/acme/client/accounts/{account_id}/register
 ```
-`PATCH` (`write:acme`) updates `label`, `email`, `account_key_algorithm`, `eab_kid`, `eab_hmac_key` and `is_default`. `is_default: true` makes the account the default; `is_default: false` on the default account answers `400` (make another account the default instead). `account_key_algorithm` answers `400` when it differs from the algorithm of the key the account already holds, and is applied only while the account has no key. `DELETE` (`delete:acme`) answers `409` while issued orders still renew through the account. `deactivate` (`delete:acme`) deactivates the account at the CA (RFC 8555 section 7.3.6), then removes it; `502` when the CA refuses. `default` (`write:acme`) makes it the account used when a request names none. `register` (`write:acme`) registers or re-registers it with its CA; optional `email`, `400` without a valid contact, and `400` when its `directory_url` fails the [upstream ACME directory](#upstream-acme-directory-urls) check.
+`PATCH` (`write:acme`) updates `label`, `email`, `account_key_algorithm`, `eab_kid`, `eab_hmac_key` and `is_default`. `is_default: true` makes the account the default; `is_default: false` on the default account answers `400` (make another account the default instead). `account_key_algorithm` answers `400` when it differs from the algorithm of the key the account already holds, and is applied only while the account has no key. `DELETE` (`delete:acme`) answers `409` while issued orders still renew through the account, or while it is the account chosen for the ACME proxy (`proxy_acme_account_id` of the [client settings](#update-client-settings)): choose another one, or `null`, first. `deactivate` (`delete:acme`) deactivates the account at the CA (RFC 8555 section 7.3.6), then removes it; it answers `400` for an account that is not registered and `502` when the CA refuses. It answers the same `409`s before the CA is told, also when the orders or the proxy use another entry with the same `account_url`. Any other entry with the same `account_url` loses its registration too. If the proxy is set to use one of these entries while the CA is answering, the account is deactivated but its entries stay, without their registration, and the answer is a `409` that says so. `default` (`write:acme`) makes it the account used when a request names none. `register` (`write:acme`) registers or re-registers it with its CA; optional `email`, `400` without a valid contact, and `400` when its `directory_url` fails the [upstream ACME directory](#upstream-acme-directory-urls) check.
 
 ### ACME Client Preflight
 ```http

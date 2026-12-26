@@ -19,6 +19,7 @@ FOREIGN = 7000
 # (table, audit resource_type) of each table of helpers.NEVER_REUSED_IDS
 NAMED = [('users', 'user'), ('certificates', 'certificate'), ('certificates', 'csr'),
          ('certificate_authorities', 'ca'), ('certificate_templates', 'template'),
+         ('acme_client_accounts', 'acme_client_account'),
          ('ssh_cas', 'ssh_ca'), ('ssh_certificates', 'ssh_certificate'), ('ssh_hosts', 'ssh_host')]
 
 
