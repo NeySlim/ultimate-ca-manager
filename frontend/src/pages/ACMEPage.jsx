@@ -590,6 +590,7 @@ export default function ACMEPage() {
       loadData()
     } catch (error) {
       showError(error.message || t('acme.accountDeactivationFailed'))
+      loadData()    // the CA may have deactivated the account before the refusal
     }
   }
 

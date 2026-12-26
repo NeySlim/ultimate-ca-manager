@@ -44,4 +44,16 @@ describe('an upstream CA account the ACME proxy uses', () => {
     expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
     expect(screen.getAllByRole('button', { name: button }).length).toBeGreaterThan(0)
   })
+
+  it('shows as not registered the account the CA deactivated before the refusal', async () => {
+    acmeService.deactivateCaAccount = vi.fn().mockImplementation(async () => {
+      acmeService.getCaAccounts = ok([{ ...UPSTREAM, is_registered: false }])
+      throw Object.assign(new Error('Account Upstream was deactivated at the CA'), { status: 409 })
+    })
+    render(<MemoryRouter initialEntries={['/acme?tab=upstream']}><ACMEPage /></MemoryRouter>)
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Upstream$|atelier.openDetail/ }))[0])
+    fireEvent.click((await screen.findAllByRole('button', { name: /^common\.deactivate$/ }))[0])
+    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^common\.deactivate$/ })).toBeNull())
+  })
 })
