@@ -15,22 +15,24 @@
    so what it holds follows the window, never the browser. */
 .atl .float-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;scrollbar-width:thin}
 :root .atl .float-window>.float-body{container:float-body/size}
-/* An authority keeps its whole height (a panel clips, so it would shrink to the window): the body scrolls it. */
-.atl .float-body>.ca-side{border:0;border-radius:0;max-height:none;flex-shrink:0}
+/* An authority keeps its whole height (a panel clips, so it would shrink to the window): the body scrolls it, and its
+   action bar sticks to the body's top (clip, never hidden: a scroll container would hold the bar). */
+.atl .float-body>.ca-side{border:0;border-radius:0;max-height:none;flex-shrink:0;overflow:clip}
 /* One column; in a wide window the two of the Authorities page under 1000 px. The browser's width plays no part. */
 .atl .float-body>.ca-side{display:block}
-.atl .float-body>.ca-side .ca-actions{grid-template-columns:none;align-items:stretch}
-.atl .float-body>.ca-side .ca-actions .btn{width:100%}
-.atl .float-body>.ca-side .ca-actions .notice{grid-column:auto;grid-row:auto}
+/* Tall enough, the name stays with the actions (the title bar gives the kind only), as beside the hierarchy (adjust.css) */
+@container float-body (min-height:440px){
+  :root .atl .float-body .ca-side-top{display:block;position:sticky;top:0;z-index:2;grid-column:1/-1;margin:0 calc(-1*var(--side-pad));padding:0 var(--side-pad) 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+  :root .atl .float-body .ca-side-bar{position:static;margin:14px 0 0;padding:0;background:none;border:0}
+  :root .atl .float-body .ca-side-head h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+}
 @container float-body (min-width:760px){
   .atl .float-body>.ca-side{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;align-content:start}
-  .atl .float-body>.ca-side>:is(.ca-side-head,.notice,.ca-actions){grid-column:1/-1}
+  .atl .float-body>.ca-side :is(.ca-side-head,.ca-side-bar),.atl .float-body>.ca-side>.notice{grid-column:1/-1}
   /* Both columns carry facts: identity and key, then issuance and revocation, each folded on its own width */
   .atl .float-body>.ca-side>.kvg{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px;align-items:start}
   .atl .float-body>.ca-side>.kvg>.kvg-col{display:grid;grid-column:auto;grid-template-columns:fit-content(42%) minmax(auto,1fr) auto;column-gap:14px;align-content:start;container-type:inline-size}
-  .atl .float-body>.ca-side .ca-actions{grid-template-columns:repeat(3,max-content);align-items:start}
-  .atl .float-body>.ca-side .ca-actions .btn{width:auto}
-  .atl .float-body>.ca-side .ca-actions .notice{grid-column:1/-1;grid-row:2}
+  :root .atl .float-body>.ca-side>.ca-side-top+.kvg>.kvg-col>.ca-side-section:first-child{border-top-color:transparent;margin-top:0}
 }
 /* A dock body's heading wraps: the name on its line, its badges after it, the actions under them; the name is never
    squeezed to a letter a line beside them. */

@@ -1724,8 +1724,6 @@
       "cdp": "Point de distribution CRL",
       "ocspUrl": "URL OCSP",
       "crlDue": "Prochaine mise à jour annoncée dans moins de 24 h : sans nouvelle publication, les clients rejetteront une CRL périmée.",
-      "viewCertificates": "Voir les certificats",
-      "issueWith": "Émettre avec cette AC",
       "downloadChain": "Télécharger la chaîne",
       "chainDownloaded": "Chaîne téléchargée",
       "moreActions": "Autres actions",

@@ -239,8 +239,33 @@ test('an authority window goes to two columns past 760 px, its sections shared b
     const halves = await sectionHalves(side)
     expect(halves, `sections at ${w}`).toMatchObject({ total: 4, left: 2, right: 2 })
     expect(Math.abs(halves.tops[0]! - halves.tops[1]!), `tops at ${w}`).toBeLessThanOrEqual(1)
-    const widths = await side.locator('.ca-actions .btn').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+    const widths = await side.locator('.ca-side-bar .btn').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+    expect(widths.length).toBeGreaterThan(0)
     for (const width of widths) expect(width).toBeLessThan(400)
+  }
+})
+
+test("an authority window keeps the actions at its top while it scrolls, in one column, two, and low", async ({ page, api }) => {
+  const ca = await createCA(api)
+  for (const [w, h] of [[520, 600], [900, 600], [360, 360]]) {
+    const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 20, y: 20, w, h })
+    const side = win.getByTestId('ca-side')
+    await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+    const body = win.locator('.float-body')
+    // The name stays with the actions where the window is tall enough, the actions alone in a low one
+    const bar = side.locator(h < 440 ? '.ca-side-bar' : '.ca-side-top')
+    const issue = side.getByRole('button', { name: 'Issue', exact: true })
+    // Under the name before any scroll, then held at the body's top to the last section
+    await expect(issue, `at ${w}`).toBeInViewport({ ratio: 1 })
+    expect((await box(bar)).y + (await box(bar)).height, `at ${w}`).toBeLessThanOrEqual((await box(body)).y + (await box(body)).height)
+    await body.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(200)
+    expect(Math.abs((await box(bar)).y - (await box(body)).y), `at ${w}`).toBeLessThanOrEqual(1)
+    await expect(issue, `at ${w}, scrolled`).toBeInViewport({ ratio: 1 })
+    if (h >= 440) await expect(side.locator('h2')).toBeInViewport({ ratio: 1 })
+    await issue.click()
+    await expect(page.locator('dialog[open]')).toBeVisible()
+    await page.keyboard.press('Escape')
   }
 })
 

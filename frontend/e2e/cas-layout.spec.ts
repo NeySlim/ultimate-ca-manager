@@ -1,4 +1,5 @@
-import { test, expect, createCA } from './support/fixtures'
+import { test, expect, createCA, seedOnce } from './support/fixtures'
+import { PALETTES, usePalette, expectPalette } from './support/themes'
 
 // Real geometry of the Authorities page, as the Atelier mockup draws it (its style.css, copied): jsdom measures nothing
 type Box = { x: number; y: number; width: number; height: number }
@@ -31,11 +32,128 @@ test.describe('desktop', () => {
     expect(Math.round(card.width)).toBe(244)
     expect(await css(main.locator(`[data-ca="${root.id}"]`), 'border-top-left-radius')).toBe('5px')
     expect(await css(side.locator('h2'), 'font-size')).toBe('17px')
-    // The actions are full-width buttons of at least 36 px
-    const issue = await box(side.getByRole('button', { name: 'Issue with this CA' }))
+    // The actions, of at least 36 px, on one line right under the name
+    const bar = await box(side.locator('.ca-side-bar'))
+    const issue = await box(side.getByRole('button', { name: 'Issue', exact: true }))
+    const more = await box(side.getByRole('button', { name: 'Other actions' }))
     expect(issue.height).toBeGreaterThanOrEqual(36)
-    expect(Math.round(issue.width)).toBe(Math.round((await box(side.locator('.ca-actions'))).width))
+    expect(Math.round(issue.y)).toBe(Math.round(more.y))
+    expect(bar.y + bar.height).toBeLessThan(panel.y + 200)
   })
+})
+
+// An authority offline, one awaiting its certificate, one that issues: the three bars
+const PASSWORD = 'Offline-Pass-2026-xZ!'
+const states = (api) => seedOnce('cas-layout-states', async () => {
+  const root = await createCA(api)
+  const offline = await createCA(api)
+  await api.post(`/cas/${offline.id}/offline`, { password: PASSWORD, mode: 'password_protected' })
+  const pending = await api.post('/cas', { type: 'external', commonName: `awaiting-${Date.now()}`, keyAlgo: 'RSA', keySize: 2048 })
+  return { root: root.id, offline: offline.id, pending: pending.id }
+})
+// The panel or the page, whichever scrolls it, taken to its end
+const scrollToEnd = (side) => side.evaluate((el) => {
+  for (let e = el; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1) e.scrollTop = e.scrollHeight
+})
+// The element drawn in the middle of `locator` is `locator`, or in it
+const onTop = (locator) => locator.evaluate((el) => {
+  const r = el.getBoundingClientRect()
+  return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+})
+
+test.describe('the action bar', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('restores an offline authority in two clicks, with no scroll', async ({ page, api }) => {
+    const ca = await createCA(api)
+    await api.post(`/cas/${ca.id}/offline`, { password: PASSWORD, mode: 'password_protected' })
+    await page.goto(`/cas?authority=${ca.id}`)
+    const side = page.getByRole('main').locator('aside.ca-side')
+    const restore = side.getByRole('button', { name: 'Restore CA' })
+    await expect(restore).toBeInViewport({ ratio: 1 })
+    await expect(side.getByRole('button', { name: 'Issue', exact: true })).toHaveCount(0)
+    await restore.click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('input[type="password"]').fill(PASSWORD)
+    await dialog.getByRole('button', { name: /^Restore/ }).click()
+    // Back in service: the main action is Issue again
+    await expect(side.getByRole('button', { name: 'Issue', exact: true })).toBeVisible()
+    await expect(restore).toHaveCount(0)
+  })
+
+  for (const [family, mode] of PALETTES) {
+    test(`stays under the name when the panel scrolls, on an opaque ground (${family} ${mode})`, async ({ page, api }) => {
+      const { offline } = await states(api)
+      await usePalette(page, family, mode)
+      await page.goto(`/cas?authority=${offline}`)
+      await expectPalette(page, family, mode)
+      const side = page.getByRole('main').locator('aside.ca-side')
+      await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+      const panel = await box(side)
+      await scrollToEnd(side)
+      expect(await side.evaluate((el) => el.scrollTop)).toBeGreaterThan(300)
+      for (const shown of [side.locator('h2'), side.getByRole('button', { name: 'Restore CA' }), side.getByRole('button', { name: 'Other actions' })]) {
+        const b = await box(shown)
+        expect(b.y).toBeGreaterThanOrEqual(panel.y)
+        expect(b.y + b.height).toBeLessThan(panel.y + 200)
+        expect(await onTop(shown)).toBe(true)
+      }
+      // Held at the panel's very top: no fact shows above the name
+      expect(Math.abs((await box(side.locator('.ca-side-top'))).y - panel.y)).toBeLessThanOrEqual(2)
+      const ground = await css(side.locator('.ca-side-top'), 'background-color')
+      expect(ground).toMatch(/^rgb\(/)
+    })
+  }
+})
+
+test.describe('the action bar on a low screen', () => {
+  test.use({ viewport: { width: 1366, height: 640 } })
+
+  test('stays alone at the top of the panel, the name scrolling away', async ({ page, api }) => {
+    const { offline } = await states(api)
+    await page.goto(`/cas?authority=${offline}`)
+    const side = page.getByRole('main').locator('aside.ca-side')
+    await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
+    await scrollToEnd(side)
+    expect(Math.abs((await box(side.locator('.ca-side-bar'))).y - (await box(side)).y)).toBeLessThanOrEqual(2)
+    expect(await onTop(side.getByRole('button', { name: 'Restore CA' }))).toBe(true)
+  })
+})
+
+test.describe('the action bar in a panel of 290 px', () => {
+  test.use({ viewport: { width: 1240, height: 900 } })
+
+  for (const lng of ['en', 'fr', 'de', 'es', 'it', 'pt', 'uk', 'ru', 'zh', 'ja']) {
+    test(`cuts no label and overflows nothing (${lng})`, async ({ page, api }) => {
+      const ids = await states(api)
+      await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lng)
+      for (const id of [ids.offline, ids.pending, ids.root]) {
+        await page.goto(`/cas?authority=${id}`)
+        const side = page.getByRole('main').locator('aside.ca-side')
+        await expect(side.locator('.ca-side-bar .btn').first()).toBeVisible()
+        await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${lng}`))
+        await page.evaluate(() => document.fonts.ready)
+        expect(Math.round((await box(side)).width)).toBe(290)
+        const m = await side.locator('.ca-side-bar').evaluate((bar) => {
+          const b = bar.getBoundingClientRect()
+          const buttons = [...bar.querySelectorAll('button')].map((el) => ({ el, r: el.getBoundingClientRect() }))
+          return {
+            cut: buttons.filter(({ el }) => el.scrollWidth > el.clientWidth + 1).map(({ el }) => el.textContent),
+            out: buttons.filter(({ r }) => r.left < b.left - 0.5 || r.right > b.right + 0.5).map(({ el }) => el.textContent),
+            lines: new Set(buttons.map(({ r }) => Math.round(r.top))).size,
+            // Each line ends at the bar's edge: no button left alone on a ragged one, « ⋯ » beside a button
+            ends: [...new Set(buttons.map(({ r }) => Math.round(r.top)))].map((top) => {
+              const line = buttons.filter(({ r }) => Math.round(r.top) === top)
+              return { gap: Math.round(b.right - Math.max(...line.map(({ r }) => r.right))), alone: line.length === 1 && !line[0].el.textContent }
+            }),
+          }
+        })
+        expect([m.cut, m.out], `${lng} ${id}`).toEqual([[], []])
+        expect(m.lines, `${lng} ${id}`).toBeLessThanOrEqual(2)
+        for (const end of m.ends) expect(end, `${lng} ${id}`).toEqual({ gap: 0, alone: false })
+      }
+    })
+  }
 })
 
 test.describe('phone', () => {
@@ -56,6 +174,27 @@ test.describe('phone', () => {
     await main.getByRole('button', { name: 'Page actions' }).click()
     await expect(page.getByRole('dialog', { name: 'Page actions' }).getByRole('button', { name: 'Import' })).toBeVisible()
   })
+})
+
+test.describe('the action bar where the page scrolls', () => {
+  for (const [width, height] of [[390, 844], [900, 900], [844, 390]]) {
+    test.describe(`${width} x ${height}`, () => {
+      test.use({ viewport: { width, height } })
+
+      test('stays in view and leaves four fifths of a phone to the facts', async ({ page, api }) => {
+        const { offline } = await states(api)
+        await page.goto(`/cas?authority=${offline}`)
+        const side = page.getByRole('main').locator('aside.ca-side')
+        const restore = side.getByRole('button', { name: 'Restore CA' })
+        await side.getByRole('heading', { name: 'Revocation' }).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await expect(restore).toBeInViewport({ ratio: 1 })
+        expect(await onTop(restore)).toBe(true)
+        const stuck = side.locator(width === 900 ? '.ca-side-top' : '.ca-side-bar')
+        expect((await box(stuck)).height).toBeLessThanOrEqual(height / 5)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      })
+    })
+  }
 })
 
 test.describe('a phone of 360 px', () => {

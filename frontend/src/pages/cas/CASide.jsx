@@ -1,12 +1,12 @@
 /**
  * CAs page: the side panel of the selected authority, the mockup's caSide() (head, notices, Identité,
- * Clé, Émission, Révocation, actions) on the API's data. The product's own rows follow the mockup's
- * rows of each section; its other details and actions come after (folded sections, « Autres actions »).
+ * Clé, Émission, Révocation) on the API's data, its actions in a bar under the name. The product's own
+ * rows follow the mockup's rows of each section; its other details come after (folded sections).
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { Icon, AtelierDialog, Facts, FactsGroup } from '../../components/atelier'
+import { Icon, Btn, IconBtn, AtelierDialog, Facts, FactsGroup } from '../../components/atelier'
 import { usePermission } from '../../hooks'
 import { useEntityActions } from '../../hooks/useEntityActions'
 import { casService, certificatesService, crlService } from '../../services'
@@ -37,13 +37,14 @@ import { nameOfCA, issueBlockReason } from './caTree'
 
 const DAY = 86400000
 
-// The icon of each action of « Autres actions » (useEntityActions ids)
+// The icon of each action, in the bar and in « Autres actions » (the first three are the panel's, the rest useEntityActions ids)
 const ACTION_ICONS = {
+  issue: 'plus', certificates: 'cert', chain: 'download',
   export: 'download', downloadCsr: 'download', uploadCertificate: 'upload', renewCsr: 'refresh', pins: 'pin',
   duplicate: 'copy', revoke: 'block', offline: 'lock', restore: 'refresh', delete: 'close',
 }
 // Reading actions: the others write and wait in maintenance or offline (data-write)
-const READS = new Set(['export', 'downloadCsr'])
+const READS = new Set(['certificates', 'chain', 'export', 'downloadCsr'])
 const DANGER = new Set(['revoke', 'delete'])
 
 /** The detail of the authority (extensions, fingerprints), its CRL and its revoked certificates. */
@@ -123,7 +124,6 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
   const ocspActive = !!(ca.ocsp_enabled && ocsp?.enabled)
   const crlEligible = !ca.pending && (ca.offline || !ca.has_private_key)
   const storage = ca.uses_hsm ? 'hsm' : ca.offline ? 'offline' : ca.has_private_key ? 'software' : 'none'
-  const menu = actions.filter((a) => a.visible && a.inBar !== false)
   const signature = ca.signature_algorithm || ca.hash_algorithm
   const serial = ca.serial_number || ca.serial
   const pick = (id) => onPick?.(id)
@@ -143,27 +143,60 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
     requestAnimationFrame(() => requestAnimationFrame(() => action.onClick()))
   }
 
+  // The bar: what the state of the authority calls for, then its certificates; the rest is under « ⋯ », nothing is lost
+  const pending = !!ca.pending || ca.status === 'Pending'
+  const offered = actions.filter((a) => a.visible && a.inBar !== false)
+  const lead = ca.offline ? offered.find((a) => a.id === 'restore')
+    : pending ? offered.find((a) => a.id === 'uploadCertificate')
+      : issues && !reason ? { id: 'issue', label: t('certificates.issue'), onClick: () => onIssue?.(ca) } : null
+  const certificates = readCerts && { id: 'certificates', label: t('common.certificates'), onClick: () => navigate(`/certificates?ca_id=${ca.id}`) }
+  const chain = !ca.pending && { id: 'chain', label: t('cas.side.downloadChain'), onClick: downloadChain }
+  const bar = [lead, !(lead && pending && !ca.offline) && certificates].filter(Boolean)
+  if (!bar.length && chain) bar.push(chain)
+  const menu = [chain, certificates, ...offered].filter((a) => a && !bar.includes(a))
+  // The reason no other notice of the panel gives (an expired authority)
+  const untold = issues && reason && !pending && !revokedCa && !ca.revoked_in_chain && !ca.offline && !holdsNoKey(ca)
+  const barButton = (action) => (
+    <Btn key={action.id} icon={ACTION_ICONS[action.id]} tone={action === bar[0] ? 'primary' : undefined}
+      write={!READS.has(action.id)} data-action={action.id} disabled={action.disabled} onClick={action.onClick}>{action.label}</Btn>
+  )
+
   const importKey = handler('importKey')
   const attachHsmKey = handler('attachHsmKey')
 
   return (
     <aside className="panel ca-side" aria-labelledby={`${idPrefix}ca-side-title`} data-testid="ca-side" ref={asideRef}>
-      <header className="ca-side-head">
-        <Icon name={root ? 'shield' : 'branch'} />
-        <div>
-          <h2 id={`${idPrefix}ca-side-title`}>{name}</h2>
-          <p>{ca.organization || t(root ? 'common.rootCA' : 'common.intermediateCA')}</p>
-          <div className="ca-badges"><CAStatePill ca={ca} t={t} /><CAMarks ca={ca} t={t} /></div>
-        </div>
-        {onDetach && (
-          <button type="button" className="icon-btn quiet" data-action="ca-detach" style={{ marginLeft: 'auto' }}
-            aria-label={t('inspector.detach')} title={t('inspector.detach')} onClick={onDetach}>
-            <Icon name="layers" />
-          </button>
+      <div className="ca-side-top">
+        <header className="ca-side-head">
+          <Icon name={root ? 'shield' : 'branch'} />
+          <div>
+            <h2 id={`${idPrefix}ca-side-title`} title={name}>{name}</h2>
+            <p>{ca.organization || t(root ? 'common.rootCA' : 'common.intermediateCA')}</p>
+            <div className="ca-badges"><CAStatePill ca={ca} t={t} /><CAMarks ca={ca} t={t} /></div>
+          </div>
+          {onDetach && (
+            <button type="button" className="icon-btn quiet" data-action="ca-detach" style={{ marginLeft: 'auto' }}
+              aria-label={t('inspector.detach')} title={t('inspector.detach')} onClick={onDetach}>
+              <Icon name="layers" />
+            </button>
+          )}
+        </header>
+        {(bar.length > 0 || menu.length > 0) && (
+          <div className="ca-side-bar" role="group" aria-label={t('cas.side.actionsTitle')}>
+            {bar.slice(0, -1).map(barButton)}
+            {/* The last button and « ⋯ » wrap together: « ⋯ » is never alone on its line */}
+            <span className="ca-side-bar-end">
+              {bar.slice(-1).map(barButton)}
+              {menu.length > 0 && (
+                <IconBtn quiet icon="more" label={t('cas.side.moreActions')} id={`${idPrefix}ca-more-actions`} aria-haspopup="dialog"
+                  onClick={() => setMenuOpen(true)} />
+              )}
+            </span>
+          </div>
         )}
-      </header>
+      </div>
 
-      {(ca.pending || ca.status === 'Pending') && <p className="notice warn"><Icon name="clock" />{t('cas.awaitingBannerText')}</p>}
+      {pending && <p className="notice warn"><Icon name="clock" />{t('cas.awaitingBannerText')}</p>}
       {revokedCa && (
         <p className="notice bad"><Icon name="block" />{t('cas.revokedBanner', {
           date: ca.revoked_at ? formatDate(ca.revoked_at) : '-',
@@ -172,6 +205,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
       )}
       {ca.revoked_in_chain && !revokedCa && <p className="notice bad"><Icon name="block" />{t(ca.on_hold_in_chain ? 'cas.side.blocked.chainOnHold' : 'cas.chainRevokedBanner')}</p>}
       {ca.offline && <p className="notice warn"><Icon name="lock" />{t('cas.side.offlineNote')}</p>}
+      {untold && <p className="notice"><Icon name="help" />{reason}</p>}
       <SerialConformitySection ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
       <ParentConfirmationSection ca={ca} canWrite={canWrite('cas')} onChanged={setDetail} />
       {holdsNoKey(ca) && (
@@ -285,31 +319,6 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
 
       {/* The product's own section, on the panel's whole width: the four of the mockup keep their two columns */}
       <CabfModeSection ca={ca} parent={parent} canWrite={canWrite('cas')} onChanged={setDetail} />
-
-      <div className="ca-actions">
-        {readCerts && (
-          <button type="button" className="btn primary" data-ca-certs={ca.id} onClick={() => navigate(`/certificates?ca_id=${ca.id}`)}>
-            <Icon name="cert" />{t('cas.side.viewCertificates')}
-          </button>
-        )}
-        {issues && (
-          <button type="button" className="btn" data-issue-ca={ca.id} data-write="" disabled={!!reason}
-            aria-describedby={reason ? `${idPrefix}issue-blocked` : undefined} onClick={() => onIssue?.(ca)}>
-            <Icon name="plus" />{t('cas.side.issueWith')}
-          </button>
-        )}
-        {issues && reason && <p className="notice" id={`${idPrefix}issue-blocked`}><Icon name="help" />{reason}</p>}
-        {!ca.pending && (
-          <button type="button" className="btn" data-chain-download={ca.id} onClick={downloadChain}>
-            <Icon name="download" />{t('cas.side.downloadChain')}
-          </button>
-        )}
-        {menu.length > 0 && (
-          <button type="button" className="btn" id={`${idPrefix}ca-more-actions`} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
-            <Icon name="more" />{t('cas.side.moreActions')}
-          </button>
-        )}
-      </div>
 
       <CrossCertificatesSection ca={ca} canWrite={canWrite('cas')} />
       <ChainUsageSection ca={ca} />

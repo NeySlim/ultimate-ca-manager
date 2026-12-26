@@ -67,6 +67,19 @@ function renderSide(id = 2, { cas = family(), ocsp = { enabled: true }, crossLin
 // A fact's row (its value, its action, its help), or the value of a plain dl.props pair
 const row = (label) => { const dt = screen.getByText(label, { selector: 'dt' }); return dt.closest('.row') || dt.nextElementSibling }
 
+// The actions of the bar under the name, « ⋯ » apart
+const bar = () => [...screen.getByRole('group', { name: 'cas.side.actionsTitle' }).querySelectorAll('[data-action]')].map((b) => b.dataset.action)
+const openMenu = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'cas.side.moreActions' }))
+  return screen.getByTestId('ca-actions-dialog')
+}
+// The panel of authority 2 in a given state
+const renderState = (over, props) => {
+  const cas = family().map((c) => (c.id === 2 ? { ...c, ...over } : c))
+  api.getById.mockImplementation((id) => Promise.resolve({ data: cas.find((c) => c.id === id) }))
+  return renderSide(2, { cas, ...props })
+}
+
 beforeEach(() => {
   granted = new Set(['*'])
   scopes = {}
@@ -169,54 +182,119 @@ describe('CASide: revocation', () => {
     expect(screen.queryByText('cas.side.revocation')).toBeNull()
     expect(api.getForCA).not.toHaveBeenCalled()
     expect(screen.queryByText('cas.side.revokedOf')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'cas.side.viewCertificates' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'cas.side.issueWith' })).toBeNull()
+    expect(bar()).toEqual(['chain'])
+    expect(document.querySelector('[data-action="issue"], [data-action="certificates"]')).toBeNull()
   })
 })
 
 describe('CASide: actions', () => {
+  it('puts the bar right under the name, in the part that stays when the panel scrolls, the notices after it', () => {
+    const { container } = renderState({ offline: true })
+    const top = container.querySelector('aside.ca-side').firstElementChild
+    expect(top).toHaveClass('ca-side-top')
+    expect([...top.children].map((el) => el.classList[0])).toEqual(['ca-side-head', 'ca-side-bar'])
+    expect(top.nextElementSibling).toHaveTextContent('cas.side.offlineNote')
+    expect(container.querySelector('.ca-actions')).toBeNull()
+  })
+
   it('opens the certificates of the authority', () => {
     renderSide(2)
-    fireEvent.click(screen.getByRole('button', { name: 'cas.side.viewCertificates' }))
+    fireEvent.click(screen.getByRole('button', { name: 'common.certificates' }))
     expect(screen.getByTestId('where').textContent).toBe('/certificates?ca_id=2')
   })
 
   it('lets a root that holds its key issue: roots are not always offline', () => {
     const { onIssue } = renderSide(1)
-    const issue = screen.getByRole('button', { name: 'cas.side.issueWith' })
+    const issue = screen.getByRole('button', { name: 'certificates.issue' })
     expect(issue).toBeEnabled()
+    expect(issue).toHaveClass('btn', 'primary')
+    expect(issue).toHaveAttribute('data-write')
     fireEvent.click(issue)
     expect(onIssue).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }))
   })
 
+  // Every action by state and right: the bar (its first is the primary button), then « ⋯ » in its order
+  const CSR = { imported_from: 'external_csr', has_csr: true }
+  const PENDING = { ...CSR, status: 'Pending', pending: true, has_private_key: true }
+  const REVOKED = { status: 'Revoked', revoked: true }
+  const NO_KEY = { has_private_key: false, certificate_only: true }
+  const READER = ['read:cas', 'read:certificates']
+  const WRITER = [...READER, 'write:cas', 'write:templates']
   it.each([
-    ['offline', { offline: true }, 'cas.side.blocked.offline'],
-    ['without its key', { has_private_key: false }, 'cas.side.blocked.noKey'],
-    ['revoked', { status: 'Revoked', revoked: true }, 'cas.side.blocked.revoked'],
+    ['in service', {}, ['*'], ['issue', 'certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'offline', 'delete']],
+    ['in service', {}, READER, ['certificates'], ['chain', 'export']],
+    ['in service', {}, ['read:cas', 'write:certificates'], ['issue'], ['chain', 'export']],
+    ['in service', {}, ['read:cas'], ['chain'], ['export']],
+    ['in service', {}, WRITER, ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'offline']],
+    ['signed by an external CA', CSR, ['*'], ['issue', 'certificates'],
+      ['chain', 'export', 'downloadCsr', 'uploadCertificate', 'renewCsr', 'pins', 'duplicate', 'revoke', 'offline', 'delete']],
+    ['offline', { offline: true }, ['*'], ['restore', 'certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'delete']],
+    ['offline', { offline: true }, READER, ['certificates'], ['chain', 'export']],
+    ['offline', { offline: true }, ['read:cas', 'write:cas'], ['restore'], ['chain', 'export', 'duplicate', 'revoke']],
+    ['offline', { offline: true }, ['read:cas', 'write:certificates'], ['chain'], ['export']],
+    ['offline and revoked', { ...REVOKED, offline: true }, ['*'], ['restore', 'certificates'], ['chain', 'export', 'pins', 'duplicate', 'delete']],
+    ['awaiting its certificate', PENDING, ['*'], ['uploadCertificate'], ['certificates', 'downloadCsr', 'duplicate', 'delete']],
+    ['awaiting its certificate', PENDING, READER, ['certificates'], ['downloadCsr']],
+    ['awaiting its certificate', PENDING, ['read:cas'], [], ['downloadCsr']],
+    ['revoked', REVOKED, ['*'], ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'delete']],
+    ['under a revoked authority', { revoked_in_chain: true }, ['*'], ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'offline', 'delete']],
+    ['expired', { status: 'Expired', valid_to: '2020-01-01T00:00:00Z' }, ['*'], ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'offline', 'delete']],
+    ['without its key', NO_KEY, ['*'], ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'delete']],
+  ])('an authority %s (%j) with %j: %j in the bar, %j under « ⋯ »', (_state, over, rights, inBar, inMenu) => {
+    granted = new Set(rights)
+    renderState(over)
+    expect(bar()).toEqual(inBar)
+    const primary = [...document.querySelectorAll('.ca-side-bar .btn.primary')].map((b) => b.dataset.action)
+    expect(primary).toEqual(inBar.slice(0, 1))
+    expect([...openMenu().querySelectorAll('.columns-list [data-action]')].map((b) => b.dataset.action)).toEqual(inMenu)
+  })
+
+  it('draws no empty bar where nothing is offered', () => {
+    granted = new Set(['read:cas'])
+    const { container } = renderState({ status: 'Pending', pending: true })
+    expect(container.querySelector('.ca-side-head')).not.toBeNull()
+    expect(container.querySelector('.ca-side-bar')).toBeNull()
+  })
+
+  it('marks what writes in the bar, not what reads', () => {
+    renderState({ offline: true })
+    const button = (id) => document.querySelector(`.ca-side-bar [data-action="${id}"]`)
+    expect(button('restore')).toHaveAttribute('data-write', '')
+    expect(button('certificates')).not.toHaveAttribute('data-write', '')
+  })
+
+  it('restores an offline authority from the bar', async () => {
+    renderState({ offline: true })
+    fireEvent.click(screen.getByRole('button', { name: 'cas.restore' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['offline', { offline: true }, 'cas.side.offlineNote'],
+    ['without its key', { has_private_key: false, certificate_only: true }, 'cas.certificateOnlyBanner'],
+    ['revoked', { status: 'Revoked', revoked: true }, 'cas.revokedBanner'],
     ['expired', { status: 'Expired', valid_to: '2020-01-01T00:00:00Z' }, 'cas.side.blocked.expired'],
-    ['awaiting its certificate', { status: 'Pending', pending: true }, 'cas.side.blocked.pending'],
-  ])('says why an authority %s cannot issue', (_name, over, reason) => {
-    const cas = family().map((c) => (c.id === 2 ? { ...c, ...over } : c))
-    api.getById.mockImplementation((id) => Promise.resolve({ data: cas.find((c) => c.id === id) }))
-    renderSide(2, { cas })
-    const issue = screen.getByRole('button', { name: 'cas.side.issueWith' })
-    expect(issue).toBeDisabled()
-    expect(issue).toHaveAttribute('aria-describedby', 'issue-blocked')
-    expect(document.getElementById('issue-blocked')).toHaveTextContent(reason)
+    ['awaiting its certificate', { status: 'Pending', pending: true }, 'cas.awaitingBannerText'],
+  ])('says once why an authority %s cannot issue, with no greyed button', (_name, over, reason) => {
+    const { container } = renderState(over)
+    expect(screen.queryByRole('button', { name: 'certificates.issue' })).toBeNull()
+    const notices = [...container.querySelectorAll('.ca-side .notice')].map((p) => p.textContent)
+    expect(notices).toHaveLength(1)
+    expect(notices[0]).toContain(reason)
   })
 
   it('downloads the chain of the authority', async () => {
     api.exportCA.mockReturnValue('blob')
     renderSide(2)
-    fireEvent.click(screen.getByRole('button', { name: 'cas.side.downloadChain' }))
+    const first = openMenu().querySelector('.columns-list [data-action]')
+    expect(first).toHaveTextContent('cas.side.downloadChain')
+    fireEvent.click(first)
+    await waitFor(() => expect(api.exportCA).toHaveBeenCalled())
     expect(api.exportCA).toHaveBeenCalledWith(2, 'pem', { includeChain: true })
     await waitFor(() => expect(downloadExport).toHaveBeenCalledWith('blob', { format: 'pem', name: 'Issuing-chain' }))
   })
 
-  const menu = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'cas.side.moreActions' }))
-    return screen.getByTestId('ca-actions-dialog')
-  }
+  const menu = openMenu
 
   it('gathers the other actions in the authority menu, revocation and deletion as dangers', () => {
     renderSide(2)
@@ -387,14 +465,14 @@ describe('CASide of an account limited to some CAs (#464)', () => {
     granted = new Set(['read:cas'])
     scopes = { 'read:certificates': [2], 'write:certificates': [2] }
     const mine = renderSide(2)
-    expect(await screen.findByText('cas.side.issueWith')).toBeInTheDocument()
-    expect(screen.getByText('cas.side.viewCertificates')).toBeInTheDocument()
+    expect(await screen.findByText('certificates.issue')).toBeInTheDocument()
+    expect(screen.getByText('common.certificates')).toBeInTheDocument()
     await waitFor(() => expect(api.certs).toHaveBeenCalledWith(expect.objectContaining({ ca_id: 2 })))
     mine.unmount()
     renderSide(3)
     await waitFor(() => expect(api.getById).toHaveBeenCalledWith(3))
-    expect(screen.queryByText('cas.side.issueWith')).toBeNull()
-    expect(screen.queryByText('cas.side.viewCertificates')).toBeNull()
+    expect(screen.queryByText('certificates.issue')).toBeNull()
+    expect(screen.queryByText('common.certificates')).toBeNull()
   })
 })
 
