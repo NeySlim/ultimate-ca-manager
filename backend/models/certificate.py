@@ -593,7 +593,7 @@ def _clear_crt_facts(target):
 @event.listens_for(Certificate.crt, 'set')
 def _key_fields_follow_crt(target, value, oldvalue, initiator):
     # Every issuance path sets crt; key_algo, key_bits, sig_hash (sorting, compliance), validation_type,
-    # subject_key (subject uniqueness) and the AKI/SKI columns (ACME ARI, chain lookups) follow it
+    # subject_cn, subject_key (subject uniqueness) and the AKI/SKI columns (ACME ARI, chain lookups) follow it
     if not value:
         _clear_crt_facts(target)
         return
@@ -614,6 +614,10 @@ def _key_fields_follow_crt(target, value, oldvalue, initiator):
     except Exception:
         pass
     target.sig_hash = sig_hash_for_certificate(cert)
+    if not target.subject_cn:
+        # The name of the lists and the overview; one given by the issuance path stays
+        names = cert.subject.get_attributes_for_oid(x509.oid.NameOID.COMMON_NAME)
+        target.subject_cn = str(names[0].value)[:255] if names else None
     try:
         from utils.qc_statements import certificate_validation_type
         target.validation_type = certificate_validation_type(cert)
