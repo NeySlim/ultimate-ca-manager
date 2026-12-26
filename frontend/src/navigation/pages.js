@@ -3,21 +3,19 @@
  * A key here without a registry entry, or the reverse, fails the registry test.
  */
 import { lazy } from 'react'
+import { reloadOnce } from '../lib/reloadOnce'
 
-// Auto-reload on chunk load failure (stale cache after update).
+// A module that fails to load is asked for again on the spot
+export const importTwice = (importFn) => importFn().catch(() => importFn())
+
+// Failed twice, the code is likely gone with an update: the console reloads, once.
 // preload() loads the page ahead; once it is in, the page renders at once, without suspending:
 // a page the server drew is taken over by a first render that holds it.
 export function lazyWithRetry(importFn) {
   let module = null
-  const load = () => importFn().catch(() => {
-    // Chunk failed to load (likely 404 after update): reload once
-    const key = 'chunk_reload'
-    if (!sessionStorage.getItem(key)) {
-      sessionStorage.setItem(key, '1')
-      window.location.reload()
-    }
-    sessionStorage.removeItem(key)
-    return importFn()
+  const load = () => importTwice(importFn).catch((error) => {
+    reloadOnce()
+    throw error
   }).then((m) => (module = m))
   // A thenable that answers at once: React.lazy resolves it in the same render
   const Page = lazy(() => (module ? { then: (resolve) => resolve(module) } : load()))

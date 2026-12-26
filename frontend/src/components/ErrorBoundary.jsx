@@ -1,8 +1,9 @@
 /**
  * Error Boundary - Catch React errors gracefully
- * Auto-polls /api/health and reloads when service is back.
+ * Auto-polls /api/health and reloads when service is back; an error a reload did not mend stays shown.
  */
 import { Component } from 'react'
+import { reloadOnce, reloadedLately } from '../lib/reloadOnce'
 import { Warning, ArrowClockwise, ArrowsClockwise, Check } from '@phosphor-icons/react'
 
 const HEALTH_URL = '/api/health'
@@ -13,6 +14,7 @@ export class ErrorBoundary extends Component {
     super(props)
     this.state = { hasError: false, error: null, errorInfo: null, reconnectStatus: 'polling', attempt: 0 }
     this._pollTimer = null
+    this._wasDown = false
   }
 
   static getDerivedStateFromError(error) {
@@ -49,18 +51,26 @@ export class ErrorBoundary extends Component {
     try {
       const resp = await fetch(HEALTH_URL, { cache: 'no-store' })
       if (resp.ok) {
+        // Never down, and a reload did not mend it: the error is the page's, left to the button
+        if (!this._wasDown && reloadedLately()) {
+          this.setState({ reconnectStatus: 'stopped' })
+          return
+        }
         this.setState({ reconnectStatus: 'reloading' })
-        setTimeout(() => window.location.reload(), 800)
+        this._pollTimer = setTimeout(() => { if (this._wasDown) window.location.reload(); else if (!reloadOnce()) this.setState({ reconnectStatus: 'stopped' }) }, 800)
         return
       }
     } catch {
       // still down
     }
+    this._wasDown = true
     this._pollTimer = setTimeout(this._poll, POLL_INTERVAL)
   }
 
   handleReset = () => {
     this._stopPolling()
+    // Drawn again as it is, a page whose code failed to load fails at once: only a reload asks for it
+    if (this.state.reconnectStatus === 'stopped') { window.location.reload(); return }
     this.setState({ hasError: false, error: null, errorInfo: null, reconnectStatus: 'polling', attempt: 0 })
     if (this.props.onReset) {
       this.props.onReset()
@@ -88,7 +98,7 @@ export class ErrorBoundary extends Component {
             An unexpected error occurred.
           </p>
 
-          <div className="flex items-center gap-2 text-sm text-text-tertiary mb-4">
+          {reconnectStatus !== 'stopped' && <div className="flex items-center gap-2 text-sm text-text-tertiary mb-4">
             {isReloading ? (
               <>
                 <Check size={16} weight="bold" className="text-accent-success" />
@@ -100,7 +110,7 @@ export class ErrorBoundary extends Component {
                 <span>Trying to reconnect{attempt > 1 ? ` (attempt ${attempt})` : ''}...</span>
               </>
             )}
-          </div>
+          </div>}
 
           {import.meta.env.DEV && this.state.error && (
             <pre className="text-xs text-left bg-bg-tertiary p-3 rounded-md mb-4 max-w-lg overflow-auto text-status-danger">

@@ -14,7 +14,6 @@ import { certificatesService } from '../../../services'
 import { entityTitle } from '../../../lib/entityDetail'
 import { extractData } from '../../../lib/utils'
 import { ABSENT, compareRows } from './compareRows'
-import '../../../styles/atelier/detached.css'
 
 /** The certificates of `ids`, in that order; null while one is missing, false when one failed. */
 export function useCertificates(ids) {

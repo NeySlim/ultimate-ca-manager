@@ -30,6 +30,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.UCM_E2E_BASE_URL,
     ignoreHTTPSErrors: true,
+    // By exception, Chromium replays each pending connection and may drop a request (ERR_TOO_MANY_RETRIES)
+    launchOptions: { args: ['--ignore-certificate-errors'] },
     locale: 'en-US',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

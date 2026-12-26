@@ -7,12 +7,14 @@ import { useTranslation } from 'react-i18next'
 import { Modal } from '../../components/atelier/Form'
 import { Icon } from '../../components/atelier/Icon'
 import { SkeletonPanel } from '../../components/atelier'
+import { WindowBoundary } from '../../components/detached/WindowBoundary'
+import { importTwice } from '../../navigation/pages'
 import { templatesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { templateSeedFromCertificate } from '../../lib/duplicateCertificate'
 
 // The editor lives with the Templates page: loaded when this dialog opens, not with the inspector
-const TemplateForm = lazy(() => import('../TemplatesPage').then((m) => ({ default: m.TemplateForm })))
+const TemplateForm = lazy(() => importTwice(() => import('../TemplatesPage')).then((m) => ({ default: m.TemplateForm })))
 
 const SAN_LABEL = { dns: 'DNS', ip: 'IP', email: 'Email', uri: 'URI', upn: 'UPN' }
 
@@ -66,9 +68,11 @@ export function TemplateFromCertificateModal({ certificate, onClose, onCreated }
               )}
             </span>
           </div>
-          <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
-            <TemplateForm template={seeded.seed} onSubmit={create} onCancel={onClose} />
-          </Suspense>
+          <WindowBoundary>
+            <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
+              <TemplateForm template={seeded.seed} onSubmit={create} onCancel={onClose} />
+            </Suspense>
+          </WindowBoundary>
         </>
       )}
     </Modal>

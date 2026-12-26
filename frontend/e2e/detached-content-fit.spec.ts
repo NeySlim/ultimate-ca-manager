@@ -146,11 +146,52 @@ test.describe('an authority window in a browser of 1000 px', () => {
 
   test('stays in one column while the window is narrow, whatever the browser', async ({ page, api }) => {
     const ca = await createCA(api)
+    // A sheet loaded apart may fail and is never asked again: the windows are drawn by the entry's alone
+    await page.route(/\/assets\/(?!index-)[^/]*\.css/, (route) => route.abort())
     const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 520, h: 600 })
     const side = win.getByTestId('ca-side')
     await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
     expect(await side.evaluate((el) => getComputedStyle(el).display)).toBe('block')
   })
+})
+
+for (const [title, failures] of [['once is drawn on a second try', 1], ['at each try says so in the window, the console kept', Infinity]] as const) {
+  test(`a window whose code fails to load ${title}`, async ({ page, api }) => {
+    const ca = await createCA(api)
+    const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 520, h: 600 })
+    let asked = 0
+    await page.route('**/assets/CAFloat-*.js', (route) => (asked++ < failures ? route.abort() : route.continue()))
+    let loads = 0
+    page.on('load', () => { loads += 1 })
+    await page.reload()
+    if (failures === 1) await expect(win.getByTestId('ca-side').getByRole('heading', { name: 'Revocation' })).toBeVisible()
+    else {
+      await expect(win.getByRole('alert')).toBeVisible()
+    }
+    await expect(page.locator('#main-title')).toBeVisible()
+    expect([asked, loads]).toEqual([2, 1])
+    if (failures === 1) return
+    // Its button reloads the page, the window back with its content
+    await page.unroute('**/assets/CAFloat-*.js')
+    await win.getByRole('alert').getByRole('button').click()
+    await expect(win.getByTestId('ca-side').getByRole('heading', { name: 'Revocation' })).toBeVisible()
+  })
+}
+
+test('a page whose code never loads ends on the error, it does not reload in a loop', async ({ page, api: _signedIn }) => {
+  await page.goto('/certificates')
+  await page.route('**/assets/CAsPage-*.js', (route) => route.abort())
+  let loads = 0
+  page.on('load', () => { loads += 1 })
+  await page.goto('/cas').catch(() => {}) // the console's own reload may cut it
+  await expect(page.getByText('Something went wrong')).toBeVisible()
+  await expect(page.getByText(/reconnect|Service is back/)).toHaveCount(0)
+  const settled = loads
+  await page.waitForTimeout(4000)
+  expect([settled <= 2, loads]).toEqual([true, settled])
+  await page.unroute('**/assets/CAsPage-*.js')
+  await page.getByRole('button', { name: 'Try Again' }).click()
+  await expect(page.locator('#main-title')).toBeVisible()
 })
 
 // Where the authority's sections stand: how many in each half of the panel, and the top of the first one of each half
@@ -206,11 +247,6 @@ test('an authority window goes to two columns past 760 px, its sections shared b
 test('an authority window of 770 px folds its facts on their column, no word cut (de)', async ({ page, api }) => {
   await language(page, 'de')
   const ca = await createCA(api)
-  // The windows' own sheet slow to come, as on a loaded runner: the window waits for it before drawing its body
-  await page.route('**/assets/detached-*.css', async (route) => {
-    await new Promise((r) => setTimeout(r, 3000))
-    await route.continue().catch(() => {})
-  })
   const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 20, y: 20, w: 770, h: 700 })
   const side = win.getByTestId('ca-side')
   await expect(side.locator('.kvg dl.kv').first()).toBeVisible()
