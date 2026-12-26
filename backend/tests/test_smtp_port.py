@@ -96,3 +96,15 @@ def test_nothing_is_sent_without_a_port_or_a_sender(app, auth_client, row, monke
     assert opened == []
     r = auth_client.post(URL + '/test', json={'email': 'ops@example.com'})
     assert 'incomplete' in str(r.get_json()) and opened == []
+
+
+def test_under_oauth2_the_first_port_erases_the_token_and_asks_no_secret(app, auth_client, row):
+    with app.app_context():
+        smtp = SMTPConfig.query.one()
+        smtp.smtp_port, smtp.smtp_auth_method, smtp.smtp_oauth_provider = None, 'oauth2', 'google'
+        smtp.smtp_oauth_client_secret, smtp.smtp_oauth_refresh_token = 'client', 'token'
+        db.session.commit()
+    assert auth_client.patch(URL, json={'smtp_port': 587}).status_code == 200
+    with app.app_context():
+        smtp = SMTPConfig.query.one()
+        assert (smtp.smtp_port, smtp.smtp_oauth_client_secret, smtp.smtp_oauth_refresh_token) == (587, 'client', None)
