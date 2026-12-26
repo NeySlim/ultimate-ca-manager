@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams, useParams, useNavigate } from 'react-router'
 import {
-  Zone, PageHead, Btn, IconBtn, Icon, StateFilters, Toolbar, SearchField, EmptyBlock, LoadError, LoadCause, SkeletonCards, AtelierDialog, BatchBar,
+  Zone, PageHead, Btn, Icon, StateFilters, Toolbar, SearchField, EmptyBlock, LoadError, LoadCause, SkeletonCards, AtelierDialog, BatchBar,
 } from '../components/atelier'
 import { SmartImportModal } from '../components/SmartImport'
 import { casService, crlService } from '../services'
@@ -93,8 +93,6 @@ export default function CAsPage() {
   const [pkiResume, setPkiResume] = useState({})
   const [showImportModal, setShowImportModal] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
-  // On a phone the mockup hides the head's secondary buttons: they stay one tap away under « ⋯ »
-  const [pageMenu, setPageMenu] = useState(false)
   const [issueCA, setIssueCA] = useState(null)
   const [ocsp, setOcsp] = useState(null)
   const sideRef = useRef(null)
@@ -330,7 +328,7 @@ export default function CAsPage() {
     <BatchBar count={t('table.selectedCount', { count: pickedCAs.length })} onClear={() => setPicked(new Set())}>
       <Btn icon="download" data-action="bulk-export" onClick={exportPicked}>{t('operations.exportPem')}</Btn>
       {hasPermission('delete:cas') && (
-        <Btn tone="danger" icon="close" data-action="bulk-delete" onClick={() => bulk.ask('delete', pickedCAs)}>{t('common.delete')}</Btn>
+        <Btn tone="danger" icon="trash" data-action="bulk-delete" onClick={() => bulk.ask('delete', pickedCAs)}>{t('common.delete')}</Btn>
       )}
     </BatchBar>
   )
@@ -450,23 +448,6 @@ export default function CAsPage() {
   return (
     <Zone testId="cas-page" after={(
       <>
-        {pageMenu && (
-          <AtelierDialog title={t('cas.pageActions')} size="narrow" onClose={() => setPageMenu(false)} testId="cas-page-menu">
-            <div className="columns-list">
-              <button type="button" className="btn" onClick={() => { setPageMenu(false); setHelpOpen(true) }}><Icon name="help" />{t('cas.help.title')}</button>
-              {canImport && (
-                <button type="button" className="btn" data-write="" onClick={() => { setPageMenu(false); setShowImportModal(true) }}><Icon name="upload" />{t('common.import')}</button>
-              )}
-              {canSetupPki && (
-                <button type="button" className="btn" data-write="" data-action="setup-pki" disabled={!listReady || undefined}
-                  onClick={() => { setPageMenu(false); setPkiOpen(true) }}><Icon name="layers" />{t('cas.pkiWizard.open')}</button>
-              )}
-              {chainRepair && (
-                <button type="button" className="btn" onClick={() => { setPageMenu(false); setRepairOpen(true) }}><Icon name="link" />{t('dashboard.chainRepair')}</button>
-              )}
-            </div>
-          </AtelierDialog>
-        )}
         {bulk.dialogs}
         {helpOpen && (
           <AtelierDialog title={t('cas.help.title')} size="narrow" onClose={() => setHelpOpen(false)} testId="cas-help">
@@ -480,18 +461,16 @@ export default function CAsPage() {
         title={t('common.cas')}
         total={loaded && !loadError ? t('cas.total', { count: cas.length }) : ''}
         intent={t('cas.intent')}
+        more={[
+          canSetupPki && { id: 'setup-pki', icon: 'layers', label: t('cas.pkiWizard.open'), write: true, group: 'use', phone: true, disabled: !listReady, onClick: () => setPkiOpen(true) },
+          canImport && { id: 'import', icon: 'upload', label: t('common.import'), write: true, group: 'use', onClick: () => setShowImportModal(true) },
+          { id: 'help', icon: 'help', label: t('cas.help.title'), onClick: () => setHelpOpen(true) },
+          chainRepair && !repairNeeded && { id: 'chain-repair', icon: 'link', label: t('dashboard.chainRepair'), onClick: () => setRepairOpen((v) => !v) },
+        ]}
         actions={(
           <>
-            {chainRepair && !repairNeeded && (
-              <Btn tone="quiet" icon="link" aria-expanded={repairOpen} onClick={() => setRepairOpen((v) => !v)}>{t('dashboard.chainRepair')}</Btn>
-            )}
-            <Btn icon="help" data-action="ca-help" onClick={() => setHelpOpen(true)}>{t('cas.help.title')}</Btn>
-            {isMobile && (
-              <IconBtn icon="more" quiet label={t('cas.pageActions')} id="ca-page-menu" aria-haspopup="dialog" onClick={() => setPageMenu(true)} />
-            )}
             {canWriteCAs && (
               <>
-                {canImport && <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>}
                 {canSetupPki && (
                   <Btn icon="layers" write data-action="setup-pki" disabled={!listReady || undefined} onClick={() => setPkiOpen(true)}>{t('cas.pkiWizard.open')}</Btn>
                 )}

@@ -130,7 +130,8 @@ describe('Trust Store list', () => {
     const { container } = renderPage()
     await screen.findByRole('button', { name: 'Bank Root' })
     const head = container.querySelector('.page-head .actions')
-    expect([...head.querySelectorAll('button')].map((b) => b.id)).toEqual(['truststore-bundle'])
+    fireEvent.click(within(head).getByRole('button', { name: 'Other actions of Trust Store' }))
+    expect(within(head).getAllByRole('menuitem').map((b) => b.dataset.action)).toEqual(['bundle'])
   })
 
   it('keeps Import (Smart Import) from a writer without read and write:certificates on every CA', async () => {
@@ -139,11 +140,9 @@ describe('Trust Store list', () => {
     const { container } = renderPage()
     await screen.findAllByText('Bank Root')
     const head = container.querySelector('.page-head .actions')
-    expect([...head.querySelectorAll('button[id]')].map((b) => b.id)).toEqual(['truststore-bundle', 'truststore-sync', 'truststore-add'])
-    fireEvent.click(head.querySelector('[data-action="page-actions"]'))
-    // The menu opened: Sync is there twice, in the head and in the menu
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /Sync/ })).toHaveLength(2))
-    expect(screen.queryByRole('button', { name: /^Import$/ })).toBeNull()
+    expect([...head.querySelectorAll('button[id]')].map((b) => b.id)).toEqual(['truststore-sync', 'truststore-add'])
+    fireEvent.click(head.querySelector('[data-action="page-more"]'))
+    expect(screen.getAllByRole('menuitem').map((b) => b.dataset.action)).toEqual(['sync', 'bundle'])
   })
 })
 
@@ -162,8 +161,8 @@ describe('Trust anchor dock', () => {
     // Deletion is in the panel's « ⋯ » menu, last, in red, with the icon of every deletion
     expect(dock.querySelector('.btn.danger')).toBeNull()
     fireEvent.click(dock.querySelector('[data-truststore-menu]'))
-    const menu = await screen.findByTestId('inspector-actions-dialog')
-    const remove = menu.querySelector('[data-action="cert-delete"]')
+    const menu = await screen.findByTestId('action-menu')
+    const remove = menu.querySelector('[data-action="delete"]')
     expect(remove).toHaveClass('danger')
     fireEvent.click(remove)
     await waitFor(() => expect(del).toHaveBeenCalledWith(1))

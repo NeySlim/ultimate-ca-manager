@@ -174,7 +174,7 @@ export function useRecoveryActions({ onDone, refocus } = {}) {
             <Icon name="help" />{t(`keyRecovery.work.dialog.${kind === 'approve' ? 'approveNote' : 'rejectNote'}${many ? 'Many' : ''}`)}
           </div>
           {actions(
-            <Btn tone={kind === 'approve' ? 'primary' : 'danger'} icon={kind === 'approve' ? 'check' : 'block'}
+            <Btn tone={kind === 'approve' ? 'primary' : 'danger'} icon={kind === 'approve' ? 'check' : 'refuse'}
               disabled={busy || undefined} onClick={decide} data-testid="recovery-confirm">
               {t(kind === 'approve' ? 'keyRecovery.work.approve' : 'keyRecovery.work.reject')}{many ? ` (${ask.requests.length})` : ''}
             </Btn>,

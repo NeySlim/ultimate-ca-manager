@@ -64,7 +64,7 @@ test('a revocation, another module, then back: the list shows the new state with
   await table(page).getByRole('button', { name: cn, exact: true }).click()
   const panel = page.locator('#inspector')
   await panel.getByRole('button', { name: `Other actions for ${cn}` }).click()
-  await page.getByRole('dialog', { name: 'Certificate actions' }).getByRole('button', { name: 'Revoke the certificate…', exact: true }).click()
+  await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Revoke the certificate…', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Revoke this certificate?' })
   await dialog.getByRole('button', { name: 'Revoke', exact: true }).click()
   await expect(dialog).toBeHidden()

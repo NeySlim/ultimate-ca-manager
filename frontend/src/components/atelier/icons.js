@@ -1,5 +1,4 @@
-// Pictograms of the Atelier mockup, copied verbatim (24-unit paths, stroked at 1.6 by <Icon>).
-// atelierLiteral.test.js checks every path against the mockup's icons.js.
+// The pictograms of the Atelier design (24-unit paths, stroked at 1.6 by <Icon>); productIcons.js adds the product's.
 export const PATHS = {
   shield:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/>',
   cert:'<rect x="4" y="3" width="16" height="14" rx="2"/><path d="M8 7h8M8 11h3"/><circle cx="16" cy="15" r="3"/><path d="m14 18-1 4 3-2 3 2-1-4"/>',

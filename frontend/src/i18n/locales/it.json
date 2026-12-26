@@ -462,7 +462,6 @@
     "duplicateKey": "Un'altra riga qui sopra usa già \"{{key}}\": solo una delle due può essere salvata",
     "chooseFile": "Scegli un file…",
     "more": "Altro",
-    "moreActions": "Altre azioni",
     "otherViews": "Altre viste",
     "creating": "Creazione...",
     "notFound": "Non trovato",
@@ -1639,7 +1638,6 @@
     },
     "range_one": "{{start}}–{{end}} di {{count, number}} autorità",
     "range_other": "{{start}}–{{end}} di {{count, number}} autorità",
-    "downloadCertificate": "Scarica il certificato (PEM)",
     "tree": {
       "title": "Gerarchia di attendibilità",
       "hint": "Frecce per spostarsi, Invio per selezionare, destra e sinistra per espandere o comprimere.",
@@ -1751,7 +1749,6 @@
       "extensions": "Estensioni X.509",
       "show": "Mostra {{name}}"
     },
-    "pageActions": "Azioni della pagina",
     "label": {
       "displayName": "Nome visualizzato",
       "displayNamePlaceholder": "Per impostazione predefinita, il Common Name",
@@ -2074,7 +2071,6 @@
       "signedSummary": "Firmata da {{ca}} il {{date}}.",
       "noSans": "Nessun nome alternativo.",
       "moreActions": "Altre azioni per {{name}}",
-      "actionsTitle": "Azioni della richiesta",
       "details": "Dettagli",
       "emptyTitle": "Nessuna richiesta di firma",
       "emptyText": "Le CSR inviate dai team o dai protocolli arrivano qui per essere verificate. Puoi anche incollare una CSR nel modulo di emissione."
@@ -2261,7 +2257,6 @@
       "noDescription": "Nessuna descrizione.",
       "preview": "Anteprima dettagliata",
       "moreActions": "Altre azioni per {{name}}",
-      "actionsTitle": "Azioni del modello",
       "sections": {
         "subject": "Soggetto",
         "extensions": "Estensioni",
@@ -4081,8 +4076,7 @@
     },
     "systemBundleDescription": "Importato dal bundle CA di sistema",
     "systemBundleNote": "Importato automaticamente da {{path}}",
-    "moreActions": "Altre azioni per {{name}}",
-    "actionsTitle": "Azioni dell'ancora"
+    "moreActions": "Altre azioni per {{name}}"
   },
   "importExport": {
     "tabs": {
@@ -4431,7 +4425,6 @@
     "events_other": "{{count, number}} eventi",
     "intent": "Le operazioni di UCM, dal certificato al log.",
     "exportJournal": "Esporta il log",
-    "moreActions": "Altre azioni del log",
     "searchLabel": "Cerca nel log",
     "searchPlaceholder": "Risorsa, azione, utente…",
     "typeLabel": "Tipo di operazione",
@@ -4478,7 +4471,6 @@
     "exportScope_one": "{{count, number}} evento, con la ricerca e i filtri correnti (10.000 al massimo).",
     "exportScope_other": "{{count, number}} eventi, con la ricerca e i filtri correnti (10.000 al massimo).",
     "download": "Scarica",
-    "journalActions": "Azioni del log",
     "cleanupLogsEllipsis": "Pulisci i log vecchi…",
     "integrityNote": "La verifica rilegge la catena di hash del log, dalla prima all'ultima voce.",
     "cleanupWarning": "Le voci più vecchie del periodo di conservazione vengono eliminate definitivamente.",
@@ -6878,7 +6870,6 @@
       "noPem": "Nessun PEM per questo certificato.",
       "favorite": "Aggiungi ai preferiti",
       "unfavorite": "Rimuovi dai preferiti",
-      "actionsTitle": "Azioni del certificato",
       "copyName": "Copia il nome comune",
       "nameCopied": "Nome comune copiato",
       "copyFailed": "Impossibile copiare il nome comune",
@@ -7708,7 +7699,6 @@
       "testAsk": "Invia una prova…",
       "customPdf": "Crea un PDF…",
       "pdfName": "{{name}} (PDF)",
-      "actionsTitle": "Azioni del report",
       "downloadNamed": "Scarica {{name}}",
       "noRecipient": "Nessun destinatario",
       "groups": {
@@ -7890,7 +7880,6 @@
       "usage": "Validità e utilizzo",
       "inspect": "Ispeziona il certificato",
       "moreActions": "Altre azioni per {{name}}",
-      "actionsTitle": "Azioni del certificato",
       "exportList": "Esporta l'elenco",
       "exportScope_one": "{{count, number}} certificato, con la ricerca e il filtro in uso (10.000 al massimo).",
       "exportScope_other": "{{count, number}} certificati, con la ricerca e il filtro in uso (10.000 al massimo).",
@@ -8917,7 +8906,6 @@
     "range": "{{shown}} di {{count}} CA SSH",
     "pageRange": "{{start}}–{{end}} di {{count}} CA SSH",
     "moreActions": "Altre azioni per {{name}}",
-    "actionsTitle": "Azioni della CA SSH",
     "agent": "Agente SSH",
     "agentUserDescription": "Installa l'agente: sshd legge la KRL di questa CA, scaricata ogni 15 minuti, così un certificato revocato viene rifiutato.",
     "agentHostDescription": "Registra il server con un token di registrazione: ottiene un certificato host di questa CA e lo rinnova. Crea il token in Host SSH.",
@@ -9013,7 +9001,6 @@
     "pageRange": "{{start}}–{{end}} di {{count}} certificati SSH",
     "grants": "Principal e opzioni",
     "moreActions": "Altre azioni per {{name}}",
-    "actionsTitle": "Azioni del certificato SSH",
     "noExpiryWarning": "Questo certificato non scade mai: solo la KRL distribuita sui server lo ritira.",
     "endPastLast": "Le date devono essere precedenti a 9999-12-31T23:59:59Z, l'istante riservato a nessuna scadenza."
   },
@@ -10400,7 +10387,6 @@
     "summary": "Riepilogo",
     "overview": "Panoramica",
     "cardOptions": "Opzioni della scheda {{name}}",
-    "cardOptionsTitle": "Opzioni della scheda",
     "hideCard": "Nascondi la scheda",
     "customizeCards": "Personalizza le schede…",
     "openItem": "Apri l'elemento",
@@ -10408,7 +10394,6 @@
     "sectionsOf": "Sezioni: {{name}}",
     "settingsSections": "Sezioni delle impostazioni",
     "pageActions": "Altre azioni di {{name}}",
-    "pageActionsTitle": "Azioni della pagina",
     "tableView": "Vista tabella",
     "chartView": "Vista grafico",
     "stepDone": "completato",

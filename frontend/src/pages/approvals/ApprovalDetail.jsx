@@ -146,7 +146,7 @@ export function DecisionButtons({ onDecide, disabled, name, refused }) {
     <>
       {!refused?.approve && <Btn icon="check" write disabled={disabled || undefined} data-decision="approve" onClick={() => onDecide('approve')}
         aria-label={name ? t('approvals.work.approveNamed', { name }) : undefined}>{t('approvals.work.approveAsk')}</Btn>}
-      {!refused?.reject && <Btn tone="quiet" icon="block" write disabled={disabled || undefined} data-decision="refuse" onClick={() => onDecide('reject')}
+      {!refused?.reject && <Btn tone="quiet" icon="refuse" write disabled={disabled || undefined} data-decision="refuse" onClick={() => onDecide('reject')}
         aria-label={name ? t('approvals.work.rejectNamed', { name }) : undefined}>{t('approvals.work.rejectAsk')}</Btn>}
       {reason && <span className="small muted" data-refusal={reason}>{t(`approvals.work.cannot.${reason}`)}</span>}
     </>

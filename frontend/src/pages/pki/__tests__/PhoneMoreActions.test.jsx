@@ -1,5 +1,5 @@
 /**
- * The page head's hidden buttons on a phone: a « ⋯ » that lists them in the mockup's menu dialog,
+ * The page head's hidden buttons on a phone: a « ⋯ » that lists them in the menu of every « … »,
  * nothing on a wider screen.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -27,15 +27,15 @@ describe('PhoneMoreActions', () => {
   it('opens the hidden actions of the page head on a phone, and runs the one chosen', () => {
     render(<PhoneMoreActions title="Templates" items={items} />)
     fireEvent.click(screen.getByRole('button', { name: 'Other actions of Templates' }))
-    const menu = screen.getByTestId('inspector-actions-dialog')
-    expect(screen.getByRole('heading', { name: 'Page actions' })).toBeTruthy()
+    const menu = screen.getByTestId('action-menu')
+    expect(menu).toHaveTextContent('Templates')
     // A disabled action is left out; a write keeps the write guard's mark
-    const buttons = [...menu.querySelectorAll('.columns-list button')]
+    const buttons = [...menu.querySelectorAll('[role=menuitem]')]
     expect(buttons.map((b) => b.textContent)).toEqual(['Import'])
     expect(buttons[0]).toHaveAttribute('data-write', '')
     fireEvent.click(buttons[0])
     expect(onImport).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('inspector-actions-dialog')).toBeNull()
+    expect(screen.queryByTestId('action-menu')).toBeNull()
   })
 
   it('draws nothing on a wider screen, where the buttons show', () => {

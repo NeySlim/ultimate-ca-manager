@@ -6,7 +6,7 @@ const openDelete = async (page: Page, ca: { id: number, common_name: string }) =
   await page.goto(`/cas?authority=${ca.id}`)
   const side = page.getByRole('complementary', { name: ca.common_name })
   await side.getByRole('button', { name: 'Other actions' }).click()
-  await page.getByTestId('ca-actions-dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Delete' }).click()
   const dialog = page.getByTestId('ca-delete-tree-dialog')
   await expect(dialog).toBeVisible()
   return dialog

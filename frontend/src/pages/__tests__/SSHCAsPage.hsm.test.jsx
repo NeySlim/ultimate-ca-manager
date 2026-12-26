@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -179,7 +180,7 @@ describe('SSHCAsPage SSH CA on HSM', () => {
     render(<MemoryRouter><SSHCAsPage /></MemoryRouter>)
     await waitFor(() => expect(getAll).toHaveBeenCalled())
 
-    fireEvent.click(await screen.findByTitle('common.edit'))
+    pickAction(await screen.findByRole('button', { name: 'inspector.moreActions' }), 'common.edit')
     await waitFor(() => expect(document.querySelector('form')).toBeTruthy())
     const form = document.querySelector('form')
     expect(screen.getByDisplayValue('piv-sign')).toBeInTheDocument()
@@ -197,7 +198,7 @@ describe('SSHCAsPage SSH CA on HSM', () => {
       public_key: 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDnKpCMH/a9n+Ys1ptmCDW6CFI27sZtvHeaAVHwcYNsvJ0wQRc8ska4vAWHDyJyBXDIpHSnJREa+lo2+A7m5Z11mEUAEkuw562cdx9mLvLn5Su0BkjPhPotbpQDHlwGYB4OXHBMJwJuCoD4ywLIbPuDjwdjD6ESKnvoI1BRIUXUsBw7meKqEXA98YixyMGMu+d27Hct0fA44tI3cxaelWfjJsQoVLBOO+vTuwhx1vkpAwOQe02Q5hhNfVOVJQ/j3zMWd3PDLL5M+MryeBICN7ubUOBkHtrxTBCQ9nzwOH8q6r8FHc5Ni6DNNgZMls9UcKiBlz7UBaG88op8rrW+Ccwp',
     }] })
     render(<MemoryRouter><SSHCAsPage /></MemoryRouter>)
-    fireEvent.click(await screen.findByTitle('common.edit'))
+    pickAction(await screen.findByRole('button', { name: 'inspector.moreActions' }), 'common.edit')
     await waitFor(() => expect(document.querySelector('form')).toBeTruthy())
     expect(screen.getByLabelText('sshCas.keyAlgorithm').selectedOptions[0].textContent).toBe('RSA 2048')
   })

@@ -37,7 +37,7 @@ test.describe('desktop', () => {
     const panel = page.locator('#inspector')
     await expect(panel.getByText(cn).first()).toBeVisible()
     await panel.getByRole('button', { name: /^Other actions for/ }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Delete', exact: true }).click()
     const ask = page.getByRole('dialog', { name: 'Delete CSR' })
     await expect(ask).toBeVisible()
     expect(Math.round((await box(ask)).width)).toBe(520)

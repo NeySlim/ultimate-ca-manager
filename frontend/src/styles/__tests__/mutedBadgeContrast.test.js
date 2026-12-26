@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { parseRules, splitSelectors, declarations } from './atelierCopy'
+import { parseRules, splitSelectors, declarations } from './cssRules'
 import { parseTokens, contrast, resolve, hexToRgb, rgbToHex } from '../../lib/__tests__/themeTokensParser'
 
 const read = (file) => fs.readFileSync(path.resolve(__dirname, file), 'utf8')

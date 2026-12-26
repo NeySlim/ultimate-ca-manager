@@ -18,10 +18,10 @@ async function openInInspector(page, cn: string) {
   return panel
 }
 
-// Actions other than Export and Renew sit in the Certificate actions dialog of the heading's « ⋯ »
+// Actions other than Export and Renew sit in the heading's « … » menu
 async function moreAction(page, panel, cn: string, name: string) {
   await panel.getByRole('button', { name: `Other actions for ${cn}` }).click()
-  await page.getByRole('dialog', { name: 'Certificate actions' }).getByRole('button', { name, exact: true }).click()
+  await page.getByTestId('action-menu').getByRole('menuitem', { name, exact: true }).click()
 }
 
 // The inspector writes a serial number as octets in hexadecimal; the API gives it in decimal

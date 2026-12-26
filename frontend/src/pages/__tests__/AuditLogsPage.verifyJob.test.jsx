@@ -79,7 +79,7 @@ beforeEach(() => {
 const renderPage = () => render(<MemoryRouter><AuditLogsPage /></MemoryRouter>)
 // The check lives in the journal's actions (the page head's « ⋯ »)
 const startVerification = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: 'audit.moreActions' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^atelier\.pageActions/ }))
   fireEvent.click(await screen.findByText('audit.verifyIntegrity'))
 }
 

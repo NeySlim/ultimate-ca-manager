@@ -747,7 +747,7 @@ export default function AccountPage() {
           {webauthnCredentials.map((cred) => (
             <RecordRow key={cred.id} title={cred.name || t('account.securityKey')}
               meta={[`${t('account.added')} ${formatDate(cred.created_at)}`, cred.last_used_at && `${t('common.used')} ${formatDate(cred.last_used_at)}`].filter(Boolean).join(' · ')}
-              action={<IconBtn icon="close" write label={`${t('common.delete')} ${cred.name || t('account.securityKey')}`} onClick={() => handleDeleteWebAuthn(cred.id)} />} />
+              action={<IconBtn icon="trash" write label={`${t('common.delete')} ${cred.name || t('account.securityKey')}`} onClick={() => handleDeleteWebAuthn(cred.id)} />} />
           ))}
         </RecordList>
         <div className="settings-actions">
@@ -770,7 +770,7 @@ export default function AccountPage() {
                 action={<span className="row-actions">
                   <IconBtn icon="download" label={`${t('common.export')} ${name}`}
                     onClick={() => setExportCert({ id: cert.id, name, hasPrivateKey: true, keyAlgorithm: cert.key_algorithm })} />
-                  <IconBtn icon="close" write label={`${t('common.delete')} ${name}`} onClick={() => handleDeleteMTLS(cert.id)} />
+                  <IconBtn icon="trash" write label={`${t('common.delete')} ${name}`} onClick={() => handleDeleteMTLS(cert.id)} />
                 </span>} />
             )
           })}

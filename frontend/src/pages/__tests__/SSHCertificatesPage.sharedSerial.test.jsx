@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 // Stable across renders: t and showError are loader dependencies, a fresh one reloads in a loop
@@ -93,7 +94,7 @@ describe('SSHCertificatesPage: a serial two certificates share', () => {
     renderPage()
     fireEvent.click(await screen.findByText('shared-cert'))
     expect(await screen.findByText('sshCertificates.serialSharedDetail')).toBeInTheDocument()
-    fireEvent.click(screen.getAllByText('sshCertificates.revokeCertificate').find(el => el.closest('button')))
+    pickAction(document.querySelector('[data-ssh-cert-menu]'), 'sshCertificates.revokeCertificate')
     expect(await screen.findByText('sshCertificates.revokeSharedSerial')).toBeInTheDocument()
   })
 
@@ -106,7 +107,7 @@ describe('SSHCertificatesPage: a serial two certificates share', () => {
     renderPage()
     fireEvent.click(await screen.findByText('zero-cert'))
     await waitFor(() => expect(getById).toHaveBeenCalledWith(4))
-    fireEvent.click(screen.getAllByText('sshCertificates.revokeCertificate').find(el => el.closest('button')))
+    pickAction(document.querySelector('[data-ssh-cert-menu]'), 'sshCertificates.revokeCertificate')
     expect(await screen.findByText('sshCertificates.revokeSerialZero')).toBeInTheDocument()
     expect(screen.queryByText('sshCertificates.revokeSharedSerial')).toBeNull()
     fireEvent.click(screen.getAllByText('sshCertificates.revokeCertificate').filter(el => el.closest('button[type="submit"]')).pop())
@@ -124,7 +125,7 @@ describe('SSHCertificatesPage: a serial two certificates share', () => {
     renderPage()
     fireEvent.click(await screen.findByText('zero-cert'))
     await waitFor(() => expect(getById).toHaveBeenCalledWith(4))
-    fireEvent.click(screen.getAllByText('sshCertificates.revokeCertificate').find(el => el.closest('button')))
+    pickAction(document.querySelector('[data-ssh-cert-menu]'), 'sshCertificates.revokeCertificate')
     fireEvent.click(screen.getAllByText('sshCertificates.revokeCertificate').filter(el => el.closest('button[type="submit"]')).pop())
     await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('sshCertificates.revokedWithKeyIdAndSerials'))
     showSuccess.mockRestore()

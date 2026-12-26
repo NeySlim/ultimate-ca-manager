@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, Dock, DockBody, Facts, Icon, IconBtn, Pill, Section, TextLink } from '../../components/atelier'
+import { ActionMenu, Btn, Dock, DockBody, Facts, Icon, Pill, Section, TextLink } from '../../components/atelier'
 import { usePermission } from '../../hooks'
 import { reportsService, certificatesService } from '../../services'
 import { formatDate } from '../../lib/utils'
@@ -55,10 +55,10 @@ export function ReportDock({ entry, section, onSection, onClose, actions }) {
 
   const next = nextRun(schedule)
   const menu = [
-    canSchedule && { id: 'schedule', icon: 'clock', label: t(schedule.enabled ? 'reports.work.editSchedule' : 'reports.work.scheduleAsk'), onClick: () => actions.openSchedule(key, 'report-more') },
-    canSchedule && schedule.enabled && { id: 'suspend', icon: 'block', label: t('reports.work.suspend'), onClick: () => actions.suspend([key]) },
+    canSchedule && { id: 'schedule', icon: 'clock', label: t(schedule.enabled ? 'reports.work.editSchedule' : 'reports.work.scheduleAsk'), write: true, onClick: () => actions.openSchedule(key, 'report-more') },
+    canSchedule && schedule.enabled && { id: 'suspend', icon: 'pause', label: t('reports.work.suspend'), write: true, onClick: () => actions.suspend([key]) },
     canSchedule && { id: 'test', icon: 'send', label: t('reports.work.testAsk'), onClick: () => actions.openTest(key, 'report-more') },
-  ].filter(Boolean)
+  ]
   const certLink = CERTIFICATE_LINKS[key]
 
   return (
@@ -67,9 +67,7 @@ export function ReportDock({ entry, section, onSection, onClose, actions }) {
       <DockBody icon="chart" title={title} badge={<Pill label={state.label} tone={state.tone} />}
         actions={<>
           {canExport && <Btn icon="download" id="report-download" onClick={() => actions.download(key)}>{t('reports.download')}</Btn>}
-          {menu.length > 0 && (
-            <IconBtn quiet icon="more" id="report-more" label={t('inspector.moreActions', { name: title })} onClick={() => actions.openMenu(key, menu)} />
-          )}
+          <ActionMenu id="report-more" label={t('inspector.moreActions', { name: title })} name={title} items={menu} />
         </>}
         sections={[['report', t('reports.work.sections.report')], ['runs', t('reports.work.sections.runs')], ['preview', t('reports.work.sections.preview')]]}
         section={section} onSection={onSection} sectionsLabel={t('atelier.sectionsOf', { name: title })}>

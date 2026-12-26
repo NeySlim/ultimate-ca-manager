@@ -115,7 +115,7 @@ export function MscaCaControlModal({ connection, open, onClose }) {
                 meta={`${r.requester_name} · ${r.template} · ${r.submitted_when}`}
                 action={<>
                   <Btn tone="primary" icon="check" onClick={() => handleApprove(r.request_id)} disabled={busyId === r.request_id || undefined}>{t('msca.approve')}</Btn>
-                  <Btn tone="danger" icon="close" onClick={() => handleDeny(r.request_id)} disabled={busyId === r.request_id || undefined}>{t('msca.deny')}</Btn>
+                  <Btn tone="danger" icon="refuse" onClick={() => handleDeny(r.request_id)} disabled={busyId === r.request_id || undefined}>{t('msca.deny')}</Btn>
                 </>} />
             ))}
           </RecordList>

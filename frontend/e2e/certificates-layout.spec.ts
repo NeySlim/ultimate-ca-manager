@@ -83,18 +83,45 @@ test('the inspector band grows to 420 px and Escape closes it from the list', as
   await expect(dock).toBeHidden()
 })
 
-test('the actions of a certificate open in the mockup dialog, revoke in red', async ({ page, api }) => {
+test('the actions of a certificate open in a menu at their button, driven by the keyboard, dangers last', async ({ page, api }) => {
   const cert = await issueCert(api, (await createCA(api)).id)
   await openListOn(page, cert.common_name)
   await page.getByRole('main').getByRole('button', { name: cert.common_name, exact: true }).click()
   const dock = page.locator('#inspector')
-  await dock.getByRole('button', { name: `Other actions for ${cert.common_name}` }).click()
-  const dialog = page.getByRole('dialog', { name: 'Certificate actions' })
-  await expect(dialog).toBeVisible()
-  expect(Math.round((await box(dialog)).width)).toBe(520)
-  await expect(dialog.locator('.columns-list .btn.danger').first()).toBeVisible()
+  const button = dock.getByRole('button', { name: `Other actions for ${cert.common_name}` })
+  const menu = page.getByTestId('action-menu')
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(menu.getByRole('menuitem').first()).toBeFocused()
+  // Under the button (above it short of room), its right edge on the button's, whole on the screen
+  const b = await box(button)
+  const m = await box(menu)
+  expect(Math.min(Math.abs(m.y - (b.y + b.height + 4)), Math.abs(m.y + m.height + 4 - b.y))).toBeLessThanOrEqual(1)
+  expect(Math.abs(m.x + m.width - b.x - b.width)).toBeLessThanOrEqual(1)
+  expect(m.y + m.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+  await page.keyboard.press('End')
+  await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeFocused()
+  expect(await menu.getByRole('menuitem').evaluateAll((all) => all.map((x) => x.classList.contains('danger')).join())).toMatch(/^(false,)+true,true$/)
   await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
+  await expect(menu).toBeHidden()
+  await expect(button).toBeFocused()
+  // A click elsewhere closes the menu and presses nothing under it
+  await button.click()
+  await page.mouse.click(5, 300)
+  await expect(menu).toBeHidden()
+  await expect(dock).toBeVisible()
+})
+
+test('on a phone the actions of a certificate are a sheet at the foot of the screen, headed by its name', async ({ page, api }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const cert = await issueCert(api, (await createCA(api)).id)
+  await page.goto(`/certificates?item=${cert.id}`)
+  await page.locator('#inspector [data-cert-menu]').click()
+  const menu = page.getByTestId('action-menu')
+  await expect(menu).toContainText(cert.common_name)
+  const m = await box(menu)
+  expect([Math.round(m.x), Math.round(m.width), Math.round(m.y + m.height)]).toEqual([0, 390, 844])
+  expect(await menu.getByRole('menuitem').evaluateAll((all) => Math.min(...all.map((x) => x.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44)
 })
 
 // The page scrolls under a finger or a wheel until the pagination of the list is on screen

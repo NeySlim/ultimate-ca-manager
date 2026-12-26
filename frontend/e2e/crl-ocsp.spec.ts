@@ -36,7 +36,7 @@ test('a certificate revoked on screen is counted by the CRL regenerated on scree
   await page.getByRole('main').getByRole('button', { name: cert.common_name, exact: true }).click()
   const inspector = page.locator('#inspector')
   await inspector.getByRole('button', { name: `Other actions for ${cert.common_name}` }).click()
-  await page.getByRole('dialog', { name: 'Certificate actions' }).getByRole('button', { name: 'Revoke the certificate…', exact: true }).click()
+  await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Revoke the certificate…', exact: true }).click()
   const revoke = page.getByRole('dialog', { name: 'Revoke this certificate?' })
   await revoke.getByRole('button', { name: 'Revoke', exact: true }).click()
   await expect(revoke).toBeHidden()

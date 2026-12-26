@@ -5,7 +5,7 @@
  */
 import fs from 'fs'
 import path from 'path'
-import { parseRules, declarations } from './atelierCopy'
+import { parseRules, declarations } from './cssRules'
 import { hexToRgb, rgbToHex, splitArgs } from '../../lib/__tests__/themeTokensParser'
 
 const SHELL = path.resolve(__dirname, '../../components/shell/shell.css')

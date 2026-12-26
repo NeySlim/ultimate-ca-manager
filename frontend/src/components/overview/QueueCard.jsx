@@ -66,7 +66,7 @@ function useRowActions(reload) {
     if (!notify) return null
     // The row names no CA: a renewal held on some CAs is offered, the server judges this one (#464)
     if (item.kind === 'manual_renewal_due' && (canAny ? canAny('write:certificates') : hasPermission('write:certificates'))) {
-      return { icon: 'refresh', label: t('common.renew'), run: run(item, async () => {
+      return { icon: 'renew', label: t('common.renew'), run: run(item, async () => {
         const cert = (await certificatesService.getById(item.id))?.data
         const body = await askRenewal(cert, { ...notify, t })
         if (body === null) return

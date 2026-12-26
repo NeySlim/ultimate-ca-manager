@@ -205,8 +205,8 @@ test.describe('phone', () => {
     expect(Math.round(panel.width)).toBe(Math.round(tree.width))
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     // The head's hidden buttons stay one tap away under « ⋯ »
-    await main.getByRole('button', { name: 'Page actions' }).click()
-    await expect(page.getByRole('dialog', { name: 'Page actions' }).getByRole('button', { name: 'Import' })).toBeVisible()
+    await main.locator('.page-head [aria-haspopup=menu]').click()
+    await expect(page.getByTestId('action-menu').getByRole('menuitem', { name: 'Import' })).toBeVisible()
   })
 })
 

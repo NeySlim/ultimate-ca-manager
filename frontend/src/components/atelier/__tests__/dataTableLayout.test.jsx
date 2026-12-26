@@ -341,8 +341,8 @@ describe('the fixed columns and the rows', () => {
     expect(into.mock.contexts[0]).toHaveClass('opened')
   })
 
-  it('marks an action that gives way short of room (the Certificates\' Export); the chevron is never one', () => {
-    const { container } = render(table({ rowActions: () => [{ icon: 'download', label: 'Exporter', spare: true }, { icon: 'refresh', label: 'Renouveler' }] }))
+  it('marks a named action that gives way short of room; the « … » and the chevron never do', () => {
+    const { container } = render(table({ rowActions: () => [{ icon: 'download', label: 'Exporter', main: true, spare: true }, { icon: 'renew', label: 'Renouveler' }] }))
     const buttons = container.querySelectorAll('tbody tr:first-child .table-actions > button')
     expect([...buttons].map((b) => b.hasAttribute('data-spare'))).toEqual([true, false, false])
   })

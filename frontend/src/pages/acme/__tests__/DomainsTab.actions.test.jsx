@@ -12,6 +12,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
+import { pickAction } from '../../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 // The shared page setup keeps i18n working while stubbing the services away.
@@ -38,6 +39,7 @@ describe.each([
   ['LocalDomainsTab', LocalDomainsTab, LOCAL_DOMAINS, ['common.edit', 'common.delete']],
 ])('%s row actions', (_name, Tab, data, expected) => {
   const handlers = {}
+  const rowMenu = () => document.querySelector('tbody .table-actions [aria-haspopup="menu"]')
 
   const renderTab = () => {
     handlers.onEdit = vi.fn()
@@ -63,21 +65,22 @@ describe.each([
 
   it.each(expected)('offers the %s action on the row', (label) => {
     renderTab()
-    expect(screen.getByTitle(label)).toBeInTheDocument()
+    fireEvent.click(rowMenu())
+    expect(screen.getByRole('menuitem', { name: label })).toBeInTheDocument()
   })
 
   it('runs the action it was given rather than opening the row', () => {
     renderTab()
-    screen.getByTitle('common.delete').click()
+    pickAction(rowMenu(), 'common.delete')
     expect(handlers.onDelete).toHaveBeenCalledWith(data[0])
     expect(handlers.onEdit).not.toHaveBeenCalled()
   })
 
   it('keeps the actions in the actions column, before the chevron', () => {
     renderTab()
-    const actions = document.querySelector('tbody .table-actions')
-    expect(actions).toBeTruthy()
-    for (const label of expected) expect(actions.querySelector(`[title="${label}"]`)).toBeTruthy()
+    const buttons = [...document.querySelectorAll('tbody .table-actions > button')]
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]).toHaveAttribute('aria-haspopup', 'menu')
   })
 })
 

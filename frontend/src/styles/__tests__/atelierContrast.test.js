@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import { parseTokens, paletteDecls, contrast, resolve, hexToRgb, FAMILIES, MODES } from '../../lib/__tests__/themeTokensParser'
-import { parseRules, splitSelectors, declarations } from './atelierCopy'
+import { parseRules, splitSelectors, declarations } from './cssRules'
 import { glowField, rgba, over, hex } from './auroreGlow'
 
 const tokens = parseTokens()

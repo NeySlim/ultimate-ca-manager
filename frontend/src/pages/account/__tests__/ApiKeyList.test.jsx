@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render as rtlRender, screen, within } from '@testing-library/react'
+import { pickAction } from '../../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 import '../../__tests__/pageRenderingSetup.jsx'
 import ApiKeyList from '../ApiKeyList'
@@ -61,9 +62,9 @@ describe('API key table', () => {
     list([KEYS[0], KEYS[10]], { onRevoke, onDelete })
     const [active, revoked] = rows()
     expect(within(active).queryByTitle('common.delete')).toBeNull()
-    fireEvent.click(within(active).getByTitle('common.revoke'))
+    pickAction(active.querySelector('[aria-haspopup="menu"]'), 'common.revoke')
     expect(onRevoke).toHaveBeenCalledWith(11)
-    fireEvent.click(within(revoked).getByTitle('common.delete'))
+    pickAction(revoked.querySelector('[aria-haspopup="menu"]'), 'common.delete')
     expect(onDelete).toHaveBeenCalledWith(1)
     expect(active).toHaveTextContent('ucm_11ab…')
     expect(active).not.toHaveTextContent('read:certificates')

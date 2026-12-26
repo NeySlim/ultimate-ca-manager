@@ -79,11 +79,9 @@
 :root .atl .table-container .table-scroll{scroll-padding-top:34px}
 /* While rows are ticked a row's name does not open, but stays readable. */
 :root .atl button.entity-name:disabled{opacity:1;cursor:default}
-/* The chevron and every row action stay at any width: the copied rule hiding a row's first button was written
-   for the Certificates' Export, the one action that gives way short of room (data-spare). */
-:root .atl .table-container .table-actions .icon-btn:first-child,:root .atl #app .table-container .table-actions .icon-btn:first-child{display:inline-flex}
-@media(max-width:1250px){:root .atl .table-container td .table-actions .icon-btn[data-spare],:root .atl #app .table-container td .table-actions .icon-btn[data-spare]{display:none}}
-:root .atl #app.dock-right .table-container td .table-actions .icon-btn[data-spare]{display:none}
+/* A named row action the panel holds too gives way short of room (data-spare); the « … » and the chevron stay. */
+@media(max-width:1250px){:root .atl .table-container .table-actions [data-spare]{display:none}}
+:root .atl #app.dock-right .table-container .table-actions [data-spare]{display:none}
 /* The number of folded columns follows the range in the footer. */
 :root .atl .table-footer .folded-note{margin-right:auto}
 
@@ -534,9 +532,6 @@
 /* A figure's gap or pill held to the word after it (KeepWith): no separator or lone delta starts a narrow line. */
 :root .atl .keep-with{white-space:nowrap}
 /* Graphic review: governance, settings and shell. */
-/* The secondary actions of a page head: buttons above 800 px, a « ⋯ » menu on a phone (the mockup hides the buttons). */
-:root .atl .page-head .page-more{display:none}
-@media(max-width:800px){:root .atl .page-head .page-more{display:flex}:root .atl .page-head .page-more>.icon-btn{width:40px;min-height:40px}:root .atl .page-head .page-more .pop-menu{min-width:200px}}
 :root .atl .page-head .actions{display:flex;align-items:center;gap:8px}
 /* On a phone a page title of one long word (German) folds, hyphenated in the page's language, instead of running under
    the actions; wider, it keeps its min-content so that the actions wrap first. */

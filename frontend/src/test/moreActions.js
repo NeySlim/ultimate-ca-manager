@@ -1,16 +1,26 @@
-/** The « ⋯ » of the Certificates zone dock (certMenu()): open its actions dialog, pick an action. */
+/** The « … » menu (ActionMenu) of a row, a panel or a page head: open it, pick an action. */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 
+const menuItem = (name) => within(screen.getByTestId('action-menu')).getByRole('menuitem', { name })
+
+/** Opens the menu of a button (the element, or its accessible name) and clicks the action of that name. */
+export function pickAction(button, name) {
+  fireEvent.click(button instanceof Element ? button : screen.getByRole('button', { name: button }))
+  fireEvent.click(menuItem(name))
+}
+
+/** The « … » of the certificate shown in the dock. */
 export async function openMoreActions() {
   const trigger = await waitFor(() => {
     const el = document.querySelector('[data-cert-menu]')
-    if (!el) throw new Error('no « ⋯ » in the dock yet')
+    if (!el) throw new Error('no « … » in the dock yet')
     return el
   })
   fireEvent.click(trigger)
-  return screen.findByTestId('inspector-actions-dialog')
+  return screen.getByTestId('action-menu')
 }
 
 export async function chooseMoreAction(name) {
-  fireEvent.click(within(await openMoreActions()).getByRole('button', { name }))
+  await openMoreActions()
+  fireEvent.click(menuItem(name))
 }

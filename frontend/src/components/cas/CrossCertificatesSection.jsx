@@ -242,7 +242,7 @@ export function CrossCertificatesSection({ ca, canWrite }) {
                         <button type="button" className="btn" data-write="" onClick={() => toggleServed(row)} disabled={!row.served && !!state}>
                           {row.served ? t('crossCerts.stopServing') : t('crossCerts.serve')}
                         </button>
-                        <IconBtn icon="close" quiet write label={t('crossCerts.detach')} onClick={() => detach(row)} />
+                        <IconBtn icon="unlink" quiet write label={t('crossCerts.detach')} onClick={() => detach(row)} />
                       </>
                     )}
                   </>

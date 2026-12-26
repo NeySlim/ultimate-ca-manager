@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, configure, act } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter } from 'react-router'
 
 configure({ asyncUtilTimeout: 5000 })
@@ -17,6 +18,8 @@ vi.mock('react-i18next', () => ({ useTranslation: () => stable.i18n, Trans: ({ c
 import { frI18n } from '../../components/work/__tests__/frI18n'
 stable.i18n = frI18n
 
+const phone = vi.hoisted(() => ({ on: false }))
+vi.mock('../../contexts/MobileContext', () => ({ useMobile: () => ({ isMobile: phone.on }) }))
 const openEntity = vi.fn()
 vi.mock('../../contexts', () => ({
   useNotification: () => stable.notify,
@@ -46,6 +49,7 @@ const renderPage = () => render(<MemoryRouter><ReportsPage /></MemoryRouter>)
 const group = (name) => screen.getByRole('heading', { level: 2, name: new RegExp(`^${name}`) }).closest('section')
 
 beforeEach(() => {
+  phone.on = false
   vi.clearAllMocks()
   sessionStorage.clear()
   setAppTimezone('UTC')
@@ -70,11 +74,17 @@ describe('ReportsPage queue', () => {
     expect(await screen.findByText('2 rapports planifiés')).toBeInTheDocument()
     expect(screen.getByText('Cochez plusieurs rapports pour les télécharger ensemble ; les chiffres suivent l’inventaire, comme la vue d’ensemble.')).toBeInTheDocument()
     expect(container.querySelector('.page-head .actions #report-pdf')).toHaveTextContent('Composer un PDF…')
-    // The mockup's phone head keeps the primary button only: the composer is in the head's « ⋯ » menu, as the journal's actions
-    expect(container.querySelector('.page-head .page-more [data-more="report-pdf"]')).toHaveTextContent('Composer un PDF…')
+    expect(container.querySelector('.page-head [aria-haspopup="menu"]')).toBeNull()
     expect(container.querySelector('.work-view > .phone-only')).toBeNull()
     expect(screen.getByText('Inventaires et échéances planifiés.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Planifier un rapport' })).toHaveClass('btn', 'primary')
+  })
+
+  it('keeps the composer in the head\'s « … » menu on a phone, whose head shows the primary button only', async () => {
+    phone.on = true
+    renderPage()
+    pickAction(await screen.findByRole('button', { name: /^Autres actions de la page/ }), 'Composer un PDF…')
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
   it('groups the scheduled reports by next run; the frequency is the pill', async () => {

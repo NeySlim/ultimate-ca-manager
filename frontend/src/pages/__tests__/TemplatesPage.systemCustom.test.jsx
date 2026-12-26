@@ -160,7 +160,7 @@ describe('TemplatesPage: system templates cannot be edited or deleted', () => {
   }
   const openMenu = async () => {
     fireEvent.click(screen.getByRole('button', { name: 'templates.module.moreActions' }))
-    return await screen.findByTestId('inspector-actions-dialog')
+    return await screen.findByTestId('action-menu')
   }
 
   beforeEach(() => {
@@ -179,8 +179,8 @@ describe('TemplatesPage: system templates cannot be edited or deleted', () => {
     expect(screen.getByRole('button', { name: /common.export/i }).disabled).toBe(false)
     // Duplicating a system template is the supported way to base a custom one on a built-in
     const menu = await openMenu()
-    expect(within(menu).getByRole('button', { name: /common.copy/ })).toBeTruthy()
-    expect(within(menu).queryByRole('button', { name: /common.delete/ })).toBeNull()
+    expect(within(menu).getByRole('menuitem', { name: /common.copy/ })).toBeTruthy()
+    expect(within(menu).queryByRole('menuitem', { name: /common.delete/ })).toBeNull()
   })
 
   it('leaves a custom template fully actionable and names its source', async () => {
@@ -194,7 +194,7 @@ describe('TemplatesPage: system templates cannot be edited or deleted', () => {
     expect(within(dock).getAllByText('templates.custom').length).toBeGreaterThan(0)
     expect(screen.queryByText('common.certificateAuthority')).toBeNull()
     const menu = await openMenu()
-    expect(within(menu).getByRole('button', { name: /common.delete/ })).toBeTruthy()
+    expect(within(menu).getByRole('menuitem', { name: /common.delete/ })).toBeTruthy()
   })
 
   it('offers template edit, duplicate and activation only on write:templates', async () => {
@@ -206,11 +206,11 @@ describe('TemplatesPage: system templates cannot be edited or deleted', () => {
 
     expect(screen.queryByRole('button', { name: /common.edit/i })).toBeNull()
     const menu = await openMenu()
-    expect(within(menu).queryByRole('button', { name: /common.copy/ })).toBeNull()
-    expect(within(menu).queryByRole('button', { name: /common.deactivate/ })).toBeNull()
+    expect(within(menu).queryByRole('menuitem', { name: /common.copy/ })).toBeNull()
+    expect(within(menu).queryByRole('menuitem', { name: /common.deactivate/ })).toBeNull()
     // Export asks for nothing beyond read, and Delete has its own permission
     expect(screen.getByRole('button', { name: /common.export/i })).toBeTruthy()
-    expect(within(menu).getByRole('button', { name: /common.delete/ })).toBeTruthy()
+    expect(within(menu).getByRole('menuitem', { name: /common.delete/ })).toBeTruthy()
   })
 
   it('withholds the delete without delete:templates', async () => {
@@ -220,7 +220,7 @@ describe('TemplatesPage: system templates cannot be edited or deleted', () => {
     await openDockFor(CUSTOM_TEMPLATE.name)
 
     const menu = await openMenu()
-    expect(within(menu).queryByRole('button', { name: /common.delete/ })).toBeNull()
+    expect(within(menu).queryByRole('menuitem', { name: /common.delete/ })).toBeNull()
     expect(screen.getByRole('button', { name: /common.edit/i })).toBeTruthy()
   })
 })

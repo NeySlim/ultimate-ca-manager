@@ -23,7 +23,7 @@ export function PermissionGrid({ permissions = [], granted = () => false, label,
     }
     return held
       ? <span className="flag"><Icon name="check" /><span className="sr-only">{t('users.allowed')}</span></span>
-      : <span className="flag muted"><Icon name="block" /><span className="sr-only">{t('users.notAllowed')}</span></span>
+      : <span className="flag muted"><Icon name="none" /><span className="sr-only">{t('users.notAllowed')}</span></span>
   }
   return (
     <div className="compare-scroll">

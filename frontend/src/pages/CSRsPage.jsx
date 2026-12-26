@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { EkuMultiSelect } from '../components'
 import { Input, Select, Textarea, ToggleSwitch, SegmentedField, SecretInput } from '../components/atelier/Form'
 import {
-  Zone, AtelierDialog, Icon, FieldError, Btn, IconBtn, PageHead, Toolbar, SearchField, ListView, Dock, DockBody, EmptyBlock, NoMatch, LoadError, LoadCause,
+  Zone, ActionMenu, AtelierDialog, Icon, FieldError, Btn, PageHead, Toolbar, SearchField, ListView, Dock, DockBody, EmptyBlock, NoMatch, LoadError, LoadCause,
   useSortParam,
 } from '../components/atelier'
 import { SmartImportModal } from '../components/SmartImport'
@@ -41,7 +41,6 @@ import { issueWithSubjectOverride } from '../lib/uniqueSubject'
 import { dateOf } from './admin/adminDates'
 import { CsrSections, csrSections, csrName as csrNameOf, csrSubject as csrSubjectOf, csrPill as csrPillOf, csrBadges, csrRequester, csrKey } from './csrs/CsrSections'
 import { useDetached } from '../components/detached/useDetached'
-import { CertMenu } from './certificates/inspector/CertMenu'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 
 const DEFAULT_CSR_KEY_TYPE = findAlgorithm(CSR_LABELS[0]).csr
@@ -942,7 +941,6 @@ export default function CSRsPage() {
 
   // The open request in the dock: what the list row holds, then its detail once read
   const { section, setSection } = csrDock
-  const [menuOpen, setMenuOpen] = useState(false)
   const openCSR = (row) => setSelectedCSR(row)
   const signed = activeTab === 'history'
   const csrName = (row) => csrNameOf(t, row)
@@ -967,8 +965,8 @@ export default function CSRsPage() {
     openSigned && canReadCertificates && { id: 'view', icon: 'cert', label: t('common.viewCertificate'), onClick: () => navigate(`/certificates?item=${open.id}`) },
     openSigned && write && canReadCertificates && { id: 'sign-again', icon: 'stamp', label: t('csrs.signAgain'), write: true, onClick: () => handleSignAgain(open) },
     // The id and keys stay 'rekey': tests and the certificate page's prefill source name it
-    write && { id: 'rekey', icon: 'copy', label: t('csrs.rekey'), write: true, onClick: () => handleRekey(open) },
-    !openSigned && any('delete:csrs') && { id: 'delete', icon: 'close', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open.id) },
+    write && { id: 'rekey', icon: 'duplicate', label: t('csrs.rekey'), write: true, onClick: () => handleRekey(open) },
+    !openSigned && any('delete:csrs') && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open.id) },
   ].filter(Boolean) : []
 
   const dock = open && (
@@ -987,9 +985,7 @@ export default function CSRsPage() {
               {write && <Btn tone="primary" icon="stamp" id="csr-sign" onClick={() => openModal('sign')}>{t('csrs.sign')}</Btn>}
             </>
           )}
-          {menuItems.length > 0 && (
-            <IconBtn quiet icon="more" title={false} label={t('csrs.module.moreActions', { name: csrName(open) })} data-csr-menu={open.id} onClick={() => setMenuOpen(true)} />
-          )}
+          <ActionMenu label={t('csrs.module.moreActions', { name: csrName(open) })} name={csrName(open)} items={menuItems} data-csr-menu={open.id} />
         </>}>
         <CsrSections csr={open} signed={openSigned} section={section} />
       </DockBody>
@@ -1007,7 +1003,6 @@ export default function CSRsPage() {
 
   return (
     <Zone dock={dock} testId="csrs-zone" after={<>
-      {menuOpen && open && <CertMenu title={t('csrs.module.actionsTitle')} name={csrName(open)} items={menuItems} onClose={() => setMenuOpen(false)} />}
       {dialogs}
     </>}>
       <PageHead title={t('common.csrs')} total={t('csrs.module.unit', { count: pendingTotal + historyTotal })} intent={t('shell.moduleDesc.csrs')}

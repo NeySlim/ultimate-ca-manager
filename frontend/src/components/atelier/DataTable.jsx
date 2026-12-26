@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMobile } from '../../contexts/MobileContext'
 import { Icon } from './Icon'
+import { ActionMenu } from './ActionMenu'
 import { FilterSelect } from './Toolbar'
 import { SkeletonRows, SkeletonCards } from './Skeleton'
 import { columnKind, checkColumns, layoutColumns, columnBounds, NAME_TEXT_FLOOR, RESIZE } from './columnShare'
@@ -207,7 +208,8 @@ const labelled = (col) => typeof col.label === 'string' || Boolean(col.labelFull
  * @param {(row) => string} p.rowLabel  names a row in the labels of its checkbox, actions and chevron
  * @param {(row) => void} [p.onOpen]  the entity button, the chevron and a click anywhere else on the row open it; `rowOpens={false}` keeps the row inert
  * @param {{ selection: Set, onToggle(id), onTogglePage(on) }} [p.selection]
- * @param {(row) => Array<{icon,label,onClick,write,spare,disabled}>} [p.rowActions]  icon buttons before the chevron; `spare`: hidden short of room
+ * @param {(row) => Array<{icon,label,onClick,write,danger,main,spare,disabled}>} [p.rowActions]  before the chevron, in the row's « … » menu; one at
+ *   most is a named button: the `main` one, else a lone action that only reads (`spare`: hidden short of room, for an action the panel holds)
  * @param {{key, asc}} [p.sort]  with onSort the sortable headers are buttons; without it the sorted header only shows its arrow
  * @param {(row) => {description?, meta?: Array, status?, end?, note?}} [p.card]  the phone record
  * @param {boolean} [p.cardActions]  the phone record carries the row actions, for a list whose detail does not hold them
@@ -334,13 +336,24 @@ export function DataTable({
       <Icon name="right" />
     </button>
   )
-  const actionButtons = (row) => (rowActions?.(row) || []).map((a, i) => (
-    <button key={i} type="button" className="icon-btn" aria-label={t('table.rowAction', { action: a.label, name: rowLabel(row) })}
-      title={a.label} disabled={locked || a.disabled || undefined} data-write={a.write ? '' : undefined} data-spare={a.spare ? '' : undefined}
-      onClick={(e) => { e.stopPropagation(); a.onClick?.(row) }}>
-      <Icon name={a.icon} />
-    </button>
-  ))
+  const actionButtons = (row) => {
+    const list = rowActions?.(row) || []
+    if (!list.length) return null
+    const named = list.find((a) => a.main) || (list.length === 1 && !list[0].danger && !list[0].write ? list[0] : null)
+    const menu = list.filter((a) => a !== named).map((a, i) => ({ ...a, id: a.id || i, onClick: () => a.onClick?.(row) }))
+    return (
+      <>
+        {named && (
+          <button type="button" className="btn-sm" aria-label={t('table.rowAction', { action: named.label, name: rowLabel(row) })}
+            disabled={locked || named.disabled || undefined} data-write={named.write ? '' : undefined} data-spare={named.spare ? '' : undefined}
+            onClick={(e) => { e.stopPropagation(); named.onClick?.(row) }}>
+            {named.label}
+          </button>
+        )}
+        <ActionMenu label={t('inspector.moreActions', { name: rowLabel(row) })} name={rowLabel(row)} items={menu} disabled={locked || undefined} />
+      </>
+    )
+  }
   const sortables = allColumns.filter((c) => c.sort)
 
   return (
@@ -615,10 +628,10 @@ export function MobileRecord({ row, id, name, card, selection, checked, opened, 
       </div>
       {card.description && <p className="row-description">{card.description}</p>}
       {(meta.length > 0 || card.note) && <div className="row-meta">{meta.map((m, i) => <span key={i}>{m}</span>)}{card.note}</div>}
-      {(card.status || card.end || actions?.length > 0) && (
+      {(card.status || card.end || actions) && (
         <div className="row-status">
           {card.status}{card.end !== undefined && <span className="remaining">{card.end}</span>}
-          {actions?.length > 0 && <span className="row-actions">{actions}</span>}
+          {actions && <span className="row-actions">{actions}</span>}
         </div>
       )}
     </article>

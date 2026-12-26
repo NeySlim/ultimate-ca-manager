@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate } from 'react-router'
 import {
-  Zone, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
+  Zone, ActionMenu, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, CodeValue, EmptyBlock, NoMatch, Input, Select, Textarea, ChoiceField, AtelierDialog, Notice, useSortParam,
 } from '../components/atelier'
 import { sshCertificatesService, sshCasService } from '../services'
@@ -18,7 +18,6 @@ import { usePermission, useWebSocket, useClipboard, usePersistedState } from '..
 import { useDockSelection, asId } from '../components/atelier/useDockParam'
 import { copyRow, fact } from '../components/atelier/facts'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
-import { CertMenu } from './certificates/inspector/CertMenu'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { SSH_VALIDITY_PRESETS, sshCustomRange, sshLastLocalEnd, sshPresetWithin, sshPresetsFor } from '../lib/sshValidity'
 import { serverMs } from '../lib/serverTime'
@@ -295,10 +294,11 @@ export default function SSHCertificatesPage() {
         sections={[['overview', t('atelier.overview')], ['grants', t('sshCertificates.grants')], ['certificate', t('sshCertificates.certificate')]]}
         actions={<>
           <Btn icon="download" id="ssh-cert-export" onClick={() => handleExport(open)}>{t('common.export')}</Btn>
-          {canWrite('ssh') && openStatus.key === 'valid' && (
-            <Btn tone="danger" icon="block" id="ssh-cert-revoke" onClick={() => handleRevoke(open)}>{t('sshCertificates.revokeCertificate')}</Btn>
-          )}
-          {canDelete('ssh') && <IconBtn quiet icon="more" title={false} label={t('sshCertificates.moreActions', { name: open.key_id || '' })} data-ssh-cert-menu={open.id} onClick={() => setDialog('menu')} />}
+          <ActionMenu label={t('sshCertificates.moreActions', { name: open.key_id || '' })} name={open.key_id || t('common.unnamed')} data-ssh-cert-menu={open.id}
+            items={[
+              canWrite('ssh') && openStatus.key === 'valid' && { id: 'revoke', icon: 'block', label: t('sshCertificates.revokeCertificate'), danger: true, write: true, onClick: () => handleRevoke(open) },
+              canDelete('ssh') && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open) },
+            ]} />
         </>}>
         {section === 'overview' && (
           <div className="module-detail">
@@ -353,11 +353,6 @@ export default function SSHCertificatesPage() {
 
   return (
     <Zone dock={dock} after={<>
-      {/* Deletion goes through the panel's « ⋯ » menu, as on the CSR and template panels */}
-      {dialog === 'menu' && open && (
-        <CertMenu title={t('sshCertificates.actionsTitle')} name={open.key_id || t('common.unnamed')} onClose={() => setDialog(null)}
-          items={[{ id: 'delete', icon: 'close', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open) }]} />
-      )}
       {dialog === 'issue' && (
         <AtelierDialog title={t('sshCertificates.issueCertificate')} size="wide" onClose={() => setDialog(null)} returnTo="ssh-cert-new">
           <IssueCertificateForm cas={cas} canListCas={canListSshCas} onSubmit={handleIssueSubmit} onCancel={() => setDialog(null)} />
@@ -379,7 +374,7 @@ export default function SSHCertificatesPage() {
         </AtelierDialog>
       )}
       {dialog === 'revoke' && revokingCert && (
-        <AtelierDialog title={t('sshCertificates.revokeCertificate')} subtitle={revokingCert.key_id} size="narrow" onClose={closeRevoke} returnTo="ssh-cert-revoke">
+        <AtelierDialog title={t('sshCertificates.revokeCertificate')} subtitle={revokingCert.key_id} size="narrow" onClose={closeRevoke}>
           <RevokeCertificateForm cert={revokingCert} onSubmit={handleRevokeSubmit} onCancel={closeRevoke} />
         </AtelierDialog>
       )}
@@ -420,8 +415,8 @@ export default function SSHCertificatesPage() {
         ]}
         rowActions={(c) => [
           { icon: 'download', label: t('common.export'), onClick: handleExport },
-          ...(canWrite('ssh') && getStatus(c, t).key === 'valid' ? [{ icon: 'block', label: t('sshCertificates.revokeCertificate'), write: true, onClick: handleRevoke }] : []),
-          ...(canDelete('ssh') ? [{ icon: 'close', label: t('common.delete'), write: true, onClick: handleDelete }] : []),
+          ...(canWrite('ssh') && getStatus(c, t).key === 'valid' ? [{ icon: 'block', label: t('sshCertificates.revokeCertificate'), danger: true, write: true, onClick: handleRevoke }] : []),
+          ...(canDelete('ssh') ? [{ icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: handleDelete }] : []),
         ]}
         empty={narrowed ? (
           <NoMatch title={t('table.noResults')} text={t('table.adjustFilters')} resetLabel={t('table.clearFilters')}

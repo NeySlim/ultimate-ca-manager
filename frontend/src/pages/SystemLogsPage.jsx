@@ -35,7 +35,7 @@ const LEVEL_TONE = {
   INFO: { tone: '', icon: 'activity' },
   WARNING: { tone: 'warn', icon: 'warning' },
   ERROR: { tone: 'bad', icon: 'warning' },
-  CRITICAL: { tone: 'bad', icon: 'block' },
+  CRITICAL: { tone: 'bad', icon: 'warning' },
 }
 
 // What was typed, once the typing stopped; the box itself stays on the raw value

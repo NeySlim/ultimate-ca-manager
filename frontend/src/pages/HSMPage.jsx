@@ -7,7 +7,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
+  Zone, ActionMenu, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, RecordList, RecordRow, LoadError, LoadCause, EmptyBlock, NoMatch, useClientList, useSortParam,
 } from '../components/atelier'
 import { FormModal, Input, SecretInput, Select, Textarea, ToggleSwitch } from '../components/atelier/Form'
@@ -343,8 +343,10 @@ export default function HSMPage() {
               {syncingId === open.id ? t('hsm.syncingKeys') : t('common.syncKeys')}
             </Btn>
           )}
-          {canWrite('hsm') && <Btn icon="settings" id="hsm-edit" write onClick={() => handleEdit(open)}>{t('common.edit')}</Btn>}
-          {canDelete('hsm') && <Btn tone="danger" icon="block" id="hsm-delete" onClick={() => handleDelete(open)}>{t('hsm.deleteProvider')}</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: open.name })} name={open.name} items={[
+            canWrite('hsm') && { id: 'edit', icon: 'edit', label: t('common.edit'), write: true, onClick: () => handleEdit(open) },
+            canDelete('hsm') && { id: 'delete', icon: 'trash', label: t('hsm.deleteProvider'), danger: true, write: true, onClick: () => handleDelete(open) },
+          ]} />
         </>}>
         {section === 'overview' && (
           <div className="module-detail">
@@ -372,7 +374,7 @@ export default function HSMPage() {
                 {keys.map((k) => (
                   <RecordRow key={k.id} title={k.label} meta={[k.algorithm || k.key_type, k.purpose].filter(Boolean).join(' · ')}
                     action={canDelete('hsm') && (
-                      <Btn icon="block" write aria-label={t('hsm.deleteKey', { name: k.label })} onClick={() => handleDeleteKey(k)}>{t('common.delete')}</Btn>
+                      <Btn icon="trash" write aria-label={t('hsm.deleteKey', { name: k.label })} onClick={() => handleDeleteKey(k)}>{t('common.delete')}</Btn>
                     )} />
                 ))}
               </RecordList>

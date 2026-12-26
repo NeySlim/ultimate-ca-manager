@@ -111,7 +111,7 @@ describe('CSRsPage history: downloads', () => {
   it('the request itself stays downloadable', async () => {
     await openSigned()
     await openMenu()
-    fireEvent.click(screen.getByRole('button', { name: /csrs\.downloadCSR/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /csrs\.downloadCSR/ }))
     await waitFor(() => expect(csrDownload).toHaveBeenCalledWith(42))
     expect(certExport).not.toHaveBeenCalled()
   })
@@ -121,7 +121,7 @@ describe('CSRsPage history: downloads', () => {
     resubmit.mockReset().mockResolvedValue({ data: { id: 77 } })
     await openSigned()
     await openMenu()
-    fireEvent.click(screen.getByRole('button', { name: /csrs\.signAgain/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /csrs\.signAgain/ }))
     await waitFor(() => expect(resubmit).toHaveBeenCalledWith(42))
     mockCanWrite = false
   })
@@ -129,7 +129,7 @@ describe('CSRsPage history: downloads', () => {
   it('offers no "Sign again" without write:csrs', async () => {
     await openSigned()
     await openMenu()
-    expect(screen.queryByRole('button', { name: /csrs\.signAgain/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /csrs\.signAgain/ })).toBeNull()
   })
 
   it('offers no certificate download without read:certificates', async () => {

@@ -71,7 +71,7 @@ const row = (label) => { const dt = screen.getByText(label, { selector: 'dt' });
 const bar = () => [...screen.getByRole('group', { name: 'cas.side.actionsTitle' }).querySelectorAll('[data-action]')].map((b) => b.dataset.action)
 const openMenu = () => {
   fireEvent.click(screen.getByRole('button', { name: 'cas.side.moreActions' }))
-  return screen.getByTestId('ca-actions-dialog')
+  return screen.getByTestId('action-menu')
 }
 // The panel of authority 2 in a given state
 const renderState = (over, props) => {
@@ -221,13 +221,13 @@ describe('CASide: actions', () => {
   const READER = ['read:cas', 'read:certificates']
   const WRITER = [...READER, 'write:cas', 'write:templates']
   it.each([
-    ['in service', {}, ['*'], ['issue', 'certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'offline', 'delete']],
+    ['in service', {}, ['*'], ['issue', 'certificates'], ['chain', 'export', 'pins', 'duplicate', 'offline', 'revoke', 'delete']],
     ['in service', {}, READER, ['certificates'], ['chain', 'export']],
     ['in service', {}, ['read:cas', 'write:certificates'], ['issue'], ['chain', 'export']],
     ['in service', {}, ['read:cas'], ['chain'], ['export']],
-    ['in service', {}, WRITER, ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'offline']],
+    ['in service', {}, WRITER, ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'offline', 'revoke']],
     ['signed by an external CA', CSR, ['*'], ['issue', 'certificates'],
-      ['chain', 'export', 'downloadCsr', 'uploadCertificate', 'renewCsr', 'pins', 'duplicate', 'revoke', 'offline', 'delete']],
+      ['chain', 'export', 'downloadCsr', 'uploadCertificate', 'renewCsr', 'pins', 'duplicate', 'offline', 'revoke', 'delete']],
     ['offline', { offline: true }, ['*'], ['restore', 'certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'delete']],
     ['offline', { offline: true }, READER, ['certificates'], ['chain', 'export']],
     ['offline', { offline: true }, ['read:cas', 'write:cas'], ['restore'], ['chain', 'export', 'duplicate', 'revoke']],
@@ -238,7 +238,7 @@ describe('CASide: actions', () => {
     ['awaiting its certificate', PENDING, ['read:cas'], [], ['downloadCsr']],
     ['revoked', REVOKED, ['*'], ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'delete']],
     ['under a revoked authority', { revoked_in_chain: true }, ['*'], ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'offline', 'delete']],
-    ['expired', { status: 'Expired', valid_to: '2020-01-01T00:00:00Z' }, ['*'], ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'offline', 'delete']],
+    ['expired', { status: 'Expired', valid_to: '2020-01-01T00:00:00Z' }, ['*'], ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'offline', 'revoke', 'delete']],
     ['without its key', NO_KEY, ['*'], ['certificates'], ['chain', 'export', 'pins', 'duplicate', 'revoke', 'delete']],
   ])('an authority %s (%j) with %j: %j in the bar, %j under « ⋯ »', (_state, over, rights, inBar, inMenu) => {
     granted = new Set(rights)
@@ -246,7 +246,7 @@ describe('CASide: actions', () => {
     expect(bar()).toEqual(inBar)
     const primary = [...document.querySelectorAll('.ca-side-bar .btn.primary')].map((b) => b.dataset.action)
     expect(primary).toEqual(inBar.slice(0, 1))
-    expect([...openMenu().querySelectorAll('.columns-list [data-action]')].map((b) => b.dataset.action)).toEqual(inMenu)
+    expect([...openMenu().querySelectorAll('[data-action]')].map((b) => b.dataset.action)).toEqual(inMenu)
   })
 
   it('draws no empty bar where nothing is offered', () => {
@@ -286,7 +286,7 @@ describe('CASide: actions', () => {
   it('downloads the chain of the authority', async () => {
     api.exportCA.mockReturnValue('blob')
     renderSide(2)
-    const first = openMenu().querySelector('.columns-list [data-action]')
+    const first = openMenu().querySelector('[data-action]')
     expect(first).toHaveTextContent('cas.side.downloadChain')
     fireEvent.click(first)
     await waitFor(() => expect(api.exportCA).toHaveBeenCalled())
@@ -299,10 +299,9 @@ describe('CASide: actions', () => {
   it('gathers the other actions in the authority menu, revocation and deletion as dangers', () => {
     renderSide(2)
     const dialog = menu()
-    const ids = within(dialog).getAllByRole('button').map((b) => b.dataset.action).filter(Boolean)
+    const ids = within(dialog).getAllByRole('menuitem').map((b) => b.dataset.action)
     expect(ids).toEqual(expect.arrayContaining(['export', 'pins', 'revoke', 'offline', 'delete']))
-    expect(within(dialog).getByText('Issuing')).toBeInTheDocument()
-    expect(dialog.querySelector('[data-action="delete"]')).toHaveClass('btn', 'danger')
+    expect(dialog.querySelector('[data-action="delete"]')).toHaveClass('danger')
     expect(dialog.querySelector('[data-action="export"]')).not.toHaveAttribute('data-write')
     expect(dialog.querySelector('[data-action="offline"]')).toHaveAttribute('data-write')
   })

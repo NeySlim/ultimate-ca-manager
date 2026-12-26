@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate } from 'react-router'
 import { Input } from '../components/atelier/Form'
 import {
-  Zone, AtelierDialog, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterSelect, BatchBar, ListView, Dock, DockBody, Section, Facts,
+  Zone, ActionMenu, AtelierDialog, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterSelect, BatchBar, ListView, Dock, DockBody, Section, Facts,
   LoadError, LoadCause, EmptyBlock, NoMatch, useClientList, useSortParam,
 } from '../components/atelier'
 import { SmartImportModal } from '../components/SmartImport'
@@ -29,8 +29,6 @@ import { useOpenEntity } from '../hooks/useOpenEntity'
 import { certificateKeyLabel, serialHex } from '../lib/certificateDetail'
 import { dateOf, dateTimeOf } from './admin/adminDates'
 import { PemPanel } from './certificates/inspector/PemPanel'
-import { PhoneMoreActions } from './pki/PhoneMoreActions'
-import { CertMenu } from './certificates/inspector/CertMenu'
 import { trustStoreText } from './pki/systemTexts'
 
 
@@ -64,7 +62,6 @@ export default function TrustStorePage() {
   const [selectedIds, setSelectedIds] = useState(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [syncing, setSyncing] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [syncLimit, setSyncLimit] = useState(500)
   const [showImportModal, setShowImportModal] = useState(false)
   // The search, the type and state filters (kept) and the open dock tab
@@ -427,7 +424,8 @@ export default function TrustStorePage() {
         sections={[['overview', t('atelier.overview')], ['details', t('trustStore.module.sections.details')], ['pem', 'PEM']]}
         actions={<>
           <Btn icon="download" id="truststore-export" onClick={() => handleExport(open)}>{t('common.export')}</Btn>
-          {canDelete('truststore') && <IconBtn quiet icon="more" title={false} label={t('trustStore.moreActions', { name: open.name })} data-truststore-menu={open.id} onClick={() => setMenuOpen(true)} />}
+          <ActionMenu label={t('trustStore.moreActions', { name: open.name })} name={open.name} data-truststore-menu={open.id}
+            items={[canDelete('truststore') && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open) }]} />
         </>}>
         {section === 'overview' && (
           <div className="module-detail">
@@ -477,23 +475,16 @@ export default function TrustStorePage() {
 
   return (
     <Zone dock={dock} testId="truststore-zone" after={<>
-      {/* Deletion goes through the panel's « ⋯ » menu, as on the CSR and template panels */}
-      {menuOpen && open && (
-        <CertMenu title={t('trustStore.actionsTitle')} name={open.name} onClose={() => setMenuOpen(false)}
-          items={[{ id: 'delete', icon: 'close', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(open) }]} />
-      )}
       {dialogs}
     </>}>
       <PageHead title={t('shell.moduleLabel.truststore')} total={t('trustStore.module.unit', { count: certificates.length })} intent={t('shell.moduleDesc.truststore')}
+        more={[
+          write && { id: 'sync', icon: 'refresh', label: t('trustStore.sync'), write: true, group: 'use', phone: true, disabled: syncing, onClick: () => openModal('sync') },
+          certificates.length > 0 && { id: 'bundle', icon: 'download', label: t('trustStore.exportBundle'), onClick: () => handleExportBundle('pem') },
+          canImport && { id: 'import', icon: 'upload', label: t('common.import'), write: true, group: 'use', onClick: () => setShowImportModal(true) },
+        ]}
         actions={<>
-          {certificates.length > 0 && <Btn icon="download" id="truststore-bundle" onClick={() => handleExportBundle('pem')}>{t('trustStore.exportBundle')}</Btn>}
           {write && <Btn icon="refresh" id="truststore-sync" write disabled={syncing || undefined} onClick={() => openModal('sync')}>{syncing ? t('trustStore.syncing') : t('trustStore.sync')}</Btn>}
-          {canImport && <Btn tone="quiet" icon="upload" id="truststore-import" write onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>}
-          <PhoneMoreActions title={t('shell.moduleLabel.truststore')} items={[
-            certificates.length > 0 && { id: 'bundle', icon: 'download', label: t('trustStore.exportBundle'), onClick: () => handleExportBundle('pem') },
-            write && { id: 'sync', icon: 'refresh', label: t('trustStore.sync'), write: true, disabled: syncing, onClick: () => openModal('sync') },
-            canImport && { id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setShowImportModal(true) },
-          ]} />
           {write && <Btn tone="primary" icon="plus" id="truststore-add" onClick={handleOpenAddModal}>{t('trustStore.add')}</Btn>}
         </>} />
       <ListView label={t('shell.moduleLabel.truststore')} caption={t('trustStore.module.caption')} icon="anchor" list={list} loading={loading}
@@ -506,7 +497,7 @@ export default function TrustStorePage() {
           </Toolbar>
           {ticked > 0 && (
             <BatchBar count={t('trustStore.module.selected', { count: ticked })} onClear={() => setSelectedIds(new Set())}>
-              <Btn tone="danger" icon="close" id="truststore-bulk-delete" disabled={bulkDeleting || undefined} onClick={handleBulkDelete}>{t('trustStore.deleteSelected')}</Btn>
+              <Btn tone="danger" icon="trash" id="truststore-bulk-delete" disabled={bulkDeleting || undefined} onClick={handleBulkDelete}>{t('trustStore.deleteSelected')}</Btn>
             </BatchBar>
           )}
         </>}

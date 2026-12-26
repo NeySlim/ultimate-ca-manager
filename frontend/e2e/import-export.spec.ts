@@ -151,7 +151,7 @@ test('a CA exported as PKCS#12 from its actions carries its certificate and its 
   await page.goto(`/cas?authority=${ca.id}`)
   const side = page.getByRole('complementary', { name: ca.common_name })
   await side.getByRole('button', { name: 'Other actions' }).click()
-  await page.getByRole('dialog', { name: 'Authority actions' }).getByRole('button', { name: /Export/ }).click()
+  await page.getByTestId('action-menu').getByRole('menuitem', { name: /Export/ }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Export the CA' })
   await dialog.getByRole('radio', { name: /^PKCS#12/ }).check()

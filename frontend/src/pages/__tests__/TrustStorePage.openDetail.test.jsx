@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -131,7 +132,7 @@ describe('TrustStorePage — opens detail after add/import', () => {
   it('Smart Import of a single CA opens it', async () => {
     importResult = { imported_ids: { cas: [55], certificates: [], csrs: [] } }
     renderPage()
-    fireEvent.click(await screen.findByText('common.import'))
+    pickAction(await screen.findByRole('button', { name: 'atelier.pageActions' }), 'common.import')
     fireEvent.click(await screen.findByText('fire-import-complete'))
     await waitFor(() => expect(openEntity).toHaveBeenCalledWith('ca', 55))
   })
@@ -140,7 +141,7 @@ describe('TrustStorePage — opens detail after add/import', () => {
     mockCanRead = false
     importResult = { imported_ids: { cas: [55], certificates: [], csrs: [] } }
     renderPage()
-    fireEvent.click(await screen.findByText('common.import'))
+    pickAction(await screen.findByRole('button', { name: 'atelier.pageActions' }), 'common.import')
     fireEvent.click(await screen.findByText('fire-import-complete'))
     await waitFor(() => expect(screen.queryByText('fire-import-complete')).not.toBeInTheDocument())
     expect(openEntity).not.toHaveBeenCalled()

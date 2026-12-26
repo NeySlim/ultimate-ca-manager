@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { parseRules } from './atelierCopy'
+import { parseRules } from './cssRules'
 
 const SRC = path.resolve(__dirname, '../..')
 const read = (file) => fs.readFileSync(file, 'utf8')

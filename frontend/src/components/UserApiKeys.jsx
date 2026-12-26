@@ -71,7 +71,7 @@ export default function UserApiKeys({ user, canRevoke = true }) {
               </>}
               badge={<Pill label={t(label)} tone={tone} />}
               action={canRevoke && (
-                <Btn icon="block" write aria-label={t(usable ? 'common.revoke' : 'common.delete')} onClick={() => handleRemove(key)}>
+                <Btn icon={usable ? 'block' : 'trash'} write aria-label={t(usable ? 'common.revoke' : 'common.delete')} onClick={() => handleRemove(key)}>
                   {t(usable ? 'common.revoke' : 'common.delete')}
                 </Btn>
               )} />

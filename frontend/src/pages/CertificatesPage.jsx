@@ -688,9 +688,9 @@ export default function CertificatesPage() {
                 : null}>
             <Btn icon="compare" data-action="compare" disabled={selectAll || n < 2 || n > COMPARE_MAX || undefined} onClick={compare}>{t('common.compare')}</Btn>
             <Btn icon="download" id="bulk-export" data-action="bulk-export" onClick={() => setDialog('bulk')}>{t('certificates.exportSelection')}</Btn>
-            {issueAnywhere && <Btn write icon="refresh" data-action="bulk-renew" {...rowsOnly} onClick={() => bulk.ask('renew', selectedRows)}>{t('common.renew')}</Btn>}
+            {issueAnywhere && <Btn write icon="renew" data-action="bulk-renew" {...rowsOnly} onClick={() => bulk.ask('renew', selectedRows)}>{t('common.renew')}</Btn>}
             {issueAnywhere && <Btn tone="danger" icon="block" data-action="bulk-revoke" {...rowsOnly} onClick={() => bulk.ask('revoke', selectedRows)}>{t('common.revoke')}</Btn>}
-            {deleteAnywhere && <Btn tone="danger" icon="close" data-action="bulk-delete" {...rowsOnly} onClick={() => bulk.ask('delete', selectedRows)}>{t('common.delete')}</Btn>}
+            {deleteAnywhere && <Btn tone="danger" icon="trash" data-action="bulk-delete" {...rowsOnly} onClick={() => bulk.ask('delete', selectedRows)}>{t('common.delete')}</Btn>}
           </BatchBar>
         )}
         empty={!narrowed && !linkView && !activeStatus.length && !certStats.total ? (

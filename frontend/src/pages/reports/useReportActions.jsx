@@ -120,8 +120,6 @@ export function useReportActions({ schedules, pdfSections = [], onDone } = {}) {
   }
 
   const openPdf = (from) => { setForm({ sections: [] }); show({ kind: 'pdf' }, from) }
-  // The product's further actions on a report, in the dialog the mockup's « ⋯ » opens (certMenu())
-  const openMenu = (key, items) => show({ kind: 'menu', key, items })
   const buildPdf = async () => {
     setBusy(true)
     try {
@@ -150,14 +148,12 @@ export function useReportActions({ schedules, pdfSections = [], onDone } = {}) {
     test: t('reports.testSend'),
     pdf: t('reports.work.dialog.pdfTitle'),
     outcome: t('work.bulk.title'),
-    menu: t('reports.work.actionsTitle'),
   }
   const subtitles = {
     schedule: form.fixed ? reportName(form.key, t) : t('reports.work.dialog.scheduleSubtitle'),
     test: reportName(form.key, t),
     pdf: t('reports.work.dialog.pdfSubtitle'),
     outcome: t('reports.work.downloadedOutcome', { count: dlg?.outcome?.length || 0 }),
-    menu: dlg?.key ? reportName(dlg.key, t) : '',
   }
   const cancel = <Btn data-action="close-modal" onClick={leave}>{t('common.cancel')}</Btn>
 
@@ -166,15 +162,6 @@ export function useReportActions({ schedules, pdfSections = [], onDone } = {}) {
       size={dlg.kind === 'pdf' ? '' : 'narrow'} testId={`report-${dlg.kind}-dialog`}>
       {dlg.kind === 'outcome' && (
         <BulkOutcome outcome={dlg.outcome} nameOf={(key) => reportName(key, t)} onClose={leave} />
-      )}
-      {dlg.kind === 'menu' && (
-        <div className="columns-list">
-          {dlg.items.map((item) => (
-            <button key={item.id} type="button" className="btn" data-write="" onClick={() => { leave(); item.onClick() }}>
-              <Icon name={item.icon} />{item.label}
-            </button>
-          ))}
-        </div>
       )}
       {dlg.kind === 'schedule' && (
         <form id="schedule-form" noValidate onSubmit={(e) => { e.preventDefault(); saveSchedule() }} data-testid="schedule-form">
@@ -284,5 +271,5 @@ export function useReportActions({ schedules, pdfSections = [], onDone } = {}) {
     </AtelierDialog>
   )
 
-  return { download, downloadMany, openSchedule, suspend, openTest, openPdf, openMenu, dialog }
+  return { download, downloadMany, openSchedule, suspend, openTest, openPdf, dialog }
 }

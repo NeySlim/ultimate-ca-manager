@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
+import { pickAction } from '../../test/moreActions'
 import { sortKeys, sortedHeaders, absorbing, numberHeads, recordFacts } from '../../test/listColumns'
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router'
 import { ca, smallHierarchy, largeInstallation } from '../cas/__tests__/caFixtures'
@@ -139,7 +140,7 @@ describe('CAsPage: page head and state filters', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'common.cas' })).toHaveAttribute('id', 'main-title')
     expect(container.querySelector('.page-head .total')).toHaveTextContent('cas.total:6')
     expect(screen.getByText('cas.intent')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'cas.help.title' }))
+    pickAction(/^atelier\.pageActions/, 'cas.help.title')
     expect(within(screen.getByTestId('cas-help')).getByText('cas.help.text')).toBeInTheDocument()
   })
 
@@ -316,7 +317,7 @@ describe('CAsPage: list', () => {
     expect(table).toHaveClass('cert-table', 'module-table')
     expect(window.localStorage.getItem('ucm-ca-view-mode')).toBe('list')
     const row = within(table).getByRole('button', { name: 'Services' }).closest('tr')
-    fireEvent.click(within(row).getByTitle('cas.downloadCertificate'))
+    fireEvent.click(within(row).getByRole('button', { name: /^table\.rowAction/ }))
     await waitFor(() => expect(exportCA).toHaveBeenCalledWith(2, 'pem'))
     fireEvent.click(within(row).getByRole('button', { name: 'cas.side.show Services' }))
     expect(where()).toBe('/cas?authority=2')
@@ -438,7 +439,7 @@ describe('CAsPage: functions in reach', () => {
     fireEvent.click(screen.getByText('create-modal'))
     await waitFor(() => expect(where()).toBe('/cas?authority=42'))
     importResult = { imported_ids: { cas: [7], certificates: [], csrs: [] } }
-    fireEvent.click(screen.getByRole('button', { name: 'common.import' }))
+    pickAction(/^atelier\.pageActions/, 'common.import')
     fireEvent.click(screen.getByText('import-modal'))
     await waitFor(() => expect(where()).toBe('/cas?authority=7'))
   })
@@ -470,11 +471,11 @@ describe('CAsPage: functions in reach', () => {
     renderAt()
     await loaded()
     importResult = { imported_ids: { cas: [], certificates: [9], csrs: [] } }
-    fireEvent.click(screen.getByRole('button', { name: 'common.import' }))
+    pickAction(/^atelier\.pageActions/, 'common.import')
     fireEvent.click(screen.getByText('import-modal'))
     expect(stable.openEntity).toHaveBeenCalledWith('certificate', 9)
     importResult = { imported_ids: { cas: [7], certificates: [9], csrs: [] } }
-    fireEvent.click(screen.getByRole('button', { name: 'common.import' }))
+    pickAction(/^atelier\.pageActions/, 'common.import')
     fireEvent.click(screen.getByText('import-modal'))
     expect(stable.openEntity).toHaveBeenCalledTimes(1)
   })
@@ -482,7 +483,8 @@ describe('CAsPage: functions in reach', () => {
   it('suspends Import with the other writes', async () => {
     renderAt()
     await loaded()
-    expect(blockedWhileSuspended(screen.getByRole('button', { name: 'common.import' }))).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /^atelier\.pageActions/ }))
+    expect(blockedWhileSuspended(screen.getByRole('menuitem', { name: 'common.import' }))).toBe(true)
   })
 
   it('offers neither to a reader', async () => {
@@ -490,7 +492,8 @@ describe('CAsPage: functions in reach', () => {
     renderAt()
     await loaded()
     expect(screen.queryByRole('button', { name: 'common.createCA' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'common.import' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^atelier\.pageActions/ }))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['cas.help.title'])
     expect(getChainRepairStatus).not.toHaveBeenCalled()
   })
 
@@ -500,28 +503,24 @@ describe('CAsPage: functions in reach', () => {
     renderAt()
     await loaded()
     expect(screen.getByRole('button', { name: 'common.createCA' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'common.import' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'cas.pageActions' }))
-    expect(within(screen.getByTestId('cas-page-menu')).queryByRole('button', { name: 'common.import' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^atelier\.pageActions/ }))
+    expect(within(screen.getByTestId('action-menu')).queryByRole('menuitem', { name: 'common.import' })).toBeNull()
   })
 
   it('keeps on a phone, under « ⋯ », what the mockup hides of the head', async () => {
     mobile.isMobile = true
     renderAt()
     await loaded()
-    fireEvent.click(screen.getByRole('button', { name: 'cas.pageActions' }))
-    const menu = screen.getByTestId('cas-page-menu')
-    fireEvent.click(within(menu).getByRole('button', { name: 'common.import' }))
+    pickAction(/^atelier\.pageActions/, 'common.import')
     expect(screen.getByText('import-modal')).toBeInTheDocument()
   })
 
-  it('keeps chain repair behind a button while every chain is linked', async () => {
+  it('keeps chain repair in the head\'s menu while every chain is linked', async () => {
     renderAt()
     await loaded()
-    const button = await screen.findByRole('button', { name: 'dashboard.chainRepair' })
-    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await waitFor(() => expect(getChainRepairStatus).toHaveBeenCalled())
     expect(screen.queryByRole('button', { name: 'dashboard.chainRepairRun' })).toBeNull()
-    fireEvent.click(button)
+    pickAction(/^atelier\.pageActions/, 'dashboard.chainRepair')
     fireEvent.click(screen.getByRole('button', { name: 'dashboard.chainRepairRun' }))
     await waitFor(() => expect(runChainRepair).toHaveBeenCalledTimes(1))
   })
@@ -532,7 +531,8 @@ describe('CAsPage: functions in reach', () => {
       runChainRepair.mockResolvedValue({ data: { ...linked, task: { run_count: 1 }, running: true } })
       renderAt()
       await loaded()
-      fireEvent.click(await screen.findByRole('button', { name: 'dashboard.chainRepair' }))
+      await act(async () => {})
+      pickAction(/^atelier\.pageActions/, 'dashboard.chainRepair')
       fireEvent.click(screen.getByRole('button', { name: 'dashboard.chainRepairRun' }))
       await act(() => runChainRepair.mock.results[0].value)
       const strip = screen.getByTestId('chain-repair')
@@ -552,7 +552,8 @@ describe('CAsPage: functions in reach', () => {
       runChainRepair.mockResolvedValue({ data: { ...linked, task: { run_count: 1 }, running: true } })
       renderAt()
       await loaded()
-      fireEvent.click(await screen.findByRole('button', { name: 'dashboard.chainRepair' }))
+      await act(async () => {})
+      pickAction(/^atelier\.pageActions/, 'dashboard.chainRepair')
       fireEvent.click(screen.getByRole('button', { name: 'dashboard.chainRepairRun' }))
       await act(() => runChainRepair.mock.results[0].value)
       const listed = getAll.mock.calls.length
@@ -579,7 +580,8 @@ describe('CAsPage: functions in reach', () => {
       runChainRepair.mockResolvedValue({ data: { ...linked, task: { run_count: 1 }, running: true } })
       renderAt()
       await loaded()
-      fireEvent.click(await screen.findByRole('button', { name: 'dashboard.chainRepair' }))
+      await act(async () => {})
+      pickAction(/^atelier\.pageActions/, 'dashboard.chainRepair')
       fireEvent.click(screen.getByRole('button', { name: 'dashboard.chainRepairRun' }))
       await act(() => runChainRepair.mock.results[0].value)
       getChainRepairStatus.mockReset()
@@ -622,7 +624,8 @@ describe('CAsPage: functions in reach', () => {
     await loaded()
     expect(await screen.findByRole('button', { name: 'dashboard.chainRepairRun' })).toBeInTheDocument()
     expect(screen.getByText(/cas\.repair\.orphans/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'dashboard.chainRepair' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^atelier\.pageActions/ }))
+    expect(screen.queryByRole('menuitem', { name: 'dashboard.chainRepair' })).toBeNull()
   })
 
   it('shows chain repair unasked when a damaged record waits for its repair', async () => {

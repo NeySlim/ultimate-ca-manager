@@ -62,8 +62,8 @@ test.describe('phone', () => {
     await expect(main.locator('.audit-table')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     await expect(main.getByRole('button', { name: /Export the log|Exporter le journal/ })).toBeHidden()
-    // the export stays reachable from the « ⋯ » menu
-    await main.locator('[data-action=journal-menu]').click()
-    await expect(page.locator('dialog[open]').getByRole('button', { name: /Export the log|Exporter le journal/ })).toBeVisible()
+    // the export stays reachable from the « … » menu
+    await main.locator('[data-action=page-more]').click()
+    await expect(page.getByTestId('action-menu').getByRole('menuitem', { name: /Export the log|Exporter le journal/ })).toBeVisible()
   })
 })

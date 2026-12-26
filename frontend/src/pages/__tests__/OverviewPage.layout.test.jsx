@@ -124,7 +124,7 @@ describe('card menu', () => {
   it('hides the card, says so and hands the focus to the Cards button', async () => {
     show()
     fireEvent.click(document.getElementById('card-menu-btn-health'))
-    fireEvent.click(document.getElementById('card-hide-health'))
+    fireEvent.click(document.querySelector('[data-action="card-hide"]'))
     expect(cards()).not.toContain('health')
     expect(saved()[1].hidden).toEqual(['health'])
     expect(notify.showInfo).toHaveBeenCalledWith('overview.layout.hidden:overview.cards.health')
@@ -140,7 +140,7 @@ describe('card menu', () => {
     })
     show()
     fireEvent.click(document.getElementById('card-menu-btn-horizon'))
-    fireEvent.click(within(document.getElementById('card-menu-horizon')).getByText('atelier.customizeCards'))
+    fireEvent.click(within(screen.getByTestId('action-menu')).getByText('atelier.customizeCards'))
     const dialog = within(screen.getByRole('dialog'))
     fireEvent.click(dialog.getByText('common.done'))
     expect(screen.queryByRole('dialog')).toBeNull()

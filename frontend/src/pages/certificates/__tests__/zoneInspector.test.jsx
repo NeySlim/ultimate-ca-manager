@@ -165,16 +165,15 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
     expect(within(actions).getByRole('button', { name: 'export.title' })).toHaveClass('primary')
   })
 
-  it('lists the mockup actions first, revoke in red, the product ones after, deletion last', async () => {
+  it('lists what uses the certificate, then what changes it, then the two dangers, deletion last', async () => {
     mount()
     await open('open-7', 'web.example.com')
     fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.moreActions:web.example.com' }))
-    const dialog = await screen.findByTestId('inspector-actions-dialog')
-    const items = within(dialog.querySelector('.columns-list')).getAllByRole('button')
-    expect(items.slice(0, 3).map((b) => b.textContent)).toEqual(['inspector.cert.copyName', 'inspector.cert.viewActivity', 'inspector.cert.revokeAction'])
-    expect(items[2]).toHaveClass('danger')
-    expect(items.at(-1)).toHaveClass('danger')
-    expect(items.at(-1)).toHaveTextContent('common.delete')
+    const dialog = await screen.findByTestId('action-menu')
+    const items = within(dialog).getAllByRole('menuitem')
+    expect(items.slice(0, 2).map((b) => b.textContent)).toEqual(['inspector.cert.copyName', 'inspector.cert.viewActivity'])
+    expect(items.filter((b) => b.classList.contains('danger')).map((b) => b.textContent)).toEqual(['inspector.cert.revokeAction', 'common.delete'])
+    expect(items.slice(-2).every((b) => b.classList.contains('danger'))).toBe(true)
   })
 
   it('offers neither the activity without the audit right nor any write without the write right', async () => {
@@ -184,7 +183,7 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
     await open('open-7', 'web.example.com')
     expect(within(dock()).queryByRole('button', { name: 'common.renew' })).toBeNull()
     fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.moreActions:web.example.com' }))
-    const dialog = await screen.findByTestId('inspector-actions-dialog')
+    const dialog = await screen.findByTestId('action-menu')
     expect(within(dialog).queryByText('inspector.cert.viewActivity')).toBeNull()
     expect(within(dialog).queryByText('inspector.cert.revokeAction')).toBeNull()
     expect(within(dialog).queryByText('common.delete')).toBeNull()
@@ -193,16 +192,16 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
   it('3 entry rights: Déployer sur un serveur in the menu after Voir l’activité, for a writer of deployments and a live certificate', async () => {
     const entry = async (name) => {
       fireEvent.click(within(dock()).getByRole('button', { name: `inspector.moreActions:${name}` }))
-      const dialog = await screen.findByTestId('inspector-actions-dialog')
-      const items = within(dialog.querySelector('.columns-list')).getAllByRole('button').map((b) => b.textContent)
+      const dialog = await screen.findByTestId('action-menu')
+      const items = within(dialog).getAllByRole('menuitem').map((b) => b.textContent)
       // The assistant is opened as the ACME proxy one is: shown to a writer, never held as a write itself
-      const deploy = dialog.querySelector('[data-action="cert-deploy"]')
+      const deploy = dialog.querySelector('[data-action="deploy"]')
       if (items.some((x) => x.includes('deploy.wizard'))) {
         expect(deploy).not.toBeNull()
         expect(deploy).not.toHaveAttribute('data-write')
       }
-      fireEvent.click(within(dialog).getByRole('button', { name: 'common.closeWindow' }))
-      await waitFor(() => expect(screen.queryByTestId('inspector-actions-dialog')).toBeNull())
+      fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+      expect(screen.queryByTestId('action-menu')).toBeNull()
       return items
     }
     mount()
@@ -218,14 +217,14 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
     const { unmount } = mount()
     await open('open-7', 'web.example.com')
     fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.moreActions:web.example.com' }))
-    expect(within(await screen.findByTestId('inspector-actions-dialog')).queryByText('deploy.wizard.open')).toBeNull()
+    expect(within(await screen.findByTestId('action-menu')).queryByText('deploy.wizard.open')).toBeNull()
     unmount()
     env.write = true
     mocks.getById.mockImplementation(() => Promise.resolve({ data: { ...CERT, status: 'expired', valid_to: iso(-3) } }))
     mount()
     await open('open-7', 'web.example.com')
     fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.moreActions:web.example.com' }))
-    expect(within(await screen.findByTestId('inspector-actions-dialog')).queryByText('deploy.wizard.open')).toBeNull()
+    expect(within(await screen.findByTestId('action-menu')).queryByText('deploy.wizard.open')).toBeNull()
   })
 
   it('says why a revoked certificate offers no renewal', async () => {
@@ -240,7 +239,7 @@ describe('a certificate in the inspector (inspector, certMenu)', () => {
     mount()
     await open('open-7', 'web.example.com')
     fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.moreActions:web.example.com' }))
-    fireEvent.click(within(await screen.findByTestId('inspector-actions-dialog')).getByText('inspector.cert.revokeAction'))
+    fireEvent.click(within(await screen.findByTestId('action-menu')).getByText('inspector.cert.revokeAction'))
     const dialog = await screen.findByTestId('revoke-dialog')
     expect(dialog.querySelector('.notice.warn')).toHaveTextContent('revocation.notice')
     fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'keyCompromise' } })

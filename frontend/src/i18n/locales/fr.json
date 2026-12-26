@@ -1047,7 +1047,6 @@
     "events_other": "{{count, number}} événements",
     "intent": "Les opérations d’UCM, du certificat au journal.",
     "exportJournal": "Exporter le journal",
-    "moreActions": "Autres actions du journal",
     "searchLabel": "Rechercher dans le journal",
     "searchPlaceholder": "Ressource, action, utilisateur…",
     "typeLabel": "Type d’opération",
@@ -1094,7 +1093,6 @@
     "exportScope_one": "{{count, number}} événement, avec la recherche et les filtres en cours (10 000 au plus).",
     "exportScope_other": "{{count, number}} événements, avec la recherche et les filtres en cours (10 000 au plus).",
     "download": "Télécharger",
-    "journalActions": "Actions du journal",
     "cleanupLogsEllipsis": "Nettoyer les anciens journaux…",
     "integrityNote": "La vérification relit la chaîne d’empreintes du journal, de la première entrée à la dernière.",
     "cleanupWarning": "Les entrées plus anciennes que la durée de conservation sont supprimées définitivement.",
@@ -1633,7 +1631,6 @@
     },
     "range_one": "{{start}}–{{end}} sur {{count, number}} autorité",
     "range_other": "{{start}}–{{end}} sur {{count, number}} autorités",
-    "downloadCertificate": "Télécharger le certificat (PEM)",
     "tree": {
       "title": "Hiérarchie de confiance",
       "hint": "Flèches pour parcourir, Entrée pour sélectionner, droite et gauche pour déplier ou replier.",
@@ -1745,7 +1742,6 @@
       "extensions": "Extensions X.509",
       "show": "Afficher {{name}}"
     },
-    "pageActions": "Actions de la page",
     "label": {
       "displayName": "Nom affiché",
       "displayNamePlaceholder": "Par défaut, le nom commun",
@@ -3042,7 +3038,6 @@
     },
     "chooseFile": "Choisir un fichier…",
     "more": "Plus",
-    "moreActions": "Autres actions",
     "otherViews": "Autres vues",
     "creating": "Création...",
     "notFound": "Introuvable",
@@ -3490,7 +3485,6 @@
       "signedSummary": "Signée par {{ca}} le {{date}}.",
       "noSans": "Aucun nom alternatif.",
       "moreActions": "Autres actions de {{name}}",
-      "actionsTitle": "Actions de la demande",
       "details": "Détails",
       "emptyTitle": "Aucune demande de signature",
       "emptyText": "Les CSR déposées par les équipes ou par les protocoles arrivent ici pour vérification. Vous pouvez aussi coller une CSR dans le formulaire d’émission."
@@ -6064,7 +6058,6 @@
       "noDescription": "Aucune description.",
       "preview": "Aperçu détaillé",
       "moreActions": "Autres actions de {{name}}",
-      "actionsTitle": "Actions du modèle",
       "sections": {
         "subject": "Sujet",
         "extensions": "Extensions",
@@ -6489,8 +6482,7 @@
     },
     "systemBundleDescription": "Importé du magasin d’AC du système",
     "systemBundleNote": "Importé automatiquement depuis {{path}}",
-    "moreActions": "Autres actions de {{name}}",
-    "actionsTitle": "Actions de l’ancre"
+    "moreActions": "Autres actions de {{name}}"
   },
   "users": {
     "securityKeys": {
@@ -6878,7 +6870,6 @@
       "noPem": "Aucun PEM pour ce certificat.",
       "favorite": "Ajouter aux favoris",
       "unfavorite": "Retirer des favoris",
-      "actionsTitle": "Actions du certificat",
       "copyName": "Copier le nom commun",
       "nameCopied": "Nom commun copié",
       "copyFailed": "Le nom commun n’a pas pu être copié",
@@ -7425,7 +7416,6 @@
       "testAsk": "Envoyer un test…",
       "customPdf": "Composer un PDF…",
       "pdfName": "{{name}} (PDF)",
-      "actionsTitle": "Actions du rapport",
       "downloadNamed": "Télécharger {{name}}",
       "noRecipient": "Aucun destinataire",
       "groups": {
@@ -7890,7 +7880,6 @@
       "usage": "Validité et usage",
       "inspect": "Inspecter le certificat",
       "moreActions": "Autres actions de {{name}}",
-      "actionsTitle": "Actions du certificat",
       "exportList": "Exporter la liste",
       "exportScope_one": "{{count, number}} certificat, avec la recherche et le filtre en cours (10 000 au plus).",
       "exportScope_other": "{{count, number}} certificats, avec la recherche et le filtre en cours (10 000 au plus).",
@@ -8917,7 +8906,6 @@
     "range": "{{shown}} sur {{count}} AC SSH",
     "pageRange": "{{start}}–{{end}} sur {{count}} AC SSH",
     "moreActions": "Autres actions de {{name}}",
-    "actionsTitle": "Actions de l’AC SSH",
     "agent": "Agent SSH",
     "agentUserDescription": "Installe l’agent : sshd lit la KRL de cette AC, récupérée toutes les 15 minutes, et refuse ainsi un certificat révoqué.",
     "agentHostDescription": "Enrôle le serveur avec un jeton d’enrôlement : il obtient un certificat d’hôte de cette AC et le renouvelle. Créez le jeton dans Hôtes SSH.",
@@ -9013,7 +9001,6 @@
     "pageRange": "{{start}}–{{end}} sur {{count}} certificats SSH",
     "grants": "Principaux et options",
     "moreActions": "Autres actions de {{name}}",
-    "actionsTitle": "Actions du certificat SSH",
     "noExpiryWarning": "Ce certificat n’expire jamais : seule la KRL déployée sur les serveurs le retire.",
     "endPastLast": "Les dates doivent précéder le 9999-12-31T23:59:59Z, réservé aux certificats sans expiration."
   },
@@ -10400,7 +10387,6 @@
     "summary": "Résumé",
     "overview": "Aperçu",
     "cardOptions": "Options de la carte {{name}}",
-    "cardOptionsTitle": "Options de la carte",
     "hideCard": "Masquer la carte",
     "customizeCards": "Personnaliser les cartes…",
     "openItem": "Élément ouvert",
@@ -10408,7 +10394,6 @@
     "sectionsOf": "Sections : {{name}}",
     "settingsSections": "Sections des paramètres",
     "pageActions": "Autres actions de la page {{name}}",
-    "pageActionsTitle": "Actions de la page",
     "tableView": "Vue en tableau",
     "chartView": "Vue graphique",
     "stepDone": "terminée",

@@ -462,7 +462,6 @@
     "duplicateKey": "上の別の行がすでに「{{key}}」を使用しています：どちらか一方しか保存できません",
     "chooseFile": "ファイルを選択…",
     "more": "その他",
-    "moreActions": "その他の操作",
     "otherViews": "その他のビュー",
     "creating": "作成中...",
     "notFound": "見つかりません",
@@ -1639,7 +1638,6 @@
     },
     "range_one": "{{count, number}} 件中 {{start}}〜{{end}} 件目",
     "range_other": "{{count, number}} 件中 {{start}}〜{{end}} 件目",
-    "downloadCertificate": "証明書をダウンロード (PEM)",
     "tree": {
       "title": "信頼階層",
       "hint": "矢印キーで移動、Enterで選択、右キーと左キーで展開または折りたたみ。",
@@ -1751,7 +1749,6 @@
       "extensions": "X.509拡張",
       "show": "{{name}} を表示"
     },
-    "pageActions": "ページの操作",
     "label": {
       "displayName": "表示名",
       "displayNamePlaceholder": "既定ではコモンネーム",
@@ -2074,7 +2071,6 @@
       "signedSummary": "{{date}} に {{ca}} が署名しました。",
       "noSans": "代替名なし。",
       "moreActions": "{{name}} のその他の操作",
-      "actionsTitle": "リクエストの操作",
       "details": "詳細",
       "emptyTitle": "署名リクエストはありません",
       "emptyText": "チームやプロトコル経由で送信されたCSRがここに届き、確認できます。発行フォームにCSRを貼り付けることもできます。"
@@ -2261,7 +2257,6 @@
       "noDescription": "説明なし。",
       "preview": "詳細プレビュー",
       "moreActions": "{{name}} のその他の操作",
-      "actionsTitle": "テンプレートの操作",
       "sections": {
         "subject": "サブジェクト",
         "extensions": "拡張",
@@ -4081,8 +4076,7 @@
     },
     "systemBundleDescription": "システムの CA バンドルからインポート",
     "systemBundleNote": "{{path}} から自動インポート",
-    "moreActions": "{{name}} のその他の操作",
-    "actionsTitle": "トラストアンカーの操作"
+    "moreActions": "{{name}} のその他の操作"
   },
   "importExport": {
     "tabs": {
@@ -4431,7 +4425,6 @@
     "events_other": "{{count, number}} 件のイベント",
     "intent": "証明書からログまで、UCMの操作。",
     "exportJournal": "ログをエクスポート",
-    "moreActions": "ログのその他の操作",
     "searchLabel": "ログを検索",
     "searchPlaceholder": "リソース、操作、ユーザー…",
     "typeLabel": "操作タイプ",
@@ -4478,7 +4471,6 @@
     "exportScope_one": "現在の検索とフィルターに該当するイベント {{count, number}} 件（最大10,000件）。",
     "exportScope_other": "現在の検索とフィルターに該当するイベント {{count, number}} 件（最大10,000件）。",
     "download": "ダウンロード",
-    "journalActions": "ログの操作",
     "cleanupLogsEllipsis": "古いログを削除…",
     "integrityNote": "チェックでは、最初のエントリから最後のエントリまで、ログのハッシュチェーンを再読み込みして検証します。",
     "cleanupWarning": "保持期間より古いエントリは完全に削除されます。",
@@ -6878,7 +6870,6 @@
       "noPem": "この証明書のPEMはありません。",
       "favorite": "お気に入りに追加",
       "unfavorite": "お気に入りから削除",
-      "actionsTitle": "証明書の操作",
       "copyName": "コモンネームをコピー",
       "nameCopied": "コモンネームをコピーしました",
       "copyFailed": "コモンネームをコピーできませんでした",
@@ -7708,7 +7699,6 @@
       "testAsk": "テスト送信…",
       "customPdf": "PDFを作成…",
       "pdfName": "{{name}} (PDF)",
-      "actionsTitle": "レポートの操作",
       "downloadNamed": "{{name}} をダウンロード",
       "noRecipient": "宛先なし",
       "groups": {
@@ -7890,7 +7880,6 @@
       "usage": "有効期間と用途",
       "inspect": "証明書を確認",
       "moreActions": "{{name}} のその他の操作",
-      "actionsTitle": "証明書の操作",
       "exportList": "一覧をエクスポート",
       "exportScope_one": "現在の検索とフィルターに該当する証明書 {{count, number}} 件（最大10,000件）。",
       "exportScope_other": "現在の検索とフィルターに該当する証明書 {{count, number}} 件（最大10,000件）。",
@@ -8917,7 +8906,6 @@
     "range": "{{count}} 件中 {{shown}} 件のSSH CA",
     "pageRange": "{{count}} 件中 {{start}}〜{{end}} 件目のSSH CA",
     "moreActions": "{{name}} のその他の操作",
-    "actionsTitle": "SSH CA の操作",
     "agent": "SSHエージェント",
     "agentUserDescription": "エージェントをインストールします。sshdは15分ごとに取得されるこのCAのKRLを読み込むため、失効した証明書は拒否されます。",
     "agentHostDescription": "登録トークンでサーバーを登録します。サーバーはこのCAのホスト証明書を取得し、更新します。トークンはSSHホストで作成してください。",
@@ -9013,7 +9001,6 @@
     "pageRange": "{{count}} 件中 {{start}}〜{{end}} 件目のSSH証明書",
     "grants": "プリンシパルとオプション",
     "moreActions": "{{name}} のその他の操作",
-    "actionsTitle": "SSH 証明書の操作",
     "noExpiryWarning": "この証明書は期限切れになりません。サーバーに配置された KRL によってのみ無効化されます。",
     "endPastLast": "日付は 9999-12-31T23:59:59Z より前である必要があります。この時刻は有効期限なしのために予約されています。"
   },
@@ -10400,7 +10387,6 @@
     "summary": "サマリー",
     "overview": "概要",
     "cardOptions": "{{name}} カードのオプション",
-    "cardOptionsTitle": "カードのオプション",
     "hideCard": "カードを非表示",
     "customizeCards": "カードをカスタマイズ…",
     "openItem": "項目を開く",
@@ -10408,7 +10394,6 @@
     "sectionsOf": "セクション: {{name}}",
     "settingsSections": "設定のセクション",
     "pageActions": "{{name}} のその他の操作",
-    "pageActionsTitle": "ページの操作",
     "tableView": "表表示",
     "chartView": "グラフ表示",
     "stepDone": "完了",

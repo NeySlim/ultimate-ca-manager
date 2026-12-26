@@ -464,7 +464,6 @@
     "duplicateKey": "Інший рядок вище вже використовує \"{{key}}\": зберегти можна лише один із них",
     "chooseFile": "Виберіть файл…",
     "more": "Ще",
-    "moreActions": "Інші дії",
     "otherViews": "Інші подання",
     "creating": "Створення...",
     "notFound": "Не знайдено",
@@ -1687,7 +1686,6 @@
     "range_few": "{{start}}–{{end}} із {{count, number}} ЦС",
     "range_many": "{{start}}–{{end}} із {{count, number}} ЦС",
     "range_other": "{{start}}–{{end}} із {{count, number}} ЦС",
-    "downloadCertificate": "Завантажити сертифікат (PEM)",
     "tree": {
       "title": "Ієрархія довіри",
       "hint": "Стрілки для переміщення, Enter для вибору, вправо й вліво для розгортання або згортання.",
@@ -1815,7 +1813,6 @@
       "extensions": "Розширення X.509",
       "show": "Показати {{name}}"
     },
-    "pageActions": "Дії сторінки",
     "label": {
       "displayName": "Відображуване ім’я",
       "displayNamePlaceholder": "Типово: загальне ім’я",
@@ -2160,7 +2157,6 @@
       "signedSummary": "Підписано ЦС {{ca}} {{date}}.",
       "noSans": "Без альтернативних імен.",
       "moreActions": "Інші дії для {{name}}",
-      "actionsTitle": "Дії із запитом",
       "details": "Деталі",
       "emptyTitle": "Немає запитів на підписання",
       "emptyText": "CSR, подані командами або протоколами, надходять сюди для перевірки. Також можна вставити CSR у форму видачі."
@@ -2349,7 +2345,6 @@
       "noDescription": "Без опису.",
       "preview": "Докладний попередній перегляд",
       "moreActions": "Інші дії для {{name}}",
-      "actionsTitle": "Дії із шаблоном",
       "sections": {
         "subject": "Суб'єкт",
         "extensions": "Розширення",
@@ -4273,8 +4268,7 @@
     },
     "systemBundleDescription": "Імпортовано із системного набору ЦС",
     "systemBundleNote": "Автоматично імпортовано з {{path}}",
-    "moreActions": "Інші дії для {{name}}",
-    "actionsTitle": "Дії з якорем довіри"
+    "moreActions": "Інші дії для {{name}}"
   },
   "importExport": {
     "tabs": {
@@ -4647,7 +4641,6 @@
     "events_many": "{{count, number}} подій",
     "intent": "Операції UCM, від сертифіката до журналу.",
     "exportJournal": "Експортувати журнал",
-    "moreActions": "Інші дії із журналом",
     "searchLabel": "Пошук у журналі",
     "searchPlaceholder": "Ресурс, дія, користувач…",
     "typeLabel": "Тип операції",
@@ -4698,7 +4691,6 @@
     "exportScope_few": "{{count, number}} події, із поточними пошуком і фільтрами (щонайбільше 10 000).",
     "exportScope_many": "{{count, number}} подій, із поточними пошуком і фільтрами (щонайбільше 10 000).",
     "download": "Завантажити",
-    "journalActions": "Дії із журналом",
     "cleanupLogsEllipsis": "Очистити старі журнали…",
     "integrityNote": "Перевірка заново читає хеш-ланцюжок журналу від першого запису до останнього.",
     "cleanupWarning": "Записи старші за період зберігання видаляються остаточно.",
@@ -7212,7 +7204,6 @@
       "noPem": "Для цього сертифіката немає PEM.",
       "favorite": "Додати до обраного",
       "unfavorite": "Видалити з обраного",
-      "actionsTitle": "Дії із сертифікатом",
       "copyName": "Копіювати загальну назву",
       "nameCopied": "Загальну назву скопійовано",
       "copyFailed": "Не вдалося скопіювати загальну назву",
@@ -8072,7 +8063,6 @@
       "testAsk": "Надіслати тест…",
       "customPdf": "Зібрати PDF…",
       "pdfName": "{{name}} (PDF)",
-      "actionsTitle": "Дії зі звітом",
       "downloadNamed": "Завантажити {{name}}",
       "noRecipient": "Без одержувача",
       "groups": {
@@ -8268,7 +8258,6 @@
       "usage": "Термін дії та використання",
       "inspect": "Переглянути сертифікат в інспекторі",
       "moreActions": "Інші дії для {{name}}",
-      "actionsTitle": "Дії із сертифікатом",
       "exportList": "Експортувати список",
       "exportScope_one": "{{count, number}} сертифікат, із застосованими пошуком і фільтром (щонайбільше 10 000).",
       "exportScope_other": "{{count, number}} сертифікатів, із застосованими пошуком і фільтром (щонайбільше 10 000).",
@@ -9333,7 +9322,6 @@
     "range": "{{shown}} із {{count}} SSH-ЦС",
     "pageRange": "{{start}}–{{end}} із {{count}} SSH-ЦС",
     "moreActions": "Інші дії для {{name}}",
-    "actionsTitle": "Дії з ЦС SSH",
     "agent": "Агент SSH",
     "agentUserDescription": "Встановлює агента: sshd читає KRL цього ЦС, що завантажується кожні 15 хвилин, тож відкликаний сертифікат відхиляється.",
     "agentHostDescription": "Реєструє сервер за токеном реєстрації: він отримує сертифікат хоста цього ЦС і поновлює його. Створіть токен у розділі «Хости SSH».",
@@ -9431,7 +9419,6 @@
     "pageRange": "{{start}}–{{end}} із {{count}} SSH-сертифікатів",
     "grants": "Принципали та параметри",
     "moreActions": "Інші дії для {{name}}",
-    "actionsTitle": "Дії із сертифікатом SSH",
     "noExpiryWarning": "Цей сертифікат не має терміну дії: його відкликає лише KRL, розгорнутий на серверах.",
     "endPastLast": "Дати мають бути раніше 9999-12-31T23:59:59Z, моменту, зарезервованого для відсутності терміну дії."
   },
@@ -11052,7 +11039,6 @@
     "summary": "Підсумок",
     "overview": "Огляд",
     "cardOptions": "Параметри картки {{name}}",
-    "cardOptionsTitle": "Параметри картки",
     "hideCard": "Приховати картку",
     "customizeCards": "Налаштувати картки…",
     "openItem": "Відкрити елемент",
@@ -11060,7 +11046,6 @@
     "sectionsOf": "Розділи: {{name}}",
     "settingsSections": "Розділи налаштувань",
     "pageActions": "Інші дії {{name}}",
-    "pageActionsTitle": "Дії сторінки",
     "tableView": "Таблиця",
     "chartView": "Діаграма",
     "stepDone": "виконано",

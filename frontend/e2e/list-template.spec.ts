@@ -122,7 +122,7 @@ test.describe('row actions under 1250 px', () => {
     const ca = await createCA(api)
     await issueCert(api, ca.id)
     await open(page, LISTS[1])
-    const download = page.locator('#ca-list-scroll tbody tr .table-actions .icon-btn:first-child').first()
+    const download = page.locator('#ca-list-scroll tbody tr .table-actions .btn-sm').first()
     await expect(download).toBeVisible()
     await open(page, LISTS[0])
     const actions = page.locator('#cert-scroll tbody tr').first().locator('.table-actions')

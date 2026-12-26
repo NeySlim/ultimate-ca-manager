@@ -196,13 +196,13 @@ export function CRLDeploySection({ ca, hasCRL }) {
                 action={(canWriteDeploy || canDeleteDeploy) && (
                   <>
                     {canWriteDeploy && (
-                      <IconBtn quiet icon="settings" write data-deploy-binding-edit="crl" label={t('common.edit')} onClick={() => edit(binding)} />
+                      <IconBtn quiet icon="edit" write data-deploy-binding-edit="crl" label={t('common.edit')} onClick={() => edit(binding)} />
                     )}
                     {canWriteDeploy && (
                       <IconBtn quiet icon="upload" write label={t('crlDeploy.deployNow', 'Deploy now')}
                         disabled={deploying === binding.id || undefined} onClick={() => deployNow(binding)} />
                     )}
-                    {canDeleteDeploy && <IconBtn quiet icon="close" write label={t('common.remove')} onClick={() => remove(binding)} />}
+                    {canDeleteDeploy && <IconBtn quiet icon="unlink" write label={t('common.remove')} onClick={() => remove(binding)} />}
                   </>
                 )} />
             ))}
