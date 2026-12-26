@@ -3425,10 +3425,10 @@ Certificates counted are issued, not revoked, not archived and not expired. A ce
 ```json
 {
   "days": 90, "from": "2026-11-22", "to": "2027-02-19", "after": "2026-11-22T14:03:00.120000Z",
-  "total": 64, "manual": 40, "automatic": 24, "cas": 1, "signers": 0,
+  "total": 64, "manual": 40, "automatic": 24, "to_renew": 3, "cas": 1, "signers": 0,
   "automatic_sources": ["acme", "letsencrypt", "scep", "est", "wstep", "acme_client"],
   "filter_hint": {"status": ["valid", "expiring"], "expires_to": "2027-02-20"},
-  "periods": [{"date": "2026-12-14", "total": 10, "manual": 8, "automatic": 2, "signers": 0, "cas": 0, "infrastructure": false}]
+  "periods": [{"date": "2026-12-14", "total": 10, "manual": 8, "automatic": 2, "to_renew": 0, "signers": 0, "cas": 0, "infrastructure": false}]
 }
 ```
 
