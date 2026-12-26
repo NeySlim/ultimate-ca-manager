@@ -104,7 +104,6 @@ describe('Trust Store list', () => {
   it('shows the subject, the description as the usage, the type, the expiry and the state', async () => {
     const { container } = renderPage()
     const row = (await screen.findByRole('button', { name: 'Bank Root' })).closest('tr')
-    expect(container.querySelector('.page-head .total')).toHaveTextContent('2 anchors')
     expect([...container.querySelectorAll('thead th')].map((th) => th.textContent).slice(1, 7)).toEqual(['Name', 'Subject', 'Usage', 'Type', 'Expiry', 'State'])
     expect(row).toHaveTextContent('CN=Bank Root,O=Bank')
     expect(row).toHaveTextContent('Chain of the bank client')

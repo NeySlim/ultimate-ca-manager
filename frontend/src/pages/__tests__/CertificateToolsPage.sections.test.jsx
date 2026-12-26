@@ -85,11 +85,6 @@ describe('certificate tools sections', () => {
     expect(screen.getByRole('heading', { level: 2, name: en.tools.sslChecker })).not.toHaveFocus()
   })
 
-  it('says under its title what it is for', () => {
-    open()
-    expect(screen.getByText(en.shell.moduleDesc.tools)).toBeInTheDocument()
-  })
-
   it('runs a tool from a button on its own test line, not across the frame, open while writes are held', () => {
     open()
     const run = screen.getByRole('button', { name: en.tools.checkSSL })

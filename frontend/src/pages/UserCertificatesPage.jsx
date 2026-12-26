@@ -331,7 +331,7 @@ export default function UserCertificatesPage() {
       />
       {shared.modals}
     </>}>
-      <PageHead title={t('userCertificates.title')} total={t('userCertificates.module.unit', { count: certStats.total || 0 })} intent={t('shell.moduleDesc.userCertificates')}
+      <PageHead title={t('userCertificates.title')}
         actions={<>
           <Btn icon="download" data-action="user-certs-export" disabled={!total || undefined} onClick={() => setListExport(true)}>{t('userCertificates.module.exportList')}</Btn>
           <PhoneMoreActions title={t('userCertificates.title')} items={[{ id: 'export-list', icon: 'download', label: t('userCertificates.module.exportList'), disabled: !total, onClick: () => setListExport(true) }]} />

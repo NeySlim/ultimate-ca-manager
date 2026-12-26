@@ -63,11 +63,11 @@ beforeEach(() => {
 })
 
 describe('ApprovalsPage queue', () => {
-  it('heads the page like the mockup: title, pending count, intent', async () => {
+  it('heads the page with its title alone: the groups count the requests', async () => {
     renderPage()
-    expect(await screen.findByText('3 en attente')).toBeInTheDocument()
+    await screen.findByText('CSR à signer : payments.example.com')
     expect(screen.getByRole('heading', { level: 1, name: 'Approbations' })).toBeInTheDocument()
-    expect(screen.getByText('Demandes en attente de validation.')).toBeInTheDocument()
+    expect(document.querySelector('.page-head .total, .page-head p')).toBeNull()
   })
 
   it('groups the open requests by their real deadline, soonest first', async () => {

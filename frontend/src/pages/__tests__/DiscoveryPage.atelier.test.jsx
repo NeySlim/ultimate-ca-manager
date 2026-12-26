@@ -82,7 +82,7 @@ describe('DiscoveryPage analyses (the mockup module list)', () => {
     renderAt()
     await screen.findByRole('button', { name: 'Réseau A' })
     expect(screen.getByRole('heading', { level: 1, name: 'shell.moduleLabel.discovery' })).toBeInTheDocument()
-    expect(screen.getByText('discovery.scans.unit:3')).toBeInTheDocument()
+    expect(document.querySelector('.page-head .total, .page-head p')).toBeNull()
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
       ['atelier.name', 'discovery.form.range', 'discovery.scans.found', 'discovery.scans.last', 'atelier.state', 'common.actions'])
     const row = (name) => screen.getByRole('button', { name }).closest('tr')

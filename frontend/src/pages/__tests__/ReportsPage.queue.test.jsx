@@ -65,15 +65,15 @@ beforeEach(() => {
 })
 
 describe('ReportsPage queue', () => {
-  it('heads the page with the scheduled count, the intent and Schedule a report', async () => {
+  it('heads the page with Schedule a report, without a count nor a sentence', async () => {
     const { container } = renderPage()
-    expect(await screen.findByText('2 rapports planifiés')).toBeInTheDocument()
+    await screen.findByText('Certificats expirants')
+    expect(container.querySelector('.page-head .total, .page-head p')).toBeNull()
     expect(screen.getByText('Cochez plusieurs rapports pour les télécharger ensemble ; les chiffres suivent l’inventaire, comme la vue d’ensemble.')).toBeInTheDocument()
     expect(container.querySelector('.page-head .actions #report-pdf')).toHaveTextContent('Composer un PDF…')
     // The mockup's phone head keeps the primary button only: the composer is in the head's « ⋯ » menu, as the journal's actions
     expect(container.querySelector('.page-head .page-more [data-more="report-pdf"]')).toHaveTextContent('Composer un PDF…')
     expect(container.querySelector('.work-view > .phone-only')).toBeNull()
-    expect(screen.getByText('Inventaires et échéances planifiés.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Planifier un rapport' })).toHaveClass('btn', 'primary')
   })
 
@@ -146,7 +146,7 @@ describe('ReportsPage queue', () => {
       await toggle()
       scheduled()
       await reload()
-      expect(await screen.findByText('1 rapport planifié')).toBeInTheDocument()
+      await waitFor(() => expect(document.querySelectorAll('.work-group .work-row')).toHaveLength(1))
       expect(await toggle()).toHaveAttribute('aria-expanded', 'true')
     })
   })

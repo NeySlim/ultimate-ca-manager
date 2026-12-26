@@ -390,7 +390,7 @@ export default function HSMPage() {
       {modal?.kind === 'provider' && <ProviderModal provider={modal.provider} hsmStatus={hsmStatus} onSave={handleSave} onClose={() => setModal(null)} />}
       {modal?.kind === 'key' && open && <KeyModal provider={open} onSave={handleGenerateKey} onClose={() => setModal(null)} />}
     </>}>
-      <PageHead title={t('shell.moduleLabel.hsm')} total={t('hsm.unit', { count: providers.length })} intent={t('shell.moduleDesc.hsm')}
+      <PageHead title={t('shell.moduleLabel.hsm')}
         actions={create && <Btn tone="primary" icon="plus" id="hsm-new" onClick={create.onClick}>{create.label}</Btn>} />
       {hsmStatus && !hsmStatus.ready && usesLocalPkcs11 && <Pkcs11Notice status={hsmStatus} />}
       <ListView label={t('shell.moduleLabel.hsm')} caption={t('hsm.caption')} icon="chip" list={list} nameSort="name" loading={loading}

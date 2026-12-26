@@ -131,7 +131,6 @@ describe('SystemLogsPage', () => {
     expect(stats).toContain('logs.errorCount {"count":"6"}')        // ERROR + CRITICAL
     expect(stats).toContain('logs.warningCount {"count":"13"}')
     expect(stats).toContain('logs.componentCount {"count":"2"}')
-    expect(document.querySelector('.page-head .total').textContent).toBe('logs.unit {"count":1193}')
   })
 
   it('asks the server for the application log, INFO and 200 lines by default', async () => {

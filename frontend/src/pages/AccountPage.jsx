@@ -666,7 +666,7 @@ export default function AccountPage() {
     { id: 'security', label: t('common.security'), description: t('account.manageAccountSecurity'), icon: 'lock' },
     { id: 'api-keys', label: t('account.apiKeys'), description: t('account.apiKeysIntent'), icon: 'key' },
   ]
-  const head = (bar) => <PageHead title={t('common.account')} total={accountData.username || user?.username} intent={t('account.intent')} bar={bar} />
+  const head = (bar) => <PageHead title={t('common.account')} total={accountData.username || user?.username} bar={bar} />
 
   if (loading) {
     return (

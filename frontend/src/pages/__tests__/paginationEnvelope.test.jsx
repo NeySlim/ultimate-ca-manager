@@ -107,13 +107,13 @@ describe('DUP-FE-014a — the `pagination` envelope is not a contract', () => {
     sshGetAll.mockResolvedValue({ data: rows(2), pagination: { total: 77 } })
     render(<MemoryRouter><SSHCertificatesPage /></MemoryRouter>)
     await waitFor(() => expect(sshGetAll).toHaveBeenCalled())
-    expect(await screen.findByText('sshCertificates.subtitle:2')).toBeTruthy()
-    expect(screen.queryByText('sshCertificates.subtitle:77')).toBeNull()
+    expect(await screen.findByText('sshCertificates.pageRange:2')).toBeTruthy()
+    expect(screen.queryByText('sshCertificates.pageRange:77')).toBeNull()
   })
 
   it('SSHCertificatesPage still honours meta.total', async () => {
     sshGetAll.mockResolvedValue({ data: rows(2), meta: { total: 55 } })
     render(<MemoryRouter><SSHCertificatesPage /></MemoryRouter>)
-    expect(await screen.findByText('sshCertificates.subtitle:55')).toBeTruthy()
+    expect(await screen.findByText('sshCertificates.pageRange:55')).toBeTruthy()
   })
 })

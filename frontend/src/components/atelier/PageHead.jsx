@@ -1,6 +1,6 @@
 /**
- * The mockup's pageHead() and moduleHead(): the title (focused by script after a navigation),
- * the total in words, one sentence of intent, then the page actions, the main one last; under it, the tabs of
+ * The mockup's pageHead() and moduleHead(): the title (focused by script after a navigation), a word beside it
+ * (`total`) and a sentence under it (`intent`) for the page that says something its content does not, then the page actions, the main one last; under it, the tabs of
  * the pages that share its entry in the side menu (PageTabs).
  */
 import { useRef } from 'react'
@@ -22,7 +22,7 @@ export function PageHead({ title, total, intent, actions, more, bar }) {
       <div>
         <div className="title-line">
           <h1 id="main-title" tabIndex={-1}>{title}</h1>
-          <span className="total">{total ?? ''}</span>
+          {total && <span className="total">{total}</span>}
         </div>
         {intent && <p>{intent}</p>}
       </div>

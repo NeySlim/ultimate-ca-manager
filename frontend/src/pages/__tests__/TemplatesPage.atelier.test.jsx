@@ -59,7 +59,6 @@ describe('Templates list', () => {
   it('counts the states present, shows the mockup\'s columns and filters by state', async () => {
     const { container } = renderPage()
     const row = (await screen.findByRole('button', { name: 'Web Server' })).closest('tr')
-    expect(container.querySelector('.page-head .total')).toHaveTextContent('2 templates')
     expect([...container.querySelectorAll('.state-chips .state-chip')].map((b) => b.textContent)).toEqual(['All2', 'Active1', 'Inactive1'])
     expect([...container.querySelectorAll('thead th')].map((th) => th.textContent).slice(0, 6)).toEqual(['Name', 'Source', 'Validity', 'Key', 'Uses', 'State'])
     expect(container.querySelector('[data-sort="key"]')).toHaveAttribute('aria-label', 'Default key')

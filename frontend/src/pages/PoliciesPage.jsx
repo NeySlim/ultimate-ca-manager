@@ -553,7 +553,7 @@ export default function PoliciesPage() {
         </AtelierDialog>
       )}
     </>}>
-      <PageHead title={t('common.policies')} total={t('policies.unit', { count: policies.length })} intent={t('shell.moduleDesc.policies')}
+      <PageHead title={t('common.policies')}
         actions={create && <Btn tone="primary" icon="plus" id="policy-new" onClick={create.onClick}>{create.label}</Btn>} />
       {platform.fips && (
         <div className="notice" role="note"><Icon name="shield" /><span><strong>{t('policies.fipsRulesTitle')}</strong> {t('policies.fipsRulesDesc')}</span></div>

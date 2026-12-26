@@ -60,7 +60,6 @@ describe('the role list', () => {
   it('draws the columns and filters by type', async () => {
     const { container } = page()
     await screen.findByRole('button', { name: 'Cert Team' })
-    expect(container.querySelector('.page-head .total')).toHaveTextContent('rbac.unit {"count":2}')
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent))
       .toEqual(['atelier.name', 'common.description', 'rbac.inheritsFrom', 'rbac.columns.permissions', 'rbac.columns.users', 'common.type', 'common.actions'])
     fireEvent.click(within(screen.getByRole('group', { name: 'rbac.filterByType' })).getByRole('button', { name: /common\.custom/ }))

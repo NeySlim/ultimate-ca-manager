@@ -228,8 +228,7 @@ export default function SSHHostsPage() {
       )}
     </>}>
       <PageHead title={view === 'hosts' ? t('sshHosts.title') : t('sshHosts.token.title')}
-        total={view === 'hosts' ? t('sshHosts.subtitle', { count: counts.total || 0 }) : t('sshHosts.token.subtitle', { count: tokens.length })}
-        intent={view === 'hosts' ? t('sshHosts.intent') : t('sshHosts.token.intent')}
+        intent={view === 'tokens' && t('sshHosts.token.intent')}
         actions={<>
           {switchView}
           <PhoneMoreActions title={t('sshHosts.title')} items={[

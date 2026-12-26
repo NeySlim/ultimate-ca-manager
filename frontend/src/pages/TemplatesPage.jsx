@@ -428,7 +428,7 @@ export default function TemplatesPage() {
       {menuOpen && open && <CertMenu title={t('templates.module.actionsTitle')} name={tplName(open)} items={menuItems} onClose={() => setMenuOpen(false)} />}
       {dialogs}
     </>}>
-      <PageHead title={t('common.templates')} total={t('templates.module.unit', { count: templates.length })} intent={t('shell.moduleDesc.templates')}
+      <PageHead title={t('common.templates')}
         actions={write && <>
           <Btn tone="quiet" icon="upload" id="template-import" write onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>
           <PhoneMoreActions title={t('common.templates')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setShowImportModal(true) }]} />

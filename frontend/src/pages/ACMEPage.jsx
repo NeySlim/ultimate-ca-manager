@@ -78,7 +78,7 @@ function AcmeServer() {
   return (
     <DockSlotProvider>
       <Zone dock={<DockSlot />}>
-        <PageHead title={t('common.acmeServer')} total=""
+        <PageHead title={t('common.acmeServer')}
           more={[offered && !add.primary && { id: 'add', icon: 'plus', label: t(add.label), onClick: open }]}
           actions={offered && <Btn tone={add.primary ? 'primary' : undefined} write icon="plus" id={add.id} onClick={open}>{t(add.label)}</Btn>} />
         {!settings && <ProtocolStatusWaiting />}

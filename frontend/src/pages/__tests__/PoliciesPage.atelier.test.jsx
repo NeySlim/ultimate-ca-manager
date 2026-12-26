@@ -60,11 +60,10 @@ beforeEach(() => {
 })
 
 describe('PoliciesPage on the mockup module list', () => {
-  it('heads with the total and lists by priority, then name, with the state chips of the states present', async () => {
+  it('lists by priority, then name, with the state chips of the states present', async () => {
     render(<PoliciesPage />)
     await screen.findByRole('button', { name: 'Clients' })
     expect(screen.getByRole('heading', { level: 1, name: 'common.policies' })).toBeInTheDocument()
-    expect(screen.getByText('policies.unit:3')).toBeInTheDocument()
     expect(names()).toEqual(['Révocations', 'Clients', 'Serveurs TLS'])
     const chips = within(screen.getByRole('group', { name: 'policies.filterByState' })).getAllByRole('button')
     expect(chips.map((b) => b.textContent)).toEqual(['common.all3', 'policies.state.applied2', 'policies.state.inactive1'])

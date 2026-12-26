@@ -23,7 +23,7 @@ export function ServicePage({ id, icon, title, service, view, onView, write, sta
   const wait = <SkeletonPanel label={t('common.loading')} />
   return (
     <Zone>
-      <PageHead title={title} total="" />
+      <PageHead title={title} />
       {loading && <ProtocolStatusWaiting />}
       {!loading && !error && status && <ProtocolStatus label={title} lastOperation={stats.last_operation_at} lastFailure={stats.last_failure_at} {...status} />}
       <ViewSwitch id={`${id}-view`} label={t('protocols.view')} value={view} onChange={onView}

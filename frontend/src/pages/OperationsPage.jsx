@@ -652,7 +652,7 @@ export default function OperationsPage() {
   return (
     <>
       <Zone testId="operations-page" after={dialogs}>
-        <PageHead title={t('operations.title')} total={t('sectioned.sectionCount', { count: TABS.length })} intent={t('shell.moduleDesc.operations')} />
+        <PageHead title={t('operations.title')} />
         <SettingsLayout
           toc={<SettingsToc label={t('operations.tocLabel')} sections={TABS} current={activeTab}
             hrefFor={(id) => (id === 'import' ? '/operations' : `/operations?tab=${id}`)} onJump={setActiveTab} />}

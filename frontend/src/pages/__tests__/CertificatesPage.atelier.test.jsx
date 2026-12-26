@@ -126,11 +126,10 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('CertificatesPage: the page head (pageHead)', () => {
-  it('shows the title, the whole inventory in words and the intent', async () => {
+  it('shows the title alone: the chips and the footer say how many', async () => {
     await mount()
     expect(within(head()).getByRole('heading', { level: 1, name: 'common.certificates' })).toHaveAttribute('id', 'main-title')
-    await waitFor(() => expect(head().querySelector('.total')).toHaveTextContent('certificates.total:1234'))
-    expect(head()).toHaveTextContent('certificates.intent')
+    expect(head().querySelector('.total, p')).toBeNull()
   })
 
   it('puts Importer then Émettre, the main action last', async () => {
@@ -788,7 +787,6 @@ describe('CertificatesPage: states (emptyBlock, loadError, skeletonRows)', () =>
     render(<MemoryRouter><CertificatesPage /></MemoryRouter>)
     await waitFor(() => expect(zone().querySelectorAll('tr.sk-row').length).toBe(12))
     expect(tab('').querySelector('.sk-num')).not.toBeNull()
-    expect(head().querySelector('.total')).toHaveTextContent('')
   })
 })
 

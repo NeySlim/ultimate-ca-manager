@@ -478,8 +478,6 @@ export default function CAsPage() {
     )}>
       <PageHead
         title={t('common.cas')}
-        total={loaded && !loadError ? t('cas.total', { count: cas.length }) : ''}
-        intent={t('cas.intent')}
         actions={(
           <>
             {chainRepair && !repairNeeded && (

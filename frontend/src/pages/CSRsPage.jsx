@@ -1015,7 +1015,7 @@ export default function CSRsPage() {
       {menuOpen && open && <CertMenu title={t('csrs.module.actionsTitle')} name={csrName(open)} items={menuItems} onClose={() => setMenuOpen(false)} />}
       {dialogs}
     </>}>
-      <PageHead title={t('common.csrs')} total={t('csrs.module.unit', { count: pendingTotal + historyTotal })} intent={t('shell.moduleDesc.csrs')}
+      <PageHead title={t('common.csrs')}
         actions={write && <>
           {importAnywhere && <Btn tone="quiet" icon="upload" id="csr-import" write onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>}
           {importAnywhere && <PhoneMoreActions title={t('common.csrs')} items={[{ id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setShowImportModal(true) }]} />}

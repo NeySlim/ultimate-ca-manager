@@ -908,11 +908,7 @@
     "subjectTakenTitle": "Subject already in use",
     "subjectTakenConfirm": "The subject {{subject}} is already carried by certificate serial {{serial}} of this CA. Confirm only if this certificate is for the same entity as the one that already carries this subject: it is then issued to that entity, and your confirmation is recorded in the audit log.",
     "issueAnyway": "Issue to the same entity",
-    "intent": "Inspect, issue and maintain your certificates.",
     "issue": "Issue",
-    "total_one": "{{count, number}} identity",
-    "total_other": "{{count, number}} identities",
-    "total_zero": "{{count, number}} identities",
     "range_one": "{{start}}–{{end}} of {{count, number}} certificate",
     "range_other": "{{start}}–{{end}} of {{count, number}} certificates",
     "range_zero": "{{start}}–{{end}} of {{count, number}} certificates",
@@ -1602,7 +1598,6 @@
     "shortLivedRevocationChangeFailed": "Could not update the short certificate revocation setting",
     "total_one": "{{count, number}} authority",
     "total_other": "{{count, number}} authorities",
-    "intent": "The trust hierarchy and its signing authorities.",
     "viewsLabel": "Filter the authorities",
     "views": {
       "all": "All",
@@ -2044,8 +2039,6 @@
     },
     "module": {
       "name": "CSR-{{id}}",
-      "unit_one": "{{count, number}} request",
-      "unit_other": "{{count, number}} requests",
       "range_one": "{{start}}–{{end}} of {{count, number}} request",
       "range_other": "{{start}}–{{end}} of {{count, number}} requests",
       "caption": "Certificate signing requests. Activate a name to open its detail.",
@@ -2253,8 +2246,6 @@
       },
       "sanTypes": "SAN types",
       "none": "None",
-      "unit_one": "{{count, number}} template",
-      "unit_other": "{{count, number}} templates",
       "range_one": "{{shown}} of {{count, number}} template",
       "range_other": "{{shown}} of {{count, number}} templates",
       "caption": "Templates. Activate a name to open its detail.",
@@ -2429,7 +2420,6 @@
     "exempt2faOff": "User is now subject to 2FA enforcement",
     "exempt2faLabel": "2FA exempt",
     "title": "Users and roles",
-    "intent": "Accounts, groups, SSO and permissions.",
     "unit_one": "{{count}} account",
     "unit_other": "{{count}} accounts",
     "range_one": "{{shown}} of {{count}} account",
@@ -2498,9 +2488,6 @@
     "memberCount_one": "{{count}} member",
     "memberCount_other": "{{count}} members",
     "memberCount": "{{count}} members",
-    "intent": "Groups of accounts and the permissions they grant.",
-    "unit_one": "{{count}} group",
-    "unit_other": "{{count}} groups",
     "range_one": "{{shown}} of {{count}} group",
     "range_other": "{{shown}} of {{count}} groups",
     "pageRange_one": "{{start}}–{{end}} of {{count}} group",
@@ -3938,8 +3925,6 @@
         "details": "Details"
       },
       "noNotes": "No notes.",
-      "unit_one": "{{count, number}} anchor",
-      "unit_other": "{{count, number}} anchors",
       "range_one": "{{shown}} of {{count, number}} anchor",
       "range_other": "{{shown}} of {{count, number}} anchors",
       "selected_one": "{{count, number}} anchor selected",
@@ -4192,8 +4177,6 @@
     "pkcs12OutputPasswordRequired": "Password is required for PKCS12 output",
     "pkcs12PasswordPlaceholder": "PKCS12/PFX file password",
     "tocLabel": "Tools",
-    "toolCount_one": "{{count}} tool",
-    "toolCount_other": "{{count}} tools",
     "runHint": "The outcome shows here; nothing is saved.",
     "decodedBelow": "Decoded, details below.",
     "csrSignatureInvalid": "Decoded, but the request's signature is not valid.",
@@ -4299,7 +4282,6 @@
     "tabAudit": "Audit",
     "events_one": "{{count, number}} event",
     "events_other": "{{count, number}} events",
-    "intent": "UCM operations, from certificate to log.",
     "exportJournal": "Export the log",
     "moreActions": "More log actions",
     "searchLabel": "Search the log",
@@ -5620,7 +5602,6 @@
     "regenerateCodesTitle": "Regenerate backup codes",
     "regenerateCodesPrompt": "Enter a code from your authenticator app. Your current backup codes will stop working.",
     "backupCodesRegenerated": "New backup codes created.",
-    "intent": "Your profile, the security of your sign-in and your API keys.",
     "tocLabel": "Account sections",
     "apiKeysIntent": "Keys that call the API on behalf of your account.",
     "profileSaved": "Profile saved.",
@@ -5701,8 +5682,6 @@
     },
     "ignoredPermissions": "Ignored permissions",
     "ignoredPermissionsHint": "Stored on this role but not applied: reserved for administrators or unknown. They are kept as they are.",
-    "unit_one": "{{count}} role",
-    "unit_other": "{{count}} roles",
     "range_one": "{{shown}} of {{count}} role",
     "range_other": "{{shown}} of {{count}} roles",
     "caption": "Roles. Activate a name to open its detail.",
@@ -5831,8 +5810,6 @@
       "softhsmFips": "SoftHSM is not a validated module: in FIPS mode, keys on it are not FIPS protected."
     },
     "syncingKeys": "Syncing...",
-    "unit_one": "{{count}} provider",
-    "unit_other": "{{count}} providers",
     "keyCount_one": "{{count}} key",
     "keyCount_other": "{{count}} keys",
     "range_one": "{{shown}} of {{count}} provider",
@@ -6867,8 +6844,6 @@
   },
   "policies": {
     "title": "Certificate Policies",
-    "unit_one": "{{count}} policy",
-    "unit_other": "{{count}} policies",
     "range_one": "{{shown}} of {{count}} policy",
     "range_other": "{{shown}} of {{count}} policies",
     "caption": "Policies. Activate a name to open its detail.",
@@ -7258,9 +7233,6 @@
       }
     },
     "work": {
-      "intent": "Scheduled inventories and due dates.",
-      "total_one": "{{count}} scheduled report",
-      "total_other": "{{count}} scheduled reports",
       "hint": "Tick several reports to download them together; the figures follow the inventory, as the overview does.",
       "hintRead": "A name opens the detail.",
       "emptyTitle": "No scheduled report",
@@ -7758,8 +7730,6 @@
       "exportList": "Export the list",
       "exportScope_one": "{{count, number}} certificate, with the search and filter in use (10,000 at most).",
       "exportScope_other": "{{count, number}} certificates, with the search and filter in use (10,000 at most).",
-      "unit_one": "{{count, number}} certificate",
-      "unit_other": "{{count, number}} certificates",
       "range_one": "{{start}}–{{end}} of {{count, number}} certificate",
       "range_other": "{{start}}–{{end}} of {{count, number}} certificates",
       "caption": "User certificates. Activate a name to open its detail.",
@@ -7931,8 +7901,6 @@
       "history": "Run history"
     },
     "scans": {
-      "unit_one": "{{count}} analysis",
-      "unit_other": "{{count}} analyses",
       "range_one": "{{shown}} of {{count}} analysis",
       "range_other": "{{shown}} of {{count}} analyses",
       "caption": "Network analyses. Activate a name to open its detail.",
@@ -7963,10 +7931,7 @@
       "createTitle": "New analysis"
     },
     "found": {
-      "unit_one": "{{count}} certificate",
-      "unit_other": "{{count}} certificates",
       "range": "{{start}}–{{end}} of {{count}}",
-      "intent": "The certificates the analyses met on the network, matched with the inventory.",
       "caption": "Found certificates. Activate a name to open its detail.",
       "state": {
         "managed": "In UCM",
@@ -7985,11 +7950,8 @@
       }
     },
     "runs": {
-      "unit_one": "{{count}} run",
-      "unit_other": "{{count}} runs",
       "range_one": "{{shown}} of {{count}} run",
       "range_other": "{{shown}} of {{count}} runs",
-      "intent": "Every run of an analysis or a quick scan, newest first.",
       "caption": "Runs. Activate a name to open its detail.",
       "summary": "{{count}} certificates on {{targets}} targets",
       "new": "New",
@@ -8645,8 +8607,6 @@
   },
   "sshCas": {
     "title": "SSH Certificate Authorities",
-    "subtitle_one": "{{count}} SSH CA",
-    "subtitle_other": "{{count}} SSH CAs",
     "createCA": "Create SSH CA",
     "editCA": "Edit SSH CA",
     "deleteCA": "Delete SSH CA",
@@ -8719,7 +8679,6 @@
     "noPrincipalSignsNothing": "No principal listed: this CA signs nothing",
     "keyIdSetByCa": "Key ID set by the CA: principals@CA name",
     "keyIdChosenByRequester": "Key ID chosen by the requester",
-    "intent": "The authorities that sign the SSH certificates of accounts and hosts.",
     "caption": "SSH certificate authorities. Activate a name to open its detail.",
     "filterByType": "Filter by type",
     "range": "{{shown}} of {{count}} SSH CAs",
@@ -8733,8 +8692,6 @@
   },
   "sshCertificates": {
     "title": "SSH Certificates",
-    "subtitle_one": "{{count}} certificate",
-    "subtitle_other": "{{count}} certificates",
     "issueCertificate": "Issue Certificate",
     "signPublicKey": "Sign Public Key",
     "generateKeyPair": "Generate Key Pair",
@@ -8814,7 +8771,6 @@
     "importCertificate": "Import Certificate",
     "importCertDescription": "Import an existing SSH certificate in OpenSSH format",
     "certificateDataPlaceholder": "Paste the SSH certificate data",
-    "intent": "The SSH certificates of accounts and hosts, signed by your authorities.",
     "caption": "SSH certificates. Activate a name to open its detail.",
     "filterByState": "Filter by state",
     "searchLabel": "Key ID, principal, serial…",
@@ -8827,9 +8783,6 @@
   },
   "sshHosts": {
     "title": "SSH Hosts",
-    "subtitle_one": "{{count}} host",
-    "subtitle_other": "{{count}} hosts",
-    "intent": "Servers the SSH agent enrolled with a host CA, the certificate each presents and its renewal.",
     "caption": "Enrolled SSH hosts",
     "loadFailed": "Failed to load SSH hosts",
     "stateValid": "Valid",
@@ -8864,8 +8817,6 @@
     "revokedNotice": "This host is revoked: it no longer renews. To use it again, enroll the server with a new token.",
     "token": {
       "title": "Enrollment tokens",
-      "subtitle_one": "{{count}} token",
-      "subtitle_other": "{{count}} tokens",
       "intent": "A token enrolls one server, once, before it expires, for the host names it lists.",
       "caption": "Enrollment tokens",
       "create": "New enrollment token",
@@ -9075,9 +9026,6 @@
       "expired": "Expired"
     },
     "work": {
-      "intent": "Private keys asked back, approved by an administrator, then recovered once.",
-      "total_one": "{{count}} open",
-      "total_other": "{{count}} open",
       "hint": "Tick several requests to approve or reject them together; a certificate opens the detail.",
       "hintDual": "Dual control: a request is approved by another administrator than its requester; a certificate opens the detail.",
       "emptyText": "A recovery is asked from a certificate's inspector, with a reason.",
@@ -9393,16 +9341,6 @@
       "activity": "Activity"
     },
     "moduleDesc": {
-      "csrs": "Receive, check and sign CSRs.",
-      "templates": "Issuance profiles, extensions and lifetimes.",
-      "truststore": "Imported external trust anchors.",
-      "tools": "Decode, convert and check certificates and keys.",
-      "userCertificates": "Personal certificates of users.",
-      "policies": "Issuance rules and name constraints.",
-      "discovery": "Find the certificates exposed on the network.",
-      "operations": "Imports, exports and bulk operations.",
-      "rbac": "Roles and permissions.",
-      "hsm": "Hardware modules and key vaults.",
       "settings": "General configuration of the instance."
     },
     "moduleLabel": {

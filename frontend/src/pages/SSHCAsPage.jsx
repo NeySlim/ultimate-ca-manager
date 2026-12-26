@@ -389,7 +389,7 @@ export default function SSHCAsPage() {
         <Input label={t('common.notes')} name="comment" full />
       </FormModal>
     </>}>
-      <PageHead title={t('sshCas.title')} total={t('sshCas.subtitle', { count: sshCas.length })} intent={t('sshCas.intent')}
+      <PageHead title={t('sshCas.title')}
         actions={<>
           {canWrite('ssh_cas') && <Btn tone="quiet" icon="upload" id="ssh-ca-import" write onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>}
           <PhoneMoreActions title={t('sshCas.title')} items={[

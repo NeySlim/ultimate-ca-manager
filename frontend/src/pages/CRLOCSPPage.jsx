@@ -95,7 +95,7 @@ export default function CRLOCSPPage() {
         <CrlDock ca={open} section={dock.section} onSection={dock.setSection} onClose={dock.close} stats={stats} onPatch={patchCa} reload={load} />
       </Suspense>
     )}>
-      <PageHead title={title} total="" />
+      <PageHead title={title} />
       {loading && <ProtocolStatusWaiting />}
       {!loading && !error && rows.length > 0 && (
         <ProtocolStatus label={t('crlOcsp.responder')} stateLabel={t('crlOcsp.responder')} enabled={!!responder.enabled}

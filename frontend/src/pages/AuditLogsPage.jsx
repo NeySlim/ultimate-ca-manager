@@ -404,7 +404,7 @@ export default function AuditLogsPage() {
           onClose={() => setDialog(null)} />
       )}
     </>}>
-      <PageHead title={t('audit.pageTitle')} total={journalTotal === null ? '' : t('audit.events', { count: journalTotal })} intent={t('audit.intent')}
+      <PageHead title={t('audit.pageTitle')}
         actions={<>
           <Btn icon="download" data-action="export-events" onClick={() => setDialog('export')}>{t('audit.exportJournal')}</Btn>
           <IconBtn quiet icon="more" data-action="journal-menu" label={t('audit.moreActions')} onClick={() => setDialog('actions')} />

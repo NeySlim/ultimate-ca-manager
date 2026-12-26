@@ -86,7 +86,7 @@ describe('the journal as the mockup draws it', () => {
     renderPage()
     await ready()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('audit.pageTitle')
-    expect(await screen.findByText(/audit\.events.*"count":1234/)).toHaveClass('total')
+    expect(document.querySelector('.page-head .total')).toBeNull()
     expect(screen.getByText(/audit\.since/)).toBeInTheDocument()
     expect(screen.getByText(/audit\.last30.*"success":"10".*"failed":"2"/)).toBeInTheDocument()
     const table = screen.getByRole('table')

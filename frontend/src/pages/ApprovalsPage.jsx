@@ -156,8 +156,7 @@ export default function ApprovalsPage() {
 
   return (
     <Zone dock={dock} after={decision.dialog}>
-      <PageHead title={t('common.approvals')} total={state === 'ready' ? t('approvals.work.total', { count: pending.length }) : ''}
-        intent={t('approvals.work.intent')} />
+      <PageHead title={t('common.approvals')} />
       <WorkView
         state={state}
         error={(

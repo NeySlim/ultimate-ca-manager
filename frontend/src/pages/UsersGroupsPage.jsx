@@ -943,8 +943,6 @@ export default function UsersGroupsPage() {
         )}
       </>}>
         <PageHead title={groupsTab ? t('common.groups') : t('users.title')}
-          total={groupsTab ? t('groups.unit', { count: groups.length }) : t('users.unit', { count: users.length })}
-          intent={groupsTab ? t('groups.intent') : t('users.intent')}
           more={[
             !groupsTab && { id: 'users-export', icon: 'download', label: t('users.exportList'), disabled: !users.length, onClick: handleExport },
           ]}

@@ -97,7 +97,6 @@ describe('the HSM list', () => {
     const { container } = render(<MemoryRouter><HSMPage /></MemoryRouter>)
     await screen.findByRole('button', { name: 'Partition 1' })
     expect(container.querySelector('.atl h1#main-title')).toHaveTextContent('shell.moduleLabel.hsm')
-    expect(container.querySelector('.page-head .total')).toHaveTextContent('hsm.unit {"count":2}')
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent))
       .toEqual(['atelier.name', 'hsm.columns.type', 'hsm.columns.keys', 'hsm.columns.checked', 'atelier.state', 'common.actions'])
     const chips = within(screen.getByRole('group', { name: 'hsm.filterByState' })).getAllByRole('button').map((b) => b.textContent)

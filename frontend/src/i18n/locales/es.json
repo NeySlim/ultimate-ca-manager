@@ -908,11 +908,7 @@
     "subjectTakenTitle": "Sujeto ya en uso",
     "subjectTakenConfirm": "El sujeto {{subject}} ya lo lleva el certificado con número de serie {{serial}} de esta CA. Confirme solo si este certificado es para la misma entidad que el que ya lleva este sujeto: se emitirá entonces a esa entidad y su confirmación quedará registrada en el registro de auditoría.",
     "issueAnyway": "Emitir a la misma entidad",
-    "intent": "Inspeccione, emita y mantenga sus certificados.",
     "issue": "Emitir",
-    "total_one": "{{count, number}} identidad",
-    "total_other": "{{count, number}} identidades",
-    "total_zero": "{{count, number}} identidades",
     "range_one": "{{start}}–{{end}} de {{count, number}} certificado",
     "range_other": "{{start}}–{{end}} de {{count, number}} certificados",
     "range_zero": "{{start}}–{{end}} de {{count, number}} certificados",
@@ -1602,7 +1598,6 @@
     "shortLivedRevocationChangeFailed": "No se pudo actualizar el ajuste de revocación de certificados cortos",
     "total_one": "{{count, number}} autoridad",
     "total_other": "{{count, number}} autoridades",
-    "intent": "La jerarquía de confianza y sus autoridades de firma.",
     "viewsLabel": "Filtrar las autoridades",
     "views": {
       "all": "Todas",
@@ -2044,8 +2039,6 @@
     },
     "module": {
       "name": "CSR-{{id}}",
-      "unit_one": "{{count, number}} solicitud",
-      "unit_other": "{{count, number}} solicitudes",
       "range_one": "{{start}}–{{end}} de {{count, number}} solicitud",
       "range_other": "{{start}}–{{end}} de {{count, number}} solicitudes",
       "caption": "Solicitudes de firma de certificado. Active un nombre para abrir su detalle.",
@@ -2253,8 +2246,6 @@
       },
       "sanTypes": "Tipos de SAN",
       "none": "Ninguno",
-      "unit_one": "{{count, number}} plantilla",
-      "unit_other": "{{count, number}} plantillas",
       "range_one": "{{shown}} de {{count, number}} plantilla",
       "range_other": "{{shown}} de {{count, number}} plantillas",
       "caption": "Plantillas. Active un nombre para abrir su detalle.",
@@ -2429,7 +2420,6 @@
     "exempt2faOff": "El usuario ahora está sujeto a la obligación de 2FA",
     "exempt2faLabel": "Exento de 2FA",
     "title": "Usuarios y roles",
-    "intent": "Cuentas, grupos, SSO y permisos.",
     "unit_one": "{{count}} cuenta",
     "unit_other": "{{count}} cuentas",
     "range_one": "{{shown}} de {{count}} cuenta",
@@ -2498,9 +2488,6 @@
     "memberCount_one": "{{count}} miembro",
     "memberCount_other": "{{count}} miembros",
     "memberCount": "{{count}} miembros",
-    "intent": "Grupos de cuentas y los permisos que otorgan.",
-    "unit_one": "{{count}} grupo",
-    "unit_other": "{{count}} grupos",
     "range_one": "{{shown}} de {{count}} grupo",
     "range_other": "{{shown}} de {{count}} grupos",
     "pageRange_one": "{{start}}–{{end}} de {{count}} grupo",
@@ -3938,8 +3925,6 @@
         "details": "Detalles"
       },
       "noNotes": "Sin notas.",
-      "unit_one": "{{count, number}} ancla",
-      "unit_other": "{{count, number}} anclas",
       "range_one": "{{shown}} de {{count, number}} ancla",
       "range_other": "{{shown}} de {{count, number}} anclas",
       "selected_one": "{{count, number}} ancla seleccionada",
@@ -4192,8 +4177,6 @@
     "pkcs12OutputPasswordRequired": "Se requiere contraseña para la salida PKCS12",
     "pkcs12PasswordPlaceholder": "Contraseña del archivo PKCS12/PFX",
     "tocLabel": "Herramientas",
-    "toolCount_one": "{{count}} herramienta",
-    "toolCount_other": "{{count}} herramientas",
     "runHint": "El resultado se muestra aquí; no se guarda nada.",
     "decodedBelow": "Decodificado, detalles abajo.",
     "csrSignatureInvalid": "Decodificada, pero la firma de la solicitud no es válida.",
@@ -4300,7 +4283,6 @@
     "tabAudit": "Auditoría",
     "events_one": "{{count, number}} evento",
     "events_other": "{{count, number}} eventos",
-    "intent": "Las operaciones de UCM, del certificado al registro.",
     "exportJournal": "Exportar el registro",
     "moreActions": "Más acciones del registro",
     "searchLabel": "Buscar en el registro",
@@ -5621,7 +5603,6 @@
     "regenerateCodesTitle": "Regenerar códigos de respaldo",
     "regenerateCodesPrompt": "Ingrese un código de su aplicación de autenticación. Sus códigos de respaldo actuales dejarán de funcionar.",
     "backupCodesRegenerated": "Se crearon nuevos códigos de respaldo.",
-    "intent": "Su perfil, la seguridad de su inicio de sesión y sus claves de API.",
     "tocLabel": "Secciones de la cuenta",
     "apiKeysIntent": "Claves que llaman a la API en nombre de su cuenta.",
     "profileSaved": "Perfil guardado.",
@@ -5702,8 +5683,6 @@
     },
     "ignoredPermissions": "Permisos ignorados",
     "ignoredPermissionsHint": "Guardados en este rol pero no aplicados: reservados a los administradores o desconocidos. Se conservan tal cual.",
-    "unit_one": "{{count}} rol",
-    "unit_other": "{{count}} roles",
     "range_one": "{{shown}} de {{count}} rol",
     "range_other": "{{shown}} de {{count}} roles",
     "caption": "Roles. Active un nombre para abrir su detalle.",
@@ -5832,8 +5811,6 @@
       "softhsmFips": "SoftHSM no es un módulo validado: en modo FIPS, las claves almacenadas en él no están protegidas por FIPS."
     },
     "syncingKeys": "Sincronizando...",
-    "unit_one": "{{count}} proveedor",
-    "unit_other": "{{count}} proveedores",
     "keyCount_one": "{{count}} clave",
     "keyCount_other": "{{count}} claves",
     "range_one": "{{shown}} de {{count}} proveedor",
@@ -7401,8 +7378,6 @@
     "notEnoughApprovers_one": "Esta política necesita {{min}} aprobaciones, pero solo {{count}} usuario puede aprobar sus solicitudes: añada aprobadores o reduzca el número.",
     "notEnoughApprovers_other": "Esta política necesita {{min}} aprobaciones, pero solo {{count}} usuarios pueden aprobar sus solicitudes: añada aprobadores o reduzca el número.",
     "approvalGroupNotFound": "Este grupo de aprobación ya no existe: elija otro.",
-    "unit_one": "{{count}} política",
-    "unit_other": "{{count}} políticas",
     "range_one": "{{shown}} de {{count}} política",
     "range_other": "{{shown}} de {{count}} políticas",
     "caption": "Políticas. Active un nombre para abrir su detalle.",
@@ -7555,9 +7530,6 @@
       }
     },
     "work": {
-      "intent": "Inventarios programados y fechas de vencimiento.",
-      "total_one": "{{count}} informe programado",
-      "total_other": "{{count}} informes programados",
       "hint": "Marque varios informes para descargarlos juntos; las cifras siguen el inventario, igual que la vista general.",
       "hintRead": "Un nombre abre el detalle.",
       "emptyTitle": "Ningún informe programado",
@@ -7759,8 +7731,6 @@
       "exportList": "Exportar la lista",
       "exportScope_one": "{{count, number}} certificado, con la búsqueda y el filtro en uso (10 000 como máximo).",
       "exportScope_other": "{{count, number}} certificados, con la búsqueda y el filtro en uso (10 000 como máximo).",
-      "unit_one": "{{count, number}} certificado",
-      "unit_other": "{{count, number}} certificados",
       "range_one": "{{start}}–{{end}} de {{count, number}} certificado",
       "range_other": "{{start}}–{{end}} de {{count, number}} certificados",
       "caption": "Certificados de usuario. Active un nombre para abrir su detalle.",
@@ -7932,8 +7902,6 @@
       "history": "Historial de ejecuciones"
     },
     "scans": {
-      "unit_one": "{{count}} análisis",
-      "unit_other": "{{count}} análisis",
       "range_one": "{{shown}} de {{count}} análisis",
       "range_other": "{{shown}} de {{count}} análisis",
       "caption": "Análisis de red. Active un nombre para abrir su detalle.",
@@ -7964,10 +7932,7 @@
       "createTitle": "Nuevo análisis"
     },
     "found": {
-      "unit_one": "{{count}} certificado",
-      "unit_other": "{{count}} certificados",
       "range": "{{start}}–{{end}} de {{count}}",
-      "intent": "Los certificados que los análisis han encontrado en la red, comparados con el inventario.",
       "caption": "Certificados encontrados. Active un nombre para abrir su detalle.",
       "state": {
         "managed": "En UCM",
@@ -7986,11 +7951,8 @@
       }
     },
     "runs": {
-      "unit_one": "{{count}} ejecución",
-      "unit_other": "{{count}} ejecuciones",
       "range_one": "{{shown}} de {{count}} ejecución",
       "range_other": "{{shown}} de {{count}} ejecuciones",
-      "intent": "Cada ejecución de un análisis o de un análisis rápido, la más reciente primero.",
       "caption": "Ejecuciones. Active un nombre para abrir su detalle.",
       "summary": "{{count}} certificados en {{targets}} destinos",
       "new": "Nuevos",
@@ -8646,8 +8608,6 @@
   },
   "sshCas": {
     "title": "Autoridades de certificación SSH",
-    "subtitle_one": "{{count}} CA SSH",
-    "subtitle_other": "{{count}} CAs SSH",
     "createCA": "Crear CA SSH",
     "editCA": "Editar CA SSH",
     "deleteCA": "Eliminar CA SSH",
@@ -8720,7 +8680,6 @@
     "noPrincipalSignsNothing": "Ningún principal en la lista: esta CA no firma nada",
     "keyIdSetByCa": "ID de clave definido por la CA: principals@nombre de la CA",
     "keyIdChosenByRequester": "ID de clave elegido por el solicitante",
-    "intent": "Las autoridades que firman los certificados SSH de cuentas y hosts.",
     "caption": "Autoridades de certificación SSH. Active un nombre para abrir su detalle.",
     "filterByType": "Filtrar por tipo",
     "range": "{{shown}} de {{count}} CA SSH",
@@ -8734,8 +8693,6 @@
   },
   "sshCertificates": {
     "title": "Certificados SSH",
-    "subtitle_one": "{{count}} certificado",
-    "subtitle_other": "{{count}} certificados",
     "issueCertificate": "Emitir certificado",
     "signPublicKey": "Firmar clave pública",
     "generateKeyPair": "Generar par de claves",
@@ -8815,7 +8772,6 @@
     "importCertificate": "Importar certificado",
     "importCertDescription": "Importar un certificado SSH existente en formato OpenSSH",
     "certificateDataPlaceholder": "Pegue los datos del certificado SSH",
-    "intent": "Los certificados SSH de cuentas y hosts, firmados por sus autoridades.",
     "caption": "Certificados SSH. Active un nombre para abrir su detalle.",
     "filterByState": "Filtrar por estado",
     "searchLabel": "ID de clave, principal, número de serie…",
@@ -8828,9 +8784,6 @@
   },
   "sshHosts": {
     "title": "Hosts SSH",
-    "subtitle_one": "{{count}} host",
-    "subtitle_other": "{{count}} hosts",
-    "intent": "Servidores que el agente SSH inscribió en una CA de host, el certificado que presenta cada uno y su renovación.",
     "caption": "Hosts SSH inscritos",
     "loadFailed": "No se pudieron cargar los hosts SSH",
     "stateValid": "Válido",
@@ -8865,8 +8818,6 @@
     "revokedNotice": "Este host está revocado: ya no se renueva. Para volver a usarlo, inscriba el servidor con un nuevo token.",
     "token": {
       "title": "Tokens de inscripción",
-      "subtitle_one": "{{count}} token",
-      "subtitle_other": "{{count}} tokens",
       "intent": "Un token inscribe un servidor, una sola vez, antes de caducar, para los nombres de host que enumera.",
       "caption": "Tokens de inscripción",
       "create": "Nuevo token de inscripción",
@@ -9076,9 +9027,6 @@
       "expired": "Expirada"
     },
     "work": {
-      "intent": "Claves privadas solicitadas de nuevo, aprobadas por un administrador y recuperadas una sola vez.",
-      "total_one": "{{count}} abierta",
-      "total_other": "{{count}} abiertas",
       "hint": "Marque varias solicitudes para aprobarlas o rechazarlas juntas; un certificado abre el detalle.",
       "hintDual": "Doble control: una solicitud la aprueba un administrador distinto de quien la solicita; un certificado abre el detalle.",
       "emptyText": "Una recuperación se solicita desde el inspector de un certificado, indicando un motivo.",
@@ -9394,16 +9342,6 @@
       "activity": "Actividad"
     },
     "moduleDesc": {
-      "csrs": "Recibir, verificar y firmar CSR.",
-      "templates": "Perfiles de emisión, extensiones y duraciones.",
-      "truststore": "Anclas de confianza externas importadas.",
-      "tools": "Decodificar, convertir y verificar certificados y claves.",
-      "userCertificates": "Certificados personales de los usuarios.",
-      "policies": "Reglas de emisión y restricciones de nombres.",
-      "discovery": "Localizar los certificados expuestos en la red.",
-      "operations": "Importaciones, exportaciones y operaciones masivas.",
-      "rbac": "Roles y permisos.",
-      "hsm": "Módulos de hardware y almacenes de claves.",
       "settings": "Configuración general de la instancia."
     },
     "moduleLabel": {

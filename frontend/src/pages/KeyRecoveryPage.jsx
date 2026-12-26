@@ -163,7 +163,6 @@ export default function KeyRecoveryPage() {
     ? t('keyRecovery.work.expiredOn', { date: when(req.expires_at) })
     : when(req.recovered_at || req.decided_at || req.requested_at))
   const closed = all.filter((r) => !['pending', 'approved'].includes(r.status))
-  const open_ = all.filter((r) => ['pending', 'approved'].includes(r.status)).length
 
   const dock = opened && (
     <KeyRecoveryDock req={opened} section={section} onSection={setSection} onClose={recDock.close}
@@ -172,8 +171,7 @@ export default function KeyRecoveryPage() {
 
   return (
     <Zone dock={dock} after={actions.dialog}>
-      <PageHead title={t('keyRecovery.title')} total={state === 'ready' ? t('keyRecovery.work.total', { count: open_ }) : ''}
-        intent={t('keyRecovery.work.intent')} />
+      <PageHead title={t('keyRecovery.title')} />
       <WorkView
         state={state}
         error={(

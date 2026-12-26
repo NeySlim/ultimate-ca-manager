@@ -76,7 +76,7 @@ function ScepPageBody() {
   return (
     <>
       <Zone dock={<DockSlot />}>
-        <PageHead title={t('common.scep')} total=""
+        <PageHead title={t('common.scep')}
           more={[second && { id: 'setup', ...setup }]}
           actions={adds && <>
             {second && <Btn icon="settings" id="scep-wizard-open" onClick={setup.onClick}>{setup.label}</Btn>}

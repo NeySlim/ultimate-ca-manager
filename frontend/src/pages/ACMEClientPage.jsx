@@ -87,7 +87,7 @@ export default function ACMEClientPage() {
   return (
     <DockSlotProvider>
       <Zone dock={<DockSlot />}>
-        <PageHead title={t('common.acmeClient')} total=""
+        <PageHead title={t('common.acmeClient')}
           more={[actions?.proxy && { id: 'proxy', icon: 'settings', label: t('acme.proxyWizard.open'), onClick: setupProxy }]}
           actions={<>
             {actions?.proxy && <Btn icon="settings" id="acme-proxy-setup" onClick={setupProxy}>{t('acme.proxyWizard.open')}</Btn>}

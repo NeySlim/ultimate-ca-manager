@@ -132,13 +132,12 @@ beforeEach(() => {
 })
 
 describe('CAsPage: page head and state filters', () => {
-  it('heads the page as the mockup: title, total in words, intent, Read the hierarchy', async () => {
+  it('heads the page as the mockup: title, Read the hierarchy, no count nor sentence repeating it', async () => {
     const { container } = renderAt()
     await loaded()
     expect(container.querySelector('.atl > #app main.stage .page-content > header.page-head')).not.toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'common.cas' })).toHaveAttribute('id', 'main-title')
-    expect(container.querySelector('.page-head .total')).toHaveTextContent('cas.total:6')
-    expect(screen.getByText('cas.intent')).toBeInTheDocument()
+    expect(container.querySelector('.page-head .total, .page-head p')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'cas.help.title' }))
     expect(within(screen.getByTestId('cas-help')).getByText('cas.help.text')).toBeInTheDocument()
   })
@@ -290,7 +289,7 @@ describe('CAsPage: hierarchy and side panel', () => {
     getAll.mockResolvedValue({ data: largeInstallation() })
     const { container } = renderAt()
     await loaded()
-    expect(container.querySelector('.page-head .total')).toHaveTextContent('cas.total:139')
+    expect(filter('all')).toHaveTextContent(/139$/)
     expect(container.querySelectorAll('.ca-card')).toHaveLength(10)
     expect(screen.getAllByRole('treeitem').length).toBeLessThan(30)
     expect(screen.getByRole('treeitem', { name: 'cas.tree.idleRoots:120' })).toHaveAttribute('aria-expanded', 'false')

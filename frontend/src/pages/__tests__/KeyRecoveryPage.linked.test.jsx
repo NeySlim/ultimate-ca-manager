@@ -73,7 +73,7 @@ describe('KeyRecoveryPage queue', () => {
     expect(within(group('À approuver par un autre administrateur')).getAllByText(/^cn-/).map((e) => e.textContent)).toEqual(['cn-one', 'cn-mine'])
     expect(within(group('À récupérer')).getByText('cn-two')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Traitées récemment/ })).toHaveTextContent('1')
-    expect(screen.getByText('3 en cours')).toBeInTheDocument()
+    expect(document.querySelectorAll('.work-row')).toHaveLength(3)
   })
 
   it('keeps the place of Approve… on one\'s own request, so the due dates of a group line up', async () => {
@@ -266,7 +266,7 @@ describe('the deadline of an approval (#520)', () => {
     rows = [req(1, 'pending', 'cn-one'), { ...req(5, 'expired', 'cn-late'), decided_by: 'carol' }]
     renderPage()
     await screen.findByText('cn-one')
-    expect(screen.getByText('1 en cours')).toBeInTheDocument()
+    expect(document.querySelectorAll('.work-row')).toHaveLength(1)
     expect(screen.queryByRole('heading', { level: 2, name: /À récupérer/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Traitées récemment/ }))
     const late = screen.getByRole('button', { name: '#5 · cn-late' })
@@ -293,7 +293,7 @@ describe('the deadline of an approval (#520)', () => {
     await waitFor(() => expect(error).toHaveBeenCalledWith('Approval expired, open a new request'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Récupérer la clé de cn-two' })).toBeNull())
-    expect(screen.getByText('1 en cours')).toBeInTheDocument()
+    expect(document.querySelectorAll('.work-row')).toHaveLength(1)
     error.mockRestore()
   })
 
@@ -310,7 +310,7 @@ describe('the deadline of an approval (#520)', () => {
     fireEvent.change(within(dialog).getByLabelText(/Mot de passe/), { target: { value: 'Recover-pass-123' } })
     fireEvent.click(within(dialog).getByRole('button', { name: /Télécharger/ }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Récupérer la clé de cn-linked' })).toBeNull())
-    expect(screen.getByText('1 en cours')).toBeInTheDocument()
+    expect(document.querySelectorAll('.work-row')).toHaveLength(1)
   })
 
   it('in less than an hour, is counted in minutes', async () => {

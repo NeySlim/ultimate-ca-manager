@@ -908,11 +908,7 @@
     "subjectTakenTitle": "サブジェクトは使用済みです",
     "subjectTakenConfirm": "サブジェクト {{subject}} は、この CA のシリアル {{serial}} の証明書にすでに使用されています。この証明書がそのサブジェクトを持つ既存の証明書と同じエンティティのものである場合にのみ確認してください。その場合、そのエンティティに発行され、確認内容は監査ログに記録されます。",
     "issueAnyway": "同じエンティティに発行",
-    "intent": "証明書の確認、発行、維持を行います。",
     "issue": "発行",
-    "total_one": "{{count, number}} 件のID",
-    "total_other": "{{count, number}} 件のID",
-    "total_zero": "{{count, number}} 件のID",
     "range_one": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
     "range_other": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
     "range_zero": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
@@ -1602,7 +1598,6 @@
     "shortLivedRevocationChangeFailed": "短期証明書の失効設定を更新できませんでした",
     "total_one": "{{count, number}} 件の認証局",
     "total_other": "{{count, number}} 件の認証局",
-    "intent": "信頼階層と、その署名を行う認証局。",
     "viewsLabel": "認証局を絞り込む",
     "views": {
       "all": "すべて",
@@ -2044,8 +2039,6 @@
     },
     "module": {
       "name": "CSR-{{id}}",
-      "unit_one": "{{count, number}} 件のリクエスト",
-      "unit_other": "{{count, number}} 件のリクエスト",
       "range_one": "{{count, number}} 件中 {{start}}〜{{end}} 件目",
       "range_other": "{{count, number}} 件中 {{start}}〜{{end}} 件目",
       "caption": "証明書署名要求。名前を操作すると詳細が開きます。",
@@ -2253,8 +2246,6 @@
       },
       "sanTypes": "SANタイプ",
       "none": "なし",
-      "unit_one": "{{count, number}} 件のテンプレート",
-      "unit_other": "{{count, number}} 件のテンプレート",
       "range_one": "{{count, number}} 件中 {{shown}} 件",
       "range_other": "{{count, number}} 件中 {{shown}} 件",
       "caption": "テンプレート。名前を操作すると詳細が開きます。",
@@ -2429,7 +2420,6 @@
     "exempt2faOff": "ユーザーは2FA強制の対象になりました",
     "exempt2faLabel": "2FA免除",
     "title": "ユーザーとロール",
-    "intent": "アカウント、グループ、SSO、権限。",
     "unit_one": "{{count}} 件のアカウント",
     "unit_other": "{{count}} 件のアカウント",
     "range_one": "{{count}} 件中 {{shown}} 件のアカウント",
@@ -2498,9 +2488,6 @@
     "memberCount_one": "{{count}} 人のメンバー",
     "memberCount_other": "{{count}} 人のメンバー",
     "memberCount": "{{count}}人のメンバー",
-    "intent": "アカウントのグループと、グループが付与する権限。",
-    "unit_one": "{{count}} 件のグループ",
-    "unit_other": "{{count}} 件のグループ",
     "range_one": "{{count}} 件中 {{shown}} 件のグループ",
     "range_other": "{{count}} 件中 {{shown}} 件のグループ",
     "pageRange_one": "{{count}} 件中 {{start}}〜{{end}} 件目のグループ",
@@ -3938,8 +3925,6 @@
         "details": "詳細"
       },
       "noNotes": "メモなし。",
-      "unit_one": "{{count, number}} 件のアンカー",
-      "unit_other": "{{count, number}} 件のアンカー",
       "range_one": "{{count, number}} 件中 {{shown}} 件のアンカー",
       "range_other": "{{count, number}} 件中 {{shown}} 件のアンカー",
       "selected_one": "{{count, number}} 件のアンカーを選択中",
@@ -4192,8 +4177,6 @@
     "pkcs12OutputPasswordRequired": "PKCS12出力にはパスワードが必要です",
     "pkcs12PasswordPlaceholder": "PKCS12/PFXファイルのパスワード",
     "tocLabel": "ツール",
-    "toolCount_one": "{{count}} 個のツール",
-    "toolCount_other": "{{count}} 個のツール",
     "runHint": "結果はここに表示されます。何も保存されません。",
     "decodedBelow": "デコードしました。詳細は下に表示されます。",
     "csrSignatureInvalid": "デコードしましたが、リクエストの署名が正しくありません。",
@@ -4299,7 +4282,6 @@
     "tabAudit": "監査",
     "events_one": "{{count, number}} 件のイベント",
     "events_other": "{{count, number}} 件のイベント",
-    "intent": "証明書からログまで、UCMの操作。",
     "exportJournal": "ログをエクスポート",
     "moreActions": "ログのその他の操作",
     "searchLabel": "ログを検索",
@@ -5620,7 +5602,6 @@
     "regenerateCodesTitle": "バックアップコードの再生成",
     "regenerateCodesPrompt": "認証アプリのコードを入力してください。現在のバックアップコードは使えなくなります。",
     "backupCodesRegenerated": "新しいバックアップコードを作成しました。",
-    "intent": "プロフィール、サインインのセキュリティ、APIキー。",
     "tocLabel": "アカウントのセクション",
     "apiKeysIntent": "アカウントの代わりにAPIを呼び出すキー。",
     "profileSaved": "プロフィールを保存しました。",
@@ -5701,8 +5682,6 @@
     },
     "ignoredPermissions": "無視される権限",
     "ignoredPermissionsHint": "このロールに保存されていますが適用されません（管理者専用または不明な権限）。そのまま保持されます。",
-    "unit_one": "{{count}} 件のロール",
-    "unit_other": "{{count}} 件のロール",
     "range_one": "{{count}} 件中 {{shown}} 件のロール",
     "range_other": "{{count}} 件中 {{shown}} 件のロール",
     "caption": "ロール。名前を操作すると詳細が開きます。",
@@ -5831,8 +5810,6 @@
       "softhsmFips": "SoftHSM は検証済みモジュールではありません。FIPS モードでは、その上の鍵は FIPS で保護されません。"
     },
     "syncingKeys": "同期中...",
-    "unit_one": "{{count}} 件のプロバイダー",
-    "unit_other": "{{count}} 件のプロバイダー",
     "keyCount_one": "{{count}} 個の鍵",
     "keyCount_other": "{{count}} 個の鍵",
     "range_one": "{{count}} 件のプロバイダー中 {{shown}} 件",
@@ -7400,8 +7377,6 @@
     "notEnoughApprovers_one": "このポリシーには {{min}} 件の承認が必要ですが、リクエストを承認できるユーザーは {{count}} 人だけです。承認者を追加するか、人数を減らしてください。",
     "notEnoughApprovers_other": "このポリシーには {{min}} 件の承認が必要ですが、リクエストを承認できるユーザーは {{count}} 人だけです。承認者を追加するか、人数を減らしてください。",
     "approvalGroupNotFound": "この承認グループは存在しません。別のグループを選択してください。",
-    "unit_one": "{{count}} 件のポリシー",
-    "unit_other": "{{count}} 件のポリシー",
     "range_one": "{{count}} 件中 {{shown}} 件のポリシー",
     "range_other": "{{count}} 件中 {{shown}} 件のポリシー",
     "caption": "ポリシー。名前を操作すると詳細が開きます。",
@@ -7554,9 +7529,6 @@
       }
     },
     "work": {
-      "intent": "スケジュールされたインベントリと期限。",
-      "total_one": "スケジュール済みレポート {{count}} 件",
-      "total_other": "スケジュール済みレポート {{count}} 件",
       "hint": "複数のレポートにチェックを入れると、まとめてダウンロードするか、スケジュールを一時停止できます。数値は概要と同様に、インベントリに従います。",
       "hintRead": "名前を選ぶと詳細が開きます。",
       "emptyTitle": "スケジュール済みのレポートはありません",
@@ -7758,8 +7730,6 @@
       "exportList": "一覧をエクスポート",
       "exportScope_one": "現在の検索とフィルターに該当する証明書 {{count, number}} 件（最大10,000件）。",
       "exportScope_other": "現在の検索とフィルターに該当する証明書 {{count, number}} 件（最大10,000件）。",
-      "unit_one": "{{count, number}} 件の証明書",
-      "unit_other": "{{count, number}} 件の証明書",
       "range_one": "{{count, number}} 件中 {{start}}〜{{end}} 件目の証明書",
       "range_other": "{{count, number}} 件中 {{start}}〜{{end}} 件目の証明書",
       "caption": "ユーザー証明書。名前を操作すると詳細が開きます。",
@@ -7931,8 +7901,6 @@
       "history": "実行履歴"
     },
     "scans": {
-      "unit_one": "{{count}} 件の分析",
-      "unit_other": "{{count}} 件の分析",
       "range_one": "{{count}} 件中 {{shown}} 件の分析",
       "range_other": "{{count}} 件中 {{shown}} 件の分析",
       "caption": "ネットワーク分析。名前を操作すると詳細が開きます。",
@@ -7963,10 +7931,7 @@
       "createTitle": "新しい分析"
     },
     "found": {
-      "unit_one": "{{count}} 件の証明書",
-      "unit_other": "{{count}} 件の証明書",
       "range": "{{count}} 件中 {{start}}〜{{end}} 件目",
-      "intent": "分析がネットワーク上で見つけた証明書を、インベントリと照合したもの。",
       "caption": "検出された証明書。名前を操作すると詳細が開きます。",
       "state": {
         "managed": "UCMで管理",
@@ -7985,11 +7950,8 @@
       }
     },
     "runs": {
-      "unit_one": "{{count}} 件の実行",
-      "unit_other": "{{count}} 件の実行",
       "range_one": "{{count}} 件中 {{shown}} 件の実行",
       "range_other": "{{count}} 件中 {{shown}} 件の実行",
-      "intent": "分析とクイックスキャンのすべての実行（新しい順）。",
       "caption": "実行履歴。名前を操作すると詳細が開きます。",
       "summary": "{{targets}} 件のターゲットで証明書 {{count}} 件",
       "new": "新規",
@@ -8645,8 +8607,6 @@
   },
   "sshCas": {
     "title": "SSH認証局",
-    "subtitle_one": "{{count}} 件の SSH CA",
-    "subtitle_other": "{{count}} 件の SSH CA",
     "createCA": "SSH CAを作成",
     "editCA": "SSH CAを編集",
     "deleteCA": "SSH CAを削除",
@@ -8719,7 +8679,6 @@
     "noPrincipalSignsNothing": "プリンシパル未指定：この CA は何も署名しません",
     "keyIdSetByCa": "鍵IDはCAが設定: principals@CA名",
     "keyIdChosenByRequester": "鍵IDはリクエスタが指定",
-    "intent": "アカウントとホストのSSH証明書に署名する認証局。",
     "caption": "SSH認証局。名前を操作すると詳細が開きます。",
     "filterByType": "タイプで絞り込む",
     "range": "{{count}} 件中 {{shown}} 件のSSH CA",
@@ -8733,8 +8692,6 @@
   },
   "sshCertificates": {
     "title": "SSH証明書",
-    "subtitle_one": "{{count}} 証明書",
-    "subtitle_other": "{{count}} 証明書",
     "issueCertificate": "証明書を発行",
     "signPublicKey": "公開鍵に署名",
     "generateKeyPair": "鍵ペアを生成",
@@ -8814,7 +8771,6 @@
     "importCertificate": "証明書をインポート",
     "importCertDescription": "OpenSSH形式の既存SSH証明書をインポート",
     "certificateDataPlaceholder": "SSH証明書データを貼り付け",
-    "intent": "認証局が署名した、アカウントとホストのSSH証明書。",
     "caption": "SSH証明書。名前を操作すると詳細が開きます。",
     "filterByState": "状態で絞り込む",
     "searchLabel": "キーID、プリンシパル、シリアル…",
@@ -8827,9 +8783,6 @@
   },
   "sshHosts": {
     "title": "SSHホスト",
-    "subtitle_one": "{{count}} 台のホスト",
-    "subtitle_other": "{{count}} 台のホスト",
-    "intent": "SSHエージェントがホストCAに登録したサーバー、各サーバーが提示する証明書とその更新。",
     "caption": "登録済みSSHホスト",
     "loadFailed": "SSHホストを読み込めませんでした",
     "stateValid": "有効",
@@ -8864,8 +8817,6 @@
     "revokedNotice": "このホストは失効しています。今後更新されません。再び使用するには、新しいトークンでサーバーを登録してください。",
     "token": {
       "title": "登録トークン",
-      "subtitle_one": "{{count}} 個のトークン",
-      "subtitle_other": "{{count}} 個のトークン",
       "intent": "トークンは、記載されたホスト名について、有効期限前に一度だけ、1台のサーバーを登録します。",
       "caption": "登録トークン",
       "create": "新しい登録トークン",
@@ -9075,9 +9026,6 @@
       "expired": "期限切れ"
     },
     "work": {
-      "intent": "要求された秘密鍵を管理者が承認し、一度だけ回復します。",
-      "total_one": "{{count}} 件が未処理",
-      "total_other": "{{count}} 件が未処理",
       "hint": "複数のリクエストにチェックを付けると、まとめて承認または却下できます。証明書を選ぶと詳細が開きます。",
       "hintDual": "二重管理: リクエストは、申請者とは別の管理者が承認します。証明書を選ぶと詳細が開きます。",
       "emptyText": "回復は、証明書のインスペクターから理由を添えて要求します。",
@@ -9393,16 +9341,6 @@
       "activity": "アクティビティ"
     },
     "moduleDesc": {
-      "csrs": "CSR の受領、確認、署名。",
-      "templates": "発行プロファイル、拡張、有効期間。",
-      "truststore": "インポートした外部のトラストアンカー。",
-      "tools": "証明書と鍵のデコード、変換、確認。",
-      "userCertificates": "ユーザーの個人証明書。",
-      "policies": "発行ルールと名前の制約。",
-      "discovery": "ネットワーク上に公開された証明書の検出。",
-      "operations": "インポート、エクスポート、一括操作。",
-      "rbac": "ロールと権限。",
-      "hsm": "ハードウェアモジュールと鍵保管庫。",
       "settings": "インスタンスの全般設定。"
     },
     "moduleLabel": {

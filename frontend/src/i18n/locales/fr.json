@@ -141,7 +141,6 @@
     "regenerateCodesTitle": "Régénérer les codes de secours",
     "regenerateCodesPrompt": "Saisissez un code de votre application d’authentification. Vos codes de secours actuels ne fonctionneront plus.",
     "backupCodesRegenerated": "Nouveaux codes de secours créés.",
-    "intent": "Votre profil, la sécurité de votre connexion et vos clés d’API.",
     "tocLabel": "Sections du compte",
     "apiKeysIntent": "Clés qui appellent l’API au nom de votre compte.",
     "profileSaved": "Profil enregistré.",
@@ -973,7 +972,6 @@
     "tabAudit": "Audit",
     "events_one": "{{count, number}} événement",
     "events_other": "{{count, number}} événements",
-    "intent": "Les opérations d’UCM, du certificat au journal.",
     "exportJournal": "Exporter le journal",
     "moreActions": "Autres actions du journal",
     "searchLabel": "Rechercher dans le journal",
@@ -1540,7 +1538,6 @@
     "shortLivedRevocationChangeFailed": "Impossible de mettre à jour le réglage de révocation des certificats courts",
     "total_one": "{{count, number}} autorité",
     "total_other": "{{count, number}} autorités",
-    "intent": "La hiérarchie de confiance et ses autorités de signature.",
     "viewsLabel": "Filtrer les autorités",
     "views": {
       "all": "Toutes",
@@ -2115,11 +2112,7 @@
     "subjectTakenTitle": "Sujet déjà utilisé",
     "subjectTakenConfirm": "Le sujet {{subject}} est déjà porté par le certificat de numéro de série {{serial}} de cette AC. Ne confirmez que si ce certificat est pour la même entité que celle qui porte déjà ce sujet : il est alors émis pour cette entité, et votre confirmation est inscrite au journal d’audit.",
     "issueAnyway": "Émettre pour la même entité",
-    "intent": "Inspecter, émettre et maintenir vos certificats.",
     "issue": "Émettre",
-    "total_one": "{{count, number}} identité",
-    "total_other": "{{count, number}} identités",
-    "total_zero": "{{count, number}} identités",
     "range_one": "{{start}}–{{end}} sur {{count, number}} certificat",
     "range_other": "{{start}}–{{end}} sur {{count, number}} certificats",
     "range_zero": "{{start}}–{{end}} sur {{count, number}} certificats",
@@ -3375,8 +3368,6 @@
     },
     "module": {
       "name": "CSR-{{id}}",
-      "unit_one": "{{count, number}} demande",
-      "unit_other": "{{count, number}} demandes",
       "range_one": "{{start}}–{{end}} sur {{count, number}} demande",
       "range_other": "{{start}}–{{end}} sur {{count, number}} demandes",
       "caption": "Demandes de signature. Activez un nom pour ouvrir son détail.",
@@ -3576,9 +3567,6 @@
     "memberCount_one": "{{count}} membre",
     "memberCount_other": "{{count}} membres",
     "memberCount": "{{count}} membres",
-    "intent": "Groupes de comptes et permissions qu’ils accordent.",
-    "unit_one": "{{count}} groupe",
-    "unit_other": "{{count}} groupes",
     "range_one": "{{shown}} sur {{count}} groupe",
     "range_other": "{{shown}} sur {{count}} groupes",
     "pageRange_one": "{{start}}–{{end}} sur {{count}} groupe",
@@ -3704,8 +3692,6 @@
       "softhsmFips": "SoftHSM n’est pas un module validé : en mode FIPS, les clés qu’il contient ne sont pas protégées par FIPS."
     },
     "syncingKeys": "Synchronisation...",
-    "unit_one": "{{count}} fournisseur",
-    "unit_other": "{{count}} fournisseurs",
     "keyCount_one": "{{count}} clé",
     "keyCount_other": "{{count}} clés",
     "range_one": "{{shown}} sur {{count}} fournisseur",
@@ -4058,8 +4044,6 @@
     },
     "ignoredPermissions": "Permissions ignorées",
     "ignoredPermissionsHint": "Enregistrées sur ce rôle mais non appliquées : réservées aux administrateurs ou inconnues. Elles sont conservées telles quelles.",
-    "unit_one": "{{count}} rôle",
-    "unit_other": "{{count}} rôles",
     "range_one": "{{shown}} sur {{count}} rôle",
     "range_other": "{{shown}} sur {{count}} rôles",
     "caption": "Rôles. Activez un nom pour ouvrir son détail.",
@@ -5942,8 +5926,6 @@
       },
       "sanTypes": "Types de SAN",
       "none": "Aucune",
-      "unit_one": "{{count, number}} modèle",
-      "unit_other": "{{count, number}} modèles",
       "range_one": "{{shown}} sur {{count, number}} modèle",
       "range_other": "{{shown}} sur {{count, number}} modèles",
       "caption": "Modèles. Activez un nom pour ouvrir son détail.",
@@ -6199,8 +6181,6 @@
     "pkcs12OutputPasswordRequired": "Le mot de passe est requis pour la sortie PKCS12",
     "pkcs12PasswordPlaceholder": "Mot de passe du fichier PKCS12/PFX",
     "tocLabel": "Outils",
-    "toolCount_one": "{{count}} outil",
-    "toolCount_other": "{{count}} outils",
     "runHint": "Le résultat s’affiche ici ; rien n’est enregistré.",
     "decodedBelow": "Décodé, détails ci-dessous.",
     "csrSignatureInvalid": "Décodée, mais la signature de la demande n’est pas valide.",
@@ -6346,8 +6326,6 @@
         "details": "Détails"
       },
       "noNotes": "Aucune note.",
-      "unit_one": "{{count, number}} ancre",
-      "unit_other": "{{count, number}} ancres",
       "range_one": "{{shown}} sur {{count, number}} ancre",
       "range_other": "{{shown}} sur {{count, number}} ancres",
       "selected_one": "{{count, number}} ancre sélectionnée",
@@ -6471,7 +6449,6 @@
     "exempt2faOff": "Utilisateur de nouveau soumis à l’obligation 2FA",
     "exempt2faLabel": "Exempté de 2FA",
     "title": "Utilisateurs et rôles",
-    "intent": "Comptes, groupes, SSO et permissions.",
     "unit_one": "{{count}} compte",
     "unit_other": "{{count}} comptes",
     "range_one": "{{shown}} sur {{count}} compte",
@@ -6880,8 +6857,6 @@
   },
   "policies": {
     "title": "Politiques de certificats",
-    "unit_one": "{{count}} politique",
-    "unit_other": "{{count}} politiques",
     "range_one": "{{shown}} sur {{count}} politique",
     "range_other": "{{shown}} sur {{count}} politiques",
     "caption": "Politiques. Activez un nom pour ouvrir son détail.",
@@ -7271,9 +7246,6 @@
       }
     },
     "work": {
-      "intent": "Inventaires et échéances planifiés.",
-      "total_one": "{{count}} rapport planifié",
-      "total_other": "{{count}} rapports planifiés",
       "hint": "Cochez plusieurs rapports pour les télécharger ensemble ; les chiffres suivent l’inventaire, comme la vue d’ensemble.",
       "hintRead": "Un nom ouvre le détail.",
       "emptyTitle": "Aucun rapport planifié",
@@ -7758,8 +7730,6 @@
       "exportList": "Exporter la liste",
       "exportScope_one": "{{count, number}} certificat, avec la recherche et le filtre en cours (10 000 au plus).",
       "exportScope_other": "{{count, number}} certificats, avec la recherche et le filtre en cours (10 000 au plus).",
-      "unit_one": "{{count, number}} certificat",
-      "unit_other": "{{count, number}} certificats",
       "range_one": "{{start}}–{{end}} sur {{count, number}} certificat",
       "range_other": "{{start}}–{{end}} sur {{count, number}} certificats",
       "caption": "Certificats utilisateurs. Activez un nom pour ouvrir son détail.",
@@ -7931,8 +7901,6 @@
       "history": "Historique des analyses"
     },
     "scans": {
-      "unit_one": "{{count}} analyse",
-      "unit_other": "{{count}} analyses",
       "range_one": "{{shown}} sur {{count}} analyse",
       "range_other": "{{shown}} sur {{count}} analyses",
       "caption": "Analyses du réseau. Activez un nom pour ouvrir son détail.",
@@ -7963,10 +7931,7 @@
       "createTitle": "Nouvelle analyse"
     },
     "found": {
-      "unit_one": "{{count}} certificat",
-      "unit_other": "{{count}} certificats",
       "range": "{{start}}–{{end}} sur {{count}}",
-      "intent": "Les certificats rencontrés sur le réseau par les analyses, rapprochés de l’inventaire.",
       "caption": "Certificats trouvés. Activez un nom pour ouvrir son détail.",
       "state": {
         "managed": "Dans UCM",
@@ -7985,11 +7950,8 @@
       }
     },
     "runs": {
-      "unit_one": "{{count}} exécution",
-      "unit_other": "{{count}} exécutions",
       "range_one": "{{shown}} sur {{count}} exécution",
       "range_other": "{{shown}} sur {{count}} exécutions",
-      "intent": "Chaque exécution d’une analyse ou d’une analyse rapide, de la plus récente à la plus ancienne.",
       "caption": "Exécutions. Activez un nom pour ouvrir son détail.",
       "summary": "{{count}} certificats sur {{targets}} cibles",
       "new": "Nouveaux",
@@ -8645,8 +8607,6 @@
   },
   "sshCas": {
     "title": "Autorités de certification SSH",
-    "subtitle_one": "{{count}} AC SSH",
-    "subtitle_other": "{{count}} AC SSH",
     "createCA": "Créer une AC SSH",
     "editCA": "Modifier l’AC SSH",
     "deleteCA": "Supprimer l’AC SSH",
@@ -8719,7 +8679,6 @@
     "noPrincipalSignsNothing": "Aucun principal listé : cette AC ne signe rien",
     "keyIdSetByCa": "Identifiant de clé défini par l’AC : principals@nom de l’AC",
     "keyIdChosenByRequester": "Identifiant de clé choisi par le demandeur",
-    "intent": "Les autorités qui signent les certificats SSH des comptes et des hôtes.",
     "caption": "Autorités de certification SSH. Activez un nom pour ouvrir son détail.",
     "filterByType": "Filtrer par type",
     "range": "{{shown}} sur {{count}} AC SSH",
@@ -8733,8 +8692,6 @@
   },
   "sshCertificates": {
     "title": "Certificats SSH",
-    "subtitle_one": "{{count}} certificat",
-    "subtitle_other": "{{count}} certificats",
     "issueCertificate": "Émettre un certificat",
     "signPublicKey": "Signer une clé publique",
     "generateKeyPair": "Générer une paire de clés",
@@ -8814,7 +8771,6 @@
     "importCertificate": "Importer un certificat",
     "importCertDescription": "Importer un certificat SSH existant au format OpenSSH",
     "certificateDataPlaceholder": "Collez les données du certificat SSH",
-    "intent": "Les certificats SSH des comptes et des hôtes, signés par vos autorités.",
     "caption": "Certificats SSH. Activez un nom pour ouvrir son détail.",
     "filterByState": "Filtrer par état",
     "searchLabel": "Identifiant de clé, principal, numéro…",
@@ -8827,9 +8783,6 @@
   },
   "sshHosts": {
     "title": "Hôtes SSH",
-    "subtitle_one": "{{count}} hôte",
-    "subtitle_other": "{{count}} hôtes",
-    "intent": "Les serveurs que l’agent SSH a enrôlés auprès d’une AC hôte, le certificat que chacun présente et son renouvellement.",
     "caption": "Hôtes SSH enrôlés",
     "loadFailed": "Échec du chargement des hôtes SSH",
     "stateValid": "Valide",
@@ -8864,8 +8817,6 @@
     "revokedNotice": "Cet hôte est révoqué : il ne se renouvelle plus. Pour le réutiliser, enrôlez le serveur avec un nouveau jeton.",
     "token": {
       "title": "Jetons d’enrôlement",
-      "subtitle_one": "{{count}} jeton",
-      "subtitle_other": "{{count}} jetons",
       "intent": "Un jeton enrôle un serveur, une seule fois, avant son expiration, pour les noms d’hôte qu’il liste.",
       "caption": "Jetons d’enrôlement",
       "create": "Nouveau jeton d’enrôlement",
@@ -9075,9 +9026,6 @@
       "expired": "Expirée"
     },
     "work": {
-      "intent": "Clés privées demandées, approuvées par un administrateur, puis récupérées une fois.",
-      "total_one": "{{count}} en cours",
-      "total_other": "{{count}} en cours",
       "hint": "Cochez plusieurs demandes pour les approuver ou les refuser ensemble ; un certificat ouvre le détail.",
       "hintDual": "Double contrôle : une demande est approuvée par un autre administrateur que son demandeur ; un certificat ouvre le détail.",
       "emptyText": "Une récupération se demande depuis l’inspecteur d’un certificat, avec un motif.",
@@ -9393,16 +9341,6 @@
       "activity": "Activité"
     },
     "moduleDesc": {
-      "csrs": "Recevoir, vérifier et signer des CSR.",
-      "templates": "Profils d’émission, extensions et durées.",
-      "truststore": "Ancres de confiance externes importées.",
-      "tools": "Décoder, convertir et vérifier certificats et clés.",
-      "userCertificates": "Certificats personnels des utilisateurs.",
-      "policies": "Règles d’émission et contraintes de noms.",
-      "discovery": "Recenser les certificats exposés sur le réseau.",
-      "operations": "Imports, exports et opérations en masse.",
-      "rbac": "Rôles et permissions.",
-      "hsm": "Modules matériels et coffres de clés.",
       "settings": "Configuration générale de l’instance."
     },
     "moduleLabel": {

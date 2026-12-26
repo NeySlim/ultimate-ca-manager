@@ -366,7 +366,7 @@ export default function RBACPage() {
         />
       </FormModal>
     )}>
-      <PageHead title={t('common.rbac')} total={t('rbac.unit', { count: roles.length })} intent={t('shell.moduleDesc.rbac')}
+      <PageHead title={t('common.rbac')}
         actions={<Btn tone="primary" icon="plus" id="rbac-new" onClick={create.onClick}>{create.label}</Btn>} />
       <ListView label={t('common.rbac')} caption={t('rbac.caption')} icon="shield" list={list} nameSort="name" loading={loading}
         toolbar={(

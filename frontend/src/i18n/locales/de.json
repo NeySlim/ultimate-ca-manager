@@ -908,11 +908,7 @@
     "subjectTakenTitle": "Subject bereits in Verwendung",
     "subjectTakenConfirm": "Das Subject {{subject}} gehört bereits zum Zertifikat mit der Seriennummer {{serial}} dieser CA. Bestätigen Sie nur, wenn dieses Zertifikat für dieselbe Entität bestimmt ist wie das, das dieses Subject bereits trägt: Es wird dann für diese Entität ausgestellt, und Ihre Bestätigung wird im Audit-Protokoll festgehalten.",
     "issueAnyway": "Für dieselbe Entität ausstellen",
-    "intent": "Zertifikate prüfen, ausstellen und pflegen.",
     "issue": "Ausstellen",
-    "total_one": "{{count, number}} Identität",
-    "total_other": "{{count, number}} Identitäten",
-    "total_zero": "{{count, number}} Identitäten",
     "range_one": "{{start}}–{{end}} von {{count, number}} Zertifikat",
     "range_other": "{{start}}–{{end}} von {{count, number}} Zertifikaten",
     "range_zero": "{{start}}–{{end}} von {{count, number}} Zertifikaten",
@@ -1602,7 +1598,6 @@
     "shortLivedRevocationChangeFailed": "Die Einstellung zum Widerruf kurzer Zertifikate konnte nicht aktualisiert werden",
     "total_one": "{{count, number}} CA",
     "total_other": "{{count, number}} CAs",
-    "intent": "Die Vertrauenshierarchie und ihre signierenden CAs.",
     "viewsLabel": "CAs filtern",
     "views": {
       "all": "Alle",
@@ -2044,8 +2039,6 @@
     },
     "module": {
       "name": "CSR-{{id}}",
-      "unit_one": "{{count, number}} Anforderung",
-      "unit_other": "{{count, number}} Anforderungen",
       "range_one": "{{start}}–{{end}} von {{count, number}} Anforderung",
       "range_other": "{{start}}–{{end}} von {{count, number}} Anforderungen",
       "caption": "Zertifikatsanforderungen. Aktivieren Sie einen Namen, um die Details zu öffnen.",
@@ -2253,8 +2246,6 @@
       },
       "sanTypes": "SAN-Typen",
       "none": "Keine",
-      "unit_one": "{{count, number}} Vorlage",
-      "unit_other": "{{count, number}} Vorlagen",
       "range_one": "{{shown}} von {{count, number}} Vorlage",
       "range_other": "{{shown}} von {{count, number}} Vorlagen",
       "caption": "Vorlagen. Aktivieren Sie einen Namen, um die Details zu öffnen.",
@@ -2429,7 +2420,6 @@
     "exempt2faOff": "Benutzer unterliegt nun der 2FA-Pflicht",
     "exempt2faLabel": "2FA-befreit",
     "title": "Benutzer und Rollen",
-    "intent": "Konten, Gruppen, SSO und Berechtigungen.",
     "unit_one": "{{count}} Konto",
     "unit_other": "{{count}} Konten",
     "range_one": "{{shown}} von {{count}} Konto",
@@ -2498,9 +2488,6 @@
     "memberCount_one": "{{count}} Mitglied",
     "memberCount_other": "{{count}} Mitglieder",
     "memberCount": "{{count}} Mitglieder",
-    "intent": "Gruppen von Konten und die Berechtigungen, die sie gewähren.",
-    "unit_one": "{{count}} Gruppe",
-    "unit_other": "{{count}} Gruppen",
     "range_one": "{{shown}} von {{count}} Gruppe",
     "range_other": "{{shown}} von {{count}} Gruppen",
     "pageRange_one": "{{start}}–{{end}} von {{count}} Gruppe",
@@ -3938,8 +3925,6 @@
         "details": "Details"
       },
       "noNotes": "Keine Notizen.",
-      "unit_one": "{{count, number}} Anker",
-      "unit_other": "{{count, number}} Anker",
       "range_one": "{{shown}} von {{count, number}} Anker",
       "range_other": "{{shown}} von {{count, number}} Ankern",
       "selected_one": "{{count, number}} Anker ausgewählt",
@@ -4192,8 +4177,6 @@
     "pkcs12OutputPasswordRequired": "Passwort ist für PKCS12-Ausgabe erforderlich",
     "pkcs12PasswordPlaceholder": "PKCS12/PFX-Dateipasswort",
     "tocLabel": "Werkzeuge",
-    "toolCount_one": "{{count}} Werkzeug",
-    "toolCount_other": "{{count}} Werkzeuge",
     "runHint": "Das Ergebnis erscheint hier; es wird nichts gespeichert.",
     "decodedBelow": "Dekodiert, Details unten.",
     "csrSignatureInvalid": "Dekodiert, aber die Signatur der Anforderung ist ungültig.",
@@ -4299,7 +4282,6 @@
     "tabAudit": "Audit",
     "events_one": "{{count, number}} Ereignis",
     "events_other": "{{count, number}} Ereignisse",
-    "intent": "UCM-Vorgänge, vom Zertifikat bis zum Protokoll.",
     "exportJournal": "Protokoll exportieren",
     "moreActions": "Weitere Protokollaktionen",
     "searchLabel": "Protokoll durchsuchen",
@@ -5620,7 +5602,6 @@
     "regenerateCodesTitle": "Backup-Codes neu erzeugen",
     "regenerateCodesPrompt": "Geben Sie einen Code aus Ihrer Authentifizierungs-App ein. Ihre bisherigen Backup-Codes werden ungültig.",
     "backupCodesRegenerated": "Neue Backup-Codes erstellt.",
-    "intent": "Ihr Profil, die Sicherheit Ihrer Anmeldung und Ihre API-Schlüssel.",
     "tocLabel": "Abschnitte des Kontos",
     "apiKeysIntent": "Schlüssel, die die API im Namen Ihres Kontos aufrufen.",
     "profileSaved": "Profil gespeichert.",
@@ -5701,8 +5682,6 @@
     },
     "ignoredPermissions": "Ignorierte Berechtigungen",
     "ignoredPermissionsHint": "In dieser Rolle gespeichert, aber nicht angewendet: Administratoren vorbehalten oder unbekannt. Sie bleiben unverändert erhalten.",
-    "unit_one": "{{count}} Rolle",
-    "unit_other": "{{count}} Rollen",
     "range_one": "{{shown}} von {{count}} Rolle",
     "range_other": "{{shown}} von {{count}} Rollen",
     "caption": "Rollen. Aktivieren Sie einen Namen, um die Details zu öffnen.",
@@ -5831,8 +5810,6 @@
       "softhsmFips": "SoftHSM ist kein validiertes Modul: Im FIPS-Modus sind Schlüssel darauf nicht FIPS-geschützt."
     },
     "syncingKeys": "Synchronisierung...",
-    "unit_one": "{{count}} Anbieter",
-    "unit_other": "{{count}} Anbieter",
     "keyCount_one": "{{count}} Schlüssel",
     "keyCount_other": "{{count}} Schlüssel",
     "range_one": "{{shown}} von {{count}} Anbieter",
@@ -7400,8 +7377,6 @@
     "notEnoughApprovers_one": "Diese Richtlinie benötigt {{min}} Genehmigungen, aber nur {{count}} Benutzer kann ihre Anfragen genehmigen: Fügen Sie Genehmigende hinzu oder senken Sie die Zahl.",
     "notEnoughApprovers_other": "Diese Richtlinie benötigt {{min}} Genehmigungen, aber nur {{count}} Benutzer können ihre Anfragen genehmigen: Fügen Sie Genehmigende hinzu oder senken Sie die Zahl.",
     "approvalGroupNotFound": "Diese Genehmigungsgruppe existiert nicht mehr: Wählen Sie eine andere.",
-    "unit_one": "{{count}} Richtlinie",
-    "unit_other": "{{count}} Richtlinien",
     "range_one": "{{shown}} von {{count}} Richtlinie",
     "range_other": "{{shown}} von {{count}} Richtlinien",
     "caption": "Richtlinien. Aktivieren Sie einen Namen, um die Details zu öffnen.",
@@ -7554,9 +7529,6 @@
       }
     },
     "work": {
-      "intent": "Geplante Bestände und Fälligkeiten.",
-      "total_one": "{{count}} geplanter Bericht",
-      "total_other": "{{count}} geplante Berichte",
       "hint": "Markieren Sie mehrere Berichte, um sie gemeinsam herunterzuladen; die Zahlen folgen dem Bestand, wie in der Übersicht.",
       "hintRead": "Ein Name öffnet die Details.",
       "emptyTitle": "Kein geplanter Bericht",
@@ -7758,8 +7730,6 @@
       "exportList": "Liste exportieren",
       "exportScope_one": "{{count, number}} Zertifikat, mit der verwendeten Suche und dem verwendeten Filter (höchstens 10.000).",
       "exportScope_other": "{{count, number}} Zertifikate, mit der verwendeten Suche und dem verwendeten Filter (höchstens 10.000).",
-      "unit_one": "{{count, number}} Zertifikat",
-      "unit_other": "{{count, number}} Zertifikate",
       "range_one": "{{start}}–{{end}} von {{count, number}} Zertifikat",
       "range_other": "{{start}}–{{end}} von {{count, number}} Zertifikaten",
       "caption": "Benutzerzertifikate. Aktivieren Sie einen Namen, um die Details zu öffnen.",
@@ -7931,8 +7901,6 @@
       "history": "Laufverlauf"
     },
     "scans": {
-      "unit_one": "{{count}} Analyse",
-      "unit_other": "{{count}} Analysen",
       "range_one": "{{shown}} von {{count}} Analyse",
       "range_other": "{{shown}} von {{count}} Analysen",
       "caption": "Netzwerkanalysen. Aktivieren Sie einen Namen, um die Details zu öffnen.",
@@ -7963,10 +7931,7 @@
       "createTitle": "Neue Analyse"
     },
     "found": {
-      "unit_one": "{{count}} Zertifikat",
-      "unit_other": "{{count}} Zertifikate",
       "range": "{{start}}–{{end}} von {{count}}",
-      "intent": "Die Zertifikate, die die Analysen im Netzwerk angetroffen haben, mit dem Bestand abgeglichen.",
       "caption": "Gefundene Zertifikate. Aktivieren Sie einen Namen, um die Details zu öffnen.",
       "state": {
         "managed": "In UCM",
@@ -7985,11 +7950,8 @@
       }
     },
     "runs": {
-      "unit_one": "{{count}} Lauf",
-      "unit_other": "{{count}} Läufe",
       "range_one": "{{shown}} von {{count}} Lauf",
       "range_other": "{{shown}} von {{count}} Läufen",
-      "intent": "Jeder Lauf einer Analyse oder eines Schnellscans, die neuesten zuerst.",
       "caption": "Läufe. Aktivieren Sie einen Namen, um die Details zu öffnen.",
       "summary": "{{count}} Zertifikate auf {{targets}} Zielen",
       "new": "Neu",
@@ -8645,8 +8607,6 @@
   },
   "sshCas": {
     "title": "SSH-Zertifizierungsstellen",
-    "subtitle_one": "{{count}} SSH-CA",
-    "subtitle_other": "{{count}} SSH-CAs",
     "createCA": "SSH-CA erstellen",
     "editCA": "SSH-CA bearbeiten",
     "deleteCA": "SSH-CA löschen",
@@ -8719,7 +8679,6 @@
     "noPrincipalSignsNothing": "Kein Principal aufgeführt: Diese CA signiert nichts",
     "keyIdSetByCa": "Schlüssel-ID von der CA festgelegt: principals@CA-Name",
     "keyIdChosenByRequester": "Schlüssel-ID vom Anfragenden gewählt",
-    "intent": "Die CAs, die die SSH-Zertifikate von Konten und Hosts signieren.",
     "caption": "SSH-CAs. Aktivieren Sie einen Namen, um die Details zu öffnen.",
     "filterByType": "Nach Typ filtern",
     "range": "{{shown}} von {{count}} SSH-CAs",
@@ -8733,8 +8692,6 @@
   },
   "sshCertificates": {
     "title": "SSH-Zertifikate",
-    "subtitle_one": "{{count}} Zertifikat",
-    "subtitle_other": "{{count}} Zertifikate",
     "issueCertificate": "Zertifikat ausstellen",
     "signPublicKey": "Öffentlichen Schlüssel signieren",
     "generateKeyPair": "Schlüsselpaar generieren",
@@ -8814,7 +8771,6 @@
     "importCertificate": "Zertifikat importieren",
     "importCertDescription": "Vorhandenes SSH-Zertifikat im OpenSSH-Format importieren",
     "certificateDataPlaceholder": "SSH-Zertifikatsdaten einfügen",
-    "intent": "Die SSH-Zertifikate von Konten und Hosts, von Ihren CAs signiert.",
     "caption": "SSH-Zertifikate. Aktivieren Sie einen Namen, um die Details zu öffnen.",
     "filterByState": "Nach Status filtern",
     "searchLabel": "Schlüssel-ID, Principal, Seriennummer…",
@@ -8827,9 +8783,6 @@
   },
   "sshHosts": {
     "title": "SSH-Hosts",
-    "subtitle_one": "{{count}} Host",
-    "subtitle_other": "{{count}} Hosts",
-    "intent": "Server, die der SSH-Agent bei einer Host-CA registriert hat, das Zertifikat, das jeder vorweist, und seine Erneuerung.",
     "caption": "Registrierte SSH-Hosts",
     "loadFailed": "SSH-Hosts konnten nicht geladen werden",
     "stateValid": "Gültig",
@@ -8864,8 +8817,6 @@
     "revokedNotice": "Dieser Host ist widerrufen: Er wird nicht mehr erneuert. Um ihn wieder zu verwenden, registrieren Sie den Server mit einem neuen Token.",
     "token": {
       "title": "Registrierungstoken",
-      "subtitle_one": "{{count}} Token",
-      "subtitle_other": "{{count}} Token",
       "intent": "Ein Token registriert einen Server, einmal, vor seinem Ablauf, für die Hostnamen, die es auflistet.",
       "caption": "Registrierungstoken",
       "create": "Neues Registrierungstoken",
@@ -9075,9 +9026,6 @@
       "expired": "Abgelaufen"
     },
     "work": {
-      "intent": "Private Schlüssel, die angefordert, von einem Administrator genehmigt und dann einmal wiederhergestellt werden.",
-      "total_one": "{{count}} offen",
-      "total_other": "{{count}} offen",
       "hint": "Markieren Sie mehrere Anfragen, um sie gemeinsam zu genehmigen oder abzulehnen; ein Zertifikat öffnet die Details.",
       "hintDual": "Vier-Augen-Prinzip: Eine Anfrage wird von einem anderen Administrator als ihrem Antragsteller genehmigt; ein Zertifikat öffnet die Details.",
       "emptyText": "Eine Wiederherstellung wird im Inspektor eines Zertifikats mit einer Begründung angefordert.",
@@ -9393,16 +9341,6 @@
       "activity": "Aktivität"
     },
     "moduleDesc": {
-      "csrs": "CSRs empfangen, prüfen und signieren.",
-      "templates": "Ausstellungsprofile, Erweiterungen und Laufzeiten.",
-      "truststore": "Importierte externe Vertrauensanker.",
-      "tools": "Zertifikate und Schlüssel dekodieren, umwandeln und prüfen.",
-      "userCertificates": "Persönliche Zertifikate der Benutzer.",
-      "policies": "Ausstellungsregeln und Namenseinschränkungen.",
-      "discovery": "Im Netz erreichbare Zertifikate finden.",
-      "operations": "Importe, Exporte und Massenvorgänge.",
-      "rbac": "Rollen und Berechtigungen.",
-      "hsm": "Hardwaremodule und Schlüsseltresore.",
       "settings": "Allgemeine Konfiguration der Instanz."
     },
     "moduleLabel": {

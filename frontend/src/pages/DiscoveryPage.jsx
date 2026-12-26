@@ -370,12 +370,6 @@ export default function DiscoveryPage() {
   )
   const foundPages = Math.max(1, Math.ceil(found.total / perPage))
 
-  const head = {
-    profiles: { title: t('shell.moduleLabel.discovery'), total: t('discovery.scans.unit', { count: profiles.length }), intent: t('shell.moduleDesc.discovery') },
-    discovered: { title: t('discovery.views.discovered'), total: t('discovery.found.unit', { count: stats.total ?? found.total }), intent: t('discovery.found.intent') },
-    history: { title: t('discovery.views.history'), total: t('discovery.runs.unit', { count: runs.length }), intent: t('discovery.runs.intent') },
-  }[view]
-
   return (
     <Zone dock={dock} after={<>
       {(dialog?.kind === 'profile' || dialog?.kind === 'quick') && (
@@ -390,7 +384,7 @@ export default function DiscoveryPage() {
           confirm={dialog.kind === 'removeAll' ? t('discovery.deleteAll') : t('common.delete')} />
       )}
     </>}>
-      <PageHead title={head.title} total={head.total} intent={head.intent}
+      <PageHead title={t(view === 'profiles' ? 'shell.moduleLabel.discovery' : `discovery.views.${view}`)}
         actions={<>
           {switches}
           {quick && <Btn icon="radar" id="scan-quick" disabled={scanning || undefined} onClick={quick.onClick}>{quick.label}</Btn>}

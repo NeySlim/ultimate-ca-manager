@@ -908,11 +908,7 @@
     "subjectTakenTitle": "主体已被使用",
     "subjectTakenConfirm": "主体 {{subject}} 已被此 CA 的序列号为 {{serial}} 的证书使用。仅当此证书与已使用该主体的证书属于同一实体时才确认：证书将签发给该实体，您的确认会记录在审计日志中。",
     "issueAnyway": "签发给同一实体",
-    "intent": "查看、签发和维护您的证书。",
     "issue": "签发",
-    "total_one": "{{count, number}} 个身份",
-    "total_other": "{{count, number}} 个身份",
-    "total_zero": "{{count, number}} 个身份",
     "range_one": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
     "range_other": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
     "range_zero": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
@@ -1602,7 +1598,6 @@
     "shortLivedRevocationChangeFailed": "无法更新短期证书吊销设置",
     "total_one": "{{count, number}} 个 CA",
     "total_other": "{{count, number}} 个 CA",
-    "intent": "信任层级及其签发机构。",
     "viewsLabel": "筛选证书颁发机构",
     "views": {
       "all": "全部",
@@ -2044,8 +2039,6 @@
     },
     "module": {
       "name": "CSR-{{id}}",
-      "unit_one": "{{count, number}} 个请求",
-      "unit_other": "{{count, number}} 个请求",
       "range_one": "{{start}}–{{end}} / 共 {{count, number}} 个请求",
       "range_other": "{{start}}–{{end}} / 共 {{count, number}} 个请求",
       "caption": "签名请求。选择名称可打开详情。",
@@ -2253,8 +2246,6 @@
       },
       "sanTypes": "SAN 类型",
       "none": "无",
-      "unit_one": "{{count, number}} 个模板",
-      "unit_other": "{{count, number}} 个模板",
       "range_one": "{{shown}} / 共 {{count, number}} 个模板",
       "range_other": "{{shown}} / 共 {{count, number}} 个模板",
       "caption": "模板。选择名称可打开详情。",
@@ -2429,7 +2420,6 @@
     "exempt2faOff": "用户现在受双因素认证强制要求约束",
     "exempt2faLabel": "豁免双因素认证",
     "title": "用户和角色",
-    "intent": "账户、组、SSO 和权限。",
     "unit_one": "{{count}} 个账户",
     "unit_other": "{{count}} 个账户",
     "range_one": "{{shown}} / 共 {{count}} 个账户",
@@ -2498,9 +2488,6 @@
     "memberCount_one": "{{count}} 个成员",
     "memberCount_other": "{{count}} 个成员",
     "memberCount": "{{count}} 个成员",
-    "intent": "账户组及其授予的权限。",
-    "unit_one": "{{count}} 个组",
-    "unit_other": "{{count}} 个组",
     "range_one": "{{shown}} / 共 {{count}} 个组",
     "range_other": "{{shown}} / 共 {{count}} 个组",
     "pageRange_one": "{{start}}–{{end}} / 共 {{count}} 个组",
@@ -3938,8 +3925,6 @@
         "details": "详情"
       },
       "noNotes": "无备注。",
-      "unit_one": "{{count, number}} 个信任锚",
-      "unit_other": "{{count, number}} 个信任锚",
       "range_one": "{{shown}} / 共 {{count, number}} 个信任锚",
       "range_other": "{{shown}} / 共 {{count, number}} 个信任锚",
       "selected_one": "已选择 {{count, number}} 个信任锚",
@@ -4192,8 +4177,6 @@
     "pkcs12OutputPasswordRequired": "PKCS12 输出需要密码",
     "pkcs12PasswordPlaceholder": "PKCS12/PFX 文件密码",
     "tocLabel": "工具",
-    "toolCount_one": "{{count}} 个工具",
-    "toolCount_other": "{{count}} 个工具",
     "runHint": "结果显示在此处，不会保存任何内容。",
     "decodedBelow": "已解码，详情见下方。",
     "csrSignatureInvalid": "已解码，但请求的签名无效。",
@@ -4299,7 +4282,6 @@
     "tabAudit": "审计",
     "events_one": "{{count, number}} 个事件",
     "events_other": "{{count, number}} 个事件",
-    "intent": "UCM 的各项操作，从证书到日志。",
     "exportJournal": "导出日志",
     "moreActions": "更多日志操作",
     "searchLabel": "在日志中搜索",
@@ -5620,7 +5602,6 @@
     "regenerateCodesTitle": "重新生成备份验证码",
     "regenerateCodesPrompt": "请输入身份验证器应用中的代码。当前的备份验证码将失效。",
     "backupCodesRegenerated": "已创建新的备份验证码。",
-    "intent": "您的个人资料、登录安全和 API 密钥。",
     "tocLabel": "账户部分",
     "apiKeysIntent": "以您的账户名义调用 API 的密钥。",
     "profileSaved": "个人资料已保存。",
@@ -5701,8 +5682,6 @@
     },
     "ignoredPermissions": "已忽略的权限",
     "ignoredPermissionsHint": "已保存在此角色中但不生效：仅限管理员或未知的权限。它们会按原样保留。",
-    "unit_one": "{{count}} 个角色",
-    "unit_other": "{{count}} 个角色",
     "range_one": "{{shown}} / 共 {{count}} 个角色",
     "range_other": "{{shown}} / 共 {{count}} 个角色",
     "caption": "角色。选择名称可打开详情。",
@@ -5831,8 +5810,6 @@
       "softhsmFips": "SoftHSM 不是经过验证的模块：在 FIPS 模式下，其上的密钥不受 FIPS 保护。"
     },
     "syncingKeys": "正在同步…",
-    "unit_one": "{{count}} 个提供商",
-    "unit_other": "{{count}} 个提供商",
     "keyCount_one": "{{count}} 个密钥",
     "keyCount_other": "{{count}} 个密钥",
     "range_one": "{{shown}} / 共 {{count}} 个提供商",
@@ -7398,8 +7375,6 @@
     "approverMayBeRequester_other": "只有 {{count}} 名用户可以审批：其中任何一人提出的请求永远无法获得 {{count}} 个审批，因为任何人都不能审批自己的请求。",
     "notEnoughApprovers_other": "此策略需要 {{min}} 个审批，但只有 {{count}} 名用户可以审批其请求：请添加审批人或降低数量。",
     "approvalGroupNotFound": "此审批组已不存在：请选择其他审批组。",
-    "unit_one": "{{count}} 条策略",
-    "unit_other": "{{count}} 条策略",
     "range_one": "{{shown}} / 共 {{count}} 条策略",
     "range_other": "{{shown}} / 共 {{count}} 条策略",
     "caption": "策略。选择名称可打开详情。",
@@ -7554,9 +7529,6 @@
       }
     },
     "work": {
-      "intent": "计划的清单和到期报告。",
-      "total_one": "{{count}} 个计划报告",
-      "total_other": "{{count}} 个计划报告",
       "hint": "勾选多个报告以一起下载；数字与概览一样来自清单。",
       "hintRead": "点击名称可打开详情。",
       "emptyTitle": "没有计划报告",
@@ -7758,8 +7730,6 @@
       "exportList": "导出列表",
       "exportScope_one": "{{count, number}} 张证书，按当前搜索和筛选（最多 10,000 个）。",
       "exportScope_other": "{{count, number}} 张证书，按当前搜索和筛选（最多 10,000 个）。",
-      "unit_one": "{{count, number}} 张证书",
-      "unit_other": "{{count, number}} 张证书",
       "range_one": "{{start}}–{{end}} / 共 {{count, number}} 张证书",
       "range_other": "{{start}}–{{end}} / 共 {{count, number}} 张证书",
       "caption": "用户证书。选择名称可打开详情。",
@@ -7931,8 +7901,6 @@
       "history": "运行历史"
     },
     "scans": {
-      "unit_one": "{{count}} 项分析",
-      "unit_other": "{{count}} 项分析",
       "range_one": "{{shown}} / {{count}} 项分析",
       "range_other": "{{shown}} / {{count}} 项分析",
       "caption": "网络分析。选择名称可打开详情。",
@@ -7963,10 +7931,7 @@
       "createTitle": "新建分析"
     },
     "found": {
-      "unit_one": "{{count}} 张证书",
-      "unit_other": "{{count}} 张证书",
       "range": "{{start}}–{{end}} / {{count}}",
-      "intent": "分析在网络上发现的证书，并与清单比对。",
       "caption": "已发现证书。选择名称可打开详情。",
       "state": {
         "managed": "在 UCM 中",
@@ -7985,11 +7950,8 @@
       }
     },
     "runs": {
-      "unit_one": "{{count}} 次运行",
-      "unit_other": "{{count}} 次运行",
       "range_one": "{{shown}} / {{count}} 次运行",
       "range_other": "{{shown}} / {{count}} 次运行",
-      "intent": "每次分析或快速扫描的运行记录，最新的在前。",
       "caption": "运行记录。选择名称可打开详情。",
       "summary": "{{targets}} 个目标上的 {{count}} 张证书",
       "new": "新增",
@@ -8645,8 +8607,6 @@
   },
   "sshCas": {
     "title": "SSH 证书颁发机构",
-    "subtitle_one": "{{count}} 个 SSH CA",
-    "subtitle_other": "{{count}} 个 SSH CA",
     "createCA": "创建 SSH CA",
     "editCA": "编辑 SSH CA",
     "deleteCA": "删除 SSH CA",
@@ -8719,7 +8679,6 @@
     "noPrincipalSignsNothing": "未列出任何主体：此 CA 不会签署任何证书",
     "keyIdSetByCa": "密钥 ID 由 CA 设置：principals@CA 名称",
     "keyIdChosenByRequester": "密钥 ID 由请求者选择",
-    "intent": "为账户和主机签发 SSH 证书的颁发机构。",
     "caption": "SSH 证书颁发机构。选择名称可打开详情。",
     "filterByType": "按类型筛选",
     "range": "{{shown}} / {{count}} 个 SSH CA",
@@ -8733,8 +8692,6 @@
   },
   "sshCertificates": {
     "title": "SSH 证书",
-    "subtitle_one": "{{count}} 张证书",
-    "subtitle_other": "{{count}} 张证书",
     "issueCertificate": "签发证书",
     "signPublicKey": "签名公钥",
     "generateKeyPair": "生成密钥对",
@@ -8814,7 +8771,6 @@
     "importCertificate": "导入证书",
     "importCertDescription": "导入 OpenSSH 格式的现有 SSH 证书",
     "certificateDataPlaceholder": "粘贴 SSH 证书数据",
-    "intent": "由您的颁发机构签发的账户和主机 SSH 证书。",
     "caption": "SSH 证书。选择名称可打开详情。",
     "filterByState": "按状态筛选",
     "searchLabel": "密钥 ID、主体、序列号…",
@@ -8827,9 +8783,6 @@
   },
   "sshHosts": {
     "title": "SSH 主机",
-    "subtitle_one": "{{count}} 台主机",
-    "subtitle_other": "{{count}} 台主机",
-    "intent": "SSH 代理在主机 CA 下注册的服务器、每台服务器出示的证书及其续期。",
     "caption": "已注册的 SSH 主机",
     "loadFailed": "无法加载 SSH 主机",
     "stateValid": "有效",
@@ -8864,8 +8817,6 @@
     "revokedNotice": "此主机已吊销：不再续期。如需再次使用，请使用新令牌注册服务器。",
     "token": {
       "title": "注册令牌",
-      "subtitle_one": "{{count}} 个令牌",
-      "subtitle_other": "{{count}} 个令牌",
       "intent": "一个令牌在过期前只能为其列出的主机名注册一台服务器，且仅限一次。",
       "caption": "注册令牌",
       "create": "新建注册令牌",
@@ -9075,9 +9026,6 @@
       "expired": "已过期"
     },
     "work": {
-      "intent": "申请恢复的私钥：经管理员批准后可恢复一次。",
-      "total_one": "{{count}} 个进行中",
-      "total_other": "{{count}} 个进行中",
       "hint": "勾选多个请求可一起批准或拒绝；点击证书可打开详情。",
       "hintDual": "双重控制：请求须由申请人以外的管理员批准；点击证书可打开详情。",
       "emptyText": "在证书的检查器中填写理由即可申请恢复。",
@@ -9393,16 +9341,6 @@
       "activity": "活动"
     },
     "moduleDesc": {
-      "csrs": "接收、检查并签署 CSR。",
-      "templates": "签发配置文件、扩展与有效期。",
-      "truststore": "导入的外部信任锚。",
-      "tools": "解码、转换并检查证书和密钥。",
-      "userCertificates": "用户的个人证书。",
-      "policies": "签发规则和名称约束。",
-      "discovery": "查找网络上暴露的证书。",
-      "operations": "导入、导出和批量操作。",
-      "rbac": "角色和权限。",
-      "hsm": "硬件模块和密钥库。",
       "settings": "实例的常规配置。"
     },
     "moduleLabel": {

@@ -565,9 +565,6 @@ export default function CertificatesPage() {
   const range = total ? t('certificates.range', { start: number.format(start), end: number.format(Math.min(page * perPage, total)), count: total }) : t('certificates.noneInRange')
   const head = (
     <PageHead title={t('common.certificates')}
-      // No count before the first read: a zero there would be a claim
-      total={failed || !counted ? '' : t('certificates.total', { count: certStats.total })}
-      intent={t('certificates.intent')}
       actions={issueAnywhere && (
         <>
           {importAnywhere && <Btn tone="quiet" icon="upload" write data-action="import" onClick={() => setDialog('import')}>{t('common.import')}</Btn>}

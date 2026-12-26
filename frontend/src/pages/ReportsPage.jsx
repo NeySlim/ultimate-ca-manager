@@ -100,7 +100,6 @@ export default function ReportsPage() {
       actions: (disabled) => downloadButton(e, disabled),
     })),
   }))
-  const scheduledCount = entries.length - unscheduled.length
 
   const bulk = (canExport || canSchedule) ? (ids, clear) => (
     <>
@@ -115,8 +114,7 @@ export default function ReportsPage() {
 
   return (
     <Zone dock={dock} after={actions.dialog}>
-      <PageHead title={t('reports.title')} total={state === 'ready' ? t('reports.work.total', { count: scheduledCount }) : ''}
-        intent={t('reports.work.intent')}
+      <PageHead title={t('reports.title')}
         more={[canExport && { id: 'report-pdf', icon: 'file', label: t('reports.work.customPdf'), onClick: () => actions.openPdf() }]}
         actions={(canExport || canSchedule) && (
           <>
@@ -143,7 +141,7 @@ export default function ReportsPage() {
           label: t('reports.work.unscheduled'),
           count: unscheduled.length,
           catalog: true,
-          open: scheduledCount === 0,
+          open: unscheduled.length === entries.length,
           visitKey: 'ucm-reports-unscheduled',
           children: unscheduled.map((e) => (
             <RecordRow key={e.key}

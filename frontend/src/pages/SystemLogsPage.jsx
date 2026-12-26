@@ -236,7 +236,7 @@ export default function SystemLogsPage() {
         </div>
       </AtelierDialog>
     )}>
-      <PageHead title={t('audit.pageTitle')} total={result ? t('logs.unit', { count: matched }) : ''} intent={t('logs.subtitle')} />
+      <PageHead title={t('audit.pageTitle')} />
 
       <Toolbar>
         <SearchField id="log-search" name="logSearch" label={t('logs.searchPlaceholder')} placeholder={t('logs.searchPlaceholder')} value={search} onChange={setSearch} />

@@ -384,7 +384,7 @@ export default function SSHCertificatesPage() {
         </AtelierDialog>
       )}
     </>}>
-      <PageHead title={t('sshCertificates.title')} total={t('sshCertificates.subtitle', { count: total })} intent={t('sshCertificates.intent')}
+      <PageHead title={t('sshCertificates.title')}
         actions={<>
           {canWrite('ssh') && <Btn tone="quiet" icon="upload" id="ssh-cert-import" write onClick={() => setDialog('import')}>{t('common.import')}</Btn>}
           <PhoneMoreActions title={t('sshCertificates.title')} items={[

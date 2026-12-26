@@ -659,7 +659,7 @@ export default function CertificateToolsPage() {
 
   return (
     <Zone testId="tools-page">
-      <PageHead title={t('common.tools')} total={t('tools.toolCount', { count: sections.length })} intent={t('shell.moduleDesc.tools')} />
+      <PageHead title={t('common.tools')} />
       <SettingsLayout
         toc={<SettingsToc label={t('tools.tocLabel')} sections={sections} current={activeTool}
           hrefFor={(id) => (id === firstTool ? '/tools' : `/tools?tab=${id}`)} onJump={handleToolChange} />}
