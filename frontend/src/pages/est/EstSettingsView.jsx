@@ -1,6 +1,6 @@
 /**
  * The settings of the EST service: the service and its CA, the CA labels, HTTP Basic. `edits` are the values
- * changed and not yet saved ({field: value, rows}); the page holds them, so the other view does not lose them.
+ * changed and not yet saved ({field: value, rows}): the view asks before it is left with them.
  */
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -38,7 +38,8 @@ const bodyOf = (d, labels) => ({
   username: d.username.trim(), password: d.password, labels,
 })
 
-export default function EstSettingsView({ config, cas, edits, onEdits, onSaved }) {
+export default function EstSettingsView({ config, cas, onSaved }) {
+  const [edits, onEdits] = useState({})
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const { hasPermission } = usePermission()

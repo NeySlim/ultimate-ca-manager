@@ -3,7 +3,6 @@
  * form was read is never written back.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useState } from 'react'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
@@ -42,10 +41,6 @@ const EST = { enabled: true, ca_id: 1, ca_refid: 'ca-1', validity_days: 365, val
   allow_empty_username: false, labels: { web: { ca_refid: 'ca-1', ca_name: 'Root' } } }
 const TSA = { enabled: true, ca_refid: 'ca-1', ca_id: 1, policy_oid: '1.2.3.4', signer_cert_refid: 'sig', require_dedicated_cert: true }
 
-function Held({ View, ...props }) {
-  const [edits, setEdits] = useState({})
-  return <View edits={edits} onEdits={setEdits} {...props} />
-}
 const draw = (node) => render(<MemoryRouter>{node}</MemoryRouter>)
 const field = (id) => waitFor(() => { const el = document.getElementById(id); expect(el).toBeEnabled(); return el })
 const change = async (id, value) => {
@@ -84,11 +79,11 @@ const FORMS = [
   ['auto-renewal', settingsService, 'updateAutoRenewalSettings', inForm(<AutoRenewalPanel />), ['set-ar_days_before_expiry', '20'], { days_before_expiry: 20 }],
   ['updates', apiClient, 'patch', inForm(<AutoUpdateSettings />), ['set-update_channel', 'rc'], { channel: 'rc' }],
   ['Windows', windowsProfilesService, 'updateSettings', inForm(<WindowsSettingsPanel hasPermission={may} />), ['set-kerberos_spn', 'HTTP/ca.example.com'], { kerberos_spn: 'HTTP/ca.example.com' }],
-  ['the ACME server', acmeService, 'updateSettings', <ServerSettingsView key="a" settings={ACME} onSaved={() => {}} />, ['set-caa_enforce'], { caa_enforce: true }],
-  ['SCEP', scepService, 'updateConfig', <Held key="s" View={ScepSettingsView} data={{ config: SCEP, reload: async () => {} }} cas={CAS} />, ['set-getcacert_chain'], { getcacert_chain: true }],
-  ['SCEP, its lifetime a number', scepService, 'updateConfig', <Held key="t" View={ScepSettingsView} data={{ config: SCEP, reload: async () => {} }} cas={CAS} />, ['set-challenge_validity', '48'], { challenge_validity: 48 }],
-  ['EST', estService, 'updateConfig', <Held key="e" View={EstSettingsView} config={EST} cas={CAS} onSaved={async () => {}} />, ['set-response_include_chain'], { response_include_chain: true }],
-  ['time-stamping', tsaService, 'updateConfig', <Held key="z" View={TsaSettingsView} config={TSA} cas={CAS} candidates={[]} onSaved={async () => {}} />, ['set-policy_oid', '1.2.3.5'], { policy_oid: '1.2.3.5' }],
+  ['the ACME server', acmeService, 'updateSettings', <ServerSettingsView settings={ACME} onSaved={() => {}} />, ['set-caa_enforce'], { caa_enforce: true }],
+  ['SCEP', scepService, 'updateConfig', <ScepSettingsView data={{ config: SCEP, reload: async () => {} }} cas={CAS} />, ['set-getcacert_chain'], { getcacert_chain: true }],
+  ['SCEP, its lifetime a number', scepService, 'updateConfig', <ScepSettingsView data={{ config: SCEP, reload: async () => {} }} cas={CAS} />, ['set-challenge_validity', '48'], { challenge_validity: 48 }],
+  ['EST', estService, 'updateConfig', <EstSettingsView config={EST} cas={CAS} onSaved={async () => {}} />, ['set-response_include_chain'], { response_include_chain: true }],
+  ['time-stamping', tsaService, 'updateConfig', <TsaSettingsView config={TSA} cas={CAS} candidates={[]} onSaved={async () => {}} />, ['set-policy_oid', '1.2.3.5'], { policy_oid: '1.2.3.5' }],
 ]
 
 describe('a save sends what was changed, and that alone', () => {

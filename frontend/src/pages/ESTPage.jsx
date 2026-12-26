@@ -1,5 +1,4 @@
 /** EST: one service, its sheet (authentication, validity, addresses, CA labels) and its settings. */
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { Facts, Section } from '../components/atelier'
@@ -25,7 +24,6 @@ export default function ESTPage() {
   const [params, setParams] = useSearchParams()
   const view = params.get('tab') === 'config' ? 'config' : 'sheet'
   const service = useService({ read, lists, settings: view === 'config', failure: 'messages.errors.loadFailed.est' })
-  const [edits, setEdits] = useState({})
   const { config, stats, cas, reload } = service
 
   const base = `${window.location.origin}/.well-known/est`
@@ -40,7 +38,7 @@ export default function ESTPage() {
   return (
     <ServicePage id="est" icon="plug" title="EST" service={service} view={view} write="write:est" status={status}
       onView={(v) => setParams(v === 'config' ? { tab: v } : {}, { replace: true })}
-      settings={<EstSettingsView config={config} cas={cas} edits={edits} onEdits={setEdits} onSaved={reload} />}
+      settings={<EstSettingsView config={config} cas={cas} onSaved={reload} />}
       sheet={<>
         <Section title={t('est.sections.enrollment')}>
           <Facts items={[

@@ -4,6 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key, i18n: { language: 'en' } }),
@@ -22,7 +23,7 @@ const ACCOUNTS = [{ id: 3, label: 'Actalis', email: 'ops@example.com', directory
 const SET = { proxy_acme_account_id: 3, dns_update_port: 0, acme_proxy_public_base_url: 'https://ucm.example.com/acme/proxy' }
 const reload = vi.fn()
 const show = ({ settings = SET, accounts = ACCOUNTS, onSetup = vi.fn() } = {}) => render(
-  <div className="atl"><ProxyView data={{ settings, accounts, reload }} onSetup={onSetup} /></div>)
+  <div className="atl"><ProxyView data={{ settings, accounts, reload }} onSetup={onSetup} /></div>, { wrapper: MemoryRouter })
 const save = () => fireEvent.click(document.getElementById('settings-save'))
 const button = (name) => screen.queryByRole('button', { name })
 

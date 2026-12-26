@@ -1,5 +1,4 @@
 /** Time-stamping (RFC 3161): one service, its sheet (what signs, the policy, how to ask it) and its settings. */
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { Facts, Section } from '../components/atelier'
@@ -31,7 +30,6 @@ export default function TSAPage() {
   const [params, setParams] = useSearchParams()
   const view = params.get('tab') === 'config' ? 'config' : 'sheet'
   const service = useService({ read, lists, settings: view === 'config', failure: 'messages.errors.loadFailed.tsa' })
-  const [edits, setEdits] = useState({})
   const { config, stats, cas, candidates, reload } = service
 
   const url = `${window.location.origin}/tsa`
@@ -50,7 +48,7 @@ export default function TSAPage() {
   return (
     <ServicePage id="tsa" icon="stamp" title={t('common.tsa')} service={service} view={view} write="write:settings" status={status}
       onView={(v) => setParams(v === 'config' ? { tab: v } : {}, { replace: true })}
-      settings={<TsaSettingsView config={config} cas={cas} candidates={candidates} edits={edits} onEdits={setEdits} onSaved={reload} />}
+      settings={<TsaSettingsView config={config} cas={cas} candidates={candidates} onSaved={reload} />}
       sheet={<>
         {config.enabled && !strict && !signer?.configured && <Notice tone="warn" role="alert">{t('tsa.caSignerWarning')}</Notice>}
         <Section title={t('tsa.sections.signer')}>

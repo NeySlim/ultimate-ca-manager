@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, opts) => (key === 'cas.level.option' ? opts.name : opts?.count !== undefined ? `${key}:${opts.count}` : key) }),
@@ -21,7 +22,7 @@ const CAS = [
 
 function renderTab(issuing_ca_id) {
   render(<ConfigTab acmeSettings={{ enabled: true, profiles: {}, issuing_ca_id }} cas={CAS}
-    updateSetting={vi.fn()} canWrite />)
+    updateSetting={vi.fn()} canWrite />, { wrapper: MemoryRouter })
   // The settings form's own select, in its .field with the hint
   const field = screen.getByRole('combobox', { name: 'acme.defaultIssuingCA' }).closest('.field')
   return {
@@ -47,7 +48,7 @@ describe('ACME ConfigTab default issuing CA picker (#426)', () => {
 describe('ACME default issuing CA with the server off (#522)', () => {
   const field = (draft, saved) => {
     render(<ConfigTab acmeSettings={{ enabled: false, profiles: {}, issuing_ca_id: draft }}
-      saved={{ enabled: false, profiles: {}, issuing_ca_id: saved }} cas={CAS} updateSetting={vi.fn()} canWrite />)
+      saved={{ enabled: false, profiles: {}, issuing_ca_id: saved }} cas={CAS} updateSetting={vi.fn()} canWrite />, { wrapper: MemoryRouter })
     return screen.getByRole('combobox', { name: 'acme.defaultIssuingCA' })
   }
 

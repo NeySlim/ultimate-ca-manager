@@ -1,6 +1,6 @@
 /**
  * The settings of the time-stamping service: the service, its CA and policy, then what signs the tokens.
- * `edits` are the values changed and not yet saved; the page holds them, so the other view does not lose them.
+ * `edits` are the values changed and not yet saved: the view asks before it is left with them.
  */
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,7 +21,8 @@ const draftOf = (c) => ({
   signer_cert_refid: c.signer_cert_refid || '', require_dedicated_cert: c.require_dedicated_cert !== false,
 })
 
-export default function TsaSettingsView({ config, cas, candidates, edits, onEdits, onSaved }) {
+export default function TsaSettingsView({ config, cas, candidates, onSaved }) {
+  const [edits, onEdits] = useState({})
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const { showSuccess, showError } = useNotification()

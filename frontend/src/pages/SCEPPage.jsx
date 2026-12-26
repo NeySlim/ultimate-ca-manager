@@ -42,7 +42,6 @@ function ScepPageBody() {
   const view = Object.hasOwn(VIEWS, asked ?? '') ? asked : 'profiles'
   const data = useScepData()
   const { config, stats, profiles, loading, error, reload } = data
-  const [edits, setEdits] = useState({})
   const [registrations, setRegistrations] = useState(undefined)
   // The dialog open: { form: profile|null }, { setup: true, sheetId? } or { app: true }; what the setup created outlives it
   const [dialog, setDialog] = useState(null)
@@ -104,7 +103,7 @@ function ScepPageBody() {
             {view === 'config' && (loading ? <SkeletonPanel label={t('common.loading')} />
               : error ? <LoadError id="scep" title={t('messages.errors.loadFailed.scep')} onRetry={reload} />
                 : casError ? <LoadError id="scep-lists" title={t('messages.errors.loadFailed.scep')} cause={<LoadCause error={casError} />} onRetry={readCas} />
-                : <ScepSettingsView data={data} cas={cas} edits={edits} onEdits={setEdits} />)}
+                : <ScepSettingsView data={data} cas={cas} />)}
           </Suspense>
         </ViewSwitch>
       </Zone>

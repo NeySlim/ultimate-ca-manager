@@ -119,15 +119,16 @@ describe('wizard button needs write:scep and a finished first load', () => {
     expect(head()).toBeNull()
   })
 
-  it('leaves the settings changed and not saved as they were', async () => {
+  it('opens past settings changed and thrown away, which come back as stored', async () => {
     at('/scep-config?tab=config')
     fireEvent.click(await screen.findByRole('checkbox', { name: 'scep.enableScep' }))
     fireEvent.click(screen.getByRole('tab', { name: /^scep\.profiles/ }))
+    fireEvent.click(within(await screen.findByTestId('leave-form')).getByRole('button', { name: 'settings.leave.discard' }))
     fireEvent.click(await waitFor(() => { if (!head()) throw new Error('none'); return head() }))
     fireEvent.click(within(await screen.findByTestId('scep-wizard')).getByRole('button', { name: 'atelier.wizard.close' }))
     await waitFor(() => expect(screen.queryByTestId('scep-wizard')).toBeNull())
     fireEvent.click(screen.getByRole('tab', { name: /^common\.settings/ }))
-    expect(await screen.findByRole('checkbox', { name: 'scep.enableScep' })).not.toBeChecked()
+    expect(await screen.findByRole('checkbox', { name: 'scep.enableScep' })).toBeChecked()
   })
 
   it('is the action of the empty list', async () => {

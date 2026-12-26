@@ -4,6 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key, i18n: { language: 'en' } }),
@@ -23,7 +24,7 @@ vi.mock('../../../services', () => ({
 import ClientSettingsView from '../client/ClientSettingsView'
 
 const SETTINGS = { environment: 'staging', renewal_days: 30 }
-const renderTab = ({ clientSettings = SETTINGS, onSaved = vi.fn() } = {}) => render(<div className="atl"><ClientSettingsView settings={clientSettings} onSaved={onSaved} /></div>)
+const renderTab = ({ clientSettings = SETTINGS, onSaved = vi.fn() } = {}) => render(<div className="atl"><ClientSettingsView settings={clientSettings} onSaved={onSaved} /></div>, { wrapper: MemoryRouter })
 const save = () => fireEvent.click(document.getElementById('settings-save'))
 
 beforeEach(() => {

@@ -1,6 +1,6 @@
 /**
  * The settings of the SCEP server: the service and its default CA, then approval, challenge and message checks.
- * `edits` are the values changed and not yet saved; the page holds them, so another view does not lose them.
+ * `edits` are the values changed and not yet saved: the view asks before it is left with them.
  */
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,7 +26,8 @@ const bodyOf = (f) => ({
   challenge_validity: parseInt(f.challenge_validity, 10), time_skew_minutes: parseInt(f.time_skew_minutes, 10),
 })
 
-export default function ScepSettingsView({ data, cas, edits, onEdits }) {
+export default function ScepSettingsView({ data, cas }) {
+  const [edits, onEdits] = useState({})
   const { t } = useTranslation()
   const { showSuccess, showError } = useNotification()
   const { hasPermission } = usePermission()
