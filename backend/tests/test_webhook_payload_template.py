@@ -122,22 +122,23 @@ def test_the_example_of_the_ticket_works_as_written(app, hook, receiver):
 def test_a_hostile_value_neither_breaks_the_json_nor_is_rendered_again(app, hook, receiver):
     hook(payload_template='{"cn": "CN={{data.certificate.common_name}}!", "same": "{{ data.certificate.common_name | jsonstr }}", '
                           '"value": {{data.certificate.common_name|json}}, "s": "{{summary}}", "all": {{data|json}}, '
-                          '"text": "{{data}}", "{{data.certificate.common_name}}": 1}')
+                          '"text": "{{data}}"}')
     payload = {'certificate': {'common_name': HOSTILE}}
     _send(app, payload=payload)
     (headers, body), = receiver.got
     got = json.loads(body)
-    assert got['cn'] == f'CN={HOSTILE}!' and got['same'] == got['value'] == HOSTILE and got[HOSTILE] == 1
+    assert got['cn'] == f'CN={HOSTILE}!' and got['same'] == got['value'] == HOSTILE
     assert got['all'] == payload and json.loads(got['text']) == payload
     assert '"quoted" \\ back' in got['s'] and '{{event}}' in got['s'] and '\n' not in got['s']
-    assert set(got) == {'cn', 'same', 'value', 's', 'all', 'text', HOSTILE}
+    assert set(got) == {'cn', 'same', 'value', 's', 'all', 'text'}
     assert _signed(headers, body)
 
 
-def test_a_template_in_another_script_is_signed_as_received(app, hook, receiver):
-    hook(payload_template='{"titre": "Événement {{event}} 证书 🔒"}')
+def test_a_template_in_another_script_between_blanks_is_signed_as_received(app, hook, receiver):
+    hook(payload_template=' \n\t{"titre": "Événement {{event}} 证书 🔒"}\r\n ')
     _send(app)
     (headers, body), = receiver.got
+    assert body.startswith(b' \n\t{') and body.endswith(b'}\r\n ')
     assert json.loads(body.decode('utf-8')) == {'titre': 'Événement certificate.issued 证书 🔒'}
     assert _signed(headers, body)
 
@@ -178,6 +179,49 @@ def test_nothing_of_the_endpoint_can_be_named(app, auth_client, hook, receiver):
     assert not any(s in body for s in (b'tok-3n', b'hdr-7q', SECRET.encode()))
 
 
+def _rendered(template, data):
+    from services.webhook_payload import render
+    return render(template, 'certificate.issued', '2026-12-01T10:00:00Z', data)
+
+
+def test_a_body_stops_growing_at_its_bound(app, hook, receiver, monkeypatch):
+    from services import webhook_payload as wp
+    around = len('{"é": ""}'.encode())
+    fits = {'x': 'y' * (wp.MAX_BODY_BYTES - around)}
+    assert len(_rendered('{"é": "{{ data.x }}"}', fits).encode()) == wp.MAX_BODY_BYTES
+    with pytest.raises(ValueError, match=str(wp.MAX_BODY_BYTES)):
+        _rendered('{"é": "{{ data.x }}"}', {'x': fits['x'] + 'y'})
+    fits = {'x': 'y' * (wp.MAX_BODY_BYTES // 2)}
+    asked = []
+    monkeypatch.setattr(wp, '_field', lambda data, path, read=wp._field: asked.append(path) or read(data, path))
+    with pytest.raises(ValueError, match=str(wp.MAX_BODY_BYTES)):
+        _rendered('[' + ', '.join(['{{data|json}}'] * 200) + ']', fits)
+    assert len(asked) == 2  # given up at the value that goes over, before the body is put together
+    # The delivery says why, and another one leaves
+    hook(payload_template='[' + ', '.join(['{{data|json}}'] * 200) + ']')
+    hook()
+    result = _send(app, payload=fits)
+    assert (result['delivered'], result['retry']) == (1, 1) and len(receiver.got) == 1
+    assert str(wp.MAX_BODY_BYTES) in _deliveries(app)[0]['last_error']
+
+
+def test_a_real_event_of_a_thousand_names_fits_twice(app, create_cert, hook, receiver, drop_new_cas_and_certificates):
+    from services.webhook_payload import MAX_BODY_BYTES
+    hook(payload_template='{"a": {{data|json}}, "b": "{{data}}"}')
+    names = [f'{i:04d}.{"n" * 45}.example.net' for i in range(1000)]
+    create_cert(cn=names[0], san_dns=names)
+    with app.app_context():
+        assert WebhookService.process_pending_deliveries(limit=500)['delivered'] == 1
+    body = receiver.got[0][1]
+    assert json.loads(body)['a']['certificate']['san_count'] >= 1000
+    assert len(body) < MAX_BODY_BYTES
+
+
+def test_a_value_that_is_not_json_does_not_leave():
+    with pytest.raises(ValueError):
+        _rendered('{"a": {{data.x|json}}}', {'x': float('nan')})
+
+
 # -- a delivery that is tried again, the test ----------------------------------------------------
 
 def test_a_new_attempt_follows_the_current_template(app, auth_client, hook, receiver):
@@ -196,7 +240,9 @@ def test_a_new_attempt_follows_the_current_template(app, auth_client, hook, rece
     assert set(json.loads(receiver.got[-1][1])) == {'event', 'timestamp', 'data'}
 
 
-@pytest.mark.parametrize('broken', ['{"a": {{nope}}}', '{"a": "{{event}"}', '{"a": {{summary}}}', 'plain', '[' * 60000], ids=_short)
+@pytest.mark.parametrize('broken', ['{"a": {{nope}}}', '{"a": "{{event}"}', '{"a": {{summary}}}', 'plain', '[' * 60000,
+                                    '{"{{data.certificate.common_name}}": 1}', '{"a": {{data|raw}}}',
+                                    '{"a": "' + '{{event}}' * 201 + '"}'], ids=_short)
 def test_a_template_that_cannot_be_rendered_fails_its_delivery_only(app, hook, receiver, broken):
     bad = hook(payload_template=TICKET)
     good = hook()
@@ -244,7 +290,12 @@ def test_the_test_button_sends_the_template(app, auth_client, hook, receiver):
     ('{"a": "\\u00{{data.x}}"}', 'valid JSON'),
     ('{"a": "\\u00{{data.x|b64}}"}', 'valid JSON'),
     ('{"a": "\\u00{{event}}"}', 'valid JSON'),
-    ('{{{data.x|json}}: 1}', 'valid JSON'),                  # a key null when absent
+    ('{{{data.x|json}}: 1}', 'name of a field'),
+    ('{"{{summary}}": 1}', 'name of a field'),
+    ('{"a": 1, "x-{{data.x|b64}}-y": 1}', 'name of a field'),
+    ('{"a": [{"b": {"{{event|raw}}": 1}}]}', 'name of a field'),
+    ('[[{"{{timestamp}}": {"a": 1}}]]', 'name of a field'),
+    ('{"a": "' + '{{event}}' * 201 + '"}', '200'),
     ('{"a": NaN}', 'valid JSON'),
     ('{"a": 1,}', 'valid JSON'),
     ('[' * 30000 + ']' * 30000, 'valid JSON'),
@@ -272,7 +323,7 @@ def test_a_wrong_template_is_refused_and_nothing_is_saved(app, auth_client, hook
     assert auth_client.get(f"{WH}/{made['id']}").get_json()['data']['payload_template'] == TICKET
 
 
-@pytest.mark.parametrize('template', ['[]', '"{{summary}}"', '{{data|json}}', '{"{{data.x}}": 1}', '{"a": "}} { {"}',
+@pytest.mark.parametrize('template', ['[]', '"{{summary}}"', '{{data|json}}', '{"{event}": "{{event}}"}', '{"a": "' + '{{event}}' * 200 + '"}', '{"a": "}} { {"}',
                                       '{"a": "' + 'x' * (65536 - 9) + '"}', '{"e": "{{ event }}", "s": {{summary | JSON }}}'],
                          ids=_short)
 def test_a_valid_template_is_accepted(hook, template):
@@ -367,6 +418,34 @@ def test_every_event_has_its_own_summary(app, hook, receiver):
         WebhookService.process_pending_deliveries(limit=500)
     got = [json.loads(b) for _h, b in receiver.got]
     assert {g['e']: g['s'] for g in got} == {e: s for e, _f, s in SUMMARIES}
+
+
+def test_a_certificate_without_expiry_has_no_end_date_in_its_summary():
+    from services.webhook_payload import summary
+    for event in ('certificate.renewed', 'certificate.expiring', 'certificate.expired'):
+        said = summary(event, {'certificate': {**CERT, 'valid_to': '9999-12-31T23:59:59Z', 'no_expiry': True}})
+        assert 'www.example.net' in said and '9999' not in said, said
+
+
+def test_an_expiring_event_carries_the_fields_the_reference_lists(app, create_cert, hook, receiver,
+                                                                  drop_new_cas_and_certificates):
+    from datetime import timedelta
+    from pathlib import Path
+    from models import Certificate
+    from services.expiry_alert_service import _emit_expiry_webhooks
+    cert = create_cert(cn='expiring-fields.example.com')
+    hook(events=['certificate.expiring'], payload_template='{{data|json}}')
+    with app.app_context():
+        db.session.get(Certificate, cert['id']).valid_to = utc_now() + timedelta(days=5)
+        db.session.commit()
+        _emit_expiry_webhooks(expiring=True)
+        WebhookService.process_pending_deliveries(limit=500)
+    got = next(d for d in (json.loads(b) for _h, b in receiver.got) if d['certificate'].get('id') == cert['id'])
+    fields = {'id', 'serial_number', 'common_name', 'subject', 'valid_to', 'days_until_expiry', 'issuer_ca_id', 'revoked'}
+    assert set(got['certificate']) == fields
+    reference = (Path(__file__).parents[2] / 'docs/API_REFERENCE.md').read_text(encoding='utf-8')
+    said = next(line for line in reference.splitlines() if line.startswith('| `certificate.expiring` |'))
+    assert all(f'`{field}`' in said for field in fields)
 
 
 ODD = [{}, {'certificate': None}, {'certificate': 'x'}, {'certificate': []}, {'ca': 3}, {'domains': 5}, {'order': {}},

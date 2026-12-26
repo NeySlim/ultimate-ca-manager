@@ -4,13 +4,15 @@
 Without a filter a value is escaped for the inside of a JSON string; ``|json`` writes a whole value.
 """
 import json
-import re
+import secrets
 
 from utils import placeholders
 from utils.placeholders import MAX_TEMPLATE_CHARS
 
 VARIABLES = ('event', 'timestamp', 'summary', 'data')
 DEFAULT_FILTER = 'jsonstr'
+MAX_VARIABLES = 200
+MAX_BODY_BYTES = 1024 * 1024
 _VAR_RE = placeholders.pattern(r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_-]+)*')
 # They start with a letter no JSON escape takes, in clear as in base64: a template cannot lean on a value
 _SAMPLES = {'event': 'g.event', 'timestamp': '2026-01-01T00:00:00Z'}
@@ -30,25 +32,38 @@ def _as_text(value) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
-def _parsed(body: str):
-    """*body* read as JSON; ValueError when it is not (NaN and Infinity are not JSON)."""
+def _parsed(body: str, mark: str = None):
+    """ValueError unless *body* is JSON (NaN and Infinity are not) and none of its keys holds *mark*."""
     def refuse(constant):
         raise ValueError(f'{constant} is not JSON')
+    keys = []
     try:
-        return json.loads(body, parse_constant=refuse)
+        json.loads(body, parse_constant=refuse, object_pairs_hook=lambda pairs: keys.extend(k for k, _ in pairs))
     except (ValueError, RecursionError):
         raise ValueError(_NOT_JSON) from None
+    if mark and any(mark in key for key in keys):
+        raise ValueError('payload_template uses a variable in the name of a field: write the names out, '
+                         'a value could take the place of another field')
 
 
-def _rendered(template: str, value_of) -> str:
-    placeholders.parse(template, _VAR_RE, _known, DEFAULT_FILTER)
+def _check(template: str) -> None:
+    """ValueError on a template that some event could turn into something else than the JSON it draws."""
+    if len(template) > MAX_TEMPLATE_CHARS:
+        raise ValueError(f'payload_template is too long (max {MAX_TEMPLATE_CHARS} characters)')
+    if len(placeholders.parse(template, _VAR_RE, _known, DEFAULT_FILTER)) > MAX_VARIABLES:
+        raise ValueError(f'payload_template uses variables too many times (max {MAX_VARIABLES})')
+    # Where the variables stand, whatever their filter writes
+    mark = f'g{secrets.token_hex(16)}'
+    _parsed(placeholders.substitute(template, _VAR_RE, lambda _name, flt: f'"{mark}"' if flt == 'json' else mark,
+                                    DEFAULT_FILTER), mark)
+    # Hostile, then absent: whatever an event carries, the body stays JSON
+    for sample in (_HOSTILE, None):
+        _parsed(placeholders.substitute(
+            template, _VAR_RE, lambda name, flt: _write(_SAMPLES.get(name, sample), flt), DEFAULT_FILTER))
 
-    def write(name, flt):
-        value = value_of(name)
-        return placeholders.apply_filter(value if flt == 'json' else _as_text(value), flt)
-    body = placeholders.substitute(template, _VAR_RE, write, DEFAULT_FILTER)
-    _parsed(body)
-    return body
+
+def _write(value, flt: str) -> str:
+    return placeholders.apply_filter(value if flt == 'json' else _as_text(value), flt)
 
 
 def _field(data, path):
@@ -64,13 +79,28 @@ def _field(data, path):
 
 
 def render(template: str, event: str, timestamp: str, data) -> str:
-    """The body of one delivery; ValueError when the template gives no JSON."""
+    """The body of one delivery; ValueError on a template the API would refuse (an archive may hold one)
+    and past MAX_BODY_BYTES, before the values are put together."""
+    _check(template)
+    size = len(_VAR_RE.sub('', template).encode('utf-8'))
+
     def value_of(name):
         if name == 'summary':
             return summary(event, data)
         root, *path = name.split('.')
         return _field({'event': event, 'timestamp': timestamp, 'data': data}[root], path)
-    return _rendered(template, value_of)
+
+    def write(name, flt):
+        nonlocal size
+        text = _write(value_of(name), flt)
+        size += len(text)  # ASCII: every filter the check lets through escapes the rest
+        if size > MAX_BODY_BYTES:
+            raise ValueError(f'the body would exceed {MAX_BODY_BYTES} bytes: name the fields it needs '
+                             'instead of the whole data')
+        return text
+    body = placeholders.substitute(template, _VAR_RE, write, DEFAULT_FILTER)
+    _parsed(body)
+    return body
 
 
 def clean_template(value):
@@ -81,15 +111,11 @@ def clean_template(value):
         raise ValueError('payload_template must be text or null')
     if not value.strip():
         return None
-    if len(value) > MAX_TEMPLATE_CHARS:
-        raise ValueError(f'payload_template is too long (max {MAX_TEMPLATE_CHARS} characters)')
     try:
         value.encode('utf-8')
     except UnicodeEncodeError:
         raise ValueError('payload_template is not valid text') from None
-    # Hostile, then absent: whatever an event carries, the body stays JSON
-    for sample in (_HOSTILE, None):
-        _rendered(value, lambda name: _SAMPLES.get(name, sample))
+    _check(value)
     return value
 
 
@@ -120,7 +146,8 @@ def _after(text: str, value, form: str = ': {}') -> str:
 
 
 def _day(row: dict) -> str:
-    return _word(row.get('valid_to'))[:10]
+    """The end date, nothing for a certificate without expiry (stored as 9999-12-31)."""
+    return '' if row.get('no_expiry') is True else _word(row.get('valid_to'))[:10]
 
 
 def _certificate(d, noun='certificate'):
