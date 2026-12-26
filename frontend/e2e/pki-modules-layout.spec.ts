@@ -20,10 +20,11 @@ test.describe('desktop', () => {
       const title = zone.locator('h1#main-title')
       await expect(title).toBeVisible()
       expect(await css(title, 'font-size')).toBe('25px')
-      // The state chips, 38 px high, then the table frame with its 5 px radius and 34 px headers
-      const chip = zone.locator('.views .view-btn').first()
-      expect(Math.round((await box(chip)).height)).toBe(38)
+      // One toolbar, the state pills in it, then the table frame with its 5 px radius and 34 px headers
       const frame = zone.locator('.table-container')
+      const bar = await box(zone.locator('.toolbar'))
+      expect(Math.round((await box(frame)).y - (bar.y + bar.height))).toBe(12)
+      await expect(zone.locator('.filters-row')).toHaveCount(0)
       expect(await css(frame, 'border-top-left-radius')).toBe('5px')
       const th = zone.locator('thead th').first()
       expect(Math.round((await box(th)).height)).toBe(34)

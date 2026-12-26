@@ -75,8 +75,8 @@ for (const [width, height] of [[1280, 720], [1000, 700]]) {
   })
 }
 
-test.describe('bottom dock without room to grow, at 1280x770', () => {
-  test.use({ viewport: { width: 1280, height: 770 } })
+test.describe('bottom dock without room to grow, at 1280x740', () => {
+  test.use({ viewport: { width: 1280, height: 740 } })
 
   test('End and the up arrow at the ceiling keep the saved height; a shrink is saved', async ({ page, api }) => {
     const ca = await createCA(api)
@@ -132,7 +132,7 @@ test.describe('right dock at 1280x720, 720 px wide', () => {
     await dockPreference(page, { position: 'right', height: 278, width: 720 })
     await openFirstCertificate(page)
     await expect(page.locator('.atl #app')).toHaveClass(/dock-right/)
-    const views = page.locator('.atl .page-content .views .view-btn')
+    const views = page.locator('.atl .page-content .state-chips .state-chip')
     const last = views.last()
     await last.scrollIntoViewIfNeeded()
     const clear = () => last.evaluate((el) => {
@@ -145,7 +145,7 @@ test.describe('right dock at 1280x720, 720 px wide', () => {
     await last.click()
     await expect(last).toHaveAttribute('aria-pressed', 'true')
     // The row stays in its column: nothing of it is drawn under the dock
-    const row = await page.locator('.atl .page-content .views').evaluate((el) => ({
+    const row = await page.locator('.atl .page-content .state-chips').evaluate((el) => ({
       right: el.getBoundingClientRect().right, column: el.closest('.page-content')!.getBoundingClientRect().right,
     }))
     expect(row.right).toBeLessThanOrEqual(row.column + 1)

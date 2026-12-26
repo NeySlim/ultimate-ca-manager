@@ -13,7 +13,7 @@ const speak = (page: Page, lang: string) => page.addInitScript((l) => { try { lo
 const ids = (page: Page) => page.locator('#side-menu a[data-module]').evaluateAll((els) => els.map((el) => el.getAttribute('data-module')))
 const tabs = (page: Page) => page.locator('.page-tabs a')
 
-const ALL = ['dashboard', 'approvals', 'certificates', 'cas', 'csrs', 'templates', 'truststore', 'crl-ocsp', 'discovery', 'acme', 'scep', 'est', 'tsa',
+const ALL = ['dashboard', 'approvals', 'certificates', 'cas', 'csrs', 'templates', 'truststore', 'crl-ocsp', 'discovery', 'acme', 'acme-client', 'scep', 'est', 'tsa',
   'ssh-cas', 'policies', 'reports', 'audit', 'users', 'hsm', 'operations', 'settings', 'tools']
 const ADMIN_ONLY = ['users', 'operations', 'settings']
 
