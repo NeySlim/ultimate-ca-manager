@@ -78,6 +78,18 @@ describe('useSaveFormState and useSavePart', () => {
     expect(changed()).toBe('')
   })
 
+  it('a save asked while one runs hears how that one ends, not that all is saved', async () => {
+    let answer
+    render(<Form><Part id="a" save={() => new Promise((resolve) => { answer = resolve })} /></Form>)
+    type('a', '1')
+    let first
+    let second
+    await act(async () => { first = form.save(); second = form.save() })
+    await act(async () => { answer({ ok: false, message: 'no' }) })
+    expect(await first).toBe('refused')
+    expect(await second).toBe('refused')
+  })
+
   it('sends a save once while it runs', async () => {
     let end
     const a = vi.fn(() => new Promise((resolve) => { end = resolve }))

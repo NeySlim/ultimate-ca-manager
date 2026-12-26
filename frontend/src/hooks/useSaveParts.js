@@ -17,7 +17,8 @@ export function useSaveFormState({ fallbackMessage }) {
   const [errors, setErrors] = useState({})
   const [refusal, setRefusal] = useState(null)
   const [saving, setSaving] = useState(false)
-  const busy = useRef(false)
+  // The save under way: one asked meanwhile hears how it ends
+  const running = useRef(null)
 
   const api = useMemo(() => {
     const read = () => {
@@ -36,13 +37,16 @@ export function useSaveFormState({ fallbackMessage }) {
   }, [])
 
   // Resolves 'saved', 'invalid' (nothing sent) or 'refused' (a route said no: its draft is kept)
-  const save = async () => {
+  const save = () => {
+    running.current ||= saveAll().finally(() => { running.current = null })
+    return running.current
+  }
+  const saveAll = async () => {
     const pending = [...parts.current.values()].filter((p) => p.changed.length)
-    if (busy.current || !pending.length) return 'saved'
+    if (!pending.length) return 'saved'
     const problems = Object.assign({}, ...pending.map((p) => p.check?.()))
     setErrors(problems)
     if (Object.keys(problems).length) return 'invalid'
-    busy.current = true
     setSaving(true)
     const refused = []
     try {
@@ -51,7 +55,6 @@ export function useSaveFormState({ fallbackMessage }) {
         if (!result?.ok) refused.push(result?.message || fallbackMessage)
       }
     } finally {
-      busy.current = false
       setSaving(false)
     }
     setRefusal(refused.length ? [...new Set(refused)].join(' ') : null)
