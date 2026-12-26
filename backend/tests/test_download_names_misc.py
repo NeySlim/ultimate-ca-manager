@@ -123,7 +123,8 @@ def test_email_attachment_with_a_non_ascii_name_is_a_valid_message(app, monkeypa
     from services import email_service as email_module
     from services.email_service import EmailService
     config = types.SimpleNamespace(enabled=True, smtp_content_type='html', smtp_from='ucm@example.test',
-                                   smtp_from_name='UCM', smtp_host='mail.example.test', smtp_port=25)
+                                   smtp_from_name='UCM', smtp_host='mail.example.test', smtp_port=25,
+                                   delivery_state='ready')
     captured = {}
 
     class FakeServer:

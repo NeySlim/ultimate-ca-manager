@@ -259,6 +259,22 @@ class TestConfig:
             assert svc.AutoRenewalService.get_renewal_config()['notify_on_renewal'] is False
 
 
+def _mails(monkeypatch, refused=None, answer=(True, 'sent')):
+    """(recipient, subject, html, text) of each mail, through the signature send_email really has."""
+    from unittest.mock import create_autospec
+    from services.email_service import EmailService
+    sent = []
+
+    def send(recipients, subject, body_html, body_text=None, **_kw):
+        assert isinstance(recipients, list)
+        if refused in recipients:
+            raise RuntimeError('smtp down')
+        sent.extend((to, subject, body_html, body_text) for to in recipients)
+        return answer
+    monkeypatch.setattr(EmailService, 'send_email', staticmethod(create_autospec(EmailService.send_email, side_effect=send)))
+    return sent
+
+
 class TestNotifications:
 
     def _run(self, app, svc, monkeypatch, cert_id, *, flags):
@@ -292,9 +308,7 @@ class TestNotifications:
 
     @pytest.mark.parametrize('raw', ['not json', '"admin@example.test"', '{"to": "a@example.test"}'])
     def test_malformed_recipients_send_nothing(self, app, svc, settings, monkeypatch, raw):
-        sent = []
-        monkeypatch.setattr('services.email_service.EmailService.send_email',
-                            lambda **kw: sent.append(kw['to']))
+        sent = _mails(monkeypatch)
         stats = {'renewed': 1, 'failed': 1, 'errors': [{'cert_id': 1, 'common_name': 'x', 'error': 'e'}]}
         with app.app_context():
             _set_raw('auto_renewal_notify_emails', raw)
@@ -303,17 +317,33 @@ class TestNotifications:
         assert sent == []
 
     def test_one_failing_recipient_does_not_stop_the_others(self, app, svc, settings, monkeypatch):
-        sent = []
-
-        def send(**kw):
-            if kw['to'] == 'bad@example.test':
-                raise RuntimeError('smtp down')
-            sent.append(kw['to'])
-        monkeypatch.setattr('services.email_service.EmailService.send_email', send)
+        sent = _mails(monkeypatch, refused='bad@example.test')
         with app.app_context():
             _set_raw('auto_renewal_notify_emails', '["bad@example.test", "ok@example.test"]')
             svc.AutoRenewalService._send_renewal_notification({'renewed': 1})
-        assert sent == ['ok@example.test']
+        assert [to for to, *_ in sent] == ['ok@example.test']
+
+    def test_each_recipient_is_told_what_was_renewed_and_what_failed(self, app, svc, settings, monkeypatch):
+        sent = _mails(monkeypatch)
+        stats = {'renewed': 2, 'failed': 1, 'errors': [{'cert_id': 7, 'common_name': '<b>web</b>', 'error': 'no & key'}]}
+        with app.app_context():
+            _set_raw('auto_renewal_notify_emails', '["a@example.test", "b@example.test"]')
+            svc.AutoRenewalService._send_renewal_notification(stats)
+            svc.AutoRenewalService._send_failure_notification(stats)
+        assert [(to, subject) for to, subject, *_ in sent] == [
+            (to, subject) for subject in ('UCM: 2 certificates auto-renewed', 'UCM: 1 certificate renewals FAILED')
+            for to in ('a@example.test', 'b@example.test')]
+        _, _, html, text = sent[-1]
+        assert '- <b>web</b> (ID: 7): no & key' in text
+        # A name is text in the HTML part, whatever it holds
+        assert '- &lt;b&gt;web&lt;/b&gt; (ID: 7): no &amp; key' in html and '<b>' not in html
+
+    def test_a_mail_that_is_not_sent_leaves_a_line_in_the_log(self, app, svc, settings, monkeypatch, caplog):
+        _mails(monkeypatch, answer=(False, 'SMTP is not configured or disabled'))
+        with app.app_context():
+            _set_raw('auto_renewal_notify_emails', '["a@example.test"]')
+            svc.AutoRenewalService._send_failure_notification({'failed': 1, 'errors': []})
+        assert 'SMTP is not configured or disabled' in caplog.text
 
 
 class TestPublishCrls:

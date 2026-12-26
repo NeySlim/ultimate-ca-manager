@@ -10,6 +10,7 @@ re-signed, so exports made from the previous certificate keep working.
 import datetime
 import json
 import logging
+from html import escape as html_escape
 
 from sqlalchemy import func
 from sqlalchemy.orm.exc import ObjectDeletedError
@@ -474,8 +475,6 @@ class AutoRenewalService:
     @staticmethod
     def _send_renewal_notification(stats: dict):
         """Send notification about successful renewals"""
-        from services.email_service import EmailService
-
         recipients = SystemConfig.query.filter_by(key='auto_renewal_notify_emails').first()
         if not recipients:
             return
@@ -484,22 +483,25 @@ class AutoRenewalService:
         if emails is None:
             return
 
+        text = f'{stats["renewed"]} certificates were automatically renewed.'
+        AutoRenewalService._mail_each(emails, f'UCM: {stats["renewed"]} certificates auto-renewed', text, f'<p>{text}</p>')
+
+    @staticmethod
+    def _mail_each(emails, subject, text, html):
+        """One mail per address: one refused does not stop the others, and each not sent leaves a line in the log."""
+        from services.email_service import EmailService
         for email in emails:
             try:
-                EmailService.send_email(
-                    to=email,
-                    subject=f'UCM: {stats["renewed"]} certificates auto-renewed',
-                    body=f'The following {stats["renewed"]} certificates were automatically renewed.',
-                    html=f'<p>The following {stats["renewed"]} certificates were automatically renewed.</p>'
-                )
+                sent, message = EmailService.send_email(
+                    recipients=[email], subject=subject, body_html=html, body_text=text, notification_type='auto_renewal')
             except Exception as e:
-                logger.error(f"Failed to send renewal notification: {e}")
+                sent, message = False, e
+            if not sent:
+                logger.error(f"Auto-renewal report not sent: {message}")
 
     @staticmethod
     def _send_failure_notification(stats: dict):
         """Send notification about failed renewals"""
-        from services.email_service import EmailService
-
         recipients = SystemConfig.query.filter_by(key='auto_renewal_notify_emails').first()
         if not recipients:
             return
@@ -513,16 +515,9 @@ class AutoRenewalService:
             for e in stats.get('errors', [])
         ])
 
-        for email in emails:
-            try:
-                EmailService.send_email(
-                    to=email,
-                    subject=f'UCM: {stats["failed"]} certificate renewals FAILED',
-                    body=f'The following certificate renewals failed:\n\n{error_list}',
-                    html=f'<p>The following certificate renewals failed:</p><pre>{error_list}</pre>'
-                )
-            except Exception as e:
-                logger.error(f"Failed to send failure notification: {e}")
+        lead = 'The following certificate renewals failed:'
+        AutoRenewalService._mail_each(emails, f'UCM: {stats["failed"]} certificate renewals FAILED',
+                                      f'{lead}\n\n{error_list}', f'<p>{lead}</p><pre>{html_escape(error_list)}</pre>')
 
 
 # Scheduler task function
