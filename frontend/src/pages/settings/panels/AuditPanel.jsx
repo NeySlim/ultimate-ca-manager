@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { settingsService } from '../../../services'
 import { useNotification } from '../../../contexts'
-import { changedKeys, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
+import { changedBody, changedKeys, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
 import { useSettingsDraft } from '../useSettingsDraft'
 import { fieldMessages } from '../fieldChecks'
 import AuditSection from '../AuditSection'
@@ -36,8 +36,12 @@ export default function AuditPanel({ hasPermission }) {
     check: () => fieldMessages({ syslog: draft }, ['syslog.host', 'syslog.port'], t),
     save: async () => {
       try {
-        await settingsService.updateSyslogConfig(draft)
-        setSaved(draft)
+        const body = changedBody(draft, saved)
+        // The framing shown goes with another transport: the server would pick that transport's own
+        const response = await settingsService.updateSyslogConfig('protocol' in body || 'tls' in body ? { ...body, framing: draft.framing } : body)
+        const stored = { ...draft, ...response?.data }
+        setSaved(stored)
+        setDraft((now) => (now === draft ? stored : now))
         return { ok: true }
       } catch (e) { return { ok: false, message: e.message || t('settings.syslogSaveFailed') } }
     },

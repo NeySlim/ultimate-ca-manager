@@ -62,9 +62,9 @@ async function save(emailData, before) {
 describe('SettingsPage: SMTP OAuth2 provider', () => {
   beforeEach(() => { vi.clearAllMocks(); granted.perms = [] })
 
-  it('saves a stored empty provider unchanged for an operator, whose fields are locked', async () => {
+  it('leaves a stored empty provider as it is for an operator, whose fields are locked', async () => {
     const body = await save({ smtp_auth: true, smtp_auth_method: 'oauth2', smtp_oauth_provider: '' })
-    expect(body.smtp_oauth_provider).toBe('')
+    expect(body).not.toHaveProperty('smtp_oauth_provider')
   })
 
   it('saves the provider the card shows for a stored empty one when admin:settings may move it', async () => {
@@ -73,9 +73,9 @@ describe('SettingsPage: SMTP OAuth2 provider', () => {
     expect(body.smtp_oauth_provider).toBe('google')
   })
 
-  it('saves a stored provider unchanged', async () => {
+  it('leaves a stored provider as it is', async () => {
     const body = await save({ smtp_auth: true, smtp_auth_method: 'oauth2', smtp_oauth_provider: 'microsoft' })
-    expect(body.smtp_oauth_provider).toBe('microsoft')
+    expect(body).not.toHaveProperty('smtp_oauth_provider')
   })
 
   it('takes the provider the card shows when OAuth2 is chosen anew', async () => {

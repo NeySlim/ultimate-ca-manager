@@ -138,7 +138,7 @@ describe('the TSA page', () => {
     expect(document.getElementById('settings-savebar')).toBeNull()
     fireEvent.change(oid, { target: { value: '1.3.6.1.4.1.55555.2' } })
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
-    await waitFor(() => expect(tsa.updateConfig).toHaveBeenCalledWith(expect.objectContaining({ policy_oid: '1.3.6.1.4.1.55555.2', require_dedicated_cert: true })))
+    await waitFor(() => expect(tsa.updateConfig).toHaveBeenCalledWith({ policy_oid: '1.3.6.1.4.1.55555.2' }))
   })
 
   it('leaves the form read only without write:settings', async () => {
@@ -175,20 +175,24 @@ describe('the EST page', () => {
     expect(factRow('est.columns.auth').querySelector('dd')).toHaveTextContent(/^est\.auth\.cert$/)
   })
 
-  it('keeps the saved password unless one is typed, and sends the labels flat', async () => {
+  it('keeps the saved password unless one is typed, and the labels unless one is changed', async () => {
     at('/est-config?tab=config', ESTPage)
     const validity = await screen.findByRole('textbox', { name: 'est.validityDays' })
     fireEvent.change(validity, { target: { value: '120' } })
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(est.updateConfig).toHaveBeenCalled())
-    const sent = est.updateConfig.mock.calls[0][0]
-    expect(sent.validity_days).toBe(120)
-    expect(sent).not.toHaveProperty('password')
-    expect(sent.labels).toEqual({ iot: 'ca-2' })
+    expect(est.updateConfig.mock.calls[0][0]).toEqual({ validity_days: 120, validity_seconds: null })
     fireEvent.change(screen.getByLabelText('est.password'), { target: { value: 's3cret' } })
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(est.updateConfig).toHaveBeenCalledTimes(2))
-    expect(est.updateConfig.mock.calls[1][0].password).toBe('s3cret')
+    expect(est.updateConfig.mock.calls[1][0]).toEqual({ password: 's3cret' })
+  })
+
+  it('sends the labels flat, whole, once one is changed', async () => {
+    at('/est-config?tab=config', ESTPage)
+    fireEvent.change(await screen.findByDisplayValue('iot'), { target: { value: 'plant' } })
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(est.updateConfig).toHaveBeenCalledWith({ labels: { plant: 'ca-2' } }))
   })
 
   it('reads an enrollment in seconds in its unit, sends another unit as validity_seconds only, days with the seconds cleared (#477)', async () => {

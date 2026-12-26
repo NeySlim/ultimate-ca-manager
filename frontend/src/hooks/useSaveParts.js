@@ -85,6 +85,11 @@ export function changedKeys(draft, saved, keys) {
   return keys.filter((k) => norm(draft?.[k]) !== norm(saved?.[k]))
 }
 
+/** Of the body a form makes, what differs from the body of the values it read: all a save sends. */
+export function changedBody(body, saved) {
+  return Object.fromEntries(changedKeys(body, saved, Object.keys(body)).map((k) => [k, body[k]]))
+}
+
 /** While `active`, a reload or a close of the tab asks the browser first. */
 export function useUnloadGuard(active) {
   useEffect(() => {

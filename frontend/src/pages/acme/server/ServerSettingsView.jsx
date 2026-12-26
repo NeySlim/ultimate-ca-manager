@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon } from '../../../components/atelier'
 import { Modal } from '../../../components/atelier/Form'
 import { usePermission } from '../../../hooks'
+import { changedBody } from '../../../hooks/useSaveParts'
 import { acmeService, casService, templatesService } from '../../../services'
 import ConfigTab from '../ConfigTab'
 import { useServiceActions } from '../../protocols/useServiceActions'
@@ -28,7 +29,7 @@ export default function ServerSettingsView({ settings, onSaved }) {
   const update = (key, value) => setDraft((d) => ({ ...d, [key]: value }))
   const save = async () => {
     setSaving(true)
-    await run(() => acmeService.updateSettings(draft), 'messages.success.update.settings', 'messages.errors.updateFailed.settings')
+    await run(() => acmeService.updateSettings(changedBody(draft, settings)), 'messages.success.update.settings', 'messages.errors.updateFailed.settings')
     setSaving(false)
   }
   const toggleRevoke = (on) => {
@@ -37,7 +38,7 @@ export default function ServerSettingsView({ settings, onSaved }) {
     if (on) setRevokeSuperseded(false)
   }
   const revokeReplaced = async () => {
-    const saved = await run(() => acmeService.updateSettings({ ...draft, revoke_on_renewal: true, revoke_superseded: true }),
+    const saved = await run(() => acmeService.updateSettings({ ...changedBody(draft, settings), revoke_on_renewal: true, revoke_superseded: true }),
       ['acme.supersededRevoked', { count: draft.superseded_count }], 'messages.errors.updateFailed.settings', { anyway: true })
     if (!saved) return
     setConfirming(false)

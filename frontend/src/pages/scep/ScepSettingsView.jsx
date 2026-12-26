@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { SettingsView, SkeletonPanel } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
+import { changedBody } from '../../hooks/useSaveParts'
 import { scepPickerCas, unlistedScepPickerCas, withLevels } from '../../lib/caSelection'
 import { extractData } from '../../lib/utils'
 import { scepService } from '../../services'
@@ -18,6 +19,11 @@ const formOf = (c) => ({
   enabled: !!c.enabled, ca_id: c.ca_id != null ? String(c.ca_id) : NO_CA, auto_approve: !!c.auto_approve,
   challenge_validity: String(c.challenge_validity || 24), getcacert_chain: !!c.getcacert_chain, plain_http: !!c.plain_http,
   enforce_signing_time: !!c.enforce_signing_time, time_skew_minutes: String(c.time_skew_minutes || 10),
+})
+
+const bodyOf = (f) => ({
+  ...f, ca_id: f.ca_id === NO_CA ? null : parseInt(f.ca_id, 10),
+  challenge_validity: parseInt(f.challenge_validity, 10), time_skew_minutes: parseInt(f.time_skew_minutes, 10),
 })
 
 export default function ScepSettingsView({ data, cas, edits, onEdits }) {
@@ -84,10 +90,7 @@ export default function ScepSettingsView({ data, cas, edits, onEdits }) {
     setSaving(true)
     setFailed([])
     try {
-      await scepService.updateConfig({
-        ...config, ...form, ca_id: form.ca_id === NO_CA ? null : parseInt(form.ca_id, 10),
-        challenge_validity: parseInt(form.challenge_validity, 10), time_skew_minutes: parseInt(form.time_skew_minutes, 10),
-      })
+      await scepService.updateConfig(changedBody(bodyOf(form), bodyOf(saved)))
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
       await reload()

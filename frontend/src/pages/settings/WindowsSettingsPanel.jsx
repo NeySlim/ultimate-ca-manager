@@ -8,7 +8,7 @@ import { windowsProfilesService, mtlsService } from '../../services'
 import { useNotification } from '../../contexts'
 import { groupEntriesByRealm } from '../../lib/windowsProfile'
 import CopyableUrl from './CopyableUrl'
-import { changedKeys, useSavePart } from '../../hooks/useSaveParts'
+import { changedBody, changedKeys, useSavePart } from '../../hooks/useSaveParts'
 
 // The switches and the SPN as the form edits them
 const sharedOf = (s) => ({
@@ -69,13 +69,8 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
 
   const handleSave = async () => {
     try {
-      const payload = { xcep_enabled: draft.xcep_enabled }
-      if (hasWstep && hasPermission('write:wstep')) payload.wstep_enabled = draft.wstep_enabled
-      if (hasKerberos && hasPermission('write:kerberos')) {
-        payload.kerberos_enabled = draft.kerberos_enabled
-        payload.kerberos_spn = draft.kerberos_spn
-      }
-      const response = await windowsProfilesService.updateSettings(payload)
+      // A switch the account may not write, or the server does not have, is not editable: never among the changes
+      const response = await windowsProfilesService.updateSettings(changedBody(draft, loaded))
       if (response.data?.listener_reload === 'failed') showWarning(response.message)
       await load()
       return { ok: true }

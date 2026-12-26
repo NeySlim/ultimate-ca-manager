@@ -163,8 +163,7 @@ describe('TSAPage — dedicated signer certificate (#312)', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'tsa.policyOid' }), { target: { value: '1.3.6.1.4.1.55555.9' } })
     fireEvent.click(await screen.findByText('common.save'))
     await waitFor(() => expect(tsaService.updateConfig).toHaveBeenCalled())
-    expect(tsaService.updateConfig.mock.calls[0][0]).not.toHaveProperty('signer_cert_refid')
-    expect(tsaService.updateConfig.mock.calls[0][0]).toMatchObject({ ca_refid: 'ca-tsa' })
+    expect(tsaService.updateConfig.mock.calls[0][0]).toEqual({ policy_oid: '1.3.6.1.4.1.55555.9' })
   })
 
   it('shows a saved signer no longer offered, so that it can be dropped', async () => {

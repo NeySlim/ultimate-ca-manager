@@ -94,7 +94,7 @@ describe('the default endpoint\'s auto-approval', () => {
     renderAtUrl(<SCEPPage />, '/scep-config?tab=config')
     fireEvent.click(await screen.findByLabelText('scep.autoApprove'))
     save()
-    await waitFor(() => expect(scep.updateConfig).toHaveBeenCalledWith(expect.objectContaining({ auto_approve: true, ca_id: 4 })))
+    await waitFor(() => expect(scep.updateConfig).toHaveBeenCalledWith({ auto_approve: true }))
   })
 
   it('saved so before: said, and the other settings still saved', async () => {

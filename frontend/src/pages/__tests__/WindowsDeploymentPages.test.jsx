@@ -92,7 +92,7 @@ describe('DeploymentPage', () => {
     expect(await screen.findByTestId('leave-form')).toBeInTheDocument()
     expect(at.url).toBe('/deployment?tab=renewal')
     await act(async () => { fireEvent.click(within(screen.getByTestId('leave-form')).getByRole('button', { name: 'settings.leave.save' })) })
-    expect(settingsService.updateAutoRenewalSettings).toHaveBeenCalledWith(expect.objectContaining({ days_before_expiry: 45, enabled: true }))
+    expect(settingsService.updateAutoRenewalSettings).toHaveBeenCalledWith({ days_before_expiry: 45 })
     await waitFor(() => expect(at.url).toBe('/deployment'))
   })
 

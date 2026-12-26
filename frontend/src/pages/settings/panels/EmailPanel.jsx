@@ -4,11 +4,11 @@ import { settingsService } from '../../../services'
 import { useAuth, useNotification } from '../../../contexts'
 import { useMobile } from '../../../contexts/MobileContext'
 import { usePermission } from '../../../hooks'
-import { changedKeys, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
+import { changedBody, changedKeys, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
 import { secretRequiredForTarget, smtpSecretTargets } from '../../../lib/secretTarget'
 import { reportSilentFailure } from '../../../lib/silentFailure'
 import { fieldMessages, hasRecipient, refusalMessage } from '../fieldChecks'
-import { readEmail, writeEmail } from '../emailFields'
+import { emailBody, readEmail } from '../emailFields'
 import { expiryCheckOutcome } from '../expiryCheck'
 import { followConsent } from '../smtpAuthorize'
 import EmailSection from '../EmailSection'
@@ -74,7 +74,7 @@ export default function EmailPanel({ hasPermission }) {
       return { ok: false, message: t('common.secretRequiredForTarget') }
     }
     try {
-      await settingsService.updateEmailSettings(writeEmail(draft, saved, mayMove))
+      await settingsService.updateEmailSettings(emailBody(draft, saved, mayMove))
       await load(draft)
       return { ok: true }
     } catch (e) {
@@ -93,7 +93,7 @@ export default function EmailPanel({ hasPermission }) {
     check: () => fieldMessages({ expiry: alerts }, alertsChanged, t),
     save: async () => {
       try {
-        await settingsService.updateExpiryAlerts(alerts)
+        await settingsService.updateExpiryAlerts(changedBody(alerts, savedAlerts))
         setSavedAlerts(alerts)
         return { ok: true }
       } catch (e) { return { ok: false, message: refusalMessage(e, t, t('common.saveFailed')) } }

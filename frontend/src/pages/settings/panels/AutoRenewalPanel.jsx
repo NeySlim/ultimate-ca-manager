@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { settingsService } from '../../../services'
 import { useNotification } from '../../../contexts'
-import { changedKeys, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
+import { changedBody, changedKeys, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
 import { autoRenewalWaitingMessage } from '../../../lib/autoRenewalWaiting'
 import { fieldMessages } from '../fieldChecks'
 import AutoRenewalSection from '../AutoRenewalSection'
@@ -34,7 +34,7 @@ export default function AutoRenewalPanel() {
     check: () => fieldMessages({ ar: draft }, changed, t),
     save: async () => {
       try {
-        const stored = (await settingsService.updateAutoRenewalSettings(draft)).data || draft
+        const stored = { ...draft, ...(await settingsService.updateAutoRenewalSettings(changedBody(draft, saved))).data }
         setSaved(stored)
         // Typed meanwhile: kept, still to save
         setDraft((now) => (now === draft ? stored : now))

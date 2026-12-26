@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon, IconBtn, SettingsView, SkeletonPanel } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
+import { changedBody } from '../../hooks/useSaveParts'
 import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 import { durationBody, durationErrorText, durationFromStored, durationProblem } from '../../lib/duration'
 import { estService } from '../../services'
@@ -29,6 +30,12 @@ const flatLabels = (labels) => Object.fromEntries(Object.entries(labels || {}).m
 const draftOf = (c) => ({
   enabled: !!c.enabled, ca_id: c.ca_id != null ? String(c.ca_id) : '', validity: durationFromStored(c.validity_days || 365, c.validity_seconds),
   response_include_chain: !!c.response_include_chain, username: c.username || '', password: '',
+})
+
+// The duration apart: its two fields go together
+const bodyOf = (d, labels) => ({
+  enabled: d.enabled, ca_id: d.ca_id ? parseInt(d.ca_id, 10) : null, response_include_chain: d.response_include_chain,
+  username: d.username.trim(), password: d.password, labels,
 })
 
 export default function EstSettingsView({ config, cas, edits, onEdits, onSaved }) {
@@ -71,14 +78,11 @@ export default function EstSettingsView({ config, cas, edits, onEdits, onSaved }
     setSaving(true)
     setFailed([])
     try {
-      // Days or seconds, never both: the read-back pair of the other unit would disagree with the new value;
-      // whole days clear the exact seconds of a shorter duration (#477). An empty password keeps the saved one
-      const { validity_days: _days, validity_seconds: _seconds, password: _password, ...kept } = config
+      // Days or seconds, never both: whole days clear the exact seconds of a shorter duration (#477).
+      // An empty password is no change: the saved one stays
       await estService.updateConfig({
-        ...kept, enabled: draft.enabled, ca_id: draft.ca_id ? parseInt(draft.ca_id, 10) : null,
-        response_include_chain: draft.response_include_chain, username: draft.username.trim(), labels,
-        ...(draft.validity.unit === 'days' && { validity_seconds: null }), ...durationBody(draft.validity),
-        ...(draft.password && { password: draft.password }),
+        ...changedBody(bodyOf(draft, labels), bodyOf(saved, savedLabels)),
+        ...(changed.includes('validity') && { ...(draft.validity.unit === 'days' && { validity_seconds: null }), ...durationBody(draft.validity) }),
       })
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))

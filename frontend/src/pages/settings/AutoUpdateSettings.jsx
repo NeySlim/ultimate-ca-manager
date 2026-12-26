@@ -1,6 +1,6 @@
 /**
  * AutoUpdateSettings — scheduled update check channel + opt-in unattended
- * install (#301). Only the editable fields are sent back on save.
+ * install (#301).
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,7 @@ import { Select, ToggleSwitch } from '../../components/atelier/Form'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { apiClient } from '../../services'
 import { reportSilentFailure } from '../../lib/silentFailure'
-import { changedKeys, useSavePart } from '../../hooks/useSaveParts'
+import { changedBody, changedKeys, useSavePart } from '../../hooks/useSaveParts'
 
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({
   value: h,
@@ -16,6 +16,8 @@ const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({
 }))
 
 const FIELDS = { channel: 'update_channel', autoInstall: 'update_auto_install', hour: 'update_hour', popupEnabled: 'update_popup' }
+
+const bodyOf = (d) => ({ channel: d.channel, auto_install: d.autoInstall, hour: d.hour, popup_enabled: d.popupEnabled })
 
 export default function AutoUpdateSettings() {
   const { t } = useTranslation()
@@ -45,7 +47,7 @@ export default function AutoUpdateSettings() {
     changed: draft ? changedKeys(draft, saved, Object.keys(FIELDS)).map((k) => FIELDS[k]) : [],
     save: async () => {
       try {
-        await apiClient.patch('/system/updates/settings', { channel: draft.channel, auto_install: draft.autoInstall, hour: draft.hour, popup_enabled: draft.popupEnabled })
+        await apiClient.patch('/system/updates/settings', changedBody(bodyOf(draft), bodyOf(saved)))
         setSaved(draft)
         return { ok: true }
       } catch (err) { return { ok: false, message: err?.message || t('settings.autoUpdateSaveFailed') } }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { settingsService } from '../../../services'
-import { changedKeys, useSavePart } from '../../../hooks/useSaveParts'
+import { changedBody, changedKeys, useSavePart } from '../../../hooks/useSaveParts'
 import { addCtLogUrl, removeCtLogUrl } from '../ctLogUrls'
 import CTSection from '../CTSection'
 import SectionWait from '../SectionWait'
@@ -15,7 +15,7 @@ export default function CTPanel() {
   const load = useCallback(async () => {
     setError(null)
     try {
-      const read = (await settingsService.getCTSettings()).data || { enabled: false, auto_submit: false, log_urls: [] }
+      const read = (await settingsService.getCTSettings()).data
       setSaved(read)
       setDraft(read)
     } catch (e) { setError(e) }
@@ -26,7 +26,7 @@ export default function CTPanel() {
     changed: draft ? changedKeys(draft, saved, Object.keys({ ...saved, ...draft })).map((k) => `ct.${k}`) : [],
     save: async () => {
       try {
-        await settingsService.updateCTSettings(draft)
+        await settingsService.updateCTSettings(changedBody(draft, saved))
         setSaved(draft)
         return { ok: true }
       } catch (e) { return { ok: false, message: e.message || t('settings.ctSettingsFailed') } }

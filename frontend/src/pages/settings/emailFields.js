@@ -1,4 +1,5 @@
 /** The e-mail settings between the names of their route and those of the form's fields. */
+import { changedBody } from '../../hooks/useSaveParts'
 import { smtpSentProvider } from '../../lib/secretTarget'
 
 export const MASKED = '********'
@@ -30,7 +31,11 @@ export function readEmail(api = {}) {
   }
 }
 
-export function writeEmail(draft, saved, mayMoveTarget) {
+/** What a save sends: the settings changed, and the server on, which this form has no switch for. */
+export const emailBody = (draft, saved, mayMoveTarget) => (
+  { ...changedBody(written(draft, saved, mayMoveTarget), written(saved, saved, false)), enabled: true })
+
+function written(draft, saved, mayMoveTarget) {
   const secret = draft.smtp_oauth_client_secret
   return {
     smtp_host: draft.smtp_host,
@@ -42,7 +47,6 @@ export function writeEmail(draft, saved, mayMoveTarget) {
     smtp_content_type: draft.smtp_content_type || 'html',
     from_email: draft.smtp_from_email,
     from_name: draft.smtp_from_name,
-    enabled: true,
     smtp_auth_method: draft.smtp_auth_method,
     // The provider the check of the stored secret compared against
     smtp_oauth_provider: smtpSentProvider(saved, draft, mayMoveTarget),

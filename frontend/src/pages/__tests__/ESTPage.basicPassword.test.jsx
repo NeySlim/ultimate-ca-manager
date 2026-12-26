@@ -104,7 +104,7 @@ describe('ESTPage HTTP Basic credentials', () => {
     fireEvent.click(screen.getByLabelText('est.responseIncludeChain'))
     save()
     await waitFor(() => expect(mocks.updateConfig).toHaveBeenCalledTimes(1))
-    expect(mocks.updateConfig.mock.calls[0][0]).toMatchObject({ username: 'legacy', response_include_chain: true })
+    expect(mocks.updateConfig.mock.calls[0][0]).toEqual({ response_include_chain: true })
   })
 
   it('translates the server refusal by its reason, under the field it names', async () => {

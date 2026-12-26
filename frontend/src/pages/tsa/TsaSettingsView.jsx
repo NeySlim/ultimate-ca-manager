@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Btn, SettingsView, SkeletonPanel } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
+import { changedBody } from '../../hooks/useSaveParts'
 import { pickerCas, unlistedPickerCas, withLevels } from '../../lib/caSelection'
 import { certificateLabel } from '../../lib/utils'
 import { tsaService } from '../../services'
@@ -41,10 +42,8 @@ export default function TsaSettingsView({ config, cas, candidates, edits, onEdit
     setSaving(true)
     setFailed([])
     try {
-      const payload = { ...config, ...draft }
       // The signer is judged whenever it is sent: an expired one left as it is would refuse the save
-      if (!changed.includes('signer_cert_refid')) delete payload.signer_cert_refid
-      await tsaService.updateConfig(payload)
+      await tsaService.updateConfig(changedBody(draft, saved))
       showSuccess(t('messages.success.update.settings'))
       setAnnounce(t('messages.success.update.settings'))
       // Read again so the resolved signer status (expiry, chain, usability) gates the strict mode

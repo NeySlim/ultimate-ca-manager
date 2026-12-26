@@ -107,13 +107,12 @@ describe('TSAPage strict mode by default', () => {
     expect(strictToggle().checked).toBe(true)
   })
 
-  it('keeps the strict mode on when a signer is picked', async () => {
+  it('says nothing of the strict mode when only a signer is picked', async () => {
     config.current = STRICT_NO_SIGNER
     await openSettingsTab()
     fireEvent.change(screen.getByRole('combobox', { name: 'tsa.signingCert' }), { target: { value: 'cert-ts-1' } })
     fireEvent.click(screen.getByText('common.save'))
     await waitFor(() => expect(tsaService.updateConfig).toHaveBeenCalled())
-    expect(tsaService.updateConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({ signer_cert_refid: 'cert-ts-1', require_dedicated_cert: true }))
+    expect(tsaService.updateConfig).toHaveBeenLastCalledWith({ signer_cert_refid: 'cert-ts-1' })
   })
 })
