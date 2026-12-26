@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, createCA, issueCert } from './support/fixtures'
 import type { Locator } from '@playwright/test'
 
@@ -70,6 +71,29 @@ for (const lang of ['en', 'fr', 'de']) {
           await page.keyboard.press('Escape')
         }
       }
+    }
+  })
+}
+
+for (const lang of ['en', 'fr', 'de', 'ru']) {
+  test(`the certificates found: the search shows its words whole and the states hold on one line, in ${lang}`, async ({ page, api: _api }) => {
+    const { response } = JSON.parse(readFileSync(new URL('../../contracts/api/discovery_list.json', import.meta.url), 'utf8'))
+    await page.route((url) => url.pathname === '/api/v2/discovery', (route) => route.fulfill({ json: { data: response } }))
+    await page.route('**/api/v2/discovery/stats', (route) => route.fulfill({ json: { data: { total: 17, managed: 13, unmanaged: 4, expiring_soon: 2, expired: 2, errors: 1 } } }))
+    await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
+    await page.goto('/discovery?tab=discovered')
+    await expect(page.locator('#found-more')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const [width, height] of [[1600, 1000], ...SIZES]) {
+      await page.setViewportSize({ width, height })
+      const drawn = await page.locator('#found-search').evaluate((input: HTMLInputElement) => {
+        const ctx = document.createElement('canvas').getContext('2d')!
+        const cs = getComputedStyle(input)
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+        const tops = [...document.querySelectorAll('.state-chips .state-chip')].map((c) => Math.round(c.getBoundingClientRect().top))
+        return { cut: Math.ceil(ctx.measureText(input.placeholder).width) > input.clientWidth, lines: new Set(tops).size }
+      })
+      expect(drawn, `${width}`).toEqual({ cut: false, lines: 1 })
     }
   })
 }

@@ -7,7 +7,7 @@
  * each one answered 403.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 const authState = vi.hoisted(() => ({ permissions: [] }))
@@ -96,6 +96,8 @@ describe('DiscoveryPage — scan actions follow admin:system', () => {
     authState.permissions = [...OPERATOR_WRITE_CERTIFICATES]
     await renderPage()
     expect(screen.queryByText('discovery.quickScanAsk')).not.toBeInTheDocument()
+    // The menu of the list holds nothing else
+    expect(document.getElementById('found-more')).toBeNull()
     expect(screen.queryByText('discovery.deleteAll…')).not.toBeInTheDocument()
     expect(screen.queryByText('discovery.dns.resolveAll')).not.toBeInTheDocument()
   })
@@ -103,14 +105,15 @@ describe('DiscoveryPage — scan actions follow admin:system', () => {
   it('still offers the export, which only needs read:certificates', async () => {
     authState.permissions = [...OPERATOR_WRITE_CERTIFICATES]
     await renderPage()
-    expect(await screen.findByText('common.export')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'common.export' })).toBeInTheDocument()
   })
 
   it('offers them to the admin wildcard', async () => {
     authState.permissions = ['*']
     await renderPage()
     expect((await screen.findAllByText('discovery.quickScanAsk')).length).toBeGreaterThan(0)
-    expect(screen.getByText('discovery.deleteAll…')).toBeInTheDocument()
+    fireEvent.click(document.getElementById('found-more'))
+    expect(screen.getByRole('menuitem', { name: 'discovery.deleteAll…' })).toBeInTheDocument()
     expect(screen.getByText('discovery.dns.resolveAll')).toBeInTheDocument()
   })
 

@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
-  Zone, ActionMenu, Btn, Icon, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, LoadError, LoadCause, EmptyBlock, NoMatch,
+  Zone, ActionMenu, Btn, Icon, IconBtn, PageHead, Toolbar, SearchField, FilterChips, StateFilters, FilterSelect, ListView, LoadError, LoadCause, EmptyBlock, NoMatch,
   useClientList, useSortParam,
 } from '../components/atelier'
 import { discoveryService } from '../services'
@@ -411,22 +411,28 @@ export default function DiscoveryPage() {
           footer={{ range: t('discovery.scans.range', scanList.counts(profiles.length)) }} />
       )}
 
+      {/* On their own line, as on Certificates: beside its three tools the search had no room left */}
+      {view === 'discovered' && (foundView || foundViews.slice(1).filter((v) => v.count).length > 1) && (
+        <StateFilters views={foundViews} active={foundView} onChange={(v) => { setFoundView(v); setPage(1) }} label={t('discovery.filterByState')} />
+      )}
       {view === 'discovered' && (
         <ListView label={t('discovery.views.discovered')} caption={t('discovery.found.caption')} icon="cert" rows={found.items} loading={loading}
           sort={foundSort.sort} onSort={foundSort.onSort} nameSort="name"
           toolbar={(
             <Toolbar>
               {search('found-search', t('discovery.searchDiscovered'))}
-              {chips(foundViews, foundView, (v) => { setFoundView(v); setPage(1) })}
               <FilterSelect id="found-profile" label={t('discovery.filterByProfile')} value={profileFilter} onChange={(v) => { setProfileFilter(v); setPage(1) }} options={profileOptions} />
-              <Btn icon="download" id="found-export" disabled={busy || !found.total || undefined} onClick={exportFound}>{t('common.export')}</Btn>
+              <IconBtn icon="download" id="found-export" label={t('common.export')} disabled={busy || !found.total || undefined} onClick={exportFound} />
               {canScan && found.total > 0 && (
                 <Btn icon="globe" id="found-dns" write disabled={dnsBusy || undefined} onClick={() => resolveDns(profileFilter ? { profile_id: Number(profileFilter) } : {})}>
                   {dnsBusy ? t('discovery.dns.resolving') : profileFilter ? t('discovery.dns.resolveProfile') : t('discovery.dns.resolveAll')}
                 </Btn>
               )}
               {canScan && stats.errors > 0 && <Btn icon="refresh" id="found-retry-all" write disabled={scanning || undefined} onClick={retryErrors}>{t('discovery.retryAllErrors')}</Btn>}
-              {canScan && found.total > 0 && <Btn tone="danger" icon="trash" id="found-purge" onClick={() => setDialog({ kind: 'removeAll', from: 'found-purge' })}>{t('discovery.deleteAll')}…</Btn>}
+              {canScan && found.total > 0 && (
+                <ActionMenu id="found-more" quiet={false} label={t('inspector.moreActions', { name: t('discovery.views.discovered') })} name={t('discovery.views.discovered')}
+                  items={[{ id: 'found-purge', icon: 'trash', label: `${t('discovery.deleteAll')}…`, danger: true, write: true, onClick: () => setDialog({ kind: 'removeAll', from: 'found-more' }) }]} />
+              )}
             </Toolbar>
           )}
           title={(c) => foundTitle(c, t)} status={(c) => <FoundPill cert={c} />} openedId={openedId} onOpen={open('discovered')}
