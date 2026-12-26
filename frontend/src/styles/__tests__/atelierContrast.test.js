@@ -22,6 +22,8 @@ const PAIRS = [
   ...['accent', 'good', 'warn', 'bad', 'warn-fill'].flatMap((c) => ['bg', 'panel', 'raised'].map((s) => [c, s, 3])),
   // the active tab and the current menu item write the accent on the selection
   ['accent', 'selected', 4.5],
+  // the count of the work left on an entry of the side menu
+  ['ink', 'warn-fill', 4.5],
   ['good', 'goodbg', 4.5], ['warn', 'warnbg', 4.5], ['bad', 'badbg', 4.5],
 ]
 

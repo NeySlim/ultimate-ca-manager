@@ -46,8 +46,9 @@ function MenuBody({ can, activeId, work, onShowNodes, modules, idPrefix = 'side'
       {entries.map((e) => <Entry key={e.id} entry={e} activeId={activeId} count={work.counts[e.id]} can={can} />)}
     </ul>
   )
-  // The current entry is in view, whatever the height of the window
-  useEffect(() => { ref.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' }) }, [activeId])
+  // The current entry is in view, whatever the height of the window; the rights may add it after the first frame
+  const drawn = top.length + groups.reduce((n, g) => n + g.entries.length, 0)
+  useEffect(() => { ref.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' }) }, [activeId, drawn])
   return (
     <>
       <div className="side-scroll" ref={ref}>

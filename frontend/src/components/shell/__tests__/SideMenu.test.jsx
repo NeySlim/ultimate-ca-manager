@@ -76,6 +76,18 @@ describe('the side menu', () => {
     expect(nav().querySelectorAll('[aria-current]')).toHaveLength(1)
   })
 
+  it('brings the current entry in view, when the rights add it after the first frame too', () => {
+    const seen = []
+    Element.prototype.scrollIntoView = function scrollIntoView() { seen.push(this.dataset.module) }
+    try {
+      const at = (permissions) => <MemoryRouter><SideMenu can={canFor(permissions)} activeId="settings" work={NO_WORK} rail={false} narrow={false} onToggle={() => {}} onOpenDrawer={() => {}} /></MemoryRouter>
+      const { rerender } = render(at(ROLES.viewer))
+      expect(seen).toEqual([])
+      rerender(at(ROLES.admin))
+      expect(seen).toEqual(['settings'])
+    } finally { delete Element.prototype.scrollIntoView }
+  })
+
   it('counts what waits on its entry, says it, and keeps it once the link is followed', async () => {
     const user = userEvent.setup()
     menu({ work: { counts: { approvals: 2, certificates: 120 }, jobs: [] } })
