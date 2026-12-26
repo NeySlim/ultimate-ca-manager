@@ -35,7 +35,7 @@ test('the decoder announces a CA certificate and imports it among the CAs', asyn
   await page.goto('/tools?tab=cert-decoder')
   await page.locator('#tool-cert').fill(chain.interPem + chain.rootPem)
   await page.locator('#test-cert-decoder').click()
-  await expect(page.getByText(/Will be imported as a CA, among the Certificate Authorities, without a private key\./)).toBeVisible()
+  await expect(page.getByText(/Will be imported as a CA, among the Authorities, without a private key\./)).toBeVisible()
   await page.getByRole('button', { name: 'Import into UCM' }).click()
   const results = page.getByRole('list', { name: 'Import results' })
   await expect(results.locator('li').first()).toContainText('Certificate Authorities')

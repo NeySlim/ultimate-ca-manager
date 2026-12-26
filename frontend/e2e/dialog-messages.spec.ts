@@ -81,6 +81,7 @@ test('a toast raised before a dialog opens stays above it and its button answers
   const close = toast.locator('#toast-close')
   expect(await hitInside(page, close)).toBe(true)
   await close.click()
-  await expect(toast).not.toHaveClass(/visible/)
+  // Another test's message may take the line at once
+  await expect(toast).not.toContainText('E2E: publication failed')
   await expect(dialog).toBeVisible()
 })
