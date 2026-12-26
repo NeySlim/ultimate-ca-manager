@@ -3140,6 +3140,8 @@
     "historyRange": "{{start}}–{{end}} von {{count}} Zertifikaten",
     "historyExportScope": "{{count}} Zertifikate, mit der verwendeten Suche und den verwendeten Filtern (höchstens 10.000).",
     "removeProfile": "Profil {{name}} entfernen",
+    "templatesDenied": "Ihr Konto darf die Vorlagen nicht lesen: Ein Profil behält seine Vorlage, sofern Sie sie nicht entfernen.",
+    "templateNumber": "Vorlage Nr. {{id}}",
     "validationTypeNotice": "ACME weist nur die Kontrolle über den Namen nach.",
     "boundsError": "Eine ganze Zahl von {{min}} bis {{max}}.",
     "dnsSettings": "DNS-01-Prüfungen",

@@ -68,4 +68,19 @@ describe('ACME: what was not read', () => {
     await retry(error)
     await waitFor(() => expect(document.getElementById('acme-profile-template-0')).toHaveValue('7'))
   })
+
+  it('the templates an account may not read: its profiles are edited all the same, each keeping its template', async () => {
+    templatesService.getAll = vi.fn().mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403 }))
+    acmeService.getSettings = ok({ ...apiContract('settings_defaults').acme, issuing_ca_id: 1, profiles: { tls: { template_id: 7, validity_days: 90, digest: 'sha256', description: '' } } })
+    acmeService.updateSettings = ok()
+    await open('config')
+    const name = await waitFor(() => { const el = document.getElementById('acme-profile-name-0'); expect(el).toBeEnabled(); return el })
+    expect(document.getElementById('load-error-acme-templates')).toBeNull()
+    expect(document.getElementById('acme-templates-denied')).toHaveTextContent('acme.templatesDenied')
+    // The template it has is shown, not taken for none
+    expect(document.getElementById('acme-profile-template-0')).toHaveValue('7')
+    fireEvent.change(name, { target: { value: 'servers' } })
+    await act(async () => { fireEvent.submit(document.getElementById('settings-form')) })
+    expect(acmeService.updateSettings.mock.calls[0][0].profiles.servers).toMatchObject({ template_id: 7, validity_days: 90 })
+  })
 })

@@ -30,6 +30,8 @@ export default function ServerSettingsView({ settings: read, onSaved }) {
     setTemplatesError(null)
     templatesService.getAll().then((res) => setTemplates((res.data || []).filter((tpl) => tpl.template_type !== 'ca'))).catch(setTemplatesError)
   }
+  // Reading the templates is a right of its own: without it the profiles are edited all the same
+  const templatesDenied = templatesError?.status === 403
   useEffect(() => { readCas(); readTemplates() }, [])
 
   const { run } = useServiceActions()
@@ -63,7 +65,7 @@ export default function ServerSettingsView({ settings: read, onSaved }) {
   if (!cas) return casError ? <SectionWait id="acme-lists" error={casError} onRetry={readCas} /> : <SkeletonPanel label={t('common.loading')} />
   return (
     <>
-      <ConfigTab acmeSettings={draft} saved={settings} savedProfiles={settings.profiles || {}} cas={cas} templates={templates}
+      <ConfigTab acmeSettings={draft} saved={settings} savedProfiles={settings.profiles || {}} cas={cas} templates={templatesDenied ? [] : templates} templatesDenied={templatesDenied}
         templatesWait={<SectionWait id="acme-templates" error={templatesError} onRetry={readTemplates} />}
         updateSetting={update} onSaveConfig={save} onReset={() => { setEdits({}); setRevokeSuperseded(false) }}
         saving={saving} revokeSuperseded={revokeSuperseded} onRevokeSupersededChange={setRevokeSuperseded}

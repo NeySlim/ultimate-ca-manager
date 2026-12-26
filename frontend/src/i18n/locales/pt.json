@@ -3140,6 +3140,8 @@
     "historyRange": "{{start}}–{{end}} de {{count}} certificados",
     "historyExportScope": "{{count}} certificados, com a pesquisa e os filtros em uso (10 000 no máximo).",
     "removeProfile": "Remover o perfil {{name}}",
+    "templatesDenied": "A sua conta não pode ler os modelos: um perfil mantém o seu, a menos que o remova.",
+    "templateNumber": "Modelo n.º {{id}}",
     "validationTypeNotice": "O ACME só comprova o controle do nome.",
     "boundsError": "Um número inteiro de {{min}} a {{max}}.",
     "dnsSettings": "Verificações DNS-01",

@@ -3140,6 +3140,8 @@
     "historyRange": "第 {{start}}–{{end}} 个，共 {{count}} 张证书",
     "historyExportScope": "{{count}} 张证书，按当前搜索和筛选（最多 10000 个）。",
     "removeProfile": "移除配置 {{name}}",
+    "templatesDenied": "您的账户无权读取模板：配置文件会保留其现有模板，除非您将其移除。",
+    "templateNumber": "模板 #{{id}}",
     "validationTypeNotice": "ACME 只能证明对名称的控制权。",
     "boundsError": "{{min}} 到 {{max}} 之间的整数。",
     "dnsSettings": "DNS-01 检查",

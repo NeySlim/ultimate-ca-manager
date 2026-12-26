@@ -3140,6 +3140,8 @@
     "historyRange": "{{start}}–{{end}} de {{count}} certificados",
     "historyExportScope": "{{count}} certificados, con la búsqueda y los filtros en uso (10 000 como máximo).",
     "removeProfile": "Quitar el perfil {{name}}",
+    "templatesDenied": "Su cuenta no puede leer las plantillas: un perfil conserva la suya, salvo que usted la quite.",
+    "templateNumber": "Plantilla n.º {{id}}",
     "validationTypeNotice": "ACME solo demuestra el control del nombre.",
     "boundsError": "Un número entero de {{min}} a {{max}}.",
     "dnsSettings": "Comprobaciones DNS-01",

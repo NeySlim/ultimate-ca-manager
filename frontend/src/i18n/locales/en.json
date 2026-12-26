@@ -3140,6 +3140,8 @@
     "historyRange": "{{start}}–{{end}} of {{count}} certificates",
     "historyExportScope": "{{count}} certificates, with the search and filters in use (10,000 at most).",
     "removeProfile": "Remove profile {{name}}",
+    "templatesDenied": "Your account may not read the templates: a profile keeps the one it has, unless you remove it.",
+    "templateNumber": "Template #{{id}}",
     "validationTypeNotice": "ACME only proves control of the name.",
     "boundsError": "A whole number from {{min}} to {{max}}.",
     "dnsSettings": "DNS-01 checks",

@@ -3140,6 +3140,8 @@
     "historyRange": "{{count}} 件中 {{start}}〜{{end}} 件目の証明書",
     "historyExportScope": "現在の検索とフィルターに該当する証明書 {{count}} 件（最大10,000件）。",
     "removeProfile": "プロファイル {{name}} を削除",
+    "templatesDenied": "このアカウントにはテンプレートの読み取り権限がありません。プロファイルのテンプレートは、外さない限りそのまま保持されます。",
+    "templateNumber": "テンプレート #{{id}}",
     "validationTypeNotice": "ACME が証明するのは名前の管理権限のみです。",
     "boundsError": "{{min}}〜{{max}}の整数を入力してください。",
     "dnsSettings": "DNS-01チェック",

@@ -71,6 +71,9 @@ export default function ProfilesEditor({ value, onChange, disabled, templates = 
   // and kept visible, marked, on a row that still carries it
   const templateOptions = (row) => [
     { value: '', label: t('acme.noTemplate') },
+    // Bound, but not in the list read: by its number, never as none
+    ...(row.template_id && !templates.some((tpl) => String(tpl.id) === row.template_id)
+      ? [{ value: row.template_id, label: t('acme.templateNumber', { id: row.template_id }) }] : []),
     ...templates.filter(tpl => tpl.is_active !== false || String(tpl.id) === row.template_id
       || String(tpl.id) === String(saved[row.name]?.template_id ?? ''))
       .map(tpl => ({ value: String(tpl.id), label: tpl.is_active === false ? `${tpl.name} (${t('common.inactive')})` : tpl.name })),
