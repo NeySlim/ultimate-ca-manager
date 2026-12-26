@@ -1,4 +1,5 @@
 import { test, expect, createCA, issueCert, uid } from './support/fixtures'
+import { panelOption } from './support/shell'
 
 // Rows of facts (dl.kv) read in the column that holds them, in a certificate's window and an authority's window,
 // across the widths where the overview has three, two and one columns: a term, its value and its action never
@@ -136,7 +137,7 @@ for (const lang of ['fr', 'de']) {
         await page.getByRole('main').getByRole('searchbox').fill(cn)
         await page.getByRole('main').getByRole('button', { name: cn, exact: true }).click()
         await expect(page.locator('#inspector [data-testid=certificate-overview]')).toBeVisible()
-        await page.locator('#inspector [data-action=dock-detach]').click()
+        await panelOption(page.locator('#inspector'), 'dock-detach')
         const win = page.getByRole('dialog', { name: cn })
         await expect(win.locator('[data-testid=certificate-overview]')).toBeVisible()
         if (withComment) await expect(win.locator('.cert-comment')).toContainText('firewall incident')
@@ -366,7 +367,7 @@ test.describe('an unbroken comment in a certificate window (regression guard)', 
     await page.getByRole('main').getByRole('searchbox').fill(cn)
     await page.getByRole('main').getByRole('button', { name: cn, exact: true }).click()
     await expect(page.locator('#inspector [data-testid=certificate-overview]')).toBeVisible()
-    await page.locator('#inspector [data-action=dock-detach]').click()
+    await panelOption(page.locator('#inspector'), 'dock-detach')
     const win = page.getByRole('dialog', { name: cn })
     await expect(win.locator('.cert-comment')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
@@ -384,9 +385,9 @@ test.describe('an unbroken comment in a certificate window (regression guard)', 
 const HEAVY = 'Renouvelé à la main après la migration du pare-feu de la salle B ; ne pas révoquer avant le 15/03 (voir le ticket INFRA-20931). Contact : équipe réseau, astreinte 24/7.\nDeuxième ligne : https://intranet.example.com/wiki/certificats/pare-feu/salle-b/renouvellement-manuel-2026 puis la fin.'
 
 test.describe('a long comment in German', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
+  test.use({ viewport: { width: 1660, height: 900 } })
 
-  test('takes the width of its column, in the bottom dock and in a window', async ({ page, api }) => {
+  test('takes the width of its column, in the dock and in a window', async ({ page, api }) => {
     const ca = await createCA(api)
     const cn = `${uid('heavy')}.example.com`
     const cert = await issueCert(api, ca.id, { cn })
@@ -398,8 +399,8 @@ test.describe('a long comment in German', () => {
     const overview = page.locator('#inspector [data-testid=certificate-overview]')
     await expect(overview.locator('.cert-comment')).toContainText('INFRA-20931')
     await page.evaluate(() => document.fonts.ready)
-    expectFit(await overview.evaluate(survey), 'de bottom dock')
-    await page.locator('#inspector [data-action=dock-detach]').click()
+    expectFit(await overview.evaluate(survey), 'de dock')
+    await panelOption(page.locator('#inspector'), 'dock-detach')
     const win = page.getByRole('dialog', { name: cn })
     await expect(win.locator('.cert-comment')).toBeVisible()
     for (const width of [820, 1000, 1300]) {

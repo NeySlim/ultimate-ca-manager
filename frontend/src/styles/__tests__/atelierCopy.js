@@ -111,12 +111,18 @@ export function isDocumentRule(r) {
   })
 }
 
+// The mockup's horizontal menu, its Modules panel, its pins and its status bar gave way to the side menu: a selector
+// on one of them is not copied (inside an :is() list shared with others, it stays as written)
+const RETIRED = /\.(main-nav|mobile-nav|modules-menu|menu-(head|groups?|group-title|item|foot)|pin-btn|pin-label|pinned-link|statusbar)(?![\w-])/
+export const isRetired = (sel) => RETIRED.test(sel.replace(/:is\([^)]*\)/g, ''))
+
 export const mockup = parseRules(fs.readFileSync(path.join(FIXTURES, 'style.css'), 'utf8'))
-/** What a whole copy holds: every rule of the mockup but those on its document. */
+/** What a whole copy holds: every rule of the mockup but those on its document and on its retired parts. */
 export const copiedRules = mockup.filter((r) => !isDocumentRule(r))
+  .map((r) => ({ ...r, sel: splitSelectors(r.sel).filter((s) => !isRetired(s)).join(',') })).filter((r) => r.sel)
 export const documentRules = mockup.filter(isDocumentRule)
 const index = new Map()
-mockup.forEach((r, i) => {
+copiedRules.forEach((r, i) => {
   const key = ruleKey(r.media, r.sel)
   if (!index.has(key)) index.set(key, [])
   index.get(key).push({ ...r, i })

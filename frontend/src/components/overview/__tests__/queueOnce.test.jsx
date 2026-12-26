@@ -18,7 +18,7 @@ vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPerm
 
 import { QueueCard, MetricStrip } from '..'
 import { overviewService } from '../../../services/overview.service'
-import { useActivity } from '../../shell/useActivity'
+import { useWorkLeft } from '../../shell/useWorkLeft'
 import { dropSharedRequests } from '../../../lib/sharedRequest'
 
 const queue = { data: { items: [], total: 0, counts: {}, filter_hints: {} } }
@@ -49,8 +49,8 @@ describe('queue reads on opening', () => {
     let release
     get.mockImplementation(() => new Promise((r) => { release = () => r(queue) }))
     const cards = overviewService.getQueue(100, { reuse: true })
-    const can = { hasPermission: (p) => p === 'read:dashboard' }
-    renderHook(() => useActivity(can))
+    const can = { hasPermission: (p) => ['read:dashboard', 'write:certificates'].includes(p) }
+    renderHook(() => useWorkLeft(can))
     const queueReads = () => get.mock.calls.filter(([url]) => url.startsWith('/dashboard/queue')).length
     await act(async () => { await new Promise((r) => setTimeout(r, 10)) })
     expect(queueReads()).toBe(1)

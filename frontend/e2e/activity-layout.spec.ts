@@ -21,9 +21,9 @@ test.describe('desktop', () => {
     const rows = main.locator('.audit-table tbody tr:not(.sk-row)')
     await expect(rows.first()).toBeVisible()
 
-    // Head: 24 px gutter, 22 px above the title, a 25 px title
+    // Head: 24 px gutter beside the 220 px menu, 22 px above the title, a 25 px title
     const head = await box(main.locator('.page-head'))
-    expect(Math.round(head.x)).toBe(24)
+    expect(Math.round(head.x)).toBe(220 + 24)
     expect(await css(main.locator('h1'), 'font-size')).toBe('25px')
     expect(await css(main.locator('.page-head'), 'padding-top')).toBe('22px')
 

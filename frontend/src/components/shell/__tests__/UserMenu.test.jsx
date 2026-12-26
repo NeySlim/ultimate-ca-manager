@@ -1,5 +1,5 @@
 /** Account menu: the account card and the session's facts read from the server, My account, Settings for who may see it,
- * Lock and Sign out apart (Lock also by Alt+Shift+L); the language on a phone. */
+ * Lock and Sign out apart (Lock also by Alt+Shift+L); the language and the theme. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -20,6 +20,8 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: auth.user, logout, lock, authMethod: auth.method }),
 }))
+const theme = vi.hoisted(() => ({ value: null }))
+vi.mock('../../../contexts/ThemeContext', () => ({ useTheme: () => theme.value }))
 vi.mock('../../../stores/userPreferencesStore', async (importOriginal) => ({ ...(await importOriginal()), persistPreference }))
 vi.mock('../../../services/auth.service', () => ({ authService: { getCurrentUser } }))
 
@@ -43,6 +45,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   auth.method = 'password'
   auth.user = { username: 'probe', role: 'operator' }
+  theme.value = { themeFamily: 'aurore', ownFamily: 'aurore', mode: 'system', resolvedMode: 'dark', setThemeFamily: vi.fn(), setMode: vi.fn(), followInstance: vi.fn(),
+    themes: [{ id: 'atelier', nameKey: 'f.atelier' }, { id: 'aurore', nameKey: 'f.aurore' }] }
   getCurrentUser.mockResolvedValue({ data: { session_timeout: 1800 } })
 })
 
@@ -105,7 +109,7 @@ describe('UserMenu', () => {
     const items = [...menu.querySelectorAll('a, button')].map(el => el.textContent)
     expect(items).toEqual(['common.account', 'shell.lock', 'shell.signOut'])
     // Lock and Sign out stand apart
-    expect(screen.getByRole('separator').nextElementSibling).toHaveAttribute('id', 'user-lock')
+    expect(screen.getAllByRole('separator').at(-1).nextElementSibling).toHaveAttribute('id', 'user-lock')
     expect(document.getElementById('user-lock').nextElementSibling).toHaveAttribute('id', 'user-logout')
   })
 
@@ -135,7 +139,7 @@ describe('UserMenu', () => {
     expect(trigger()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('offers the language on a phone, the bar having no room for it, by the account path', async () => {
+  it('offers the language by the account path, the menu left open', async () => {
     const user = setup()
     await user.click(trigger())
     const select = screen.getByRole('combobox', { name: 'settings.language' })
@@ -145,7 +149,30 @@ describe('UserMenu', () => {
     await user.selectOptions(select, 'ja')
     expect(i18n.changeLanguage).toHaveBeenCalledWith('ja')
     expect(persistPreference).toHaveBeenCalledWith('language', 'ja')
-    expect(trigger()).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('offers the theme, the default of the instance first, and the mode', async () => {
+    const user = setup()
+    await user.click(trigger())
+    const family = screen.getByRole('combobox', { name: 'shell.theme.family' })
+    expect([...family.options].map(o => o.value)).toEqual(['instance', 'atelier', 'aurore'])
+    expect(family).toHaveValue('aurore')
+    await user.selectOptions(family, 'atelier')
+    expect(theme.value.setThemeFamily).toHaveBeenCalledWith('atelier')
+    await user.selectOptions(family, 'instance')
+    expect(theme.value.followInstance).toHaveBeenCalledTimes(1)
+    const mode = screen.getByRole('combobox', { name: 'shell.theme.mode' })
+    expect(mode).toHaveValue('system')
+    await user.selectOptions(mode, 'light')
+    expect(theme.value.setMode).toHaveBeenCalledWith('light')
+  })
+
+  it('shows the default of the instance to an account that chose no theme', async () => {
+    theme.value = { ...theme.value, ownFamily: null }
+    const user = setup()
+    await user.click(trigger())
+    expect(screen.getByRole('combobox', { name: 'shell.theme.family' })).toHaveValue('instance')
   })
 
   it('signs out then goes to the login page', async () => {

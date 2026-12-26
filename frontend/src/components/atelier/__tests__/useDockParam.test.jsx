@@ -233,7 +233,7 @@ function ListProbe({ list }) {
 }
 
 describe('useDockParam with several open objects (list)', () => {
-  it('keeps them in `open` once there are two, the shown one as `item`, a section change keeping them', () => {
+  it('keeps in `open` those it is given, the shown one as `item`, a section change keeping them', () => {
     at('/certificates?item=7&q=web', <ListProbe list />)
     fireEvent.click(screen.getByText('open8of2'))
     expect(url()).toBe('/certificates?q=web&item=8&open=7%2C8')
@@ -241,7 +241,7 @@ describe('useDockParam with several open objects (list)', () => {
     fireEvent.click(screen.getByText('chain'))
     expect(url()).toBe('/certificates?q=web&item=8&section=chain&open=7%2C8')
     fireEvent.click(screen.getByText('only8'))
-    expect(url()).toBe('/certificates?q=web&item=8&section=chain')
+    expect(url()).toBe('/certificates?q=web&item=8&section=chain&open=8')
   })
 
   it('drops the list with the last object', () => {

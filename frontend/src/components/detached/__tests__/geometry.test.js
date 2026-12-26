@@ -1,6 +1,7 @@
-/** The detached windows stay inside the work area (under the masthead, above the status bar), never under their minimum size. */
+/** The detached windows stay inside the work area (under the bar), never under their minimum size. */
 import { describe, it, expect } from 'vitest'
-import { MIN_H, MIN_W, STEP, cascadeRect, clampRect, keyRect, maxRect, resizeRect } from '../geometry'
+import { afterEach } from 'vitest'
+import { workArea, stageSide, MIN_H, MIN_W, STEP, cascadeRect, clampRect, keyRect, maxRect, resizeRect } from '../geometry'
 
 const view = { w: 1400, h: 900 }
 
@@ -39,7 +40,7 @@ describe('detached window geometry', () => {
     expect(keyRect(r, 'Enter', false, view)).toBeNull()
   })
 
-  // The work area of a 1400 x 900 browser: under the masthead's 62 px, above the status bar's 25 px
+  // The work area of a 1400 x 900 browser: under a bar of 62 px, above 25 px left free
   const area = { x: 0, y: 62, w: 1400, h: 813 }
 
   it('keeps a window inside the work area, never over the masthead', () => {
@@ -77,5 +78,24 @@ describe('detached window geometry', () => {
     const at1920 = cascadeRect(0, { w: 600, h: 500 }, { w: 1920, h: 1000 })
     expect(cascadeRect(0, { w: 600, h: 500 }, { w: 3440, h: 1000 })).toEqual({ ...at1920, x: at1920.x + 760 })
     expect(cascadeRect(0, { w: 600, h: 500 }, { w: 1880, h: 1000 })).toEqual(cascadeRect(0, { w: 600, h: 500 }, { w: 1440, h: 1000 }))
+  })
+
+  describe('beside the side menu', () => {
+    afterEach(() => document.querySelector('.shell-app')?.remove())
+    it('keeps the menu and the bar uncovered: maximized, opened and dragged on the page alone', () => {
+      document.body.insertAdjacentHTML('beforeend', '<div class="shell-app"><div class="shell-main"></div></div>')
+      document.querySelector('.shell-main').getBoundingClientRect = () => ({ left: 220, top: 52, height: 848, width: 1220 })
+      window.innerWidth = 1440
+      window.innerHeight = 900
+      const area = workArea()
+      expect(area).toEqual({ x: 220, y: 52, w: 1220, h: 848 })
+      expect(maxRect(area, 1440)).toEqual({ x: 244, y: 76, w: 1172, h: 800 })
+      expect(cascadeRect(0, { w: 600, h: 500 }, area).x).toBeGreaterThanOrEqual(220)
+      expect(clampRect({ x: 0, y: 0, w: 600, h: 400 }, area)).toMatchObject({ x: 220, y: 52 })
+    })
+    it('past 1920 px keeps the margin of the stage where the page leaves less than its measure', () => {
+      expect(stageSide(1780, 2000)).toBe(34)
+      expect(stageSide(3220, 3440)).toBe(684)
+    })
   })
 })

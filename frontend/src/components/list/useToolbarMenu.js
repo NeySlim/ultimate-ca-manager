@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react'
 
-const ITEMS = '[role="menuitem"]:not(:disabled)'
+const ITEMS = ':is([role="menuitem"], [role="menuitemcheckbox"]):not(:disabled)'
 
 export function useToolbarMenu(open, setOpen) {
   const buttonRef = useRef(null)

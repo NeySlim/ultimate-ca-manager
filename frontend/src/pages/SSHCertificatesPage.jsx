@@ -386,10 +386,8 @@ export default function SSHCertificatesPage() {
     </>}>
       <PageHead title={t('sshCertificates.title')} total={t('sshCertificates.subtitle', { count: total })} intent={t('sshCertificates.intent')}
         actions={<>
-          <Btn tone="quiet" icon="terminal" id="ssh-switch" to="/ssh/cas">{t('sshCas.title')}</Btn>
           {canWrite('ssh') && <Btn tone="quiet" icon="upload" id="ssh-cert-import" write onClick={() => setDialog('import')}>{t('common.import')}</Btn>}
           <PhoneMoreActions title={t('sshCertificates.title')} items={[
-            { id: 'ssh-switch', icon: 'terminal', label: t('sshCas.title'), onClick: () => navigate('/ssh/cas') },
             canWrite('ssh') && { id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setDialog('import') },
           ]} />
           {issue && <Btn tone="primary" icon="plus" id="ssh-cert-new" onClick={issue.onClick}>{issue.label}</Btn>}

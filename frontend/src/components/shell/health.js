@@ -1,5 +1,5 @@
 /**
- * One poll of /api/v2/health shared by the status bar, the HA banner and the write guard:
+ * One poll of /api/v2/health shared by the side menu, the HA banner and the write guard:
  * started by the first subscriber, stopped with the last. What the API omits stays unknown.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react'

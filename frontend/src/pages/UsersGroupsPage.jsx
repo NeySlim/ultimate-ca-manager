@@ -53,14 +53,14 @@ export default function UsersGroupsPage() {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const { user: me } = useAuth()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const { showSuccess, showError, showWarning, showConfirm, showPrompt } = useNotification()
   const askProof = useAccountProof()
   const { canWrite, canDelete, hasPermission } = usePermission()
   const { muteToasts } = useWebSocket()
   
-  // Tab state
-  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'users')
+  // The tab is the address's (PageTabs)
+  const activeTab = searchParams.get('tab') || 'users'
   
   // groups must be declared before loadFn (loadFn sets them as a side effect)
   const [groups, setGroups] = useState([])
@@ -139,13 +139,6 @@ export default function UsersGroupsPage() {
   // Expected tenant of an attachment to a multi-tenant provider: { user, row, tenant }
   const [tenantEdit, setTenantEdit] = useState(null)
   const [tenantSaving, setTenantSaving] = useState(false)
-
-  // Tab change
-  const handleTabChange = (tab) => {
-    setActiveTab(tab)
-    // The new tab's URL carries no open object: the dock closes with it
-    setSearchParams({ tab })
-  }
 
   // ============= USER ACTIONS =============
   
@@ -952,13 +945,9 @@ export default function UsersGroupsPage() {
           total={groupsTab ? t('groups.unit', { count: groups.length }) : t('users.unit', { count: users.length })}
           intent={groupsTab ? t('groups.intent') : t('users.intent')}
           more={[
-            { id: 'users-switch', icon: 'users', label: groupsTab ? t('users.accounts') : t('common.groups'), onClick: () => handleTabChange(groupsTab ? 'users' : 'groups') },
             !groupsTab && { id: 'users-export', icon: 'download', label: t('users.exportList'), disabled: !users.length, onClick: handleExport },
           ]}
           actions={<>
-            <Btn tone="quiet" icon="users" id="users-switch" onClick={() => handleTabChange(groupsTab ? 'users' : 'groups')}>
-              {groupsTab ? t('users.accounts') : t('common.groups')}
-            </Btn>
             {!groupsTab && <Btn icon="download" data-action="users-export" disabled={!users.length || undefined} onClick={handleExport}>{t('users.exportList')}</Btn>}
             {/* The head's main action is named in full; on a phone a short verb, as the mockup's « Émettre », beside the title on one line */}
             {create && <Btn tone="primary" icon="plus" id="users-new" aria-label={create.label} onClick={create.onClick}>

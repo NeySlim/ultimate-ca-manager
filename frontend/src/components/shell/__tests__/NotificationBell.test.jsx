@@ -290,7 +290,7 @@ describe('NotificationBell', () => {
   it('makes the rest of the shell inert behind the full-screen panel of a phone, and only there', async () => {
     const shell = document.createElement('div')
     shell.className = 'shell-app'
-    shell.innerHTML = '<div class="shell-main"></div><footer class="statusbar"></footer>'
+    shell.innerHTML = '<button id="menu-button"></button><div class="shell-main"></div>'
     document.body.appendChild(shell)
     const matchMedia = vi.fn().mockReturnValue({ matches: true })
     vi.stubGlobal('matchMedia', matchMedia)
@@ -298,7 +298,7 @@ describe('NotificationBell', () => {
       const user = setup()
       await user.click(bell())
       expect(shell.querySelector('.shell-main')).toHaveAttribute('inert')
-      expect(shell.querySelector('.statusbar')).toHaveAttribute('inert')
+      expect(shell.querySelector('#menu-button')).toHaveAttribute('inert')
       await user.keyboard('{Escape}')
       expect(shell.querySelector('.shell-main')).not.toHaveAttribute('inert')
       matchMedia.mockReturnValue({ matches: false })

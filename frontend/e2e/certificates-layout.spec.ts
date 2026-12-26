@@ -1,4 +1,5 @@
 import { test, expect, createCA, issueCert, createUser } from './support/fixtures'
+import { panelOption } from './support/shell'
 
 // Real geometry of the Certificates zone (the Atelier mockup's tableView() and inspector()) at
 // 1600 px and on a phone: jsdom measures nothing
@@ -6,6 +7,8 @@ const EPS = 1
 const W = 1600
 const H = 1000
 const GUTTER = 24
+// The side menu
+const MENU = 220
 type Box = { x: number; y: number; width: number; height: number }
 const box = async (locator): Promise<Box> => {
   const b = await locator.boundingBox()
@@ -22,13 +25,15 @@ async function openListOn(page, name: string) {
 
 test.use({ viewport: { width: W, height: H } })
 
-// The inspector's size and fold are preferences of the account: tests that change them take their own
+// The inspector's place and size are preferences of the account: tests that change them take their own, here under the list
 async function ownSession(api, signIn) {
   const user = await createUser(api, 'viewer')
-  return (await signIn(user.username, user.password)).page
+  const { page, api: own } = await signIn(user.username, user.password)
+  await own.put('/account/preferences', { inspector: { position: 'bottom', height: 278, width: 460 } })
+  return page
 }
 
-test('the list shows its seven columns on one line and the inspector opens under it', async ({ api, signIn }) => {
+test('the list shows its seven columns on one line, and the inspector put at the bottom opens under it', async ({ api, signIn }) => {
   const cert = await issueCert(api, (await createCA(api)).id)
   const page = await ownSession(api, signIn)
   await openListOn(page, cert.common_name)
@@ -45,29 +50,28 @@ test('the list shows its seven columns on one line and the inspector opens under
   expect(heights.length).toBeGreaterThan(0)
   expect(new Set(heights)).toEqual(new Set([36]))
 
-  // Opened: the inspector follows the list inside the page margins, above the status bar
+  // Opened: the inspector follows the list inside the page margins, down to the window's edge
   await main.getByRole('button', { name: cert.common_name, exact: true }).click()
   const dock = page.locator('#inspector')
   await expect(dock).toBeVisible()
   await expect(dock.getByRole('heading', { name: cert.common_name })).toBeVisible()
   const d = await box(dock)
-  const bar = await box(page.getByRole('contentinfo'))
   const list = await box(main.locator('.table-container'))
-  expect(Math.abs(d.x - GUTTER)).toBeLessThanOrEqual(EPS)
+  expect(Math.abs(d.x - MENU - GUTTER)).toBeLessThanOrEqual(EPS)
   expect(Math.abs(W - (d.x + d.width) - GUTTER)).toBeLessThanOrEqual(EPS)
-  expect(Math.abs(d.y + d.height - bar.y)).toBeLessThanOrEqual(EPS)
+  expect(Math.abs(d.y + d.height - H)).toBeLessThanOrEqual(EPS)
   expect(list.y + list.height).toBeLessThanOrEqual(d.y + EPS)
   expect(await dock.evaluate(el => getComputedStyle(el).position)).not.toBe('fixed')
   // The row of the open certificate is marked
   await expect(main.getByRole('row', { name: new RegExp(cert.common_name.replace(/\./g, '\\.')) })).toHaveClass(/opened/)
 
   // Folded to its tab strip (35 px), it gives the room back to the list
-  await dock.getByRole('button', { name: 'Fold the inspector' }).click()
+  await panelOption(dock, 'dock-collapse')
   expect(Math.round((await box(dock)).height)).toBe(35)
-  await dock.getByRole('button', { name: 'Unfold the inspector' }).click()
+  await dock.getByRole('button', { name: 'Unfold the panel' }).click()
 })
 
-test('the inspector band grows to 420 px and Escape closes it from the list', async ({ api, signIn }) => {
+test('the inspector enlarges over the page and back to its band, and Escape closes it from the list', async ({ api, signIn }) => {
   const cert = await issueCert(api, (await createCA(api)).id)
   const page = await ownSession(api, signIn)
   await openListOn(page, cert.common_name)
@@ -76,8 +80,10 @@ test('the inspector band grows to 420 px and Escape closes it from the list', as
   const dock = page.locator('#inspector')
   await expect(dock).toBeVisible()
   expect(Math.round((await box(dock)).height)).toBe(278)
-  await dock.getByRole('button', { name: 'Enlarge the inspector' }).click()
-  expect(Math.round((await box(dock)).height)).toBe(420)
+  await dock.getByRole('button', { name: 'Enlarge the panel' }).click()
+  expect((await box(dock)).height).toBeGreaterThan(H - 120)
+  await dock.getByRole('button', { name: 'Reduce the panel' }).click()
+  expect(Math.round((await box(dock)).height)).toBe(278)
   await main.getByRole('searchbox').focus()
   await page.keyboard.press('Escape')
   await expect(dock).toBeHidden()
@@ -107,12 +113,11 @@ async function footerReachedByScrolling(page, api, height: number) {
   await expect(next).toBeAttached()
   await expect(main.locator('.sk-row, .sk-record')).toHaveCount(0)
   await page.mouse.move(195, height / 2)
-  const bar = (await box(page.getByRole('contentinfo'))).y
   // The list is read again as other tests issue certificates: the wheel goes on until the pagination shows
   await expect.poll(async () => {
     await page.mouse.wheel(0, 1000)
     const b = await box(next)
-    return b.y >= 0 && b.y + b.height <= bar
+    return b.y >= 0 && b.y + b.height <= height
   }).toBe(true)
 }
 
@@ -150,7 +155,7 @@ test.describe('on a phone', () => {
     expect(Math.round(d.x)).toBe(0)
     expect(Math.round(d.width)).toBe(390)
     expect(Math.round(d.height)).toBe(844)
-    await expect(dock.getByRole('button', { name: 'Close inspector' })).toBeFocused()
+    await expect(dock.getByRole('button', { name: 'Close the panel' })).toBeFocused()
   })
 })
 

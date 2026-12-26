@@ -83,8 +83,9 @@ test.describe('beside the dock at the right', () => {
   })
 })
 
-test.describe('at 1200 px beside the dock at the right', () => {
-  test.use({ viewport: { width: 1200, height: 900 } })
+// The narrowest window that has both beside the whole menu
+test.describe('at 1204 px beside the dock at the right', () => {
+  test.use({ viewport: { width: 1204, height: 900 } })
 
   test('a long name and a long issuer give way by an ellipsis: nothing overlaps, nothing scrolls', async ({ page, api }) => {
     const issuer = `Regional Issuing Authority for the West ${uid('ca')}`

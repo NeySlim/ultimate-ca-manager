@@ -214,6 +214,8 @@ test.describe('the columns at 1600 px', () => {
     await expect(page).toHaveURL(/\/rbac\?sort=users&order=asc$/)
     await page.reload()
     await expect(page.locator('#module-scroll thead th[aria-sort=ascending]')).toHaveText('Users')
+    // The runs are among the first columns to fold: they are there with the room
+    await page.setViewportSize({ width: 1820, height: 1000 })
     await open(page, LISTS.find((l) => l.name === 'scheduler'))
     await page.locator('#scheduler-scroll thead th button[data-sort=runs]').click()
     await expect(page).toHaveURL(/tasks-sort=runs&tasks-order=asc/)

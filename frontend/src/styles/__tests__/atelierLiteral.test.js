@@ -1,8 +1,9 @@
 /**
  * Literal copy of the Atelier mockup. styles/atelier/maquette.css is the mockup's whole style.css;
  * the only changes allowed are mechanical (each selector under .atl, a theme root written the
- * product's way, the font file at the product's path). Every rule, blanks aside, is the mockup's,
- * in its order, none more and none less; the mockup's rules on its document are carried by
+ * product's way, the font file at the product's path), the parts the side menu replaced left out
+ * (atelierCopy.js, RETIRED). Every other rule, blanks aside, is the mockup's, in its order, none more
+ * and none less; the mockup's rules on its document are carried by
  * tokens.css (variables) and scope.css (what they pass down). The icons are its paths, verbatim.
  * The fixtures are the approved mockup files (sha256 of its manifest).
  */
@@ -12,7 +13,7 @@ import path from 'path'
 import crypto from 'crypto'
 import {
   FIXTURES, ASSETS, mockup, copiedRules, documentRules, parseRules, splitSelectors, checkCopy, checkWhole,
-  declarations, cascade, sameValue, THEMES, INHERITED, DOCUMENT_ONLY,
+  declarations, cascade, sameValue, isRetired, THEMES, INHERITED, DOCUMENT_ONLY,
 } from './atelierCopy'
 
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
@@ -95,7 +96,8 @@ describe('the Atelier mockup, copied literally', () => {
   })
 
   it('leaves out only the rules on the mockup\'s document, each property accounted for', () => {
-    expect(documentRules.length + copiedRules.length).toBe(mockup.length)
+    const retired = mockup.filter((r) => splitSelectors(r.sel).every(isRetired))
+    expect(documentRules.length + copiedRules.length + retired.length).toBe(mockup.length)
     expect(documentRules.flatMap((r) => splitSelectors(r.sel)).filter((s) => s.includes('::'))).toEqual(DECORATION)
     for (const r of documentRules.filter((x) => !x.sel.includes('::'))) {
       for (const [prop] of declarations(r.body)) {

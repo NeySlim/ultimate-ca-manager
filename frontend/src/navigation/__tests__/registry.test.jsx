@@ -46,11 +46,11 @@ import { AppRoutes, moduleRoutes, guarded } from '../../App'
 import { Routes, Route } from 'react-router'
 import { pages } from '../pages'
 import {
-  MODULES, GROUPS, REDIRECTS, visibleModules, groupsFor,
-  moduleForPath, paletteCommands, paletteViews, isVisible, MAIN_IDS, menuGroupsFor, menuLabelKey, moduleById,
+  MODULES, GROUPS, REDIRECTS, visibleModules, menuOf, tabsOf, entryIdOf,
+  moduleForPath, paletteCommands, paletteViews, isVisible, glyphOf,
 } from '../registry'
 import { PERMISSION_RESOURCES } from '../../lib/rbacPermissions'
-import * as Phosphor from '@phosphor-icons/react'
+import { PATHS } from '../../components/atelier/icons'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const localesDir = join(here, '../../i18n/locales')
@@ -198,7 +198,7 @@ describe('registry shape (b)', () => {
     const src = readFileSync(join(here, '../registry.js'), 'utf8')
     // static, side-effect and dynamic imports, either quote
     const specifiers = [...src.matchAll(/(?:^|[\s;}])(?:from\s*|import\s*\(?\s*)['"]([^'"]+)['"]/gm)].map(m => m[1])
-    expect(specifiers).toEqual(['@phosphor-icons/react'])
+    expect(specifiers).toEqual([])
   })
 
   it('every guard is auth, admin or a permission; any other is refused, not opened', () => {
@@ -220,19 +220,18 @@ describe('registry shape (b)', () => {
 })
 
 describe('module icons', () => {
-  // The mockup's data.js: refresh, globe, plug, stamp, balance, approve, radar, users, chip, sliders, template, anchor
-  it.each([
-    ['acme', 'ArrowClockwise'], ['scep', 'Globe'], ['est', 'Plug'], ['tsa', 'Stamp'], ['policies', 'Scales'],
-    ['approvals', 'CheckCircle'], ['discovery', 'Target'], ['users', 'Users'], ['hsm', 'Cpu'],
-    ['settings', 'SlidersHorizontal'], ['templates', 'Layout'], ['truststore', 'Anchor'],
-  ])('%s is drawn with the icon of the mockup (%s)', (id, name) => {
-    expect(moduleById(id).icon).toBe(Phosphor[name])
+  it('every module draws an icon of the set, and no two entries of a menu group the same', () => {
+    for (const m of MODULES) expect(PATHS[glyphOf(m)], m.id).toBeTruthy()
+    for (const g of menuOf().groups) {
+      const drawnIcons = g.entries.map(e => glyphOf(e.module))
+      expect(new Set(drawnIcons).size, g.id).toBe(drawnIcons.length)
+    }
   })
 })
 
 describe('labels (c)', () => {
   const keys = [
-    ...MODULES.flatMap(m => [m.labelKey, m.shortKey, m.barKey, m.descKey, m.menuKey]),
+    ...MODULES.flatMap(m => [m.labelKey, m.menuKey, m.tabKey, ...(m.tabs || []).map(([, k]) => k)]),
     ...GROUPS.map(g => g.labelKey),
     ...paletteCommands().flatMap(c => [c.labelKey, c.categoryKey]),
     ...paletteViews().flatMap(c => [c.labelKey, c.pageKey, c.categoryKey]), 'commands.viewOf',
@@ -272,31 +271,71 @@ describe('visibility (e)', () => {
     expect(visibleModules(adminCan)).toHaveLength(MODULES.length)
   })
 
-  it('the main bar pages carry a bar label, every menu module a description', () => {
-    for (const id of MAIN_IDS) expect(moduleById(id).barKey, id).toBeTruthy()
-    for (const m of menuGroupsFor(adminCan).flatMap(g => g.modules)) expect(m.descKey, m.id).toBeTruthy()
+  const drawn = (can, modules) => {
+    const { top, groups, foot } = menuOf(can, modules)
+    return { top: top.map(e => e.id), ...Object.fromEntries(groups.map(g => [g.id, g.entries.map(e => e.id)])), foot: foot.map(e => e.id) }
+  }
+
+  it('the side menu follows the plan: its groups, their entries and their order', () => {
+    expect(drawn(adminCan)).toEqual({
+      top: ['dashboard', 'approvals'],
+      pki: ['certificates', 'cas', 'csrs', 'templates', 'truststore', 'crl-ocsp', 'discovery'],
+      protocols: ['acme', 'acme-client', 'scep', 'est', 'tsa'],
+      ssh: ['ssh-cas'],
+      governance: ['policies', 'reports', 'audit'],
+      admin: ['users', 'hsm', 'operations', 'settings'],
+      foot: ['tools'],
+    })
+    expect(Object.keys(drawn(adminCan))).toEqual(['top', 'pki', 'protocols', 'ssh', 'governance', 'admin', 'foot'])
   })
 
-  it('menuGroupsFor leaves the main bar pages out, Activity included', () => {
-    const ids = menuGroupsFor(adminCan).flatMap(g => g.modules.map(m => m.id))
-    for (const id of MAIN_IDS) expect(ids).not.toContain(id)
-    expect(ids).toContain('reports')
-    // The system logs are a tab of Activity: no entry, but for an account that pinned them before (its pin is removed there)
-    expect(ids).not.toContain('logs')
-    const pinned = menuGroupsFor(adminCan, ['logs', 'reports'])
-    expect(pinned.find(g => g.id === 'admin').modules.map(m => m.id)).toContain('logs')
-    expect(menuGroupsFor(makeCan(['read:audit']), ['logs']).flatMap(g => g.modules.map(m => m.id))).not.toContain('logs')
-    expect(menuLabelKey(moduleById('crl-ocsp'))).toBe('shell.moduleLabel.crlOcsp')
-    expect(menuLabelKey(moduleById('acme'))).toBe('common.acmeServer')
+  it('takes a module other lots add as soon as the registry holds it, at its place', () => {
+    const at = MODULES.findIndex(m => m.id === 'tsa')
+    const extra = [['windows', 'read:settings'], ['deployment', 'read:settings']]
+      .map(([id, permission]) => ({ id, path: `/${id}`, paths: [], labelKey: id, group: 'protocols', guard: { permission } }))
+    const modules = [...MODULES.slice(0, at), ...extra, ...MODULES.slice(at)]
+    expect(drawn(adminCan, modules).protocols).toEqual(['acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa'])
+    expect(drawn(makeCan(['read:acme', 'read:settings']), modules).protocols).toEqual(['acme', 'acme-client', 'windows', 'deployment', 'tsa'])
+    expect(drawn(makeCan(['read:acme']), modules).protocols).toEqual(['acme', 'acme-client'])
   })
 
-  it('groupsFor drops empty groups', () => {
-    const groups = groupsFor(makeCan([])).map(g => g.id)
-    expect(groups).toContain('pki')
-    expect(groups).not.toContain('governance')
+  it('an entry leads to the first of its pages the account may open, and is absent without any', () => {
+    const entry = (perms, id) => {
+      const { top, groups } = menuOf(makeCan(perms))
+      return [...top, ...groups.flatMap(g => g.entries)].find(e => e.id === id)
+    }
+    expect(entry(['read:ssh', 'read:ssh_cas'], 'ssh-cas')).toMatchObject({ path: '/ssh/cas', labelKey: 'common.navSsh' })
+    // Two of the three SSH pages: still the SSH entry, on the first it may open
+    expect(entry(['read:ssh'], 'ssh-cas')).toMatchObject({ path: '/ssh/certificates', labelKey: 'common.navSsh' })
+    expect(entry(['read:crl'], 'ssh-cas')).toBeUndefined()
+    // One page only: the entry takes its name
+    expect(entry(['read:key_recovery'], 'approvals')).toMatchObject({ path: '/key-recovery', labelKey: 'common.keyRecovery' })
+    expect(entry(['read:approvals'], 'approvals')).toMatchObject({ path: '/approvals', labelKey: 'common.approvals' })
+    expect(menuOf(makeCan([])).groups.map(g => g.id)).toEqual(['pki'])
   })
 
-  const menuIds = (perms) => groupsFor(makeCan(perms)).flatMap(g => g.modules.map(m => m.id)).sort()
+  it('the pages drawn as tabs of one entry, each at its own address, as the account may open them', () => {
+    const row = (id, can = adminCan) => tabsOf(id, can).map(x => x.to)
+    expect(row('ssh-hosts')).toEqual(['/ssh/cas', '/ssh/certificates', '/ssh/hosts'])
+    expect(row('users')).toEqual(['/users', '/users?tab=groups', '/rbac'])
+    expect(row('rbac')).toEqual(row('users'))
+    expect(row('keyRecovery')).toEqual(['/approvals', '/key-recovery'])
+    expect(row('certificates')).toEqual(['/certificates', '/user-certificates'])
+    expect(row('logs')).toEqual(['/audit', '/logs'])
+    // A single tab is no row, and an unknown page has none
+    expect(row('audit', makeCan(['read:audit']))).toEqual([])
+    expect(row('templates')).toEqual([])
+    expect(row('nowhere')).toEqual([])
+    expect(['logs', 'ssh-hosts', 'cas', 'nowhere'].map(entryIdOf)).toEqual(['audit', 'ssh-cas', 'cas', 'nowhere'])
+  })
+
+  const menuIds = (perms) => {
+    const can = makeCan(perms)
+    const { top, groups, foot } = menuOf(can)
+    return [...top, ...groups.flatMap(g => g.entries), ...foot]
+      .flatMap(e => [e.module, ...MODULES.filter(m => m.tabOf === e.id)].filter(m => isVisible(m, can)).map(m => m.id))
+      .filter(id => id !== 'dashboard').sort()
+  }
   const operator = ['read:certificates', 'read:user_certificates', 'read:cas', 'read:csrs', 'read:templates',
     'read:truststore', 'read:crl', 'read:acme', 'read:scep', 'read:est', 'read:hsm', 'read:ssh', 'read:ssh_cas',
     'read:policies', 'read:approvals', 'read:key_recovery', 'read:audit', 'read:settings', 'read:groups']
@@ -311,7 +350,7 @@ describe('visibility (e)', () => {
     ['operator', operator, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'tsa', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'hsm', 'audit', 'user-certificates']],
     ['auditor', auditor, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'reports', 'discovery', 'hsm', 'audit']],
     ['viewer', viewer, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'truststore', 'tools', 'discovery']],
-  ])('the Modules menu lists what the old navigation gave %s', (_role, perms, expected) => {
+  ])('the side menu and its tabs reach what the old navigation gave %s', (_role, perms, expected) => {
     expect(menuIds(perms)).toEqual([...expected].sort())
   })
 })
@@ -337,51 +376,46 @@ describe('moduleForPath', () => {
 })
 
 describe('palette', () => {
-  it('offers the pages of the bar, then those of the Modules menu in its order, then the actions (M:1305)', () => {
+  it('offers the menu in its order, then the pages drawn as tabs, then the actions', () => {
     expect(paletteCommands().map(c => `${c.id} ${c.path}`)).toEqual([
-      'dashboard /', 'certificates /certificates', 'cas /cas', 'audit /audit',
-      'csrs /csrs', 'templates /templates', 'truststore /truststore', 'tools /tools', 'user-certificates /user-certificates',
-      'ssh-cas /ssh/cas', 'ssh-certificates /ssh/certificates', 'ssh-hosts /ssh/hosts',
-      'acme /acme', 'acme-client /acme-client', 'scep /scep-config', 'est /est-config', 'tsa /tsa-config', 'crl-ocsp /crl-ocsp',
-      'policies /policies', 'approvals /approvals', 'keyRecovery /key-recovery', 'reports /reports', 'discovery /discovery',
-      'import /operations', 'users /users', 'rbac /rbac', 'hsm /hsm',
-      'settings /settings',
-      'logs /logs', 'account /account', 'groups /users?tab=groups', 'sso /sso',
+      'dashboard /', 'approvals /approvals',
+      'certificates /certificates', 'cas /cas', 'csrs /csrs', 'templates /templates', 'truststore /truststore', 'crl-ocsp /crl-ocsp', 'discovery /discovery',
+      'acme /acme', 'acme-client /acme-client', 'scep /scep-config', 'est /est-config', 'tsa /tsa-config',
+      'ssh-cas /ssh/cas',
+      'policies /policies', 'reports /reports', 'audit /audit',
+      'users /users', 'hsm /hsm', 'operations /operations', 'settings /settings', 'tools /tools',
+      'keyRecovery /key-recovery', 'user-certificates /user-certificates', 'ssh-certificates /ssh/certificates', 'ssh-hosts /ssh/hosts',
+      'logs /logs', 'rbac /rbac', 'account /account', 'groups /users?tab=groups', 'sso /sso',
       'new-cert /certificates?action=create', 'setup-pki /cas?action=setup-pki', 'new-ca /cas?action=create', 'upload-csr /csrs?action=upload',
     ])
-    expect(paletteCommands().filter(c => c.pro).map(c => c.id)).toEqual(['rbac', 'hsm', 'sso'])
   })
 
-  it('names each page as the bar or the Modules menu does, its menu group as the hint (M:1305)', () => {
+  it('names each page as the side menu does, its group as the hint, its former name still found', () => {
     const byId = Object.fromEntries(paletteCommands().map(c => [c.id, c]))
-    for (const id of MAIN_IDS) {
-      expect(byId[id].labelKey, id).toBe(moduleById(id).barKey)
-      expect(byId[id].categoryKey, id).toBe('commands.categories.navigation')
-    }
-    for (const g of menuGroupsFor()) {
-      for (const m of g.modules) {
-        const c = paletteCommands().find(e => e.path === m.path)
-        expect(c.labelKey, m.id).toBe(menuLabelKey(m))
-        expect(c.categoryKey, m.id).toBe(g.labelKey)
-      }
-    }
-    // Out of the menu, the system logs keep their name on the bar's side
-    expect([byId.logs.labelKey, byId.logs.categoryKey]).toEqual(['common.systemLogs', 'commands.categories.navigation'])
+    const { top, groups } = menuOf()
+    for (const e of top) expect([byId[e.id].labelKey, byId[e.id].categoryKey]).toEqual([e.labelKey, 'commands.categories.navigation'])
+    for (const g of groups) for (const e of g.entries) expect([byId[e.id].labelKey, byId[e.id].categoryKey]).toEqual([e.labelKey, g.labelKey])
+    expect(byId.operations.matchKeys).toEqual(['common.operations'])
+    expect(byId.audit.matchKeys).toEqual(['common.audit'])
+    expect(byId.templates.matchKeys).toBeUndefined()
+    expect([byId.logs.labelKey, byId.logs.categoryKey]).toEqual(['common.systemLogs', 'common.navGovernance'])
     expect([byId.account.labelKey, byId.account.categoryKey]).toEqual(['common.account', 'commands.categories.navigation'])
     expect([byId.groups.labelKey, byId.groups.categoryKey]).toEqual(['common.groups', 'common.navAdmin'])
     expect([byId.sso.labelKey, byId.sso.categoryKey]).toEqual(['settings.tabs.sso', 'common.navAdmin'])
   })
 
-  it('every page of the Modules menu and of the bar is in the palette', () => {
+  it('every page is in the palette, once under one name', () => {
     const listed = new Set(paletteCommands().map(c => c.path.split('?')[0]))
-    for (const m of MODULES.filter(m => m.group || MAIN_IDS.includes(m.id))) expect(listed.has(m.path), m.id).toBe(true)
+    for (const m of MODULES) expect(listed.has(m.path), m.id).toBe(true)
+    const names = paletteCommands(makeCan(['read:key_recovery'])).map(c => c.labelKey)
+    expect(names.filter(k => k === 'common.keyRecovery')).toHaveLength(1)
   })
 
-  it('lists only the pages and actions the account may use, as the Modules menu does', () => {
+  it('lists only the pages and actions the account may use, as the side menu does', () => {
     const ids = (can) => paletteCommands(can).map(c => c.id)
     const viewer = makeCan(['read:certificates', 'read:cas', 'read:csrs', 'read:templates', 'read:truststore'])
     expect(ids(viewer)).toEqual([
-      'dashboard', 'certificates', 'cas', 'csrs', 'templates', 'truststore', 'tools', 'discovery', 'account',
+      'dashboard', 'certificates', 'cas', 'csrs', 'templates', 'truststore', 'discovery', 'tools', 'account',
     ])
     expect(ids(makeCan(['read:certificates', 'write:certificates', 'read:acme']))).toEqual(
       expect.arrayContaining(['acme', 'discovery', 'new-cert']))

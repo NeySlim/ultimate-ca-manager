@@ -1,21 +1,22 @@
 /**
- * The console's frame, the mockup's render(): masthead, session banner and notification panel,
- * the stage (the page and its banners; a zone draws its own dock), the status bar. The shell's own parts are
- * drawn under .atl (atl-island: no box of its own); the page slot is not, a page brings its own.
+ * The console's frame: the menu down the left side, the bar over the page, session banner and notification
+ * panel, the stage (the page and its banners; a zone draws its own dock). The shell's own parts are drawn
+ * under .atl (atl-island: no box of its own); the page slot is not, a page brings its own.
  */
 import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation } from 'react-router'
 import { LoadingSpinner } from './LoadingSpinner'
 import { TopBar } from './shell/TopBar'
-import { StatusBar } from './shell/StatusBar'
+import { SideMenu, MenuDrawer } from './shell/SideMenu'
+import { useSideMenu } from './shell/useSideMenu'
+import { useWorkLeft } from './shell/useWorkLeft'
 import { StateBanners } from './shell/StateBanners'
 import { NodesDialog } from './shell/NodesDialog'
 import { haState, useHealth, useWriteGuard } from './shell/health'
 import { useCentralWriteGuard } from './shell/writeGuard'
-import { moduleById } from '../navigation/registry'
+import { entryIdOf, menuLabelKey, moduleById, tabsOf } from '../navigation/registry'
 import { prefetchMenuAtIdle } from '../navigation/prefetch'
-import { usePins } from './shell/pins'
 import { resolveActivePageId } from './shell/activePage'
 import { CommandPalette, useKeyboardShortcuts } from './CommandPalette'
 import { HelpDialog } from './shell/HelpDialog'
@@ -29,6 +30,7 @@ import { useThemeColor } from '../lib/themeColor'
 import { BANNER_SLOT } from '../lib/sessionBannerSlot'
 import { NOTIF_SLOT } from './shell/NotificationBell'
 import { ShellBannersContext } from './shell/bannersSlot'
+import { PageTabsContext } from './atelier/pageTabsSlot'
 import { DetachedProvider } from './detached/DetachedContext'
 import { DetachedLayer } from './detached/DetachedLayer'
 import { usePanel, openedPanel } from './shell/openPanel'
@@ -44,7 +46,8 @@ export function AppShell() {
   const location = useLocation()
   const { isAdmin, hasPermission, canAny } = usePermission()
   const can = { isAdmin, hasPermission, canAny }
-  const { pins, toggle: togglePin } = usePins(can)
+  const { rail, narrow, phone, toggle: toggleMenu } = useSideMenu()
+  const work = useWorkLeft(can)
   // Stable, reading the latest rights: a render must not restart the idle prefetch
   const canRef = useRef(can)
   canRef.current = can
@@ -53,7 +56,7 @@ export function AppShell() {
     hasPermission: (p) => canRef.current.hasPermission(p),
     canAny: (p) => canRef.current.canAny(p),
   }), [])
-  // The shell's own messages (refused pin, network back), in the app's message area
+  // The shell's own messages (network back), in the app's message area
   const messages = useNotification()
   const notice = (text) => messages?.showInfo?.(text)
   // The palette and the help are panels of the shell: opening one closes the bar's menu or panel open
@@ -63,13 +66,16 @@ export function AppShell() {
   const { sessionChecked, isAuthenticated } = useAuth()
   const commandPaletteOpen = paletteAsked && sessionChecked && isAuthenticated
   const openPalette = () => setCommandPaletteOpen(true)
-  // The help asked: { key } requested by the shell itself (navigation help, else the page's), { returnTo } the
-  // id that takes the focus back
+  // The menu over the page, on a phone and in a narrow window
+  const [drawerOpen, setDrawerOpen] = usePanel('menu')
+  const closeDrawer = useCallback(() => setDrawerOpen(false), [setDrawerOpen])
+  useEffect(() => { if (!narrow) closeDrawer() }, [narrow, closeDrawer])
+  // The help asked: { returnTo } the id that takes the focus back
   const [helpOpen, setHelpOpen] = usePanel('help')
   const [helpAsk, setHelpAsk] = useState({})
   const help = helpOpen ? helpAsk : null
   const setHelp = useCallback((ask) => { if (ask) setHelpAsk(ask); setHelpOpen(!!ask) }, [setHelpOpen])
-  // Cluster nodes, read from the service status (read:settings), from the bar or the HA banner
+  // Cluster nodes, read from the service status (read:settings), from the menu's foot or the HA banner
   const [nodesOpen, setNodesOpen] = useState(false)
   const ha = haState(useHealth())
   const showNodes = hasPermission('read:settings') ? () => setNodesOpen(true) : undefined
@@ -121,7 +127,7 @@ export function AppShell() {
 
   // The tab names the page; the browser chrome takes the theme's background
   const pageModule = moduleById(activePage === '' ? 'dashboard' : activePage)
-  const pageName = pageModule ? t(pageModule.barKey || pageModule.labelKey) : ''
+  const pageName = pageModule ? t(entryIdOf(pageModule.id) === pageModule.id ? menuLabelKey(pageModule) : pageModule.labelKey) : ''
   useEffect(() => {
     document.title = pageName ? `${pageName} · UCM` : 'UCM'
   }, [pageName])
@@ -155,7 +161,16 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleHelpKey)
   }, [setHelp])
 
-  const openHelp = (key, returnTo) => setHelp({ key: typeof key === 'string' ? key : null, returnTo })
+  const openHelp = (returnTo) => setHelp({ returnTo })
+
+  // The pages that share the menu entry of this one; a view of a page (?tab=) is one of them when it is named so
+  const tabs = tabsOf(activePage, can)
+  const view = new URLSearchParams(location.search).get('tab')
+  const pageTabs = tabs.length
+    ? { label: t(menuLabelKey(moduleById(entryIdOf(activePage)))), tabs, current: tabs.some((x) => x.id === view) ? view : activePage }
+    : null
+
+  const menu = { can, activeId: activePage || 'dashboard', work, onShowNodes: showNodes }
 
   const skipToPage = (e) => {
     e.preventDefault()
@@ -165,18 +180,18 @@ export function AppShell() {
   return (
     <ShellBannersContext.Provider value={banners}>
     <DetachedProvider>
-    <div className="shell-app">
+    <div className={rail ? 'shell-app menu-rail' : 'shell-app'}>
       <div className="atl atl-island">
         <a className="skip" href="#main" onClick={skipToPage}>{t('shell.skipToContent')}</a>
+        {!phone && (
+          <SideMenu {...menu} rail={rail} narrow={narrow} onToggle={toggleMenu} onOpenDrawer={() => setDrawerOpen(true)} />
+        )}
         <TopBar
           can={can}
-          pins={pins}
-          onTogglePin={togglePin}
-          activeId={activePage}
+          onOpenMenu={phone ? () => setDrawerOpen(true) : undefined}
           onOpenSearch={openPalette}
           onOpenHelp={openHelp}
           hasHelp={hasHelp}
-          onNotice={notice}
         />
         {/* The session expiry banner and the notification panel follow the bar, in the tab order too */}
         <div id={BANNER_SLOT} style={{ display: 'contents' }} />
@@ -190,14 +205,14 @@ export function AppShell() {
             {/* A page whose code is still loading waits here, the bars on screen. One boundary per page:
                 a navigation (a transition) then shows the wait and the link asked for at once */}
             <Suspense key={activePage} fallback={<div className="shell-page-wait" role="status" aria-label={t('common.loading')}><LoadingSpinner size="lg" /></div>}>
-              <Outlet />
+              <PageTabsContext.Provider value={pageTabs}><Outlet /></PageTabsContext.Provider>
               <PageReady onReady={prefetchMenu} />
             </Suspense>
           </div>
         </div>
       </div>
 
-      <div className="atl atl-island"><StatusBar onShowNodes={showNodes} can={can} /></div>
+      {drawerOpen && narrow && <MenuDrawer {...menu} onClose={closeDrawer} />}
       {showNodes && <NodesDialog open={nodesOpen} onClose={() => setNodesOpen(false)} ha={ha} />}
       {/* The detached windows, over the pages and kept across them */}
       <DetachedLayer />
@@ -206,7 +221,7 @@ export function AppShell() {
         open={commandPaletteOpen}
         onOpenChange={setPalette}
         can={can}
-        onOpenHelp={hasHelp ? () => openHelp(null, 'shell-search') : undefined}
+        onOpenHelp={hasHelp ? () => openHelp('shell-search') : undefined}
         guideHref={guideHref(helpPageKey)}
       />
 
@@ -214,7 +229,7 @@ export function AppShell() {
       <HelpDialog
         open={!!help}
         onClose={() => setHelp(null)}
-        pageKey={help?.key || helpPageKey}
+        pageKey={helpPageKey}
         returnTo={help?.returnTo}
       />
 

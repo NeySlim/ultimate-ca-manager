@@ -96,7 +96,7 @@ export default function CertificatesPage() {
   const navigate = useLatestNavigate()
   const location = useLocation()
   const openEntity = useOpenEntity()
-  const { opened = [], activeKey, closeOnNav } = useInspector()
+  const { opened = [], activeKey } = useInspector()
   const detached = useDetached()
   const docked = opened.find((o) => o.key === activeKey)
   const dockedId = docked?.type === 'certificate' ? Number(docked.entityId) : undefined
@@ -706,8 +706,7 @@ export default function CertificatesPage() {
           <TableFooter range={range}
             pagination={{ page, pages, perPage, sizes: PAGE_SIZES, jump: true, perPageLabel: t('certificates.perPageLabel'),
               onPage: setPage, onPerPage: (v) => { setPerPage(v); setPage(1) } }} />
-        )}
-        captionNote={t(closeOnNav ? 'certificates.listNoteCloseOnNav' : 'certificates.listNote')} />
+        )} />
     </Zone>
   )
 }

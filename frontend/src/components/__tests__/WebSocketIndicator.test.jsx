@@ -1,4 +1,4 @@
-/** The live connection in the status bar, drawn as the mockup draws the bar's state links (.ha-link and its tone). */
+/** The live connection in the foot of the menu: silent until it is lost, then a button that reconnects. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
@@ -14,30 +14,18 @@ import { WebSocketIndicator } from '../WebSocketIndicator'
 describe('WebSocketIndicator', () => {
   beforeEach(() => { ws.connect.mockReset() })
 
-  it.each([
-    ['connected', 'good', 'websocket.status.active'],
-    ['connecting', 'warn', 'websocket.status.connecting'],
-    ['disconnected', null, 'websocket.status.disabled'],
-    ['error', 'bad', 'websocket.status.error'],
-  ])('%s: the bar\'s state link with its tone and its words', (state, tone, label) => {
+  it.each(['connected', 'connecting', 'disconnected'])('draws nothing while %s', (state) => {
     ws.state = state
-    render(<WebSocketIndicator />)
-    const button = screen.getByRole('button', { name: label })
-    expect(button.className.split(' ').sort()).toEqual(['ha-link', ...(tone ? [tone] : [])].sort())
-    expect(button).toHaveAttribute('title', label)
-    expect(button.id).toBe('ws-button')
-    expect(button.querySelector('svg.icon')).toBeTruthy()
+    const { container } = render(<WebSocketIndicator />)
+    expect(container).toBeEmptyDOMElement()
   })
 
-  it('reconnects on a click while not connected, and does nothing once connected', () => {
+  it('names the loss and reconnects on a click', () => {
     ws.state = 'error'
-    const { unmount } = render(<WebSocketIndicator />)
-    fireEvent.click(screen.getByRole('button'))
-    expect(ws.connect).toHaveBeenCalledTimes(1)
-    unmount()
-    ws.state = 'connected'
     render(<WebSocketIndicator />)
-    fireEvent.click(screen.getByRole('button'))
+    const button = screen.getByRole('button', { name: 'websocket.status.error' })
+    expect(button).toHaveAttribute('title', 'websocket.status.error')
+    fireEvent.click(button)
     expect(ws.connect).toHaveBeenCalledTimes(1)
   })
 })

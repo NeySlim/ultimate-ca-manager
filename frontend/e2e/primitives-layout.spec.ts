@@ -54,8 +54,9 @@ test('the export dialog is the 760 px dialog with translated actions', async ({ 
 const FAMILY_ITEMS = ['Instance theme', 'Atelier', 'Aurore', 'Sunset', 'Métal', 'Verre', 'Encre', 'Phosphore']
 const MODE_ITEMS = ['System', 'Dark', 'Light']
 
-test('the theme menu is 220 px: the instance theme and seven families, then the three modes', async ({ page, api }) => {
-  await page.goto('/certificates')
+// The sign-in page's; in the console the choice is in the account menu (side-nav.spec.ts)
+test('the theme menu is 220 px: the instance theme and seven families, then the three modes', async ({ page }) => {
+  await page.goto('/login')
   await page.getByRole('button', { name: /^Theme: / }).click()
   const menu = page.getByRole('menu', { name: 'Theme' })
   await expect(menu).toBeVisible()
@@ -74,9 +75,9 @@ test('the theme menu is 220 px: the instance theme and seven families, then the 
 })
 
 for (const lng of ['en', 'fr', 'de', 'ru']) {
-  test(`the theme menu keeps 220 px in ${lng}: every label and its note on one line, nothing cut`, async ({ page, api }) => {
+  test(`the theme menu keeps 220 px in ${lng}: every label and its note on one line, nothing cut`, async ({ page }) => {
     await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lng)
-    await page.goto('/certificates')
+    await page.goto('/login')
     await expect(page.locator('html')).toHaveAttribute('lang', lng)
     await page.locator('#theme-button').click()
     const menu = page.locator('#theme-menu')

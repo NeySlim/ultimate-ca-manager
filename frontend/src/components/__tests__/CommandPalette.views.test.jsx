@@ -49,7 +49,7 @@ describe('the views of the protocol pages in the palette', () => {
     const onOpenChange = vi.fn()
     render(<CommandPalette open onOpenChange={onOpenChange} />)
     type('dns prov')
-    expect(results()).toEqual(['Public certificates: DNS providers · Protocols'])
+    expect(results()).toEqual(['Public certificates: DNS providers · Enrollment'])
     fireEvent.click(screen.getByRole('button', { name: /Public certificates: DNS providers/ }))
     expect(nav.navigate).toHaveBeenCalledWith('/acme-client?tab=dns')
     expect(onOpenChange).toHaveBeenCalledWith(false)
@@ -58,20 +58,20 @@ describe('the views of the protocol pages in the palette', () => {
   it('names the page of each view, which tells the settings apart', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} />)
     type('settings')
-    expect(results()).toEqual(expect.arrayContaining(['SCEP and MDM: Settings · Protocols', 'EST: Settings · Protocols', 'TSA: Settings · Protocols']))
+    expect(results()).toEqual(expect.arrayContaining(['SCEP and MDM: Settings · Enrollment', 'EST: Settings · Enrollment', 'Timestamping: Settings · Enrollment']))
   })
 
   it('finds a view by its page name too, in the language of the interface', () => {
     lang.tree = locale('fr')
     render(<CommandPalette open onOpenChange={vi.fn()} />)
     type('acme')
-    expect(results()).toEqual(expect.arrayContaining(['Serveur ACME : Paramètres · Protocoles', 'Serveur ACME : Certificats · Protocoles']))
+    expect(results()).toEqual(expect.arrayContaining(['Serveur ACME : Paramètres · Enrôlement', 'Serveur ACME : Certificats · Enrôlement']))
   })
 
   it('offers no view of a page the account may not open', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} can={can(['read:certificates', 'read:scep'])} />)
     type('settings')
-    expect(results()).toEqual(['SCEP and MDM: Settings · Protocols'])
+    expect(results()).toEqual(['SCEP and MDM: Settings · Enrollment'])
   })
 
   it('names the family of the module each page, view or record belongs to (Aurore tints its icon)', () => {

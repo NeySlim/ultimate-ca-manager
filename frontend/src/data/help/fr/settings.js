@@ -215,7 +215,7 @@ export default {
 
     ],
     tips: [
-      'Utilisez la barre d’état en bas pour vérifier que le service répond',
+      'Regardez le pied du menu latéral pour vérifier que le service répond',
       'Testez les paramètres SMTP avant de vous fier aux notifications par e-mail',
       'Personnalisez le modèle d’e-mail avec votre marque à l’aide de l’éditeur HTML/Texte intégré',
       'Programmez des sauvegardes automatiques pour les environnements de production',

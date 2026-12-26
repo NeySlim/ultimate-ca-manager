@@ -36,7 +36,7 @@ const toneOf = (item) => item.kind === 'approval_pending' ? 'accent'
 const titleOf = (item, t) => (item.kind.startsWith('crl_') && item.title ? t('shell.bell.crlTitle', { name: item.title }) : item.title)
 
 // Behind the full-screen panel of a phone, the rest of the shell leaves the tab order and the reading
-const COVERED = '.shell-app .skip, .masthead .brand, .masthead .mobile-nav, .masthead .main-nav, .global-tools > :not(.notif-button), .shell-main, .shell-app .statusbar'
+const COVERED = '.shell-app .skip, #menu-button, .masthead .brand, .masthead .search-command, .global-tools > :not(.notif-button), .shell-main'
 const PHONE = '(max-width: 800px)'
 
 // A future due date (a CRL to publish) is shown at the time of reading

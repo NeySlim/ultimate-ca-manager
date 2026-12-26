@@ -18,7 +18,7 @@ const reachable = (locator) => locator.evaluate((el) => {
 })
 
 test.describe('the views of a protocol page', () => {
-  test.use({ viewport: { width: 1600, height: 1000 } })
+  test.use({ viewport: { width: 1860, height: 1000 } })
 
   test('public certificates: a view is reached by its tab and kept in the address; the arrows go on', async ({ page, api }) => {
     await page.goto('/acme-client')

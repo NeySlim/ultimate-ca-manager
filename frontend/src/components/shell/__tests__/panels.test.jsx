@@ -84,16 +84,13 @@ const button = (id) => document.getElementById(id)
 const expanded = (id) => () => button(id)?.getAttribute('aria-expanded') === 'true'
 // Each panel: how it opens and how it reads open
 const PANELS = {
-  modules: { open: (u) => u.click(button('modules-button')), isOpen: expanded('modules-button') },
-  language: { open: (u) => u.click(button('language-button')), isOpen: expanded('language-button') },
-  theme: { open: (u) => u.click(button('theme-button')), isOpen: expanded('theme-button') },
   notifications: { open: (u) => u.click(button('notif-button')), isOpen: expanded('notif-button') },
   account: { open: (u) => u.click(button('user-button')), isOpen: expanded('user-button') },
   help: { open: (u) => u.click(document.querySelector('.help-button')), isOpen: () => !!screen.queryByTestId('help-dialog') },
   palette: { open: (u) => u.click(button('shell-search')), isOpen: () => screen.getByTestId('palette').dataset.open === 'true' },
 }
 const names = Object.keys(PANELS)
-const POPOVERS = ['modules', 'language', 'theme', 'notifications', 'account']
+const POPOVERS = ['notifications', 'account']
 // The help and the palette are modal dialogs: the bar behind them is inert, only the other dialog follows them
 const MODALS = ['help', 'palette']
 const pairs = names.flatMap((a) => names.filter((b) => b !== a && !(MODALS.includes(a) && POPOVERS.includes(b))).map((b) => [a, b]))
@@ -136,6 +133,21 @@ describe('the palette and the session check', () => {
 })
 
 describe('the panels of the shell', () => {
+  it('the drawer of the menu closes the panel open before it, and closes for the help', async () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: 390 <= Number(q.match(/(\d+)px/)?.[1]), addEventListener() {}, removeEventListener() {} }))
+    try {
+      const user = setup()
+      const drawer = () => screen.queryByTestId('menu-drawer')
+      await PANELS.account.open(user)
+      await user.click(button('menu-button'))
+      expect(drawer()).not.toBeNull()
+      expect(PANELS.account.isOpen()).toBe(false)
+      fireEvent.keyDown(window, { key: '?' })
+      await waitFor(() => expect(PANELS.help.isOpen()).toBe(true))
+      expect(drawer()).toBeNull()
+    } finally { vi.unstubAllGlobals() }
+  })
+
   it.each(pairs)('opening %s then %s leaves only the second open', async (a, b) => {
     const user = setup()
     await PANELS[a].open(user)
@@ -161,15 +173,15 @@ describe('the panels of the shell', () => {
     expect(PANELS[name].isOpen()).toBe(false)
   })
 
-  it('a click inside the notifications keeps them open; the cross closes them after the theme menu was opened', async () => {
+  it('a click inside the notifications keeps them open; the cross closes them after the account menu was opened', async () => {
     const user = setup()
     await PANELS.notifications.open(user)
     fireEvent.mouseDown(document.getElementById('notif-title'))
     expect(PANELS.notifications.isOpen()).toBe(true)
-    await PANELS.theme.open(user)
+    await PANELS.account.open(user)
     expect(PANELS.notifications.isOpen()).toBe(false)
     await PANELS.notifications.open(user)
-    expect(PANELS.theme.isOpen()).toBe(false)
+    expect(PANELS.account.isOpen()).toBe(false)
     await user.click(button('notif-close'))
     expect(PANELS.notifications.isOpen()).toBe(false)
     expect(button('notif-button')).toHaveFocus()

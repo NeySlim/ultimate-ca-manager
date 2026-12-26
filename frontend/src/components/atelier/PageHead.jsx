@@ -1,11 +1,13 @@
 /**
  * The mockup's pageHead() and moduleHead(): the title (focused by script after a navigation),
- * the total in words, one sentence of intent, then the page actions, the main one last.
+ * the total in words, one sentence of intent, then the page actions, the main one last; under it, the tabs of
+ * the pages that share its entry in the side menu (PageTabs).
  */
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { IconBtn } from './Btn'
+import { PageTabs } from './PageTabs'
 import { useDisclosure, moveFocus } from '../shell/useDisclosure'
 
 /**
@@ -15,7 +17,7 @@ import { useDisclosure, moveFocus } from '../shell/useDisclosure'
  */
 export function PageHead({ title, total, intent, actions, more, bar }) {
   const items = (more || []).filter(Boolean)
-  return (
+  return (<>
     <header className="page-head">
       <div>
         <div className="title-line">
@@ -27,7 +29,8 @@ export function PageHead({ title, total, intent, actions, more, bar }) {
       {(actions || items.length > 0) && <div className="actions">{items.length > 0 && <PageMore items={items} />}{actions}</div>}
       {bar}
     </header>
-  )
+    <PageTabs />
+  </>)
 }
 
 function PageMore({ items }) {

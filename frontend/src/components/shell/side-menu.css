@@ -1,0 +1,57 @@
+/*
+ * The side menu (SideMenu.jsx), whole, folded to its icons (.rail) or in its drawer. Tokens only: every theme family
+ * follows; what a family adds is in styles/families.css and styles/atelier/adjust.css.
+ */
+:root .atl .side-menu { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+/* Over the detached windows, as the bar */
+:root .shell-app .side-menu { position: relative; z-index: var(--z-shell); }
+:root .atl .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bar); flex-shrink: 0; padding: 0 10px 0 16px; }
+:root .atl .side-head .brand { min-width: 0; }
+:root .atl .side-head .brand img { width: 24px; height: 28px; }
+:root .atl .side-head .brand strong { display: inline; font-size: 19px; }
+/* The entries scroll by themselves in a low window; the foot stays */
+:root .atl .side-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--control) transparent; padding: 4px 10px 10px; }
+:root .atl .side-menu ul:not(.pop-menu) { list-style: none; margin: 0; padding: 0; }
+:root .atl .side-group + .side-group { margin-top: 10px; }
+:root .atl .side-title { padding: 4px 8px 3px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--muted); }
+:root .atl .side-link { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 28px; padding: 4px 8px; border-radius: 5px; color: var(--text); font-size: 13px; line-height: 1.3; text-align: left; }
+:root .atl .side-link > .icon { width: 16px; height: 16px; color: var(--muted); }
+/* A long name goes on a second line rather than be cut */
+:root .atl .side-label { min-width: 0; overflow-wrap: break-word; }
+:root .atl .side-link[aria-current] { background: var(--selected); color: var(--accent); font-weight: 600; }
+:root .atl .side-link[aria-current] > .icon { color: inherit; }
+:root .atl .side-link[aria-current]::before { content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; border-radius: 2px; background: var(--accent); }
+:root .atl .side-link:focus-visible { outline-offset: -2px; }
+/* What waits for the account: dark ink on the warning fill, 4.5:1 in every palette */
+:root .atl .side-count { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--warn-fill); color: var(--ink); font-size: 12px; line-height: 1.4; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+
+:root .atl .side-foot { flex-shrink: 0; padding: 8px 10px; border-top: 1px solid var(--line); }
+:root .atl .side-status .ha-link.good > .icon { color: var(--good); }
+:root .atl .side-status .ha-link.warn > .icon { color: var(--warn); }
+:root .atl .side-service { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 5px 8px 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+:root .atl .side-service p { display: flex; align-items: center; gap: 8px; }
+:root .atl .side-service small { font-size: 12px; padding-left: 24px; }
+:root .atl .side-service .dot { width: 8px; height: 8px; margin: 0 4px; }
+:root .atl .side-service .dot.good { color: var(--good); }
+:root .atl .side-service .dot.bad { color: var(--bad); }
+:root .atl .side-service .ws-lost { width: 24px; min-height: 24px; padding: 4px; color: var(--bad); }
+/* The list of the detached windows opens upwards, over the page */
+:root .atl .detached-wrap .detached-menu { top: auto; bottom: 0; left: calc(100% + 8px); right: auto; }
+
+/* Folded: the icons alone, centred, a rule in place of each title; the names stay for assistive technology */
+:root .atl .side-menu.rail .side-head { justify-content: center; padding: 0; }
+:root .atl .side-menu.rail :is(.side-scroll, .side-foot) { padding-inline: 8px; }
+:root .atl .side-menu.rail .side-head .brand { display: none; }
+:root .atl .side-menu.rail :is(.side-label, .side-title) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+:root .atl .side-menu.rail .side-group + .side-group { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+:root .atl .side-menu.rail .side-link { justify-content: center; min-height: 32px; padding: 6px; }
+:root .atl .side-menu.rail .side-count { position: absolute; top: 0; right: 0; min-width: 16px; padding: 0 4px; }
+:root .atl .side-menu.rail .side-service { justify-content: center; padding: 6px 0; }
+:root .atl .side-tip { position: fixed; z-index: 1; transform: translateY(-50%); max-width: 280px; padding: 5px 9px; border: 1px solid var(--control); border-radius: 5px; background: var(--panel); color: var(--text); font-size: 13px; line-height: 1.4; box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 30%, transparent); pointer-events: none; }
+
+/* The drawer: the window's height at its left edge, entries a finger can press */
+:root .atl dialog.side-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(320px, 88vw); height: 100dvh; max-height: none; border-width: 0 1px 0 0; border-radius: 0; overflow: hidden; }
+:root .atl dialog.side-drawer[open] { display: flex; flex-direction: column; }
+:root .atl dialog.side-drawer > .modal-body { flex: 1; min-height: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+:root .atl dialog.side-drawer .side-menu { flex: 1; border: 0; background: transparent; }
+:root .atl dialog.side-drawer .side-link { min-height: 40px; font-size: 14px; }

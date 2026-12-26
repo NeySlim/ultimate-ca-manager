@@ -1,4 +1,4 @@
-/** The shell around the page: bar, status bar, search entries, help, and the overlays it keeps mounted. */
+/** The shell around the page: bar, menu, search entries, help, and the overlays it keeps mounted. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { lazy } from 'react'
 import { render, act, cleanup } from '@testing-library/react'

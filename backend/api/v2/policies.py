@@ -1568,6 +1568,17 @@ def _group_membership_of(user):
     return member_of
 
 
+def _decidable_count():
+    """Pending requests the caller sees and approve would accept from it: its work left, not all it reads."""
+    if not ca_scope.scope_of('write:approvals'):
+        return 0
+    user = getattr(g, 'current_user', None)
+    member_of = _group_membership_of(user)
+    pending = (ApprovalRequest.query.options(db.joinedload(ApprovalRequest.policy))
+               .filter(ApprovalRequest.status == 'pending', _approvals_seen(), _approvals_seen('write:approvals')))
+    return sum(_decision_rights(user, req, member_of)['approve'] is None for req in pending)
+
+
 @bp.route('/api/v2/approvals', methods=['GET'])
 @require_auth(['read:approvals'], ca_scoped=True)
 def list_approvals():
@@ -1868,7 +1879,7 @@ def reject_approval_request(request_id, comment):
 @bp.route('/api/v2/approvals/stats', methods=['GET'])
 @require_auth(['read:approvals'], ca_scoped=True)
 def approval_stats():
-    """Get approval statistics"""
+    """Requests per status in the caller's scope; ``decidable``: the pending ones it may approve itself."""
     from services.approval_gate import expire_stale_requests
     expire_stale_requests()
     counts = dict(db.session.query(ApprovalRequest.status, db.func.count(ApprovalRequest.id))
@@ -1877,4 +1888,5 @@ def approval_stats():
              for status in ('pending', 'approved', 'rejected', 'expired', 'cancelled')}
     # The "all" list shows every request, whatever its status
     stats['total'] = sum(counts.values())
+    stats['decidable'] = _decidable_count() if stats['pending'] else 0
     return success_response(data=stats)

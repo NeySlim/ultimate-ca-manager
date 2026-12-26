@@ -7,7 +7,6 @@
  */
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
 import {
   Zone, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, ListView, Dock, DockBody,
   Section, Facts, EmptyBlock, NoMatch, Input, Select, Textarea, ChoiceField, FormModal, Notice,
@@ -96,7 +95,6 @@ const SSH_CA_SECTIONS = ['overview', 'install', 'config', 'key']
 
 export default function SSHCAsPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const { showSuccess, showError, showConfirm } = useNotification()
   const { canWrite, canDelete } = usePermission()
   const { copy: clipboardCopy, isCopied } = useClipboard()
@@ -393,10 +391,8 @@ export default function SSHCAsPage() {
     </>}>
       <PageHead title={t('sshCas.title')} total={t('sshCas.subtitle', { count: sshCas.length })} intent={t('sshCas.intent')}
         actions={<>
-          <Btn tone="quiet" icon="terminal" id="ssh-switch" to="/ssh/certificates">{t('sshCertificates.title')}</Btn>
           {canWrite('ssh_cas') && <Btn tone="quiet" icon="upload" id="ssh-ca-import" write onClick={() => setShowImportModal(true)}>{t('common.import')}</Btn>}
           <PhoneMoreActions title={t('sshCas.title')} items={[
-            { id: 'ssh-switch', icon: 'terminal', label: t('sshCertificates.title'), onClick: () => navigate('/ssh/certificates') },
             canWrite('ssh_cas') && { id: 'import', icon: 'upload', label: t('common.import'), write: true, onClick: () => setShowImportModal(true) },
           ]} />
           {create && <Btn tone="primary" icon="plus" id="ssh-ca-new" onClick={create.onClick}>{create.label}</Btn>}

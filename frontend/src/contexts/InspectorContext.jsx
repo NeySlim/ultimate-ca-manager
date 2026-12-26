@@ -130,8 +130,9 @@ export function InspectorProvider({ children }) {
     return subscribePreferences(apply)
   }, [updateGeometry])
 
+  // The object opened takes the place of the one shown; those kept open (toggleKept, or `keep`) stay beside it.
   // `origin` names the control to refocus on close when it is not the one focused now (the palette)
-  const openEntity = useCallback((type, entityId, { data, origin } = {}) => {
+  const openEntity = useCallback((type, entityId, { data, origin, keep = false } = {}) => {
     const zone = ZONES[type]
     if (entityId == null || !zone) return
     // Off its zone's page the object goes there; that page docks it (the Authorities page beside its tree)
@@ -145,9 +146,9 @@ export function InspectorProvider({ children }) {
     // Reopening replaces the origin, unless the focus is on body or in the dock (then the old one stays)
     if (from && from !== document.body && !from.closest?.(DOCKS)) origins.current.set(key, from)
     if (!openedRef.current.some((o) => o.key === key)) {
-      const next = [...openedRef.current, { key, type, entityId, data: data || null }]
+      const next = [...openedRef.current.filter((o) => o.kept), { key, type, entityId, data: data || null, kept: keep }]
       openedRef.current = next.length > MAX_OPEN ? next.slice(next.length - MAX_OPEN) : next
-      // An object pushed out by the limit takes its origin with it
+      // An object replaced, or pushed out by the limit, takes its origin with it
       for (const k of [...origins.current.keys()]) if (!openedRef.current.some((o) => o.key === k)) origins.current.delete(k)
       setOpened(openedRef.current)
     }
@@ -198,6 +199,11 @@ export function InspectorProvider({ children }) {
     setOpened(openedRef.current)
   }, [])
 
+  const toggleKept = useCallback((key) => {
+    openedRef.current = openedRef.current.map((o) => (o.key === key ? { ...o, kept: !o.kept } : o))
+    setOpened(openedRef.current)
+  }, [])
+
   const toggleCloseOnNav = useCallback(() => {
     setCloseOnNav((prev) => { writeLocal({ closeOnNav: !prev }); return !prev })
   }, [])
@@ -206,11 +212,11 @@ export function InspectorProvider({ children }) {
   useEffect(() => { if (!isAuthenticated) closeAll() }, [isAuthenticated, closeAll])
 
   const value = useMemo(() => ({
-    opened, activeKey, setActiveKey, openEntity, closeEntity, closeAll, setEntityData,
+    opened, activeKey, setActiveKey, openEntity, closeEntity, closeAll, setEntityData, toggleKept,
     openCount: opened.length, focusToken,
     ...geometry, setGeometry: updateGeometry,
     closeOnNav, toggleCloseOnNav, collapsed, setCollapsed,
-  }), [opened, activeKey, openEntity, closeEntity, closeAll, setEntityData, focusToken, geometry, updateGeometry, closeOnNav, toggleCloseOnNav, collapsed])
+  }), [opened, activeKey, openEntity, closeEntity, closeAll, setEntityData, toggleKept, focusToken, geometry, updateGeometry, closeOnNav, toggleCloseOnNav, collapsed])
   const dock = useMemo(() => ({ ...geometry, setGeometry: updateGeometry, collapsed, setCollapsed }), [geometry, updateGeometry, collapsed])
 
   return (

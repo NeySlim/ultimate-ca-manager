@@ -1,7 +1,7 @@
 /**
- * The inspector dock of the Atelier mockup: its frame (grip, size, fold, close, Escape, the right
- * anchoring read by the zone), its open tabs (closable, keyboard) and its body (section tabs), on
- * a phone a modal dialog; the focus comes back to the row button of the object on close.
+ * The detail panel: beside the list by default, over it for want of room or once enlarged, under it when put
+ * there; its grip, its menu, close and Escape, the kept objects' tabs (closable, keyboard) and its body
+ * (section tabs), on a phone a modal dialog; the focus comes back to the row button of the object on close.
  */
 import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -16,7 +16,7 @@ vi.mock('../../../contexts/MobileContext', () => ({ useMobile: () => ({ isMobile
 
 import { Dock, DockBody } from '../Dock'
 import { Zone } from '../Zone'
-import { DOCK_RIGHT_MIN } from '../dockSide'
+import { DOCK_DEFAULTS, DockPreferenceContext, LIST_MIN, widthBeside } from '../dockSide'
 
 const frame = () => new Promise((r) => requestAnimationFrame(r))
 const sections = [['overview', 'Aperçu'], ['chain', 'Chaîne'], ['history', 'Historique']]
@@ -50,32 +50,130 @@ beforeEach(() => {
   window.innerHeight = 1000
 })
 
+// The content width of the stage, which jsdom does not lay out
+const stage = (width) => {
+  const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function read() { return this.classList.contains('stage') ? width : 0 })
+  return () => spy.mockRestore()
+}
+const app = () => document.querySelector('#app')
+const entry = (name, role = 'menuitem') => {
+  fireEvent.click(screen.getByRole('button', { name: 'inspector.panelMenu' }))
+  return screen.queryByRole(role, { name })
+}
+const pick = (name) => fireEvent.click(entry(name))
+
+describe('the width of the panel', () => {
+  it('leaves the list its decisive columns: 360 to 720 px beside them, else no room', () => {
+    const needs = LIST_MIN + 16
+    expect(widthBeside(needs + 359)).toBe(0)
+    expect(widthBeside(needs + 360)).toBe(360)
+    expect(widthBeside(needs + 500)).toBe(500)
+    expect(widthBeside(3000)).toBe(720)
+  })
+})
+
 describe('the dock frame', () => {
-  it('resizes from its grip with the arrows, Home and End, within its bounds', () => {
+  it('stands beside the list by default, its width set from the grip within its bounds', () => {
     render(<Page />)
+    expect(app()).toHaveClass('dock-right')
+    const grip = screen.getByRole('separator', { name: 'inspector.resizeWidth' })
+    expect(grip).toHaveAttribute('aria-valuenow', '460')
+    fireEvent.keyDown(grip, { key: 'ArrowLeft' })
+    expect(grip).toHaveAttribute('aria-valuenow', '480')
+    fireEvent.keyDown(grip, { key: 'Home' })
+    expect(grip).toHaveAttribute('aria-valuenow', '360')
+    fireEvent.keyDown(grip, { key: 'ArrowRight' })
+    expect(grip).toHaveAttribute('aria-valuenow', '360')
+    expect(document.getElementById('inspector').style.getPropertyValue('--dock-w')).toBe('360px')
+  })
+  it('gives way to the list on a narrower stage', () => {
+    const restore = stage(LIST_MIN + 16 + 400)
+    try {
+      render(<Page />)
+      const grip = screen.getByRole('separator')
+      expect(grip).toHaveAttribute('aria-valuenow', '400')
+      expect(grip).toHaveAttribute('aria-valuemax', '400')
+    } finally { restore() }
+  })
+  it('covers the list where the two have no room: the page inert, no grip nor enlarge, the focus in the panel', () => {
+    const restore = stage(LIST_MIN + 16 + 359)
+    try {
+      render(<Page />)
+      expect(app()).toHaveClass('dock-cover')
+      expect(app()).not.toHaveClass('dock-right')
+      expect(document.querySelector('.page-content')).toHaveAttribute('inert')
+      expect(screen.queryByRole('separator')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'inspector.grow' })).toBeNull()
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'inspector.close' }))
+      // Not a dialog: the menu and the bar stay at hand
+      expect(screen.queryByRole('dialog')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'inspector.close' }))
+      expect(document.querySelector('.page-content')).not.toHaveAttribute('inert')
+    } finally { restore() }
+  })
+  it('takes the focus from the page it covers, and leaves one that is elsewhere', () => {
+    const restore = stage(900)
+    try {
+      const dock = <Dock label="d" tabsLabel="t" tabs={[{ key: 1, title: 'vpn', icon: 'cert' }]} activeKey={1} onClose={() => {}} />
+      const page = (open) => <><input aria-label="outside" /><Zone dock={open ? dock : null}><button type="button">row</button></Zone></>
+      const { rerender } = render(page(false))
+      screen.getByRole('button', { name: 'row' }).focus()
+      rerender(page(true))
+      expect(screen.getByRole('button', { name: 'inspector.close' })).toHaveFocus()
+      rerender(page(false))
+      screen.getByRole('textbox', { name: 'outside' }).focus()
+      rerender(page(true))
+      expect(screen.getByRole('textbox', { name: 'outside' })).toHaveFocus()
+    } finally { restore() }
+  })
+  it('enlarges over the list and back, its width untouched', () => {
+    render(<Page />)
+    fireEvent.click(screen.getByRole('button', { name: 'inspector.grow' }))
+    expect(app()).toHaveClass('dock-cover')
+    expect(document.querySelector('.page-content')).toHaveAttribute('inert')
+    fireEvent.click(screen.getByRole('button', { name: 'inspector.shrink' }))
+    expect(app()).toHaveClass('dock-right')
+    expect(document.querySelector('.page-content')).not.toHaveAttribute('inert')
+    expect(screen.getByRole('separator')).toHaveAttribute('aria-valuenow', '460')
+  })
+  it('goes under the list from its menu, resizes there, folds to its name and unfolds', () => {
+    render(<Page />)
+    expect(entry('inspector.collapse')).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'inspector.dockBottom' }))
+    expect(app()).not.toHaveClass('dock-right')
     const grip = screen.getByRole('separator', { name: 'inspector.resizeHeight' })
     expect(grip).toHaveAttribute('aria-valuenow', '278')
     fireEvent.keyDown(grip, { key: 'ArrowUp' })
     expect(grip).toHaveAttribute('aria-valuenow', '298')
     fireEvent.keyDown(grip, { key: 'End' })
     expect(grip).toHaveAttribute('aria-valuenow', '450')
-    fireEvent.keyDown(grip, { key: 'ArrowUp' })
-    expect(grip).toHaveAttribute('aria-valuenow', '450')
     fireEvent.keyDown(grip, { key: 'Home' })
     expect(grip).toHaveAttribute('aria-valuenow', '210')
-    expect(document.getElementById('inspector').style.getPropertyValue('--dock')).toBe('210px')
-  })
-  it('grows and shrinks by its size button, folds and unfolds its body', () => {
-    render(<Page />)
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.grow' }))
-    expect(screen.getByRole('separator')).toHaveAttribute('aria-valuenow', '420')
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.shrink' }))
-    expect(screen.getByRole('separator')).toHaveAttribute('aria-valuenow', '278')
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.collapse' }))
+    pick('inspector.collapse')
     expect(document.getElementById('inspector')).toHaveClass('collapsed')
     expect(screen.queryByText('panneau overview')).toBeNull()
+    expect(document.querySelector('.open-tab-label')).toHaveTextContent('vpn')
     fireEvent.click(screen.getByRole('button', { name: 'inspector.expand' }))
     expect(screen.getByText('panneau overview')).toBeInTheDocument()
+    pick('inspector.dockRight')
+    expect(app()).toHaveClass('dock-right')
+  })
+  it('stays under the list for an account that put it there', () => {
+    render(<DockPreferenceContext.Provider value={{ ...DOCK_DEFAULTS, position: 'bottom', setGeometry: () => {}, collapsed: false, setCollapsed: () => {} }}><Page /></DockPreferenceContext.Provider>)
+    expect(app()).not.toHaveClass('dock-right')
+    expect(screen.getByRole('separator', { name: 'inspector.resizeHeight' })).toBeInTheDocument()
+  })
+  it('heads with enlarge, its menu and close only; the menu closes on Escape without closing the panel', () => {
+    const spy = vi.fn()
+    render(<Page onCloseSpy={spy} />)
+    expect([...document.querySelectorAll('.dock-tools > button, .dock-tools > div > button')].map((b) => b.getAttribute('aria-label')))
+      .toEqual(['inspector.grow', 'inspector.panelMenu', 'inspector.close'])
+    const more = screen.getByRole('button', { name: 'inspector.panelMenu' })
+    fireEvent.click(more)
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(more).toHaveFocus()
+    expect(spy).not.toHaveBeenCalled()
   })
   it('closes on its button and on Escape from anywhere, the focus back on the row button', async () => {
     const spy = vi.fn()
@@ -100,33 +198,6 @@ describe('the dock frame', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(spy).not.toHaveBeenCalled()
   })
-  it('anchors at the right on a wide window: the zone reads it, the grip sets the width', () => {
-    const { container } = render(<Page />)
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.dockRight' }))
-    expect(container.querySelector('#app')).toHaveClass('dock-right')
-    const grip = screen.getByRole('separator', { name: 'inspector.resizeWidth' })
-    expect(grip).toHaveAttribute('aria-valuenow', '460')
-    fireEvent.keyDown(grip, { key: 'ArrowLeft' })
-    expect(grip).toHaveAttribute('aria-valuenow', '480')
-    expect(screen.queryByRole('button', { name: 'inspector.collapse' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.dockBottom' }))
-    expect(container.querySelector('#app')).not.toHaveClass('dock-right')
-  })
-  it('offers no right anchoring on a narrower window', () => {
-    window.innerWidth = 1100
-    render(<Page />)
-    expect(screen.queryByRole('button', { name: 'inspector.dockRight' })).toBeNull()
-  })
-  it('offers the right from the one named threshold, 1200 px', () => {
-    expect(DOCK_RIGHT_MIN).toBe(1200)
-    window.innerWidth = DOCK_RIGHT_MIN - 1
-    const { unmount } = render(<Page />)
-    expect(screen.queryByRole('button', { name: 'inspector.dockRight' })).toBeNull()
-    unmount()
-    window.innerWidth = DOCK_RIGHT_MIN
-    render(<Page />)
-    expect(screen.getByRole('button', { name: 'inspector.dockRight' })).toBeInTheDocument()
-  })
   it('covers the screen as a modal dialog on a phone, its close button focused', () => {
     size.isMobile = true
     render(<Page />)
@@ -149,7 +220,6 @@ describe('the dock on a phone', () => {
       <a className="skip" href="#main">skip</a>
       <header className="masthead"><button type="button">menu</button></header>
       <Page {...props} />
-      <footer className="statusbar"><button type="button">nodes</button></footer>
     </>
   )
 
@@ -167,10 +237,10 @@ describe('the dock on a phone', () => {
     }
   })
 
-  it('makes the page, the bars and the skip link inert behind it, until it closes', () => {
+  it('makes the page, the bar and the skip link inert behind it, until it closes', () => {
     const { container } = render(<Shell />)
     const behind = [container.querySelector('.page-content'), container.querySelector('.masthead'),
-      container.querySelector('.statusbar'), container.querySelector('.skip')]
+      container.querySelector('.skip')]
     for (const el of behind) expect(el).toHaveAttribute('inert')
     expect(document.getElementById('inspector').closest('[inert]')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'inspector.close' }))
@@ -227,9 +297,10 @@ describe('the dock on a phone', () => {
 })
 
 describe('the open tabs and the body', () => {
-  it('shows the one open object as a label when tabs do not close', () => {
+  it('repeats no name for a single object: its heading says it', () => {
     const { container } = render(<Page />)
-    expect(container.querySelector('.open-tabs > .open-tab.active > .open-tab-label')).toHaveTextContent('vpn')
+    expect(container.querySelector('.open-tabs')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Objet 1' })).toBeInTheDocument()
   })
   it('selects and closes the open objects, by click, the arrows and Delete', () => {
     const { container } = render(<Page multi />)
@@ -241,9 +312,23 @@ describe('the open tabs and the body', () => {
     fireEvent.keyDown(api, { key: 'ArrowLeft' })
     expect(screen.getByRole('heading', { name: 'Objet 1' })).toBeInTheDocument()
     fireEvent.keyDown(api, { key: 'Delete' })
-    expect(within(strip).queryByTitle('api')).toBeNull()
-    fireEvent.click(within(strip).getByRole('button', { name: 'inspector.closeTab {"name":"vpn"}' }))
-    expect(strip.querySelectorAll('.open-tab')).toHaveLength(0)
+    // One object left: no strip any more
+    expect(container.querySelector('.open-tabs')).toBeNull()
+  })
+  it('closes a tab by its own button', () => {
+    const { container } = render(<Page multi />)
+    fireEvent.click(screen.getByRole('button', { name: 'inspector.closeTab {"name":"api"}' }))
+    expect(container.querySelector('.open-tab')).toBeNull()
+  })
+  it('marks an object kept open from the menu', () => {
+    const onKeep = vi.fn()
+    const props = { label: 'd', tabsLabel: 't', tabs: [{ key: 1, title: 'vpn', icon: 'cert' }], activeKey: 1, onClose: () => {}, onKeep }
+    const { rerender } = render(<Zone dock={<Dock {...props} />} />)
+    expect(entry('inspector.keepOpen', 'menuitemcheckbox')).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'inspector.keepOpen' }))
+    expect(onKeep).toHaveBeenCalledTimes(1)
+    rerender(<Zone dock={<Dock {...props} kept />} />)
+    expect(entry('inspector.keepOpen', 'menuitemcheckbox')).toHaveAttribute('aria-checked', 'true')
   })
   it('moves between the sections with the arrows, Home and End', () => {
     render(<Page />)

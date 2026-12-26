@@ -1,13 +1,15 @@
 import { test, expect } from './support/fixtures'
 
-// Real geometry of the sectioned pages at 1600 px, as the Atelier form with a table of
+// Real geometry of the sectioned pages at 1790 px beside the side menu, as the Atelier form with a table of
 // contents draws it: 200 px contents, 24 px gap, frames on the whole column at every width (page-width.spec.ts)
 const EPS = 1
-const W = 1600
+const W = 1790
+// The side menu
+const MENU = 220
 const H = 1000
 const GUTTER = 24
 const TOC = 200
-const FORM = W - GUTTER - TOC - GUTTER - GUTTER
+const FORM = W - MENU - GUTTER - TOC - GUTTER - GUTTER
 type Box = { x: number; y: number; width: number; height: number }
 const box = async (locator): Promise<Box> => {
   const b = await locator.boundingBox()
@@ -32,9 +34,9 @@ for (const { path, toc, first } of PAGES) {
     await expect(frame).toBeVisible()
     const n = await box(nav)
     const f = await box(frame)
-    expect(Math.abs(n.x - GUTTER)).toBeLessThanOrEqual(EPS)
+    expect(Math.abs(n.x - MENU - GUTTER)).toBeLessThanOrEqual(EPS)
     expect(Math.abs(n.width - TOC)).toBeLessThanOrEqual(EPS)
-    expect(Math.abs(f.x - (GUTTER + TOC + GUTTER))).toBeLessThanOrEqual(EPS)
+    expect(Math.abs(f.x - (MENU + GUTTER + TOC + GUTTER))).toBeLessThanOrEqual(EPS)
     expect(Math.abs(f.width - FORM)).toBeLessThanOrEqual(EPS)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
@@ -75,25 +77,24 @@ test('every settings section is in view in the table of contents, no title cut',
   await page.goto('/settings')
   const nav = page.getByRole('navigation', { name: 'Settings sections', exact: true })
   await expect(nav).toBeVisible()
-  const status = await box(page.getByRole('contentinfo'))
   const links = nav.getByRole('link')
   expect(await links.count()).toBe(19)
   for (const item of await links.all()) {
     const r = await box(item)
-    expect(r.y + r.height).toBeLessThanOrEqual(status.y - 24 + EPS)
+    expect(r.y + r.height).toBeLessThanOrEqual(H + EPS)
   }
   expect(await nav.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
 })
 
 test('a short field keeps a short width, a long one its group, a button the width of its text', async ({ page, api }) => {
-  // 1440 px, the card on the column (1168 px), its fields under their caps: a short one 220 px, the public URL 640 px
+  // 1440 px, the card on the column (948 px), its fields under their caps: a short one 220 px, the public URL 640 px
   await page.setViewportSize({ width: 1440, height: H })
   await page.goto('/settings')
   const general = page.getByRole('region', { name: 'General', exact: true })
   await expect(general).toBeVisible()
   expect(Math.abs((await box(general.getByLabel('ACME public port'))).width - 220)).toBeLessThanOrEqual(2)
   expect(Math.abs((await box(general.getByLabel('Public URL', { exact: true }))).width - 640)).toBeLessThanOrEqual(2)
-  // 1600 px, the card on the column, the group on half of it (619 px): a short field stops at 220 px, the public URL fills the group
+  // 1790 px, the card on the column, the group on half of it (604 px): a short field stops at 220 px, the public URL fills the group
   await page.setViewportSize({ width: W, height: H })
   const half = (FORM - 2 - 40 - 48) / 2
   await expect.poll(async () => Math.abs((await box(general.getByLabel('Public URL', { exact: true }))).width - half)).toBeLessThanOrEqual(2)

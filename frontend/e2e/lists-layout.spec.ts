@@ -166,7 +166,7 @@ for (const width of [1280, 1600, 1920, 2560]) {
   })
 }
 
-// At 820 px the field takes the room the toolbar leaves, between its 170 px floor and the 540 px cap. That room
+// At 876 px (the menu folded) the field takes the room the toolbar leaves, between its 170 px floor and the 540 px cap. That room
 // follows the data: the source filter is as wide as its longest option (« Approval workflow » once another file
 // approved an issuance), so each case pins the sources and the tags the server lists, the long CA name loaded
 const SEARCH_FLOOR = 170
@@ -176,7 +176,7 @@ for (const [name, sources, roomy, tag] of [
   // A CA with a tag adds a fourth filter (#499)
   ['the filter by CA tag', [], false, 'Production'],
 ] as const) {
-  test(`at 820px the search of a list keeps the room its toolbar leaves, under 540 px, with ${name}`, async ({ page, api }) => {
+  test(`at 876px the search of a list keeps the room its toolbar leaves, under 540 px, with ${name}`, async ({ page, api }) => {
     await seedOnce('lists-layout-long-ca', () => createCA(api, { commonName: 'A certification authority named at length for the filter' }))
     await page.route((url) => url.pathname === '/api/v2/certificates/stats', async (route) => {
       const response = await route.fetch()
@@ -191,7 +191,7 @@ for (const [name, sources, roomy, tag] of [
       body.data = body.data.map((ca, i) => ({ ...ca, effective_tag: i ? null : tag }))
       return route.fulfill({ response, json: body })
     })
-    await page.setViewportSize({ width: 820, height: 1000 })
+    await page.setViewportSize({ width: 876, height: 1000 })
     const stats = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v2/certificates/stats')
     await page.goto('/certificates')
     await stats  // « All sources » is there before the stats: wait for them, not for the option count alone

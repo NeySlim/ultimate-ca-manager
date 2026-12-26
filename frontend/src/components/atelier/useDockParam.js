@@ -3,7 +3,7 @@
  * inspector `tab`, M:134-161): `?item=<id>&section=<id>`. `tab` already names the sub-view of
  * several pages, so the section takes `section`. Opening adds a history step, so Back closes the
  * dock; a section change or another object replaces it; closing a dock opened here steps back.
- * A dock with several open objects (`list`) also keeps them, as the mockup's `open=1,2,3`.
+ * A dock that keeps objects open (`list`) also holds them, as the mockup's `open=1,2,3`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
@@ -26,7 +26,7 @@ export const asId = (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v)
  * @param {string[]} [o.sections]  the section ids; another value in the URL reads as `fallback`
  * @param {string} [o.fallback]  the first section, left out of the URL
  * @param {string[]} [o.aliases]  former names of the object in incoming links (`selected`, `request`)
- * @param {boolean} [o.list]  the dock holds several objects: their ids live in `open` once there are two
+ * @param {boolean} [o.list]  the dock may keep several objects: the ids of those kept live in `open`
  */
 export function useDockParam({ sections, fallback = 'overview', aliases = [], list: withList = false } = {}) {
   const [params] = useSearchParams()
@@ -65,10 +65,10 @@ export function useDockParam({ sections, fallback = 'overview', aliases = [], li
     if (withList) next.delete(LIST_PARAM)
     if (patch.item != null) next.set(ITEM_PARAM, String(patch.item))
     if (patch.item != null && patch.section && patch.section !== fallback) next.set(SECTION_PARAM, patch.section)
-    // No object open, no list; a write without one keeps the URL's; a single object is `item` alone
+    // No object open, no list; a write without one keeps the URL's; none kept, `item` alone
     if (withList && patch.item != null) {
       const ids = patch.list ? patch.list.map(String) : kept ? kept.split(',') : []
-      if (ids.length > 1) next.set(LIST_PARAM, ids.join(','))
+      if (ids.length) next.set(LIST_PARAM, ids.join(','))
     }
     const qs = next.toString()
     const to = { pathname: loc.pathname, search: qs ? `?${qs}` : '', hash: loc.hash }

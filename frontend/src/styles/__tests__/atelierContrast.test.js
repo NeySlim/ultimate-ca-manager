@@ -22,6 +22,8 @@ const PAIRS = [
   ...['accent', 'good', 'warn', 'bad', 'warn-fill'].flatMap((c) => ['bg', 'panel', 'raised'].map((s) => [c, s, 3])),
   // the active tab and the current menu item write the accent on the selection
   ['accent', 'selected', 4.5],
+  // the count of the work left on an entry of the side menu
+  ['ink', 'warn-fill', 4.5],
   ['good', 'goodbg', 4.5], ['warn', 'warnbg', 4.5], ['bad', 'badbg', 4.5],
 ]
 
@@ -37,7 +39,7 @@ const ATELIER_STEPS = [
 
 // Aurore's accents: the gradient's two ends under the active tabs (page, dock), the sorted column (raised header)
 // and beside the open row (selected), 3:1; the module icons tinted by family on every ground of the bar,
-// the Modules menu and the palette, 3:1 (WCAG 1.4.11)
+// the side menu and the palette, 3:1 (WCAG 1.4.11)
 const AURORE_PAIRS = [
   ...['grad-a', 'grad-b'].flatMap((c) => ['bg', 'panel', 'raised', 'selected'].map((s) => [c, s, 3])),
   ...['pki', 'protocols', 'governance', 'admin'].flatMap((f) => SURFACES.map((s) => [`fam-${f}`, s, 3])),

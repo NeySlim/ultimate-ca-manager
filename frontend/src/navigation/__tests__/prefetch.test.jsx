@@ -1,6 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, act } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
 
 const spies = vi.hoisted(() => ({ prefetch: {} }))
 vi.mock('../pages', async () => {
@@ -15,7 +13,6 @@ vi.mock('../pages', async () => {
 
 import { prefetchModule, prefetchMenuAtIdle } from '../prefetch'
 import { ROLES, canFor } from '../../components/shell/__tests__/shellTestUtils'
-import { PinnedModules } from '../../components/shell/PinnedModules'
 import { MODULES } from '../registry'
 
 const started = () => Object.entries(spies.prefetch).filter(([, f]) => f.mock.calls.length).map(([id]) => id)
@@ -71,12 +68,5 @@ describe('menu prefetch', () => {
     prefetchMenuAtIdle(canFor(ROLES.admin))
     expect(window.requestIdleCallback).toHaveBeenCalled()
     delete window.requestIdleCallback
-  })
-
-  it('hovering a pinned entry starts its chunk', () => {
-    const { container } = render(
-      <MemoryRouter><PinnedModules pins={['settings']} activeId="" can={canFor(ROLES.admin)} /></MemoryRouter>)
-    act(() => { container.querySelector('[data-module="settings"]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
-    expect(started()).toEqual(['settings'])
   })
 })

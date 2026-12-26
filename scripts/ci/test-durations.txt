@@ -787,7 +787,7 @@
 0.41 tests/test_password_strength_contract.py
 0.18 tests/test_pem_encryption_helpers.py
 2.68 tests/test_pem_export_password.py
-0.48 tests/test_pins_preference.py
+0.48 tests/test_shell_preferences.py
 0.20 tests/test_pkcs11_config.py
 0.06 tests/test_pkcs11_fork.py
 0.28 tests/test_pkcs11_rsa_public_key.py

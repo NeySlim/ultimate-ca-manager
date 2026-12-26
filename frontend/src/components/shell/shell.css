@@ -1,74 +1,49 @@
 /*
  * The shell's own rules; not copies. Its parts are drawn by the mockup's rules (styles/atelier/maquette.css,
- * under .atl). Here: what the mockup's style.css says of its document (html, body, #app, the Aurore glow),
- * translated to the product's document, the deviations the shell needs, and the setup card's own styles.
+ * under .atl) and by side-menu.css. Here: the console's frame, what the mockup's style.css says of its document
+ * (html, body, the Aurore glow), the deviations the shell needs, and the Ko-fi card's own styles.
  */
 
-/* The mockup's #app without its study bar (a note on the mockup itself): the masthead, the stage, the status bar. */
-.shell-app { height: 100%; display: grid; grid-template-rows: 62px minmax(0, 1fr) 25px; }
-.shell-app .masthead { grid-row: 1; }
-.shell-app > .shell-main { grid-row: 2; }
-.shell-app .statusbar { grid-row: 3; }
+/* The menu down the whole left side; beside it the bar, then the page. --side, --bar: what fixed panels keep clear of. */
+.shell-app { --side: 220px; --bar: 52px; height: 100%; display: grid; grid-template: var(--bar) minmax(0, 1fr) / var(--side) minmax(0, 1fr); }
+.shell-app.menu-rail { --side: 56px; }
+.shell-app .side-menu { grid-area: 1 / 1 / -1 / 2; }
+.shell-app .masthead { grid-area: 1 / 2; }
+.shell-app > .shell-main { grid-area: 2 / 2; }
 /* The stage: the page (a zone draws its own dock) */
 .shell-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
 .shell-content { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
 .shell-page { flex: 1; display: flex; min-height: 0; min-width: 0; overflow: auto; }
 .shell-page:focus { outline: none; }
 .shell-page-wait { flex: 1; display: grid; place-items: center; min-height: 400px; }
-/* Phone width, the mockup's document rules: the whole document scrolls, the masthead sticks, the status bar ends the page */
+/* Phone width, the mockup's document rules: the whole document scrolls, the bar sticks, the menu is a drawer */
 @media (max-width: 800px) {
   html:has(.shell-app) { overflow: visible; }
   html:has(.shell-app), html:has(.shell-app) body { height: auto; min-height: 100%; }
   html:has(.shell-app) body { overflow: auto; }
   html:has(.shell-app) #root { height: auto; min-height: 100dvh; }
-  .shell-app { height: auto; min-height: 100dvh; display: flex; flex-direction: column; }
+  .shell-app { --side: 0px; height: auto; min-height: 100dvh; display: flex; flex-direction: column; }
   .shell-main, .shell-content, .shell-page { flex: 0 0 auto; min-height: 0; overflow: visible; }
 }
 
-/*
- * Deviations, under :root so they outrank the copied rule they amend.
- * The product has no study bar: what the mockup places under it (26 px) moves up by as much
- * (above 800 px only: a phone's panel covers the screen, its session banner sits at the bottom).
- */
+/* Deviations, under :root so they outrank the copied rule they amend. Fixed panels start under the bar, the session
+   alert is centred on the page (above 800 px only: a phone's panel covers the screen, its session alert sits at the bottom). */
 @media not all and (max-width: 800px) {
-  :root .shell-app .modules-menu, :root .shell-app .notif-panel { top: 62px; }
-  :root .shell-app .session-banner { top: 74px; }
+  :root .shell-app .masthead { min-width: 0; }
+  :root .shell-app .notif-panel { top: var(--bar); bottom: 0; }
+  :root .shell-app .session-banner { top: calc(var(--bar) + 12px); left: calc(50% + var(--side) / 2); width: min(680px, calc(100vw - var(--side) - 32px)); }
 }
-/* The brand keeps the room of the mockup's, whose "Atelier" label names the mockup itself */
-@media (min-width: 1251px) { :root .shell-app .masthead .brand { min-width: 143.5px; } }
-/* Nothing covers the brand on a phone: it keeps its width, the page picker gives way */
-@media (max-width: 800px) { :root .shell-app .masthead .brand { flex-shrink: 0; } }
-/* The product's count of expiring certificates, on the Certificates link, out of its layout, above its label */
-:root .masthead .main-nav .nav-count { top: 4px; right: 0; pointer-events: none; }
-/* The navigation help link in the Modules menu's foot keeps the foot's line height (the mockup has no link there) */
-:root .modules-menu .menu-foot > .text-link { padding-block: 0; }
-/* The service state's dot says the state (the mockup's dot says its simulation) */
-:root .statusbar .live .dot.good { color: var(--good); }
-:root .statusbar .live .dot.bad { color: var(--bad); }
-:root .statusbar .live .dot.muted { color: var(--muted); }
-/* The HA node and its role, the product's addition to the line: kept for assistive technology on a phone */
-@media (max-width: 800px) { :root .statusbar .live .ha-node { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } }
-/* The live connection's error tone, beside the mockup's good and warn tones of the bar's state links */
-:root .statusbar .ha-link.bad { color: var(--bad); }
-/* Over a phone's width the bar keeps its one line in any language: the shortcuts give way first, then the service
-   line and the HA node to an ellipsis (its dot and live connection stay), the activity's words last; the cluster and the
-   list of the windows keep their room */
-@media not all and (max-width: 800px) {
-  :root .atl .statusbar { min-width: 0; }
-  :root .atl .statusbar > * { white-space: nowrap; min-width: 0; }
-  :root .atl .statusbar > .ha-link { flex-shrink: 0; }
-  /* Shrink factors far apart, so each part gives way only once the one before is at its least */
-  :root .atl .statusbar > .status-activity { flex-shrink: 1; }
-  :root .atl .statusbar .status-activity { flex-wrap: nowrap; }
-  :root .atl .statusbar .status-activity > :not(.detached-wrap) { min-width: 0; }
-  :root .atl .statusbar .status-activity > .detached-wrap { flex-shrink: 0; }
-  :root .atl .statusbar .status-activity .status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  /* Only the service line's column (and the HA node's) may reach zero: the item never shrinks under the dot and live connection */
-  :root .atl .statusbar > .live { flex-shrink: 1000; min-width: auto; display: grid; grid-auto-flow: column; grid-template-columns: auto minmax(0, auto); grid-auto-columns: auto; column-gap: 6px; }
-  :root .atl .statusbar .live-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  :root .atl .statusbar > .live:has(> .ha-node) { grid-template-columns: auto minmax(0, auto) minmax(0, auto); }
-  :root .atl .statusbar .live > .ha-node { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  :root .atl .statusbar > .shortcut { display: block; flex: 0 1000000 auto; overflow: hidden; text-overflow: ellipsis; }
+/* The bar has the room of the links it lost: the search says what it does, help stays on screen at every width */
+:root .shell-app .masthead .search-command { flex: 0 1 420px; min-width: 0; }
+:root .shell-app .masthead .global-tools { flex-shrink: 0; }
+:root .shell-app .global-tools .help-button { display: inline-flex; }
+@media not all and (max-width: 800px) { :root .shell-app .masthead .search-command span { display: inline; } }
+/* On a phone the search is its icon, among the tools */
+@media (max-width: 800px) {
+  :root .shell-app .masthead .brand { flex-shrink: 0; }
+  :root .shell-app .masthead .search-command { flex: none; margin-left: auto; width: 38px; min-height: 38px; justify-content: center; border-color: transparent; background: transparent; }
+  :root .shell-app .masthead .global-tools { margin-left: 0; }
+  :root .shell-app #menu-button { width: 40px; min-height: 40px; margin-left: -8px; }
 }
 
 /* Aurore family, the mockup's body rules: a drifting aurora behind the console, one layer: a band along the top
@@ -108,9 +83,9 @@
   :root[data-theme="aurore"] body::before { display: none; }
 }
 
-/* The Ko-fi card, the product's own, in the gabarit of the mockup's floating card: in the corner over the
-   status bar, or in the page flow; Ko-fi's colours on its rule, its icon and its button */
-:root .session-banner.kofi-card { top: auto; bottom: 37px; left: auto; right: 32px; transform: none; width: min(460px, calc(100vw - 32px)); border-color: var(--line); border-left-color: var(--kofi-coral); }
+/* The Ko-fi card, the product's own, in the gabarit of the mockup's floating card: in the corner of the
+   page, or in its flow; Ko-fi's colours on its rule, its icon and its button */
+:root .session-banner.kofi-card { top: auto; bottom: 16px; left: auto; right: 32px; transform: none; width: min(460px, calc(100vw - 32px)); border-color: var(--line); border-left-color: var(--kofi-coral); }
 /* Over the page, under the detached windows and the shell's menus and panels; the session alert, which shares its frame, stays in front */
 :root .atl .session-banner.kofi-card { z-index: var(--z-kofi); }
 :root .session-banner.kofi-card.kofi-inline { position: static; width: auto; max-width: 560px; box-shadow: none; }
@@ -118,11 +93,3 @@
 :root .session-banner.kofi-card p > span { color: var(--text); font-size: 13px; }
 :root .session-banner.kofi-card .kofi-button { background: var(--kofi-coral-strong); border-color: var(--kofi-coral-strong); color: var(--paper); }
 :root .session-banner.kofi-card .kofi-button:hover { background: var(--kofi-coral-hover); filter: none; }
-
-/* The activity summary of the bar, the product's addition: each part has the look of the mockup's approvals link */
-:root .statusbar .status-activity { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; min-width: 0; }
-:root .statusbar .status-link { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 3px; color: var(--accent); font-weight: 500; font-size: 12px; white-space: nowrap; }
-:root .statusbar .status-link .icon { width: 14px; height: 14px; }
-:root .statusbar .status-link.calm { color: var(--muted); font-weight: 400; }
-/* The list of the detached windows opens upwards, above the bar */
-:root .statusbar .detached-menu { top: auto; bottom: calc(100% + 8px); }

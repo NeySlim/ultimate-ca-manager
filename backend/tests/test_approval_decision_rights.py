@@ -125,3 +125,28 @@ def test_the_list_reads_the_group_membership_once(app, setting):
         with app.app_context():
             db.session.query(ApprovalRequest).filter(ApprovalRequest.id.in_(extra)).delete(synchronize_session=False)
             db.session.commit()
+
+
+def _decidable(client):
+    r = client.get('/api/v2/approvals/stats')
+    assert r.status_code == 200, r.data
+    return r.get_json()['data']['decidable']
+
+
+def test_the_stats_count_what_the_caller_may_decide_not_what_it_sees(app, create_user, setting):
+    """The menu's counter: one's own request, another group's or a voted one is not work left."""
+    alice, bob, carol = (_login(app, setting[k]) for k in ('alice', 'bob', 'carol'))
+    viewer = _login(app, create_user(role='auditor'))
+
+    def pending(client):
+        listed = client.get('/api/v2/approvals?status=pending').get_json()['data']
+        return sum(1 for x in listed if x['decision_rights']['approve'] is None)
+    before = {k: _decidable(c) for k, c in (('alice', alice), ('bob', bob), ('carol', carol))}
+    assert before == {'alice': pending(alice), 'bob': pending(bob), 'carol': pending(carol)}
+    assert before['bob'] == before['alice'] + 1 == before['carol'] + 1
+    # A reader sees the requests and has none to decide
+    assert viewer.get('/api/v2/approvals/stats').get_json()['data']['pending'] >= 1
+    assert _decidable(viewer) == 0
+    # The vote is the work: the count follows it, the request still pending
+    assert bob.post(f'/api/v2/approvals/{setting["req"]}/approve', json={}).status_code == 200
+    assert _decidable(bob) == before['bob'] - 1

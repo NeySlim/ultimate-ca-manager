@@ -153,9 +153,9 @@
     "groups": "グループ",
     "crlOcsp": "CRL & OCSP",
     "trustStore": "トラストストア",
-    "navPki": "PKI",
+    "navPki": "証明書",
     "navSsh": "SSH",
-    "navProtocols": "プロトコル",
+    "navProtocols": "登録",
     "navGovernance": "ガバナンス",
     "navAdmin": "管理",
     "importExport": "インポート/エクスポート",
@@ -326,7 +326,7 @@
     "privateKey": "秘密鍵",
     "imported": "インポート済み",
     "scep": "SCEP と MDM",
-    "rbac": "アクセス制御",
+    "rbac": "ロール",
     "operations": "オペレーション",
     "logout": "ログアウト",
     "allCAs": "すべてのCA",
@@ -342,17 +342,6 @@
     "usersShort": "ユーザ",
     "cert": "証明書",
     "clear": "クリア",
-    "dashboardShort": "ホーム",
-    "acmeShort": "ACME",
-    "scepShort": "SCEP",
-    "crlOcspShort": "CRL/OCSP",
-    "trustStoreShort": "信頼",
-    "operationsShort": "操作",
-    "toolsShort": "ツール",
-    "rbacShort": "RBAC",
-    "hsmShort": "HSM",
-    "auditShort": "監査",
-    "settingsShort": "設定",
     "add": "追加",
     "allRoles": "すべてのロール",
     "approvals": "承認",
@@ -361,12 +350,8 @@
     "discovery": "証明書ディスカバリ",
     "exporting": "エクスポート中...",
     "exported": "エクスポート完了",
-    "policiesShort": "ポリシー",
-    "approvalsShort": "承認",
-    "reportsShort": "レポート",
     "auditor": "監査役",
     "est": "EST",
-    "estShort": "EST",
     "new": "新規",
     "completed": "完了",
     "notBefore": "開始日",
@@ -982,8 +967,6 @@
     "bulkExported_other": "証明書 {{count}} 件をエクスポートしました",
     "listLabel": "証明書の一覧",
     "uploadKey": "秘密鍵をアップロード",
-    "listNote": "開いた証明書はインスペクターで引き続き利用できます。",
-    "listNoteCloseOnNav": "開いた証明書はページを切り替えると閉じます（マイアカウントの設定）。",
     "loadFailed": "証明書を読み込めませんでした",
     "loadFailedCause": "原因: {{message}}。他のビューとインスペクターは引き続き使用できます。",
     "viewLog": "ログを表示",
@@ -2466,7 +2449,6 @@
     "email": "メール",
     "lastSeen": "最終アクセス",
     "exportList": "一覧をエクスポート",
-    "accounts": "アカウント",
     "tabs": {
       "profile": "プロフィール",
       "permissions": "権限"
@@ -3453,7 +3435,6 @@
     "challengeCopy": "コピー",
     "challengeGenerated": "生成日時",
     "challengeExpires": "有効期限",
-    "challengeAge": "経過",
     "challengeAgeUnknown": "未記録",
     "newIntuneAppShort": "新規アプリ",
     "deletedProfile": "削除されたプロファイル（No. {{id}}）",
@@ -6683,22 +6664,18 @@
     "maximize": "最大化"
   },
   "inspector": {
-    "region": "インスペクター",
-    "regionCertificate": "証明書インスペクター",
+    "regionCertificate": "証明書の詳細",
     "certificatesLabel": "開いている証明書",
     "sectionsLabel": "セクション",
     "certificateSections": "証明書のセクション",
     "closeTab": "{{name}}を閉じる",
-    "close": "インスペクターを閉じる",
-    "more": "開いているすべてのオブジェクト",
+    "close": "パネルを閉じる",
     "dockBottom": "下部にドッキング",
     "dockRight": "右側にドッキング",
-    "grow": "インスペクターを拡大",
-    "shrink": "インスペクターを縮小",
-    "changeHeight": "高さを変更",
-    "changeWidth": "幅を変更",
-    "resizeHeight": "インスペクターの高さ",
-    "resizeWidth": "インスペクターの幅",
+    "grow": "パネルを拡大",
+    "shrink": "パネルを縮小",
+    "resizeHeight": "パネルの高さ",
+    "resizeWidth": "パネルの幅",
     "loadFailed": "このオブジェクトを読み込めませんでした。",
     "types": {
       "certificate": "証明書",
@@ -6718,13 +6695,10 @@
     },
     "moreOpen_one": "開いているオブジェクトがほかに {{count}} 件",
     "moreOpen_other": "開いているオブジェクトがほかに {{count}} 件",
-    "hiddenObjects": "表示されていない開いたオブジェクト",
-    "moreOpenCertificates_one": "開いている証明書がほかに {{count}} 件",
-    "moreOpenCertificates_other": "開いている証明書がほかに {{count}} 件",
     "hiddenObjectsCount_one": "表示されていない開いたオブジェクト +{{count}} 件",
     "hiddenObjectsCount_other": "表示されていない開いたオブジェクト +{{count}} 件",
-    "expand": "インスペクターを展開",
-    "collapse": "インスペクターを折りたたむ",
+    "expand": "パネルを展開",
+    "collapse": "パネルを折りたたむ",
     "moreActions": "{{name}} のその他の操作",
     "cert": {
       "validity": "証明書の有効期間",
@@ -6800,7 +6774,9 @@
       "auditFailed": "監査ログを読み取れなかったため、証明書レコードの日付のみ表示しています。",
       "scope": "この証明書に関する直近 {{count}} 件の監査ログのエントリと、証明書レコードの日付。"
     },
-    "detach": "ウィンドウに切り離す"
+    "detach": "ウィンドウに切り離す",
+    "panelMenu": "パネルのオプション",
+    "keepOpen": "開いたままにする"
   },
   "bulk": {
     "selectedItems": "選択した項目",
@@ -8610,12 +8586,7 @@
   },
   "websocket": {
     "status": {
-      "active": "リアルタイム更新アクティブ",
-      "connecting": "接続中...",
-      "disabled": "リアルタイム更新無効",
-      "error": "接続エラー",
-      "live": "ライブ",
-      "offline": "オフライン"
+      "error": "接続エラー"
     }
   },
   "tsa": {
@@ -9328,19 +9299,8 @@
   "shell": {
     "mainNav": "メインナビゲーション",
     "skipToContent": "コンテンツへ移動",
-    "modules": "モジュール",
-    "modulesMenuLabel": "製品モジュール",
-    "pinCount": "バーに固定済み: {{count}} / {{max}}",
-    "pinModule": "{{name}}を固定",
-    "pinAdd": "バーに固定",
-    "pinRemove": "バーから外す",
-    "pinFull": "モジュールは最大 3 つまでです。別のものを固定するには 1 つ固定を解除してください。",
-    "pinHint": "モジュールを最大 3 つまで固定できます。メインバーの「アクティビティ」の後に表示されます。",
-    "navHelp": "ナビゲーションの使い方",
     "search": "検索と移動",
-    "escapeKey": "Esc",
     "searchPlaceholder": "検索…",
-    "navigate": "移動",
     "accountLabel": "アカウント: {{name}}、{{role}}",
     "accountLabelName": "アカウント: {{name}}",
     "signOut": "サインアウト",
@@ -9356,8 +9316,6 @@
     "mfaMethod": {
       "totp": "認証アプリ"
     },
-    "expiringCount_one": "期限切れ間近または期限切れの証明書が{{count}}件",
-    "expiringCount_other": "期限切れ間近または期限切れの証明書が{{count}}件",
     "statusRunning": "サービス稼働中",
     "statusUnreachable": "サービスに接続できません",
     "statusSafeMode": "セーフモード",
@@ -9369,8 +9327,6 @@
     "haNodes_other": "{{count}} ノード · すべて最新",
     "haLate_one": "{{count}} ノードが遅延",
     "haLate_other": "{{count}} ノードが遅延",
-    "approvalsPending_one": "承認待ち {{count}} 件",
-    "approvalsPending_other": "承認待ち {{count}} 件",
     "theme": {
       "menu": "テーマ",
       "label": "テーマ: {{theme}}",
@@ -9437,42 +9393,30 @@
       "cas": "認証局",
       "activity": "アクティビティ"
     },
-    "modulePages_one": "{{count}} ページ",
-    "modulePages_other": "{{count}} ページ",
-    "pinFullTitle": "固定できるモジュールは最大 3 つです",
     "moduleDesc": {
       "csrs": "CSR の受領、確認、署名。",
       "templates": "発行プロファイル、拡張、有効期間。",
       "truststore": "インポートした外部のトラストアンカー。",
       "tools": "証明書と鍵のデコード、変換、確認。",
       "userCertificates": "ユーザーの個人証明書。",
-      "acme": "自社の CA が ACME クライアントに発行する証明書。",
-      "scep": "機器と MDM の登録。",
-      "est": "HTTPS による安全な登録。",
-      "tsa": "文書と署名のタイムスタンプ。",
-      "crlOcsp": "失効リストと OCSP レスポンダー。",
       "policies": "発行ルールと名前の制約。",
-      "approvals": "承認待ちの要求。",
-      "keyRecovery": "アーカイブされた秘密鍵の復元。",
-      "reports": "予定されたインベントリと期限。",
       "discovery": "ネットワーク上に公開された証明書の検出。",
-      "sshCas": "SSH 鍵に署名する認証局。",
-      "sshCertificates": "アカウントとホストの SSH 証明書。",
       "operations": "インポート、エクスポート、一括操作。",
-      "users": "ユーザーアカウントとグループ。",
       "rbac": "ロールと権限。",
       "hsm": "ハードウェアモジュールと鍵保管庫。",
-      "audit": "操作とサインインの記録。",
-      "logs": "サービスの技術ログ。",
-      "settings": "インスタンスの全般設定。",
-      "sshHosts": "SSHエージェントが登録したサーバーとそのホスト証明書",
-      "acmeClient": "Let's Encrypt などの公開 CA（ACME クライアント）。"
+      "settings": "インスタンスの全般設定。"
     },
     "moduleLabel": {
-      "crlOcsp": "CRL / OCSP",
+      "crlOcsp": "CRL と OCSP",
       "truststore": "トラストストア",
       "discovery": "検出",
-      "hsm": "HSM"
+      "hsm": "HSM",
+      "csrs": "署名要求",
+      "tsa": "タイムスタンプ",
+      "sshHosts": "ホスト",
+      "users": "ユーザーとロール",
+      "operations": "インポートとエクスポート",
+      "tools": "ツール"
     },
     "haMaintenanceShort": "メンテナンス中",
     "haIndicatorLabel": "高可用性: {{state}}。ノードを表示",
@@ -9578,10 +9522,6 @@
       "lockInHours": "操作がない状態が {{hours}} 時間続くとロック"
     },
     "activity": {
-      "label": "アクティビティ",
-      "calm": "保留中のものはありません",
-      "queue_one": "要対応 {{count}} 件",
-      "queue_other": "要対応 {{count}} 件",
       "windows_one": "ウィンドウ {{count}} 件",
       "windows_other": "ウィンドウ {{count}} 件",
       "windowsLabel": "切り離したウィンドウ",
@@ -9592,6 +9532,17 @@
         "other": "バックグラウンドタスクを実行中",
         "discovery_dns": "名前を解決中"
       }
+    },
+    "menu": {
+      "collapse": "メニューを折りたたむ",
+      "expand": "メニューを展開",
+      "open": "メニューを開く"
+    },
+    "count": {
+      "approvals_one": "判断待ちの申請 {{count}} 件",
+      "approvals_other": "判断待ちの申請 {{count}} 件",
+      "renewals_one": "更新が必要な証明書 {{count}} 件",
+      "renewals_other": "更新が必要な証明書 {{count}} 件"
     }
   },
   "overview": {
@@ -10284,8 +10235,6 @@
     "removeUrl": "{{url}} を削除",
     "newUrl": "新しいURL: {{name}}",
     "view": "表示",
-    "sections_one": "{{count}} 件のセクション",
-    "sections_other": "{{count}} 件のセクション",
     "sectionsOf": "セクション: {{name}}",
     "status": {
       "state": "状態",

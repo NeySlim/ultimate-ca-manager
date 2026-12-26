@@ -155,9 +155,9 @@
     "groups": "Groups",
     "crlOcsp": "CRL & OCSP",
     "trustStore": "Trust Store",
-    "navPki": "PKI",
+    "navPki": "Certificates",
     "navSsh": "SSH",
-    "navProtocols": "Protocols",
+    "navProtocols": "Enrollment",
     "navGovernance": "Governance",
     "navAdmin": "Administration",
     "importExport": "Import / Export",
@@ -329,7 +329,7 @@
     "privateKey": "Private Key",
     "imported": "Imported",
     "scep": "SCEP and MDM",
-    "rbac": "Access Control",
+    "rbac": "Roles",
     "operations": "Operations",
     "policies": "Policies",
     "approvals": "Approvals",
@@ -349,25 +349,10 @@
     "usersShort": "Users",
     "cert": "Cert",
     "clear": "Clear",
-    "dashboardShort": "Home",
-    "acmeShort": "ACME",
-    "scepShort": "SCEP",
-    "crlOcspShort": "CRL/OCSP",
-    "trustStoreShort": "Trust",
-    "operationsShort": "Ops",
-    "toolsShort": "Tools",
-    "rbacShort": "RBAC",
-    "hsmShort": "HSM",
-    "auditShort": "Audit",
-    "settingsShort": "Settings",
     "allRoles": "All Roles",
     "exporting": "Exporting...",
     "exported": "Exported",
-    "policiesShort": "Policies",
-    "approvalsShort": "Approvals",
-    "reportsShort": "Reports",
     "est": "EST",
-    "estShort": "EST",
     "new": "new",
     "completed": "Completed",
     "notBefore": "Not Before",
@@ -982,8 +967,6 @@
     "bulkExported_other": "{{count}} certificates exported",
     "listLabel": "List of certificates",
     "uploadKey": "Upload private key",
-    "listNote": "Open certificates stay available in the inspector.",
-    "listNoteCloseOnNav": "Open certificates close when you change page (setting in My Account).",
     "loadFailed": "Could not load the certificates",
     "loadFailedCause": "Cause: {{message}}. The other views and the inspector stay usable.",
     "viewLog": "View the log",
@@ -2466,7 +2449,6 @@
     "email": "Email",
     "lastSeen": "Last access",
     "exportList": "Export the list",
-    "accounts": "Accounts",
     "tabs": {
       "profile": "Profile",
       "permissions": "Permissions"
@@ -3453,7 +3435,6 @@
     "challengeCopy": "Copy",
     "challengeGenerated": "Generated",
     "challengeExpires": "Expires",
-    "challengeAge": "Age",
     "challengeAgeUnknown": "Not recorded",
     "newIntuneAppShort": "New app",
     "deletedProfile": "Deleted profile (no. {{id}})",
@@ -6683,22 +6664,18 @@
     "maximize": "Maximize"
   },
   "inspector": {
-    "region": "Inspector",
-    "regionCertificate": "Certificate inspector",
+    "regionCertificate": "Certificate details",
     "certificatesLabel": "Open certificates",
     "sectionsLabel": "Sections",
     "certificateSections": "Certificate sections",
     "closeTab": "Close {{name}}",
-    "close": "Close inspector",
-    "more": "All open objects",
+    "close": "Close the panel",
     "dockBottom": "Dock at the bottom",
     "dockRight": "Dock on the right",
-    "grow": "Enlarge the inspector",
-    "shrink": "Reduce the inspector",
-    "changeHeight": "Change the height",
-    "changeWidth": "Change the width",
-    "resizeHeight": "Inspector height",
-    "resizeWidth": "Inspector width",
+    "grow": "Enlarge the panel",
+    "shrink": "Reduce the panel",
+    "resizeHeight": "Panel height",
+    "resizeWidth": "Panel width",
     "loadFailed": "This object could not be loaded.",
     "types": {
       "certificate": "Certificate",
@@ -6718,13 +6695,10 @@
     },
     "moreOpen_one": "{{count}} more open object",
     "moreOpen_other": "{{count}} more open objects",
-    "hiddenObjects": "Open objects not shown",
-    "moreOpenCertificates_one": "{{count}} other open certificate",
-    "moreOpenCertificates_other": "{{count}} other open certificates",
     "hiddenObjectsCount_one": "+{{count}} open object not shown",
     "hiddenObjectsCount_other": "+{{count}} open objects not shown",
-    "expand": "Unfold the inspector",
-    "collapse": "Fold the inspector",
+    "expand": "Unfold the panel",
+    "collapse": "Fold the panel",
     "moreActions": "Other actions for {{name}}",
     "cert": {
       "validity": "Certificate validity",
@@ -6800,7 +6774,9 @@
       "auditFailed": "The audit log could not be read: only the dates of the certificate's record are shown.",
       "scope": "The latest {{count}} audit log entries for this certificate, and the dates of the certificate's record."
     },
-    "detach": "Detach into a window"
+    "detach": "Detach into a window",
+    "panelMenu": "Panel options",
+    "keepOpen": "Keep open"
   },
   "bulk": {
     "selectedItems": "Selected items",
@@ -8610,12 +8586,7 @@
   },
   "websocket": {
     "status": {
-      "active": "Real-time updates active",
-      "connecting": "Connecting…",
-      "disabled": "Real-time updates disabled",
-      "error": "Connection error",
-      "live": "Live",
-      "offline": "Offline"
+      "error": "Connection error"
     }
   },
   "tsa": {
@@ -9328,19 +9299,8 @@
   "shell": {
     "mainNav": "Main navigation",
     "skipToContent": "Skip to content",
-    "modules": "Modules",
-    "modulesMenuLabel": "Product modules",
-    "pinCount": "{{count}} / {{max}} pinned in the bar",
-    "pinModule": "Pin {{name}}",
-    "pinAdd": "Pin to the bar",
-    "pinRemove": "Remove from the bar",
-    "pinFull": "Three modules at most: unpin one to pin another.",
-    "pinHint": "Pin up to three modules: they appear after Activity in the main bar.",
-    "navHelp": "How navigation works",
     "search": "Search and navigate",
-    "escapeKey": "Esc",
     "searchPlaceholder": "Search…",
-    "navigate": "Navigate",
     "accountLabel": "Account: {{name}}, {{role}}",
     "accountLabelName": "Account: {{name}}",
     "signOut": "Sign out",
@@ -9356,8 +9316,6 @@
     "mfaMethod": {
       "totp": "authenticator app"
     },
-    "expiringCount_one": "{{count}} certificate expiring or expired",
-    "expiringCount_other": "{{count}} certificates expiring or expired",
     "statusRunning": "Service running",
     "statusUnreachable": "Service unreachable",
     "statusSafeMode": "Safe mode",
@@ -9369,8 +9327,6 @@
     "haNodes_other": "{{count}} nodes · all up to date",
     "haLate_one": "{{count}} node late",
     "haLate_other": "{{count}} nodes late",
-    "approvalsPending_one": "{{count}} approval pending",
-    "approvalsPending_other": "{{count}} approvals pending",
     "theme": {
       "menu": "Theme",
       "label": "Theme: {{theme}}",
@@ -9437,42 +9393,30 @@
       "cas": "Authorities",
       "activity": "Activity"
     },
-    "modulePages_one": "{{count}} page",
-    "modulePages_other": "{{count}} pages",
-    "pinFullTitle": "Three modules pinned at most",
     "moduleDesc": {
       "csrs": "Receive, check and sign CSRs.",
       "templates": "Issuance profiles, extensions and lifetimes.",
       "truststore": "Imported external trust anchors.",
       "tools": "Decode, convert and check certificates and keys.",
       "userCertificates": "Personal certificates of users.",
-      "acme": "Certificates your own CA gives to ACME clients.",
-      "scep": "Enrollment of devices and MDM.",
-      "est": "Secure enrollment over HTTPS.",
-      "tsa": "Time-stamping of documents and signatures.",
-      "crlOcsp": "Revocation lists and OCSP responder.",
       "policies": "Issuance rules and name constraints.",
-      "approvals": "Requests awaiting validation.",
-      "keyRecovery": "Recovery of archived private keys.",
-      "reports": "Scheduled inventories and due dates.",
       "discovery": "Find the certificates exposed on the network.",
-      "sshCas": "Authorities that sign SSH keys.",
-      "sshCertificates": "SSH certificates of accounts and hosts.",
       "operations": "Imports, exports and bulk operations.",
-      "users": "User accounts and groups.",
       "rbac": "Roles and permissions.",
       "hsm": "Hardware modules and key vaults.",
-      "audit": "Journal of operations and sign-ins.",
-      "logs": "Technical logs of the service.",
-      "settings": "General configuration of the instance.",
-      "sshHosts": "Servers enrolled by the SSH agent and their host certificates",
-      "acmeClient": "Let's Encrypt and other public CAs (ACME client)."
+      "settings": "General configuration of the instance."
     },
     "moduleLabel": {
-      "crlOcsp": "CRL / OCSP",
-      "truststore": "Trust Store",
+      "crlOcsp": "CRL and OCSP",
+      "truststore": "Trust store",
       "discovery": "Discovery",
-      "hsm": "HSM"
+      "hsm": "HSM",
+      "csrs": "Signing requests",
+      "tsa": "Timestamping",
+      "sshHosts": "Hosts",
+      "users": "Users and roles",
+      "operations": "Import and export",
+      "tools": "Tools"
     },
     "haMaintenanceShort": "Maintenance in progress",
     "haIndicatorLabel": "High availability: {{state}}. See the nodes",
@@ -9578,10 +9522,6 @@
       "lockInHours": "Locks after {{hours}} h of inactivity"
     },
     "activity": {
-      "label": "Activity",
-      "calm": "Nothing pending",
-      "queue_one": "{{count}} to act on",
-      "queue_other": "{{count}} to act on",
       "windows_one": "{{count}} window",
       "windows_other": "{{count}} windows",
       "windowsLabel": "Detached windows",
@@ -9592,6 +9532,17 @@
         "other": "Background task in progress",
         "discovery_dns": "Name resolution in progress"
       }
+    },
+    "menu": {
+      "collapse": "Collapse the menu",
+      "expand": "Expand the menu",
+      "open": "Open the menu"
+    },
+    "count": {
+      "approvals_one": "{{count}} request to decide",
+      "approvals_other": "{{count}} requests to decide",
+      "renewals_one": "{{count}} certificate to renew",
+      "renewals_other": "{{count}} certificates to renew"
     }
   },
   "overview": {
@@ -10284,8 +10235,6 @@
     "removeUrl": "Remove {{url}}",
     "newUrl": "New URL: {{name}}",
     "view": "View",
-    "sections_one": "{{count}} section",
-    "sections_other": "{{count}} sections",
     "sectionsOf": "Sections: {{name}}",
     "status": {
       "state": "State",

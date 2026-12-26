@@ -61,6 +61,7 @@ vi.mock('../../services', () => ({
 }))
 
 import UsersGroupsPage from '../UsersGroupsPage'
+import { PageTabsContext } from '../../components/atelier/pageTabsSlot'
 import { apiContract } from '../../test/apiContract.js'
 
 const ME = { id: 1, username: 'admin', full_name: 'Administrateur', email: 'admin@example.com', role: 'admin', active: true,
@@ -76,7 +77,9 @@ const DETAIL = apiContract('groups_detail')
 const GROUP = { ...DETAIL, id: 3, name: 'pki-ops', description: 'Exploitation', member_count: 1, permissions: ['read:audit'],
   members: [{ ...DETAIL.members[0], id: 1, group_id: 3, user_id: 2, username: 'c.durand', email: 'c@example.com', full_name: 'Chloé Durand' }] }
 
-const page = (route = '/users') => render(<MemoryRouter initialEntries={[route]}><UsersGroupsPage /></MemoryRouter>)
+// The tabs the shell gives the page (AppShell)
+const TABS = { label: 'tabs', current: 'users', tabs: [{ id: 'users', labelKey: 'common.users', to: '/users' }, { id: 'groups', labelKey: 'common.groups', to: '/users?tab=groups' }] }
+const page = (route = '/users') => render(<MemoryRouter initialEntries={[route]}><PageTabsContext.Provider value={TABS}><UsersGroupsPage /></PageTabsContext.Provider></MemoryRouter>)
 const dockOf = (container) => container.querySelector('aside#inspector')
 
 beforeEach(() => {
@@ -223,9 +226,7 @@ describe('the account list', () => {
     expect(more).not.toBeNull()
     fireEvent.click(within(more).getByRole('button', { name: 'common.moreActions' }))
     const items = within(more).getAllByRole('menuitem').map((b) => b.textContent)
-    expect(items).toEqual(['common.groups', 'users.exportList'])
-    fireEvent.click(within(more).getByRole('menuitem', { name: 'common.groups' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'common.groups' })).toBeInTheDocument()
+    expect(items).toEqual(['users.exportList'])
   })
 
   it('exports the whole list, a formula-like cell neutralised', async () => {
@@ -335,15 +336,15 @@ describe('the account dock', () => {
 })
 
 describe('the groups view', () => {
-  it('opens from the head, lists the groups and their members', async () => {
+  it('opens from its tab, lists the groups and their members', async () => {
     const { container } = page()
     await screen.findByRole('button', { name: 'Chloé Durand' })
-    fireEvent.click(screen.getByRole('button', { name: 'common.groups' }))
+    fireEvent.click(screen.getByRole('link', { name: 'common.groups' }))
     fireEvent.click(await screen.findByRole('button', { name: 'pki-ops' }))
     await waitFor(() => expect(m.groupById).toHaveBeenCalledWith(3))
     fireEvent.click(within(dockOf(container)).getByRole('tab', { name: 'groups.members' }))
     expect(await within(dockOf(container)).findByText('c.durand')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'users.accounts' }))
+    fireEvent.click(screen.getByRole('link', { name: 'common.users' }))
     expect(await screen.findByRole('button', { name: 'Chloé Durand' })).toBeTruthy()
   })
 
@@ -454,7 +455,7 @@ describe('the account and group dialogs', () => {
     m.create.mockResolvedValue({})
     page()
     await screen.findByRole('button', { name: 'Chloé Durand' })
-    fireEvent.click(screen.getByRole('button', { name: 'common.groups' }))
+    fireEvent.click(screen.getByRole('link', { name: 'common.groups' }))
     await screen.findByRole('button', { name: 'pki-ops' })
     fireEvent.click(screen.getByRole('button', { name: 'groups.createGroup' }))
     const dialog = await waitFor(() => { const d = document.querySelector('dialog'); expect(d).toBeTruthy(); return d })
@@ -480,7 +481,7 @@ describe('the account and group dialogs', () => {
 describe('the open account or group in the URL', () => {
   let where
   function Where() { const l = useLocation(); where = l.pathname + l.search; return null }
-  const at = (url) => render(<MemoryRouter initialEntries={[url]}><UsersGroupsPage /><Where /></MemoryRouter>)
+  const at = (url) => render(<MemoryRouter initialEntries={[url]}><PageTabsContext.Provider value={TABS}><UsersGroupsPage /></PageTabsContext.Provider><Where /></MemoryRouter>)
 
   it('opens the account of a palette result (?selected=) and writes it as item', async () => {
     const { container } = at('/users?selected=2')
@@ -495,8 +496,8 @@ describe('the open account or group in the URL', () => {
     await waitFor(() => expect(dockOf(container)).toBeTruthy())
     expect(within(dockOf(container)).getByRole('tab', { name: 'groups.members' })).toHaveAttribute('aria-selected', 'true')
     await waitFor(() => expect(m.groupById).toHaveBeenCalledWith(3))
-    fireEvent.click(screen.getByRole('button', { name: 'users.accounts' }))
-    await waitFor(() => expect(where).toBe('/users?tab=users'))
+    fireEvent.click(screen.getByRole('link', { name: 'common.users' }))
+    await waitFor(() => expect(where).toBe('/users'))
     expect(dockOf(container)).toBeNull()
   })
 })

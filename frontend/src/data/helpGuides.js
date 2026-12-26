@@ -66,7 +66,7 @@ Pick the **Operator** preset (To handle, Automation health, Hierarchy, Expiry ho
 The header offers **Issue**, which opens the certificate form, to who may issue certificates.
 
 ## Refreshing
-Cards load when the page opens and reload on their own, without leaving the page, when certificates or CAs change, when the live link comes back and when you return to the tab; the refresh button of the header reloads them all at once. While the live link is down they reload once a minute. A card that could not read says why (the status and the request) and offers **Retry**, and **View the log** for who may read it. The connection icon in the top bar shows the state of the live link, and the status bar at the bottom shows the version and whether the service answers.
+Cards load when the page opens and reload on their own, without leaving the page, when certificates or CAs change, when the live link comes back and when you return to the tab; the refresh button of the header reloads them all at once. While the live link is down they reload once a minute. A card that could not read says why (the status and the request) and offers **Retry**, and **View the log** for who may read it. The foot of the side menu shows the version, whether the service answers, and an icon while the live link is lost.
 `
   },
 
@@ -483,7 +483,7 @@ Star ⭐ important certificates to bookmark them. Favorites are listed in the co
 
 Tick two to four certificates in the list and click **Compare** in the selection bar to see them side by side in a detached window (a dialog on a phone): subject, issuer, validity, key algorithm and size, alternative names, key usages, fingerprints, serial number and the other extensions, one column per certificate. A line identical for all is merged into one cell marked *Identical*; a line that differs is marked by a stroke beside its label, and in a list (names, usages, extensions) **+** marks the element not every certificate has. **Show only the differences** hides the identical lines.
 
-**Detach into a window**, among the tools of the inspector, opens the certificate in a window over the page with the same sections and actions. Several windows stay open at once, even on other pages: drag one by its title bar, resize it by an edge or a corner, or use the move button at the start of its title bar with the arrow keys (Shift and the arrow keys resize). Its maximize button, or a double-click on the title bar, spreads it between the top bar and the status bar, and gives back its place and size the next time; the comparison window has the same button. The status bar lists the open windows to bring one back in front; the cross or Escape closes it.
+**Detach into a window**, in the options of the inspector, opens the certificate in a window over the page with the same sections and actions. Several windows stay open at once, even on other pages: drag one by its title bar, resize it by an edge or a corner, or use the move button at the start of its title bar with the arrow keys (Shift and the arrow keys resize). Its maximize button, or a double-click on the title bar, spreads it over the page, beside the menu, and gives back its place and size the next time; the comparison window has the same button. The foot of the side menu lists the open windows to bring one back in front; the cross or Escape closes it.
 
 ## Bulk Actions
 
@@ -505,7 +505,7 @@ A confirmation names the selected certificates. When the server refuses some of 
 - **Sorting**: By name, expiry date, creation date, status
 - **Columns**: Common name, description, state, issuer, source, expiry and key algorithm by default; the **Columns** button adds the compliance grade, the hybrid link, the creation date and the comment
 - **Row actions**: Export on the row; the other actions in the inspector a click on the row opens: Export and Renew in its heading, Rename, Revoke, Delete and the rest in its ⋯ menu
-- **Inspector**: opens under the list, inside the page margins, or on its right from 1200 px wide; its place and size follow your account on every page. A certificate opened from another page (the search, an approval, an authority) comes here, in this inspector. Drag its edge or use the arrow keys on it to resize it, fold it to its tab strip, enlarge it. Open certificates stay as tabs; those that do not fit go into a +N menu. Its tabs are Overview, Chain, Extensions, History and PEM; History lists the dates of the record and, with read:audit, the latest 100 audit entries of this certificate
+- **Inspector**: opens beside the list, or over it when the list would lose its main columns; another row takes its place. Its place and size follow your account on every page. A certificate opened from another page (the search, an approval, an authority) comes here, in this inspector. Drag its edge or use the arrow keys on it to resize it, or enlarge it over the page. Its ⋯ menu puts it under the list, detaches it, or keeps the certificate open: those kept stand as tabs, and those that do not fit go into a +N menu. Its tabs are Overview, Chain, Extensions, History and PEM; History lists the dates of the record and, with read:audit, the latest 100 audit entries of this certificate
 
 ## Conformance linting
 

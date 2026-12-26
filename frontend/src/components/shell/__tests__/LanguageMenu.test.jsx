@@ -1,9 +1,9 @@
-/** The bar's language menu: radio items of the ten languages, the current one checked, the account's own path, one menu at a time. */
+/** The sign-in pages' language menu: radio items of the ten languages, the current one checked, the account's own path, one menu at a time. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { ROLES, canFor, tStub } from './shellTestUtils'
+import { tStub } from './shellTestUtils'
 
 const i18n = vi.hoisted(() => ({ language: 'fr-FR', changeLanguage: vi.fn() }))
 const persistPreference = vi.hoisted(() => vi.fn())
@@ -13,19 +13,12 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 vi.mock('../../../stores/userPreferencesStore', async (importOriginal) => ({ ...(await importOriginal()), persistPreference }))
-vi.mock('../../../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { username: 'probe', role: 'viewer' }, logout: vi.fn(), authMethod: 'password' }),
-}))
 vi.mock('../../../contexts/ThemeContext', () => ({
   useTheme: () => ({ themeFamily: 'atelier', setThemeFamily: vi.fn(), mode: 'dark', setMode: vi.fn(), resolvedMode: 'dark', themes: [] }),
 }))
-vi.mock('../../../services/dashboard.service', () => ({ dashboardService: { getQueue: vi.fn().mockResolvedValue({ data: { items: [] } }) } }))
-vi.mock('../../../services/audit.service', () => ({ default: { getLogs: vi.fn().mockResolvedValue({ data: [] }) } }))
-vi.mock('../../../services/auth.service', () => ({ authService: { getCurrentUser: vi.fn().mockResolvedValue({ data: {} }) } }))
-vi.mock('../../WebSocketIndicator', () => ({ WebSocketIndicator: () => <span data-testid="ws" /> }))
-vi.mock('../../../services', () => ({ certificatesService: { getStats: vi.fn().mockResolvedValue({ data: { expiring: 0, expired: 0 } }) } }))
 
-import { TopBar } from '../TopBar'
+import { LanguageMenu } from '../LanguageMenu'
+import { ThemeMenu } from '../ThemeMenu'
 
 const NAMES = ['English', 'Français', 'Deutsch', 'Español', 'Italiano', 'Português', 'Українська', 'Русский', '中文', '日本語']
 
@@ -33,7 +26,7 @@ function setup() {
   const user = userEvent.setup()
   render(
     <MemoryRouter>
-      <TopBar can={canFor(ROLES.admin)} pins={[]} activeId="" hasHelp onOpenSearch={vi.fn()} onOpenHelp={vi.fn()} onTogglePin={vi.fn()} />
+      <div className="auth-tools"><LanguageMenu /><ThemeMenu /></div>
     </MemoryRouter>
   )
   return user
@@ -47,16 +40,7 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-describe('LanguageMenu in the bar', () => {
-  it('sits in the tools just before the theme button', () => {
-    setup()
-    const tools = document.querySelector('.global-tools')
-    const order = [...tools.children].map(el => el.querySelector('button')?.id || el.id)
-    expect(order.indexOf('language-button')).toBe(order.indexOf('theme-button') - 1)
-    expect(trigger()).toHaveClass('icon-btn', 'quiet')
-    expect(trigger()).toHaveAttribute('aria-haspopup', 'menu')
-  })
-
+describe('LanguageMenu on a sign-in page', () => {
   it('opens on the ten languages, each in its own language, the current one checked and focused', async () => {
     const user = setup()
     expect(menu()).not.toBeVisible()
@@ -103,7 +87,7 @@ describe('LanguageMenu in the bar', () => {
     expect(menu()).not.toBeVisible()
   })
 
-  it('keeps one menu open at a time with the theme and the account', async () => {
+  it('keeps one menu open at a time with the theme', async () => {
     const user = setup()
     await user.click(trigger())
     await user.click(screen.getByRole('button', { name: /^shell\.theme\.label/ }))
@@ -112,8 +96,5 @@ describe('LanguageMenu in the bar', () => {
     await user.click(trigger())
     expect(document.getElementById('theme-menu')).not.toBeVisible()
     expect(menu()).toBeVisible()
-    await user.click(screen.getByRole('button', { name: /^shell\.accountLabel/ }))
-    expect(menu()).not.toBeVisible()
-    expect(document.getElementById('user-menu')).toBeVisible()
   })
 })

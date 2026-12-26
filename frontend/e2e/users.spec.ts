@@ -9,8 +9,7 @@ test('an operator neither sees nor opens the administration pages', async ({ api
   const { page, api: own } = await signIn(operator.username, operator.password)
 
   await page.goto('/')
-  await page.getByRole('button', { name: 'Modules' }).click()
-  const menu = page.getByRole('navigation', { name: 'Product modules' })
+  const menu = page.getByRole('navigation', { name: 'Main navigation' })
   await expect(menu.locator('a[href="/templates"]')).toBeVisible()
   for (const m of ADMIN_ONLY) await expect(menu.locator(`a[href="${m.path}"]`)).toHaveCount(0)
 

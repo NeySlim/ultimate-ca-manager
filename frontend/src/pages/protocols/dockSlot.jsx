@@ -18,12 +18,12 @@ export function DockSlotProvider({ children }) {
 /** The slot, a box without layout of its own, in the Zone's dock subtree (it reads the anchoring setter there). */
 export function DockSlot() {
   const { setSlot } = useContext(SlotContext)
-  const setRight = useContext(DockSideContext)
+  const setSide = useContext(DockSideContext)
   const ref = useRef(null)
   useEffect(() => {
-    setSlot({ node: ref.current, setRight })
+    setSlot({ node: ref.current, setSide })
     return () => setSlot(null)
-  }, [setRight, setSlot])
+  }, [setSide, setSlot])
   return <div className="dock-slot" ref={ref} />
 }
 
@@ -32,5 +32,5 @@ export function DockSlot() {
 export function SlotDock({ children }) {
   const { slot } = useContext(SlotContext)
   if (!slot?.node || !children) return null
-  return createPortal(<DockSideContext.Provider value={slot.setRight}>{children}</DockSideContext.Provider>, slot.node)
+  return createPortal(<DockSideContext.Provider value={slot.setSide}>{children}</DockSideContext.Provider>, slot.node)
 }

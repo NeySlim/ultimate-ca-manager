@@ -103,7 +103,7 @@ test.describe('the ACME views beside the right dock at 1406 px', () => {
 })
 
 test.describe('a list and its inspector scroll apart', () => {
-  test.use({ viewport: { width: 1600, height: 640 } })
+  test.use({ viewport: { width: 1600, height: 560 } })
 
   /** Scrolls `list` to its end: the inspector stays where it was and the page itself does not scroll. */
   async function scrollApart(page: Page, list: Locator, inspector: Locator) {
@@ -133,7 +133,7 @@ test.describe('a list and its inspector scroll apart', () => {
 
   test('certificates and templates: the list and the dock', async ({ page, api }) => {
     const ca = await createCA(api)
-    for (let i = 0; i < 8; i++) await issueCert(api, ca.id)
+    for (let i = 0; i < 14; i++) await issueCert(api, ca.id)
     for (const path of ['/certificates', '/templates']) {
       await page.goto(path)
       await page.locator('tbody tr').first().locator('button.entity-name').click()
@@ -147,8 +147,6 @@ test.describe('a list and its inspector scroll apart', () => {
 test.describe('the panels of the bar', () => {
   test.use({ viewport: { width: 1600, height: 1000 } })
   const PANELS = {
-    language: { button: '#language-button', panel: '#language-menu' },
-    theme: { button: '#theme-button', panel: '#theme-menu' },
     notifications: { button: '#notif-button', panel: '#notif-panel' },
     account: { button: '#user-button', panel: '#user-menu' },
   }
@@ -172,19 +170,19 @@ test.describe('the panels of the bar', () => {
 
   test('the help and the palette close the open menu; a click outside and the cross close the notifications', async ({ page, api }) => {
     await page.goto('/certificates')
-    await page.locator('#theme-button').click()
+    await page.locator('#user-button').click()
     await page.getByRole('button', { name: 'Search and navigate' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.locator('#theme-menu')).toBeHidden()
+    await expect(page.locator('#user-menu')).toBeHidden()
     await page.keyboard.press('Escape')
     await page.locator('#notif-button').click()
     await expect(page.locator('#notif-panel')).toBeVisible()
     await page.getByRole('heading', { level: 1 }).click()
     await expect(page.locator('#notif-panel')).toBeHidden()
     await page.locator('#notif-button').click()
-    await page.locator('#theme-button').click()
+    await page.locator('#user-button').click()
     await page.locator('#notif-button').click()
-    await expect(page.locator('#theme-menu')).toBeHidden()
+    await expect(page.locator('#user-menu')).toBeHidden()
     await page.locator('#notif-close').click()
     await expect(page.locator('#notif-panel')).toBeHidden()
   })
@@ -208,7 +206,7 @@ test.describe('the account menu', () => {
     expect(a.x + a.width).toBeLessThan(n.x)
     expect(n.y).toBeLessThan(a.y + a.height)
     await expect(menu.locator('dl.user-facts dt').first()).toBeVisible()
-    await expect(menu.getByRole('separator')).toBeVisible()
+    await expect(menu.getByRole('separator').last()).toBeVisible()
     // Lock and Sign out sit apart, after the separator
     expect(await menu.locator('[role="separator"] + #user-lock + #user-logout').count()).toBe(1)
   })
@@ -219,11 +217,9 @@ test('Aurore with System follows the system between dark and light', async ({ ap
   const { page } = await signIn(user.username, user.password)
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')
-  const theme = page.getByRole('button', { name: /^Theme: / })
-  await theme.click()
-  await page.getByRole('menuitemradio', { name: 'Aurore', exact: true }).click()
-  await theme.click()
-  await page.getByRole('menuitemradio', { name: /^System/ }).click()
+  await page.locator('#user-button').click()
+  await page.locator('#user-theme').selectOption('aurore')
+  await page.locator('#user-mode').selectOption('system')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'aurore')
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark')
   await page.emulateMedia({ colorScheme: 'light' })

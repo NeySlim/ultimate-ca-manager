@@ -41,6 +41,11 @@ function App({ page }) {
 const LEGACY = ['ucm-atelier-dock-side', 'ucm-atelier-dock-height', 'ucm-atelier-dock-width']
 const app = () => document.getElementById('app')
 const grip = () => screen.getByRole('separator')
+// An entry of the panel's menu
+const pick = (name) => {
+  fireEvent.click(screen.getByRole('button', { name: 'inspector.panelMenu' }))
+  fireEvent.click(screen.getByRole('menuitem', { name }))
+}
 
 beforeEach(() => {
   localStorage.clear()
@@ -51,25 +56,35 @@ beforeEach(() => {
 })
 
 describe('one dock preference for every page', () => {
-  it('opens a module dock at the right after the Certificates dock was put there, and back', () => {
+  it('stands at the right for an account that chose nothing, and goes where it is put on every page', () => {
     const { rerender } = render(<App page={<ModulePage id="cert" closable />} />)
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.dockRight' }))
     expect(app()).toHaveClass('dock-right')
+    pick('inspector.dockBottom')
+    expect(app()).not.toHaveClass('dock-right')
     rerender(<App page={<ModulePage id="templates" key="templates" />} />)
     expect(screen.getByText('body templates')).toBeInTheDocument()
-    expect(app()).toHaveClass('dock-right')
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.dockBottom' }))
-    rerender(<App page={<ModulePage id="cert" key="cert" closable />} />)
     expect(app()).not.toHaveClass('dock-right')
+    pick('inspector.dockRight')
+    rerender(<App page={<ModulePage id="cert" key="cert" closable />} />)
+    expect(app()).toHaveClass('dock-right')
+  })
+
+  it('keeps the bottom an account had chosen', () => {
+    setAuthenticated(true)
+    render(<App page={<ModulePage id="users" />} />)
+    act(() => applyServerPreferences({ inspector: { position: 'bottom' } }))
+    expect(app()).not.toHaveClass('dock-right')
+    expect(grip()).toHaveAttribute('aria-label', 'inspector.resizeHeight')
   })
 
   it('shares the height and the width between pages, and keeps no key of its own in the browser', () => {
     const { rerender } = render(<App page={<ModulePage id="users" />} />)
+    pick('inspector.dockBottom')
     fireEvent.keyDown(grip(), { key: 'ArrowUp' })
     expect(grip()).toHaveAttribute('aria-valuenow', '298')
     rerender(<App page={<ModulePage id="hsm" key="hsm" />} />)
     expect(grip()).toHaveAttribute('aria-valuenow', '298')
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.dockRight' }))
+    pick('inspector.dockRight')
     fireEvent.keyDown(grip(), { key: 'ArrowLeft' })
     rerender(<App page={<ModulePage id="cert" key="cert" closable />} />)
     expect(grip()).toHaveAttribute('aria-valuenow', '480')
@@ -80,14 +95,15 @@ describe('one dock preference for every page', () => {
     setAuthenticated(true)
     applyServerPreferences({ inspector: { position: 'bottom', height: 278, width: 460 } })
     render(<App page={<ModulePage id="rbac" />} />)
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.dockRight' }))
+    pick('inspector.dockRight')
     await act(async () => { await Promise.resolve() })
     expect(saved.calls.at(-1).inspector).toEqual({ position: 'right', height: 278, width: 460 })
   })
 
   it('keeps the fold from page to page; opening another object unfolds it', () => {
     const { rerender } = render(<App page={<ModulePage id="policies" />} />)
-    fireEvent.click(screen.getByRole('button', { name: 'inspector.collapse' }))
+    pick('inspector.dockBottom')
+    pick('inspector.collapse')
     expect(document.getElementById('inspector')).toHaveClass('collapsed')
     // The Certificates dock shown again (its objects stayed open) keeps the fold, as the mockup's state.collapsed
     rerender(<App page={<ModulePage id="cert" key="cert" closable />} />)
@@ -95,6 +111,39 @@ describe('one dock preference for every page', () => {
     // A module object opened unfolds it, as the mockup's openItem()
     rerender(<App page={<ModulePage id="tsa" key="tsa" />} />)
     expect(document.getElementById('inspector')).not.toHaveClass('collapsed')
+  })
+})
+
+describe('the certificate shown and those kept', () => {
+  let api
+  function Probe() {
+    api = useInspector()
+    return null
+  }
+  const shown = () => api.opened.map((o) => o.entityId)
+  const open = (id, o) => act(() => api.openEntity('certificate', id, o))
+
+  it('puts the one opened in the place of the one shown', () => {
+    render(<App page={<Probe />} />)
+    open(1)
+    open(2)
+    expect(shown()).toEqual([2])
+    expect(api.activeKey).toBe('certificate:2')
+  })
+
+  it('keeps those marked, until they are no longer', () => {
+    render(<App page={<Probe />} />)
+    open(1)
+    act(() => api.toggleKept('certificate:1'))
+    open(2)
+    open(3)
+    expect(shown()).toEqual([1, 3])
+    // One already open is shown again, not opened twice
+    open(1)
+    expect(shown()).toEqual([1, 3])
+    act(() => api.toggleKept('certificate:1'))
+    open(4)
+    expect(shown()).toEqual([4])
   })
 })
 

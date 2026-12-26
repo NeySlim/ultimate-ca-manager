@@ -68,7 +68,7 @@ describe('upgrade to a later major version', () => {
     expect(mocks.waitForRestart).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: '4.3' }))
   })
 
-  // The installed version is written as the status bar and About write it: no « v » before it
+  // The installed version is written as the side menu and About write it: no « v » before it
   it('writes the installed version without a leading v', async () => {
     mocks.get.mockResolvedValue(check())
     render(<UpdateChecker />)
