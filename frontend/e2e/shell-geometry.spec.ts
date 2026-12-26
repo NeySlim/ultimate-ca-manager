@@ -134,7 +134,7 @@ test('a phone keeps the picker beside the brand, the mockup targets and scrolls 
   expect(p.x).toBeGreaterThanOrEqual(brand.x + brand.width)
   expect(p.x + p.width).toBeLessThanOrEqual(tools.x)
   expect(p.width).toBeGreaterThanOrEqual(100)
-  expect(await picker.evaluate(el => getComputedStyle(el).fontSize)).toBe('12px')
+  expect(await picker.evaluate(el => getComputedStyle(el).fontSize)).toBe('14px')
   for (const target of await page.locator('.global-tools > *:visible, .global-tools .pop-wrap > button').all()) {
     if (!(await target.isVisible())) continue
     const b = await box(target)

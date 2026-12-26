@@ -51,6 +51,7 @@ const read = (file) => fs.readFileSync(path.resolve(__dirname, file), 'utf8')
 const MAQUETTE = parseRules(read('../atelier/maquette.css'))
 const ADJUST = parseRules(read('../atelier/adjust.css'))
 const DETACHED = parseRules(read('../atelier/detached.css'))
+const FAMILY_RULES = parseRules(read('../families.css'))
 function auroreRules(rules, mode) {
   return rules.flatMap((r) => splitSelectors(r.sel).map((sel) => ({ ...r, sel }))).filter((r) => {
     if (r.media || !/^:root\[data-theme(\|=aurore|="aurore")\]/.test(r.sel)) return false
@@ -114,6 +115,12 @@ describe('the controls', () => {
     for (const sel of ['.atl .btn', '.atl .icon-btn', '.atl .segmented', '.atl select']) expect(last(sel, 'border-color'), sel).toMatch(/var\(--control\)/)
     // no paler edge of its own
     expect(last('.atl .table-footer select', 'border-color')).toBeUndefined()
+  })
+
+  it('leave no theme a paler edge on its buttons', () => {
+    const pale = [...MAQUETTE, ...ADJUST, ...FAMILY_RULES].filter((r) => /\.btn:not\(\.primary\)/.test(r.sel) && !/disabled/.test(r.sel))
+      .flatMap((r) => declarations(r.body)).filter(([p, v]) => p === 'border-color' && !/var\(--(control|text)\)/.test(v))
+    expect(pale).toEqual([])
   })
 
   it('stay readable when disabled: a colour measured above, never a veil over the whole button', () => {
@@ -233,9 +240,13 @@ describe('contrast of the palettes', () => {
             const shared = valuesOf(auroreRules(ADJUST, mode), /:is\(\.chip:not\(\.filter-chip\),\.badge,\.counter,\.queue-kind\)$/, 'background')
             const value = (tints.length ? tints : shared).pop()
             const p = Number(value.match(/^color-mix\(in srgb, ?currentColor ([0-9.]+)%, ?transparent\)$/)[1]) / 100
+            // the open row starts darker than the selection: its tint mixes the glow in
+            const open = valuesOf(auroreRules(ADJUST, mode), /tbody tr\.opened$/, 'background').pop().match(/^linear-gradient\(90deg, ?(color-mix\(.*\)), ?var/)[1]
             for (const tone of ['accent', 'good', 'warn', 'bad']) {
-              const ground = over({ rgb: hexToRgb(t[tone]), a: p }, hexToRgb(t.selected))
-              expect(contrast(t[tone], hex(ground)), tone).toBeGreaterThanOrEqual(4.5)
+              for (const seat of [t.selected, resolve(open, t)]) {
+                const ground = over({ rgb: hexToRgb(t[tone]), a: p }, hexToRgb(seat))
+                expect(contrast(t[tone], hex(ground)), `${tone} on ${seat}`).toBeGreaterThanOrEqual(4.5)
+              }
             }
           })
           it('writes the brand word in one colour that holds 3:1 (large text) on the bar\'s glass', () => {
@@ -277,7 +288,6 @@ describe('contrast of the palettes', () => {
 // The five families of #485 (styles/families.css): what each draws beyond the shared tokens, measured as the
 // approved mockup measured it (contrastes.js): its own surfaces, its primary button, Metal's brushing, the
 // scan lines of Phosphore, Verre's glass over each point of its coloured ground before the blur.
-const FAMILY_RULES = parseRules(read('../families.css'))
 const DECLS = paletteDecls()
 const NEW_FAMILIES = ['sunset', 'metal', 'verre', 'encre', 'phosphore']
 const RGBA = /rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\s*\)/g

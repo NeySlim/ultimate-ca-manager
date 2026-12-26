@@ -115,13 +115,13 @@
 :root .atl .session-banner.kofi-card { z-index: var(--z-kofi); }
 :root .session-banner.kofi-card.kofi-inline { position: static; width: auto; max-width: 560px; box-shadow: none; }
 :root .session-banner.kofi-card > .icon { color: var(--kofi-coral-strong); }
-:root .session-banner.kofi-card p > span { color: var(--text); font-size: 13px; }
+:root .session-banner.kofi-card p > span { color: var(--text); font-size: var(--fs-text); }
 :root .session-banner.kofi-card .kofi-button { background: var(--kofi-coral-strong); border-color: var(--kofi-coral-strong); color: var(--paper); }
 :root .session-banner.kofi-card .kofi-button:hover { background: var(--kofi-coral-hover); filter: none; }
 
 /* The activity summary of the bar, the product's addition: each part has the look of the mockup's approvals link */
 :root .statusbar .status-activity { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; min-width: 0; }
-:root .statusbar .status-link { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 3px; color: var(--accent); font-weight: 500; font-size: 12px; white-space: nowrap; }
+:root .statusbar .status-link { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 3px; color: var(--accent); font-weight: 500; font-size: var(--fs-aid); white-space: nowrap; }
 :root .statusbar .status-link .icon { width: 14px; height: 14px; }
 :root .statusbar .status-link.calm { color: var(--muted); font-weight: 400; }
 /* The list of the detached windows opens upwards, above the bar */

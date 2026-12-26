@@ -19,7 +19,7 @@ test.describe('desktop', () => {
       const zone = page.locator('.atl')
       const title = zone.locator('h1#main-title')
       await expect(title).toBeVisible()
-      expect(await css(title, 'font-size')).toBe('25px')
+      expect(await css(title, 'font-size')).toBe('24px')
       // The state chips, 38 px high, then the table frame with its 5 px radius and 34 px headers
       const chip = zone.locator('.views .view-btn').first()
       expect(Math.round((await box(chip)).height)).toBe(38)

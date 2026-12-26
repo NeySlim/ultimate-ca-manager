@@ -24,13 +24,13 @@ test.describe('desktop', () => {
     // Head: 24 px gutter, 22 px above the title, a 25 px title
     const head = await box(main.locator('.page-head'))
     expect(Math.round(head.x)).toBe(24)
-    expect(await css(main.locator('h1'), 'font-size')).toBe('25px')
+    expect(await css(main.locator('h1'), 'font-size')).toBe('24px')
     expect(await css(main.locator('.page-head'), 'padding-top')).toBe('22px')
 
     // Toolbar: the search takes the room left, 12 px under it the summary
     const search = await box(main.locator('.toolbar .search'))
     expect(search.height).toBeGreaterThanOrEqual(34)
-    expect(await css(main.locator('.audit-summary'), 'font-size')).toBe('12px')
+    expect(await css(main.locator('.audit-summary'), 'font-size')).toBe('13px')
 
     // Table: 34 px header, 45 px rows, all of one height, framed with a 5 px radius
     expect(Math.round((await box(main.locator('.audit-table thead th').first())).height)).toBe(34)

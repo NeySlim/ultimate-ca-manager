@@ -32,8 +32,8 @@ test('settings fields, buttons and check lines follow the mockup', async ({ page
   const b = await box(button)
   near(b.height, 32)
   expect(await button.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe(radius)
-  expect(await button.evaluate((el) => getComputedStyle(el).fontSize)).toBe('12px')
-  expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe('13px')
+  expect(await button.evaluate((el) => getComputedStyle(el).fontSize)).toBe('14px')
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe('14px')
 })
 
 test('the export dialog is the 760 px dialog with translated actions', async ({ page, api }) => {

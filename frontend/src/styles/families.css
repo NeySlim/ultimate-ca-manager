@@ -52,7 +52,7 @@
 :root[data-theme="verre"] .atl .masthead{-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
 :root[data-theme="verre"] .atl .panel{-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
 :root[data-theme="verre"] .atl .table-footer{background:transparent;border-top-color:var(--rim)}
-:root[data-theme="verre"] .atl :is(.btn:not(.primary),.icon-btn:not(.quiet),.search,select,input:not([type=checkbox])):where(:not(td *)){background:color-mix(in srgb,var(--panel) var(--glass-r),transparent);border-color:var(--rim);border-radius:10px;box-shadow:inset 0 1px 0 var(--rim-top)}
+:root[data-theme="verre"] .atl :is(.btn:not(.primary),.icon-btn:not(.quiet),.search,select,input:not([type=checkbox])):where(:not(td *)){background:color-mix(in srgb,var(--panel) var(--glass-r),transparent);border-radius:10px;box-shadow:inset 0 1px 0 var(--rim-top)}
 :root[data-theme="verre"] .atl .search input:not([type=checkbox]){background:transparent;box-shadow:none;border:0}
 /* Controls keep their --control border (3:1, WCAG 1.4.11), the light rim becomes an inner reflection; deviation:
    the product's fields (input, textarea) too, which the white rim left borderless in light mode */
@@ -84,8 +84,9 @@
 
 /* ============ Encre: paper and ink, book type, rules, no rounded corner ============ */
 :root[data-theme="encre"] .atl :is(h1,.brand strong,.panel-heading h2){font-family:'IBM Plex Serif',Georgia,'Liberation Serif',serif;letter-spacing:0}
-:root[data-theme="encre"] .atl h1{font-size:30px;font-weight:600}
-:root[data-theme="encre"] .atl .brand strong{font-size:24px}
+:root[data-theme="encre"]{--fs-h1:28px}
+:root[data-theme="encre"] .atl h1{font-weight:600}
+:root[data-theme="encre"] .atl .brand strong{font-size:var(--fs-h1)}
 :root[data-theme="encre"] .atl :is(.btn,.icon-btn,.search,select,input,.table-container,.panel,.notice,.counter,.badge,kbd,.segmented,.segmented button,.avatar){border-radius:0}
 :root[data-theme="encre"] .atl .masthead{background:var(--panel);border-bottom:3px double var(--text)}
 :root[data-theme="encre"] .atl .statusbar{background:var(--panel);border-top:3px double var(--text)}

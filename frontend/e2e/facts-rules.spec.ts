@@ -70,8 +70,8 @@ function survey(root: Element, family: string): Survey {
 function expectReadable(s: Survey, family: string) {
   expect(s.rows).toBeGreaterThan(2)
   expect(Math.abs(s.lineHeight - 1.45)).toBeLessThan(0.01)
-  expect(new Set(s.terms), 'term size/weight').toEqual(new Set(['12px/400']))
-  expect(new Set(s.values), 'value size/weight').toEqual(new Set(['13px/500']))
+  expect(new Set(s.terms), 'term size/weight').toEqual(new Set(['14px/400']))
+  expect(new Set(s.values), 'value size/weight').toEqual(new Set(['14px/500']))
   expect(s.rules, `${family} rule between rows`).toEqual([])
   expect(s.wideTerms).toEqual([])
   expect(s.overflow).toEqual([])

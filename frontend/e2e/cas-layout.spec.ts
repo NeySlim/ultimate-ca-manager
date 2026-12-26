@@ -31,7 +31,7 @@ test.describe('desktop', () => {
     const card = await box(main.locator(`[data-ca="${root.id}"]`))
     expect(Math.round(card.width)).toBe(244)
     expect(await css(main.locator(`[data-ca="${root.id}"]`), 'border-top-left-radius')).toBe('5px')
-    expect(await css(side.locator('h2'), 'font-size')).toBe('17px')
+    expect(await css(side.locator('h2'), 'font-size')).toBe('18px')
     // The actions, of at least 36 px, on one line right under the name
     const bar = await box(side.locator('.ca-side-bar'))
     const issue = await box(side.getByRole('button', { name: 'Issue', exact: true }))
