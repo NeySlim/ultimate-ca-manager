@@ -359,6 +359,8 @@ export default function CAsPage() {
 
   // The PKI setup works on the list: it opens once the first read is done and succeeded
   const listReady = loaded && !loading && !loadError
+  // Its buttons stay on while the list is read again, or a press landing there would be lost
+  const setupReady = loaded && !loadError
   const openCreate = (seed = null) => {
     setCreateSeed((prev) => ({ n: prev.n + 1, ...(seed || {}) }))
     setCreateOpen(true)
@@ -397,7 +399,7 @@ export default function CAsPage() {
       <div className="scroll-view" id="view-scroll">
         <div className="panel">
           <CAsEmpty onCreate={canWriteCAs ? () => openCreate() : undefined} onSetup={canSetupPki ? () => setPkiOpen(true) : undefined}
-            setupReady={listReady} />
+            setupReady={setupReady} />
         </div>
       </div>
     )
@@ -460,7 +462,7 @@ export default function CAsPage() {
       <PageHead
         title={t('common.cas')}
         more={[
-          canSetupPki && { id: 'setup-pki', icon: 'layers', label: t('cas.pkiWizard.open'), write: true, group: 'use', disabled: !listReady, button: { 'data-action': 'setup-pki' }, onClick: () => setPkiOpen(true) },
+          canSetupPki && { id: 'setup-pki', icon: 'layers', label: t('cas.pkiWizard.open'), write: true, group: 'use', disabled: !setupReady, button: { 'data-action': 'setup-pki' }, onClick: () => setPkiOpen(true) },
           canImport && { id: 'import', icon: 'upload', label: t('common.import'), write: true, group: 'use', onClick: () => setShowImportModal(true) },
           { id: 'help', icon: 'help', label: t('cas.help.title'), onClick: () => setHelpOpen(true) },
           chainRepair && !repairNeeded && { id: 'chain-repair', icon: 'link', label: t('dashboard.chainRepair'), onClick: () => setRepairOpen((v) => !v) },

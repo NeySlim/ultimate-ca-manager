@@ -4,7 +4,7 @@
  * page's action, all off until the list is read; and the full form it hands over, on its type and parent.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { smallHierarchy } from '../cas/__tests__/caFixtures'
 
@@ -145,6 +145,21 @@ describe('CAsPage: opening the PKI setup', () => {
     renderAt()
     await waitFor(() => expect(document.getElementById('load-error-cas')).not.toBeNull())
     expect(screen.getByRole('button', { name: 'cas.pkiWizard.open' })).toBeDisabled()
+  })
+
+  it('keeps the head button on while the list is read again: a press meanwhile opens the setup once it is read', async () => {
+    renderAt()
+    await loaded()
+    let finish
+    getAll.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    act(() => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca' } })) })
+    await waitFor(() => expect(getAll).toHaveBeenCalledTimes(2))
+    const button = screen.getByRole('button', { name: 'cas.pkiWizard.open' })
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    expect(screen.queryByTestId('pki-wizard')).toBeNull()
+    await act(async () => { finish({ data: smallHierarchy() }) })
+    expect(screen.getByTestId('pki-wizard')).toBeInTheDocument()
   })
 
   it('turns the empty page action into Set up a PKI', async () => {

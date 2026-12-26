@@ -79,6 +79,8 @@ test.describe('Set up a PKI', () => {
       await page.goto('/cas?action=setup-pki')
       const dialog = page.getByRole('dialog', { name: 'Set up a PKI' })
       await expect(dialog.getByTestId('pki-wizard-forms')).toBeVisible()
+      // The messages of the CAs other tests make pass over the foot of the dialog: kept out of the taps
+      await page.addStyleTag({ content: '#toast { display: none !important }' })
 
       const fit = async () => dialog.evaluate((d) => {
         // One line: every step overlaps the first one vertically (a step done is a taller button)
