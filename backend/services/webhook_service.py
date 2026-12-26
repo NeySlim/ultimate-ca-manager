@@ -96,6 +96,9 @@ class WebhookEndpoint(db.Model):
     auth_username = db.Column(db.String(255), nullable=True)
     auth_header_name = db.Column(db.String(100), nullable=True)
 
+    # The body to send instead of the default one (#526, services/webhook_payload.py)
+    payload_template = db.Column(db.Text, nullable=True)
+
     @property
     def auth_token(self):
         if not self._auth_token:
@@ -150,6 +153,7 @@ class WebhookEndpoint(db.Model):
             'auth_header_name': self.auth_header_name,
             # Header values may carry credentials: only whether some are set
             'custom_headers_set': bool(self.get_headers()),
+            'payload_template': self.payload_template or None,
         }
 
 
@@ -371,6 +375,28 @@ class WebhookService:
                           default=_json_default)
 
     @staticmethod
+    def _body_of(endpoint: WebhookEndpoint, event_type: str, payload: dict, timestamp: str) -> str:
+        """The body *endpoint* receives, by its template as it is now; ValueError when it gives no JSON."""
+        template = endpoint.payload_template
+        if not (template or '').strip():
+            return WebhookService._build_body_json(event_type, payload, timestamp)
+        from services import webhook_payload
+        try:
+            return webhook_payload.render(template, event_type, utc_iso_text(timestamp), payload)
+        except Exception as e:  # this delivery fails and says why, the others go on
+            raise ValueError(f'Payload template not rendered: {e}') from e
+
+    @staticmethod
+    def _deliver(endpoint: WebhookEndpoint, event_type: str, payload: dict, timestamp: str):
+        """Render and POST. Returns (ok, status_code, error)."""
+        try:
+            body = WebhookService._body_of(endpoint, event_type, payload, timestamp)
+        except ValueError as e:
+            logger.error(f'Webhook {endpoint.id}: {e}')
+            return False, None, str(e)
+        return WebhookService._perform_delivery(endpoint, event_type, body)
+
+    @staticmethod
     def _open_secrets(endpoint: WebhookEndpoint):
         """The signing secret in plaintext; raises SecretUnreadable for any stored secret not opened."""
         secret_plain = decrypt_required(endpoint.secret, f'webhook {endpoint.id} secret')
@@ -387,6 +413,7 @@ class WebhookService:
         except SecretUnreadable as e:
             logger.error(str(e))
             return False, None, str(e)
+        body = body_json.encode('utf-8')  # the bytes signed are the bytes sent
         headers = {}
         headers.update(_safe_custom_headers(endpoint.get_headers()))
         headers.update(_build_auth_header(endpoint))
@@ -402,12 +429,12 @@ class WebhookService:
             except fips_mode.FipsRestricted as e:
                 return False, None, str(e)
             # The one-shot call: on the 3.5 module the only one its HMAC key check sees
-            signature = hmac.digest(secret_plain.encode(), body_json.encode(), 'sha256').hex()
+            signature = hmac.digest(secret_plain.encode(), body, 'sha256').hex()
             headers['X-UCM-Signature'] = f'sha256={signature}'
 
         from utils.ssrf_protection import safe_request_post
         try:
-            response = safe_request_post(endpoint.url, data=body_json, headers=headers,
+            response = safe_request_post(endpoint.url, data=body, headers=headers,
                                         timeout=WebhookService.DELIVERY_TIMEOUT_SECONDS)
             return bool(response.ok), response.status_code, (None if response.ok else f"HTTP {response.status_code}")
         except requests.RequestException as e:
@@ -468,8 +495,7 @@ class WebhookService:
                 _safe_commit()
                 continue
 
-            body_json = WebhookService._build_body_json(d.event_type, json.loads(d.payload), d.event_timestamp)
-            ok, code, err = WebhookService._perform_delivery(endpoint, d.event_type, body_json)
+            ok, code, err = WebhookService._deliver(endpoint, d.event_type, json.loads(d.payload), d.event_timestamp)
             d.last_response_code = code
             d.last_error = err
             if ok:
@@ -517,8 +543,7 @@ class WebhookService:
         }
         # Test sends synchronously for immediate operator feedback (unlike real
         # lifecycle events, which are queued and delivered asynchronously).
-        body_json = WebhookService._build_body_json('test', test_payload, utc_isoformat(utc_now()))
-        ok, code, err = WebhookService._perform_delivery(endpoint, 'test', body_json)
+        ok, code, err = WebhookService._deliver(endpoint, 'test', test_payload, utc_isoformat(utc_now()))
         if ok:
             return True, f"Success: {code}", None
         return False, f"Failed: {err or code}", 'failed'
