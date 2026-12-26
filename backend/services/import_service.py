@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives import serialization
 import re
 import base64
 from datetime import datetime, timezone
+from utils.dn_parse import most_specific_common_name
 from utils.cert_issuer import cas_by_ski, is_self_signed
 from utils.foreign_algorithms import describe_public_key, spki_der
 from fips_mode import FipsRestricted
@@ -202,7 +203,7 @@ def extract_cert_info(cert):
         pass
     
     return {
-        'cn': get_name_attr(subject, NameOID.COMMON_NAME),
+        'cn': most_specific_common_name(subject) or '',
         'org': get_name_attr(subject, NameOID.ORGANIZATION_NAME),
         'country': get_name_attr(subject, NameOID.COUNTRY_NAME),
         'subject': subject.rfc4514_string(),

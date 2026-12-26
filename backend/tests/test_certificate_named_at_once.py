@@ -136,3 +136,15 @@ def test_the_repair_task_names_a_row_by_its_leaf_escapes_honoured(app):
         finally:
             Certificate.query.filter(Certificate.id.in_(ids)).delete(synchronize_session=False)
             db.session.commit()
+
+
+def test_an_import_is_described_by_its_leaf(app, auth_client):
+    import io
+    pem = base64.b64decode(_pem(_path('Users', 'Bob Leaf')))
+    r = auth_client.post('/api/v2/certificates/import', data={'file': (io.BytesIO(pem), 'bob.pem')}, content_type='multipart/form-data')
+    assert r.status_code == 201, r.data
+    body = r.get_json()
+    assert 'Bob Leaf' in body['message']
+    with app.app_context():
+        row = db.session.get(Certificate, body['data']['id'])
+        assert row.descr == row.subject_cn == 'Bob Leaf'
