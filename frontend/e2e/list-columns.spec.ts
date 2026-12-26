@@ -49,7 +49,8 @@ const cells = (page) => page.evaluate(() => {
 })
 
 test.describe('beside the dock at the right', () => {
-  test.use({ viewport: { width: 1406, height: 809 } })
+  // Wide enough for the issuer, which folds first beside the dock
+  test.use({ viewport: { width: 1700, height: 809 } })
 
   test('an issuer narrowed by hand ends in an ellipsis, and the time left stays beside its date', async ({ page, api }) => {
     const issuer = `Production Intermediate Authority ${uid('ca')}`

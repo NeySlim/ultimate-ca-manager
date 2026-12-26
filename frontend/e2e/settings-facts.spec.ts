@@ -90,6 +90,8 @@ test.describe('a phone of 360 px', () => {
     })
     await page.goto('/settings?tab=security')
     const main = page.getByRole('main')
+    // The facts of the key encryption are folded under their name
+    await main.getByRole('button', { name: /^Private Key Encryption/ }).click()
     await expect(main.locator('dl.kv').first()).toBeVisible()
     expect(await cutWords(main)).toEqual([])
     await page.goto('/settings?tab=https')

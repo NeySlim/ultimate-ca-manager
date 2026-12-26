@@ -4,7 +4,7 @@ import { MODULES } from '../src/navigation/registry.js'
 const ADMIN_ONLY = MODULES.filter(m => m.guard === 'admin')
 
 test('an operator neither sees nor opens the administration pages', async ({ api, signIn }) => {
-  expect(ADMIN_ONLY.map(m => m.id).sort()).toEqual(['logs', 'operations', 'rbac', 'settings', 'users'])
+  expect(ADMIN_ONLY.map(m => m.id).sort()).toEqual(['deployment', 'logs', 'operations', 'rbac', 'settings', 'users', 'windows'])
   const operator = await createUser(api, 'operator')
   const { page, api: own } = await signIn(operator.username, operator.password)
 

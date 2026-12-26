@@ -116,10 +116,10 @@ test.describe('desktop', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
 
-  test('the users head shows one button beside the main one, named in full, the export under « … »', async ({ page, api }) => {
+  test('the users head shows its main button, named in full, the export under « … »; the groups are a tab', async ({ page, api }) => {
     await page.goto('/users')
     const head = page.locator('.page-head')
-    await expect(head.locator('#users-switch')).toBeVisible()
+    await expect(page.locator('.page-tabs').getByRole('link', { name: 'Groups' })).toBeVisible()
     await head.getByRole('button', { name: 'Other actions' }).click()
     await expect(head.getByRole('menuitem')).toHaveText(['Export the list'])
     await page.keyboard.press('Escape')

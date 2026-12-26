@@ -26,7 +26,7 @@ test('a checkbox of a dialog form sits beside its words', async ({ page, api }) 
       ldap_server: 'ldap.example.test', ldap_base_dn: 'dc=example,dc=test' })
   try {
     await page.goto('/settings?tab=sso')
-    await page.locator('#set-sec-sso li').filter({ hasText: 'LDAP / Active Directory' }).getByRole('button', { name: /^More actions/ }).click()
+    await page.locator('#set-sec-sso li').filter({ hasText: 'LDAP / Active Directory' }).getByRole('button', { name: /^Other actions for/ }).click()
     await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
     const box = page.locator('dialog[open]').getByRole('checkbox', { name: 'Enable provider' })
     await expect(box).toBeVisible()
