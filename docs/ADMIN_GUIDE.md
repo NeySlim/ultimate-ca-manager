@@ -372,6 +372,7 @@ The `certificate.expired` webhooks of a pass cover what expired since the previo
 - `{{event}}`, `{{timestamp}}`, `{{summary}}` (one readable sentence, in English) and `{{data}}`; a field of the event by its path, `{{data.certificate.common_name}}`.
 - Between quotes, a value is escaped and cannot break the body. `{{data|json}}`, without quotes, writes a whole JSON value.
 - A field the event does not carry is empty, or `null` with `|json`.
+- Variables are for values, not for the names of the fields; 200 uses at most in a template, 1 MiB at most for a body.
 - The save refuses a template that would not give valid JSON. **Send a test event** uses the template, and a retry follows the template as it is then.
 
 An empty field keeps the body of UCM. The fields of each event are in [Custom payload](API_REFERENCE.md#custom-payload).
