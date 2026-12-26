@@ -3,6 +3,7 @@ the server refuses such enrollments (RFC 8894 §2.4 leaves the CA to reject or q
 rejects in automatic mode). A state already saved so stays saveable and is flagged."""
 import json
 import uuid
+from pathlib import Path
 
 import pytest
 
@@ -169,6 +170,12 @@ def global_scep(app, create_ca):
         db.session.commit()
 
 
+def _interface_path():
+    """Where the interface shows the challenge of the default CA, by the names it gives."""
+    names = json.loads((Path(__file__).parents[2] / 'frontend/src/i18n/locales/en.json').read_text(encoding='utf-8'))
+    return ' > '.join((names['common']['scep'], names['common']['settings'], names['scep']['serverSettings']))
+
+
 class TestDefaultEndpoint:
 
     def test_auto_on_without_challenge_then_after_regenerate(self, app, auth_client, global_scep):
@@ -177,7 +184,7 @@ class TestDefaultEndpoint:
         body = _refused(r, 'auto_approve')
         with app.app_context():
             name = db.session.get(CA, bare['id']).descr
-        assert f'for the CA {name}:' in body['message'] and 'Challenges' in body['message']
+        assert f'for the CA {name}:' in body['message'] and _interface_path() in body['message'], body['message']
         with app.app_context():
             assert _cfg('scep_auto_approve') == 'false'
         assert auth_client.post(f'/api/v2/scep/challenge/{bare["id"]}/regenerate').status_code == 200

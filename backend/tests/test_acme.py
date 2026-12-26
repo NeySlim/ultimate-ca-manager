@@ -13,6 +13,7 @@ import pytest
 import json
 import os
 import sys
+import uuid
 from tests.conftest import get_json, assert_success, assert_error, assert_refused
 from services.acme.jws_problems import UNKNOWN_ACCOUNT
 from tests.seeded_rows import delete_client_accounts
@@ -313,7 +314,31 @@ class TestAcmeServerOrders:
         r = auth_client.get('/api/v2/acme/orders')
         data = assert_success(r)
         assert isinstance(data['items'], list)
-        assert set(data['meta']) == {'page', 'per_page', 'total'}
+        assert set(data['meta']) == {'page', 'per_page', 'total', 'states'}
+
+    def test_list_orders_counts_each_status_whatever_the_status_asked(self, app, auth_client):
+        from datetime import timedelta
+        from models import AcmeAccount, AcmeOrder, db
+        from utils.datetime_utils import utc_now
+        tag = uuid.uuid4().hex[:10]
+        with app.app_context():
+            account = AcmeAccount(account_id=f'st-{tag}', jwk='{}', jwk_thumbprint=f'st-{tag}', status='valid')
+            db.session.add(account)
+            db.session.flush()
+            for i, (status, domain) in enumerate([('pending', tag), ('pending', tag), ('valid', tag), ('invalid', 'other')]):
+                db.session.add(AcmeOrder(order_id=f'st-{tag}-{i}', account_id=account.account_id, status=status,
+                                         identifiers=json.dumps([{'type': 'dns', 'value': f'{i}.{domain}.example.com'}]),
+                                         expires=utc_now() + timedelta(days=1)))
+            db.session.commit()
+        try:
+            data = assert_success(auth_client.get(f'/api/v2/acme/orders?domain={tag}&status=valid&per_page=1'))
+            assert data['meta']['total'] == 1
+            assert data['meta']['states'] == {'pending': 2, 'valid': 1}
+        finally:
+            with app.app_context():
+                AcmeOrder.query.filter(AcmeOrder.order_id.like(f'st-{tag}-%')).delete(synchronize_session=False)
+                AcmeAccount.query.filter_by(account_id=f'st-{tag}').delete()
+                db.session.commit()
 
     def test_list_orders_with_status_filter(self, auth_client):
         r = auth_client.get('/api/v2/acme/orders?status=pending')

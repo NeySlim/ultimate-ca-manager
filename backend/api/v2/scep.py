@@ -77,7 +77,8 @@ def _default_auto_approve_refusal(data):
     if ca is None or not auto_approve_blocked(True, False, bool(get_config(f'scep_challenge_{ca_id}'))):
         return None
     return error_response(
-        f'Auto-approval needs a challenge for the CA {ca.descr}: generate one first.',
+        f'Auto-approval needs a challenge for the CA {ca.descr}: generate one under '
+        'SCEP and MDM > Settings > Server Settings first.',
         400, details={'reason': CHALLENGE_REQUIRED, 'field': 'auto_approve', 'ca_id': ca_id})
 
 
