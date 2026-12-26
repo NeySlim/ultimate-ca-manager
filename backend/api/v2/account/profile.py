@@ -24,18 +24,6 @@ logger = logging.getLogger(__name__)
 # across browsers and devices instead of being limited to localStorage.
 # ---------------------------------------------------------------------------
 
-# Registry ids as the shell pins them: the server does not know the frontend
-# registry, only the id format and the cap of three.
-_PIN_ID = re.compile(r'^[A-Za-z][A-Za-z0-9_-]{0,39}$')
-MAX_PINS = 3
-
-
-def _valid_pins(v):
-    return (isinstance(v, list) and len(v) <= MAX_PINS
-            and all(isinstance(i, str) and _PIN_ID.fullmatch(i) for i in v)
-            and len(set(v)) == len(v))
-
-
 def _valid_inspector(v):
     if not isinstance(v, dict) or set(v) - {'position', 'height', 'width'}:
         return False
@@ -68,16 +56,16 @@ def _valid_notifications_read(v):
 
 
 # Whitelist of allowed preference keys + value validators. Anything not listed here is
-# silently dropped to avoid storing arbitrary blobs (a bad pin list is refused instead).
+# silently dropped to avoid storing arbitrary blobs (bad read marks or inspector are refused instead).
 _PREF_VALIDATORS = {
     'language': lambda v: isinstance(v, str) and 1 <= len(v) <= 10,
     'theme_family': lambda v: isinstance(v, str) and 1 <= len(v) <= 30,
     'theme_mode': lambda v: v in ('light', 'dark', 'system'),
     'density': lambda v: v in ('compact', 'comfortable', 'spacious'),
+    # The side menu folded to its icons
     'sidebar_collapsed': lambda v: isinstance(v, bool),
     'dashboard': _valid_dashboard,
     'force_desktop': lambda v: isinstance(v, bool),
-    'pins': _valid_pins,
     'notifications_read': _valid_notifications_read,
     # `date_format`, `show_time` and `timezone` are deliberately absent. They
     # are instance-wide SystemConfig rows, served at the top level of the
@@ -290,10 +278,7 @@ def update_preferences():
     if not user:
         return error_response('User not found', 404)
 
-    # A bad pin list is refused with 400, not silently dropped like other bad values.
-    if isinstance(payload, dict) and 'pins' in payload and not _valid_pins(payload['pins']):
-        return error_response('pins must be a list of at most 3 distinct module ids', 400)
-
+    # A bad list of read marks is refused with 400, not silently dropped like other bad values.
     if (isinstance(payload, dict) and 'notifications_read' in payload
             and not _valid_notifications_read(payload['notifications_read'])):
         return error_response(
