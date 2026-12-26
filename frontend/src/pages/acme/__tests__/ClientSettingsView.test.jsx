@@ -22,8 +22,10 @@ vi.mock('../../../services', () => ({
 }))
 
 import ClientSettingsView from '../client/ClientSettingsView'
+import { apiContract } from '../../../test/apiContract'
 
-const SETTINGS = { environment: 'staging', renewal_days: 30 }
+// What the server answers before any save
+const SETTINGS = apiContract('settings_defaults').acme_client
 const renderTab = ({ clientSettings = SETTINGS, onSaved = vi.fn() } = {}) => render(<div className="atl"><ClientSettingsView settings={clientSettings} onSaved={onSaved} /></div>, { wrapper: MemoryRouter })
 const save = () => fireEvent.click(document.getElementById('settings-save'))
 
@@ -114,7 +116,7 @@ describe('certificate key type', () => {
     ['ML-DSA-65', { ml_dsa: false }, true], ['ML-DSA-65', {}, false], ['EC-P256', { fips: true }, false],
   ])('flags a saved %s the server no longer offers (%o): %s', async (keyType, effective, flagged) => {
     getEffective.mockResolvedValue({ data: effective })
-    renderTab({ clientSettings: { key_type: keyType } })
+    renderTab({ clientSettings: { ...SETTINGS, key_type: keyType } })
     await waitFor(() => expect(getEffective).toHaveBeenCalled())
     if (flagged) expect(await screen.findByText('acme.keyTypeUnavailable')).toBeInTheDocument()
     else {

@@ -41,23 +41,23 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
     <>
       <SettingsGroup legend={t('settings.signInTitle')}>
         <NumberInput id="set-session_timeout" label={lockedLabel('settings.sessionTimeout')} disabled={adminLocked}
-          value={shownNumber(settings.session_timeout ?? 28800, (s) => Math.round((s || 28800) / 60))}
+          value={shownNumber(settings.session_timeout, (s) => Math.round(s / 60))}
           onChange={(e) => updateSetting('session_timeout', typedNumber(e, (m) => m * 60))} error={fieldErrors.session_timeout} />
         <NumberInput id="set-session_max_lifetime" label={lockedLabel('settings.sessionDuration')} disabled={adminLocked}
-          value={shownNumber(settings.session_max_lifetime ?? 86400, (s) => Math.round((s || 86400) / 3600))}
+          value={shownNumber(settings.session_max_lifetime, (s) => Math.round(s / 3600))}
           onChange={(e) => updateSetting('session_max_lifetime', typedNumber(e, (h) => h * 3600))} error={fieldErrors.session_max_lifetime} />
         <NumberInput id="set-max_login_attempts" label={lockedLabel('settings.maxLoginAttempts')} disabled={adminLocked}
-          value={shownNumber(settings.max_login_attempts ?? 5, (n) => n || 5)}
+          value={shownNumber(settings.max_login_attempts)}
           onChange={(e) => updateSetting('max_login_attempts', typedNumber(e))} error={fieldErrors.max_login_attempts} />
         <NumberInput id="set-lockout_duration" label={lockedLabel('settings.lockoutDuration')} disabled={adminLocked}
-          value={shownNumber(settings.lockout_duration ?? 900, (s) => Math.round((s || 900) / 60))}
+          value={shownNumber(settings.lockout_duration, (s) => Math.round(s / 60))}
           onChange={(e) => updateSetting('lockout_duration', typedNumber(e, (m) => m * 60))} error={fieldErrors.lockout_duration} />
         <ToggleSwitch id="set-enforce_2fa" checked={settings.enforce_2fa || false} onChange={(val) => updateSetting('enforce_2fa', val)}
           label={t('settings.enforce2fa')} disabled={adminLocked} />
       </SettingsGroup>
       <SettingsGroup legend={t('settings.passwordPolicy')}>
         <NumberInput id="set-min_password_length" label={lockedLabel('settings.minPasswordLength')} disabled={adminLocked}
-          value={shownNumber(settings.min_password_length ?? 8, (n) => n || 8)} onChange={(e) => updateSetting('min_password_length', typedNumber(e))}
+          value={shownNumber(settings.min_password_length)} onChange={(e) => updateSetting('min_password_length', typedNumber(e))}
           error={fieldErrors.min_password_length} />
         <div className="field full check-row">
           <ToggleSwitch id="set-password_require_uppercase" checked={settings.password_require_uppercase || false}
@@ -198,16 +198,16 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
           </>
         )}
       </SettingsFold>
-      <SettingsFold title={t('settings.hstsTitle')} hint={settings.hsts_env_locked?.length > 0 ? undefined : t('settings.hstsNote')} state={onOff(settings.hsts_enabled !== false)}>
-        <ToggleSwitch id="set-hsts_enabled" checked={settings.hsts_enabled !== false} onChange={(val) => updateSetting('hsts_enabled', val)}
+      <SettingsFold title={t('settings.hstsTitle')} hint={settings.hsts_env_locked?.length > 0 ? undefined : t('settings.hstsNote')} state={onOff(settings.hsts_enabled)}>
+        <ToggleSwitch id="set-hsts_enabled" checked={settings.hsts_enabled} onChange={(val) => updateSetting('hsts_enabled', val)}
           label={t('settings.hstsEnabled')} description={t('settings.hstsEnabledDesc')}
           disabled={adminLocked || settings.hsts_env_locked?.includes('hsts_enabled')} />
-        {settings.hsts_enabled !== false && (
+        {settings.hsts_enabled && (
           <>
-            <ToggleSwitch id="set-hsts_include_subdomains" checked={settings.hsts_include_subdomains !== false}
+            <ToggleSwitch id="set-hsts_include_subdomains" checked={settings.hsts_include_subdomains}
               onChange={(val) => updateSetting('hsts_include_subdomains', val)} label={t('settings.hstsIncludeSubdomains')}
               description={t('settings.hstsIncludeSubdomainsDesc')} disabled={adminLocked || settings.hsts_env_locked?.includes('hsts_include_subdomains')} />
-            <NumberInput id="set-hsts_max_age" label={lockedLabel('settings.hstsMaxAge')} value={shownNumber(settings.hsts_max_age ?? 31536000)}
+            <NumberInput id="set-hsts_max_age" label={lockedLabel('settings.hstsMaxAge')} value={shownNumber(settings.hsts_max_age)}
               onChange={(e) => updateSetting('hsts_max_age', typedNumber(e))} hint={t('settings.hstsMaxAgeDesc')}
               disabled={adminLocked || settings.hsts_env_locked?.includes('hsts_max_age')} error={fieldErrors.hsts_max_age} />
           </>
@@ -216,14 +216,14 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
       </SettingsFold>
       <SettingsFold title={t('settings.ocspRevocationTitle')}>
         <NumberInput id="set-ocsp_response_validity_hours" label={t('settings.ocspResponseValidity')}
-          value={shownNumber(settings.ocsp_response_validity_hours ?? 24)} onChange={(e) => updateSetting('ocsp_response_validity_hours', typedNumber(e))}
+          value={shownNumber(settings.ocsp_response_validity_hours)} onChange={(e) => updateSetting('ocsp_response_validity_hours', typedNumber(e))}
           hint={t('settings.ocspResponseValidityDesc')} error={fieldErrors.ocsp_response_validity_hours} />
-        <ToggleSwitch id="set-ocsp_responder_auto_renew" checked={settings.ocsp_responder_auto_renew ?? true}
+        <ToggleSwitch id="set-ocsp_responder_auto_renew" checked={settings.ocsp_responder_auto_renew}
           onChange={(val) => updateSetting('ocsp_responder_auto_renew', val)} label={t('settings.ocspResponderAutoRenew')}
           description={t('settings.ocspResponderAutoRenewDesc')} disabled={canAdminSettings === false} />
-        {(settings.ocsp_responder_auto_renew ?? true) && (
+        {settings.ocsp_responder_auto_renew && (
           <NumberInput id="set-ocsp_responder_renew_days" label={t('settings.ocspResponderRenewDays')}
-            value={shownNumber(settings.ocsp_responder_renew_days ?? 30)} onChange={(e) => updateSetting('ocsp_responder_renew_days', typedNumber(e))}
+            value={shownNumber(settings.ocsp_responder_renew_days)} onChange={(e) => updateSetting('ocsp_responder_renew_days', typedNumber(e))}
             hint={t('settings.ocspResponderRenewDaysDesc')} disabled={canAdminSettings === false} error={fieldErrors.ocsp_responder_renew_days} />
         )}
         <ToggleSwitch id="set-crl_auto_delete_expired_revoked" checked={settings.crl_auto_delete_expired_revoked === true}
@@ -234,12 +234,12 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
           description={t('settings.crlAutoPurgeStaleSerialsDesc')} disabled={adminLocked} />
       </SettingsFold>
       <SettingsFold title={t('settings.keyRecoveryTitle')}>
-        <ToggleSwitch id="set-key_recovery_dual_control" checked={settings.key_recovery_dual_control !== false}
+        <ToggleSwitch id="set-key_recovery_dual_control" checked={settings.key_recovery_dual_control}
           onChange={(val) => updateSetting('key_recovery_dual_control', val)} label={t('settings.keyRecoveryDualControl')}
           description={t('settings.keyRecoveryDualControlDesc')} disabled={adminLocked || settings.key_recovery_dual_control_locked} />
         {settings.key_recovery_dual_control_locked && <Notice tone="warn">{t('settings.keyRecoveryDualControlLocked')}</Notice>}
         <NumberInput id="set-key_recovery_approval_hours" label={lockedLabel('settings.keyRecoveryApprovalHours')} disabled={adminLocked}
-          value={shownNumber(settings.key_recovery_approval_hours ?? 168)} onChange={(e) => updateSetting('key_recovery_approval_hours', typedNumber(e))}
+          value={shownNumber(settings.key_recovery_approval_hours)} onChange={(e) => updateSetting('key_recovery_approval_hours', typedNumber(e))}
           hint={t('settings.keyRecoveryApprovalHoursDesc')} error={fieldErrors.key_recovery_approval_hours} />
       </SettingsFold>
       {session && (

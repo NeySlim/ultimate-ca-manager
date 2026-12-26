@@ -17,8 +17,8 @@ import CaChallenge from './CaChallenge'
 const NO_CA = '__none__'
 const formOf = (c) => ({
   enabled: !!c.enabled, ca_id: c.ca_id != null ? String(c.ca_id) : NO_CA, auto_approve: !!c.auto_approve,
-  challenge_validity: String(c.challenge_validity || 24), getcacert_chain: !!c.getcacert_chain, plain_http: !!c.plain_http,
-  enforce_signing_time: !!c.enforce_signing_time, time_skew_minutes: String(c.time_skew_minutes || 10),
+  challenge_validity: String(c.challenge_validity), getcacert_chain: !!c.getcacert_chain, plain_http: !!c.plain_http,
+  enforce_signing_time: !!c.enforce_signing_time, time_skew_minutes: String(c.time_skew_minutes),
 })
 
 const bodyOf = (f) => ({

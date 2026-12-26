@@ -28,7 +28,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 // The API returns labels enriched ({label: {ca_refid, ca_name}}); the PATCH takes {label: ca_refid}
 const flatLabels = (labels) => Object.fromEntries(Object.entries(labels || {}).map(([label, v]) => [label, (v && typeof v === 'object') ? (v.ca_refid || '') : v]))
 const draftOf = (c) => ({
-  enabled: !!c.enabled, ca_id: c.ca_id != null ? String(c.ca_id) : '', validity: durationFromStored(c.validity_days || 365, c.validity_seconds),
+  enabled: !!c.enabled, ca_id: c.ca_id != null ? String(c.ca_id) : '', validity: durationFromStored(c.validity_days, c.validity_seconds),
   response_include_chain: !!c.response_include_chain, username: c.username || '', password: '',
 })
 

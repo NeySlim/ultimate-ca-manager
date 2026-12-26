@@ -15,10 +15,10 @@ export default function CTSection({ ctSettings, setCtSettings, ctLoading, ctNewL
           <ToggleSwitch id="set-ct_enabled" label={t('settings.ctEnabled')} checked={ctSettings.enabled} onChange={set('enabled')} />
           <ToggleSwitch id="set-ct_auto_submit" label={t('settings.ctAutoSubmit')} checked={ctSettings.auto_submit} onChange={set('auto_submit')} />
           {ctSettings.enabled && (
-            <ToggleSwitch id="set-ct_embed_sct" label={t('settings.ctEmbedSct')} checked={ctSettings.embed_sct ?? false} onChange={set('embed_sct')} />
+            <ToggleSwitch id="set-ct_embed_sct" label={t('settings.ctEmbedSct')} checked={ctSettings.embed_sct} onChange={set('embed_sct')} />
           )}
           {ctSettings.enabled && ctSettings.embed_sct && (
-            <ToggleSwitch id="set-ct_required" label={t('settings.ctRequired')} checked={ctSettings.required ?? false} onChange={set('required')} />
+            <ToggleSwitch id="set-ct_required" label={t('settings.ctRequired')} checked={ctSettings.required} onChange={set('required')} />
           )}
           {ctSettings.enabled && ctSettings.embed_sct && ctSettings.required && <Notice tone="warn">{t('settings.ctRequiredWarning')}</Notice>}
         </div>

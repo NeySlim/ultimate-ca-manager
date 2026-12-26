@@ -91,7 +91,7 @@ export default function BackupSection({
         onCreate={onCreate} onRestoreFile={onRestoreFile} />
       <SettingsGroup legend={t('settings.backupScheduleGroup')} wide>
         <Select id="set-backup_frequency" label={t('settings.backupFrequency')} disabled={locked}
-          value={enabled ? (settings.backup_frequency || 'daily') : 'off'} onChange={pickFrequency} hint={t('settings.backupCadenceNote')}
+          value={enabled ? settings.backup_frequency : 'off'} onChange={pickFrequency} hint={t('settings.backupCadenceNote')}
           options={[
             { value: 'daily', label: t('settings.daily') },
             { value: 'weekly', label: t('settings.weekly') },
@@ -99,7 +99,7 @@ export default function BackupSection({
             { value: 'off', label: t('settings.backupFrequencyOff') },
           ]} />
         <NumberInput id="set-backup_retention_days" label={lockedLabel('settings.retentionPeriod')} disabled={locked}
-          value={shownNumber(settings.backup_retention_days ?? 30)} onChange={(e) => updateSetting('backup_retention_days', typedNumber(e))}
+          value={shownNumber(settings.backup_retention_days)} onChange={(e) => updateSetting('backup_retention_days', typedNumber(e))}
           hint={t('settings.retentionHelper')} hintMode="inline" error={fieldErrors.backup_retention_days} />
         {enabled && (
           <>
@@ -125,10 +125,10 @@ export default function BackupSection({
       </SettingsGroup>
       <SettingsFold title={t('settings.backupAdvanced')}>
         <NumberInput id="set-backup_max_total_mb" label={lockedLabel('settings.backupMaxTotalMb')} disabled={locked}
-          value={shownNumber(settings.backup_max_total_mb ?? 0)} onChange={(e) => updateSetting('backup_max_total_mb', typedNumber(e))}
+          value={shownNumber(settings.backup_max_total_mb)} onChange={(e) => updateSetting('backup_max_total_mb', typedNumber(e))}
           hint={t('settings.backupMaxTotalMbHelper')} error={fieldErrors.backup_max_total_mb} />
         {enabled && (
-          <Select id="set-backup_kdf" label={t('settings.backupKdf')} disabled={locked} value={settings.backup_kdf || 'auto'}
+          <Select id="set-backup_kdf" label={t('settings.backupKdf')} disabled={locked} value={settings.backup_kdf}
             onChange={(val) => updateSetting('backup_kdf', val)} hint={t('settings.backupKdfHelper')}
             options={[
               { value: 'auto', label: t('settings.backupKdfAuto') },

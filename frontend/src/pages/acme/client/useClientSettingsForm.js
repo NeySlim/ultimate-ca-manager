@@ -1,21 +1,21 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNotification } from '../../../contexts'
-import { ACME_CLIENT_LABELS } from '../../../lib/keyAlgorithms'
 import { acmeService } from '../../../services'
 import { keepNewer } from '../../../hooks/useSaveParts'
 import { parseDnsUpdatePort } from '../dnsUpdatePort'
 
 // Bounds of the integer settings, as the server checks them
-const BOUNDS = { renewal_days: [1, 60, 30], dns_propagation_timeout: [0, 3600, 120], dns_propagation_delay: [0, 300, 10], tls_alpn_port: [1, 65535, 443] }
-const BOOLS = { renewal_enabled: true, verify_ssl: true, debug_logging: false, allow_loopback_upstream: false, proxy_verify_ssl: true, proxy_prune_replaced_certificates: false }
-const TEXTS = { environment: 'staging', email: '', dns01_resolver_mode: 'auto', dns01_nameservers: '', key_type: ACME_CLIENT_LABELS[0], account_key_type: 'ES256' }
+const BOUNDS = { renewal_days: [1, 60], dns_propagation_timeout: [0, 3600], dns_propagation_delay: [0, 300], tls_alpn_port: [1, 65535] }
+const BOOLS = ['renewal_enabled', 'verify_ssl', 'debug_logging', 'allow_loopback_upstream', 'proxy_verify_ssl', 'proxy_prune_replaced_certificates']
+const TEXTS = ['environment', 'email', 'dns01_resolver_mode', 'dns01_nameservers', 'key_type', 'account_key_type']
 const PROXY_KEYS = ['proxy_acme_account_id', 'proxy_verify_ssl', 'proxy_prune_replaced_certificates', 'dns_update_port']
 
+// As the server gives them: it answers its default for a value never saved
 const allValues = (s) => ({
-  ...Object.fromEntries(Object.entries(TEXTS).map(([k, d]) => [k, s[k] || d])),
-  ...Object.fromEntries(Object.entries(BOOLS).map(([k, d]) => [k, s[k] ?? d])),
-  ...Object.fromEntries(Object.entries(BOUNDS).map(([k, [, , d]]) => [k, String(s[k] ?? d)])),
+  ...Object.fromEntries(TEXTS.map((k) => [k, s[k] ?? ''])),
+  ...Object.fromEntries(BOOLS.map((k) => [k, Boolean(s[k])])),
+  ...Object.fromEntries(Object.keys(BOUNDS).map((k) => [k, String(s[k] ?? '')])),
   proxy_acme_account_id: s.proxy_acme_account_id != null ? String(s.proxy_acme_account_id) : '',
   // Set by the environment, the port is read-only and never part of the draft
   ...(s.dns_update_port_env == null ? { dns_update_port: String(s.dns_update_port ?? 0) } : {}),

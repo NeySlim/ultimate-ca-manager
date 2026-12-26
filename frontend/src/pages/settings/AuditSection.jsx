@@ -40,7 +40,7 @@ export default function AuditSection({ settings, fieldErrors = {}, updateSetting
       <SettingsGroup legend={t('settings.auditLogging')}>
         {/* The range it accepts and the daily deletion stay in view */}
         <NumberInput id="set-audit_retention_days" label={<AdminLockLabel text={t('settings.logRetention')} locked={!canAdminSettings} mockup />}
-          value={shownNumber(settings.audit_retention_days ?? 0)} onChange={(e) => updateSetting('audit_retention_days', typedNumber(e))}
+          value={shownNumber(settings.audit_retention_days)} onChange={(e) => updateSetting('audit_retention_days', typedNumber(e))}
           hint={t('settings.logRetentionHelp')} hintMode="inline" disabled={!canAdminSettings} error={fieldErrors.audit_retention_days} />
       </SettingsGroup>
 
@@ -60,7 +60,7 @@ export default function AuditSection({ settings, fieldErrors = {}, updateSetting
                 { value: 'udp', label: 'UDP' },
               ]} />
             {overTcp && (
-              <Select id="set-syslog_framing" label={t('settings.syslogFraming')} value={syslogConfig.framing || 'line'}
+              <Select id="set-syslog_framing" label={t('settings.syslogFraming')} value={syslogConfig.framing}
                 onChange={(value) => updateSyslogConfig('framing', value)}
                 options={[
                   { value: 'line', label: t('settings.syslogFramingLine') },
@@ -68,7 +68,7 @@ export default function AuditSection({ settings, fieldErrors = {}, updateSetting
                 ]} />
             )}
             {transport === 'tls' && (
-              <ToggleSwitch id="set-syslog_tls_verify" checked={syslogConfig.tls_verify ?? true} label={t('settings.syslogTlsVerify')}
+              <ToggleSwitch id="set-syslog_tls_verify" checked={syslogConfig.tls_verify} label={t('settings.syslogTlsVerify')}
                 onChange={(val) => updateSyslogConfig('tls_verify', val)} />
             )}
             {transport === 'tls' && syslogConfig.tls_verify === false && <Notice tone="bad">{t('settings.syslogTlsVerifyWarning')}</Notice>}

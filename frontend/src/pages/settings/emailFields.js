@@ -10,13 +10,12 @@ export function readEmail(api = {}) {
     smtp_port: api.smtp_port,
     smtp_username: api.smtp_username,
     smtp_password: api.smtp_password,
-    // Left undefined when the API said nothing, so a save does not overwrite it
-    smtp_security: api.smtp_security ?? (api.smtp_tls == null ? undefined : (api.smtp_tls ? 'starttls' : 'none')),
+    smtp_security: api.smtp_security,
     smtp_from_email: api.from_email,
     smtp_from_name: api.from_name,
-    smtp_content_type: api.smtp_content_type || 'html',
-    // Authentication off is said apart from the stored method (#322)
-    smtp_auth_method: api.smtp_auth === false ? 'none' : (api.smtp_auth_method || 'password'),
+    smtp_content_type: api.smtp_content_type,
+    // 'none' while authentication is off, whatever the method stored (#322)
+    smtp_auth_method: api.smtp_auth_method,
     // As stored: the form shows Google for an empty one, a save sends it back untouched
     smtp_oauth_provider: api.smtp_oauth_provider ?? '',
     smtp_oauth_tenant_id: api.smtp_oauth_tenant_id || '',
@@ -44,7 +43,7 @@ function written(draft, saved, mayMoveTarget) {
     smtp_password: draft.smtp_auth_method === 'password' ? draft.smtp_password : '',
     smtp_security: draft.smtp_security,
     smtp_auth: draft.smtp_auth_method !== 'none',
-    smtp_content_type: draft.smtp_content_type || 'html',
+    smtp_content_type: draft.smtp_content_type,
     from_email: draft.smtp_from_email,
     from_name: draft.smtp_from_name,
     smtp_auth_method: draft.smtp_auth_method,

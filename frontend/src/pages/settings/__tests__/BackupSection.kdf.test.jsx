@@ -9,12 +9,13 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }), useMobile: () => ({ isMobile: false }) }))
 
 import BackupSection from '../BackupSection'
+import { apiContract } from '../../../test/apiContract'
 
 const renderSection = (settings, hasPermission = () => true) => {
   const updateSetting = vi.fn()
   render(
     <BackupSection
-      settings={{ auto_backup_enabled: true, ...settings }}
+      settings={{ ...apiContract('settings_defaults').general, auto_backup_enabled: true, ...settings }}
       updateSetting={updateSetting}
       hasPermission={hasPermission}
       backups={[]}

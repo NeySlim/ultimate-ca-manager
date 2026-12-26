@@ -19,10 +19,12 @@ vi.mock('../../../components', () => ({
 import SecuritySection from '../SecuritySection'
 import { encryptionProp } from './encryptionProp'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
+import { apiContract } from '../../../test/apiContract'
 
-const renderSection = (status, extra = {}, encryption = {}) => render(
+const GENERAL = apiContract('settings_defaults').general
+const renderSection = (status, { settings, ...extra } = {}, encryption = {}) => render(
   <SecuritySection
-    settings={{}}
+    settings={{ ...GENERAL, ...settings }}
     updateSetting={vi.fn()}
     hasPermission={() => true}
     encryption={encryptionProp(status, encryption)}
@@ -38,7 +40,7 @@ const renderSection = (status, extra = {}, encryption = {}) => render(
 )
 
 describe('SecuritySection key recovery', () => {
-  it('sets how long an approval stands, seven days when the server names none (#520)', () => {
+  it('sets how long an approval stands, seven days before any save (#520)', () => {
     const updateSetting = vi.fn()
     const { unmount } = renderSection(null, { updateSetting })
     const field = () => document.getElementById('set-key_recovery_approval_hours')

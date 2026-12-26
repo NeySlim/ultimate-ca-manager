@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
 import { scepService } from '../../services/scep.service'
 import { casService } from '../../services/cas.service'
+import { apiContract } from '../../test/apiContract'
 
 // The shared setup's `t` drops the options; this one exposes the count.
 vi.doMock('react-i18next', () => ({
@@ -37,7 +38,7 @@ beforeAll(async () => { SCEPPage = (await import('../SCEPPage')).default })
 
 async function openPicker(savedCaId, enabled = true) {
   Object.assign(scepService, {
-    getConfig: vi.fn().mockResolvedValue({ data: { enabled, ca_id: savedCaId, challenge_validity_range: [1, 720] } }),
+    getConfig: vi.fn().mockResolvedValue({ data: { ...apiContract('settings_defaults').scep, enabled, ca_id: savedCaId } }),
     getRequests: vi.fn().mockResolvedValue({ data: [] }),
     getStats: vi.fn().mockResolvedValue({ data: {} }),
     getProfiles: vi.fn().mockResolvedValue({ data: [] }),

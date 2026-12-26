@@ -9,7 +9,6 @@ import { dateTimeOf } from './admin/adminDates'
 import { ServicePage } from './protocols/ServicePage'
 import { Notice } from './protocols/atelierParts'
 import { useService } from './protocols/useService'
-import { DEFAULT_POLICY_OID } from './tsa/tsaState'
 
 const TsaSettingsView = lazyWithRetry(() => import('./tsa/TsaSettingsView'))
 
@@ -56,7 +55,7 @@ export default function TSAPage() {
             unsigned ? { label: t('tsa.signingCert'), absent: t('common.none') }
               : { label: t('tsa.signingCert'), value: signer?.configured ? signer.subject || signer.refid : t('tsa.signingCertCa'), long: true },
             signer?.not_after && fact(t('tsa.signerExpires'), dateTimeOf(signer.not_after, i18n?.language || 'en')),
-            copyRow(t('tsa.columns.policy'), config.policy_oid || DEFAULT_POLICY_OID),
+            copyRow(t('tsa.columns.policy'), config.policy_oid),
             [t('tsa.columns.digest'), DIGESTS],
           ]} />
         </Section>

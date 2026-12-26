@@ -16,6 +16,7 @@ vi.mock('../../../components', () => ({
 }))
 
 import AuditSection from '../AuditSection'
+import { apiContract } from '../../../test/apiContract'
 
 const renderAudit = (settings, updateSetting = vi.fn(), granted = () => true) => {
   render(
@@ -38,7 +39,7 @@ const renderAudit = (settings, updateSetting = vi.fn(), granted = () => true) =>
 
 describe('AuditSection audit retention', () => {
   it('shows 0 when no retention is stored, and is editable', () => {
-    const field = renderAudit({})
+    const field = renderAudit(apiContract('settings_defaults').general)
     expect(field.value).toBe('0')
     expect(field.disabled).toBe(false)
   })

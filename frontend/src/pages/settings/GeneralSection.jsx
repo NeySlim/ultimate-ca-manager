@@ -78,7 +78,7 @@ export default function GeneralSection({ settings, fieldErrors = {}, updateSetti
         )}
       </SettingsGroup>
       <SettingsGroup legend={t('settings.datesTitle')}>
-        <Select id="set-timezone" label={t('settings.timezone')} options={TIMEZONES} value={settings.timezone || 'UTC'}
+        <Select id="set-timezone" label={t('settings.timezone')} options={TIMEZONES} value={settings.timezone}
           onChange={(val) => updateSetting('timezone', val)} />
         <Select id="set-date_format" label={t('settings.dateFormat')}
           options={[
@@ -88,8 +88,8 @@ export default function GeneralSection({ settings, fieldErrors = {}, updateSetti
             { value: 'eu', label: `${t('settings.dateFormats.eu')}, 06/01/2026` },
             { value: 'us', label: `${t('settings.dateFormats.us')}, 01/06/2026` },
           ]}
-          value={settings.date_format || 'short'} onChange={(val) => updateSetting('date_format', val)} />
-        <ToggleSwitch id="set-show_time" checked={settings.show_time !== 'false' && settings.show_time !== false}
+          value={settings.date_format} onChange={(val) => updateSetting('date_format', val)} />
+        <ToggleSwitch id="set-show_time" checked={Boolean(settings.show_time)}
           onChange={(on) => updateSetting('show_time', on)} label={t('settings.showTime')} />
       </SettingsGroup>
       <SettingsFold title={t('settings.serviceFold')} grid={false} lazy><ServiceStatusWidget /></SettingsFold>
@@ -99,14 +99,14 @@ export default function GeneralSection({ settings, fieldErrors = {}, updateSetti
           onChange={(e) => updateSetting('protocol_base_url', e.target.value)} placeholder="http://admin.ucm.example.com:8080"
           hint={t('settings.protocolBaseUrlHelper')} />
         <NumberInput id="set-http_protocol_port" label={t('settings.httpProtocolPort')} disabled={portPinned}
-          value={shownNumber(settings.http_protocol_port ?? 8080)} placeholder="8080"
+          value={shownNumber(settings.http_protocol_port)} placeholder="8080"
           onChange={(e) => updateSetting('http_protocol_port', Math.min(65535, Math.max(0, parseInt(e.target.value, 10) || 0)))}
           hint={portPinned ? t('settings.httpProtocolPortEnvLocked') : t('settings.httpProtocolPortHelper')} />
         <Input id="set-acme_public_vhost" label={lockedLabel('settings.acmePublicVhost')} disabled={adminLocked}
           value={settings.acme_public_vhost || ''} onChange={(e) => updateSetting('acme_public_vhost', e.target.value)}
           placeholder="acme.ucm.example.com" hint={t('settings.acmePublicVhostHelper')} />
         <NumberInput id="set-acme_public_port" label={lockedLabel('settings.acmePublicPort')} disabled={adminLocked}
-          value={shownNumber(settings.acme_public_port ?? 443)} error={fieldErrors.acme_public_port}
+          value={shownNumber(settings.acme_public_port)} error={fieldErrors.acme_public_port}
           onChange={(e) => updateSetting('acme_public_port', typedNumber(e))} hint={t('settings.acmePublicPortHelper')} />
         <Select id="set-acme_public_tls_cert_id" label={lockedLabel('settings.acmePublicTlsCertId')} disabled={adminLocked}
           value={savedTlsCertId} onFocus={loadTlsCertOptions} onMouseDown={loadTlsCertOptions}

@@ -12,13 +12,14 @@ vi.mock('react-i18next', () => ({
 vi.mock('../ProfilesEditor', () => ({ default: () => null }))
 
 import ConfigTab from '../ConfigTab'
+import { apiContract } from '../../../test/apiContract'
 
 const toggle = () => screen.getByText('acme.allowPrivateIps').closest('label').querySelector('input[type="checkbox"]')
 
 describe('ConfigTab private addresses', () => {
-  it('shows the switch on by default and saves a change', () => {
+  it('shows on what the server answers before any save, and saves a change', () => {
     const updateSetting = vi.fn()
-    render(<ConfigTab acmeSettings={{ enabled: true, profiles: {} }} cas={[]} updateSetting={updateSetting} canWrite />)
+    render(<ConfigTab acmeSettings={apiContract('settings_defaults').acme} cas={[]} updateSetting={updateSetting} canWrite />)
     expect(toggle().checked).toBe(true)
     fireEvent.click(toggle())
     expect(updateSetting).toHaveBeenCalledWith('allow_private_ips', false)

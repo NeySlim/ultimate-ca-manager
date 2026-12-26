@@ -28,8 +28,8 @@ def _smtp_security(smtp):
 @bp.route('/api/v2/settings/email', methods=['GET'])
 @require_auth(['read:settings'])
 def get_email_settings():
-    """Get email/SMTP settings"""
-    from models.email_notification import SMTPConfig
+    """Get email/SMTP settings: what the sender uses, or what a first save would store"""
+    from models.email_notification import DEFAULT_FROM_NAME, SMTPConfig
 
     smtp = SMTPConfig.query.first()
     if not smtp:
@@ -43,8 +43,9 @@ def get_email_settings():
             'smtp_ssl': False,
             'smtp_security': 'starttls',
             'smtp_auth': True,
+            'smtp_auth_method': 'password',
             'smtp_content_type': 'html',
-            'from_name': 'UCM Certificate Manager',
+            'from_name': DEFAULT_FROM_NAME,
             'from_email': ''
         })
 
@@ -52,7 +53,7 @@ def get_email_settings():
         'id': smtp.id,
         'enabled': smtp.enabled,
         'smtp_host': smtp.smtp_host or '',
-        'smtp_port': smtp.smtp_port or 587,
+        'smtp_port': smtp.smtp_port,
         'smtp_username': smtp.smtp_user or '',  # Model uses smtp_user
         'smtp_password': '********' if smtp._smtp_password else '',  # Masked
         'smtp_tls': smtp.smtp_use_tls,  # Model uses smtp_use_tls
@@ -60,7 +61,7 @@ def get_email_settings():
         'smtp_security': _smtp_security(smtp),
         'smtp_auth': smtp.smtp_auth if smtp.smtp_auth is not None else True,
         'smtp_content_type': smtp.smtp_content_type or 'html',
-        'from_name': smtp.smtp_from_name or 'UCM Certificate Manager',
+        'from_name': smtp.smtp_from_name or '',
         'from_email': smtp.smtp_from or '',
         # OAuth2 (XOAUTH2) fields — secrets/tokens never returned, only flags
         # 'none' when SMTP authentication is off, so the UI does not show the

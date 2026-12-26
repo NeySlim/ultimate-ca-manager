@@ -17,8 +17,8 @@ import SignerForm from './SignerForm'
 import { DEFAULT_POLICY_OID, signerWarning } from './tsaState'
 
 const draftOf = (c) => ({
-  enabled: !!c.enabled, ca_refid: c.ca_refid || '', policy_oid: c.policy_oid || DEFAULT_POLICY_OID,
-  signer_cert_refid: c.signer_cert_refid || '', require_dedicated_cert: c.require_dedicated_cert !== false,
+  enabled: !!c.enabled, ca_refid: c.ca_refid || '', policy_oid: c.policy_oid,
+  signer_cert_refid: c.signer_cert_refid || '', require_dedicated_cert: !!c.require_dedicated_cert,
 })
 
 export default function TsaSettingsView({ config, cas, candidates, onSaved }) {

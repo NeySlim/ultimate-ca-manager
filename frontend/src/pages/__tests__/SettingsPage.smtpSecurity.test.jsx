@@ -21,6 +21,7 @@ import './pageRenderingSetup.jsx'
 
 import SettingsPage from '../SettingsPage'
 import { settingsService } from '../../services/settings.service'
+import { apiContract } from '../../test/apiContract'
 
 function renderSettings() {
   return render(
@@ -48,8 +49,8 @@ describe('SettingsPage: SMTP transport security', () => {
     await waitFor(() => expect(shown()).toBe('ssl'))
   })
 
-  it('derives it from smtp_tls when an older backend omits it', async () => {
-    mockEmailApi({ smtp_tls: true })
+  it('shows what the server answers before any save', async () => {
+    mockEmailApi(apiContract('settings_defaults').email)
     renderSettings()
     await waitFor(() => expect(shown()).toBe('starttls'))
   })

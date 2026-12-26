@@ -27,7 +27,7 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
   const secretTargets = smtpSecretTargets(savedEmail, settings, hasPermission ? hasPermission('admin:settings') : true)
   const { showSuccess } = useNotification()
   const { copy } = useClipboard()
-  const method = settings.smtp_auth_method || 'password'
+  const method = settings.smtp_auth_method
   const provider = settings.smtp_oauth_provider || 'google'
   const oauth = (key) => (e) => updateSetting(key, e.target.value)
   // Where mail and its reset links go: the API moves it for admin:settings only
@@ -39,9 +39,9 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
       <SettingsGroup legend={t('settings.smtpConfig')}>
         <Input id="set-smtp_host" label={lockedLabel('settings.smtpHost')} disabled={locked} value={settings.smtp_host || ''}
           onChange={(e) => updateSetting('smtp_host', e.target.value)} placeholder={t('settings.smtpHostPlaceholder')} />
-        <NumberInput id="set-smtp_port" label={lockedLabel('settings.smtpPort')} disabled={locked} value={shownNumber(settings.smtp_port ?? 587)}
+        <NumberInput id="set-smtp_port" label={lockedLabel('settings.smtpPort')} disabled={locked} value={shownNumber(settings.smtp_port)}
           onChange={(e) => updateSetting('smtp_port', typedNumber(e))} error={fieldErrors.smtp_port} hint={t('settings.smtpSecurityHint')} />
-        <Select id="set-smtp_security" short label={lockedLabel('settings.smtpSecurity')} disabled={locked} value={settings.smtp_security || 'starttls'}
+        <Select id="set-smtp_security" short label={lockedLabel('settings.smtpSecurity')} disabled={locked} value={settings.smtp_security}
           onChange={(mode) => updateSetting('smtp_security', mode)}
           options={[['starttls', 'smtpSecurityStarttls'], ['ssl', 'smtpSecuritySsl'], ['none', 'smtpSecurityNone']]
             .map(([value, labelKey]) => ({ value, label: t(`settings.${labelKey}`) }))} />
@@ -51,7 +51,7 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
         <Select id="set-smtp_auth_method" label={lockedLabel('settings.smtpAuthMethod')} disabled={locked} value={method}
           onChange={(next) => updateSetting('smtp_auth_method', next)}
           options={['password', 'oauth2', 'none'].map((value) => ({ value, label: t(`settings.smtpAuthMethod_${value}`) }))} />
-        <Select id="set-smtp_content_type" label={t('settings.emailFormat')} value={settings.smtp_content_type || 'html'}
+        <Select id="set-smtp_content_type" label={t('settings.emailFormat')} value={settings.smtp_content_type}
           onChange={(fmt) => updateSetting('smtp_content_type', fmt)}
           options={['html', 'text', 'both'].map((value) => ({ value, label: t(`settings.emailFormat_${value}`) }))} />
         {/* Authentication: what the chosen method asks */}

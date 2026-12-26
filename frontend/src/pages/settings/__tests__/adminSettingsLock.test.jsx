@@ -39,6 +39,7 @@ import { openFolds } from './openFolds'
 import BackupSection from '../BackupSection'
 import AuditSection from '../AuditSection'
 import { blockedWhileSuspended } from '../../../components/shell/__tests__/writeGuardProbe'
+import { apiContract } from '../../../test/apiContract'
 
 const OPERATOR = ['read:settings', 'write:settings']
 const ADMIN = [...OPERATOR, 'admin:settings', 'admin:system']
@@ -147,7 +148,7 @@ describe('SecuritySection', () => {
   it('has no card save button for an operator: the page bar saves', () => {
     render(
       <SecuritySection
-        settings={{ hsts_env_locked: [] }} updateSetting={vi.fn()}
+        settings={apiContract('settings_defaults').general} updateSetting={vi.fn()}
         hasPermission={granting(OPERATOR)} encryption={encryptionProp()}
         anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
         mtlsSettings={{}} setMtlsSettings={vi.fn()} cas={[]}
@@ -160,7 +161,7 @@ describe('SecuritySection', () => {
   it('gives a settings administrator every field', () => {
     render(
       <SecuritySection
-        settings={{ hsts_env_locked: [] }} updateSetting={vi.fn()}
+        settings={apiContract('settings_defaults').general} updateSetting={vi.fn()}
         hasPermission={granting(['read:settings', 'write:settings', 'admin:settings'])} encryption={encryptionProp()}
         anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
         mtlsSettings={{}} setMtlsSettings={vi.fn()} cas={[]}

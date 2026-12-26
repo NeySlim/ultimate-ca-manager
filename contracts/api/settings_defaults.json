@@ -1,0 +1,201 @@
+{
+  "_comment": "What each settings section answers on an instance where nothing was ever saved: the interface holds no default of its own. Checked by backend/tests/test_settings_first_save_keeps_shown.py.",
+  "route": "GET of each settings section, nothing ever saved",
+  "response": {
+    "general": {
+      "system_name": "",
+      "timezone": "UTC",
+      "date_format": "short",
+      "show_time": true,
+      "protocol_base_url": "",
+      "http_protocol_port": 8080,
+      "acme_public_vhost": "",
+      "session_timeout": 28800,
+      "session_max_lifetime": 86400,
+      "max_login_attempts": 5,
+      "lockout_duration": 900,
+      "enforce_2fa": false,
+      "min_password_length": 8,
+      "password_require_uppercase": true,
+      "password_require_numbers": true,
+      "password_require_special": true,
+      "hsts_enabled": true,
+      "hsts_include_subdomains": true,
+      "hsts_max_age": 31536000,
+      "hsts_env_locked": [],
+      "ocsp_response_validity_hours": 24,
+      "ocsp_responder_auto_renew": true,
+      "ocsp_responder_renew_days": 30,
+      "crl_auto_delete_expired_revoked": false,
+      "crl_auto_purge_stale_serials": false,
+      "key_recovery_dual_control": true,
+      "key_recovery_approval_hours": 168,
+      "audit_retention_days": 0,
+      "auto_backup_enabled": false,
+      "backup_frequency": "daily",
+      "backup_retention_days": 30,
+      "backup_max_total_mb": 0,
+      "backup_kdf": "auto",
+      "backup_password_set": false,
+      "instance_theme_family": "atelier",
+      "instance_theme_mode": "system",
+      "admin_allowed_networks": [],
+      "compliance_profile_default": ""
+    },
+    "email": {
+      "enabled": false,
+      "from_email": "",
+      "from_name": "UCM Certificate Manager",
+      "smtp_auth": true,
+      "smtp_auth_method": "password",
+      "smtp_content_type": "html",
+      "smtp_host": "",
+      "smtp_password": "",
+      "smtp_port": 587,
+      "smtp_security": "starttls",
+      "smtp_ssl": false,
+      "smtp_tls": true,
+      "smtp_username": ""
+    },
+    "ct": {
+      "auto_submit": false,
+      "embed_sct": false,
+      "enabled": false,
+      "log_urls": null,
+      "required": false
+    },
+    "auto_renewal": {
+      "days_before_expiry": 30,
+      "enabled": false,
+      "min_lifetime_seconds": 129600,
+      "notify_emails": [],
+      "notify_on_failure": true,
+      "notify_on_renewal": true,
+      "renewal_sources": [
+        "manual",
+        "scep",
+        "acme",
+        "est"
+      ]
+    },
+    "expiry": {
+      "alert_days": [
+        30,
+        14,
+        7,
+        1
+      ],
+      "delivery": "not_configured",
+      "enabled": false,
+      "exclude_acme": false,
+      "include_revoked": false,
+      "recipients": []
+    },
+    "syslog": {
+      "categories": [
+        "certificate",
+        "ca",
+        "csr",
+        "user",
+        "acme",
+        "scep",
+        "system"
+      ],
+      "enabled": false,
+      "framing": "line",
+      "host": "",
+      "port": 514,
+      "protocol": "udp",
+      "tls": false,
+      "tls_verify": true
+    },
+    "updates": {
+      "channel": "stable",
+      "auto_install": false,
+      "hour": 3,
+      "popup_enabled": false
+    },
+    "scep": {
+      "auto_approve": false,
+      "auto_approve_blocked": false,
+      "ca_id": null,
+      "ca_name": null,
+      "challenge_validity": 24,
+      "challenge_validity_range": [
+        1,
+        720
+      ],
+      "enabled": true,
+      "enforce_signing_time": false,
+      "getcacert_chain": false,
+      "no_challenge_allowed": false,
+      "plain_http": false,
+      "time_skew_minutes": 10
+    },
+    "est": {
+      "allow_empty_username": false,
+      "ca_id": null,
+      "ca_name": null,
+      "ca_refid": "",
+      "csrattrs_legacy_encoding": false,
+      "enabled": false,
+      "ignore_challenge_password": false,
+      "labels": {},
+      "password_set": false,
+      "response_include_chain": false,
+      "username": "",
+      "validity_days": 365,
+      "validity_seconds": 31536000
+    },
+    "tsa": {
+      "ca_id": null,
+      "ca_name": null,
+      "ca_refid": "",
+      "enabled": true,
+      "policy_oid": "1.2.3.4.1",
+      "require_dedicated_cert": true,
+      "signer": {
+        "configured": false
+      },
+      "signer_cert_refid": ""
+    },
+    "acme": {
+      "enabled": true,
+      "issuing_ca_id": null,
+      "revoke_on_renewal": false,
+      "superseded_count": 0,
+      "caa_enforce": false,
+      "caa_identifiers": "",
+      "allow_private_ips": true,
+      "terms_of_service": {
+        "body": "By using this ACME server, you agree to these terms.\n\n1. No abusive or unlawful use.\n2. Rate limits apply: excessive requests may be temporarily blocked.\n3. Accounts that violate these terms may be revoked.",
+        "title": "Terms of Service"
+      },
+      "profiles": {},
+      "default_digest": "sha256",
+      "default_profile": "",
+      "dns_persist_enabled": false
+    },
+    "acme_client": {
+      "email": null,
+      "environment": "staging",
+      "renewal_enabled": true,
+      "renewal_days": 30,
+      "dns_propagation_timeout": 120,
+      "dns_propagation_delay": 10,
+      "tls_alpn_port": 443,
+      "dns01_resolver_mode": "auto",
+      "dns01_nameservers": "",
+      "debug_logging": false,
+      "allow_loopback_upstream": false,
+      "verify_ssl": true,
+      "proxy_verify_ssl": true,
+      "proxy_prune_replaced_certificates": false,
+      "proxy_acme_account_id": null,
+      "key_type": "RSA-2048",
+      "account_key_type": "ES256",
+      "dns_update_port": 0,
+      "dns_update_port_env": null
+    }
+  }
+}

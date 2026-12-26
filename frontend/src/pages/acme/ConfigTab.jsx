@@ -70,8 +70,7 @@ export function TosPreview({ body }) {
 // (acmeSettings) and the saved settings (saved); every change comes back through updateSetting.
 const FIELDS = ['enabled', 'issuing_ca_id', 'default_profile', 'default_digest', 'revoke_on_renewal', 'allow_private_ips',
   'caa_identifiers', 'caa_enforce', 'dns_persist_enabled']
-const norm = (k, v) => (k === 'allow_private_ips' ? v ?? true : ['enabled', 'revoke_on_renewal', 'caa_enforce', 'dns_persist_enabled'].includes(k) ? !!v
-  : k === 'default_digest' ? v || 'sha256' : v ?? '')
+const norm = (k, v) => (['enabled', 'revoke_on_renewal', 'allow_private_ips', 'caa_enforce', 'dns_persist_enabled'].includes(k) ? !!v : v ?? '')
 
 export default function ConfigTab({ acmeSettings, saved = acmeSettings, savedProfiles = {}, cas, templates = [], updateSetting, onSaveConfig, onReset, saving,
   revokeSuperseded, onRevokeSupersededChange, onToggleRevokeOnRenewal, canWrite }) {
@@ -152,7 +151,7 @@ export default function ConfigTab({ acmeSettings, saved = acmeSettings, savedPro
             </Field>
             <Field label={t('acme.defaultDigest')} hint={t('acme.defaultDigestDesc')} id="acme-default-digest">
               {(p) => (
-                <select {...p} value={acmeSettings.default_digest || 'sha256'} disabled={off || undefined} onChange={(e) => updateSetting('default_digest', e.target.value)}>
+                <select {...p} value={acmeSettings.default_digest} disabled={off || undefined} onChange={(e) => updateSetting('default_digest', e.target.value)}>
                   <option value="sha256">SHA-256</option><option value="sha384">SHA-384</option><option value="sha512">SHA-512</option>
                 </select>
               )}

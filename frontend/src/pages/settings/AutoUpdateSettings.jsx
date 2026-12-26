@@ -32,8 +32,8 @@ export default function AutoUpdateSettings() {
       const response = await apiClient.get('/system/updates/settings')
       const data = response?.data || response || {}
       const read = {
-        channel: data.channel || 'stable', autoInstall: !!data.auto_install,
-        hour: Number.isInteger(data.hour) ? data.hour : 3, popupEnabled: !!data.popup_enabled,
+        channel: data.channel, autoInstall: !!data.auto_install,
+        hour: data.hour, popupEnabled: !!data.popup_enabled,
       }
       setCanAutoUpdate(data.can_auto_update !== false)
       setSaved(read)

@@ -8,6 +8,10 @@ from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
 
 
+# The sender name of a mail server saved without one, shown before the first save
+DEFAULT_FROM_NAME = 'UCM Certificate Manager'
+
+
 class SMTPConfig(db.Model):
     """SMTP Configuration for email notifications"""
     __tablename__ = "smtp_config"
@@ -18,7 +22,7 @@ class SMTPConfig(db.Model):
     smtp_user = db.Column(db.String(255))
     _smtp_password = db.Column('smtp_password', db.String(512))  # Encrypted
     smtp_from = db.Column(db.String(255))
-    smtp_from_name = db.Column(db.String(255), default="UCM Notifications")
+    smtp_from_name = db.Column(db.String(255), default=DEFAULT_FROM_NAME)
     smtp_use_tls = db.Column(db.Boolean, default=True)
     smtp_use_ssl = db.Column(db.Boolean, default=False)
     smtp_auth = db.Column(db.Boolean, default=True)

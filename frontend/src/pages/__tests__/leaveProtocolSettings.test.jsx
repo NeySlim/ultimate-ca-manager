@@ -19,7 +19,9 @@ import ACMEClientPage from '../ACMEClientPage'
 import SCEPPage from '../SCEPPage'
 import ESTPage from '../ESTPage'
 import TSAPage from '../TSAPage'
+import { apiContract } from '../../test/apiContract'
 
+const DEFAULTS = apiContract('settings_defaults')
 const ok = (data = {}) => vi.fn().mockResolvedValue({ data })
 const PAGES = [
   ['the ACME server', ACMEPage, '/acme', acmeService, 'updateSettings', 'set-caa_enforce', 'accounts', ['set-dns_persist_enabled', { dns_persist_enabled: true }]],
@@ -32,14 +34,14 @@ beforeEach(() => {
   casService.getAll = ok([])
   templatesService.getAll = ok([])
   Object.assign(acmeService, {
-    getSettings: ok({ enabled: true, issuing_ca_id: 1, profiles: {}, terms_of_service: {} }), getStats: ok({}), getAccounts: ok([]),
-    getClientSettings: ok({ environment: 'production', email: 'ops@example.com' }), getClientOrders: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
+    getSettings: ok({ ...DEFAULTS.acme, issuing_ca_id: 1 }), getStats: ok({}), getAccounts: ok([]),
+    getClientSettings: ok({ ...DEFAULTS.acme_client, email: 'ops@example.com' }), getClientOrders: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
     getDnsProviders: ok([]), getDnsProviderTypes: ok([]), getDomains: ok([]), getCaAccounts: ok([]),
   })
-  Object.assign(scepService, { getConfig: ok({ enabled: true, ca_id: 1 }), getStats: ok({}), getProfiles: ok([]), getChallengeStates: ok([]),
+  Object.assign(scepService, { getConfig: ok({ ...DEFAULTS.scep, ca_id: 1 }), getStats: ok({}), getProfiles: ok([]), getChallengeStates: ok([]),
     getRequests: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }) })
-  Object.assign(estService, { getConfig: ok({ enabled: true, ca_id: 1, labels: {} }), getStats: ok({}) })
-  Object.assign(tsaService, { getConfig: ok({ enabled: true, ca_refid: 'r', ca_id: 1, require_dedicated_cert: true }), getStats: ok({}), getSignerCandidates: ok([]) })
+  Object.assign(estService, { getConfig: ok({ ...DEFAULTS.est, enabled: true, ca_id: 1 }), getStats: ok({}) })
+  Object.assign(tsaService, { getConfig: ok({ ...DEFAULTS.tsa, ca_refid: 'r', ca_id: 1 }), getStats: ok({}), getSignerCandidates: ok([]) })
 })
 
 const Where = () => { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output> }

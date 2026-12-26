@@ -43,7 +43,7 @@ export default function ESTPage() {
         <Section title={t('est.sections.enrollment')}>
           <Facts items={[
             [t('est.columns.auth'), t(config.username && config.password_set ? 'est.auth.certOrPassword' : 'est.auth.cert')],
-            [t('est.validityDays'), config.validity_seconds ? durationWords(config.validity_seconds, t) : t('time.long.days', { count: config.validity_days || 365 })],
+            [t('est.validityDays'), config.validity_seconds ? durationWords(config.validity_seconds, t) : t('time.long.days', { count: config.validity_days })],
             { label: t('est.responseIncludeChain'), state: yesNoState(t, config.response_include_chain) },
           ]} />
         </Section>
