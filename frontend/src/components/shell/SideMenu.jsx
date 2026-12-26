@@ -10,6 +10,7 @@ import { AtelierDialog } from '../atelier/AtelierDialog'
 import { Icon } from '../atelier/Icon'
 import { markSrc } from '../atelier/icons'
 import { entryIdOf, familyOf, glyphOf, menuOf } from '../../navigation/registry'
+import { stepUnheard, takePops } from '../../lib/historyGate'
 import { prefetchModule } from '../../navigation/prefetch'
 import { MenuStatus } from './MenuStatus'
 import './side-menu.css'
@@ -136,13 +137,11 @@ function useBackCloses(onClose) {
     const { state } = window.history
     window.history.pushState({ ...state, idx: (state?.idx ?? 0) + 1, menuDrawer: true }, '')
     let left = false
-    const onPop = (e) => { e.stopImmediatePropagation(); left = true; onClose() }
-    window.addEventListener('popstate', onPop, true)
+    const release = takePops(() => { left = true; onClose(); return true })
     return () => {
-      window.removeEventListener('popstate', onPop, true)
-      if (left || !window.history.state?.menuDrawer) { after.current?.(); return }
-      window.addEventListener('popstate', (e) => { e.stopImmediatePropagation(); after.current?.() }, { capture: true, once: true })
-      window.history.back()
+      release()
+      if (left || !window.history.state?.menuDrawer) after.current?.()
+      else stepUnheard(-1, () => after.current?.())
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return after

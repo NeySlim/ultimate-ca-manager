@@ -3,7 +3,7 @@
  * part: { changed: [field keys], check?() -> { field: message }, save() -> { ok, message }, reset() }.
  * A part registers through the form's context; its latest closures are the ones a save calls.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 const NO_FORM = { api: null, errors: {} }
 export const SaveFormContext = createContext(NO_FORM)
@@ -68,8 +68,9 @@ export function useSaveFormState({ fallbackMessage }) {
 /** Registers a part of the form around; outside a form the part is simply not counted. */
 export function useSavePart(key, part) {
   const { api } = useContext(SaveFormContext)
-  useEffect(() => { api?.set(key, part) })
-  useEffect(() => () => api?.remove(key), [api, key])
+  // Before the paint: the bar and the guard come with the change itself, never a frame after it
+  useLayoutEffect(() => { api?.set(key, part) })
+  useLayoutEffect(() => () => api?.remove(key), [api, key])
 }
 
 /** The fields the last save refused, by key, and how a change of one clears its mark. */

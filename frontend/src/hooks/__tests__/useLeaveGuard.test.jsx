@@ -3,7 +3,7 @@
  * held until the answer; staying keeps the page, leaving goes where the user asked. A change of the
  * address that keeps the view (a sort, a hash) asks nothing.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useLeaveGuard } from '../useLeaveGuard'
@@ -108,5 +108,30 @@ describe('useLeaveGuard', () => {
     await click('open')
     await click('away')
     expect(screen.getByText('arrived')).toBeInTheDocument()
+  })
+
+  it('asks again at the next change, even when the way out it gave has not been drawn', async () => {
+    let leave
+    function Undone({ active }) { leave = useLeaveGuard(active); return leave.blocked ? <div role="dialog" /> : <Link to="/elsewhere">away</Link> }
+    const page = (active) => <BrowserRouter><Undone active={active} /></BrowserRouter>
+    const { rerender } = render(page(true))
+    act(() => leave.pass(() => {}))
+    rerender(page(false))
+    rerender(page(true))
+    await click('away')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('hears Back before a listener added earlier than the form, as the router of a browser is', async () => {
+    const router = vi.fn()
+    window.addEventListener('popstate', router)
+    try {
+      mount()
+      await click('open')
+      act(() => window.history.back())
+      await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+      await waitFor(() => expect(window.location.pathname).toBe('/form'))
+      expect(router).not.toHaveBeenCalled()
+    } finally { window.removeEventListener('popstate', router) }
   })
 })

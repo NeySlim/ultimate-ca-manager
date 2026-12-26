@@ -5,6 +5,7 @@
  */
 import { useContext, useEffect, useRef, useState } from 'react'
 import { UNSAFE_NavigationContext as NavigationContext, parsePath, useLocation } from 'react-router'
+import { stepUnheard, takePops } from '../lib/historyGate'
 import { useUnloadGuard } from './useSaveParts'
 
 const viewOf = (search) => {
@@ -25,11 +26,12 @@ export function useLeaveGuard(active, leaves = leavesView) {
   useEffect(() => { entry.current = window.history.state?.idx ?? null }, [location])
   const [blocked, setBlocked] = useState(null)
   const passing = useRef(false)
-  const undoing = useRef(false)
   useUnloadGuard(active)
 
   useEffect(() => {
     if (!active) return undefined
+    // A way out was given for what was pending then, not for this change
+    passing.current = false
     const { push, replace } = navigator
     const hold = (go) => (to, ...rest) => {
       const target = typeof to === 'string' ? parsePath(to) : to
@@ -38,25 +40,18 @@ export function useLeaveGuard(active, leaves = leavesView) {
     }
     navigator.push = hold(push)
     navigator.replace = hold(replace)
-    // Heard before the router: the entry left is put back, then the question asked
-    const onPop = (e) => {
-      if (undoing.current) {
-        undoing.current = false
-        e.stopImmediatePropagation()
-        return
-      }
-      const delta = (window.history.state?.idx ?? NaN) - entry.current
-      if (passing.current || !delta || !leaves(here.current, window.location)) return
-      e.stopImmediatePropagation()
-      undoing.current = true
-      window.history.go(-delta)
+    // The entry left is put back, then the question asked; an entry the router did not number is taken for a Back
+    const release = takePops(() => {
+      const delta = (window.history.state?.idx ?? entry.current - 1) - entry.current
+      if (passing.current || !delta || !leaves(here.current, window.location)) return false
+      stepUnheard(-delta)
       setBlocked({ go: () => window.history.go(delta) })
-    }
-    window.addEventListener('popstate', onPop, true)
+      return true
+    })
     return () => {
       navigator.push = push
       navigator.replace = replace
-      window.removeEventListener('popstate', onPop, true)
+      release()
     }
   }, [active, navigator, leaves])
 
