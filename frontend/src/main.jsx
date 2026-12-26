@@ -7,6 +7,8 @@ import './styles/atelier/scope.css'
 import './styles/atelier/maquette.css'
 import './styles/atelier/extensions.css'
 import './styles/dataviz.css'
+// Last, over the rules above, and in the entry: a sheet loaded apart that fails is never asked again
+import './styles/atelier/detached.css'
 import { i18nReady } from './i18n'
 import { takeOverServedGuide } from './ssr/takeOver'
 

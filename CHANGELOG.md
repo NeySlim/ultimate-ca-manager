@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Fixed
+
+- Detached windows: a window could stay without its layout until the page was reloaded, when the browser failed to load their style sheet. That sheet now comes with the main one.
+
 ## [3.12] - 2026-12-24
 
 ### Added

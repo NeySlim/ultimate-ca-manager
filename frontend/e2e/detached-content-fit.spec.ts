@@ -146,6 +146,8 @@ test.describe('an authority window in a browser of 1000 px', () => {
 
   test('stays in one column while the window is narrow, whatever the browser', async ({ page, api }) => {
     const ca = await createCA(api)
+    // A sheet loaded apart may fail and is never asked again: the windows are drawn by the entry's alone
+    await page.route(/\/assets\/(?!index-)[^/]*\.css/, (route) => route.abort())
     const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 520, h: 600 })
     const side = win.getByTestId('ca-side')
     await expect(side.getByRole('heading', { name: 'Revocation' })).toBeVisible()
@@ -206,11 +208,6 @@ test('an authority window goes to two columns past 760 px, its sections shared b
 test('an authority window of 770 px folds its facts on their column, no word cut (de)', async ({ page, api }) => {
   await language(page, 'de')
   const ca = await createCA(api)
-  // The windows' own sheet slow to come, as on a loaded runner: the window waits for it before drawing its body
-  await page.route('**/assets/detached-*.css', async (route) => {
-    await new Promise((r) => setTimeout(r, 3000))
-    await route.continue().catch(() => {})
-  })
   const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 20, y: 20, w: 770, h: 700 })
   const side = win.getByTestId('ca-side')
   await expect(side.locator('.kvg dl.kv').first()).toBeVisible()
