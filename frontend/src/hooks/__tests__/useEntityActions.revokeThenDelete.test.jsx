@@ -1,0 +1,64 @@
+/** « Revoke, then delete »: the deletion goes with the one revocation it was asked with, never with a later one. */
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('react-i18next', async () => {
+  const { enI18n } = await import('../../test/enT')
+  return { useTranslation: () => enI18n, Trans: ({ children }) => children, initReactI18next: { type: '3rdParty', init: () => {} } }
+})
+const says = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn(), showWarning: vi.fn(), showConfirm: vi.fn(), showPrompt: vi.fn() }))
+vi.mock('../../contexts', () => ({ useNotification: () => says, useMobile: () => ({ isMobile: false, isTablet: false }) }))
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ permissions: ['*'] }) }))
+vi.mock('../../components/CertificateLintModal', () => ({ CertificateLintModal: () => null }))
+
+import { ActionsHarness } from '../../test/ActionsHarness'
+import { casService, certificatesService } from '../../services'
+
+const CERT = {
+  id: 21, common_name: 'app.example.com', subject: 'CN=app.example.com', serial_number: '42', caref: null, status: 'valid', revoked: false,
+  valid_to: '2030-01-01T00:00:00Z', key_algorithm: 'EC-P256', key_type: 'EC-P256', signature_algorithm: 'ecdsa-with-SHA256',
+}
+const ALLOW = { canWrite: () => true, canDelete: () => true, hasPermission: () => true }
+const dialog = () => screen.findByTestId('revoke-dialog')
+const confirm = async () => { await dialog(); fireEvent.click(document.querySelector('[data-confirm-revoke]')) }
+const askBoth = async () => { fireEvent.click(screen.getByText('Delete')); return dialog() }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  says.showConfirm.mockResolvedValue(true)
+  casService.getAll = vi.fn().mockResolvedValue({ data: [] })
+  certificatesService.revoke = vi.fn().mockResolvedValue({ data: {} })
+  certificatesService.delete = vi.fn().mockResolvedValue({})
+  certificatesService.getById = vi.fn().mockResolvedValue({ data: CERT })
+  render(<ActionsHarness entity={CERT} permissions={ALLOW} afterMutation="refresh" />)
+})
+
+describe('revoke, then delete', () => {
+  it('deletes once the revocation is through', async () => {
+    await askBoth()
+    await confirm()
+    await waitFor(() => expect(certificatesService.delete).toHaveBeenCalledWith(21))
+  })
+
+  it('forgets the deletion when the revocation is refused: the next revocation only revokes', async () => {
+    certificatesService.revoke.mockRejectedValueOnce(Object.assign(new Error('refused'), { status: 409 }))
+    await askBoth()
+    await confirm()
+    await waitFor(() => expect(says.showError).toHaveBeenCalled())
+    expect(certificatesService.delete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Revoke'))
+    await confirm()
+    await waitFor(() => expect(says.showSuccess).toHaveBeenCalledWith(expect.stringMatching(/revoked/i)))
+    await waitFor(() => expect(certificatesService.getById).toHaveBeenCalled())
+    expect(certificatesService.delete).not.toHaveBeenCalled()
+  })
+
+  it('forgets it too when the dialog is closed', async () => {
+    await askBoth()
+    fireEvent.click(document.querySelector('[data-action="close-modal"]'))
+    fireEvent.click(screen.getByText('Revoke'))
+    await confirm()
+    await waitFor(() => expect(certificatesService.getById).toHaveBeenCalled())
+    expect(certificatesService.delete).not.toHaveBeenCalled()
+  })
+})

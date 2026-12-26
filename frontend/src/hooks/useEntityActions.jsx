@@ -144,6 +144,9 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   }
 
   const handleRevokeConfirm = async (reason, options) => {
+    // The deletion asked with this revocation goes with it alone: refused or held, it is forgotten
+    const thenDelete = deleteAfterRevoke
+    setDeleteAfterRevoke(false)
     setRevokeOpen(false)
     setRevoking(true)
     try {
@@ -185,9 +188,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       if (queued) {
         // Held by a revocation policy: nothing was revoked, so nothing is deleted
         showWarning(queued)
-        setDeleteAfterRevoke(false)
-      } else if (deleteAfterRevoke) {
-        setDeleteAfterRevoke(false)
+      } else if (thenDelete) {
         try {
           await entityService(type).delete(id)
           showSuccess(t('common.deleted'))
