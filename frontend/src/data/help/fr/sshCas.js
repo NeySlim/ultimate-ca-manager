@@ -27,7 +27,7 @@ export default {
           { label: 'Une clé, une autorité', text: 'Une clé sert une seule autorité, X.509 ou SSH. Une clé déjà tenue n’est pas proposée, et une demande qui la nomme est refusée (409) avec le nom de l’AC qui la tient. Ni la clé ni son fournisseur ne peuvent être supprimés tant que l’AC existe' },
           { label: 'Droits', text: 'write:ssh_cas et read:hsm. Sans read:hsm, le choix HSM est désactivé, et un refus (403) nomme le droit manquant' },
           { label: 'FIPS et HA', text: 'En mode FIPS, une clé que le mode FIPS refuse n’est pas proposée. En mode HA, une clé sur SoftHSM ou sur un lecteur de carte à puce local est refusée (409), car elle n’existe que sur un nœud' },
-          { label: 'Jeton injoignable', text: 'Si le fournisseur est injoignable à la création de l’AC (503), rien n’est créé : vérifiez le fournisseur dans la gestion HSM puis réessayez' },
+          { label: 'Jeton injoignable', text: 'Si le fournisseur est injoignable à la création de l’AC (503), rien n’est créé : vérifiez le fournisseur dans la page HSM puis réessayez' },
         ]
       },
       {

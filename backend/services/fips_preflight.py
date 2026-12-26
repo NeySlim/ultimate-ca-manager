@@ -311,7 +311,7 @@ def _ocsp_responders():
 
 @detector('tsa.signer_unapproved_key', BLOCKER,
           'The timestamping certificate has an Ed25519/Ed448, ML-DSA or weak key: timestamps fail in FIPS mode',
-          'Issue a new RSA or ECDSA timestamping certificate and select it in the TSA settings.')
+          'Issue a new RSA or ECDSA timestamping certificate and select it in the Timestamping settings.')
 def _tsa_signer():
     if not tsa_is_enabled():
         return []

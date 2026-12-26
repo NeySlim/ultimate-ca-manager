@@ -436,7 +436,7 @@ def _ocsp_responders(ctx):
 @graded('tsa.signer_key',
         'The timestamping signer has a key the profile does not allow',
         'Issue a new timestamping certificate with an EC key where the profile asks for one, '
-        'and select it in the TSA settings.',
+        'and select it in the Timestamping settings.',
         'The timestamping signer has a key the profile does not recommend')
 def _tsa_signer(ctx):
     if not tsa_is_enabled():

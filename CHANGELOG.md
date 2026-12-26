@@ -13,7 +13,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Navigation: a side menu in groups replaces the Modules menu, the pinned pages and the status bar. It folds to its icons, opens over the page on a phone, and counts the approvals you may decide and the certificates to renew by hand.
 - Navigation: pages that go together are tabs under one title: users, groups and roles; approvals and key recovery; certificates and user certificates; the audit log and the system logs; the three SSH pages. Former addresses still work.
-- Navigation: a page, its browser tab, its help and its chapter of the guide bear the name of its menu entry, where **Timestamping** opened "TSA" and **Import and export** opened "Operations". The search still finds the former names.
+- Navigation: a page, its browser tab, its help and its chapter of the guide bear the name of its menu entry, where **Timestamping** opened "TSA" and **Import and export** opened "Operations". The search of the pages and that of the guide still find the former names, and the messages that send to a page give its new one.
 - Details open beside the list, or over the page when there is no room, one object at a time; **Keep open** keeps several certificates. The main action sits beside the name of the object, for a CA in a bar that stays in view, and the rest is in one ⋯ menu, the same everywhere, dangerous actions last. The interface and its help call it the detail panel, no longer the inspector.
 - Readability: text is 14 px and help 13 px, the contrast of texts, field borders and disabled controls is higher in every theme, and one icon has one meaning.
 - Overview: it opens on what waits for you, names each approval by its object and requester, lists the services only when they need attention and folds the statistics.
@@ -50,8 +50,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Overview: the words after the change beside a figure were off its line, or a space too far; they read as one sentence.
 - Overview, queues and reports: a day begun counts, as in the lists: the same date read "in 8 d" in the queue and "9 d" in the list. The expiry horizon counts from its first certificate, its date on one line.
 - Discovery: on the certificates found, the search showed its words cut and the states took two lines; the states have their own line, and **Delete All** is in the list's menu.
-- SSH: a host certificate named by its CA goes by its host in the list and its panel, not by `host@CA`, which stays under **Key ID**.
-- Certificates: a certificate just issued with a description went by it in the overview and the sort by name until the next hourly task; it goes by its common name at once.
+- SSH: a host certificate named by its CA goes by its host in the list and its panel, not by `host@CA`, which stays under **Key ID**. A key ID someone chose is shown whole.
+- Certificates: a certificate just issued with a description went by it in the overview and the sort by name until the next hourly task; it goes by its common name at once. An imported one whose subject has several goes by the most specific, as those of a directory do.
 - Overview: a SCEP request waiting for approval goes by its common name, as in the list of the requests, not by its whole subject.
 - Certificate Authorities: a click on **Set up a PKI** was lost when the list was being read again at that moment.
 - CRL and OCSP: **Download** could give the previous CRL when a new one had been published since the panel was opened. It says so when there is no CRL any more.

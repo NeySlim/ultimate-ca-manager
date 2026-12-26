@@ -125,7 +125,7 @@ describe('CreateCAModal, HSM provider states', () => {
     expect(createButton().disabled).toBe(false)
   })
 
-  it('says no provider is configured, with the way to HSM Management', async () => {
+  it('says no provider is configured, with the way to the HSM page', async () => {
     await openOnHsm([])
     const line = document.querySelector('[data-i18n="cas.create.hsmNoProviderConfigured"]')
     expect(line).toBeTruthy()

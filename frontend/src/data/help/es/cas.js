@@ -79,7 +79,7 @@ export default {
           { label: "Generar clave nueva", text: "Crea una clave de firma nueva en el proveedor HSM seleccionado" },
           { label: "Usar clave existente", text: "Vincula la CA a una clave de firma no utilizada ya presente en el HSM" },
           { label: "Sin exportación de clave privada", text: "Las claves respaldadas por HSM nunca salen del HSM; las exportaciones PKCS#12, JKS y solo clave están desactivadas" },
-          { label: "Requisito previo", text: "Configure y conecte primero un proveedor HSM en Gestión HSM. El formulario lista todos los proveedores con su estado; uno no conectado indica el motivo (nunca probado desde su creación o última modificación, o el mensaje de su última prueba fallida) con Probar conexión para quien tenga write:hsm, y la CA no se puede crear en él hasta que se conecte" },
+          { label: "Requisito previo", text: "Configure y conecte primero un proveedor HSM en la página HSM. El formulario lista todos los proveedores con su estado; uno no conectado indica el motivo (nunca probado desde su creación o última modificación, o el mensaje de su última prueba fallida) con Probar conexión para quien tenga write:hsm, y la CA no se puede crear en él hasta que se conecte" },
           { label: "Una autoridad por clave", text: "La lista de claves existentes ofrece solo claves no utilizadas: una clave HSM respalda una sola autoridad, X.509 o SSH. Una clave que ya tiene una CA se rechaza (409) con el nombre de esa CA" },
           { label: "Permiso", text: "Crear una CA en una clave HSM requiere read:hsm además de write:cas; la opción HSM está desactivada sin él" },
         ]
@@ -328,7 +328,7 @@ UCM puede almacenar la clave de firma de una CA en un módulo de seguridad de ha
 - Custodia centralizada de claves entre varias herramientas PKI
 
 ### Requisitos previos
-1. Abra **Gestión HSM** y configure un proveedor (PKCS#11 / OpenBao / etc.)
+1. Abra **HSM** y configure un proveedor (PKCS#11 / OpenBao / etc.)
 2. Verifique que el proveedor esté **Activo** y **Conectado**
 
 ### Paso a paso
@@ -337,7 +337,7 @@ UCM puede almacenar la clave de firma de una CA en un módulo de seguridad de ha
 3. En **Almacenamiento de clave**, cambie de *Local* a **HSM**
 4. Elija el proveedor HSM
 5. Elija un modo de clave:
-   - **Generar clave nueva**: indique una etiqueta (letras/dígitos/_/-) y elija el algoritmo (RSA-2048/3072/4096 o EC-P256/P384/P521, RSA-3072 por defecto; Brainpool en PKCS#11, ML-DSA en los proveedores indicados en Gestión HSM)
+   - **Generar clave nueva**: indique una etiqueta (letras/dígitos/_/-) y elija el algoritmo (RSA-2048/3072/4096 o EC-P256/P384/P521, RSA-3072 por defecto; Brainpool en PKCS#11, ML-DSA en los proveedores indicados en la página HSM)
    - **Usar clave existente**: elija una clave de firma no utilizada ya presente en el HSM
 6. Envíe. UCM crea el certificado de la CA y lo vincula a la clave HSM.
 

@@ -257,7 +257,7 @@ CA_SETTING_WORDING = {
     'acme.issuing_ca_id': ('the default ACME issuing CA', 'the ACME settings'),
     'acme.device.issuing_ca_refid': ('the issuing CA of ACME device certificates', 'the Devices tab of the ACME page'),
     'est_ca_refid': ('the default EST CA', 'the EST settings'),
-    'tsa_ca_refid': ('the timestamping (TSA) CA', 'the TSA settings'),
+    'tsa_ca_refid': ('the timestamping (TSA) CA', 'the Timestamping settings'),
     'mtls_trusted_ca_id': ('the trusted CA of mTLS client certificates', 'Settings > Security, under mTLS Authentication'),
 }
 

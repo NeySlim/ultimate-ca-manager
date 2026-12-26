@@ -27,7 +27,7 @@ export default {
           { label: 'Una clave, una autoridad', text: 'Una clave respalda una sola autoridad, X.509 o SSH. Una clave ya en uso no se ofrece, y una solicitud que la nombra se rechaza (409) con el nombre de la CA que la tiene. Ni la clave ni su proveedor pueden eliminarse mientras exista la CA' },
           { label: 'Permisos', text: 'write:ssh_cas y read:hsm. Sin read:hsm la opción HSM está deshabilitada, y un rechazo (403) indica el permiso que falta' },
           { label: 'FIPS y HA', text: 'En modo FIPS no se ofrece una clave que el modo FIPS rechaza. En modo HA, una clave en SoftHSM o en un lector local de tarjetas inteligentes se rechaza (409), porque existe en un solo nodo' },
-          { label: 'Token inaccesible', text: 'Si no se puede alcanzar el proveedor al crear la CA (503), no se crea nada: compruebe el proveedor en la gestión de HSM y vuelva a intentarlo' },
+          { label: 'Token inaccesible', text: 'Si no se puede alcanzar el proveedor al crear la CA (503), no se crea nada: compruebe el proveedor en la página HSM y vuelva a intentarlo' },
         ]
       },
       {

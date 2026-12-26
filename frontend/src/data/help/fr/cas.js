@@ -337,7 +337,7 @@ UCM peut stocker la clé de signature d’une AC sur un module matériel de séc
 3. Dans **Stockage de la clé**, basculez de *Local* à **HSM**
 4. Choisissez le fournisseur HSM
 5. Choisissez un mode de clé :
-   - **Générer une nouvelle clé** : fournissez une étiquette (lettres/chiffres/_/-) et choisissez l’algorithme (RSA-2048/3072/4096 ou EC-P256/P384/P521, RSA-3072 par défaut ; Brainpool sur PKCS#11, ML-DSA sur les fournisseurs listés dans la gestion HSM)
+   - **Générer une nouvelle clé** : fournissez une étiquette (lettres/chiffres/_/-) et choisissez l’algorithme (RSA-2048/3072/4096 ou EC-P256/P384/P521, RSA-3072 par défaut ; Brainpool sur PKCS#11, ML-DSA sur les fournisseurs listés dans la page HSM)
    - **Utiliser une clé existante** : choisissez une clé de signature inutilisée déjà présente sur le HSM
 6. Validez. UCM crée le certificat d’AC et le lie à la clé HSM.
 

@@ -136,7 +136,7 @@ describe('SSH CA form, HSM provider states', () => {
     expect(screen.queryByText('cas.create.hsmProviderUntested')).toBeNull()
   })
 
-  it('says no provider is configured, with the way to HSM Management', async () => {
+  it('says no provider is configured, with the way to the HSM page', async () => {
     await openOnHsm([])
     await waitFor(() => expect(document.querySelector('[data-i18n="cas.create.hsmNoProviderConfigured"]')).toBeTruthy())
     expect(document.querySelector('[data-i18n="cas.create.hsmNoProviderConfigured"] a').getAttribute('href')).toBe('/hsm')
