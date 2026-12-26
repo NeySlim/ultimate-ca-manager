@@ -4105,7 +4105,7 @@
     "intuneForcesAutoApprove": "Intune nécessite l’approbation automatique : son flux d’inscription est un aller-retour synchrone de validation puis émission, pas une file d’approbation manuelle.",
     "intuneEnabled": "Validation du défi SCEP Microsoft Intune",
     "intuneHelpTitle": "Enregistrement d’application Entra requis",
-    "intuneHelpDesc": "Enregistrez une application dans Microsoft Entra ID avec les autorisations d’application Intune API → SCEP challenge validation (scep_challenge_provider) et Microsoft Graph → Application.Read.All, avec consentement administrateur. Intune émet son propre mot de passe de défi par appareil au lieu du mot de passe statique ci-dessus : les deux s’excluent mutuellement.",
+    "intuneHelpDesc": "Enregistrez une application dans Microsoft Entra ID avec les autorisations d’application Intune API → SCEP challenge validation (scep_challenge_provider) et Microsoft Graph → Application.Read.All, avec consentement administrateur. Intune émet son propre mot de passe de défi par appareil au lieu du mot de passe statique d’un profil SCEP : les deux s’excluent mutuellement.",
     "intuneTenantId": "ID de locataire",
     "intuneClientId": "ID client",
     "intuneClientSecret": "Secret client",

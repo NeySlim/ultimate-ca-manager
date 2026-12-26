@@ -3293,7 +3293,7 @@
     "intuneForcesAutoApprove": "O Intune requer aprovação automática: seu fluxo de inscrição é uma ida e volta síncrona de validação e emissão, não uma fila de aprovação manual.",
     "intuneEnabled": "Validação de desafio SCEP do Microsoft Intune",
     "intuneHelpTitle": "Registro de aplicativo do Entra necessário",
-    "intuneHelpDesc": "Registre um aplicativo no Microsoft Entra ID com as permissões de aplicativo Intune API → SCEP challenge validation (scep_challenge_provider) e Microsoft Graph → Application.Read.All, com consentimento do administrador. O Intune emite o próprio desafio por dispositivo em vez do desafio estático acima: os dois são mutuamente exclusivos.",
+    "intuneHelpDesc": "Registre um aplicativo no Microsoft Entra ID com as permissões de aplicativo Intune API → SCEP challenge validation (scep_challenge_provider) e Microsoft Graph → Application.Read.All, com consentimento do administrador. O Intune emite o próprio desafio por dispositivo em vez do desafio estático de um perfil SCEP: os dois são mutuamente exclusivos.",
     "intuneTenantId": "ID do locatário",
     "intuneClientId": "ID do cliente",
     "intuneClientSecret": "Segredo do cliente",

@@ -3429,7 +3429,7 @@
     "intuneForcesAutoApprove": "Для Intune требуется автоутверждение: его процесс регистрации представляет собой синхронный обмен «проверить и выпустить», а не очередь ручного утверждения.",
     "intuneEnabled": "Проверка паролей SCEP через Microsoft Intune",
     "intuneHelpTitle": "Требуется регистрация приложения в Entra",
-    "intuneHelpDesc": "Зарегистрируйте приложение в Microsoft Entra ID с разрешениями приложения Intune API → SCEP challenge validation (scep_challenge_provider) и Microsoft Graph → Application.Read.All с согласием администратора. Intune выдаёт собственный пароль проверки для каждого устройства вместо статического пароля выше: они взаимоисключающие.",
+    "intuneHelpDesc": "Зарегистрируйте приложение в Microsoft Entra ID с разрешениями приложения Intune API → SCEP challenge validation (scep_challenge_provider) и Microsoft Graph → Application.Read.All с согласием администратора. Intune выдаёт собственный пароль проверки для каждого устройства вместо статического пароля профиля SCEP: они взаимоисключающие.",
     "intuneTenantId": "Идентификатор клиента (Tenant ID)",
     "intuneClientId": "Идентификатор приложения (Client ID)",
     "intuneClientSecret": "Секрет приложения",

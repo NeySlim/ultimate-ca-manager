@@ -3293,7 +3293,7 @@
     "intuneForcesAutoApprove": "Intune erfordert automatische Genehmigung: der Registrierungsablauf ist ein synchroner Validierungs- und Ausstellungsvorgang, keine manuelle Freigabewarteschlange.",
     "intuneEnabled": "Microsoft Intune SCEP-Challenge-Validierung",
     "intuneHelpTitle": "Entra-App-Registrierung erforderlich",
-    "intuneHelpDesc": "Registrieren Sie eine App in Microsoft Entra ID mit den Anwendungsberechtigungen Intune API → SCEP challenge validation (scep_challenge_provider) und Microsoft Graph → Application.Read.All, mit Administratorzustimmung. Intune stellt eine eigene gerätespezifische Challenge aus statt der statischen oben: beide schließen sich gegenseitig aus.",
+    "intuneHelpDesc": "Registrieren Sie eine App in Microsoft Entra ID mit den Anwendungsberechtigungen Intune API → SCEP challenge validation (scep_challenge_provider) und Microsoft Graph → Application.Read.All, mit Administratorzustimmung. Intune stellt eine eigene gerätespezifische Challenge aus statt der statischen Challenge eines SCEP-Profils: beide schließen sich gegenseitig aus.",
     "intuneTenantId": "Mandanten-ID",
     "intuneClientId": "Client-ID",
     "intuneClientSecret": "Client-Secret",

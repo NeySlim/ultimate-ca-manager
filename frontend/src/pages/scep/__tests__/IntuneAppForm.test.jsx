@@ -85,3 +85,11 @@ describe('IntuneAppForm', () => {
     }))
   })
 })
+
+describe('the help of an app registration', () => {
+  const locales = import.meta.glob('../../../i18n/locales/*.json', { eager: true })
+  it.each(Object.entries(locales))('%s: points at nothing that is not in the dialog', (_file, { default: words }) => {
+    expect(words.scep.intuneHelpDesc).not.toMatch(/above|ci-dessus|oben|anterior|sopra|上記|acima|выше|вище|上面/)
+    expect(words.scep.intuneHelpDesc).toMatch(/SCEP/)
+  })
+})

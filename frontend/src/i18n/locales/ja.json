@@ -3293,7 +3293,7 @@
     "intuneForcesAutoApprove": "Intune では自動承認が必須です: その登録フローは検証と発行を同期的に行う往復処理であり、手動承認キューではありません。",
     "intuneEnabled": "Microsoft Intune SCEP チャレンジ検証",
     "intuneHelpTitle": "Entra アプリの登録が必要です",
-    "intuneHelpDesc": "Microsoft Entra ID でアプリを登録し、Intune API → SCEP challenge validation（scep_challenge_provider）および Microsoft Graph → Application.Read.All のアプリケーション権限を管理者の同意を得て付与してください。Intune は上記の静的なチャレンジの代わりに、デバイスごとの独自チャレンジを発行します: 両者は互いに排他的です。",
+    "intuneHelpDesc": "Microsoft Entra ID でアプリを登録し、Intune API → SCEP challenge validation（scep_challenge_provider）および Microsoft Graph → Application.Read.All のアプリケーション権限を管理者の同意を得て付与してください。Intune は SCEP プロファイルの静的なチャレンジの代わりに、デバイスごとの独自チャレンジを発行します: 両者は互いに排他的です。",
     "intuneTenantId": "テナント ID",
     "intuneClientId": "クライアント ID",
     "intuneClientSecret": "クライアントシークレット",
