@@ -82,25 +82,34 @@ def get_syslog_config():
 @bp.route('/api/v2/system/audit/syslog', methods=['PUT'])
 @require_auth(['admin:system'])
 def update_syslog_config():
-    """Update remote syslog configuration"""
+    """Update remote syslog configuration: a key left out keeps its stored value"""
     try:
         data = request.get_json()
         if not data:
             return error_response("No data provided", 400)
 
-        # Validate
-        host = data.get('host', '').strip()
-        port = int(data.get('port', 514))
-        protocol = data.get('protocol', 'udp').lower()
-        enabled = bool(data.get('enabled', False))
-        tls = bool(data.get('tls', False))
-        tls_verify = bool(data.get('tls_verify', True))
-        framing = data.get('framing') or (
-            'octet' if protocol == 'tcp' and tls else 'line'
+        # The stored values, not this process's forwarder, which may be late on another's save
+        syslog_forwarder.load_from_db()
+        stored = syslog_forwarder.config
+        transport = (stored['protocol'], stored['tls'])
+        framing_given = data.get('framing')
+        data = {**stored, **data}
+
+        # Validate the merged whole
+        host = (data['host'] or '').strip()
+        port = int(data['port'])
+        protocol = (data['protocol'] or 'udp').lower()
+        enabled = bool(data['enabled'])
+        tls = bool(data['tls'])
+        tls_verify = bool(data['tls_verify'])
+        # Another transport takes its own framing (RFC 5425 §4.3 over TLS) unless the request says it
+        framing = framing_given or (
+            stored['framing'] if (protocol, tls) == transport
+            else 'octet' if protocol == 'tcp' and tls else 'line'
         )
         framing = framing.lower() if isinstance(framing, str) else ''
         # No box checked forwards everything: save and show it as every box
-        categories = data.get('categories') or list(syslog_forwarder.ALL_CATEGORIES)
+        categories = data['categories'] or list(syslog_forwarder.ALL_CATEGORIES)
 
         if protocol not in ('udp', 'tcp'):
             return error_response("Protocol must be 'udp' or 'tcp'", 400)
