@@ -502,7 +502,7 @@ def require_auth(permissions=None, session_only=False, any_of=False, ca_scoped=F
                     and not (request.method == 'GET' and request.path in PROMPT_READABLE_PATHS):
                 return jsonify({
                     'error': 'Forbidden',
-                    'message': '2FA enrolment required',
+                    'message': '2FA enrollment required',
                     'must_enroll_2fa': True
                 }), 403
 

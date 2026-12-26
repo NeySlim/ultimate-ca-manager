@@ -254,6 +254,25 @@ def _queue(client, *kinds):
     return get_json(r)['data']
 
 
+@pytest.mark.parametrize('subject, label', [
+    ('O=Example Corp,CN=printer-07.example.com', 'printer-07.example.com'),
+    ('CN=Smith\\, Anna,O=Example', 'Smith, Anna'),
+    ('O=Example Corp', 'O=Example Corp'),
+])
+def test_a_scep_request_goes_by_its_common_name(app, auth_client, subject, label):
+    with app.app_context():
+        row = SCEPRequest(transaction_id=f'cn-{label}', csr='-', status='pending', subject=subject)
+        db.session.add(row)
+        db.session.commit()
+        row_id = row.id
+    try:
+        assert _item(auth_client, 'scep_request_pending', row_id)['label'] == label
+    finally:
+        with app.app_context():
+            db.session.delete(db.session.get(SCEPRequest, row_id))
+            db.session.commit()
+
+
 def _item(client, kind, item_id):
     return _find(_queue(client, kind), kind, item_id)
 

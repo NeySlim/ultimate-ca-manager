@@ -363,7 +363,7 @@ Central management for all X.509 certificates. Issue new certificates, import ex
 - **Revoked**: Explicitly revoked, published in CRL
 - **Revoked chain**: Not revoked itself, but its issuing CA or a CA above it is revoked, or the CA chain loops: the chain no longer validates (RFC 5280). The list and the inspector mark it **CA revoked** beside its state, with the CA and its revocation date in the tooltip; the **Chain** tab warns first and marks that CA with its date and reason. Counted apart, out of Valid and To renew; an expired or revoked one keeps that state
 - **Orphan**: Issuing CA no longer exists in UCM
-- **Archived**: Superseded by a renewal or re-enrolment that kept the old record for history (SCEP, EST, WSTEP, ACME, OCSP responder)
+- **Archived**: Superseded by a renewal or re-enrollment that kept the old record for history (SCEP, EST, WSTEP, ACME, OCSP responder)
 
 ## Issuing a Certificate
 
@@ -393,7 +393,7 @@ Since v2.214, renewal updates the certificate **in place**:
 - Same record: **id, refid and creation date never change**: integrations keep their references
 - Same Subject and SANs; new serial number and validity period
 - Renew from the page generates a **new key**; the automatic renewal keeps the key
-- A certificate whose key UCM does not hold (SCEP, EST, WSTEP or ACME enrolment, import without the key) is refused (409): renew it through its enrollment protocol or sign a new request
+- A certificate whose key UCM does not hold (SCEP, EST, WSTEP or ACME enrollment, import without the key) is refused (409): renew it through its enrollment protocol or sign a new request
 - The **superseded serial stays published on the CRL** (reason \`superseded\`) and answers \`revoked\` over OCSP until the old certificate's original expiry
 - \`renewed_at\` / \`renewed_times\` track the renewal history
 - A revoked certificate cannot be renewed (409): issue a new one instead
@@ -410,7 +410,7 @@ Since v2.214, renewal updates the certificate **in place**:
 
 Revoked certificates are published in the CRL on next regeneration.
 
-A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrolment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
+A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrollment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
 
 > ⚠ Revocation is generally permanent: except for **Certificate Hold** which can be removed.
 
@@ -1277,7 +1277,7 @@ Manage your ACME client configuration:
 - **Failed renewals** (v2.251): the order list shows the failure count and the last error; after 5 failed scheduled renewals an order is retried once a day. The **Automatic renewal** switch of a selected order stops or resumes its renewal
 - **Orders list** (v2.251): every order is loaded, four pages at a time; a page still missing after its retries leaves a notice that the list is partial
 - **Compromised keys** (v2.251): a key revoked as compromised is refused (409) at the request and before any renewal opens an order
-- **Revocation at the CA**: A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrolment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
+- **Revocation at the CA**: A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrollment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
 
 ### Custom ACME Server
 Use any RFC 8555-compliant CA, not just Let's Encrypt:
@@ -2039,7 +2039,7 @@ The account then sees only its CAs: lists, searches, counts, the overview, repor
 
 The **System logs** tab of **Activity**, for administrators; **System Logs** in the search (Ctrl K) opens it too.
 
-Reads back what UCM itself wrote, without shell access to the host. It is the log that explains a failure no record was ever created for: a SCEP enrolment refused during validation is rejected before a request row exists, so it appears here and nowhere else.
+Reads back what UCM itself wrote, without shell access to the host. It is the log that explains a failure no record was ever created for: a SCEP enrollment refused during validation is rejected before a request row exists, so it appears here and nowhere else.
 
 Lines are shown newest first, and every filter is applied on the server, so a filter never hides lines that were simply not fetched.
 
@@ -2080,7 +2080,7 @@ How many matching lines to return, from 100 to 5000. The footer says when older 
 
 ## Live logs
 
-Polls every five seconds. It clears the date window, which asks the opposite question, and is the quickest way to watch an enrolment or a renewal as it happens.
+Polls every five seconds. It clears the date window, which asks the opposite question, and is the quickest way to watch an enrollment or a renewal as it happens.
 
 ## Copy
 
@@ -2562,7 +2562,7 @@ Each delivery with its target, its date and its result. A failed one gives its c
 
 ## Auto-renewal
 The auto-renewal settings drive the renewal scheduler.
-- **Sources**: the scheduler renews certificates whose private key the server holds: by default those issued from the form or a signed request ("manual"), and SCEP, ACME and EST enrolments with a server-generated key. Devices holding their own key renew through their protocol. Certificates issued by an approved request ("approval") are renewed once that source is ticked; the scheduler asks for a new approval only under a policy that governs renewals
+- **Sources**: the scheduler renews certificates whose private key the server holds: by default those issued from the form or a signed request ("manual"), and SCEP, ACME and EST enrollments with a server-generated key. Devices holding their own key renew through their protocol. Certificates issued by an approved request ("approval") are renewed once that source is ticked; the scheduler asks for a new approval only under a policy that governs renewals
 - **Awaiting approval**: a certificate whose renewal is queued for approval is left to that decision, as long as it can come before the certificate expires
 - **Renewed meanwhile**: a certificate an operator renewed during the batch is not renewed a second time; one deleted during the batch is skipped
 - **Run now**: runs a renewal pass at once and reports the expiring certificates it left alone, counted by reason: not yet in the last third of their lifetime, private key not held by the server, source not selected
@@ -3245,7 +3245,7 @@ Behind a reverse proxy, set \`UCM_BEHIND_PROXY=1\` and list the proxy in \`UCM_T
 ## Two-Factor Authentication
 
 ### Enforcement
-Require all users to enable 2FA. Users who haven't set up 2FA will be prompted on their next login. A TOTP app or a registered security key satisfies it, at enrolment and at login. While it is enforced, TOTP can be turned off only if a security key remains, and the last key removed only if TOTP remains. A user whose key became their second factor keeps it when enforcement is lifted.
+Require all users to enable 2FA. Users who haven't set up 2FA will be prompted on their next login. A TOTP app or a registered security key satisfies it, at enrollment and at login. While it is enforced, TOTP can be turned off only if a security key remains, and the last key removed only if TOTP remains. A user whose key became their second factor keeps it when enforcement is lifted.
 
 ### Supported Methods
 - **TOTP**: Time-based one-time passwords (authenticator apps)
@@ -3292,7 +3292,7 @@ The issue form, CSR signing and bulk signing, and the renewals an operator perfo
 Renewals by an operator, one or in bulk, and by the scheduler. Under a renewal policy that requires approval, the scheduler queues the renewal instead of performing it, and the approval re-signs the key the server holds.
 
 ### Revocation
-Revocations of certificates (one, in bulk, from the user certificates) and of intermediate CAs. Scoped by the issuing CA, the template and the DNS pattern; a CA's revocation is also held by the policies scoped on that CA, since every certificate it issued falls with it. The other rules do not apply. An ACME client cannot wait for a decision: its revocation is refused, and left to the operators. Removing an mTLS enrolment is refused until its certificate is revoked, whoever holds it; administrators bypass.
+Revocations of certificates (one, in bulk, from the user certificates) and of intermediate CAs. Scoped by the issuing CA, the template and the DNS pattern; a CA's revocation is also held by the policies scoped on that CA, since every certificate it issued falls with it. The other rules do not apply. An ACME client cannot wait for a decision: its revocation is refused, and left to the operators. Removing an mTLS enrollment is refused until its certificate is revoked, whoever holds it; administrators bypass.
 
 A policy created before operations existed keeps what it did: an issuance policy stays one, and a renewal or revocation type, never enforced, governs nothing until you choose its operations.
 

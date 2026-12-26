@@ -563,6 +563,10 @@ def _short_label(kind, label):
             label = ', '.join(str(n) for n in names if n)
         except (TypeError, ValueError, AttributeError):
             pass
+    if kind == 'scep_request_pending':
+        # Its common name, as the list of the requests and the other rows; the whole subject without one
+        from utils.dn_parse import stored_dn_common_name
+        label = stored_dn_common_name(label) or label
     return (label or '')[:200]
 
 

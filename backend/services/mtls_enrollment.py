@@ -632,11 +632,11 @@ def removal_check(auth_cert, actor=None):
             policy = revocation_policy_for(certificate)
         except Exception as error:
             logger.error('Enrolment %s: policy evaluation failed: %s', auth_cert.id, error)
-            return None, False, ('Policy evaluation failed; the enrolment was not removed', 500)
+            return None, False, ('Policy evaluation failed; the enrollment was not removed', 500)
         if policy is not None:
             return None, False, (
                 f'Revoking this certificate requires approval per policy "{policy.name}": '
-                'request its revocation, then remove the enrolment once it is revoked', 409)
+                'request its revocation, then remove the enrollment once it is revoked', 409)
     return certificate_id, needs_revoking, None
 
 
@@ -746,9 +746,9 @@ def remove_enrolment(auth_cert, username: str = 'system', actor=None):
                                 cert_serial=auth_cert.cert_serial, cert_subject=auth_cert.cert_subject)
     db.session.delete(auth_cert)
     committed, _failure = safe_commit(
-        logger, 'Failed to delete the certificate enrolment')
+        logger, 'Failed to delete the certificate enrollment')
     if not committed:
-        return False, removal_failure('Failed to delete the certificate enrolment', 500, upstream)
+        return False, removal_failure('Failed to delete the certificate enrollment', 500, upstream)
     from auth.certificate_sessions import close_certificate_sessions
     close_certificate_sessions([withdrawn], 'enrolment removed', username=username)
 
@@ -757,6 +757,6 @@ def remove_enrolment(auth_cert, username: str = 'system', actor=None):
         # The access is withdrawn either way; saying it all worked would put
         # a success in the ledger for a certificate that is still there.
         return False, removal_failure(
-            'The enrolment was removed but its certificate could not be '
+            'The enrollment was removed but its certificate could not be '
             'deleted; it is still listed under Certificates', 500, upstream)
     return True, removal_answer(upstream)

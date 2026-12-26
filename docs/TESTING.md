@@ -205,7 +205,7 @@ One file per domain under `frontend/e2e/`; every test creates its own objects th
 | `truststore.spec.ts` | A managed CA added to the trust store, the certificate decoder |
 | `users.spec.ts` | An operator neither sees nor opens the administration pages (sent back to the overview); users, groups and custom roles created on screen |
 | `settings.spec.ts`, `audit.spec.ts` | A general setting saved and read back; an action of the test found in the audit log |
-| `key-recovery.spec.ts`, `account.spec.ts` | Key recovery with dual control; password change and TOTP enrolment |
+| `key-recovery.spec.ts`, `account.spec.ts` | Key recovery with dual control; password change and TOTP enrollment |
 | `backup-restore.spec.ts` | A backup created then restored on screen, with its report; runs alone, after the others, since a restore replaces the database |
 
 The configuration is `frontend/playwright.config.ts`: Chromium only, no retry (a flaky test is fixed, not replayed), traces and screenshots kept on failure, English forced. A test marked `test.fail()` documents a known product defect, with its reason on the same line; it turns red once the defect is fixed, so the mark is removed then.
