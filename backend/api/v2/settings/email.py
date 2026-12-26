@@ -6,6 +6,7 @@ from flask import g, request
 from auth.unified import has_permission, require_auth
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.ssrf_protection import validate_url_not_cloud_metadata
+from utils.port_number import port_number
 from utils.secret_target import changed_targets, keeps_saved_secret, retarget_error
 from models import db
 from services.audit_service import AuditService
@@ -131,6 +132,8 @@ def _smtp_retarget_check(smtp, data):
     request_view = dict(data)
     if not request_view.get('smtp_username'):
         request_view.pop('smtp_username', None)  # turning authentication off clears it
+    if 'smtp_port' in request_view:
+        request_view['smtp_port'] = request_view['smtp_port'] or 587  # no port is the default one, as the row's
     if request_view.get('smtp_oauth_provider'):
         request_view['smtp_oauth_provider'] = str(request_view['smtp_oauth_provider']).lower()
 
@@ -172,6 +175,9 @@ def update_email_settings():
         return error_response('No data provided', 400)
     if 'smtp_security' in data and data['smtp_security'] not in SMTP_SECURITY_MODES:
         return error_response('smtp_security must be one of: none, starttls, ssl', 400)
+    # A null is the port of a row that has none, as the GET gives it
+    if data.get('smtp_port') is not None and port_number(data['smtp_port']) is None:
+        return error_response('smtp_port must be a number between 1 and 65535', 400)
 
     smtp = SMTPConfig.query.first()
     stale = []
@@ -190,7 +196,7 @@ def update_email_settings():
     if 'smtp_host' in data:
         smtp.smtp_host = data['smtp_host']
     if 'smtp_port' in data:
-        smtp.smtp_port = int(data['smtp_port'])
+        smtp.smtp_port = port_number(data['smtp_port'])
     if 'smtp_username' in data:
         smtp.smtp_user = data['smtp_username']  # Model uses smtp_user
     if 'smtp_password' in data and data['smtp_password'] and data['smtp_password'] != '********':
