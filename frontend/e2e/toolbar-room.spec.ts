@@ -1,12 +1,46 @@
 import { test, expect, createCA, issueCert } from './support/fixtures'
+import type { Locator } from '@playwright/test'
+
+// The filters whose choice is cut: the text, the padding and the arrow against the width drawn
+const cutIn = (toolbar: Locator) => toolbar.evaluate((el) => {
+  const ctx = document.createElement('canvas').getContext('2d')!
+  return [...el.querySelectorAll('select')].filter((s) => {
+    const cs = getComputedStyle(s)
+    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+    return ctx.measureText(s.options[s.selectedIndex]?.text || '').width > s.getBoundingClientRect().width - 37.5
+  }).map((s) => `${s.options[s.selectedIndex].text}: ${Math.round(s.getBoundingClientRect().width)}`)
+})
+const SIZES = [[1440, 900], [1366, 768], [1280, 800]]
 
 // The tools of a list beside the open panel: one line with the filters, never a button alone on a line
+for (const lang of ['en', 'fr', 'de', 'es', 'it', 'pt', 'uk', 'ru', 'zh', 'ja']) {
+  test(`each filter of a list shows its whole choice on a wide window, in ${lang}`, async ({ page, api }) => {
+    const ca = await createCA(api)
+    await issueCert(api, ca.id)
+    await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
+    for (const path of ['/certificates', '/audit', '/templates', '/users']) {
+      await page.goto(path)
+      const toolbar = page.locator('.atl .page-content .toolbar:has(> .search)').first()
+      await expect(toolbar).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height })
+        expect(await cutIn(toolbar), `${path} at ${width}`).toEqual([])
+        const room = await toolbar.evaluate((el) => ({ over: el.scrollWidth - el.clientWidth, lines: el.clientHeight, search: el.querySelector('.search')!.getBoundingClientRect().width }))
+        expect(room.over, `${path} at ${width}`).toBeLessThanOrEqual(1)
+        expect(room.lines, `${path} at ${width}`).toBeLessThan(50)
+        expect(room.search, `${path} at ${width}`).toBeGreaterThanOrEqual(170)
+      }
+    }
+  })
+}
+
 for (const lang of ['en', 'fr', 'de']) {
   test(`no button of a toolbar stands alone on a line beside the panel, in ${lang}`, async ({ page, api }) => {
     const ca = await createCA(api)
     const cert = await issueCert(api, ca.id)
     await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
-    for (const [width, height] of [[1440, 900], [1366, 768], [1280, 800]]) {
+    for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height })
       for (const path of [`/certificates?item=${cert.id}`, `/cas?item=${ca.id}`, '/audit', '/logs', '/user-certificates', '/templates', '/crl-ocsp', '/users']) {
         await page.goto(path)
@@ -26,14 +60,7 @@ for (const lang of ['en', 'fr', 'de']) {
         expect(lines.rows.filter((r) => r.every((k) => k === 'button')), `${path} at ${width}`).toEqual([])
         expect(lines.over, `${path} at ${width}`).toBeLessThanOrEqual(1)
         // Each filter shows its whole choice
-        const cut = await toolbar.evaluate((el) => {
-          const ctx = document.createElement('canvas').getContext('2d')!
-          return [...el.querySelectorAll('select')].filter((s) => {
-            const cs = getComputedStyle(s)
-            ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
-            return ctx.measureText(s.options[s.selectedIndex]?.text || '').width > s.getBoundingClientRect().width - 37.5
-          }).map((s) => `${s.options[s.selectedIndex].text}: ${Math.round(s.getBoundingClientRect().width)}`)
-        })
+        const cut = await cutIn(toolbar)
         expect(cut, `${path} at ${width}`).toEqual([])
         if (path.startsWith('/certificates')) {
           await expect(toolbar).toHaveClass(/folded/)

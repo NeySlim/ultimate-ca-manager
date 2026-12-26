@@ -63,12 +63,15 @@ export function SearchField({ id, name, label, placeholder, value, onChange, onK
   )
 }
 
+// The length of a text in letters of the Latin alphabet: one of the CJK scripts takes the room of two
+const lengthOf = (text) => [...String(text ?? '')].reduce((n, c) => n + (c >= '\u1100' ? 2 : 1), 0)
+
 /** options: [{ value, label }]; groups: [{ label, options }] drawn as optgroups after the options. */
 export function FilterSelect({ id, label, value, onChange, options = [], groups = [] }) {
-  // The length of the choice shown: what a folded toolbar shares its line by
+  // The length of the choice shown: what a toolbar shares its line by
   const shown = [...options, ...groups.flatMap((g) => g.options)].find((o) => String(o.value) === String(value))
   return (
-    <select className="filter-select" id={id} aria-label={label} style={{ '--chars': String(shown?.label ?? '').length || undefined }} value={value} onChange={(e) => onChange?.(e.target.value)}>
+    <select className="filter-select" id={id} aria-label={label} style={{ '--chars': lengthOf(shown?.label) || undefined }} value={value} onChange={(e) => onChange?.(e.target.value)}>
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       {groups.map((g) => (
         <optgroup key={g.label} label={g.label}>
