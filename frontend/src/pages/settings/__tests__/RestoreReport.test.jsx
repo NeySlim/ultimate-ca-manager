@@ -5,10 +5,6 @@ import { MemoryRouter } from 'react-router'
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, vars) => (vars ? `${key} ${JSON.stringify(vars)}` : key) }),
 }))
-vi.mock('../../../components', () => ({
-  Modal: ({ open, title, children }) => (open ? <div role="dialog"><h2>{title}</h2>{children}</div> : null),
-  Button: ({ children, ...props }) => <button {...props}>{children}</button>,
-}))
 
 import RestoreReport from '../RestoreReport'
 
@@ -37,6 +33,24 @@ describe('RestoreReport', () => {
     expect(screen.getByText('Section not restored by this version: hsm_providers')).toBeTruthy()
     act(() => { vi.advanceTimersByTime(10000) })
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('folds what was only done, apart from what is left to do', () => {
+    show({
+      users: 1, cas: 1, certificates: 1, restart_requested: true,
+      todo: ['No new CRL could be signed for: Root CA', 'Orders closed: 3'], todo_info: ['Orders closed: 3'],
+    })
+    const [left, done] = document.querySelectorAll('.restore-todo')
+    expect(left).toHaveTextContent(/^No new CRL could be signed for: Root CA$/)
+    expect(done).toHaveTextContent(/^Orders closed: 3$/)
+    expect(done.closest('details')).not.toHaveAttribute('open')
+    expect(screen.getByText(/settings\.restoreReportDetails .*"count":1/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'settings.restoreReportAuditLink', hidden: true })).toHaveAttribute('href', '/audit')
+  })
+
+  it('says nothing is left to do when every line only tells what was done', () => {
+    show({ users: 1, cas: 1, certificates: 1, restart_requested: true, todo: ['Orders closed: 3'], todo_info: ['Orders closed: 3'] })
+    expect(screen.queryByText('settings.restoreReportTodo')).toBeNull()
   })
 
   it('reloads on close when there were warnings', () => {
