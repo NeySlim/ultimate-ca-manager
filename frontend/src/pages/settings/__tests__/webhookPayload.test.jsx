@@ -97,6 +97,21 @@ describe('the custom payload of a webhook', () => {
     expect(within(dialog).queryByText('Unknown template variable: nope')).toBeNull()
   })
 
+  it('keeps the refusal of the template when the authentication type changes', async () => {
+    const onSave = vi.fn().mockResolvedValue({ payload_template: 'refused: nope' })
+    const { container } = render(<WebhookForm webhook={{ ...HOOK, payload_template: TEMPLATE }} onSave={onSave} onCancel={() => {}} />)
+    fireEvent.submit(container.querySelector('form'))
+    await screen.findByText('refused: nope')
+    const type = document.getElementById('webhook-auth-type')
+    fireEvent.change(type, { target: { value: 'bearer' } })
+    expect(screen.getByText('refused: nope')).toBeInTheDocument()
+    fireEvent.submit(container.querySelector('form'))
+    expect(await screen.findByText('webhooks.auth.errors.tokenRequired')).toBeInTheDocument()
+    fireEvent.change(type, { target: { value: 'none' } })
+    fireEvent.change(type, { target: { value: 'bearer' } })
+    expect(screen.queryByText('webhooks.auth.errors.tokenRequired')).toBeNull()
+  })
+
   it('leaves another refusal to the notification', async () => {
     settingsService.updateWebhook.mockRejectedValue(Object.assign(new Error('name taken'), { status: 409, data: {} }))
     const dialog = await openPanel()

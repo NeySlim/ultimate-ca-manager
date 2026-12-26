@@ -151,7 +151,7 @@ export default function WebhookForm({ webhook, onSave, onCancel }) {
       auth_token: '',
       auth_token_cleared: false,
     }))
-    setValidationErrors({})
+    setValidationErrors(prev => Object.fromEntries(Object.entries(prev).filter(([field]) => !field.startsWith('auth_'))))
     setPreviewRevealed(false)
   }
 
