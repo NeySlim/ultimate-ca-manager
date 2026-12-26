@@ -9586,7 +9586,8 @@
       "close": "Chiudi le notifiche",
       "mailOn": "Notifica e-mail attivata.",
       "mailOff": "Notifica e-mail disattivata.",
-      "mailSettings": "Regola nelle impostazioni"
+      "mailSettings": "Regola nelle impostazioni",
+      "mailNoServer": "Gli avvisi e-mail sono attivi, ma nessun server di posta è pronto a inviarli."
     },
     "bar": {
       "dashboard": "Panoramica",

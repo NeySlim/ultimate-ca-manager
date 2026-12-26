@@ -10,6 +10,7 @@ import { acmeService, certificatesService, crlService, overviewService } from '.
 import { usePermission } from '../../hooks/usePermission'
 import { listHref } from '../../lib/overviewFilters'
 import { GROUP_OF, QUEUE_GROUPS, SINCE_KINDS, UNDATED_KINDS, isWatch } from '../../lib/overviewQueue'
+import { requestTitle, requestedLine } from '../../lib/approvalNaming'
 import { askRenewal } from '../../lib/renewalPrompt'
 import { compactAgo, compactDue, dueTone } from '../../lib/relativeTime'
 import { DAY_MS, countdownShare } from '../../lib/overviewQueue'
@@ -119,10 +120,11 @@ function Row({ item, actions, hidden }) {
   const group = GROUP_OF[item.kind]
   const critical = item.tier === 'critical'
   const kind = t(`overview.kind.${item.kind}`, { defaultValue: item.kind })
-  const name = item.label || kind
+  // An approval is named as on its page: what is asked for, on what, and by whom
+  const name = item.request ? requestTitle(item.request, t) : item.label || kind
   const action = actions.actionOf(item)
   const key = `${item.kind}-${item.id}`
-  const cause = t(`overview.cause.${item.kind}`, { defaultValue: '' })
+  const cause = item.request ? requestedLine(item.request, t) : t(`overview.cause.${item.kind}`, { defaultValue: '' })
   const open = REVIEW_KINDS.includes(item.kind)
     ? { icon: 'approve', label: t('overview.queue.review') }
     : item.kind === 'ca_expiring' ? { icon: 'shield', label: t('overview.queue.viewCa') } : { icon: 'right', label: t('overview.queue.open') }

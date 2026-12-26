@@ -9586,7 +9586,8 @@
       "close": "关闭通知",
       "mailOn": "电子邮件通知已启用。",
       "mailOff": "电子邮件通知已禁用。",
-      "mailSettings": "在设置中调整"
+      "mailSettings": "在设置中调整",
+      "mailNoServer": "电子邮件告警已启用，但没有可用于发送的邮件服务器。"
     },
     "bar": {
       "dashboard": "概览",

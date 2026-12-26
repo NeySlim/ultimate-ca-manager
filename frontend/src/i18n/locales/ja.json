@@ -9586,7 +9586,8 @@
       "close": "通知を閉じる",
       "mailOn": "メール通知は有効です。",
       "mailOff": "メール通知は無効です。",
-      "mailSettings": "設定で調整"
+      "mailSettings": "設定で調整",
+      "mailNoServer": "メールアラートは有効ですが、送信できるメールサーバーがありません。"
     },
     "bar": {
       "dashboard": "概要",

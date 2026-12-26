@@ -56,6 +56,18 @@ beforeEach(() => {
 })
 afterEach(() => { vi.useRealTimers() })
 
+describe('an approval', () => {
+  it('is named by what is asked for, on what and by whom, as on its page', async () => {
+    api.getQueue.mockResolvedValue(answer([row('approval_pending', 3, { label: 'certificate', request: {
+      id: 3, request_type: 'certificate', requester_username: 'olivia', created_at: at(-1),
+      request_summary: { cn: 'payments.example.com', reason_only: false, trigger: null } } })], { approval_pending: 1 }))
+    show()
+    expect(await screen.findByText('approvals.work.what.certificatework.seppayments.example.com')).toBeInTheDocument()
+    expect(rows()[0].querySelector('.queue-detail').textContent).toContain('approvals.work.requestedBy:olivia,')
+    expect(screen.getByRole('button', { name: 'overview.queue.review approvals.work.what.certificatework.seppayments.example.com' })).toBeInTheDocument()
+  })
+})
+
 describe('chips', () => {
   const mixed = () => answer([
     row('manual_renewal_due', 1), row('acme_order_failed', 2, { tier: 'critical' }), row('approval_pending', 3),

@@ -48,7 +48,18 @@
         "id": 2,
         "kind": "approval_pending",
         "label": "renewal",
-        "tier": "warning"
+        "tier": "warning",
+        "request": {
+          "created_at": "2026-12-01T19:58:30.076867Z",
+          "id": 2,
+          "request_summary": {
+            "cn": "queue-calm.test",
+            "reason_only": false,
+            "trigger": null
+          },
+          "request_type": "renewal",
+          "requester_username": "admin"
+        }
       },
       {
         "due_at": "2026-12-06T19:58:30.066528Z",

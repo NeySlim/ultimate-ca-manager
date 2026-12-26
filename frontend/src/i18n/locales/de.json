@@ -9586,7 +9586,8 @@
       "close": "Benachrichtigungen schließen",
       "mailOn": "E-Mail-Benachrichtigung aktiviert.",
       "mailOff": "E-Mail-Benachrichtigung deaktiviert.",
-      "mailSettings": "In den Einstellungen festlegen"
+      "mailSettings": "In den Einstellungen festlegen",
+      "mailNoServer": "E-Mail-Warnungen sind aktiviert, aber kein Mailserver ist sendebereit."
     },
     "bar": {
       "dashboard": "Übersicht",

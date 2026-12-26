@@ -147,9 +147,9 @@ def test_the_overview_cards_keep_to_the_scope(scoped):  # noqa: F811
 def test_the_queue_lists_the_requests_of_its_cas(app, scoped):  # noqa: F811
     made = []
     with app.app_context():
-        for ca in (scoped.ca1, scoped.ca2):
-            row = ApprovalRequest(request_type='certificate', status='pending', ca_id=ca,
-                                  request_data=json.dumps({'ca_id': ca, 'cn': f'queue-{uuid.uuid4().hex[:6]}'}))
+        for ca, name in ((scoped.ca1, 'mine'), (scoped.ca2, 'other')):
+            row = ApprovalRequest(request_type='certificate', status='pending', ca_id=ca, request_data=json.dumps(
+                {'ca_id': ca, 'cn': f'queue-{name}.example.com', 'requested_by': f'{name}-asker', 'csr': 'PEM'}))
             db.session.add(row)
             db.session.flush()
             made.append(row.id)
@@ -162,6 +162,15 @@ def test_the_queue_lists_the_requests_of_its_cas(app, scoped):  # noqa: F811
         assert queue['counts']['approval_pending'] == len(approvals)
         assert not any(i['id'] == scoped.ca2 for i in queue['items']
                        if i['kind'] in ('crl_due', 'crl_missing', 'ca_expiring'))
+        # Named as the approvals page names it, from the requests of its own CAs only
+        named = next(i for i in queue['items'] if i['kind'] == 'approval_pending' and i['id'] == made[0])['request']
+        page = next(r for r in _data(client.get('/api/v2/approvals')) if r['id'] == made[0])
+        assert named == {'id': page['id'], 'request_type': page['request_type'],
+                         'requester_username': page['requester_username'],
+                         'request_summary': {k: page['request_summary'][k] for k in ('cn', 'reason_only', 'trigger')},
+                         'created_at': page['created_at']}
+        assert named['request_summary']['cn'] == 'queue-mine.example.com'
+        assert 'queue-other.example.com' not in json.dumps(queue)
         # Without read:approvals the kind is neither listed nor counted
         blind = _data(scoped.client(scoped=READ, permissions=('read:dashboard',)).get('/api/v2/dashboard/queue'))
         assert blind['counts']['approval_pending'] == 0

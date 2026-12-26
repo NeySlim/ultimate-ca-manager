@@ -55,7 +55,7 @@ beforeEach(() => {
   m.getLogs.mockReset().mockResolvedValue({ data: [] })
   m.renewOrder.mockReset().mockResolvedValue({})
   m.regenerate.mockReset().mockResolvedValue({})
-  m.getExpiryAlerts.mockReset().mockResolvedValue({ data: { enabled: true } })
+  m.getExpiryAlerts.mockReset().mockResolvedValue({ data: { enabled: true, delivery: 'ready' } })
   m.persistPreference.mockReset()
   m.prefs = {}
   vi.stubGlobal('fetch', health({ status: 'ok', ha: false }))
@@ -127,6 +127,18 @@ describe('Notification panel', () => {
     await open(user)
     await waitFor(() => expect(within(panel()).getByText(/shell\.bell\.mailOn/)).toBeInTheDocument())
     expect(within(panel()).getByRole('link', { name: 'shell.bell.mailSettings' })).toHaveAttribute('href', '/settings?tab=email')
+  })
+
+  it.each([
+    [{ enabled: true, delivery: 'not_configured' }, 'mailNoServer'],
+    [{ enabled: true, delivery: 'disabled' }, 'mailNoServer'],
+    [{ enabled: false, delivery: 'ready' }, 'mailOff'],
+  ])('says the mail alerts are on only when a server can send them: %o', async (data, said) => {
+    m.getExpiryAlerts.mockResolvedValue({ data })
+    const user = setup()
+    await open(user)
+    await waitFor(() => expect(document.querySelector('.notif-foot')).toHaveTextContent(`shell.bell.${said}`))
+    expect(document.querySelector('.notif-foot')).not.toHaveTextContent('shell.bell.mailOn')
   })
 
   it('has no mail foot without read:settings', async () => {

@@ -9586,7 +9586,8 @@
       "close": "Close the notifications",
       "mailOn": "Email notification enabled.",
       "mailOff": "Email notification disabled.",
-      "mailSettings": "Set in Settings"
+      "mailSettings": "Set in Settings",
+      "mailNoServer": "E-mail alerts are enabled, but no mail server is ready to send them."
     },
     "bar": {
       "dashboard": "Overview",

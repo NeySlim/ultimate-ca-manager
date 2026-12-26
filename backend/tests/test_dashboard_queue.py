@@ -92,7 +92,8 @@ def seeded(app):
         renewing = AcmeClientOrder(domains='["queue-acme-client.test"]', status='issued', renewal_enabled=True)
         not_renewing = AcmeClientOrder(domains='["queue-acme-off.test"]', status='issued', renewal_enabled=False)
         urgent = ApprovalRequest(request_type='certificate', status='pending', expires_at=now + timedelta(hours=2))
-        calm = ApprovalRequest(request_type='renewal', status='pending')
+        calm = ApprovalRequest(request_type='renewal', status='pending',
+                               request_data=json.dumps({'cn': 'queue-calm.test', 'requested_by': 'admin'}))
         done = ApprovalRequest(request_type='renewal', status='approved')
         scep = SCEPRequest(transaction_id='queue-txn', csr='-', status='pending', subject='CN=queue-scep')
         recovery = KeyRecoveryRequest(cert_id=1, reason='lost', requested_by='admin', cert_cn='queue-kr')

@@ -9,7 +9,7 @@ import logging
 import re
 from datetime import datetime, timedelta
 
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, joinedload
 from sqlalchemy import (DateTime, String, and_, bindparam, case, cast, false, func, literal, literal_column,
                         or_, select, true, type_coerce, union_all)
 from sqlalchemy.ext.compiler import compiles
@@ -622,6 +622,12 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
         'label': _short_label(r.kind, r.label), 'due_at': utc_isoformat(r.due_at),
         'href_hint': _HREF[r.kind].format(id=r.id, certificate_id=held_by.get(r.id, '')),
     } for r in rows]
+    # The rows are already those of the caller's read:approvals scope: nothing more is named
+    asked = {i['id']: i for i in items if i['kind'] == 'approval_pending'}
+    if asked:
+        for request in session.execute(select(ApprovalRequest).options(joinedload(ApprovalRequest.requester))
+                                       .where(ApprovalRequest.id.in_(asked))).scalars():
+            asked[request.id]['request'] = request.naming()
     return {'items': items, 'counts': counts, 'total': sum(counts.values()),
             'filter_hints': {kind: {'renewal': kind} for kind in RENEWAL_KINDS}}
 
@@ -803,16 +809,11 @@ def _witness(state, alert=False, count=None):
 
 
 def _smtp_witness():
-    """The 2.x rules: no host is not configured; configured but off, or without port or From, is a warning."""
+    """Not configured is a choice; configured but off, or without port or From, is a warning."""
     from models.email_notification import SMTPConfig
     smtp = SMTPConfig.query.first()
-    if not smtp or not (smtp.smtp_host or '').strip():
-        return _witness('not_configured')
-    if not smtp.enabled:
-        return _witness('disabled', True)
-    if not (smtp.smtp_port and (smtp.smtp_from or '').strip()):
-        return _witness('incomplete', True)
-    return _witness('ready')
+    state = smtp.delivery_state if smtp else 'not_configured'
+    return _witness(state, state in ('disabled', 'incomplete'))
 
 
 def _webhooks_witness():

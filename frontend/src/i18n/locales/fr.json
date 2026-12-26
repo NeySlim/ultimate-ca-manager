@@ -9586,7 +9586,8 @@
       "close": "Fermer les notifications",
       "mailOn": "Notification par e-mail activée.",
       "mailOff": "Notification par e-mail désactivée.",
-      "mailSettings": "Régler dans Paramètres"
+      "mailSettings": "Régler dans Paramètres",
+      "mailNoServer": "Les alertes par e-mail sont activées, mais aucun serveur de messagerie n’est prêt à les envoyer."
     },
     "bar": {
       "dashboard": "Vue d’ensemble",

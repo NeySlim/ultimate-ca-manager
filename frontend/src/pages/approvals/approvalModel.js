@@ -4,15 +4,14 @@
  * expires_at, else seven days after creation.
  */
 import { casService } from '../../services'
-import { compactAgo } from '../../lib/relativeTime'
 import { formatDate } from '../../lib/utils'
 import { serverDate, serverMs } from '../../lib/serverTime'
+import { REQUEST_TYPES, requestedLine } from '../../lib/approvalNaming'
+
+export { PROTOCOL_TYPES, REQUEST_TYPES, requestTitle, requesterOf, subjectOf, typeLabel } from '../../lib/approvalNaming'
 
 const HOUR = 3600000
 export const REQUEST_LIFETIME_MS = 7 * 24 * HOUR
-export const PROTOCOL_TYPES = ['acme_order', 'est_enroll', 'scep_request', 'wstep_request']
-export const REQUEST_TYPES = ['certificate', 'csr', 'renewal', 'revocation', 'ca_revocation', 'cross_revocation', ...PROTOCOL_TYPES]
-
 // Request state -> pill tone; the label is approvals.work.state.<status>
 export const STATE_TONES = { pending: 'warn', approved: 'good', rejected: 'bad', expired: 'muted', cancelled: 'muted' }
 
@@ -21,21 +20,6 @@ export function requestDeadline(req) {
   if (req?.created_at) return new Date(serverMs(req.created_at) + REQUEST_LIFETIME_MS)
   return null
 }
-
-/** The type's wording ("CSR to sign"), the raw type when it is not known. */
-// A reason given to a CA or cross-certificate already revoked reads as such, not as a revocation
-const REASON_ONLY_TYPES = ['ca_revocation', 'cross_revocation']
-
-export const typeLabel = (req, t) => {
-  if (!REQUEST_TYPES.includes(req?.request_type)) return req?.request_type || ''
-  const reasonOnly = req.request_summary?.reason_only === true && REASON_ONLY_TYPES.includes(req.request_type)
-  return t(`approvals.work.what.${req.request_type}${reasonOnly ? '_reason' : ''}`)
-}
-
-export const subjectOf = (req) => req?.request_summary?.cn || `#${req?.id}`
-
-// "CSR to sign: payments.example.com"; the separator follows the language (work.sep)
-export const requestTitle = (req, t) => `${typeLabel(req, t)}${t('work.sep')}${subjectOf(req)}`
 
 /** The pill: "Approval · ACME", "Approval · CSR"... */
 export const requestKind = (req, t) => t('approvals.work.kind', {
@@ -50,17 +34,12 @@ export function stateOf(req, t, now = Date.now()) {
   }
 }
 
-export function requesterOf(req, t) {
-  if (req?.requester_username) return req.requester_username
-  return req?.request_summary?.trigger === 'auto' ? t('approvals.work.scheduler') : t('approvals.work.unknownRequester')
-}
-
 /** The facts line: who asked and when, the policy, the authority, the votes still owed. */
 export function requestFacts(req, t, { caName } = {}) {
   const votes = req?.approvals?.filter((v) => v.action === 'approve').length || 0
   const need = req?.required_approvals || 1
   return [
-    t('approvals.work.requestedBy', { user: requesterOf(req, t), ago: compactAgo(req?.created_at, t) }),
+    requestedLine(req, t),
     req?.policy_name || '',
     caName || '',
     need > 1 ? t('approvals.work.votes', { count: votes, need }) : '',
