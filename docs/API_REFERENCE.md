@@ -3728,6 +3728,8 @@ Content-Type: application/json
 
 `smtp_security` is `none`, `starttls` or `ssl` (implicit TLS, usually port 465). With `starttls` and `ssl` the relay's certificate must chain to the system trust store and name `smtp_host`; there is no setting to skip the check. The older booleans `smtp_tls` and `smtp_ssl` are still accepted and are ignored when `smtp_security` is present.
 
+`smtp_port` is a whole number from 1 to 65535, as a number or as text; anything else answers `400`. `null`, which `GET` gives when none is stored, means no port: no mail is sent until one is saved.
+
 The test email follows the [connection test](#connection-tests) contract (`details.reason` `not_configured` without an enabled SMTP server; it answered `500` before).
 
 `PATCH` needs `write:settings`. The SMTP target (`smtp_host`, `smtp_port`, `smtp_security` or the older booleans, `smtp_auth` and `smtp_auth_method`, `from_email`, `smtp_username` when authentication is on and, under OAuth2, `smtp_oauth_provider`, `smtp_oauth_tenant_id`, `smtp_oauth_client_id`, `smtp_oauth_authorize_url`, `smtp_oauth_token_url` and `smtp_oauth_redirect_uri`) changes only in a signed-in session holding `admin:settings`: without it, or from an API key whatever its scopes, a request that would change one of them is refused with 403 naming them, and nothing is saved. Sending them with their stored values is accepted, and so is a new password or client secret for the same account.
@@ -4413,7 +4415,7 @@ Content-Type: application/json
 POST /api/v2/system/audit/syslog/test
 ```
 
-The `PUT` changes only the keys it is given (`enabled`, `host`, `port`, `protocol`, `tls`, `tls_verify`, `framing`, `categories`): a key left out keeps its stored value, and the result as a whole is checked. A value of another type is refused (`400`), `null` included: `enabled`, `tls` and `tls_verify` are booleans, `port` a number, `protocol` a name; only `host` takes `null`, which clears it, and `categories`, which forwards every category. When `protocol` or `tls` changes without a `framing`, the framing becomes that of the new transport: `octet` over TLS, `line` otherwise.
+The `PUT` changes only the keys it is given (`enabled`, `host`, `port`, `protocol`, `tls`, `tls_verify`, `framing`, `categories`): a key left out keeps its stored value, and the result as a whole is checked. A value of another type is refused (`400`), `null` included: `enabled`, `tls` and `tls_verify` are booleans, `port` a whole number, as a number or as text, `protocol` and `framing` names; only `host` takes `null`, which clears it, and `categories`, which forwards every category. When `protocol` or `tls` changes without a `framing`, the framing becomes that of the new transport: `octet` over TLS, `line` otherwise.
 
 The syslog test follows the [connection test](#connection-tests) contract (`details.reason` `not_configured` without a host).
 
