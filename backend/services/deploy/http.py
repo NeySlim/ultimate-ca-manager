@@ -5,21 +5,21 @@ the certificate's material, headers carry the API credential. Every value
 goes through ``{{ name | filter }}`` so a PEM lands correctly inside JSON,
 base64 or a query string.
 """
-import base64
 import json
 import logging
 import os
 import re
 import tempfile
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 from security.encryption import decrypt_text, encrypt_text
+from utils import placeholders
+from utils.placeholders import MAX_TEMPLATE_CHARS
 
 logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 30
 MAX_HEADERS = 20
-MAX_TEMPLATE_CHARS = 64 * 1024
 RESPONSE_TAIL_BYTES = 1024
 USER_AGENT = 'UCM-Deploy/1.0'
 
@@ -49,8 +49,7 @@ TEXT_VARIABLES = ('name', 'refid', 'cn', 'san_dns')
 HOSTILE_SAMPLE = 'x", "y": "\\\n'
 VALIDATION_VARIABLES = {name: (value + HOSTILE_SAMPLE if name in TEXT_VARIABLES else value)
                         for name, value in VARIABLES.items()}
-FILTERS = ('raw', 'json', 'jsonstr', 'b64', 'urlencode')
-_VAR_RE = re.compile(r'\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:\|\s*([A-Za-z0-9]+)\s*)?\}\}')
+_VAR_RE = placeholders.pattern()
 _PEM_BLOCK_RE = re.compile(r'-----BEGIN [^-]*-----.*?(?:-----END [^-]*-----|$)', re.DOTALL)
 # A PEM sent through |b64: base64 of "-----BEGIN" always starts this way.
 _PEM_B64_RE = re.compile(r'LS0tLS1CRUdJTi[A-Za-z0-9+/=_\\-]*')
@@ -68,20 +67,7 @@ class DeployHTTPError(Exception):
 def template_variables(template: str):
     """(name, filter) pairs named by *template*; ValueError on an unknown or
     malformed one, so a typo cannot leave a literal placeholder in a request."""
-    found = []
-    # A '{{' left once the valid placeholders are gone opens a malformed one.
-    rest = _VAR_RE.sub(' ', template or '')
-    if '{{' in rest:
-        raise ValueError(f"Malformed template placeholder: {rest[rest.index('{{'):][:60]} "
-                         "(expected {{name}} or {{name|filter}})")
-    for match in _VAR_RE.finditer(template or ''):
-        name, flt = match.group(1), (match.group(2) or 'raw').lower()
-        if name not in VARIABLES:
-            raise ValueError(f"Unknown template variable: {name}")
-        if flt not in FILTERS:
-            raise ValueError(f"Unknown template filter: {flt} (use json, jsonstr, b64 or urlencode)")
-        found.append((name, flt))
-    return found
+    return placeholders.parse(template, _VAR_RE, VARIABLES.__contains__)
 
 
 def template_names(target) -> set:
@@ -91,28 +77,15 @@ def template_names(target) -> set:
             for name, _ in template_variables(source or '')}
 
 
-def _apply(value: str, flt: str) -> str:
-    if flt == 'json':
-        return json.dumps(value)
-    if flt == 'jsonstr':
-        return json.dumps(value)[1:-1]
-    if flt == 'b64':
-        return base64.b64encode(value.encode()).decode()
-    if flt == 'urlencode':
-        return quote(value, safe='')
-    return value
-
-
 def render(template: str, variables: dict, default_filter: str = 'raw') -> str:
     """Substitute every ``{{ name | filter }}``; a variable the certificate
     cannot provide (no private key) raises ValueError."""
-    def substitute(match):
-        name, flt = match.group(1), (match.group(2) or default_filter).lower()
+    def rendered(name, flt):
         value = variables.get(name)
         if value is None:
             raise ValueError(f"Template variable {name} is not available for this certificate")
-        return _apply(value, flt)
-    return _VAR_RE.sub(substitute, template or '')
+        return placeholders.apply_filter(value, flt)
+    return placeholders.substitute(template, _VAR_RE, rendered, default_filter)
 
 
 def content_type_for(headers: dict, body: str) -> str:
