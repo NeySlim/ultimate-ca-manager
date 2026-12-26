@@ -48,7 +48,7 @@ test('the status bar keeps the bottom of the window under the open dock', async 
 })
 
 test('the expiry count sits on its own link: no other link covered, the link keeps its width', async ({ page, api }) => {
-  await issueCert(api, (await createCA(api)).id, { validity_days: 3 })
+  await issueCert(api, (await createCA(api)).id, { validity_days: 20 })
   for (const width of [1440, 1280, 1100, 900]) {
     await page.setViewportSize({ width, height: 900 })
     for (const path of ['/certificates', '/cas']) {
