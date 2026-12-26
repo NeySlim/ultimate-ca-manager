@@ -41,11 +41,4 @@ describe('SSHCAsPage — certificate counts', () => {
     expect(screen.getByText('7')).toBeInTheDocument()
     expect(screen.getByText('5')).toBeInTheDocument()
   })
-
-  it('totals them beside the type chips', async () => {
-    renderPage()
-    await waitFor(() => expect(screen.getByText('Users CA')).toBeInTheDocument())
-
-    expect(document.getElementById('ssh-cert-total')).toHaveTextContent('sshCas.certTotal 12')
-  })
 })

@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate } from 'react-router'
 import { Input } from '../components/atelier/Form'
 import {
-  Zone, AtelierDialog, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterSelect, BatchBar, ListView, Dock, DockBody, Section, Facts,
+  Zone, AtelierDialog, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, BatchBar, ListView, Dock, DockBody, Section, Facts,
   LoadError, LoadCause, EmptyBlock, NoMatch, useClientList, useSortParam,
 } from '../components/atelier'
 import { SmartImportModal } from '../components/SmartImport'
@@ -385,8 +385,8 @@ export default function TrustStorePage() {
   const present = ['valid', 'expiring', 'expired'].filter((s) => certificates.some((c) => tsState(c) === s))
   const active = present.includes(state) ? state : ''
   const views = [
-    { id: '', label: t('common.all'), count: searched.length },
-    ...present.map((s) => ({ id: s, label: t(`trustStore.module.states.${s}`), count: searched.filter((c) => tsState(c) === s).length })),
+    { id: '', label: t('common.all'), count: certificates.length },
+    ...present.map((s) => ({ id: s, label: t(`trustStore.module.states.${s}`), count: certificates.filter((c) => tsState(c) === s).length })),
   ]
   const rows = filteredCertificates
   // The API sends every anchor (no page nor sort parameter): sorted and paged here, the sort in the address
@@ -497,10 +497,10 @@ export default function TrustStorePage() {
           {write && <Btn tone="primary" icon="plus" id="truststore-add" onClick={handleOpenAddModal}>{t('trustStore.add')}</Btn>}
         </>} />
       <ListView label={t('shell.moduleLabel.truststore')} caption={t('trustStore.module.caption')} icon="anchor" list={list} loading={loading}
-        filters={{ views, active, onChange: setState, label: t('trustStore.module.filterByState') }}
         toolbar={<>
           <Toolbar>
             <SearchField id="truststore-search" name="q" label={t('common.searchCertificates')} placeholder={t('common.searchCertificates')} value={query} onChange={setQuery} />
+            <FilterChips views={views} active={active} onChange={setState} label={t('trustStore.module.filterByState')} />
             <FilterSelect id="truststore-type" label={t('trustStore.module.filterByType')} value={purpose} onChange={setPurpose}
               options={[{ value: '', label: t('trustStore.allPurposes') }, ...PURPOSES.map((p) => ({ value: p, label: t(PURPOSE_LABELS[p]) }))]} />
           </Toolbar>

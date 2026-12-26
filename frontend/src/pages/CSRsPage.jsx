@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { EkuMultiSelect } from '../components'
 import { Input, Select, Textarea, ToggleSwitch, SegmentedField, SecretInput } from '../components/atelier/Form'
 import {
-  Zone, AtelierDialog, Icon, FieldError, Btn, IconBtn, PageHead, Toolbar, SearchField, ListView, Dock, DockBody, EmptyBlock, NoMatch, LoadError, LoadCause,
+  Zone, AtelierDialog, Icon, FieldError, Btn, IconBtn, PageHead, Toolbar, SearchField, FilterChips, ListView, Dock, DockBody, EmptyBlock, NoMatch, LoadError, LoadCause,
   useSortParam,
 } from '../components/atelier'
 import { SmartImportModal } from '../components/SmartImport'
@@ -1005,6 +1005,11 @@ export default function CSRsPage() {
       action={pendingEmpty && importAnywhere ? { label: t('csrs.importCSR'), icon: 'upload', onClick: () => setShowImportModal(true), write: true, primary: true } : undefined} />
   )
 
+  const views = [
+    { id: 'pending', label: t('csrs.states.pending'), count: pendingTotal },
+    { id: 'history', label: t('csrs.states.signed'), count: historyTotal },
+  ]
+
   return (
     <Zone dock={dock} testId="csrs-zone" after={<>
       {menuOpen && open && <CertMenu title={t('csrs.module.actionsTitle')} name={csrName(open)} items={menuItems} onClose={() => setMenuOpen(false)} />}
@@ -1017,17 +1022,11 @@ export default function CSRsPage() {
           <Btn tone="primary" icon="plus" id="csr-generate" onClick={() => openModal('generate')}>{t('csrs.generateCSR')}</Btn>
         </>} />
       <ListView label={t('common.csrs')} caption={t('csrs.module.caption')} icon="file" rows={rows} loading={loading}
-        filters={{
-          views: [
-            { id: 'pending', label: t('csrs.states.pending'), count: pendingTotal },
-            { id: 'history', label: t('csrs.states.signed'), count: historyTotal },
-          ],
-          active: activeTab, onChange: handleTabChange, label: t('csrs.module.filterByState'),
-        }}
         toolbar={(
           <Toolbar>
             <SearchField id="csr-search" name="q" label={signed ? t('csrs.searchSigned') : t('csrs.searchPending')}
               placeholder={signed ? t('csrs.searchSigned') : t('csrs.searchPending')} value={searchInput} onChange={setSearchInput} />
+            <FilterChips views={views} active={activeTab} onChange={handleTabChange} label={t('csrs.module.filterByState')} choice />
           </Toolbar>
         )}
         title={csrName} status={csrPill} openedId={open?.id} onOpen={openCSR}

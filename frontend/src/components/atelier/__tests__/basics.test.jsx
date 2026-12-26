@@ -63,7 +63,7 @@ describe('pill and page head', () => {
 })
 
 describe('state chips', () => {
-  const views = [{ id: '', label: 'Tous', count: 46 }, { id: 'expiring', label: 'À renouveler', count: 1200, warn: true }]
+  const views = [{ id: '', label: 'Tous', count: 46 }, { id: 'expiring', label: 'À renouveler', count: 1200, warn: true }, { id: 'valid', label: 'Valides', count: 3 }]
   it('presses the active state and reports a choice', () => {
     const onChange = vi.fn()
     const { container } = render(<StateFilters views={views} active="" onChange={onChange} label="Filtrer par état" aside="Référence" />)
@@ -72,14 +72,10 @@ describe('state chips', () => {
     expect(all).toHaveAttribute('aria-pressed', 'true')
     expect(exp).toHaveAttribute('aria-pressed', 'false')
     expect(exp.querySelector('.dot.warn')).not.toBeNull()
-    expect(exp.querySelector('.counter').textContent).toBe(new Intl.NumberFormat('fr').format(1200))
+    expect(exp.querySelector('.chip-count').textContent).toBe(new Intl.NumberFormat('fr').format(1200))
     fireEvent.click(exp)
     expect(onChange).toHaveBeenCalledWith('expiring')
     expect(container.querySelector('.active-filters')).toHaveTextContent('Référence')
-  })
-  it('stands a bar for each counter while they are read', () => {
-    const { container } = render(<StateFilters views={views} active="" label="x" busy />)
-    expect(container.querySelectorAll('.counter .sk.sk-num')).toHaveLength(2)
   })
 })
 

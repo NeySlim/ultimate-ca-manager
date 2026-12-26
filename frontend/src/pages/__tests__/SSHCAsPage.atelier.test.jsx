@@ -59,7 +59,7 @@ describe('the SSH CA list', () => {
     expect([...document.querySelectorAll('.module-table thead th')].map((h) => h.textContent))
       .toEqual(['atelier.name', 'sshCas.caType', 'sshCas.keyType', 'sshCas.stats.certificates', 'certificates.creationColumn', 'common.actions'])
     const chips = screen.getByRole('group', { name: 'sshCas.filterByType' })
-    expect([...chips.querySelectorAll('.view-btn')].map((b) => b.textContent)).toEqual(['common.all2', 'sshCas.typeUser1', 'sshCas.typeHost1'])
+    expect([...chips.querySelectorAll('.state-chip')].map((b) => b.textContent)).toEqual(['common.all2', 'sshCas.typeUser1', 'sshCas.typeHost1'])
     // an HSM key says so beside its type
     const hosts = screen.getByRole('button', { name: 'Hosts CA' }).closest('tr')
     expect(within(hosts).getByText('HSM')).toBeInTheDocument()

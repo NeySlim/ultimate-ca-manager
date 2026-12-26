@@ -61,7 +61,6 @@
 :root[data-theme="verre"] .atl tbody tr.opened td:first-child{box-shadow:inset 3px 0 var(--grad-a)}
 :root[data-theme="verre"] .atl .side-link[aria-current]{background:color-mix(in srgb,var(--panel) var(--glass-r),transparent);box-shadow:inset 0 0 0 1px var(--rim)}
 :root[data-theme="verre"] .atl :is(.view-btn.active,.detail-tabs button[aria-selected=true]){border:1px solid color-mix(in srgb,var(--accent) 65%,transparent);border-radius:999px;padding-left:12px;padding-right:12px;box-shadow:0 0 14px -4px var(--grad-a)}
-:root[data-theme="verre"] .atl .views .view-btn:first-child{padding-left:12px}
 :root[data-theme="verre"] .atl :is(.counter,.badge,kbd){border-radius:999px}
 :root[data-theme="verre"] .atl .segmented{border-radius:10px;border-color:var(--rim)}
 :root[data-theme="verre"] .atl .segmented button{border-radius:8px}
@@ -111,7 +110,6 @@
 @keyframes phosphore-blink{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){:root[data-theme="phosphore"] .atl .brand strong:after{animation:none}}
 :root[data-theme="phosphore"] .atl :is(.side-link[aria-current],.view-btn.active,.detail-tabs button[aria-selected=true],.segmented button[aria-pressed=true]){background:var(--accent);color:var(--on-accent);text-shadow:none;border-color:var(--accent)}
-:root[data-theme="phosphore"] .atl .views .view-btn.active{padding-left:10px}
 :root[data-theme="phosphore"] .atl .view-btn.active .counter{background:transparent;border-color:var(--on-accent)}
 :root[data-theme="phosphore"] .atl :is(.btn,.icon-btn:not(.quiet)){background:transparent;border-color:var(--control);text-transform:uppercase;letter-spacing:.04em}
 :root[data-theme="phosphore"] .atl .btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);text-shadow:none}

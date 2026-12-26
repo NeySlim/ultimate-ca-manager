@@ -12,6 +12,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../contexts/MobileContext', () => ({ useMobile: () => ({ isMobile: size.isMobile }) }))
 
 import { ListView } from '../ListView'
+import { Toolbar, SearchField } from '../Toolbar'
 import { WorkView } from '../WorkView'
 import { Card } from '../Card'
 import { Pill } from '../Pill'
@@ -21,15 +22,15 @@ beforeEach(() => { size.isMobile = false })
 describe('the list and detail template', () => {
   const rows = [{ id: 'tls', name: 'Serveur TLS', cas: 'Services CA', days: '90 j', key: 'ECDSA', csr: 'Oui', state: 'Actif' }]
   const props = (extra = {}) => ({
-    filters: { views: [{ id: '', label: 'Tous', count: 1 }, { id: 'a', label: 'Actif', count: 1 }], active: '', onChange: vi.fn(), label: 'Filtrer par état', aside: 'Référence' },
+    toolbar: <Toolbar><SearchField label="Chercher" value="" /></Toolbar>,
     label: 'Modèles', icon: 'template', rows, title: (r) => r.name, status: (r) => <Pill label={r.state} tone="good" />,
     columns: [{ label: 'Autorités', cell: (r) => r.cas, grow: true }, { label: 'Validité', cell: (r) => r.days }, { label: 'Clé', cell: (r) => r.key, muted: true }, { label: 'CSR', cell: (r) => r.csr }, { status: true }],
     onOpen: vi.fn(), footer: { range: '1 sur 1 modèle', note: 'Note' }, ...extra,
   })
-  it('draws the state chips, the name first, the state column, the chevron that opens the detail, and the footer', () => {
+  it('draws the toolbar, the name first, the state column, the chevron that opens the detail, and the footer', () => {
     const p = props({ openedId: 'tls' })
     const { container } = render(<ListView {...p} />)
-    expect(screen.getByRole('group', { name: 'Filtrer par état' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Chercher' })).toBeInTheDocument()
     expect(container.querySelector('section.table-workspace.module-workspace')).toHaveAttribute('aria-label', 'Modèles')
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['atelier.name', 'Autorités', 'Validité', 'Clé', 'CSR', 'atelier.state', 'common.actions'])
     expect(container.querySelector('#module-scroll')).toHaveAttribute('aria-label', 'atelier.tableOf {"name":"Modèles"}')
@@ -47,11 +48,11 @@ describe('the list and detail template', () => {
     expect([...rec.querySelectorAll('.row-meta > span')].map((s) => s.textContent)).toEqual(['Services CA', '90 j', 'ECDSA'])
     expect(rec.querySelector('.row-status')).toHaveTextContent('Actif')
   })
-  it('puts a read error in place of the table, the chips staying', () => {
+  it('puts a read error in place of the table, the toolbar staying', () => {
     render(<ListView {...props({ error: <div role="alert">Impossible</div> })} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Impossible')
     expect(screen.queryByRole('table')).toBeNull()
-    expect(screen.getByRole('group', { name: 'Filtrer par état' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Chercher' })).toBeInTheDocument()
   })
 })
 

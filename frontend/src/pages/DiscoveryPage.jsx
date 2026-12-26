@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
-  Zone, Btn, Icon, PageHead, Toolbar, SearchField, FilterSelect, ListView, LoadError, LoadCause, EmptyBlock, NoMatch,
+  Zone, Btn, Icon, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, LoadError, LoadCause, EmptyBlock, NoMatch,
   useClientList, useSortParam,
 } from '../components/atelier'
 import { discoveryService } from '../services'
@@ -336,6 +336,20 @@ export default function DiscoveryPage() {
   ))
   const profileOptions = [{ value: '', label: t('discovery.allProfiles') }, ...profiles.map((p) => ({ value: String(p.id), label: p.name }))]
   const search = (id, label) => <SearchField id={id} name="q" label={label} placeholder={label} value={query} onChange={(v) => { setQuery(v); setPage(1) }} />
+  const chips = (views, active, onChange) => <FilterChips views={views} active={active} onChange={onChange} label={t('discovery.filterByState')} />
+  const scanViews = [{ id: '', label: t('common.all'), count: profiles.length },
+    ...scanPresent.map((s) => ({ id: s, label: t(`discovery.scans.state.${s}`), count: profiles.filter((p) => stateOfScan(p) === s).length }))]
+  const runViews = [{ id: '', label: t('common.all'), count: runs.length },
+    ...runPresent.map((s) => ({ id: s, label: t(`discovery.runs.state.${s}`), count: runs.filter((r) => runState(r) === s).length }))]
+  const foundViews = [
+    { id: '', label: t('common.all'), count: stats.total ?? found.total },
+    { id: 'managed', label: t('discovery.found.state.managed'), count: stats.managed ?? 0 },
+    { id: 'unmanaged', label: t('discovery.found.state.unmanaged'), count: stats.unmanaged ?? 0 },
+    // Counted by the server as it filters them: past their end date, or ending within 30 days
+    { id: 'expiring', label: t('discovery.found.view.expiring'), count: stats.expiring_soon ?? 0, warn: true },
+    { id: 'expired', label: t('discovery.found.view.expired'), count: stats.expired ?? 0 },
+    { id: 'error', label: t('discovery.found.state.error'), count: stats.errors ?? 0, warn: true },
+  ]
   const resetFilters = () => { setQuery(''); setScanView(''); setFoundView(''); setRunView(''); setProfileFilter(''); setPage(1) }
   const noMatch = <NoMatch title={t('table.noResults')} text={t('table.adjustFilters')} resetLabel={t('table.clearFilters')} onReset={resetFilters} />
   const error = loadError && (
@@ -387,10 +401,7 @@ export default function DiscoveryPage() {
 
       {view === 'profiles' && (
         <ListView label={t('shell.moduleLabel.discovery')} caption={t('discovery.scans.caption')} icon="radar" list={scanList} nameSort="name" loading={loading}
-          filters={{ views: [{ id: '', label: t('common.all'), count: scanSearched.length },
-            ...scanPresent.map((s) => ({ id: s, label: t(`discovery.scans.state.${s}`), count: scanSearched.filter((p) => stateOfScan(p) === s).length }))],
-          active: scanActive, onChange: setScanView, label: t('discovery.filterByState') }}
-          toolbar={<Toolbar>{search('scan-search', t('discovery.searchProfiles'))}</Toolbar>}
+          toolbar={<Toolbar>{search('scan-search', t('discovery.searchProfiles'))}{chips(scanViews, scanActive, setScanView)}</Toolbar>}
           title={(p) => p.name} status={(p) => <ScanPill state={stateOfScan(p)} />} openedId={openedId} onOpen={open('profiles')}
           columns={[
             { id: 'range', label: t('discovery.form.range'), cell: (p) => facts.range(p), kind: 'text', priority: 4, grow: true, sort: 'range' },
@@ -408,18 +419,10 @@ export default function DiscoveryPage() {
       {view === 'discovered' && (
         <ListView label={t('discovery.views.discovered')} caption={t('discovery.found.caption')} icon="cert" rows={found.items} loading={loading}
           sort={foundSort.sort} onSort={foundSort.onSort} nameSort="name"
-          filters={{ views: [
-            { id: '', label: t('common.all'), count: stats.total ?? found.total },
-            { id: 'managed', label: t('discovery.found.state.managed'), count: stats.managed ?? 0 },
-            { id: 'unmanaged', label: t('discovery.found.state.unmanaged'), count: stats.unmanaged ?? 0 },
-            // Counted by the server as it filters them: past their end date, or ending within 30 days
-            { id: 'expiring', label: t('discovery.found.view.expiring'), count: stats.expiring_soon ?? 0, warn: stats.expiring_soon > 0 },
-            { id: 'expired', label: t('discovery.found.view.expired'), count: stats.expired ?? 0 },
-            ...(stats.errors > 0 ? [{ id: 'error', label: t('discovery.found.state.error'), count: stats.errors, warn: true }] : []),
-          ], active: foundView, onChange: (v) => { setFoundView(v); setPage(1) }, label: t('discovery.filterByState') }}
           toolbar={(
             <Toolbar>
               {search('found-search', t('discovery.searchDiscovered'))}
+              {chips(foundViews, foundView, (v) => { setFoundView(v); setPage(1) })}
               <FilterSelect id="found-profile" label={t('discovery.filterByProfile')} value={profileFilter} onChange={(v) => { setProfileFilter(v); setPage(1) }} options={profileOptions} />
               <Btn icon="download" id="found-export" disabled={busy || !found.total || undefined} onClick={exportFound}>{t('common.export')}</Btn>
               {canScan && found.total > 0 && (
@@ -455,12 +458,10 @@ export default function DiscoveryPage() {
 
       {view === 'history' && (
         <ListView label={t('discovery.views.history')} caption={t('discovery.runs.caption')} icon="clock" list={runList} nameSort="name" loading={loading}
-          filters={{ views: [{ id: '', label: t('common.all'), count: runSearched.length },
-            ...runPresent.map((s) => ({ id: s, label: t(`discovery.runs.state.${s}`), count: runSearched.filter((r) => runState(r) === s).length }))],
-          active: runActive, onChange: setRunView, label: t('discovery.filterByState') }}
           toolbar={(
             <Toolbar>
               {search('run-search', t('discovery.searchHistory'))}
+              {chips(runViews, runActive, setRunView)}
               <FilterSelect id="run-profile" label={t('discovery.filterByProfile')} value={profileFilter} onChange={setProfileFilter} options={profileOptions} />
             </Toolbar>
           )}

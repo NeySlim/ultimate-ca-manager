@@ -116,6 +116,15 @@ describe('the account list', () => {
     expect(container.querySelector('footer.table-footer')).toHaveTextContent('users.range {"shown":1,"count":3}')
   })
 
+  it('counts the whole list in the chips, whatever the search', async () => {
+    page()
+    await screen.findByRole('button', { name: 'Chloé Durand' })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'users.search' }), { target: { value: 'chlo' } })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Administrateur' })).toBeNull())
+    expect(within(screen.getByRole('group', { name: 'users.filterByState' })).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(['common.all3', 'users.views.active2', 'users.views.disabled1', 'users.views.sso1'])
+  })
+
   it('reads no list of roles it would not show', async () => {
     page()
     await screen.findByRole('button', { name: 'Chloé Durand' })

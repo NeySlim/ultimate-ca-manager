@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import {
-  Zone, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
+  Zone, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, EmptyBlock, NoMatch, Input, Select, Textarea, AtelierDialog, Notice,
 } from '../components/atelier'
 import { sshHostsService, sshCasService } from '../services'
@@ -212,6 +212,13 @@ export default function SSHHostsPage() {
     ? <Btn tone="quiet" icon="key" id="ssh-hosts-tokens" onClick={() => setView('tokens')}>{t('sshHosts.token.title')}</Btn>
     : <Btn tone="quiet" icon="terminal" id="ssh-hosts-list" onClick={() => setView('hosts')}>{t('sshHosts.title')}</Btn>
 
+  const views = [
+    { id: '', label: t('common.all'), count: counts.total || 0 },
+    { id: 'valid', label: t('sshHosts.stateValid'), count: counts.valid || 0 },
+    { id: 'expired', label: t('sshHosts.stateExpired'), count: counts.expired || 0 },
+    { id: 'revoked', label: t('sshHosts.stateRevoked'), count: counts.revoked || 0 },
+  ]
+
   return (
     <Zone dock={hostDock} after={<>
       {dialog === 'token' && (
@@ -233,19 +240,11 @@ export default function SSHHostsPage() {
         </>} />
       {view === 'hosts' ? (
         <ListView label={t('sshHosts.title')} caption={t('sshHosts.caption')} icon="terminal" rows={hosts} loading={loading && !hosts.length}
-          filters={{
-            views: [
-              { id: '', label: t('common.all'), count: counts.total || 0 },
-              { id: 'valid', label: t('sshHosts.stateValid'), count: counts.valid || 0 },
-              { id: 'expired', label: t('sshHosts.stateExpired'), count: counts.expired || 0 },
-              { id: 'revoked', label: t('sshHosts.stateRevoked'), count: counts.revoked || 0 },
-            ],
-            active: state, onChange: changeFilter(setState), label: t('sshHosts.filterByState'),
-          }}
           toolbar={(
             <Toolbar>
               <SearchField id="ssh-host-search" name="q" label={t('sshHosts.searchLabel')} placeholder={t('sshHosts.searchLabel')}
                 value={search} onChange={changeFilter(setSearch)} />
+              <FilterChips views={views} active={state} onChange={changeFilter(setState)} label={t('sshHosts.filterByState')} />
               {cas.length > 0 && (
                 <FilterSelect id="ssh-host-ca" label={t('sshCertificates.caName')} value={caFilter} onChange={changeFilter(setCaFilter)}
                   options={[{ value: '', label: t('common.allCAs') }, ...cas.map((ca) => ({ value: String(ca.id), label: ca.name || ca.descr }))]} />

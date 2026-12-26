@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate } from 'react-router'
 import {
-  Zone, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
+  Zone, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, CodeValue, EmptyBlock, NoMatch, Input, Select, Textarea, ChoiceField, AtelierDialog, Notice, useSortParam,
 } from '../components/atelier'
 import { sshCertificatesService, sshCasService } from '../services'
@@ -393,11 +393,11 @@ export default function SSHCertificatesPage() {
           {issue && <Btn tone="primary" icon="plus" id="ssh-cert-new" onClick={issue.onClick}>{issue.label}</Btn>}
         </>} />
       <ListView label={t('sshCertificates.title')} caption={t('sshCertificates.caption')} icon="terminal" rows={certificates} loading={loading && !certificates.length}
-        filters={{ views, active: filterStatus, onChange: changeFilter(setFilterStatus), label: t('sshCertificates.filterByState') }}
         toolbar={(
           <Toolbar>
             <SearchField id="ssh-cert-search" name="q" label={t('sshCertificates.searchLabel')} placeholder={t('sshCertificates.searchLabel')} value={searchValue}
               onChange={changeFilter(setSearchValue)} />
+            <FilterChips views={views} active={filterStatus} onChange={changeFilter(setFilterStatus)} label={t('sshCertificates.filterByState')} />
             <FilterSelect id="ssh-cert-type" label={t('sshCertificates.certType')} value={filterType} onChange={changeFilter(setFilterType)}
               options={[{ value: '', label: t('common.allTypes') }, { value: 'user', label: t('sshCertificates.typeUser') }, { value: 'host', label: t('sshCertificates.typeHost') }]} />
             {cas.length > 0 && (

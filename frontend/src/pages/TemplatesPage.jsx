@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { TemplatePreviewModal } from '../components'
 import { Modal, Input, Select, Textarea, ToggleSwitch } from '../components/atelier/Form'
 import {
-  Zone, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody, Section, Facts,
+  Zone, Icon, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody, Section, Facts,
   LoadError, LoadCause, EmptyBlock, NoMatch, useClientList, useSortParam,
 } from '../components/atelier'
 import { useDockSelection } from '../components/atelier/useDockParam'
@@ -284,8 +284,8 @@ export default function TemplatesPage() {
     },
   })
   const views = [
-    { id: '', label: t('common.all'), count: searched.length },
-    ...present.map((s) => ({ id: s, label: t(`templates.module.states.${s}`), count: searched.filter((tpl) => tplState(tpl) === s).length })),
+    { id: '', label: t('common.all'), count: templates.length },
+    ...present.map((s) => ({ id: s, label: t(`templates.module.states.${s}`), count: templates.filter((tpl) => tplState(tpl) === s).length })),
   ]
   const narrowed = Boolean(query.trim() || source || active)
   const write = canWrite('templates')
@@ -435,10 +435,10 @@ export default function TemplatesPage() {
           <Btn tone="primary" icon="plus" id="template-new" onClick={create.onClick}>{create.label}</Btn>
         </>} />
       <ListView label={t('common.templates')} caption={t('templates.module.caption')} icon="template" list={tplList} loading={loading}
-        filters={{ views, active, onChange: setState, label: t('templates.module.filterByState') }}
         toolbar={(
           <Toolbar>
             <SearchField id="template-search" name="q" label={t('templates.searchPlaceholder')} placeholder={t('templates.searchPlaceholder')} value={query} onChange={setQuery} />
+            <FilterChips views={views} active={active} onChange={setState} label={t('templates.module.filterByState')} />
             <FilterSelect id="template-source" label={t('templates.source')} value={source} onChange={setSource}
               options={[{ value: '', label: t('templates.allSources') }, { value: 'system', label: t('templates.system') }, { value: 'custom', label: t('templates.custom') }]} />
           </Toolbar>

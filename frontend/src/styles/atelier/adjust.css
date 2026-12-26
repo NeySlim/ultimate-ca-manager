@@ -247,7 +247,6 @@
 :root[data-theme|=aurore][data-mode][data-theme] .atl .btn.primary:hover:not(:disabled):not(:focus-visible){box-shadow:inset 0 1px 0 color-mix(in srgb,var(--paper) 45%,transparent),0 0 0 1px var(--glow),0 10px 30px -6px var(--grad-a)}
 /* Pills and counters in frank colours with a slight glow; the tab counters keep the page's ground under their tint. */
 :root[data-theme|=aurore][data-mode][data-theme] .atl :is(.chip:not(.filter-chip),.badge,.counter,.queue-kind){background:color-mix(in srgb,currentColor 20%,transparent);border-color:color-mix(in srgb,currentColor 55%,transparent);box-shadow:0 0 10px -3px color-mix(in srgb,currentColor 55%,transparent)}
-:root[data-theme|=aurore][data-mode][data-theme] .atl .views .counter{background:color-mix(in srgb,currentColor 20%,var(--bg))}
 /* The brand word in one colour, the accent (3:1 as large text over the bar's glass); the avatar keeps the gradient. */
 :root[data-theme|=aurore][data-mode][data-theme] .atl .brand strong{color:var(--accent);background:none;-webkit-text-fill-color:currentColor}
 :root[data-theme|=aurore][data-mode][data-theme] .atl .avatar{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));border-color:transparent;color:var(--on-accent)}
@@ -264,7 +263,6 @@
 :root[data-theme|=aurore][data-mode="light"][data-theme] .atl .masthead:before{background:color-mix(in srgb,var(--panel) 58%,transparent)}
 :root[data-theme|=aurore][data-mode="light"][data-theme] .atl tbody tr:not(.opened):not(.checked):hover,:root[data-theme|=aurore][data-mode="light"][data-theme] .atl .queue-row:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--grad-a) 12%,transparent),transparent 70%)}
 :root[data-theme|=aurore][data-mode="light"][data-theme] .atl :is(.chip:not(.filter-chip),.badge,.counter,.queue-kind){background:color-mix(in srgb,currentColor 14%,transparent)}
-:root[data-theme|=aurore][data-mode="light"][data-theme] .atl .views .counter{background:color-mix(in srgb,currentColor 14%,var(--bg))}
 
 /* Blocks of terms and values, a deviation from the mockup's .props: the value in 13 px weight 500,
    the term in 12 px, a section title in 13 px weight 600; a rule between rows; the term column as wide as its longest term,
@@ -456,8 +454,6 @@
 /* Graphic review: PKI and protocols. */
 /* The page actions menu opens inside the page head's actions: its buttons escape the phone rule that hides all but the main one. */
 @media(max-width:800px){:root .atl .page-head .actions dialog .btn:not(.primary){display:inline-flex}}
-/* A filters aside that carries a setting or the page's only summary stays on a phone, on its own line above the chips. */
-@media(max-width:800px){:root .atl .filters-row:has(>.active-filters>.phone-aside){flex-wrap:wrap}:root .atl .active-filters:has(>.phone-aside){display:flex;flex-basis:100%;order:-1;padding:8px 0 0}}
 /* The registered upstream account URL breaks anywhere, so the proxy card keeps the width of its neighbours on a phone. */
 :root .atl .acme-proxy .notice .mono{overflow-wrap:anywhere}
 /* A hierarchy name wraps beside its icon instead of dropping under it. */
@@ -520,9 +516,6 @@
 :root .atl .san-row.lone>input{grid-column:2/-1}
 /* A wide settings grid: a short field with a help takes two quarters, so the help reads on a half; its input keeps its own cap. */
 @container (min-width:900px){:root .atl .settings-grid>.field.short:has(>small){grid-column:span 2}}
-/* One height for every filters row: a chip without a counter, or a setting beside the chips, moves no rule by a pixel. */
-:root .atl .filters-row>.views .view-btn{min-height:38px}
-@media not all and (max-width:800px){:root .atl .filters-row>.active-filters>.checkbox-line{min-height:0}}
 /* A dock's two or three tabs keep together on a phone instead of spreading to its edges. */
 @media(max-width:800px){:root .atl .detail-tabs:not(:has(>:nth-child(4))){justify-content:flex-start;gap:24px}}
 /* A missing name (a credential without a label) reads in the grey of a missing value. */
@@ -627,12 +620,6 @@
 /* A group made of its test alone draws no rule under its legend; a test after its field lines its button up on the field. */
 :root .atl .settings-stack>.settings-test:first-child{border-top:0;padding-top:0}
 :root .atl .settings-test:has(>.field){align-items:flex-end}
-/* Phone: a row of tabs wider than the screen fades at its right edge; scrolled to, the last tab stands clear of the fade. */
-@media(max-width:800px){:root .atl .views{padding-right:28px;-webkit-mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent);mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent)}}
-/* Beside the right dock the list's column is narrow: the views wrap under the filters as under 1000 px, then scroll in the column with the same fade. */
-:root .atl #app.dock-right .filters-row{flex-wrap:wrap;row-gap:0}
-:root .atl #app.dock-right .filters-row>.active-filters:empty{display:none}
-:root .atl #app.dock-right .filters-row>.views{min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding-right:28px;-webkit-mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent);mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent)}
 /* Phone records: a labelled fact on a line of its own; the detail chevron on the card's right edge. */
 :root .atl .mobile-record .row-meta>span:has(>.fact-label){flex-basis:100%;min-width:0;overflow-wrap:anywhere}
 :root .atl .mobile-record .row-top>.icon-btn.quiet:last-child{margin-right:-14px}

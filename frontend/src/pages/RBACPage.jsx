@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input, FormModal, Select } from '../components/atelier/Form'
 import {
-  Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, ListView, Dock, DockBody, Section, Facts,
+  Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterChips, ListView, Dock, DockBody, Section, Facts,
   EmptyBlock, NoMatch, LoadError, LoadCause, PermissionGrid, ScopeCell, CaScopePicker, useClientList, useSortParam,
 } from '../components/atelier'
 import { useNotification } from '../contexts'
@@ -190,9 +190,9 @@ export default function RBACPage() {
   }, [roles, query, t]) // eslint-disable-line react-hooks/exhaustive-deps -- nameOf and describe follow t
   const rows = searched.filter((r) => !kind || typeOf(r) === kind)
   const views = [
-    { id: '', label: t('common.all'), count: searched.length },
-    { id: 'system', label: t('common.system'), count: searched.filter((r) => r.is_system).length },
-    { id: 'custom', label: t('common.custom'), count: searched.filter((r) => !r.is_system).length },
+    { id: '', label: t('common.all'), count: roles.length },
+    { id: 'system', label: t('common.system'), count: roles.filter((r) => r.is_system).length },
+    { id: 'custom', label: t('common.custom'), count: roles.filter((r) => !r.is_system).length },
   ]
   const narrowed = Boolean(query.trim() || kind)
   const create = { label: t('rbac.createRole'), icon: 'plus', onClick: () => openModal('create'), primary: true }
@@ -369,10 +369,10 @@ export default function RBACPage() {
       <PageHead title={t('common.rbac')} total={t('rbac.unit', { count: roles.length })} intent={t('shell.moduleDesc.rbac')}
         actions={<Btn tone="primary" icon="plus" id="rbac-new" onClick={create.onClick}>{create.label}</Btn>} />
       <ListView label={t('common.rbac')} caption={t('rbac.caption')} icon="shield" list={list} nameSort="name" loading={loading}
-        filters={{ views, active: kind, onChange: setKind, label: t('rbac.filterByType') }}
         toolbar={(
           <Toolbar>
             <SearchField id="rbac-search" name="q" label={t('rbac.searchRoles')} placeholder={t('rbac.searchRoles')} value={query} onChange={setQuery} />
+            <FilterChips views={views} active={kind} onChange={setKind} label={t('rbac.filterByType')} />
           </Toolbar>
         )}
         title={nameOf} status={pill} openedId={role?.id} onOpen={(r) => { setSection('overview'); selectRole(r) }}

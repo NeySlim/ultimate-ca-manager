@@ -8722,7 +8722,6 @@
     "intent": "Les autorités qui signent les certificats SSH des comptes et des hôtes.",
     "caption": "Autorités de certification SSH. Activez un nom pour ouvrir son détail.",
     "filterByType": "Filtrer par type",
-    "certTotal": "Certificats signés :",
     "range": "{{shown}} sur {{count}} AC SSH",
     "pageRange": "{{start}}–{{end}} sur {{count}} AC SSH",
     "moreActions": "Autres actions de {{name}}",

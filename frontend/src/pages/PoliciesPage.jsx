@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { withLevels } from '../lib/caSelection'
 import {
-  Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
+  Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, LoadError, LoadCause, EmptyBlock, NoMatch, AtelierDialog, useClientList, useSortParam,
 } from '../components/atelier'
 import { policiesService, casService, groupsService } from '../services'
@@ -462,8 +462,8 @@ export default function PoliciesPage() {
     },
   })
   const views = [
-    { id: '', label: t('common.all'), count: searched.length },
-    ...present.map(s => ({ id: s, label: t(`policies.state.${s}`), count: searched.filter(p => stateOf(p) === s).length })),
+    { id: '', label: t('common.all'), count: policies.length },
+    ...present.map(s => ({ id: s, label: t(`policies.state.${s}`), count: policies.filter(p => stateOf(p) === s).length })),
   ]
   const narrowed = Boolean(query.trim() || type || active)
   const pill = (p) => (
@@ -559,10 +559,10 @@ export default function PoliciesPage() {
         <div className="notice" role="note"><Icon name="shield" /><span><strong>{t('policies.fipsRulesTitle')}</strong> {t('policies.fipsRulesDesc')}</span></div>
       )}
       <ListView label={t('common.policies')} caption={t('policies.caption')} icon="policy" list={list} nameSort="name" loading={loading}
-        filters={{ views, active, onChange: setState, label: t('policies.filterByState') }}
         toolbar={(
           <Toolbar>
             <SearchField id="policy-search" name="q" label={t('policies.searchPlaceholder')} placeholder={t('policies.searchPlaceholder')} value={query} onChange={setQuery} />
+            <FilterChips views={views} active={active} onChange={setState} label={t('policies.filterByState')} />
             <FilterSelect id="policy-operation" label={t('policies.operations')} value={type} onChange={setType}
               options={[{ value: '', label: t('policies.allTypes') }, ...POLICY_TYPES.map(o => ({ value: o.value, label: t(o.labelKey) }))]} />
           </Toolbar>

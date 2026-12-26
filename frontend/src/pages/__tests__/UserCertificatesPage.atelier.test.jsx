@@ -62,7 +62,7 @@ describe('User certificates list', () => {
     const { container } = renderPage()
     const row = (await screen.findByRole('button', { name: 'admin@mtls' })).closest('tr')
     expect(container.querySelector('.page-head .total')).toHaveTextContent('4 certificates')
-    expect([...container.querySelectorAll('.views .view-btn')].map((b) => b.textContent)).toEqual(['All4', 'Valid3', 'To renew0', 'Expired1', 'Revoked0'])
+    expect([...container.querySelectorAll('.state-chips .state-chip')].map((b) => b.textContent)).toEqual(['All4', 'Valid3', 'Expired1'])
     expect([...container.querySelectorAll('thead th')].map((th) => th.textContent).slice(0, 5)).toEqual(['Name', 'Description', 'Owner', 'Expiry', 'State'])
     expect(row).toHaveTextContent('mTLS certificate for admin')
     expect(row.querySelector('.badge.good')).toHaveTextContent('Valid')

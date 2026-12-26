@@ -8722,7 +8722,6 @@
     "intent": "Die CAs, die die SSH-Zertifikate von Konten und Hosts signieren.",
     "caption": "SSH-CAs. Aktivieren Sie einen Namen, um die Details zu öffnen.",
     "filterByType": "Nach Typ filtern",
-    "certTotal": "Signierte Zertifikate:",
     "range": "{{shown}} von {{count}} SSH-CAs",
     "pageRange": "{{start}}–{{end}} von {{count}} SSH-CAs",
     "moreActions": "Weitere Aktionen für {{name}}",

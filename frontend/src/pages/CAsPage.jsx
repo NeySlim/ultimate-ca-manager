@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams, useParams, useNavigate } from 'react-router'
 import {
-  Zone, PageHead, Btn, IconBtn, Icon, StateFilters, Toolbar, SearchField, EmptyBlock, LoadError, LoadCause, SkeletonCards, AtelierDialog, BatchBar,
+  Zone, PageHead, Btn, IconBtn, Icon, FilterChips, Toolbar, SearchField, EmptyBlock, LoadError, LoadCause, SkeletonCards, AtelierDialog, BatchBar,
 } from '../components/atelier'
 import { SmartImportModal } from '../components/SmartImport'
 import { casService, crlService } from '../services'
@@ -509,10 +509,10 @@ export default function CAsPage() {
       )}
       {cas.length > 0 && (
         <>
-          <StateFilters views={views} active={activeView} onChange={setView} label={t('cas.viewsLabel')} />
           <Toolbar>
             <SearchField id="ca-search" name="caSearch" label={t('cas.searchLabel')} placeholder={t('cas.searchPlaceholder')}
               value={searchQuery} onChange={setSearchQuery} />
+            <FilterChips views={views} active={activeView} onChange={setView} label={t('cas.viewsLabel')} />
             <CATagFilter id="ca-tag-filter" label={t('cas.tag.filter')} allLabel={t('cas.tag.all')} tags={tags} value={activeTag} onChange={setTag} />
             <div className="segmented" role="group" aria-label={t('cas.viewMode')}>
               {VIEW_MODES.map((mode) => (

@@ -568,7 +568,7 @@ export default function OperationsPage() {
 
   const renderBulkTab = () => (
     <>
-      <StateFilters label={t('operations.selectResource')} active={bulkResourceType} onChange={chooseType}
+      <StateFilters choice label={t('operations.selectResource')} active={bulkResourceType} onChange={chooseType}
         views={TYPES.map((type) => ({ id: type, label: t(`common.${type}Short`), count: resourceCounts[type] }))} />
       <TableView label={t('operations.bulkListLabel')} tableLabel={t('operations.bulkTableLabel')} kind="module" scrollId="ops-scroll"
         storageKey="ucm-operations" density

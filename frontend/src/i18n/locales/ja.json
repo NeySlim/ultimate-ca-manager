@@ -8722,7 +8722,6 @@
     "intent": "アカウントとホストのSSH証明書に署名する認証局。",
     "caption": "SSH認証局。名前を操作すると詳細が開きます。",
     "filterByType": "タイプで絞り込む",
-    "certTotal": "署名済みの証明書:",
     "range": "{{count}} 件中 {{shown}} 件のSSH CA",
     "pageRange": "{{count}} 件中 {{start}}〜{{end}} 件目のSSH CA",
     "moreActions": "{{name}} のその他の操作",

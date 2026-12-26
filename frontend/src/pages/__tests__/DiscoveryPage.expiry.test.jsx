@@ -47,11 +47,12 @@ vi.mock('../../services', () => ({
 import DiscoveryPage from '../DiscoveryPage'
 import { discoveryService } from '../../services'
 
-const views = () => within(screen.getByRole('group', { name: 'discovery.filterByState' }))
+const views = async () => within(await screen.findByRole('group', { name: 'discovery.filterByState' }))
 
 beforeEach(() => {
   vi.clearAllMocks()
   const stats = apiContract('discovery_stats')
+  stats.managed = 2
   stats.expired = 4
   stats.expiring_soon = 7
   discoveryService.getStats.mockResolvedValue({ data: stats })
@@ -64,14 +65,14 @@ beforeEach(() => {
 describe('DiscoveryPage: the expiry views', () => {
   it('counts the expired and the expiring certificates as the server does', async () => {
     render(<MemoryRouter initialEntries={['/discovery?tab=discovered']}><DiscoveryPage /></MemoryRouter>)
-    const expiring = await views().findByRole('button', { name: /discovery\.found\.view\.expiring/ })
-    await waitFor(() => expect(expiring.querySelector('.counter').textContent).toBe('7'))
-    expect(views().getByRole('button', { name: /discovery\.found\.view\.expired/ }).querySelector('.counter').textContent).toBe('4')
+    const expiring = await (await views()).findByRole('button', { name: /discovery\.found\.view\.expiring/ })
+    await waitFor(() => expect(expiring.querySelector('.chip-count').textContent).toBe('7'))
+    expect((await views()).getByRole('button', { name: /discovery\.found\.view\.expired/ }).querySelector('.chip-count').textContent).toBe('4')
   })
 
   it.each(['expired', 'expiring'])('asks the server for the %s view, for the list and the export', async (view) => {
     render(<MemoryRouter initialEntries={['/discovery?tab=discovered']}><DiscoveryPage /></MemoryRouter>)
-    fireEvent.click(await views().findByRole('button', { name: new RegExp(`discovery\\.found\\.view\\.${view}\\b`) }))
+    fireEvent.click(await (await views()).findByRole('button', { name: new RegExp(`discovery\\.found\\.view\\.${view}\\d*$`) }))
     await waitFor(() => expect(discoveryService.getAll.mock.calls.at(-1)[0].expiry).toBe(view))
     expect(discoveryService.getAll.mock.calls.at(-1)[0].status).toBeUndefined()
     fireEvent.click(screen.getByRole('button', { name: 'common.export' }))
@@ -82,7 +83,7 @@ describe('DiscoveryPage: the expiry views', () => {
 
   it('still sends a state view as a status', async () => {
     render(<MemoryRouter initialEntries={['/discovery?tab=discovered']}><DiscoveryPage /></MemoryRouter>)
-    fireEvent.click(await views().findByRole('button', { name: /discovery\.found\.state\.managed/ }))
+    fireEvent.click(await (await views()).findByRole('button', { name: /discovery\.found\.state\.managed/ }))
     await waitFor(() => expect(discoveryService.getAll.mock.calls.at(-1)[0].status).toEqual(['managed']))
     expect(discoveryService.getAll.mock.calls.at(-1)[0].expiry).toBeUndefined()
   })

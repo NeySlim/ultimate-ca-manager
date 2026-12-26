@@ -93,7 +93,7 @@ describe('OperationsPage sections', () => {
     localStorage.removeItem('ucm-ops-resource-type')
     open('/operations?tab=bulk')
     const group = await screen.findByRole('group', { name: 'operations.selectResource' })
-    expect(group).toHaveClass('views')
+    expect(group).toHaveClass('state-chips')
     const pressed = () => within(group).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true')
     expect(pressed().map((b) => b.dataset.status)).toEqual(['certificates'])
     await waitFor(() => expect(within(group).getByRole('button', { name: /common\.usersShort/ })).toHaveTextContent('1'))

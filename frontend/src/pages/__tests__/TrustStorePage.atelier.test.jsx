@@ -111,7 +111,7 @@ describe('Trust Store list', () => {
     expect(row).toHaveTextContent('Root CA')
     expect(row.querySelector('.badge.good')).toHaveTextContent('Valid')
     expect(screen.getByRole('button', { name: 'Old proxy' }).closest('tr').querySelector('.badge.bad')).toHaveTextContent('Expired')
-    expect([...container.querySelectorAll('.views .view-btn')].map((b) => b.textContent)).toEqual(['All2', 'Valid1', 'Expired1'])
+    expect([...container.querySelectorAll('.state-chips .state-chip')].map((b) => b.textContent)).toEqual(['All2', 'Valid1', 'Expired1'])
   })
 
   it('narrows by state chip and by type', async () => {

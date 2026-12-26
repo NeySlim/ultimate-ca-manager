@@ -7,7 +7,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody,
+  Zone, Icon, Btn, Pill, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody,
   Section, Facts, RecordList, RecordRow, LoadError, LoadCause, EmptyBlock, NoMatch, useClientList, useSortParam,
 } from '../components/atelier'
 import { FormModal, Input, SecretInput, Select, Textarea, ToggleSwitch } from '../components/atelier/Form'
@@ -323,8 +323,8 @@ export default function HSMPage() {
     },
   })
   const views = [
-    { id: '', label: t('common.all'), count: searched.length },
-    ...present.map((s) => ({ id: s, label: t(`hsm.states.${s}`), count: searched.filter((p) => stateOf(p) === s).length })),
+    { id: '', label: t('common.all'), count: providers.length },
+    ...present.map((s) => ({ id: s, label: t(`hsm.states.${s}`), count: providers.filter((p) => stateOf(p) === s).length })),
   ]
   const narrowed = Boolean(query.trim() || type || active)
   const usesLocalPkcs11 = providers.some((p) => (p.provider_type || p.type) === 'pkcs11')
@@ -394,10 +394,10 @@ export default function HSMPage() {
         actions={create && <Btn tone="primary" icon="plus" id="hsm-new" onClick={create.onClick}>{create.label}</Btn>} />
       {hsmStatus && !hsmStatus.ready && usesLocalPkcs11 && <Pkcs11Notice status={hsmStatus} />}
       <ListView label={t('shell.moduleLabel.hsm')} caption={t('hsm.caption')} icon="chip" list={list} nameSort="name" loading={loading}
-        filters={{ views, active, onChange: setState, label: t('hsm.filterByState') }}
         toolbar={(
           <Toolbar>
             <SearchField id="hsm-search" name="q" label={t('common.searchProviders')} placeholder={t('common.searchProviders')} value={query} onChange={setQuery} />
+            <FilterChips views={views} active={active} onChange={setState} label={t('hsm.filterByState')} />
             <FilterSelect id="hsm-type" label={t('hsm.filterByType')} value={type} onChange={setType}
               options={[{ value: '', label: t('common.allTypes') }, ...PROVIDER_TYPES.map((x) => ({ value: x.value, label: x.label }))]} />
           </Toolbar>

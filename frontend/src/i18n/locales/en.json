@@ -8722,7 +8722,6 @@
     "intent": "The authorities that sign the SSH certificates of accounts and hosts.",
     "caption": "SSH certificate authorities. Activate a name to open its detail.",
     "filterByType": "Filter by type",
-    "certTotal": "Certificates signed:",
     "range": "{{shown}} of {{count}} SSH CAs",
     "pageRange": "{{start}}–{{end}} of {{count}} SSH CAs",
     "moreActions": "Other actions for {{name}}",

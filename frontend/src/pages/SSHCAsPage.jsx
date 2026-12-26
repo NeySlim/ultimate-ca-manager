@@ -8,7 +8,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  Zone, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, ListView, Dock, DockBody,
+  Zone, Btn, IconBtn, Pill, PageHead, Toolbar, SearchField, FilterChips, ListView, Dock, DockBody,
   Section, Facts, EmptyBlock, NoMatch, Input, Select, Textarea, ChoiceField, FormModal, Notice,
   useClientList, useSortParam,
 } from '../components/atelier'
@@ -249,9 +249,9 @@ export default function SSHCAsPage() {
   }, [sshCas, query])
   const shown = searched.filter((ca) => !typeView || ca.ca_type === typeView)
   const views = [
-    { id: '', label: t('common.all'), count: searched.length },
-    { id: 'user', label: t('sshCas.typeUser'), count: searched.filter((ca) => ca.ca_type === 'user').length },
-    { id: 'host', label: t('sshCas.typeHost'), count: searched.filter((ca) => ca.ca_type === 'host').length },
+    { id: '', label: t('common.all'), count: sshCas.length },
+    { id: 'user', label: t('sshCas.typeUser'), count: sshCas.filter((ca) => ca.ca_type === 'user').length },
+    { id: 'host', label: t('sshCas.typeHost'), count: sshCas.filter((ca) => ca.ca_type === 'host').length },
   ]
   // Sorted in memory (the API sends every authority), the sort in the address
   const sortParam = useSortParam(BY_NAME, SSH_CA_SORT_KEYS)
@@ -398,12 +398,11 @@ export default function SSHCAsPage() {
           {create && <Btn tone="primary" icon="plus" id="ssh-ca-new" onClick={create.onClick}>{create.label}</Btn>}
         </>} />
       <ListView label={t('sshCas.title')} caption={t('sshCas.caption')} icon="terminal" list={list} nameSort="name" loading={loading && !sshCas.length}
-        filters={{ views, active: typeView, onChange: setTypeView, label: t('sshCas.filterByType'),
-          aside: <span id="ssh-cert-total" className="phone-aside">{t('sshCas.certTotal')} {sshCas.reduce((n, ca) => n + (ca.cert_count || 0), 0)}</span> }}
         toolbar={(
           <Toolbar>
             <SearchField id="ssh-ca-search" name="q" label={t('sshCas.searchPlaceholder')} placeholder={t('sshCas.searchPlaceholder')} value={query}
               onChange={setQuery} />
+            <FilterChips views={views} active={typeView} onChange={setTypeView} label={t('sshCas.filterByType')} />
           </Toolbar>
         )}
         title={(ca) => ca.descr || t('common.unnamed')} status={() => null} openedId={open?.id} onOpen={openCA}

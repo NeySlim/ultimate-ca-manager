@@ -170,7 +170,7 @@ describe('CertificatesPage: the state filters (statusFilters)', () => {
     await waitFor(() => expect(tab('')).toHaveTextContent(/^certificates\.views\.all1,234$/))
     expect(tabs().map((b) => b.dataset.status)).toEqual(['', 'expiring', 'valid', 'expired', 'revoked', 'archived'])
     expect(tab('expiring').querySelector('.dot.warn')).not.toBeNull()
-    expect(tab('archived').querySelector('.counter')).toBeNull()
+    expect(tab('archived').querySelector('.chip-count')).toBeNull()
     expect(tab('').getAttribute('aria-pressed')).toBe('true')
   })
 

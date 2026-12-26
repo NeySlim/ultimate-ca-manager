@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
-  Zone, PageHead, Btn, Pill, StateFilters, TableView, SearchField, FilterSelect, TableFooter, LoadError, EmptyBlock,
+  Zone, PageHead, Btn, Pill, StateFilters, FilterChips, Toolbar, TableView, SearchField, FilterSelect, TableFooter, LoadError, EmptyBlock,
   ListView, Dock, DockBody, SimpleOverview, WorkView, RecordRow, SettingsView, Card, Icon, BatchBar, IconBtn,
 } from '../../components/atelier'
 import * as D from './gabaritsData'
@@ -108,7 +108,8 @@ function Templates({ item, state }) {
       </Dock>
     )}>
       <PageHead title={T.title} total={T.total} intent={T.intent} />
-      <ListView filters={{ views: T.views, active: filter, onChange: setFilter, label: 'Filtrer par état', aside: T.aside }} label={T.title}
+      <ListView label={T.title}
+        toolbar={<Toolbar><SearchField label="Rechercher" value="" /><FilterChips views={T.views} active={filter} onChange={setFilter} label="Filtrer par état" /></Toolbar>}
         caption={`${T.title}, données fictives. Activez un nom pour ouvrir son détail.`} icon="template" rows={state === 'loading' ? [] : shown} loading={state === 'loading'}
         title={(r) => r.cells[0]} status={(r) => <Pill label={r.cells[5]} tone={r.tone} />} columns={[...cols, { status: true }]} openedId={open}
         onOpen={(r) => setOpen(r.id)} footer={{ range: T.footer[0], note: T.footer[1] }} />

@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { MemberTransferModal } from '../components'
 import {
   Modal as AtelierModal, Input as FieldInput, Select as FieldSelect, ToggleSwitch as FieldToggle, Textarea as FieldTextarea,
-  Zone, Icon, Btn, PageHead, Toolbar, SearchField, FilterSelect, ListView, Dock, DockBody, Section, RecordList, RecordRow,
+  Zone, Icon, Btn, PageHead, Toolbar, SearchField, FilterChips, FilterSelect, ListView, Dock, DockBody, Section, RecordList, RecordRow,
   Facts, EmptyBlock, NoMatch, AtelierDialog, PermissionGrid, ScopeCell, CaScopePicker, useClientList, useSortParam,
 } from '../components/atelier'
 import { withScopeState, includedBy, shownScopeState, limitedOf } from '../lib/caScope'
@@ -641,10 +641,10 @@ export default function UsersGroupsPage() {
     && matches([u.username, u.email, u.full_name, u.role])), [users, roleFilter, q]) // eslint-disable-line react-hooks/exhaustive-deps
   const USER_VIEWS = { active: (u) => u.active, disabled: (u) => !u.active, sso: isSso }
   const views = [
-    { id: '', label: t('common.all'), count: searchedUsers.length },
-    { id: 'active', label: t('users.views.active'), count: searchedUsers.filter(USER_VIEWS.active).length },
-    { id: 'disabled', label: t('users.views.disabled'), count: searchedUsers.filter(USER_VIEWS.disabled).length },
-    { id: 'sso', label: t('users.views.sso'), count: searchedUsers.filter(USER_VIEWS.sso).length },
+    { id: '', label: t('common.all'), count: users.length },
+    { id: 'active', label: t('users.views.active'), count: users.filter(USER_VIEWS.active).length },
+    { id: 'disabled', label: t('users.views.disabled'), count: users.filter(USER_VIEWS.disabled).length },
+    { id: 'sso', label: t('users.views.sso'), count: users.filter(USER_VIEWS.sso).length },
   ]
   const shownUsers = USER_VIEWS[userView] ? searchedUsers.filter(USER_VIEWS[userView]) : searchedUsers
   const shownGroups = useMemo(() => groups.filter((g) => matches([g.name, g.description])), [groups, q]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -813,10 +813,11 @@ export default function UsersGroupsPage() {
     <Toolbar>
       <SearchField id="users-search" name="q" label={t(groupsTab ? 'groups.search' : 'users.search')} placeholder={t(groupsTab ? 'groups.search' : 'users.search')}
         value={query} onChange={setQuery} />
-      {!groupsTab && (
+      {!groupsTab && <>
+        <FilterChips views={views} active={USER_VIEWS[userView] ? userView : ''} onChange={setUserView} label={t('users.filterByState')} />
         <FilterSelect id="users-role" label={t('users.filterByRole')} value={roleFilter} onChange={setRoleFilter}
           options={[{ value: '', label: t('common.allRoles') }, ...Object.entries(ROLE_KEYS).map(([value, key]) => ({ value, label: t(key) }))]} />
-      )}
+      </>}
     </Toolbar>
   )
 
@@ -964,7 +965,6 @@ export default function UsersGroupsPage() {
             empty={empty} footer={footer} />
         ) : (
           <ListView label={t('users.title')} caption={t('users.caption')} icon="users" list={userList} nameSort="name" loading={loading} toolbar={toolbar}
-            filters={{ views, active: USER_VIEWS[userView] ? userView : '', onChange: setUserView, label: t('users.filterByState') }}
             title={userName} status={(u) => <UserState user={u} />} openedId={selectedUser?.id} onOpen={openUser}
             columns={[
               { id: 'login', label: t('users.login'), cell: (u) => <span className="mono">{u.username}</span>, title: (u) => u.username, kind: 'text', priority: 4, sort: 'login' },

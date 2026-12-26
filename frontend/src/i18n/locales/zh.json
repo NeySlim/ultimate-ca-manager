@@ -8722,7 +8722,6 @@
     "intent": "为账户和主机签发 SSH 证书的颁发机构。",
     "caption": "SSH 证书颁发机构。选择名称可打开详情。",
     "filterByType": "按类型筛选",
-    "certTotal": "已签发证书：",
     "range": "{{shown}} / {{count}} 个 SSH CA",
     "pageRange": "第 {{start}}–{{end}} 个，共 {{count}} 个 SSH CA",
     "moreActions": "{{name}} 的其他操作",

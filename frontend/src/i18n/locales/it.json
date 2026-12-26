@@ -8722,7 +8722,6 @@
     "intent": "Le autorità che firmano i certificati SSH di account e host.",
     "caption": "Autorità di certificazione SSH. Attiva un nome per aprirne il dettaglio.",
     "filterByType": "Filtra per tipo",
-    "certTotal": "Certificati firmati:",
     "range": "{{shown}} di {{count}} CA SSH",
     "pageRange": "{{start}}–{{end}} di {{count}} CA SSH",
     "moreActions": "Altre azioni per {{name}}",

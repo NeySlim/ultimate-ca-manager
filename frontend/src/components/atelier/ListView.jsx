@@ -1,18 +1,16 @@
 /**
- * The mockup's listView(), the list and detail template of the module pages: state chips with
- * their counters, then the full-width table (the name opens the detail, as does the chevron),
- * the phone records, and the footer. A toolbar, skeleton rows, a read error and the empty block
+ * The mockup's listView(), the list and detail template of the module pages: the toolbar (search, state
+ * chips, filters), the full-width table (the name opens the detail, as does the chevron),
+ * the phone records, and the footer. Skeleton rows, a read error and the empty block
  * take the places the mockup gives them in its other lists.
  */
 import { useTranslation } from 'react-i18next'
-import { StateFilters } from './StateFilters'
 import { DataTable } from './DataTable'
 import { TableFooter } from './TableFooter'
 import { cardFacts } from './cardFacts'
 
 /**
  * @param {object} p
- * @param {{views, active, onChange, label, aside}} [p.filters]  StateFilters
  * @param {string} p.label  the module, naming the section and the table
  * @param {string} p.icon  the module's icon, before each name
  * @param {(row) => string} p.title
@@ -30,7 +28,7 @@ import { cardFacts } from './cardFacts'
  * @param {boolean} [p.blank]  nothing exists yet: `empty` alone, without toolbar, header nor footer
  * @param {boolean} [p.cardActions]  the phone records carry the row actions (a list whose detail is a form without them)
  */
-export function ListView({ filters, label, caption, icon, rows: allRows, rowKey, title, status, columns, openedId, onOpen, footer, toolbar, batch, loading, empty, error, selection, rowActions, sort: serverSort, onSort: serverOnSort, nameSort, nameExtra, list, storageKey, scrollId = 'module-scroll', cardActions = false, blank = false }) {
+export function ListView({ label, caption, icon, rows: allRows, rowKey, title, status, columns, openedId, onOpen, footer, toolbar, batch, loading, empty, error, selection, rowActions, sort: serverSort, onSort: serverOnSort, nameSort, nameExtra, list, storageKey, scrollId = 'module-scroll', cardActions = false, blank = false }) {
   const { t } = useTranslation()
   if (blank) return <section className="table-workspace module-workspace" aria-label={label}>{empty}</section>
   const rows = list ? list.rows : allRows
@@ -50,19 +48,16 @@ export function ListView({ filters, label, caption, icon, rows: allRows, rowKey,
   ]
   const card = (row) => ({ meta: cardFacts(cols, row), status: columns.some((c) => c.status) ? status(row) : undefined })
   return (
-    <>
-      {filters && <StateFilters {...filters} busy={loading && !rows?.length} />}
-      <section className="table-workspace module-workspace" aria-label={label}>
-        {toolbar}
-        {batch}
-        {error || (
-          <DataTable kind="module" scrollId={scrollId} label={t('atelier.tableOf', { name: label })} caption={caption}
-            columns={cols} rows={rows} rowKey={rowKey} rowLabel={title} sort={sort} onSort={onSort} onOpen={onOpen} openedId={openedId} loading={loading} empty={empty}
-            openLabel={(row) => t('atelier.openDetail', { name: title(row) })} card={card} selection={selection} rowActions={rowActions}
-            footer={foot && <TableFooter {...foot} />} widthsKey={storageKey} cardActions={cardActions} />
-        )}
-      </section>
-    </>
+    <section className="table-workspace module-workspace" aria-label={label}>
+      {toolbar}
+      {batch}
+      {error || (
+        <DataTable kind="module" scrollId={scrollId} label={t('atelier.tableOf', { name: label })} caption={caption}
+          columns={cols} rows={rows} rowKey={rowKey} rowLabel={title} sort={sort} onSort={onSort} onOpen={onOpen} openedId={openedId} loading={loading} empty={empty}
+          openLabel={(row) => t('atelier.openDetail', { name: title(row) })} card={card} selection={selection} rowActions={rowActions}
+          footer={foot && <TableFooter {...foot} />} widthsKey={storageKey} cardActions={cardActions} />
+      )}
+    </section>
   )
 }
 

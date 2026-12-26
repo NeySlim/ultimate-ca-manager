@@ -41,4 +41,18 @@ describe('FilterChips', () => {
     render(<FilterChips label="Status" views={[{ id: '', label: 'All' }, { id: 'valid', label: 'Valid' }]} active="" />)
     expect(names()).toEqual(['All', 'Valid'])
   })
+
+  it('holds its place while the counts are read, a bar for the number', () => {
+    const { container } = render(<FilterChips label="Status" views={views(0, 0)} active="all" busy />)
+    expect(names()).toEqual(['All'])
+    expect(container.querySelectorAll('.chip-count .sk')).toHaveLength(1)
+  })
+
+  it('shows every value of a choice, an empty one too: none of them is « all »', () => {
+    const lists = [{ id: 'pending', label: 'Pending', count: 0 }, { id: 'signed', label: 'Signed', count: 3 }]
+    const { rerender } = render(<FilterChips label="Lists" views={lists} active="pending" choice />)
+    expect(names()).toEqual(['Pending0', 'Signed3'])
+    rerender(<FilterChips label="Lists" views={[lists[1], lists[0]]} active="signed" choice />)
+    expect(names()).toEqual(['Signed3', 'Pending0'])
+  })
 })

@@ -10,7 +10,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import {
-  Zone, Btn, IconBtn, Icon, Pill, PageHead, Toolbar, SearchField, ListView, Dock, DockBody, Section, Facts,
+  Zone, Btn, IconBtn, Icon, Pill, PageHead, Toolbar, SearchField, FilterChips, ListView, Dock, DockBody, Section, Facts,
   LoadError, LoadCause, EmptyBlock, NoMatch, AtelierDialog, useSortParam,
 } from '../components/atelier'
 import { Breakable } from '../components/atelier/Breakable'
@@ -337,11 +337,11 @@ export default function UserCertificatesPage() {
           <PhoneMoreActions title={t('userCertificates.title')} items={[{ id: 'export-list', icon: 'download', label: t('userCertificates.module.exportList'), disabled: !total, onClick: () => setListExport(true) }]} />
         </>} />
       <ListView label={t('userCertificates.title')} caption={t('userCertificates.module.caption')} icon="cert" rows={certificates} loading={loading}
-        filters={{ views, active, onChange: chooseState, label: t('userCertificates.module.filterByState') }}
         toolbar={(
           <Toolbar>
             <SearchField id="user-certs-search" name="q" label={t('userCertificates.searchPlaceholder')} placeholder={t('userCertificates.searchPlaceholder')}
               value={searchValue} onChange={(v) => { setSearchValue(v); setPage(1) }} />
+            <FilterChips views={views} active={active} onChange={chooseState} label={t('userCertificates.module.filterByState')} />
           </Toolbar>
         )}
         title={userCertName} status={ucPill} openedId={open?.id} onOpen={openCert}

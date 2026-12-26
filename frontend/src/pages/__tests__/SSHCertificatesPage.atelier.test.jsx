@@ -64,8 +64,8 @@ describe('the SSH certificate list', () => {
   it('counts each state from the server and asks the server for the chosen one', async () => {
     page()
     await screen.findByRole('button', { name: 'alice' })
-    const chips = screen.getByRole('group', { name: 'sshCertificates.filterByState' })
-    await waitFor(() => expect([...chips.querySelectorAll('.counter')].map((c) => c.textContent)).toEqual(['6', '3', '1', '2']))
+    const chips = await screen.findByRole('group', { name: 'sshCertificates.filterByState' })
+    await waitFor(() => expect([...chips.querySelectorAll('.chip-count')].map((c) => c.textContent)).toEqual(['6', '3', '1', '2']))
     fireEvent.click(within(chips).getByRole('button', { name: /sshCertificates\.statusRevoked/ }))
     await waitFor(() => expect(lastParams()).toMatchObject({ status: ['revoked'], page: 1 }))
   })
@@ -91,7 +91,7 @@ describe('the SSH certificate list', () => {
     const row = (await screen.findByRole('button', { name: 'alice' })).closest('tr')
     expect(row.querySelector('.badge.bad')).toHaveTextContent('sshCertificates.statusExpired')
     expect(row.querySelector('.badge.warn')).toBeNull()
-    const chips = screen.getByRole('group', { name: 'sshCertificates.filterByState' })
+    const chips = await screen.findByRole('group', { name: 'sshCertificates.filterByState' })
     expect(within(chips).getByRole('button', { name: /sshCertificates\.statusExpired/ }).querySelector('.dot')).toBeNull()
   })
 

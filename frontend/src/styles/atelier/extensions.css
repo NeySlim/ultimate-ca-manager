@@ -159,6 +159,9 @@
 .atl .page-views-row .view-btn:focus-visible{outline-offset:-3px}
 .atl .page-views-row .view-btn:first-child{padding-left:2px}
 /* A filter by state (FilterChips): rounded pills beside the search, never the underline of a view. */
+/* On a line of their own (StateFilters) where the toolbar has no room for them: no rule, which is a view's sign */
+.atl .filters-row{border-bottom:0}
+.atl .filters-row>.active-filters{padding-bottom:0}
 .atl .state-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
 .atl .state-chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--control);border-radius:999px;background:var(--panel);color:var(--text);font-size:12px;white-space:nowrap}
 .atl .state-chip:hover{background:var(--hover)}

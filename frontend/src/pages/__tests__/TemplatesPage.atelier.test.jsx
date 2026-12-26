@@ -60,7 +60,7 @@ describe('Templates list', () => {
     const { container } = renderPage()
     const row = (await screen.findByRole('button', { name: 'Web Server' })).closest('tr')
     expect(container.querySelector('.page-head .total')).toHaveTextContent('2 templates')
-    expect([...container.querySelectorAll('.views .view-btn')].map((b) => b.textContent)).toEqual(['All2', 'Active1', 'Inactive1'])
+    expect([...container.querySelectorAll('.state-chips .state-chip')].map((b) => b.textContent)).toEqual(['All2', 'Active1', 'Inactive1'])
     expect([...container.querySelectorAll('thead th')].map((th) => th.textContent).slice(0, 6)).toEqual(['Name', 'Source', 'Validity', 'Key', 'Uses', 'State'])
     expect(container.querySelector('[data-sort="key"]')).toHaveAttribute('aria-label', 'Default key')
     expect(row).toHaveTextContent('397 d')
