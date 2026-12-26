@@ -170,6 +170,8 @@ describe('compliance card', () => {
     expect(['rsa_below_3072', 'server_lifetime_over_398_days', 'weak_signature_hash', 'no_private_key'].map((n) => meter(n).dataset.tone))
       .toEqual(['bad', 'warn', 'good', 'info'])
     for (const name of Object.keys(counters)) expect(meter(name).querySelector('.rule-state[role="img"]').getAttribute('aria-label')).toMatch(/^overview\.compliance\.state\./)
+    // A rule that is only information takes the dash, not the crossed circle of a revocation
+    expect(meter('no_private_key').querySelector('.rule-state .icon').innerHTML).toBe('<path d="M6 12h12"></path>')
   })
 
   it('lists the rules in the mockup order', async () => {

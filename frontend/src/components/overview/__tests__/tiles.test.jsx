@@ -101,6 +101,13 @@ describe('authority and HSM tiles', () => {
     expect(document.querySelector('#card-authorities .empty-line')).toBeNull()
   })
 
+  it('a module not tested yet takes the dash, not the crossed circle of a revocation', async () => {
+    api.providers.mockResolvedValue({ data: [{ id: 7, name: 'Luna 7', status: 'unknown', key_count: 6, provider_type: 'pkcs11' }] })
+    show(<AuthoritiesCard />)
+    await waitFor(() => expect(tile('hsm', 7)).not.toBeNull())
+    expect(tile('hsm', 7).querySelector('.chip .icon').innerHTML).toBe('<path d="M6 12h12"></path>')
+  })
+
   it('counts the authorities a module serves and tests it from its tile', async () => {
     show(<AuthoritiesCard />)
     await waitFor(() => expect(tile('hsm', 7)).not.toBeNull())
