@@ -615,9 +615,12 @@ def _key_fields_follow_crt(target, value, oldvalue, initiator):
         pass
     target.sig_hash = sig_hash_for_certificate(cert)
     if not target.subject_cn:
-        # The name of the lists and the overview; one given by the issuance path stays
-        names = cert.subject.get_attributes_for_oid(x509.oid.NameOID.COMMON_NAME)
-        target.subject_cn = str(names[0].value)[:255] if names else None
+        # The name of the lists and the overview, read as common_name reads it; one given by the issuance path stays
+        try:
+            from utils.dn_parse import most_specific_common_name
+            target.subject_cn = str(most_specific_common_name(cert.subject) or '')[:255] or None
+        except Exception:
+            pass  # a certificate is stored even when its subject cannot be read
     try:
         from utils.qc_statements import certificate_validation_type
         target.validation_type = certificate_validation_type(cert)

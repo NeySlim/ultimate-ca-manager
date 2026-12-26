@@ -21,6 +21,7 @@ from utils.db_transaction import safe_commit
 from models import db, User, Certificate, CA
 from services.audit_service import AuditService
 from utils.key_codec import load_pem_bytes
+from utils.dn_parse import most_specific_common_name
 from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
 from utils.issuance_defaults import browser_key_type
 from utils.validity import days_rule, requested_seconds
@@ -102,11 +103,7 @@ def create_user_mtls_certificate(user_id):
         if enrolments_of(cert_obj.serial_number, cert_obj.issuer):
             return error_response('This certificate is already enrolled', 409)
 
-        cn = ''
-        for attr in cert_obj.subject:
-            if attr.oid == cx509.oid.NameOID.COMMON_NAME:
-                cn = attr.value
-                break
+        cn = most_specific_common_name(cert_obj.subject) or ''
 
         cert_name = name or cn or f"Imported {serial[:8]}"
 

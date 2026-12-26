@@ -19,6 +19,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.x509.oid import ExtensionOID
 from utils.cert_issuer import ca_signed, cas_by_ski
+from utils.dn_parse import most_specific_common_name, stored_dn_common_name
 from services.cert.issued_lookup import (
     apply_persisted_revocation, apply_persisted_revocations)
 
@@ -435,28 +436,19 @@ def backfill_ski_aki():
         (Certificate.subject_cn.is_(None)) | (Certificate.subject_cn == '')
     ).all()
     for cert in certs_missing_cn:
-        cn = None
-        # Try extracting from subject string
-        if cert.subject:
-            import re
-            m = re.search(r'CN=([^,]+)', cert.subject)
-            if m:
-                cn = m.group(1).strip()
+        cn = stored_dn_common_name(cert.subject)
         # Try extracting from PEM
         if not cn and cert.crt:
             try:
                 pem_bytes = base64.b64decode(cert.crt)
                 x509_cert = x509.load_pem_x509_certificate(pem_bytes, default_backend())
-                for attr in x509_cert.subject:
-                    if attr.oid == x509.oid.NameOID.COMMON_NAME:
-                        cn = attr.value
-                        break
+                cn = most_specific_common_name(x509_cert.subject)
             except Exception:
                 pass
         if not cn:
             cn = cert.descr
         if cn:
-            cert.subject_cn = cn
+            cert.subject_cn = str(cn)[:255]
             stats.setdefault('populated_cn', 0)
             stats['populated_cn'] += 1
     if certs_missing_cn:
