@@ -351,7 +351,7 @@ The page lists the enrolled hosts with the state of their certificate, whether t
 
 ### Settings
 
-Open **Modules** > **Administration** > **Settings** (administrators), or **Settings** from the search (`Ctrl K`). Its sections, one under the other on a single page and listed in the table of contents, are: General, Appearance & Language, SMTP, Security, SSO, Backup, Audit, Database, HTTPS, Updates, Scheduler, Webhooks, CT, Auto-Renewal, Deployment, Microsoft CA, Active Directory, Windows Autoenrollment and About; a section you have no right to is not shown.
+Open **Modules** > **Administration** > **Settings** (administrators), or **Settings** from the search (`Ctrl K`). Its sections, one under the other on a single page and listed by group in the table of contents, are: General, Appearance & Language, Updates, Scheduler, Database, HTTPS and Backup (Instance); Security, SSO, CT and Audit (Security and audit); SMTP, Webhooks, Auto-Renewal and Deployment (Notifications and automation); Microsoft CA, Active Directory and Windows Autoenrollment (Windows integrations); then About. A section you have no right to is not shown.
 
 - **Backup** takes and restores archives. In HA mode they are stored in PostgreSQL.
 - **Updates** installs updates; in HA mode on DEB and RPM it updates the nodes one at a time.

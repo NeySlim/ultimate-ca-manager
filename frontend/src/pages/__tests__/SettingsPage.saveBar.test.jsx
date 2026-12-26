@@ -174,6 +174,21 @@ describe('SettingsPage: one page, one save bar', { timeout: 20000 }, () => {
     expect(saveButton()).toBeDisabled()
   })
 
+  it('names the four groups in the contents, About alone at the end, the page in the same order', async () => {
+    await loaded()
+    const toc = document.getElementById('settings-toc')
+    expect([...toc.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
+      'settings.groups.instance', 'settings.groups.security', 'settings.groups.automation', 'settings.groups.integrations'])
+    const listed = [...toc.querySelectorAll('a[data-jump]')].map((a) => a.dataset.jump)
+    expect(listed).toHaveLength(19)
+    expect(listed.at(-1)).toBe('about')
+    expect([...document.querySelectorAll('[id^="set-sec-"]')].map((e) => e.id.replace('set-sec-', ''))).toEqual(listed)
+    const select = document.getElementById('settings-jump')
+    expect([...select.querySelectorAll('option')].map((o) => o.value)).toEqual(listed)
+    expect(select.querySelectorAll('optgroup')).toHaveLength(4)
+    expect(select.lastElementChild).toHaveValue('about')
+  })
+
   it('counts a change, marks its section, and undo brings back what was loaded', async () => {
     await loaded()
     fireEvent.change(screen.getByLabelText('system-name'), { target: { value: 'PKI 2' } })

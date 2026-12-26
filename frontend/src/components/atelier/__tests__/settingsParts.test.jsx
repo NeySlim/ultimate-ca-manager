@@ -5,7 +5,7 @@
  * of contents that links to a page address, and the quiet focus of a link landing.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k) }),
@@ -135,6 +135,53 @@ describe('settings table of contents', () => {
     fireEvent.change(screen.getByLabelText('sectioned.jumpLabel'), { target: { value: 'email' } })
     expect(document.activeElement).toBe(document.getElementById('set-title-email'))
     expect(onJump).toHaveBeenCalledWith('email')
+  })
+})
+
+describe('settings table of contents in groups', () => {
+  const grouped = [
+    { id: 'general', label: 'General', icon: 'settings', group: 'Instance' }, { id: 'https', label: 'HTTPS', icon: 'cert', group: 'Instance' },
+    { id: 'sso', label: 'SSO', icon: 'users', group: 'Security' }, { id: 'about', label: 'About', icon: 'help' },
+  ]
+
+  it('titles each group over its links, a section of no group alone after them', () => {
+    render(<SettingsToc sections={grouped} label="Sections" current="https" />)
+    const toc = screen.getByRole('navigation', { name: 'Sections' })
+    expect(within(toc).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Instance', 'Security'])
+    const listed = (name) => within(within(toc).getByRole('list', { name })).getAllByRole('link').map((a) => a.textContent)
+    expect(listed('Instance')).toEqual(['General', 'HTTPS'])
+    expect(listed('Security')).toEqual(['SSO'])
+    const lists = within(toc).getAllByRole('list')
+    expect(lists).toHaveLength(3)
+    expect(lists[2]).not.toHaveAttribute('aria-labelledby')
+    expect(within(lists[2]).getByRole('link')).toHaveTextContent('About')
+    expect(toc.querySelector('a[aria-current]')).toHaveTextContent('HTTPS')
+  })
+
+  it('keeps one plain list for sections without groups', () => {
+    render(<SettingsToc sections={grouped.map(({ group: _g, ...s }) => s)} label="Sections" />)
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(document.querySelector('#settings-toc > ul')).not.toBeNull()
+  })
+
+  it('shows a group\'s title with its first entry when the contents scroll back to it', () => {
+    const layout = (current) => <SettingsLayout toc={<SettingsToc sections={grouped} label="Sections" current={current} />}><p>x</p></SettingsLayout>
+    const { rerender } = render(layout('about'))
+    const toc = document.getElementById('settings-toc')
+    toc.scrollTo = vi.fn()
+    Object.defineProperty(toc, 'clientHeight', { configurable: true, value: 100 })
+    toc.scrollTop = 200
+    Object.defineProperty(toc.querySelector('.toc-group'), 'offsetTop', { configurable: true, value: 40 })
+    Object.defineProperty(toc.querySelector('[data-jump="general"]'), 'offsetTop', { configurable: true, value: 64 })
+    rerender(layout('general'))
+    expect(toc.scrollTo.mock.calls.at(-1)[0].top).toBeLessThanOrEqual(40)
+  })
+
+  it('groups the phone select the same way', () => {
+    render(<SettingsJump sections={grouped} />)
+    const select = screen.getByLabelText('sectioned.jumpLabel')
+    expect([...select.children].map((c) => [c.tagName, c.label, [...c.querySelectorAll('option')].map((o) => o.value)])).toEqual([
+      ['OPTGROUP', 'Instance', ['general', 'https']], ['OPTGROUP', 'Security', ['sso']], ['OPTION', 'About', []]])
   })
 })
 

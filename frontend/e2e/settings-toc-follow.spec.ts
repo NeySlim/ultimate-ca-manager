@@ -43,6 +43,23 @@ test.describe('at 1489 x 971', () => {
     expect(new URL(page.url()).search).toBe('')
   })
 
+  test('the contents name their four groups, About alone at the foot, in the order of the page', async ({ page, api: _api }) => {
+    await open(page, '/settings')
+    const toc = page.locator('#settings-toc')
+    await expect(toc.getByRole('heading')).toHaveText(['Instance', 'Security and audit', 'Notifications and automation', 'Windows integrations'])
+    const ids = await toc.locator('a[data-jump]').evaluateAll((els) => els.map((a) => (a as HTMLElement).dataset.jump))
+    expect(ids.at(-1)).toBe('about')
+    expect(await page.locator('[id^="set-sec-"]').evaluateAll((els) => els.map((e) => e.id.replace('set-sec-', '')))).toEqual(ids)
+    // Each title sits over its own links, no label cut
+    const tops = await toc.locator('h2, a[data-jump]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top))
+    expect([...tops].sort((a, b) => a - b)).toEqual(tops)
+    expect(await toc.locator('h2, a[data-jump] span').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').length)).toBe(0)
+    // The last entry reached by its link, marked at the foot of the page
+    await toc.locator('a[data-jump="about"]').click()
+    await expect(page.locator('#set-title-about')).toBeFocused()
+    await expect.poll(() => marked(page)).toEqual(['about'])
+  })
+
   test('a link clicked stays marked through its jump and after it', async ({ page, api: _api }) => {
     await open(page, '/settings')
     await showEverySection(page)

@@ -187,6 +187,11 @@
  */
 .atl .settings-toc:not(.guide-toc){overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--control) transparent}
 .atl .settings-toc:not(.guide-toc) a:focus-visible{outline-offset:-2px}
+/* Its groups, titled as the guide's; the entries a little closer, so the titles cost no height. */
+.atl .toc-group+.toc-group{margin-top:10px}
+.atl .toc-group-head{font-size:12px;font-weight:600;color:var(--muted);padding:0 10px 2px}
+.atl .toc-group a{min-height:32px;padding-top:4px;padding-bottom:4px}
+.atl .toc-group.untitled{border-top:1px solid var(--line);padding-top:8px}
 .atl .group-hint{font-size:12px;line-height:1.6;color:var(--muted)}
 .atl .settings-group>legend .badge{font-weight:400}
 /* A stack is one column of its group's width: a wide child is held to it instead of widening the column and its
