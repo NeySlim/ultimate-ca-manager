@@ -67,6 +67,7 @@ def test_scep_profile_cannot_bind_it(auth_client, create_ca, disabled_template):
     assert 'disabled' in r.get_json()['message']
 
 
+@pytest.mark.usefixtures('no_profiles_key')
 def test_acme_profile_cannot_newly_bind_it(app, disabled_template):
     with app.app_context():
         ok, err = acme_profiles.validate_config({'tls': {'template_id': disabled_template}})
@@ -116,6 +117,7 @@ def test_scep_profile_keeps_a_binding_made_while_active(app, auth_client, create
         auth_client.delete(f'/api/v2/scep/profiles/{profile_id}')
 
 
+@pytest.mark.usefixtures('no_profiles_key')
 def test_acme_profile_rename_keeps_the_binding_but_a_copy_is_new(app, disabled_template):
     with app.app_context():
         row = SystemConfig(key=acme_profiles.CONFIG_KEY,
@@ -199,6 +201,7 @@ def test_create_and_update_refuse_a_switch_sent_as_text(app, auth_client, field)
         auth_client.delete(f'/api/v2/templates/{tid}')
 
 
+@pytest.mark.usefixtures('no_profiles_key')
 def test_acme_profile_validation_survives_a_stored_infinity(app):
     # A hand-edited value json.loads reads as a float: a save must still be able to repair it
     with app.app_context():

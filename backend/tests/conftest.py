@@ -960,6 +960,21 @@ def drop_new_config_rows(app, request):
         db.session.remove()
 
 
+@pytest.fixture
+def no_profiles_key(app):
+    """No `acme_profiles` row before the test, whatever ran earlier on this worker, nor after
+    it: the teardown runs even when an assertion fails halfway."""
+    def drop():
+        from models import db, SystemConfig
+        with app.app_context():
+            db.session.rollback()
+            SystemConfig.query.filter_by(key='acme_profiles').delete()
+            db.session.commit()
+    drop()
+    yield
+    drop()
+
+
 @pytest.fixture(scope='module')
 def drop_new_users(app):
     """Deletes, through the admin route, the accounts a module created (ids above the

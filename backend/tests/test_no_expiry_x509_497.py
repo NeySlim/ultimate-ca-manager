@@ -192,6 +192,7 @@ class TestTemplates:
         r = _issue(auth_client, create_ca(cn=f'NE tpl {uuid.uuid4().hex[:6]}'), template_id=tpl['id'])
         assert r.status_code == 400 and REFUSED in r.get_json()['message']
 
+    @pytest.mark.usefixtures('no_profiles_key')
     def test_never_bound_to_a_protocol_profile(self, app, auth_client, templates):
         forever, finite = templates(no_expiry=True), templates()
         r = auth_client.patch('/api/v2/acme/settings', json={'profiles': {'ne': {'template_id': forever['id']}}})
@@ -342,6 +343,7 @@ class TestTemplateImport:
         with app.app_context():
             assert CertificateTemplate.query.filter_by(name=name).first() is None
 
+    @pytest.mark.usefixtures('no_profiles_key')
     def test_an_import_does_not_turn_a_bound_template_without_expiry(self, app, auth_client, templates):
         import json
         from models.certificate_template import CertificateTemplate
