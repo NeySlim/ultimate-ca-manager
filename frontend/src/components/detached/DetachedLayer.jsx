@@ -3,22 +3,23 @@
  * sections keep their look. Each kind brings its body on demand, so the shell does not carry the
  * pages' code. Nothing is drawn on a phone.
  */
-import { Suspense, useEffect, useReducer } from 'react'
+import { Suspense, lazy, useEffect, useReducer } from 'react'
 import { useTranslation } from 'react-i18next'
-import { lazyWithRetry } from '../../navigation/pages'
+import { importTwice } from '../../navigation/pages'
 import { AtlScopeContext } from '../atelier/scope'
 import { SkeletonPanel } from '../atelier/Skeleton'
 import { DetachedWindow } from './DetachedWindow'
+import { WindowBoundary } from './WindowBoundary'
 import { useDetached } from './useDetached'
 import { KIND_ICONS } from './kindIcons'
 import { clampRect, maxRect, workArea } from './geometry'
 
 // The window's body for each kind, read when the first window of that kind opens; `label`: the type its bar names
 export const KINDS = {
-  certificate: { icon: KIND_ICONS.certificate, label: 'common.certificate', Body: lazyWithRetry(() => import('../../pages/certificates/CertificateFloat')) },
-  ca: { icon: KIND_ICONS.ca, label: 'common.ca', Body: lazyWithRetry(() => import('../../pages/cas/CAFloat')) },
-  csr: { icon: KIND_ICONS.csr, label: 'common.csr', Body: lazyWithRetry(() => import('../../pages/csrs/CsrFloat')) },
-  compare: { icon: KIND_ICONS.compare, Body: lazyWithRetry(() => import('../../pages/certificates/compare/CompareFloat')) },
+  certificate: { icon: KIND_ICONS.certificate, label: 'common.certificate', Body: lazy(() => importTwice(() => import('../../pages/certificates/CertificateFloat'))) },
+  ca: { icon: KIND_ICONS.ca, label: 'common.ca', Body: lazy(() => importTwice(() => import('../../pages/cas/CAFloat'))) },
+  csr: { icon: KIND_ICONS.csr, label: 'common.csr', Body: lazy(() => importTwice(() => import('../../pages/csrs/CsrFloat'))) },
+  compare: { icon: KIND_ICONS.compare, Body: lazy(() => importTwice(() => import('../../pages/certificates/compare/CompareFloat'))) },
 }
 
 // The windows' rank inside the layer, whose own place in the page's stacking is --z-detached (index.css)
@@ -57,10 +58,12 @@ export function DetachedLayer() {
               maximized={maximized} onToggleMax={() => toggleMax(w.key)}
               z={BASE_Z + ranks.get(w.key)} front={w.key === top} onPlace={(r, how) => place(w.key, r, how)} onFront={() => front(w.key)} onClose={() => close(w.key)}
               takeFocus={focusKey === w.key} onFocused={clearFocus}>
-              <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
-                <Body ids={w.ids} idPrefix={prefix} onTitle={(title) => retitle(w.key, title)}
-                  onClose={() => close(w.key)} onReplace={(ids) => replace(w.key, ids)} />
-              </Suspense>
+              <WindowBoundary fallback={<p className="muted small float-note" role="alert">{t('inspector.loadFailed')}</p>}>
+                <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
+                  <Body ids={w.ids} idPrefix={prefix} onTitle={(title) => retitle(w.key, title)}
+                    onClose={() => close(w.key)} onReplace={(ids) => replace(w.key, ids)} />
+                </Suspense>
+              </WindowBoundary>
             </DetachedWindow>
           )
         })}

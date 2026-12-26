@@ -11,7 +11,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
-- Detached windows: a window could stay without its layout until the page was reloaded, when the browser failed to load their style sheet. That sheet now comes with the main one, and a window whose code fails to load is asked for again instead of replacing the whole console with an error.
+- Detached windows: a window could stay without its layout until the page was reloaded, when the browser failed to load their style sheet; that sheet now comes with the main one. A window whose code cannot be loaded says so, instead of replacing the whole console.
+- Pages: when the code of a page could not be loaded, the console reloaded in a loop. It now asks again, reloads once, then shows the error.
 
 ## [3.12] - 2026-12-24
 

@@ -155,16 +155,40 @@ test.describe('an authority window in a browser of 1000 px', () => {
   })
 })
 
-test('a window whose code fails to load once is drawn after one reload, the console kept', async ({ page, api }) => {
-  const ca = await createCA(api)
-  const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 520, h: 600 })
-  // The console's error screen reloads once this answers: held, that screen would stay
-  await page.route('**/api/health', (route) => route.abort())
-  let asked = 0
-  await page.route('**/assets/CAFloat-*.js', (route) => (asked++ ? route.continue() : route.abort()))
-  await page.reload()
-  await expect.poll(() => asked).toBeGreaterThan(1)
-  await expect(win.getByTestId('ca-side').getByRole('heading', { name: 'Revocation' })).toBeVisible()
+for (const [title, failures] of [['once is drawn on a second try', 1], ['at each try says so in the window, the console kept', Infinity]] as const) {
+  test(`a window whose code fails to load ${title}`, async ({ page, api }) => {
+    const ca = await createCA(api)
+    const win = await openWindow(page, '/cas', 'ca', [ca.id], { x: 40, y: 40, w: 520, h: 600 })
+    let asked = 0
+    await page.route('**/assets/CAFloat-*.js', (route) => (asked++ < failures ? route.abort() : route.continue()))
+    let loads = 0
+    page.on('load', () => { loads += 1 })
+    await page.reload()
+    if (failures === 1) await expect(win.getByTestId('ca-side').getByRole('heading', { name: 'Revocation' })).toBeVisible()
+    else {
+      await expect(win.getByRole('alert')).toBeVisible()
+      await win.locator('[data-action="float-close"]').click()
+      await expect(win).toHaveCount(0)
+    }
+    await expect(page.locator('#main-title')).toBeVisible()
+    expect([asked, loads]).toEqual([2, 1])
+  })
+}
+
+test('a page whose code never loads ends on the error, it does not reload in a loop', async ({ page, api: _signedIn }) => {
+  await page.goto('/certificates')
+  await page.route('**/assets/CAsPage-*.js', (route) => route.abort())
+  let loads = 0
+  page.on('load', () => { loads += 1 })
+  await page.goto('/cas').catch(() => {}) // the console's own reload may cut it
+  await expect(page.getByText('Something went wrong')).toBeVisible()
+  await expect(page.getByText(/reconnect|Service is back/)).toHaveCount(0)
+  const settled = loads
+  await page.waitForTimeout(4000)
+  expect([settled <= 2, loads]).toEqual([true, settled])
+  await page.unroute('**/assets/CAsPage-*.js')
+  await page.getByRole('button', { name: 'Try Again' }).click()
+  await expect(page.locator('#main-title')).toBeVisible()
 })
 
 // Where the authority's sections stand: how many in each half of the panel, and the top of the first one of each half
