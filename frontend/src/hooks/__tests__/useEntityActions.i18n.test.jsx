@@ -124,6 +124,6 @@ describe('translated messages of the entity actions', () => {
     fireEvent.click(screen.getByRole('button', { name: fr.common.delete }))
     await waitFor(() => expect(notify.showConfirm).toHaveBeenCalled())
     expect(notify.showConfirm.mock.calls[0][0]).toBe(effect)
-    expect(notify.showConfirm.mock.calls[0][1].title).toBe(`Supprimer « ${name} » ?`)
+    expect(notify.showConfirm.mock.calls[0][1].title).toBe(`Supprimer « ${name} » ?`)
   })
 })
