@@ -341,12 +341,6 @@ describe('the fixed columns and the rows', () => {
     expect(into.mock.contexts[0]).toHaveClass('opened')
   })
 
-  it('marks a named action that gives way short of room; the « … » and the chevron never do', () => {
-    const { container } = render(table({ rowActions: () => [{ icon: 'download', label: 'Exporter', main: true, spare: true }, { icon: 'renew', label: 'Renouveler' }] }))
-    const buttons = container.querySelectorAll('tbody tr:first-child .table-actions > button')
-    expect([...buttons].map((b) => b.hasAttribute('data-spare'))).toEqual([true, false, false])
-  })
-
   it('refuses a column declared by halves', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(() => render(table({ columns: [columns[0], { id: 'x', label: 'X', kind: 'fit', cell: () => 'x' }] }))).toThrow(/x: no priority/)

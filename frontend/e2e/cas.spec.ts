@@ -83,10 +83,9 @@ test('the hierarchy is a tree driven by the keyboard, the filters and the search
   await page.getByRole('searchbox', { name: 'Search the authorities' }).fill(leaf.common_name)
   await expect(tree.getByRole('treeitem')).toHaveCount(3)
 
-  // The list view: one action on the row, next to the chevron that shows it
+  // The list view: the actions of a row in its menu, next to the chevron that shows it
   await page.getByRole('group', { name: 'Display' }).getByRole('button', { name: 'List' }).click()
   const row = page.getByRole('row', { name: new RegExp(leaf.common_name) })
-  await expect(row.getByRole('button', { name: /^Download/ })).toBeVisible()
   await expect(row.getByRole('button')).toHaveCount(3)
 })
 

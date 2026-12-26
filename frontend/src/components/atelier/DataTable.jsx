@@ -208,8 +208,8 @@ const labelled = (col) => typeof col.label === 'string' || Boolean(col.labelFull
  * @param {(row) => string} p.rowLabel  names a row in the labels of its checkbox, actions and chevron
  * @param {(row) => void} [p.onOpen]  the entity button, the chevron and a click anywhere else on the row open it; `rowOpens={false}` keeps the row inert
  * @param {{ selection: Set, onToggle(id), onTogglePage(on) }} [p.selection]
- * @param {(row) => Array<{icon,label,onClick,write,danger,main,spare,disabled}>} [p.rowActions]  before the chevron, in the row's « … » menu; one at
- *   most is a named button: the `main` one, else a lone action that only reads (`spare`: hidden short of room, for an action the panel holds)
+ * @param {(row) => Array<{icon,label,onClick,write,danger,main,disabled}>} [p.rowActions]  before the chevron, in the row's « … » menu; one at
+ *   most is a named button, the `main` one: only where it is what the page is for, for it is repeated on every line
  * @param {{key, asc}} [p.sort]  with onSort the sortable headers are buttons; without it the sorted header only shows its arrow
  * @param {(row) => {description?, meta?: Array, status?, end?, note?}} [p.card]  the phone record
  * @param {boolean} [p.cardActions]  the phone record carries the row actions, for a list whose detail does not hold them
@@ -339,13 +339,13 @@ export function DataTable({
   const actionButtons = (row) => {
     const list = rowActions?.(row) || []
     if (!list.length) return null
-    const named = list.find((a) => a.main) || (list.length === 1 && !list[0].danger && !list[0].write ? list[0] : null)
+    const named = list.find((a) => a.main)
     const menu = list.filter((a) => a !== named).map((a, i) => ({ ...a, id: a.id || i, onClick: () => a.onClick?.(row) }))
     return (
       <>
         {named && (
           <button type="button" className="btn-sm" aria-label={t('table.rowAction', { action: named.label, name: rowLabel(row) })}
-            disabled={locked || named.disabled || undefined} data-write={named.write ? '' : undefined} data-spare={named.spare ? '' : undefined}
+            disabled={locked || named.disabled || undefined} data-write={named.write ? '' : undefined}
             onClick={(e) => { e.stopPropagation(); named.onClick?.(row) }}>
             {named.label}
           </button>

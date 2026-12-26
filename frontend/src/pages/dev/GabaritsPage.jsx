@@ -64,7 +64,7 @@ function Certificates({ state }) {
       <TableView label="Liste des certificats" tableLabel="Tableau des certificats" kind="certificates" scrollId="cert-scroll" caption="Certificats fictifs. Activez un nom pour ouvrir son inspecteur."
         columns={columns} rows={state === 'loading' ? [] : rows} loading={state === 'loading'} rowLabel={(r) => r.name} onOpen={() => {}}
         openedId={state ? undefined : rows.find((r) => r.name === 'vpn.example.com')?.id} busy={state === 'loading'}
-        rowActions={() => [{ icon: 'download', label: 'Exporter', spare: true, onClick: () => {} }]} sort={{ key: 'days', asc: true }} onSort={() => {}}
+        rowActions={() => [{ icon: 'download', label: 'Exporter', main: true, onClick: () => {} }]} sort={{ key: 'days', asc: true }} onSort={() => {}}
         selection={{ selected, onToggle: (id) => setSelected((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x }), onTogglePage: (on) => setSelected(on ? new Set(rows.map((r) => r.id)) : new Set()) }}
         search={<>
           <SearchField id="search" name="q" label="Rechercher un certificat" placeholder={C.placeholder} value="" onChange={() => {}} />

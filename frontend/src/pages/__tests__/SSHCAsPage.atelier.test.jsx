@@ -148,9 +148,10 @@ describe('the SSH CA list', () => {
     const row = (await screen.findByRole('button', { name: 'Users CA' })).closest('tr')
     expect(screen.queryByText('sshCas.createCA')).toBeNull()
     expect(screen.queryByRole('button', { name: 'atelier.pageActions' })).toBeNull()
-    // The one action left is a named button, no menu
-    expect(within(row).getByRole('button', { name: 'table.rowAction' })).toHaveTextContent('sshCas.downloadPublicKey')
-    expect(within(row).queryByRole('button', { name: 'inspector.moreActions' })).toBeNull()
+    // The one action left stays in the row's menu: it is not what the page is for
+    expect(within(row).queryByRole('button', { name: 'table.rowAction' })).toBeNull()
+    fireEvent.click(within(row).getByRole('button', { name: 'inspector.moreActions' }))
+    expect(within(await screen.findByTestId('action-menu')).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['sshCas.downloadPublicKey'])
   })
 })
 

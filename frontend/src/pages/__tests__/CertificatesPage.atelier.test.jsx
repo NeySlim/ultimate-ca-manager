@@ -392,12 +392,10 @@ describe('CertificatesPage: the rows', () => {
     expect(state.openEntity).toHaveBeenCalledWith('certificate', 8)
   })
 
-  it('exports one certificate from its row, to a read-only operator too', async () => {
-    state.write = false
+  it('repeats no action on every row: the name and the chevron open the panel that holds them all', async () => {
     await mount()
-    fireEvent.click(within(row('web.example.com')).getByRole('button', { name: 'table.rowAction:web.example.com/export.title' }))
-    expect(screen.getByTestId('export-open')).toHaveTextContent('web.example.com')
-    expect(state.openEntity).not.toHaveBeenCalled()
+    expect(within(row('web.example.com')).getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent))
+      .toEqual(['web.example.com', 'table.openRow:web.example.com'])
   })
 
   it('marks the row of the certificate on top in the dock, not a CA of the same id', async () => {

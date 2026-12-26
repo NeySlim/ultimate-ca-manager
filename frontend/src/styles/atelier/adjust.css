@@ -79,12 +79,9 @@
 :root .atl .table-container .table-scroll{scroll-padding-top:34px}
 /* While rows are ticked a row's name does not open, but stays readable. */
 :root .atl button.entity-name:disabled{color:var(--text);cursor:default}
-/* A named row action the panel holds too gives way short of room (data-spare); the « … » and the chevron stay. */
-@media(max-width:1250px){:root .atl .table-container .table-actions [data-spare]{display:none}}
 /* Repeated on every line, it is a word in the accent; its edge comes under the pointer or the keyboard. */
 :root .atl .table-actions .btn-sm:not(:hover,:focus-visible){background:none;border-color:transparent}
 :root .atl .table-actions .btn-sm:not(:disabled){color:var(--accent)}
-:root .atl #app.dock-right .table-container .table-actions [data-spare]{display:none}
 /* The number of folded columns follows the range in the footer. */
 :root .atl .table-footer .folded-note{margin-right:auto}
 

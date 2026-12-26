@@ -81,19 +81,19 @@ describe('the table', () => {
   it('holds the names, row actions and chevrons while rows are ticked', () => {
     const onOpen = vi.fn(); const act = vi.fn()
     const { rerender } = render(<DataTable columns={columns} rows={rows} rowLabel={(r) => r.name} selection={sel([1])} onOpen={onOpen}
-      rowActions={() => [{ icon: 'download', label: 'Exporter', onClick: act }]} />)
+      rowActions={() => [{ icon: 'download', label: 'Exporter', main: true, onClick: act }]} />)
     expect(screen.getByRole('button', { name: 'api.example.com' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'table.rowAction {"action":"Exporter","name":"api.example.com"}' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'table.openRow {"name":"api.example.com"}' })).toBeDisabled()
     rerender(<DataTable columns={columns} rows={rows} rowLabel={(r) => r.name} selection={sel([])} onOpen={onOpen}
-      rowActions={() => [{ icon: 'download', label: 'Exporter', onClick: act }]} />)
+      rowActions={() => [{ icon: 'download', label: 'Exporter', main: true, onClick: act }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'api.example.com' }))
     fireEvent.click(screen.getByRole('button', { name: 'table.openRow {"name":"vpn.example.com"}' }))
     fireEvent.click(screen.getByRole('button', { name: 'table.rowAction {"action":"Exporter","name":"api.example.com"}' }))
     expect(onOpen.mock.calls.map(([r]) => r.id)).toEqual([2, 1])
     expect(act).toHaveBeenCalledWith(rows[1])
   })
-  it('names at most one action on a row, the main one or a lone reading one; the rest is in « … »', () => {
+  it('names at most one action on a row, the main one; the rest is in « … »', () => {
     const offer = (list) => {
       const { container, unmount } = render(<DataTable columns={columns} rows={rows.slice(0, 1)} rowLabel={(r) => r.name} rowActions={() => list} />)
       const named = [...container.querySelectorAll('tbody .btn-sm')].map((b) => b.textContent)
@@ -106,7 +106,8 @@ describe('the table', () => {
     const read = { id: 'export', icon: 'download', label: 'Exporter' }
     const edit = { id: 'edit', icon: 'edit', label: 'Modifier', write: true }
     const del = { id: 'delete', icon: 'trash', label: 'Supprimer', write: true, danger: true }
-    expect(offer([read])).toEqual([['Exporter'], []])
+    expect(offer([read])).toEqual([[], ['Exporter']])
+    expect(offer([{ ...read, main: true }])).toEqual([['Exporter'], []])
     expect(offer([edit])).toEqual([[], ['Modifier']])
     expect(offer([del])).toEqual([[], ['Supprimer']])
     expect(offer([del, edit, read])).toEqual([[], ['Exporter', 'Modifier', 'Supprimer']])

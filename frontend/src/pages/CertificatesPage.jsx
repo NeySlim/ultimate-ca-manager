@@ -34,7 +34,6 @@ import {
 import { normalizeCertificate, useCertificateExports } from './certificates/useCertificateExports'
 import { sourceLabel } from './certificates/certificateSources'
 import { CertificateInspector } from './certificates/inspector/CertificateInspector'
-import { CertificateDownload } from './certificates/dialogs/CertificateDownload'
 import { BulkExportDialog } from './certificates/dialogs/BulkExportDialog'
 import { CompareDialog } from './certificates/dialogs/CompareDialog'
 import { useDetached } from '../components/detached/useDetached'
@@ -94,7 +93,6 @@ export default function CertificatesPage() {
 
   const [dialog, setDialog] = useState(null)
   const [issueInitialData, setIssueInitialData] = useState(null)
-  const [exportRowCert, setExportRowCert] = useState(null)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   // « Sélectionner les N résultats »: the selection is every result of the query
   const [selectAll, setSelectAll] = useState(false)
@@ -448,7 +446,6 @@ export default function CertificatesPage() {
           if (sole?.type === 'certificate') handleSelectCert({ id: sole.id })
           else if (sole) openEntity(sole.type, sole.id)
         }} />
-      {exportRowCert && <CertificateDownload certificate={exportRowCert} cas={cas} onClose={() => setExportRowCert(null)} />}
       {(dialog === 'bulk' || dialog === 'bulk-all') && (
         <BulkExportDialog all={dialog === 'bulk-all' || selectAll} count={dialog === 'bulk-all' ? total : selCount} pageCount={rows.length} query={searchValue.trim()}
           onExport={async (format) => { if (await exportList(format, dialog === 'bulk-all' || selectAll ? null : selectedRows)) setDialog(null) }} onClose={() => setDialog(null)} />
@@ -489,7 +486,6 @@ export default function CertificatesPage() {
       <TableView label={t('certificates.listLabel')} tableLabel={t('certificates.tableLabel')} kind="certificates" scrollId="cert-scroll"
         caption={t('certificates.caption')} columns={columns} rows={rows} loading={busy} busy={busy || undefined}
         rowLabel={(r) => r.cn} onOpen={handleSelectCert} openedId={dockedId}
-        rowActions={() => [{ icon: 'download', label: t('export.title'), spare: true, onClick: (r) => setExportRowCert(r) }]}
         sort={sort} onSort={onSort} storageKey="ucm-certs-table"
         selection={{
           selected: selectAll ? new Set(rows.map((r) => r.id)) : selectedIds,

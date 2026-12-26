@@ -120,15 +120,16 @@ test.describe('the columns at 1860 px', () => {
 test.describe('row actions under 1250 px', () => {
   test.use({ viewport: { width: 1100, height: 900 } })
 
-  test('a module list keeps its first action and its chevron; only the certificates\' Export gives way', async ({ page, api }) => {
+  test('a module list keeps the menu of its rows and its chevron; a certificate has its chevron alone', async ({ page, api }) => {
     const ca = await createCA(api)
     await issueCert(api, ca.id)
     await open(page, LISTS[1])
-    const download = page.locator('#ca-list-scroll tbody tr .table-actions .btn-sm').first()
-    await expect(download).toBeVisible()
+    const module = page.locator('#ca-list-scroll tbody tr').first().locator('.table-actions')
+    await expect(module.locator('[aria-haspopup="menu"]')).toBeVisible()
+    await expect(module.locator('button[data-open]')).toBeVisible()
     await open(page, LISTS[0])
     const actions = page.locator('#cert-scroll tbody tr').first().locator('.table-actions')
-    await expect(actions.locator('[data-spare]')).toBeHidden()
+    await expect(actions.getByRole('button')).toHaveCount(1)
     await expect(actions.locator('button[data-open]')).toBeVisible()
   })
 })

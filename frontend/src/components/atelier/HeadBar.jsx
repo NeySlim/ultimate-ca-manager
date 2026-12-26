@@ -1,6 +1,6 @@
 /**
- * What a view puts in the head of its page. Where a form's save bar stands: in the page head, which does not scroll and covers no field; on a phone, or on
- * a page without a head, at the foot of the form. children(inHead): the bar.
+ * What a view puts in the head of its page. A form's save bar stands there, for the head does not scroll and covers no
+ * field; on a phone, or on a page without a head, at the foot of the form. children(inHead): the bar.
  */
 import { useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
