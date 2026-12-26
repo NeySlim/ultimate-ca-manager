@@ -194,13 +194,18 @@ def list_certificates():
 
     # The records of the page in one query: a revocation they make shows as OCSP answers it
     from services.cert.issued_lookup import persisted_revocations_of, show_effective_revocation
+    from services.cert.local_revocation import issuer_publishes
     recorded = persisted_revocations_of(pagination.items)
     profile_names = profile_names_of(pagination.items)
     certs = []
+    # Whether each CA publishes, asked once per CA
+    published = {}
     for cert in pagination.items:
         d = show_effective_revocation(cert.to_dict(windows_profile_names=profile_names), cert, recorded.get(cert.id))
         # Only the revocation of the chain here, walked once per CA; the detail has the whole chain (#479)
         d['chain_status'] = chain_revocation_of(cert.caref)
+        # A valid certificate whose revocation would be published is deleted only once revoked (#450)
+        d['revocation_published'] = issuer_publishes(cert, published)
         compliance = calculate_compliance_score(d)
         d['compliance_score'] = compliance['score']
         d['compliance_grade'] = compliance['grade']

@@ -22,7 +22,8 @@ import { BulkConfirmDialog, BulkReportDialog } from '../components/bulk/BulkDial
 const CHANGED = { certificates: 'certificate', cas: 'ca' }
 // What a deletion of the type takes with it (confirmDelete.effect.*)
 const EFFECT = { certificates: 'certificate', csrs: 'certificate', cas: 'ca', templates: 'template', users: 'user' }
-const stillValid = (item) => !item.revoked && !['revoked', 'expired'].includes(item.status)
+// One whose revocation no CRL would list goes as it is (#450)
+const stillValid = (item) => !item.revoked && !['revoked', 'expired'].includes(item.status) && item.revocation_published !== false
 
 export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, onDone }) {
   const { t } = useTranslation()
@@ -164,7 +165,7 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
         <BulkConfirmDialog title={title} message={t(asked.action === 'delete' ? `confirmDelete.effect.${EFFECT[type]}` : 'bulk.renewEffect')}
           note={valid.length > 0 && t('bulk.stillValid', { count: valid.length })}
           alternative={valid.length > 0 && canRevoke && { label: t('bulk.revokeFirst'), onClick: () => setAsked({ action: 'revoke', items: valid }) }}
-          items={named} confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
+          items={named} refused={valid.length > 0 && valid.length === asked.items.length} confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
           onConfirm={() => execute(asked.action, asked.items, SEND[`${type}:${asked.action}`])} onClose={close} />
       )}
       {report && <BulkReportDialog report={report} onClose={() => setReport(null)} />}

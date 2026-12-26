@@ -50,7 +50,7 @@ vi.mock('../../services', () => ({
     exportAll: (...a) => mocks.caExportAll(...a),
   },
   certificatesService: {
-    getAll: vi.fn(() => Promise.resolve({ data: [{ id: 1, cn: 'a.example.com' }], meta: { total: 1 } })),
+    getAll: vi.fn(() => Promise.resolve({ data: [{ id: 1, cn: 'a.example.com', status: 'expired' }], meta: { total: 1 } })),
     bulkDelete: (...a) => mocks.certBulkDelete(...a),
     exportAll: (...a) => mocks.certExportAll(...a),
     bulkExport: (...a) => mocks.certBulkExport(...a),

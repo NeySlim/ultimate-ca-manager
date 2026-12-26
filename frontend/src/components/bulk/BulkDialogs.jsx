@@ -20,8 +20,8 @@ export function BulkItemList({ items, style }) {
   )
 }
 
-/** items: [{ id, name }]; danger: the confirm button's tone; note: what the server will refuse; alternative: another way, { label, onClick }. */
-export function BulkConfirmDialog({ title, message, items, confirmLabel, danger = true, loading = false, note, alternative, onConfirm, onClose }) {
+/** items: [{ id, name }]; danger: the confirm button's tone; note: what the server will refuse; refused: it is all of them; alternative: another way, { label, onClick }. */
+export function BulkConfirmDialog({ title, message, items, confirmLabel, danger = true, loading = false, note, refused = false, alternative, onConfirm, onClose }) {
   const { t } = useTranslation()
   return (
     <AtelierDialog title={title} size="narrow" onClose={onClose} testId="bulk-confirm">
@@ -31,7 +31,7 @@ export function BulkConfirmDialog({ title, message, items, confirmLabel, danger 
       <div className="modal-actions">
         <button type="button" className="btn" data-action="close-modal" disabled={loading || undefined} onClick={onClose}>{t('common.cancel')}</button>
         {alternative && <Btn disabled={loading || undefined} onClick={alternative.onClick}>{alternative.label}</Btn>}
-        <Btn tone={danger ? 'danger' : 'primary'} disabled={loading || undefined} onClick={onConfirm}>{confirmLabel}</Btn>
+        <Btn tone={danger ? 'danger' : 'primary'} disabled={loading || refused || undefined} onClick={onConfirm}>{confirmLabel}</Btn>
       </div>
     </AtelierDialog>
   )

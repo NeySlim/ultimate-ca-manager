@@ -44,7 +44,7 @@ vi.mock('../../services', () => ({
     bulkDelete: (...a) => mocks.caBulkDelete(...a),
   },
   certificatesService: {
-    getAll: vi.fn(() => Promise.resolve({ data: [{ id: 1, cn: 'a.example.com' }, { id: 2, cn: 'b.example.com' }], meta: { total: 2 } })),
+    getAll: vi.fn(() => Promise.resolve({ data: [{ id: 1, cn: 'a.example.com', status: 'expired' }, { id: 2, cn: 'b.example.com' }], meta: { total: 2 } })),
     bulkDelete: (...a) => mocks.certBulkDelete(...a),
   },
   csrsService: { getAll: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }), bulkSign: vi.fn() },
