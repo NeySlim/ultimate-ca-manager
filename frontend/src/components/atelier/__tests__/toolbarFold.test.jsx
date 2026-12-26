@@ -1,6 +1,6 @@
 /** A list's tools beside the open panel: short of room they go in one « … », each still there. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 
 vi.mock('react-i18next', async () => {
   const { enI18n } = await import('../../../test/enT')
@@ -9,6 +9,7 @@ vi.mock('react-i18next', async () => {
 vi.mock('../../../contexts/MobileContext', () => ({ useMobile: () => ({ isMobile: false }) }))
 
 import { TableView } from '../TableView'
+import { FilterSelect, SearchField, Toolbar } from '../Toolbar'
 import { setComfortable } from '../density'
 
 const onExport = vi.fn()
@@ -51,5 +52,50 @@ describe('the tools of a list', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     fireEvent.click(open().querySelector('[data-action="density"]'))
     expect(open().querySelector('[data-action="density"]')).toHaveAttribute('aria-checked', 'true')
+  })
+})
+
+// jsdom has no layout: the field takes what the other tools (600 px) leave of the room, at least its floor of 170 px
+describe('the toolbar beside the right dock', () => {
+  const room = { width: 0, over: 0 }
+  const observers = new Set()
+  const box = (name, get) => vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(get)
+  const drawn = (width, over = 0) => {
+    Object.assign(room, { width, over })
+    observers.clear()
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb) { this.cb = cb }
+      observe() { observers.add(this) }
+      unobserve() {}
+      disconnect() { observers.delete(this) }
+    })
+    box('clientWidth', function width_() { return this.classList.contains('toolbar') ? room.width : 0 })
+    box('scrollWidth', function width_() { return this.classList.contains('toolbar') ? room.width + room.over : 0 })
+    box('offsetWidth', function width_() {
+      if (!this.classList.contains('search')) return 0
+      return this.closest('.toolbar').classList.contains('folded') ? room.width : Math.max(170, room.width - 600)
+    })
+    render(
+      <div className="dock-right"><style>{'.search{min-width:170px}'}</style>
+        <Toolbar>
+          <SearchField label="Search" value="" onChange={() => {}} />
+          <FilterSelect label="CA" value="" options={[{ value: '', label: 'All CAs' }]} />
+        </Toolbar>
+      </div>)
+  }
+  const resize = (width) => act(() => { room.width = width; for (const o of [...observers]) o.cb([]) })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('folds when its search field is at its floor, its tools fitting', () => {
+    drawn(676)
+    expect(toolbar()).toHaveClass('folded')
+  })
+
+  it('unfolds when the room comes back, and folds again without it', () => {
+    drawn(676)
+    resize(1076)
+    expect(toolbar()).not.toHaveClass('folded')
+    resize(700)
+    expect(toolbar()).toHaveClass('folded')
   })
 })
