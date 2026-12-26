@@ -53,7 +53,7 @@ export function LanguageMenu() {
   }
 
   return (
-    <div className="pop-wrap language-wrap" {...rootProps} onKeyDown={onKeyDown}>
+    <div className="pop-wrap" {...rootProps} onKeyDown={onKeyDown}>
       <button
         type="button"
         ref={buttonRef}

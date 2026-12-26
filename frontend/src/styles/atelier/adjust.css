@@ -261,10 +261,8 @@
    whatever the order the sheets load in), the horizon's fills and the
    sparkline glowing; the product draws no #paint-neutral gradient, so the sparkline falls back on --grad-b. */
 :root[data-theme|=aurore][data-mode="dark"] .atl :is(.metric .value,.tile-value strong,.validity-head strong):not(.warn,.bad,.good):not(.tile-value:is(.warn,.bad,.good) *){--fig-a:var(--accent);--fig-b:var(--fam-protocols)}
-:root[data-theme|=aurore][data-mode][data-theme] .atl :is(.horizon-seg.auto,.swatch.auto){background-image:linear-gradient(90deg,var(--grad-a),var(--grad-b))}
-:root[data-theme|=aurore][data-mode][data-theme] .atl .horizon-seg{box-shadow:0 0 8px -2px color-mix(in srgb,var(--grad-b) 60%,transparent)}
-:root[data-theme|=aurore][data-mode][data-theme] .atl :is(.spark-line,.spark-dot:not(.last)){stroke:url(#paint-neutral) var(--grad-b)}
-:root[data-theme|=aurore][data-mode][data-theme] .atl .spark{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--grad-b) 50%,transparent))}
+:root[data-theme|=aurore][data-mode][data-theme] .atl .swatch.auto{background-image:linear-gradient(90deg,var(--grad-a),var(--grad-b))}
+:root[data-theme|=aurore][data-mode][data-theme] .atl .spark-line{stroke:url(#paint-neutral) var(--grad-b)}
 /* Aurore clair: the same in pastel, softer edges, a whiter glass on the bar. */
 :root[data-theme|=aurore][data-mode="light"][data-theme] .atl :is(.panel,.table-container,.inspector,.tile,.hier-card,.ca-card):not(.state-revoked):not(.active){border-color:color-mix(in srgb,var(--grad-a) 42%,transparent) color-mix(in srgb,var(--grad-b) 30%,transparent) color-mix(in srgb,var(--grad-b) 20%,transparent) color-mix(in srgb,var(--grad-a) 32%,transparent)}
 :root[data-theme|=aurore][data-mode="light"][data-theme] .atl .masthead:before{background:color-mix(in srgb,var(--panel) 58%,transparent)}

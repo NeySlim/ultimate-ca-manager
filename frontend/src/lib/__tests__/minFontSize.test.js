@@ -86,7 +86,7 @@ describe('the type scale', () => {
 
   it('keeps 12px for the pills, the counts, the keys and the axes of the charts', () => {
     const small = styles.flatMap((f) => [...read(f).matchAll(/([^{}]*)\{[^{}]*font-size:\s?var\(--fs-tag\)/g)].map((m) => m[1].trim()))
-    expect(small.filter((s) => !/chip|badge|counter|kbd|avatar|count|flag|grade|queue-kind|setup-num|step span|horizon-|cal |scale|wk |cover i|scope-toggle|brand span|kofi/.test(s))).toEqual([])
+    expect(small.filter((s) => !/chip|badge|counter|kbd|avatar|count|flag|grade|queue-kind|setup-num|step span|cal |scale|wk |cover i|scope-toggle|brand span|kofi/.test(s))).toEqual([])
   })
 })
 
