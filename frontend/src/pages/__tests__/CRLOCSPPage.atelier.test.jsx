@@ -1,7 +1,7 @@
 /**
  * CRL / OCSP as the mockup's crl module draws it: the list (CRL, Publiée, Prochaine mise à jour,
- * OCSP, État) with states read from the CRL's real dates, the responder's figures in the filters'
- * aside, the one-object dock with its tabs, and the actions each permission allows.
+ * OCSP, État) with states read from the CRL's real dates, the responder in the state
+ * line, the one-object dock with its tabs, and the actions each permission allows.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -43,7 +43,7 @@ const CAS = vi.hoisted(() => [
 ])
 const svc = vi.hoisted(() => ({
   getAll: vi.fn(), getOcspStatus: vi.fn(), getOcspStats: vi.fn(), getForCA: vi.fn(), getOcspResponder: vi.fn(),
-  regenerate: vi.fn(), toggleAutoRegen: vi.fn(), configureCrl: vi.fn(), getEligibleOcspResponders: vi.fn(), setOcspResponder: vi.fn(),
+  regenerate: vi.fn(), toggleAutoRegen: vi.fn(), configureCrl: vi.fn(), getEligibleOcspResponders: vi.fn(), setOcspResponder: vi.fn(), removeOcspResponder: vi.fn(),
 }))
 const cas = vi.hoisted(() => ({ getAll: vi.fn(), update: vi.fn() }))
 vi.mock('../../services', () => ({ casService: cas, crlService: svc }))
@@ -54,6 +54,7 @@ const setup = vi.hoisted(() => ({ state: { visible: false } }))
 vi.mock('../../components/shell/useSetup', async (actual) => ({ ...(await actual()), useSetup: () => setup.state }))
 import CRLOCSPPage from '../CRLOCSPPage'
 import { crlState } from '../protocols/protocolStates'
+import './protocolViews'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -99,8 +100,12 @@ describe('the CRL / OCSP list', () => {
     expect(rowOf('Internal CA')).toHaveTextContent('crlOcsp.states.soon')
     expect(rowOf('Old CA')).toHaveTextContent('crlOcsp.states.expired')
     expect(rowOf('New CA')).toHaveTextContent('crlOcsp.states.none')
-    expect(container.querySelector('.active-filters')).toHaveTextContent('crlOcsp.responderAside')
-    expect(container.querySelector('.active-filters')).toHaveTextContent('"count":10,"rate":40')
+    // The responder in the state line; the states as chips of the toolbar, no row of filters
+    const line = screen.getByRole('region', { name: 'crlOcsp.responder' })
+    expect(line).toHaveTextContent('crlOcsp.responderprotocols.status.active')
+    expect(line).toHaveTextContent('crlOcsp.requestsAnswered10')
+    expect(container.querySelector('.active-filters')).toBeNull()
+    expect(screen.getByRole('group', { name: 'crlOcsp.filterByState' }).closest('.toolbar')).not.toBeNull()
   })
 
   it('filters by a state chip and by the search', async () => {
@@ -262,6 +267,33 @@ describe('the CRL / OCSP dock', () => {
     await waitFor(() => expect(svc.setOcspResponder).toHaveBeenCalledWith(1, 7))
   })
 
+  it('asks before a delegated responder is removed: refused, nothing is sent', async () => {
+    svc.getOcspResponder.mockResolvedValue({ data: { responder: { common_name: 'OCSP signer', serial_number: '0A' } } })
+    svc.removeOcspResponder.mockResolvedValue({})
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'Services CA' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'OCSP' }))
+    notify.showConfirm.mockResolvedValueOnce(false)
+    fireEvent.click(await screen.findByRole('button', { name: 'crlOcsp.removeResponder' }))
+    await waitFor(() => expect(notify.showConfirm).toHaveBeenCalledWith(expect.stringContaining('crlOcsp.removeResponderConfirm'), expect.objectContaining({ variant: 'danger' })))
+    expect(svc.removeOcspResponder).not.toHaveBeenCalled()
+    notify.showConfirm.mockResolvedValueOnce(true)
+    fireEvent.click(screen.getByRole('button', { name: 'crlOcsp.removeResponder' }))
+    await waitFor(() => expect(svc.removeOcspResponder).toHaveBeenCalledWith(1))
+    expect(await screen.findByText('crlOcsp.delegatedResponderNone')).toBeInTheDocument()
+  })
+
+  it('a change says so and the list is read again', async () => {
+    cas.update.mockResolvedValue({ data: { aia_ca_issuers_enabled: true } })
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'Services CA' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'crlOcsp.cdpNote' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'crlOcsp.aiaIssuers' }))
+    await waitFor(() => expect(cas.update).toHaveBeenCalledWith(1, { aia_ca_issuers_enabled: true }))
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('crlOcsp.aiaIssuersEnabled {"name":"Services CA"}'))
+    await waitFor(() => expect(cas.getAll).toHaveBeenCalledTimes(2))
+  })
+
   it('hides the responder choice without write:cas', async () => {
     perms.cas = false
     page()
@@ -286,6 +318,7 @@ describe('the CRL / OCSP states', () => {
     page()
     expect(await screen.findByText('crlOcsp.emptyTitle')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'crlOcsp.createCa' })).toHaveAttribute('href', '/cas')
+    expect(document.querySelector('table, .toolbar, .protocol-status')).toBeNull()
   })
 
   it('leads the empty list to the setup assistant while its steps remain', async () => {
