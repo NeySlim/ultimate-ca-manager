@@ -533,11 +533,26 @@ def schedulable_reports() -> list:
             + ['executive_pdf'])
 
 
+def is_pdf_report(report_key: str) -> bool:
+    """Whether a schedule key is a PDF template, not a data report."""
+    return report_key == 'executive_pdf' or report_key.startswith('pdf_')
+
+
+def report_formats(report_key: str) -> tuple:
+    """The formats one schedule key's report can be sent in."""
+    return ('pdf',) if is_pdf_report(report_key) else tuple(ReportService.ATTACHMENT_TYPES)
+
+
+def sent_format(report_key: str, value) -> str:
+    """The format send_report attaches for a stored ``value``: PDF for a template, else CSV unless it is one."""
+    return 'pdf' if is_pdf_report(report_key) else ReportService.attachment_format(value)
+
+
 def send_report(report_key: str, recipients: list, fmt: str = 'csv') -> bool:
     """Send one schedule key's report: a PDF template or a data report in ``fmt``."""
     if report_key == 'executive_pdf':
         return ReportService.send_scheduled_pdf_report(recipients, 'executive')
-    if report_key.startswith('pdf_'):
+    if is_pdf_report(report_key):
         return ReportService.send_scheduled_pdf_report(recipients, report_key[len('pdf_'):])
     return ReportService.send_scheduled_report(report_key, recipients, {'days': 30, 'format': fmt})
 

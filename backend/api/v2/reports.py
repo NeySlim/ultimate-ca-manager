@@ -9,7 +9,8 @@ from utils.json_body import optional_json_object
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from utils.sanitize import content_disposition
-from services.report_service import ReportService, schedulable_reports, send_report
+from services.report_service import (
+    ReportService, is_pdf_report, report_formats, schedulable_reports, send_report, sent_format)
 from models import db, SystemConfig
 import json
 import re
@@ -232,18 +233,16 @@ def get_schedule_settings():
     keys = schedulable_reports()
     stored = _get_configs([f'report_schedule_{k}' for k in keys])
     for report_key in keys:
-        raw = stored.get(f'report_schedule_{report_key}', '')
-        if raw:
-            try:
-                schedules[report_key] = json.loads(raw)
-            except (json.JSONDecodeError, ValueError):
-                schedules[report_key] = dict(DEFAULT_SCHEDULE)
-        else:
+        try:
+            sched = json.loads(stored.get(f'report_schedule_{report_key}') or 'null')
+        except ValueError:
+            sched = None
+        if not isinstance(sched, dict):
             sched = dict(DEFAULT_SCHEDULE)
-            if _is_pdf(report_key):
-                sched['format'] = 'pdf'
+            if is_pdf_report(report_key):
                 sched['frequency'] = 'monthly'
-            schedules[report_key] = sched
+        # A row saved with a format its report cannot take shows the one that is sent
+        schedules[report_key] = {**sched, 'format': sent_format(report_key, sched.get('format'))}
     
     return success_response(data=schedules)
 
@@ -256,6 +255,7 @@ def update_schedule_settings():
     if refused:
         return refused
     
+    accepted = {}  # written once every entry has been checked
     for report_key in schedulable_reports():
         if report_key in data:
             sched = data[report_key]
@@ -290,19 +290,23 @@ def update_schedule_settings():
                 if not isinstance(email, str) or not EMAIL_RE.match(email):
                     return error_response(f"Invalid email in recipients for {report_key}", 400)
             
-            # Validate format
-            fmt = ReportService.attachment_format(sched.get('format'))
+            fmt = sched.get('format')
+            refused = _format_refused(report_key, fmt)
+            if refused:
+                return refused
             
-            config_val = {
+            accepted[report_key] = {
                 'enabled': bool(sched.get('enabled', False)),
                 'frequency': freq,
                 'time': time_val,
                 'day_of_week': dow,
                 'day_of_month': dom,
                 'recipients': recipients,
-                'format': 'pdf' if _is_pdf(report_key) else fmt,
+                'format': sent_format(report_key, fmt),
             }
-            _set_config(f'report_schedule_{report_key}', json.dumps(config_val))
+    
+    for report_key, config_val in accepted.items():
+        _set_config(f'report_schedule_{report_key}', json.dumps(config_val))
     
     ok, _err = safe_commit(logger, "Failed to save report schedule settings")
     if not ok:
@@ -329,12 +333,15 @@ def send_test_report():
 
     # The test sends what the schedule would: its saved format unless one is given.
     fmt = data.get('format')
+    refused = _format_refused(report_type, fmt)
+    if refused:
+        return refused
     if fmt is None:
         try:
             fmt = json.loads(_get_config(f'report_schedule_{report_type}', '') or '{}').get('format')
         except (json.JSONDecodeError, ValueError, AttributeError):
             fmt = None
-    fmt = ReportService.attachment_format(fmt)
+    fmt = sent_format(report_type, fmt)
 
     from services.email_service import unreadable_smtp_secret
     unreadable = unreadable_smtp_secret()
@@ -354,8 +361,13 @@ def send_test_report():
         return error_response("Failed to send test report", 500)
 
 
-def _is_pdf(report_key: str) -> bool:
-    return report_key == 'executive_pdf' or report_key.startswith('pdf_')
+def _format_refused(report_key: str, fmt):
+    """400 for a format this report cannot be sent in, else None; None (left out) takes the default."""
+    allowed = report_formats(report_key)
+    if fmt is None or fmt in allowed:
+        return None
+    return error_response(f"Invalid format for {report_key}: use {' or '.join(allowed)}", 400,
+                          details={'allowed_formats': list(allowed)})
 
 
 def _get_config(key: str, default: str = '') -> str:
