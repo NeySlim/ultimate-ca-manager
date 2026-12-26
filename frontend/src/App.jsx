@@ -8,6 +8,7 @@ import { loginUrl, safeNext } from './navigation/safeNext'
 import { pages, lazyWithRetry, GuidePage } from './navigation/pages'
 import { isServedPage, servedAtBoot } from './lib/servedPage'
 import { AppShell, ErrorBoundary, LoadingSpinner, SessionWarning, ForcePasswordChange, ForceEnroll2FA, SafeModeOverlay, InspectorCloseOnNavigate } from './components'
+import { ForbiddenPage } from './components/ForbiddenPage'
 
 // Lazy load pages for code splitting (module pages are bound in navigation/pages.js)
 const LoginPage = lazyWithRetry(() => import('./pages/LoginPage'))
@@ -54,7 +55,7 @@ function AdminRoute({ children }) {
   
   if (loading) return <PageLoader />
   if (!isAuthenticated) return <Navigate to={toLogin} replace />
-  if (!permissions?.includes('*')) return <Navigate to="/" replace />
+  if (!permissions?.includes('*')) return <ForbiddenPage />
   
   return children
 }
@@ -70,7 +71,7 @@ function PermissionRoute({ children, guard }) {
   const { permission, scoped } = guard
   // The hook's rule (wildcards, write:cas reading every CA); a scoped guard also opens on some CAs (#464)
   const held = scoped ? canAny(permission) : hasPermission(permission)
-  if (permission && !held) return <Navigate to="/" replace />
+  if (permission && !held) return <ForbiddenPage permission={permission} />
 
   return children
 }

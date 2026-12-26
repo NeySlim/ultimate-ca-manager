@@ -11140,5 +11140,11 @@
       "acmeCaAccount": "Its account key is removed for good: UCM has to register with that CA again. Refused while certificates renew through it.",
       "dnsProvider": "UCM can no longer publish validation records through it. Refused while an order uses it."
     }
+  },
+  "forbiddenPage": {
+    "title": "You do not have access to this page",
+    "permission": "It needs the {{permission}} permission: ask an administrator for it.",
+    "admin": "It is reserved for administrators.",
+    "home": "Go to Overview"
   }
 }

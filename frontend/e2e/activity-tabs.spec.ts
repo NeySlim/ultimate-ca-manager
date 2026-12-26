@@ -53,5 +53,5 @@ test('a reader of the audit log without the system logs sees no row of tabs', as
   await expect(page.locator('#audit-records, #audit-scroll').first()).toBeVisible()
   await expect(tabs(page)).toHaveCount(0)
   await page.goto('/logs')
-  await expect(page).toHaveURL((url) => url.pathname === '/')
+  await expect(page.getByTestId('forbidden-page')).toBeVisible()
 })

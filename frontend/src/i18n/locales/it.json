@@ -11140,5 +11140,11 @@
       "acmeCaAccount": "La sua chiave di account viene rimossa per sempre: UCM dovrà registrarsi di nuovo presso quella CA. Rifiutato finché dei certificati si rinnovano tramite esso.",
       "dnsProvider": "UCM non può più pubblicare record di convalida tramite esso. Rifiutato finché un ordine lo usa."
     }
+  },
+  "forbiddenPage": {
+    "title": "Non hai accesso a questa pagina",
+    "permission": "Serve il permesso {{permission}}: chiedilo a un amministratore.",
+    "admin": "È riservata agli amministratori.",
+    "home": "Vai alla panoramica"
   }
 }

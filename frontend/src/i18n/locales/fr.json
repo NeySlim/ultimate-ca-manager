@@ -11140,5 +11140,11 @@
       "acmeCaAccount": "Sa clé de compte est supprimée définitivement : UCM devra s’inscrire de nouveau auprès de cette AC. Refusé tant que des certificats se renouvellent par lui.",
       "dnsProvider": "UCM ne peut plus publier d’enregistrements de validation par lui. Refusé tant qu’une commande l’utilise."
     }
+  },
+  "forbiddenPage": {
+    "title": "Vous n’avez pas accès à cette page",
+    "permission": "Il faut la permission {{permission}} : demandez-la à un administrateur.",
+    "admin": "Elle est réservée aux administrateurs.",
+    "home": "Aller à la vue d’ensemble"
   }
 }

@@ -11140,5 +11140,11 @@
       "acmeCaAccount": "Sein Kontoschlüssel wird endgültig entfernt: UCM muss sich bei dieser CA neu registrieren. Abgelehnt, solange Zertifikate darüber erneuert werden.",
       "dnsProvider": "UCM kann darüber keine Validierungseinträge mehr veröffentlichen. Abgelehnt, solange eine Bestellung ihn nutzt."
     }
+  },
+  "forbiddenPage": {
+    "title": "Sie haben keinen Zugriff auf diese Seite",
+    "permission": "Dafür ist die Berechtigung {{permission}} nötig: Wenden Sie sich an einen Administrator.",
+    "admin": "Sie ist Administratoren vorbehalten.",
+    "home": "Zur Übersicht"
   }
 }

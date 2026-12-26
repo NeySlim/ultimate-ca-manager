@@ -11140,5 +11140,11 @@
       "acmeCaAccount": "其帐户密钥将被永久移除：UCM 必须重新向该 CA 注册。若仍有证书通过它续期，将被拒绝。",
       "dnsProvider": "UCM 将无法再通过它发布验证记录。若仍有订单使用它，将被拒绝。"
     }
+  },
+  "forbiddenPage": {
+    "title": "您无权访问此页面",
+    "permission": "需要 {{permission}} 权限：请联系管理员。",
+    "admin": "此页面仅供管理员使用。",
+    "home": "前往概览"
   }
 }

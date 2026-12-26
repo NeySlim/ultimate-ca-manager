@@ -11140,5 +11140,11 @@
       "acmeCaAccount": "A sua chave de conta é removida para sempre: o UCM terá de se registrar novamente nessa CA. Recusado enquanto houver certificados renovados por ela.",
       "dnsProvider": "O UCM já não pode publicar registros de validação por ele. Recusado enquanto um pedido o usar."
     }
+  },
+  "forbiddenPage": {
+    "title": "Você não tem acesso a esta página",
+    "permission": "É necessária a permissão {{permission}}: peça-a a um administrador.",
+    "admin": "Ela é reservada aos administradores.",
+    "home": "Ir para a visão geral"
   }
 }

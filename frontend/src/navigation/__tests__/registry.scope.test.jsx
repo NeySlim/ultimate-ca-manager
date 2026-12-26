@@ -4,7 +4,7 @@
  * CA (discovery) stays closed, as the server would refuse it.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { apiContract } from '../../test/apiContract'
 
@@ -66,17 +66,19 @@ describe('navigation of an account limited to some CAs', () => {
     expect(paletteCommands(canOf(signedIn({}))).map(c => c.id)).not.toContain('new-cert')
   })
 
-  it('the route of a module filtered by CA opens; one kept for every CA sends back', async () => {
+  it('the route of a module filtered by CA opens; one kept for every CA says it is refused', async () => {
     const Where = () => <div data-testid="where">{useLocation().pathname}</div>
     auth.value = signedIn(SCOPES)
     const first = render(<MemoryRouter initialEntries={['/approvals']}><AppRoutes /><Where /></MemoryRouter>)
     expect((await screen.findByTestId('module-page')).textContent).toBe('approvals')
     first.unmount()
     const second = render(<MemoryRouter initialEntries={['/discovery']}><AppRoutes /><Where /></MemoryRouter>)
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/'))
+    expect(await screen.findByTestId('forbidden-page')).toBeTruthy()
+    expect(screen.queryByTestId('module-page')).toBeNull()
     second.unmount()
     auth.value = signedIn({})
     render(<MemoryRouter initialEntries={['/key-recovery']}><AppRoutes /><Where /></MemoryRouter>)
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/'))
+    expect(await screen.findByTestId('forbidden-page')).toBeTruthy()
+    expect(screen.queryByTestId('module-page')).toBeNull()
   })
 })
