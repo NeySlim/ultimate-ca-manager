@@ -9747,8 +9747,6 @@
       "legendInfra": "Une AC ou un signataire expire ce jour",
       "less": "Moins",
       "more": "Plus",
-      "inDays_one": "dans {{count}} jour",
-      "inDays_other": "dans {{count}} jours",
       "toRenew_one": "{{count}} à renouveler à la main",
       "toRenew_other": "{{count}} à renouveler à la main",
       "manualCount_one": "{{count}} manuel",

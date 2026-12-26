@@ -9747,8 +9747,6 @@
       "legendInfra": "An authority or a signer expires that day",
       "less": "Less",
       "more": "More",
-      "inDays_one": "in {{count}} day",
-      "inDays_other": "in {{count}} days",
       "toRenew_one": "{{count}} to renew by hand",
       "toRenew_other": "{{count}} to renew by hand",
       "manualCount_one": "{{count}} manual",

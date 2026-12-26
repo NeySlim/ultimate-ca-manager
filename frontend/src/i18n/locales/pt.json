@@ -9747,8 +9747,6 @@
       "legendInfra": "Uma autoridade ou um assinante expira nesse dia",
       "less": "Menos",
       "more": "Mais",
-      "inDays_one": "em {{count}} dia",
-      "inDays_other": "em {{count}} dias",
       "toRenew_one": "{{count}} a renovar manualmente",
       "toRenew_other": "{{count}} a renovar manualmente",
       "manualCount_one": "{{count}} manual",

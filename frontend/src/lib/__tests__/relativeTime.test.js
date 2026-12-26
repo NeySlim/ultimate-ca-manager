@@ -1,6 +1,6 @@
 /**
  * Relative wording of a due date and its urgency tone: hours inside 48 h, whole
- * days beyond, truncated both ways as the mockup counts them ("dans 4 j" at 4 d 22 h).
+ * days beyond, rounded up as the lists and the server count them ("dans 5 j" at 4 d 22 h).
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import i18next from 'i18next'
@@ -25,11 +25,13 @@ describe('relativeParts', () => {
     expect(relativeParts(at(47.4 * HOUR), { now: NOW })).toEqual({ key: 'time.inHours', count: 47 })
   })
 
-  it('counts whole days from 48 h on, the part of a day left out', () => {
+  it('counts whole days from 48 h on, a day begun counted, as the lists do', () => {
     expect(relativeParts(at(48 * HOUR), { now: NOW })).toEqual({ key: 'time.inDays', count: 2 })
-    expect(relativeParts(at(2.2 * DAY), { now: NOW })).toEqual({ key: 'time.inDays', count: 2 })
-    expect(relativeParts(at(4 * DAY + 22 * HOUR), { now: NOW })).toEqual({ key: 'time.inDays', count: 4 })
-    expect(relativeParts(at(10 * DAY + 21 * HOUR), { now: NOW })).toEqual({ key: 'time.inDays', count: 10 })
+    for (const left of [2.2 * DAY, 4 * DAY + 22 * HOUR, 10 * DAY + 21 * HOUR]) {
+      const { key, count } = relativeParts(at(left), { now: NOW })
+      expect([key, count]).toEqual(['time.inDays', shortParts(at(left), { now: NOW }).count])
+      expect(count).toBe(Math.ceil(left / DAY))
+    }
     expect(relativeParts(at(30 * DAY), { now: NOW })).toEqual({ key: 'time.inDays', count: 30 })
   })
 
@@ -43,7 +45,7 @@ describe('relativeParts', () => {
   it('reads the clock when no now is given', () => {
     vi.useFakeTimers()
     vi.setSystemTime(NOW)
-    for (const [days, count] of [[2.2, 2], [9.9, 9], [400.5, 400], [-0.1, 1], [-5.5, 5], [-90.2, 90]]) {
+    for (const [days, count] of [[2.2, 3], [9.9, 10], [400.5, 401], [-0.1, 1], [-5.5, 5], [-90.2, 90]]) {
       expect(relativeParts(at(days * DAY)).count).toBe(count)
     }
   })
@@ -70,8 +72,8 @@ describe('relativeDue and relativeAgo', () => {
   })
 
   it.each([
-    ['en', en, ['in 2 days', 'expired 1 day ago', 'expired 4 days ago', 'in 1 hour', 'in 28 hours', '20 hours ago']],
-    ['fr', fr, ['dans 2 jours', 'échu depuis 1 jour', 'échu depuis 4 jours', 'dans 1 heure', 'dans 28 heures', 'il y a 20 heures']],
+    ['en', en, ['in 3 days', 'expired 1 day ago', 'expired 4 days ago', 'in 1 hour', 'in 28 hours', '20 hours ago']],
+    ['fr', fr, ['dans 3 jours', 'échu depuis 1 jour', 'échu depuis 4 jours', 'dans 1 heure', 'dans 28 heures', 'il y a 20 heures']],
   ])('reads in %s with its plurals', async (lng, resources, expected) => {
     const i18n = i18next.createInstance()
     await i18n.init({ lng, resources: { [lng]: { translation: resources } } })
@@ -90,7 +92,7 @@ describe('relativeDue and relativeAgo', () => {
     const i18n = i18next.createInstance()
     await i18n.init({ lng: 'ru', resources: { ru: { translation: ru } } })
     const say = i18n.t.bind(i18n)
-    const forms = [3, 5, 21].map((d) => relativeDue(at((d + 0.5) * DAY), say, { now: NOW }))
+    const forms = [3, 5, 21].map((d) => relativeDue(at((d - 0.5) * DAY), say, { now: NOW }))
     expect(new Set(forms).size).toBe(3)
     forms.forEach((text, i) => expect(text).toContain(String([3, 5, 21][i])))
     expect(forms.join(' ')).not.toMatch(/\bin\b|days?/)

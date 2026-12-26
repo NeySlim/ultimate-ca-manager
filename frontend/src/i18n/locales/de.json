@@ -9747,8 +9747,6 @@
       "legendInfra": "An diesem Tag läuft eine Zertifizierungsstelle oder ein Signierer ab",
       "less": "Weniger",
       "more": "Mehr",
-      "inDays_one": "in {{count}} Tag",
-      "inDays_other": "in {{count}} Tagen",
       "toRenew_one": "{{count}} von Hand zu erneuern",
       "toRenew_other": "{{count}} von Hand zu erneuern",
       "manualCount_one": "{{count}} manuell",

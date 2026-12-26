@@ -9748,8 +9748,6 @@
       "legendInfra": "Una autoridad o un firmante caduca ese día",
       "less": "Menos",
       "more": "Más",
-      "inDays_one": "en {{count}} día",
-      "inDays_other": "en {{count}} días",
       "toRenew_one": "{{count}} por renovar a mano",
       "toRenew_other": "{{count}} por renovar a mano",
       "manualCount_one": "{{count}} manual",

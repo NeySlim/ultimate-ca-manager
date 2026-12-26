@@ -101,6 +101,13 @@ describe('expiry horizon: a day or a week opens its list', () => {
     expect(side().querySelector('.fig').textContent).toBe('5')
   })
 
+  it('counts the days to the first expiry as the queue does, from its instant', async () => {
+    const soon = new Date(Date.now() + 8.6 * 86400000).toISOString()
+    api.getAll.mockResolvedValue({ data: [{ id: 4, common_name: 'web.example.com', source: 'manual', issuer: 'CN=Issuing', valid_to: soon }] })
+    await show()
+    await waitFor(() => expect(side().querySelector('.side-head p').textContent).toMatch(/time\.inDays:9$/))
+  })
+
   it('a week of the first column starts today, not on its Monday, and ends after its Sunday', async () => {
     await show()
     fireEvent.click(weeks()[0])

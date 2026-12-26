@@ -1,4 +1,4 @@
-import { test, expect, createCA, issueCert } from './support/fixtures'
+import { test, expect, createCA, issueCert, uid } from './support/fixtures'
 import type { Page } from '@playwright/test'
 
 // The overview's widgets in a browser: a compliance rule opens its gaps, a chart reads from the
@@ -232,3 +232,46 @@ for (const width of [1440, 390]) {
     }
   })
 }
+
+test('the horizon says its day on one line, counted as the queue and the list count it', async ({ page, api }) => {
+  const ca = await createCA(api)
+  const cn = `${uid('horizon')}.example.com`
+  const cert = await issueCert(api, ca.id, { cn, validity_days: 9 })
+  const day = String(cert.valid_to).slice(0, 10)
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await defaultLayout(page)
+  await page.goto('/')
+  await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
+  await page.locator(`#card-horizon button.day[data-date="${day}"]`).click()
+  const title = page.locator('#card-horizon .side-head p').first()
+  await expect(title).toContainText('in 9 days')
+  const lines = await title.evaluate((p) => { const r = document.createRange(); r.selectNodeContents(p); return new Set([...r.getClientRects()].map((x) => Math.round(x.top / 6))).size })
+  expect(lines).toBe(1)
+  if (await page.locator('#queue-more').isVisible()) await page.locator('#queue-more').click()
+  await expect(page.locator('.queue-row').filter({ hasText: cn }).locator('.queue-due')).toContainText('in 9 d')
+})
+
+test('the date of a queue row keeps off its button, in every theme', async ({ page, api: _api }) => {
+  // The widest date there is: two figures everywhere
+  const due_at = `${new Date().getUTCFullYear() + 1}-12-26T12:58:00Z`
+  await page.route('**/api/v2/dashboard/queue**', (route) => route.fulfill({ json: { data: {
+    total: 1, counts: { manual_renewal_due: 1 }, items: [{ kind: 'manual_renewal_due', tier: 'warning', id: 1, label: 'www.example.com', due_at, href_hint: '/certificates/1' }] } } }))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const due = page.locator('.queue-row .queue-due').first()
+  await expect(due).toBeVisible()
+  const families = await page.evaluate(() => [...new Set([...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules].map((r) => r.cssText) } catch { return [] } })
+    .flatMap((css) => [...css.matchAll(/data-theme="([a-z]+)"/g)].map((m) => m[1])))])
+  expect(families).toContain('phosphore')
+  const short: Record<string, number> = {}
+  for (const family of families) {
+    await page.evaluate((f) => { document.documentElement.dataset.theme = f }, family)
+    await page.evaluate(() => document.fonts.ready)
+    const gaps = await page.locator('.queue-row').evaluateAll((rows) => rows.filter((r) => r.querySelector('.queue-due small, .queue-due strong') && r.querySelector('.queue-action')).map((row) => {
+      const right = Math.max(...[...row.querySelectorAll('.queue-due small, .queue-due strong')].map((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right }))
+      return Math.round(row.querySelector('.queue-action')!.getBoundingClientRect().left - right)
+    }))
+    if (Math.min(...gaps) < 12) short[family] = Math.min(...gaps)
+  }
+  expect(short).toEqual({})
+})

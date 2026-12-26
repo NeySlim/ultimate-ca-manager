@@ -9747,8 +9747,6 @@
       "legendInfra": "この日に認証局または署名者の期限が切れます",
       "less": "少",
       "more": "多",
-      "inDays_one": "{{count}} 日後",
-      "inDays_other": "{{count}} 日後",
       "toRenew_one": "手動で更新するもの {{count}} 件",
       "toRenew_other": "手動で更新するもの {{count}} 件",
       "manualCount_one": "手動 {{count}} 件",

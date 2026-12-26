@@ -101,6 +101,8 @@
 
 /* ============ Phosphore: a terminal, monospaced, reverse video; listing paper in light mode ============ */
 :root[data-theme="phosphore"] .atl{font-family:'Fira Code',monospace}
+/* Its fixed pitch draws a date wider: it keeps off the button beside it. */
+@media not all and (max-width:800px){:root[data-theme="phosphore"] .atl .queue-row{grid-template-columns:18px minmax(0,1fr) 214px 206px}}
 :root[data-theme="phosphore"] .atl :is(.btn,.icon-btn,.search,select,input,.table-container,.panel,.notice,.counter,.badge,kbd,.segmented,.segmented button,.avatar){border-radius:0}
 :root[data-theme="phosphore"][data-mode="dark"] .atl{text-shadow:0 0 5px color-mix(in srgb,var(--accent) 30%,transparent)}
 :root[data-theme="phosphore"][data-mode="dark"] .atl #app:after{content:'';position:fixed;inset:0;pointer-events:none;z-index:60;background:repeating-linear-gradient(0deg,var(--scan) 0 1px,transparent 1px 3px)}

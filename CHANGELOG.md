@@ -47,6 +47,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - ACME: the details of a domain or a DNS provider closed before the deletion was confirmed; they close once it is done.
 - Overview: the approvals to handle no longer count those the account may not decide, such as its own requests, and a short-lived certificate counts as to renew only once it is due.
 - Overview: the words after the change beside a figure were off its line, or a space too far; they read as one sentence.
+- Overview, queues and reports: a day begun counts, as in the lists: the same date read "in 8 d" in the queue and "9 d" in the list. The expiry horizon counts from its first certificate, its date on one line.
 - Certificate Authorities: a click on **Set up a PKI** was lost when the list was being read again at that moment.
 - CRL and OCSP: **Download** could give the previous CRL when a new one had been published since the panel was opened. It says so when there is no CRL any more.
 - Lists: on a window 1200 to 1299 px wide a filter could cut the choice it shows, such as the French "Toutes les opérations" of the activity log.

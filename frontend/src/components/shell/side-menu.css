@@ -5,10 +5,10 @@
 :root .atl .side-menu { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
 /* Over the detached windows, as the bar */
 :root .shell-app .side-menu { position: relative; z-index: var(--z-shell); }
-:root .atl .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bar); flex-shrink: 0; padding: 0 10px 0 16px; }
-:root .atl .side-head .brand { min-width: 0; }
-:root .atl .side-head .brand img { width: 24px; height: 28px; }
-:root .atl .side-head .brand strong { display: inline; font-size: var(--fs-h2); }
+:root .atl .side-menu .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bar); flex-shrink: 0; padding: 0 10px 0 16px; }
+:root .atl .side-menu .side-head .brand { min-width: 0; }
+:root .atl .side-menu .side-head .brand img { width: 24px; height: 28px; }
+:root .atl .side-menu .side-head .brand strong { display: inline; font-size: var(--fs-h2); }
 /* The entries scroll by themselves in a low window; the foot stays. They fade towards what is out of view, and the
    current or focused one stops short of the fade. */
 :root .atl .side-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--control) transparent; padding: 4px 10px 8px; scroll-padding-block: 40px; }
@@ -76,5 +76,5 @@
 :root .atl dialog.side-drawer .side-link { min-height: 40px; padding-block: 4px; font-size: var(--fs-text); }
 /* The button of the menu under a finger, in a window too low or too narrow for the whole menu */
 @media (pointer: coarse) {
-  :root .atl .side-head .icon-btn { width: 40px; min-height: 40px; }
+  :root .atl .side-menu .side-head .icon-btn { width: 40px; min-height: 40px; }
 }

@@ -9747,8 +9747,6 @@
       "legendInfra": "Un'autorità o un firmatario scade quel giorno",
       "less": "Meno",
       "more": "Più",
-      "inDays_one": "tra {{count}} giorno",
-      "inDays_other": "tra {{count}} giorni",
       "toRenew_one": "{{count}} da rinnovare a mano",
       "toRenew_other": "{{count}} da rinnovare a mano",
       "manualCount_one": "{{count}} manuale",

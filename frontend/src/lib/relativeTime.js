@@ -1,7 +1,7 @@
 /**
  * Relative wording of a date ("in 3 days", "expired 5 days ago", "20 hours ago")
- * and the urgency tone of a due date. Beyond 48 h the days are whole days, the
- * part of a day left out both ways, as the mockup counts them ("in 4 d" at 4 d 22 h).
+ * and the urgency tone of a due date. Beyond 48 h the days left are daysRemaining's, rounded up as the
+ * lists and the server count them ("in 5 d" at 4 d 22 h); of the days past, the part of a day is left out.
  */
 import { daysRemaining } from './utils'
 import { serverMs } from './serverTime'
@@ -34,7 +34,7 @@ export function relativeParts(date, { now = new Date(), mode = 'due', minutes = 
   if (left > 0) {
     return left < HOURS_WINDOW
       ? { key: 'time.inHours', count: Math.max(1, Math.round(left / HOUR)) }
-      : { key: 'time.inDays', count: Math.floor(left / DAY) }
+      : { key: 'time.inDays', count: daysRemaining(date, now) }
   }
   if (mode === 'event') {
     return -left < HOURS_WINDOW

@@ -9747,8 +9747,6 @@
       "legendInfra": "当天有证书颁发机构或签名者到期",
       "less": "较少",
       "more": "较多",
-      "inDays_one": "{{count}} 天后",
-      "inDays_other": "{{count}} 天后",
       "toRenew_one": "{{count}} 个需手动续期",
       "toRenew_other": "{{count}} 个需手动续期",
       "manualCount_one": "{{count}} 个手动",
