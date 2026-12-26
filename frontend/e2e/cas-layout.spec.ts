@@ -156,6 +156,40 @@ test.describe('the action bar in a panel of 290 px', () => {
   }
 })
 
+test.describe('the keyboard in the panel', () => {
+  for (const [width, height, lng] of [[1240, 900, 'ru'], [1440, 900, 'de'], [900, 650, 'fr']] as const) {
+    test(`never focuses a control behind the name and its actions (${width} x ${height}, ${lng})`, async ({ page, api }) => {
+      await page.setViewportSize({ width, height })
+      const ca = await api.post('/cas', { type: 'root', commonName: `Northern Gateway Regional Issuing Authority ${Date.now()}`,
+        organization: 'Northern Gateway Shared Services and Infrastructure Holding', country: 'FR', keyAlgo: 'RSA', keySize: 2048, validityYears: 5 })
+      await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lng)
+      await page.goto(`/cas?authority=${ca.id}`)
+      const side = page.getByRole('main').locator('aside.ca-side')
+      await expect(side.locator('.ca-side-bar .btn').first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      // The header takes the panel's width: its detach button at the far end
+      const [panel, head] = [await box(side), await box(side.locator('.ca-side-head'))]
+      expect(panel.width - head.width).toBeLessThanOrEqual(44)
+      await side.locator(':is(a, button):visible').last().focus()
+      let seen = 0
+      for (let i = 0; i < 40; i++) {
+        const at = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement
+          const panel = el.closest('aside.ca-side')
+          if (!panel || el.closest('.ca-side-top')) return null
+          const top = [...panel.querySelectorAll('.ca-side-top, .ca-side-bar')].find((e) => getComputedStyle(e).position === 'sticky')!
+          return { name: el.textContent || el.getAttribute('aria-label'), under: Math.round(top.getBoundingClientRect().bottom - el.getBoundingClientRect().top) }
+        })
+        if (!at) break
+        seen += 1
+        expect(at.under, at.name!).toBeLessThanOrEqual(0)
+        await page.keyboard.press('Shift+Tab')
+      }
+      expect(seen).toBeGreaterThan(8)
+    })
+  }
+})
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 

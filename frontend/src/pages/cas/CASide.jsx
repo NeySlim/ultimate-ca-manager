@@ -3,7 +3,7 @@
  * Clé, Émission, Révocation) on the API's data, its actions in a bar under the name. The product's own
  * rows follow the mockup's rows of each section; its other details come after (folded sections).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { Icon, Btn, IconBtn, AtelierDialog, Facts, FactsGroup } from '../../components/atelier'
@@ -83,6 +83,18 @@ function useSideData(ca, { readCrl, readCerts }) {
   return { detail: detail?.id === id ? detail : null, setDetail, crl, revoked }
 }
 
+/** Keeps --side-top on the panel at the height of its sticky name and actions, for the focus to stop under them. */
+function useStickyHeight(ref) {
+  useEffect(() => {
+    const top = ref.current
+    if (!top || typeof ResizeObserver !== 'function') return undefined
+    const measure = () => top.parentElement?.style.setProperty('--side-top', `${Math.ceil(top.getBoundingClientRect().height)}px`)
+    const sizes = new ResizeObserver(measure)
+    sizes.observe(top)
+    return () => sizes.disconnect()
+  }, [ref])
+}
+
 /**
  * onDetach: opens the authority in a detached window (a tool of the head); idPrefix: the window's own ids.
  * onCreated(id): shows a CA this panel created (a duplicate) before the list holds it; onPick otherwise.
@@ -101,6 +113,8 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
   const ca = useMemo(() => ({ ...listed, ...(detail || {}) }), [listed, detail])
   const [menuOpen, setMenuOpen] = useState(false)
   const [crlUpload, setCrlUpload] = useState(false)
+  const topRef = useRef(null)
+  useStickyHeight(topRef)
 
   // A duplicate's creation form lists the same CAs as parents; the CA it creates is then selected
   const { actions, modals, handler } = useEntityActions({
@@ -166,7 +180,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
 
   return (
     <aside className="panel ca-side" aria-labelledby={`${idPrefix}ca-side-title`} data-testid="ca-side" ref={asideRef}>
-      <div className="ca-side-top">
+      <div className="ca-side-top" ref={topRef}>
         <header className="ca-side-head">
           <Icon name={root ? 'shield' : 'branch'} />
           <div>

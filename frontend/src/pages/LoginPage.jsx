@@ -420,11 +420,17 @@ export default function LoginPage() {
       // A security key is touched again by the user: no attempt is made for them
       if (noteRefusal(error, 'webauthn', false)) return
       // One message for every refusal, the browser's or the server's: its cause would tell whether the account
-      // exists or holds a key. Only an outage (no answer, 5xx) keeps its own words.
-      const down = error?.status === 0 || error?.status >= 500
-      setKeyError(down && error.message ? { text: error.message } : { name: username.trim() })
+      // exists or holds a key. An outage (no answer, 5xx) keeps its own words.
+      // A session locked in another tab is this browser's own state: it is named too.
+      const told = error?.status === 0 || error?.status >= 500 || isLockedRefusal(error)
+      setKeyError(told && error.message ? { text: error.message } : { name: username.trim() })
     }
   }, [username, login, navigate, showSuccess, showInfo, t]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The button was off during the attempt, so the focus fell to the page: back to it, its refusal read under it
+  useEffect(() => {
+    if (keyError && document.activeElement === document.body) document.getElementById('login-key')?.focus()
+  }, [keyError])
 
   // The server's 429: its Retry-After counted down on screen, the sign-in held until it ends
   const noteRateLimit = (error) => {
