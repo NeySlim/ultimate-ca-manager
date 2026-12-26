@@ -458,7 +458,7 @@ for (const lang of ['de', 'fr']) {
   test(`a loaded status bar from 801 px in ${lang} keeps the live connection and the list of the windows in view`, async ({ page, api }) => {
     await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
     await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 3 } } }))
-    await page.route('**/api/v2/dashboard/queue*', (route) => route.fulfill({ json: { data: { total: 25, counts: {}, items: [] } } }))
+    await page.route('**/api/v2/dashboard/queue*', (route) => route.fulfill({ json: { data: { total: 25, counts: { manual_renewal_due: 25 }, items: [] } } }))
     await page.route('**/api/v2/system/jobs*', (route) => (route.request().method() === 'GET'
       ? route.fulfill({ json: { data: [{ id: 1, kind: 'backup' }, { id: 2, kind: 'discovery_dns' }] } }) : route.fallback()))
     const cert = await issueCert(api, (await createCA(api)).id)
@@ -493,7 +493,7 @@ test('a loaded status bar in HA with a long node name keeps the activity\'s icon
       cluster: { nodes: 3, stale: 0, leader_node_id: 'ucm-production-node-01.pki.example.internal' } } })
   })
   await page.route('**/api/v2/approvals/stats', (route) => route.fulfill({ json: { data: { pending: 3 } } }))
-  await page.route('**/api/v2/dashboard/queue*', (route) => route.fulfill({ json: { data: { total: 25, counts: {}, items: [] } } }))
+  await page.route('**/api/v2/dashboard/queue*', (route) => route.fulfill({ json: { data: { total: 25, counts: { manual_renewal_due: 25 }, items: [] } } }))
   await page.route('**/api/v2/system/jobs*', (route) => (route.request().method() === 'GET'
     ? route.fulfill({ json: { data: ['backup', 'restore', 'audit_verify', 'discovery_dns'].map((kind, id) => ({ id, kind })) } }) : route.fallback()))
   const cert = await issueCert(api, (await createCA(api)).id)

@@ -56,12 +56,10 @@ test('a chart reads day by day from the keyboard, its tooltip following, Escape 
   await defaultLayout(page)
   await page.goto('/')
   const card = page.getByRole('region', { name: 'Automation health' })
-  // A protocol nobody used yet waits among the services with nothing to report
-  await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
-  const quiet = card.locator('#health-quiet-toggle')
-  if (await quiet.count()) await quiet.click()
   const chart = card.locator('[data-protocol="acme"] .mirror')
   await expect(chart).toBeAttached()
+  // A protocol nobody used yet waits among the services with nothing to report
+  if (!await chart.isVisible()) await card.locator('#health-quiet-toggle').click()
   // A card loading above moves the chart and its tooltip: every card has loaded first
   await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
   await chart.focus()

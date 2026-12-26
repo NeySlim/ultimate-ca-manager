@@ -17,6 +17,8 @@ const box = async (locator): Promise<Box> => {
 async function openListOn(page, name: string) {
   await page.goto('/certificates')
   await page.getByRole('main').getByRole('searchbox').fill(name)
+  // The first page may already show it: a click waits for the search, which moves the rows
+  await expect(page.getByRole('main').getByText('1 result', { exact: true })).toBeVisible()
   await expect(page.getByRole('main').getByRole('button', { name, exact: true }).first()).toBeVisible()
 }
 
@@ -29,7 +31,8 @@ async function ownSession(api, signIn) {
 }
 
 test('the list shows its seven columns on one line and the inspector opens under it', async ({ api, signIn }) => {
-  const cert = await issueCert(api, (await createCA(api)).id)
+  // Described: a column with nothing to show is not drawn
+  const cert = await issueCert(api, (await createCA(api)).id, { description: 'Front door' })
   const page = await ownSession(api, signIn)
   await openListOn(page, cert.common_name)
   const main = page.getByRole('main')

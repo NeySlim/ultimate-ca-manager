@@ -137,6 +137,10 @@ test.describe('desktop, PKI and protocols', () => {
     await createCA(api)
     await createCA(api)
     await page.goto('/')
+    // Folded until asked for
+    const unfold = page.locator('#card-unfold-hierarchy')
+    await expect(unfold.or(page.locator('#card-hierarchy'))).toBeVisible()
+    if (await unfold.count()) await unfold.click()
     const trees = page.locator('.hier-columns > .hier-tree')
     await expect(trees.nth(1)).toBeVisible()
     const gaps = await trees.evaluateAll((els) => {
