@@ -199,7 +199,7 @@ def ssh_floor(table, scalar, rows, has_column, types):
 
 
 def audit_floor(table, scalar, rows, has_column, types):
-    """A table no step seeds: its highest id, and the ids its audit entries name."""
+    """The highest id of the table, and the ids its audit entries name."""
     return int(max([scalar(f"SELECT MAX(id) FROM {table}") or 0, *_ids_in_audit(rows, types, has_column)]))
 
 
@@ -207,7 +207,8 @@ def _bound(floor, table):
     return lambda scalar, rows, has_column, types: floor(table, scalar, rows, has_column, types)
 
 
-# The floor each upgrade step seeds its tables with
+# The floor each upgrade step seeds its tables with. Not 208's: a restore raises the counter of the
+# ACME CA accounts past the archived audit entries only (id_counters.raise_past_archived_audit)
 SEEDED = {
     'users': users_floor,
     'certificates': certificates_floor,

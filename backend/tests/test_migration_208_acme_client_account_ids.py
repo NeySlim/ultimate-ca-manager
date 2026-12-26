@@ -9,7 +9,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 
 from models import AcmeClientAccount, AcmeClientOrder, AuditLog, SystemConfig
 from models.acme_dns_update import AcmeDnsUpdateKey, AcmeProxyDnsChallenge
@@ -210,5 +210,36 @@ def test_postgresql_empties_the_setting_and_moves_the_sequence(capsys):
                                   "VALUES ('acme_client_account', '30'), ('acme_account', '900')"))
                 _step().upgrade(conn)
                 assert account() == 31
+        finally:
+            engine.dispose()
+
+
+@pytest.mark.postgres
+@pytest.mark.skipif(not PG_URL, reason='UCM_TEST_PG_URL or UCM_TEST_APP_PG_URL not set')
+def test_postgresql_keeps_the_account_chosen_while_the_step_runs(capsys):
+    """A node still serving stores a choice between the step's read and its write: the choice stays."""
+    with _pg_schema(f"migtest_208c_{os.getenv('PYTEST_XDIST_WORKER', 'main')}") as url:
+        engine = create_engine(url)
+        chosen = []
+
+        def choose(_conn, _cursor, statement, *_args):
+            if statement.startswith('UPDATE system_config') and not chosen:
+                chosen.append(True)
+                with engine.begin() as other:
+                    other.execute(text("UPDATE system_config SET value = '1' WHERE key = :k"), {'k': SETTING})
+
+        try:
+            with engine.begin() as conn:
+                conn.execute(text(f'CREATE TABLE {TABLE} (id SERIAL PRIMARY KEY, label TEXT)'))
+                conn.execute(text('CREATE TABLE system_config (id SERIAL PRIMARY KEY, key TEXT UNIQUE, value TEXT)'))
+                conn.execute(text(f"INSERT INTO {TABLE} (label) VALUES ('a')"))
+                conn.execute(text("INSERT INTO system_config (key, value) VALUES (:k, '9')"), {'k': SETTING})
+            event.listen(engine, 'before_cursor_execute', choose)
+            with engine.begin() as conn:
+                _step().upgrade(conn)
+            event.remove(engine, 'before_cursor_execute', choose)
+            with engine.connect() as conn:
+                assert chosen and conn.execute(text('SELECT value FROM system_config')).scalar() == '1'
+            assert SETTING not in capsys.readouterr().out
         finally:
             engine.dispose()
