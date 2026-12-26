@@ -54,8 +54,9 @@
 :root .atl .side-tip { position: fixed; z-index: 1; transform: translateY(-50%); max-width: 280px; padding: 5px 9px; border: 1px solid var(--control); border-radius: 5px; background: var(--panel); color: var(--text); font-size: var(--fs-text); line-height: 1.4; box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 30%, transparent); pointer-events: none; }
 
 /* A low window: closer lines and groups, every entry of an administrator in view from 900 px of height; the drawer
-   keeps its targets. 26 px stays above the 24 px a pointer target needs (WCAG 2.2, 2.5.8). */
-@media (max-height: 960px) {
+   keeps its targets, and so does a screen touched by a finger, at any size. 26 px stays above the 24 px a pointer
+   target needs (WCAG 2.2, 2.5.8). */
+@media (max-height: 960px) and (pointer: fine) {
   :root .atl .side-menu .side-scroll { padding: 2px 10px 4px; }
   :root .atl .side-menu .side-group + .side-group { margin-top: 6px; }
   :root .atl .side-menu .side-title { padding: 2px 8px 1px; }
@@ -64,6 +65,8 @@
   :root .atl .side-menu.rail .side-group + .side-group { margin-top: 4px; padding-top: 4px; }
   :root .atl .side-menu.rail .side-link { min-height: 28px; padding: 4px; }
 }
+
+@media (pointer: coarse) { :root .atl .side-menu:is(.side-menu, .rail) .side-link { min-height: 40px; } }
 
 /* The drawer: the window's height at its left edge, entries a finger can press */
 :root .atl dialog.side-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(320px, 88vw); height: 100dvh; max-height: none; border-width: 0 1px 0 0; border-radius: 0; overflow: hidden; }

@@ -384,3 +384,20 @@ test.describe('the detail panel', () => {
     expect((await box(dock(page))).y).toBeGreaterThanOrEqual(list.y + list.height - EPS)
   })
 })
+
+test.describe('a touch screen of 1280 x 800', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true })
+  test('the menu keeps entries a finger can press, all within reach', async ({ page, api: _api }) => {
+    await open(page, '/')
+    const entries = page.locator('#side-menu a[data-module]')
+    await expect(entries.first()).toBeVisible()
+    const heights = async () => entries.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
+    expect(Math.min(...await heights())).toBeGreaterThanOrEqual(40)
+    await entries.last().scrollIntoViewIfNeeded()
+    await expect(entries.last()).toBeInViewport({ ratio: 1 })
+    // Folded too
+    await page.locator('#side-toggle').tap()
+    await expect(page.locator('#side-menu')).toHaveClass(/rail/)
+    expect(Math.min(...await heights())).toBeGreaterThanOrEqual(40)
+  })
+})
