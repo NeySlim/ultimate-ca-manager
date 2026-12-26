@@ -45,8 +45,9 @@ export default function SecurityPanel({ hasPermission }) {
 
   const saveMtls = async () => {
     try {
-      const { enabled, required, trusted_ca_id: ca } = mtls
-      const data = (await mtlsService.updateSettings({ enabled, required, trusted_ca_id: ca || null })).data || {}
+      // Only what was changed: a form that could not be read, or read long ago, erases nothing
+      const body = Object.fromEntries(changedKeys(mtls, savedMtls, MTLS_KEYS).map((k) => [k, k === 'trusted_ca_id' ? mtls[k] || null : mtls[k]]))
+      const data = (await mtlsService.updateSettings(body)).data || {}
       setMtls((prev) => ({ ...prev, ...data }))
       setSavedMtls({ ...mtls, ...data })
       // A hot reload keeps the service up, a Docker install restarts by itself: only a real restart is awaited (#452)

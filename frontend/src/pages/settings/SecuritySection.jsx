@@ -186,6 +186,7 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
                   ...unlistedAnchors.map((id) => ({ value: id, label: savedMtls?.trusted_ca?.refid === id ? savedMtls.trusted_ca.name : id })),
                 ]} />
             )}
+            {mtlsSettings.enabled && !mtlsSettings.trusted_ca_id && <Notice tone="warn">{t('settings.mtls.noCa')}</Notice>}
             {mtlsSettings.enabled && (
               <>
                 <ToggleSwitch id="set-mtls_required" checked={mtlsSettings.required || false}

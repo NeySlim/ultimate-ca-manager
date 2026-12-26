@@ -3,7 +3,7 @@
  * closes the HTTPS port to ACME, SCEP and EST clients and API keys without a certificate too.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import en from '../../../i18n/locales/en.json'
 
 const text = (key) => key.split('.').reduce((node, part) => node?.[part], en) ?? key
@@ -40,6 +40,18 @@ describe('SecuritySection mTLS notes', () => {
     renderMtls({ enabled: false }, { enabled: true })
     const warning = screen.getByText(text('settings.mtls.offWarning'))
     expect(warning.textContent).toMatch(/signs out every session a client certificate opened or unlocked, yours included/)
+  })
+
+  it('says that mTLS on without a CA signs no one in, a checking proxy apart', () => {
+    const note = () => screen.queryByText(text('settings.mtls.noCa'))
+    renderMtls({ enabled: true, trusted_ca_id: '' })
+    expect(note()).toHaveTextContent(/no client certificate.*proxy/i)
+    cleanup()
+    renderMtls({ enabled: true, trusted_ca_id: 'ca-1' })
+    expect(note()).toBeNull()
+    cleanup()
+    renderMtls({ enabled: false, trusted_ca_id: '' })
+    expect(note()).toBeNull()
   })
 
   it('says nothing of it while mTLS stays off', () => {
