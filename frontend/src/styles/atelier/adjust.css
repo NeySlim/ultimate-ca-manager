@@ -109,10 +109,10 @@
 
 /* Beside the dock at the right, a toolbar short of room folds as the mockup's phone toolbar
    (components/atelier/Toolbar.jsx): the search on its own line, then the filters and the tools on one
-   line: the filters share what the tools leave, so that no button goes to a line of its own. */
+   line: the filters share what the tools leave by the length of their choice (--chars, plus 6 for the arrow and
+   the padding), so that no button goes to a line of its own. */
 :root .atl .toolbar.folded{flex-wrap:wrap}
-:root .atl .toolbar.folded>.filter-select{flex:1 1 96px;min-width:0}
-:root .atl .toolbar.folded:has(>.filter-select~.filter-select~.filter-select~.filter-select)>.columns-button>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+:root .atl .toolbar.folded>.filter-select{flex:calc(var(--chars,10) + 6) 1 0;min-width:72px;max-width:260px}
 :root .atl .toolbar.folded .search{flex-basis:100%}
 :root .atl .toolbar.folded .search-status{min-width:0}
 :root .atl .toolbar.folded .search-status:empty{display:none}

@@ -36,17 +36,19 @@ describe('the tools of a list', () => {
     expect(buttons()).toEqual(['columns', 'density', 'export-list', 'filters'])
   })
 
-  it('beside the panel, short of room, share one menu: density, export, advanced filters', () => {
+  it('beside the panel, short of room, share one menu: columns, density, export, advanced filters', () => {
     short(true)
     draw('dock-right')
-    expect(buttons()).toEqual(['columns', 'More list tools'])
+    expect(buttons()).toEqual(['More list tools'])
     const open = () => { fireEvent.click(screen.getByRole('button', { name: 'More list tools' })); return screen.getByRole('menu') }
     const items = [...open().querySelectorAll('[data-action]')]
-    expect(items.map((b) => b.dataset.action).sort()).toEqual(['density', 'export-list', 'filters'])
+    expect(items.map((b) => b.dataset.action).sort()).toEqual(['columns', 'density', 'export-list', 'filters'])
     fireEvent.click(items.find((b) => b.dataset.action === 'export-list'))
     expect(onExport).toHaveBeenCalledTimes(1)
     fireEvent.click(open().querySelector('[data-action="filters"]'))
     expect(onFilters).toHaveBeenCalledTimes(1)
+    fireEvent.click(open().querySelector('[data-action="columns"]'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     fireEvent.click(open().querySelector('[data-action="density"]'))
     expect(open().querySelector('[data-action="density"]')).toHaveAttribute('aria-checked', 'true')
   })

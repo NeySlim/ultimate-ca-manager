@@ -25,10 +25,20 @@ for (const lang of ['en', 'fr', 'de']) {
         })
         expect(lines.rows.filter((r) => r.every((k) => k === 'button')), `${path} at ${width}`).toEqual([])
         expect(lines.over, `${path} at ${width}`).toBeLessThanOrEqual(1)
+        // Each filter shows its whole choice
+        const cut = await toolbar.evaluate((el) => {
+          const ctx = document.createElement('canvas').getContext('2d')!
+          return [...el.querySelectorAll('select')].filter((s) => {
+            const cs = getComputedStyle(s)
+            ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+            return ctx.measureText(s.options[s.selectedIndex]?.text || '').width > s.getBoundingClientRect().width - 37.5
+          }).map((s) => `${s.options[s.selectedIndex].text}: ${Math.round(s.getBoundingClientRect().width)}`)
+        })
+        expect(cut, `${path} at ${width}`).toEqual([])
         if (path.startsWith('/certificates')) {
           expect(lines.rows.length, `${path} at ${width}`).toBeLessThanOrEqual(2)
           await toolbar.locator('[aria-haspopup="menu"]').click()
-          await expect(page.getByRole('menu').locator('[data-action]')).toHaveCount(3)
+          await expect(page.getByRole('menu').locator('[data-action]')).toHaveCount(4)
           await page.keyboard.press('Escape')
         }
       }

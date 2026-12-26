@@ -21,7 +21,7 @@ import { AtelierDialog } from './AtelierDialog'
  * @param {string} [p.tableLabel]  accessible name of the table's scrolling region
  * @param {import('react').ReactNode} p.search  the toolbar's search field and selects (SearchField, FilterSelect)
  * @param {import('react').ReactNode} [p.tools]  more tools after the divider (a page's own)
- * @param {Array<{ id, icon, label, onClick }>} [p.moreTools]  icon tools, last; with the density and the export they go in one
+ * @param {Array<{ id, icon, label, onClick }>} [p.moreTools]  icon tools, last; with the columns, the density and the export they go in one
  *   « … » beside the panel, when the toolbar is short of room
  * @param {import('react').ReactNode} [p.applied]  AppliedFilters
  * @param {import('react').ReactNode} [p.batch]  BatchBar, while rows are ticked
@@ -59,12 +59,13 @@ export function TableView({
   return (
     <section className="table-workspace" aria-label={label} aria-busy={busy || undefined}>
       <Toolbar tools={(folded) => {
-        const menu = folded && icons.length > 1
+        const all = [columnsDialog && { id: 'columns', icon: 'columns', label: t('table.columns'), onClick: () => setDialog(true) }, ...icons].filter(Boolean)
+        if (folded && all.length > 1) return <><ActionMenu quiet={false} label={t('table.moreTools')} items={all} />{tools}</>
         return (
           <>
             {(columnsDialog || icons.length > 0 || tools) && <ToolsDivider />}
             {columnsDialog && <ColumnsButton label={t('table.columns')} onClick={() => setDialog(true)} />}
-            {menu ? <ActionMenu quiet={false} label={t('table.moreTools')} items={icons} /> : icons.map((a) => (a.id === 'density'
+            {icons.map((a) => (a.id === 'density'
               ? <DensityButton key={a.id} label={a.label} title={t('table.changeDensity')} pressed={a.checked} onClick={a.onClick} />
               : <IconBtn key={a.id} icon={a.icon} label={a.label} data-action={a.id} onClick={a.onClick} />))}
             {tools}
