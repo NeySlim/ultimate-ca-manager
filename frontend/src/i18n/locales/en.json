@@ -5348,6 +5348,7 @@
     "backupScheduleNoPassword": "Scheduled backups are on but no password is set: nothing is backed up until you set one.",
     "clearBackupPasswordScheduleOff": "Clear the backup password? Scheduled backups are turned off until a new password is set.",
     "expiryAlertsNoRecipient": "Expiry alerts are on but have no recipient: no e-mail is sent.",
+    "emailOff": "E-mail sending is turned off: no e-mail is sent.",
     "expiryCheckNoRecipient": "No e-mail sent: expiry alerts have no recipient.",
     "httpsNameMismatchTitle": "Certificate does not match this server's name",
     "httpsNameMismatchBody": "The certificate covers {{names}} but this interface is reached as {{hosts}}. Browsers will show a certificate error.",

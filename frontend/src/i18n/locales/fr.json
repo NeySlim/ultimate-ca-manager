@@ -5307,6 +5307,7 @@
     "backupScheduleNoPassword": "Les sauvegardes planifiées sont activées mais aucun mot de passe n’est défini : rien n’est sauvegardé tant que vous n’en définissez pas un.",
     "clearBackupPasswordScheduleOff": "Effacer le mot de passe de sauvegarde ? Les sauvegardes planifiées sont désactivées jusqu’à ce qu’un nouveau mot de passe soit défini.",
     "expiryAlertsNoRecipient": "Les alertes d’expiration sont activées mais n’ont aucun destinataire : aucun e-mail n’est envoyé.",
+    "emailOff": "L’envoi des e-mails est désactivé : aucun e-mail n’est envoyé.",
     "expiryCheckNoRecipient": "Aucun e-mail envoyé : les alertes d’expiration n’ont aucun destinataire.",
     "httpsNameMismatchTitle": "Le certificat ne correspond pas au nom de ce serveur",
     "httpsNameMismatchBody": "Le certificat couvre {{names}} mais cette interface est atteinte par {{hosts}}. Les navigateurs afficheront une erreur de certificat.",

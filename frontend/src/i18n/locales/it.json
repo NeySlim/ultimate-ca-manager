@@ -5348,6 +5348,7 @@
     "backupScheduleNoPassword": "I backup pianificati sono attivi ma non è impostata alcuna password: non viene salvato nulla finché non ne imposti una.",
     "clearBackupPasswordScheduleOff": "Cancellare la password di backup? I backup pianificati vengono disattivati finché non viene impostata una nuova password.",
     "expiryAlertsNoRecipient": "Gli avvisi di scadenza sono attivi ma senza destinatario: non viene inviata nessuna email.",
+    "emailOff": "L’invio delle email è disattivato: non viene inviata nessuna email.",
     "expiryCheckNoRecipient": "Nessuna email inviata: gli avvisi di scadenza non hanno destinatario.",
     "httpsNameMismatchTitle": "Il certificato non corrisponde al nome di questo server",
     "httpsNameMismatchBody": "Il certificato copre {{names}} ma a questa interfaccia si accede come {{hosts}}. I browser mostreranno un errore del certificato.",

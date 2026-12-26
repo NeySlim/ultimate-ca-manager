@@ -20,7 +20,7 @@ const OAUTH_CONSOLES = {
 const ALERT_DAYS = [90, 60, 30, 14, 7, 3, 1]
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
-export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, canWrite, isMobile, testRecipient = '', setTestRecipient, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryAlertsError, onReadExpiryAlerts, expiryWithoutRecipient = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
+export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, onTurnOn, canWrite, isMobile, testRecipient = '', setTestRecipient, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryAlertsError, onReadExpiryAlerts, expiryWithoutRecipient = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
   const { t } = useTranslation()
   const testButton = useRef(null)
   useRefocusAfter(emailTesting, testButton)
@@ -37,6 +37,12 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
   return (
     <>
       <SettingsGroup legend={t('settings.smtpConfig')}>
+        {savedEmail?.smtp_host && savedEmail.enabled === false && (
+          <Notice tone="warn" role="status">
+            {t('settings.emailOff')}{' '}
+            {canWrite('settings') && <Btn write onClick={onTurnOn}>{t('protocols.status.turnOn')}</Btn>}
+          </Notice>
+        )}
         <Input id="set-smtp_host" label={lockedLabel('settings.smtpHost')} disabled={locked} value={settings.smtp_host || ''}
           onChange={(e) => updateSetting('smtp_host', e.target.value)} placeholder={t('settings.smtpHostPlaceholder')} />
         <NumberInput id="set-smtp_port" label={lockedLabel('settings.smtpPort')} disabled={locked} value={shownNumber(settings.smtp_port)}

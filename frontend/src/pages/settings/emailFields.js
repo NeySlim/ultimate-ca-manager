@@ -6,6 +6,7 @@ export const MASKED = '********'
 
 export function readEmail(api = {}) {
   return {
+    enabled: api.enabled,
     smtp_host: api.smtp_host,
     smtp_port: api.smtp_port,
     smtp_username: api.smtp_username,
@@ -30,9 +31,11 @@ export function readEmail(api = {}) {
   }
 }
 
-/** What a save sends: the settings changed, and the server on, which this form has no switch for. */
-export const emailBody = (draft, saved, mayMoveTarget) => (
-  { ...changedBody(written(draft, saved, mayMoveTarget), written(saved, saved, false)), enabled: true })
+/** What a save sends: the settings changed. The first server saved goes on; one turned off since stays off. */
+export const emailBody = (draft, saved, mayMoveTarget) => ({
+  ...changedBody(written(draft, saved, mayMoveTarget), written(saved, saved, false)),
+  ...(!saved.smtp_host && draft.smtp_host ? { enabled: true } : {}),
+})
 
 function written(draft, saved, mayMoveTarget) {
   const secret = draft.smtp_oauth_client_secret

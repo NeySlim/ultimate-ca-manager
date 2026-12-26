@@ -97,8 +97,7 @@ describe('a save sends what was changed, and that alone', () => {
     await save()
     await waitFor(() => expect(service[method]).toHaveBeenCalledTimes(1))
     const sent = service[method].mock.calls[0].at(-1)
-    // The mail form has no switch: a save turns its server on
-    expect(sent).toEqual(method === 'updateEmailSettings' ? { ...body, enabled: true } : body)
+    expect(sent).toEqual(body)
   })
 
   it('the expiry alerts', async () => {

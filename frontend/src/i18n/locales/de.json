@@ -5348,6 +5348,7 @@
     "backupScheduleNoPassword": "Geplante Sicherungen sind aktiv, aber es ist kein Passwort festgelegt: Es wird nichts gesichert, bis Sie eines festlegen.",
     "clearBackupPasswordScheduleOff": "Sicherungspasswort löschen? Geplante Sicherungen werden ausgeschaltet, bis ein neues Passwort festgelegt wird.",
     "expiryAlertsNoRecipient": "Ablaufwarnungen sind aktiv, haben aber keinen Empfänger: Es wird keine E-Mail gesendet.",
+    "emailOff": "Der E-Mail-Versand ist ausgeschaltet: Es wird keine E-Mail gesendet.",
     "expiryCheckNoRecipient": "Keine E-Mail gesendet: Die Ablaufwarnungen haben keinen Empfänger.",
     "httpsNameMismatchTitle": "Das Zertifikat passt nicht zum Namen dieses Servers",
     "httpsNameMismatchBody": "Das Zertifikat gilt für {{names}}, diese Oberfläche wird aber über {{hosts}} aufgerufen. Browser zeigen einen Zertifikatsfehler an.",

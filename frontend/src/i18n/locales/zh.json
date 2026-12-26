@@ -5348,6 +5348,7 @@
     "backupScheduleNoPassword": "定时备份已启用但未设置密码：设置密码之前不会备份任何内容。",
     "clearBackupPasswordScheduleOff": "清除备份密码？在设置新密码之前，定时备份将被关闭。",
     "expiryAlertsNoRecipient": "到期提醒已启用但没有收件人：不会发送电子邮件。",
+    "emailOff": "电子邮件发送已关闭：不会发送电子邮件。",
     "expiryCheckNoRecipient": "未发送电子邮件：到期提醒没有收件人。",
     "httpsNameMismatchTitle": "证书与此服务器的名称不匹配",
     "httpsNameMismatchBody": "该证书涵盖 {{names}}，但此界面是通过 {{hosts}} 访问的。浏览器将显示证书错误。",

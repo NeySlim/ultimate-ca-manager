@@ -40,6 +40,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Settings, protocols, roles and account: a field changed while a slow save was running could be lost when the answer came, or when the page was left with **Save**. It now stays, and leaving waits until it is written too.
 - Settings: a section whose values could not be read showed its defaults, which a save would have stored. It now says so and offers **Retry**, with nothing to edit; so do the ACME settings, the EAB rule and the EAB credentials.
 - E-mail: a mail server saved for the first time took another sender name than the one the API gave. `GET /api/v2/settings/email` now gives the name in use, empty once cleared, and `null` for a missing port.
+- E-mail: saving any setting of the section turned sending back on after the API had turned it off. Only the first mail server saved turns it on; while it is off, the section says so with a **Turn on** button.
 - ACME: `/acme/terms` was empty while the settings showed the default terms. Both now give the same text, and terms saved empty stay empty.
 - Audit: `PUT /api/v2/system/audit/syslog` put back to its default every key the request left out; it now keeps the stored value. A `null` or a value of another type answers `400`: a `port` of `null` failed with `500` and a `tls_verify` of `null` turned the certificate check off.
 - SSH hosts and metrics: revoking an enrollment token and turning the metrics endpoint off took effect at once; both now ask first and say what stops working.

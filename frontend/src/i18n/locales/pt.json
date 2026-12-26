@@ -5348,6 +5348,7 @@
     "backupScheduleNoPassword": "Os backups agendados estão ativados, mas nenhuma senha está definida: nada será salvo até que você defina uma.",
     "clearBackupPasswordScheduleOff": "Apagar a senha de backup? Os backups agendados ficam desativados até que uma nova senha seja definida.",
     "expiryAlertsNoRecipient": "Os alertas de expiração estão ativados, mas sem destinatário: nenhum e-mail é enviado.",
+    "emailOff": "O envio de e-mails está desativado: nenhum e-mail é enviado.",
     "expiryCheckNoRecipient": "Nenhum e-mail enviado: os alertas de expiração não têm destinatário.",
     "httpsNameMismatchTitle": "O certificado não corresponde ao nome deste servidor",
     "httpsNameMismatchBody": "O certificado cobre {{names}}, mas esta interface é acessada como {{hosts}}. Os navegadores exibirão um erro de certificado.",

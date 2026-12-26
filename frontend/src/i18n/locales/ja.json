@@ -5348,6 +5348,7 @@
     "backupScheduleNoPassword": "定期バックアップは有効ですがパスワードが未設定です。設定するまでバックアップは行われません。",
     "clearBackupPasswordScheduleOff": "バックアップパスワードを消去しますか？新しいパスワードを設定するまで、定期バックアップは無効になります。",
     "expiryAlertsNoRecipient": "有効期限アラートは有効ですが宛先がありません。E-mail は送信されません。",
+    "emailOff": "E-mail の送信はオフです。E-mail は送信されません。",
     "expiryCheckNoRecipient": "E-mail は送信されませんでした。有効期限アラートに宛先がありません。",
     "httpsNameMismatchTitle": "証明書がこのサーバーの名前と一致しません",
     "httpsNameMismatchBody": "証明書は {{names}} を対象としていますが、このインターフェースは {{hosts}} でアクセスされています。ブラウザーに証明書エラーが表示されます。",

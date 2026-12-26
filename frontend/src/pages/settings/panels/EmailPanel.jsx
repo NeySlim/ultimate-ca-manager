@@ -164,6 +164,13 @@ export default function EmailPanel({ hasPermission }) {
       })
     } catch (e) { showError(e.message || t('settings.smtpOauthFailure')) }
   }
+  const turnOn = async () => {
+    try {
+      await settingsService.updateEmailSettings({ enabled: true })
+      showSuccess(t('messages.success.update.settings'))
+      await load()
+    } catch (e) { showError(e.message || t('messages.errors.updateFailed.settings')) }
+  }
   const revoke = async () => {
     const title = t('settings.smtpOauthRevoke')
     if (!await showConfirm(t('settings.smtpOauthRevokeConfirm'), { title, confirmText: title, variant: 'danger' })) return
@@ -176,7 +183,7 @@ export default function EmailPanel({ hasPermission }) {
 
   if (!mail.draft) return <SectionWait error={error} onRetry={() => load()} />
   return (
-    <EmailSection hasPermission={hasPermission} canWrite={canWrite} settings={mail.draft} savedEmail={mail.saved} fieldErrors={errors} updateSetting={update} isMobile={isMobile}
+    <EmailSection hasPermission={hasPermission} canWrite={canWrite} settings={mail.draft} savedEmail={mail.saved} fieldErrors={errors} updateSetting={update} onTurnOn={turnOn} isMobile={isMobile}
       testRecipient={recipient} setTestRecipient={setRecipient} defaultTestRecipient={defaultRecipient} emailTesting={testing} emailTestResult={testResult} handleTestEmail={test}
       oauthDirty={oauthDirty} applyOAuthProviderPreset={pickProvider} handleSmtpOAuthAuthorize={authorize} handleSmtpOAuthRevoke={revoke}
       expiryAlerts={alerts} expiryAlertsError={alertsError} onReadExpiryAlerts={loadAlerts} expiryWithoutRecipient={Boolean(savedAlerts?.enabled) && !hasRecipient(savedAlerts)}
