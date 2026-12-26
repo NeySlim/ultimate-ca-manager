@@ -78,7 +78,7 @@ class IssuanceMixin:
         Args:
             order_id: Order identifier
             csr_pem: PEM-encoded Certificate Signing Request
-            ca_refid: CA to sign with (optional, resolved from domain config → global default → first available)
+            ca_refid: CA to sign with (optional, resolved from domain config → global default → _select_signing_ca)
             approval: the approved request this issuance carries out (the
                 approval gate is then passed)
             
@@ -513,7 +513,8 @@ class IssuanceMixin:
         return isinstance(exc, (device_orders.DeviceWithdrawn, SubjectTaken))
 
     def _select_signing_ca(self, ca_refid, warn=True):
-        """The CA *ca_refid* names, else the first CA able to sign."""
+        """The CA *ca_refid* names, else the first able to sign: one that is neither a root (CA/Browser
+        Forum BR 6.1.7) nor hidden from the issuance pickers when there is one, any CA otherwise."""
         from models import CA
         if ca_refid:
             return CA.query.filter_by(refid=ca_refid).first()
@@ -525,13 +526,31 @@ class IssuanceMixin:
             CA.crt.isnot(None), CA.crt != '',
             CA.offline.is_(False),
         ).order_by(CA.id.asc()).all()
-        ca = next((c for c in candidates if not c.revoked_in_chain), None)
+        ca = (next((c for c in candidates if self._issues_by_default(c) and not c.revoked_in_chain), None)
+              or next((c for c in candidates if not c.revoked_in_chain), None))
         if ca is not None and warn:
             logger.warning(
                 "ACME: no issuing CA configured, falling back to CA %s (%s)",
                 ca.id, ca.descr,
             )
         return ca
+
+    @staticmethod
+    def _issues_by_default(ca) -> bool:
+        """Whether *ca* is listed, inside its validity (out of it every order would fail) and holds no
+        root's key, a root's cross-certificate included."""
+        import base64
+        from cryptography import x509
+        from models import CA
+        from utils.ca_signing_window import check_issuer_window
+        from utils.cert_issuer import same_key_refids
+        if ca.issuance_hidden:
+            return False
+        try:
+            check_issuer_window(x509.load_pem_x509_certificate(base64.b64decode(ca.crt)))
+        except ValueError:  # IssuerWindowError, or a certificate that cannot be read
+            return False
+        return not any(c.is_root for c in CA.query.filter(CA.refid.in_(same_key_refids(ca))))
 
     def _auto_supersede(self, new_order, new_cert_id: int):
         """Revoke previous certificates for the same domains if revoke_on_renewal is enabled."""
@@ -751,7 +770,7 @@ class IssuanceMixin:
         1. Local ACME domain mapping (acme_local_domains table)
         2. DNS domain-specific CA (acme_domains.issuing_ca_id)
         3. Global default from acme.issuing_ca_id config
-        4. None: nothing chosen, _select_signing_ca takes the first CA able to sign
+        4. None: nothing chosen, _select_signing_ca takes an issuing CA able to sign, else a root
 
         Raises IssuingCAUnusable when the chosen CA is gone, offline (with or
         without its key), revoked (itself or an ancestor) or has no private key.

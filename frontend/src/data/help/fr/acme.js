@@ -81,7 +81,7 @@ export default {
           '1. Mappage de domaine local : correspondance exacte du domaine, puis domaine parent',
           '2. Mappage de domaine DNS : vérifie l’AC émettrice configurée pour le fournisseur DNS',
           '3. Valeur par défaut globale : l’AC définie dans la configuration du serveur ACME',
-          '4. Seulement si aucune étape ci-dessus n’a choisi d’AC : la première AC capable de signer (clé privée, en ligne, non révoquée)',
+          '4. Seulement si aucune étape ci-dessus n’a choisi d’AC : la première AC intermédiaire capable de signer (clé privée, en ligne, valide, non révoquée) et proposée à l’émission ; à défaut, la première AC capable de signer, racine comprise',
           'Une AC choisie (mappage de domaine ou valeur par défaut) qui ne peut pas signer (supprimée, sans clé privée, hors ligne ou révoquée) fait refuser la commande : aucune autre AC ne signe à sa place',
         ]
       },
@@ -155,7 +155,7 @@ Lorsqu’un client ACME demande un certificat, UCM détermine l’AC de signatur
 1. **Mappage de domaine local** : Correspondance exacte, puis correspondance de domaine parent
 2. **Mappage de domaine DNS** : L’AC configurée pour le fournisseur DNS
 3. **Valeur par défaut globale** : L’AC définie dans la configuration du serveur ACME
-4. **Première disponible** : seulement si rien ci-dessus n’a choisi d’AC, la première AC capable de signer (clé privée, en ligne, non révoquée)
+4. **Première disponible** : seulement si rien ci-dessus n’a choisi d’AC, la première AC intermédiaire capable de signer (clé privée, en ligne, valide, non révoquée) et proposée à l’émission ; à défaut, la première AC capable de signer, racine comprise
 
 Une AC choisie par un mappage de domaine ou comme valeur par défaut qui ne peut pas signer (supprimée, sans clé privée, hors ligne ou révoquée) fait refuser la commande : aucune autre AC ne signe à sa place.
 
