@@ -222,6 +222,7 @@ tests/test_migration_204*.py
 tests/test_migration_205*.py
 tests/test_migration_206*.py
 tests/test_migration_207*.py
+tests/test_migration_208*.py
 tests/test_builtin_role_parent.py
 tests/test_ca_tag.py
 tests/test_discovery_protocol.py
