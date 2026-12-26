@@ -146,8 +146,8 @@ describe('the proxy assistant', () => {
   it('stays closed while the client settings could not be read', async () => {
     acmeService.getClientSettings = vi.fn().mockRejectedValue(new Error('Database unavailable'))
     at('/acme-client?tab=proxy')
-    const button = await screen.findByRole('button', { name: 'acme.proxyWizard.open' })
-    expect(button).toBeDisabled()
+    await waitFor(() => expect(document.getElementById('retry-acme-client')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: 'acme.proxyWizard.open' })).toBeNull()
     expect(notificationSpies.showError).toHaveBeenCalledWith('Database unavailable')
   })
 })

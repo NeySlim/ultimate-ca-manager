@@ -6,7 +6,6 @@ import { useMobile } from '../../../contexts/MobileContext'
 import { usePermission } from '../../../hooks'
 import { changedBody, changedKeys, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
 import { secretRequiredForTarget, smtpSecretTargets } from '../../../lib/secretTarget'
-import { reportSilentFailure } from '../../../lib/silentFailure'
 import { fieldMessages, hasRecipient, refusalMessage } from '../fieldChecks'
 import { emailBody, readEmail } from '../emailFields'
 import { expiryCheckOutcome } from '../expiryCheck'
@@ -14,7 +13,6 @@ import { followConsent } from '../smtpAuthorize'
 import EmailSection from '../EmailSection'
 import SectionWait from '../SectionWait'
 
-const NO_ALERTS = { enabled: false, alert_days: [], recipients: [], include_revoked: false }
 const keysOf = (saved, draft) => Object.keys({ ...saved, ...draft })
 
 export default function EmailPanel({ hasPermission }) {
@@ -28,8 +26,10 @@ export default function EmailPanel({ hasPermission }) {
   const latest = useRef(mail)
   latest.current = mail
   const [error, setError] = useState(null)
-  const [alerts, setAlerts] = useState(NO_ALERTS)
-  const [savedAlerts, setSavedAlerts] = useState(NO_ALERTS)
+  // null until read: alerts that could not be are not editable
+  const [alerts, setAlerts] = useState(null)
+  const [savedAlerts, setSavedAlerts] = useState(null)
+  const [alertsError, setAlertsError] = useState(null)
   const [presets, setPresets] = useState({})
   const [editing, setEditing] = useState(false)
   const [recipient, setRecipient] = useState('')
@@ -51,15 +51,20 @@ export default function EmailPanel({ hasPermission }) {
       return null
     }
   }, [])
-  useEffect(() => {
-    load()
-    settingsService.getExpiryAlerts().then((res) => {
+  const loadAlerts = useCallback(async () => {
+    setAlertsError(null)
+    try {
+      const res = await settingsService.getExpiryAlerts()
       setAlerts(res.data || res)
       setSavedAlerts(res.data || res)
-    }).catch((e) => reportSilentFailure('loadExpiryAlerts', e))
+    } catch (e) { setAlertsError(e) }
+  }, [])
+  useEffect(() => {
+    load()
+    loadAlerts()
     // Optional: the form has its own fallbacks
     settingsService.getSmtpOAuthProviders().then((res) => setPresets(res?.data?.providers || res?.providers || {})).catch(() => {})
-  }, [load])
+  }, [load, loadAlerts])
 
   const update = (key, value) => {
     clearError(key)
@@ -87,7 +92,7 @@ export default function EmailPanel({ hasPermission }) {
     reset: () => setMail((m) => ({ ...m, draft: m.saved })),
   })
 
-  const alertsChanged = changedKeys(alerts, savedAlerts, keysOf(savedAlerts, alerts)).map((k) => `expiry.${k}`)
+  const alertsChanged = alerts ? changedKeys(alerts, savedAlerts, keysOf(savedAlerts, alerts)).map((k) => `expiry.${k}`) : []
   useSavePart('expiry', {
     changed: alertsChanged,
     check: () => fieldMessages({ expiry: alerts }, alertsChanged, t),
@@ -175,7 +180,7 @@ export default function EmailPanel({ hasPermission }) {
     <EmailSection hasPermission={hasPermission} canWrite={canWrite} settings={mail.draft} savedEmail={mail.saved} fieldErrors={errors} updateSetting={update} isMobile={isMobile}
       testRecipient={recipient} setTestRecipient={setRecipient} defaultTestRecipient={defaultRecipient} emailTesting={testing} emailTestResult={testResult} handleTestEmail={test}
       oauthDirty={oauthDirty} applyOAuthProviderPreset={pickProvider} handleSmtpOAuthAuthorize={authorize} handleSmtpOAuthRevoke={revoke}
-      expiryAlerts={alerts} expiryWithoutRecipient={Boolean(savedAlerts.enabled) && !hasRecipient(savedAlerts)}
+      expiryAlerts={alerts} expiryAlertsError={alertsError} onReadExpiryAlerts={loadAlerts} expiryWithoutRecipient={Boolean(savedAlerts?.enabled) && !hasRecipient(savedAlerts)}
       setExpiryAlerts={(next) => { clearError('expiry.recipients'); setAlerts(next) }} triggerExpiryCheck={checkAlerts}
       showTemplateEditor={editing} setShowTemplateEditor={setEditing} />
   )

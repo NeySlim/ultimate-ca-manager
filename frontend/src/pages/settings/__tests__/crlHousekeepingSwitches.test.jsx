@@ -37,7 +37,7 @@ function renderSecurity(perms, settings = {}, updateSetting = vi.fn()) {
       updateSetting={updateSetting}
       hasPermission={(p) => perms.includes(p)} encryption={encryptionProp()}
       anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
-      mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]}
+      mtlsSettings={{}} setMtlsSettings={vi.fn()} cas={[]}
     />
   )
   openFolds()

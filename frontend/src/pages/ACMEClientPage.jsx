@@ -6,7 +6,7 @@
 import { Suspense, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
-import { Zone, Btn, EmptyBlock, PageHead, SkeletonPanel } from '../components/atelier'
+import { Zone, Btn, EmptyBlock, LoadCause, LoadError, PageHead, SkeletonPanel } from '../components/atelier'
 import { usePermission } from '../hooks'
 import { publicBaseUrl } from '../lib/utils'
 import { lazyWithRetry } from '../navigation/pages'
@@ -31,6 +31,8 @@ const VIEWS = {
   orders: 'acme.views.localorders', accounts: 'acme.clientAccounts', dns: 'acme.views.dns', domains: 'acme.views.localdomains',
   proxy: 'acme.acmeProxy', history: 'common.certificates', config: 'common.settings',
 }
+// What each view shows of the page's readings: without it, the view says so in place of an empty list or default settings
+const NEEDS = { orders: ['orders'], accounts: ['accounts'], dns: ['providers'], domains: ['domains'], proxy: ['settings', 'accounts'], config: ['settings'] }
 const ADDS = { accounts: 'acme.addUpstreamCa', dns: 'common.addDnsProvider', domains: 'acme.addDomain' }
 
 export default function ACMEClientPage() {
@@ -41,7 +43,8 @@ export default function ACMEClientPage() {
   const navigate = useNavigate()
   const view = Object.hasOwn(VIEWS, params.get('tab') ?? '') ? params.get('tab') : 'orders'
   const data = useClientData()
-  const { orders, accounts, settings, loading, ready, reload } = data
+  const { orders, accounts, settings, loading, ready, errors, reload } = data
+  const unread = (v) => NEEDS[v]?.map((name) => errors[name]).find(Boolean)
   const [obtained, setObtained] = useState(undefined)
   // The dialog open over the page: `add` (the view's own form), `request` or `proxy`
   const [dialog, setDialog] = useState(null)
@@ -103,8 +106,10 @@ export default function ACMEClientPage() {
             lastOperation={operation} lastFailure={failure} />
         )}
         <ViewSwitch id="acme-client-view" label={t('protocols.view')} value={view} onChange={show}
-          options={Object.entries(VIEWS).map(([v, label]) => ({ value: v, label: t(label), count: fresh ? undefined : counts[v] }))}>
-          <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
+          options={Object.entries(VIEWS).map(([v, label]) => ({ value: v, label: t(label), count: fresh || unread(v) ? undefined : counts[v] }))}>
+          {unread(view) ? loading ? <SkeletonPanel label={t('common.loading')} /> : (
+            <LoadError id="acme-client" title={t('messages.errors.loadFailed.acme')} cause={<LoadCause error={unread(view)} />} onRetry={reload} />
+          ) : <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
             {view === 'orders' && <OrdersView data={data} empty={empty} />}
             {view === 'accounts' && <CaAccountsView {...known} />}
             {view === 'dns' && <DnsProvidersView {...known} />}
@@ -112,7 +117,7 @@ export default function ACMEClientPage() {
             {view === 'proxy' && (fresh ? <SkeletonPanel label={t('common.loading')} /> : <ProxyView data={data} onSetup={setupProxy} setupDisabled={!ready} />)}
             {view === 'history' && <IssuedCertificatesView source="external" onTotal={setObtained} />}
             {view === 'config' && (fresh ? <SkeletonPanel label={t('common.loading')} /> : <ClientSettingsView settings={settings} onSaved={reload} />)}
-          </Suspense>
+          </Suspense>}
         </ViewSwitch>
       </Zone>
       <Suspense fallback={null}>

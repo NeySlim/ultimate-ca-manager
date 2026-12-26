@@ -8,6 +8,7 @@ import { windowsProfilesService, mtlsService } from '../../services'
 import { useNotification } from '../../contexts'
 import { groupEntriesByRealm } from '../../lib/windowsProfile'
 import CopyableUrl from './CopyableUrl'
+import SectionWait from './SectionWait'
 import { changedBody, changedKeys, useSavePart } from '../../hooks/useSaveParts'
 
 // The switches and the SPN as the form edits them
@@ -36,15 +37,18 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
   const [settings, setSettings] = useState(null)
   const [draft, setDraft] = useState({})
+  const [loadError, setLoadError] = useState(null)
   const canWrite = hasPermission('write:xcep')
 
   const load = useCallback(async () => {
+    setLoadError(null)
     try {
       const response = await windowsProfilesService.getSettings()
       setSettings(response.data)
       setDraft(sharedOf(response.data))
       onLoaded?.(response.data)
     } catch (error) {
+      setLoadError(error)
       showError(error.message || t('messages.errors.loadFailed.generic'))
     }
   }, [onLoaded, showError, t])
@@ -84,7 +88,7 @@ export default function WindowsSettingsPanel({ hasPermission, onLoaded, onPendin
   useEffect(() => { onPending?.(changed.length) }, [onPending, changed.length])
   useSavePart('xcepWstep', { changed, save: handleSave, reset: () => setDraft(loaded) })
 
-  if (!settings) return null
+  if (!settings) return loadError && <SectionWait id="windows" error={loadError} onRetry={load} />
 
   const defaultProfile = settings.default_profile
   const kerberosSet = Boolean(draft.kerberos_enabled || draft.kerberos_spn || settings.keytab_set)

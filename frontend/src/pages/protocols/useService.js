@@ -6,7 +6,7 @@ import { useNotification } from '../../contexts'
 /**
  * @param {() => Promise<object>} read  the configuration and the figures: { config, stats }
  * @param {boolean} settings  whether the settings are shown, which need `lists`
- * @param {() => Promise<object>} lists  what only the settings need, read once
+ * @param {() => Promise<object>} lists  what only the settings need, read once; `listsError`: why they were not, `reloadLists` again
  */
 export function useService({ read, lists, settings, failure }) {
   const { t } = useTranslation()
@@ -22,8 +22,11 @@ export function useService({ read, lists, settings, failure }) {
       showError(error.message || t(failure))
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const loadLists = useCallback(() => lists().then(setListed).catch((error) => showError(error.message || t(failure))), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const loadLists = useCallback(() => lists().then(setListed).catch((error) => {
+    setListed((l) => ({ ...l, listsError: error }))
+    showError(error.message || t(failure))
+  }), []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
   useEffect(() => { if (settings) loadLists() }, [settings, loadLists])
-  return { ...data, ...listed, reload: () => Promise.all([load(), settings && loadLists()]) }
+  return { ...data, ...listed, reloadLists: loadLists, reload: () => Promise.all([load(), settings && loadLists()]) }
 }

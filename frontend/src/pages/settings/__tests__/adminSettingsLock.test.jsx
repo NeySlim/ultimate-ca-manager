@@ -119,7 +119,7 @@ describe('SecuritySection', () => {
       hasPermission={granting(perms)}
       encryption={encryptionProp()}
       anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
-      mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]}
+      mtlsSettings={{}} setMtlsSettings={vi.fn()} cas={[]}
     />
   )
   const LOCKED_SWITCHES = ['settings.enforce2fa', 'settings.hstsEnabled', 'settings.hstsIncludeSubdomains',
@@ -150,7 +150,7 @@ describe('SecuritySection', () => {
         settings={{ hsts_env_locked: [] }} updateSetting={vi.fn()}
         hasPermission={granting(OPERATOR)} encryption={encryptionProp()}
         anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
-        mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]}
+        mtlsSettings={{}} setMtlsSettings={vi.fn()} cas={[]}
       />
     )
     expect(saveButtons()).toHaveLength(0)
@@ -163,7 +163,7 @@ describe('SecuritySection', () => {
         settings={{ hsts_env_locked: [] }} updateSetting={vi.fn()}
         hasPermission={granting(['read:settings', 'write:settings', 'admin:settings'])} encryption={encryptionProp()}
         anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
-        mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]}
+        mtlsSettings={{}} setMtlsSettings={vi.fn()} cas={[]}
       />
     )
     openFolds()

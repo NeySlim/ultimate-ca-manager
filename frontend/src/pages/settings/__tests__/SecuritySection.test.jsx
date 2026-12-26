@@ -31,7 +31,7 @@ const renderSection = (status, extra = {}, encryption = {}) => render(
     loadAnomalies={vi.fn()}
     mtlsSettings={{}}
     setMtlsSettings={vi.fn()}
-    mtlsLoading={false}
+   
     cas={[]}
     {...extra}
   />
@@ -273,7 +273,7 @@ describe('SecuritySection admin access allowlist', () => {
       loadAnomalies={vi.fn()}
       mtlsSettings={{}}
       setMtlsSettings={vi.fn()}
-      mtlsLoading={false}
+     
       cas={[]}
       {...extra}
     />

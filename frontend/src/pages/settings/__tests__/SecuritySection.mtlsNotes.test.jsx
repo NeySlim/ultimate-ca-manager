@@ -18,7 +18,7 @@ function renderMtls(mtlsSettings, savedMtls) {
   render(<SecuritySection settings={{}} updateSetting={vi.fn()}
     hasPermission={() => true} encryption={encryptionProp()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
     mtlsSettings={mtlsSettings} savedMtls={savedMtls} setMtlsSettings={vi.fn()}
-    mtlsLoading={false} cas={[]} />)
+    cas={[]} />)
 }
 
 describe('SecuritySection mTLS notes', () => {

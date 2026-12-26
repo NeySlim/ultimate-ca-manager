@@ -26,7 +26,7 @@ function renderPicker(trustedCaId) {
   render(<SecuritySection settings={{}} updateSetting={vi.fn()}
     hasPermission={() => true} encryption={encryptionProp()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
     mtlsSettings={{ enabled: true, trusted_ca_id: trustedCaId }} setMtlsSettings={vi.fn()}
-    mtlsLoading={false} cas={CAS} />)
+    cas={CAS} />)
   openFolds()
   // The mockup's native select; its empty first entry is the placeholder, not a CA
   const field = screen.getByLabelText('settings.mtls.trustedCA').closest('.field')

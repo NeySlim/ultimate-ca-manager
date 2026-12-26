@@ -10,6 +10,7 @@ import { secretInputProps, smtpSecretTargets } from '../../lib/secretTarget'
 import { useRefocusAfter } from '../../hooks/useRefocus'
 import { shownNumber, typedNumber } from './numberFields'
 import AdminLockLabel from './AdminLockLabel'
+import SectionWait from './SectionWait'
 
 const OAUTH_CONSOLES = {
   google: { consoleUrl: 'https://console.cloud.google.com/apis/credentials', consoleLabel: 'Google Cloud Console → APIs & Services → Credentials' },
@@ -19,7 +20,7 @@ const OAUTH_CONSOLES = {
 const ALERT_DAYS = [90, 60, 30, 14, 7, 3, 1]
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
-export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, canWrite, isMobile, testRecipient = '', setTestRecipient, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryWithoutRecipient = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
+export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, canWrite, isMobile, testRecipient = '', setTestRecipient, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryAlertsError, onReadExpiryAlerts, expiryWithoutRecipient = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
   const { t } = useTranslation()
   const testButton = useRef(null)
   useRefocusAfter(emailTesting, testButton)
@@ -154,6 +155,8 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
       <SettingsGroup legend={t('settings.expiryAlerts')}>
         {!settings.smtp_host ? (
           <p className="group-hint">{t('settings.smtpRequiredForAlerts')}</p>
+        ) : !expiryAlerts ? (
+          <div className="field full"><SectionWait id="expiry" error={expiryAlertsError} onRetry={onReadExpiryAlerts} /></div>
         ) : (
           <>
             {/* The stored state, not the draft: on with no address sends nothing */}

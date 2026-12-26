@@ -48,7 +48,7 @@ function ScepPageBody() {
   const [dialog, setDialog] = useState(null)
   const [resume, setResume] = useState({})
   const close = () => setDialog(null)
-  const { cas, templates } = useScepLists({ cas: !!(dialog && !dialog.app) || view === 'requests' || view === 'config', templates: !!dialog && !dialog.app })
+  const { cas, casError, readCas, templates } = useScepLists({ cas: !!(dialog && !dialog.app) || view === 'requests' || view === 'config', templates: !!dialog && !dialog.app })
 
   // The new view's address carries no object: its dock closes
   const show = (v) => { close(); setParams(v === 'profiles' ? {} : { tab: v }, { replace: true }) }
@@ -103,6 +103,7 @@ function ScepPageBody() {
             {view === 'intune' && <IntuneAppsView creating={!!dialog?.app} onCreating={onCreatingApp} onTotal={setRegistrations} />}
             {view === 'config' && (loading ? <SkeletonPanel label={t('common.loading')} />
               : error ? <LoadError id="scep" title={t('messages.errors.loadFailed.scep')} onRetry={reload} />
+                : casError ? <LoadError id="scep-lists" title={t('messages.errors.loadFailed.scep')} cause={<LoadCause error={casError} />} onRetry={readCas} />
                 : <ScepSettingsView data={data} cas={cas} edits={edits} onEdits={setEdits} />)}
           </Suspense>
         </ViewSwitch>

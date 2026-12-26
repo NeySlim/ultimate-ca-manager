@@ -25,16 +25,17 @@ export function useScepData() {
   return { ...data, reload, setProfile }
 }
 
-/** A list read once `wanted`, then kept; null until it is there. A refusal gives an empty list and `onError`. */
+/** A list read once `wanted`, then kept; null until it is there. A refusal gives an empty list, `error` and `onError`. */
 function useOnDemand(read, wanted, onError) {
-  const [list, setList] = useState(null)
+  const [{ list, error }, setState] = useState({ list: null, error: null })
   const asked = useRef(false)
-  useEffect(() => {
-    if (!wanted || asked.current) return
+  const load = () => {
     asked.current = true
-    read().then((res) => setList(res.data || NONE)).catch((error) => { asked.current = false; setList(NONE); onError?.(error) })
-  }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
-  return list
+    return read().then((res) => setState({ list: res.data || NONE, error: null }))
+      .catch((e) => { asked.current = false; setState({ list: NONE, error: e }); onError?.(e) })
+  }
+  useEffect(() => { if (wanted && !asked.current) load() }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
+  return { list, error, load }
 }
 
 const enrolling = async () => ({ data: ((await templatesService.getAll()).data || NONE).filter((tpl) => tpl.template_type !== 'ca') })
@@ -43,8 +44,6 @@ const enrolling = async () => ({ data: ((await templatesService.getAll()).data |
 export function useScepLists({ cas, templates }) {
   const { t } = useTranslation()
   const { showError } = useNotification()
-  return {
-    cas: useOnDemand(casService.getAll, cas, (error) => showError(error.message || t('messages.errors.loadFailed.scep'))),
-    templates: useOnDemand(enrolling, templates),
-  }
+  const authorities = useOnDemand(() => casService.getAll(), cas, (error) => showError(error.message || t('messages.errors.loadFailed.scep')))
+  return { cas: authorities.list, casError: authorities.error, readCas: authorities.load, templates: useOnDemand(enrolling, templates).list }
 }

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ServiceReconnectOverlay } from '../../../components'
 import { useNotification } from '../../../contexts'
 import { useServiceReconnect } from '../../../hooks'
-import { changedKeys, useSavePart } from '../../../hooks/useSaveParts'
+import { changedBody, changedKeys, useSavePart } from '../../../hooks/useSaveParts'
 import { casService, mtlsService, settingsService, systemService } from '../../../services'
 import { reportSilentFailure } from '../../../lib/silentFailure'
 import { useKeyEncryption } from '../useKeyEncryption'
@@ -12,7 +12,7 @@ import SecuritySection from '../SecuritySection'
 import SectionWait from '../SectionWait'
 
 const MTLS_KEYS = ['enabled', 'required', 'trusted_ca_id']
-const MTLS_OFF = { enabled: false, required: false, trusted_ca_id: '', trusted_ca: null }
+const mtlsBody = (m) => ({ enabled: m.enabled, required: m.required, trusted_ca_id: m.trusted_ca_id || null })
 
 export default function SecurityPanel({ hasPermission }) {
   const { t } = useTranslation()
@@ -22,9 +22,10 @@ export default function SecurityPanel({ hasPermission }) {
   const encryption = useKeyEncryption()
   const [anomalies, setAnomalies] = useState([])
   const [anomaliesLoading, setAnomaliesLoading] = useState(false)
-  const [mtls, setMtls] = useState(MTLS_OFF)
-  const [savedMtls, setSavedMtls] = useState(MTLS_OFF)
-  const [mtlsLoading, setMtlsLoading] = useState(true)
+  // null until read: mTLS that could not be is neither off nor editable
+  const [mtls, setMtls] = useState(null)
+  const [savedMtls, setSavedMtls] = useState(null)
+  const [mtlsError, setMtlsError] = useState(null)
   const [cas, setCas] = useState([])
 
   const loadAnomalies = useCallback(async () => {
@@ -34,19 +35,23 @@ export default function SecurityPanel({ hasPermission }) {
       setAnomalies(response.data?.anomalies || response.anomalies || [])
     } catch (e) { reportSilentFailure('loadAnomalies', e) } finally { setAnomaliesLoading(false) }
   }, [])
+  const loadMtls = useCallback(async () => {
+    setMtlsError(null)
+    try {
+      const read = (await mtlsService.getSettings()).data || {}
+      setMtls(read)
+      setSavedMtls(read)
+    } catch (e) { setMtlsError(e) }
+  }, [])
   useEffect(() => {
     loadAnomalies()
+    loadMtls()
     casService.getAll({ reuse: true }).then((r) => setCas(r.data || [])).catch((e) => reportSilentFailure('loadCAs', e))
-    mtlsService.getSettings().then((r) => {
-      setMtls(r.data || {})
-      setSavedMtls(r.data || {})
-    }).catch((e) => reportSilentFailure('loadMtlsSettings', e)).finally(() => setMtlsLoading(false))
-  }, [loadAnomalies])
+  }, [loadAnomalies, loadMtls])
 
   const saveMtls = async () => {
     try {
-      // Only what was changed: a form that could not be read, or read long ago, erases nothing
-      const body = Object.fromEntries(changedKeys(mtls, savedMtls, MTLS_KEYS).map((k) => [k, k === 'trusted_ca_id' ? mtls[k] || null : mtls[k]]))
+      const body = changedBody(mtlsBody(mtls), mtlsBody(savedMtls))
       const data = (await mtlsService.updateSettings(body)).data || {}
       setMtls((prev) => ({ ...prev, ...data }))
       setSavedMtls({ ...mtls, ...data })
@@ -60,7 +65,7 @@ export default function SecurityPanel({ hasPermission }) {
     }
   }
   useSavePart('mtls', {
-    changed: changedKeys(mtls, savedMtls, MTLS_KEYS).map((k) => `mtls.${k}`),
+    changed: mtls ? changedKeys(mtls, savedMtls, MTLS_KEYS).map((k) => `mtls.${k}`) : [],
     save: saveMtls,
     reset: () => setMtls(savedMtls),
   })
@@ -71,7 +76,7 @@ export default function SecurityPanel({ hasPermission }) {
       {reconnecting && <ServiceReconnectOverlay status={status} attempt={attempt} countdown={countdown} onCancel={cancel} />}
       <SecuritySection settings={settings} fieldErrors={fieldErrors} updateSetting={update} hasPermission={hasPermission} encryption={encryption}
         anomalies={anomalies} anomaliesLoading={anomaliesLoading} loadAnomalies={loadAnomalies}
-        mtlsSettings={mtls} savedMtls={savedMtls} setMtlsSettings={setMtls} mtlsLoading={mtlsLoading} cas={cas} />
+        mtlsSettings={mtls} savedMtls={savedMtls} setMtlsSettings={setMtls} mtlsError={mtlsError} onReadMtls={loadMtls} cas={cas} />
       {encryption.dialogs}
     </>
   )

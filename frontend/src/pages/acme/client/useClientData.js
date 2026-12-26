@@ -11,24 +11,24 @@ const rowsOf = (res) => res?.data || []
 
 /**
  * What the views of the ACME client share: its orders, CA accounts, DNS providers, domains and settings.
- * `ready`: the settings were read (what the proxy assistant starts from).
+ * `ready`: the settings were read (what the proxy assistant starts from); `errors`: why each list that was not read was not.
  */
 export function useClientData() {
   const { t } = useTranslation()
   const { showError } = useNotification()
   const [data, setData] = useState(EMPTY)
-  const [state, setState] = useState({ loading: true, ready: false })
+  const [state, setState] = useState({ loading: true, ready: false, errors: {} })
   const seq = useRef(0)
   const reload = useCallback(async () => {
     const turn = ++seq.current
     setState((s) => ({ ...s, loading: true }))
-    const failed = []
+    const errors = {}
     // One list that cannot be read leaves the others usable
-    const read = (call, otherwise) => call().catch((error) => { failed.push(error); return otherwise })
+    const read = (name, call, otherwise) => call().catch((error) => { errors[name] = error; return otherwise })
     const [orders, accounts, providers, domains, settings] = await Promise.all([
-      read(() => fetchPages((page) => acmeService.getClientOrders(undefined, undefined, page), { max: ORDERS_MAX }), { rows: [], complete: true }),
-      read(() => acmeService.getCaAccounts()), read(() => acmeService.getDnsProviders()), read(() => acmeService.getDomains()),
-      read(() => acmeService.getClientSettings()),
+      read('orders', () => fetchPages((page) => acmeService.getClientOrders(undefined, undefined, page), { max: ORDERS_MAX }), { rows: [], complete: true }),
+      read('accounts', () => acmeService.getCaAccounts()), read('providers', () => acmeService.getDnsProviders()), read('domains', () => acmeService.getDomains()),
+      read('settings', () => acmeService.getClientSettings()),
     ])
     // An answer older than the last reading asked is dropped
     if (turn !== seq.current) return
@@ -36,8 +36,9 @@ export function useClientData() {
       orders: orders.rows, partial: orders.complete ? null : { loaded: orders.rows.length, total: orders.total },
       accounts: rowsOf(accounts), providers: rowsOf(providers), domains: rowsOf(domains), settings: settings?.data || {},
     })
-    setState({ loading: false, ready: Boolean(settings), failed: failed.length > 0 })
-    if (failed.length) showError(failed[0].message || t('messages.errors.loadFailed.acme'))
+    setState({ loading: false, ready: Boolean(settings), errors })
+    const [failed] = Object.values(errors)
+    if (failed) showError(failed.message || t('messages.errors.loadFailed.acme'))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { reload() }, [reload])
   const setOrder = useCallback((order) => setData((d) => ({ ...d, orders: d.orders.map((o) => (o.id === order.id ? order : o)) })), [])
@@ -45,7 +46,7 @@ export function useClientData() {
 }
 
 /** Nothing set up yet: no order, no account, no provider, no domain, no proxy. */
-export const isUnset = (d) => !d.loading && !d.failed && ![d.orders, d.accounts, d.providers, d.domains].some((l) => l.length)
+export const isUnset = (d) => !d.loading && !Object.keys(d.errors).length && ![d.orders, d.accounts, d.providers, d.domains].some((l) => l.length)
   && d.settings.proxy_acme_account_id == null
 
 const latest = (dates) => dates.filter(Boolean).reduce((a, b) => (a && Date.parse(a) >= Date.parse(b) ? a : b), null)

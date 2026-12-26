@@ -19,7 +19,7 @@ import { ViewSwitch } from './atelierParts'
 export function ServicePage({ id, icon, title, service, view, onView, write, status, sheet, settings }) {
   const { t } = useTranslation()
   const { hasPermission } = usePermission()
-  const { loading, error, stats, reload } = service
+  const { loading, error, stats, reload, cas, listsError, reloadLists } = service
   const wait = <SkeletonPanel label={t('common.loading')} />
   return (
     <Zone>
@@ -31,6 +31,8 @@ export function ServicePage({ id, icon, title, service, view, onView, write, sta
         {loading ? wait : error ? (
           <LoadError id={id} journal={hasPermission('read:audit') ? '/audit' : undefined} title={t(`messages.errors.loadFailed.${id}`)} onRetry={reload}
             cause={<LoadCause error={{ status: error.status, request: error.status && `GET /api/v2/${id}/config`, message: error.message }} />} />
+        ) : view === 'config' && listsError && !cas ? (
+          <LoadError id={`${id}-lists`} title={t(`messages.errors.loadFailed.${id}`)} cause={<LoadCause error={listsError} />} onRetry={reloadLists} />
         ) : view === 'config' ? <Suspense fallback={wait}>{settings}</Suspense> : status ? <div className="module-detail service-sheet">{sheet}</div> : (
           <SetupEmptyBlock id={id} icon={icon} title={t(`${id}.emptyTitle`)} text={t(`${id}.emptyText`)}
             action={hasPermission(write) ? { label: t('common.configure'), icon: 'settings', primary: true, onClick: () => onView('config') } : undefined} />

@@ -21,7 +21,7 @@ function renderMtls(mtlsSettings, savedMtls, cas = CAS) {
   render(<SecuritySection settings={{}} updateSetting={vi.fn()}
     hasPermission={() => true} encryption={encryptionProp()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
     mtlsSettings={mtlsSettings} savedMtls={savedMtls} setMtlsSettings={setMtlsSettings}
-    mtlsLoading={false} cas={cas} />)
+    cas={cas} />)
   return setMtlsSettings
 }
 

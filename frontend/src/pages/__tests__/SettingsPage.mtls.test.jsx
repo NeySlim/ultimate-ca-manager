@@ -31,10 +31,10 @@ describe('the save of the mTLS settings', { timeout: 20000 }, () => {
 
   it('does not clear a CA the page never read', async () => {
     mtlsService.getSettings.mockRejectedValue(new Error('down'))
-    await open()
-    fireEvent.click(document.getElementById('set-mtls_enabled'))
-    await save()
-    expect(mtlsService.updateSettings).toHaveBeenCalledWith({ enabled: true })
+    render(<MemoryRouter initialEntries={['/settings?tab=security']}><SettingsPage /></MemoryRouter>)
+    await waitFor(() => expect(document.getElementById('retry-mtls')).not.toBeNull(), { timeout: 5000 })
+    expect(document.querySelectorAll('[id^="set-mtls_"]')).toHaveLength(0)
+    expect(document.getElementById('settings-save')).toBeNull()
   })
 
   it('sends None as no CA', async () => {

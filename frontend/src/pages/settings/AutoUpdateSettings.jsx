@@ -2,12 +2,12 @@
  * AutoUpdateSettings — scheduled update check channel + opt-in unattended
  * install (#301).
  */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Select, ToggleSwitch } from '../../components/atelier/Form'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { apiClient } from '../../services'
-import { reportSilentFailure } from '../../lib/silentFailure'
+import SectionWait from './SectionWait'
 import { changedBody, changedKeys, useSavePart } from '../../hooks/useSaveParts'
 
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({
@@ -25,23 +25,22 @@ export default function AutoUpdateSettings() {
   const [draft, setDraft] = useState(null)
   const [saved, setSaved] = useState(null)
 
-  useEffect(() => {
-    let cancelled = false
-    apiClient.get('/system/updates/settings')
-      .then((response) => {
-        if (cancelled) return
-        const data = response?.data || response || {}
-        const read = {
-          channel: data.channel || 'stable', autoInstall: !!data.auto_install,
-          hour: Number.isInteger(data.hour) ? data.hour : 3, popupEnabled: !!data.popup_enabled,
-        }
-        setCanAutoUpdate(data.can_auto_update !== false)
-        setSaved(read)
-        setDraft(read)
-      })
-      .catch((error) => reportSilentFailure('loadUpdateSettings', error))
-    return () => { cancelled = true }
+  const [error, setError] = useState(null)
+  const load = useCallback(async () => {
+    setError(null)
+    try {
+      const response = await apiClient.get('/system/updates/settings')
+      const data = response?.data || response || {}
+      const read = {
+        channel: data.channel || 'stable', autoInstall: !!data.auto_install,
+        hour: Number.isInteger(data.hour) ? data.hour : 3, popupEnabled: !!data.popup_enabled,
+      }
+      setCanAutoUpdate(data.can_auto_update !== false)
+      setSaved(read)
+      setDraft(read)
+    } catch (e) { setError(e) }
   }, [])
+  useEffect(() => { load() }, [load])
 
   useSavePart('updates', {
     changed: draft ? changedKeys(draft, saved, Object.keys(FIELDS)).map((k) => FIELDS[k]) : [],
@@ -54,7 +53,7 @@ export default function AutoUpdateSettings() {
     },
     reset: () => setDraft(saved),
   })
-  if (!draft) return null
+  if (!draft) return error && <SectionWait id="updates" error={error} onRetry={load} />
   const { channel, autoInstall, hour, popupEnabled } = draft
   const set = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }))
 

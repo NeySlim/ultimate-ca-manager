@@ -115,7 +115,7 @@ describe('the database', () => {
 
 describe('the key encryption', () => {
   const show = (enc) => render(<SecuritySection settings={{}} updateSetting={vi.fn()} hasPermission={() => false} encryption={encryptionProp(enc)} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
-    mtlsSettings={{}} setMtlsSettings={vi.fn()} mtlsLoading={false} cas={[]} />)
+    mtlsSettings={{}} setMtlsSettings={vi.fn()} cas={[]} />)
 
   it('is folded, its state alone in view: the path of the key file waits inside', () => {
     show({ enabled: true, key_source: 'file', key_file_path: '/etc/ucm/master.key', total_keys: 0, key_files_on_disk: 0 })

@@ -25,7 +25,7 @@ it('labels the trusted CA options with their level and the parent of a same-name
   render(<SecuritySection settings={{}} updateSetting={vi.fn()}
     hasPermission={() => true} encryption={encryptionProp()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
     mtlsSettings={{ enabled: true }} setMtlsSettings={vi.fn()}
-    mtlsLoading={false} cas={CAS} />)
+    cas={CAS} />)
   openFolds()
   expect(texts(screen.getByLabelText('settings.mtls.trustedCA').closest('.field'))).toEqual(EXPECTED)
 })

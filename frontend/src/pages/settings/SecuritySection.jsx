@@ -6,6 +6,7 @@ import { formatDate } from '../../lib/utils'
 import { anchorPickerCas, withLevels } from '../../lib/caSelection'
 import AdminLockLabel from './AdminLockLabel'
 import AnomalyList from './AnomalyList'
+import SectionWait from './SectionWait'
 import SettingsFold from '../../components/settings/SettingsFold'
 import { shownNumber, typedNumber } from './numberFields'
 import { fact } from '../../components/atelier/facts'
@@ -21,7 +22,7 @@ function networksList(value) {
 
 const withTime = { hour: '2-digit', minute: '2-digit' }
 
-export default function SecuritySection({ settings, fieldErrors = {}, updateSetting, hasPermission, encryption, anomalies, anomaliesLoading, loadAnomalies, mtlsSettings, savedMtls, setMtlsSettings, mtlsLoading, cas }) {
+export default function SecuritySection({ settings, fieldErrors = {}, updateSetting, hasPermission, encryption, anomalies, anomaliesLoading, loadAnomalies, mtlsSettings, savedMtls, setMtlsSettings, mtlsError, onReadMtls, cas }) {
   const { t } = useTranslation()
   // Fields the API writes for admin:settings only are shown, but disabled.
   const canAdminSettings = Boolean(hasPermission('admin:settings'))
@@ -167,9 +168,9 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
         {settings.admin_allowed_networks_env_locked && <Notice tone="warn">{t('settings.adminAllowlistEnvLocked')}</Notice>}
         {settings.admin_allowlist_disabled && <Notice tone="warn">{t('settings.adminAllowlistDisabledNote')}</Notice>}
       </SettingsFold>
-      <SettingsFold title={t('settings.mtls.title')} state={mtlsLoading ? undefined : onOff(savedMtls?.enabled)}>
-        {mtlsLoading ? (
-          <div className="field full"><SkeletonPanel label={t('common.loading')} /></div>
+      <SettingsFold title={t('settings.mtls.title')} state={mtlsError ? ['warn', t('common.unknown')] : mtlsSettings ? onOff(savedMtls?.enabled) : undefined}>
+        {!mtlsSettings ? (
+          <div className="field full"><SectionWait id="mtls" error={mtlsError} onRetry={onReadMtls} /></div>
         ) : (
           <>
             <ToggleSwitch id="set-mtls_enabled" checked={mtlsSettings.enabled || false}
