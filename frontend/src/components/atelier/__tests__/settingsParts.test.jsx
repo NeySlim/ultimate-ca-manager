@@ -99,9 +99,9 @@ describe('settings save bar', () => {
     expect(document.getElementById('settings-announce')).toHaveTextContent('Enregistré.')
     rerender(<SettingsSaveBar dirty count={3} sections={['SMTP']} onSave={onSave} />)
     expect(document.getElementById('settings-state')).toHaveTextContent('sectioned.pendingCount {"count":3,"sections":"SMTP"}')
-    rerender(<SettingsSaveBar dirty={false} lastSaved={{ at: '6 nov.' }} onSave={onSave} />)
+    rerender(<SettingsSaveBar dirty={false} onSave={onSave} />)
     expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled()
-    expect(document.getElementById('settings-state')).toHaveTextContent('sectioned.lastSaved {"date":"6 nov."}')
+    expect(document.getElementById('settings-state')).toHaveTextContent('sectioned.nothingPending')
   })
 })
 
@@ -114,8 +114,8 @@ describe('settings save bar in the page head', () => {
     expect(document.getElementById('settings-savebar')).toHaveClass('settings-savebar', 'dirty')
     rerender(<SettingsSaveBar head failed={['SMTP']} onSave={() => {}} />)
     expect(state).toHaveAttribute('title', 'sectioned.saveFailedTitlesectioned.saveFailedIn {"sections":"SMTP"}')
-    rerender(<SettingsSaveBar head dirty={false} lastSaved={{ at: '6 nov.', by: 'admin' }} onSave={() => {}} />)
-    expect(state).toHaveAttribute('title', 'sectioned.nothingPending sectioned.lastSavedBy {"date":"6 nov.","user":"admin"}')
+    rerender(<SettingsSaveBar head dirty={false} onSave={() => {}} />)
+    expect(state).toHaveAttribute('title', 'sectioned.nothingPending')
   })
 })
 

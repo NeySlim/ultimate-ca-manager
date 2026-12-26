@@ -506,4 +506,8 @@ html:has(.guide-app), html:has(.guide-app) body, html:has(.guide-app) #root {
   html:has(.atl .masthead):not(:has(.guide-app)) {
     scroll-padding-top: calc(62px + 8px);
   }
+  /* The save bar of a change at the foot of the screen */
+  html:has(.atl .settings-savebar.dirty) {
+    scroll-padding-bottom: 128px;
+  }
 }

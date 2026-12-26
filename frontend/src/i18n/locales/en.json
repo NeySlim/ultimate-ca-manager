@@ -9993,8 +9993,6 @@
     "pendingCount_one": ": {{count}} change in {{sections}}.",
     "pendingCount_other": ": {{count}} changes in {{sections}}.",
     "nothingPending": "No changes pending.",
-    "lastSavedBy": "Last saved on {{date}} by {{user}}.",
-    "lastSaved": "Last saved on {{date}}.",
     "saveFailedTitle": "Not saved",
     "saveFailedIn": ": to correct in {{sections}}; the other sections are saved and your input is kept.",
     "savedToast": "Settings saved.",

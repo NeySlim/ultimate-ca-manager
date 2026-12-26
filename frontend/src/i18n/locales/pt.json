@@ -9993,8 +9993,6 @@
     "pendingCount_one": ": {{count}} alteração em {{sections}}.",
     "pendingCount_other": ": {{count}} alterações em {{sections}}.",
     "nothingPending": "Sem alterações pendentes.",
-    "lastSavedBy": "Última gravação em {{date}} por {{user}}.",
-    "lastSaved": "Última gravação em {{date}}.",
     "saveFailedTitle": "Não salvo",
     "saveFailedIn": ": a corrigir em {{sections}}; as outras seções estão salvas e sua introdução é mantida.",
     "savedToast": "Configurações salvas.",

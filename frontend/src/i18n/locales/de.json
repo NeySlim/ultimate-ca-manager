@@ -9993,8 +9993,6 @@
     "pendingCount_one": ": {{count}} Änderung in {{sections}}.",
     "pendingCount_other": ": {{count}} Änderungen in {{sections}}.",
     "nothingPending": "Keine ausstehenden Änderungen.",
-    "lastSavedBy": "Zuletzt gespeichert am {{date}} von {{user}}.",
-    "lastSaved": "Zuletzt gespeichert am {{date}}.",
     "saveFailedTitle": "Nicht gespeichert",
     "saveFailedIn": ": in {{sections}} zu korrigieren; die anderen Abschnitte sind gespeichert und Ihre Eingaben bleiben erhalten.",
     "savedToast": "Einstellungen gespeichert.",

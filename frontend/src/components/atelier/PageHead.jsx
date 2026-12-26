@@ -8,13 +8,15 @@ import { useTranslation } from 'react-i18next'
 import { useMobile } from '../../contexts/MobileContext'
 import { ActionMenu } from './ActionMenu'
 import { Btn } from './Btn'
+import { HEAD_BAR } from './HeadBar'
 import { PageTabs } from './PageTabs'
 
 /**
  * `actions`: the main action. `more`: the others, items of the head's « … » menu (ActionMenu); the one that has
  * `button` (props of Btn) is that button beside the main action, and an item of the menu on a phone only.
  * `moreNote`: one line under that menu's actions.
- * `bar`: a form's save state and buttons, held in the head, over the form column, while the page scrolls.
+ * `bar`: a form's save state and buttons, held in the head, over the form column, while the page scrolls; a form
+ * drawn further down puts its own there (HeadBar).
  */
 export function PageHead({ title, total, intent, actions, more, moreNote, bar }) {
   const { t } = useTranslation()
@@ -40,7 +42,7 @@ export function PageHead({ title, total, intent, actions, more, moreNote, bar })
           <ActionMenu label={t('atelier.pageActions', { name: title })} name={title} items={items} note={moreNote} data-action="page-more" />
         </div>
       )}
-      {bar}
+      <div className="head-bar" id={HEAD_BAR}>{bar}</div>
     </header>
     <PageTabs />
   </>)

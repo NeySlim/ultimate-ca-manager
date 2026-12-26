@@ -2,7 +2,7 @@ import { test, expect, SETTINGS_SECTIONS, openSection } from './support/fixtures
 import type { Page } from '@playwright/test'
 
 // Settings, one section per screen: the menu that holds them, a setting found by its name and opened in the
-// part that folds it, the bar of a change at the foot of the window, and the question before it is left.
+// part that folds it, the bar of a change in the page head, and the question before it is left.
 const bar = (page: Page) => page.locator('#settings-savebar')
 const leave = (page: Page) => page.getByTestId('leave-form')
 const inWindow = (page: Page, selector: string) => page.locator(selector).evaluate((el) => {
@@ -52,6 +52,7 @@ test('the bar of a change stays in view, and leaving the section asks first', as
   expect(await inWindow(page, '#settings-savebar')).toBe(true)
   await page.locator('#view-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight })
   expect(await inWindow(page, '#settings-savebar')).toBe(true)
+  await expect(page.locator('.page-head #settings-savebar')).toBeVisible()
   // Another section, another page, Back: held, the change kept
   await page.locator('#settings-toc a[data-jump="audit"]').click()
   await expect(leave(page)).toBeVisible()
@@ -59,7 +60,7 @@ test('the bar of a change stays in view, and leaving the section asks first', as
   await expect(leave(page)).toBeHidden()
   await expect(page).toHaveURL(/tab=security$/)
   await expect(field).toHaveValue('19')
-  await page.locator('.masthead a').first().click()
+  await page.locator('#side-menu a[data-module="audit"]').click()
   await leave(page).getByRole('button', { name: 'Discard changes' }).click()
   await expect(page).not.toHaveURL(/settings/)
   await page.goBack()
@@ -79,10 +80,10 @@ test('the actions of a row: the usual one named, the others in a menu drawn whol
   try {
     await openSection(page, 'webhooks')
     const row = page.locator('#set-sec-webhooks tr').filter({ hasText: hook.name })
-    const more = row.getByRole('button', { name: `More actions: ${hook.name}` })
+    const more = row.getByRole('button', { name: `Other actions for ${hook.name}` })
     await more.focus()
     await page.keyboard.press('Enter')
-    const menu = page.getByRole('menu', { name: `More actions: ${hook.name}` })
+    const menu = page.getByRole('menu', { name: `Other actions for ${hook.name}` })
     await expect(menu).toBeVisible()
     const drawn = await menu.evaluate((el) => {
       const b = el.getBoundingClientRect()

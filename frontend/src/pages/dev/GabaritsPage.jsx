@@ -149,7 +149,6 @@ function Settings() {
       <PageHead title={S.title} total={S.total} intent={S.intent} />
       <SettingsView sections={sections} values={values} changed={changed} tocLabel="Sections des paramètres"
         onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))} onReset={() => setValues(D.settingsValues)} onSave={() => {}}
-        lastSaved={{ at: '6 nov. 2026, 10:12', by: 'administrateur' }}
         history={{ title: S.history.title, text: S.history.text, children: (
           <ul className="record-list">{S.history.rows.map((h) => <RecordRow key={h.title} title={h.title} meta={h.meta} badge={<span className="rl-meta">{h.badge}</span>} />)}</ul>
         ) }} />

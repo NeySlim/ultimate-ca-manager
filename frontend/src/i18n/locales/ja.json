@@ -9993,8 +9993,6 @@
     "pendingCount_one": ": {{sections}} で {{count}} 件の変更。",
     "pendingCount_other": ": {{sections}} で {{count}} 件の変更。",
     "nothingPending": "保留中の変更はありません。",
-    "lastSavedBy": "{{date}} に {{user}} が最後に保存しました。",
-    "lastSaved": "{{date}} に最後に保存しました。",
     "saveFailedTitle": "保存されていません",
     "saveFailedIn": ": {{sections}} を修正してください。他のセクションは保存され、入力内容は保持されます。",
     "savedToast": "設定を保存しました。",

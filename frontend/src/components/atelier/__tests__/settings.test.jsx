@@ -4,13 +4,14 @@
  * section's test shows its result, the jump select and the links reach a section's title.
  */
 import { useState } from 'react'
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k), i18n: { language: 'fr' } }),
 }))
 
+import { PageHead } from '../PageHead'
 import { SettingsView } from '../SettingsView'
 
 const sections = [
@@ -31,22 +32,45 @@ function Page({ errors = {}, onSave = () => {}, test, failed, onJump }) {
   const changed = Object.keys(saved).filter((k) => String(values[k]) !== String(saved[k]))
   const s = test ? sections.map((x) => (x.id === 'smtp' ? { ...x, test } : x)) : sections
   return <SettingsView sections={s} values={values} errors={errors} changed={changed} failed={failed} tocLabel="Sections"
-    onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))} onReset={() => setValues(saved)} onSave={onSave} lastSaved={{ at: '6 nov.', by: 'admin' }} onJump={onJump} />
+    onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))} onReset={() => setValues(saved)} onSave={onSave} onJump={onJump} />
 }
 
 describe('the configuration form', () => {
-  it('says nothing is pending, with the last save, and holds its buttons', () => {
-    render(<Page />)
-    expect(document.getElementById('settings-state')).toHaveTextContent('sectioned.nothingPending sectioned.lastSavedBy {"date":"6 nov.","user":"admin"}')
-    expect(screen.getByRole('button', { name: 'sectioned.undo' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled()
+  const bar = () => document.getElementById('settings-savebar')
+  const change = () => fireEvent.change(screen.getByLabelText('Port'), { target: { value: '465' } })
+  const phone = (on) => vi.stubGlobal('matchMedia', (query) => ({ matches: query.startsWith('not all') ? !on : on, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('has no save bar while nothing is pending', () => {
+    render(<><PageHead title="Paramètres" /><Page /></>)
+    expect(bar()).toBeNull()
   })
-  it('keeps its save bar at the foot of its form, Enregistrer being that form\u2019s submit', () => {
-    render(<Page />)
-    const form = document.getElementById('settings-form')
-    expect(form).toContainElement(document.getElementById('settings-savebar'))
-    expect(document.getElementById('settings-state')).not.toHaveAttribute('title')
-    expect(screen.getByRole('button', { name: 'common.save' })).toHaveAttribute('type', 'submit')
+  it('puts its save bar in the page head, where it covers no field, Enregistrer still the submit of its form', () => {
+    const onSave = vi.fn()
+    render(<><PageHead title="Paramètres" /><Page onSave={onSave} /></>)
+    change()
+    expect(document.querySelector('.page-head')).toContainElement(bar())
+    expect(document.getElementById('settings-form')).not.toContainElement(bar())
+    expect(document.querySelectorAll('.settings-savebar')).toHaveLength(1)
+    expect(document.getElementById('settings-state')).toHaveAttribute('title', expect.stringContaining('Port'))
+    expect(screen.getByRole('button', { name: 'common.save' }).form).toBe(document.getElementById('settings-form'))
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+  it('keeps it at the foot of the form on a phone', () => {
+    phone(true)
+    render(<><PageHead title="Paramètres" /><Page /></>)
+    change()
+    expect(document.getElementById('settings-form')).toContainElement(bar())
+  })
+  it('gives the focus to the page\u2019s title when the bar that held it goes', () => {
+    render(<><PageHead title="Paramètres" /><Page /></>)
+    change()
+    const undo = screen.getByRole('button', { name: 'sectioned.undo' })
+    undo.focus()
+    fireEvent.click(undo)
+    expect(bar()).toBeNull()
+    expect(document.activeElement).toBe(document.getElementById('main-title'))
   })
   it('marks a changed field in the state, its section in the contents, and undoes it', () => {
     const { container } = render(<Page />)
@@ -59,7 +83,7 @@ describe('the configuration form', () => {
     expect(within(toc).getByRole('link', { name: /Général/ })).not.toHaveTextContent('sectioned.flagModified')
     fireEvent.click(screen.getByRole('button', { name: 'sectioned.undo' }))
     expect(screen.getByLabelText('Port')).toHaveValue('587')
-    expect(container.querySelector('#settings-savebar')).not.toHaveClass('dirty')
+    expect(container.querySelector('#settings-savebar')).toBeNull()
   })
   it('saves by the form, Enter in a field included', () => {
     const onSave = vi.fn()
@@ -112,6 +136,7 @@ describe('the configuration form', () => {
   })
   it('says which sections failed to save', () => {
     render(<Page failed={['SMTP']} />)
+    change()
     expect(document.getElementById('settings-state')).toHaveTextContent('sectioned.saveFailedIn {"sections":"SMTP"}')
   })
 })

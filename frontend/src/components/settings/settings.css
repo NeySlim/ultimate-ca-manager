@@ -36,10 +36,6 @@
 :root .atl .settings-grid>.field.check-row{display:flex;flex-flow:row wrap;gap:4px 32px}
 :root .atl .check-row>.checkbox-line.field{flex:none;width:auto}
 
-/* The bar of the changes pending: in view at the foot of the form, above its fields */
-@media not all and (max-width:800px){:root .atl .settings-form>.settings-savebar{bottom:-24px}}
-:root .atl .settings-form>.settings-savebar .settings-state{flex:1 1 240px;min-width:0;margin:0}
-
 /* A row's actions: the usual one named, the others in a menu drawn over the page (the browser's top layer) */
 :root .atl .object-actions,:root .atl .module-table td .object-actions{flex-wrap:nowrap;justify-content:flex-end;gap:6px}
 .atl .object-actions .btn{white-space:nowrap}
@@ -48,7 +44,6 @@
 .atl .backup-status{display:grid;gap:14px}
 .atl .backup-state{display:grid;gap:4px}
 .atl .backup-state p{margin:0}
-:root .atl .settings-body p.backup-last{max-width:none}
 .atl .backup-last{display:flex;align-items:center;gap:8px;font-size:var(--fs-h3)}
 .atl .backup-last .icon{width:18px;height:18px;flex:none}
 .atl .backup-last.good .icon{color:var(--good)}

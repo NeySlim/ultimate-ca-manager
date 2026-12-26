@@ -9993,8 +9993,6 @@
     "pendingCount_one": " : {{count}} modification dans {{sections}}.",
     "pendingCount_other": " : {{count}} modifications dans {{sections}}.",
     "nothingPending": "Aucune modification en attente.",
-    "lastSavedBy": "Dernier enregistrement le {{date}} par {{user}}.",
-    "lastSaved": "Dernier enregistrement le {{date}}.",
     "saveFailedTitle": "Non enregistré",
     "saveFailedIn": " : à corriger dans {{sections}} ; les autres sections sont enregistrées et la saisie est gardée.",
     "savedToast": "Paramètres enregistrés.",

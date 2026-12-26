@@ -1,10 +1,10 @@
 /**
- * The form of a section: its fields, a bar that comes with the first change (what changed, undo, save) and
+ * The form of a section: its fields, a bar that comes with the first change (what changed, undo, save) in the page head, and
  * the question asked before it is left with something pending or refused.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AtelierDialog, Btn, Icon } from '../../components/atelier'
+import { AtelierDialog, Btn, HeadBar, Icon } from '../../components/atelier'
 import { useNotification } from '../../contexts'
 import { SaveFormContext, useSaveFormState } from '../../hooks/useSaveParts'
 import { useLeaveGuard } from '../../hooks/useLeaveGuard'
@@ -69,20 +69,24 @@ export default function SaveForm({ children }) {
     <SaveFormContext.Provider value={context}>
       <div className="settings-form" ref={root} onKeyDown={saveOnEnter}>
         {children}
-        {dirty && (
-          <div className="settings-savebar dirty" id="settings-savebar" role="group" aria-label={t('sectioned.pendingTitle')}>
-            <p className="settings-state" id="settings-state">
-              <Icon name="warning" />
-              {refusal
-                ? <span role="alert"><strong>{t('sectioned.saveFailedTitle')}</strong>{t('work.sep')}{refusal}</span>
-                : <span><strong>{t('sectioned.pendingTitle')}</strong>{t('work.sep')}{fields}</span>}
-            </p>
-            <button type="button" className="btn" id="settings-reset" disabled={saving || undefined} onClick={undo}>{t('sectioned.undo')}</button>
-            <Btn tone="primary" id="settings-save" icon="check" disabled={saving || undefined} onClick={run}>
-              {saving ? t('sectioned.saving') : t('common.save')}
-            </Btn>
-          </div>
-        )}
+        <HeadBar>
+          {(head) => dirty && (
+            <div className={head ? 'settings-savebar dirty in-head' : 'settings-savebar dirty'} id="settings-savebar" role="group" aria-label={t('sectioned.pendingTitle')}>
+              <p className="settings-state" id="settings-state" title={refusal || fields}>
+                <Icon name="warning" />
+                <span className="settings-state-text" role={refusal ? 'alert' : undefined}>
+                  <strong>{t(refusal ? 'sectioned.saveFailedTitle' : 'sectioned.pendingTitle')}</strong>{t('work.sep')}{refusal || fields}
+                </span>
+              </p>
+              <span className="settings-save-buttons">
+                <button type="button" className="btn" id="settings-reset" disabled={saving || undefined} onClick={undo}>{t('sectioned.undo')}</button>
+                <Btn tone="primary" id="settings-save" icon="check" disabled={saving || undefined} onClick={run}>
+                  {saving ? t('sectioned.saving') : t('common.save')}
+                </Btn>
+              </span>
+            </div>
+          )}
+        </HeadBar>
         <p className="sr-only" id="settings-announce" role="status" aria-live="polite">{announce}</p>
       </div>
       {leave.blocked && (

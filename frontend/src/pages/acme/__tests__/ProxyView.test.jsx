@@ -39,8 +39,8 @@ describe('the DNS UPDATE port', () => {
   it('is saved with the proxy settings, in the one request of the save bar, and says a restart is due', async () => {
     acme.updateClientSettings.mockResolvedValue({ data: { restart_required: true } })
     show()
-    expect(screen.getAllByRole('button', { name: 'common.save' })).toHaveLength(1)
     fireEvent.change(port(), { target: { value: '8053' } })
+    expect(screen.getAllByRole('button', { name: 'common.save' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('checkbox', { name: 'acme.proxyPruneReplacedCertificates' }))
     save()
     await waitFor(() => expect(acme.updateClientSettings).toHaveBeenCalledWith({ proxy_prune_replaced_certificates: true, dns_update_port: 8053 }))

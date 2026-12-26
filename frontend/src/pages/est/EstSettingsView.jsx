@@ -54,8 +54,9 @@ export default function EstSettingsView({ config, cas, edits, onEdits, onSaved }
   const rows = edits.rows || savedRows.get(mark)
   const setRows = (change) => onEdits({ ...edits, rows: change(rows) })
   const labels = toObject(rows)
-  const changed = [...Object.keys(saved).filter((k) => !same(draft[k], saved[k])), ...(same(labels, savedLabels) ? [] : ['labels'])]
   const repeated = repeatedRows(rows)
+  // A label typed twice is a change too, though the object it makes is the saved one
+  const changed = [...Object.keys(saved).filter((k) => !same(draft[k], saved[k])), ...(same(labels, savedLabels) && !repeated.size ? [] : ['labels'])]
 
   const save = async () => {
     if (!canEdit) return

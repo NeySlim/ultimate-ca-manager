@@ -13,6 +13,7 @@ import { jumpTo } from './helpers'
 import { DurationField } from './DurationField'
 import { HelpTip, WithTip } from './HelpTip'
 import { hintAsTip } from './hintRule'
+import { HeadBar, useFocusKept } from './HeadBar'
 
 /** A field's error under it: the warning icon and the words, named by aria-describedby. */
 export function FieldError({ id, message }) {
@@ -300,25 +301,23 @@ export function SettingsJump({ sections, current, onJump }) {
 /**
  * The save bar (settingsState() and its buttons), then the polite announcement. Pending fields
  * are named by `pending` (labels), else counted (`count`, `sections`); `failed` names the sections
- * whose save the server refused. `submit` makes Enregistrer the submit of an enclosing form.
+ * whose save the server refused. `submit` makes Enregistrer the submit of the form of SettingsLayout, wherever the bar stands.
  * `head`: drawn in the page head, its state cut to two lines and given whole as the title.
  */
-export function SettingsSaveBar({ dirty, pending = [], count = 0, sections = [], failed = [], lastSaved, saving = false, disabled = false,
+export function SettingsSaveBar({ dirty, pending = [], count = 0, sections = [], failed = [], saving = false, disabled = false,
   onReset, onSave, submit = false, stateRef, announce = '', head = false }) {
   const { t } = useTranslation()
-  const saved = lastSaved && (lastSaved.by
-    ? t('sectioned.lastSavedBy', { date: lastSaved.at, user: lastSaved.by }) : t('sectioned.lastSaved', { date: lastSaved.at }))
   const [icon, lead, rest] = failed.length ? ['warning', t('sectioned.saveFailedTitle'), t('sectioned.saveFailedIn', { sections: failed.join(', ') })]
     : dirty ? ['warning', t('sectioned.pendingTitle'), pending.length
       ? t('sectioned.pendingFields', { fields: pending.join(', ') })
       : t('sectioned.pendingCount', { count, sections: sections.join(', ') })]
-      : ['check', '', saved ? `${t('sectioned.nothingPending')} ${saved}` : t('sectioned.nothingPending')]
+      : ['check', '', t('sectioned.nothingPending')]
   const bar = ['settings-savebar', dirty && 'dirty', head && 'in-head'].filter(Boolean).join(' ')
   // In the head the two buttons wrap as one, under the state when it lacks room beside them
   const buttons = (
     <>
       <button type="button" className="btn" id="settings-reset" data-action="settings-reset" disabled={!dirty || saving} onClick={onReset}>{t('sectioned.undo')}</button>
-      <button type={submit ? 'submit' : 'button'} className="btn primary" id="settings-save" data-write="" disabled={!dirty || saving || disabled}
+      <button type={submit ? 'submit' : 'button'} form={submit ? 'settings-form' : undefined} className="btn primary" id="settings-save" data-write="" disabled={!dirty || saving || disabled}
         onClick={submit ? undefined : onSave}>
         <Icon name="check" />{saving ? t('sectioned.saving') : t('common.save')}
       </button>
@@ -332,9 +331,16 @@ export function SettingsSaveBar({ dirty, pending = [], count = 0, sections = [],
         </p>
         {head ? <span className="settings-save-buttons">{buttons}</span> : buttons}
       </div>
-      <p className="sr-only" id="settings-announce" role="status" aria-live="polite">{announce}</p>
+      {announce !== null && <p className="sr-only" id="settings-announce" role="status" aria-live="polite">{announce}</p>}
     </>
   )
+}
+
+/** The save bar of a SettingsView: there while a change waits. Its announcement outlives it, in the view. */
+function PendingBar(bar) {
+  const root = useRef(null)
+  useFocusKept(root)
+  return <div className="head-bar" ref={root}><SettingsSaveBar dirty submit announce={null} {...bar} /></div>
 }
 
 /** The history of changes under the form: `section.panel.settings-history`, its records in `.panel-content`. */
@@ -380,14 +386,13 @@ export function SettingsLayout({ toc, history, onSubmit, onKeyDown, children }) 
  * @param {(key, value) => void} p.onChange
  * @param {() => void} p.onSave  the form's submit (Enregistrer)
  * @param {() => void} p.onReset  Annuler les modifications
- * @param {{ at, by }} [p.lastSaved]
  * @param {string[]} [p.failed]  sections whose save failed
  * @param {string} [p.announce]  the polite announcement after a save or a refusal
  * @param {{ title, text, children }} [p.history]
  * @param {import('react').Ref} [p.stateRef]  takes the focus after a save or a reset
  * @param {string} [p.current]  the section shown (a link that names one); `onJump` hears each jump, to keep it in the address
  */
-export function SettingsView({ sections, values, errors = {}, changed = [], onChange, onSave, onReset, lastSaved, saving = false, failed = [], announce = '', history, stateRef, current, tocLabel, onJump }) {
+export function SettingsView({ sections, values, errors = {}, changed = [], onChange, onSave, onReset, saving = false, failed = [], announce = '', history, stateRef, current, tocLabel, onJump }) {
   const labelOf = Object.fromEntries([...sections.flatMap((s) => s.groups.flatMap((g) => g.fields)).map((f) => [f.key, f.label]), ...sections.flatMap((s) => s.extraKeys || [])])
   const flags = Object.fromEntries(sections.map((s) => {
     const keys = keysOf(s)
@@ -401,8 +406,13 @@ export function SettingsView({ sections, values, errors = {}, changed = [], onCh
     >
       <SettingsJump sections={sections} current={current} onJump={onJump} />
       {sections.map((s) => <SettingsSection key={s.id} section={s} values={values} errors={errors} onChange={onChange} />)}
-      <SettingsSaveBar dirty={changed.length > 0} pending={changed.map((k) => labelOf[k] || k)} failed={failed} lastSaved={lastSaved}
-        saving={saving} onReset={onReset} submit stateRef={stateRef} announce={announce} />
+      <HeadBar>
+        {(head) => (changed.length > 0 || saving) && (
+          <PendingBar head={head} pending={changed.map((k) => labelOf[k] || k)} failed={failed}
+            saving={saving} onReset={onReset} stateRef={stateRef} />
+        )}
+      </HeadBar>
+      <p className="sr-only" id="settings-announce" role="status" aria-live="polite">{announce}</p>
     </SettingsLayout>
   )
 }

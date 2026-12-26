@@ -30,7 +30,7 @@ const layout = (page) => page.evaluate(() => {
   const head = document.querySelector('.page-head') as HTMLElement
   const bar = document.querySelector('#settings-savebar')
   const state = document.querySelector('#settings-state')
-  const intent = head.querySelector(':scope > div:first-child > p')
+  const aside = head.querySelector('.total')
   const css = bar && getComputedStyle(bar)
   const text = (el: Element | null) => {
     if (!el) return null
@@ -52,7 +52,7 @@ const layout = (page) => page.evaluate(() => {
       outline: css.outlineStyle,
     },
     stateText: text(state),
-    intentText: text(intent),
+    asideText: text(aside),
     inHead: !!bar && head.contains(bar),
     leftover: document.querySelectorAll('#view-scroll .settings-savebar, #view-scroll #settings-save, #view-scroll #settings-state').length,
     headOverflow: head.scrollWidth - head.clientWidth,
@@ -81,8 +81,8 @@ const expectInHead = (m, centred = true) => {
   else expect(bar.x - Math.max(m.title.right, m.form.x)).toBeLessThanOrEqual(BESIDE + EPS)
   // head text, not a capsule: no border, ground, shadow nor rounded corner
   expect(m.frame).toEqual({ border: 0, background: 'rgba(0, 0, 0, 0)', image: 'none', shadow: 'none', radius: 0, outline: 'none' })
-  expect(m.stateText.size).toBe(m.intentText.size)
-  expect(m.stateText.family).toBe(m.intentText.family)
+  expect(m.stateText.size).toBe('13px')
+  expect(m.stateText.family).toBe(m.asideText.family)
   expect(m.headOverflow).toBeLessThanOrEqual(0)
   expect(m.pageOverflow).toBeLessThanOrEqual(0)
 }
@@ -101,8 +101,8 @@ for (const width of [1912, 1280]) {
           if (where !== 'top') expect(s.scrolls).toBe(true)
           const m = await layout(page)
           expectInHead(m)
-          // clean: the colour of the description under the title
-          expect(m.stateText.color).toBe(m.intentText.color)
+          // clean: the colour of the word beside the title
+          expect(m.stateText.color).toBe(m.asideText.color)
           // the head does not scroll with the form
           expect(Math.abs(m.head.y - headY)).toBeLessThanOrEqual(EPS)
         }
@@ -134,7 +134,7 @@ for (const width of [1912, 1280]) {
         const dirty = await layout(page)
         expectInHead(dirty)
         // modified: the warning colour on the state alone, no frame around it
-        expect(dirty.stateText.color).not.toBe(dirty.intentText.color)
+        expect(dirty.stateText.color).not.toBe(dirty.asideText.color)
         await undo.click()
         await expect(input).toHaveValue(before)
         await expect(bar).not.toHaveClass(/dirty/)

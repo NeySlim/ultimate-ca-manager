@@ -9993,8 +9993,6 @@
     "pendingCount_one": "：{{sections}} 中有 {{count}} 处修改。",
     "pendingCount_other": "：{{sections}} 中有 {{count}} 处修改。",
     "nothingPending": "没有待保存的修改。",
-    "lastSavedBy": "最后保存于 {{date}}，由 {{user}} 保存。",
-    "lastSaved": "最后保存于 {{date}}。",
     "saveFailedTitle": "未保存",
     "saveFailedIn": "：请在 {{sections}} 中更正；其他部分已保存，输入内容已保留。",
     "savedToast": "设置已保存。",

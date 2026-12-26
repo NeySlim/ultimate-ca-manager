@@ -9993,8 +9993,6 @@
     "pendingCount_one": ": {{count}} modifica in {{sections}}.",
     "pendingCount_other": ": {{count}} modifiche in {{sections}}.",
     "nothingPending": "Nessuna modifica in sospeso.",
-    "lastSavedBy": "Ultimo salvataggio il {{date}} da {{user}}.",
-    "lastSaved": "Ultimo salvataggio il {{date}}.",
     "saveFailedTitle": "Non salvato",
     "saveFailedIn": ": da correggere in {{sections}}; le altre sezioni sono salvate e i tuoi dati inseriti sono mantenuti.",
     "savedToast": "Impostazioni salvate.",

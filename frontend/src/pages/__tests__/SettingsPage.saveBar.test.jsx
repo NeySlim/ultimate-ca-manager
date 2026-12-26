@@ -81,6 +81,19 @@ beforeEach(() => {
 })
 afterEach(() => vi.clearAllMocks())
 
+describe('SettingsPage: the bar of a change', () => {
+  it('comes with the first change in the page head, not over the fields, and goes with the last (#525)', async () => {
+    open('/settings?tab=email')
+    await screen.findByLabelText('smtp-host')
+    expect(bar()).toBeNull()
+    await type('smtp-host', 'relay.example.com')
+    expect(document.querySelector('.page-head')).toContainElement(bar())
+    expect(document.getElementById('view-scroll')).not.toContainElement(bar())
+    await press('sectioned.undo')
+    expect(bar()).toBeNull()
+  })
+})
+
 describe('SettingsPage: one section per screen', () => {
   it('draws the section of the address alone, listed in four groups that hold every section once', async () => {
     open('/settings?tab=email')

@@ -10587,8 +10587,6 @@
     "pendingCount_few": ": {{count}} зміни в {{sections}}.",
     "pendingCount_many": ": {{count}} змін у {{sections}}.",
     "nothingPending": "Немає незбережених змін.",
-    "lastSavedBy": "Востаннє збережено {{date}}, користувач {{user}}.",
-    "lastSaved": "Востаннє збережено {{date}}.",
     "saveFailedTitle": "Не збережено",
     "saveFailedIn": ": виправте в {{sections}}; інші розділи збережено, а ваші дані залишено.",
     "savedToast": "Налаштування збережено.",

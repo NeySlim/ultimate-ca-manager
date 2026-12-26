@@ -9994,8 +9994,6 @@
     "pendingCount_one": ": {{count}} cambio en {{sections}}.",
     "pendingCount_other": ": {{count}} cambios en {{sections}}.",
     "nothingPending": "Ningún cambio pendiente.",
-    "lastSavedBy": "Último guardado el {{date}} por {{user}}.",
-    "lastSaved": "Último guardado el {{date}}.",
     "saveFailedTitle": "No guardado",
     "saveFailedIn": ": por corregir en {{sections}}; las demás secciones se han guardado y se conserva lo introducido.",
     "savedToast": "Ajustes guardados.",

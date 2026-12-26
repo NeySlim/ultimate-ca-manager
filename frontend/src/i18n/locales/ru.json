@@ -10587,8 +10587,6 @@
     "pendingCount_few": ": {{count}} изменения в разделах: {{sections}}.",
     "pendingCount_many": ": {{count}} изменений в разделах: {{sections}}.",
     "nothingPending": "Нет несохранённых изменений.",
-    "lastSavedBy": "Последнее сохранение: {{date}}, {{user}}.",
-    "lastSaved": "Последнее сохранение: {{date}}.",
     "saveFailedTitle": "Не сохранено",
     "saveFailedIn": ": исправьте в разделах: {{sections}}; остальные разделы сохранены, введённые данные не потеряны.",
     "savedToast": "Параметры сохранены.",

@@ -65,13 +65,13 @@ test('every settings section is in view in the table of contents, no title cut',
 })
 
 test('a short field keeps a short width, a long one its cap or its group, a button the width of its text', async ({ page, api }) => {
-  // 1440 px, a group per line: the public URL at its cap; 1790 px, two groups abreast: it fills its own (604 px); a short field 220 px
-  for (const [width, long] of [[1440, 640], [W, (FORM - 2 - 40 - 48) / 2]]) {
+  // 1440 px, a group per line: the public URL at its cap, a short field a quarter of it; 1790 px, two groups abreast: the URL fills its own (604 px), a short field at its cap
+  for (const [width, long, small] of [[1440, 640, 214], [W, (FORM - 2 - 40 - 48) / 2, 220]]) {
     await page.setViewportSize({ width, height: H })
     await page.goto('/settings?tab=security')
     const short = page.locator('#set-lockout_duration')
     await expect(short).toBeVisible()
-    expect(Math.abs((await box(short)).width - 220)).toBeLessThanOrEqual(2)
+    expect(Math.abs((await box(short)).width - small)).toBeLessThanOrEqual(2)
     await page.goto('/settings')
     const url = page.locator('#set-base_url')
     await expect(url).toBeVisible()
