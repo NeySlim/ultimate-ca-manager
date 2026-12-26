@@ -105,6 +105,14 @@ function WorkSkeleton({ history }) {
 // The history shows its newest twenty lines, then as many more at each ask: never a page of a hundred lines at once
 const HISTORY_STEP = 20
 
+// The reader's own fold of a history, kept in the tab for the visit under `visitKey`; null: none made
+const keptFold = (key) => {
+  try { return key ? { 1: true, 0: false }[sessionStorage.getItem(key)] ?? null : null } catch { return null }
+}
+const keepFold = (key, open) => {
+  try { if (key) sessionStorage.setItem(key, open ? '1' : '0') } catch { /* private mode: the page alone keeps it */ }
+}
+
 /**
  * @param {object} p
  * @param {'loading'|'error'|'ready'} [p.state]
@@ -113,12 +121,17 @@ const HISTORY_STEP = 20
  * @param {Array<{id,label,icon,tone,items}>} p.groups  rows: { id, title, kind, facts, due, dueLabel, dueDate, tone, onOpen, actions(disabled), selectable }
  * @param {(ids: string[], clear: () => void) => import('react').ReactNode} [p.bulk]  no selection without it
  * @param {{ title, text, action }} p.empty
- * @param {{ label, count, children, empty, catalog }} [p.history]  `catalog`: a list of kinds, not of dated events: two abreast in a wide panel
+ * @param {{ label, count, children, empty, catalog, open, visitKey }} [p.history]  `catalog`: a list of kinds, not of dated events: two abreast
+ *   in a wide panel; `open`: unfolded until the reader folds it, the choice kept for the visit under `visitKey`
  */
 export function WorkView({ state = 'ready', error, hint, groups, bulk, openedId, empty, history, after, label }) {
   const { t } = useTranslation()
   const [picked, setPicked] = useState(() => new Set())
-  const [historyOpen, setHistoryOpen] = useState(false)
+  const [fold, setFold] = useState(() => keptFold(history?.visitKey))
+  // Unfolded by default, it stays so when the reason goes (a first report scheduled from it): never closed under the reader
+  if (fold === null && state === 'ready' && history?.open) setFold(true)
+  const historyOpen = fold ?? false
+  const toggleHistory = () => { keepFold(history.visitKey, !historyOpen); setFold(!historyOpen) }
   const shown = useMemo(() => groups.filter((g) => g.items.length), [groups])
   const selectable = typeof bulk === 'function'
   const openIds = useMemo(() => new Set(shown.flatMap((g) => g.items.filter((r) => r.selectable !== false).map((r) => r.id))), [shown])
@@ -150,7 +163,7 @@ export function WorkView({ state = 'ready', error, hint, groups, bulk, openedId,
           <section className={history.catalog ? 'panel work-history catalog' : 'panel work-history'} aria-labelledby="work-history-title">
             <h2 className="work-history-title" id="work-history-title">
               <button type="button" className="work-history-toggle" id="work-history-toggle" data-work-history="" aria-expanded={historyOpen}
-                aria-controls="work-history" onClick={() => setHistoryOpen((v) => !v)}>
+                aria-controls="work-history" onClick={toggleHistory}>
                 <Icon name={historyOpen ? 'down' : 'right'} />{history.label}<span className="counter">{history.count}</span>
               </button>
             </h2>

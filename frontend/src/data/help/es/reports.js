@@ -87,7 +87,7 @@ El informe incluye elementos visuales: barra indicadora de riesgo, distribución
 
 ## La cola
 
-Los informes programados se agrupan por su próxima ejecución: **Próxima ejecución en 24 h**, y después **Programados**. Una fila indica el informe, su frecuencia y hora en una etiqueta (en la zona horaria propia; una ejecución semanal o mensual que cayera en otro día para el usuario conserva su hora UTC, y se indica), la cifra actual cuando los contadores de certificados la tienen (Certificados por expirar) o si no su formato, sus destinatarios, y la próxima ejecución en forma abreviada sobre su fecha exacta. Los informes sin programación se pliegan bajo **Sin programar**, cada uno con **Descargar** y **Programar…**.
+Los informes programados se agrupan por su próxima ejecución: **Próxima ejecución en 24 h**, y después **Programados**. Una fila indica el informe, su frecuencia y hora en una etiqueta (en la zona horaria propia; una ejecución semanal o mensual que cayera en otro día para el usuario conserva su hora UTC, y se indica), la cifra actual cuando los contadores de certificados la tienen (Certificados por expirar) o si no su formato, sus destinatarios, y la próxima ejecución en forma abreviada sobre su fecha exacta. Los informes sin programación se pliegan bajo **Sin programar** (desplegado mientras no haya ningún informe programado), cada uno con **Descargar** y **Programar…**.
 
 ## Ver un informe
 
@@ -111,7 +111,7 @@ Cada informe de datos y cada plantilla PDF puede programarse, cada uno con su pr
 **Diario**, **Semanal** (elegir el día de la semana) o **Mensual** (elegir el día del mes). El planificador funciona en UTC: la hora se introduce en la zona horaria propia, como la muestra la cola, y se convierte al guardar; una ejecución semanal o mensual cuyo día cambiaría con la conversión se introduce en UTC, como indica el diálogo.
 
 ### Configuración
-1. Hacer clic en **Programar un informe**, o en **Programar…** en un informe plegado bajo **Sin programar**
+1. Hacer clic en **Programar un informe**, o en **Programar…** en un informe de la lista **Sin programar**
 2. Elegir el contenido, la frecuencia y su día, la hora de envío (en la zona horaria propia) y, para un informe de datos, el formato (CSV o JSON)
 3. Indicar uno o varios destinatarios, separados por comas: sin destinatario no se envía nada
 4. Hacer clic en **Programar**

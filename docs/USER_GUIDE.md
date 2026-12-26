@@ -261,7 +261,7 @@ Open **Modules** > **Governance** > **Key Recovery**. It recovers the archived p
 
 ### Reports
 
-Open **Modules** > **Governance** > **Reports**. The scheduled reports are grouped by their next run, and those without a schedule are folded below. A report downloads at once (CSV or JSON for a data report), and its detail shows its schedule, the current figure and a preview. The data reports are:
+Open **Modules** > **Governance** > **Reports**. The scheduled reports are grouped by their next run, and those without a schedule are folded below, unfolded while none is scheduled. A report downloads at once (CSV or JSON for a data report), and its detail shows its schedule, the current figure and a preview. The data reports are:
 
 - **Certificate Inventory**: every certificate with its status
 - **Expiring Certificates**: certificates expiring within a time window

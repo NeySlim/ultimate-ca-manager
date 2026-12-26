@@ -101,6 +101,21 @@ test.describe('desktop', () => {
     expect(Math.round((await box(link.locator('svg'))).width)).toBe(17)
   })
 
+  test('with no report scheduled the list of reports is unfolded, and stays as the reader leaves it', async ({ page, api: _api }) => {
+    // Other tests schedule reports on this instance: the page reads an empty schedule here
+    await page.route('**/api/v2/reports/schedule', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { data: {} } }) : route.continue()))
+    await page.goto('/reports')
+    const toggle = page.getByRole('main').getByRole('button', { name: /^Not scheduled/ })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByRole('main').getByRole('button', { name: 'Certificate Inventory', exact: true })).toBeInViewport()
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Activity', exact: true }).click()
+    await expect(page.getByTestId('audit-page')).toBeVisible()
+    await page.goBack()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
   test('the users head shows its secondary actions as buttons, no « ⋯ » menu, the main one named in full', async ({ page, api }) => {
     await page.goto('/users')
     const head = page.locator('.page-head')
