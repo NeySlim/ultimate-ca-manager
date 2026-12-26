@@ -9981,9 +9981,9 @@
       "seeActivity": "Abre Actividad con los fallos de este día",
       "quiet_one": "{{count}} servicio sin novedad",
       "quiet_other": "{{count}} servicios sin novedad",
-      "quietShow_one": "Mostrar el servicio sin novedad",
+      "quietShow_one": "Mostrar {{count}} servicio sin novedad",
       "quietShow_other": "Mostrar los {{count}} servicios sin novedad",
-      "quietHide_one": "Ocultar el servicio sin novedad",
+      "quietHide_one": "Ocultar {{count}} servicio sin novedad",
       "quietHide_other": "Ocultar los {{count}} servicios sin novedad"
     },
     "filter": {

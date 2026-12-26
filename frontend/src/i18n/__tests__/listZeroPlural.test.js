@@ -19,11 +19,11 @@ async function say(code, key, options) {
 
 describe('certificate list counters at zero', () => {
   it.each([
-    ['fr', 'certificates.total', { count: 0 }, '0 identités'],
-    ['fr', 'certificates.total', { count: 1 }, '1 identité'],
+    ['fr', 'certificates.total', { count: 0 }, '0 certificats'],
+    ['fr', 'certificates.total', { count: 1 }, '1 certificat'],
     ['fr', 'certificates.range', { count: 0, start: 0, end: 0 }, '0–0 sur 0 certificats'],
-    ['en', 'certificates.total', { count: 0 }, '0 identities'],
-    ['ru', 'certificates.total', { count: 0 }, '0 субъектов'],
+    ['en', 'certificates.total', { count: 0 }, '0 certificates'],
+    ['ru', 'certificates.total', { count: 0 }, '0 сертификатов'],
   ])('%s %s %o', async (code, key, options, expected) => {
     expect(await say(code, key, options)).toBe(expected)
   })

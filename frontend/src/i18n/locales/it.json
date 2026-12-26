@@ -9980,9 +9980,9 @@
       "seeActivity": "Apre Attività sugli errori di questo giorno",
       "quiet_one": "{{count}} servizio senza nulla da segnalare",
       "quiet_other": "{{count}} servizi senza nulla da segnalare",
-      "quietShow_one": "Mostra il servizio senza nulla da segnalare",
+      "quietShow_one": "Mostra {{count}} servizio senza nulla da segnalare",
       "quietShow_other": "Mostra i {{count}} servizi senza nulla da segnalare",
-      "quietHide_one": "Nascondi il servizio senza nulla da segnalare",
+      "quietHide_one": "Nascondi {{count}} servizio senza nulla da segnalare",
       "quietHide_other": "Nascondi i {{count}} servizi senza nulla da segnalare"
     },
     "filter": {

@@ -9980,9 +9980,9 @@
       "seeActivity": "Ouvre Activité sur les échecs de ce jour",
       "quiet_one": "{{count}} service sans rien à signaler",
       "quiet_other": "{{count}} services sans rien à signaler",
-      "quietShow_one": "Afficher le service sans rien à signaler",
+      "quietShow_one": "Afficher {{count}} service sans rien à signaler",
       "quietShow_other": "Afficher les {{count}} services sans rien à signaler",
-      "quietHide_one": "Masquer le service sans rien à signaler",
+      "quietHide_one": "Masquer {{count}} service sans rien à signaler",
       "quietHide_other": "Masquer les {{count}} services sans rien à signaler"
     },
     "filter": {

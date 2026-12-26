@@ -9980,9 +9980,9 @@
       "seeActivity": "Abre Atividade nas falhas deste dia",
       "quiet_one": "{{count}} serviço sem nada a relatar",
       "quiet_other": "{{count}} serviços sem nada a relatar",
-      "quietShow_one": "Mostrar o serviço sem nada a relatar",
+      "quietShow_one": "Mostrar {{count}} serviço sem nada a relatar",
       "quietShow_other": "Mostrar os {{count}} serviços sem nada a relatar",
-      "quietHide_one": "Ocultar o serviço sem nada a relatar",
+      "quietHide_one": "Ocultar {{count}} serviço sem nada a relatar",
       "quietHide_other": "Ocultar os {{count}} serviços sem nada a relatar"
     },
     "filter": {
