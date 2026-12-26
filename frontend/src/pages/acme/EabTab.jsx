@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Fold, Input, Modal, Textarea, ToggleSwitch } from '../../components/atelier/Form'
-import { ActionMenu, Btn, FilterChips, Icon, IconBtn, Pill, ListView, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, Toolbar, SearchField, useClientList, useSortParam } from '../../components/atelier'
+import { ActionMenu, Btn, FilterChips, Icon, IconBtn, Pill, ListView, LoadCause, LoadError, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, Toolbar, SearchField, useClientList, useSortParam } from '../../components/atelier'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
 import { CheckLine, Notice } from '../protocols/atelierParts'
@@ -42,7 +42,8 @@ function AllowedDomainsField({ id, allDomains, onAllDomainsChange, text, onTextC
   )
 }
 
-export default function EabTab({ eabRequired, onToggleEabRequired, creating, onCreating, canWrite, canDelete, onTotal, profileNames = [] }) {
+/** `eabRequired` null: not read; `eabRequiredUnread` then says why. */
+export default function EabTab({ eabRequired, eabRequiredUnread, onToggleEabRequired, creating, onCreating, canWrite, canDelete, onTotal, profileNames = [] }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const [loading, setLoading] = useState(true)
@@ -53,6 +54,7 @@ export default function EabTab({ eabRequired, onToggleEabRequired, creating, onC
 
   const [eabCredentials, setEabCredentials] = useState([])
   const [partial, setPartial] = useState(null)
+  const [failure, setFailure] = useState(null)
   const [eabFilterStatus, setEabFilterStatus] = useState('')
   const [eabQuery, setEabQuery] = useState('')
   const [newEabSecret, setNewEabSecret] = useState(null)
@@ -83,10 +85,13 @@ export default function EabTab({ eabRequired, onToggleEabRequired, creating, onC
     onTotal?.(cut ? cut.total : rows.length)
   }
 
-  useEffect(() => {
+  const load = () => {
+    setLoading(true)
+    setFailure(null)
     readCredentials().then(({ rows, partial: cut }) => { setEabCredentials(rows); setPartial(cut) })
-      .catch(() => {}).finally(() => setLoading(false))
-  }, [])
+      .catch(setFailure).finally(() => setLoading(false))
+  }
+  useEffect(load, [])
 
   // The search reads the label, the key id, the domains, the notes and the bound account
   const searchedEabCredentials = useMemo(() => {
@@ -304,12 +309,14 @@ export default function EabTab({ eabRequired, onToggleEabRequired, creating, onC
   return (
     <>
       {partial && <Notice tone="warn" role="status">{t('acme.eab.listPartial', partial)}</Notice>}
-      <div className="eab-required">
+      {eabRequiredUnread}
+      {eabRequired != null && <div className="eab-required">
         <CheckLine checked={eabRequired} disabled={!canWrite} onChange={onToggleEabRequired}>{t('acme.eab.requiredTitle')}</CheckLine>
         <span className="muted small">{t('acme.eab.requiredDescription')}</span>
-      </div>
+      </div>}
       <ListView label="EAB" caption={t('acme.eab.caption')} icon="lock" list={list} nameSort="name" loading={loading}
-        blank={!loading && !eabCredentials.length}
+        blank={!loading && !failure && !eabCredentials.length}
+        error={failure && <LoadError id="eab" title={t('messages.errors.loadFailed.acme')} cause={<LoadCause error={failure} />} onRetry={load} />}
         toolbar={(
           <Toolbar>
             <SearchField id="acme-eab-search" name="q" label={t('acme.eab.search')} placeholder={t('acme.eab.search')} value={eabQuery} onChange={setEabQuery} />

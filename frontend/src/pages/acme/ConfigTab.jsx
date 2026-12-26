@@ -72,7 +72,7 @@ const FIELDS = ['enabled', 'issuing_ca_id', 'default_profile', 'default_digest',
   'caa_identifiers', 'caa_enforce', 'dns_persist_enabled']
 const norm = (k, v) => (['enabled', 'revoke_on_renewal', 'allow_private_ips', 'caa_enforce', 'dns_persist_enabled'].includes(k) ? !!v : v ?? '')
 
-export default function ConfigTab({ acmeSettings, saved = acmeSettings, savedProfiles = {}, cas, templates = [], updateSetting, onSaveConfig, onReset, saving,
+export default function ConfigTab({ acmeSettings, saved = acmeSettings, savedProfiles = {}, cas, templates = [], templatesWait, updateSetting, onSaveConfig, onReset, saving,
   revokeSuperseded, onRevokeSupersededChange, onToggleRevokeOnRenewal, canWrite }) {
   const { t } = useTranslation()
   const [editOpen, setEditOpen] = useState(false)
@@ -138,7 +138,7 @@ export default function ConfigTab({ acmeSettings, saved = acmeSettings, savedPro
       groups: [],
       children: (
         <fieldset className="settings-group stacked" aria-label={t('acme.profiles')}>
-          <ProfilesEditor value={acmeSettings.profiles || {}} saved={savedProfiles} onChange={onProfiles} disabled={off} templates={templates} />
+          {templates ? <ProfilesEditor value={acmeSettings.profiles || {}} saved={savedProfiles} onChange={onProfiles} disabled={off} templates={templates} /> : templatesWait}
           <p className="muted small">{t('acme.profileTemplateHelp')}</p>
           <div className="settings-grid">
             <Field label={t('acme.defaultProfile')} hint={t('acme.defaultProfileDesc')} id="acme-default-profile">

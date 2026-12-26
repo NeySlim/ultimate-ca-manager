@@ -1,11 +1,12 @@
 /** The settings of the ACME server: their draft, what the form lists beside them, and the revocation of replaced certificates. */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Icon } from '../../../components/atelier'
+import { Icon, SkeletonPanel } from '../../../components/atelier'
 import { Modal } from '../../../components/atelier/Form'
 import { usePermission } from '../../../hooks'
 import { changedBody, keepNewer } from '../../../hooks/useSaveParts'
 import { acmeService, casService, templatesService } from '../../../services'
+import SectionWait from '../../settings/SectionWait'
 import ConfigTab from '../ConfigTab'
 import { useServiceActions } from '../../protocols/useServiceActions'
 
@@ -14,16 +15,21 @@ export default function ServerSettingsView({ settings, onSaved }) {
   const { canWrite } = usePermission()
   const [edits, setEdits] = useState({})
   const draft = { ...settings, ...edits }
-  const [cas, setCas] = useState([])
-  const [templates, setTemplates] = useState([])
+  // null until read: a list not read is not an empty one
+  const [cas, setCas] = useState(null)
+  const [casError, setCasError] = useState(null)
+  const [templates, setTemplates] = useState(null)
+  const [templatesError, setTemplatesError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [revokeSuperseded, setRevokeSuperseded] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  useEffect(() => {
-    casService.getAll().then((res) => setCas(res.data || [])).catch(() => {})
-    // A certificate profile binds no CA template, as an SCEP profile
-    templatesService.getAll().then((res) => setTemplates((res.data || []).filter((tpl) => tpl.template_type !== 'ca'))).catch(() => {})
-  }, [])
+  const readCas = () => { setCasError(null); casService.getAll().then((res) => setCas(res.data || [])).catch(setCasError) }
+  // A certificate profile binds no CA template, as an SCEP profile
+  const readTemplates = () => {
+    setTemplatesError(null)
+    templatesService.getAll().then((res) => setTemplates((res.data || []).filter((tpl) => tpl.template_type !== 'ca'))).catch(setTemplatesError)
+  }
+  useEffect(() => { readCas(); readTemplates() }, [])
 
   const { run } = useServiceActions()
   const update = (key, value) => setEdits((e) => ({ ...e, [key]: value }))
@@ -50,9 +56,11 @@ export default function ServerSettingsView({ settings, onSaved }) {
     setConfirming(false)
     setRevokeSuperseded(false)
   }
+  if (!cas) return casError ? <SectionWait id="acme-lists" error={casError} onRetry={readCas} /> : <SkeletonPanel label={t('common.loading')} />
   return (
     <>
       <ConfigTab acmeSettings={draft} saved={settings} savedProfiles={settings.profiles || {}} cas={cas} templates={templates}
+        templatesWait={<SectionWait id="acme-templates" error={templatesError} onRetry={readTemplates} />}
         updateSetting={update} onSaveConfig={save} onReset={() => { setEdits({}); setRevokeSuperseded(false) }}
         saving={saving} revokeSuperseded={revokeSuperseded} onRevokeSupersededChange={setRevokeSuperseded}
         onToggleRevokeOnRenewal={toggleRevoke} canWrite={canWrite('acme')} />
