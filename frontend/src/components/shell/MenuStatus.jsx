@@ -1,7 +1,7 @@
 /**
  * The foot of the side menu: the background work running, each kind a way to its page, the detached windows, then
- * the service in one line (its state, the version, the node that answered) with the cluster and, when it is lost,
- * the live connection. Nothing is drawn for a field /health omits.
+ * the cluster, and the service in one line: a dot and the version. Its state is in words there only when it is not
+ * good; otherwise, and the node that answered, in the tip. The live connection shows when it is lost. Nothing is drawn for a field /health omits.
  */
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -79,6 +79,7 @@ export function MenuStatus({ jobs, onShowNodes, idPrefix }) {
   const ha = haState(health)
   const node = [ha?.node && t('shell.haNode', { node: ha.node }), ha?.leader === true && t('shell.haLeader'), ha?.leader === false && t('shell.haFollower')]
     .filter(Boolean).join(' · ')
+  const tip = [text, version, node].filter(Boolean).join(' · ') || undefined
   const summary = ha && haSummary(ha, t)
   const cluster = summary && (() => {
     const [haTone, icon, label] = summary
@@ -101,12 +102,12 @@ export function MenuStatus({ jobs, onShowNodes, idPrefix }) {
       })}
       {own && detached?.available && detached.windows.length > 0 && <DetachedMenu detached={detached} t={t} />}
       {cluster}
-      <div className="side-service" data-tip={[text, version, node].filter(Boolean).join(' · ')}>
+      <div className="side-service" data-tip={tip} title={tip}>
         <p role="status">
-          <i className={`dot ${tone}`} aria-hidden="true" /><span className="side-label">{text}</span>
+          <i className={`dot ${tone}`} aria-hidden="true" /><span className={tone === 'good' ? 'sr-only' : 'side-label'}>{text}</span>
         </p>
+        {version && <small className="side-label">{version}</small>}
         <WebSocketIndicator />
-        {(version || node) && <small className="side-label">{[version, node].filter(Boolean).join(' · ')}</small>}
       </div>
     </div>
   )

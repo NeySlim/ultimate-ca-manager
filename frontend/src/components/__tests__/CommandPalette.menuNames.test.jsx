@@ -32,9 +32,9 @@ const locales = Object.fromEntries(readdirSync(localesDir).filter((f) => f.endsW
 
 // Every entry of the side menu: [its name there, its group there]
 const menuPages = () => {
-  const { top, groups, foot } = menuOf({ isAdmin: () => true, hasPermission: () => true })
+  const { top, groups } = menuOf({ isAdmin: () => true, hasPermission: () => true })
   return [
-    ...[...top, ...foot].map((e) => [e.labelKey, 'commands.categories.navigation']),
+    ...top.map((e) => [e.labelKey, 'commands.categories.navigation']),
     ...groups.flatMap((g) => g.entries.map((e) => [e.labelKey, g.labelKey])),
   ]
 }
@@ -47,7 +47,7 @@ describe('the palette under the names of the menu', () => {
   it('names the pages as the menu does (fr)', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} />)
     expect(results()).toEqual(expect.arrayContaining([
-      'Vue d’ensemble · Navigation', 'Approbations · Navigation', 'Outils · Navigation', 'Certificats · Certificats', 'Autorités · Certificats',
+      'Vue d’ensemble · Navigation', 'Approbations · Navigation', 'Outils · Administration', 'Certificats · Certificats', 'Autorités · Certificats',
       'Modèles · Certificats', 'Serveur ACME · Enrôlement', 'CRL et OCSP · Certificats', 'SSH · SSH', 'Activité · Gouvernance', 'HSM · Administration',
     ]))
   })

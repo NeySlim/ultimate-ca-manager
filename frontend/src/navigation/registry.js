@@ -6,7 +6,7 @@
  * guard: 'auth' (signed in) | 'admin' (wildcard permission) | { permission, scoped? }. `scoped`: the server
  *   filters the module by CA, so the permission held on some CAs only opens it (#464).
  * group: its group of the side menu and of the guide, and its family (tint); null outside any menu.
- * menu: 'top' (above the groups) or 'foot' (under them) when the side menu does not draw it in its group.
+ * menu: 'top' when the side menu draws it above the groups, not in its own.
  * menuKey: its label in the side menu, when it is not labelKey.
  * tabOf: module drawn as a tab of that one: no entry of its own in the menu, still searched and guided.
  * tabKey: its label in the row of tabs, when it is not the menu's; tabs: the views of the page itself drawn
@@ -70,7 +70,7 @@ const RAW_MODULES = [
   { id: 'hsm', path: '/hsm', labelKey: 'common.hsm', menuKey: 'shell.moduleLabel.hsm', group: 'admin', guard: { permission: 'read:hsm' } },
   { id: 'operations', path: '/operations', labelKey: 'common.operations', menuKey: 'shell.moduleLabel.operations', group: 'admin', guard: 'admin' },
   { id: 'settings', path: '/settings', labelKey: 'common.settings', group: 'admin', guard: 'admin' },
-  { id: 'tools', path: '/tools', labelKey: 'common.tools', menuKey: 'shell.moduleLabel.tools', group: 'pki', menu: 'foot', guard: 'auth' },
+  { id: 'tools', path: '/tools', labelKey: 'common.tools', menuKey: 'shell.moduleLabel.tools', group: 'admin', guard: 'auth' },
   { id: 'account', path: '/account', labelKey: 'common.account', group: null, guard: 'auth' },
 ]
 
@@ -123,7 +123,7 @@ export const menuLabelKey = (mod) => mod.menuKey || mod.labelKey
 const familyOfTabs = (mod, modules) => [mod, ...modules.filter(m => m.tabOf === mod.id)]
 
 /**
- * The side menu `can` sees: { top, groups, foot }, each entry { id, module, labelKey, path }. An entry stands for
+ * The side menu `can` sees: { top, groups }, each entry { id, module, labelKey, path }. An entry stands for
  * its page and the tabs of that page: it leads to the first one the account may open, takes the name of the only
  * one it may open, and is absent when there is none.
  */
@@ -136,7 +136,6 @@ export function menuOf(can, modules = MODULES) {
   return {
     top: placed('top'),
     groups: GROUPS.map(g => ({ ...g, entries: placed(g.id) })).filter(g => g.entries.length > 0),
-    foot: placed('foot'),
   }
 }
 
@@ -210,8 +209,8 @@ export function paletteCommands(can) {
     id: m.id, labelKey, path, categoryKey: m.menu ? NAV : groupLabelKey(m.group),
     ...(m.labelKey !== labelKey && { matchKeys: [m.labelKey] }),
   })
-  const { top, groups, foot } = menuOf(can)
-  const entries = [...top, ...groups.flatMap(g => g.entries), ...foot].map(e => entry(e.module, e.labelKey, e.path))
+  const { top, groups } = menuOf(can)
+  const entries = [...top, ...groups.flatMap(g => g.entries)].map(e => entry(e.module, e.labelKey, e.path))
   const named = new Set(entries.map(e => e.labelKey))
   entries.push(...MODULES.filter(m => (m.tabOf || !(m.group || m.menu)) && isVisible(m, can) && !named.has(m.labelKey))
     .map(m => entry(m, m.labelKey, m.path)))

@@ -18,9 +18,12 @@ test('the top bar is 52 px high over the page, the service in the foot of the me
   expect(top.y).toBeLessThanOrEqual(EPS)
   expect(Math.abs(top.height - 52)).toBeLessThanOrEqual(EPS)
   const service = page.locator('#side-menu .side-service')
-  await expect(service).toContainText('Service running')
+  // One line: the dot and the version, the state of a good service said without being written
+  await expect(service.getByRole('status')).toHaveText('Service running')
+  await expect(service).toHaveAttribute('title', /^Service running · UCM /)
   const s = await box(service)
   expect(s.y + s.height).toBeLessThanOrEqual(1000)
+  expect(s.height).toBeLessThanOrEqual(24 + EPS)
   // The live connection says something only when it is lost
   await expect(page.locator('#ws-button')).toHaveCount(0)
 })

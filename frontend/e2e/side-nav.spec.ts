@@ -104,6 +104,39 @@ test.describe('its place at each width', () => {
     })
   }
 
+  for (const lang of ['en', 'fr', 'de']) {
+    test(`at 1440 x 900 every entry is in view without a scroll, in ${lang}`, async ({ page, api: _api }) => {
+      await speak(page, lang)
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await open(page, '/')
+      await expect(entry(page, 'settings')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      expect(await ids(page)).toEqual(ALL)
+      expect(await page.locator('.side-scroll').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
+      await expect(page.locator('.side-scroll')).toHaveAttribute('data-more', '')
+      const foot = await box(page.locator('.side-foot'))
+      expect((await box(entry(page, 'tools'))).y + (await box(entry(page, 'tools'))).height).toBeLessThanOrEqual(foot.y)
+      for (const id of ALL) expect((await box(entry(page, id))).height, id).toBeGreaterThanOrEqual(24)
+    })
+  }
+
+  test('at 1366 x 768 the entries fade towards those out of view, the current one clear of the fade', async ({ page, api: _api }) => {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await open(page, '/')
+    const list = page.locator('.side-scroll')
+    await expect(list).toHaveAttribute('data-more', 'down')
+    expect(await list.evaluate((el) => getComputedStyle(el).maskImage)).toContain('linear-gradient')
+    for (const id of ['operations', 'hsm', 'tools']) {
+      await open(page, (await entry(page, id).getAttribute('href'))!)
+      await expect(entry(page, id)).toHaveAttribute('aria-current', 'page')
+      await expect(list).toHaveAttribute('data-more', /up/)
+      const [area, lit] = [await box(list), await box(entry(page, id))]
+      const more = await list.getAttribute('data-more')
+      expect(lit.y, id).toBeGreaterThanOrEqual(area.y + 36 - EPS)
+      expect(lit.y + lit.height, id).toBeLessThanOrEqual(area.y + area.height - (more!.includes('down') ? 36 : 0) + EPS)
+    }
+  })
+
   test('a low window scrolls the entries, the foot and the current one in view', async ({ page, api: _api }) => {
     await page.setViewportSize({ width: 1440, height: 520 })
     await open(page, '/settings')

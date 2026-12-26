@@ -9,8 +9,12 @@
 :root .atl .side-head .brand { min-width: 0; }
 :root .atl .side-head .brand img { width: 24px; height: 28px; }
 :root .atl .side-head .brand strong { display: inline; font-size: var(--fs-h2); }
-/* The entries scroll by themselves in a low window; the foot stays */
-:root .atl .side-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--control) transparent; padding: 4px 10px 10px; }
+/* The entries scroll by themselves in a low window; the foot stays. They fade towards what is out of view, and the
+   current or focused one stops short of the fade. */
+:root .atl .side-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--control) transparent; padding: 4px 10px 8px; scroll-padding-block: 40px; }
+:root .atl .side-scroll[data-more="down"] { mask-image: linear-gradient(var(--ink) calc(100% - 36px), transparent); }
+:root .atl .side-scroll[data-more="up"] { mask-image: linear-gradient(transparent, var(--ink) 36px); }
+:root .atl .side-scroll[data-more="up down"] { mask-image: linear-gradient(transparent, var(--ink) 36px calc(100% - 36px), transparent); }
 :root .atl .side-menu ul:not(.pop-menu) { list-style: none; margin: 0; padding: 0; }
 :root .atl .side-group + .side-group { margin-top: 10px; }
 :root .atl .side-title { padding: 4px 8px 3px; font-size: var(--fs-aid); line-height: 1.4; font-weight: 600; color: var(--muted); }
@@ -25,12 +29,12 @@
 /* What waits for the account: dark ink on the warning fill, 4.5:1 in every palette */
 :root .atl .side-count { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--warn-fill); color: var(--ink); font-size: var(--fs-aid); line-height: 1.4; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 
-:root .atl .side-foot { flex-shrink: 0; padding: 8px 10px; border-top: 1px solid var(--line); }
+:root .atl .side-foot { flex-shrink: 0; padding: 5px 10px; border-top: 1px solid var(--line); }
 :root .atl .side-status .ha-link.good > .icon { color: var(--good); }
 :root .atl .side-status .ha-link.warn > .icon { color: var(--warn); }
-:root .atl .side-service { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 5px 8px 0; font-size: var(--fs-aid); line-height: 1.5; color: var(--muted); }
+:root .atl .side-service { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: 24px; padding: 0 8px; font-size: var(--fs-aid); line-height: 1.5; color: var(--muted); }
 :root .atl .side-service p { display: flex; align-items: center; gap: 8px; }
-:root .atl .side-service small { font-size: var(--fs-aid); padding-left: 24px; }
+:root .atl .side-service small { font-size: var(--fs-aid); }
 :root .atl .side-service .dot { width: 8px; height: 8px; margin: 0 4px; }
 :root .atl .side-service .dot.good { color: var(--good); }
 :root .atl .side-service .dot.bad { color: var(--bad); }
@@ -46,12 +50,24 @@
 :root .atl .side-menu.rail .side-group + .side-group { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 :root .atl .side-menu.rail .side-link { justify-content: center; min-height: 32px; padding: 6px; }
 :root .atl .side-menu.rail .side-count { position: absolute; top: 0; right: 0; min-width: 16px; padding: 0 4px; }
-:root .atl .side-menu.rail .side-service { justify-content: center; padding: 6px 0; }
+:root .atl .side-menu.rail .side-service { justify-content: center; padding: 0; }
 :root .atl .side-tip { position: fixed; z-index: 1; transform: translateY(-50%); max-width: 280px; padding: 5px 9px; border: 1px solid var(--control); border-radius: 5px; background: var(--panel); color: var(--text); font-size: var(--fs-text); line-height: 1.4; box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 30%, transparent); pointer-events: none; }
+
+/* A low window: closer lines and groups, every entry of an administrator in view from 900 px of height; the drawer
+   keeps its targets. 26 px stays above the 24 px a pointer target needs (WCAG 2.2, 2.5.8). */
+@media (max-height: 960px) {
+  :root .atl .side-menu .side-scroll { padding: 2px 10px 4px; }
+  :root .atl .side-menu .side-group + .side-group { margin-top: 6px; }
+  :root .atl .side-menu .side-title { padding: 2px 8px 1px; }
+  :root .atl .side-menu .side-link { min-height: 26px; padding-block: 3px; }
+  :root .atl .side-menu.rail .side-scroll { padding-inline: 8px; }
+  :root .atl .side-menu.rail .side-group + .side-group { margin-top: 4px; padding-top: 4px; }
+  :root .atl .side-menu.rail .side-link { min-height: 28px; padding: 4px; }
+}
 
 /* The drawer: the window's height at its left edge, entries a finger can press */
 :root .atl dialog.side-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(320px, 88vw); height: 100dvh; max-height: none; border-width: 0 1px 0 0; border-radius: 0; overflow: hidden; }
 :root .atl dialog.side-drawer[open] { display: flex; flex-direction: column; }
 :root .atl dialog.side-drawer > .modal-body { flex: 1; min-height: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 :root .atl dialog.side-drawer .side-menu { flex: 1; border: 0; background: transparent; }
-:root .atl dialog.side-drawer .side-link { min-height: 40px; font-size: var(--fs-text); }
+:root .atl dialog.side-drawer .side-link { min-height: 40px; padding-block: 4px; font-size: var(--fs-text); }

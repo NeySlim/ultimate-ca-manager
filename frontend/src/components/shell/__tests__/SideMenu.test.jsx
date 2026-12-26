@@ -55,7 +55,11 @@ describe('the side menu', () => {
     menu({ permissions: ROLES.viewer })
     expect(ids()).not.toContain('settings')
     expect(ids()).not.toContain('approvals')
-    expect(nav().querySelector('[data-group="admin"]')).toBeNull()
+    // Nothing left of a group, no title; the tools are everyone's
+    expect(link('tools').closest('.side-group').querySelectorAll('a')).toHaveLength(1)
+    cleanup()
+    menu({ permissions: ['read:crl'] })
+    expect(nav().querySelector('[data-group="protocols"]')).toBeNull()
   })
 
   it('takes the pages other lots add from the registry it is given', () => {
@@ -86,6 +90,20 @@ describe('the side menu', () => {
       rerender(at(ROLES.admin))
       expect(seen).toEqual(['settings'])
     } finally { delete Element.prototype.scrollIntoView }
+  })
+
+  it('says which end of the entries is out of view, and nothing when all of them fit', () => {
+    menu()
+    const scroll = document.querySelector('.side-scroll')
+    const at = (scrollTop, scrollHeight = 900) => {
+      Object.entries({ scrollTop, scrollHeight, clientHeight: 600 }).forEach(([k, value]) => Object.defineProperty(scroll, k, { configurable: true, value }))
+      fireEvent.scroll(scroll)
+      return scroll.dataset.more
+    }
+    expect(at(0)).toBe('down')
+    expect(at(150)).toBe('up down')
+    expect(at(300)).toBe('up')
+    expect(at(0, 600)).toBe('')
   })
 
   it('counts what waits on its entry, says it, and keeps it once the link is followed', async () => {
@@ -150,17 +168,23 @@ describe('the side menu', () => {
 })
 
 describe('the foot of the menu', () => {
-  it('says the service and the version, nothing more on a single node', async () => {
+  const service = () => document.querySelector('.side-service')
+  it('is one line, a dot and the version: a service that runs is said to assistive technology and in the tip', async () => {
     menu()
     expect(await screen.findByText('shell.version|3.13')).toBeInTheDocument()
-    expect(document.querySelector('.side-service [role="status"]')).toHaveTextContent('shell.statusRunning')
-    expect(document.querySelector('.side-service .dot')).toHaveClass('good')
+    expect(document.querySelector('.side-foot').querySelectorAll('a, button, ul')).toHaveLength(0)
+    expect(service().querySelector('[role="status"]')).toHaveTextContent('shell.statusRunning')
+    expect(service().querySelector('.sr-only')).toHaveTextContent('shell.statusRunning')
+    expect(service()).toHaveAttribute('title', 'shell.statusRunning · shell.version|3.13')
+    expect(service().querySelector('.dot')).toHaveClass('good')
     expect(document.getElementById('ha-button')).toBeNull()
   })
   it('says when the service does not answer', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')))
     menu()
     await waitFor(() => expect(document.querySelector('.side-service [role="status"]')).toHaveTextContent('shell.statusUnreachable'))
+    // In words on the line: a colour alone would not say it
+    expect(service().querySelector('.sr-only')).toBeNull()
     expect(document.querySelector('.side-service .dot')).toHaveClass('bad')
   })
   it('opens the nodes from the cluster line for who may read them; plain text for the others', async () => {
@@ -169,13 +193,19 @@ describe('the foot of the menu', () => {
     menu({ onShowNodes })
     fireEvent.click(await screen.findByRole('button', { name: 'shell.haIndicatorLabel|shell.haLate|1' }))
     expect(onShowNodes).toHaveBeenCalledTimes(1)
-    expect(document.querySelector('.side-service')).toHaveTextContent('shell.haNode|n1 · shell.haLeader')
+    expect(service().getAttribute('title')).toContain('shell.haNode|n1 · shell.haLeader')
   })
   it('gives the cluster as text without the right to its nodes', async () => {
     health({ ha: true, node_id: 'n1', leader: false, cluster: { leader_node_id: 'n2', nodes: 2, stale: 0 } })
     menu()
     expect(await screen.findByText('shell.haNodes|2')).toBeInTheDocument()
     expect(document.getElementById('ha-button').tagName).toBe('SPAN')
+  })
+  it('says safe mode in words', async () => {
+    health({ safe_mode: true })
+    menu()
+    await waitFor(() => expect(service().querySelector('.side-label')).toHaveTextContent('shell.statusSafeMode'))
+    expect(service().querySelector('.sr-only')).toBeNull()
   })
   it('leads from a running job to its page', () => {
     menu({ work: { counts: {}, jobs: [{ id: 7, kind: 'backup' }, { id: 8, kind: 'audit_verify' }, { id: 9, kind: 'new_kind' }] } })

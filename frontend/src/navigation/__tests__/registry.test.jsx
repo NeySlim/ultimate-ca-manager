@@ -280,8 +280,8 @@ describe('visibility (e)', () => {
   })
 
   const drawn = (can, modules) => {
-    const { top, groups, foot } = menuOf(can, modules)
-    return { top: top.map(e => e.id), ...Object.fromEntries(groups.map(g => [g.id, g.entries.map(e => e.id)])), foot: foot.map(e => e.id) }
+    const { top, groups } = menuOf(can, modules)
+    return { top: top.map(e => e.id), ...Object.fromEntries(groups.map(g => [g.id, g.entries.map(e => e.id)])) }
   }
 
   it('the side menu follows the plan: its groups, their entries and their order', () => {
@@ -291,10 +291,9 @@ describe('visibility (e)', () => {
       protocols: ['acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa'],
       ssh: ['ssh-cas'],
       governance: ['policies', 'reports', 'audit'],
-      admin: ['users', 'hsm', 'operations', 'settings'],
-      foot: ['tools'],
+      admin: ['users', 'hsm', 'operations', 'settings', 'tools'],
     })
-    expect(Object.keys(drawn(adminCan))).toEqual(['top', 'pki', 'protocols', 'ssh', 'governance', 'admin', 'foot'])
+    expect(Object.keys(drawn(adminCan))).toEqual(['top', 'pki', 'protocols', 'ssh', 'governance', 'admin'])
   })
 
   it('takes a new module as soon as the registry holds it, at its place', () => {
@@ -318,7 +317,7 @@ describe('visibility (e)', () => {
     // One page only: the entry takes its name
     expect(entry(['read:key_recovery'], 'approvals')).toMatchObject({ path: '/key-recovery', labelKey: 'common.keyRecovery' })
     expect(entry(['read:approvals'], 'approvals')).toMatchObject({ path: '/approvals', labelKey: 'common.approvals' })
-    expect(menuOf(makeCan([])).groups.map(g => g.id)).toEqual(['pki'])
+    expect(menuOf(makeCan([])).groups.map(g => g.id)).toEqual(['pki', 'admin'])
   })
 
   it('the pages drawn as tabs of one entry, each at its own address, as the account may open them', () => {
@@ -338,8 +337,8 @@ describe('visibility (e)', () => {
 
   const menuIds = (perms) => {
     const can = makeCan(perms)
-    const { top, groups, foot } = menuOf(can)
-    return [...top, ...groups.flatMap(g => g.entries), ...foot]
+    const { top, groups } = menuOf(can)
+    return [...top, ...groups.flatMap(g => g.entries)]
       .flatMap(e => [e.module, ...MODULES.filter(m => m.tabOf === e.id)].filter(m => isVisible(m, can)).map(m => m.id))
       .filter(id => id !== 'dashboard').sort()
   }
