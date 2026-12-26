@@ -1,16 +1,24 @@
 export default {
   helpContent: {
     title: 'Navegación',
-    subtitle: 'La barra superior, el menú Módulos y los módulos fijados',
-    overview: 'La barra superior contiene las páginas principales (Vista general, Certificados, Autoridades y Actividad, el registro de auditoría para quien puede leerlo, con una pestaña Registros del sistema para los administradores), hasta tres módulos que se fijan, el menú Módulos, la búsqueda y la cuenta. El menú Módulos enumera todas las demás páginas que se pueden abrir, en cinco grupos (PKI, SSH, protocolos, gobernanza, administración) con su número, cada una con una línea que dice para qué sirve; las páginas a las que no se tiene derecho no se muestran.',
+    subtitle: 'El menú lateral y la barra superior',
+    overview: 'El menú de la izquierda enumera las páginas que se pueden abrir, en grupos con título; la página actual está marcada. La barra superior contiene la búsqueda, las notificaciones, la ayuda y la cuenta.',
     sections: [
       {
-        title: 'Menú Módulos',
+        title: 'Menú lateral',
         items: [
-          { label: 'Abrir', text: 'Seleccionar Módulos, o pulsar la flecha Abajo sobre el botón; el foco pasa a la primera página' },
-          { label: 'Moverse', text: 'Las flechas Arriba y Abajo, Inicio y Fin permiten pasar de una página a otra; Esc cierra el menú y vuelve al botón' },
-          { label: 'Fijar', text: 'El botón de chincheta junto a una página la mantiene en la barra superior; tres como máximo, y un mensaje lo indica al intentar fijar una cuarta' },
-          { label: 'Fijados', text: 'Los módulos fijados aparecen después de Actividad en la barra principal; la cabecera del menú cuenta sus páginas y los módulos fijados' },
+          { label: 'Contadores', text: 'Aprobaciones cuenta las solicitudes que se pueden decidir, Certificados los que hay que renovar a mano; un contador baja cuando el trabajo está hecho, no al mirarlo' },
+          { label: 'Pestañas', text: 'Las páginas que van juntas comparten una entrada y son pestañas bajo su título: Certificados y Certificados de usuario, Aprobaciones y Recuperación de claves, Actividad y Registros del sistema, Usuarios, Grupos y Roles, las tres páginas SSH' },
+          { label: 'Plegar', text: 'El botón de la parte superior lo reduce a sus iconos, cada uno con su nombre al pasar el puntero y al recibir el foco; la elección sigue a la cuenta. Por debajo de 1200 px de ancho se pliega solo, y el botón lo abre entero sobre la página' },
+          { label: 'Ancho de teléfono', text: 'El botón de menú de la barra superior abre el menú sobre la página; elegir una página, Esc o tocar al lado lo cierra' },
+        ]
+      },
+      {
+        title: 'Panel de detalle',
+        items: [
+          { label: 'Lugar', text: 'Una fila abre su detalle al lado de la lista, o sobre ella cuando la lista perdería sus columnas principales; otra fila ocupa su lugar. Arrastrar su borde, o usar las flechas sobre él, para fijar su ancho' },
+          { label: 'Opciones del panel', text: 'Su menú ⋯ coloca el panel bajo la lista; para un certificado o una solicitud también lo separa en una ventana, y un certificado puede quedar abierto como pestaña junto al siguiente. El lugar y el tamaño siguen a la cuenta' },
+          { label: 'Cerrar', text: 'La cruz, Esc o Atrás del navegador lo cierra; la fila, los filtros y el foco quedan como estaban' },
         ]
       },
       {
@@ -18,8 +26,7 @@ export default {
         items: [
           { label: 'Búsqueda', text: 'Pulsar Ctrl K (Cmd K en macOS) o seleccionar el campo de búsqueda para ir a cualquier página del menú que se pueda abrir (bajo su nombre de menú, con su grupo como indicación), ejecutar una acción (Emitir un certificado abre su formulario), abrir una pestaña de las páginas ACME, SCEP, EST y TSA escribiendo su nombre (ACME: Proveedores DNS) o encontrar un certificado, una CA, un usuario, una plantilla, una cuenta ACME o un perfil SCEP. La flecha Abajo pasa del campo a los resultados, la flecha Arriba vuelve del primer resultado al campo, y Intro en el campo abre el primer resultado. Un objeto encontrado se abre en el detalle de su página; un certificado revocado o expirado lleva la etiqueta de su estado, como en la lista de certificados' },
           { label: 'Dirección', text: 'El objeto abierto en el panel de detalle de una página y su sección forman parte de la dirección: una recarga o un enlace compartido los vuelve a abrir, y el botón Atrás del navegador cierra el panel' },
-          { label: 'Ayuda', text: 'Pulsar ? fuera de un campo de texto, o seleccionar el botón de ayuda de la barra, para abrir la ayuda de la página actual; en una pantalla estrecha, donde la barra no tiene botón de ayuda, buscar Ayuda de esta página' },
-          { label: 'Ancho de teléfono', text: 'La barra superior muestra una sola lista de páginas en lugar de los enlaces y el menú' },
+          { label: 'Ayuda', text: 'Pulsar ? fuera de un campo de texto, o seleccionar el botón de ayuda de la barra, para abrir la ayuda de la página actual' },
           { label: 'Ancho de columnas', text: 'En una lista, arrastrar la línea entre dos cabeceras de columna, tomada a uno u otro lado, o enfocarla con Tab y usar las flechas Izquierda y Derecha (Mayús para pasos mayores, Esc para cancelar), para fijar el ancho de una columna; un doble clic o Supr devuelve su ancho automático, el ancho se conserva en este navegador para cada lista, y Restablecer columnas, en el pie de la lista o en el diálogo Columnas de los certificados, los borra todos' },
           { label: 'Guía', text: 'Abrir en una pestaña nueva, en lo alto de la ayuda, abre la guía completa en el capítulo de la página, junto a la consola; Guía en la búsqueda hace lo mismo. La guía enumera todos los capítulos a la izquierda y las secciones del capítulo se leen en En esta página, busca en todos ellos, e imprime un capítulo o la guía completa' },
         ]
@@ -27,7 +34,7 @@ export default {
       {
         title: 'Menú de cuenta',
         items: [
-          { label: 'Cuenta', text: 'Las iniciales junto al nombre, el rol y el identificador, luego lo que el servidor sabe de la sesión, leído de nuevo cada vez que se abre el menú: correo electrónico, método de inicio de sesión (con el proveedor SSO o LDAP), doble factor activado o desactivado y sus métodos, bloqueo por inactividad y fin de la sesión; después Mi cuenta, Configuración (para quien puede abrirla) y, aparte, Bloquear y Cerrar sesión; en un teléfono, también el idioma. El idioma se elige desde el botón del globo de la barra superior, en Mi cuenta y en la página de inicio de sesión; Configuración también está en el menú Módulos y en la búsqueda' },
+          { label: 'Cuenta', text: 'Las iniciales junto al nombre, el rol y el identificador, luego lo que el servidor sabe de la sesión, leído de nuevo cada vez que se abre el menú: correo electrónico, método de inicio de sesión (con el proveedor SSO o LDAP), doble factor activado o desactivado y sus métodos, bloqueo por inactividad y fin de la sesión; después Mi cuenta, Configuración (para quien puede abrirla) y, aparte, Bloquear y Cerrar sesión. El idioma, el tema y su modo se eligen también ahí, como en la página de inicio de sesión; Configuración también está en el menú lateral y en la búsqueda' },
         ]
       },
       {
@@ -41,11 +48,10 @@ export default {
         ]
       },
       {
-        title: 'Menú de tema',
+        title: 'Tema y modo',
         items: [
-          { label: 'Elegir', text: 'El botón de tema ofrece dos grupos que se eligen por separado: el tema, Tema de la instancia o una de las siete familias (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), y el modo, Sistema, Oscuro o Claro, con los actuales marcados; Sistema sigue el dispositivo en cualquier tema, el icono muestra el modo aplicado (un sol o una luna)' },
+          { label: 'Elegir', text: 'El menú de la cuenta contiene dos listas que se eligen por separado: el tema, Tema de la instancia o una de las siete familias (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), y el modo, Sistema, Oscuro o Claro; Sistema sigue el dispositivo en cualquier tema' },
           { label: 'Tema de la instancia', text: 'Sigue el tema que un administrador fijó para este servidor, que también muestra la página de inicio de sesión: un servidor de laboratorio se reconoce de un vistazo. Una familia o un modo que usted elija siempre prevalece. Los administradores lo fijan en Configuración, Apariencia e idioma, Tema de la instancia' },
-          { label: 'Teclado', text: 'Las flechas Arriba y Abajo recorren las opciones en bucle; Esc o Tab cierra el menú y vuelve al botón' },
           { label: 'Guardado', text: 'La elección es la de Configuración, Apariencia, y sigue a la cuenta en todos los navegadores' },
         ]
       },
@@ -65,22 +71,21 @@ export default {
       {
         title: 'Alta disponibilidad',
         items: [
-          { label: 'Barra de estado', text: 'En modo de alta disponibilidad la barra de estado muestra los nodos, o cuántos han dejado de enviar latidos, y el nodo en el que se está; seleccionarla enumera los nodos' },
-          { label: 'Aprobaciones', text: 'Para quien puede leerlas, la barra de estado enlaza las aprobaciones que esperan una decisión, con su número' },
+          { label: 'Nodos', text: 'En modo de alta disponibilidad el pie del menú lateral muestra los nodos, o cuántos han dejado de enviar latidos, y el nodo en el que se está; seleccionarlo enumera los nodos' },
           { label: 'Degradado', text: 'Cuando un nodo deja de enviar latidos, un banner lo indica y dice qué sigue funcionando: lectura y emisión en los nodos que responden, tareas programadas en el nodo líder' },
           { label: 'Mantenimiento', text: 'Durante un mantenimiento del clúster, una restauración por ejemplo, el servidor rechaza toda escritura: el banner indica hasta cuándo, y los botones de escritura de todas las páginas se desactivan con ese motivo' },
           { label: 'Sin conexión', text: 'Cuando se pierde la red, un banner lo indica: la lectura continúa con los datos ya cargados, los botones de escritura de todas las páginas se desactivan, y vuelven solos con la red' },
-          { label: 'Conexión en vivo', text: 'El icono tras el estado del servicio en la barra de estado es la conexión en vivo con el servidor; seleccionarlo la restablece' },
+          { label: 'Conexión en vivo', text: 'Cuando se pierde la conexión en vivo con el servidor, un icono lo indica tras el estado del servicio, al pie del menú lateral; seleccionarlo la restablece' },
         ]
       },
       {
-        title: 'Barra de estado y ventanas separadas',
+        title: 'Ventanas separadas',
         items: [
-          { label: 'Actividad', text: 'El centro de la barra de estado resume lo que está en curso, según lo que el rol puede leer: las aprobaciones que esperan una decisión, una copia de seguridad, una restauración o una verificación de la cadena de auditoría en curso, las intervenciones de la cola de la vista general y las ventanas separadas. Cada parte lleva a su página; cuando todo está en calma, la barra dice Nada pendiente. Se lee de nuevo cuando cambian los datos y una vez por minuto' },
-          { label: 'Separar', text: 'Separar en una ventana, entre las herramientas del detalle de un certificado, una autoridad o una solicitud, la abre en una ventana sobre la página. Varias ventanas permanecen abiertas a la vez, entre páginas, hasta que se cierran o se cierra la sesión; ninguna se abre en un teléfono' },
+          { label: 'Servicio', text: 'El pie del menú lateral dice si el servicio responde, su versión, y una copia de seguridad, una restauración o una verificación de la cadena de auditoría en curso; cada una lleva a su página' },
+          { label: 'Separar', text: 'Separar en una ventana, entre las herramientas o en las opciones del detalle de un certificado, una autoridad o una solicitud, la abre en una ventana sobre la página. Varias ventanas permanecen abiertas a la vez, entre páginas, hasta que se cierran o se cierra la sesión; ninguna se abre en un teléfono' },
           { label: 'Mover y redimensionar', text: 'Arrastrar la barra de título para mover una ventana, y un borde o una esquina para redimensionarla. Con el teclado, enfocar el botón de mover al inicio de la barra de título: las flechas mueven la ventana, Mayús con las flechas la redimensiona. Una ventana permanece dentro de la ventana del navegador y conserva su posición y tamaño durante la sesión' },
-          { label: 'Maximizar', text: 'El botón de maximizar de la barra de título, o un doble clic en la barra, extiende la ventana sobre la página entre la barra superior y la barra de estado; maximizada, no se mueve ni se redimensiona. El mismo botón, u otro doble clic, devuelve su posición y tamaño. Cada ventana conserva su estado durante la sesión, también la ventana de comparación' },
-          { label: 'Primer plano y cierre', text: 'La ventana en la que se hace clic o a la que se mueve el foco pasa al primer plano; la lista de ventanas de la barra de estado trae una de vuelta al primer plano. La cruz, o Esc mientras el foco está en la ventana, la cierra' },
+          { label: 'Maximizar', text: 'El botón de maximizar de la barra de título, o un doble clic en la barra, extiende la ventana sobre la página al lado del menú y bajo la barra superior; maximizada, no se mueve ni se redimensiona. El mismo botón, u otro doble clic, devuelve su posición y tamaño. Cada ventana conserva su estado durante la sesión, también la ventana de comparación' },
+          { label: 'Primer plano y cierre', text: 'La ventana en la que se hace clic o a la que se mueve el foco pasa al primer plano; la lista de ventanas al pie del menú lateral trae una de vuelta al primer plano. La cruz, o Esc mientras el foco está en la ventana, la cierra' },
         ]
       },
       {

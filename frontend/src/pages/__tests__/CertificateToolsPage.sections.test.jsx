@@ -85,7 +85,7 @@ describe('certificate tools sections', () => {
     expect(screen.getByRole('heading', { level: 2, name: en.tools.sslChecker })).not.toHaveFocus()
   })
 
-  it('says under its title what the Modules menu says of it', () => {
+  it('says under its title what it is for', () => {
     open()
     expect(screen.getByText(en.shell.moduleDesc.tools)).toBeInTheDocument()
   })

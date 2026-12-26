@@ -87,7 +87,7 @@ Choisissez la présélection **Opérateur** (À traiter, Santé de l’automatis
 L’en-tête propose **Émettre**, qui ouvre le formulaire de certificat, à qui peut émettre des certificats.
 
 ## Actualisation
-Les cartes se chargent à l’ouverture de la page puis se rechargent d’elles-mêmes, sans quitter la page, quand des certificats ou des AC changent, quand le lien en direct revient et quand vous revenez sur l’onglet ; le bouton d’actualisation de l’en-tête les recharge toutes d’un coup. Tant que le lien en direct est coupé, elles se rechargent une fois par minute. Une carte qui n’a pas pu lire dit pourquoi (l’état et la requête) et propose **Réessayer**, et **Voir le journal** à qui peut le lire. L’icône de connexion de la barre supérieure indique l’état du lien en direct, et la barre d’état en bas affiche la version et si le service répond.
+Les cartes se chargent à l’ouverture de la page puis se rechargent d’elles-mêmes, sans quitter la page, quand des certificats ou des AC changent, quand le lien en direct revient et quand vous revenez sur l’onglet ; le bouton d’actualisation de l’en-tête les recharge toutes d’un coup. Tant que le lien en direct est coupé, elles se rechargent une fois par minute. Une carte qui n’a pas pu lire dit pourquoi (l’état et la requête) et propose **Réessayer**, et **Voir le journal** à qui peut le lire. Le pied du menu latéral affiche la version, si le service répond, et une icône tant que le lien en direct est perdu.
 `
   }
 }

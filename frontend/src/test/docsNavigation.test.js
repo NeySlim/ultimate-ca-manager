@@ -1,13 +1,13 @@
 /**
- * Every "A > B" path the guides give names a place the console has: a group and a module of
- * the Modules menu (read from the navigation registry), or a tab of the Settings page, and every
- * step after the module is a label its page shows. The user guide must also name every page of
+ * Every "A > B" path the guides give names a place the console has: a group and an entry of
+ * the side menu (read from the navigation registry), a tab of that entry, or a tab of the Settings
+ * page, and every step after the page is a label it shows. The user guide must also name every entry of
  * the menu by its full path, and links to guide headings must land on a heading that exists.
  */
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { GROUPS, MODULES, MAIN_IDS } from '../navigation/registry'
+import { GROUPS, MODULES, menuLabelKey, tabsOf } from '../navigation/registry'
 import en from '../i18n/locales/en.json'
 import { BELL_KINDS, FAILURE_ACTIONS, SESSION_ACTIONS } from '../components/shell/notifications'
 
@@ -15,7 +15,10 @@ const docsDir = path.resolve(__dirname, '../../../docs')
 const lookup = (key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), en)
 
 const groupLabel = Object.fromEntries(GROUPS.map(g => [g.id, lookup(g.labelKey)]))
-const moduleLabels = (m) => [lookup(m.labelKey), m.shortKey && lookup(m.shortKey)].filter(Boolean)
+const moduleLabels = (m) => [...new Set([lookup(menuLabelKey(m)), lookup(m.labelKey)])]
+const admin = { isAdmin: () => true, hasPermission: () => true }
+// The tab of an entry a step names: { mod, view } or undefined
+const tabNamed = (m, step) => tabsOf(m.id, admin).find(x => leading(step, [lookup(x.labelKey)]))
 const settingsTabs = Object.values(en.settings.tabs)
 const accountTabs = [en.account.profile, en.common.security, en.account.apiKeys]
 
@@ -56,8 +59,8 @@ const labelCache = {}
 const pageLabels = (mod) => (labelCache[mod.id] ??= labelsOf(mod))
 
 // Roots the earlier console had and this one has not: a path under one of them is always stale
-const GONE = ['System', 'Admin', 'Dashboard']
-const ROOTS = ['Modules', ...GONE, ...Object.values(groupLabel), ...MODULES.flatMap(moduleLabels), ...settingsTabs]
+const GONE = ['Modules', 'System', 'Admin', 'Dashboard']
+const ROOTS = [...GONE, ...Object.values(groupLabel), ...MODULES.flatMap(moduleLabels), ...settingsTabs]
   .filter((r, i, all) => all.indexOf(r) === i)
   .sort((a, b) => b.length - a.length)
 const ROOT_RE = new RegExp(`(?:^|[^\\w])(${ROOTS.map(r => r.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})((?:\\s*(?:>|→)\\s*[A-Z][^>→()\`*,.;:|\\n]*)+)`, 'g')
@@ -75,27 +78,19 @@ export function problemsWith(steps) {
   const [root, ...rest] = steps
   const second = rest[0]
   if (GONE.includes(root)) return `${root} is not a place of this console`
-  let mod
-  let tail
-  if (root === 'Modules') {
-    const group = GROUPS.find(g => groupLabel[g.id] === second)
-    if (!group) return `${second} is not a group of the Modules menu`
-    if (rest[1] === undefined) return null
-    mod = moduleIn(group.id, rest[1])
-    if (!mod) return `${rest[1]} is not a module of the ${groupLabel[group.id]} group`
-    if (MAIN_IDS.includes(mod.id)) return `${rest[1]} opens from the top bar, not from the Modules menu`
-    tail = rest.slice(2)
-  } else {
-    const group = GROUPS.find(g => groupLabel[g.id] === root)
-    if (group) {
-      mod = moduleIn(group.id, second)
-      if (!mod) return `${second} is not a module of the ${groupLabel[group.id]} group`
-      tail = rest.slice(1)
-    } else {
-      mod = MODULES.find(m => moduleLabels(m).includes(root))
-      if (!mod) return `${root} is a tab of Settings, not a place of its own`
-      tail = rest
-    }
+  const group = GROUPS.find(g => groupLabel[g.id] === root)
+  // A group and a page may share their name (Certificates): the group reads first, its entry next
+  let mod = group && moduleIn(group.id, second)
+  let tail = rest.slice(1)
+  if (!mod) {
+    mod = MODULES.find(m => moduleLabels(m).includes(root))
+    if (!mod) return group ? `${second} is not an entry of the ${root} group` : `${root} is a tab of Settings, not a place of its own`
+    tail = rest
+  }
+  const tab = tail.length && !mod.tabOf ? tabNamed(mod, tail[0]) : undefined
+  if (tab) {
+    mod = MODULES.find(m => m.id === tab.id) || mod
+    tail = tail.slice(1)
   }
   if (mod.id === 'settings' && tail.length) {
     const tab = tail[0]
@@ -121,7 +116,7 @@ function bestLabel(element) {
 }
 
 function moduleIn(groupId, element) {
-  return MODULES.filter(m => m.group === groupId && !m.tabOf).find(m => leading(element, moduleLabels(m)))
+  return MODULES.filter(m => m.group === groupId && !m.menu && !m.tabOf).find(m => leading(element, moduleLabels(m)))
 }
 
 const repoDir = path.resolve(docsDir, '..')
@@ -147,7 +142,7 @@ describe('documented navigation paths', () => {
   })
 
   it('reads the registry: groups, modules and tabs', () => {
-    expect(groupLabel.protocols).toBe('Protocols')
+    expect(groupLabel.protocols).toBe('Enrollment')
     expect(MODULES.find(m => m.id === 'est').group).toBe('protocols')
     expect(settingsTabs).toContain('Backup')
   })
@@ -158,9 +153,16 @@ describe('documented navigation paths', () => {
     expect(bad('under **Operations → Discovery**:')).toHaveLength(1)
     expect(bad('(Settings → HSM):')).toHaveLength(1)
     expect(bad('**Settings** → **ACME** tab')).toHaveLength(1)
-    expect(bad('Open Modules > Protocols > EST')).toEqual([])
-    expect(bad('Open Modules > Administration > HSM Management')).toEqual([])
-    expect(bad('Open Modules > Protocols > HSM')).toHaveLength(1)
+    // The Modules menu gave way to the side menu
+    expect(bad('Open Modules > Protocols > EST')).toHaveLength(1)
+    expect(bad('Open Enrollment > EST')).toEqual([])
+    expect(bad('Open Administration > HSM')).toEqual([])
+    expect(bad('Open Enrollment > HSM')).toHaveLength(1)
+    // The tabs of an entry: pages of their own, or views of its page
+    expect(bad('Open Administration > Users and roles > Groups')).toEqual([])
+    expect(bad('Open Governance > Activity > System logs')).toEqual([])
+    expect(bad('Open SSH > Hosts')).toEqual([])
+    expect(bad('Open Governance > Activity > Groups')).toHaveLength(1)
     expect(bad('in Settings > Backup shows the space')).toEqual([])
     expect(bad('Settings > Audit Logs:')).toHaveLength(1)
     expect(bad('System > Updates shows the target')).toHaveLength(1)
@@ -168,18 +170,15 @@ describe('documented navigation paths', () => {
     expect(bad('Open Certificates > Frobnicate')).toHaveLength(1)
     expect(bad('Open Certificate Tools > Bogus Tool')).toHaveLength(1)
     expect(bad('Open Settings > About > Check Nonsense')).toHaveLength(1)
-    expect(bad('Open Modules > PKI > Templates > Bogus')).toHaveLength(1)
+    expect(bad('Open Certificates > Templates > Bogus')).toHaveLength(1)
     expect(bad('Open Windows Autoenrollment > Bogus')).toHaveLength(1)
     expect(bad('Open Settings > Windows Autoenrollment > Add profile')).toEqual([])
     expect(bad('Open ACME > Let\'s Encrypt > Certificate Authorities')).toEqual([])
-    expect(bad('Open Modules > PKI > Templates > Create Template')).toEqual([])
+    expect(bad('Open Certificates > Templates > Create Template')).toEqual([])
     // A step before the last is a label exactly; the last one may be followed by prose
-    expect(bad('Open Modules > PKI > Templates > Create Bogus > Copy')).toHaveLength(1)
-    expect(bad('Open Modules > PKI > Templates > Custom > Bogus')[0]).toMatch(/^Bogus is not/)
-    expect(bad('Open Modules > PKI > Templates > Copy shows the formats')).toEqual([])
-    // The pages of the top bar are not in the Modules menu
-    expect(bad('Open Modules > PKI > Certificates')[0]).toMatch(/top bar/)
-    expect(bad('Open **Modules** > **Administration** > **Audit Logs**:')[0]).toMatch(/top bar/)
+    expect(bad('Open Certificates > Templates > Create Bogus > Copy')).toHaveLength(1)
+    expect(bad('Open Certificates > Templates > Custom > Bogus')[0]).toMatch(/^Bogus is not/)
+    expect(bad('Open Certificates > Templates > Copy shows the formats')).toEqual([])
     expect(bad('Open Certificates > Issue Certificate')).toEqual([])
   })
 })
@@ -197,21 +196,21 @@ describe('user guide navigation', () => {
     expect(guidePaths.map(steps => [steps.join(' > '), problemsWith(steps)]).filter(([, p]) => p)).toEqual([])
   })
 
-  // The top bar holds the main modules; the Modules menu lists every other one
-  it.each(MODULES.filter(m => m.group && !m.tabOf && !MAIN_IDS.includes(m.id)))('names $id by its path in the Modules menu', (m) => {
-    const label = lookup(m.labelKey)
-    const hit = guidePaths.some(([root, g, page]) =>
-      root === 'Modules' && g === groupLabel[m.group] && page && (page === label || page.startsWith(label + ' ')))
-    expect(hit, `Modules > ${groupLabel[m.group]} > ${label}`).toBe(true)
+  // An entry alone in a group of its name (SSH) is its own path
+  it.each(MODULES.filter(m => m.group && !m.menu && !m.tabOf))('names $id by its path in the side menu', (m) => {
+    const label = lookup(menuLabelKey(m))
+    const group = groupLabel[m.group]
+    const hit = group === label ? userGuide.includes(`**${label}**`)
+      : guidePaths.some(([g, page]) => g === group && page && (page === label || page.startsWith(label + ' ')))
+    expect(hit, `${group} > ${label}`).toBe(true)
   })
 
-  it.each(MODULES.filter(m => MAIN_IDS.includes(m.id)))('opens $id from the top bar', (m) => {
-    expect(userGuide).toContain(`Open **${lookup(m.barKey)}** in the top bar`)
+  it.each(MODULES.filter(m => m.menu))('names $id, an entry of the side menu out of any group', (m) => {
+    expect(userGuide).toContain(`**${lookup(menuLabelKey(m))}**`)
   })
 
-  it('names the system logs as a tab of Activity, no longer a page of the Modules menu', () => {
-    expect(userGuide).toContain(`Open **${en.shell.bar.activity}** in the top bar, then its **${en.logs.title}** tab`)
-    expect(pathsIn('Open **Modules** > **Administration** > **System Logs**').map(problemsWith)).toEqual(['System Logs is not a module of the Administration group'])
+  it('names the system logs as a tab of Activity', () => {
+    expect(guidePaths.map(p => p.join(' > ')).some(p => p.startsWith(`${en.common.navGovernance} > ${en.shell.bar.activity} > ${en.logs.title}`))).toBe(true)
   })
 
   it('names the account page, which sits outside the menu', () => {
@@ -220,10 +219,10 @@ describe('user guide navigation', () => {
 
   it('refuses a path the registry does not have', () => {
     const bad = (text) => pathsIn(text).map(problemsWith).filter(Boolean)
-    expect(bad('Open **Modules** > **Protocols** > **Frobnicator**')).toHaveLength(1)
+    expect(bad('Open **Enrollment** > **Frobnicator**')).toHaveLength(1)
     expect(bad('Open **My Account** > **Billing**')).toHaveLength(1)
     expect(bad('Open **My Account** > **Security**')).toEqual([])
-    expect(bad('Open **Modules** > **Governance** > **Key Recovery**')).toEqual([])
+    expect(bad('Open **Approvals** > **Key Recovery**')).toEqual([])
   })
 })
 
@@ -308,9 +307,8 @@ describe('user guide claims about the bell and SCEP tabs', () => {
     expect(bell).toMatch(/queue entry without a path has no link/i)
   })
 
-  it('says the Modules menu lists modules, and what refuses a renewal', () => {
-    expect(guide).not.toContain('lists every page you may open')
-    expect(guide).toContain('lists every module you may open')
+  it('names no menu the console no longer has, and says what refuses a renewal', () => {
+    expect(guide).not.toMatch(/Modules menu|status bar/)
     const renewing = guide.split('\n').find(l => l.startsWith('**Renewing.**'))
     expect(renewing).toMatch(/private key the server does not hold/)
   })

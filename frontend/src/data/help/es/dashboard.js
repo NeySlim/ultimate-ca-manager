@@ -87,7 +87,7 @@ Elija el preajuste **Operador** (Por tramitar, Estado de la automatización, Jer
 El encabezado ofrece **Emitir**, que abre el formulario de certificado, a quien puede emitir certificados.
 
 ## Actualización
-Las tarjetas se cargan al abrir la página y se recargan solas, sin salir de la página, cuando cambian certificados o CA, cuando vuelve el enlace en vivo y cuando regresa a la pestaña; el botón de actualización del encabezado las recarga todas a la vez. Mientras el enlace en vivo está cortado, se recargan una vez por minuto. Una tarjeta que no pudo leer indica por qué (el estado y la solicitud) y ofrece **Reintentar**, y **Ver el registro** a quien puede leerlo. El icono de conexión de la barra superior indica el estado del enlace en vivo, y la barra de estado de la parte inferior muestra la versión y si el servicio responde.
+Las tarjetas se cargan al abrir la página y se recargan solas, sin salir de la página, cuando cambian certificados o CA, cuando vuelve el enlace en vivo y cuando regresa a la pestaña; el botón de actualización del encabezado las recarga todas a la vez. Mientras el enlace en vivo está cortado, se recargan una vez por minuto. Una tarjeta que no pudo leer indica por qué (el estado y la solicitud) y ofrece **Reintentar**, y **Ver el registro** a quien puede leerlo. El pie del menú lateral muestra la versión, si el servicio responde y un icono mientras el enlace en vivo está perdido.
 `
   }
 }

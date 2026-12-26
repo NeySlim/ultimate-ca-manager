@@ -214,7 +214,7 @@ export default {
       },
     ],
     tips: [
-      'Use la barra de estado inferior para comprobar que el servicio responde',
+      'Mire el pie del menú lateral para comprobar que el servicio responde',
       'Pruebe la configuración SMTP antes de confiar en las notificaciones por correo',
       'Personalice la plantilla de correo con su marca mediante el editor HTML/texto integrado',
       'Programe copias de seguridad automáticas en los entornos de producción',

@@ -52,17 +52,26 @@ export const helpContent = {
   // ===== NAVIGATION =====
   navigation: {
     title: 'Navigation',
-    subtitle: 'The top bar, the Modules menu and pinned modules',
-    overview: 'The top bar holds the main pages (Overview, Certificates, Authorities and Activity, the audit log for who may read it, with a System logs tab for administrators), up to three modules you pin, the Modules menu, search and your account. The Modules menu lists every other page you may open, in five groups (PKI, SSH, protocols, governance, administration) with their count, each with one line saying what it is for; pages you have no right to are not shown.',
+    subtitle: 'The side menu and the top bar',
+    overview: 'The menu on the left lists the pages you may open, in titled groups; the current one is marked. The top bar holds the search, the notifications, the help and your account.',
     sections: [
       {
-        title: 'Modules menu',
+        title: 'Side menu',
         icon: ListChecks,
         items: [
-          { label: 'Open', text: 'Select Modules, or press Down Arrow on the button; focus moves to the first page' },
-          { label: 'Move', text: 'Up Arrow, Down Arrow, Home and End move between pages; Escape closes the menu and returns to the button' },
-          { label: 'Pin', text: 'The pin button next to a page keeps it in the top bar; three at most, and a message says so when you try a fourth' },
-          { label: 'Pinned', text: 'Pinned modules appear after Activity in the main bar; the head of the menu counts its pages and your pins' },
+          { label: 'Counts', text: 'Approvals counts the requests you may decide, Certificates those to renew by hand; a count goes down when the work is done, not when you look at it' },
+          { label: 'Tabs', text: 'Pages that go together share one entry and stand as tabs under their title: Certificates and User certificates, Approvals and Key recovery, Activity and System logs, Users, Groups and Roles, the three SSH pages' },
+          { label: 'Fold', text: 'The button at its top folds it to its icons, each named on hover and on focus; the choice follows your account. Under 1200 px wide it folds by itself, and the button opens it whole over the page' },
+          { label: 'Phone width', text: 'The menu button of the top bar opens the menu over the page; a page chosen, Escape or a tap beside it closes it' },
+        ]
+      },
+      {
+        title: 'Detail panel',
+        icon: Stack,
+        items: [
+          { label: 'Place', text: 'A row opens its detail beside the list, or over it when the list would lose its main columns; another row takes its place. Drag its edge, or use the arrow keys on it, to set its width' },
+          { label: 'Panel options', text: 'Its ⋯ menu puts the panel under the list; for a certificate or a request it also detaches it into a window, and a certificate can be kept open as a tab beside the next. Place and size follow your account' },
+          { label: 'Close', text: 'The cross, Escape or the browser\'s Back closes it, and the row, the filters and the focus are as you left them' },
         ]
       },
       {
@@ -71,8 +80,7 @@ export const helpContent = {
         items: [
           { label: 'Search', text: 'Press Ctrl K (Cmd K on macOS) or select the search field to jump to any page of the menu you may open (listed under its menu name, its menu group as the hint), run an action (Issue New Certificate opens its form), open a tab of the ACME, SCEP, EST and TSA pages by typing its name (ACME: DNS providers), or find a certificate, an authority, a user, a template, an ACME account or a SCEP profile. Down Arrow moves from the field to the results, Up Arrow from the first result back to the field, and Enter in the field opens the first result. An object found opens in the detail of its page; a revoked or expired certificate carries its state badge, as in the certificate list' },
           { label: 'Address', text: 'The object open in a page\'s detail dock and its section are part of the address: a reload or a shared link reopens them, and the browser\'s Back closes the dock' },
-          { label: 'Help', text: 'Press ? outside a text field, or select the help button of the bar, to open the help of the current page; on a narrow screen, where the bar has no help button, search Help for this page' },
-          { label: 'Phone width', text: 'The top bar shows a single list of pages instead of the links and the menu' },
+          { label: 'Help', text: 'Press ? outside a text field, or select the help button of the bar, to open the help of the current page' },
           { label: 'Column widths', text: 'In a list, drag the line between two column headers, grabbed on either side of it, or focus it with Tab and use Left and Right Arrow (Shift for larger steps, Escape to cancel), to set a column\'s width; a double-click or Delete returns it to its automatic width, the width is kept in this browser for each list, and Reset columns, in the footer of the list or in the Columns dialog of the certificates, clears them all' },
           { label: 'Guide', text: 'Open in a new tab, at the top of the help, opens the whole guide on the chapter of the page, beside the console; Guide in the search does the same. The guide lists every chapter at the left and the sections of the chapter read under On this page, searches all of them, and prints a chapter or the whole guide' },
         ]
@@ -81,7 +89,7 @@ export const helpContent = {
         title: 'Account menu',
         icon: Users,
         items: [
-          { label: 'Account', text: 'Your initials beside your name, role and login, then what the server knows of your session, read again each time the menu opens: e-mail, sign-in method (with the SSO or LDAP provider), two-factor authentication on or off and its methods, inactivity lock and end of the session; then My account, Settings (for who may open it) and, set apart, Lock and Sign out; on a phone, the language as well. The language is chosen from the globe button of the top bar, on My account and on the sign-in page; Settings is also in the Modules menu and the search' },
+          { label: 'Account', text: 'Your initials beside your name, role and login, then what the server knows of your session, read again each time the menu opens: e-mail, sign-in method (with the SSO or LDAP provider), two-factor authentication on or off and its methods, inactivity lock and end of the session; then My account, Settings (for who may open it) and, set apart, Lock and Sign out. The language, the theme and its mode are chosen there too, as on the sign-in page; Settings is also in the side menu and the search' },
         ]
       },
       {
@@ -96,12 +104,11 @@ export const helpContent = {
         ]
       },
       {
-        title: 'Theme menu',
+        title: 'Theme and mode',
         icon: Stack,
         items: [
-          { label: 'Choose', text: 'The theme button offers two groups chosen apart: the theme, Instance theme or one of seven families (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), and the mode, System, Dark or Light, the current ones checked; System follows your device in any theme, the icon shows the mode applied (a sun or a moon)' },
+          { label: 'Choose', text: 'The account menu holds two lists chosen apart: the theme, Instance theme or one of seven families (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), and the mode, System, Dark or Light; System follows your device in any theme' },
           { label: 'Instance theme', text: 'Follows the theme an administrator set for this server, which the sign-in page shows too, so a lab server is told from production at a glance; a family or a mode you choose yourself always wins over it. Administrators set it under Settings, Appearance and Language, Instance theme' },
-          { label: 'Keyboard', text: 'Up Arrow and Down Arrow loop over the options; Escape or Tab closes the menu and returns to the button' },
           { label: 'Saved', text: 'The choice is the one under Settings, Appearance, and follows you to every browser' },
         ]
       },
@@ -123,23 +130,22 @@ export const helpContent = {
         title: 'High availability',
         icon: Stack,
         items: [
-          { label: 'Status bar', text: 'In high availability mode the status bar shows the nodes, or how many stopped sending heartbeats, and the node you are on; select it to list the nodes' },
-          { label: 'Approvals', text: 'For who may read them, the status bar links the approvals waiting for a decision, with their count' },
+          { label: 'Nodes', text: 'In high availability mode the foot of the side menu shows the nodes, or how many stopped sending heartbeats, and the node you are on; select it to list the nodes' },
           { label: 'Degraded', text: 'When a node stops sending heartbeats, a banner says so and what still works: reading and issuing on the nodes that answer, scheduled tasks on the leader node' },
           { label: 'Maintenance', text: 'During a cluster maintenance, a restore for instance, the server refuses every write: the banner says until when, and the write buttons of every page are disabled with that reason' },
           { label: 'Offline', text: 'When the network is lost, a banner says so: reading continues with the data already loaded, the write buttons of every page are disabled, and they come back by themselves with the network' },
-          { label: 'Live connection', text: 'The icon after the service state in the status bar is the live connection to the server; select it to reconnect' },
+          { label: 'Live connection', text: 'When the live connection to the server is lost, an icon says so after the service state, at the foot of the side menu; select it to reconnect' },
         ]
       },
       {
-        title: 'Status bar and detached windows',
+        title: 'Detached windows',
         icon: Stack,
         items: [
-          { label: 'Activity', text: 'The middle of the status bar sums up what is going on, for what your role may read: the approvals waiting for a decision, a backup, a restore or an audit chain check running, the interventions of the overview\'s queue, and the detached windows. Each part leads to its page; when all of it is calm, the bar says Nothing pending. It is read again when data changes and once a minute' },
-          { label: 'Detach', text: 'Detach into a window, among the tools of the detail of a certificate, an authority or a request, opens it in a window over the page. Several windows stay open at once, across pages, until you close them or sign out; none open on a phone' },
+          { label: 'Service', text: 'The foot of the side menu says whether the service answers, its version, and a backup, a restore or an audit chain check running; each leads to its page' },
+          { label: 'Detach', text: 'Detach into a window, among the tools or in the options of the detail of a certificate, an authority or a request, opens it in a window over the page. Several windows stay open at once, across pages, until you close them or sign out; none opens on a phone' },
           { label: 'Move and resize', text: 'Drag the title bar to move a window, and an edge or a corner to resize it. With the keyboard, focus the move button at the start of the title bar: the arrow keys move the window, Shift with the arrow keys resizes it. A window stays inside the browser window, and keeps its place and size for the session' },
-          { label: 'Maximize', text: 'The maximize button of the title bar, or a double-click on the bar, spreads the window over the page between the top bar and the status bar; maximized, it neither moves nor resizes. The same button, or another double-click, gives back its place and size. Each window keeps its state for the session, the comparison window too' },
-          { label: 'Front and close', text: 'The window you click or move the focus into comes in front; the list of windows in the status bar brings one back in front. The cross, or Escape while the focus is in the window, closes it' },
+          { label: 'Maximize', text: 'The maximize button of the title bar, or a double-click on the bar, spreads the window over the page beside the menu and under the top bar; maximized, it neither moves nor resizes. The same button, or another double-click, gives back its place and size. Each window keeps its state for the session, the comparison window too' },
+          { label: 'Front and close', text: 'The window you click or move the focus into comes in front; the list of windows at the foot of the side menu brings one back in front. The cross, or Escape while the focus is in the window, closes it' },
         ]
       },
       {
@@ -374,7 +380,7 @@ export const helpContent = {
           { label: 'Export', text: 'Choose PEM, DER, PKCS#7, PKCS#12, JKS or the private key alone; the formats that carry the key stay listed, greyed, when UCM does not hold it or you may not export keys. The dialog previews what the file will hold (chain, root CA, key) before the download' },
           { label: 'PKCS#12 compatibility mode (v2.222)', text: 'The export dialogs offer a 3DES/SHA-1 profile for importers that reject the default AES-256 archive as a wrong password: Android 15 and earlier, macOS 14 and earlier, Windows Server 2016 and earlier, old Java. Off by default, it protects the file less well' },
           { label: 'Compare', text: 'Side-by-side comparison of two to four certificates: tick them, then Compare in the selection bar. The comparison opens in a detached window (in a dialog on a phone), one column per certificate: subject, issuer, validity, key algorithm and size, alternative names, key usages, fingerprints, serial number and every other extension; a line identical for all is merged into one cell marked Identical, a line that differs is marked by a stroke beside its label and, in a list, + marks the element not every certificate has; Show only the differences hides the identical lines' },
-          { label: 'Detach', text: 'Detach into a window, in the toolbar of the inspector, moves the certificate to a window over the page, with its sections and actions; open several to look at them side by side. See Navigation for moving, resizing and closing the windows' },
+          { label: 'Detach', text: 'Detach into a window, in the options of the inspector, moves the certificate to a window over the page, with its sections and actions; open several to look at them side by side. See Navigation for moving, resizing and closing the windows' },
           { label: 'Export the list', text: 'The export button of the toolbar and Export… of the selection bar open one dialog: the certificates in PEM, or their metadata (name, description, issuer, source, state, expiry, algorithm, serial, template, comment) in CSV or JSON, never a private key. Once the whole page is ticked, Select all N results takes every result of the search and filters, 10,000 at most' },
           { label: 'Bulk actions', text: 'Tick rows, then Renew, Revoke or Delete in the selection bar act on all of them through the routes of Operations: Renew and Revoke for write:certificates, Delete for delete:certificates, held on at least one CA. Revoke asks the reason and, for a hybrid pair, whether to revoke the other member. They take the ticked rows only, never Select all N results. A report then names each certificate the server refused, with its reason (a valid certificate under a CA that publishes must be revoked before it can be deleted), and the list is read again' },
           { label: 'Filters', text: 'The Filters button at the end of the toolbar holds the template filter (certificates modified from their template, shown as a removable chip once on) and the saved filters: the search, the state and the filters under a name, in this browser, applied again in one click' },
@@ -449,7 +455,7 @@ export const helpContent = {
     ],
     tips: [
       'Star ⭐ important certificates to add them to your favorites list',
-      'The tabs above the list filter by state and count each one; the tab is part of the address, so a reload or a shared link keeps it. The search, the sort, the page and the CA, CA tag, source, template and validation type filters are part of the address too; a bare address shows the whole list, the browser keeping no filter aside. The certificates open in the inspector are part of the address as well (item for the one shown, open when there are several), so a reload reopens each of them',
+      'The tabs above the list filter by state and count each one; the tab is part of the address, so a reload or a shared link keeps it. The search, the sort, the page and the CA, CA tag, source, template and validation type filters are part of the address too; a bare address shows the whole list, the browser keeping no filter aside. The certificates open in the inspector are part of the address as well (item for the one shown, open for those kept open), so a reload reopens each of them',
       'A click anywhere on a row opens its certificate in the inspector, except on its checkbox or buttons or at the end of a text selection; from the keyboard the name and the chevron do it. A row keeps one action, Export. The inspector heading has Export and Renew; its ⋯ opens the Certificate actions dialog: copy the common name, view its activity in the audit log, revoke, then duplicate, create a template from it, lint, key upload, rename, favorites, adding the issuing CA to the trust store, and delete. Tick rows to compare two certificates or to export them; while rows are ticked, names and row actions wait. Inspect the authority, in the chain, opens it on the Authorities page. Escape closes the inspector from anywhere on the page',
       'The Expiry column gives hours and minutes below two days, days below 60, then months, then years and months (5 h 12 min, 45 d, 16 mo, 1 y 4 mo, 9 y, Expired), the end with its hour for a short-lived certificate; hover it for the exact date and time. The list shows 12 certificates a page by default (25, 50 or 100 on choice, remembered), with a page number field to go to any page. Columns opens a dialog to choose the columns; the name and the state always show. Each column shows whole while the room allows; short of room the name and the long texts give way together, then the list folds its least needed columns, the description then the qualifiers, and its footer says how many; a folded column stays ticked in Columns. A header that sorts is a button across its cell with a sign of two small triangles, the sorted column reads in bold with an arrow, the order stays in the address, and on a phone a Sort by select and a button showing the direction stand for the headers. The density button switches the rows between 36 and 44 px, on every list of the interface. Under 800 px wide, each certificate is a record with its state and expiry date, and the inspector takes the whole screen; the page scrolls down to its pages. In a narrow inspector the overview keeps two columns, the chain of trust under the validity; More details follows it and, in the dock at the right or a detached window, stays in view at the foot of the panel',
       'Renewing keeps the same record (id, refid, creation date). Renew from the page generates a new key; the automatic renewal keeps the key. A certificate whose key UCM does not hold (SCEP, EST, WSTEP or ACME enrolment, import without the key) is refused (409): renew it through its protocol or sign a new request',
@@ -1498,7 +1504,7 @@ export const helpContent = {
       },
     ],
     tips: [
-      'Use the status bar at the bottom to check that the service answers',
+      'Look at the foot of the side menu to check that the service answers',
       'Test SMTP settings before relying on email notifications',
       'Customize the email template with your branding using the built-in HTML/Text editor',
       'Schedule automatic backups for production environments',
@@ -1524,7 +1530,7 @@ export const helpContent = {
           { label: 'Own actions', text: 'The name and email are edited in place: the save state in the page head, above the form (at the bottom of the page on a phone) says what is changed and not saved, Undo changes puts back the stored values and Save sends them (Enter in a field too); Create key opens the key form' },
           { label: 'Links', text: 'A link to /account?tab=security or /account?tab=api-keys opens the page on that frame' },
           { label: 'Edit kept', text: 'A profile change not yet saved is marked Modified in the table of contents, is kept in this tab when you leave the page and comes back on your return; Undo changes forgets it' },
-          { label: 'Preferences', text: 'Close the inspector when navigating: the objects open in the inspector close when you go to another page. Off by default: they stay open, as their tabs. The choice is kept in this browser' },
+          { label: 'Preferences', text: 'Close the inspector when navigating: the certificates kept open in the inspector close when you go to another page. Off by default: they stay open, as their tabs. The choice is kept in this browser' },
         ],
       },
       {
