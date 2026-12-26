@@ -14,6 +14,7 @@ from sqlalchemy import create_engine, event, text
 
 from models import AcmeClientAccount, AcmeClientOrder, SystemConfig, db
 from services.acme.acme_proxy_account import PROXY_ACCOUNT_ID_KEY
+from services.acme.outbound import UpstreamUrlRefused
 from tests.seeded_rows import delete_client_accounts
 from tests.test_backup_cross_installation import _bound_to
 from tests.test_last_admin_concurrency import _accounts as _admins, _signed_in, _together
@@ -339,6 +340,23 @@ def test_the_settings_lock_the_accounts_before_they_write(make, auth_client, bod
         db.session.commit()
 
 
+@pytest.mark.parametrize('field', ['directory_url', 'proxy_upstream_url'])
+def test_the_name_of_an_upstream_is_resolved_with_nothing_locked(make, auth_client, monkeypatch, field):
+    """A slow resolver must not hold the accounts, nor the whole database under SQLite."""
+    make()
+    seen = []
+
+    def refuse(url, **_kw):
+        seen.append('resolved')
+        raise UpstreamUrlRefused('no such host', 'unresolvable')
+
+    monkeypatch.setattr('api.v2.acme_client.settings.validate_upstream_directory_url', refuse)
+    body = {'email': 'a@example.com', 'environment': 'staging', field: 'https://ca.example.com/dir'}
+    first = _first_write(lambda: auth_client.patch(SETTINGS, json=body), status=400)
+    assert seen == ['resolved']
+    assert first is None, first
+
+
 def test_making_an_account_the_default_locks_the_accounts_before_it_writes(make, auth_client):
     default = [row.id for row in AcmeClientAccount.query.filter_by(is_default=True)]
     account_id = make().id
@@ -353,7 +371,7 @@ def test_making_an_account_the_default_locks_the_accounts_before_it_writes(make,
         db.session.commit()
 
 
-def _first_write(call):
+def _first_write(call, status=200):
     """The first statement of the request that writes, or locks, an account or a setting."""
     seen = []
 
@@ -370,8 +388,8 @@ def _first_write(call):
         r = call()
     finally:
         event.remove(db.engine, 'before_cursor_execute', before)
-    assert r.status_code == 200, r.data
-    return seen[0]
+    assert r.status_code == status, r.data
+    return seen[0] if seen else None
 
 
 @pytest.mark.parametrize('body, status', [
