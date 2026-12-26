@@ -3,15 +3,10 @@ import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key }),
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }))
 
-vi.mock('../../../components', () => ({
-  Button: ({ children, ...props }) => <button {...props}>{children}</button>,
-  Input: ({ label, value, helperText }) => <label>{label}<input readOnly value={value} />{helperText}</label>,
-  FileUpload: () => <div />,
-  Badge: ({ children }) => <span>{children}</span>,
-}))
-
+vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }), useMobile: () => ({ isMobile: false }) }))
 
 import BackupSection from '../BackupSection'
 
@@ -19,8 +14,6 @@ const renderSection = (settings, extra = {}) => render(
   <BackupSection
     settings={{ auto_backup_enabled: true, backup_password: '', ...settings }}
     updateSetting={vi.fn()}
-    handleSave={vi.fn()}
-    saving={false}
     hasPermission={() => true}
     backups={[]}
     {...extra}
@@ -47,13 +40,13 @@ describe('BackupSection scheduled-backup password status', () => {
 })
 
 describe('BackupSection: schedule stored on without a password', () => {
-  it('says nothing is backed up, at the head of the schedule group', () => {
-    renderSection({ backup_password_set: false }, { scheduleWithoutPassword: true })
+  it('says nothing is backed up, under the state', () => {
+    renderSection({ backup_password_set: false }, { backupSchedule: { enabled: true, password_set: false, stored_count: 0 } })
     expect(screen.getByText('settings.backupScheduleNoPassword')).toBeInTheDocument()
   })
 
   it('says nothing once the stored state has a password', () => {
-    renderSection({ backup_password_set: true }, { scheduleWithoutPassword: false })
+    renderSection({ backup_password_set: true }, { backupSchedule: { enabled: true, password_set: true, stored_count: 0 } })
     expect(screen.queryByText('settings.backupScheduleNoPassword')).not.toBeInTheDocument()
   })
 

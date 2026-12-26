@@ -12,16 +12,16 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 import SecuritySection from '../SecuritySection'
+import { encryptionProp } from './encryptionProp'
 
 const CAS = [{ id: 1, refid: 'ca-1', descr: 'Saved Root' }, { id: 2, refid: 'ca-2', descr: 'Other Root' }]
 
 function renderMtls(mtlsSettings, savedMtls, cas = CAS) {
   const setMtlsSettings = vi.fn()
-  render(<SecuritySection settings={{}} updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
-    hasPermission={() => true} encryptionStatus={null} setShowEnableEncryptionModal={vi.fn()}
-    setShowDisableEncryptionModal={vi.fn()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
+  render(<SecuritySection settings={{}} updateSetting={vi.fn()}
+    hasPermission={() => true} encryption={encryptionProp()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
     mtlsSettings={mtlsSettings} savedMtls={savedMtls} setMtlsSettings={setMtlsSettings}
-    mtlsLoading={false} mtlsSaving={false} handleMtlsSave={vi.fn()} cas={cas} />)
+    mtlsLoading={false} cas={cas} />)
   return setMtlsSettings
 }
 

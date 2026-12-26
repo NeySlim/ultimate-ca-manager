@@ -110,7 +110,7 @@ Les horodatages ne portent pas de décalage propre : c’est l’heure locale du
 
 ## Accès
 
-La lecture de ce journal exige des droits d’administrateur. Elle n’est volontairement pas auditée : la piste d’audit s’écrit dans ce même journal, et consigner chaque lecture enfouirait les lignes que la page existe pour mettre en évidence. Le lot de diagnostic de **Paramètres → À propos** est audité, étant un acte rare et délibéré qui repart avec une copie du fichier.
+La lecture de ce journal exige des droits d’administrateur. Elle n’est volontairement pas auditée : la piste d’audit s’écrit dans ce même journal, et consigner chaque lecture enfouirait les lignes que la page existe pour mettre en évidence. Le lot de diagnostic de **Paramètres → Mises à jour et à propos** est audité, étant un acte rare et délibéré qui repart avec une copie du fichier.
 `
   }
 }

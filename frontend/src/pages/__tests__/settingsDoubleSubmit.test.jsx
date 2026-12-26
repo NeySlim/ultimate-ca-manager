@@ -18,6 +18,7 @@ vi.mock('../settings/MicrosoftCASection', async () => ({
 
 import './pageRenderingSetup.jsx'
 import SettingsPage from '../SettingsPage'
+import WindowsPage from '../WindowsPage'
 import WebhookForm from '../settings/WebhookForm'
 import MscaConnectionForm from '../settings/MscaConnectionForm'
 import { ssoService, mscaService, settingsService } from '../../services'
@@ -56,14 +57,14 @@ describe('a form already sent ignores a second submit', () => {
 
 describe('a deletion already sent ignores a second click', () => {
   it.each([
-    ['sso', 'delete-sso', () => { ssoService.deleteProvider = vi.fn(); return ssoService.deleteProvider }],
-    ['webhooks', 'delete-webhook', () => { settingsService.deleteWebhook = vi.fn(); return settingsService.deleteWebhook }],
-    ['microsoftCA', 'delete-msca', () => { mscaService.delete = vi.fn(); return mscaService.delete }],
-  ])('%s', async (tab, opener, spy) => {
+    [SettingsPage, 'sso', 'delete-sso', () => { ssoService.deleteProvider = vi.fn(); return ssoService.deleteProvider }],
+    [SettingsPage, 'webhooks', 'delete-webhook', () => { settingsService.deleteWebhook = vi.fn(); return settingsService.deleteWebhook }],
+    [WindowsPage, 'microsoftCA', 'delete-msca', () => { mscaService.delete = vi.fn(); return mscaService.delete }],
+  ])('%o %s', async (Page, tab, opener, spy) => {
     const del = spy()
     const [p, done] = pending()
     del.mockReturnValue(p)
-    render(<MemoryRouter initialEntries={[`/settings?tab=${tab}`]}><SettingsPage /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={[`/?tab=${tab}`]}><Page /></MemoryRouter>)
     // Found outside act: the section is drawn once its own reads have answered
     const target = await screen.findByText(opener)
     await act(async () => { target.click() })

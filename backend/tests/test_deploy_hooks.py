@@ -359,6 +359,32 @@ class TestProcessing:
         listed = assert_success(auth_client.get(f"{BASE}/deliveries?binding_id={binding['id']}"))
         assert listed and listed[0]['status'] == 'delivered'
 
+    def test_the_history_names_what_went_where(self, app, auth_client, create_cert, fake_ssh):
+        """The history of every target reads without a second call; a removed binding leaves its rows unnamed."""
+        from models import DeployBinding, db
+        target = _create_target(auth_client)
+        cert = create_cert()
+        binding = _create_binding(auth_client, target['id'], cert['id'])
+        assert_success(auth_client.post(f"{BASE}/bindings/{binding['id']}/deploy"))
+        row = next(d for d in assert_success(auth_client.get(f'{BASE}/deliveries')) if d['binding_id'] == binding['id'])
+        assert (row['target_id'], row['target_name']) == (target['id'], target['name'])
+        assert row['certificate_id'] == cert['id'] and row['object_name']
+
+        with app.app_context():
+            DeployBinding.query.filter_by(id=binding['id']).delete()
+            db.session.commit()
+        row = next(d for d in assert_success(auth_client.get(f'{BASE}/deliveries')) if d['binding_id'] == binding['id'])
+        assert row['target_name'] is None and row['object_name'] is None
+
+    def test_the_history_names_no_certificate_to_who_reads_none(self, app, auth_client, create_cert, fake_ssh, monkeypatch):
+        import api.v2.deploy as deploy_api
+        target = _create_target(auth_client)
+        binding = _create_binding(auth_client, target['id'], create_cert()['id'])
+        assert_success(auth_client.post(f"{BASE}/bindings/{binding['id']}/deploy"))
+        monkeypatch.setattr(deploy_api, 'has_permission', lambda required, held: required != 'read:certificates')
+        row = next(d for d in assert_success(auth_client.get(f'{BASE}/deliveries')) if d['binding_id'] == binding['id'])
+        assert row['target_name'] == target['name'] and row['object_name'] is None
+
     def test_deploy_now_failure_returns_502(self, app, auth_client, create_cert, fake_ssh):
         fake_ssh.reload_result = (1, 'boom')
         target = _create_target(auth_client)

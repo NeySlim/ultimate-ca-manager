@@ -1,6 +1,6 @@
 import { test, expect, uid } from './support/fixtures'
 
-// A long webhook list is a paged table: the sections after it stay within reach, the search finds one
+// A long webhook list is a paged table: the search finds one
 test('75 webhooks fit one bounded page and the search finds one of them', async ({ page, api }) => {
   test.setTimeout(120_000)
   const prefix = uid('lst')
@@ -18,7 +18,7 @@ test('75 webhooks fit one bounded page and the search finds one of them', async 
     }
     await page.goto('/settings?tab=webhooks')
     const section = page.locator('#set-sec-webhooks')
-    const search = section.locator('#webhook-search')
+    const search = section.locator('#webhooks-search')
     await search.fill(prefix)
     const rows = section.locator('table.module-table tbody tr')
     await expect(rows).toHaveCount(25)

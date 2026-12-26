@@ -7,6 +7,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import '../../__tests__/pageRenderingSetup.jsx'
 import SsoSection from '../SsoSection'
+import { rowAction, rowMenu } from './rowActions'
 
 const can = (...granted) => (p) => granted.includes(p)
 const PROVIDERS = [
@@ -38,19 +39,19 @@ describe('SSO section and the setup wizard', () => {
 
   it('Resume shows on a disabled provider with write:sso, never on an enabled one', () => {
     const open = draw({ perm: can('write:sso') })
-    fireEvent.click(within(row('sso.saml')).getByRole('button', { name: 'sso.wizard.resume' }))
+    fireEvent.click(rowAction(row('sso.saml'), 'sso.wizard.resume'))
     expect(open).toHaveBeenCalledWith('saml', PROVIDERS[1])
-    expect(within(row('sso.ldap')).queryByRole('button', { name: 'sso.wizard.resume' })).toBeNull()
-    expect(within(row('sso.ldap')).getByRole('button', { name: 'common.edit' })).toBeInTheDocument()
+    expect(rowAction(row('sso.ldap'), 'sso.wizard.resume')).toBeNull()
+    expect(rowMenu(row('sso.ldap'), 'common.edit')).not.toBeNull()
     document.body.innerHTML = ''
     draw({ perm: can('admin:system') })
-    expect(within(row('sso.saml')).queryByRole('button', { name: 'sso.wizard.resume' })).toBeNull()
+    expect(rowAction(row('sso.saml'), 'sso.wizard.resume')).toBeNull()
   })
 
   it('buttons are disabled while the list loads', () => {
     const open = draw({ ready: false })
     const configure = within(row('sso.oauth2')).getByRole('button', { name: 'sso.configure' })
-    const resume = within(row('sso.saml')).getByRole('button', { name: 'sso.wizard.resume' })
+    const resume = rowAction(row('sso.saml'), 'sso.wizard.resume')
     expect(configure).toBeDisabled()
     expect(resume).toBeDisabled()
     fireEvent.click(configure)

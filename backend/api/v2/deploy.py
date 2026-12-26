@@ -11,7 +11,7 @@ import logging
 
 from sqlalchemy.exc import IntegrityError
 
-from auth.unified import require_auth
+from auth.unified import has_permission, require_auth
 from utils.response import (success_response, error_response, created_response, test_passed_response,
                             test_verdict_response, connection_failure_reason)
 from utils.pagination import parse_request_limit
@@ -646,6 +646,30 @@ def deploy_crl_now(binding_id):
 
 # =============================================================== deliveries
 
+def _named(deliveries):
+    """The rows with their target's and object's names, two queries whatever their number; null once the
+    binding is gone. A certificate or a CA is named to who may read it."""
+    kinds = {
+        DeployDelivery.BINDING_CERTIFICATE: (DeployBinding, Certificate, 'certificate_id', 'read:certificates'),
+        DeployDelivery.BINDING_CRL: (CRLDeployBinding, CA, 'ca_id', 'read:cas'),
+    }
+    found = {}
+    for kind, (binding, model, column, permission) in kinds.items():
+        ids = {d.binding_id for d in deliveries if d.binding_type == kind}
+        if not ids:
+            continue
+        rows = (db.session.query(binding.id, DeployTarget.id, DeployTarget.name, model.id, model.descr)
+                .join(DeployTarget, DeployTarget.id == binding.target_id)
+                .join(model, model.id == getattr(binding, column))
+                .filter(binding.id.in_(ids)))
+        named = has_permission(permission, g.permissions)
+        for binding_id, target_id, target_name, object_id, descr in rows:
+            found[kind, binding_id] = {'target_id': target_id, 'target_name': target_name,
+                                       column: object_id, 'object_name': descr if named else None}
+    gone = {'target_id': None, 'target_name': None, 'object_name': None}
+    return [{**d.to_dict(), **found.get((d.binding_type, d.binding_id), gone)} for d in deliveries]
+
+
 @bp.route('/api/v2/deploy/deliveries', methods=['GET'])
 @require_auth(['read:deploy'])
 def list_deliveries():
@@ -666,7 +690,7 @@ def list_deliveries():
             DeployDelivery.binding_id.in_(binding_ids))
     limit = parse_request_limit(50, 200)
     deliveries = query.order_by(DeployDelivery.id.desc()).limit(limit).all()
-    return success_response(data=[d.to_dict() for d in deliveries])
+    return success_response(data=_named(deliveries))
 
 
 @bp.route('/api/v2/deploy/deliveries/<int:delivery_id>/retry', methods=['POST'])

@@ -7,8 +7,9 @@
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, ListView, Toolbar, SearchField, NoMatch, Pill, EmptyBlock, useClientList, useSortParam } from '../../components/atelier'
-import { Modal, Notice } from '../../components/atelier/Form'
+import { Btn, EmptyBlock, LoadCause, LoadError, Pill } from '../../components/atelier'
+import { Modal } from '../../components/atelier/Form'
+import ObjectList from '../../components/settings/ObjectList'
 import { DeployTargetFields } from '../../components/deploy/DeployTargetFields'
 import { EMPTY_TARGET_FORM, targetForm, targetPayload } from '../../components/deploy/deployForms'
 import { deployService } from '../../services'
@@ -16,16 +17,10 @@ import { useNotification } from '../../contexts'
 import { useClipboard } from '../../hooks/useClipboard'
 import { extractData, formatDate } from '../../lib/utils'
 import { useFipsMode } from '../../lib/policyAlgorithms'
-import { useSectionLoad } from '../../hooks/useSectionLoad'
 import { usePermission } from '../../hooks'
 import DeployWizard from '../../components/deploy/DeployWizard'
 
-// The targets by name
-const BY_NAME = { key: 'name', asc: true }
-const SORT_KEYS = ['name', 'kind', 'connection', 'success', 'state']
-
-/** `onAutoRenewalChanged`: the deployment assistant turned automatic renewal on (a global setting). */
-export default function DeploySection({ onAutoRenewalChanged }) {
+export default function DeploySection() {
   const { t } = useTranslation()
   const { hasPermission } = usePermission()
   const fips = useFipsMode()
@@ -33,7 +28,7 @@ export default function DeploySection({ onAutoRenewalChanged }) {
 
   const [targets, setTargets] = useState([])
   const [loading, setLoading] = useState(true)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadError, setLoadError] = useState(null)
   // The assistant's progress outlives its dialog, until the page is left
   const [wizardOpen, setWizardOpen] = useState(false)
   const [wizardResume, setWizardResume] = useState({})
@@ -44,35 +39,19 @@ export default function DeploySection({ onAutoRenewalChanged }) {
   const [saving, setSaving] = useState(false)
   const [publicKeyFor, setPublicKeyFor] = useState(null)
   const { copy, isCopied } = useClipboard(1500)
-  const [search, setSearch] = useState('')
-  // The search reads the name, the host and the address; the sort is in the address under this list's scope
-  const needle = search.trim().toLowerCase()
-  const shownTargets = needle
-    ? targets.filter((target) => [target.name, target.host, target.url, target.username].some((v) => (v || '').toLowerCase().includes(needle)))
-    : targets
-  const sortParam = useSortParam(BY_NAME, SORT_KEYS, { scope: 'deploy' })
-  const targetList = useClientList(shownTargets, {
-    sortParam,
-    resetKey: needle,
-    sorts: {
-      name: (r) => r.name, kind: (r) => r.kind || 'ssh', connection: (r) => (r.kind === 'http' ? r.url : r.host),
-      success: (r) => (r.last_success_at ? Date.parse(r.last_success_at) : null), state: (r) => (r.enabled ? 0 : 1),
-    },
-  })
 
   const load = async () => {
     try {
       setTargets(extractData(await deployService.getTargets()) || [])
-      setLoadFailed(false)
+      setLoadError(null)
     } catch (err) {
-      setLoadFailed(true)
-      showError(err?.message || t('deploy.loadFailed'))
+      setLoadError(err)
+      if (targets.length) showError(err?.message || t('deploy.loadFailed'))
     } finally {
       setLoading(false)
     }
   }
-  const track = useSectionLoad()
-  useEffect(() => { track(load()) }, [track]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openCreate = () => {
     setEditing(null)
@@ -158,70 +137,55 @@ export default function DeploySection({ onAutoRenewalChanged }) {
   const copyPublicKey = () => copy(publicKeyFor?.public_key || '')
 
   const closeForm = () => { if (!saving) setFormOpen(false) }
-  // The module list of the Active Directory section: the name opens the form, the row holds the actions
   const connection = (target) => (target.kind === 'http' ? `${target.http_method} ${target.url}` : `${target.username}@${target.host}:${target.port}`)
   const delivery = (target) => (target.kind === 'http'
     ? (target.allow_private_key ? t('deploy.httpSendsKey') : t('deploy.httpCertOnly'))
     : target.host_key_pinned
       ? t('deploy.hostKeyPinned', { fingerprint: target.host_key_fingerprint })
       : t('deploy.hostKeyNotPinned'))
-  const rowActions = (target) => [
-    ...(target.kind !== 'http' ? [{ icon: 'key', label: t('deploy.showPublicKey'), onClick: () => setPublicKeyFor(target) }] : []),
-    { icon: 'send', label: t('deploy.testConnection'), disabled: testing === target.id, onClick: () => handleTest(target) },
-    { icon: 'edit', label: t('common.edit'), onClick: () => openEdit(target) },
-    { icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(target) },
-  ]
   const canDeploy = hasPermission('write:deploy')
-  const wizardAction = { label: t('deploy.wizard.openSettings'), icon: 'upload', onClick: () => setWizardOpen(true), primary: true, write: false, disabled: loadFailed }
-  const empty = (
-    <EmptyBlock id="deploy" icon="upload" title={t('deploy.noTargets')} text={t('deploy.noTargetsDescription')}
-      action={[...(canDeploy ? [wizardAction] : []), { label: t('deploy.addTarget'), icon: 'plus', onClick: openCreate, primary: !canDeploy, write: true }]} />
-  )
-  // Without any target the section keeps its empty block alone, the table comes with the first one
-  const list = !loading && targets.length === 0 ? empty : (
+  const actions = (target) => ({
+    main: { id: 'test', icon: 'send', label: t('deploy.testConnection'), disabled: testing === target.id, onClick: () => handleTest(target) },
+    more: [
+      { id: 'edit', icon: 'edit', label: t('common.edit'), onClick: () => openEdit(target) },
+      target.kind !== 'http' && { id: 'key', icon: 'key', label: t('deploy.showPublicKey'), onClick: () => setPublicKeyFor(target) },
+      { id: 'delete', icon: 'trash', label: t('common.delete'), write: true, danger: true, onClick: () => handleDelete(target) },
+    ],
+  })
+  if (loadError && !targets.length) return <LoadError id="deploy" title={t('deploy.loadFailed')} cause={<LoadCause error={loadError} />} onRetry={load} />
+  return (
     <>
-      <ListView label={t('deploy.targets')} icon="upload" list={targetList} nameSort="name" loading={loading} scrollId="deploy-scroll" cardActions
-        title={(target) => target.name}
+      <ObjectList scope="deploy" icon="upload" label={t('deploy.targets')} rows={targets} loading={loading}
+        words={(target) => [target.name, target.host, target.url, target.username]} searchLabel={t('deploy.searchPlaceholder')}
+        columns={[
+          { id: 'kind', label: t('deploy.kindColumn'), cell: (target) => <Pill icon={target.kind === 'http' ? 'globe' : 'terminal'} label={t(`deploy.kind_${target.kind === 'http' ? 'http' : 'ssh'}`)} />,
+            kind: 'fit', priority: 3, sort: 'kind', by: (target) => target.kind || 'ssh' },
+          { id: 'connection', label: t('deploy.connectionColumn'), cell: (target) => <span className="mono">{connection(target)}</span>, title: connection,
+            kind: 'text', priority: 2, grow: true, sort: 'connection', by: (target) => (target.kind === 'http' ? target.url : target.host) },
+          { id: 'delivery', label: t('deploy.deliveryColumn'), cell: delivery, title: delivery, kind: 'text', priority: 4 },
+          { id: 'success', label: t('deploy.lastSuccessColumn'), cell: (target) => (target.last_success_at ? formatDate(target.last_success_at) : '—'),
+            kind: 'fit', priority: 3, labelled: true, sort: 'success', by: (target) => (target.last_success_at ? Date.parse(target.last_success_at) : null) },
+        ]}
         status={(target) => (
           <span className="row-actions">
-            <Pill tone={target.enabled ? 'good' : 'muted'} label={target.enabled ? t('common.enabled') : t('common.disabled')} />
+            <Pill tone={target.enabled ? 'good' : 'muted'} label={t(target.enabled ? 'common.enabled' : 'common.disabled')} />
             {target.failure_count > 0 && <Pill tone="bad" label={t('deploy.failures', { count: target.failure_count })} />}
           </span>
         )}
-        onOpen={openEdit}
-        toolbar={(
-          <Toolbar>
-            <SearchField id="deploy-search" label={t('common.search')} placeholder={t('deploy.searchPlaceholder')} value={search} onChange={setSearch} />
-          </Toolbar>
+        stateRank={(target) => (target.enabled ? 0 : 1)} actions={actions} onOpen={openEdit}
+        add={(
+          <>
+            <Btn icon="plus" write onClick={openCreate}>{t('deploy.addTarget')}</Btn>
+            {canDeploy && <Btn tone="primary" write={false} icon="upload" data-action="deploy-wizard" disabled={loading || undefined} onClick={() => setWizardOpen(true)}>{t('deploy.wizard.openSettings')}</Btn>}
+          </>
         )}
-        columns={[
-          { id: 'kind', label: t('deploy.kindColumn'), cell: (target) => <Pill icon={target.kind === 'http' ? 'globe' : 'terminal'} label={t(`deploy.kind_${target.kind === 'http' ? 'http' : 'ssh'}`)} />,
-            kind: 'fit', priority: 3, sort: 'kind' },
-          { id: 'connection', label: t('deploy.connectionColumn'), cell: (target) => <span className="mono">{connection(target)}</span>, title: connection,
-            kind: 'text', priority: 2, grow: true, sort: 'connection' },
-          { id: 'delivery', label: t('deploy.deliveryColumn'), cell: delivery, title: delivery, kind: 'text', priority: 4 },
-          { id: 'success', label: t('deploy.lastSuccessColumn'), cell: (target) => (target.last_success_at ? formatDate(target.last_success_at) : '—'),
-            kind: 'fit', priority: 3, labelled: true, sort: 'success' },
-          { status: true, sort: 'state' },
-        ]}
-        rowActions={rowActions}
-        empty={<NoMatch title={t('common.noResults')} resetLabel={t('common.clear')} onReset={() => setSearch('')} />}
-        footer={targetList.paged ? { range: t('table.range', { start: targetList.start, end: targetList.end, total: targetList.total }) } : undefined} />
-      {targets.length > 0 && (
-        <div className="settings-actions">
-          {canDeploy && (
-            <Btn icon="upload" data-action="deploy-wizard" disabled={loading || loadFailed || undefined} onClick={() => setWizardOpen(true)}>{t('deploy.wizard.openSettings')}</Btn>
-          )}
-          <Btn tone="primary" icon="plus" onClick={openCreate}>{t('deploy.addTarget')}</Btn>
-        </div>
-      )}
-    </>
-  )
-
-  return (
-    <>
-      <Notice><strong>{t('deploy.helpTitle')}</strong>{' '}{t('deploy.helpDescription')}</Notice>
-      {list}
+        empty={(
+          <EmptyBlock id="deploy" icon="upload" title={t('deploy.noTargets')} text={t('deploy.noTargetsDescription')}
+            action={[
+              ...(canDeploy ? [{ label: t('deploy.wizard.openSettings'), icon: 'upload', onClick: () => setWizardOpen(true), primary: true, write: false }] : []),
+              { label: t('deploy.addTarget'), icon: 'plus', onClick: openCreate, primary: !canDeploy, write: true },
+            ]} />
+        )} />
 
       {/* Create / edit: the mockup's dialog form */}
       <Modal open={formOpen} onClose={closeForm} title={editing ? t('deploy.editTarget') : t('deploy.addTarget')}>
@@ -242,8 +206,7 @@ export default function DeploySection({ onAutoRenewalChanged }) {
       {wizardOpen && (
         <DeployWizard resume={wizardResume} onResume={(patch) => setWizardResume((r) => ({ ...r, ...patch }))}
           onClose={() => { setWizardOpen(false); load() }}
-          onFinish={() => { setWizardResume({}); setWizardOpen(false); load() }}
-          onAutoRenewalChanged={onAutoRenewalChanged} />
+          onFinish={() => { setWizardResume({}); setWizardOpen(false); load() }} />
       )}
 
       {/* Public key: install it in the target's authorized_keys */}

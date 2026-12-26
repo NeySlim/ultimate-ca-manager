@@ -3,22 +3,17 @@ import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key }),
-}))
-
-vi.mock('../../../components', () => ({
-  Button: ({ children, ...props }) => <button {...props}>{children}</button>,
-  Input: ({ label }) => <label>{label}</label>,
-  FileUpload: () => <div />,
-  Badge: ({ children }) => <span>{children}</span>,
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }))
 
 const copy = vi.fn(async () => true)
 vi.mock('../../../hooks/useClipboard', () => ({
   useClipboard: () => ({ copy, isCopied: () => false }),
 }))
-
+vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }), useMobile: () => ({ isMobile: false }) }))
 
 import BackupSection from '../BackupSection'
+import { rowMenu } from './rowActions'
 
 const archive = { filename: 'ucm_backup_1.ucmbkp', size: '1.0 MB', created_at: '2026-11-14 10:00:00 UTC' }
 
@@ -26,8 +21,6 @@ const renderSection = (backupMeta, backups) => render(
   <BackupSection
     settings={{}}
     updateSetting={vi.fn()}
-    handleSave={vi.fn()}
-    saving={false}
     hasPermission={() => true}
     backups={backups}
     backupMeta={backupMeta}
@@ -41,13 +34,13 @@ describe('BackupSection in high availability', () => {
     expect(screen.getByText(/node-a/)).toBeTruthy()
   })
 
-  it('shows the start of the SHA-256 and copies the whole of it', () => {
+  it('copies the whole SHA-256 of an archive from its menu, offered only when the server gives one', () => {
     const sha256 = '0123456789ab' + 'cd'.repeat(26)
-    renderSection({ storage: 'database', total: 1 }, [{ ...archive, node: 'node-a', sha256 }])
-    expect(screen.getByText('0123456789ab')).toBeTruthy()
-    expect(screen.queryByText(sha256)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'settings.backupCopySha256' }))
-    expect(copy).toHaveBeenCalledWith(sha256, `sha256:${archive.filename}`)
+    renderSection({ storage: 'database', total: 2 }, [{ ...archive, node: 'node-a', sha256 }, { ...archive, filename: 'other.ucmbkp' }])
+    const row = (name) => screen.getByText(name).closest('tr')
+    expect(rowMenu(row('other.ucmbkp'), 'settings.backupCopySha256')).toBeNull()
+    fireEvent.click(rowMenu(row(archive.filename), 'settings.backupCopySha256'))
+    expect(copy).toHaveBeenCalledWith(sha256)
   })
 
   it('says nothing of nodes for archives on disk', () => {

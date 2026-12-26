@@ -1,18 +1,18 @@
 /**
  * The forest wizard in the five help languages: an item of the Windows enrollment section and a
- * paragraph of the settings guide; neither copies the commands, whose one source is the wizard.
+ * paragraph of the Windows guide; neither copies the commands, whose one source is the wizard.
  */
 import { describe, it, expect } from 'vitest'
 import { helpContent } from '../helpContent'
 import { helpGuides } from '../helpGuides'
-import es from '../help/es/settings'
-import fr from '../help/fr/settings'
-import ru from '../help/ru/settings'
-import zh from '../help/zh/settings'
+import es from '../help/es/windows'
+import fr from '../help/fr/windows'
+import ru from '../help/ru/windows'
+import zh from '../help/zh/windows'
 import frLocale from '../../i18n/locales/fr.json'
 
 const LANGS = [
-  ['en', helpContent.settings, helpGuides.settings.content],
+  ['en', helpContent.windows, helpGuides.windows.content],
   ['es', es.helpContent, es.helpGuides.content],
   ['fr', fr.helpContent, fr.helpGuides.content],
   ['ru', ru.helpContent, ru.helpGuides.content],

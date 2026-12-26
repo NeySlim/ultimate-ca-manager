@@ -246,7 +246,6 @@
  */
 .atl .settings-grid>.group-hint{grid-column:1/-1;margin:0}
 .atl .copy-value{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
-.atl .backup-digest{display:inline-flex;align-items:center;gap:6px;margin-left:10px}
 .atl .backup-summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}
 .atl .backup-summary .badge{margin-right:6px}
 .atl .task-cell{display:flex;flex-direction:column;gap:2px;min-width:0}

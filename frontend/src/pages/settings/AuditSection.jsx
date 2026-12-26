@@ -47,37 +47,43 @@ export default function AuditSection({ settings, fieldErrors = {}, updateSetting
       <SettingsGroup legend={t('settings.remoteSyslog')} hint={t('settings.remoteSyslogDesc')}>
         <ToggleSwitch id="set-syslog_enabled" checked={!!syslogConfig.enabled} label={t('settings.enableSyslog')}
           onChange={(val) => updateSyslogConfig('enabled', val)} />
-        <Input id="set-syslog_host" label={t('settings.syslogHost')} value={syslogConfig.host || ''} placeholder="syslog.example.com"
-          onChange={(e) => updateSyslogConfig('host', e.target.value)} error={fieldErrors['syslog.host']} />
-        <NumberInput id="set-syslog_port" label={t('settings.syslogPort')} value={shownNumber(syslogConfig.port)}
-          onChange={(e) => updateSyslogConfig('port', typedNumber(e))} hint={t('settings.syslogPortHint')} error={fieldErrors['syslog.port']} />
-        <Select id="set-syslog_protocol" short label={t('settings.syslogProtocol')} value={transport} onChange={pickTransport}
-          options={[
-            { value: 'tls', label: t('settings.syslogTransportTls') },
-            { value: 'tcp', label: 'TCP' },
-            { value: 'udp', label: 'UDP' },
-          ]} />
-        {overTcp && (
-          <Select id="set-syslog_framing" label={t('settings.syslogFraming')} value={syslogConfig.framing || 'line'}
-            onChange={(value) => updateSyslogConfig('framing', value)}
-            options={[
-              { value: 'line', label: t('settings.syslogFramingLine') },
-              { value: 'octet', label: t('settings.syslogFramingOctet') },
-            ]} />
+        {syslogConfig.enabled && (
+          <>
+            <Input id="set-syslog_host" label={t('settings.syslogHost')} value={syslogConfig.host || ''} placeholder="syslog.example.com"
+              onChange={(e) => updateSyslogConfig('host', e.target.value)} error={fieldErrors['syslog.host']} />
+            <NumberInput id="set-syslog_port" label={t('settings.syslogPort')} value={shownNumber(syslogConfig.port)}
+              onChange={(e) => updateSyslogConfig('port', typedNumber(e))} hint={t('settings.syslogPortHint')} error={fieldErrors['syslog.port']} />
+            <Select id="set-syslog_protocol" short label={t('settings.syslogProtocol')} value={transport} onChange={pickTransport}
+              options={[
+                { value: 'tls', label: t('settings.syslogTransportTls') },
+                { value: 'tcp', label: 'TCP' },
+                { value: 'udp', label: 'UDP' },
+              ]} />
+            {overTcp && (
+              <Select id="set-syslog_framing" label={t('settings.syslogFraming')} value={syslogConfig.framing || 'line'}
+                onChange={(value) => updateSyslogConfig('framing', value)}
+                options={[
+                  { value: 'line', label: t('settings.syslogFramingLine') },
+                  { value: 'octet', label: t('settings.syslogFramingOctet') },
+                ]} />
+            )}
+            {transport === 'tls' && (
+              <ToggleSwitch id="set-syslog_tls_verify" checked={syslogConfig.tls_verify ?? true} label={t('settings.syslogTlsVerify')}
+                onChange={(val) => updateSyslogConfig('tls_verify', val)} />
+            )}
+            {transport === 'tls' && syslogConfig.tls_verify === false && <Notice tone="bad">{t('settings.syslogTlsVerifyWarning')}</Notice>}
+            <Input id="set-system_name" label={t('settings.systemName')} value={settings.system_name || ''}
+              onChange={(e) => updateSetting('system_name', e.target.value)} hint={t('settings.systemNameHelper')} />
+            <SegmentedField id="set-syslog_categories" label={t('settings.syslogCategories')} hint={t('settings.syslogCategoriesHelp')}
+              options={CATEGORIES.map(([value, key, name]) => ({ value, label: key ? t(key) : name }))}
+              pressed={(value) => categories.includes(value)}
+              onPick={(value) => updateSyslogConfig('categories', categories.includes(value) ? categories.filter((c) => c !== value) : [...categories, value])} />
+          </>
         )}
-        {transport === 'tls' && (
-          <ToggleSwitch id="set-syslog_tls_verify" checked={syslogConfig.tls_verify ?? true} label={t('settings.syslogTlsVerify')}
-            onChange={(val) => updateSyslogConfig('tls_verify', val)} />
-        )}
-        {transport === 'tls' && syslogConfig.tls_verify === false && <Notice tone="bad">{t('settings.syslogTlsVerifyWarning')}</Notice>}
-        <SegmentedField id="set-syslog_categories" label={t('settings.syslogCategories')} hint={t('settings.syslogCategoriesHelp')}
-          options={CATEGORIES.map(([value, key, name]) => ({ value, label: key ? t(key) : name }))}
-          pressed={(value) => categories.includes(value)}
-          onPick={(value) => updateSyslogConfig('categories', categories.includes(value) ? categories.filter((c) => c !== value) : [...categories, value])} />
       </SettingsGroup>
 
       {/* Test of the saved forwarding, last in the frame as in the mockup: the button and its result */}
-      {hasPermission('admin:system') && (
+      {syslogConfig.enabled && hasPermission('admin:system') && (
         <SettingsTest id="syslog" label={t('settings.syslogTest')} onTest={handleTestSyslog} busy={Boolean(syslogTesting)} buttonRef={testButton}
           result={syslogTestResult ? { ok: syslogTestResult.ok, text: syslogTestResult.text } : null} hint={t('settings.syslogTestSavedHint')} />
       )}

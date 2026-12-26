@@ -451,7 +451,7 @@ Export formats:
 3. **Files**: where the server receives the files; **Queue the deployment** saves it and queues the first delivery
 4. **Delivery and renewal**: the first delivery, and what automatic renewal will do for this certificate; where that global setting is off and would renew it, a box turns it on for every certificate whose key UCM holds
 
-**Deploy a certificate**, in Settings › Deployment, opens the same assistant, which asks for the certificate at its third step.
+**Deploy a certificate**, in Modules › Deployment, opens the same assistant, which asks for the certificate at its third step.
 
 ## Hybrid Certificate Pairs (RFC 9763)
 
@@ -770,7 +770,7 @@ When issuing a certificate or signing a CSR, select a template from the dropdown
 
 ## Windows Autoenrollment Flags
 
-Templates carry three opt-in flags used by the Windows autoenrollment protocols (XCEP/WSTEP, configured per realm under **Settings → Windows Autoenrollment**):
+Templates carry three opt-in flags used by the Windows autoenrollment protocols (XCEP/WSTEP, configured per realm under **Modules → Windows → Automatic enrollment**):
 
 - **Allow autoenrollment**: Advertise the template as \`autoEnroll=true\` in Certificate Enrollment Policy, so GPO/Kerberos-authenticated clients request it automatically at logon with no user action. Off by default: like real ADCS, a template can still be enrolled manually (MMC "Request New Certificate", \`certreq\`) without this, since Enroll and Autoenroll are separate permissions.
 - **Build subject from Active Directory**: For unattended GPO autoenrollment: derive the certificate's subject and SAN from the requester's AD object (via the AD Connector) instead of requiring the client to supply one. On the Kerberos endpoints a subject named in the request is ignored and computer accounts are refused; machine templates always take the computer's DNS name.
@@ -2097,7 +2097,7 @@ Timestamps carry no offset of their own; they are the server's local time, and t
 
 ## Access
 
-Reading this log requires administrator rights. It is deliberately not audited: the audit trail is written to this same log, so recording every read would bury the lines the page exists to surface. The diagnostic bundle in **Settings → About** is audited, being a rare and deliberate act that leaves with a copy of the file.
+Reading this log requires administrator rights. It is deliberately not audited: the audit trail is written to this same log, so recording every read would bury the lines the page exists to surface. The diagnostic bundle in **Settings → Updates and about** is audited, being a rare and deliberate act that leaves with a copy of the file.
 `
   },
 
@@ -2170,11 +2170,10 @@ Every audit event is forwarded by default. Unchecking a category (Certificates, 
     content: `
 ## Overview
 
-System-wide configuration organized into tabs. Changes take effect immediately unless noted otherwise.
+System-wide configuration, one section per screen. A change is stored by the Save of its section; leaving with changes pending asks first.
 
 ## General
 
-- **Syslog hostname**: Sent as HOSTNAME in forwarded syslog messages; the machine hostname when empty
 - **Base URL**: Canonical HTTPS URL of the admin interface and API; other hostnames and IPs redirect to it. Password reset e-mails link to it, else to the server FQDN (\`UCM_FQDN\`); with neither, the login page hides Forgot password and the reset is refused
 - **Protocol Base URL**: Base URL written into CDP and OCSP addresses; use http:// to avoid TLS verification loops, or leave empty to use the Base URL
 - **HTTP Protocol Port**: Plain HTTP port that serves CDP and OCSP, and SCEP when its Serve on plain HTTP option is on; 0 disables it, a change needs a restart
@@ -2187,7 +2186,7 @@ System-wide configuration organized into tabs. Changes take effect immediately u
 - **Force Desktop Mode**: Disable responsive mobile layout
 - **Instance theme**: The family and mode of every account that chose none, and of the sign-in page: give a lab server a theme of its own and it is told from production at a glance. Changing it needs the write:settings permission
 
-## SMTP
+## E-mail and alerts
 
 Configure SMTP for email notifications (expiry alerts, user invitations):
 - **SMTP Host** and **Port**
@@ -2223,10 +2222,10 @@ When SMTP is configured, enable automatic certificate expiry alerts:
 - Require uppercase, numbers, special characters
 
 ### Session Management
-- Session duration (hours, whatever the activity); the inactivity timeout is under General
+- Sign-out after inactivity (minutes), and session duration (hours, whatever the activity)
 
 ### Account Lockout
-- Max login attempts and lockout duration, under General: they lock the account, not the IP address
+- Max login attempts and lockout duration: they lock the account, not the IP address
 
 ### Admin Access Allowlist
 Limit the web interface and the management API to listed IP addresses and CIDR networks; PKI protocols stay reachable from anywhere. See the Security Settings guide.
@@ -2267,7 +2266,7 @@ A new installation creates the master key at its first start (in a container, on
 ## Backup
 
 ### Manual Backup
-Click **Create Backup** to generate a database snapshot. Backups include the certificates, CAs, keys and settings; the audit log and other history tables are not included.
+Click **Create Backup** to generate a database snapshot. Backups include the certificates, CAs, keys and settings; the audit log and other history tables are not included. Its password is typed twice: without it, the archive can never be opened.
 
 A manual backup runs on the server: the dialog shows its progress, can cancel it (no archive is kept) and offers the archive for download when it is ready; closing the dialog or reloading the page does not stop it. One manual backup runs at a time on the whole installation.
 
@@ -2278,7 +2277,7 @@ Configure automatic backups:
 - **Key derivation**: Automatic (Argon2id when available, PBKDF2 in FIPS mode), PBKDF2-HMAC-SHA256 or Argon2id. Archives written with Argon2id cannot be restored on an instance in FIPS mode
 
 ### Restore
-Upload a backup file to restore UCM to a previous state.
+**Restore from a file** takes a backup file and puts UCM back in its state. The report says what came back and what is left to do; the rest is folded.
 
 - Backups and restores share one lock: a restore is refused (409) while a backup runs, and a manual backup waits for a running restore
 - In HA mode, a restore from any node first has every node refuse writes (503) and leave the balancer's rotation until it ends; it is refused, naming the node, when a node does not acknowledge within 30 s. The nodes then restart one at a time, and each serves the restored state once restarted
@@ -2290,10 +2289,11 @@ Upload a backup file to restore UCM to a previous state.
 
 > ⚠ Restoring a backup replaces ALL current data.
 
-## Audit
+## Audit and log export
 
 - **Log retention**: Auto-cleanup old logs after N days
 - **Syslog forwarding**: Send events to a remote syslog server over TLS (RFC 5425), TCP or UDP
+- **Syslog hostname**: Sent as HOSTNAME in forwarded syslog messages; the machine hostname when empty
 - **Integrity verification**: Check the hash chain that links every audit entry; the chain is always on, there is nothing to enable
 
 ## Database
@@ -2405,7 +2405,7 @@ Opt-in, token-gated **\`/metrics\`** endpoint.
 
 ## Webhook delivery history
 
-Open the history (clock icon) on a webhook to see its deliveries.
+**View deliveries**, in the menu of a webhook, shows its deliveries.
 
 - **pending / delivered / failed** statuses with last HTTP code and error
 - **Retry** a delivery manually
@@ -2420,13 +2420,6 @@ Settings › Scheduler surfaces the background tasks.
 - Covers expiry, CRL, webhook delivery, backups, auto-renewal…
 - **Scheduler process** (v2.251): the tasks run in a process of their own, started with the service and restarted within seconds after a crash or a reload, so a long task delays neither requests nor workers. A warning shows when it has not reported for a while
 
-## Auto-renewal
-The auto-renewal settings drive the renewal scheduler.
-- **Sources**: the scheduler renews certificates whose private key the server holds: by default those issued from the form or a signed request ("manual"), and SCEP, ACME and EST enrolments with a server-generated key. Devices holding their own key renew through their protocol. Certificates issued by an approved request ("approval") are renewed once that source is ticked; the scheduler asks for a new approval only under a policy that governs renewals
-- **Awaiting approval**: a certificate whose renewal is queued for approval is left to that decision, as long as it can come before the certificate expires
-- **Renewed meanwhile**: a certificate an operator renewed during the batch is not renewed a second time; one deleted during the batch is skipped
-- **Run now**: runs a renewal pass at once and reports the expiring certificates it left alone, counted by reason: not yet in the last third of their lifetime, private key not held by the server, source not selected
-
 ## Scheduled backups
 
 Settings › Backup enables automatic backups.
@@ -2437,20 +2430,20 @@ Settings › Backup enables automatic backups.
 - Backups are **encrypted** with the backup password
 - **High availability**: the archives are stored in PostgreSQL, so every node lists them, with the node that wrote them, and downloads them; retention runs on the leader. They are lost with the database: download the ones you keep out of the cluster, and back PostgreSQL up with its own tools
 
-## Active Directory Connector
+## Updates and about
 
-UCM's own LDAP connection to Active Directory, independent of any LDAP provider configured under SSO. That one is for logging into UCM; this one is used for certificate-related AD lookups and works whether or not SSO is configured at all.
+- **System Information**, **Links & Resources** and the **Support UCM** link to Ko-fi. Administrators also see a dismissible Ko-fi card once per UCM version
+- **Check FIPS readiness** (admin:system): lists what FIPS mode would refuse on this instance (scrypt password hashes, Ed25519 authorities on a module without EdDSA, Argon2id backups, PostgreSQL without TLS, HMAC secrets under 14 bytes...), with a remedy for each. Nothing is changed. In FIPS mode its blockers are also written to the log at each start, one error line each with its remedy, and the service status carries them; UCM starts anyway and refuses each affected operation when it is used
+`
+  },
 
-- **Connectors**: One per directory (forest or domain), listed under Settings → Active Directory with its name, its realm, the domain SID that was read and its health. A Windows enrollment profile names the connector that serves its realm; a connector that profiles use cannot be deleted, and the refusal lists them, each a link to its editor
-- **Purpose**: Resolves a Kerberos machine or user principal to its AD object, so UCM can derive a certificate subject/SAN the same way a real Windows CA would
-- **Domain Controllers**: One per row, each by its own hostname, without port or scheme, tried in order: lookups fail over to the next one when a DC is down. A bare domain name fails certificate verification, since a domain controller certificate names only its own host
-- **LDAPS**: Toggle to use LDAP over SSL/TLS; **Verify SSL Certificate** validates the DC's certificate (optionally against a custom CA bundle when it isn't publicly trusted)
-- **Base DN** and **Bind DN / Password**: the domain's base DN, with its DC components (\`DC=corp,DC=example\`, which also names the Kerberos realm served) on a domain controller port (389 or 636, not a Global Catalog), and the service account used for lookups; Bind DN and password are both required while the connector is enabled
-- **Test Connection**: Verify connectivity and credentials before saving
-- **Health Check Interval**: Each domain controller is probed with a real bind at this interval; an unreachable one is skipped at enrollment time until it recovers. The verdict shows on the connector's row and against each DC
-- **Disabled connector**: A disabled connector looks nothing up, but its base DN still names the realm of the default profile as a last resort, when no enabled connector, SPN or keytab does
+  // ===================================================================
+  windows: {
+    title: 'Windows',
+    content: `
+## Overview
 
-The Certificate Enrollment Policy URLs to register in Group Policy are the same for every profile and are shown under Settings → Windows Autoenrollment.
+Windows machines and users get their certificates by themselves; UCM reads the directory they belong to, and can have a Microsoft CA sign.
 
 ## Windows Autoenrollment (XCEP/WSTEP)
 
@@ -2531,10 +2524,48 @@ On **Kerberos-authenticated issuance**, UCM embeds the requester's AD SID in the
 
 A certificate template can opt into **Build subject from Active Directory** (Templates → Enrollment): for unattended GPO autoenrollment, the subject and SAN are derived from the requester's AD object via the AD Connector instead of requiring the client to supply one, matching how a real ADCS template is configured for autoenrollment. On the Kerberos endpoints, the subject of such a template and of every machine template (Web Server, VPN, OCSP Signing types) always comes from Active Directory, whatever the request names: a machine template takes the computer's DNS name, is refused to a user account, and a "Build subject from Active Directory" template is refused to a computer. A template without either keeps the subject the client supplies, provided it configures its EKUs, and so does every template on the Username/Password endpoints, which have no directory identity to build one from. On the Kerberos endpoints a request matching no template gets its subject from Active Directory too: a computer's DNS name, a user's only when a template opted in, otherwise it is refused. Independently, **Allow autoenrollment** advertises the template as \`autoEnroll=true\` in Certificate Enrollment Policy so GPO/Kerberos-authenticated clients request it automatically at logon.
 
-## About
+## Active Directory Connector
 
-- **System Information**, **Links & Resources** and the **Support UCM** link to Ko-fi. Administrators also see a dismissible Ko-fi card once per UCM version
-- **Check FIPS readiness** (admin:system): lists what FIPS mode would refuse on this instance (scrypt password hashes, Ed25519 authorities on a module without EdDSA, Argon2id backups, PostgreSQL without TLS, HMAC secrets under 14 bytes...), with a remedy for each. Nothing is changed. In FIPS mode its blockers are also written to the log at each start, one error line each with its remedy, and the service status carries them; UCM starts anyway and refuses each affected operation when it is used
+UCM's own LDAP connection to Active Directory, independent of any LDAP provider configured under SSO. That one is for logging into UCM; this one is used for certificate-related AD lookups and works whether or not SSO is configured at all.
+
+- **Connectors**: One per directory (forest or domain), listed under Modules → Windows → Active Directory with its name, its realm, the domain SID that was read and its health. A Windows enrollment profile names the connector that serves its realm; a connector that profiles use cannot be deleted, and the refusal lists them, each a link to its editor
+- **Purpose**: Resolves a Kerberos machine or user principal to its AD object, so UCM can derive a certificate subject/SAN the same way a real Windows CA would
+- **Domain Controllers**: One per row, each by its own hostname, without port or scheme, tried in order: lookups fail over to the next one when a DC is down. A bare domain name fails certificate verification, since a domain controller certificate names only its own host
+- **LDAPS**: Toggle to use LDAP over SSL/TLS; **Verify SSL Certificate** validates the DC's certificate (optionally against a custom CA bundle when it isn't publicly trusted)
+- **Base DN** and **Bind DN / Password**: the domain's base DN, with its DC components (\`DC=corp,DC=example\`, which also names the Kerberos realm served) on a domain controller port (389 or 636, not a Global Catalog), and the service account used for lookups; Bind DN and password are both required while the connector is enabled
+- **Test Connection**: Verify connectivity and credentials before saving
+- **Health Check Interval**: Each domain controller is probed with a real bind at this interval; an unreachable one is skipped at enrollment time until it recovers. The verdict shows on the connector's row and against each DC
+- **Disabled connector**: A disabled connector looks nothing up, but its base DN still names the realm of the default profile as a last resort, when no enabled connector, SPN or keytab does
+
+The Certificate Enrollment Policy URLs to register in Group Policy are the same for every profile and are shown under Modules → Windows → Automatic enrollment.
+`
+  },
+
+  // ===================================================================
+  deployment: {
+    title: 'Deployment',
+    content: `
+## Overview
+
+Push certificates and CRLs to the servers that use them, and renew them before they expire.
+
+## Targets
+
+- **SSH/SFTP**: UCM writes the certificate, its chain and its key at the paths of each deployment, then runs its reload command
+- **HTTP API**: UCM sends a request whose body you write; the private key leaves only when the target allows it, over https
+- **Test connection** checks a target without sending anything. The other actions (edit, public key, delete) are in the menu at the end of its row
+- **Deploy a certificate** opens the assistant: certificate, target, paths, first delivery
+
+## History
+
+Each delivery with its target, its date and its result. A failed one gives its cause; **Retry** sends it again. Pending ones are retried by themselves, later and later.
+
+## Auto-renewal
+The auto-renewal settings drive the renewal scheduler.
+- **Sources**: the scheduler renews certificates whose private key the server holds: by default those issued from the form or a signed request ("manual"), and SCEP, ACME and EST enrolments with a server-generated key. Devices holding their own key renew through their protocol. Certificates issued by an approved request ("approval") are renewed once that source is ticked; the scheduler asks for a new approval only under a policy that governs renewals
+- **Awaiting approval**: a certificate whose renewal is queued for approval is left to that decision, as long as it can come before the certificate expires
+- **Renewed meanwhile**: a certificate an operator renewed during the batch is not renewed a second time; one deleted during the batch is skipped
+- **Run now**: runs a renewal pass at once and reports the expiring certificates it left alone, counted by reason: not yet in the last third of their lifetime, private key not held by the server, source not selected
 `
   },
 
@@ -3649,7 +3680,7 @@ UCM integrates with Microsoft Active Directory Certificate Services (AD CS) to s
 
 ## Setting Up a Connection
 
-1. Go to **Settings → Microsoft CA**
+1. Go to **Modules → Windows → Microsoft CA**
 2. Click **Add Connection**
 3. Enter the **Connection Name** and **CA Server Hostname**
 4. Optionally enter the **CA Common Name** (the server hostname is used if empty)

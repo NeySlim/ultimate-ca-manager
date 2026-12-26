@@ -67,7 +67,7 @@ const nextLabel = () => document.getElementById('deploy-wizard-next').textConten
 const finishLabel = () => document.getElementById('deploy-wizard-finish').textContent
 
 function open(props = {}) {
-  const calls = { onClose: vi.fn(), onFinish: vi.fn(), onResume: vi.fn(), onAutoRenewalChanged: vi.fn() }
+  const calls = { onClose: vi.fn(), onFinish: vi.fn(), onResume: vi.fn() }
   const view = render(
     <MemoryRouter>
       <DeployWizard certificate={CERT} resume={{}} {...calls} {...props} />
@@ -135,27 +135,24 @@ describe('3 entry rights', () => {
     await waitFor(() => expect(document.querySelector('[data-action="deploy-wizard"]')).toBeDisabled())
   })
 
-  it('3 entry rights: Paramètres › Déploiement offers it beside Ajouter une cible, held until the list is read', async () => {
+  it('3 entry rights: the Deployment page offers it beside Ajouter une cible, held until the list is read', async () => {
     let answer
     m.deploy.getTargets.mockReturnValue(new Promise((resolve) => { answer = resolve }))
     const { unmount } = render(<MemoryRouter><DeploySection /></MemoryRouter>)
-    expect(screen.queryByRole('button', { name: 'deploy.wizard.openSettings' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'deploy.wizard.openSettings' })).toBeDisabled()
     await act(async () => { answer({ data: [SSH] }) })
     const button = await screen.findByRole('button', { name: 'deploy.wizard.openSettings' })
     expect(button).not.toBeDisabled()
-    expect(button).not.toHaveAttribute('data-write')
-    expect(button.closest('.settings-actions')).toContainElement(screen.getByRole('button', { name: 'deploy.addTarget' }))
+    expect(button.getAttribute('data-write')).not.toBe('')
+    expect(button.parentElement).toContainElement(screen.getByRole('button', { name: 'deploy.addTarget' }))
     unmount()
 
     m.deploy.getTargets.mockRejectedValue(new Error('down'))
     const failed = render(<MemoryRouter><DeploySection /></MemoryRouter>)
-    const empty = await waitFor(() => { const el = document.getElementById('empty-deploy'); expect(el).not.toBeNull(); return el })
-    const actions = within(empty).getAllByRole('button')
-    expect(actions.map((b) => b.textContent)).toEqual(['deploy.wizard.openSettings', 'deploy.addTarget'])
-    expect(actions[0]).toBeDisabled()
-    // Opening the assistant writes nothing (each step's Suivant does); adding a target is a write
-    expect(actions[0].getAttribute('data-write')).not.toBe('')
-    expect(actions[1]).toHaveAttribute('data-write', '')
+    // Unread, the targets are not said to be none: the error, and nothing to start from
+    expect(await screen.findByText('deploy.loadFailed')).toBeTruthy()
+    expect(document.getElementById('empty-deploy')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'deploy.wizard.openSettings' })).toBeNull()
     failed.unmount()
 
     m.perms = ['read:deploy']
@@ -628,7 +625,6 @@ describe('12 auto-renewal checkbox', () => {
     await waitFor(() => expect(view.onFinish).toHaveBeenCalled())
     expect(m.settings.updateAutoRenewalSettings).toHaveBeenCalledTimes(1)
     expect(m.settings.updateAutoRenewalSettings.mock.calls[0]).toEqual([{ enabled: true }])
-    expect(view.onAutoRenewalChanged).toHaveBeenCalledTimes(1)
   })
 
   it('12 auto-renewal checkbox: unchecked, or closed, sends nothing', async () => {
@@ -654,7 +650,6 @@ describe('12 auto-renewal checkbox', () => {
     const problemBox = await screen.findByTestId('deploy-wizard-problem')
     expect(within(problemBox).getByRole('alert')).toHaveTextContent('Failed to update auto-renewal settings')
     expect(view.onFinish).not.toHaveBeenCalled()
-    expect(view.onAutoRenewalChanged).not.toHaveBeenCalled()
   })
 
   it('12 auto-renewal checkbox: none without write:settings, none when another reason holds', async () => {

@@ -3,33 +3,22 @@ import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, opts) => (opts ? `${key} ${JSON.stringify(opts)}` : key), i18n: { language: 'en' } }),
+  initReactI18next: { type: '3rdParty', init: () => {} },
 }))
 
-vi.mock('../../../components', () => ({
-  Button: ({ children, ...props }) => <button {...props}>{children}</button>,
-  Input: ({ label, value, onChange }) => <label>{label}<input aria-label={label} value={value} onChange={onChange} /></label>,
-  FileUpload: () => <div />,
-  Badge: ({ children }) => <span>{children}</span>,
-}))
-
-const copy = vi.fn(async () => true)
-vi.mock('../../../hooks/useClipboard', () => ({
-  useClipboard: () => ({ copy, isCopied: () => false }),
-}))
-
+vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }), useMobile: () => ({ isMobile: false }) }))
 
 import BackupSection from '../BackupSection'
 
 const MiB = 1024 * 1024
+const ARCHIVE = { filename: 'a.ucmbkp', size_bytes: 2 * MiB, created_at: '2026-11-20 10:05:00 UTC' }
 
-const renderSection = ({ settings = {}, backupMeta = {}, backupSchedule, updateSetting = vi.fn() } = {}) => render(
+const renderSection = ({ settings = {}, backupMeta = {}, backupSchedule, backups = [], updateSetting = vi.fn() } = {}) => render(
   <BackupSection
     settings={settings}
     updateSetting={updateSetting}
-    handleSave={vi.fn()}
-    saving={false}
     hasPermission={() => true}
-    backups={[]}
+    backups={backups}
     backupMeta={backupMeta}
     backupSchedule={backupSchedule}
   />
@@ -48,16 +37,6 @@ describe('BackupSection size ceiling', () => {
     expect(updateSetting).toHaveBeenLastCalledWith('backup_max_total_mb', '')
   })
 
-  it('says how much room the archives retention counts take, from the server', () => {
-    renderSection({
-      backupMeta: { total_size_all: '99.0 MB', total_all: 9, total_size_all_bytes: 99 * MiB },
-      backupSchedule: { stored_bytes: 5 * MiB / 2, stored_count: 3, max_total_mb: 0, over_ceiling: false },
-    })
-    const line = screen.getByTestId('backup-space-used').textContent
-    expect(line).toContain('"size":"2.5 MB"')
-    expect(line).toContain('"count":3')
-  })
-
   it('names the archive files retention neither counts nor removes', () => {
     renderSection({ backupSchedule: { stored_bytes: 0, stored_count: 0, uncounted_count: 2 } })
     expect(screen.getByTestId('backup-uncounted').textContent).toContain('"count":2')
@@ -70,29 +49,28 @@ describe('BackupSection size ceiling', () => {
 
   it('warns when the server says the archives are above the saved ceiling', () => {
     renderSection({
-      settings: { backup_max_total_mb: 1 },
+      settings: { backup_max_total_mb: 1 }, backups: [ARCHIVE],
       backupSchedule: { stored_bytes: 2 * MiB, stored_count: 1, max_total_mb: 1, over_ceiling: true },
     })
-    const alert = screen.getByRole('alert').textContent
-    expect(alert).toContain('settings.backupOverCeiling ')
+    const alert = screen.getByText(/settings\.backupOverCeiling /).textContent
     expect(alert).toContain('"ceiling":1')
   })
 
   it('does not warn from the value being typed', () => {
     // Field at 1 MiB, archives at 2 MiB, but the saved ceiling is 4: nothing is over yet
     renderSection({
-      settings: { backup_max_total_mb: 1 },
+      settings: { backup_max_total_mb: 1 }, backups: [ARCHIVE],
       backupMeta: { total_size_all: '2.0 MB', total_all: 1, total_size_all_bytes: 2 * MiB },
       backupSchedule: { stored_bytes: 2 * MiB, stored_count: 1, max_total_mb: 4, over_ceiling: false },
     })
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/settings\.backupOverCeiling/)).toBeNull()
   })
 
   it('does not warn before the server has answered', () => {
     renderSection({
-      settings: { backup_max_total_mb: 1 },
+      settings: { backup_max_total_mb: 1 }, backups: [ARCHIVE],
       backupMeta: { total_size_all: '2.0 MB', total_all: 1, total_size_all_bytes: 2 * MiB },
     })
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/settings\.backupOverCeiling/)).toBeNull()
   })
 })

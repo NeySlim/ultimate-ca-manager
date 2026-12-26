@@ -1,0 +1,77 @@
+/**
+ * The question asked before a form with changes pending is left: a link, a script's navigation, the
+ * browser's Back; a reload or a close of the tab is the browser's own question. The console runs under
+ * BrowserRouter, which has no blocker: its navigator is held while `active`, and Back is undone.
+ */
+import { useContext, useEffect, useRef, useState } from 'react'
+import { UNSAFE_NavigationContext as NavigationContext, parsePath, useLocation } from 'react-router'
+import { useUnloadGuard } from './useSaveParts'
+
+const viewOf = (search) => {
+  const params = new URLSearchParams(search || '')
+  return params.get('tab') || params.get('section') || ''
+}
+
+/** Another page, or another tab of the same page; a sort, a filter or a hash stays on the view. */
+export const leavesView = (from, to) => (to.pathname ?? from.pathname) !== from.pathname || viewOf(from.search) !== viewOf(to.search)
+
+export function useLeaveGuard(active, leaves = leavesView) {
+  const { navigator } = useContext(NavigationContext)
+  const location = useLocation()
+  const here = useRef(location)
+  here.current = location
+  // Where the shown entry stands in the browser's history, as the router numbers it
+  const entry = useRef(null)
+  useEffect(() => { entry.current = window.history.state?.idx ?? null }, [location])
+  const [blocked, setBlocked] = useState(null)
+  const passing = useRef(false)
+  const undoing = useRef(false)
+  useUnloadGuard(active)
+
+  useEffect(() => {
+    if (!active) return undefined
+    const { push, replace } = navigator
+    const hold = (go) => (to, ...rest) => {
+      const target = typeof to === 'string' ? parsePath(to) : to
+      if (passing.current || !leaves(here.current, target)) return go(to, ...rest)
+      return setBlocked({ go: () => go(to, ...rest) })
+    }
+    navigator.push = hold(push)
+    navigator.replace = hold(replace)
+    // Heard before the router: the entry left is put back, then the question asked
+    const onPop = (e) => {
+      if (undoing.current) {
+        undoing.current = false
+        e.stopImmediatePropagation()
+        return
+      }
+      const delta = (window.history.state?.idx ?? NaN) - entry.current
+      if (passing.current || !delta || !leaves(here.current, window.location)) return
+      e.stopImmediatePropagation()
+      undoing.current = true
+      window.history.go(-delta)
+      setBlocked({ go: () => window.history.go(delta) })
+    }
+    window.addEventListener('popstate', onPop, true)
+    return () => {
+      navigator.push = push
+      navigator.replace = replace
+      window.removeEventListener('popstate', onPop, true)
+    }
+  }, [active, navigator, leaves])
+
+  // The view the answer led to: a page still mounted there asks again at its next change
+  useEffect(() => { passing.current = false }, [location])
+
+  return {
+    blocked: Boolean(blocked),
+    stay: () => setBlocked(null),
+    proceed: () => {
+      passing.current = true
+      setBlocked(null)
+      blocked?.go()
+    },
+  }
+}
+
+export default useLeaveGuard

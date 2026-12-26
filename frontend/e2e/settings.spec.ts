@@ -1,14 +1,22 @@
 import { test, expect, uid } from './support/fixtures'
 
-test('a general setting saved on screen is read back', async ({ page, api }) => {
-  const host = uid('syslog')
-  await page.goto('/settings')
-  await page.getByLabel('Syslog hostname').fill(host)
-  await page.locator('#settings-savebar').getByRole('button', { name: 'Save', exact: true }).click()
-  await expect.poll(async () => JSON.stringify(await api.get('/settings/general'))).toContain(host)
-
-  await page.reload()
-  await expect(page.getByLabel('Syslog hostname')).toHaveValue(host)
+test('a setting saved on screen is read back, its bar there only while a change waits', async ({ page, api }) => {
+  const stored = (await api.get('/settings/general')).lockout_duration
+  const field = page.locator('#set-lockout_duration')
+  const bar = page.locator('#settings-savebar')
+  try {
+    await page.goto('/settings?tab=security')
+    await expect(field).toBeVisible()
+    await expect(bar).toHaveCount(0)
+    const value = (await field.inputValue()) === '17' ? '18' : '17'
+    await field.fill(value)
+    await bar.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(bar).toHaveCount(0)
+    await page.reload()
+    await expect(field).toHaveValue(value)
+  } finally {
+    await api.patch('/settings/general', { lockout_duration: stored })
+  }
 })
 
 test('a checkbox of a dialog form sits beside its words', async ({ page, api }) => {
@@ -18,7 +26,8 @@ test('a checkbox of a dialog form sits beside its words', async ({ page, api }) 
       ldap_server: 'ldap.example.test', ldap_base_dn: 'dc=example,dc=test' })
   try {
     await page.goto('/settings?tab=sso')
-    await page.locator('#set-sec-sso li').filter({ hasText: 'LDAP / Active Directory' }).getByRole('button', { name: 'Edit', exact: true }).click()
+    await page.locator('#set-sec-sso li').filter({ hasText: 'LDAP / Active Directory' }).getByRole('button', { name: /^More actions/ }).click()
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
     const box = page.locator('dialog[open]').getByRole('checkbox', { name: 'Enable provider' })
     await expect(box).toBeVisible()
     const [b, l] = await box.evaluate((el) => [el.getBoundingClientRect().toJSON(), el.closest('label')!.getBoundingClientRect().toJSON()])

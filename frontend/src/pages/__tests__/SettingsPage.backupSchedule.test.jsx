@@ -7,9 +7,9 @@ import { render, screen, act, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/BackupSection', () => ({
-  default: ({ backupSchedule, handleSave }) => (
+  default: ({ backupSchedule, updateSetting }) => (
     <div>
-      <button onClick={() => handleSave('backup')}>save-backup</button>
+      <button onClick={() => updateSetting('backup_max_total_mb', 1)}>set-ceiling</button>
       <div data-testid="schedule">{JSON.stringify(backupSchedule)}</div>
     </div>
   ),
@@ -43,10 +43,11 @@ describe('SettingsPage: backup schedule figures', () => {
     await waitFor(() => {
       expect(screen.getByTestId('schedule').textContent).toContain('"over_ceiling":false')
     })
-    await act(async () => { screen.getByText('save-backup').click() })
+    await act(async () => { (await screen.findByText('set-ceiling')).click() })
+    await act(async () => { screen.getByRole('button', { name: 'common.save' }).click() })
     await waitFor(() => {
       expect(screen.getByTestId('schedule').textContent).toContain('"over_ceiling":true')
     })
-    expect(settingsService.updateBulk).toHaveBeenCalled()
+    expect(settingsService.updateBulk).toHaveBeenCalledWith({ backup_max_total_mb: 1 })
   })
 })

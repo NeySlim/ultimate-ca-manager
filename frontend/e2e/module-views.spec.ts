@@ -93,7 +93,7 @@ for (const [width, height] of [[1000, 800], [390, 844]]) {
   })
 }
 
-for (const [width, height] of [[1000, 700], [1600, 800]]) {
+for (const [width, height] of [[1000, 520], [1600, 560]]) {
   test.describe(`settings at ${width} × ${height}`, () => {
     test.use({ viewport: { width, height } })
 

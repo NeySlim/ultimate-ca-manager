@@ -1,20 +1,15 @@
 /**
- * Settings page on the sectioned template: every section on the page, a change counted
- * in the save bar and marked in the table of contents, undo back to what was loaded,
- * one save through today's routes, a failed route named on its section while the others
- * are stored and its input kept, a link to ?tab= landing on its frame, and leaving with
- * changes pending: no question, the draft found again on the return.
+ * Settings, one section per screen: the bar comes with the first change and names it, undo gives back what
+ * was loaded, a save sends the changed keys only, a refusal keeps the input, and a section left with a
+ * change asks what to do with it. A link opens its section, the address of one that moved leads to its page.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Link, Routes, Route } from 'react-router'
+import { MemoryRouter, Link, Routes, Route, useLocation } from 'react-router'
 
 vi.mock('../settings/GeneralSection', () => ({
   default: ({ settings, updateSetting }) => (
-    <label>
-      name
-      <input aria-label="system-name" value={settings.system_name || ''} onChange={(e) => updateSetting('system_name', e.target.value)} />
-    </label>
+    <input aria-label="system-name" value={settings.system_name || ''} onChange={(e) => updateSetting('system_name', e.target.value)} />
   ),
 }))
 vi.mock('../settings/EmailSection', () => ({
@@ -37,35 +32,44 @@ vi.mock('../settings/AuditSection', () => ({
     </>
   ),
 }))
-
-// `perm.write`: false for a reader of the settings who may not change them
-const perm = vi.hoisted(() => ({ write: true }))
 vi.mock('../../hooks/usePermission', () => ({
   usePermission: () => ({
-    hasPermission: () => true, canRead: () => true, canWrite: () => perm.write, canDelete: () => true,
+    hasPermission: () => true, canRead: () => true, canWrite: () => true, canDelete: () => true,
     isAdmin: () => true, permissions: ['*'],
   }),
 }))
 
 import { notificationSpies } from './pageRenderingSetup.jsx'
-
 import SettingsPage from '../SettingsPage'
 import { settingsService } from '../../services/settings.service'
-import { auditService } from '../../services'
-import { dropAllDrafts } from '../../lib/draftMemory'
-import { phoneScreen } from '../../test/phoneScreen'
 
-const renderPage = (entry = '/settings') => render(
+const at = { url: '' }
+function Where() {
+  const { pathname, search, hash } = useLocation()
+  at.url = `${pathname}${search}${hash}`
+  return null
+}
+const open = (entry = '/settings') => render(
   <MemoryRouter initialEntries={[entry]}>
     <Link to="/certificates">elsewhere</Link>
-    <SettingsPage />
+    <Where />
+    <Routes>
+      <Route path="/settings" element={<SettingsPage />} />
+      <Route path="*" element={<p>another page</p>} />
+    </Routes>
   </MemoryRouter>,
 )
-
+const type = async (label, value) => fireEvent.change(await screen.findByLabelText(label), { target: { value } })
 const bar = () => document.getElementById('settings-savebar')
-const saveButton = () => within(bar()).getByRole('button', { name: 'common.save' })
-const undoButton = () => within(bar()).getByRole('button', { name: 'sectioned.undo' })
+// As a mouse or a keyboard does: the button takes the focus, then the click
+const press = (name) => act(async () => {
+  const button = within(bar()).getByRole('button', { name })
+  button.focus()
+  fireEvent.click(button)
+})
 const tocLink = (label) => within(screen.getByRole('navigation', { name: 'settings.tocLabel' })).getByRole('link', { name: new RegExp(label) })
+const leaving = () => screen.queryByTestId('leave-form')
+const answer = (name) => act(async () => { fireEvent.click(within(leaving()).getByRole('button', { name })) })
 
 beforeEach(() => {
   settingsService.getAll = vi.fn().mockResolvedValue({ data: { system_name: 'PKI', audit_retention_days: 90 } })
@@ -74,302 +78,192 @@ beforeEach(() => {
   settingsService.updateBulk = vi.fn().mockResolvedValue({ data: {} })
   settingsService.updateEmailSettings = vi.fn().mockResolvedValue({ data: {} })
   settingsService.updateSyslogConfig = vi.fn().mockResolvedValue({ data: {} })
-  notificationSpies.showConfirm = vi.fn().mockResolvedValue(false)
-  window.history.replaceState(null, '', '/settings')
 })
-afterEach(() => { vi.clearAllMocks(); dropAllDrafts(); perm.write = true })
+afterEach(() => vi.clearAllMocks())
 
-async function loaded(entry) {
-  renderPage(entry)
-  await screen.findByLabelText('system-name')
-  await waitFor(() => expect(screen.getByLabelText('syslog-host')).toHaveValue('log.example.com'))
-}
+describe('SettingsPage: one section per screen', () => {
+  it('draws the section of the address alone, listed in four groups that hold every section once', async () => {
+    open('/settings?tab=email')
+    await screen.findByLabelText('smtp-host')
+    expect([...document.querySelectorAll('[id^="set-sec-"]')].map((e) => e.id)).toEqual(['set-sec-email'])
+    const toc = document.getElementById('settings-toc')
+    expect([...toc.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
+      'settings.groups.instance', 'settings.groups.access', 'settings.groups.alerts', 'settings.groups.maintenance'])
+    const listed = [...toc.querySelectorAll('a[data-jump]')].map((a) => a.dataset.jump)
+    expect(listed).toEqual(['general', 'appearance', 'https', 'security', 'sso', 'email', 'webhooks', 'audit', 'ct', 'backup', 'scheduler', 'database', 'updates'])
+    expect([...document.querySelectorAll('#settings-jump option')].map((o) => o.value)).toEqual(listed)
+    expect(tocLink('settings.tabs.email')).toHaveAttribute('aria-current', 'true')
+    // General's own fields are not on this screen, nor read for it
+    expect(screen.queryByLabelText('system-name')).toBeNull()
+    expect(settingsService.getAll).not.toHaveBeenCalled()
+  })
 
-// The whole page is mounted with its 19 sections: a loaded machine takes seconds per test
-describe('SettingsPage: one page, one save bar', { timeout: 20000 }, () => {
-  it('lands a link to ?tab= on its frame title without the keyboard outline', async () => {
-    Element.prototype.scrollIntoView = vi.fn()
-    await loaded('/settings?tab=email')
+  it.each([['?tab=audit', 'audit'], ['?section=audit', 'audit'], ['?tab=nowhere', 'general']])('opens %s on %s', async (search, id) => {
+    open(`/settings${search}`)
+    expect(document.getElementById(`set-sec-${id}`)).not.toBeNull()
+  })
+
+  it('gives the title of the section a link names the focus, without the keyboard outline', async () => {
+    open('/settings?tab=email')
     const title = document.getElementById('set-title-email')
     await waitFor(() => expect(document.activeElement).toBe(title))
     expect(title).toHaveAttribute('data-quiet-focus')
-    delete Element.prototype.scrollIntoView
   })
 
-  it('holds the state and its buttons in the page head on a wide screen, under the form on a phone', async () => {
-    const screenSize = phoneScreen(false)
-    try {
-      await loaded()
-      const head = document.querySelector('.page-head')
-      expect(head).toContainElement(bar())
-      expect(document.getElementById('settings-form').querySelector('#settings-savebar, #settings-save, #settings-state')).toBeNull()
-      fireEvent.change(screen.getByLabelText('system-name'), { target: { value: 'PKI 2' } })
-      expect(bar()).toHaveClass('dirty')
-      expect(document.getElementById('settings-state')).toHaveAttribute('title', expect.stringContaining('sectioned.pendingTitle'))
-      screenSize.resize(true)
-      expect(document.getElementById('settings-form')).toContainElement(bar())
-      expect(head.querySelector('#settings-savebar')).toBeNull()
-      expect(bar()).toHaveClass('dirty')
-      for (const id of ['settings-savebar', 'settings-state', 'settings-reset', 'settings-save', 'settings-announce']) {
-        expect(document.querySelectorAll(`#${id}`)).toHaveLength(1)
-      }
-      screenSize.resize(false)
-      expect(head).toContainElement(bar())
-      expect(document.querySelectorAll('#settings-announce')).toHaveLength(1)
-    } finally {
-      screenSize.restore()
-    }
+  it('opens a section picked in the menu and writes it in the address', async () => {
+    open()
+    await act(async () => { fireEvent.click(tocLink('settings.tabs.audit')) })
+    expect(at.url).toBe('/settings?tab=audit')
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('set-title-audit')))
   })
 
-  it('gives the focus back to the same control of the bar when the window crosses 800 px', async () => {
-    const screenSize = phoneScreen(false)
-    try {
-      await loaded()
-      fireEvent.change(screen.getByLabelText('system-name'), { target: { value: 'PKI 2' } })
-      for (const id of ['settings-save', 'settings-reset', 'settings-state']) {
-        document.getElementById(id).focus()
-        screenSize.resize(true)
-        expect(document.getElementById('settings-form')).toContainElement(bar())
-        expect(document.activeElement?.id).toBe(id)
-        screenSize.resize(false)
-        expect(document.querySelector('.page-head')).toContainElement(bar())
-        expect(document.activeElement?.id).toBe(id)
-      }
-      // a focus elsewhere stays where it is
-      const input = screen.getByLabelText('system-name')
-      input.focus()
-      screenSize.resize(true)
-      expect(document.activeElement).toBe(input)
-    } finally {
-      screenSize.restore()
-    }
+  it.each([
+    ['deploy', '/deployment'],
+    ['autoRenewal', '/deployment?tab=renewal'],
+    ['xcepWstep', '/windows'],
+    ['xcepWstep&profile=4', '/windows?profile=4'],
+    ['adConnector&ad-sort=realm', '/windows?ad-sort=realm&tab=adConnector'],
+    ['microsoftCA', '/windows?tab=microsoftCA'],
+    ['about', '/settings?tab=updates'],
+  ])('leads the old address of %s to %s', async (tab, url) => {
+    open(`/settings?tab=${tab}`)
+    await waitFor(() => expect(at.url).toBe(url))
   })
+})
 
-  it('puts nothing in the page head for a reader who may not change the settings, the announcement in the form', async () => {
-    perm.write = false
-    const screenSize = phoneScreen(false)
-    try {
-      await loaded()
-      expect(bar()).toBeNull()
-      expect(document.querySelector('.page-head').querySelector('#settings-savebar, #settings-state, #settings-save, #settings-announce')).toBeNull()
-      const announce = document.querySelectorAll('#settings-announce')
-      expect(announce).toHaveLength(1)
-      expect(document.getElementById('settings-form')).toContainElement(announce[0])
-      expect(announce[0]).toHaveClass('sr-only')
-      screenSize.resize(true)
-      expect(bar()).toBeNull()
-      expect(document.getElementById('settings-form')).toContainElement(document.getElementById('settings-announce'))
-    } finally {
-      screenSize.restore()
-    }
-  })
-
-  it('shows every section in a frame of its own, listed by group', async () => {
-    await loaded()
-    for (const id of ['general', 'email', 'audit', 'security', 'backup', 'about']) {
-      expect(document.getElementById(`set-sec-${id}`)).toBeInTheDocument()
-    }
-    expect(screen.getByLabelText('smtp-host')).toBeInTheDocument()
-    expect(tocLink('settings.tabs.email')).toHaveAttribute('href', '/settings?tab=email')
-    expect(saveButton()).toBeDisabled()
-  })
-
-  it('names the four groups in the contents, About alone at the end, the page in the same order', async () => {
-    await loaded()
-    const toc = document.getElementById('settings-toc')
-    expect([...toc.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
-      'settings.groups.instance', 'settings.groups.security', 'settings.groups.automation', 'settings.groups.integrations'])
-    const listed = [...toc.querySelectorAll('a[data-jump]')].map((a) => a.dataset.jump)
-    expect(listed).toHaveLength(19)
-    expect(listed.at(-1)).toBe('about')
-    expect([...document.querySelectorAll('[id^="set-sec-"]')].map((e) => e.id.replace('set-sec-', ''))).toEqual(listed)
-    const select = document.getElementById('settings-jump')
-    expect([...select.querySelectorAll('option')].map((o) => o.value)).toEqual(listed)
-    expect(select.querySelectorAll('optgroup')).toHaveLength(4)
-    expect(select.lastElementChild).toHaveValue('about')
-  })
-
-  it('counts a change, marks its section, and undo brings back what was loaded', async () => {
-    await loaded()
-    fireEvent.change(screen.getByLabelText('system-name'), { target: { value: 'PKI 2' } })
-    fireEvent.change(screen.getByLabelText('syslog-host'), { target: { value: 'log2.example.com' } })
+describe('SettingsPage: the save bar of a section', () => {
+  it('shows no bar until something changes, then names the field; undo gives back what was loaded', async () => {
+    open()
+    await screen.findByLabelText('system-name')
+    expect(bar()).toBeNull()
+    await type('system-name', 'PKI 2')
     expect(bar()).toHaveTextContent('sectioned.pendingTitle')
-    expect(tocLink('settings.tabs.general')).toHaveTextContent('sectioned.flagModified')
-    expect(tocLink('settings.tabs.audit')).toHaveTextContent('sectioned.flagModified')
-    expect(tocLink('settings.tabs.email')).not.toHaveTextContent('sectioned.flagModified')
-    fireEvent.click(undoButton())
+    expect(bar()).toHaveTextContent('settings.systemName')
+    await press('sectioned.undo')
     expect(screen.getByLabelText('system-name')).toHaveValue('PKI')
-    expect(screen.getByLabelText('syslog-host')).toHaveValue('log.example.com')
-    expect(saveButton()).toBeDisabled()
+    expect(bar()).toBeNull()
+    // Typed back by hand: nothing pending either
+    await type('system-name', 'PKI 2')
+    await type('system-name', 'PKI')
+    expect(bar()).toBeNull()
   })
 
-  it('stores each changed part by its own route, once', async () => {
-    await loaded()
-    fireEvent.change(screen.getByLabelText('system-name'), { target: { value: 'PKI 2' } })
-    fireEvent.change(screen.getByLabelText('retention'), { target: { value: '30' } })
-    fireEvent.change(screen.getByLabelText('syslog-host'), { target: { value: 'log2.example.com' } })
-    await act(async () => { fireEvent.click(saveButton()) })
-    expect(settingsService.updateBulk).toHaveBeenCalledTimes(1)
-    expect(settingsService.updateBulk.mock.calls[0][0]).toMatchObject({ system_name: 'PKI 2', audit_retention_days: '30' })
-    expect(settingsService.updateSyslogConfig).toHaveBeenCalledWith(expect.objectContaining({ host: 'log2.example.com' }))
-    expect(settingsService.updateEmailSettings).not.toHaveBeenCalled()
+  it('sends the last value typed and the changed keys only, once, and reads the section again', async () => {
+    open()
+    await type('system-name', 'PKI 2')
+    await type('system-name', 'PKI 3')
+    settingsService.getAll.mockResolvedValue({ data: { system_name: 'PKI 3', audit_retention_days: 90 } })
+    await press('common.save')
+    expect(settingsService.updateBulk.mock.calls).toEqual([[{ system_name: 'PKI 3' }]])
     expect(notificationSpies.showSuccess).toHaveBeenCalledWith('sectioned.savedToast')
+    expect(bar()).toBeNull()
+    expect(screen.getByLabelText('system-name')).toHaveValue('PKI 3')
+    // The focus the bar held goes to the section, not to the top of the page
+    expect(document.activeElement).toBe(document.getElementById('set-title-general'))
   })
 
-  it('names the section whose route failed, stores the others and keeps the input', async () => {
-    await loaded()
-    settingsService.updateEmailSettings = vi.fn().mockRejectedValue(new Error('SMTP refused'))
-    // What the server holds after the save: the stored name, the old SMTP host
-    settingsService.getAll = vi.fn().mockResolvedValue({ data: { system_name: 'PKI 2', audit_retention_days: 90 } })
-    fireEvent.change(screen.getByLabelText('system-name'), { target: { value: 'PKI 2' } })
-    fireEvent.change(screen.getByLabelText('smtp-host'), { target: { value: 'smtp2.example.com' } })
-    await act(async () => { fireEvent.click(saveButton()) })
-    await waitFor(() => expect(settingsService.getAll).toHaveBeenCalled())
+  it('stores each changed part by its own route; one refused is said in the bar, its input kept, the other stored', async () => {
+    settingsService.updateSyslogConfig = vi.fn().mockRejectedValue(new Error('Syslog refused'))
+    open('/settings?tab=audit')
+    await type('retention', '30')
+    await type('syslog-host', 'log2.example.com')
+    settingsService.getAll.mockResolvedValue({ data: { audit_retention_days: '30' } })
+    await press('common.save')
+    expect(settingsService.updateBulk).toHaveBeenCalledWith({ audit_retention_days: '30' })
+    expect(settingsService.updateSyslogConfig).toHaveBeenCalledWith(expect.objectContaining({ host: 'log2.example.com' }))
+    expect(within(bar()).getByRole('alert')).toHaveTextContent('Syslog refused')
+    expect(screen.getByLabelText('syslog-host')).toHaveValue('log2.example.com')
+    expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
+    // Sent again, the part already stored stays out
+    settingsService.updateSyslogConfig.mockResolvedValue({ data: {} })
+    await press('common.save')
     expect(settingsService.updateBulk).toHaveBeenCalledTimes(1)
-    const email = document.getElementById('set-sec-email')
-    expect(within(email).getByRole('alert')).toHaveTextContent('SMTP refused')
-    expect(within(document.getElementById('set-sec-general')).queryByRole('alert')).toBeNull()
-    expect(screen.getByLabelText('smtp-host')).toHaveValue('smtp2.example.com')
-    expect(tocLink('settings.tabs.email')).toHaveTextContent('sectioned.flagError')
-    expect(bar()).toHaveTextContent('sectioned.saveFailedTitle')
-    expect(notificationSpies.showError).toHaveBeenCalledWith('sectioned.saveFailedToast')
+    await waitFor(() => expect(bar()).toBeNull())
   })
 
   it('sends nothing while a port is out of range, marks the field and focuses it', async () => {
-    await loaded()
-    fireEvent.change(screen.getByLabelText('smtp-port'), { target: { value: '99999' } })
-    fireEvent.change(screen.getByLabelText('system-name'), { target: { value: 'PKI 2' } })
-    await act(async () => { fireEvent.click(saveButton()) })
+    open('/settings?tab=email')
+    await type('smtp-port', '99999')
+    await press('common.save')
     expect(settingsService.updateEmailSettings).not.toHaveBeenCalled()
-    expect(settingsService.updateBulk).not.toHaveBeenCalled()
     const port = screen.getByLabelText('smtp-port')
     expect(port).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText('settings.portOutOfRange')).toBeInTheDocument()
-    expect(document.activeElement).toBe(port)
-    expect(tocLink('settings.tabs.email')).toHaveTextContent('sectioned.flagError')
-    expect(screen.getByRole('status')).toHaveTextContent('sectioned.fieldsToCorrect')
+    await waitFor(() => expect(document.activeElement).toBe(port))
+    expect(document.getElementById('settings-announce')).toHaveTextContent('sectioned.fieldsToCorrect')
     // Typing in the field clears its mark; a valid port is then sent
-    fireEvent.change(port, { target: { value: '2525' } })
+    await type('smtp-port', '2525')
     expect(port).not.toHaveAttribute('aria-invalid')
-    await act(async () => { fireEvent.click(saveButton()) })
+    await press('common.save')
     expect(settingsService.updateEmailSettings).toHaveBeenCalledWith(expect.objectContaining({ smtp_port: 2525 }))
   })
 
-  it('dates the last save from a real save only, not from a renewal run in the same log', async () => {
-    auditService.getLogs = vi.fn().mockResolvedValue({ data: [
-      { id: 3, action: 'auto_renewal_manual_run', resource_name: 'Auto-Renewal', details: 'Manual run: 0 renewed', username: 'bob', timestamp: '2026-11-19T10:00:00Z' },
-      { id: 2, action: 'settings_update', resource_name: 'General Settings', details: 'Updated general settings', username: 'alice', timestamp: '2026-11-18T09:00:00Z' },
-    ] })
-    await loaded()
-    await waitFor(() => expect(bar()).toHaveTextContent('sectioned.lastSavedBy'))
-    const history = screen.getByRole('region', { name: 'settings.historyTitle' })
-    expect(within(history).getByText('settings.history.general')).toBeInTheDocument()
-    expect(within(history).queryByText('Auto-Renewal')).toBeNull()
-  })
-
-  it('says only that nothing is pending when the log holds no save', async () => {
-    auditService.getLogs = vi.fn().mockResolvedValue({ data: [
-      { id: 3, action: 'auto_renewal_manual_run', resource_name: 'Auto-Renewal', username: 'bob', timestamp: '2026-11-19T10:00:00Z' },
-    ] })
-    await loaded()
-    await waitFor(() => expect(auditService.getLogs).toHaveBeenCalled())
-    await waitFor(() => expect(screen.getByRole('region', { name: 'settings.historyTitle' })).toBeInTheDocument())
-    expect(bar()).toHaveTextContent('sectioned.nothingPending')
-    expect(bar()).not.toHaveTextContent('sectioned.lastSaved')
-  })
-
   it('saves on Enter in a field, as a form does', async () => {
-    await loaded()
-    const name = screen.getByLabelText('system-name')
-    fireEvent.change(name, { target: { value: 'PKI 2' } })
-    await act(async () => { fireEvent.keyDown(name, { key: 'Enter' }) })
-    expect(settingsService.updateBulk).toHaveBeenCalledWith(expect.objectContaining({ system_name: 'PKI 2' }))
+    open()
+    await type('system-name', 'PKI 2')
+    await act(async () => { fireEvent.keyDown(screen.getByLabelText('system-name'), { key: 'Enter' }) })
+    expect(settingsService.updateBulk).toHaveBeenCalledWith({ system_name: 'PKI 2' })
+  })
+})
+
+describe('SettingsPage: a section left with a change pending', () => {
+  it('goes at once while nothing is pending', async () => {
+    open()
+    await screen.findByLabelText('system-name')
+    await act(async () => { fireEvent.click(tocLink('settings.tabs.audit')) })
+    expect(leaving()).toBeNull()
+    expect(at.url).toBe('/settings?tab=audit')
   })
 
-  it('tests the saved syslog forwarding and keeps the result beside the button', async () => {
+  it.each([['another section', () => fireEvent.click(tocLink('settings.tabs.audit')), '/settings?tab=audit'],
+    ['another page', () => fireEvent.click(screen.getByText('elsewhere')), '/certificates']])('asks before %s, and stays on request with the change', async (_name, go, url) => {
+    open()
+    await type('system-name', 'PKI 2')
+    await act(async () => { go() })
+    expect(leaving()).toHaveTextContent('settings.leave.text')
+    expect(at.url).toBe('/settings')
+    await answer('settings.leave.stay')
+    expect(leaving()).toBeNull()
+    expect(screen.getByLabelText('system-name')).toHaveValue('PKI 2')
+    // Left without saving: nothing sent
+    await act(async () => { go() })
+    await answer('settings.leave.discard')
+    await waitFor(() => expect(at.url).toBe(url))
+    expect(settingsService.updateBulk).not.toHaveBeenCalled()
+  })
+
+  it('saves then leaves, or stays on a refusal with its reason and the input', async () => {
+    settingsService.updateBulk = vi.fn().mockRejectedValueOnce(new Error('Name refused')).mockResolvedValue({ data: {} })
+    open()
+    await type('system-name', 'PKI 2')
+    await act(async () => { fireEvent.click(tocLink('settings.tabs.audit')) })
+    await answer('settings.leave.save')
+    expect(leaving()).toBeNull()
+    expect(at.url).toBe('/settings')
+    expect(within(bar()).getByRole('alert')).toHaveTextContent('Name refused')
+    expect(screen.getByLabelText('system-name')).toHaveValue('PKI 2')
+    await act(async () => { fireEvent.click(tocLink('settings.tabs.audit')) })
+    await answer('settings.leave.save')
+    await waitFor(() => expect(at.url).toBe('/settings?tab=audit'))
+    expect(settingsService.updateBulk).toHaveBeenLastCalledWith({ system_name: 'PKI 2' })
+  })
+})
+
+describe('SettingsPage: the syslog test', () => {
+  it('tests the saved forwarding and keeps the result beside the button', async () => {
     settingsService.testSyslog = vi.fn().mockResolvedValue({ message: 'sent' })
-    await loaded()
-    await act(async () => { fireEvent.click(screen.getByText('test-syslog')) })
+    open('/settings?tab=audit')
+    fireEvent.click(await screen.findByText('test-syslog'))
+    expect(await screen.findByTestId('syslog-result')).toHaveTextContent('true:sent')
     expect(settingsService.testSyslog).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('syslog-result')).toHaveTextContent('true:sent')
   })
 
   it('says syslog is off instead of testing a forwarding that is not saved on', async () => {
     settingsService.getSyslogConfig = vi.fn().mockResolvedValue({ data: { enabled: false, host: 'log.example.com', port: 514 } })
     settingsService.testSyslog = vi.fn()
-    await loaded()
-    await act(async () => { fireEvent.click(screen.getByText('test-syslog')) })
+    open('/settings?tab=audit')
+    fireEvent.click(await screen.findByText('test-syslog'))
+    expect(await screen.findByTestId('syslog-result')).toHaveTextContent('false:settings.syslogTestOff')
     expect(settingsService.testSyslog).not.toHaveBeenCalled()
-    expect(screen.getByTestId('syslog-result')).toHaveTextContent('false:settings.syslogTestOff')
-  })
-
-  it('lands a link to ?tab= on the frame of that section', async () => {
-    const scrolled = []
-    Element.prototype.scrollIntoView = vi.fn(function scroll() { scrolled.push(this.id) })
-    await loaded('/settings?tab=email')
-    await waitFor(() => expect(scrolled).toContain('set-sec-email'))
-    expect(document.activeElement).toBe(document.getElementById('set-title-email'))
-    delete Element.prototype.scrollIntoView
-  })
-
-  it('lands a link to ?section= as one to ?tab=', async () => {
-    const scrolled = []
-    Element.prototype.scrollIntoView = vi.fn(function scroll() { scrolled.push(this.id) })
-    await loaded('/settings?section=audit')
-    await waitFor(() => expect(scrolled).toContain('set-sec-audit'))
-    expect(document.activeElement).toBe(document.getElementById('set-title-audit'))
-    expect(tocLink('settings.tabs.audit')).toHaveAttribute('aria-current', 'true')
-    delete Element.prototype.scrollIntoView
-  })
-
-  it('draws every section with the mockup rules, in no outer form', async () => {
-    await loaded()
-    const body = (id) => document.querySelector(`#set-sec-${id} > .settings-body`)
-    for (const id of ['general', 'security', 'email', 'https', 'appearance', 'backup', 'audit', 'database', 'updates', 'scheduler', 'autoRenewal', 'about', 'sso', 'adConnector', 'microsoftCA', 'xcepWstep', 'webhooks', 'deploy', 'ct']) expect(body(id), id).not.toBeNull()
-    expect(document.getElementById('settings-form').tagName).toBe('DIV')
-    expect(document.getElementById('settings-form').closest('.atl')).not.toBeNull()
-  })
-
-  it('jumps from the table of contents and writes the section in the address', async () => {
-    const scrolled = []
-    Element.prototype.scrollIntoView = vi.fn(function scroll() { scrolled.push(this.id) })
-    await loaded()
-    fireEvent.click(tocLink('settings.tabs.audit'))
-    expect(scrolled).toContain('set-sec-audit')
-    delete Element.prototype.scrollIntoView
-  })
-
-  it('leaves without a question and finds the draft again on the return', async () => {
-    render(
-      <MemoryRouter initialEntries={['/settings']}>
-        <Routes>
-          <Route path="/settings" element={<><Link to="/certificates">elsewhere</Link><SettingsPage /></>} />
-          <Route path="/certificates" element={<Link to="/settings">back</Link>} />
-        </Routes>
-      </MemoryRouter>,
-    )
-    await screen.findByLabelText('system-name')
-    await waitFor(() => expect(screen.getByLabelText('syslog-host')).toHaveValue('log.example.com'))
-    fireEvent.change(screen.getByLabelText('system-name'), { target: { value: 'PKI 2' } })
-    fireEvent.change(screen.getByLabelText('syslog-host'), { target: { value: 'log2.example.com' } })
-    await act(async () => { fireEvent.click(screen.getByText('elsewhere')) })
-    expect(notificationSpies.showConfirm).not.toHaveBeenCalled()
-    await act(async () => { fireEvent.click(await screen.findByText('back')) })
-    await waitFor(() => expect(screen.getByLabelText('system-name')).toHaveValue('PKI 2'))
-    await waitFor(() => expect(screen.getByLabelText('syslog-host')).toHaveValue('log2.example.com'))
-    expect(bar()).toHaveTextContent('sectioned.pendingTitle')
-    expect(tocLink('settings.tabs.general')).toHaveTextContent('sectioned.flagModified')
-    // Undo forgets the draft: the next visit shows what the server holds
-    fireEvent.click(undoButton())
-    await act(async () => { fireEvent.click(screen.getByText('elsewhere')) })
-    await act(async () => { fireEvent.click(await screen.findByText('back')) })
-    await waitFor(() => expect(screen.getByLabelText('syslog-host')).toHaveValue('log.example.com'))
-    expect(screen.getByLabelText('system-name')).toHaveValue('PKI')
-  }, 20000)
-
-  it('lets a link go without asking when nothing is pending', async () => {
-    await loaded()
-    await act(async () => { fireEvent.click(screen.getByText('elsewhere')) })
-    expect(notificationSpies.showConfirm).not.toHaveBeenCalled()
   })
 })

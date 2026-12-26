@@ -49,9 +49,8 @@ for (const { width, height } of [{ width: 1790, height: 1060 }, { width: 1920, h
     })
     expect(m.over).toEqual([])
     expect(m.groupRight).toBeLessThanOrEqual(m.cardRight + EPS)
-    // two columns from a 1278 px card: the group holds one of them, 48 px apart
-    expect(m.columns).toBe(width >= 1790 ? '2' : 'auto')
-    if (m.columns === '2') expect(Math.abs(m.groupWidth - (m.cardInner - 48) / 2)).toBeLessThanOrEqual(EPS)
+    // Alone before what the section folds, the group keeps the whole card
+    expect(Math.abs(m.groupWidth - m.cardInner)).toBeLessThanOrEqual(EPS)
     // the notes keep their bounded height and scroll down; a command line scrolls in its own block, not the notes
     expect(m.height).toBeLessThanOrEqual(320 + EPS)
     expect(m.scrollHeight).toBeGreaterThan(m.clientHeight)

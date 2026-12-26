@@ -7,8 +7,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/BackupSection', () => ({
-  default: ({ setRestoreFile, setShowRestoreModal }) => (
-    <button onClick={() => { setRestoreFile(new File(['x'], 'a.ucmbkp')); setShowRestoreModal(true) }}>
+  default: ({ onRestoreFile }) => (
+    <button onClick={() => onRestoreFile(new File(['x'], 'a.ucmbkp'))}>
       pick-archive
     </button>
   ),

@@ -116,6 +116,8 @@ const BASE_GUARDS = {
   '/hsm': 'read:hsm', '/policies': 'read:policies', '/approvals': 'read:approvals',
   '/key-recovery': 'read:key_recovery', '/reports': 'read:audit', '/discovery': 'read:certificates',
   '/ssh/cas': 'read:ssh_cas', '/ssh/certificates': 'read:ssh', '/ssh/hosts': 'read:ssh',
+  // Sections of the settings before: their guard came with them
+  '/windows': 'admin', '/deployment': 'admin',
 }
 const BASE_REDIRECTS = {
   '/import': '/operations', '/groups': '/users?tab=groups', '/sso': '/settings?tab=sso',
@@ -286,7 +288,7 @@ describe('visibility (e)', () => {
     expect(drawn(adminCan)).toEqual({
       top: ['dashboard', 'approvals'],
       pki: ['certificates', 'cas', 'csrs', 'templates', 'truststore', 'crl-ocsp', 'discovery'],
-      protocols: ['acme', 'acme-client', 'scep', 'est', 'tsa'],
+      protocols: ['acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa'],
       ssh: ['ssh-cas'],
       governance: ['policies', 'reports', 'audit'],
       admin: ['users', 'hsm', 'operations', 'settings'],
@@ -295,13 +297,12 @@ describe('visibility (e)', () => {
     expect(Object.keys(drawn(adminCan))).toEqual(['top', 'pki', 'protocols', 'ssh', 'governance', 'admin', 'foot'])
   })
 
-  it('takes a module other lots add as soon as the registry holds it, at its place', () => {
+  it('takes a new module as soon as the registry holds it, at its place', () => {
     const at = MODULES.findIndex(m => m.id === 'tsa')
-    const extra = [['windows', 'read:settings'], ['deployment', 'read:settings']]
-      .map(([id, permission]) => ({ id, path: `/${id}`, paths: [], labelKey: id, group: 'protocols', guard: { permission } }))
-    const modules = [...MODULES.slice(0, at), ...extra, ...MODULES.slice(at)]
-    expect(drawn(adminCan, modules).protocols).toEqual(['acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa'])
-    expect(drawn(makeCan(['read:acme', 'read:settings']), modules).protocols).toEqual(['acme', 'acme-client', 'windows', 'deployment', 'tsa'])
+    const extra = { id: 'cmp', path: '/cmp', paths: [], labelKey: 'cmp', group: 'protocols', guard: { permission: 'read:settings' } }
+    const modules = [...MODULES.slice(0, at), extra, ...MODULES.slice(at)]
+    expect(drawn(adminCan, modules).protocols).toEqual(['acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'cmp', 'tsa'])
+    expect(drawn(makeCan(['read:acme', 'read:settings']), modules).protocols).toEqual(['acme', 'acme-client', 'cmp', 'tsa'])
     expect(drawn(makeCan(['read:acme']), modules).protocols).toEqual(['acme', 'acme-client'])
   })
 
@@ -352,7 +353,7 @@ describe('visibility (e)', () => {
   // What the old sidebar listed per role, plus the entries it reached from elsewhere
   // (settings from its bottom link, user certificates from no entry at all)
   it.each([
-    ['admin', ['*'], ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'tsa', 'crl-ocsp', 'truststore', 'operations', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'users', 'rbac', 'hsm', 'audit', 'logs', 'user-certificates', 'settings']],
+    ['admin', ['*'], ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa', 'crl-ocsp', 'truststore', 'operations', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'users', 'rbac', 'hsm', 'audit', 'logs', 'user-certificates', 'settings']],
     ['operator', operator, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'tsa', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'hsm', 'audit', 'user-certificates']],
     ['auditor', auditor, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'reports', 'discovery', 'hsm', 'audit']],
     ['viewer', viewer, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'truststore', 'tools', 'discovery']],
@@ -386,7 +387,7 @@ describe('palette', () => {
     expect(paletteCommands().map(c => `${c.id} ${c.path}`)).toEqual([
       'dashboard /', 'approvals /approvals',
       'certificates /certificates', 'cas /cas', 'csrs /csrs', 'templates /templates', 'truststore /truststore', 'crl-ocsp /crl-ocsp', 'discovery /discovery',
-      'acme /acme', 'acme-client /acme-client', 'scep /scep-config', 'est /est-config', 'tsa /tsa-config',
+      'acme /acme', 'acme-client /acme-client', 'scep /scep-config', 'est /est-config', 'windows /windows', 'deployment /deployment', 'tsa /tsa-config',
       'ssh-cas /ssh/cas',
       'policies /policies', 'reports /reports', 'audit /audit',
       'users /users', 'hsm /hsm', 'operations /operations', 'settings /settings', 'tools /tools',
@@ -445,7 +446,8 @@ describe('palette', () => {
       '/acme?tab=localorders', '/acme?tab=localdomains', '/acme?tab=eab', '/acme?tab=devices', '/acme?tab=history', '/acme?tab=config',
       '/acme-client?tab=accounts', '/acme-client?tab=dns', '/acme-client?tab=domains', '/acme-client?tab=proxy', '/acme-client?tab=history', '/acme-client?tab=config',
       '/scep-config?tab=requests', '/scep-config?tab=intune', '/scep-config?tab=config',
-      '/est-config?tab=config', '/tsa-config?tab=config',
+      '/est-config?tab=config', '/windows?tab=adConnector', '/windows?tab=microsoftCA',
+      '/deployment?tab=history', '/deployment?tab=renewal', '/tsa-config?tab=config',
     ])
     const dns = paletteViews().find(c => c.path === '/acme-client?tab=dns')
     expect(dns).toMatchObject({ labelKey: 'acme.views.dns', pageKey: 'common.acmeClient', categoryKey: 'common.navProtocols' })
@@ -459,6 +461,6 @@ describe('palette', () => {
     expect(pagesOf(makeCan(['read:acme']))).toEqual(['/acme', '/acme-client'])
     expect(pagesOf(makeCan(['read:scep', 'read:est']))).toEqual(['/scep-config', '/est-config'])
     expect(pagesOf(makeCan(['read:certificates']))).toEqual([])
-    expect(pagesOf(adminCan)).toEqual(['/acme', '/acme-client', '/scep-config', '/est-config', '/tsa-config'])
+    expect(pagesOf(adminCan)).toEqual(['/acme', '/acme-client', '/scep-config', '/est-config', '/windows', '/deployment', '/tsa-config'])
   })
 })

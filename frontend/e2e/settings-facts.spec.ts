@@ -91,8 +91,8 @@ test.describe('a phone of 360 px', () => {
     await page.goto('/settings?tab=security')
     const main = page.getByRole('main')
     await expect(main.locator('dl.kv').first()).toBeVisible()
-    // A section loads once in view: the HTTPS one, below Security, is brought there before it is read
-    await page.locator('#set-sec-https').scrollIntoViewIfNeeded()
+    expect(await cutWords(main)).toEqual([])
+    await page.goto('/settings?tab=https')
     await expect(row(main, 'Common name').locator('dd.v')).toHaveText(LONG_HOST)
     expect(await cutWords(main)).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)

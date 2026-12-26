@@ -26,7 +26,7 @@ const WITNESSES = ['smtp', 'webhooks', 'auto_renewal', 'strict_readers']
 const GOOD_STATES = ['ok', 'success', 'ready', 'active', 'enabled', 'dedicated']
 const ROW_LINKS = {
   tsa: '/tsa-config', scheduler: '/settings?tab=scheduler', smtp: '/settings?tab=email',
-  webhooks: '/settings?tab=webhooks', auto_renewal: '/settings?tab=autoRenewal',
+  webhooks: '/settings?tab=webhooks', auto_renewal: '/deployment?tab=renewal',
 }
 const TONE_ICON = { good: 'check', warn: 'warning', bad: 'warning' }
 

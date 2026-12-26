@@ -112,7 +112,7 @@ export function AppShell() {
   const pagesWithHelp = [
     // Core pages
     'certificates', 'cas', 'csrs', 'users', 'templates',
-    'acme', 'acme-client', 'scep', 'est', 'tsa', 'settings', 'truststore', 'crl-ocsp',
+    'acme', 'acme-client', 'scep', 'est', 'windows', 'deployment', 'tsa', 'settings', 'truststore', 'crl-ocsp',
     'tools', 'audit', 'account', 'operations', 'user-certificates',
     // Pro pages
     'rbac', 'hsm', 'logs',

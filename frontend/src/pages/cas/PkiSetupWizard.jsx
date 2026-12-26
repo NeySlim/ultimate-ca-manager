@@ -354,7 +354,7 @@ export default function PkiSetupWizard({
           <div className="field full" data-testid="pki-wizard-address-missing">
             <Notice tone="warn" role="status">
               {t(`${P}addressMissing`)} {t(httpPort > 0 ? `${P}addressFallbackPort` : `${P}addressFallbackLoop`)}
-              {!canEditAddress && <>{' '}{t(`${P}addressAskAdmin`)}{' '}<TextLink to="/settings?tab=general" onClick={close}>{t(`${P}addressSettingsLink`)}</TextLink></>}
+              {!canEditAddress && <>{' '}{t(`${P}addressAskAdmin`)}{' '}<TextLink to="/settings#set-base_url" onClick={close}>{t(`${P}addressSettingsLink`)}</TextLink></>}
             </Notice>
           </div>
         )}

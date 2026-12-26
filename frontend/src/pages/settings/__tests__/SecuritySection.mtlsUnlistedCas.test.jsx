@@ -11,6 +11,8 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: vi.fn() },
 }))
 import SecuritySection from '../SecuritySection'
+import { encryptionProp } from './encryptionProp'
+import { openFolds } from './openFolds'
 
 const CAS = [
   { id: 1, refid: 'sign', descr: 'Signing CA', has_private_key: true },
@@ -21,11 +23,11 @@ const CAS = [
 ]
 
 function renderPicker(trustedCaId) {
-  render(<SecuritySection settings={{}} updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
-    hasPermission={() => true} encryptionStatus={null} setShowEnableEncryptionModal={vi.fn()}
-    setShowDisableEncryptionModal={vi.fn()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
+  render(<SecuritySection settings={{}} updateSetting={vi.fn()}
+    hasPermission={() => true} encryption={encryptionProp()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
     mtlsSettings={{ enabled: true, trusted_ca_id: trustedCaId }} setMtlsSettings={vi.fn()}
-    mtlsLoading={false} mtlsSaving={false} handleMtlsSave={vi.fn()} cas={CAS} />)
+    mtlsLoading={false} cas={CAS} />)
+  openFolds()
   // The mockup's native select; its empty first entry is the placeholder, not a CA
   const field = screen.getByLabelText('settings.mtls.trustedCA').closest('.field')
   return { field, labels: within(field).getAllByRole('option').filter((o) => o.value).map((o) => o.textContent) }

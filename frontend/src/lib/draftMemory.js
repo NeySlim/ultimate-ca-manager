@@ -20,11 +20,6 @@ export function hasDraft(key) {
   return drafts.has(key)
 }
 
-/** The keys kept under `prefix`. */
-export function draftKeys(prefix = '') {
-  return [...drafts.keys()].filter((key) => key.startsWith(prefix))
-}
-
 export function dropAllDrafts() {
   drafts.clear()
 }

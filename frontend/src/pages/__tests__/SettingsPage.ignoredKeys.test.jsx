@@ -8,7 +8,7 @@ import { render, screen, act, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/BackupSection', () => ({
-  default: ({ handleSave }) => <button onClick={() => handleSave('backup')}>save-backup</button>,
+  default: ({ updateSetting }) => <button onClick={() => { updateSetting('system_name', 'y'); updateSetting('backup_retention_days', 7) }}>edit</button>,
 }))
 
 vi.mock('../../hooks/usePermission', () => ({
@@ -39,13 +39,12 @@ describe('SettingsPage: reserved settings without admin:settings', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
-    await waitFor(() => expect(screen.getByText('save-backup')).toBeTruthy())
-    await waitFor(() => expect(settingsService.getAll).toHaveBeenCalled())
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
-    await act(async () => { screen.getByText('save-backup').click() })
+    const edit = await screen.findByText('edit')
+    await act(async () => { edit.click() })
+    await act(async () => { screen.getByRole('button', { name: 'common.save' }).click() })
     await waitFor(() => expect(settingsService.updateBulk).toHaveBeenCalled())
     const sent = settingsService.updateBulk.mock.calls[0][0]
-    expect(sent.system_name).toBe('x')
+    expect(sent.system_name).toBe('y')
     expect(sent).not.toHaveProperty('backup_retention_days')
     expect(sent).not.toHaveProperty('auto_backup_enabled')
     await waitFor(() => expect(notificationSpies.showSuccess).toHaveBeenCalled())

@@ -440,7 +440,7 @@ export const helpContent = {
       {
         title: 'Deployment (v2.215)',
         icon: CloudArrowUp,
-        content: 'Push this certificate to remote hosts over SSH/SFTP or to an HTTP API, admin-only, targets are managed in Settings › Deployment.',
+        content: 'Push this certificate to remote hosts over SSH/SFTP or to an HTTP API, admin-only, targets are managed in Modules › Deployment.',
         items: [
           { label: 'Attach target', text: 'From the certificate detail view: pick a deploy target and set absolute destination paths for the certificate, private key and/or full chain (at least one). The full chain leaves out the root CA unless Include Root CA is ticked' },
           { label: 'HTTP API (v2.252)', text: 'An HTTP target takes no paths: on issuance, renewal and Deploy now, UCM sends one request built from the target\'s body template (certificate, chain, subject, serial, and the private key only when the target allows it)' },
@@ -1305,18 +1305,18 @@ export const helpContent = {
   settings: {
     title: 'Settings',
     subtitle: 'System configuration',
-    overview: 'Configure all aspects of the UCM system. Settings are organized by category: general, appearance, email, security, SSO, backup, audit, database, HTTPS, updates, and webhooks.',
+    overview: 'Configure the UCM instance: addresses, security, sign-in, e-mail and alerts, logs, backup, database and updates.',
     sections: [
       {
         title: 'Page layout',
-        content: 'Every section is on one page, in a frame of its own; the table of contents on the left lists them in four groups, Instance, Security and audit, Notifications and automation, Windows integrations, then About (on a phone, the Go to section list, in the same groups).',
+        content: 'One section per screen. The menu on the left lists them in four groups: Instance, Security, Alerts and logs, Maintenance (on a phone, the Go to section list). Deployment and automatic renewal, and everything about Windows, have their own pages under Modules.',
         items: [
-          { label: 'Save bar', text: 'In the page head, above the form, in view however far the page scrolls (at the bottom of the page on a phone): No changes pending, with the date and the account of the last save of the settings when you can read the audit log (a renewal run or an OAuth consent is not a save); once a field changes, the names of the changed fields (their sections when a field has no label), with Undo changes (back to the values loaded) and Save. Save, or Enter in a field, stores every changed section through its usual route' },
-          { label: 'Save in error', text: 'A value out of the bounds the page knows (a port out of 1 to 65535, a duration, a number, a required server, an address or a URL badly formed) is marked on its field with what it expects, and nothing is sent until it is corrected. A section whose save fails is marked To correct in the table of contents and names the error in its frame, and what you typed stays. The parts with a route of their own (SMTP and expiry alerts, syslog, mTLS, CT, Auto-Renewal, automatic updates, the Windows Autoenrollment settings) are saved or fail apart; the other fields go to the general settings in one request, so when it is refused every section with such a change is marked and none of them is saved' },
-          { label: 'Own actions', text: 'A test, an import, a generation or a list (SSO providers, webhooks, connections, Windows profiles, backups) keeps its button in its section and acts at once. The result of a test (SMTP, syslog, renewal) shows beside its button; these tests read the saved values, so save your changes first' },
-          { label: 'Links', text: 'A link to /settings?tab=<section> (overview, palette, other pages) opens the page on that section' },
-          { label: 'Leaving', text: 'Leaving the page with changes pending asks nothing: the changes are kept in this tab and come back, still pending, when you return; reloading or closing the tab asks the browser first' },
-          { label: 'Change history', text: 'Under the sections, the last saves of the settings as the audit log records them (with read:audit)' },
+          { label: 'Find a setting', text: 'The field at the top finds a setting by its name, its section or its key, and opens it: a folded part opens on the setting found. The arrows choose, Enter opens, Escape clears' },
+          { label: 'Saving', text: 'A bar comes at the foot of the section with the first change: it names what changed, with Undo changes and Save. Save, or Enter in a field, stores this section. The parts with a route of their own (syslog, mTLS, expiry alerts) are saved or refused apart; what is refused stays on screen with its reason' },
+          { label: 'Leaving', text: 'With changes pending or refused, opening another section or page, going back or closing the tab asks first: keep editing, discard the changes, or save and leave' },
+          { label: 'Value refused', text: 'A value out of bounds (a port out of 1 to 65535, a duration, a required server, an address or a URL badly formed) is marked on its field with what it expects, and nothing is sent until it is corrected' },
+          { label: 'Own actions', text: 'A test, an import, a generation or a list (providers, webhooks, backups) acts at once, without the bar. A test reads the saved values, so save your changes first' },
+          { label: 'Links', text: '/settings?tab=<section> opens a section. The addresses of the sections that moved lead to their new page' },
         ]
       },
       {
@@ -1425,39 +1425,21 @@ export const helpContent = {
         title: 'Categories',
         icon: Gear,
         items: [
-          { label: 'General', text: 'Syslog hostname (sent as HOSTNAME in forwarded syslog messages), base URLs, and system-wide defaults' },
+          { label: 'General', text: 'Public address, dates and times, service status; folded: the addresses written in certificates and ACME, the Prometheus metrics and, with read:audit, the last saves of the settings' },
           { label: 'Appearance', text: 'Theme family and mode, instance theme, desktop mode' },
-          { label: 'SMTP', text: 'SMTP server, credentials, email template editor, and expiry alert notifications. Supports OAuth2 (XOAUTH2) for Gmail, Outlook.com & Microsoft 365 in addition to legacy password auth. Expiry alerts switched on need at least one recipient; while a stored configuration has none, the section says no e-mail is sent and Check Now says so too' },
-          { label: 'Security', text: 'Password policy, session duration, admin access allowlist, mTLS, private key encryption; the inactivity timeout and account lockout are under General' },
-          { label: 'SSO', text: 'SAML 2.0, OAuth2/OIDC, and LDAP single sign-on integration' },
-          { label: 'Backup', text: 'Manual and scheduled database backups' },
-          { label: 'Audit', text: 'Log retention, syslog forwarding, integrity verification' },
+          { label: 'E-mail and alerts', text: 'SMTP server, credentials, email template editor, and expiry alert notifications. Supports OAuth2 (XOAUTH2) for Gmail, Outlook.com & Microsoft 365 in addition to legacy password auth. Expiry alerts switched on need at least one recipient; while a stored configuration has none, the section says no e-mail is sent and Check Now says so too' },
+          { label: 'Security', text: 'Sign-in and sessions (inactivity, duration, lockout, 2FA), password policy, private key encryption, anomalies; folded: admin access allowlist, mTLS, HSTS, OCSP and revocation, key recovery, session key' },
+          { label: 'Single sign-on', text: 'SAML 2.0, OAuth2/OIDC, and LDAP single sign-on integration' },
+          { label: 'Backup', text: 'Whether a backup exists and when the last one was made, then create one or restore from a file; the schedule and the stored archives are below' },
+          { label: 'Audit and log export', text: 'Log retention, syslog forwarding and the hostname it sends' },
           { label: 'Database', text: 'Active backend (SQLite or native PostgreSQL), size, table count, bidirectional migration UI with safety checks' },
           { label: 'PostgreSQL schema (v2.251)', text: 'A PostgreSQL URL whose search_path names a schema other than public is supported: the integrity check counts the tables of that schema, and a migration to it realigns its sequences' },
           { label: 'HTTPS', text: 'TLS certificate for the UCM web interface. The applied certificate is remembered and re-applied when it is renewed (v2.217); the bound certificate is shown with an unbind button to stop following renewals (v2.218). A protocol renewal whose key UCM does not hold leaves HTTPS on the previous certificate and says so, until the key of the renewed certificate is imported. A chosen certificate is checked against the names this interface is reached by (the address in the browser, the Base URL, UCM_FQDN or FQDN): a name its subject alternative name does not cover is named under the selector, and Apply Selected Certificate asks a second confirmation, Apply anyway, that says when HSTS is on that browsers will refuse the connection; nothing is checked behind a reverse proxy' },
           { label: 'Updates', text: 'Check for new versions, view changelog, scheduled daily check with opt-in unattended install (DEB/RPM)' },
           { label: 'Webhooks', text: 'HTTP webhooks for certificate events (issue, revoke, expire): internal LAN URLs allowed; cloud-metadata IPs blocked. Optional outbound auth: Bearer, Basic, API key, or custom header' },
           { label: 'Unique webhook names (v2.251)', text: 'A webhook name already in use is refused (409), on creation and on rename. The upgrade renamed earlier duplicates "name (2)", "name (3)", oldest first' },
-          { label: 'Deployment', text: 'Deploy targets provide reusable SSH/SFTP connections, or an HTTP API request (v2.252); certificate and CRL deployments define their own paths and optional reload commands (admin-only, v2.215)' },
-          { label: 'Active Directory', text: "UCM's own AD/LDAP connection for certificate-related lookups (Kerberos principal resolution, AD-derived subjects)" },
-          { label: 'Windows Autoenrollment', text: 'MS-XCEP/MS-WSTEP native Windows enrollment: policy discovery, certificate issuance, and Kerberos/SPNEGO binding' },
-          { label: 'About', text: 'System Information, Links & Resources and the Support UCM link to Ko-fi (administrators also see a dismissible Ko-fi card once per UCM version). With admin:system, Check FIPS readiness lists what FIPS mode would refuse on this instance, with a remedy for each, and changes nothing' },
-          { label: 'Compliance profiles', text: 'In About, with admin:system: Check profile lists what ANSSI, BSI or EU ACM (rules aligned with a reference text) would refuse or advise against on this instance, changes nothing. With admin:settings, Default profile for new CAs sets the profile a CA receives when none is chosen; existing CAs are not changed' },
-        ]
-      },
-      {
-        title: 'Deploy hooks (v2.215)',
-        icon: CloudArrowUp,
-        content: 'Settings › Deployment (admin-only): reusable SSH/SFTP connections, or HTTP API requests, for certificate and CRL deployments. Paths and optional reload commands are configured on each SSH deployment.',
-        items: [
-          { label: 'Target', text: 'Host, port, SSH user. UCM generates an ed25519 key (install the shown public key on the target) or accepts an imported private key, stored encrypted' },
-          { label: 'HTTP API target (v2.252)', text: 'URL, method (POST, PUT, PATCH), request headers stored encrypted and never shown again, and a body template with {{cert_pem}}, {{fullchain_pem}}, {{cn}}, {{serial}}... plus |json, |jsonstr, |b64 and |urlencode filters. A JSON body is checked at save time. The private key ({{key_pem}}) leaves only with the target\'s explicit opt-in and an https URL; the TLS certificate is always verified, against a pasted trust anchor if the appliance is self-signed. Redirects are refused, cloud-metadata and loopback addresses blocked. Certificates only: CRLs stay on SSH targets' },
-          { label: 'Host key', text: 'Pinned on the first successful connection (trust-on-first-use); any later change fails closed. Changing the host re-pins' },
-          { label: 'Reload command', text: 'An optional command configured per certificate or CRL binding and run after a successful push (e.g. systemctl reload nginx): exit 0 = success, no templating' },
-          { label: 'Bindings', text: 'Certificates are attached from the certificate detail view; CRLs are attached under CRL & OCSP. Each binding owns its paths, file options and reload command' },
-          { label: 'Delivery', text: 'Pushes run asynchronously through a durable queue with retries and backoff; per-delivery status, manual deploy-now and retry, full audit trail' },
-          { label: 'Least privilege', text: 'Use a dedicated SSH account on each target: write access to the certificate paths and permission to reload the service, nothing more' },
-          { label: "Assistant", text: "Deploy a certificate opens the same four-step assistant from here; its third step asks for the certificate. What each step saved stays saved if the dialog is closed, and a reopening picks up where it stopped as long as you stay on this tab; once you leave the tab (for another Settings tab too), it starts again at step 1" },
+          { label: 'Updates and about', text: 'System Information, Links & Resources and the Support UCM link to Ko-fi (administrators also see a dismissible Ko-fi card once per UCM version). With admin:system, Check FIPS readiness lists what FIPS mode would refuse on this instance, with a remedy for each, and changes nothing' },
+          { label: 'Compliance profiles', text: 'In Updates and about, with admin:system: Check profile lists what ANSSI, BSI or EU ACM (rules aligned with a reference text) would refuse or advise against on this instance, changes nothing. With admin:settings, Default profile for new CAs sets the profile a CA receives when none is chosen; existing CAs are not changed' },
         ]
       },
       {
@@ -1471,17 +1453,33 @@ export const helpContent = {
           { label: 'Fallback', text: 'Password auth is still supported when OAuth2 is not configured' },
         ]
       },
+    ],
+    tips: [
+      'Look at the foot of the side menu to check that the service answers',
+      'Test SMTP settings before relying on email notifications',
+      'Customize the email template with your branding using the built-in HTML/Text editor',
+      'Schedule automatic backups for production environments',
+      'Switching SQLite ↔ PostgreSQL is bidirectional: the UI runs safety checks (driver loaded, target reachable, target empty) before migrating',
+    ],
+    warnings: [
+      'Changing the HTTPS certificate reloads the TLS listener without a restart, in a container too (HA: a rolling restart)',
+      'Modifying security settings may lock out users: verify access before saving',
+    ],
+    related: ['Users & Groups', 'Audit Logs', 'Account']
+  },
+
+  // ===== WINDOWS =====
+  windows: {
+    title: 'Windows',
+    subtitle: 'Automatic enrollment, Active Directory, Microsoft CAs',
+    overview: 'Windows machines and users get their certificates by themselves; UCM reads the directory they belong to, and can have a Microsoft CA sign.',
+    sections: [
       {
-        title: 'Active Directory Connector',
-        icon: UsersFour,
-        content: "UCM's own LDAP connection to Active Directory, independent of any LDAP provider configured under SSO, that one is for logging into UCM, this one is for certificate-related AD lookups.",
+        title: 'Tabs',
         items: [
-          { label: 'Purpose', text: 'Resolves a Kerberos machine or user principal to its AD object so UCM can derive a certificate subject/SAN, the same way a real Windows CA would' },
-          { label: 'Connectors', text: 'One per directory (forest or domain), listed with its realm, the domain SID that was read and its health. A connector that Windows enrollment profiles use cannot be deleted, and the refusal lists them, each a link to its editor' },
-          { label: 'Fields', text: 'Name, domain controllers (one per row, each by its own hostname, tried in order with failover), port, LDAPS with optional CA verification, Base DN, Bind DN and password (both required while the connector is enabled)' },
-          { label: 'Disabled connector', text: 'A disabled connector looks nothing up, but its base DN still names the realm of the default profile as a last resort, when no enabled connector, SPN or keytab does' },
-          { label: 'Test Connection', text: 'Verify connectivity and credentials before saving; the test also reads the domain SID' },
-          { label: 'Health check', text: 'Each domain controller is probed with a real bind at the Health Check Interval; an unreachable one is skipped at enrollment time until it recovers. The verdict shows on the settings row and against each DC' },
+          { label: 'Automatic enrollment', text: 'The shared switches and the service name, the enrollment profiles, one per realm, and the policy URLs to put in Group Policy' },
+          { label: 'Active Directory', text: 'The connectors: the directories UCM reads to name a machine or a user' },
+          { label: 'Microsoft CA', text: 'The connections to AD CS, described in their own chapter' },
         ]
       },
       {
@@ -1511,6 +1509,54 @@ export const helpContent = {
         ]
       },
       {
+        title: 'Active Directory Connector',
+        icon: UsersFour,
+        content: "UCM's own LDAP connection to Active Directory, independent of any LDAP provider configured under SSO, that one is for logging into UCM, this one is for certificate-related AD lookups.",
+        items: [
+          { label: 'Purpose', text: 'Resolves a Kerberos machine or user principal to its AD object so UCM can derive a certificate subject/SAN, the same way a real Windows CA would' },
+          { label: 'Connectors', text: 'One per directory (forest or domain), listed with its realm, the domain SID that was read and its health. A connector that Windows enrollment profiles use cannot be deleted, and the refusal lists them, each a link to its editor' },
+          { label: 'Fields', text: 'Name, domain controllers (one per row, each by its own hostname, tried in order with failover), port, LDAPS with optional CA verification, Base DN, Bind DN and password (both required while the connector is enabled)' },
+          { label: 'Disabled connector', text: 'A disabled connector looks nothing up, but its base DN still names the realm of the default profile as a last resort, when no enabled connector, SPN or keytab does' },
+          { label: 'Test Connection', text: 'Verify connectivity and credentials before saving; the test also reads the domain SID' },
+          { label: 'Health check', text: 'Each domain controller is probed with a real bind at the Health Check Interval; an unreachable one is skipped at enrollment time until it recovers. The verdict shows on the settings row and against each DC' },
+        ]
+      },
+    ],
+    tips: [],
+    warnings: [],
+    related: ['Microsoft CA', 'Templates', 'Settings']
+  },
+
+  // ===== DEPLOYMENT =====
+  deployment: {
+    title: 'Deployment',
+    subtitle: 'Targets, history, automatic renewal',
+    overview: 'Push certificates and CRLs to the servers that use them, and renew them before they expire.',
+    sections: [
+      {
+        title: 'Tabs',
+        items: [
+          { label: 'Targets', text: 'The servers and appliances UCM can reach. Deploy a certificate opens the assistant' },
+          { label: 'History', text: 'The last 200 deliveries of every target, the failed ones with their cause and Retry' },
+          { label: 'Automatic renewal', text: 'When and for which certificates the server renews by itself, and who is told' },
+        ]
+      },
+      {
+        title: 'Deploy hooks (v2.215)',
+        icon: CloudArrowUp,
+        content: 'Modules › Deployment (admin-only): reusable SSH/SFTP connections, or HTTP API requests, for certificate and CRL deployments. Paths and optional reload commands are configured on each SSH deployment.',
+        items: [
+          { label: 'Target', text: 'Host, port, SSH user. UCM generates an ed25519 key (install the shown public key on the target) or accepts an imported private key, stored encrypted' },
+          { label: 'HTTP API target (v2.252)', text: 'URL, method (POST, PUT, PATCH), request headers stored encrypted and never shown again, and a body template with {{cert_pem}}, {{fullchain_pem}}, {{cn}}, {{serial}}... plus |json, |jsonstr, |b64 and |urlencode filters. A JSON body is checked at save time. The private key ({{key_pem}}) leaves only with the target\'s explicit opt-in and an https URL; the TLS certificate is always verified, against a pasted trust anchor if the appliance is self-signed. Redirects are refused, cloud-metadata and loopback addresses blocked. Certificates only: CRLs stay on SSH targets' },
+          { label: 'Host key', text: 'Pinned on the first successful connection (trust-on-first-use); any later change fails closed. Changing the host re-pins' },
+          { label: 'Reload command', text: 'An optional command configured per certificate or CRL binding and run after a successful push (e.g. systemctl reload nginx): exit 0 = success, no templating' },
+          { label: 'Bindings', text: 'Certificates are attached from the certificate detail view; CRLs are attached under CRL & OCSP. Each binding owns its paths, file options and reload command' },
+          { label: 'Delivery', text: 'Pushes run asynchronously through a durable queue with retries and backoff; per-delivery status, manual deploy-now and retry, full audit trail' },
+          { label: 'Least privilege', text: 'Use a dedicated SSH account on each target: write access to the certificate paths and permission to reload the service, nothing more' },
+          { label: "Assistant", text: "Deploy a certificate opens the same four-step assistant from here; its third step asks for the certificate. What each step saved stays saved if the dialog is closed, and a reopening picks up where it stopped as long as you stay on this tab; once you leave the tab (for another tab of this page too), it starts again at step 1" },
+        ]
+      },
+      {
         title: 'Auto-renewal',
         icon: ArrowClockwise,
         items: [
@@ -1523,18 +1569,9 @@ export const helpContent = {
         ]
       },
     ],
-    tips: [
-      'Look at the foot of the side menu to check that the service answers',
-      'Test SMTP settings before relying on email notifications',
-      'Customize the email template with your branding using the built-in HTML/Text editor',
-      'Schedule automatic backups for production environments',
-      'Switching SQLite ↔ PostgreSQL is bidirectional: the UI runs safety checks (driver loaded, target reachable, target empty) before migrating',
-    ],
-    warnings: [
-      'Changing the HTTPS certificate reloads the TLS listener without a restart, in a container too (HA: a rolling restart)',
-      'Modifying security settings may lock out users: verify access before saving',
-    ],
-    related: ['Users & Groups', 'Audit Logs', 'Account']
+    tips: [],
+    warnings: [],
+    related: ['Certificates', 'CRL & OCSP', 'Settings']
   },
 
   // ===== ACCOUNT =====

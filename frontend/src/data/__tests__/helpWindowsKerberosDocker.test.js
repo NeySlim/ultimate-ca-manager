@@ -8,14 +8,14 @@ import path from 'path'
 import { describe, it, expect } from 'vitest'
 import { helpContent } from '../helpContent'
 import { helpGuides } from '../helpGuides'
-import es from '../help/es/settings'
-import fr from '../help/fr/settings'
-import ru from '../help/ru/settings'
-import zh from '../help/zh/settings'
+import es from '../help/es/windows'
+import fr from '../help/fr/windows'
+import ru from '../help/ru/windows'
+import zh from '../help/zh/windows'
 
 describe('the Windows enrollment help on Kerberos in Docker', () => {
   it.each([
-    ['en', helpContent.settings],
+    ['en', helpContent.windows],
     ['es', es.helpContent],
     ['fr', fr.helpContent],
     ['ru', ru.helpContent],
@@ -40,7 +40,7 @@ describe('the Windows enrollment help on Kerberos in Docker', () => {
 describe('the Windows enrollment help on the Kerberos library', () => {
   const ADMIN_GUIDE = fs.readFileSync(path.resolve(__dirname, '../../../../docs/ADMIN_GUIDE.md'), 'utf8')
   it.each([
-    ['en', helpGuides.settings], ['es', es.helpGuides], ['fr', fr.helpGuides], ['ru', ru.helpGuides], ['zh', zh.helpGuides],
+    ['en', helpGuides.windows], ['es', es.helpGuides], ['fr', fr.helpGuides], ['ru', ru.helpGuides], ['zh', zh.helpGuides],
   ])('%s: the warning names gssapi and krb5 from pyspnego[kerberos]', (lang, guide) => {
     const text = typeof guide === 'string' ? guide : guide.content
     const warning = text.split('\n\n').filter((p) => p.startsWith('> ⚠ Kerberos'))

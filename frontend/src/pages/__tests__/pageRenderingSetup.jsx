@@ -3,7 +3,11 @@
  * Import this file at the top of each split test file.
  */
 import { vi, beforeAll } from 'vitest'
+import { configure } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+
+// A section or a tab is imported when it opens: on a loaded host more than the default second
+configure({ asyncUtilTimeout: 5000 })
 
 // Fix ResizeObserver to be constructable
 beforeAll(() => {
@@ -130,7 +134,11 @@ vi.mock('../../services/templates.service', () => ({
 }))
 // No settings read is answered: a test that needs one sets the service's real method itself
 vi.mock('../../services/settings.service', () => ({
-  settingsService: {}
+  settingsService: {
+    ...Object.fromEntries(['getAll', 'getEmailSettings', 'getExpiryAlerts', 'getSmtpOAuthProviders', 'getSyslogConfig', 'getBackupSchedule', 'getCTSettings',
+      'getAutoRenewalSettings', 'getEncryptionStatus', 'getSecretsStatus', 'getPublicEndpoints'].map((name) => [name, vi.fn().mockResolvedValue({ data: {} })])),
+    ...Object.fromEntries(['getWebhooks', 'getSecurityAnomalies'].map((name) => [name, vi.fn().mockResolvedValue({ data: [] })])),
+  }
 }))
 vi.mock('../../services/users.service', () => ({
   usersService: {
@@ -169,6 +177,8 @@ vi.mock('../../services/system.service', () => ({
   systemService: {
     getVersion: vi.fn().mockResolvedValue({ data: { version: '2.0.4' } }),
     getServiceStatus: vi.fn().mockResolvedValue({ data: { is_docker: false } }),
+    listBackups: vi.fn().mockResolvedValue({ data: { items: [], meta: { total: 0, pages: 1, page: 1 } } }),
+    getHttpsCertInfo: vi.fn().mockResolvedValue({ data: {} }),
   }
 }))
 vi.mock('../../services/account.service', () => ({

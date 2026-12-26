@@ -22,6 +22,7 @@ vi.mock('react-i18next', () => ({
 import AuditSection from '../settings/AuditSection'
 import BackupSection from '../settings/BackupSection'
 import { ProviderModal } from '../hsm/HsmModals'
+import { NotificationProvider } from '../../contexts/NotificationContext'
 import { Field } from '../../components/atelier/Form'
 
 afterEach(async () => { cleanup(); await real.changeLanguage('en') })
@@ -40,8 +41,7 @@ describe.each(LOCALES)('in %s', (code) => {
 
   it('the backup retention keeps its automatic deletion under the field', async () => {
     await real.changeLanguage(code)
-    render(<BackupSection settings={{}} updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
-      hasPermission={() => true} backups={[]} backupMeta={{}} />)
+    render(<NotificationProvider><BackupSection settings={{}} updateSetting={vi.fn()} hasPermission={() => true} backups={[]} backupMeta={{}} /></NotificationProvider>)
     expect(inView(str(code, 'settings.retentionHelper'))).toBe(true)
   })
 

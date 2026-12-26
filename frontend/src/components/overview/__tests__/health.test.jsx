@@ -156,11 +156,11 @@ describe('mail, webhook and auto-renewal witnesses', () => {
     expect(row(card, 'webhooks')).not.toBeNull()
   })
 
-  it('each row links to its settings tab', async () => {
+  it('each row links to the page that sets it', async () => {
     const card = await show({ smtp: witness('ready'), webhooks: witness('active', { count: 1 }), auto_renewal: witness('enabled') })
     expect(within(row(card, 'smtp')).getByRole('link').getAttribute('href')).toBe('/settings?tab=email')
     expect(within(row(card, 'webhooks')).getByRole('link').getAttribute('href')).toBe('/settings?tab=webhooks')
-    expect(within(row(card, 'auto_renewal')).getByRole('link').getAttribute('href')).toBe('/settings?tab=autoRenewal')
+    expect(within(row(card, 'auto_renewal')).getByRole('link').getAttribute('href')).toBe('/deployment?tab=renewal')
   })
 })
 

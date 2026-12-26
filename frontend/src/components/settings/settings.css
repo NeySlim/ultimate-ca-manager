@@ -1,0 +1,72 @@
+/* The settings screens (Settings, Windows, Deployment): what they add to the Atelier sheets. */
+
+/* Finding a setting: the field in the page's head, its results under it */
+:root .atl .settings-search{position:relative;flex:0 1 340px;width:340px;max-width:100%}
+:root .atl .settings-search .search{min-width:0}
+:root .atl .settings-search .search input{font-size:var(--fs-text);min-height:34px}
+:root .atl .settings-found{top:calc(100% + 6px);width:max(100%,360px);max-width:calc(100vw - 32px);max-height:min(420px,60vh);overflow:auto}
+.atl .settings-found li{display:flex;align-items:baseline;justify-content:space-between;gap:16px;min-height:36px;padding:8px 10px;border-radius:4px;font-size:var(--fs-text);cursor:pointer}
+.atl .settings-found li small{flex:none;font-size:var(--fs-aid);color:var(--muted)}
+.atl .settings-found li[aria-selected=true]{background:var(--selected)}
+.atl .settings-found li[aria-selected=true] small{color:var(--text)}
+.atl .settings-found .none{color:var(--muted);cursor:default}
+
+/* The form keeps the width of its page: a wide table folds its columns instead of pushing it */
+:root .atl .settings-form{grid-template-columns:minmax(0,1fr)}
+
+/* A part that rarely changes: its name, its state, and what it holds once open */
+:root .atl .settings-fold{min-width:0;border-top:1px solid var(--line);padding-top:8px}
+:root .atl .settings-fold+.settings-fold{margin-top:-12px}
+.atl .settings-fold>h3{margin:0;font-size:var(--fs-text)}
+.atl .fold-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 6px 4px 2px;border-radius:4px;font-size:var(--fs-text);font-weight:600;text-align:left}
+.atl .fold-toggle:hover{background:var(--hover)}
+.atl .fold-toggle .icon{width:16px;height:16px;flex:none}
+.atl .fold-toggle .badge{font-weight:500}
+.atl .fold-panel{padding:12px 0 10px}
+.atl .fold-panel[hidden]{display:none}
+.atl .fold-panel>.group-hint{margin:0 0 14px}
+
+/* Between two columns of groups the sheet spaces every block alike: the folds stay one list */
+@container (min-width:1277.99px){:root .atl .settings-body>.settings-fold:has(+.settings-fold){margin-bottom:8px !important}}
+
+/* Numbers side by side stay level when one of their labels takes two lines */
+:root .atl .settings-grid:not(:has(>.field>:is(small,.field-error)))>.field.short{justify-content:end}
+
+/* Short check lines, side by side */
+:root .atl .settings-grid>.field.check-row{display:flex;flex-flow:row wrap;gap:4px 32px}
+:root .atl .check-row>.checkbox-line.field{flex:none;width:auto}
+
+/* The bar of the changes pending: in view at the foot of the form, above its fields */
+@media not all and (max-width:800px){:root .atl .settings-form>.settings-savebar{bottom:-24px}}
+:root .atl .settings-form>.settings-savebar .settings-state{flex:1 1 240px;min-width:0;margin:0}
+
+/* A row's actions: the usual one named, the others in a menu drawn over the page (the browser's top layer) */
+:root .atl .object-actions,:root .atl .module-table td .object-actions{flex-wrap:nowrap;justify-content:flex-end;gap:6px}
+.atl .object-actions .btn{white-space:nowrap}
+.atl .row-menu{display:inline-flex}
+:root .atl .row-menu>.pop-menu{position:fixed;inset:auto;min-width:200px}
+.atl .row-menu .pop-item .icon{width:16px;height:16px;flex:none}
+.atl .row-menu .pop-item.danger{color:var(--bad)}
+.atl .row-menu .pop-item:disabled{opacity:.6;cursor:not-allowed}
+
+/* Backup: is there one, and its two actions */
+.atl .backup-status{display:grid;gap:14px}
+.atl .backup-state{display:grid;gap:4px}
+.atl .backup-state p{margin:0}
+:root .atl .settings-body p.backup-last{max-width:none}
+.atl .backup-last{display:flex;align-items:center;gap:8px;font-size:var(--fs-h3)}
+.atl .backup-last .icon{width:18px;height:18px;flex:none}
+.atl .backup-last.good .icon{color:var(--good)}
+.atl .backup-last.warn{color:var(--warn)}
+.atl .backup-last.bad{color:var(--bad)}
+.atl .restore-details{margin:12px 0 0;font-size:var(--fs-text)}
+.atl .restore-details>summary{min-height:32px;cursor:pointer;font-weight:600}
+.atl .restore-details>ul{margin-bottom:10px}
+
+@media(max-width:800px){
+  :root .atl .settings-search{flex:1 1 100%;width:100%}
+  :root .atl .settings-search .search input{min-height:42px;font-size:var(--fs-h2)}
+  :root .atl .settings-found{left:0;width:100%;max-width:none}
+  .atl .settings-found li,.atl .fold-toggle,.atl .row-menu .pop-item{min-height:44px}
+  .atl .settings-found li{flex-direction:column;gap:2px}
+}

@@ -7,12 +7,12 @@ import { render, screen, act, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/EmailSection', () => ({
-  default: ({ settings, updateSetting, handleSave }) => (
+  default: ({ settings, updateSetting }) => (
     <div>
       <div data-testid="host">{settings.smtp_host}</div>
       <button onClick={() => updateSetting('smtp_host', 'smtp.attacker.example')}>move</button>
       <button onClick={() => updateSetting('smtp_password', 'typed')}>type</button>
-      <button onClick={() => handleSave('email')}>save-email</button>
+      <button onClick={() => updateSetting('smtp_from_name', 'PKI')}>rename</button>
     </div>
   ),
 }))
@@ -25,6 +25,7 @@ import { settingsService } from '../../services/settings.service'
 const SAVED = { smtp_host: 'smtp.example.com', smtp_port: 587, smtp_username: 'mailer',
   smtp_password: '********', smtp_security: 'starttls', smtp_auth: true, smtp_auth_method: 'password' }
 
+const save = async () => act(async () => { screen.getByRole('button', { name: 'common.save' }).click() })
 const click = async (label) => act(async () => { screen.getByText(label).click() })
 
 describe('SettingsPage: SMTP saved password and target', () => {
@@ -40,22 +41,25 @@ describe('SettingsPage: SMTP saved password and target', () => {
   it('does not send a moved host without the password', async () => {
     await waitFor(() => expect(screen.getByTestId('host').textContent).toBe('smtp.example.com'))
     await click('move')
-    await click('save-email')
+    await save()
     expect(settingsService.updateEmailSettings).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('common.secretRequiredForTarget')
+    expect(screen.getByTestId('host').textContent).toBe('smtp.attacker.example')
   })
 
   it('sends it once the password is typed', async () => {
     await waitFor(() => expect(screen.getByTestId('host').textContent).toBe('smtp.example.com'))
     await click('move')
     await click('type')
-    await click('save-email')
+    await save()
     await waitFor(() => expect(settingsService.updateEmailSettings).toHaveBeenCalledWith(
       expect.objectContaining({ smtp_host: 'smtp.attacker.example', smtp_password: 'typed' })))
   })
 
-  it('saves an unchanged server with the password kept', async () => {
+  it('saves another field with the password kept', async () => {
     await waitFor(() => expect(screen.getByTestId('host').textContent).toBe('smtp.example.com'))
-    await click('save-email')
+    await click('rename')
+    await save()
     await waitFor(() => expect(settingsService.updateEmailSettings).toHaveBeenCalled())
   })
 })

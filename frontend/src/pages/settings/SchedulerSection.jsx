@@ -10,13 +10,12 @@ import { useRefocusAfter } from '../../hooks/useRefocus'
 import { compactRun } from '../../lib/relativeTime'
 import { formatDate } from '../../lib/utils'
 import { serverMs } from '../../lib/serverTime'
-import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 const POLL_MS = 15000
 // The tasks by name, the sort kept in the address under this list's own scope (the settings stack their sections)
 const BY_TASK = { key: 'task', asc: true }
 const SORT_KEYS = ['task', 'note', 'status', 'schedule', 'last', 'next', 'duration', 'runs']
-const STATE_RANK = ['warning', 'skipped', 'ok']
+const STATE_RANK = ['warning', 'skipped', 'ok', 'never']
 const time = (iso) => (iso ? serverMs(iso) : null)
 // A next run already due is imminent, never « a minute ago »: the scheduler takes it at its next tick
 const nextRun = (iso, t) => (iso && serverMs(iso) <= Date.now() ? t('scheduler.imminent') : compactRun(iso, t))
@@ -107,12 +106,11 @@ export default function SchedulerSection({ hasPermission }) {
     }
   }, [showError, t])
 
-  const track = useSectionLoad()
   useEffect(() => {
-    track(load())
+    load()
     pollRef.current = setInterval(() => load(true), POLL_MS)
     return () => clearInterval(pollRef.current)
-  }, [track, load])
+  }, [load])
 
   const handleRun = async (name, label) => {
     setRunning((r) => ({ ...r, [name]: true }))
@@ -131,7 +129,8 @@ export default function SchedulerSection({ hasPermission }) {
 
   // A task's state as [tone, text, icon], drawn as a pill in its row and in the inspector
   const stateFact = (task) => (task.last_error || task.last_status === 'warning' ? ['warn', t('scheduler.statusWarning')]
-    : task.last_status === 'skipped' ? ['muted', t('scheduler.statusSkipped'), 'clock'] : ['good', t('scheduler.statusOk')])
+    : task.last_status === 'skipped' ? ['muted', t('scheduler.statusSkipped'), 'clock']
+      : !task.last_run ? ['muted', t('scheduler.statusNever'), 'clock'] : ['good', t('scheduler.statusOk')])
   const status = (task) => { const [tone, label, icon] = stateFact(task); return <Pill tone={tone} label={label} icon={icon} /> }
   // What the last run said: its error, its warning, or why it stood down
   const note = (task) => (task.last_error ? <span className="mono">{task.last_error}</span>
@@ -140,7 +139,7 @@ export default function SchedulerSection({ hasPermission }) {
   const run = (task) => (
     <RunButton busy={!!running[task.name]} onRun={() => handleRun(task.name, taskLabel(t, task))}>{t('scheduler.runNow')}</RunButton>
   )
-  const stateOf = (task) => (task.last_error || task.last_status === 'warning' ? 'warning' : task.last_status === 'skipped' ? 'skipped' : 'ok')
+  const stateOf = (task) => (task.last_error || task.last_status === 'warning' ? 'warning' : task.last_status === 'skipped' ? 'skipped' : task.last_run ? 'ok' : 'never')
   const noteText = (task) => task.last_error || (task.last_status === 'warning' ? task.last_reason : null)
     || (task.last_status === 'skipped' ? t('scheduler.skipped', { reason: skipReason(t, task.last_reason) }) : null)
   const sortParam = useSortParam(BY_TASK, SORT_KEYS, { scope: 'tasks' })
@@ -162,7 +161,7 @@ export default function SchedulerSection({ hasPermission }) {
     { id: 'schedule', label: t('scheduler.colSchedule'), kind: 'fit', priority: 4, sort: 'schedule', tone: 'muted', cell: (task) => humanizeInterval(task.interval, t) },
     { id: 'last', label: t('scheduler.colLastRun'), kind: 'fit', priority: 3, labelled: true, sort: 'last', tone: 'muted', cell: (task) => compactRun(task.last_run, t) || '—' },
     { id: 'next', label: t('scheduler.colNextRun'), kind: 'fit', priority: 2, labelled: true, sort: 'next', tone: 'muted', cell: (task) => nextRun(task.next_run, t) || '—' },
-    { id: 'duration', label: t('scheduler.colDuration'), kind: 'number', priority: 4, sort: 'duration', tone: 'muted', cell: (task) => fmtDuration(task.last_duration_ms, i18n?.language) },
+    { id: 'duration', label: t('scheduler.colDuration'), kind: 'number', priority: 4, sort: 'duration', tone: 'muted', cell: (task) => (task.last_run ? fmtDuration(task.last_duration_ms, i18n?.language) : '—') },
     { id: 'runs', label: t('scheduler.colRuns'), kind: 'number', priority: 4, sort: 'runs', tone: 'muted', cell: (task) => task.run_count },
     ...(canRun ? [{ id: 'run', label: <span className="sr-only">{t('common.actions')}</span>, kind: 'fit', priority: 1, cell: run }] : []),
   ]
@@ -186,7 +185,7 @@ export default function SchedulerSection({ hasPermission }) {
               [t('scheduler.colSchedule'), humanizeInterval(opened.interval, t)],
               moment(t('scheduler.colLastRun'), opened.last_run),
               moment(t('scheduler.colNextRun'), opened.next_run, nextRun),
-              opened.last_duration_ms == null ? { label: t('scheduler.colDuration'), absent: '—' } : [t('scheduler.colDuration'), fmtDuration(opened.last_duration_ms, i18n?.language)],
+              opened.last_duration_ms == null || !opened.last_run ? { label: t('scheduler.colDuration'), absent: '—' } : [t('scheduler.colDuration'), fmtDuration(opened.last_duration_ms, i18n?.language)],
               opened.run_count == null ? { label: t('scheduler.colRuns'), absent: '—' } : [t('scheduler.colRuns'), opened.run_count],
             ]} />
           </Section>

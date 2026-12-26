@@ -7,10 +7,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/SecuritySection', () => ({
-  default: ({ setShowEnableEncryptionModal, handleDownloadExistingMasterKey }) => (
+  default: ({ encryption }) => (
     <div>
-      <button onClick={() => setShowEnableEncryptionModal(true)}>open-enable</button>
-      <button onClick={handleDownloadExistingMasterKey}>download-existing</button>
+      <button onClick={() => encryption.ask('enable')}>open-enable</button>
+      <button onClick={encryption.downloadMasterKey}>download-existing</button>
     </div>
   ),
 }))
@@ -21,7 +21,7 @@ vi.mock('../settings/EncryptionDialogs', () => ({
 }))
 
 vi.mock('../settings/BackupSection', () => ({
-  default: ({ setShowBackupModal }) => <button onClick={() => setShowBackupModal(true)}>open-backup</button>,
+  default: ({ onCreate }) => <button onClick={onCreate}>open-backup</button>,
 }))
 
 vi.mock('../../hooks/usePermission', () => ({
@@ -99,6 +99,7 @@ describe('SettingsPage: backup cancel failure', () => {
     renderPage('backup')
     await click('open-backup')
     fireEvent.change(screen.getByPlaceholderText('settings.min12Characters'), { target: { value: 'A-long-enough-Passw0rd!' } })
+    fireEvent.change(screen.getByLabelText('settings.backupPasswordAgain'), { target: { value: 'A-long-enough-Passw0rd!' } })
     await click('settings.createAndDownload')
     const cancel = await screen.findByTestId('backup-job-cancel')
     await act(async () => { cancel.click() })

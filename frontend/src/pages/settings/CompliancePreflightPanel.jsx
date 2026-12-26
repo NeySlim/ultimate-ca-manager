@@ -8,7 +8,6 @@ import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
 import { extractData } from '../../lib/utils'
 import { COMPLIANCE_PROFILE_NAMES, useComplianceProfiles } from '../../lib/complianceProfiles'
-import { useSectionLoad } from '../../hooks/useSectionLoad'
 
 const VERDICT = {
   ready: 'settings.compliancePreflight.ready',
@@ -34,18 +33,17 @@ export default function CompliancePreflightPanel() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
-  const track = useSectionLoad()
   useEffect(() => {
     let cancelled = false
-    track(Promise.resolve()
+    Promise.resolve()
       .then(() => settingsService.getAll({ reuse: true }))
       .then((res) => {
         const name = (extractData(res) || {}).compliance_profile_default
         if (!cancelled && COMPLIANCE_PROFILE_NAMES.includes(name)) setDefaultProfile(name)
       })
-      .catch(() => {}))
+      .catch(() => {})
     return () => { cancelled = true }
-  }, [track])
+  }, [])
 
   const saveDefault = async (value) => {
     setSavingDefault(true)

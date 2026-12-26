@@ -7,105 +7,68 @@ import { useTranslation } from 'react-i18next'
 import { Select, ToggleSwitch } from '../../components/atelier/Form'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
 import { apiClient } from '../../services'
-import { useNotification } from '../../contexts'
-import { useSavePart, keptPartDraft } from '../../hooks/useSaveParts'
-import { useSectionLoad } from '../../hooks/useSectionLoad'
+import { reportSilentFailure } from '../../lib/silentFailure'
+import { changedKeys, useSavePart } from '../../hooks/useSaveParts'
 
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({
   value: h,
   label: `${String(h).padStart(2, '0')}:00`,
 }))
 
+const FIELDS = { channel: 'update_channel', autoInstall: 'update_auto_install', hour: 'update_hour', popupEnabled: 'update_popup' }
+
 export default function AutoUpdateSettings() {
   const { t } = useTranslation()
-  const { showSuccess, showError } = useNotification()
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
   const [canAutoUpdate, setCanAutoUpdate] = useState(true)
-  const [channel, setChannel] = useState('stable')
-  const [autoInstall, setAutoInstall] = useState(false)
-  const [hour, setHour] = useState(3)
-  const [popupEnabled, setPopupEnabled] = useState(false)
-  // Values as loaded or last stored: the page's save bar counts the changes against them
+  const [draft, setDraft] = useState(null)
   const [saved, setSaved] = useState(null)
 
-  const track = useSectionLoad()
   useEffect(() => {
     let cancelled = false
-    track(apiClient.get('/system/updates/settings')
+    apiClient.get('/system/updates/settings')
       .then((response) => {
         if (cancelled) return
         const data = response?.data || response || {}
-        const loaded = {
+        const read = {
           channel: data.channel || 'stable', autoInstall: !!data.auto_install,
           hour: Number.isInteger(data.hour) ? data.hour : 3, popupEnabled: !!data.popup_enabled,
         }
-        // A draft left pending on this tab comes back over what the server holds
-        const shown = { ...loaded, ...keptPartDraft('updates:auto') }
-        setChannel(shown.channel)
-        setAutoInstall(shown.autoInstall)
-        setPopupEnabled(shown.popupEnabled)
-        setHour(shown.hour)
         setCanAutoUpdate(data.can_auto_update !== false)
-        setSaved(loaded)
+        setSaved(read)
+        setDraft(read)
       })
-      .catch(() => {})
-      .finally(() => !cancelled && setLoading(false)))
+      .catch((error) => reportSilentFailure('loadUpdateSettings', error))
     return () => { cancelled = true }
-  }, [track])
+  }, [])
 
-  // Stored by the page's save bar, through the same route as before
-  const handleSave = async ({ quiet = false } = {}) => {
-    setSaving(true)
-    try {
-      await apiClient.patch('/system/updates/settings', {
-        channel,
-        auto_install: autoInstall,
-        hour,
-        popup_enabled: popupEnabled,
-      })
-      setSaved({ channel, autoInstall, hour, popupEnabled })
-      if (!quiet) showSuccess(t('settings.autoUpdateSaved'))
-      return { ok: true }
-    } catch (err) {
-      if (!quiet) showError(err?.message || t('settings.autoUpdateSaveFailed'))
-      return { ok: false, message: err?.message || t('settings.autoUpdateSaveFailed') }
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const current = { channel, autoInstall, hour, popupEnabled }
-  const count = saved ? Object.keys(current).filter((k) => current[k] !== saved[k]).length : 0
-  useSavePart('updates:auto', {
-    section: 'updates',
-    count,
-    draft: saved ? current : undefined,
-    save: () => handleSave({ quiet: true }),
-    reset: () => {
-      if (!saved) return
-      setChannel(saved.channel)
-      setAutoInstall(saved.autoInstall)
-      setHour(saved.hour)
-      setPopupEnabled(saved.popupEnabled)
+  useSavePart('updates', {
+    changed: draft ? changedKeys(draft, saved, Object.keys(FIELDS)).map((k) => FIELDS[k]) : [],
+    save: async () => {
+      try {
+        await apiClient.patch('/system/updates/settings', { channel: draft.channel, auto_install: draft.autoInstall, hour: draft.hour, popup_enabled: draft.popupEnabled })
+        setSaved(draft)
+        return { ok: true }
+      } catch (err) { return { ok: false, message: err?.message || t('settings.autoUpdateSaveFailed') } }
     },
+    reset: () => setDraft(saved),
   })
-
-  if (loading) return null
+  if (!draft) return null
+  const { channel, autoInstall, hour, popupEnabled } = draft
+  const set = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }))
 
   return (
-    <SettingsGroup legend={t('settings.autoUpdateTitle')} hint={t('settings.autoUpdateDesc')} aria-busy={saving || undefined}>
-      <Select id="set-update_channel" label={t('settings.autoUpdateChannel')} value={channel} onChange={(val) => setChannel(val)}
+    <SettingsGroup legend={t('settings.autoUpdateTitle')} hint={t('settings.autoUpdateDesc')}>
+      <Select id="set-update_channel" label={t('settings.autoUpdateChannel')} value={channel} onChange={set('channel')}
         options={[
           { value: 'stable', label: t('settings.autoUpdateChannelStable') },
           { value: 'rc', label: t('settings.autoUpdateChannelRc') },
         ]} />
       {autoInstall && canAutoUpdate && (
-        <Select id="set-update_hour" short label={t('settings.autoUpdateHour')} value={hour} onChange={(val) => setHour(Number(val))} options={HOUR_OPTIONS} />
+        <Select id="set-update_hour" short label={t('settings.autoUpdateHour')} value={hour} onChange={(val) => set('hour')(Number(val))} options={HOUR_OPTIONS} />
       )}
-      <ToggleSwitch id="set-update_auto_install" checked={autoInstall} onChange={(val) => setAutoInstall(val)} label={t('settings.autoUpdateEnable')}
+      <ToggleSwitch id="set-update_auto_install" checked={autoInstall} onChange={set('autoInstall')} label={t('settings.autoUpdateEnable')}
         description={canAutoUpdate ? t('settings.autoUpdateEnableDesc') : t('settings.autoUpdateDockerHint')} disabled={!canAutoUpdate} />
-      <ToggleSwitch id="set-update_popup" checked={popupEnabled} onChange={(val) => setPopupEnabled(val)} label={t('settings.updatePopupEnable')}
+      <ToggleSwitch id="set-update_popup" checked={popupEnabled} onChange={set('popupEnabled')} label={t('settings.updatePopupEnable')}
         description={t('settings.updatePopupEnableDesc')} />
     </SettingsGroup>
   )

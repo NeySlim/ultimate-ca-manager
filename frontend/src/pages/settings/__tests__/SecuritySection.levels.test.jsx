@@ -9,6 +9,8 @@ vi.mock('react-i18next', () => ({
 }))
 
 import SecuritySection from '../SecuritySection'
+import { encryptionProp } from './encryptionProp'
+import { openFolds } from './openFolds'
 
 const key = { has_private_key: true }
 const CAS = [
@@ -20,10 +22,10 @@ const EXPECTED = ['Acme (Root)', 'Acme (Intermediate, level 2, parent: Acme)', '
 const texts = (field) => within(field).getAllByRole('option').filter((o) => o.value).map((o) => o.textContent)
 
 it('labels the trusted CA options with their level and the parent of a same-named CA', () => {
-  render(<SecuritySection settings={{}} updateSetting={vi.fn()} handleSave={vi.fn()} saving={false}
-    hasPermission={() => true} encryptionStatus={null} setShowEnableEncryptionModal={vi.fn()}
-    setShowDisableEncryptionModal={vi.fn()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
+  render(<SecuritySection settings={{}} updateSetting={vi.fn()}
+    hasPermission={() => true} encryption={encryptionProp()} anomalies={[]} anomaliesLoading={false} loadAnomalies={vi.fn()}
     mtlsSettings={{ enabled: true }} setMtlsSettings={vi.fn()}
-    mtlsLoading={false} mtlsSaving={false} handleMtlsSave={vi.fn()} cas={CAS} />)
+    mtlsLoading={false} cas={CAS} />)
+  openFolds()
   expect(texts(screen.getByLabelText('settings.mtls.trustedCA').closest('.field'))).toEqual(EXPECTED)
 })

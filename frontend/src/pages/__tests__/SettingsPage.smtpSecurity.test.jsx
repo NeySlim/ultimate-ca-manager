@@ -8,12 +8,11 @@ import { render, screen, act, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../settings/EmailSection', () => ({
-  default: ({ settings, updateSetting, handleSave, applyOAuthProviderPreset }) => (
+  default: ({ settings, updateSetting, applyOAuthProviderPreset }) => (
     <div>
       <div data-testid="smtp-security">{settings.smtp_security}</div>
       <button onClick={() => updateSetting('smtp_security', 'ssl')}>pick-ssl</button>
       <button onClick={() => applyOAuthProviderPreset('implicit')}>pick-preset</button>
-      <button onClick={() => handleSave('email')}>save-email</button>
     </div>
   ),
 }))
@@ -60,22 +59,22 @@ describe('SettingsPage: SMTP transport security', () => {
     renderSettings()
     await waitFor(() => expect(shown()).toBe('starttls'))
     await act(async () => { screen.getByText('pick-ssl').click() })
-    await act(async () => { screen.getByText('save-email').click() })
+    await act(async () => { screen.getByRole('button', { name: 'common.save' }).click() })
     await waitFor(() => expect(settingsService.updateEmailSettings).toHaveBeenCalled())
     const body = settingsService.updateEmailSettings.mock.calls[0][0]
     expect(body.smtp_security).toBe('ssl')
     expect(body).not.toHaveProperty('smtp_tls')
   })
 
-  it('a failed settings read does not reset the stored mode on save', async () => {
-    mockEmailApi({})
-    settingsService.getEmailSettings = vi.fn().mockRejectedValue(new Error('boom'))
+  it('a failed read shows no form to save from, and reads again on demand', async () => {
+    mockEmailApi({ smtp_security: 'ssl' })
+    settingsService.getEmailSettings.mockRejectedValueOnce(new Error('boom'))
     renderSettings()
-    await waitFor(() => expect(settingsService.getEmailSettings).toHaveBeenCalled())
-    await screen.findByText('save-email')
-    await act(async () => { screen.getByText('save-email').click() })
-    await waitFor(() => expect(settingsService.updateEmailSettings).toHaveBeenCalled())
-    expect(settingsService.updateEmailSettings.mock.calls[0][0].smtp_security).toBeUndefined()
+    const again = await screen.findByRole('button', { name: 'table.retry' })
+    expect(screen.queryByTestId('smtp-security')).toBeNull()
+    expect(document.getElementById('settings-savebar')).toBeNull()
+    await act(async () => { again.click() })
+    await waitFor(() => expect(shown()).toBe('ssl'))
   })
 
   it('an OAuth preset with implicit TLS selects ssl', async () => {

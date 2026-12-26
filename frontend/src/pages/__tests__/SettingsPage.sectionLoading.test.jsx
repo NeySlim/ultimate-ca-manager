@@ -1,13 +1,12 @@
 /**
- * The Settings page loads a section when it is shown: the section the address names first, then
- * the frames in view, then at idle the frames next to a shown one. A frame never in view and next
- * to none asks nothing.
+ * The Settings page asks what the section shown needs, each thing once, and nothing for the others; a
+ * section is drawn once its own reads have answered (a value typed on a default would be overwritten).
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
-import { showSections, recordNetwork } from './settingsNetwork'
+import { recordNetwork } from './settingsNetwork'
 
 vi.mock('../../hooks/usePermission', () => ({
   usePermission: () => ({
@@ -32,66 +31,59 @@ beforeAll(async () => {
 }, 60000)
 
 beforeEach(() => {
-  // The services' own copy of the shared requests (modules were reset): none passes between tests
   dropSharedRequests()
   net = recordNetwork(apiClient)
 })
 
-const open = (route) => render(<MemoryRouter initialEntries={[route]}><SettingsPage /></MemoryRouter>)
+const open = (tab) => render(<MemoryRouter initialEntries={[tab ? `/settings?tab=${tab}` : '/settings']}><SettingsPage /></MemoryRouter>)
 
-// What the page reads whatever the section: its settings, the history of saves, a running backup or restore
-const PAGE_READS = ['/settings/general', '/settings/email', '/audit/logs', '/system/jobs']
-
-// One read of each section far from General (General, Appearance and Updates excepted)
-const FAR_READS = {
-  scheduler: '/system/scheduler', database: '/system/database/stats', https: '/system/https/cert-info',
-  backup: '/system/backups', security: '/system/security/encryption-status', sso: '/sso/providers',
-  ct: '/settings/ct', audit: '/system/audit/syslog', email: '/system/alerts/expiry', webhooks: '/webhooks',
-  autoRenewal: '/settings/auto-renewal', deploy: '/deploy/targets', microsoftCA: '/microsoft-cas',
-  adConnector: '/ad-connectors', xcepWstep: '/windows-profiles/settings',
+// One read each section alone needs
+const READS = {
+  https: '/system/https/cert-info', security: '/system/security/encryption-status', sso: '/sso/providers',
+  email: '/settings/email', webhooks: '/webhooks', audit: '/system/audit/syslog', ct: '/settings/ct', backup: '/system/backups',
+  scheduler: '/system/scheduler', database: '/system/database/stats', updates: '/system/updates/settings',
 }
 
-describe('Settings page: sections loaded when shown', () => {
-  it('section out of view: no request', async () => {
-    showSections(['general'])
-    open('/settings')
+describe('Settings page: the requests of a section', () => {
+  it.each(Object.keys(READS))('%s asks its own reads, each once, and none of another section', async (id) => {
+    open(id)
+    await waitFor(() => expect(net.asked).toContain(READS[id]))
     await net.quiet()
-    expect(net.asked()).toContain('/settings/public-endpoints')
-    const far = Object.entries(FAR_READS).filter(([, url]) => net.asked().includes(url))
-    expect(far, `asked for sections out of view: ${far.map(([id]) => id)}`).toEqual([])
+    const others = Object.entries(READS).filter(([other, url]) => other !== id && net.asked.includes(url)).map(([other]) => other)
+    expect(others).toEqual([])
+    // The jobs are asked by kind: a running backup, a running restore
+    expect(net.asked.filter((url, i) => url !== '/system/jobs' && net.asked.indexOf(url) !== i)).toEqual([])
+    expect(net.asked.length, net.asked.join('\n')).toBeLessThanOrEqual(6)
   })
 
-  it('opens with at most 15 requests', async () => {
-    showSections(['general'])
-    open('/settings')
+  it('General asks its settings alone: what it folds is read when it is opened', async () => {
+    open()
+    await waitFor(() => expect(net.asked).toContain('/settings/general'))
     await net.quiet()
-    const asked = net.asked()
-    expect(asked.length, asked.join('\n')).toBeLessThanOrEqual(15)
+    expect(net.asked).toEqual(['/settings/general'])
+    const fold = screen.getByRole('button', { name: 'settings.publicEndpoints.title' })
+    fireEvent.click(fold)
+    await waitFor(() => expect(net.asked).toEqual(['/settings/general', '/settings/public-endpoints']))
+    // Closed and opened again: what it read stays
+    fireEvent.click(fold)
+    fireEvent.click(fold)
+    await net.quiet()
+    expect(net.asked).toHaveLength(2)
   })
 
-  it('deep link: the named section loads first', async () => {
-    // The window shows the named frame and the end of the one above it
-    showSections(['webhooks', 'email'])
-    open('/settings?tab=webhooks')
-    await net.quiet()
-    const answered = net.answerIndex('/webhooks')
-    expect(answered).toBeGreaterThan(-1)
-    const before = net.log.slice(0, answered).filter((e) => e.kind === 'ask').map((e) => e.url)
-    expect(before.filter((url) => url !== '/webhooks' && !PAGE_READS.includes(url))).toEqual([])
-    // The frame above, in view too, follows once the named one has answered
-    expect(net.askIndex('/system/alerts/expiry')).toBeGreaterThan(answered)
-  })
-
-  it('preloads the neighbours at idle once the section shown is complete', async () => {
-    showSections(['scheduler'])
-    open('/settings?tab=scheduler')
-    await net.quiet()
-    const answered = net.answerIndex('/system/scheduler')
-    expect(answered).toBeGreaterThan(-1)
-    // Updates above, Database below: asked after the scheduler's answer
-    expect(net.askIndex('/system/updates/settings')).toBeGreaterThan(answered)
-    expect(net.askIndex('/system/database/stats')).toBeGreaterThan(answered)
-    // HTTPS, two frames below, is no neighbour
-    expect(net.asked()).not.toContain('/system/https/cert-info')
+  it('shows a placeholder, not default fields, until the read answers', async () => {
+    let answer
+    const held = new Promise((resolve) => { answer = resolve })
+    const others = apiClient.get.getMockImplementation()
+    apiClient.get.mockImplementation((url, ...rest) => (url === '/system/audit/syslog' ? held : others(url, ...rest)))
+    open('audit')
+    const frame = () => document.getElementById('set-sec-audit')
+    await waitFor(() => expect(apiClient.get).toHaveBeenCalledWith('/system/audit/syslog'))
+    // Long enough for the page's settings to have answered
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(frame().querySelector('#set-syslog_enabled')).toBeNull()
+    expect(frame().querySelector('.sk-panel')).not.toBeNull()
+    await act(async () => { answer({ data: { enabled: true, host: 'logs.example.com', port: 514 } }) })
+    await waitFor(() => expect(frame().querySelector('#set-syslog_host')).toHaveValue('logs.example.com'))
   })
 })

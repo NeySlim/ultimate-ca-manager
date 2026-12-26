@@ -305,7 +305,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
           hint={spnLocked ? t(`${P}hostShared`) : t(`${P}hostHint`, { spn: spnOf(host || 'ucm.example.com', spnService) })}
           error={host && hostProblem ? t(`${P}hostProblem.${hostProblem}`) : undefined} />
         {spnLocked && (
-          <p className="field full small"><Link className="text-link" to="/settings?tab=xcepWstep">{t(`${P}hostSharedLink`)}</Link></p>
+          <p className="field full small"><Link className="text-link" to="/windows">{t(`${P}hostSharedLink`)}</Link></p>
         )}
         {savedSpn && savedSpn.service !== 'HTTP' && (
           <div className="field full"><Notice tone="warn" role="status">{t(`${P}spnNotHttp`, { spn: settings.kerberos_spn })}</Notice></div>
@@ -759,7 +759,7 @@ export default function WindowsForestWizard({ cas = [], hasPermission, resume = 
   // untested draft creates the connector, a write for the write guard
   const verdict = step === 1 && connVerdict ? (
     <TestVerdict message={connVerdict.message} busy={busy} continueWrite={connVerdict.kind === 'values'} onFix={() => setConnVerdict(null)} onContinue={forceConnector}>
-      {connVerdict.kind === 'existing' && <>{' '}<Link className="text-link" to="/settings?tab=adConnector">{t(`${P}connectorFixLink`)}</Link></>}
+      {connVerdict.kind === 'existing' && <>{' '}<Link className="text-link" to="/windows?tab=adConnector">{t(`${P}connectorFixLink`)}</Link></>}
     </TestVerdict>
   ) : null
 

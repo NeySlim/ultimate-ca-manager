@@ -31,6 +31,7 @@ vi.mock('../../../services', () => ({ adConnectorsService: mocks.connectors, win
 import AdConnectorSection from '../AdConnectorSection'
 import WindowsProfileList from '../WindowsProfileList'
 import { actionNames } from '../../../test/moreActions'
+import { rowAction, rowMenu } from './rowActions'
 
 const render2 = (ui) => render(ui, { wrapper: MemoryRouter })
 
@@ -41,8 +42,9 @@ describe('settings lists on a phone', () => {
     const { findByText } = render2(<AdConnectorSection hasPermission={() => true} />)
     const card = (await findByText('corp')).closest('.mobile-record')
     expect(card).not.toBeNull()
-    expect(actionNames(card)).toEqual(expect.arrayContaining(['adConnector.testConnection', 'common.delete']))
-    fireEvent.click(within(card).getByRole('menuitem', { name: 'common.disable' }))
+    expect(rowAction(card, 'adConnector.testConnection')).not.toBeNull()
+    expect(rowMenu(card, 'common.delete')).not.toBeNull()
+    fireEvent.click(rowMenu(card, 'common.disable'))
     expect(mocks.connectors.update).toHaveBeenCalled()
   })
 

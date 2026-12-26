@@ -25,8 +25,8 @@ async function showSupportCard(page: Page) {
 test('on a phone the settings save button is not under the Ko-fi card', async ({ page, api }) => {
   void api
   await showSupportCard(page)
-  await page.goto('/settings')
-  const general = page.getByRole('region', { name: 'General', exact: true })
+  await page.goto('/settings?tab=security')
+  const general = page.getByRole('region', { name: 'Security', exact: true })
   const field = general.getByLabel('Sign-out after inactivity (minutes)')
   const before = await field.inputValue()
   await field.fill(before === '45' ? '46' : '45')

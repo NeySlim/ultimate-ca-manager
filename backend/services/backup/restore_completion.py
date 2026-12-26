@@ -84,9 +84,11 @@ def restore_message(results) -> str:
 
 
 def attach_restore_todo(results) -> None:
-    """Put the per-element "to do" lines in the answer, on both restore routes."""
-    from services.backup.restore_report import restore_todo_lines
+    """Put the per-element lines in the answer, on both restore routes: `todo`, and in
+    `todo_info` those of them that only tell what was done."""
+    from services.backup.restore_report import restore_info_lines, restore_todo_lines
     results['todo'] = restore_todo_lines(results)
+    results['todo_info'] = restore_info_lines(results)
 
 
 def restore_actor():

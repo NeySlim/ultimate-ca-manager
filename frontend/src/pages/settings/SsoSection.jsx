@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Btn, IconBtn, Pill, RecordList, RecordRow, SkeletonPanel } from '../../components/atelier'
+import { Btn, Pill, RecordList, RecordRow, SkeletonPanel } from '../../components/atelier'
 import { SettingsGroup } from '../../components/atelier/SettingsView'
+import RowActions from '../../components/settings/RowActions'
 
 const TYPES = [
   { type: 'ldap', labelKey: 'sso.ldap', descKey: 'sso.providerDescriptions.ldap' },
@@ -25,21 +26,16 @@ export default function SsoSection({ ssoProviders, ssoLoading, ssoReady = false,
         {TYPES.map(({ type, labelKey, descKey }) => {
           const label = t(labelKey)
           const provider = ssoProviders.find(p => p.provider_type === type)
-          const actions = provider ? (
-            <>
-              {canWrite && (
-                <>
-                  <IconBtn icon="send" label={t('sso.testConnection')} disabled={ssoTesting || undefined} onClick={() => handleSsoTest(provider)} />
-                  <IconBtn icon={provider.enabled ? 'pause' : 'play'} write label={provider.enabled ? t('sso.disable') : t('sso.enable')}
-                    onClick={() => handleSsoToggle(provider)} />
-                  {!provider.enabled && (
-                    <IconBtn icon="right" label={t('sso.wizard.resume')} disabled={!ssoReady || undefined} onClick={() => handleSsoWizard(type, provider)} />
-                  )}
-                  <IconBtn icon="edit" label={t('common.edit')} onClick={() => handleSsoEdit(provider)} />
-                </>
-              )}
-              {canDelete && <IconBtn icon="trash" write label={t('common.delete')} onClick={() => setSsoConfirmDelete(provider)} />}
-            </>
+          const resume = { id: 'resume', icon: 'right', label: t('sso.wizard.resume'), disabled: !ssoReady, onClick: () => handleSsoWizard(type, provider) }
+          const test = { id: 'test', icon: 'send', label: t('sso.testConnection'), disabled: ssoTesting, onClick: () => handleSsoTest(provider) }
+          // A provider left off is most often one whose setup was not finished
+          const actions = provider ? (canWrite || canDelete) && (
+            <RowActions name={label} main={canWrite && (provider.enabled ? test : resume)} more={[
+              canWrite && !provider.enabled && test,
+              canWrite && { id: 'edit', icon: 'edit', label: t('common.edit'), onClick: () => handleSsoEdit(provider) },
+              canWrite && { id: 'toggle', icon: provider.enabled ? 'pause' : 'play', label: t(provider.enabled ? 'sso.disable' : 'sso.enable'), write: true, onClick: () => handleSsoToggle(provider) },
+              canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), write: true, danger: true, onClick: () => setSsoConfirmDelete(provider) },
+            ]} />
           ) : hasPermission('admin:system') && (
             <Btn icon="plus" onClick={() => handleSsoWizard(type)} disabled={!ssoReady || undefined}>{t('sso.configure')}</Btn>
           )
