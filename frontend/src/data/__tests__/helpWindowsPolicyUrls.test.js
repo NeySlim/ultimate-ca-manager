@@ -5,13 +5,13 @@
 import { describe, it, expect } from 'vitest'
 import { helpContent } from '../helpContent'
 import { helpGuides } from '../helpGuides'
-import es from '../help/es/settings'
-import fr from '../help/fr/settings'
-import ru from '../help/ru/settings'
-import zh from '../help/zh/settings'
+import es from '../help/es/windows'
+import fr from '../help/fr/windows'
+import ru from '../help/ru/windows'
+import zh from '../help/zh/windows'
 
 const LANGS = [
-  ['en', helpContent.settings, helpGuides.settings],
+  ['en', helpContent.windows, helpGuides.windows],
   ['es', es.helpContent, es.helpGuides],
   ['fr', fr.helpContent, fr.helpGuides],
   ['ru', ru.helpContent, ru.helpGuides],

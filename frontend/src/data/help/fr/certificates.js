@@ -101,7 +101,7 @@ export default {
       },
       {
         title: 'Déploiement (v2.215)',
-        content: "Poussez ce certificat vers des hôtes distants en SSH/SFTP ou vers une API HTTP, réservé aux admins, les cibles se gèrent dans Paramètres › Déploiement.",
+        content: "Poussez ce certificat vers des hôtes distants en SSH/SFTP ou vers une API HTTP, réservé aux admins, les cibles se gèrent dans Modules › Déploiement.",
         items: [
           { label: 'Attacher une cible', text: "Depuis le panneau de détails du certificat : choisissez une cible de déploiement et définissez des chemins de destination absolus pour le certificat, la clé privée et/ou la chaîne complète (au moins un). La chaîne complète omet l’AC racine sauf si Inclure l’AC racine est coché" },
           { label: 'API HTTP (v2.252)', text: "Une cible HTTP n’a pas de chemins : à l’émission, au renouvellement et avec Déployer maintenant, UCM envoie une requête construite à partir du modèle de corps de la cible (certificat, chaîne, sujet, numéro de série, et la clé privée seulement si la cible l’autorise)" },
@@ -235,7 +235,7 @@ Formats d’exportation :
 3. **Fichiers** : où le serveur reçoit les fichiers ; **Suivant** enregistre le déploiement et met en file le premier envoi
 4. **Envoi et renouvellement** : le premier envoi, et ce que fera le renouvellement automatique pour ce certificat ; quand ce réglage global est désactivé et renouvellerait le certificat, une case l’active pour tout certificat dont UCM détient la clé
 
-**Déployer un certificat**, dans Paramètres › Déploiement, ouvre le même assistant, qui demande le certificat à sa troisième étape.
+**Déployer un certificat**, dans Modules › Déploiement, ouvre le même assistant, qui demande le certificat à sa troisième étape.
 
 ## Paires de certificats hybrides (RFC 9763)
 

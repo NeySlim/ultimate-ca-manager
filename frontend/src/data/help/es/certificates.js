@@ -101,7 +101,7 @@ export default {
       },
       {
         title: "Despliegue (v2.215)",
-        content: "Envíe este certificado a hosts remotos por SSH/SFTP o a una API HTTP, solo administradores; los destinos se gestionan en Configuración › Despliegue.",
+        content: "Envíe este certificado a hosts remotos por SSH/SFTP o a una API HTTP, solo administradores; los destinos se gestionan en Módulos › Despliegue.",
         items: [
           { label: "Asociar destino", text: "Desde la vista de detalle del certificado: elija un destino de despliegue y defina rutas de destino absolutas para el certificado, la clave privada y/o la cadena completa (al menos una). La cadena completa omite la CA raíz salvo que esté marcada Incluir CA raíz" },
           { label: "API HTTP (v2.252)", text: "Un destino HTTP no usa rutas: en la emisión, la renovación y Desplegar ahora, UCM envía una solicitud construida a partir de la plantilla de cuerpo del destino (certificado, cadena, sujeto, número de serie y la clave privada solo cuando el destino lo permite)" },
@@ -236,7 +236,7 @@ Formatos de exportación:
 3. **Archivos**: dónde recibe el servidor los archivos; **Siguiente** guarda el despliegue y pone en cola el primer envío
 4. **Envío y renovación**: el primer envío, y lo que hará la renovación automática con este certificado; cuando ese ajuste global está desactivado y lo renovaría, una casilla lo activa para todos los certificados cuya clave guarda UCM
 
-**Desplegar un certificado**, en Configuración › Despliegue, abre el mismo asistente, que pide el certificado en su tercer paso.
+**Desplegar un certificado**, en Módulos › Despliegue, abre el mismo asistente, que pide el certificado en su tercer paso.
 
 ## Pares de certificados híbridos (RFC 9763)
 

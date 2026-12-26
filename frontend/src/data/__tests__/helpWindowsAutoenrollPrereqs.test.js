@@ -7,14 +7,14 @@ import fs from 'fs'
 import path from 'path'
 import { describe, it, expect } from 'vitest'
 import { helpGuides } from '../helpGuides'
-import es from '../help/es/settings'
-import fr from '../help/fr/settings'
-import ru from '../help/ru/settings'
-import zh from '../help/zh/settings'
+import es from '../help/es/windows'
+import fr from '../help/fr/windows'
+import ru from '../help/ru/windows'
+import zh from '../help/zh/windows'
 
 const ADMIN_GUIDE = fs.readFileSync(path.resolve(__dirname, '../../../../docs/ADMIN_GUIDE.md'), 'utf8')
 const LANGS = [
-  ['en', helpGuides.settings], ['es', es.helpGuides], ['fr', fr.helpGuides], ['ru', ru.helpGuides], ['zh', zh.helpGuides],
+  ['en', helpGuides.windows], ['es', es.helpGuides], ['fr', fr.helpGuides], ['ru', ru.helpGuides], ['zh', zh.helpGuides],
 ]
 const GPO = 'Certificate Services Client - Auto-Enrollment'
 const BOXES = ['Renew expired certificates, update pending certificates, and remove revoked certificates',
