@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { panelActions } from '../../test/moreActions'
 import { MemoryRouter, useLocation } from 'react-router'
 import { notificationSpies } from './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
@@ -171,8 +172,7 @@ describe('the ACME accounts', () => {
     at('/acme')
     fireEvent.click(await screen.findByRole('button', { name: 'acct/abcdefghijkl' }))
     const dock = await screen.findByRole('complementary', { name: /atelier.detailOf/ })
-    expect(within(dock).queryByRole('button', { name: 'acme.disableAccount' })).toBeNull()
-    expect(within(dock).queryByRole('button', { name: 'common.delete…' })).toBeNull()
+    expect(panelActions(dock)).toEqual([])
     expect(screen.queryByRole('button', { name: 'acme.newAccount' })).toBeNull()
   })
 
@@ -180,9 +180,10 @@ describe('the ACME accounts', () => {
     at('/acme')
     fireEvent.click(await screen.findByRole('button', { name: 'acct/abcdefghijkl' }))
     const dock = await screen.findByRole('complementary', { name: /atelier.detailOf/ })
-    const remove = within(dock).getByRole('button', { name: 'common.delete…' })
-    // A destructive action that asks first: the danger button and its ellipsis, as the other docks of the zone
-    expect(remove).toHaveClass('btn', 'danger')
+    // What cannot be undone closes the menu, in red, as in the other docks
+    expect(panelActions(dock)).toEqual(['disable', 'delete'])
+    const remove = within(dock).getByRole('menuitem', { name: 'common.delete…' })
+    expect(remove).toHaveClass('danger')
     fireEvent.click(remove)
     await waitFor(() => expect(acmeService.deleteAccount).toHaveBeenCalledWith(5))
   })

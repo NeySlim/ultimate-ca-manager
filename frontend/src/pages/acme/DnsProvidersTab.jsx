@@ -3,7 +3,7 @@
  * and default per provider (the default in words, as on the upstream CAs); test, edit and delete stay on the row and in the dock.
  */
 import { useTranslation } from 'react-i18next'
-import { Btn, ListView, Dock, DockBody, Section, Facts, EmptyBlock, Pill, useClientList, useSortParam } from '../../components/atelier'
+import { ActionMenu, Btn, ListView, Dock, DockBody, Section, Facts, EmptyBlock, Pill, useClientList, useSortParam } from '../../components/atelier'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
 import { Notice } from '../protocols/atelierParts'
@@ -40,7 +40,9 @@ export default function DnsProvidersTab({ dnsProviders, providerTypes = [], onAd
         actions={<>
           <Btn icon="send" onClick={() => onTestProvider(open)}>{t('common.test')}</Btn>
           {canWrite && <Btn icon="edit" write onClick={() => onEditProvider(open)}>{t('common.edit')}</Btn>}
-          {canDelete && <Btn icon="trash" write onClick={() => { onDeleteProvider(open); setOpenId(null) }}>{t('common.delete')}</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: open.name })} name={open.name} items={[
+            canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => { onDeleteProvider(open); setOpenId(null) } },
+          ]} />
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Fold, Input, Modal, Textarea, ToggleSwitch } from '../../components/atelier/Form'
-import { Btn, FilterChips, Icon, IconBtn, Pill, ListView, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, Toolbar, SearchField, useClientList, useSortParam } from '../../components/atelier'
+import { ActionMenu, Btn, FilterChips, Icon, IconBtn, Pill, ListView, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, Toolbar, SearchField, useClientList, useSortParam } from '../../components/atelier'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
 import { CheckLine, Notice } from '../protocols/atelierParts'
@@ -260,10 +260,11 @@ export default function EabTab({ eabRequired, onToggleEabRequired, creating, onC
         sectionsLabel={t('atelier.sectionsOf', { name: name(open) })} sections={[['cred', t('atelier.overview')]]}
         actions={<>
           {canWrite && <Btn icon="edit" write id="eab-edit-domains" onClick={() => startEditingDomains(open)}>{t('acme.eab.editDomainsTitle')}</Btn>}
-          {canWrite && <Btn icon="edit" write id="eab-edit-limits" onClick={() => startEditingLimits(open)}>{t('acme.eab.editLimitsTitle')}</Btn>}
-          {canWrite && <Btn icon="file" write id="eab-edit-notes" onClick={() => startEditingNotes(open)}>{t('acme.eab.editNotesTitle')}</Btn>}
-          {canDelete && open.status === 'active' && <Btn tone="danger" icon="block" onClick={() => handleRevokeEabCredential(open)}>{t('acme.eab.revoke')}</Btn>}
-          {canDelete && open.status !== 'active' && <Btn icon="trash" onClick={() => handleDeleteEabCredential(open)}>{t('acme.eab.delete')}</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: name(open) })} name={name(open)} items={[
+            canWrite && { id: 'limits', icon: 'edit', label: t('acme.eab.editLimitsTitle'), write: true, onClick: () => startEditingLimits(open) },
+            canWrite && { id: 'notes', icon: 'file', label: t('acme.eab.editNotesTitle'), write: true, onClick: () => startEditingNotes(open) },
+            canDelete && { ...removeAction(open), id: 'remove', write: true, onClick: () => removeAction(open).onClick(open) },
+          ]} />
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>

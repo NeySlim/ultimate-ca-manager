@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { panelActions, pickPanelAction } from '../../../test/moreActions'
 
 const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
@@ -123,7 +124,7 @@ describe('AccountDetailPanel deactivation', () => {
   it('asks the mockup question before deactivating, never on its own', async () => {
     const onDeactivate = vi.fn().mockResolvedValue()
     renderPanel({ onDeactivate })
-    fireEvent.click(screen.getByRole('button', { name: 'acme.disableAccount' }))
+    pickPanelAction(document, 'acme.disableAccount')
     expect(onDeactivate).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog', { name: 'acme.disableTitle' })).toHaveTextContent('acme.disableWarning')
     fireEvent.click(screen.getByRole('button', { name: 'acme.disableConfirm' }))
@@ -132,7 +133,7 @@ describe('AccountDetailPanel deactivation', () => {
 
   it('offers no deactivation for a deactivated account, and says it is final', () => {
     renderPanel({ account: { ...account, status: 'deactivated' } })
-    expect(screen.queryByRole('button', { name: 'acme.disableAccount' })).toBeNull()
+    expect(panelActions(document)).not.toContain('disable')
     expect(screen.getByText('acme.deactivationFinal')).toBeInTheDocument()
   })
 })

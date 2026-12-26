@@ -1,6 +1,7 @@
 /** Editing a CA account: the default cannot be unticked and the key algorithm is not editable. */
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { panelActions } from '../../../test/moreActions'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('react-i18next', () => ({
@@ -53,7 +54,8 @@ describe('CaAccountsManager write guard', () => {
   it('suspends Set as default and Edit with the other writes', async () => {
     render(<WithDockSlot><CaAccountsManager accounts={[account()]} canWrite canDelete onUpdate={vi.fn()} onSetDefault={vi.fn()} /></WithDockSlot>)
     screen.getByRole('button', { name: 'Actalis' }).click()
-    expect(blockedWhileSuspended(await screen.findByRole('button', { name: /acme.setDefault/ }))).toBe(true)
-    expect(blockedWhileSuspended(screen.getByRole('button', { name: /common.edit/ }))).toBe(true)
+    expect(blockedWhileSuspended(await screen.findByRole('button', { name: /common.edit/ }))).toBe(true)
+    expect(panelActions(document)).toContain('default')
+    expect(blockedWhileSuspended(screen.getByRole('menuitem', { name: 'acme.setDefault' }))).toBe(true)
   })
 })

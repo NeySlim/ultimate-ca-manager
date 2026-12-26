@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input, SecretInput, Select, Textarea, ToggleSwitch, Modal } from '../../components/atelier/Form'
-import { Btn, Pill, ListView, Dock, DockBody, Section, Facts, EmptyBlock, useClientList, useSortParam } from '../../components/atelier'
+import { ActionMenu, Btn, Pill, ListView, Dock, DockBody, Section, Facts, EmptyBlock, useClientList, useSortParam } from '../../components/atelier'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
 import { copyRow, fact } from '../../components/atelier/facts'
@@ -153,10 +153,12 @@ export default function CaAccountsManager({
         sectionsLabel={t('atelier.sectionsOf', { name: open.label })} sections={sections}
         actions={canWrite && <>
           {!open.is_registered && <Btn icon="key" write onClick={() => onRegister(open.id, open.email)}>{t('acme.registerAccount')}</Btn>}
-          {!open.is_default && <Btn icon="check" write onClick={() => onSetDefault(open.id)}>{t('acme.setDefault')}</Btn>}
           <Btn icon="edit" write onClick={() => openEdit(open)}>{t('common.edit')}</Btn>
-          {canDelete && open.is_registered && onDeactivate && <Btn tone="danger" icon="block" onClick={() => onDeactivate(open.id)}>{t('common.deactivate')}</Btn>}
-          {canDelete && <Btn icon="trash" onClick={() => onDelete(open.id)}>{t('common.delete')}</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: open.label })} name={open.label} items={[
+            !open.is_default && { id: 'default', icon: 'check', label: t('acme.setDefault'), write: true, onClick: () => onSetDefault(open.id) },
+            canDelete && open.is_registered && onDeactivate && { id: 'deactivate', icon: 'pause', label: t('common.deactivate'), danger: true, write: true, onClick: () => onDeactivate(open.id) },
+            canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => onDelete(open.id) },
+          ]} />
         </>}>
         {shown === 'overview' && (
           <div className="module-detail">

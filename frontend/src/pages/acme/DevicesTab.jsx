@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Btn, FilterChips, IconBtn, Pill, ListView, Toolbar, SearchField, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, useSortParam } from '../../components/atelier'
+import { ActionMenu, Btn, FilterChips, IconBtn, Pill, ListView, Toolbar, SearchField, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, useSortParam } from '../../components/atelier'
 import { useDockSelection, asId } from '../../components/atelier/useDockParam'
 import { Modal } from '../../components/atelier/Form'
 import { copyRow, fact } from '../../components/atelier/facts'
@@ -113,8 +113,10 @@ export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete
         sectionsLabel={t('atelier.sectionsOf', { name: device.name })} sections={[['device', t('atelier.overview')]]}
         actions={<>
           {canWrite && <Btn icon="edit" write id="acme-device-edit" onClick={() => setEditing(device)}>{t('common.edit')}</Btn>}
-          {canWrite && <Btn icon={device.enabled ? 'pause' : 'play'} write id="acme-device-toggle" onClick={() => toggle(device)}>{t(device.enabled ? 'common.disable' : 'common.enable')}</Btn>}
-          {canDelete && <Btn tone="danger" icon="trash" write id="acme-device-remove" onClick={() => setRemoving(device)}>{t('acme.devices.remove')}</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: device.name })} name={device.name} items={[
+            canWrite && { id: 'toggle', icon: device.enabled ? 'pause' : 'play', label: t(device.enabled ? 'common.disable' : 'common.enable'), write: true, onClick: () => toggle(device) },
+            canDelete && { id: 'remove', icon: 'trash', label: t('acme.devices.remove'), danger: true, write: true, onClick: () => setRemoving(device) },
+          ]} />
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>

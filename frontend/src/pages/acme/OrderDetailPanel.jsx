@@ -5,7 +5,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Select } from '../../components/atelier/Form'
-import { Btn, Dock, DockBody, Section, Facts, Pill } from '../../components/atelier'
+import { ActionMenu, Btn, Dock, DockBody, Section, Facts, Pill } from '../../components/atelier'
 import { downloadBlob } from '../../lib/utils'
 import { stateLabel } from '../../lib/stateLabel'
 import { dateTimeOf } from '../admin/adminDates'
@@ -47,7 +47,9 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
           {!proxy && canWrite && ['ready', 'processing'].includes(status) && <Btn icon="check" onClick={() => onFinalizeOrder(order)}>{t('acme.finalize')}</Btn>}
           {order.certificate_id && <Btn icon="eye" onClick={() => onViewCertificate(order)}>{t('common.viewCertificate')}</Btn>}
           {!proxy && canWrite && issued && <Btn icon="refresh" write onClick={() => onRenewCertificate(order)}>{t('acme.renewNow')}</Btn>}
-          {canDelete && <Btn icon="trash" id="acme-order-delete" onClick={() => onDeleteOrder(order)}>{t('common.delete')}</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: name })} name={name} items={[
+            canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => onDeleteOrder(order) },
+          ]} />
         </>}>
         <div className="module-detail">
           <Section title={t('acme.orderInfo')}>

@@ -4,7 +4,7 @@
  * row and in the dock, each behind its right.
  */
 import { useTranslation } from 'react-i18next'
-import { Btn, ListView, Dock, DockBody, Section, Facts, EmptyBlock, Pill, useClientList, useSortParam } from '../../components/atelier'
+import { ActionMenu, Btn, ListView, Dock, DockBody, Section, Facts, EmptyBlock, Pill, useClientList, useSortParam } from '../../components/atelier'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
 import { fact, yesNoState } from '../../components/atelier/facts'
@@ -40,7 +40,9 @@ export default function DomainsTab({ acmeDomains, onAdd, onEdit, onDelete, onTes
         actions={<>
           <Btn icon="send" onClick={() => onTest(open)}>{t('acme.testDnsAccess')}</Btn>
           {canWrite && <Btn icon="edit" write onClick={() => onEdit(open)}>{t('common.edit')}</Btn>}
-          {canDelete && <Btn icon="trash" write onClick={() => { onDelete(open); setOpenId(null) }}>{t('common.delete')}</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: open.domain })} name={open.domain} items={[
+            canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => { onDelete(open); setOpenId(null) } },
+          ]} />
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>

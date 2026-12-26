@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { pickPanelAction } from '../../test/moreActions'
 import { MemoryRouter, useLocation } from 'react-router'
 import { notificationSpies } from './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
@@ -168,7 +169,7 @@ describe('the removal of a CA account', () => {
   const remove = async () => {
     at('/acme-client?tab=accounts&item=9')
     const dock = await screen.findByRole('complementary', { name: /atelier.detailOf/ })
-    fireEvent.click(within(dock).getByRole('button', { name: 'common.delete' }))
+    pickPanelAction(dock, 'common.delete')
     await waitFor(() => expect(notificationSpies.showConfirm).toHaveBeenCalledWith('confirmDelete.effect.acmeCaAccount', expect.objectContaining({ title: expect.stringMatching(/^confirmDelete\.title/), variant: 'danger' })))
   }
 

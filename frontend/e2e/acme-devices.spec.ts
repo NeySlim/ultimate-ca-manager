@@ -61,11 +61,13 @@ test('the service is turned on, a device is added, imported, disabled and remove
   await page.getByRole('button', { name: `${label}-alice` }).first().click()
   await expect(page.getByText('This device holds no valid certificate.')).toBeVisible()
   await shoot(page, 'list')
-  await page.locator('#acme-device-toggle').click()
+  await page.locator('.dock-heading [aria-haspopup="menu"]').click()
+  await page.getByTestId('action-menu').locator('[data-action="toggle"]').click()
   const listed = async () => (await api.get(`/acme/devices?search=${label}`)).items
   await expect.poll(async () => (await listed()).find((d) => d.name === `${label}-alice`).enabled).toBe(false)
 
-  await page.locator('#acme-device-remove').click()
+  await page.locator('.dock-heading [aria-haspopup="menu"]').click()
+  await page.getByTestId('action-menu').locator('[data-action="remove"]').click()
   const removal = page.getByTestId('acme-device-remove-dialog')
   await shoot(page, 'remove')
   await removal.getByRole('button', { name: 'Remove the device' }).click()

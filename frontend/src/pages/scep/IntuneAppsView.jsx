@@ -1,7 +1,7 @@
 /** The Entra app registrations that let UCM check the challenges Intune gives: list, detail and form. */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, Dock, DockBody, EmptyBlock, Facts, ListView, Pill, Section, useClientList, useSortParam } from '../../components/atelier'
+import { ActionMenu, Btn, Dock, DockBody, EmptyBlock, Facts, ListView, Pill, Section, useClientList, useSortParam } from '../../components/atelier'
 import { copyRow } from '../../components/atelier/facts'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { useNotification } from '../../contexts'
@@ -71,7 +71,9 @@ export default function IntuneAppsView({ creating, onCreating, onTotal }) {
               sectionsLabel={t('atelier.sectionsOf', { name: app.name })} sections={[['app', t('atelier.overview')]]}
               actions={canEdit && <>
                 <Btn icon="edit" id="scep-app-edit" write onClick={() => setEditing(app)}>{t('common.edit')}</Btn>
-                <Btn icon="trash" tone="danger" id="scep-app-delete" onClick={remove}>{t('common.delete')}</Btn>
+                <ActionMenu label={t('inspector.moreActions', { name: app.name })} name={app.name} items={[
+                  { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: remove },
+                ]} />
               </>}>
               <div className="module-detail">
                 <Section title={t('atelier.properties')}>

@@ -4,6 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { pickPanelAction } from '../../../test/moreActions'
 import en from '../../../i18n/locales/en.json'
 
 const mocks = vi.hoisted(() => ({
@@ -160,7 +161,7 @@ describe('EabTab restrictions and quotas', () => {
     })] })
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: 'cred-7' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit restrictions and quotas' }))
+    pickPanelAction(await screen.findByRole('complementary'), 'Edit restrictions and quotas')
     const dialog = await screen.findByRole('dialog')
     const types = group(dialog, 'Validation types')
     expect(types.getByRole('button', { name: 'DV' })).toHaveAttribute('aria-pressed', 'true')

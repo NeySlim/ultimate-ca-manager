@@ -9,6 +9,9 @@ export function pickAction(button, name) {
   fireEvent.click(menuItem(name))
 }
 
+/** Picks an action in the « … » of the detail panel. */
+export const pickPanelAction = (dock, name) => pickAction(dock.querySelector('.dock-heading [aria-haspopup="menu"]'), name)
+
 /** Every action a row or a card offers, the named button then the open « … » menu, by its words. */
 export function actionsOf(row) {
   const more = row.querySelector('[aria-haspopup="menu"]')
@@ -20,6 +23,7 @@ export const actionNames = (row) => actionsOf(row).map((b) => b.textContent.trim
 /** The object's own actions in the one « … » of a detail panel, by id: how the panel is shown is a group of its own. */
 export function panelActions(dock) {
   const more = dock.querySelector('.dock-heading [aria-haspopup="menu"]')
+  if (!more) return []
   if (more.getAttribute('aria-expanded') !== 'true') fireEvent.click(more)
   return [...dock.querySelectorAll('[data-testid="action-menu"] [role=group]:not([data-group=view]) [data-action]')].map((b) => b.dataset.action)
 }

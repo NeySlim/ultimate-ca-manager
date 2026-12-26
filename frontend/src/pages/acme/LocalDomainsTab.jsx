@@ -3,7 +3,7 @@
  * mockup's module list with its dock; edit and delete stay on the row and in the dock.
  */
 import { useTranslation } from 'react-i18next'
-import { Btn, ListView, Dock, DockBody, Section, Facts, EmptyBlock, Pill, useClientList, useSortParam } from '../../components/atelier'
+import { ActionMenu, Btn, ListView, Dock, DockBody, Section, Facts, EmptyBlock, Pill, useClientList, useSortParam } from '../../components/atelier'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
 
@@ -33,7 +33,9 @@ export default function LocalDomainsTab({ localDomains, onAdd, onEdit, onDelete,
         sectionsLabel={t('atelier.sectionsOf', { name: open.domain })} sections={[['domain', t('atelier.overview')]]}
         actions={<>
           {canWrite && <Btn icon="edit" write onClick={() => onEdit(open)}>{t('common.edit')}</Btn>}
-          {canDelete && <Btn icon="trash" write onClick={() => { onDelete(open); setOpenId(null) }}>{t('common.delete')}</Btn>}
+          <ActionMenu label={t('inspector.moreActions', { name: open.domain })} name={open.domain} items={[
+            canDelete && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => { onDelete(open); setOpenId(null) } },
+          ]} />
         </>}>
         <div className="module-detail">
           <Section title={t('atelier.properties')}>

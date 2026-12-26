@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, FilterChips, IconBtn, Pill, ListView, Toolbar, Dock, DockBody, Section, Facts, EmptyBlock, useSortParam } from '../../components/atelier'
+import { ActionMenu, Btn, FilterChips, IconBtn, Pill, ListView, Toolbar, Dock, DockBody, Section, Facts, EmptyBlock, useSortParam } from '../../components/atelier'
 import { useDockSelection, asId } from '../../components/atelier/useDockParam'
 import { apiClient } from '../../services'
 import { buildQueryString } from '../../services/apiClient'
@@ -112,7 +112,9 @@ export default function LocalOrdersTab({ linkedOrder = null, onCloseLinked, onTo
       tabs={[{ key: opened.id, title: opened.domain, icon: 'refresh' }]} onClose={close}>
       <DockBody icon="refresh" title={opened.domain} badge={pill(opened)} section="order" onSection={() => {}}
         sectionsLabel={t('atelier.sectionsOf', { name: opened.domain })} sections={[['order', t('acme.orderInfo')]]}
-        actions={canDeleteOrders && <Btn icon="trash" id="acme-order-delete" onClick={() => handleDelete(opened)}>{t('common.delete')}</Btn>}>
+        actions={<ActionMenu label={t('inspector.moreActions', { name: opened.domain })} name={opened.domain} items={[
+          canDeleteOrders && { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: () => handleDelete(opened) },
+        ]} />}>
         <div className="module-detail">
           <Section title={t('acme.orderInfo')}>
             <Facts items={[

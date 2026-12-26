@@ -6,7 +6,7 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, Dock, DockBody, Section, Facts, RowAction, RecordList, RecordRow, Pill, AtelierDialog, Icon } from '../../components/atelier'
+import { ActionMenu, Btn, Dock, DockBody, Section, Facts, RowAction, RecordList, RecordRow, Pill, AtelierDialog, Icon } from '../../components/atelier'
 import { apiClient } from '../../services'
 import { useNotification } from '../../contexts'
 import { usePermission } from '../../hooks'
@@ -63,12 +63,10 @@ export default function AccountDock({ account, orders = [], challenges = [], sec
       <DockBody icon="refresh" title={name} badge={pill(account.status)} section={section} onSection={onSection}
         sectionsLabel={t('atelier.sectionsOf', { name })}
         sections={[['account', t('acme.tabs.account')], ['orders', t('acme.orders')], ['challenges', t('common.challenges')]]}
-        actions={<>
-          {canWrite && account.status === 'valid' && (
-            <Btn tone="danger" icon="block" id="acme-disable" onClick={() => setConfirming(true)}>{t('acme.disableAccount')}</Btn>
-          )}
-          {canDelete && <Btn tone="danger" icon="trash" id="acme-delete" onClick={() => onDelete(account.id)}>{t('common.delete')}…</Btn>}
-        </>}>
+        actions={<ActionMenu label={t('inspector.moreActions', { name: name })} name={name} items={[
+          canWrite && account.status === 'valid' && { id: 'disable', icon: 'pause', label: t('acme.disableAccount'), danger: true, write: true, onClick: () => setConfirming(true) },
+          canDelete && { id: 'delete', icon: 'trash', label: `${t('common.delete')}…`, danger: true, write: true, onClick: () => onDelete(account.id) },
+        ]} />}>
         {section === 'account' && (
           <div className="module-detail">
             <Section title={t('acme.tabs.account')}>
@@ -116,7 +114,7 @@ export default function AccountDock({ account, orders = [], challenges = [], sec
         )}
       </DockBody>
       {confirming && (
-        <AtelierDialog size="narrow" title={t('acme.disableTitle')} onClose={() => setConfirming(false)} returnTo="acme-disable">
+        <AtelierDialog size="narrow" title={t('acme.disableTitle')} onClose={() => setConfirming(false)}>
           <div className="notice warn"><Icon name="warning" /><span>{t('acme.disableWarning', { name })}</span></div>
           <Facts items={[[t('acme.tabs.account'), name], fact(t('acme.contact'), currentEmail), fact(t('acme.accountKey'), account.key_type)]} />
           <div className="modal-actions">

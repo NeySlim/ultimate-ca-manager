@@ -1,7 +1,7 @@
 /** The detail of a SCEP profile, and of the default address the server settings define. */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Btn, Dock, DockBody, Facts, Icon, Pill, Section } from '../../components/atelier'
+import { ActionMenu, Btn, Dock, DockBody, Facts, Icon, Pill, Section } from '../../components/atelier'
 import { copyRow, fact, yesNoState } from '../../components/atelier/facts'
 import { usePermission } from '../../hooks'
 import { serialHex } from '../../lib/certificateDetail'
@@ -36,11 +36,13 @@ export function ProfileDock({ profile, badge, busy, actions, onClose }) {
   const challenge = p.intune_enabled ? t('scep.challengeIntune') : p.challenge_set ? t('scep.challengeHidden') : null
   return (
     <ProfileFrame profile={p} badge={badge} onClose={onClose} actions={canEdit && <>
-      <Btn icon={p.enabled ? 'pause' : 'play'} id="scep-toggle" write disabled={busy || undefined} onClick={onToggle}>{t(p.enabled ? 'scep.disable' : 'scep.enable')}</Btn>
-      {!p.intune_enabled && <Btn icon="refresh" id="scep-rotate" write onClick={onRotate}>{t('scep.rotate')}</Btn>}
       <Btn icon="edit" id="scep-edit" write onClick={onEdit}>{t('common.edit')}</Btn>
       <Btn icon="file" id="scep-values" onClick={onValues}>{t('scep.wizard.valuesAction')}</Btn>
-      <Btn icon="trash" tone="danger" id="scep-delete" onClick={onDelete}>{t('common.delete')}</Btn>
+      <ActionMenu label={t('inspector.moreActions', { name: p.name })} name={p.name} items={[
+        !p.intune_enabled && { id: 'rotate', icon: 'refresh', label: t('scep.rotate'), write: true, onClick: onRotate },
+        { id: 'toggle', icon: p.enabled ? 'pause' : 'play', label: t(p.enabled ? 'scep.disable' : 'scep.enable'), write: true, disabled: busy, onClick: onToggle },
+        { id: 'delete', icon: 'trash', label: t('common.delete'), danger: true, write: true, onClick: onDelete },
+      ]} />
     </>}>
       <Section title={t('scep.sections.enrollment')}>
         <Facts items={[

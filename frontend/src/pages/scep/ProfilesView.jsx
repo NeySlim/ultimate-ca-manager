@@ -51,7 +51,6 @@ export default function ProfilesView({ data, rows, empty, error, onEdit, onValue
         await scepService.updateProfile(opened.id, { enabled: !opened.enabled })
         showSuccess(t(opened.enabled ? 'scep.profileDisabled' : 'scep.profileEnabled', { name: opened.name }))
         setProfile(opened.id, { enabled: !opened.enabled })
-        requestAnimationFrame(() => document.getElementById('scep-toggle')?.focus())
       } catch (e) {
         showError(e.message || t('common.saveFailed'))
       }
@@ -99,7 +98,7 @@ export default function ProfilesView({ data, rows, empty, error, onEdit, onValue
           : <ProfileDock profile={opened} badge={pill(opened)} busy={busy} actions={actions} onClose={close} />)}
       </SlotDock>
       {rotate && (
-        <AtelierDialog size="narrow" title={t('scep.rotateTitle')} onClose={() => setRotate(null)} returnTo="scep-rotate">
+        <AtelierDialog size="narrow" title={t('scep.rotateTitle')} onClose={() => setRotate(null)}>
           <div className="notice warn"><Icon name="warning" /><span>{t('scep.rotateWarning', { name: rotate.name })}</span></div>
           <div className="modal-actions">
             <Btn onClick={() => setRotate(null)}>{t('common.cancel')}</Btn>
@@ -108,7 +107,7 @@ export default function ProfilesView({ data, rows, empty, error, onEdit, onValue
         </AtelierDialog>
       )}
       {secret && (
-        <AtelierDialog size="narrow" title={t('scep.newChallengeTitle')} onClose={() => setSecret(null)} returnTo="scep-rotate">
+        <AtelierDialog size="narrow" title={t('scep.newChallengeTitle')} onClose={() => setSecret(null)}>
           <p className="event-detail">{t('scep.newChallengeOnce', { name: secret.name })}{' '}<strong className="mono secret" id="scep-new-secret">{secret.value}</strong></p>
           <p className="small muted">{t('scep.newChallengeHint')}</p>
           <div className="modal-actions">
