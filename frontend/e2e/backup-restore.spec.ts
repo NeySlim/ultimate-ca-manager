@@ -13,6 +13,7 @@ test('a backup created on screen is restored on screen and the report says what 
   await page.locator('#set-sec-backup').getByRole('button', { name: 'Create Backup' }).click()
   const create = page.getByRole('dialog', { name: 'Create Encrypted Backup' })
   await create.getByLabel('Encryption Password').fill(password)
+  await create.getByLabel('Password again').fill(password)
   const download = page.waitForEvent('download')
   await create.getByRole('button', { name: 'Create and Download' }).click()
   const archive = await (await download).path()

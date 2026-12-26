@@ -1,14 +1,14 @@
 import { test, expect, uid, createCA, issueCert } from './support/fixtures'
 
 // No SSH server here: the path a failed test takes, the certificate picked above the assistant, the last step
-test('the deployment assistant from the settings: verdict, picker above it, files, renewal state', async ({ page, api }) => {
+test('the deployment assistant from the Deployment page: verdict, picker above it, files, renewal state', async ({ page, api }) => {
   test.setTimeout(180_000)
   const ca = await createCA(api)
   const cert = await issueCert(api, ca.id)
   const name = uid('dw')
   try {
-    await page.goto('/settings?tab=deploy')
-    const section = page.locator('#set-sec-deploy')
+    await page.goto('/deployment')
+    const section = page.locator('#deployment-body')
     await section.getByRole('button', { name: 'Deploy a certificate' }).first().click()
     const wizard = page.getByTestId('deploy-wizard')
     const title = wizard.locator('#deploy-wizard-step-title')

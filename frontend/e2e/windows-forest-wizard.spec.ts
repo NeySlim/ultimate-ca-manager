@@ -36,7 +36,7 @@ async function walkToKeytab(page: Page, api: Api, made: Made, check: () => Promi
   made.settings = await api.get('/windows-profiles/settings')
   const ca = await createCA(api)
   made.caId = ca.id
-  await page.goto('/settings?tab=xcepWstep')
+  await page.goto('/windows')
   await page.getByRole('button', { name: 'Add a forest' }).first().click()
   const wizard = page.getByTestId('windows-forest-wizard')
   const title = wizard.locator('#forest-wizard-step-title')
@@ -95,7 +95,7 @@ test('steps 1 to 3 save through the real routes', async ({ page, api }) => {
 
     await wizard.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(wizard).toBeHidden()
-    await expect(page.locator('#set-sec-xcepWstep')).toContainText(made.realm)
+    await expect(page.locator('#windows-body')).toContainText(made.realm)
   } finally {
     await cleanUp(api, made)
   }

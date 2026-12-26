@@ -1,6 +1,6 @@
 import { test, expect, createUser } from './support/fixtures'
 
-// Settings and Account (#455): on a wide screen the save state and its buttons belong to the page head,
+// Account (#455): on a wide screen the save state and its buttons belong to the page head,
 // centred over the form column, as head text without a frame, whatever the scroll; nothing of the save
 // is left over the form. A phone keeps the bar at the foot of the form, static while clean, sticky while a change waits.
 const EPS = 1
@@ -9,7 +9,6 @@ const CENTRE = 8
 // The room kept between the title and the state when the head is short of it
 const BESIDE = 20
 const PAGES = [
-  { path: '/settings', field: 'Syslog hostname', route: /\/api\/v2\/settings\/general$/ },
   { path: '/account', field: 'Full Name', route: /\/api\/v2\/account\/profile$/ },
 ]
 type Rect = { x: number; y: number; right: number; bottom: number; width: number; height: number }
@@ -154,7 +153,6 @@ for (const width of [1912, 1280]) {
       })
     }
 
-    // The title of /account runs past the contents column, that of /settings stops short of it
     for (const { path } of PAGES) {
       test(`${path}: a state too long to centre sits right of the title, cut to two lines, whole in its title`, async ({ page, api: _api }) => {
         await page.goto(path)
@@ -197,7 +195,7 @@ const narrow = (page) => page.evaluate(() => {
 for (const [lang, width, h1] of [['ru', 801, 'Моя учётная запись'], ['ru', 820, 'Моя учётная запись'], ['en', 801, 'My Account']] as const) {
   test.describe(`${lang} at ${width} px`, () => {
     test.use({ viewport: { width, height: 867 } })
-    for (const { path, input } of [{ path: '/settings', input: '#set-system_name' }, { path: '/account', input: '#set-full_name' }]) {
+    for (const { path, input } of [{ path: '/account', input: '#set-full_name' }]) {
       test(`${path}: the state and its buttons stay inside the head and the window, clean and modified`, async ({ page: adminPage, api, signIn }) => {
         let page = adminPage
         if (path === '/account') {

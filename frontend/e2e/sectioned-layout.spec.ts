@@ -40,29 +40,7 @@ for (const { path, toc, first } of PAGES) {
   })
 }
 
-test('the settings save state sits in the page head, centred over the form, and counts a change', async ({ page, api }) => {
-  await page.goto('/settings')
-  const bar = page.locator('.page-head #settings-savebar')
-  await expect(bar).toBeVisible()
-  const b = await box(bar)
-  const head = await box(page.locator('.page-head'))
-  const title = await box(page.locator('#main-title'))
-  const form = await box(page.getByRole('region', { name: 'General', exact: true }))
-  // in the head, past the title, its centre on the form column's: nothing of the save over the form (#455)
-  expect(b.y).toBeGreaterThanOrEqual(head.y - EPS)
-  expect(b.y + b.height).toBeLessThanOrEqual(head.y + head.height + EPS)
-  expect(Math.abs(b.x + b.width / 2 - (form.x + form.width / 2))).toBeLessThanOrEqual(EPS)
-  expect(b.x).toBeGreaterThan(title.x + title.width)
-  await expect(page.locator('#settings-form #settings-savebar')).toHaveCount(0)
-  await expect(bar.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
-
-  await page.getByLabel('Syslog hostname').fill(`e2e-${Date.now()}`)
-  await expect(bar.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
-  await bar.getByRole('button', { name: 'Undo changes' }).click()
-  await expect(bar.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
-})
-
-test('a link to ?tab= lands the settings page on that frame', async ({ page, api }) => {
+test('a link to ?tab= opens that section, its title in reach', async ({ page, api }) => {
   await page.goto('/settings?tab=email')
   const title = page.locator('#set-title-email')
   await expect(title).toBeFocused()
@@ -77,7 +55,7 @@ test('every settings section is in view in the table of contents, no title cut',
   await expect(nav).toBeVisible()
   const status = await box(page.getByRole('contentinfo'))
   const links = nav.getByRole('link')
-  expect(await links.count()).toBe(19)
+  expect(await links.count()).toBe(13)
   for (const item of await links.all()) {
     const r = await box(item)
     expect(r.y + r.height).toBeLessThanOrEqual(status.y - 24 + EPS)
@@ -85,19 +63,19 @@ test('every settings section is in view in the table of contents, no title cut',
   expect(await nav.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
 })
 
-test('a short field keeps a short width, a long one its group, a button the width of its text', async ({ page, api }) => {
-  // 1440 px, the card on the column (1168 px), its fields under their caps: a short one 220 px, the public URL 640 px
-  await page.setViewportSize({ width: 1440, height: H })
-  await page.goto('/settings')
-  const general = page.getByRole('region', { name: 'General', exact: true })
-  await expect(general).toBeVisible()
-  expect(Math.abs((await box(general.getByLabel('ACME public port'))).width - 220)).toBeLessThanOrEqual(2)
-  expect(Math.abs((await box(general.getByLabel('Public URL', { exact: true }))).width - 640)).toBeLessThanOrEqual(2)
-  // 1600 px, the card on the column, the group on half of it (619 px): a short field stops at 220 px, the public URL fills the group
-  await page.setViewportSize({ width: W, height: H })
-  const half = (FORM - 2 - 40 - 48) / 2
-  await expect.poll(async () => Math.abs((await box(general.getByLabel('Public URL', { exact: true }))).width - half)).toBeLessThanOrEqual(2)
-  expect(Math.abs((await box(general.getByLabel('ACME public port'))).width - 220)).toBeLessThanOrEqual(2)
+test('a short field keeps a short width, a long one its cap or its group, a button the width of its text', async ({ page, api }) => {
+  // 1440 px, a group per line: the public URL at its cap; 1600 px, two groups abreast: it fills its own (619 px); a short field 220 px
+  for (const [width, long] of [[1440, 640], [W, (FORM - 2 - 40 - 48) / 2]]) {
+    await page.setViewportSize({ width, height: H })
+    await page.goto('/settings?tab=security')
+    const short = page.locator('#set-lockout_duration')
+    await expect(short).toBeVisible()
+    expect(Math.abs((await box(short)).width - 220)).toBeLessThanOrEqual(2)
+    await page.goto('/settings')
+    const url = page.locator('#set-base_url')
+    await expect(url).toBeVisible()
+    expect(Math.abs((await box(url)).width - long)).toBeLessThanOrEqual(2)
+  }
 
   await page.goto('/tools')
   const run = page.getByRole('button', { name: 'Check SSL', exact: true })
@@ -107,13 +85,13 @@ test('a short field keeps a short width, a long one its group, a button the widt
 })
 
 test('a field out of its bounds takes the error border, is named in the bar and sends nothing', async ({ page, api }) => {
-  await page.goto('/settings')
-  const general = page.getByRole('region', { name: 'General', exact: true })
+  await page.goto('/settings?tab=security')
+  const general = page.getByRole('region', { name: 'Security', exact: true })
   const field = general.getByLabel('Sign-out after inactivity (minutes)')
   await field.fill('99999')
   const bar = page.locator('#settings-savebar')
   // The bar names the changed field, as the mockup does
-  await expect(bar).toContainText('Modified, not saved: Sign-out after inactivity (minutes).')
+  await expect(bar).toContainText('Modified, not saved: Sign-out after inactivity (minutes)')
   let sent = false
   page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/api/v2/settings')) sent = true })
   await bar.getByRole('button', { name: 'Save', exact: true }).click()
@@ -134,9 +112,9 @@ test('a field out of its bounds takes the error border, is named in the bar and 
 })
 
 test('in Aurore a field in error keeps its red ring once focused, not the focus halo', async ({ page, api }) => {
-  await page.goto('/settings')
+  await page.goto('/settings?tab=security')
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'aurore'))
-  const general = page.getByRole('region', { name: 'General', exact: true })
+  const general = page.getByRole('region', { name: 'Security', exact: true })
   const field = general.getByLabel('Sign-out after inactivity (minutes)')
   await field.fill('99999')
   const bar = page.locator('#settings-savebar')
@@ -166,8 +144,8 @@ test('the scheduler lists its tasks in the mockup module table, a mockup button 
 })
 
 test('groups of a frame stand 20 px apart', async ({ page, api }) => {
-  await page.goto('/settings')
-  const groups = page.locator('#set-sec-general > .settings-body > .settings-group')
+  await page.goto('/settings?tab=security')
+  const groups = page.locator('#set-sec-security > .settings-body > .settings-group:not(.wide)')
   await expect(groups.first()).toBeVisible()
   // two columns at this width: 20 px between the groups of each
   const boxes = await groups.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, top: r.top, bottom: r.bottom })))

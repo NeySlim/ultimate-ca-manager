@@ -70,13 +70,12 @@ export async function open(page: Page, path: string) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }
 
-/** Settings: each section loads when it comes into view; scrolls the page through until all of them have. */
-export async function showEverySection(page: Page) {
-  const view = page.locator('#view-scroll')
-  await expect.poll(() => view.evaluate((el) => {
-    const end = el.scrollTop + el.clientHeight >= el.scrollHeight - 1
-    el.scrollTop = end ? 0 : el.scrollTop + el.clientHeight
-    return el.querySelectorAll('.settings-section > .settings-body > .sk-panel').length
-  }), { timeout: 30_000, intervals: [150] }).toBe(0)
-  await view.evaluate((el) => { el.scrollTop = 0 })
+/** The sections of the settings, in the order of their menu: one per screen. */
+export const SETTINGS_SECTIONS = ['general', 'appearance', 'https', 'security', 'sso', 'email', 'webhooks', 'audit', 'ct', 'backup', 'scheduler', 'database', 'updates']
+
+/** Opens one of them and waits for its content. */
+export async function openSection(page: Page, id: string) {
+  await open(page, `/settings?tab=${id}`)
+  await expect(page.locator(`#set-sec-${id}`)).toBeVisible()
+  await expect(page.locator('.settings-body .sk-panel')).toHaveCount(0)
 }

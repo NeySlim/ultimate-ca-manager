@@ -1,4 +1,4 @@
-import { test, expect, open, showEverySection, createCA, issueCert } from './support/fixtures'
+import { test, expect, open, openSection, SETTINGS_SECTIONS, createCA, issueCert } from './support/fixtures'
 
 // The measures of the page: past a 1920 px window the page and the bars' contents hold
 // 1852 px, centred, the bars' grounds edge to edge; the form cards and their texts have their own (below).
@@ -225,33 +225,28 @@ const expectCards = async (page, width: number, where: string) => {
   return { toc, cards, wide, col }
 }
 
-// 1551, 1552, 1553: a column of 1279, 1280, 1281 px, each side of the switch of the groups
+// 1551, 1552, 1553: a column of 1279, 1280, 1281 px, each side of the switch of the groups; the groups of Security
+// at every width, every section at the widths that matter
 for (const width of [1280, 1440, 1551, 1552, 1553, 1600, 1920, 2560, 3440]) {
   test(`at ${width}px the settings' cards take the column, with two groups abreast from 1280 px of it`, async ({ page, api: _api }) => {
+    test.setTimeout(90_000)
     await page.setViewportSize({ width, height: 1000 })
-    await open(page, '/settings')
-    await showEverySection(page)
-    const { toc, cards, wide, col } = await expectCards(page, width, '/settings')
-    expect(cards.length).toBeGreaterThan(10)
-    // the limits themselves are on the page: a notice and a help long enough to be cut, a long field at its cap
-    const general = cards.find((c) => c.id === 'set-sec-general')!
-    expect(general.blocks.filter((b) => b.plain).length).toBeGreaterThanOrEqual(4)
-    near(general.fields.find((f) => f.id === 'set-base_url')!.width, Math.min(FIELD, wide ? (general.inner.width - GUTTER) / 2 : general.inner.width), 'public URL')
-    // the restore of a backup, alone after the list of archives, takes the card
-    const backup = cards.find((c) => c.id === 'set-sec-backup')!
-    near(backup.blocks[backup.blocks.length - 1].width, backup.inner.width, 'restore from backup')
-    // The save state is in the page head, centred over the cards' column (#455)
-    const bar = await box(page.locator('.page-head #settings-savebar'))
-    near(bar.x + bar.width / 2, toc.x + 200 + 24 + col / 2, 'save state over the middle of the cards')
-    // A help held to the measure in a centred empty block stays centred under its title
-    const empties = await page.locator('.atl .settings-layout').evaluate((layout) => [...layout.querySelectorAll('.settings-body .empty p')]
-      .filter((p) => (p as HTMLElement).offsetParent)
-      .map((p) => {
-        const a = p.getBoundingClientRect(), b = p.closest('.empty')!.getBoundingClientRect()
-        return Math.round(Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2))
-      }))
-    expect(empties.length).toBeGreaterThan(0)
-    expect(empties.filter((d) => d > 1)).toEqual([])
+    const every = [1280, 1552, 1920].includes(width)
+    for (const id of every ? SETTINGS_SECTIONS : ['general', 'security']) {
+      await openSection(page, id)
+      const { cards, wide } = await expectCards(page, width, id)
+      expect(cards).toHaveLength(1)
+      if (id === 'security') expect(cards[0].blocks.filter((b) => b.plain).length).toBeGreaterThanOrEqual(2)
+      if (id === 'general') near(cards[0].fields.find((f) => f.id === 'set-base_url')!.width, Math.min(FIELD, wide && cards[0].blocks[0].plain ? (cards[0].inner.width - GUTTER) / 2 : cards[0].inner.width), 'public URL')
+      // A help held to the measure in a centred empty block stays centred under its title
+      const off = await page.locator('.atl .settings-layout').evaluate((layout) => [...layout.querySelectorAll('.settings-body .empty p')]
+        .filter((p) => (p as HTMLElement).offsetParent)
+        .map((p) => {
+          const a = p.getBoundingClientRect(), b = p.closest('.empty')!.getBoundingClientRect()
+          return Math.round(Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2))
+        }).filter((d) => d > 1))
+      expect(off, id).toEqual([])
+    }
   })
 }
 
@@ -310,15 +305,12 @@ test('the public URL widens with the window up to its cap, on either side of the
 for (const width of [820, 1024]) {
   test(`at ${width}px the settings keep one group per line in cards on the whole column`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: 1000 })
-    await open(page, '/settings')
-    await showEverySection(page)
     const m = width <= 1000 ? 18 : 24
-    await expect(page.locator('#set-sec-general')).toBeVisible()
-    const cards = await cardsOf(page)
-    expect(cards.length).toBeGreaterThan(10)
-    for (const c of cards) {
-      near(c.width, width - 2 * m - 224, `${c.id} width`)
-      for (const b of c.blocks) near(b.width, c.inner.width, `${c.id} ${b.what} width`)
+    for (const id of ['general', 'security', 'email']) {
+      await openSection(page, id)
+      const [c] = await cardsOf(page)
+      near(c.width, width - 2 * m - 224, `${id} width`)
+      for (const b of c.blocks) near(b.width, c.inner.width, `${id} ${b.what} width`)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   })
