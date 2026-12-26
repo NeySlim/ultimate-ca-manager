@@ -9,6 +9,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Added
+
+- Webhooks: a payload template per webhook (**Custom payload**, `payload_template` in the API) sends the JSON body the receiver expects, with the event, a readable summary and any field of `data`. Without one the body is unchanged (#526).
+
 ### Changed
 
 - Navigation: a side menu in groups replaces the Modules menu, the pinned pages and the status bar. It folds to its icons, opens over the page on a phone, and counts the approvals you may decide and the certificates to renew by hand.

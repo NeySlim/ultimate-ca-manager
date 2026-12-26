@@ -2392,6 +2392,18 @@ Tokens are stored encrypted and never returned in the UI.
 5. Optionally set a **secret** for HMAC signature verification
 6. Click **Create**
 
+### Custom payload
+When the receiving service expects its own fields, open **Custom payload** at the end of the form and write the JSON body it wants. Empty, the UCM body is sent.
+
+\`\`\`json
+{"title": "UCM: {{event}}", "desp": "{{summary}}", "tags": ["UCM"]}
+\`\`\`
+
+- \`{{event}}\`, \`{{timestamp}}\`, \`{{summary}}\` (one readable sentence, in English), \`{{data}}\` and any field of the event by its path: \`{{data.certificate.common_name}}\`
+- Between quotes a value is escaped and cannot break the body; \`{{data|json}}\`, without quotes, writes a whole JSON value
+- A field the event does not carry is empty, or \`null\` with \`|json\`
+- A template that would not give valid JSON is refused at the save; the test and the retries use the template, and the signature covers the body sent
+
 ### Testing
 Click **Test** to send a sample event to the webhook URL and verify it's reachable.
 

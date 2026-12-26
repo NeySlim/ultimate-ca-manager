@@ -57,7 +57,7 @@
 - **HSM** -- 内置 SoftHSM、PKCS#11、Azure Key Vault、Google Cloud KMS、OpenBao/Vault Transit；带不可导出签名密钥的 **HSM 支持的 CA**、PKCS#11 上的 RSA-PSS 和 Brainpool，以及由欧盟合规配置文件检查的所声明设备认证（Common Criteria、EUCC、FIPS 140-3）；连接测试会显示 PKCS#11 模块报告的信息（库、制造商、固件）
 - **Kubernetes / cert-manager** -- 位于 `examples/kubernetes/cert-manager/` 下的参考清单：ClusterIssuer（带 EAB 的 HTTP-01 + DNS-01）、示例 Certificate、Secret 模板
 - **DNS 提供商** -- Cloudflare、Route53、Azure DNS、Plesk 等，用于 ACME DNS-01 质询
-- **Webhooks** -- 针对证书生命周期事件的事件驱动通知（15+ 种事件类型）、**按端点的投递历史及手动重试**、带指数退避的持久化异步投递队列，以及历史记录的保留窗口，使其不会无限增长
+- **Webhooks** -- 针对证书生命周期事件的事件驱动通知（15+ 种事件类型）、**按端点自定义 JSON 内容**、**按端点的投递历史及手动重试**、带指数退避的持久化异步投递队列，以及历史记录的保留窗口，使其不会无限增长
 
 ### 安全与访问
 - **认证** -- 密码、WebAuthn/FIDO2（也可作为第二因素，与 TOTP 并用或取代 TOTP）、TOTP 双因素认证（一次性**备份验证码**可用于登录和解锁会话，并可在账户中重新生成）、mTLS、API 密钥（`X-API-Key` 或 `Authorization: Bearer`）

@@ -361,6 +361,21 @@ In the same section, once a mail server is ready to send, enable automatic certi
 
 The `certificate.expired` webhooks of a pass cover what expired since the previous pass, at most 30 days back: after a longer outage the older expiries are not announced and the log gives their number. A first pass covers the last day.
 
+### Webhooks
+
+**Settings → Webhooks** posts a JSON body to your services for the events you choose, signed in `X-UCM-Signature`. When a service expects its own fields, open **Custom payload** at the end of the form and write the body it wants:
+
+```json
+{"title": "UCM: {{event}}", "desp": "{{summary}}", "tags": ["UCM"]}
+```
+
+- `{{event}}`, `{{timestamp}}`, `{{summary}}` (one readable sentence, in English) and `{{data}}`; a field of the event by its path, `{{data.certificate.common_name}}`.
+- Between quotes, a value is escaped and cannot break the body. `{{data|json}}`, without quotes, writes a whole JSON value.
+- A field the event does not carry is empty, or `null` with `|json`.
+- The save refuses a template that would not give valid JSON. **Send a test event** uses the template, and a retry follows the template as it is then.
+
+An empty field keeps the body of UCM. The fields of each event are in [Custom payload](API_REFERENCE.md#custom-payload).
+
 ---
 
 ## Backup & Restore
