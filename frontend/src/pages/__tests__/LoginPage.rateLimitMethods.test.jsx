@@ -152,7 +152,7 @@ describe('LoginPage 429 banner across methods', () => {
     fireEvent.click(key())
     await waitFor(() => expect(document.getElementById('login-key-error')).toHaveTextContent('auth.page.lockedTitle'))
     // The focus is back on the button the refusal is about
-    expect(document.activeElement).toBe(key())
+    await waitFor(() => expect(document.activeElement).toBe(key()))
     s.authenticateWebAuthn.mockRejectedValueOnce(Object.assign(new Error('Unknown credential'), { status: 401 }))
     fireEvent.click(key())
     await waitFor(() => expect(document.getElementById('login-key-error')).toHaveTextContent('auth.page.keyRefused'))
