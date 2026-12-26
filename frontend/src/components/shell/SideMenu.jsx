@@ -92,7 +92,7 @@ function MenuBody({ can, activeId, work, onShowNodes, modules, idPrefix = 'side'
   )
 }
 
-/** The name of the entry pointed at or focused, beside the folded menu; Escape takes it away. */
+/** The name of the entry pointed at or focused, beside the folded menu; Escape takes it away, and only it: the panel under it waits for the next. */
 function useTip(on) {
   const [tip, setTip] = useState(null)
   const show = (e) => {
@@ -102,7 +102,7 @@ function useTip(on) {
   }
   const hide = () => setTip(null)
   useEffect(() => { if (!on) setTip(null) }, [on])
-  return [on && tip, on ? { onMouseOver: show, onMouseLeave: hide, onFocus: show, onBlur: hide, onScrollCapture: hide, onKeyDown: (e) => { if (e.key === 'Escape') hide() } } : {}]
+  return [on && tip, on ? { onMouseOver: show, onMouseLeave: hide, onFocus: show, onBlur: hide, onScrollCapture: hide, onKeyDown: (e) => { if (tip && e.key === 'Escape') { e.preventDefault(); hide() } } } : {}]
 }
 
 /** onToggle folds and unfolds; `narrow`, the window has no room for the whole menu and onOpenDrawer shows it over the page. */

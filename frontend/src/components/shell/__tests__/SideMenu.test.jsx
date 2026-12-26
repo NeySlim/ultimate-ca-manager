@@ -151,8 +151,10 @@ describe('the side menu', () => {
     expect(tip()).toBeUndefined()
     fireEvent.mouseOver(link('approvals'))
     expect(tip()).toBe('common.approvals · shell.count.approvals|2')
-    fireEvent.keyDown(link('approvals'), { key: 'Escape' })
+    // Escape taken by the tip: the panel under it hears the next one only
+    expect(fireEvent.keyDown(link('approvals'), { key: 'Escape' })).toBe(false)
     expect(tip()).toBeUndefined()
+    expect(fireEvent.keyDown(link('approvals'), { key: 'Escape' })).toBe(true)
     fireEvent.focus(link('cas'))
     expect(tip()).toBe('shell.bar.cas')
     fireEvent.blur(link('cas'))
