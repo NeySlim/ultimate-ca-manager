@@ -706,8 +706,8 @@
   /* A message shows above the bar, whose buttons stay to the finger; in a dialog, which covers the bar, at its own place */
   :root body:has(.settings-savebar.dirty) .atl #toast:not([popover]){bottom:136px}
 }
-/* The row of a box that takes the focus shows whole, with the focus ring: the scroll that brings it stops at the box alone */
-:root .atl .checkbox-line>input{scroll-margin-block:14px}
+/* Settings: the row of a box that takes the focus shows whole, with the focus ring: the scroll that brings it stops at the box alone */
+:root .atl .settings-form .checkbox-line>input{scroll-margin-block:14px}
 
 /* A found host: its name, then its address under it in grey, as a fact's .sub (#461) */
 :root .atl .host-cell>.host-name{display:block;overflow:hidden;text-overflow:ellipsis}

@@ -99,6 +99,29 @@ describe('stepUnheard', () => {
   })
 })
 
+describe('the menu\'s entry with no menu over the page', () => {
+  beforeEach(() => { entries[4] = { idx: 4, menuDrawer: true } })
+  it('is left by a step like another: a page asked for waits for it, and the page under it is heard', () => {
+    const go = vi.fn()
+    arrive(4)
+    expect([asked, heard]).toEqual([[-1], []])
+    whenStill(go)
+    expect(go).not.toHaveBeenCalled()
+    arrive(3)
+    expect(heard).toEqual([3])
+    expect(go).toHaveBeenCalledTimes(1)
+  })
+  it('reached from another page, the page under it opens, its form asked first', () => {
+    const take = vi.fn(() => false)
+    release = takePops(take)
+    here = 1
+    arrive(4)
+    expect(take).not.toHaveBeenCalled()
+    arrive(3)
+    expect([take.mock.calls.length, heard]).toEqual([1, [3]])
+  })
+})
+
 describe('whenStill', () => {
   it('waits for the step under way, and for none otherwise', () => {
     const go = vi.fn()

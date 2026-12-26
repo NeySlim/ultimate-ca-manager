@@ -59,7 +59,8 @@ function onPop(e) {
   // The menu's entry with no menu over the page (Forward, a reload): the page's own is under it, one step back
   if (onDrawerEntry()) {
     kept = true
-    window.history.back()
+    // The page's own is then a press like another: the page shown may not be that one
+    stepUnheard(-1, () => window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state })))
   } else kept = [...takers].some((take) => take(e))
   if (kept) e.stopImmediatePropagation()
 }

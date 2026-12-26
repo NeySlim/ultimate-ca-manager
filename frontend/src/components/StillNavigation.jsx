@@ -10,9 +10,16 @@ const held = new WeakSet()
 function hold(navigator) {
   if (held.has(navigator)) return
   held.add(navigator)
+  // The last page asked for and not opened yet: the same link touched again is that request, not another entry
+  let waiting = null
   for (const way of ['push', 'replace']) {
     const go = navigator[way]
-    navigator[way] = (...to) => whenStill(() => go(...to))
+    navigator[way] = (to, ...rest) => {
+      const asked = `${way} ${navigator.createHref(to)}`
+      if (way === 'push' && asked === waiting) return
+      waiting = asked
+      whenStill(() => { waiting = null; go(to, ...rest) })
+    }
   }
 }
 
