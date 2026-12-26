@@ -110,6 +110,12 @@ for (const [name, width, height] of [['1000 px', 1000, 900], ['a phone', 390, 84
       await expect(page.getByRole('region', { name: region })).toBeVisible()
       await expect(page.getByRole('region', { name: region }).locator('.sk-body')).toHaveCount(0)
     }
+    // Every card keeps its « … » at the top right, beside its title
+    for (const card of await page.locator('.dash-card').filter({ has: page.locator('.card-tools > [aria-haspopup="menu"]') }).all()) {
+      const [title, menu, box] = await Promise.all([card.locator('h2').first(), card.locator('.card-tools > [aria-haspopup="menu"]'), card].map((l) => l.boundingBox()))
+      expect(menu!.y, await card.getAttribute('data-card') || '').toBeLessThan(title!.y + title!.height)
+      expect(box!.x + box!.width - (menu!.x + menu!.width)).toBeLessThanOrEqual(24)
+    }
     const overflow = await page.evaluate(() => {
       const root = document.documentElement
       const scroller = document.getElementById('view-scroll')

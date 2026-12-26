@@ -135,7 +135,7 @@ export default function AdConnectorSection({ hasPermission }) {
   })
   return (
     <>
-      {canWrite && connectors.length > 0 && <HeadActions><Btn tone="primary" icon="plus" onClick={() => setEditing({})}>{t('adConnector.add')}</Btn></HeadActions>}
+      {canWrite && connectors.length > 0 && <HeadActions title={t('settings.tabs.adConnector')} actions={<Btn tone="primary" icon="plus" onClick={() => setEditing({})}>{t('adConnector.add')}</Btn>} />}
       <ObjectList scope="ad" icon="globe" label={t('adConnector.title')} rows={connectors} loading={loading}
         words={(row) => [row.name, row.realm]} searchLabel={t('adConnector.searchPlaceholder')}
         columns={[

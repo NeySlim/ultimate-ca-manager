@@ -47,8 +47,12 @@ test('the bar of a change stays in view, and leaving the section asks first', as
   await expect(bar(page)).toHaveCount(0)
   const field = page.locator('#set-lockout_duration')
   const stored = await field.inputValue()
+  const formTop = () => page.locator('#set-sec-security').evaluate((el) => el.getBoundingClientRect().top)
+  const before = await formTop()
   await field.fill('19')
   await expect(bar(page)).toContainText('Lockout Duration')
+  // On the line of the title: the form under it has not moved
+  expect(await formTop()).toBe(before)
   expect(await inWindow(page, '#settings-savebar')).toBe(true)
   await page.locator('#view-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight })
   expect(await inWindow(page, '#settings-savebar')).toBe(true)
@@ -108,7 +112,7 @@ test.describe('at 1024 px', () => {
     const target = await api.post('/deploy/targets', { name: `e2e-wide-${Date.now()}`, kind: 'http', url: 'https://load-balancer.example.com/api/certificates', http_method: 'PUT', body_template: '{}' })
     try {
       await page.goto('/deployment')
-      const more = page.getByRole('button', { name: `More actions: ${target.name}` })
+      const more = page.getByRole('button', { name: `Other actions for ${target.name}` })
       await expect(more).toBeVisible()
       await expect.poll(() => more.evaluate((el) => el.getBoundingClientRect().right <= innerWidth)).toBe(true)
       expect(await page.locator('#deploy-scroll').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
@@ -126,6 +130,21 @@ test.describe('at 1024 px', () => {
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('the title of the settings keeps its line, and a target is still added from the menu of the head', async ({ page, api }) => {
+    await openSection(page, 'general')
+    const title = page.locator('#main-title')
+    expect((await title.boundingBox())!.height).toBeLessThan(44)
+    const target = await api.post('/deploy/targets', { name: `e2e-phone-${Date.now()}`, kind: 'http', url: 'https://load-balancer.example.com/api/certificates', http_method: 'PUT', body_template: '{}' })
+    try {
+      await page.goto('/deployment')
+      await page.locator('.page-head [data-action="page-more"]').click()
+      await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Add target' }).click()
+      await expect(page.locator('dialog[open]')).toBeVisible()
+    } finally {
+      await api.del(`/deploy/targets/${target.id}`)
+    }
+  })
 
   test('a section is picked from the select, the page never wider than the screen', async ({ page, api: _api }) => {
     test.setTimeout(90_000)

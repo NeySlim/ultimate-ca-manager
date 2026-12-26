@@ -40,7 +40,8 @@ for (const [width, height] of [[1440, 620], [390, 700]]) {
             const at = await focused(page)
             if (!at) { left = seen.length > 0 || i > 6; continue }
             seen.push(at.name)
-            expect(at, `${key} ${i}`).toMatchObject({ over: false, out: false })
+            // The page scrolls smoothly to the field: judged once there
+            await expect.poll(() => focused(page), { message: `${key} ${i} ${at.name}`, timeout: 2000 }).toMatchObject({ over: false, out: false })
           }
         }
         expect(seen.length).toBeGreaterThan(1)

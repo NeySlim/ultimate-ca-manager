@@ -44,7 +44,7 @@ export default function MicrosoftCASection({ mscaConnections, mscaLoading, mscaT
   }
   return (
     <>
-      {admin && mscaConnections.length > 0 && <HeadActions><Btn tone="primary" icon="plus" onClick={handleMscaCreate}>{t('msca.addConnection')}</Btn></HeadActions>}
+      {admin && mscaConnections.length > 0 && <HeadActions title={t('settings.tabs.microsoftCA')} actions={<Btn tone="primary" icon="plus" onClick={handleMscaCreate}>{t('msca.addConnection')}</Btn>} />}
       <ObjectList scope="msca" icon="plug" label={t('settings.tabs.microsoftCA')} rows={mscaConnections} loading={mscaLoading}
         words={(row) => [row.name, row.server, row.ca_name, row.default_template]} searchLabel={t('msca.searchPlaceholder')}
         columns={[

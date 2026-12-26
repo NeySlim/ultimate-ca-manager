@@ -366,4 +366,5 @@
 @media(max-width:800px){
 .atl .dash-card>.panel-heading:has(.card-fold){padding-right:96px}
 .atl .card-tools>.card-fold{position:absolute;top:10px;right:48px;width:40px;min-height:40px}
+.atl .card-tools>[aria-haspopup="menu"]{position:absolute;top:10px;right:8px;width:40px;min-height:40px}
 }

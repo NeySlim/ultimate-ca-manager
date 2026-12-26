@@ -9,7 +9,7 @@ export function ShortLivedMark({ item, t }) {
   if (item?.no_rev_avail !== true && !isShortLived(item)) return null
   return (
     <span className="chip" data-mark="short" data-testid="short-lived-badge" title={shortLivedRule(item, t)}>
-      <Icon name="clock" />{t('certificates.shortLived.mark')}
+      <Icon name="clock" /><span className="mark-words">{t('certificates.shortLived.mark')}</span>
     </span>
   )
 }

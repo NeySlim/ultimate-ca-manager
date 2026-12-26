@@ -9,7 +9,7 @@ vi.mock('react-i18next', async () => {
 const layout = vi.hoisted(() => ({ isMobile: false }))
 vi.mock('../../../contexts/MobileContext', () => ({ useMobile: () => ({ isMobile: layout.isMobile }) }))
 
-import { PageHead } from '../PageHead'
+import { HeadActions, PageHead } from '../PageHead'
 import { Btn } from '../Btn'
 import { pickAction } from '../../../test/moreActions'
 
@@ -47,5 +47,22 @@ describe('PageHead', () => {
   it('draws neither an empty bar nor an empty menu', () => {
     head({ more: [false], actions: false })
     expect(document.querySelector('.page-head .actions')).toBeNull()
+  })
+})
+
+describe('HeadActions', () => {
+  const tab = () => render(<><PageHead title="Deployment" slot /><main><HeadActions title="Targets" more={more} actions={<Btn tone="primary">New</Btn>} /></main></>)
+
+  it('puts the actions of a tab in the head, the same way', () => {
+    tab()
+    expect(buttons().slice(0, 2)).toEqual(['Import', 'New'])
+    expect(document.querySelector('main')).toBeEmptyDOMElement()
+  })
+
+  it('keeps every one of them in the menu on a phone', () => {
+    layout.isMobile = true
+    tab()
+    pickAction(document.querySelector('.page-head [data-action="page-more"]'), 'Import')
+    expect(onImport).toHaveBeenCalledTimes(1)
   })
 })
