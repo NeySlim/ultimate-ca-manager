@@ -167,11 +167,14 @@ for (const [title, failures] of [['once is drawn on a second try', 1], ['at each
     if (failures === 1) await expect(win.getByTestId('ca-side').getByRole('heading', { name: 'Revocation' })).toBeVisible()
     else {
       await expect(win.getByRole('alert')).toBeVisible()
-      await win.locator('[data-action="float-close"]').click()
-      await expect(win).toHaveCount(0)
     }
     await expect(page.locator('#main-title')).toBeVisible()
     expect([asked, loads]).toEqual([2, 1])
+    if (failures === 1) return
+    // Its button reloads the page, the window back with its content
+    await page.unroute('**/assets/CAFloat-*.js')
+    await win.getByRole('alert').getByRole('button').click()
+    await expect(win.getByTestId('ca-side').getByRole('heading', { name: 'Revocation' })).toBeVisible()
   })
 }
 

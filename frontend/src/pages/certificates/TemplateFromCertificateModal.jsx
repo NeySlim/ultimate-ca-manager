@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Modal } from '../../components/atelier/Form'
 import { Icon } from '../../components/atelier/Icon'
 import { SkeletonPanel } from '../../components/atelier'
+import { WindowBoundary } from '../../components/detached/WindowBoundary'
 import { importTwice } from '../../navigation/pages'
 import { templatesService } from '../../services'
 import { useNotification } from '../../contexts'
@@ -67,9 +68,11 @@ export function TemplateFromCertificateModal({ certificate, onClose, onCreated }
               )}
             </span>
           </div>
-          <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
-            <TemplateForm template={seeded.seed} onSubmit={create} onCancel={onClose} />
-          </Suspense>
+          <WindowBoundary>
+            <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
+              <TemplateForm template={seeded.seed} onSubmit={create} onCancel={onClose} />
+            </Suspense>
+          </WindowBoundary>
         </>
       )}
     </Modal>

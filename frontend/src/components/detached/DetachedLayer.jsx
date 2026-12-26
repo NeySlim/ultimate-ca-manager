@@ -58,7 +58,7 @@ export function DetachedLayer() {
               maximized={maximized} onToggleMax={() => toggleMax(w.key)}
               z={BASE_Z + ranks.get(w.key)} front={w.key === top} onPlace={(r, how) => place(w.key, r, how)} onFront={() => front(w.key)} onClose={() => close(w.key)}
               takeFocus={focusKey === w.key} onFocused={clearFocus}>
-              <WindowBoundary fallback={<p className="muted small float-note" role="alert">{t('inspector.loadFailed')}</p>}>
+              <WindowBoundary>
                 <Suspense fallback={<SkeletonPanel label={t('common.loading')} />}>
                   <Body ids={w.ids} idPrefix={prefix} onTitle={(title) => retitle(w.key, title)}
                     onClose={() => close(w.key)} onReplace={(ids) => replace(w.key, ids)} />

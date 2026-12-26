@@ -57,7 +57,7 @@ export class ErrorBoundary extends Component {
           return
         }
         this.setState({ reconnectStatus: 'reloading' })
-        this._pollTimer = setTimeout(() => { if (this._wasDown) window.location.reload(); else reloadOnce() }, 800)
+        this._pollTimer = setTimeout(() => { if (this._wasDown) window.location.reload(); else if (!reloadOnce()) this.setState({ reconnectStatus: 'stopped' }) }, 800)
         return
       }
     } catch {

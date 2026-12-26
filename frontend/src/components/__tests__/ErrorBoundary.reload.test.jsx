@@ -39,6 +39,13 @@ describe('the error screen reloads by itself without looping', () => {
     expect(reload).toHaveBeenCalledTimes(2)
   })
 
+  it.each(['getItem', 'setItem'])('no storage (%s refused): the error stays, no reload', async (method) => {
+    vi.spyOn(Storage.prototype, method).mockImplementation(() => { throw new Error('refused') })
+    await open()
+    expect(reload).not.toHaveBeenCalled()
+    expect(screen.queryByText(/reconnect|Service is back/)).toBeNull()
+  })
+
   it('the service back after an outage: reloaded, even right after another reload', async () => {
     (await open()).unmount()
     await open(false, false)
