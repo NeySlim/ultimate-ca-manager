@@ -96,6 +96,23 @@ describe('useLeaveGuard', () => {
     await waitFor(() => expect(where()).toBe('/start'))
   })
 
+  it('answered before the address is put back, counts its step from the page, not from where Back led', async () => {
+    mount()
+    await click('open')
+    const go = window.history.go.bind(window.history)
+    let putBack
+    const spy = vi.spyOn(window.history, 'go').mockImplementationOnce((n) => { putBack = () => go(n) })
+    try {
+      await act(async () => { window.history.back() })
+      await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+      await click('leave')
+      expect(spy.mock.calls).toEqual([[1]])
+      await act(async () => { putBack() })
+      await waitFor(() => expect(where()).toBe('/start'))
+      expect(spy.mock.calls).toEqual([[1], [-1]])
+    } finally { spy.mockRestore() }
+  })
+
   it('asks the browser before a reload, and nothing at all once nothing is pending', async () => {
     const { unmount } = mount()
     await click('open')
