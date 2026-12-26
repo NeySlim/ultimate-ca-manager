@@ -59,7 +59,7 @@ async function tailwindSizes() {
 }
 
 const styles = ['index.css', ...fs.readdirSync(path.join(SRC, 'styles'), { recursive: true }).filter((f) => f.endsWith('.css')).map((f) => `styles/${f}`),
-  'components/shell/shell.css']
+  'components/shell/shell.css', 'components/shell/side-menu.css', 'components/settings/settings.css']
 const SCALE = 'styles/atelier/scope.css'
 const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 

@@ -10,6 +10,5 @@ export function rowMenu(row, label) {
   const button = row.querySelector('.object-actions [aria-haspopup="menu"]')
   if (!button) return label === undefined ? [] : null
   if (button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button)
-  const entries = [...row.querySelectorAll('[role="menuitem"]')]
-  return label === undefined ? entries.map((el) => el.textContent) : entries.find((el) => el.textContent === label) || null
+  return label === undefined ? [...row.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent) : within(row).queryByRole('menuitem', { name: label })
 }
