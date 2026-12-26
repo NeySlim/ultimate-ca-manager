@@ -63,6 +63,9 @@ function Where() {
   const { pathname, search } = useLocation()
   return <p data-testid="where">{pathname + search}</p>
 }
+const OPEN = { dashboard: { folded: [] } }
+const FOLDED = ['issuance', 'revocation', 'hierarchy', 'activity', 'authorities', 'revocations']
+const foldedCards = () => [...document.querySelectorAll('.dash-folded button')].map((e) => e.id.replace('card-unfold-', ''))
 const show = () => render(<MemoryRouter><OverviewPage /><Where /></MemoryRouter>)
 const cards = () => [...document.querySelectorAll('.dash-cards > .dash-card')].map((e) => e.dataset.card)
 const saved = () => store.persist.mock.calls.at(-1)
@@ -71,11 +74,12 @@ const frame = () => new Promise((done) => requestAnimationFrame(() => done()))
 beforeEach(() => { store.prefs = {}; store.persist.mockClear(); perms.list = ['*']; vi.clearAllMocks() })
 
 describe('cards shown', () => {
-  it('shows the ten cards by default in the mockup order, under the banner, the assistant and the figures strip', () => {
+  it('opens on what waits for an action, then the figures, the state of the automation, and the statistics folded', () => {
     show()
-    expect(cards()).toEqual(ALL)
+    expect(cards()).toEqual(['queue', 'health', 'horizon', 'compliance'])
+    expect(foldedCards()).toEqual(FOLDED)
     const view = document.getElementById('view-scroll')
-    expect([...view.children].map((c) => c.dataset.testid || c.className)).toEqual(['setup', 'strip', 'dash-cards', 'kofi'])
+    expect([...view.children].map((c) => c.dataset.testid || c.className)).toEqual(['setup', 'dash-cards dash-lead', 'strip', 'dash-cards', 'dash-folded', 'kofi'])
     expect(screen.getByTestId('key-banner').compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -85,19 +89,27 @@ describe('cards shown', () => {
     expect(cards()).toEqual(['activity', 'queue', 'horizon', 'hierarchy', 'compliance', 'issuance', 'revocation', 'authorities', 'revocations'])
   })
 
-  it('a head preset shows its cards, is saved under the dashboard key and reads as pressed', () => {
+  it('a queue the user moved down stays where it was put, under the figures', () => {
+    store.prefs = { dashboard: { order: ['health', 'queue'] } }
     show()
-    const manager = screen.getByText('overview.presets.manager')
-    expect(manager.id).toBe('head-preset-manager')
+    expect(document.querySelector('.dash-lead')).toBeNull()
+    expect(cards().slice(0, 2)).toEqual(['health', 'queue'])
+  })
+
+  it('a preset of the Cards dialog shows its cards, is saved under the dashboard key and reads as pressed', () => {
+    show()
+    expect(document.querySelector('.page-head [data-dash-preset]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'overview.layout.cardsLabel' }))
+    const manager = document.getElementById('preset-manager')
     expect(manager.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(manager)
     expect(cards()).toEqual(['compliance', 'horizon', 'hierarchy', 'activity'])
     const [key, value] = saved()
     expect(key).toBe('dashboard')
     expect(value.hidden.sort()).toEqual(['authorities', 'health', 'issuance', 'queue', 'revocation', 'revocations'])
-    expect(Object.keys(value).sort()).toEqual(['hidden', 'order', 'queueShowAll'])
-    expect(screen.getByText('overview.presets.manager').getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByText('overview.presets.operator').getAttribute('aria-pressed')).toBe('false')
+    expect(Object.keys(value).sort()).toEqual(['folded', 'hidden', 'order', 'queueShowAll'])
+    expect(manager.getAttribute('aria-pressed')).toBe('true')
+    expect(document.getElementById('preset-operator').getAttribute('aria-pressed')).toBe('false')
   })
 
   it('with every card hidden, says so and offers the Cards dialog', () => {
@@ -147,6 +159,40 @@ describe('card menu', () => {
     try {
       await waitFor(() => expect(document.activeElement.id).toBe('card-menu-btn-horizon'))
     } finally { focus.mockRestore() }
+  })
+})
+
+describe('folding a card', () => {
+  it('puts it away with its requests, keeps the choice, and gives it back in its place with the focus', async () => {
+    store.prefs = OPEN
+    show()
+    expect(cards()).toEqual(ALL)
+    expect(document.querySelector('.dash-folded')).toBeNull()
+    fireEvent.click(document.getElementById('card-fold-health'))
+    expect(cards()).not.toContain('health')
+    expect(saved()[1].folded).toEqual(['health'])
+    await act(frame)
+    const unfold = document.getElementById('card-unfold-health')
+    expect(document.activeElement).toBe(unfold)
+    expect(unfold).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(unfold)
+    expect(cards()).toEqual(ALL)
+    expect(saved()[1].folded).toEqual([])
+    expect(notify.showInfo).not.toHaveBeenCalled()
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('card-health-title')))
+  })
+
+  it('what waits for an action has no such button', () => {
+    show()
+    expect(document.getElementById('card-fold-queue')).toBeNull()
+    expect(document.getElementById('card-fold-health')).toBeInTheDocument()
+  })
+
+  it('a folded card asked for by a figure opens again', () => {
+    store.prefs = { dashboard: { folded: ['health'] } }
+    show()
+    act(() => { seen.page.showCard('health') })
+    expect(cards()).toContain('health')
   })
 })
 
@@ -234,8 +280,7 @@ describe('Cards dialog', () => {
   it('offers the three presets, says the choice is saved, and closes on Done to the Cards button', async () => {
     show()
     const dialog = open()
-    expect(dialog.getAllByRole('button', { pressed: false }).concat(dialog.getAllByRole('button', { pressed: true }))
-      .filter((b) => b.classList.contains('preset-btn'))).toHaveLength(3)
+    expect(document.querySelectorAll('#cards-dialog .preset-btn[aria-pressed]')).toHaveLength(3)
     fireEvent.click(dialog.getByText('overview.presets.operator'))
     expect(cards()).toEqual(['queue', 'health', 'hierarchy', 'horizon'])
     expect(dialog.getByText('overview.presets.operator').closest('button').getAttribute('aria-pressed')).toBe('true')

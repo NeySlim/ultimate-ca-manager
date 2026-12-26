@@ -9755,11 +9755,9 @@
     "title": "Übersicht",
     "allHidden": "Wählen Sie die anzuzeigenden Karten oder wenden Sie eine Voreinstellung an.",
     "presets": {
-      "label": "Karten-Voreinstellung",
       "operator": "Operator",
       "manager": "Manager",
       "all": "Alle Karten",
-      "short": "Voreinstellung",
       "allHint": "Alle Karten in der ursprünglichen Reihenfolge",
       "rowLabel": "Voreinstellungen"
     },
@@ -9786,8 +9784,6 @@
       "errorTitle": "„{{name}}“ konnte nicht geladen werden"
     },
     "queue": {
-      "sub": "Nach Dringlichkeit: kritische Einträge zuerst, dann nach Fälligkeit; was nur beobachtet werden muss, kommt zuletzt.",
-      "subFiltered": "{{shown}} von {{total}}, Filter „{{name}}“.",
       "toRenew_one": "{{count}} manuelle Erneuerung fällig",
       "toRenew_other": "{{count}} manuelle Erneuerungen fällig",
       "filterLabel": "Warteschlange nach Typ filtern",
@@ -9829,7 +9825,9 @@
       "watchHide_one": "Die {{count}} zu beobachtende Zeile ausblenden",
       "watchHide_other": "Die {{count}} zu beobachtenden Zeilen ausblenden",
       "countdown_one": "{{count}} Tag von 30 übrig",
-      "countdown_other": "{{count}} Tage von 30 übrig"
+      "countdown_other": "{{count}} Tage von 30 übrig",
+      "watcherTitle": "Zu beobachten",
+      "watchNoteOthers": "heute nichts zu tun oder Sache eines berechtigten Kontos"
     },
     "kind": {
       "acme_order_failed": "ACME-Fehler",
@@ -9979,10 +9977,7 @@
       "failures_one": "{{count}} Fehler",
       "failures_other": "{{count}} Fehler",
       "sparkAlt": "{{name}}, pro Tag, älteste zuerst. Erfolge: {{ok}}. Fehler: {{failed}}.",
-      "alerts_one": "{{count}} Zeile meldet ein Problem.",
-      "alerts_other": "{{count}} Zeilen melden ein Problem.",
       "seeQueue": "Zu bearbeiten anzeigen",
-      "allFine": "Keine Zeile meldet ein Problem.",
       "failLink_one": "{{count}} {{name}}-Fehler in {{span}}: Siehe die zu wiederholenden Bestellungen unter Zu bearbeiten",
       "failLink_other": "{{count}} {{name}}-Fehler in {{span}}: Siehe die zu wiederholenden Bestellungen unter Zu bearbeiten",
       "taskCount_one": "{{count}} Aufgabe",
@@ -9999,7 +9994,13 @@
       "tableCaption_other": "Vorgänge pro UTC-Tag, über {{count}} Tage",
       "okOf": "{{name}}: Erfolge",
       "failedOf": "{{name}}: Fehlschläge",
-      "seeActivity": "Öffnet Aktivität mit den Fehlschlägen dieses Tages"
+      "seeActivity": "Öffnet Aktivität mit den Fehlschlägen dieses Tages",
+      "quiet_one": "{{count}} Dienst ohne Auffälligkeit",
+      "quiet_other": "{{count}} Dienste ohne Auffälligkeit",
+      "quietShow_one": "{{count}} Dienst ohne Auffälligkeit anzeigen",
+      "quietShow_other": "{{count}} Dienste ohne Auffälligkeit anzeigen",
+      "quietHide_one": "{{count}} Dienst ohne Auffälligkeit ausblenden",
+      "quietHide_other": "{{count}} Dienste ohne Auffälligkeit ausblenden"
     },
     "filter": {
       "status": "Status",
@@ -10128,7 +10129,6 @@
       "gone": "Eintrag #{{id}} existiert nicht mehr."
     },
     "refresh": "Aktualisieren",
-    "intent": "Was heute Ihre Aktion erfordert, dann der Zustand der Automatisierung, der Hierarchie und der Compliance.",
     "actions": {
       "issue": "Ausstellen"
     },
@@ -10145,16 +10145,14 @@
       "hide": "Karte ausblenden",
       "hidden": "{{name}} ist ausgeblendet. Die Schaltfläche Karten zeigt sie wieder an.",
       "listLabel": "Karten, in der Reihenfolge der Seite",
-      "cardShown": "Karte „{{name}}“ wird wieder angezeigt."
+      "cardShown": "Karte „{{name}}“ wird wieder angezeigt.",
+      "folded": "Eingeklappte Karten"
     },
     "metrics": {
-      "queueSub": "{{act}}, {{watch}} zu beobachten",
       "failures": "Fehler heute",
       "failuresSub": "ACME, SCEP und EST, UTC-Tag",
       "certificates": "Zertifikate",
       "inventory": "Vollständiger Bestand",
-      "interventions_one": "{{count}} Eingriff",
-      "interventions_other": "{{count}} Eingriffe",
       "toCheck": "Zu prüfen",
       "issuedSub_one": "ausgestellt in {{count}} Tag",
       "issuedSub_other": "ausgestellt in {{count}} Tagen",
@@ -10442,7 +10440,9 @@
         "closeWaiting": "Schließen, Zustellung ausstehend",
         "closeFailed": "Schließen, nicht zugestellt"
       }
-    }
+    },
+    "foldCard": "Karte {{name}} einklappen",
+    "foldCardTitle": "Karte einklappen"
   },
   "connectionTest": {
     "reasons": {

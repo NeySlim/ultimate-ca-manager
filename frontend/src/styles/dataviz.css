@@ -68,6 +68,9 @@
 .atl .delta.good{color:var(--good)}
 .atl .delta.bad{color:var(--bad)}
 .atl .delta.muted{color:var(--muted)}
+/* The queue card says its own count: three figures are left, the last on its own line on a phone */
+.atl .metric-strip.three{grid-template-columns:repeat(3,1fr)}
+@media(max-width:800px){.atl .metric-strip.three{grid-template-columns:repeat(2,1fr)}.atl .metric-strip.three .metric.stat:last-child{grid-column:1/-1;border-right:0}}
 @media(max-width:1000px){.atl .metric-strip .metric.stat{padding:0 14px}}
 @media(max-width:800px){
   .atl .metric-strip .metric.stat{padding:0 14px}
@@ -115,6 +118,8 @@
 .atl .svc[data-tone=bad]{background:var(--badbg)}
 .atl .svc[data-tone=bad] :is(.pulse,.icon,.svc-state){color:var(--bad)}
 :root[data-theme|=aurore] .atl .svc .pulse{box-shadow:0 0 8px currentColor}
+.atl .health-quiet{border-top:1px solid var(--line)}
+.atl .health-quiet .queue-icon{color:var(--good)}
 @container (max-width:600px){.atl .health-row.proto{grid-template-columns:minmax(0,1fr) auto}.atl .health-row.proto .mirror{grid-column:1/-1;grid-row:2}}
 
 /* Compliance: the ring of the score and its grades, one gauge per rule */
@@ -348,3 +353,8 @@
 .atl .svc .pulse{position:relative}
 .atl .svc .pulse.live::after{content:'';position:absolute;inset:0;border-radius:50%;background:currentColor;animation:svc-ping 1.8s ease-out 3}
 @media(prefers-reduced-motion:reduce){.atl .svc .pulse.live::after{animation:none;opacity:0}}
+
+/* Overview: the queue before the figures, and the cards folded away, one line of buttons under the others */
+.atl .dash-lead{margin-bottom:20px}
+.atl .dash-folded{display:flex;flex-wrap:wrap;gap:8px}
+.atl .dash-cards+.dash-folded{margin-top:20px}

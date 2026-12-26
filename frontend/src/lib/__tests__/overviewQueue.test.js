@@ -1,7 +1,7 @@
 /** Work queue groups: every kind the server may send has its chip, and the split never hides a critical row. */
 import { describe, it, expect } from 'vitest'
 import en from '../../i18n/locales/en.json'
-import { GROUP_OF, QUEUE_GROUPS, isWatch, queueSplit } from '../overviewQueue'
+import { GROUP_OF, QUEUE_GROUPS, actsOn, isWatch, onlyWatches, queueSplit, toAct } from '../overviewQueue'
 
 describe('queue groups', () => {
   it('place every kind of the queue in exactly one group, each with a label and a cause', () => {
@@ -25,6 +25,27 @@ describe('queue groups', () => {
       items: [{ kind: 'ca_expiring', tier: 'critical', id: 1 }, { kind: 'ca_expiring', tier: 'warning', id: 2 }],
     }
     expect(queueSplit(data)).toEqual({ total: 20, watch: 4, act: 16 })
+  })
+
+  it('is the account\'s own: a row it has no right to settle is to watch, critical or not', () => {
+    const can = (...held) => actsOn({ hasPermission: (p) => held.includes(p) })
+    const data = { total: 5, counts: { approval_pending: 2, crl_missing: 1, manual_renewal_due: 2 },
+      items: [{ kind: 'crl_missing', tier: 'critical', id: 1 }] }
+    expect(queueSplit(data, can('write:certificates', 'read:approvals'))).toEqual({ total: 5, act: 2, watch: 3 })
+    expect(queueSplit(data, can('read:certificates'))).toEqual({ total: 5, act: 0, watch: 5 })
+    expect(isWatch({ kind: 'crl_missing', tier: 'critical' }, can('write:cas'))).toBe(true)
+    expect(toAct(data, 'crl_missing', can('write:crl'))).toBe(1)
+    expect(onlyWatches(can('read:certificates', 'read:cas'))).toBe(true)
+    expect(onlyWatches(can('write:scep'))).toBe(false)
+  })
+
+  it('counts a right held on some CAs only', () => {
+    expect(actsOn({ canAny: (p) => p === 'write:approvals', hasPermission: () => false })('approval_pending')).toBe(true)
+  })
+
+  it('every kind names the right that settles it', () => {
+    const none = actsOn({ hasPermission: () => false })
+    for (const kind of Object.values(QUEUE_GROUPS).flat()) expect(none(kind), kind).toBe(false)
   })
 
   it('has no figure before the queue answered', () => {

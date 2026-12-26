@@ -9755,11 +9755,9 @@
     "title": "Visão geral",
     "allHidden": "Escolha os cartões a exibir ou aplique uma predefinição.",
     "presets": {
-      "label": "Predefinição de cartões",
       "operator": "Operador",
       "manager": "Gerenciador",
       "all": "Todos os cartões",
-      "short": "Predefinição",
       "allHint": "Every card, in the initial order",
       "rowLabel": "Predefinições"
     },
@@ -9786,8 +9784,6 @@
       "errorTitle": "Não foi possível carregar “{{name}}”"
     },
     "queue": {
-      "sub": "Por urgência: primeiro os itens críticos, depois por data de vencimento; o que só precisa de vigilância fica no fim.",
-      "subFiltered": "{{shown}} de {{total}}, filtro \"{{name}}\".",
       "toRenew_one": "{{count}} renovação manual a vencer",
       "toRenew_other": "{{count}} renovações manuais a vencer",
       "filterLabel": "Filtrar a fila por tipo",
@@ -9829,7 +9825,9 @@
       "watchHide_one": "Ocultar {{count}} linha em observação",
       "watchHide_other": "Ocultar {{count}} linhas em observação",
       "countdown_one": "{{count}} dia restante de 30",
-      "countdown_other": "{{count}} dias restantes de 30"
+      "countdown_other": "{{count}} dias restantes de 30",
+      "watcherTitle": "A acompanhar",
+      "watchNoteOthers": "nada a fazer hoje, ou para uma conta com o direito necessário"
     },
     "kind": {
       "acme_order_failed": "Falha ACME",
@@ -9979,10 +9977,7 @@
       "failures_one": "{{count}} falha",
       "failures_other": "{{count}} falhas",
       "sparkAlt": "{{name}}, por dia, do mais antigo para o mais recente. Êxitos: {{ok}}. Falhas: {{failed}}.",
-      "alerts_one": "{{count}} linha indica um problema.",
-      "alerts_other": "{{count}} linhas indicam um problema.",
       "seeQueue": "Ver Pendências",
-      "allFine": "Nenhuma linha indica um problema.",
       "failLink_one": "{{count}} falha de {{name}} em {{span}}: veja as ordens a repetir em Pendências",
       "failLink_other": "{{count}} falhas de {{name}} em {{span}}: veja as ordens a repetir em Pendências",
       "taskCount_one": "{{count}} tarefa",
@@ -9999,7 +9994,13 @@
       "tableCaption_other": "Operações por dia UTC, em {{count}} dias",
       "okOf": "Sucessos de {{name}}",
       "failedOf": "Falhas de {{name}}",
-      "seeActivity": "Abre Atividade nas falhas deste dia"
+      "seeActivity": "Abre Atividade nas falhas deste dia",
+      "quiet_one": "{{count}} serviço sem nada a relatar",
+      "quiet_other": "{{count}} serviços sem nada a relatar",
+      "quietShow_one": "Mostrar o serviço sem nada a relatar",
+      "quietShow_other": "Mostrar os {{count}} serviços sem nada a relatar",
+      "quietHide_one": "Ocultar o serviço sem nada a relatar",
+      "quietHide_other": "Ocultar os {{count}} serviços sem nada a relatar"
     },
     "filter": {
       "status": "Estado",
@@ -10128,7 +10129,6 @@
       "gone": "O item #{{id}} já não existe."
     },
     "refresh": "Atualizar",
-    "intent": "O que requer sua ação hoje e, depois, o estado da automatização, da hierarquia e da conformidade.",
     "actions": {
       "issue": "Emitir"
     },
@@ -10145,16 +10145,14 @@
       "hide": "Ocultar o cartão",
       "hidden": "{{name}} está oculto. O botão Cartões volta a mostrá-lo.",
       "listLabel": "Cartões, pela ordem da página",
-      "cardShown": "Cartão “{{name}}” exibido novamente."
+      "cardShown": "Cartão “{{name}}” exibido novamente.",
+      "folded": "Cartões recolhidos"
     },
     "metrics": {
-      "queueSub": "{{act}}, {{watch}} em observação",
       "failures": "Falhas hoje",
       "failuresSub": "ACME, SCEP e EST, dia UTC",
       "certificates": "Certificados",
       "inventory": "Inventário completo",
-      "interventions_one": "{{count}} intervenção",
-      "interventions_other": "{{count}} intervenções",
       "toCheck": "Verificando",
       "issuedSub_one": "emitido em {{count}} dia",
       "issuedSub_other": "emitidos em {{count}} dias",
@@ -10442,7 +10440,9 @@
         "closeWaiting": "Fechar, entrega pendente",
         "closeFailed": "Fechar, não entregue"
       }
-    }
+    },
+    "foldCard": "Recolher o cartão {{name}}",
+    "foldCardTitle": "Recolher o cartão"
   },
   "connectionTest": {
     "reasons": {

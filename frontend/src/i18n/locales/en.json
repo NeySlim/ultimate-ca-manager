@@ -9755,11 +9755,9 @@
     "title": "Overview",
     "allHidden": "Choose the cards to show or apply a preset.",
     "presets": {
-      "label": "Card preset",
       "operator": "Operator",
       "manager": "Manager",
       "all": "All cards",
-      "short": "Preset",
       "allHint": "All the cards, initial order",
       "rowLabel": "Presets"
     },
@@ -9786,8 +9784,6 @@
       "errorTitle": "Could not load “{{name}}”"
     },
     "queue": {
-      "sub": "By urgency: critical items first, then by due date; what only needs watching comes last.",
-      "subFiltered": "{{shown}} of {{total}}, filter \"{{name}}\".",
       "toRenew_one": "{{count}} manual renewal due",
       "toRenew_other": "{{count}} manual renewals due",
       "filterLabel": "Filter the queue by type",
@@ -9829,7 +9825,9 @@
       "watchHide_one": "Hide the {{count}} row to watch",
       "watchHide_other": "Hide the {{count}} rows to watch",
       "countdown_one": "{{count}} day left of 30",
-      "countdown_other": "{{count}} days left of 30"
+      "countdown_other": "{{count}} days left of 30",
+      "watcherTitle": "To watch",
+      "watchNoteOthers": "nothing to do today, or for an account that holds the right"
     },
     "kind": {
       "acme_order_failed": "ACME failure",
@@ -9979,10 +9977,7 @@
       "failures_one": "{{count}} failure",
       "failures_other": "{{count}} failures",
       "sparkAlt": "{{name}}, per day, oldest first. Successes: {{ok}}. Failures: {{failed}}.",
-      "alerts_one": "{{count}} line reports a problem.",
-      "alerts_other": "{{count}} lines report a problem.",
       "seeQueue": "See To handle",
-      "allFine": "No line reports a problem.",
       "failLink_one": "{{count}} {{name}} failure over {{span}}: see the orders to retry in To handle",
       "failLink_other": "{{count}} {{name}} failures over {{span}}: see the orders to retry in To handle",
       "taskCount_one": "{{count}} task",
@@ -9999,7 +9994,13 @@
       "tableCaption_other": "Operations per UTC day, over {{count}} days",
       "okOf": "{{name}} successes",
       "failedOf": "{{name}} failures",
-      "seeActivity": "Opens Activity on this day’s failures"
+      "seeActivity": "Opens Activity on this day’s failures",
+      "quiet_one": "{{count}} service with nothing to report",
+      "quiet_other": "{{count}} services with nothing to report",
+      "quietShow_one": "Show the {{count}} service with nothing to report",
+      "quietShow_other": "Show the {{count}} services with nothing to report",
+      "quietHide_one": "Hide the {{count}} service with nothing to report",
+      "quietHide_other": "Hide the {{count}} services with nothing to report"
     },
     "filter": {
       "status": "Status",
@@ -10128,7 +10129,6 @@
       "gone": "Item #{{id}} no longer exists."
     },
     "refresh": "Refresh",
-    "intent": "What needs your action today, then the state of automation, of the hierarchy and of compliance.",
     "actions": {
       "issue": "Issue"
     },
@@ -10145,16 +10145,14 @@
       "hide": "Hide the card",
       "hidden": "Card “{{name}}” hidden. The Cards button shows it again.",
       "listLabel": "Cards, in the order of the page",
-      "cardShown": "Card “{{name}}” shown again."
+      "cardShown": "Card “{{name}}” shown again.",
+      "folded": "Folded cards"
     },
     "metrics": {
-      "queueSub": "{{act}}, {{watch}} to watch",
       "failures": "Failures today",
       "failuresSub": "ACME, SCEP and EST, UTC day",
       "certificates": "Certificates",
       "inventory": "Full inventory",
-      "interventions_one": "{{count}} intervention",
-      "interventions_other": "{{count}} interventions",
       "toCheck": "To check",
       "issuedSub_one": "issued over {{count}} day",
       "issuedSub_other": "issued over {{count}} days",
@@ -10442,7 +10440,9 @@
         "closeWaiting": "Close, delivery pending",
         "closeFailed": "Close, not delivered"
       }
-    }
+    },
+    "foldCard": "Fold the {{name}} card",
+    "foldCardTitle": "Fold the card"
   },
   "connectionTest": {
     "reasons": {

@@ -57,17 +57,6 @@ const slowQueue = (page: Page) => page.route('**/api/v2/dashboard/queue**', asyn
   await route.continue()
 })
 
-test('the To handle figure brings the queue title below the masthead', async ({ page, api }) => {
-  await createCA(api, { validityDays: 100 })
-  await page.goto('/')
-  const figure = page.locator('a.metric.stat[data-metric="queue"][href="#card-queue"]')
-  await expect(figure).toBeVisible()
-  await figure.click()
-  const title = page.locator('#card-queue-title')
-  await expect(title).toBeFocused()
-  expect(await clearOfMasthead(title)).toMatchObject({ scrolled: true, below: true, drawn: true })
-})
-
 test('a hidden queue shown again by the To handle figure brings its title below the masthead', async ({ page, api }) => {
   const before = ((await api.get('/account/preferences')) || {}).dashboard
   await createCA(api, { validityDays: 100 })

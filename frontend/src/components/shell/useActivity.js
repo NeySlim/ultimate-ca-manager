@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { approvalsService } from '../../services/approvals.service'
 import { overviewService } from '../../services/overview.service'
 import jobsService from '../../services/jobs.service'
-import { queueSplit } from '../../lib/overviewQueue'
+import { actsOn, queueSplit } from '../../lib/overviewQueue'
 
 export const ACTIVITY_POLL_MS = 60000
 const unwrap = (res) => res?.data ?? res
@@ -34,7 +34,7 @@ export function useActivity(can) {
       }
       if (queue) {
         overviewService.getQueue(undefined, { reuse: opening === true })
-          .then((res) => { const { act } = queueSplit(unwrap(res)); if (act !== null) set({ queue: act }) })
+          .then((res) => { const { act } = queueSplit(unwrap(res), actsOn(can)); if (act !== null) set({ queue: act }) })
           .catch(() => {})
       }
       if (jobs) {

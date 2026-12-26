@@ -9755,11 +9755,9 @@
     "title": "概要",
     "allHidden": "表示するカードを選ぶか、プリセットを適用してください。",
     "presets": {
-      "label": "カードのプリセット",
       "operator": "オペレーター",
       "manager": "マネージャー",
       "all": "すべてのカード",
-      "short": "プリセット",
       "allHint": "すべてのカード、初期の順序",
       "rowLabel": "プリセット"
     },
@@ -9786,8 +9784,6 @@
       "errorTitle": "「{{name}}」を読み込めませんでした"
     },
     "queue": {
-      "sub": "緊急度順: 重大な項目が先、次に期限順。監視のみで足りるものは最後です。",
-      "subFiltered": "{{total}} 件中 {{shown}} 件、フィルター「{{name}}」。",
       "toRenew_one": "手動更新の期限が近いもの {{count}} 件",
       "toRenew_other": "手動更新の期限が近いもの {{count}} 件",
       "filterLabel": "タイプでキューを絞り込む",
@@ -9829,7 +9825,9 @@
       "watchHide_one": "監視対象 {{count}} 行を非表示",
       "watchHide_other": "監視対象 {{count}} 行を非表示",
       "countdown_one": "30 日のうち残り {{count}} 日",
-      "countdown_other": "30 日のうち残り {{count}} 日"
+      "countdown_other": "30 日のうち残り {{count}} 日",
+      "watcherTitle": "要注視",
+      "watchNoteOthers": "本日の作業なし、または権限を持つアカウントが対応"
     },
     "kind": {
       "acme_order_failed": "ACMEオーダーの失敗",
@@ -9979,10 +9977,7 @@
       "failures_one": "失敗 {{count}} 件",
       "failures_other": "失敗 {{count}} 件",
       "sparkAlt": "{{name}}、日別、古い順。成功: {{ok}}。失敗: {{failed}}。",
-      "alerts_one": "{{count}} 行で問題が報告されています。",
-      "alerts_other": "{{count}} 行で問題が報告されています。",
       "seeQueue": "「要処理」を表示",
-      "allFine": "問題が報告されている行はありません。",
       "failLink_one": "{{span}}で{{name}}の失敗 {{count}} 件: 「要処理」で再試行するオーダーを確認",
       "failLink_other": "{{span}}で{{name}}の失敗 {{count}} 件: 「要処理」で再試行するオーダーを確認",
       "taskCount_one": "{{count}} 件のタスク",
@@ -9999,7 +9994,13 @@
       "tableCaption_other": "UTC 日ごとの操作、{{count}} 日間",
       "okOf": "{{name}}の成功",
       "failedOf": "{{name}}の失敗",
-      "seeActivity": "この日の失敗についてアクティビティを開きます"
+      "seeActivity": "この日の失敗についてアクティビティを開きます",
+      "quiet_one": "異常のないサービス {{count}} 件",
+      "quiet_other": "異常のないサービス {{count}} 件",
+      "quietShow_one": "異常のないサービス {{count}} 件を表示",
+      "quietShow_other": "異常のないサービス {{count}} 件を表示",
+      "quietHide_one": "異常のないサービス {{count}} 件を非表示",
+      "quietHide_other": "異常のないサービス {{count}} 件を非表示"
     },
     "filter": {
       "status": "ステータス",
@@ -10128,7 +10129,6 @@
       "gone": "項目 #{{id}} は存在しません。"
     },
     "refresh": "更新",
-    "intent": "今日対応が必要なこと、次に自動化、階層、コンプライアンスの状態。",
     "actions": {
       "issue": "発行"
     },
@@ -10145,16 +10145,14 @@
       "hide": "カードを非表示",
       "hidden": "{{name}} は非表示です。「カード」ボタンで再表示できます。",
       "listLabel": "カード（ページの表示順）",
-      "cardShown": "カード「{{name}}」を再表示しました。"
+      "cardShown": "カード「{{name}}」を再表示しました。",
+      "folded": "折りたたんだカード"
     },
     "metrics": {
-      "queueSub": "{{act}}、監視 {{watch}}",
       "failures": "本日の失敗",
       "failuresSub": "ACME、SCEP、EST（UTC日）",
       "certificates": "証明書",
       "inventory": "全インベントリ",
-      "interventions_one": "要対応 {{count}} 件",
-      "interventions_other": "要対応 {{count}} 件",
       "toCheck": "要確認",
       "issuedSub_one": "{{count}} 日間に発行",
       "issuedSub_other": "{{count}} 日間に発行",
@@ -10442,7 +10440,9 @@
         "closeWaiting": "閉じる（配信待ち）",
         "closeFailed": "閉じる（未配信）"
       }
-    }
+    },
+    "foldCard": "カード「{{name}}」を折りたたむ",
+    "foldCardTitle": "カードを折りたたむ"
   },
   "connectionTest": {
     "reasons": {

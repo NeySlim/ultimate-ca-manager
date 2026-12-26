@@ -10249,11 +10249,9 @@
     "title": "Обзор",
     "allHidden": "Выберите карточки для показа или примените набор.",
     "presets": {
-      "label": "Набор карточек",
       "operator": "Оператор",
       "manager": "Менеджер",
       "all": "Все карточки",
-      "short": "Набор",
       "allHint": "Все карточки, исходный порядок",
       "rowLabel": "Наборы"
     },
@@ -10280,8 +10278,6 @@
       "errorTitle": "Не удалось загрузить «{{name}}»"
     },
     "queue": {
-      "sub": "По срочности: сначала критические, затем по сроку; то, за чем достаточно наблюдать, идёт последним.",
-      "subFiltered": "{{shown}} из {{total}}, фильтр «{{name}}».",
       "toRenew_one": "{{count}} продление вручную",
       "toRenew_other": "{{count}} продления вручную",
       "toRenew_few": "{{count}} продления вручную",
@@ -10335,7 +10331,9 @@
       "countdown_one": "Осталось {{count}} день из 30",
       "countdown_few": "Осталось {{count}} дня из 30",
       "countdown_many": "Осталось {{count}} дней из 30",
-      "countdown_other": "Осталось {{count}} дня из 30"
+      "countdown_other": "Осталось {{count}} дня из 30",
+      "watcherTitle": "Под наблюдением",
+      "watchNoteOthers": "сегодня делать ничего не нужно, либо это задача учётной записи с нужным правом"
     },
     "kind": {
       "acme_order_failed": "Сбой ACME",
@@ -10523,12 +10521,7 @@
       "failures_few": "{{count}} сбоя",
       "failures_many": "{{count}} сбоев",
       "sparkAlt": "{{name}}, по дням, от самого раннего. Успехи: {{ok}}. Сбои: {{failed}}.",
-      "alerts_one": "{{count}} строка сообщает о проблеме.",
-      "alerts_other": "{{count}} строки сообщают о проблеме.",
-      "alerts_few": "{{count}} строки сообщают о проблеме.",
-      "alerts_many": "{{count}} строк сообщают о проблеме.",
       "seeQueue": "Открыть «Требует внимания»",
-      "allFine": "Ни одна строка не сообщает о проблеме.",
       "failLink_one": "{{count}} сбой {{name}} за {{span}}: заказы для повтора в «Требует внимания»",
       "failLink_other": "{{count}} сбоев {{name}} за {{span}}: заказы для повтора в «Требует внимания»",
       "taskCount_one": "{{count}} задача",
@@ -10555,7 +10548,19 @@
       "tableCaption_many": "Операции по суткам UTC, за {{count}} дней",
       "okOf": "{{name}}: успешно",
       "failedOf": "{{name}}: сбои",
-      "seeActivity": "Открывает «Активность» на сбоях этого дня"
+      "seeActivity": "Открывает «Активность» на сбоях этого дня",
+      "quiet_one": "{{count}} служба без замечаний",
+      "quiet_other": "{{count}} службы без замечаний",
+      "quiet_few": "{{count}} службы без замечаний",
+      "quiet_many": "{{count}} служб без замечаний",
+      "quietShow_one": "Показать {{count}} службу без замечаний",
+      "quietShow_other": "Показать {{count}} службы без замечаний",
+      "quietShow_few": "Показать {{count}} службы без замечаний",
+      "quietShow_many": "Показать {{count}} служб без замечаний",
+      "quietHide_one": "Скрыть {{count}} службу без замечаний",
+      "quietHide_other": "Скрыть {{count}} службы без замечаний",
+      "quietHide_few": "Скрыть {{count}} службы без замечаний",
+      "quietHide_many": "Скрыть {{count}} служб без замечаний"
     },
     "filter": {
       "status": "Статус",
@@ -10716,7 +10721,6 @@
       "gone": "Элемента №{{id}} больше не существует."
     },
     "refresh": "Обновить",
-    "intent": "Что требует ваших действий сегодня, затем состояние автоматизации, иерархии и соответствия.",
     "actions": {
       "issue": "Выпустить"
     },
@@ -10735,19 +10739,15 @@
       "hide": "Скрыть карточку",
       "hidden": "Карточка «{{name}}» скрыта. Кнопка «Карточки» снова её покажет.",
       "listLabel": "Карточки в порядке страницы",
-      "cardShown": "Карточка «{{name}}» снова показана."
+      "cardShown": "Карточка «{{name}}» снова показана.",
+      "folded": "Свёрнутые карточки"
     },
     "metrics": {
-      "queueSub": "{{act}}, {{watch}} под наблюдением",
       "failures": "Сбои за сегодня",
       "failuresSub": "ACME, SCEP и EST, сутки UTC",
       "certificates": "Сертификаты",
       "inventory": "Полный перечень",
-      "interventions_one": "{{count}} действие",
-      "interventions_other": "{{count}} действий",
       "toCheck": "Проверить",
-      "interventions_few": "{{count}} действия",
-      "interventions_many": "{{count}} действий",
       "issuedSub_one": "выпущено за {{count}} день",
       "issuedSub_other": "выпущено за {{count}} дня",
       "issuedSub_few": "выпущено за {{count}} дня",
@@ -11110,7 +11110,9 @@
         "closeWaiting": "Закрыть, доставка ожидает",
         "closeFailed": "Закрыть, не доставлено"
       }
-    }
+    },
+    "foldCard": "Свернуть карточку «{{name}}»",
+    "foldCardTitle": "Свернуть карточку"
   },
   "connectionTest": {
     "reasons": {

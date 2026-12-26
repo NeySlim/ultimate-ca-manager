@@ -20,18 +20,40 @@ export const SINCE_KINDS = ['acme_order_failed', 'acme_client_renewal_failed', '
 /** Kinds the server dates with the time of the request: there is no deadline to show. */
 export const UNDATED_KINDS = ['crl_missing', 'crl_refused']
 
-/** A row to watch is never a critical one: those stay among the interventions. */
-export const isWatch = (item) => WATCH_KINDS.includes(item.kind) && item.tier !== 'critical'
+// The right that settles a row of each kind, as the routes behind its action ask it
+const RIGHT_OF = {
+  acme_order_failed: 'write:acme', acme_client_renewal_failed: 'write:acme',
+  approval_pending: 'write:approvals', scep_request_pending: 'write:scep', key_recovery_pending: 'admin:key_recovery',
+  crl_due: 'write:crl', crl_missing: 'write:crl', crl_refused: 'write:crl',
+  ca_expiring: 'write:cas', truststore_expiring: 'write:truststore',
+  manual_renewal_due: 'write:certificates', client_renewal_overdue: 'write:certificates',
+  auto_renewal_blocked: 'write:certificates', renewal_declined: 'write:certificates',
+  deploy_binding_left_behind: 'write:deploy', https_binding_left_behind: 'admin:system',
+}
 
-/** Interventions and rows to watch in the whole queue, from the totals per kind and the critical rows loaded. */
-export function queueSplit(data) {
-  const counts = data?.counts && typeof data.counts === 'object' ? data.counts : {}
-  const items = Array.isArray(data?.items) ? data.items : []
+/** Whether this account can act on a kind of row (a right held on some CAs counts: the server judges the object). */
+export const actsOn = (can) => (kind) => !RIGHT_OF[kind] || (can.canAny ? can.canAny(RIGHT_OF[kind]) : can.hasPermission(RIGHT_OF[kind]))
+
+/** An account that can act on nothing has rows to watch, not tasks. */
+export const onlyWatches = (acts) => !Object.keys(RIGHT_OF).some(acts)
+
+const anyone = () => true
+
+/** To watch: what the account cannot act on, or what needs no action today (never a critical row). */
+export const isWatch = (item, acts = anyone) => !acts(item.kind) || (WATCH_KINDS.includes(item.kind) && item.tier !== 'critical')
+
+/** Rows of `kind` to act on in the whole queue: of the kinds only watched, the critical ones (loaded first). */
+export function toAct(data, kind, acts = anyone) {
+  if (!acts(kind)) return 0
+  if (WATCH_KINDS.includes(kind)) return (data?.items || []).filter((i) => i.kind === kind && i.tier === 'critical').length
+  return Number(data?.counts?.[kind]) || 0
+}
+
+/** The one split of the queue every figure reads: rows to act on, and rows to watch. */
+export function queueSplit(data, acts = anyone) {
   const total = typeof data?.total === 'number' ? data.total : null
-  const ofKind = WATCH_KINDS.reduce((sum, kind) => sum + (Number(counts[kind]) || 0), 0)
-  const critical = items.filter((i) => WATCH_KINDS.includes(i.kind) && i.tier === 'critical').length
-  const watch = Math.max(0, ofKind - critical)
-  return { total, watch, act: total === null ? null : Math.max(0, total - watch) }
+  const act = Object.keys(data?.counts || {}).reduce((sum, kind) => sum + toAct(data, kind, acts), 0)
+  return { total, act: total === null ? null : act, watch: Math.max(0, (total ?? 0) - act) }
 }
 
 export const DAY_MS = 86400000

@@ -93,7 +93,6 @@ describe('chips', () => {
     fireEvent.click(screen.getByText('overview.queue.group.renew'))
     expect(names()).toEqual(['manual_renewal_due-1', 'manual_renewal_due-5'])
     expect(screen.getByText('overview.queue.group.renew').closest('button').getAttribute('aria-pressed')).toBe('true')
-    expect(document.getElementById('card-queue').textContent).toContain('overview.queue.subFiltered:2,5,overview.queue.group.renew')
     fireEvent.click(screen.getByText('overview.queue.group.all'))
     expect(rows()).toHaveLength(5)
   })
@@ -333,12 +332,14 @@ describe('to watch', () => {
     expect(rows()).toHaveLength(2)
   })
 
-  it('a chip that keeps only rows to watch shows them unfolded', async () => {
+  it('a type asked for that has only rows to watch shows them unfolded', async () => {
     api.getQueue.mockResolvedValue(answer([row('manual_renewal_due', 2), row('truststore_expiring', 5), row('ca_expiring', 4)],
       { manual_renewal_due: 1, truststore_expiring: 1, ca_expiring: 1 }))
     show()
     await screen.findByText('manual_renewal_due-2')
-    fireEvent.click(screen.getByText('overview.queue.group.ca'))
+    // Nothing to act on in that type: no chip, another card's request still shows its rows
+    expect(document.getElementById('queue-chip-ca')).toBeNull()
+    act(() => { window.dispatchEvent(new CustomEvent('ucm:overview-queue', { detail: { group: 'ca' } })) })
     expect(names()).toEqual(['truststore_expiring-5', 'ca_expiring-4'])
     expect(screen.queryByRole('button', { name: /overview\.queue\.watch(Show|Hide)/ })).toBeNull()
   })
@@ -348,6 +349,44 @@ describe('to watch', () => {
     show()
     expect(await screen.findByText('overview.queue.none')).toBeTruthy()
     expect(document.querySelectorAll('#queue-list')).toHaveLength(0)
+  })
+})
+
+describe('what the account may do', () => {
+  const served = () => answer([row('crl_missing', 1, { tier: 'critical' }), row('manual_renewal_due', 2), row('ca_expiring', 3)],
+    { crl_missing: 1, manual_renewal_due: 1, ca_expiring: 1 })
+  const title = () => document.getElementById('card-queue-title').textContent
+
+  it('the title counts the rows to act on, what is only to watch is said apart', async () => {
+    api.getQueue.mockResolvedValue(served())
+    show()
+    await screen.findByText('manual_renewal_due-2')
+    expect(title()).toBe('overview.cards.queue2')
+    expect(document.getElementById('queue-chip-all').textContent).toBe('overview.queue.group.all2')
+    expect(screen.getByText('overview.queue.watch:1')).toBeInTheDocument()
+    expect(screen.getByText('overview.queue.watchNote')).toBeInTheDocument()
+  })
+
+  it('a row the account cannot settle is no task of its own, critical or not', async () => {
+    api.can.mockImplementation((p) => p === 'write:certificates')
+    api.getQueue.mockResolvedValue(served())
+    show()
+    await screen.findByText('manual_renewal_due-2')
+    expect(title()).toBe('overview.cards.queue1')
+    expect(names()).toEqual(['manual_renewal_due-2'])
+    expect(screen.getByText('overview.queue.watch:2')).toBeInTheDocument()
+    expect(screen.getByText('overview.queue.watchNoteOthers')).toBeInTheDocument()
+  })
+
+  it('an account that can act on nothing reads a list to watch, not tasks', async () => {
+    api.can.mockReturnValue(false)
+    api.getQueue.mockResolvedValue(served())
+    show()
+    await screen.findByText('manual_renewal_due-2')
+    expect(title()).toBe('overview.queue.watcherTitle3')
+    expect(names()).toEqual(['crl_missing-1', 'manual_renewal_due-2', 'ca_expiring-3'])
+    expect(document.getElementById('queue-watch-group')).toBeNull()
+    expect(screen.queryByText(/overview\.queue\.toRenew/)).toBeNull()
   })
 })
 

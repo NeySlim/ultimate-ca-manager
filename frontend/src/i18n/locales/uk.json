@@ -10249,11 +10249,9 @@
     "title": "Огляд",
     "allHidden": "Виберіть картки для показу або застосуйте пресет.",
     "presets": {
-      "label": "Пресет карток",
       "operator": "Оператор",
       "manager": "Керівник",
       "all": "Усі картки",
-      "short": "Пресет",
       "allHint": "Усі картки в початковому порядку",
       "rowLabel": "Пресети"
     },
@@ -10280,8 +10278,6 @@
       "errorTitle": "Не вдалося завантажити «{{name}}»"
     },
     "queue": {
-      "sub": "За терміновістю: спершу критичні, потім за строком; те, що лише потребує спостереження, наприкінці.",
-      "subFiltered": "{{shown}} із {{total}}, фільтр «{{name}}».",
       "toRenew_one": "{{count}} ручне оновлення потрібне",
       "toRenew_other": "{{count}} ручних оновлень потрібні",
       "toRenew_few": "{{count}} ручні оновлення потрібні",
@@ -10335,7 +10331,9 @@
       "countdown_one": "Залишився {{count}} день із 30",
       "countdown_few": "Залишилося {{count}} дні з 30",
       "countdown_many": "Залишилося {{count}} днів із 30",
-      "countdown_other": "Залишилося {{count}} днів із 30"
+      "countdown_other": "Залишилося {{count}} днів із 30",
+      "watcherTitle": "Під наглядом",
+      "watchNoteOthers": "сьогодні нічого робити не треба, або це справа облікового запису з потрібним правом"
     },
     "kind": {
       "acme_order_failed": "Збій ACME",
@@ -10523,12 +10521,7 @@
       "failures_few": "{{count}} збої",
       "failures_many": "{{count}} збоїв",
       "sparkAlt": "{{name}}, за днями, найдавніші першими. Успішно: {{ok}}. Збоїв: {{failed}}.",
-      "alerts_one": "{{count}} рядок повідомляє про проблему.",
-      "alerts_other": "{{count}} рядків повідомляють про проблему.",
-      "alerts_few": "{{count}} рядки повідомляють про проблему.",
-      "alerts_many": "{{count}} рядків повідомляють про проблему.",
       "seeQueue": "Див. «До опрацювання»",
-      "allFine": "Жоден рядок не повідомляє про проблему.",
       "failLink_one": "{{count}} збій {{name}} за {{span}}: див. замовлення для повтору в «До опрацювання»",
       "failLink_other": "{{count}} збоїв {{name}} за {{span}}: див. замовлення для повтору в «До опрацювання»",
       "taskCount_one": "{{count}} завдання",
@@ -10555,7 +10548,19 @@
       "tableCaption_many": "Операції за добу UTC, за {{count}} днів",
       "okOf": "{{name}}: успішно",
       "failedOf": "{{name}}: збої",
-      "seeActivity": "Відкриває Активність на збоях цього дня"
+      "seeActivity": "Відкриває Активність на збоях цього дня",
+      "quiet_one": "{{count}} служба без зауважень",
+      "quiet_other": "{{count}} служби без зауважень",
+      "quiet_few": "{{count}} служби без зауважень",
+      "quiet_many": "{{count}} служб без зауважень",
+      "quietShow_one": "Показати {{count}} службу без зауважень",
+      "quietShow_other": "Показати {{count}} служби без зауважень",
+      "quietShow_few": "Показати {{count}} служби без зауважень",
+      "quietShow_many": "Показати {{count}} служб без зауважень",
+      "quietHide_one": "Приховати {{count}} службу без зауважень",
+      "quietHide_other": "Приховати {{count}} служби без зауважень",
+      "quietHide_few": "Приховати {{count}} служби без зауважень",
+      "quietHide_many": "Приховати {{count}} служб без зауважень"
     },
     "filter": {
       "status": "Статус",
@@ -10716,7 +10721,6 @@
       "gone": "Елемента #{{id}} більше не існує."
     },
     "refresh": "Оновити",
-    "intent": "Що потребує вашої дії сьогодні, а потім стан автоматизації, ієрархії та відповідності.",
     "actions": {
       "issue": "Видати"
     },
@@ -10735,19 +10739,15 @@
       "hide": "Приховати картку",
       "hidden": "{{name}} приховано. Кнопка «Картки» знову її показує.",
       "listLabel": "Картки в порядку сторінки",
-      "cardShown": "Картку «{{name}}» знову показано."
+      "cardShown": "Картку «{{name}}» знову показано.",
+      "folded": "Згорнуті картки"
     },
     "metrics": {
-      "queueSub": "{{act}}, {{watch}} для спостереження",
       "failures": "Збої сьогодні",
       "failuresSub": "ACME, SCEP і EST, доба UTC",
       "certificates": "Сертифікати",
       "inventory": "Повна інвентаризація",
-      "interventions_one": "{{count}} втручання",
-      "interventions_other": "{{count}} втручань",
       "toCheck": "Для перевірки",
-      "interventions_few": "{{count}} втручання",
-      "interventions_many": "{{count}} втручань",
       "issuedSub_one": "видано за {{count}} день",
       "issuedSub_other": "видано за {{count}} днів",
       "issuedSub_few": "видано за {{count}} дні",
@@ -11110,7 +11110,9 @@
         "closeWaiting": "Закрити, доставка очікує",
         "closeFailed": "Закрити, не доставлено"
       }
-    }
+    },
+    "foldCard": "Згорнути картку «{{name}}»",
+    "foldCardTitle": "Згорнути картку"
   },
   "connectionTest": {
     "reasons": {

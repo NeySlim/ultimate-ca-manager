@@ -9756,11 +9756,9 @@
     "title": "Resumen",
     "allHidden": "Elija las tarjetas que mostrar o aplique un preajuste.",
     "presets": {
-      "label": "Preajuste de tarjetas",
       "operator": "Operador",
       "manager": "Responsable",
       "all": "Todas las tarjetas",
-      "short": "Ajuste",
       "allHint": "Todas las tarjetas, en el orden inicial",
       "rowLabel": "Ajustes predefinidos"
     },
@@ -9787,8 +9785,6 @@
       "errorTitle": "No se pudo cargar “{{name}}”"
     },
     "queue": {
-      "sub": "Por urgencia: primero lo crítico, después por fecha de vencimiento; lo que solo requiere vigilancia va al final.",
-      "subFiltered": "{{shown}} de {{total}}, filtro \"{{name}}\".",
       "toRenew_one": "{{count}} renovación manual pendiente",
       "toRenew_other": "{{count}} renovaciones manuales pendientes",
       "filterLabel": "Filtrar la cola por tipo",
@@ -9830,7 +9826,9 @@
       "watchHide_one": "Ocultar la {{count}} fila por vigilar",
       "watchHide_other": "Ocultar las {{count}} filas por vigilar",
       "countdown_one": "Queda {{count}} día de 30",
-      "countdown_other": "Quedan {{count}} días de 30"
+      "countdown_other": "Quedan {{count}} días de 30",
+      "watcherTitle": "A vigilar",
+      "watchNoteOthers": "nada que hacer hoy, o para una cuenta con el derecho necesario"
     },
     "kind": {
       "acme_order_failed": "Fallo de ACME",
@@ -9980,10 +9978,7 @@
       "failures_one": "{{count}} fallo",
       "failures_other": "{{count}} fallos",
       "sparkAlt": "{{name}}, por día, del más antiguo al más reciente. Correctas: {{ok}}. Fallos: {{failed}}.",
-      "alerts_one": "{{count}} línea indica un problema.",
-      "alerts_other": "{{count}} líneas indican un problema.",
       "seeQueue": "Ver Por tramitar",
-      "allFine": "Ninguna línea indica un problema.",
       "failLink_one": "{{count}} fallo de {{name}} en {{span}}: vea los pedidos que reintentar en Por tramitar",
       "failLink_other": "{{count}} fallos de {{name}} en {{span}}: vea los pedidos que reintentar en Por tramitar",
       "taskCount_one": "{{count}} tarea",
@@ -10000,7 +9995,13 @@
       "tableCaption_other": "Operaciones por día UTC, durante {{count}} días",
       "okOf": "Éxitos de {{name}}",
       "failedOf": "Fallos de {{name}}",
-      "seeActivity": "Abre Actividad con los fallos de este día"
+      "seeActivity": "Abre Actividad con los fallos de este día",
+      "quiet_one": "{{count}} servicio sin novedad",
+      "quiet_other": "{{count}} servicios sin novedad",
+      "quietShow_one": "Mostrar el servicio sin novedad",
+      "quietShow_other": "Mostrar los {{count}} servicios sin novedad",
+      "quietHide_one": "Ocultar el servicio sin novedad",
+      "quietHide_other": "Ocultar los {{count}} servicios sin novedad"
     },
     "filter": {
       "status": "Estado",
@@ -10129,7 +10130,6 @@
       "gone": "El elemento n.º {{id}} ya no existe."
     },
     "refresh": "Actualizar",
-    "intent": "Lo que requiere su acción hoy y, después, el estado de la automatización, de la jerarquía y de la conformidad.",
     "actions": {
       "issue": "Emitir"
     },
@@ -10146,16 +10146,14 @@
       "hide": "Ocultar la tarjeta",
       "hidden": "Tarjeta «{{name}}» oculta. El botón Tarjetas la muestra de nuevo.",
       "listLabel": "Tarjetas, en el orden de la página",
-      "cardShown": "La tarjeta «{{name}}» se muestra de nuevo."
+      "cardShown": "La tarjeta «{{name}}» se muestra de nuevo.",
+      "folded": "Tarjetas plegadas"
     },
     "metrics": {
-      "queueSub": "{{act}}, {{watch}} por vigilar",
       "failures": "Fallos de hoy",
       "failuresSub": "ACME, SCEP y EST, día UTC",
       "certificates": "Certificados",
       "inventory": "Inventario completo",
-      "interventions_one": "{{count}} intervención",
-      "interventions_other": "{{count}} intervenciones",
       "toCheck": "Por comprobar",
       "issuedSub_one": "emitidos en {{count}} día",
       "issuedSub_other": "emitidos en {{count}} días",
@@ -10443,7 +10441,9 @@
         "closeWaiting": "Cerrar, entrega pendiente",
         "closeFailed": "Cerrar, sin entregar"
       }
-    }
+    },
+    "foldCard": "Plegar la tarjeta {{name}}",
+    "foldCardTitle": "Plegar la tarjeta"
   },
   "connectionTest": {
     "reasons": {

@@ -20,6 +20,9 @@ async function defaultLayout(page: Page) {
         }
       }
       drop(body)
+      // Every card open, whatever the account folded
+      const prefs = path.endsWith('verify') ? body?.data && (body.data.preferences ??= {}) : body?.data
+      if (prefs) prefs.dashboard = { folded: [] }
       await route.fulfill({ response, json: body })
     })
   }
@@ -53,6 +56,10 @@ test('a chart reads day by day from the keyboard, its tooltip following, Escape 
   await defaultLayout(page)
   await page.goto('/')
   const card = page.getByRole('region', { name: 'Automation health' })
+  // A protocol nobody used yet waits among the services with nothing to report
+  await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
+  const quiet = card.locator('#health-quiet-toggle')
+  if (await quiet.count()) await quiet.click()
   const chart = card.locator('[data-protocol="acme"] .mirror')
   await expect(chart).toBeAttached()
   // A card loading above moves the chart and its tooltip: every card has loaded first
@@ -93,7 +100,7 @@ test('a card shows its figures as a table from its menu, and back', async ({ pag
   await card.getByRole('button', { name: 'Options of the Automation health card' }).click()
   await card.getByRole('button', { name: 'Chart view' }).click()
   await expect(card.getByRole('table')).toHaveCount(0)
-  await expect(card.locator('.mirror').first()).toBeVisible()
+  await expect(card.locator('.mirror').first()).toBeAttached()
 })
 
 for (const [name, width, height] of [['1000 px', 1000, 900], ['a phone', 390, 844]] as const) {

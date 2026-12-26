@@ -9755,11 +9755,9 @@
     "title": "Vue d’ensemble",
     "allHidden": "Choisissez les cartes à afficher ou appliquez une présélection.",
     "presets": {
-      "label": "Présélection des cartes",
       "operator": "Opérateur",
       "manager": "Responsable",
       "all": "Toutes les cartes",
-      "short": "Présélection",
       "allHint": "Toutes les cartes, ordre initial",
       "rowLabel": "Présélections"
     },
@@ -9786,8 +9784,6 @@
       "errorTitle": "Impossible de charger « {{name}} »"
     },
     "queue": {
-      "sub": "Par urgence : les éléments critiques d’abord, puis par échéance ; ce qui reste à surveiller vient en dernier.",
-      "subFiltered": "{{shown}} sur {{total}}, filtre « {{name}} ».",
       "toRenew_one": "{{count}} renouvellement manuel à faire",
       "toRenew_other": "{{count}} renouvellements manuels à faire",
       "filterLabel": "Filtrer la file par type",
@@ -9829,7 +9825,9 @@
       "watchHide_one": "Masquer {{count}} ligne à surveiller",
       "watchHide_other": "Masquer les {{count}} lignes à surveiller",
       "countdown_one": "{{count}} jour restant sur 30",
-      "countdown_other": "{{count}} jours restants sur 30"
+      "countdown_other": "{{count}} jours restants sur 30",
+      "watcherTitle": "À surveiller",
+      "watchNoteOthers": "rien à faire aujourd’hui, ou à traiter par un compte qui en a le droit"
     },
     "kind": {
       "acme_order_failed": "Échec ACME",
@@ -9979,10 +9977,7 @@
       "failures_one": "{{count}} échec",
       "failures_other": "{{count}} échecs",
       "sparkAlt": "{{name}}, par jour, du plus ancien au plus récent. Succès : {{ok}}. Échecs : {{failed}}.",
-      "alerts_one": "{{count}} ligne signale un problème.",
-      "alerts_other": "{{count}} lignes signalent un problème.",
       "seeQueue": "Voir dans À traiter",
-      "allFine": "Aucune ligne ne signale de problème.",
       "failLink_one": "{{count}} échec {{name}} sur {{span}} : voir les commandes à relancer dans À traiter",
       "failLink_other": "{{count}} échecs {{name}} sur {{span}} : voir les commandes à relancer dans À traiter",
       "taskCount_one": "{{count}} tâche",
@@ -9999,7 +9994,13 @@
       "tableCaption_other": "Opérations par jour UTC, sur {{count}} jours",
       "okOf": "Succès {{name}}",
       "failedOf": "Échecs {{name}}",
-      "seeActivity": "Ouvre Activité sur les échecs de ce jour"
+      "seeActivity": "Ouvre Activité sur les échecs de ce jour",
+      "quiet_one": "{{count}} service sans rien à signaler",
+      "quiet_other": "{{count}} services sans rien à signaler",
+      "quietShow_one": "Afficher le service sans rien à signaler",
+      "quietShow_other": "Afficher les {{count}} services sans rien à signaler",
+      "quietHide_one": "Masquer le service sans rien à signaler",
+      "quietHide_other": "Masquer les {{count}} services sans rien à signaler"
     },
     "filter": {
       "status": "Statut",
@@ -10128,7 +10129,6 @@
       "gone": "L’élément n°{{id}} n’existe plus."
     },
     "refresh": "Actualiser",
-    "intent": "Ce qui demande votre intervention aujourd’hui, puis l’état de l’automatisation, de la hiérarchie et de la conformité.",
     "actions": {
       "issue": "Émettre"
     },
@@ -10145,16 +10145,14 @@
       "hide": "Masquer la carte",
       "hidden": "Carte « {{name}} » masquée. Le bouton Cartes permet de la réafficher.",
       "listLabel": "Cartes, dans l’ordre de la page",
-      "cardShown": "Carte « {{name}} » réaffichée."
+      "cardShown": "Carte « {{name}} » réaffichée.",
+      "folded": "Cartes repliées"
     },
     "metrics": {
-      "queueSub": "{{act}}, {{watch}} à surveiller",
       "failures": "Échecs du jour",
       "failuresSub": "ACME, SCEP et EST, jour UTC",
       "certificates": "Certificats",
       "inventory": "Inventaire complet",
-      "interventions_one": "{{count}} intervention",
-      "interventions_other": "{{count}} interventions",
       "toCheck": "À contrôler",
       "issuedSub_one": "émis sur {{count}} j",
       "issuedSub_other": "émis sur {{count}} j",
@@ -10442,7 +10440,9 @@
         "closeWaiting": "Fermer, livraison en attente",
         "closeFailed": "Fermer, non livré"
       }
-    }
+    },
+    "foldCard": "Replier la carte {{name}}",
+    "foldCardTitle": "Replier la carte"
   },
   "connectionTest": {
     "reasons": {

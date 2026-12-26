@@ -46,11 +46,14 @@ const tsa = (over) => ({ basis: 'signer', periods: null, state: 'dedicated', rea
   alert: false, last_operation_at: null, last_status: null, ...over })
 const sched = (over) => ({ basis: 'scheduler', periods: null, tasks: 20, by_status: { ok: 20 }, stale: false,
   last_operation_at: '2026-11-01T10:00:00Z', last_status: 'ok', ...over })
-const show = async (protocols) => {
+// Unfolds the services with nothing to report, unless the test is about them
+const show = async (protocols, { unfold = true } = {}) => {
   // The answer comes after the first render, as on a loaded machine: the card is read once loaded
   api.getHealth.mockImplementation(() => new Promise((done) => setTimeout(() => done({ data: { protocols } }), 20)))
   render(<MemoryRouter><HealthCard /></MemoryRouter>)
   await waitFor(() => expect(document.querySelector('#card-health:not(.sk-card)')).not.toBeNull())
+  const quiet = document.getElementById('health-quiet-toggle')
+  if (quiet && unfold) fireEvent.click(quiet)
   return document.getElementById('card-health')
 }
 const row = (card, name) => card.querySelector(`[data-protocol="${name}"]`)
@@ -350,8 +353,8 @@ describe('protocol rows', () => {
   it('draws the services as pills after the protocols, each with its state in words and its tone', async () => {
     const card = await show({ acme: busy, scheduler: sched({}), smtp: witness('ready'), webhooks: witness('none_active', { count: 2, alert: true }) })
     const pills = [...card.querySelectorAll('.services > li.svc')]
-    expect(pills.map((p) => p.dataset.protocol)).toEqual(['scheduler', 'smtp', 'webhooks'])
-    expect(pills.map((p) => p.dataset.tone)).toEqual(['good', 'good', 'bad'])
+    expect(pills.map((p) => p.dataset.protocol)).toEqual(['webhooks', 'scheduler', 'smtp'])
+    expect(pills.map((p) => p.dataset.tone)).toEqual(['bad', 'good', 'good'])
     expect(row(card, 'scheduler').querySelector('.svc-state').textContent).toMatch(/^overview\.health\.taskCount:20, /)
     expect(row(card, 'webhooks').querySelector('.svc-state').textContent).toBe('overview.health.witness.webhooks.none_active:2')
   })
@@ -369,19 +372,31 @@ describe('protocol rows', () => {
   })
 })
 
-describe('summary under the rows', () => {
-  it('counts the lines that report a problem', async () => {
-    const card = await show({
-      acme: { periods: [], last_operation_at: null, last_status: 'failed' },
-      scheduler: sched({ stale: true }), smtp: witness('ready'),
-    })
-    expect(card.querySelector('.health-foot').textContent).toBe('overview.health.alerts:2')
-    expect(card.querySelector('.health-foot.good')).toBeNull()
+describe('services with nothing to report', () => {
+  const used = { periods: [{ date: '2026-11-19', ok: 2, failed: 0 }], last_operation_at: '2026-11-19T10:00:00Z', last_status: 'ok' }
+  const idle = { periods: [{ date: '2026-11-19', ok: 0, failed: 0 }], last_operation_at: null, last_status: null }
+  const shownRows = (card) => [...card.querySelectorAll('.health-row')].filter((r) => !r.closest('[hidden]')).map((r) => r.dataset.protocol)
+
+  it('share one line, the protocols in use and what is in default staying listed', async () => {
+    const card = await show({ acme: used, scep: idle, scheduler: sched({ by_status: { ok: 1, warning: 1 } }), smtp: witness('ready'),
+      webhooks: witness('none_active', { count: 1, alert: true }), auto_renewal: witness('disabled') }, { unfold: false })
+    expect(shownRows(card)).toEqual(['acme', 'scheduler', 'webhooks'])
+    expect(card.querySelector('.health-quiet').textContent).toContain('overview.health.quiet:3')
+    const toggle = document.getElementById('health-quiet-toggle')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(shownRows(card)).toEqual(['acme', 'scheduler', 'webhooks', 'scep', 'smtp', 'auto_renewal'])
   })
 
-  it('says so when nothing does', async () => {
-    const card = await show({ scheduler: sched({}), smtp: witness('not_configured') })
-    expect(card.querySelector('.health-foot.good').textContent).toBe('overview.health.allFine')
+  it('an idle protocol whose last run failed, or in a state nobody knows, is not one of them', async () => {
+    const card = await show({ acme: { ...idle, last_status: 'failed' }, scep: { ...idle, last_status: 'quarantined' }, est: { ...idle, last_status: 'ok' } }, { unfold: false })
+    expect(shownRows(card)).toEqual(['acme', 'scep'])
+  })
+
+  it('has no such line when every service is in default', async () => {
+    const card = await show({ scheduler: sched({ stale: true }) }, { unfold: false })
+    expect(card.querySelector('.health-quiet')).toBeNull()
   })
 })
 

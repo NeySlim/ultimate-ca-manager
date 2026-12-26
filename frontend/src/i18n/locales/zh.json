@@ -9755,11 +9755,9 @@
     "title": "概览",
     "allHidden": "选择要显示的卡片，或应用预设。",
     "presets": {
-      "label": "卡片预设",
       "operator": "操作员",
       "manager": "管理者",
       "all": "所有卡片",
-      "short": "预设",
       "allHint": "所有卡片，按初始顺序",
       "rowLabel": "预设"
     },
@@ -9786,8 +9784,6 @@
       "errorTitle": "无法加载“{{name}}”"
     },
     "queue": {
-      "sub": "按紧急程度排：严重项在前，其余按到期日；只需留意的放在最后。",
-      "subFiltered": "{{total}} 项中的 {{shown}} 项，筛选“{{name}}”。",
       "toRenew_one": "{{count}} 项手动续期到期",
       "toRenew_other": "{{count}} 项手动续期到期",
       "filterLabel": "按类型筛选队列",
@@ -9829,7 +9825,9 @@
       "watchHide_one": "隐藏 {{count}} 项需关注",
       "watchHide_other": "隐藏 {{count}} 项需关注",
       "countdown_one": "30 天中还剩 {{count}} 天",
-      "countdown_other": "30 天中还剩 {{count}} 天"
+      "countdown_other": "30 天中还剩 {{count}} 天",
+      "watcherTitle": "待关注",
+      "watchNoteOthers": "今天无需处理，或由有权限的账户处理"
     },
     "kind": {
       "acme_order_failed": "ACME 失败",
@@ -9979,10 +9977,7 @@
       "failures_one": "{{count}} 次失败",
       "failures_other": "{{count}} 次失败",
       "sparkAlt": "{{name}}，按天，从最早开始。成功：{{ok}}。失败：{{failed}}。",
-      "alerts_one": "{{count}} 行报告问题。",
-      "alerts_other": "{{count}} 行报告问题。",
       "seeQueue": "查看待处理",
-      "allFine": "没有任何行报告问题。",
       "failLink_one": "{{span}}内有 {{count}} 次 {{name}} 失败：请在“待处理”中查看需重试的订单",
       "failLink_other": "{{span}}内有 {{count}} 次 {{name}} 失败：请在“待处理”中查看需重试的订单",
       "taskCount_one": "{{count}} 个任务",
@@ -9999,7 +9994,13 @@
       "tableCaption_other": "按 UTC 日统计的操作，共 {{count}} 天",
       "okOf": "{{name}} 成功",
       "failedOf": "{{name}} 失败",
-      "seeActivity": "打开活动，查看当天的失败"
+      "seeActivity": "打开活动，查看当天的失败",
+      "quiet_one": "{{count}} 项服务无异常",
+      "quiet_other": "{{count}} 项服务无异常",
+      "quietShow_one": "显示 {{count}} 项无异常的服务",
+      "quietShow_other": "显示 {{count}} 项无异常的服务",
+      "quietHide_one": "隐藏 {{count}} 项无异常的服务",
+      "quietHide_other": "隐藏 {{count}} 项无异常的服务"
     },
     "filter": {
       "status": "状态",
@@ -10128,7 +10129,6 @@
       "gone": "项目 #{{id}} 已不存在。"
     },
     "refresh": "刷新",
-    "intent": "今天要处理的事项，以及自动化、层级与合规的状态。",
     "actions": {
       "issue": "签发"
     },
@@ -10145,16 +10145,14 @@
       "hide": "隐藏卡片",
       "hidden": "{{name}} 已隐藏。“卡片”按钮可重新显示它。",
       "listLabel": "卡片，按页面顺序",
-      "cardShown": "卡片“{{name}}”已重新显示。"
+      "cardShown": "卡片“{{name}}”已重新显示。",
+      "folded": "已折叠的卡片"
     },
     "metrics": {
-      "queueSub": "{{act}}，{{watch}}需关注",
       "failures": "今日失败",
       "failuresSub": "ACME、SCEP 和 EST，UTC 日",
       "certificates": "证书",
       "inventory": "完整清单",
-      "interventions_one": "{{count}} 项待处理",
-      "interventions_other": "{{count}} 项待处理",
       "toCheck": "待检查",
       "issuedSub_one": "{{count}} 天内签发",
       "issuedSub_other": "{{count}} 天内签发",
@@ -10442,7 +10440,9 @@
         "closeWaiting": "关闭（交付待处理）",
         "closeFailed": "关闭（未交付）"
       }
-    }
+    },
+    "foldCard": "折叠卡片“{{name}}”",
+    "foldCardTitle": "折叠卡片"
   },
   "connectionTest": {
     "reasons": {

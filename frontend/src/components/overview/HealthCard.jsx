@@ -1,7 +1,8 @@
 /**
- * Automation health over GET /dashboard/health: one row per protocol with its last
+ * Automation health over GET /dashboard/health: one row per protocol in use with its last
  * operation, 30 days of mirror bars (successes up, failures down) and its success rate, then the
- * services that only report a state as compact pills, and the summary under them.
+ * services in default as compact pills. Protocols without operation and services with nothing to
+ * report share one line, unfolded on request.
  */
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -128,9 +129,15 @@ export function HealthCard() {
   const series = SERIES.filter((p) => protocols[p])
   const services = SERVICES.filter((p) => protocols[p])
   const infos = Object.fromEntries([...series, ...services].map((name) => [name, summary(name, protocols[name], t)]))
-  const alerts = Object.values(infos).filter((i) => i.alert).length
-  // The queue lists the ACME orders failed in the last 7 days
-  const acmeRecent = sum(periodsOf(protocols.acme).slice(-7), 'failed')
+  const [quietOpen, setQuietOpen] = useState(false)
+  const inDefault = (id) => infos[id].alert || infos[id].caution
+  const idle = (id) => !inDefault(id) && (!infos[id].state || toneOf(infos[id]) === 'good')
+    && sum(periodsOf(protocols[id]), 'ok') + sum(periodsOf(protocols[id]), 'failed') === 0
+  const busySeries = series.filter((id) => !idle(id))
+  const loudServices = services.filter(inDefault)
+  const quietSeries = series.filter(idle)
+  const quietServices = services.filter((id) => !inDefault(id))
+  const quiet = quietSeries.length + quietServices.length
   const lastRun = protocols.scheduler?.last_operation_at
   const days = state.data?.days
   const toQueue = page?.showQueue ? () => page.showQueue('acme') : null
@@ -163,6 +170,75 @@ export function HealthCard() {
     }]
   }
 
+  const seriesRow = (id) => {
+    const p = protocols[id]
+    const periods = periodsOf(p)
+    const label = t(`overview.health.${id}`)
+    const ok = periods.map((d) => count(d.ok))
+    const failed = periods.map((d) => count(d.failed))
+    const okSum = sum(periods, 'ok')
+    const failSum = sum(periods, 'failed')
+    const span = t('overview.days', { count: periods.length })
+    return (
+      <li key={id} className="health-row proto" {...rowProps(id)}>
+        <div className="health-name">
+          <h3><i className="series-key" style={{ background: SERIES_COLOR[id] }} aria-hidden="true" /><strong>{name(id)}</strong>
+            {/* A good state stays silent, as in the mockup; a failure or an unknown state is said */}
+            {toneOf(infos[id]) !== 'good' && <StateBadge info={infos[id]} />}
+          </h3>
+          <small title={p.last_operation_at ? formatDate(p.last_operation_at, { time: true }) : undefined}>
+            {p.last_operation_at
+              ? t('overview.health.lastOperation', { when: clockOf(p.last_operation_at, t, lang) })
+              : t('overview.health.idle', { count: periods.length || days || HEALTH_DAYS })}
+          </small>
+        </div>
+        {periods.length > 0 && (
+          <MirrorBars ok={ok} failed={failed} color={SERIES_COLOR[id]}
+            label={t('overview.health.mirrorAlt', { name: label, count: periods.length, ok: okSum, failed: failSum })}
+            tipModel={(i) => ({
+              title: dayOf(periods[i].date, lang),
+              rows: [
+                { label: t('overview.health.ok'), value: ok[i], color: SERIES_COLOR[id] },
+                { label: t('overview.health.failed'), value: failed[i], color: 'var(--bad)' },
+              ],
+              hint: id !== 'acme' || failed[i] === 0 ? null
+                : toActivity ? t('overview.health.seeActivity') : toQueue ? t('overview.health.seeQueue') : null,
+            })}
+            onPick={id === 'acme' && (toActivity || toQueue) ? (i) => {
+              if (failed[i] === 0) return
+              if (toActivity) toActivity(periods[i].date)
+              else toQueue()
+            } : undefined} />
+        )}
+        {periods.length > 0 && (
+          <Rate ok={okSum} failed={failSum} lang={lang} t={t} onFailures={id === 'acme' ? toQueue : null}
+            label={t('overview.health.failLink', { count: failSum, name: label, span })} />
+        )}
+      </li>
+    )
+  }
+  const serviceRow = (id) => {
+    const p = protocols[id]
+    const info = infos[id]
+    const tone = toneOf(info)
+    let text = info.text
+    // The scheduler's tasks and last run, unless a problem says more
+    if (id === 'scheduler' && !info.alert && !info.caution) {
+      text = [t('overview.health.taskCount', { count: num(p.tasks) }),
+        p.last_operation_at ? t('overview.health.lastRun', { when: clockOf(p.last_operation_at, t, lang) }) : null].filter(Boolean).join(', ')
+    }
+    return (
+      <li key={id} className="health-row svc" data-tone={tone || 'neutral'} {...rowProps(id)}
+        title={id === 'scheduler' && p.last_operation_at ? formatDate(p.last_operation_at, { time: true }) : undefined}>
+        <i key={id === 'scheduler' ? `beat-${beat}` : undefined} className={id === 'scheduler' && beat > 0 ? 'pulse live' : 'pulse'}
+          data-beat={id === 'scheduler' ? beat : undefined} aria-hidden="true" />
+        <strong>{name(id)}</strong>
+        <span className="svc-state">{text}</span>
+        <Icon name={TONE_ICON[tone] || 'block'} />
+      </li>
+    )
+  }
+
   return (
     <OverviewCard id="health" state={state} route="GET /api/v2/dashboard/health"
       empty={state.status === 'ready' && series.length + services.length === 0}
@@ -171,94 +247,27 @@ export function HealthCard() {
         typeof days === 'number' ? t('overview.health.sub', { count: days }) : null,
         lastRun ? t('overview.health.subScheduler', { when: clockOf(lastRun, t, lang) }) : null,
       ].filter(Boolean).join(' ')}>
-      <div className="panel-content health-body">
-        {series.length > 0 && (
-          <ul className="health-list">
-            {series.map((id) => {
-              const p = protocols[id]
-              const periods = periodsOf(p)
-              const label = t(`overview.health.${id}`)
-              const ok = periods.map((d) => count(d.ok))
-              const failed = periods.map((d) => count(d.failed))
-              const okSum = sum(periods, 'ok')
-              const failSum = sum(periods, 'failed')
-              const span = t('overview.days', { count: periods.length })
-              return (
-                <li key={id} className="health-row proto" {...rowProps(id)}>
-                  <div className="health-name">
-                    <h3><i className="series-key" style={{ background: SERIES_COLOR[id] }} aria-hidden="true" /><strong>{name(id)}</strong>
-                      {/* A good state stays silent, as in the mockup; a failure or an unknown state is said */}
-                      {toneOf(infos[id]) !== 'good' && <StateBadge info={infos[id]} />}
-                    </h3>
-                    <small title={p.last_operation_at ? formatDate(p.last_operation_at, { time: true }) : undefined}>
-                      {p.last_operation_at
-                        ? t('overview.health.lastOperation', { when: clockOf(p.last_operation_at, t, lang) })
-                        : t('overview.health.idle', { count: periods.length || days || HEALTH_DAYS })}
-                    </small>
-                  </div>
-                  {periods.length > 0 && (
-                    <MirrorBars ok={ok} failed={failed} color={SERIES_COLOR[id]}
-                      label={t('overview.health.mirrorAlt', { name: label, count: periods.length, ok: okSum, failed: failSum })}
-                      tipModel={(i) => ({
-                        title: dayOf(periods[i].date, lang),
-                        rows: [
-                          { label: t('overview.health.ok'), value: ok[i], color: SERIES_COLOR[id] },
-                          { label: t('overview.health.failed'), value: failed[i], color: 'var(--bad)' },
-                        ],
-                        hint: id !== 'acme' || failed[i] === 0 ? null
-                          : toActivity ? t('overview.health.seeActivity') : toQueue ? t('overview.health.seeQueue') : null,
-                      })}
-                      onPick={id === 'acme' && (toActivity || toQueue) ? (i) => {
-                        if (failed[i] === 0) return
-                        if (toActivity) toActivity(periods[i].date)
-                        else toQueue()
-                      } : undefined} />
-                  )}
-                  {periods.length > 0 && (
-                    <Rate ok={okSum} failed={failSum} lang={lang} t={t} onFailures={id === 'acme' ? toQueue : null}
-                      label={t('overview.health.failLink', { count: failSum, name: label, span })} />
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        {services.length > 0 && (
-          <ul className="services">
-            {services.map((id) => {
-              const p = protocols[id]
-              const info = infos[id]
-              const tone = toneOf(info)
-              let text = info.text
-              // The scheduler's tasks and last run, unless a problem says more
-              if (id === 'scheduler' && !info.alert && !info.caution) {
-                text = [t('overview.health.taskCount', { count: num(p.tasks) }),
-                  p.last_operation_at ? t('overview.health.lastRun', { when: clockOf(p.last_operation_at, t, lang) }) : null].filter(Boolean).join(', ')
-              }
-              return (
-                <li key={id} className="health-row svc" data-tone={tone || 'neutral'} {...rowProps(id)}
-                  title={id === 'scheduler' && p.last_operation_at ? formatDate(p.last_operation_at, { time: true }) : undefined}>
-                  <i key={id === 'scheduler' ? `beat-${beat}` : undefined} className={id === 'scheduler' && beat > 0 ? 'pulse live' : 'pulse'}
-                    data-beat={id === 'scheduler' ? beat : undefined} aria-hidden="true" />
-                  <strong>{name(id)}</strong>
-                  <span className="svc-state">{text}</span>
-                  <Icon name={TONE_ICON[tone] || 'block'} />
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
-      {alerts > 0 ? (
-        <p className="health-foot">
-          <Icon name="warning" />
-          <span>{t('overview.health.alerts', { count: alerts })}</span>
-          {acmeRecent > 0 && toQueue && (
-            <button type="button" className="text-link" onClick={toQueue}>{t('overview.health.seeQueue')} <Icon name="right" /></button>
-          )}
-        </p>
-      ) : (
-        <p className="health-foot good"><Icon name="check" /><span>{t('overview.health.allFine')}</span></p>
+      {busySeries.length + loudServices.length > 0 && (
+        <div className="panel-content health-body">
+          {busySeries.length > 0 && <ul className="health-list">{busySeries.map(seriesRow)}</ul>}
+          {loudServices.length > 0 && <ul className="services">{loudServices.map(serviceRow)}</ul>}
+        </div>
+      )}
+      {quiet > 0 && (
+        <>
+          <div className="queue-group health-quiet">
+            <span className="queue-icon" aria-hidden="true"><Icon name="check" /></span>
+            <p className="queue-group-text"><strong>{t('overview.health.quiet', { count: quiet })}</strong></p>
+            <button type="button" className="btn queue-watch-btn" id="health-quiet-toggle" aria-expanded={quietOpen} aria-controls="health-quiet"
+              aria-label={t(quietOpen ? 'overview.health.quietHide' : 'overview.health.quietShow', { count: quiet })} onClick={() => setQuietOpen(!quietOpen)}>
+              <Icon name={quietOpen ? 'up' : 'down'} />{t(quietOpen ? 'overview.queue.hide' : 'overview.queue.show')}
+            </button>
+          </div>
+          <div className="panel-content health-body" id="health-quiet" hidden={!quietOpen}>
+            {quietSeries.length > 0 && <ul className="health-list">{quietSeries.map(seriesRow)}</ul>}
+            {quietServices.length > 0 && <ul className="services">{quietServices.map(serviceRow)}</ul>}
+          </div>
+        </>
       )}
     </OverviewCard>
   )

@@ -8,7 +8,7 @@ import { Link } from 'react-router'
 import { Bar, Icon, skWidth } from '../atelier'
 import { dashboardService, overviewService } from '../../services'
 import { usePermission } from '../../hooks/usePermission'
-import { queueSplit } from '../../lib/overviewQueue'
+import { actsOn, onlyWatches, queueSplit } from '../../lib/overviewQueue'
 import { HEALTH_DAYS, ISSUANCE_DAYS, failuresPerDay, issuedPerDay, seriesStats } from '../../lib/overviewViz'
 import { expiryCalendar } from '../../lib/overviewHorizon'
 import { KeepWith, NB, SEP, num, useCardData, useLang } from './shared'
@@ -66,7 +66,8 @@ function Metric({ id, value, label, sub, tone, chart, to, href, onClick, loading
   return <a {...props} tabIndex={tip ? 0 : undefined}>{inner}</a>
 }
 
-export function MetricStrip({ showCard }) {
+/** queueShown: the queue card is on the page and says its own count, so the strip does not. */
+export function MetricStrip({ showCard, queueShown = false }) {
   const { t } = useTranslation()
   const lang = useLang()
   const tip = useChartTip()
@@ -96,18 +97,20 @@ export function MetricStrip({ showCard }) {
   ) : t('overview.metrics.inventory')
 
   // To handle: critical rows, the rest to do, what is only to watch
-  const queue = queueSplit(queueState.data)
+  const acts = actsOn({ hasPermission, canAny })
+  const watcher = onlyWatches(acts)
+  const queue = queueSplit(queueState.data, acts)
   const items = Array.isArray(queueState.data?.items) ? queueState.data.items : []
-  const critical = items.filter((i) => i.tier === 'critical').length
+  const critical = items.filter((i) => i.tier === 'critical' && acts(i.kind)).length
   const todo = queue.act === null ? null : Math.max(0, queue.act - critical)
   const queueParts = [
     { key: 'critical', value: critical, color: 'var(--bad)', label: t('overview.metrics.critical', { count: critical }) },
     { key: 'todo', value: todo || 0, color: 'var(--warn-fill)', label: t('overview.metrics.todo', { count: todo || 0 }) },
     { key: 'watch', value: queue.watch || 0, color: 'var(--s0)', label: t('overview.metrics.watch', { count: queue.watch || 0 }) },
   ]
-  const queueSub = queue.total === null ? null : critical > 0 ? (
+  const queueSub = queue.total === null || watcher ? null : critical > 0 ? (
     <KeepWith lead={<span className="delta bad"><Icon name="warning" />{queueParts[0].label}</span>} text={`${SEP}${queueParts[1].label}${SEP}${queueParts[2].label}`} />
-  ) : t('overview.metrics.queueSub', { act: t('overview.metrics.interventions', { count: queue.act }), watch: queue.watch })
+  ) : queueParts[2].label
 
   // Expiring within the window: the stock already expired goes under it
   const expiring = count(stats.expiring_soon)
@@ -142,7 +145,7 @@ export function MetricStrip({ showCard }) {
       ],
       hint: t('overview.metrics.tip.openInventory'),
     },
-    queue: queue.total !== null && {
+    queue: queue.total !== null && !watcher && {
       title: t('overview.cards.queue'),
       rows: queueParts.map((p) => ({ label: t(`overview.metrics.part.${p.key}`), value: p.value, color: p.color })),
       hint: showCard ? t('overview.metrics.tip.openQueue') : null,
@@ -172,14 +175,14 @@ export function MetricStrip({ showCard }) {
 
   return (
     <>
-      <div className={more.length > 0 ? 'metric-strip with-more' : 'metric-strip'}>
+      <div className={['metric-strip', more.length > 0 && 'with-more', queueShown && 'three'].filter(Boolean).join(' ')}>
         <Metric id="certificates" index={0} loading={first(statsState)} value={certificates} label={t('overview.metrics.certificates')}
           chart={issued && <Spark values={issued.values} label={t('overview.metrics.issuedAlt', { count: issued.values.length, today: issuedStats.today })} />}
           sub={certSub} to={certificates === null ? null : '/certificates'} tip={bind('certificates')} />
-        <Metric id="queue" index={1} loading={first(queueState)} value={queue.total} label={t('overview.cards.queue')}
-          tone={queue.total > 0 ? 'warn' : ''}
-          chart={queue.total > 0 && <SplitBar parts={queueParts} label={queueParts.map((p) => p.label).join(', ')} />}
-          sub={queueSub} href="#card-queue" onClick={queue.total === null || !showCard ? null : () => showCard('queue', { group: '' })} tip={bind('queue')} />
+        {!queueShown && <Metric id="queue" index={1} loading={first(queueState)} value={watcher ? queue.total : queue.act}
+          label={t(watcher ? 'overview.queue.watcherTitle' : 'overview.cards.queue')} tone={!watcher && queue.act > 0 ? 'warn' : ''}
+          chart={!watcher && queue.total > 0 && <SplitBar parts={queueParts} label={queueParts.map((p) => p.label).join(', ')} />}
+          sub={queueSub} href="#card-queue" onClick={queue.total === null || !showCard ? null : () => showCard('queue', { group: '' })} tip={bind('queue')} />}
         <Metric id="expiring" index={2} loading={first(statsState)} value={expiring} label={t('overview.metrics.expiring')}
           chart={expiryWeeks.length > 0 && (
             <MiniBars values={expiryWeeks.map((w) => w.total)} w={84} tone="var(--warn-fill)"

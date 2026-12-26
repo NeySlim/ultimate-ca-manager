@@ -9755,11 +9755,9 @@
     "title": "Panoramica",
     "allHidden": "Scegli le schede da mostrare o applica un preset.",
     "presets": {
-      "label": "Preset delle schede",
       "operator": "Operatore",
       "manager": "Responsabile",
       "all": "Tutte le schede",
-      "short": "Preimpostazione",
       "allHint": "Tutte le schede, nell'ordine iniziale",
       "rowLabel": "Preset"
     },
@@ -9786,8 +9784,6 @@
       "errorTitle": "Impossibile caricare “{{name}}”"
     },
     "queue": {
-      "sub": "Per urgenza: prima gli elementi critici, poi per scadenza; ciò che richiede solo attenzione viene per ultimo.",
-      "subFiltered": "{{shown}} di {{total}}, filtro \"{{name}}\".",
       "toRenew_one": "{{count}} rinnovo manuale in scadenza",
       "toRenew_other": "{{count}} rinnovi manuali in scadenza",
       "filterLabel": "Filtra la coda per tipo",
@@ -9829,7 +9825,9 @@
       "watchHide_one": "Nascondi la {{count}} riga da tenere d'occhio",
       "watchHide_other": "Nascondi le {{count}} righe da tenere d'occhio",
       "countdown_one": "{{count}} giorno rimasto su 30",
-      "countdown_other": "{{count}} giorni rimasti su 30"
+      "countdown_other": "{{count}} giorni rimasti su 30",
+      "watcherTitle": "Da tenere d’occhio",
+      "watchNoteOthers": "niente da fare oggi, o da gestire con un account autorizzato"
     },
     "kind": {
       "acme_order_failed": "Errore ACME",
@@ -9979,10 +9977,7 @@
       "failures_one": "{{count}} errore",
       "failures_other": "{{count}} errori",
       "sparkAlt": "{{name}}, per giorno, dal più vecchio. Riuscite: {{ok}}. Non riuscite: {{failed}}.",
-      "alerts_one": "{{count}} riga segnala un problema.",
-      "alerts_other": "{{count}} righe segnalano un problema.",
       "seeQueue": "Vedi da gestire",
-      "allFine": "Nessuna riga segnala un problema.",
       "failLink_one": "{{count}} errore di {{name}} in {{span}}: vedi gli ordini da riprovare in Da gestire",
       "failLink_other": "{{count}} errori di {{name}} in {{span}}: vedi gli ordini da riprovare in Da gestire",
       "taskCount_one": "{{count}} attività",
@@ -9999,7 +9994,13 @@
       "tableCaption_other": "Operazioni per giorno UTC, su {{count}} giorni",
       "okOf": "Riusciti {{name}}",
       "failedOf": "Errori {{name}}",
-      "seeActivity": "Apre Attività sugli errori di questo giorno"
+      "seeActivity": "Apre Attività sugli errori di questo giorno",
+      "quiet_one": "{{count}} servizio senza nulla da segnalare",
+      "quiet_other": "{{count}} servizi senza nulla da segnalare",
+      "quietShow_one": "Mostra il servizio senza nulla da segnalare",
+      "quietShow_other": "Mostra i {{count}} servizi senza nulla da segnalare",
+      "quietHide_one": "Nascondi il servizio senza nulla da segnalare",
+      "quietHide_other": "Nascondi i {{count}} servizi senza nulla da segnalare"
     },
     "filter": {
       "status": "Stato",
@@ -10128,7 +10129,6 @@
       "gone": "L'elemento #{{id}} non esiste più."
     },
     "refresh": "Aggiorna",
-    "intent": "Ciò che richiede la tua azione oggi, poi lo stato dell'automazione, della gerarchia e della conformità.",
     "actions": {
       "issue": "Emetti"
     },
@@ -10145,16 +10145,14 @@
       "hide": "Nascondi la scheda",
       "hidden": "Scheda “{{name}}” nascosta. Il pulsante Schede la mostra di nuovo.",
       "listLabel": "Schede, nell'ordine della pagina",
-      "cardShown": "Scheda “{{name}}” mostrata di nuovo."
+      "cardShown": "Scheda “{{name}}” mostrata di nuovo.",
+      "folded": "Schede ripiegate"
     },
     "metrics": {
-      "queueSub": "{{act}}, {{watch}} da tenere d'occhio",
       "failures": "Errori di oggi",
       "failuresSub": "ACME, SCEP ed EST, giorno UTC",
       "certificates": "Certificati",
       "inventory": "Inventario completo",
-      "interventions_one": "{{count}} intervento",
-      "interventions_other": "{{count}} interventi",
       "toCheck": "Da verificare",
       "issuedSub_one": "emessi in {{count}} giorno",
       "issuedSub_other": "emessi in {{count}} giorni",
@@ -10442,7 +10440,9 @@
         "closeWaiting": "Chiudi, consegna in attesa",
         "closeFailed": "Chiudi, non consegnato"
       }
-    }
+    },
+    "foldCard": "Ripiega la scheda {{name}}",
+    "foldCardTitle": "Ripiega la scheda"
   },
   "connectionTest": {
     "reasons": {
