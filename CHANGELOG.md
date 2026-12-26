@@ -20,14 +20,14 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Protocols: each page opens on a line that says whether the service works or what it lacks, its CA, the address to copy, the last operation and the last failure. EST and time-stamping show their service at once instead of a list of one row.
 - SCEP: the challenge password of the address without a profile is in **Default profile**, and **SCEP setup** warns when the address of UCM cannot be reached from the network.
 - Windows enrollment and Deployment, with automatic renewal, have their own pages in the **Enrollment** group; their former addresses in the Settings lead there. The deployment history names the certificate and the target.
-- Settings: one section at a time, with a search by name. Leaving with changes pending asks whether to keep editing, discard or save.
+- Settings: one section at a time, with a search by name. Leaving with changes pending asks whether to keep editing, discard or save; so do the settings of ACME, SCEP, EST and time-stamping, and a role whose permissions were changed, where the changes used to be lost without a word.
 - Backup: the section says when the last backup was made, or that there is none, and asks for the password twice. The restore report starts with what is left to do.
 - Certificates: a renewal fits in one window with the end date before and after. Issuing shows the key usages applied, offers **Download** and **Deploy**, and leads to **Set up a PKI** when there is no CA.
 - Revocation and deletion: the confirmation names the object and says who will refuse it (CRL, OCSP or UCM alone) and whether it is permanent. Deleting a valid certificate offers to revoke it first.
 - Assistants: the button of each step says what it creates or saves.
 - Sign-in: the security key button names the account it signs in, and a refusal is explained under the button, in the same words whatever the reason.
 - Reports: the list of reports is unfolded while none is scheduled.
-- API: `stats` of ACME, SCEP, EST and the TSA give the last operation and the last failure; the overview queue names an approval (`request`) and says whether a CRL can be signed (`can_publish`); `GET /api/v2/approvals/stats` counts the requests the caller may approve (`decidable`). The `pins` preference is dropped.
+- API: `stats` of ACME, SCEP, EST and the TSA give the last operation and the last failure; the overview queue names an approval (`request`) and says whether a CRL can be signed (`can_publish`); `GET /api/v2/approvals/stats` counts the requests the caller may approve (`decidable`), as the overview queue does; `GET /api/v2/dashboard/expirations` counts the certificates to renew by hand now (`to_renew`). The `pins` preference is dropped.
 
 ### Fixed
 
@@ -36,6 +36,13 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - mTLS: turned on without a trusted CA, the section says that UCM asks for no client certificate and that nobody signs in with one, except behind a proxy that checks them.
 - ACME proxy: its upstream CA account can no longer be deleted or deactivated while the proxy is set to use it (`409`), a setting left on a deleted account is emptied by the upgrade, and under SQLite the id of a deleted account is never given to a new one (#524, reported by @Hemsby).
 - Settings, ACME, EST, SCEP and TSA: the save bar stands in the page head, where it no longer covers the field being typed in (#525, reported by @Hemsby).
+- Settings, SCEP, EST and TSA: a save sent the whole form and could undo what another administrator, or another tab, had changed meanwhile. It now sends only what was changed, and a save asked while another is running waits for its answer.
+- Settings: a section whose values could not be read showed its defaults, which a save would have stored. It now says so and offers **Retry**, with nothing to edit.
+- Audit: `PUT /api/v2/system/audit/syslog` put back to its default every key the request left out; it now keeps the stored value.
+- SSH hosts and metrics: revoking an enrollment token and turning the metrics endpoint off took effect at once; both now ask first and say what stops working.
+- ACME: the details of a domain or a DNS provider closed before the deletion was confirmed; they close once it is done.
+- Overview: the approvals to handle no longer count those the account may not decide, such as its own requests, and a short-lived certificate counts as to renew only once it is due.
+- Keyboard: **Skip to content** did not move the focus into the page.
 - EST: `GET /api/v2/est/stats` counted each enrollment twice and left out the refusals of `serverkeygen`.
 - States: an offline CA, a TSA without a signing certificate, an HSM never read and a certificate found by discovery now show what they really are, and the bell says e-mail alerts are on only when a mail server can send them.
 - A page the account may not open names the missing permission and leads back to the overview, and the sign-in page says in the user's language that a session is locked.
