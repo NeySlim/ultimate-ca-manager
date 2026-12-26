@@ -8,6 +8,8 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
+from sqlalchemy import text
+
 from models import db, SystemConfig
 from models.acme_client_account import AcmeClientAccount
 
@@ -33,6 +35,27 @@ def _get_config(key: str) -> Optional[str]:
         return None
     val = str(row.value).strip()
     return val or None
+
+
+def chosen_account_id() -> Optional[int]:
+    """The account id the setting holds, read from the database and as the proxy reads it, or None."""
+    value = db.session.query(SystemConfig.value).filter_by(key=PROXY_ACCOUNT_ID_KEY).scalar()
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def lock_account(account_id: int) -> bool:
+    """Whether the account exists, held until the commit: storing its id in the setting and
+    removing it both start here, so the setting never names a removed account."""
+    if not 0 < account_id < 2 ** 31:
+        return False
+    if db.session.get_bind().dialect.name == 'sqlite':
+        # A first write holds the database write lock until the commit
+        db.session.execute(text(f'UPDATE {AcmeClientAccount.__tablename__} SET id = id WHERE 1 = 0'))
+    return (db.session.query(AcmeClientAccount.id).filter_by(id=account_id)
+            .with_for_update().scalar()) is not None
 
 
 def legacy_upstream_directory_url() -> str:

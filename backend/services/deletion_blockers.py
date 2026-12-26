@@ -475,35 +475,48 @@ def purge_ca_dependents(ca) -> str:
 
 
 def acme_account_deletion_blockers(acct, deactivate=False) -> Iterator[DeletionBlocker]:
-    """Why this ACME CA account may not be deleted, or deactivated: issued orders it renews.
+    """Why this ACME CA account may not be deleted, or deactivated: issued orders it renews,
+    or the ACME proxy set to use it (#524).
 
-    Deactivation acts at the CA on ``account_url``, so it also counts the orders that
-    renew through another row holding the same account."""
+    Deactivation acts at the CA on ``account_url``, so it also counts what reaches the
+    account through another row holding it."""
     from sqlalchemy import false, or_
     from models.acme_client_account import AcmeClientAccount
     from models.acme_models import AcmeClientOrder
     from services.acme.acme_client_service import AcmeClientService
+    from services.acme.acme_proxy_account import chosen_account_id
 
-    same_account = {acct.id}
+    verb = 'deactivate' if deactivate else 'delete'
+    same_account = {acct.id: acct.label}
     if deactivate and acct.account_url:
-        same_account |= {row.id for row in AcmeClientAccount.query.filter_by(account_url=acct.account_url)}
+        same_account |= {row.id: row.label for row in AcmeClientAccount.query.filter_by(account_url=acct.account_url)}
     names = AcmeClientOrder.account_url == acct.account_url if acct.account_url else false()
     candidates = AcmeClientOrder.query.filter(
         AcmeClientOrder.status == 'issued',
         AcmeClientOrder.renewal_enabled == True,  # noqa: E712
-        or_(AcmeClientOrder.acme_client_account_id.in_(same_account), names),
+        or_(AcmeClientOrder.acme_client_account_id.in_(list(same_account)), names),
     ).order_by(AcmeClientOrder.id).all()
     # The account each order renews under, resolved as the renewal resolves it
     domains = [o.primary_domain or f'order {o.id}' for o in candidates
                if getattr(AcmeClientService.order_account(o), 'id', None) in same_account]
     if domains:
-        verb = 'deactivate' if deactivate else 'delete'
         shown = ', '.join(domains[:5]) + (f' and {len(domains) - 5} more' if len(domains) > 5 else '')
         yield DeletionBlocker(
             409,
             f'Cannot {verb} the ACME account: {len(domains)} issued order(s) renew through it '
             f'({shown}). Turn off their automatic renewal in the order list, or delete them, first.',
             f'{len(domains)} issued order(s) renew through it',
+        )
+    chosen = chosen_account_id()
+    if chosen in same_account:
+        used = 'the ACME proxy uses it'
+        if chosen != acct.id:
+            used = f'the ACME proxy uses the same account at the CA, through "{same_account[chosen]}"'
+        yield DeletionBlocker(
+            409,
+            f'Cannot {verb} the ACME account: {used}. Choose another upstream CA account, '
+            'or none, in ACME > Client settings > ACME Proxy first.',
+            used,
         )
 
 

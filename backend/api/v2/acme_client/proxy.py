@@ -16,7 +16,7 @@ from utils.response import (success_response, error_response, test_passed_respon
 from utils.ssrf_protection import ForbiddenTarget, safe_request_get
 from models import db, SystemConfig
 from models.acme_client_account import AcmeClientAccount
-from services.acme.acme_proxy_account import resolve_proxy_account
+from services.acme.acme_proxy_account import lock_account, resolve_proxy_account
 from services.acme.dns_selfcheck import acme_allow_loopback_upstream
 from services.acme.outbound import UpstreamUrlRefused, upstream_refusal_reason, validate_upstream_directory_url
 from services.audit_service import AuditService
@@ -174,6 +174,8 @@ def register_proxy_account():
             400,
         )
 
+    if not lock_account(account.id):
+        return error_response('ACME CA account not found', 400)    # removed since it was read
     _set_config('acme.proxy.acme_account_id', str(account.id), 'AcmeClientAccount id used as ACME proxy upstream')
     _set_config('acme.proxy_email', email, 'Upstream ACME proxy contact email (legacy)')
     try:

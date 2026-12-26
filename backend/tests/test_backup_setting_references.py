@@ -216,6 +216,39 @@ def test_a_renamed_account_keeps_the_proxy_setting(target):
         'settings-acct (2)', 'https://archived.example.test/directory')
 
 
+@pytest.mark.parametrize('mode', ['merge', 'replace'])
+def test_the_proxy_setting_names_no_account_the_archive_lacks(target, mode):
+    """An archive whose setting named an account already deleted: emptied, never another row (#524)."""
+    _user('settings-admin')
+    kept = _account('settings-acct-kept')
+    _setting('acme.proxy.acme_account_id', '987654')
+    blob = _snapshot()
+    _setting('acme.proxy.acme_account_id', str(kept.id))
+    db.session.commit()
+
+    results = _restore(blob, mode=mode)
+
+    assert _setting('acme.proxy.acme_account_id') == ''
+    assert any('acme.proxy.acme_account_id was emptied' in w for w in results['warnings'])
+
+
+def test_a_replacement_that_removes_the_account_of_the_proxy_empties_the_setting(target):
+    """The account and the choice were made after the archive, which carries neither (#524)."""
+    _user('settings-admin')
+    _account('settings-acct-archived')
+    blob = _snapshot()
+    later = _account('settings-acct-later')
+    _setting('acme.proxy.acme_account_id', str(later.id))
+    db.session.commit()
+
+    results = _restore(blob)
+
+    from models.acme_client_account import AcmeClientAccount
+    assert AcmeClientAccount.query.filter_by(label='settings-acct-later').first() is None
+    assert _setting('acme.proxy.acme_account_id') in ('', None)
+    assert any('acme.proxy.acme_account_id was emptied' in w for w in results['warnings'])
+
+
 @pytest.mark.parametrize('key, matches', [
     ('scep_ca_id', True), ('scep_challenge_12_generated_at', True), ('scep_challenge_validity', False),
     ('ocsp_responder_cert_3', True), ('ocsp_responder_renew_days', False),

@@ -18,6 +18,7 @@ from services.audit_service import AuditService
 from services.acme.acme_client_service import (
     ACCOUNT_KEY_TYPES, CERT_KEY_TYPES, fips_key_type_refusal, get_stored_tls_alpn_port,
 )
+from services.acme.acme_proxy_account import lock_account
 from services.acme.dns_selfcheck import DNS_PROPAGATION_MAX_DELAY, dns_propagation_delay
 from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from security.encryption import encrypt_text
@@ -462,9 +463,9 @@ def update_settings():
                 account_id = int(raw)
             except (TypeError, ValueError):
                 return error_response('proxy_acme_account_id must be an integer', 400)
-            acct = db.session.get(AcmeClientAccount, account_id)
-            if not acct:
+            if not lock_account(account_id):
                 return error_response('ACME CA account not found', 404)
+            acct = db.session.get(AcmeClientAccount, account_id)
             _set_config(
                 'acme.proxy.acme_account_id',
                 str(account_id),

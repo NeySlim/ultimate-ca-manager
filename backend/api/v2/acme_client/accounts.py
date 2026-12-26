@@ -11,7 +11,7 @@ Routes (all under /api/v2):
   POST   /acme/client/accounts              create (optional external key import)
   GET    /acme/client/accounts/<id>         detail
   PATCH  /acme/client/accounts/<id>         update
-  DELETE /acme/client/accounts/<id>         delete (409 while issued orders renew through it)
+  DELETE /acme/client/accounts/<id>         delete (409 while issued orders or the proxy use it)
   POST   /acme/client/accounts/<id>/register  register with the CA
   POST   /acme/client/accounts/<id>/default   mark as default
   POST   /acme/client/accounts/<id>/deactivate deactivate upstream (RFC 8555 §7.3.6) + remove
@@ -30,6 +30,7 @@ from models.acme_client_account import AcmeClientAccount
 from models.acme_dns_update import AcmeDnsUpdateKey
 from models.acme_models import AcmeClientOrder
 from services.acme.acme_client_service import AcmeClientService, ACCOUNT_KEY_TYPES
+from services.acme.acme_proxy_account import chosen_account_id, lock_account
 from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from services.acme.dns_update import records as dns_update_records
 from services.acme.dns_update.keys import invalidate_keys
@@ -403,9 +404,9 @@ def _remove_account_row(acct: AcmeClientAccount) -> None:
 @bp.route('/api/v2/acme/client/accounts/<int:account_id>', methods=['DELETE'])
 @require_auth(['delete:acme'])
 def delete_ca_account(account_id):
-    """Delete a CA account: 409 while issued orders renew through it; other orders
-    pinned to it are detached (set NULL)."""
-    acct = db.session.get(AcmeClientAccount, account_id)
+    """Delete a CA account: 409 while issued orders renew through it or the ACME proxy is set
+    to use it; other orders pinned to it are detached (set NULL)."""
+    acct = db.session.get(AcmeClientAccount, account_id) if lock_account(account_id) else None
     if not acct:
         return error_response('ACME account not found', 404)
     blocker = first_blocker(acme_account_deletion_blockers(acct))
@@ -430,6 +431,29 @@ def delete_ca_account(account_id):
         success=True,
     )
     return success_response(message=f'Account {label} deleted')
+
+
+def _keep_deactivated_account(acct: AcmeClientAccount):
+    """The ACME proxy was set to use the account while the CA deactivated it: its row stays,
+    without the key and registration the CA no longer accepts."""
+    acct.account_url = None
+    acct.account_key = None
+    label = acct.label
+    ok, err = safe_commit(logger, 'Failed to clear deactivated ACME CA account')
+    if not ok:
+        return err
+    AuditService.log_action(
+        action='acme_ca_account_deactivate',
+        resource_type='acme_client_account',
+        resource_id=str(acct.id),
+        resource_name=label,
+        details=f'Deactivated ACME CA account {label} upstream; kept for the ACME proxy, unregistered',
+        success=True,
+    )
+    return error_response(
+        f'Account {label} was deactivated at the CA, but the ACME proxy was set to use it meanwhile: '
+        'it stays here, without its registration. Register it again, or choose another upstream CA '
+        'account, or none, in ACME > Client settings > ACME Proxy.', 409)
 
 
 @bp.route('/api/v2/acme/client/accounts/<int:account_id>/deactivate', methods=['POST'])
@@ -464,6 +488,9 @@ def deactivate_ca_account(account_id):
         logger.error(f'ACME CA account deactivation failed: {e}')
         return error_response('Deactivation failed', 502)
 
+    lock_account(account_id)
+    if chosen_account_id() == account_id:
+        return _keep_deactivated_account(acct)
     _remove_account_row(acct)
     ok, err = safe_commit(logger, 'Failed to remove deactivated ACME CA account')
     if not ok:
