@@ -2738,6 +2738,7 @@
     "crlOcsp": "CRL & OCSP",
     "trustStore": "Magasin de confiance",
     "navPki": "PKI",
+    "navSsh": "SSH",
     "navProtocols": "Protocoles",
     "navGovernance": "Gouvernance",
     "navAdmin": "Administration",

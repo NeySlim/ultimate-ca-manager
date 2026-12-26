@@ -154,6 +154,7 @@
     "crlOcsp": "CRL & OCSP",
     "trustStore": "トラストストア",
     "navPki": "PKI",
+    "navSsh": "SSH",
     "navProtocols": "プロトコル",
     "navGovernance": "ガバナンス",
     "navAdmin": "管理",

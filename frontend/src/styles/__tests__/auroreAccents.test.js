@@ -111,7 +111,9 @@ describe('Aurore set apart from Atelier', () => {
         const families = matching(family, mode, /\[data-family=\w+\]$/)
         if (!aurore) return expect(families).toEqual([])
         expect(families.map((r) => r.sel.match(/\[data-family=(\w+)\]$/)[1]).sort()).toEqual(GROUPS.map((g) => g.id).sort())
-        for (const r of families) expect(value([r], '--fam')).toBe(`var(--fam-${r.sel.match(/\[data-family=(\w+)\]$/)[1]})`)
+        // SSH keeps the colour its icons had among Administration's: no colour of its own
+        const token = (id) => (id === 'ssh' ? 'admin' : id)
+        for (const r of families) expect(value([r], '--fam')).toBe(`var(--fam-${token(r.sel.match(/\[data-family=(\w+)\]$/)[1])})`)
         const icons = matching(family, mode, /\[data-family\]>\.icon$/)
         expect(icons.map((r) => r.sel.replace(/^:root\[data-theme\|=aurore\] \.atl /, ''))).toEqual(
           expect.arrayContaining(['.main-nav a[data-family]>.icon', '.menu-item a[data-family]>.icon', '.command-result[data-family]>.icon']))

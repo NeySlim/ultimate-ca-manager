@@ -94,7 +94,7 @@ export function ModulesMenu({ menu, can, pins, onTogglePin, activeId, onOpenHelp
       </div>
       <div className="menu-groups">
         {groups.map(g => (
-          <section key={g.id} className="menu-group">
+          <section key={g.id} className="menu-group" data-group={g.id}>
             <h2 className="menu-group-title" id={`menu-group-${g.id}`}>
               {t(g.labelKey)}<span className="counter">{g.modules.length}</span>
             </h2>

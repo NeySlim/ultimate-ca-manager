@@ -107,13 +107,21 @@ describe('Modules menu: what each role sees', () => {
     }
   })
 
-  it('gives an administrator the four groups', async () => {
+  it('gives an administrator the five groups, SSH after PKI', async () => {
     const user = setup({ permissions: ROLES.admin })
     await user.click(button())
     const titles = within(menu()).getAllByRole('heading', { level: 2 }).map(h => h.textContent)
     expect(titles.map(t => t.replace(/\d+$/, ''))).toEqual([
-      'common.navPki', 'common.navProtocols', 'common.navGovernance', 'common.navAdmin',
+      'common.navPki', 'common.navSsh', 'common.navProtocols', 'common.navGovernance', 'common.navAdmin',
     ])
+  })
+
+  it('holds the three SSH pages in their own group, none left in Administration', async () => {
+    const user = setup({ permissions: ROLES.admin })
+    await user.click(button())
+    const inGroup = (key) => linkIds(within(menu()).getByRole('heading', { level: 2, name: new RegExp(`^${key}`) }).closest('section'))
+    expect(inGroup('common.navSsh')).toEqual(['ssh-cas', 'ssh-certificates', 'ssh-hosts'])
+    expect(inGroup('common.navAdmin')).toEqual(['operations', 'users', 'rbac', 'hsm', 'settings'])
   })
 
   it('shows SSH certificates but not SSH CAs with read:ssh alone', async () => {

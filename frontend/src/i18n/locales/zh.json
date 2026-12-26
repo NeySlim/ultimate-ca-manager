@@ -154,6 +154,7 @@
     "crlOcsp": "CRL 与 OCSP",
     "trustStore": "信任存储",
     "navPki": "PKI",
+    "navSsh": "SSH",
     "navProtocols": "协议",
     "navGovernance": "治理",
     "navAdmin": "管理",

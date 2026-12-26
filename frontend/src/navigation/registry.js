@@ -22,6 +22,7 @@ import {
 
 export const GROUPS = [
   { id: 'pki', labelKey: 'common.navPki' },
+  { id: 'ssh', labelKey: 'common.navSsh' },
   { id: 'protocols', labelKey: 'common.navProtocols' },
   { id: 'governance', labelKey: 'common.navGovernance' },
   { id: 'admin', labelKey: 'common.navAdmin' },
@@ -43,11 +44,11 @@ const RAW_MODULES = [
     palette: {} },
   { id: 'templates', path: '/templates', labelKey: 'common.templates', descKey: 'shell.moduleDesc.templates', shortKey: 'common.templatesShort', icon: Layout, group: 'pki', guard: 'auth', pinnable: true,
     palette: {} },
-  { id: 'ssh-cas', path: '/ssh/cas', labelKey: 'common.sshCas', descKey: 'shell.moduleDesc.sshCas', icon: Key, group: 'admin', guard: { permission: 'read:ssh_cas' }, pinnable: true,
+  { id: 'ssh-cas', path: '/ssh/cas', labelKey: 'common.sshCas', descKey: 'shell.moduleDesc.sshCas', icon: Key, group: 'ssh', guard: { permission: 'read:ssh_cas' }, pinnable: true,
     palette: { icon: Terminal } },
-  { id: 'ssh-certificates', path: '/ssh/certificates', labelKey: 'common.sshCertificates', descKey: 'shell.moduleDesc.sshCertificates', icon: Certificate, group: 'admin', guard: { permission: 'read:ssh' }, pinnable: true,
+  { id: 'ssh-certificates', path: '/ssh/certificates', labelKey: 'common.sshCertificates', descKey: 'shell.moduleDesc.sshCertificates', icon: Certificate, group: 'ssh', guard: { permission: 'read:ssh' }, pinnable: true,
     palette: { icon: Terminal } },
-  { id: 'ssh-hosts', path: '/ssh/hosts', labelKey: 'common.sshHosts', descKey: 'shell.moduleDesc.sshHosts', icon: Terminal, group: 'admin', guard: { permission: 'read:ssh' }, pinnable: true,
+  { id: 'ssh-hosts', path: '/ssh/hosts', labelKey: 'common.sshHosts', descKey: 'shell.moduleDesc.sshHosts', icon: Terminal, group: 'ssh', guard: { permission: 'read:ssh' }, pinnable: true,
     palette: { icon: Terminal } },
   { id: 'acme', path: '/acme', labelKey: 'common.acme', descKey: 'shell.moduleDesc.acme', shortKey: 'common.acmeShort', icon: ArrowClockwise, group: 'protocols', guard: { permission: 'read:acme' }, pinnable: true,
     palette: { views: [

@@ -150,7 +150,7 @@ describe('GuidePage: the contents', () => {
     show('/guide/acme')
     await screen.findByRole('heading', { level: 1 })
     const heads = [...toc().querySelectorAll('.guide-toc-head')].map((x) => x.textContent)
-    expect(heads).toEqual(['guide.general', 'common.navPki', 'common.navProtocols', 'common.navGovernance', 'common.navAdmin'])
+    expect(heads).toEqual(['guide.general', 'common.navPki', 'common.navSsh', 'common.navProtocols', 'common.navGovernance', 'common.navAdmin'])
     const current = toc().querySelectorAll('a[aria-current="page"]')
     expect(current).toHaveLength(1)
     expect(current[0]).toHaveAttribute('href', '/guide/acme')

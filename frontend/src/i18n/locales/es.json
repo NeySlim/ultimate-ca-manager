@@ -154,6 +154,7 @@
     "crlOcsp": "CRL y OCSP",
     "trustStore": "Almacén de confianza",
     "navPki": "PKI",
+    "navSsh": "SSH",
     "navProtocols": "Protocolos",
     "navGovernance": "Gobernanza",
     "navAdmin": "Administración",

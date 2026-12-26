@@ -341,9 +341,10 @@ describe('palette', () => {
     expect(paletteCommands().map(c => `${c.id} ${c.path}`)).toEqual([
       'dashboard /', 'certificates /certificates', 'cas /cas', 'audit /audit',
       'csrs /csrs', 'templates /templates', 'truststore /truststore', 'tools /tools', 'user-certificates /user-certificates',
+      'ssh-cas /ssh/cas', 'ssh-certificates /ssh/certificates', 'ssh-hosts /ssh/hosts',
       'acme /acme', 'scep /scep-config', 'est /est-config', 'tsa /tsa-config', 'crl-ocsp /crl-ocsp',
       'policies /policies', 'approvals /approvals', 'keyRecovery /key-recovery', 'reports /reports', 'discovery /discovery',
-      'ssh-cas /ssh/cas', 'ssh-certificates /ssh/certificates', 'ssh-hosts /ssh/hosts', 'import /operations', 'users /users', 'rbac /rbac', 'hsm /hsm',
+      'import /operations', 'users /users', 'rbac /rbac', 'hsm /hsm',
       'settings /settings',
       'logs /logs', 'account /account', 'groups /users?tab=groups', 'sso /sso',
       'new-cert /certificates?action=create', 'setup-pki /cas?action=setup-pki', 'new-ca /cas?action=create', 'upload-csr /csrs?action=upload',

@@ -53,7 +53,7 @@ export const helpContent = {
   navigation: {
     title: 'Navigation',
     subtitle: 'The top bar, the Modules menu and pinned modules',
-    overview: 'The top bar holds the main pages (Overview, Certificates, Authorities and Activity, the audit log for who may read it, with a System logs tab for administrators), up to three modules you pin, the Modules menu, search and your account. The Modules menu lists every other page you may open, in four groups with their count, each with one line saying what it is for; pages you have no right to are not shown.',
+    overview: 'The top bar holds the main pages (Overview, Certificates, Authorities and Activity, the audit log for who may read it, with a System logs tab for administrators), up to three modules you pin, the Modules menu, search and your account. The Modules menu lists every other page you may open, in five groups (PKI, SSH, protocols, governance, administration) with their count, each with one line saying what it is for; pages you have no right to are not shown.',
     sections: [
       {
         title: 'Modules menu',

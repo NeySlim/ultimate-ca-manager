@@ -2,7 +2,7 @@ export default {
   helpContent: {
     title: 'Navegación',
     subtitle: 'La barra superior, el menú Módulos y los módulos fijados',
-    overview: 'La barra superior contiene las páginas principales (Vista general, Certificados, Autoridades y Actividad, el registro de auditoría para quien puede leerlo, con una pestaña Registros del sistema para los administradores), hasta tres módulos que se fijan, el menú Módulos, la búsqueda y la cuenta. El menú Módulos enumera todas las demás páginas que se pueden abrir, en cuatro grupos con su número, cada una con una línea que dice para qué sirve; las páginas a las que no se tiene derecho no se muestran.',
+    overview: 'La barra superior contiene las páginas principales (Vista general, Certificados, Autoridades y Actividad, el registro de auditoría para quien puede leerlo, con una pestaña Registros del sistema para los administradores), hasta tres módulos que se fijan, el menú Módulos, la búsqueda y la cuenta. El menú Módulos enumera todas las demás páginas que se pueden abrir, en cinco grupos (PKI, SSH, protocolos, gobernanza, administración) con su número, cada una con una línea que dice para qué sirve; las páginas a las que no se tiene derecho no se muestran.',
     sections: [
       {
         title: 'Menú Módulos',
