@@ -2,18 +2,20 @@
  * The detail panel: dockFrame() of the mockup (the frame, its resize grip, the kept objects with their « +N »
  * menu) and dockBody() (the heading with the object's actions, its section tabs and the panel). It stands at the
  * right of the list; where the two have no room, or once enlarged, it covers the page; the account may put it at
- * the bottom. Its head holds enlarge and close, the rest is in its menu. On a phone it covers the screen as a
+ * the bottom. Its head holds enlarge and close, the rest closes the object's own « … » menu (panelMenu.js). On a phone it covers the screen as a
  * modal dialog: its close button takes the focus, Tab stays in it and the page behind is inert.
  * Escape closes it from anywhere on the page, unless a dialog or a menu answers Escape itself; on
  * close the focus returns to the row button of the object, else to the control that opened it.
  * Its position, size and fold are the user's one dock preference, the same on every page.
  */
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMobile } from '../../contexts/MobileContext'
 import { splitTabs, tabsThatFit } from '../inspector/tabFit'
 import { useToolbarMenu } from '../list/useToolbarMenu'
+import { ActionMenu } from './ActionMenu'
 import { Icon } from './Icon'
+import { HeadingOptionsContext, PanelOptionsContext } from './panelMenu'
 import { dockPage, heightMax, heightMin, listRoom } from './helpers'
 import { DOCK_DEFAULTS, DOCK_WIDTH as WIDTH, DockSideContext, useDockPreference, widthBeside } from './dockSide'
 
@@ -37,6 +39,7 @@ const MODAL = 'dialog[open], [role="dialog"][aria-modal="true"], [role="alertdia
 /** The section tabs and the panel of the active object. idPrefix: set where the body is shown twice (a detached window beside the dock), so its ids stay unique. */
 export function DockBody({ icon, title, badge, actions, sections, section, onSection, sectionsLabel, busy = false, idPrefix = '', children }) {
   const ref = useRef(null)
+  const options = useContext(PanelOptionsContext)
   const ids = sections.map(([v]) => v)
   const onKey = (e) => {
     const n = ids.length
@@ -52,7 +55,7 @@ export function DockBody({ icon, title, badge, actions, sections, section, onSec
       <header className="dock-heading">
         {/* A low window cuts the name short: its tooltip gives it whole */}
         <div className="detail-title"><Icon name={icon} /><h2 title={typeof title === 'string' || typeof title === 'number' ? String(title) : undefined}>{title}</h2>{badge}</div>
-        <div className="actions">{actions}</div>
+        <div className="actions"><HeadingOptionsContext.Provider value={options}>{actions}</HeadingOptionsContext.Provider></div>
       </header>
       <div ref={ref} className="detail-tabs" role="tablist" aria-label={sectionsLabel}>
         {sections.map(([value, label]) => (
@@ -165,40 +168,6 @@ function OpenTabs({ tabs, activeKey, onSelect, onClose, label, moreTitle, hidden
         </div>
       )}
     </>
-  )
-}
-
-/** What the panel can do besides growing and closing; an item: { id, icon, label, onClick, checked? }. */
-function PanelMenu({ items }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const { buttonRef, menuRef, onButtonKeyDown } = useToolbarMenu(open, setOpen)
-  useEffect(() => {
-    if (!open) return undefined
-    const away = (e) => { if (!menuRef.current?.contains(e.target) && !buttonRef.current?.contains(e.target)) setOpen(false) }
-    document.addEventListener('pointerdown', away)
-    return () => document.removeEventListener('pointerdown', away)
-  }, [open, menuRef, buttonRef])
-  if (!items.length) return null
-  const run = (item) => { setOpen(false); buttonRef.current?.focus(); item.onClick() }
-  return (
-    <div className="pop-wrap">
-      <button ref={buttonRef} type="button" className="icon-btn" data-action="dock-menu" aria-haspopup="menu" aria-expanded={open}
-        aria-controls="dock-menu" aria-label={t('inspector.panelMenu')} title={t('inspector.panelMenu')} onClick={() => setOpen(!open)} onKeyDown={onButtonKeyDown}>
-        <Icon name="more" />
-      </button>
-      <ul ref={menuRef} className="pop-menu" id="dock-menu" role="menu" aria-label={t('inspector.panelMenu')} hidden={!open}>
-        {items.map((item) => (
-          <li key={item.id} role="none">
-            <button type="button" tabIndex={-1} className="pop-item" data-action={item.id} onClick={() => run(item)}
-              {...(item.checked === undefined ? { role: 'menuitem' } : { role: 'menuitemcheckbox', 'aria-checked': item.checked })}>
-              <Icon name={item.icon} /><span className="pop-label">{item.label}</span>
-              {item.checked !== undefined && <span className="pop-check"><Icon name="check" /></span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
   )
 }
 
@@ -374,6 +343,9 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
   }
 
   const several = !!onCloseTab && tabs.length > 1
+  // Held by the object's menu while it is drawn
+  const [claimed, setClaimed] = useState(false)
+  const claim = useCallback(() => { setClaimed(true); return () => setClaimed(false) }, [])
   const items = [
     onKeep && { id: 'dock-keep', icon: 'pin', label: t('inspector.keepOpen'), checked: kept, onClick: onKeep },
     !isMobile && { id: 'dock-side', icon: atRight ? 'dockBottom' : 'dockRight', label: t(atRight ? 'inspector.dockBottom' : 'inspector.dockRight'),
@@ -409,11 +381,11 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
         <div className="dock-tools">
           {folded && tool('dock-unfold', 'up', 'inspector.expand', () => setCollapsed(false), { 'aria-expanded': false })}
           {canGrow && tool('dock-size', 'expand', grown ? 'inspector.shrink' : 'inspector.grow', () => setGrown(!grown), { 'aria-pressed': grown })}
-          <PanelMenu items={items} />
+          {!claimed && items.length > 0 && <ActionMenu quiet={false} data-action="dock-menu" label={t('inspector.panelMenu')} title={t('inspector.panelMenu')} items={items} />}
           {tool('close-dock', 'close', 'inspector.close', () => close.current?.())}
         </div>
       </div>
-      {!folded && children}
+      {!folded && <PanelOptionsContext.Provider value={{ label: t('inspector.display'), items, claim }}>{children}</PanelOptionsContext.Provider>}
     </aside>
   )
 }

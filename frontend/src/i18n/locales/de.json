@@ -6753,7 +6753,8 @@
     },
     "detach": "In ein Fenster lösen",
     "panelMenu": "Optionen des Bereichs",
-    "keepOpen": "Geöffnet lassen"
+    "keepOpen": "Geöffnet lassen",
+    "display": "Anzeige"
   },
   "bulk": {
     "selectedItems": "Ausgewählte Elemente",

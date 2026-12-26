@@ -6753,7 +6753,8 @@
     },
     "detach": "分离为窗口",
     "panelMenu": "面板选项",
-    "keepOpen": "保持打开"
+    "keepOpen": "保持打开",
+    "display": "显示方式"
   },
   "bulk": {
     "selectedItems": "已选项目",

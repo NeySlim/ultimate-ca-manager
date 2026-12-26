@@ -6753,7 +6753,8 @@
     },
     "detach": "ウィンドウに切り離す",
     "panelMenu": "パネルのオプション",
-    "keepOpen": "開いたままにする"
+    "keepOpen": "開いたままにする",
+    "display": "表示"
   },
   "bulk": {
     "selectedItems": "選択した項目",

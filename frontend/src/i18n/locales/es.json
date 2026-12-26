@@ -6754,7 +6754,8 @@
     },
     "detach": "Separar en una ventana",
     "panelMenu": "Opciones del panel",
-    "keepOpen": "Mantener abierto"
+    "keepOpen": "Mantener abierto",
+    "display": "Presentación"
   },
   "bulk": {
     "selectedItems": "Elementos seleccionados",

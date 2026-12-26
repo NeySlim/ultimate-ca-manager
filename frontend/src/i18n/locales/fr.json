@@ -6753,7 +6753,8 @@
     },
     "detach": "Détacher dans une fenêtre",
     "panelMenu": "Options du panneau",
-    "keepOpen": "Garder ouvert"
+    "keepOpen": "Garder ouvert",
+    "display": "Affichage"
   },
   "bulk": {
     "selectedItems": "Éléments sélectionnés",

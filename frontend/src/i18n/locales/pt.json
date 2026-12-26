@@ -6753,7 +6753,8 @@
     },
     "detach": "Destacar em uma janela",
     "panelMenu": "Opções do painel",
-    "keepOpen": "Manter aberto"
+    "keepOpen": "Manter aberto",
+    "display": "Exibição"
   },
   "bulk": {
     "selectedItems": "Itens selecionados",
