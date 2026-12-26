@@ -21,8 +21,6 @@ import { INTERVALS, OVERVIEW_FILTER_KEYS, parseOverviewFilters, toListParams, to
 import { remembered } from '../lib/sharedRequest'
 import { useSetup, setupPending, openSetupAction } from '../components/shell/useSetup'
 import { SetupWizardView } from '../components/overview/SetupWizard'
-import { canExportPrivateKey } from '../lib/exportPermissions'
-import { caIdOf } from '../lib/caScope'
 import { soleImported } from '../lib/importResult'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useBulkAction } from '../hooks/useBulkAction'
@@ -34,9 +32,9 @@ import {
   CHAIN_REVOKED, PRESETS_KEY, STATE_VIEWS, VALIDATION_FILTERS, VIEWS, WEAK_KEY, filterChips, presetOf, readPresets,
 } from './certificates/certificateFilters'
 import { normalizeCertificate, useCertificateExports } from './certificates/useCertificateExports'
-import { keyKept, sourceLabel } from './certificates/certificateSources'
+import { sourceLabel } from './certificates/certificateSources'
 import { CertificateInspector } from './certificates/inspector/CertificateInspector'
-import { ExportDialog } from './certificates/dialogs/ExportDialog'
+import { CertificateDownload } from './certificates/dialogs/CertificateDownload'
 import { BulkExportDialog } from './certificates/dialogs/BulkExportDialog'
 import { CompareDialog } from './certificates/dialogs/CompareDialog'
 import { useDetached } from '../components/detached/useDetached'
@@ -71,7 +69,7 @@ export default function CertificatesPage() {
   const dockedId = docked?.type === 'certificate' ? Number(docked.entityId) : undefined
   const { addToHistory } = useRecentHistory('certificates')
   const { showError } = useNotification()
-  const { canWrite, hasPermission, canAny, canOnCa } = usePermission()
+  const { canWrite, hasPermission, canAny } = usePermission()
   // Rights held on some CAs only (#464): the page's actions show on any of them, a row's on its own CA
   const issueAnywhere = canAny ? canAny('write:certificates') : canWrite('certificates')
   // Smart Import's routes are global: read:certificates and write:certificates on every CA
@@ -405,7 +403,7 @@ export default function CertificatesPage() {
     else setDialog('compare')
   }
 
-  const { exportList, exportOne } = useCertificateExports({ listParams, total })
+  const { exportList } = useCertificateExports({ listParams, total })
 
   // The CA filter: one authority, grouped under its root as the mockup's select
   const caGroups = useMemo(() => {
@@ -459,12 +457,7 @@ export default function CertificatesPage() {
           if (sole?.type === 'certificate') handleSelectCert({ id: sole.id })
           else if (sole) openEntity(sole.type, sole.id)
         }} />
-      <ExportDialog open={!!exportRowCert} onClose={() => setExportRowCert(null)} entityType="certificate"
-        entityName={exportRowCert?.common_name || exportRowCert?.cn || exportRowCert?.subject || ''} hasPrivateKey={!!exportRowCert?.has_private_key}
-        keyAlgorithm={exportRowCert?.key_algorithm || exportRowCert?.key_type} relatedCertificateId={exportRowCert?.related_certificate_id ?? null}
-        canExportKey={canExportPrivateKey('certificate', { hasPermission: (p) => (canOnCa ? canOnCa(p, caIdOf(exportRowCert, cas)) : hasPermission(p)), canWrite })}
-        keyKept={keyKept(exportRowCert)}
-        onExport={(format, options) => exportOne(exportRowCert, format, options)} chainVariantsFor={exportRowCert ? { type: 'certificate', id: exportRowCert.id } : undefined} />
+      {exportRowCert && <CertificateDownload certificate={exportRowCert} cas={cas} onClose={() => setExportRowCert(null)} />}
       {(dialog === 'bulk' || dialog === 'bulk-all') && (
         <BulkExportDialog all={dialog === 'bulk-all' || selectAll} count={dialog === 'bulk-all' ? total : selCount} pageCount={rows.length} query={searchValue.trim()}
           onExport={async (format) => { if (await exportList(format, dialog === 'bulk-all' || selectAll ? null : selectedRows)) setDialog(null) }} onClose={() => setDialog(null)} />

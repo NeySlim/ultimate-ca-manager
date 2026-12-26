@@ -1,9 +1,7 @@
-import { durationWords } from './duration'
 import { isNoExpiry, maxDurationSeconds } from './expiry'
 
 // Bounds the renew route enforces (backend utils/validity.py): no ceiling of ten years (#497),
 // a duration ends before 9999-12-31T23:59:59Z
-export const RENEW_MIN_DAYS = 1
 export const RENEW_MAX_DAYS = Math.floor(maxDurationSeconds() / 86400)
 
 const DAY_MS = 86400000
@@ -45,46 +43,9 @@ export function originalDurationSeconds(cert) {
   return Math.max(MIN_SECONDS, net)
 }
 
-/**
- * Asks how long the renewed certificate lasts. Resolves to null when the user
- * cancels, {} to keep the original duration (left unchanged, it is not sent so
- * the server keeps it exactly), or { validity_days } for a chosen one. A
- * Microsoft CA sets its own durations, and a span not in whole days cannot be
- * asked in days: only a confirmation is asked there.
- */
-export async function askRenewal(cert, { showPrompt, showConfirm, showError, t }) {
-  if (cert?.source === 'msca') {
-    const confirmed = await showConfirm(t('certificates.confirmRenew'), {
-      title: t('certificates.renewCertificate'),
-      confirmText: t('common.renew'),
-      variant: 'primary',
-    })
-    return confirmed ? {} : null
-  }
-  // A span that is not whole days (an hour, 36 hours) cannot be asked in days: it is kept as is
-  const seconds = originalDurationSeconds(cert)
-  if (seconds && seconds % 86400 !== 0) {
-    const confirmed = await showConfirm(t('certificates.confirmRenewKeeping', { duration: durationWords(seconds, t) }), {
-      title: t('certificates.renewCertificate'),
-      confirmText: t('common.renew'),
-      variant: 'primary',
-    })
-    return confirmed ? {} : null
-  }
-  const original = originalDurationDays(cert)
-  const answer = await showPrompt(t('certificates.renewDaysPrompt'), {
-    title: t('certificates.renewCertificate'),
-    type: 'number',
-    defaultValue: original ? String(original) : '',
-    confirmText: t('common.renew'),
-  })
-  if (answer === null || answer === undefined) return null
-  const text = String(answer).trim()
-  if (text === '' || (original && text === String(original))) return {}
-  const days = /^\d+$/.test(text) ? Number(text) : NaN
-  if (!(days >= RENEW_MIN_DAYS && days <= RENEW_MAX_DAYS)) {
-    showError(t('certificates.renewDaysInvalidEnd'))
-    return null
-  }
-  return { validity_days: days }
-}
+/** The one renewal without the renewal form: a Microsoft CA keeps the names and sets its own duration. */
+export const confirmMscaRenewal = (cert, { showConfirm, t }) => showConfirm(t('certificates.confirmRenewMsca'), {
+  title: t('certificates.issueForm.titleRenew', { name: cert?.common_name || cert?.cn || '' }),
+  confirmText: t('certificates.issueForm.renewAction'),
+  variant: 'primary',
+})

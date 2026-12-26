@@ -2,7 +2,7 @@
  * GET /dashboard/queue: chips per type, what this account can act on by urgency (six shown, the
  * others folded), then the rows only to watch. An account that acts on nothing has only the latter.
  */
-import { useContext, useEffect, useState } from 'react'
+import { Suspense, lazy, useContext, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { Icon, QueueDue } from '../atelier'
@@ -11,7 +11,7 @@ import { usePermission } from '../../hooks/usePermission'
 import { listHref } from '../../lib/overviewFilters'
 import { GROUP_OF, QUEUE_GROUPS, SINCE_KINDS, UNDATED_KINDS, actsOn, isWatch, onlyWatches, queueSplit, toAct } from '../../lib/overviewQueue'
 import { requestTitle, requestedLine } from '../../lib/approvalNaming'
-import { askRenewal } from '../../lib/renewalPrompt'
+import { confirmMscaRenewal } from '../../lib/renewalPrompt'
 import { compactAgo, compactDue, dueTone } from '../../lib/relativeTime'
 import { DAY_MS, countdownShare } from '../../lib/overviewQueue'
 import { formatDate } from '../../lib/utils'
@@ -19,6 +19,8 @@ import { serverMs } from '../../lib/serverTime'
 import { cabfRefusalOf } from '../../lib/cabf'
 import { showCabfRefusal } from '../../lib/cabfReport'
 import { CardEmpty, OverviewCard, OverviewContext, num, useCardData } from './shared'
+
+const IssueCertificateDialog = lazy(() => import('../../pages/certificates/IssueCertificateDialog').then((m) => ({ default: m.IssueCertificateDialog })))
 
 const VISIBLE = 6
 // The mockup's queueTypes icons; a group the mockup has not (deployments) takes the server icon
@@ -33,9 +35,12 @@ const REVIEW_KINDS = ['approval_pending', 'scep_request_pending', 'key_recovery_
  */
 function useRowActions(reload) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const notify = useContext(OverviewContext)?.notify
   const { hasPermission, canAny } = usePermission()
   const [busy, setBusy] = useState(null)
+  // The certificate whose renewal form is open
+  const [renewing, setRenewing] = useState(null)
   const done = (message, type) => {
     notify.showSuccess(message)
     window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type } }))
@@ -69,9 +74,9 @@ function useRowActions(reload) {
     if (item.kind === 'manual_renewal_due' && (canAny ? canAny('write:certificates') : hasPermission('write:certificates'))) {
       return { icon: 'refresh', label: t('common.renew'), run: run(item, async () => {
         const cert = (await certificatesService.getById(item.id))?.data
-        const body = await askRenewal(cert, { ...notify, t })
-        if (body === null) return
-        await certificatesService.renew(item.id, body)
+        if (cert?.source !== 'msca') { setRenewing(cert); return }
+        if (!await confirmMscaRenewal(cert, { ...notify, t })) return
+        await certificatesService.renew(item.id, {})
         done(t('certificates.renewed'), 'certificate')
       }) }
     }
@@ -89,7 +94,14 @@ function useRowActions(reload) {
     }
     return null
   }
-  return { actionOf, busy }
+  const renewal = renewing && (
+    <Suspense fallback={null}>
+      <IssueCertificateDialog open mode="renew" certificate={renewing} onOpenChange={() => setRenewing(null)}
+        onIssued={() => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'certificate' } })); reload() }}
+        onOpen={(cert) => navigate(`/certificates?item=${cert.id}`)} />
+    </Suspense>
+  )
+  return { actionOf, busy, renewal }
 }
 
 /** The row's deadline: a delay and the date, the countdown under it; a date that tells when it happened reads as « il y a ». */
@@ -265,6 +277,7 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
   )
 
   return (
+    <>
     <OverviewCard id="queue" state={state} route="GET /api/v2/dashboard/queue" count={num(watcher ? data.total : split.act)}
       title={watcher ? t('overview.queue.watcherTitle') : undefined}
       tools={renewals > 0 && renewalsHref && (
@@ -294,5 +307,7 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
         <p className="queue-none" data-partial="">{t('overview.queue.partial', { shown: shown.length, total: expected })}</p>
       )}
     </OverviewCard>
+    {actions.renewal}
+    </>
   )
 }

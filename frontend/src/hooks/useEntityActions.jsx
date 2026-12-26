@@ -39,7 +39,7 @@ import { canExportPrivateKey } from '../lib/exportPermissions'
 import { keyKept } from '../pages/certificates/certificateSources'
 import { localOnlyRevocationWarning } from '../lib/revocationOutcome'
 import { downloadExport } from '../lib/exportDownload'
-import { askRenewal } from '../lib/renewalPrompt'
+import { confirmMscaRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
 import { showNotices } from '../lib/notices'
 import { reportFailure } from '../lib/cabfReport'
@@ -272,11 +272,10 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       setRenewOpen(true)
       return
     }
-    const body = await askRenewal(data, { showPrompt, showConfirm, showError, t })
-    if (!body) return
+    if (!await confirmMscaRenewal(data, { showConfirm, t })) return
     try {
       onMutate?.()
-      const res = await certificatesService.renew(id, body)
+      const res = await certificatesService.renew(id, {})
       if (res?.data?.approval_required) {
         showWarning(t('certificates.approvalRequired', { policy: res.data.policy_name }))
       } else if (res?.meta?.msca_status === 'pending') {

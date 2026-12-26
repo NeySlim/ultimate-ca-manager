@@ -59,7 +59,7 @@ vi.mock('../../services', () => ({
     create: (...args) => create(...args),
     getById: (...args) => getById(...args),
   },
-  casService: { getAll: vi.fn().mockResolvedValue({ data: [{ id: 1, refid: 'ca-1', descr: 'CA 1' }] }) },
+  casService: { getAll: vi.fn().mockResolvedValue({ data: [{ id: 1, refid: 'ca-1', descr: 'CA 1', has_private_key: true }] }) },
   truststoreService: { addFromCA: vi.fn().mockResolvedValue({ data: {} }) },
 }))
 

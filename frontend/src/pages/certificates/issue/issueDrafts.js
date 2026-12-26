@@ -1,5 +1,5 @@
 /**
- * Drafts of the issue form, one per operation ('issue', 'renew:<id>'), kept in memory only:
+ * The draft of the issue form ('issue'), kept in memory only:
  * closing the form without issuing keeps it for the next opening, a reload forgets it.
  * They live in the session's draft memory, so a sign-out or another account drops them.
  */
@@ -15,8 +15,6 @@ export const DRAFT_FIELDS = [
   'ocsp_must_staple', 'key_usage', 'subject', 'customExt', 'hybrid', 'hybrid_classical', 'hybrid_pq',
   'showAllTemplates', 'showHiddenCas',
 ]
-
-export const draftOp = (mode, certificateId) => (mode === 'renew' ? `renew:${certificateId}` : 'issue')
 
 const pick = (draft) => JSON.parse(JSON.stringify(
   Object.fromEntries(DRAFT_FIELDS.filter((k) => draft?.[k] !== undefined).map((k) => [k, draft[k]])),

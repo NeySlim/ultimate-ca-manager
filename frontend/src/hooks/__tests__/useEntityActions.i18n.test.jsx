@@ -91,11 +91,10 @@ describe('translated messages of the entity actions', () => {
     expect(notify.showError).not.toHaveBeenCalled()
   })
 
-  // Renewal goes through the issue form: Configure, then Review, where alone it is sent
+  // Renewal goes through its one-screen form
   const renewThroughForm = async () => {
     render(<ActionsHarness entity={CERT} permissions={ALLOW} />)
     fireEvent.click(screen.getByText(fr.common.renew))
-    fireEvent.click(await screen.findByRole('button', { name: new RegExp(fr.certificates.issueForm.toReview) }))
     fireEvent.click(await screen.findByTestId('issue-submit'))
   }
 
@@ -109,7 +108,7 @@ describe('translated messages of the entity actions', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(said.head)
   })
 
-  it('reports a failed renewal in the locale, in the Review step', async () => {
+  it('reports a failed renewal in the locale, in the form', async () => {
     svc.certs.renew.mockRejectedValue(new Error(''))
     await renewThroughForm()
     expect((await screen.findByRole('alert')).textContent).toContain(fr.common.operationFailed)

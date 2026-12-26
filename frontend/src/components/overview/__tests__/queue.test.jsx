@@ -31,6 +31,14 @@ vi.mock('../../../hooks/usePermission', () => ({ usePermission: () => ({ hasPerm
 const nav = vi.hoisted(() => vi.fn())
 vi.mock('react-router', async (orig) => ({ ...(await orig()), useNavigate: () => nav }))
 
+vi.mock('../../../pages/certificates/IssueCertificateDialog', () => ({
+  IssueCertificateDialog: ({ mode, certificate, onIssued, onOpenChange }) => (
+    <div data-testid="renewal-stub">{mode}:{certificate.common_name}
+      <button type="button" onClick={() => onIssued(certificate)}>renewed</button><button type="button" onClick={() => onOpenChange(false)}>close</button>
+    </div>
+  ),
+}))
+
 import { QueueCard } from '..'
 import { OverviewContext } from '../shared'
 
@@ -241,34 +249,41 @@ describe('row operations', () => {
     expect(control(0).textContent).toBe('overview.queue.open')
   })
 
-  it('Renew asks for the duration, renews, says so and reloads the queue', async () => {
+  it('Renew opens the renewal of that certificate; once done the queue reads again', async () => {
     api.getQueue.mockResolvedValue(three())
-    api.getById.mockResolvedValue({ data: { id: 7, valid_from: at(-100), valid_to: at(12) } })
-    notify.showPrompt.mockResolvedValue('90')
-    api.renew.mockResolvedValue({ data: {} })
+    api.getById.mockResolvedValue({ data: { id: 7, common_name: 'web.example.com' } })
     const changed = vi.fn()
     window.addEventListener('ucm:data-changed', changed)
     show()
     await screen.findByText('manual_renewal_due-7')
     fireEvent.click(control(0))
-    await waitFor(() => expect(api.renew).toHaveBeenCalledWith(7, { validity_days: 90 }))
-    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('certificates.renewed'))
+    const form = await screen.findByTestId('renewal-stub')
+    expect(api.getById).toHaveBeenCalledWith(7)
+    expect(form).toHaveTextContent('renew:web.example.com')
+    expect(api.renew).not.toHaveBeenCalled()
+    expect(api.getQueue).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(form).getByText('renewed'))
     window.removeEventListener('ucm:data-changed', changed)
     expect(changed.mock.calls[0][0].detail).toEqual({ type: 'certificate' })
-    expect(api.getQueue).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(api.getQueue).toHaveBeenCalledTimes(2))
+    fireEvent.click(within(form).getByText('close'))
+    expect(screen.queryByTestId('renewal-stub')).toBeNull()
   })
 
-  it('a cancelled prompt renews nothing', async () => {
+  it('a certificate of a Microsoft CA is only confirmed, refused nothing is sent', async () => {
     api.getQueue.mockResolvedValue(three())
-    api.getById.mockResolvedValue({ data: { id: 7 } })
-    notify.showPrompt.mockResolvedValue(null)
+    api.getById.mockResolvedValue({ data: { id: 7, common_name: 'web.example.com', source: 'msca' } })
+    notify.showConfirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    api.renew.mockResolvedValue({})
     show()
     await screen.findByText('manual_renewal_due-7')
     fireEvent.click(control(0))
-    await waitFor(() => expect(notify.showPrompt).toHaveBeenCalled())
+    await waitFor(() => expect(notify.showConfirm).toHaveBeenCalledWith('certificates.confirmRenewMsca', expect.anything()))
     await waitFor(() => expect(control(0).disabled).toBe(false))
     expect(api.renew).not.toHaveBeenCalled()
-    expect(notify.showSuccess).not.toHaveBeenCalled()
+    fireEvent.click(control(0))
+    await waitFor(() => expect(api.renew).toHaveBeenCalledWith(7, {}))
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('certificates.renewed'))
   })
 
   it('Retry and Publish call their route with the row id; a refusal is shown with a way to start again', async () => {
@@ -290,7 +305,7 @@ describe('row operations', () => {
     await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('notifications.crlRegenerated:crl_due-9'))
   })
 
-  it('a failed renewal offers no start again: its prompt is the way to try again', async () => {
+  it('a certificate that cannot be read offers no start again', async () => {
     api.getQueue.mockResolvedValue(three())
     api.getById.mockRejectedValue(new Error('gone'))
     show()

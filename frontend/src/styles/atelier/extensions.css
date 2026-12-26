@@ -634,3 +634,11 @@
 /* A notice of several statements, one per line; the object a dialog acts on */
 .atl .notice-lines{display:grid;gap:6px;min-width:0}.atl .notice-lines p{margin:0}
 .atl .revoke-name{font-weight:600;margin-bottom:14px;overflow-wrap:anywhere}
+
+/* The renewal: what changes, now and once renewed, side by side; the two dates line up */
+.atl .renew-compare{width:100%;margin:0 0 18px;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.atl .renew-compare :is(th,td){padding:9px 10px 9px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400;overflow-wrap:anywhere}
+.atl .renew-compare thead :is(th,td){padding-top:0;color:var(--muted);font-size:12px}
+.atl .renew-compare tbody th{color:var(--muted)}
+.atl [data-testid=renew-form] .duration-control{max-width:340px}
+.atl [data-testid=renew-form] :is(.notice,.advanced){margin-top:18px}

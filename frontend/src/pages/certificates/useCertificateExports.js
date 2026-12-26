@@ -1,5 +1,5 @@
 /**
- * What the certificates list exports: one row, the ticked ones or every result of the query, as PEM
+ * What the certificates list exports: the ticked rows or every result of the query, as PEM
  * by the server or as CSV and JSON from the rows read.
  */
 import { useTranslation } from 'react-i18next'
@@ -7,7 +7,6 @@ import { certificatesService } from '../../services'
 import { useNotification } from '../../contexts'
 import { extractCN, certificateNames, downloadBlob, warnSkippedExport, exportToCSV, exportToJSON } from '../../lib/utils'
 import { fetchPages } from '../../lib/fetchAllPages'
-import { downloadExport } from '../../lib/exportDownload'
 import { certificateKeyLabel } from '../../lib/certificateDetail'
 import { issuerOf } from './certificateRows'
 import { sourceLabel, sourceOf } from './certificateSources'
@@ -77,14 +76,5 @@ export function useCertificateExports({ listParams, total }) {
       return false
     }
   }
-
-  const exportOne = async (cert, format, options = {}) => {
-    try {
-      await downloadExport(certificatesService.export(cert.id, format, options), { format, name: cert.common_name || cert.cn || 'certificate' })
-      showSuccess(t('messages.success.export.certificate'))
-    } catch (err) {
-      showError(err?.status ? err.message : t('messages.errors.exportFailed.certificate'))
-    }
-  }
-  return { exportList, exportOne }
+  return { exportList }
 }

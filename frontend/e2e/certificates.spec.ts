@@ -81,15 +81,14 @@ test('a certificate chosen in the search on another page opens in the Certificat
   await expect(page.locator('#inspector')).toHaveCount(1)
 })
 
-test('renewing from the inspector issues a new certificate for the same name', async ({ page, api }) => {
+test('renewing from the inspector, on one screen, issues a new certificate for the same name', async ({ page, api }) => {
   const cert = await issueCert(api, (await createCA(api)).id)
   const panel = await openInInspector(page, cert.common_name)
   await panel.getByRole('button', { name: 'Renew', exact: true }).click()
-  // The issue form in renewal mode: the duration only, then the Review step
-  const dialog = page.getByRole('dialog', { name: 'Renew the certificate' })
-  await dialog.getByRole('button', { name: 'Review the request' }).click()
-  const review = page.getByRole('dialog', { name: 'Review the request' })
-  await review.getByRole('button', { name: 'Renew the certificate' }).click()
+  // One screen: before and after, the duration, one button
+  const dialog = page.getByRole('dialog', { name: `Renew ${cert.common_name}` })
+  await expect(dialog.getByRole('row', { name: /^Expires/ })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Renew the certificate' }).click()
   const result = page.getByRole('dialog', { name: 'Renewal complete' })
   await result.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(result).toBeHidden()
