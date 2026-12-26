@@ -918,11 +918,11 @@
     "issueAnyway": "Выпустить тому же объекту",
     "intent": "Просмотр, выпуск и сопровождение сертификатов.",
     "issue": "Выпустить",
-    "total_one": "{{count, number}} субъект",
-    "total_few": "{{count, number}} субъекта",
-    "total_many": "{{count, number}} субъектов",
-    "total_other": "{{count, number}} субъекта",
-    "total_zero": "{{count, number}} субъектов",
+    "total_one": "{{count, number}} сертификат",
+    "total_few": "{{count, number}} сертификата",
+    "total_many": "{{count, number}} сертификатов",
+    "total_other": "{{count, number}} сертификата",
+    "total_zero": "{{count, number}} сертификатов",
     "range_one": "{{start}}–{{end}} из {{count, number}} сертификата",
     "range_few": "{{start}}–{{end}} из {{count, number}} сертификатов",
     "range_many": "{{start}}–{{end}} из {{count, number}} сертификатов",
@@ -983,8 +983,6 @@
     "bulkExported_other": "Экспортировано {{count}} сертификата",
     "listLabel": "Список сертификатов",
     "uploadKey": "Загрузить закрытый ключ",
-    "listNote": "Открытые сертификаты остаются доступны в инспекторе.",
-    "listNoteCloseOnNav": "Открытые сертификаты закрываются при смене страницы (настройка в разделе «Моя учётная запись»).",
     "loadFailed": "Не удалось загрузить сертификаты",
     "loadFailedCause": "Причина: {{message}}. Другие разделы и инспектор остаются доступны.",
     "viewLog": "Открыть журнал",
@@ -1305,8 +1303,6 @@
     "allValidationTypes": "Все типы проверки",
     "noValidationType": "Без типа проверки",
     "validationTypeHint": "{{label}}, OID политики {{oid}}",
-    "noRevocation": "Без отзыва",
-    "noRevocationHint": "Краткосрочный сертификат без информации об отзыве (noRevAvail, RFC 9608): ни один CRL его не содержит и указатель OCSP не публикуется; ответчик отвечает «отозван», если его спросить",
     "chainRevoked": {
       "mark": "ЦС отозван",
       "markBroken": "Цепочка нарушена",
@@ -1330,7 +1326,12 @@
     },
     "renewDaysInvalidEnd": "Введите целое число дней больше нуля, окончание до 31 декабря 9999 года.",
     "stillValidTitle": "«{{name}}» ещё действителен",
-    "deleteUnrevocable": "Удаление не отзывает его: UCM не публикует для него отзыв, поэтому клиенты принимают его до истечения срока."
+    "deleteUnrevocable": "Удаление не отзывает его: UCM не публикует для него отзыв, поэтому клиенты принимают его до истечения срока.",
+    "shortLived": {
+      "mark": "Краткосрочный",
+      "rule": "Краткосрочный сертификат: с {{date}}, в последней трети срока, он переходит в «К продлению».",
+      "noRevocation": "Сведений об отзыве в нём нет: он просто истекает."
+    }
   },
   "cas": {
     "chainRevoked": "Отозван вышестоящий",
@@ -7331,10 +7332,6 @@
     "openRow": "Просмотреть {{name}}",
     "rowAction": "{{action}} {{name}}",
     "retry": "Повторить",
-    "rowsNote_one": "{{px}} px на строку · {{count}} столбец",
-    "rowsNote_few": "{{px}} px на строку · {{count}} столбца",
-    "rowsNote_many": "{{px}} px на строку · {{count}} столбцов",
-    "rowsNote_other": "{{px}} px на строку · {{count}} столбца",
     "page": "Страница",
     "pageOf": "из {{total}}",
     "goToPage": "Перейти",
@@ -7372,7 +7369,8 @@
     "foldedColumns_many": "{{count}} столбцов свёрнуто",
     "foldedColumns_other": "{{count}} столбца свёрнуто",
     "resizeColumn": "Изменить ширину столбца {{column}}",
-    "resetColumns": "Сбросить столбцы"
+    "resetColumns": "Сбросить столбцы",
+    "columnEmpty": "пусто в этом списке"
   },
   "policies": {
     "title": "Политики сертификатов",

@@ -918,11 +918,11 @@
     "issueAnyway": "Видати тому самому об'єкту",
     "intent": "Перегляд, видача та супровід сертифікатів.",
     "issue": "Видати",
-    "total_one": "{{count, number}} ідентичність",
-    "total_few": "{{count, number}} ідентичності",
-    "total_many": "{{count, number}} ідентичностей",
-    "total_other": "{{count, number}} ідентичностей",
-    "total_zero": "{{count, number}} ідентичностей",
+    "total_one": "{{count, number}} сертифікат",
+    "total_few": "{{count, number}} сертифікати",
+    "total_many": "{{count, number}} сертифікатів",
+    "total_other": "{{count, number}} сертифіката",
+    "total_zero": "{{count, number}} сертифікатів",
     "range_one": "{{start}}–{{end}} з {{count, number}} сертифіката",
     "range_few": "{{start}}–{{end}} з {{count, number}} сертифікатів",
     "range_many": "{{start}}–{{end}} з {{count, number}} сертифікатів",
@@ -983,8 +983,6 @@
     "bulkExported_other": "Експортовано {{count}} сертифіката",
     "listLabel": "Список сертифікатів",
     "uploadKey": "Завантажити приватний ключ",
-    "listNote": "Відкриті сертифікати залишаються доступними в інспекторі.",
-    "listNoteCloseOnNav": "Відкриті сертифікати закриваються під час переходу на іншу сторінку (налаштування в розділі «Мій обліковий запис»).",
     "loadFailed": "Не вдалося завантажити сертифікати",
     "loadFailedCause": "Причина: {{message}}. Інші подання та інспектор залишаються доступними.",
     "viewLog": "Переглянути журнал",
@@ -1305,8 +1303,6 @@
     "allValidationTypes": "Усі типи валідації",
     "noValidationType": "Без типу валідації",
     "validationTypeHint": "{{label}}, OID політики {{oid}}",
-    "noRevocation": "Без відкликання",
-    "noRevocationHint": "Короткостроковий сертифікат без інформації про відкликання (noRevAvail, RFC 9608): жоден CRL його не містить і вказівник OCSP не публікується; відповідач відповідає «відкликано», якщо його запитати",
     "chainRevoked": {
       "mark": "ЦС відкликано",
       "markBroken": "Ланцюг порушено",
@@ -1330,7 +1326,12 @@
     },
     "renewDaysInvalidEnd": "Введіть ціле число днів більше нуля, із завершенням раніше 31 грудня 9999 року.",
     "stillValidTitle": "«{{name}}» ще дійсний",
-    "deleteUnrevocable": "Видалення не відкликає його: UCM не публікує для нього відкликання, тому клієнти прийматимуть його до завершення строку."
+    "deleteUnrevocable": "Видалення не відкликає його: UCM не публікує для нього відкликання, тому клієнти прийматимуть його до завершення строку.",
+    "shortLived": {
+      "mark": "Короткостроковий",
+      "rule": "Короткостроковий сертифікат: з {{date}}, в останній третині строку, він переходить у «До оновлення».",
+      "noRevocation": "Відомостей про відкликання в ньому немає: він просто спливає."
+    }
   },
   "cas": {
     "chainRevoked": "Відкликано вище",
@@ -7331,10 +7332,6 @@
     "openRow": "Переглянути {{name}}",
     "rowAction": "{{action}}: {{name}}",
     "retry": "Повторити",
-    "rowsNote_one": "{{px}} px на рядок · {{count}} стовпець",
-    "rowsNote_few": "{{px}} px на рядок · {{count}} стовпці",
-    "rowsNote_many": "{{px}} px на рядок · {{count}} стовпців",
-    "rowsNote_other": "{{px}} px на рядок · {{count}} стовпців",
     "page": "Сторінка",
     "pageOf": "із {{total}}",
     "goToPage": "Перейти",
@@ -7372,7 +7369,8 @@
     "foldedColumns_many": "{{count}} стовпців згорнуто",
     "foldedColumns_other": "{{count}} стовпців згорнуто",
     "resizeColumn": "Змінити розмір стовпця {{column}}",
-    "resetColumns": "Скинути стовпці"
+    "resetColumns": "Скинути стовпці",
+    "columnEmpty": "порожньо в цьому списку"
   },
   "reconnect": {
     "countdown": "Сервіс перезапускається...",

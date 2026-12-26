@@ -912,9 +912,9 @@
     "issueAnyway": "同じエンティティに発行",
     "intent": "証明書の確認、発行、維持を行います。",
     "issue": "発行",
-    "total_one": "{{count, number}} 件のID",
-    "total_other": "{{count, number}} 件のID",
-    "total_zero": "{{count, number}} 件のID",
+    "total_one": "{{count, number}} 件の証明書",
+    "total_other": "{{count, number}} 件の証明書",
+    "total_zero": "{{count, number}} 件の証明書",
     "range_one": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
     "range_other": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
     "range_zero": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
@@ -969,8 +969,6 @@
     "bulkExported_other": "証明書 {{count}} 件をエクスポートしました",
     "listLabel": "証明書の一覧",
     "uploadKey": "秘密鍵をアップロード",
-    "listNote": "開いた証明書はインスペクターで引き続き利用できます。",
-    "listNoteCloseOnNav": "開いた証明書はページを切り替えると閉じます（マイアカウントの設定）。",
     "loadFailed": "証明書を読み込めませんでした",
     "loadFailedCause": "原因: {{message}}。他のビューとインスペクターは引き続き使用できます。",
     "viewLog": "ログを表示",
@@ -1275,8 +1273,6 @@
     "allValidationTypes": "すべての検証タイプ",
     "noValidationType": "検証タイプなし",
     "validationTypeHint": "{{label}}、ポリシー OID {{oid}}",
-    "noRevocation": "失効情報なし",
-    "noRevocationHint": "失効情報を持たない短期証明書 (noRevAvail、RFC 9608): どの CRL にも掲載されず、OCSP ポインターも公開されません。レスポンダーは問い合わせがあれば失効と応答します",
     "chainRevoked": {
       "mark": "CA 失効済み",
       "markBroken": "チェーン破損",
@@ -1300,7 +1296,12 @@
     },
     "renewDaysInvalidEnd": "0 より大きい整数の日数を入力してください。9999 年 12 月 31 日より前に終了する必要があります。",
     "stillValidTitle": "「{{name}}」はまだ有効です",
-    "deleteUnrevocable": "削除しても失効しません。UCM はこの証明書の失効を公開しないため、クライアントは期限まで受け入れ続けます。"
+    "deleteUnrevocable": "削除しても失効しません。UCM はこの証明書の失効を公開しないため、クライアントは期限まで受け入れ続けます。",
+    "shortLived": {
+      "mark": "短期",
+      "rule": "短期証明書: 有効期間の最後の3分の1に入る {{date}} から「要更新」と表示されます。",
+      "noRevocation": "失効情報を持たないため、期限切れを待ちます。"
+    }
   },
   "cas": {
     "chainRevoked": "上位で失効",
@@ -6979,8 +6980,6 @@
     "openRow": "{{name}} を確認",
     "rowAction": "{{action}}: {{name}}",
     "retry": "再試行",
-    "rowsNote_one": "1行 {{px}} px · {{count}} 列",
-    "rowsNote_other": "1行 {{px}} px · {{count}} 列",
     "page": "ページ",
     "pageOf": "/ {{total}}",
     "goToPage": "移動",
@@ -7014,7 +7013,8 @@
     "foldedColumns_one": "折りたたまれた列 {{count}} 件",
     "foldedColumns_other": "折りたたまれた列 {{count}} 件",
     "resizeColumn": "{{column}} 列の幅を変更",
-    "resetColumns": "列をリセット"
+    "resetColumns": "列をリセット",
+    "columnEmpty": "この一覧では空"
   },
   "reconnect": {
     "countdown": "サービスを再起動中...",

@@ -912,9 +912,9 @@
     "issueAnyway": "Emetti alla stessa entità",
     "intent": "Ispezionare, emettere e mantenere i certificati.",
     "issue": "Emetti",
-    "total_one": "{{count, number}} identità",
-    "total_other": "{{count, number}} identità",
-    "total_zero": "{{count, number}} identità",
+    "total_one": "{{count, number}} certificato",
+    "total_other": "{{count, number}} certificati",
+    "total_zero": "{{count, number}} certificati",
     "range_one": "{{start}}–{{end}} di {{count, number}} certificato",
     "range_other": "{{start}}–{{end}} di {{count, number}} certificati",
     "range_zero": "{{start}}–{{end}} di {{count, number}} certificati",
@@ -969,8 +969,6 @@
     "bulkExported_other": "{{count}} certificati esportati",
     "listLabel": "Elenco dei certificati",
     "uploadKey": "Carica la chiave privata",
-    "listNote": "I certificati aperti restano disponibili nell'ispettore.",
-    "listNoteCloseOnNav": "I certificati aperti si chiudono quando cambi pagina (impostazione in Il mio account).",
     "loadFailed": "Impossibile caricare i certificati",
     "loadFailedCause": "Causa: {{message}}. Le altre viste e l'ispettore restano utilizzabili.",
     "viewLog": "Visualizza il log",
@@ -1275,8 +1273,6 @@
     "allValidationTypes": "Tutti i tipi di convalida",
     "noValidationType": "Nessun tipo di convalida",
     "validationTypeHint": "{{label}}, OID di policy {{oid}}",
-    "noRevocation": "Senza revoca",
-    "noRevocationHint": "Certificato di breve durata senza informazioni di revoca (noRevAvail, RFC 9608): nessuna CRL lo elenca e nessun puntatore OCSP viene pubblicato; il responder risponde revocato se interrogato",
     "chainRevoked": {
       "mark": "CA revocata",
       "markBroken": "Catena interrotta",
@@ -1300,7 +1296,12 @@
     },
     "renewDaysInvalidEnd": "Inserire un numero intero di giorni maggiore di zero, con fine prima del 31 dicembre 9999.",
     "stillValidTitle": "\"{{name}}\" è ancora valido",
-    "deleteUnrevocable": "Eliminarlo non lo revoca: UCM non pubblica alcuna revoca per esso, quindi i client continuano ad accettarlo fino alla scadenza."
+    "deleteUnrevocable": "Eliminarlo non lo revoca: UCM non pubblica alcuna revoca per esso, quindi i client continuano ad accettarlo fino alla scadenza.",
+    "shortLived": {
+      "mark": "Breve durata",
+      "rule": "Certificato di breve durata: passa a «Da rinnovare» dal {{date}}, l’ultimo terzo della sua vita.",
+      "noRevocation": "Non contiene informazioni di revoca: lo si lascia scadere."
+    }
   },
   "cas": {
     "chainRevoked": "Revocata a monte",
@@ -6979,8 +6980,6 @@
     "openRow": "Apri {{name}}",
     "rowAction": "{{action}}: {{name}}",
     "retry": "Riprova",
-    "rowsNote_one": "{{px}} px per riga · {{count}} colonna",
-    "rowsNote_other": "{{px}} px per riga · {{count}} colonne",
     "page": "Pagina",
     "pageOf": "di {{total}}",
     "goToPage": "Vai",
@@ -7014,7 +7013,8 @@
     "foldedColumns_one": "{{count}} colonna ripiegata",
     "foldedColumns_other": "{{count}} colonne ripiegate",
     "resizeColumn": "Ridimensiona la colonna {{column}}",
-    "resetColumns": "Reimposta colonne"
+    "resetColumns": "Reimposta colonne",
+    "columnEmpty": "vuota in questo elenco"
   },
   "reconnect": {
     "countdown": "Il servizio si sta riavviando...",

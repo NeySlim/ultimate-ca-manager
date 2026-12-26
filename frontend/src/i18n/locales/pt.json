@@ -912,9 +912,9 @@
     "issueAnyway": "Emitir para a mesma entidade",
     "intent": "Inspecionar, emitir e manter seus certificados.",
     "issue": "Emitir",
-    "total_one": "{{count, number}} identidade",
-    "total_other": "{{count, number}} identidades",
-    "total_zero": "{{count, number}} identidades",
+    "total_one": "{{count, number}} certificado",
+    "total_other": "{{count, number}} certificados",
+    "total_zero": "{{count, number}} certificados",
     "range_one": "{{start}}–{{end}} de {{count, number}} certificado",
     "range_other": "{{start}}–{{end}} de {{count, number}} certificados",
     "range_zero": "{{start}}–{{end}} de {{count, number}} certificados",
@@ -969,8 +969,6 @@
     "bulkExported_other": "{{count}} certificados exportados",
     "listLabel": "Lista de certificados",
     "uploadKey": "Carregar chave privada",
-    "listNote": "Os certificados abertos continuam disponíveis no inspetor.",
-    "listNoteCloseOnNav": "Os certificados abertos fecham ao mudar de página (configuração em A minha conta).",
     "loadFailed": "Não foi possível carregar os certificados",
     "loadFailedCause": "Causa: {{message}}. As outras visualizações e o inspetor continuam utilizáveis.",
     "viewLog": "Ver o registro",
@@ -1275,8 +1273,6 @@
     "allValidationTypes": "Todos os tipos de validação",
     "noValidationType": "Sem tipo de validação",
     "validationTypeHint": "{{label}}, OID de política {{oid}}",
-    "noRevocation": "Sem revogação",
-    "noRevocationHint": "Certificado de curta duração sem informação de revogação (noRevAvail, RFC 9608): nenhuma CRL o lista e nenhum ponteiro OCSP é publicado; o respondedor responde revogado se for consultado",
     "chainRevoked": {
       "mark": "CA revogada",
       "markBroken": "Cadeia quebrada",
@@ -1300,7 +1296,12 @@
     },
     "renewDaysInvalidEnd": "Introduza um número inteiro de dias superior a zero, terminando antes de 31 de dezembro de 9999.",
     "stillValidTitle": "\"{{name}}\" ainda é válido",
-    "deleteUnrevocable": "Excluí-lo não o revoga: o UCM não publica revogação para ele, portanto os clientes continuam a aceitá-lo até expirar."
+    "deleteUnrevocable": "Excluí-lo não o revoga: o UCM não publica revogação para ele, portanto os clientes continuam a aceitá-lo até expirar.",
+    "shortLived": {
+      "mark": "Curta duração",
+      "rule": "Certificado de curta duração: passa a “A renovar” a partir de {{date}}, o último terço da sua vida.",
+      "noRevocation": "Não traz informações de revogação: deixa-se expirar."
+    }
   },
   "cas": {
     "chainRevoked": "Revogada a montante",
@@ -6979,8 +6980,6 @@
     "openRow": "Inspecionar {{name}}",
     "rowAction": "{{action}}: {{name}}",
     "retry": "Repetir",
-    "rowsNote_one": "{{px}} px por linha · {{count}} coluna",
-    "rowsNote_other": "{{px}} px por linha · {{count}} colunas",
     "page": "Página",
     "pageOf": "de {{total}}",
     "goToPage": "Ir",
@@ -7014,7 +7013,8 @@
     "foldedColumns_one": "{{count}} coluna recolhida",
     "foldedColumns_other": "{{count}} colunas recolhidas",
     "resizeColumn": "Redimensionar a coluna {{column}}",
-    "resetColumns": "Redefinir colunas"
+    "resetColumns": "Redefinir colunas",
+    "columnEmpty": "vazia nesta lista"
   },
   "reconnect": {
     "countdown": "O serviço está reiniciando...",

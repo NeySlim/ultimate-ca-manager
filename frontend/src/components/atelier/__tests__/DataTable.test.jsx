@@ -399,7 +399,7 @@ describe('the records on a phone', () => {
 describe('the list section', () => {
   const cols = [...columns.map((c, i) => (i === 0 ? { ...c, always: true } : c)), { id: 'grade', label: 'Conformité', defaultHidden: true, cell: () => 'A' }]
   const view = (extra = {}) => render(<TableView label="Liste" tableLabel="Tableau" storageKey="t-list" columns={cols} rows={rows} rowLabel={(r) => r.name}
-    search={<input aria-label="q" />} columnsDialog={{ note: 'Note' }} density exporter={{ label: 'Exporter la liste', onClick: extra.onExport }} captionNote="Ouverts" {...extra} />)
+    search={<input aria-label="q" />} columnsDialog={{ note: 'Note' }} density exporter={{ label: 'Exporter la liste', onClick: extra.onExport }} {...extra} />)
   it('hides and shows columns from the Colonnes dialog, keeps the choice, never lists those always shown', async () => {
     const { container, unmount } = view()
     expect(screen.queryByRole('columnheader', { name: 'Conformité' })).toBeNull()
@@ -410,12 +410,28 @@ describe('the list section', () => {
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Émetteur' }))
     expect(screen.getByRole('columnheader', { name: 'Conformité' })).toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Émetteur' })).toBeNull()
-    expect(container.querySelector('.table-caption')).toHaveTextContent('table.rowsNote {"px":36,"count":3}')
+    // No line about the table itself under it
+    expect(container.querySelector('.table-caption')).toBeNull()
     await new Promise((r) => setTimeout(r, 250))
     unmount()
     view()
     expect(screen.getByRole('columnheader', { name: 'Conformité' })).toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Émetteur' })).toBeNull()
+  })
+  it('leaves out a column that asks for it while no row fills it, saying so in the Colonnes dialog; the one that sorts stays', () => {
+    const sparse = [cols[0], { id: 'note', label: 'Note', sort: 'note', dropEmpty: true, cell: (r) => r.note || '' }]
+    const { unmount } = view({ columns: sparse })
+    expect(screen.queryByRole('columnheader', { name: 'Note' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'table.columns' }))
+    const box = within(screen.getByRole('dialog')).getByRole('checkbox', { name: /Note/ })
+    expect(box).toBeChecked()
+    expect(box.closest('label')).toHaveTextContent('table.columnEmpty')
+    unmount()
+    const filled = view({ columns: sparse, rows: [{ ...rows[0], note: 'x' }, ...rows.slice(1)] })
+    expect(screen.getByRole('columnheader', { name: 'Note' })).toBeInTheDocument()
+    filled.unmount()
+    view({ columns: sparse, sort: { key: 'note', asc: true }, onSort: () => {} })
+    expect(screen.getByRole('columnheader', { name: 'Note' })).toBeInTheDocument()
   })
   it('remembers that every column is shown, a default-hidden one included', async () => {
     const { unmount } = view()
@@ -445,7 +461,7 @@ describe('the list section', () => {
     expect(localStorage.getItem('t-list-widths')).toBeNull()
     expect(localStorage.getItem('t-list-columns') ?? '').not.toContain('description')
   })
-  it('toggles the comfortable density, says the row height, and exports from the toolbar', () => {
+  it('toggles the comfortable density and exports from the toolbar', () => {
     const onExport = vi.fn()
     const { container } = view({ onExport })
     const density = screen.getByRole('button', { name: 'table.densityComfortable' })
@@ -454,7 +470,6 @@ describe('the list section', () => {
     expect(density).toHaveAttribute('aria-pressed', 'true')
     // The class goes on the zone's #app, for every list (lists.test.jsx)
     expect(container.querySelector('section.table-workspace')).not.toHaveClass('comfortable')
-    expect(container.querySelector('.table-caption')).toHaveTextContent('"px":44')
     fireEvent.click(screen.getByRole('button', { name: 'Exporter la liste' }))
     expect(onExport).toHaveBeenCalled()
     expect(screen.getByRole('region', { name: 'Liste' })).toBeInTheDocument()

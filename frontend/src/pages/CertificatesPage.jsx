@@ -16,22 +16,25 @@ import { SmartImportModal } from '../components/SmartImport'
 import { certificatesService, casService } from '../services'
 import { useNotification, useInspector } from '../contexts'
 import { usePermission, useRecentHistory, useWebSocket, usePersistedState } from '../hooks'
-import { extractCN, certificateNames, downloadBlob, warnSkippedExport, exportToCSV, exportToJSON } from '../lib/utils'
-import { CERT_STATUSES, INTERVALS, OVERVIEW_FILTER_KEYS, intervalDays, parseOverviewFilters, toListParams, toSearch, withoutFilter } from '../lib/overviewFilters'
-import { fetchPages } from '../lib/fetchAllPages'
+import { extractCN } from '../lib/utils'
+import { INTERVALS, OVERVIEW_FILTER_KEYS, parseOverviewFilters, toListParams, toSearch, withoutFilter } from '../lib/overviewFilters'
 import { remembered } from '../lib/sharedRequest'
 import { useSetup, setupPending, openSetupAction } from '../components/shell/useSetup'
 import { SetupWizardView } from '../components/overview/SetupWizard'
 import { canExportPrivateKey } from '../lib/exportPermissions'
 import { caIdOf } from '../lib/caScope'
-import { downloadExport } from '../lib/exportDownload'
 import { soleImported } from '../lib/importResult'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useBulkAction } from '../hooks/useBulkAction'
+import { PAGE_SIZES } from '../components/atelier/useClientList'
 import { useLatestLocation, useLatestNavigate } from '../components/atelier/useLatestLocation'
 import { IssueCertificateDialog } from './certificates/IssueCertificateDialog'
-import { certificateColumns, certificateCard, issuerOf, SORT_FIELDS } from './certificates/certificateRows'
-import { keyKept, sourceLabel, sourceOf } from './certificates/certificateSources'
+import { certificateColumns, certificateCard, SORT_FIELDS } from './certificates/certificateRows'
+import {
+  CHAIN_REVOKED, PRESETS_KEY, STATE_VIEWS, VALIDATION_FILTERS, VIEWS, WEAK_KEY, filterChips, presetOf, readPresets,
+} from './certificates/certificateFilters'
+import { normalizeCertificate, useCertificateExports } from './certificates/useCertificateExports'
+import { keyKept, sourceLabel } from './certificates/certificateSources'
 import { CertificateInspector } from './certificates/inspector/CertificateInspector'
 import { ExportDialog } from './certificates/dialogs/ExportDialog'
 import { BulkExportDialog } from './certificates/dialogs/BulkExportDialog'
@@ -39,48 +42,14 @@ import { CompareDialog } from './certificates/dialogs/CompareDialog'
 import { useDetached } from '../components/detached/useDetached'
 import { FiltersDialog } from './certificates/dialogs/FiltersDialog'
 import { CATagFilter } from '../components/cas/CATag'
-import { sameTag, tagsOf } from '../lib/caTags'
-import { certificateKeyLabel } from '../lib/certificateDetail'
+import { tagsOf } from '../lib/caTags'
 import { PhoneMoreActions } from './pki/PhoneMoreActions'
 
 const NONE = []
 // The CAs whose certificates the account reads, for an account reading some CAs only (#464)
 const READ_SCOPE = { for: 'read:certificates' }
-// The state tabs after « Tous », in the mockup's order; orphan when there are some, archived (no counter) last
-const STATE_VIEWS = ['expiring', 'valid', 'expired', 'revoked']
-// The tab of the certificates under a revoked CA (#479): a view of the URL, sent as chain_revoked=true
-const CHAIN_REVOKED = 'chain_revoked'
-const VIEWS = [...CERT_STATUSES, CHAIN_REVOKED]
-// The page sizes of the server-paged footer, the choice kept
-const PAGE_SIZES = [12, 25, 50, 100]
-const EXPORT_MAX = 10000
-const PRESETS_KEY = 'ucm-certs-presets'
-// One chip for the two filters of the weak-key link
-const WEAK_KEY = 'weak_key'
-const INTERVAL_KEYS = Object.values(INTERVALS).flat()
-// The values of the validation type filter (`validation` in the URL, `validation_type` for the API)
-const VALIDATION_FILTERS = ['dv', 'ov', 'iv', 'ev', 'none']
-
-/** A UTC day of an interval chip, in the interface's language. */
-function chipDay(date, lang) {
-  try { return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)) } catch { return date }
-}
+const DEFAULT_PER_PAGE = 25
 const SEARCH_WAIT = 300
-
-// The row as the table shows it; the exports use the same one
-function normalizeCertificate(cert) {
-  const { name, subtitle } = certificateNames(cert)
-  return {
-    ...cert,
-    status: cert.revoked ? 'revoked' : cert.status,
-    cn: name || extractCN(cert.subject) || (cert.san_dns ? JSON.parse(cert.san_dns)[0] : null) || 'Certificate',
-    subtitle,
-  }
-}
-
-function readPresets() {
-  try { const saved = localStorage.getItem(PRESETS_KEY); return saved ? JSON.parse(saved) : [] } catch { return [] }
-}
 
 const DEFAULT_SORT = { key: 'days', asc: true }
 const COMPARE_MAX = 4
@@ -96,12 +65,12 @@ export default function CertificatesPage() {
   const navigate = useLatestNavigate()
   const location = useLocation()
   const openEntity = useOpenEntity()
-  const { opened = [], activeKey, closeOnNav } = useInspector()
+  const { opened = [], activeKey } = useInspector()
   const detached = useDetached()
   const docked = opened.find((o) => o.key === activeKey)
   const dockedId = docked?.type === 'certificate' ? Number(docked.entityId) : undefined
   const { addToHistory } = useRecentHistory('certificates')
-  const { showSuccess, showError, showWarning } = useNotification()
+  const { showError } = useNotification()
   const { canWrite, hasPermission, canAny, canOnCa } = usePermission()
   // Rights held on some CAs only (#464): the page's actions show on any of them, a row's on its own CA
   const issueAnywhere = canAny ? canAny('write:certificates') : canWrite('certificates')
@@ -155,8 +124,8 @@ export default function CertificatesPage() {
 
   const page = Math.max(1, parseInt(query.get('page'), 10) || 1)
   const setPage = useCallback((n) => patchList({ page: n > 1 ? n : '' }), [patchList])
-  const [savedPerPage, setPerPage] = usePersistedState('ucm-certs-per-page', PAGE_SIZES[0])
-  const perPage = PAGE_SIZES.includes(savedPerPage) ? savedPerPage : PAGE_SIZES[0]
+  const [savedPerPage, setPerPage] = usePersistedState('ucm-certs-per-page', DEFAULT_PER_PAGE)
+  const perPage = PAGE_SIZES.includes(savedPerPage) ? savedPerPage : DEFAULT_PER_PAGE
   const [total, setTotal] = useState(0)
   // The nearest expiry first, as the mockup opens; only another order is written, and it goes back to page one
   const { sort, onSort } = useSortParam(DEFAULT_SORT, SORT_KEYS)
@@ -223,10 +192,6 @@ export default function CertificatesPage() {
   const failed = Boolean(loadError) && certificates.length === 0
   const requestSeq = useRef(0)
   const listParams = useRef({})
-  const exportLoader = useCallback(async (paging) => {
-    const res = await certificatesService.getAll({ ...listParams.current, ...paging })
-    return { ...res, data: (res.data || []).map(normalizeCertificate) }
-  }, [])
   const loadData = useCallback(async () => {
     // A read started earlier must not overwrite a later one
     const seq = ++requestSeq.current
@@ -382,18 +347,9 @@ export default function CertificatesPage() {
   const narrowed = Boolean(searchValue) || savedCA.length > 0 || savedTag.length > 0 || savedSource.length > 0 || savedTemplate.length > 0 || savedValidation.length > 0
 
   // Presets: the search, the statuses and the filters, and the overview link when one is open
-  const savePreset = (name) => {
-    const filters = {}
-    if (activeStatus.length) filters.status = activeStatus
-    if (savedCA.length) filters.ca = savedCA
-    if (savedTag.length) filters.ca_tag = savedTag
-    if (savedSource.length) filters.source = savedSource
-    if (savedTemplate.length) filters.template = savedTemplate
-    if (savedValidation.length) filters.validation = savedValidation
-    if (searchValue) filters._search = searchValue
-    if (linkView) filters.link = toSearch(urlFilters)
-    setPresets((prev) => [...prev, { id: Date.now(), name, filters }])
-  }
+  const savePreset = (name) => setPresets((prev) => [...prev, { id: Date.now(), name, filters: presetOf({
+    status: activeStatus, ca: savedCA, ca_tag: savedTag, source: savedSource, template: savedTemplate, validation: savedValidation, _search: searchValue,
+  }, linkView && toSearch(urlFilters)) }])
   const applyPreset = (filters = {}) => {
     const linked = parseOverviewFilters(typeof filters.link === 'string' ? filters.link : '')
     clearList()
@@ -414,48 +370,9 @@ export default function CertificatesPage() {
     setSearchValue(typeof filters._search === 'string' ? filters._search : '')
   }
 
-  // The overview link's filters, one chip per value; the weak-key link reads as one
-  // An authority reads by its name; the other values by their word
-  const caName = (v) => { const ca = cas.find((c) => String(c.id) === v); return ca?.name || ca?.common_name || `#${v}` }
   const caTags = useMemo(() => tagsOf(cas), [cas])
-  const chips = useMemo(() => {
-    const byKey = {}
-    for (const [key, value] of urlFilters) (byKey[key] = byKey[key] || []).push(value)
-    const out = []
-    // An interval of the overview's calendars reads as one chip: its first and last day included
-    for (const [name, [fromKey, toKey]] of Object.entries(INTERVALS)) {
-      if (!byKey[fromKey] && !byKey[toKey]) continue
-      const { from, last } = intervalDays(byKey[fromKey]?.[0], byKey[toKey]?.[0])
-      const day = (d) => chipDay(d, i18n.language || 'en')
-      let value
-      if (from && last) value = from === last ? day(from) : t('overview.filterValue.range', { from: day(from), to: day(last) })
-      else value = from ? t('overview.filterValue.since', { date: day(from) }) : t('overview.filterValue.until', { date: day(last) })
-      out.push({ key: `interval-${name}`, label: t('table.filterChip', { label: t(`overview.filter.${name}`), value }), remove: [`interval-${name}`] })
-    }
-    for (const [key, values] of Object.entries(byKey)) {
-      if (key === 'live' || key === 'key_bits_below' || INTERVAL_KEYS.includes(key)) continue
-      if (key === 'key_algo_prefix' && byKey.key_bits_below) {
-        out.push({ key: WEAK_KEY, label: `${t('overview.filter.weak_key')} : ${t('overview.filterValue.weakKey', { algo: values[0], bits: byKey.key_bits_below[0] })}`, remove: [WEAK_KEY] })
-        continue
-      }
-      for (const v of values) {
-        out.push({ key: `${key}-${v}`, label: t('table.filterChip', { label: t(`overview.filter.${key}`), value: key === 'ca_id' ? caName(v) : t(`overview.filterValue.${v}`, { defaultValue: v }) }), remove: [key, v] })
-      }
-    }
-    // The template filter lives in the Filters dialog: its chip says it is on
-    if (savedTemplate.includes('modified')) {
-      out.unshift({ key: 'template', label: t('table.filterChip', { label: t('certificates.template'), value: t('certificates.modifiedFromTemplate') }), remove: ['template'] })
-    }
-    // The tag's select is gone once no CA carries one: the chip still removes it
-    for (const [i, v] of savedTag.entries()) {
-      out.unshift({ key: `tag-${i}`, label: t('table.filterChip', { label: t('certificates.caTag'), value: caTags.find((tag) => sameTag(tag, v)) || v || t('cas.tag.untagged') }), remove: ['tag', v] })
-    }
-    // Several statuses outside a link (an older preset) are no single tab: one chip says them
-    if (!linkView && viewStatus.length > 1) {
-      out.unshift({ key: 'view', label: t('table.filterChip', { label: t('certificates.state'), value: viewStatus.map((v) => t(`overview.filterValue.${v}`, { defaultValue: v })).join(', ') }), remove: ['view'] })
-    }
-    return out
-  }, [urlFilters, linkView, viewStatus, savedTemplate, savedTag, caTags, cas, t, i18n.language])
+  const chips = useMemo(() => filterChips({ urlFilters, linkView, viewStatus, savedTemplate, savedTag, caTags, cas, lang: i18n.language || 'en' }, t),
+    [urlFilters, linkView, viewStatus, savedTemplate, savedTag, caTags, cas, t, i18n.language])
   const removeUrlFilter = useCallback(([key, value]) => {
     if (key === 'template') { setFilterTemplate([]); return }
     const cur = withoutFilter(latest().search, 'page')
@@ -488,60 +405,7 @@ export default function CertificatesPage() {
     else setDialog('compare')
   }
 
-  const allRows = async () => {
-    const { rows: list, complete } = await fetchPages(exportLoader, { perPage: 100, max: EXPORT_MAX })
-    if (!complete) throw new Error(t('table.exportFailed'))
-    return list
-  }
-  const metadata = (r) => ({
-    id: r.id, common_name: r.cn, description: r.subtitle || '', issuer: issuerOf(r), source: sourceLabel(sourceOf(r), t),
-    status: r.status, expires: r.valid_to, algorithm: certificateKeyLabel(r, t) || '', serial: r.serial_number || '', template: r.template_name || '',
-    comment: r.comment || '',
-  })
-  const csvColumns = [
-    ['id', 'ID'], ['common_name', t('common.commonName')], ['description', t('common.description')], ['issuer', t('common.issuer')],
-    ['source', t('certificates.source')], ['status', t('certificates.state')], ['expires', t('certificates.expiry')],
-    ['algorithm', t('common.keyAlgorithm')], ['serial', t('inspector.cert.serial')], ['template', t('certificates.template')],
-    ['comment', t('certificates.comment')],
-  ].map(([key, header]) => ({ key, header }))
-  // all: the toolbar's export (every result); otherwise the selection, or every result once « all » is chosen
-  const runBulkExport = async (format, all) => {
-    try {
-      const every = all || selectAll
-      const list = every ? await allRows() : selectedRows
-      if (format === 'pem') {
-        const blob = await certificatesService.bulkExport(list.map((c) => c.id), 'pem')
-        if (blob) downloadBlob(blob, 'certificates_export.pem')
-        showSuccess(t('certificates.bulkExported', { count: blob?.exportedCount ?? list.length }))
-        // A cut export with unreadable certificates is one warning, the cap first
-        const skipped = blob?.skippedCount || 0
-        if (every && total > EXPORT_MAX && skipped) {
-          showWarning(t('table.exportTruncatedSkipped', { count: blob?.exportedCount ?? EXPORT_MAX - skipped, total, skipped }))
-        } else if (every && total > EXPORT_MAX) showWarning(t('table.exportTruncated', { count: EXPORT_MAX, total }))
-        else warnSkippedExport(blob, t, showWarning)
-      } else {
-        const data = list.map(metadata)
-        if (format === 'csv') exportToCSV(data, csvColumns, 'certificates')
-        else exportToJSON(data, 'certificates')
-      }
-      // Every result is read up to EXPORT_MAX, whatever the format: say what was left out
-      if (format !== 'pem' && every && total > EXPORT_MAX) showWarning(t('table.exportTruncated', { count: EXPORT_MAX, total }))
-      setDialog(null)
-    } catch (err) {
-      showError(err?.status ? err.message : t('messages.errors.exportFailed.certificate'))
-    }
-  }
-
-  const handleExportRow = async (format, options = {}) => {
-    const cert = exportRowCert
-    if (!cert) return
-    try {
-      await downloadExport(certificatesService.export(cert.id, format, options), { format, name: cert.common_name || cert.cn || 'certificate' })
-      showSuccess(t('messages.success.export.certificate'))
-    } catch (err) {
-      showError(err?.status ? err.message : t('messages.errors.exportFailed.certificate'))
-    }
-  }
+  const { exportList, exportOne } = useCertificateExports({ listParams, total })
 
   // The CA filter: one authority, grouped under its root as the mockup's select
   const caGroups = useMemo(() => {
@@ -600,10 +464,10 @@ export default function CertificatesPage() {
         keyAlgorithm={exportRowCert?.key_algorithm || exportRowCert?.key_type} relatedCertificateId={exportRowCert?.related_certificate_id ?? null}
         canExportKey={canExportPrivateKey('certificate', { hasPermission: (p) => (canOnCa ? canOnCa(p, caIdOf(exportRowCert, cas)) : hasPermission(p)), canWrite })}
         keyKept={keyKept(exportRowCert)}
-        onExport={handleExportRow} chainVariantsFor={exportRowCert ? { type: 'certificate', id: exportRowCert.id } : undefined} />
+        onExport={(format, options) => exportOne(exportRowCert, format, options)} chainVariantsFor={exportRowCert ? { type: 'certificate', id: exportRowCert.id } : undefined} />
       {(dialog === 'bulk' || dialog === 'bulk-all') && (
         <BulkExportDialog all={dialog === 'bulk-all' || selectAll} count={dialog === 'bulk-all' ? total : selCount} pageCount={rows.length} query={searchValue.trim()}
-          onExport={(format) => runBulkExport(format, dialog === 'bulk-all')} onClose={() => setDialog(null)} />
+          onExport={async (format) => { if (await exportList(format, dialog === 'bulk-all' || selectAll ? null : selectedRows)) setDialog(null) }} onClose={() => setDialog(null)} />
       )}
       {bulk.dialogs}
       {dialog === 'compare' && selectedRows.length >= 2 && <CompareDialog ids={selectedRows.slice(0, COMPARE_MAX).map((r) => r.id)} onClose={() => setDialog(null)} />}
@@ -707,8 +571,7 @@ export default function CertificatesPage() {
           <TableFooter range={range}
             pagination={{ page, pages, perPage, sizes: PAGE_SIZES, jump: true, perPageLabel: t('certificates.perPageLabel'),
               onPage: setPage, onPerPage: (v) => { setPerPage(v); setPage(1) } }} />
-        )}
-        captionNote={t(closeOnNav ? 'certificates.listNoteCloseOnNav' : 'certificates.listNote')} />
+        )} />
     </Zone>
   )
 }

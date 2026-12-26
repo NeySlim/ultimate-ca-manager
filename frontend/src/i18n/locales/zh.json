@@ -912,9 +912,9 @@
     "issueAnyway": "签发给同一实体",
     "intent": "查看、签发和维护您的证书。",
     "issue": "签发",
-    "total_one": "{{count, number}} 个身份",
-    "total_other": "{{count, number}} 个身份",
-    "total_zero": "{{count, number}} 个身份",
+    "total_one": "{{count, number}} 张证书",
+    "total_other": "{{count, number}} 张证书",
+    "total_zero": "{{count, number}} 张证书",
     "range_one": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
     "range_other": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
     "range_zero": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
@@ -969,8 +969,6 @@
     "bulkExported_other": "已导出 {{count}} 张证书",
     "listLabel": "证书列表",
     "uploadKey": "上传私钥",
-    "listNote": "已打开的证书仍可在检查器中查看。",
-    "listNoteCloseOnNav": "切换页面时会关闭已打开的证书（可在“我的账户”中设置）。",
     "loadFailed": "无法加载证书",
     "loadFailedCause": "原因：{{message}}。其他视图和检查器仍可使用。",
     "viewLog": "查看日志",
@@ -1275,8 +1273,6 @@
     "allValidationTypes": "所有验证类型",
     "noValidationType": "无验证类型",
     "validationTypeHint": "{{label}}，策略 OID {{oid}}",
-    "noRevocation": "无吊销",
-    "noRevocationHint": "不含吊销信息的短期证书 (noRevAvail，RFC 9608)：任何 CRL 都不会列出它，也不发布 OCSP 指针；响应器在被查询时会答复已吊销",
     "chainRevoked": {
       "mark": "CA 已吊销",
       "markBroken": "链已损坏",
@@ -1300,7 +1296,12 @@
     },
     "renewDaysInvalidEnd": "请输入大于零的整数天数，须在 9999 年 12 月 31 日之前结束。",
     "stillValidTitle": "“{{name}}”仍然有效",
-    "deleteUnrevocable": "删除并不等于吊销：UCM 不会为它发布吊销信息，因此客户端在其到期前仍会接受它。"
+    "deleteUnrevocable": "删除并不等于吊销：UCM 不会为它发布吊销信息，因此客户端在其到期前仍会接受它。",
+    "shortLived": {
+      "mark": "短期",
+      "rule": "短期证书：自 {{date}}（有效期的最后三分之一）起显示为“待续期”。",
+      "noRevocation": "它不含吊销信息：到期自然失效。"
+    }
   },
   "cas": {
     "chainRevoked": "上游已吊销",
@@ -6979,8 +6980,6 @@
     "openRow": "查看 {{name}}",
     "rowAction": "{{action}} {{name}}",
     "retry": "重试",
-    "rowsNote_one": "每行 {{px}} px · {{count}} 列",
-    "rowsNote_other": "每行 {{px}} px · {{count}} 列",
     "page": "页",
     "pageOf": "共 {{total}} 页",
     "goToPage": "转到",
@@ -7014,7 +7013,8 @@
     "foldedColumns_one": "已折叠 {{count}} 列",
     "foldedColumns_other": "已折叠 {{count}} 列",
     "resizeColumn": "调整{{column}}列的宽度",
-    "resetColumns": "重置列"
+    "resetColumns": "重置列",
+    "columnEmpty": "此列表中为空"
   },
   "reconnect": {
     "countdown": "服务正在重启…",

@@ -77,7 +77,8 @@ test.describe('the columns at 1600 px', () => {
   test.use({ viewport: { width: 1600, height: 1000 } })
 
   test('one column takes the room left: the description, else the name; a number reads at the right', async ({ page, api }) => {
-    await createCA(api)
+    const ca = await createCA(api)
+    await issueCert(api, ca.id, { description: 'Front door', validity_days: 1 })
     const absorbers = {}
     for (const list of LISTS) {
       await open(page, list)

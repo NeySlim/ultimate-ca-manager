@@ -37,6 +37,13 @@ export function inLastThird(cert, now = Date.now()) {
   return left > 0 && left <= (to - from) / 3
 }
 
+/** When a short-lived certificate enters its last third, from which it reads as to renew; null for any other. */
+export function renewalWindowStart(cert) {
+  if (!isShortLived(cert)) return null
+  const to = msOf(cert.valid_to)
+  return new Date(to - (to - msOf(cert.valid_from)) / 3)
+}
+
 /** The status a list shows: a short-lived certificate the server calls expiring stays valid until its last third. */
 export function shortLivedStatus(cert, now = Date.now()) {
   if (cert?.status === 'expiring' && isShortLived(cert) && !inLastThird(cert, now)) return 'valid'

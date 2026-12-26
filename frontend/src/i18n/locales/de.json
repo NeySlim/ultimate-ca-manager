@@ -912,9 +912,9 @@
     "issueAnyway": "Für dieselbe Entität ausstellen",
     "intent": "Zertifikate prüfen, ausstellen und pflegen.",
     "issue": "Ausstellen",
-    "total_one": "{{count, number}} Identität",
-    "total_other": "{{count, number}} Identitäten",
-    "total_zero": "{{count, number}} Identitäten",
+    "total_one": "{{count, number}} Zertifikat",
+    "total_other": "{{count, number}} Zertifikate",
+    "total_zero": "{{count, number}} Zertifikate",
     "range_one": "{{start}}–{{end}} von {{count, number}} Zertifikat",
     "range_other": "{{start}}–{{end}} von {{count, number}} Zertifikaten",
     "range_zero": "{{start}}–{{end}} von {{count, number}} Zertifikaten",
@@ -969,8 +969,6 @@
     "bulkExported_other": "{{count}} Zertifikate exportiert",
     "listLabel": "Liste der Zertifikate",
     "uploadKey": "Privaten Schlüssel hochladen",
-    "listNote": "Geöffnete Zertifikate bleiben im Inspektor verfügbar.",
-    "listNoteCloseOnNav": "Geöffnete Zertifikate werden beim Seitenwechsel geschlossen (Einstellung unter Mein Konto).",
     "loadFailed": "Die Zertifikate konnten nicht geladen werden",
     "loadFailedCause": "Ursache: {{message}}. Die anderen Ansichten und der Inspektor bleiben nutzbar.",
     "viewLog": "Protokoll anzeigen",
@@ -1275,8 +1273,6 @@
     "allValidationTypes": "Alle Validierungstypen",
     "noValidationType": "Kein Validierungstyp",
     "validationTypeHint": "{{label}}, Richtlinien-OID {{oid}}",
-    "noRevocation": "Kein Widerruf",
-    "noRevocationHint": "Kurzlebiges Zertifikat ohne Widerrufsinformationen (noRevAvail, RFC 9608): keine CRL führt es auf und kein OCSP-Verweis wird veröffentlicht; der Responder antwortet auf Anfrage mit „widerrufen“",
     "chainRevoked": {
       "mark": "CA widerrufen",
       "markBroken": "Kette defekt",
@@ -1300,7 +1296,12 @@
     },
     "renewDaysInvalidEnd": "Geben Sie eine ganze Zahl von Tagen größer als null ein, Ende vor dem 31. Dezember 9999.",
     "stillValidTitle": "„{{name}}“ ist noch gültig",
-    "deleteUnrevocable": "Löschen widerruft es nicht: UCM veröffentlicht dafür keinen Widerruf, Clients akzeptieren es daher bis zum Ablauf."
+    "deleteUnrevocable": "Löschen widerruft es nicht: UCM veröffentlicht dafür keinen Widerruf, Clients akzeptieren es daher bis zum Ablauf.",
+    "shortLived": {
+      "mark": "Kurzlebig",
+      "rule": "Kurzlebiges Zertifikat: ab {{date}}, dem letzten Drittel seiner Laufzeit, gilt es als „Zu erneuern“.",
+      "noRevocation": "Es enthält keine Sperrinformationen: Man lässt es ablaufen."
+    }
   },
   "cas": {
     "chainRevoked": "Übergeordnet gesperrt",
@@ -6979,8 +6980,6 @@
     "openRow": "{{name}} öffnen",
     "rowAction": "{{action}}: {{name}}",
     "retry": "Wiederholen",
-    "rowsNote_one": "{{px}} px pro Zeile · {{count}} Spalte",
-    "rowsNote_other": "{{px}} px pro Zeile · {{count}} Spalten",
     "page": "Seite",
     "pageOf": "von {{total}}",
     "goToPage": "Los",
@@ -7014,7 +7013,8 @@
     "foldedColumns_one": "{{count}} Spalte eingeklappt",
     "foldedColumns_other": "{{count}} Spalten eingeklappt",
     "resizeColumn": "Spalte {{column}} in der Größe ändern",
-    "resetColumns": "Spalten zurücksetzen"
+    "resetColumns": "Spalten zurücksetzen",
+    "columnEmpty": "in dieser Liste leer"
   },
   "reconnect": {
     "countdown": "Dienst wird neu gestartet...",
