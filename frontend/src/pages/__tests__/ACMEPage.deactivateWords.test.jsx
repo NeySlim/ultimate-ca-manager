@@ -12,6 +12,8 @@ vi.mock('../../hooks/usePermission', () => ({
   usePermission: () => ({ hasPermission: () => true, canRead: () => true, canWrite: () => true, canDelete: () => true, isAdmin: () => true }),
 }))
 import ACMEPage from '../ACMEPage'
+import ACMEClientPage from '../ACMEClientPage'
+import './protocolViews'
 
 const ok = (data) => vi.fn().mockResolvedValue({ data })
 const ACCOUNT = { id: 5, account_id: 'acct-5', contact: ['mailto:ops@example.com'], status: 'valid', created_at: '2026-01-01T00:00:00Z' }
@@ -45,7 +47,7 @@ describe('ACME account deactivation', () => {
 
   it('asks the same question for an account at an upstream ACME CA', async () => {
     acmeService.getCaAccounts = ok([{ id: 9, label: 'Upstream', name: 'Upstream', directory_url: 'https://ca.example/directory', is_registered: true, is_default: true }])
-    render(<MemoryRouter initialEntries={['/acme?tab=upstream']}><ACMEPage /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/acme-client?tab=accounts']}><ACMEClientPage /></MemoryRouter>)
     fireEvent.click((await screen.findAllByRole('button', { name: /^acme\.openDetail|^Upstream$|atelier.openDetail/ }))[0])
     const button = (await screen.findAllByRole('button', { name: /common\.deactivate$/ }))[0]
     fireEvent.click(button)

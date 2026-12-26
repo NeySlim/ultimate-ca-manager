@@ -50,8 +50,8 @@ const cred = (id, allowed_domains) => ({
 
 const renderTab = (props = {}) => render(
   <WithDockSlot>
-    <EabTab eabRequired={false} onToggleEabRequired={vi.fn()} showCreateModal={false}
-      onCloseCreateModal={vi.fn()} canWrite canDelete {...props} />
+    <EabTab eabRequired={false} onToggleEabRequired={vi.fn()} creating={false}
+      onCreating={vi.fn()} canWrite canDelete {...props} />
   </WithDockSlot>,
 )
 
@@ -125,7 +125,7 @@ describe('EabTab allowed domains', () => {
 
   it('creates with all domains by default', async () => {
     mocks.list.mockResolvedValue({ data: [] })
-    renderTab({ showCreateModal: true })
+    renderTab({ creating: true })
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('checkbox')).toBeChecked()
     fireEvent.click(within(dialog).getByText('acme.eab.generate'))
@@ -135,7 +135,7 @@ describe('EabTab allowed domains', () => {
 
   it('creates with the typed patterns once all domains is unchecked', async () => {
     mocks.list.mockResolvedValue({ data: [] })
-    renderTab({ showCreateModal: true })
+    renderTab({ creating: true })
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('checkbox'))
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'acme.eab.allowedDomains' }),
@@ -173,14 +173,14 @@ describe('EabTab list', () => {
     fireEvent.click(head().getByRole('button', { name: 'atelier.state' }))
     expect(bodyRows()[0]).toHaveTextContent('acme.eab.statusRevoked')
     for (const name of ['atelier.name', 'acme.eab.allowedDomains', 'table.fullCreated']) expect(head().getByRole('button', { name })).toBeInTheDocument()
-    // The search reads the key id; the chips count what it kept
+    // The search reads the key id; the chips count the whole list, so none leaves while typing
     fireEvent.click(within(footer).getByRole('button', { name: 'table.nextPage' }))
     fireEvent.change(screen.getByRole('searchbox', { name: 'acme.eab.search' }), { target: { value: 'cred' } })
     expect(footer).toHaveTextContent('1 / 2')
     fireEvent.change(screen.getByRole('searchbox', { name: 'acme.eab.search' }), { target: { value: 'kid-0' } })
     expect(bodyRows()).toHaveLength(9)
     expect(within(footer).queryByRole('button', { name: 'table.nextPage' })).toBeNull()
-    expect(within(screen.getByRole('group', { name: 'acme.filterByState' })).getByRole('button', { name: /common.all/ })).toHaveTextContent('9')
+    expect(within(screen.getByRole('group', { name: 'acme.filterByState' })).getByRole('button', { name: /common.all/ })).toHaveTextContent('30')
     fireEvent.change(screen.getByRole('searchbox', { name: 'acme.eab.search' }), { target: { value: 'nothing' } })
     fireEvent.click(await screen.findByRole('button', { name: 'table.clearFilters' }))
     expect(bodyRows()).toHaveLength(25)
@@ -208,7 +208,7 @@ describe('EabTab creation', () => {
   it('creates one credential for a double click, Generate disabled meanwhile', async () => {
     let release
     mocks.create.mockReturnValue(new Promise((r) => { release = r }))
-    renderTab({ showCreateModal: true })
+    renderTab({ creating: true })
     const button = await screen.findByRole('button', { name: 'acme.eab.generate' })
     fireEvent.click(button)
     fireEvent.click(button)

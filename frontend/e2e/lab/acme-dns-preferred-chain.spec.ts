@@ -14,7 +14,7 @@ const DNS_PROVIDER = new RegExp(process.env.UCM_LAB_DNS_PROVIDER || 'register-ga
 test('a staging certificate is issued over DNS-01 with the preferred chain', async ({ page, api }) => {
   test.setTimeout(6 * 60 * 1000)
   const domain = `test-pw-${Date.now()}.${LAB_DOMAIN_BASE}`
-  await page.goto('/acme')
+  await page.goto('/acme-client?tab=accounts')
 
   const stagingCard = page.getByRole('main').locator('div').filter({ hasText: CA_LABEL }).first()
   await expect(stagingCard).toBeVisible()
@@ -25,6 +25,7 @@ test('a staging certificate is issued over DNS-01 with the preferred chain', asy
     await expect(stagingCard.getByText(PREFERRED_CHAIN)).toBeVisible()
   }
 
+  await page.goto('/acme-client')
   await page.getByRole('button', { name: 'Request Certificate' }).first().click()
   const modal = page.getByRole('dialog')
   await modal.getByRole('textbox').first().fill(domain)

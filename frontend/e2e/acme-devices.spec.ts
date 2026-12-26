@@ -34,7 +34,8 @@ test('the service is turned on, a device is added, imported, disabled and remove
   await shoot(page, 'phone')
   await page.setViewportSize({ width: 1440, height: 900 })
 
-  await page.locator('#acme-device-add').click()
+  // An empty list offers the addition in its own block
+  await page.locator('#empty-acme-devices').getByRole('button', { name: 'Add a device' }).click()
   const dialog = page.getByTestId('acme-device-dialog')
   await dialog.getByLabel('Serial number or UDID').fill(`C02${label}`)
   await dialog.getByLabel('Name', { exact: true }).fill(`${label}-alice`)

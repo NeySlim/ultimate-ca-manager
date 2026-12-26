@@ -92,6 +92,7 @@ export function AppShell() {
     '': 'dashboard',
     'audit': 'auditLogs',
     'crl-ocsp': 'crlocsp',
+    'acme-client': 'acmeClient',
     'users': 'usersGroups',
     'tools': 'certTools',
     'logs': 'systemLogs',
@@ -105,7 +106,7 @@ export function AppShell() {
   const pagesWithHelp = [
     // Core pages
     'certificates', 'cas', 'csrs', 'users', 'templates',
-    'acme', 'scep', 'est', 'tsa', 'settings', 'truststore', 'crl-ocsp',
+    'acme', 'acme-client', 'scep', 'est', 'tsa', 'settings', 'truststore', 'crl-ocsp',
     'tools', 'audit', 'account', 'operations', 'user-certificates',
     // Pro pages
     'rbac', 'hsm', 'logs',

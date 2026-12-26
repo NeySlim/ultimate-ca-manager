@@ -182,7 +182,7 @@ describe('the EAB credentials', () => {
     created_at: new Date(Date.UTC(2026, 0, 1) + i * 3600e3).toISOString(),
   })
   const ALL = Array.from({ length: 230 }, (_, i) => cred(i + 1))
-  const tab = () => <EabTab eabRequired={false} onToggleEabRequired={vi.fn()} showCreateModal={false} onCloseCreateModal={vi.fn()} canWrite canDelete />
+  const tab = () => <EabTab eabRequired={false} onToggleEabRequired={vi.fn()} creating={false} onCreating={vi.fn()} canWrite canDelete />
 
   beforeEach(() => {
     mocks.listEab.mockImplementation(async (_status, { page = 1, per_page = 200 } = {}) => ({

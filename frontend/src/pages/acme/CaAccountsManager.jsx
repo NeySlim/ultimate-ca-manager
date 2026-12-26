@@ -48,7 +48,8 @@ export default function CaAccountsManager({
   onDeactivate,
   onSetDefault,
   onRegister,
-  createSignal = 0,
+  creating = false,
+  onCreating,
 }) {
   const { t } = useTranslation()
   const [showForm, setShowForm] = useState(false)
@@ -89,6 +90,7 @@ export default function CaAccountsManager({
 
   const closeForm = () => {
     setShowForm(false)
+    onCreating?.(false)
     setEditingId(null)
     setForm(EMPTY_FORM)
   }
@@ -126,8 +128,8 @@ export default function CaAccountsManager({
     }
   }
 
-  // The page head's Ajouter une AC opens the form
-  useEffect(() => { if (createSignal) openCreate() }, [createSignal])
+  // The page head's button opens the form
+  useEffect(() => { if (creating) openCreate() }, [creating])
 
   const open = accounts.find((a) => a.id === openId)
   // The API sends every upstream CA: sorted and paged here, the sort kept in the address
@@ -145,7 +147,7 @@ export default function CaAccountsManager({
   const shown = sections.some(([id]) => id === section) ? section : 'overview'
 
   const dock = open && (
-    <Dock label={t('atelier.detailOf', { name: t('acme.certificateAuthorities') })} tabsLabel={t('atelier.openItem')} activeKey={open.id}
+    <Dock label={t('atelier.detailOf', { name: t('acme.clientAccounts') })} tabsLabel={t('atelier.openItem')} activeKey={open.id}
       tabs={[{ key: open.id, title: open.label, icon: 'server' }]} onClose={() => setOpenId(null)}>
       <DockBody icon="server" title={open.label} badge={pill(open)} section={shown} onSection={setSection}
         sectionsLabel={t('atelier.sectionsOf', { name: open.label })} sections={sections}
@@ -192,7 +194,7 @@ export default function CaAccountsManager({
 
   return (
     <>
-      <ListView label={t('acme.certificateAuthorities')} caption={t('acme.upstreamCaption')} icon="server" list={list} nameSort="name"
+      <ListView label={t('acme.clientAccounts')} caption={t('acme.upstreamCaption')} icon="server" list={list} nameSort="name" blank={!accounts.length}
         title={(a) => a.label} status={pill} openedId={openId} onOpen={(a) => { if (a.id !== openId) setSection('overview'); setOpenId(a.id) }}
         columns={[
           // The directory takes the room left and gives it back first, its whole URL in its title

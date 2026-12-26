@@ -54,6 +54,7 @@ vi.mock('../../services', () => ({
 
 import { apiContract } from '../../test/apiContract'
 import CRLOCSPPage from '../CRLOCSPPage'
+import './protocolViews'
 
 async function selectCA(name) {
   render(<MemoryRouter><CRLOCSPPage /></MemoryRouter>)

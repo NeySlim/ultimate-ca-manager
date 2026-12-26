@@ -34,8 +34,9 @@ vi.mock('../../components', async (orig) => ({
 
 import { MemoryRouter } from 'react-router'
 import ESTPage from '../ESTPage'
-import { basicProblems } from '../estBasic'
+import { basicProblems } from '../est/estBasic'
 import { apiContract } from '../../test/apiContract.js'
+import './protocolViews'
 
 const show = async (fields) => {
   const config = apiContract('est_config')

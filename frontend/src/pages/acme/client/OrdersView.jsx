@@ -1,0 +1,102 @@
+/** The orders of the ACME client and what can be done of one: verify, finalize, renew, download, delete. */
+import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
+import { useDockSelection } from '../../../components/atelier/useDockParam'
+import { useNotification } from '../../../contexts'
+import { usePermission } from '../../../hooks'
+import { downloadBlob } from '../../../lib/utils'
+import { acmeService, certificatesService } from '../../../services'
+import LetsEncryptOrdersTab from '../LetsEncryptOrdersTab'
+import { useServiceActions } from '../../protocols/useServiceActions'
+import { useLinkedOrder } from '../useLinkedOrder'
+
+// UCM reads the challenge itself first: a check that fails upstream burns the order
+const GATES = [['dns_not_ready', 'acme.dnsNotReady'], ['http_not_ready', 'acme.http01NotReady']]
+const POLLED = ['processing', 'validating']
+
+export default function OrdersView({ data, empty }) {
+  const { t } = useTranslation()
+  const { showSuccess, showError, showWarning, showConfirm } = useNotification()
+  const { canWrite, canDelete } = usePermission()
+  const navigate = useNavigate()
+  const { orders, partial, providers, loading, reload, setOrder } = data
+  const { selected, select } = useDockSelection(orders, { ready: !loading })
+  const { run, confirmed } = useServiceActions(reload)
+  useLinkedOrder({ read: acmeService.getClientOrder, failing: (o) => o.renewal_failures > 0, onOrder: select })
+
+  // An order UCM validates in the background is followed until it ends
+  const id = selected?.id
+  const status = selected?.status
+  useEffect(() => {
+    if (!id || !POLLED.includes(status)) return undefined
+    let live = true
+    const timer = setInterval(async () => {
+      try {
+        const { data: now = {} } = await acmeService.checkOrderStatus(id)
+        if (!live) return
+        if (now.order) { select(now.order); setOrder(now.order) }
+        if (now.status === 'issued') { showSuccess(t('acme.orderFinalized')); reload() }
+        if (now.status === 'invalid') { showError(now.order?.error_message || t('acme.orderInvalid')); reload() }
+      } catch { /* a network blip: the next turn asks again */ }
+    }, 4000)
+    return () => { live = false; clearInterval(timer) }
+  }, [id, status]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const verify = async (order, force = false) => {
+    try {
+      const result = await acmeService.verifyChallenge(order.id, null, force)
+      const answer = result.data || {}
+      const gate = GATES.find(([flag]) => answer[flag])
+      if (gate) {
+        const domains = (answer.missing || []).join(', ') || '?'
+        const go = await showConfirm(t(`${gate[1]}ConfirmDesc`, { domains }), { title: t(`${gate[1]}Title`), confirmText: t('acme.forceVerify'), variant: 'primary' })
+        if (go) return verify(order, true)
+        showWarning(t(`${gate[1]}Warning`, { domains }))
+        return undefined
+      }
+      if (answer.order?.status === 'pending') showWarning(result.message || t('acme.challengeVerificationFailed'))
+      else showSuccess(t(answer.order?.status === 'ready' ? 'acme.challengeValidated' : 'acme.challengeVerificationStarted'))
+      reload()
+    } catch (error) {
+      showError(error.message || t('acme.challengeVerificationFailed'))
+    }
+    return undefined
+  }
+  const check = async (order) => {
+    const answer = await run(() => acmeService.checkOrderStatus(order.id), null, 'acme.statusCheckFailed')
+    const now = answer?.data?.status
+    if (!answer) return
+    if (now === 'ready') showSuccess(t('acme.orderReady'))
+    else if (now === 'valid' || now === 'issued') showSuccess(t('acme.orderFinalized'))
+    else if (now === 'invalid') showError(t('acme.orderInvalid'))
+    else showWarning(t('acme.orderStillProcessing'))
+  }
+  const remove = async (order) => {
+    if (!await confirmed(t('acme.deleteOrderConfirmDesc', { domain: order.primary_domain || order.domains?.[0] }), t('acme.deleteOrderConfirm'))) return
+    if (await run(() => acmeService.deleteOrder(order.id), 'acme.orderDeleted', 'common.deleteFailed') && selected?.id === order.id) select(null)
+  }
+  const download = async (order, format = 'pem', includeKey = false) => {
+    if (!order.certificate_id) { showError(t('acme.noCertificateYet')); return }
+    try {
+      const response = await certificatesService.export(order.certificate_id, format, { include_key: includeKey, include_chain: true })
+      downloadBlob(new Blob([response], { type: 'application/x-pem-file' }), `${order.primary_domain || 'certificate'}${includeKey ? '-with-key' : ''}.${format}`)
+      showSuccess(t('acme.certificateDownloaded'))
+    } catch (error) {
+      showError(error.message || t('acme.downloadFailed'))
+    }
+  }
+  const update = (order, patch, done) => run(() => acmeService.updateOrder(order.id, patch), done, 'messages.errors.updateFailed.generic')
+
+  return (
+    <LetsEncryptOrdersTab clientOrders={orders} partial={partial} loading={loading} empty={empty} selectedClientOrder={selected} onSelectOrder={select} onRefresh={reload}
+      onCheckOrderStatus={check} onVerifyChallenge={verify} onFinalizeOrder={(o) => run(() => acmeService.finalizeOrder(o.id), 'acme.orderFinalized', 'acme.orderFinalizationFailed')}
+      onViewCertificate={(o) => (o.certificate_id ? navigate(`/certificates?item=${o.certificate_id}`) : showError(t('acme.noCertificateYet')))}
+      onDownloadCertificate={download} onDeleteOrder={remove}
+      // A renewal refused leaves its failure on the order: read again
+      onRenewCertificate={(o) => run(() => acmeService.renewOrder(o.id), 'acme.renewalStarted', 'acme.renewalFailed', { anyway: true })}
+      onToggleRenewal={(o, on) => update(o, { renewal_enabled: on }, 'acme.orderRenewalUpdated')}
+      dnsProviders={providers} onChangeDnsProvider={(o, providerId) => update(o, { dns_provider_id: providerId }, 'acme.orderDnsProviderUpdated')}
+      canDelete={canDelete('acme')} canWrite={canWrite('acme')} />
+  )
+}

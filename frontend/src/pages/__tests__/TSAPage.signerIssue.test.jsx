@@ -69,6 +69,7 @@ vi.mock('../../services/tsa.service', () => ({
 import TSAPage from '../TSAPage'
 import { TSA_LABELS, findAlgorithm } from '../../lib/keyAlgorithms'
 import { tsaService } from '../../services/tsa.service'
+import './protocolViews'
 
 function setConfig(overrides = {}) {
   tsaService.getConfig.mockResolvedValue({

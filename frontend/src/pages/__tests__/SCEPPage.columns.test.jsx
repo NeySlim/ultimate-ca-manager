@@ -35,6 +35,7 @@ vi.mock('../../components/shell/useSetup', async (actual) => ({ ...(await actual
 import { renderAtUrl } from '../../test/dockUrl'
 import { absorbers, recordFacts, rowNames, sortedHeaders, sortKeys } from '../../test/listContract'
 import SCEPPage from '../SCEPPage'
+import './protocolViews'
 
 const PROFILES = [
   { id: 1, name: 'Postes nomades', ca_refid: 'ca-3', ca_name: 'IoT CA', template_name: null, enabled: false, intune_enabled: true },
@@ -119,16 +120,6 @@ describe('the SCEP lists', () => {
     expect(sortedHeaders(at.container)).toEqual([['atelier.state', 'descending']])
     fireEvent.click(screen.getByRole('tab', { name: 'scep.intuneApps' }))
     expect(at.where()).toBe('/scep-config?tab=intune')
-  })
-
-  it('challenges: by name, the subject taking the room left', async () => {
-    const at = renderAtUrl(<SCEPPage />, '/scep-config?tab=challenges')
-    await screen.findByRole('button', { name: 'Branch CA' })
-    expect(rowNames(at.container)).toEqual(['Branch CA', 'IoT CA'])
-    expect(sortedHeaders(at.container)).toEqual([['atelier.name', 'ascending']])
-    expect(absorbers(at.container)).toEqual(['common.subject'])
-    expect(sortKeys(at.container)).toEqual(['name', 'subject', 'age', 'state'])
-    expect(scep.getChallenge).not.toHaveBeenCalled()
   })
 
   it('Intune apps: by name, the name taking the room left, the last test under a short header', async () => {

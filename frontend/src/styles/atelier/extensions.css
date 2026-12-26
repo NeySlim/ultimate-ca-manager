@@ -150,20 +150,36 @@
 /* Protocol pages: a form inside a dock section keeps the mockup's 12 px rhythm around it (the mockup's docks hold no form). */
 .atl .module-detail .dock-form{margin:12px 0}
 /*
- * The views of a protocol page: the mockup's .view-btn row under the page head (as its .filters-row);
- * the tabs past the room leave the row for a « More » menu at its end (ViewSwitch), never a scroll.
+ * The views of a page (ViewSwitch): underlined tabs under its head. Short of room the row scrolls, its end fading
+ * over the padding so that a cut tab says there is more.
  */
-.atl .page-views{position:relative;display:flex;align-items:center;border-bottom:1px solid var(--line);margin-bottom:13px;flex-shrink:0;min-width:0}
-.atl .page-views-row{position:relative;display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;overflow:hidden}
+.atl .page-views{display:flex;border-bottom:1px solid var(--line);margin-bottom:13px;flex-shrink:0;min-width:0}
+.atl .page-views-row{position:relative;display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;margin-bottom:-1px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-right:28px;-webkit-mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent);mask-image:linear-gradient(to right,var(--text) calc(100% - 28px),transparent)}
+.atl .page-views-row .view-btn{flex-shrink:0;min-height:38px}
+.atl .page-views-row .view-btn:focus-visible{outline-offset:-3px}
 .atl .page-views-row .view-btn:first-child{padding-left:2px}
-.atl .page-views-row .tools-divider{flex-shrink:0}
-/* A tab or divider past the room keeps its width for the measure, out of the row, the reading and the pointer */
-.atl .page-views-row>[data-overflow]{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
-.atl .views-more{flex:none;margin-left:5px}
-.atl .views-more-btn .icon{width:12px;height:12px}
-.atl .views-more-btn[aria-expanded=true]{color:var(--text)}
-.atl .views-menu .tabs-menu-open .counter{margin-left:8px}
+/* A filter by state (FilterChips): rounded pills beside the search, never the underline of a view. */
+.atl .state-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.atl .state-chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--control);border-radius:999px;background:var(--panel);color:var(--text);font-size:12px;white-space:nowrap}
+.atl .state-chip:hover{background:var(--hover)}
+.atl .state-chip.active{border-color:var(--accent);background:var(--selected);color:var(--accent);font-weight:600}
+.atl .state-chip .chip-count{color:var(--muted);font-variant-numeric:tabular-nums}
+.atl .state-chip.active .chip-count{color:inherit}
+@media(max-width:800px){.atl .state-chips{flex:1 1 calc(100% - 72px);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 0}.atl .state-chip{min-height:40px;flex-shrink:0}}
+/* The state line of a protocol (ProtocolStatus): a few facts in one row, each its label over its value. */
+.atl .protocol-status{flex-shrink:0;margin-bottom:12px;padding:11px 16px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}
+.atl .protocol-status dl{display:flex;flex-wrap:wrap;gap:12px 32px;margin:0}
+.atl .protocol-status dl>div{min-width:0;max-width:100%}
+.atl .protocol-status dt{margin-bottom:3px;font-size:12px;color:var(--muted)}
+.atl .protocol-status dd{display:flex;align-items:center;gap:10px;min-height:26px;margin:0;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.atl .protocol-status .is-late{color:var(--bad);font-weight:600}
+.atl .protocol-status .is-late .icon{width:15px;height:15px;margin-right:5px;vertical-align:-3px}
+@media(max-width:800px){.atl .protocol-status{padding:12px 14px}.atl .protocol-status dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.atl .protocol-status .wide{grid-column:1/-1}}
 .atl .view-panel{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+/* The setting of the EAB view stands apart from the list it governs */
+.atl .eab-required{margin-bottom:12px}
+/* A view with a button in the head and one without start their page at the same height */
+@media not all and (max-width:800px){.atl .page-head:has(~.page-views){min-height:71px}}
 @media(max-width:800px){.atl .page-views{margin-bottom:12px}.atl .view-panel{display:block}}
 /* ACME server profiles: one row of six controls (name, description, validity, digest, template, remove); one column on a phone. */
 .atl .profile-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 180px 110px minmax(0,1.2fr) 36px;gap:8px;align-items:center}
@@ -631,3 +647,9 @@
 /* SSO setup wizard: a block title spans the step's fields; the groups received are chips, one action each */
 .atl .form-fields>.wizard-block{grid-column:1/-1;margin:6px 0 0;font-size:13px;font-weight:600}
 .atl ul.wizard-groups{list-style:none;padding:0;margin:6px 0 0}
+/* The sheet of a single service, on the surface a list would have: columns of facts, what is long or folded across them */
+.atl .service-sheet{padding:18px 20px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}
+.atl .service-sheet .wide,.atl .service-sheet>.notice{grid-column:1/-1}
+.atl .service-sheet>.notice{margin:0}
+.atl .service-more>summary{cursor:pointer;font-weight:600;color:var(--text)}
+.atl .service-more[open]>summary{margin-bottom:10px}.atl .service-more>section+section{margin-top:20px}

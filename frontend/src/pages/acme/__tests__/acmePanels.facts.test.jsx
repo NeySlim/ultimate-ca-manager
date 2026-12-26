@@ -16,7 +16,7 @@ vi.mock('../../../contexts', () => ({
 vi.mock('../../../hooks', async () => ({
   usePersistedState: (await vi.importActual('../../../hooks/usePersistedState')).usePersistedState,
   useClipboard: () => ({ copy: vi.fn() }),
-  usePermission: () => ({ hasPermission: () => true }),
+  usePermission: () => ({ hasPermission: () => true, canWrite: () => true }),
 }))
 vi.mock('../../../services', () => ({
   apiClient: { patch: vi.fn() },
@@ -32,7 +32,7 @@ import CaAccountsManager from '../CaAccountsManager'
 import DomainsTab from '../DomainsTab'
 import DnsProvidersTab from '../DnsProvidersTab'
 import HistoryTab from '../HistoryTab'
-import LetsEncryptTab from '../LetsEncryptTab'
+import ProxyView from '../client/ProxyView'
 import { WithDockSlot } from '../../protocols/__tests__/withDockSlot'
 import { renderAtUrl } from '../../../test/dockUrl'
 
@@ -201,9 +201,7 @@ describe('a certificate of another CA in the ACME history', () => {
 
 describe('the ACME proxy URLs', () => {
   it('are chips that copy the whole URL', async () => {
-    render(<div className="atl"><LetsEncryptTab clientSettings={{ environment: 'staging', renewal_days: 30 }} caAccounts={[]} canWrite onSaved={noop}
-      onRegisterProxy={noop} onUnregisterProxy={noop} onResetProxyAccount={noop}
-      onTestConnection={noop} testingConnection={false} connectionResult={null} /></div>)
+    render(<div className="atl"><ProxyView data={{ settings: { proxy_acme_account_id: 3 }, accounts: [], reload: noop }} /></div>)
     const proxy = row('acme.proxyPathUrl')
     const whole = proxy.querySelector('.code-value .val').getAttribute('title') || proxy.querySelector('.code-value .val').textContent
     expect(whole).toMatch(/\/acme\/proxy\/directory$/)

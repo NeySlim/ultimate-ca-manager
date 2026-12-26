@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
 import ACMEPage from '../ACMEPage'
+import './protocolViews'
 
 const ok = (data) => vi.fn().mockResolvedValue({ data })
 
@@ -20,9 +21,9 @@ beforeEach(() => {
 })
 
 describe('ACME page history requests', () => {
-  it.each(['/acme', '/acme?tab=history'])('asks acme/history once on opening %s', async (entry) => {
-    render(<MemoryRouter initialEntries={[entry]}><ACMEPage /></MemoryRouter>)
-    await screen.findAllByRole('button')
+  it('asks acme/history once on opening its view', async () => {
+    render(<MemoryRouter initialEntries={['/acme?tab=history']}><ACMEPage /></MemoryRouter>)
+    await screen.findByText('acme.noCertificates', undefined, { timeout: 5000 })
     await new Promise((r) => setTimeout(r, 100))
     const asked = acmeService.getHistory.mock.calls.map(([p]) => JSON.stringify(p))
     expect(asked, asked.join(" | ")).toHaveLength(1)

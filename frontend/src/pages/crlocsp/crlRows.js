@@ -1,0 +1,17 @@
+/** An authority as the CRL / OCSP page shows it: with its CRL, its state in words. */
+export const STATE_ORDER = ['current', 'soon', 'expired', 'none']
+
+/** Each authority with the CRL it published, if any. */
+export const crlRows = (cas, crls) => cas.map((ca) => {
+  const crl = crls.find((c) => c.ca_id === ca.id || c.caref === ca.refid)
+  return {
+    ...ca, has_crl: !!crl, crl_number: crl?.crl_number, revoked_count: crl?.revoked_count || 0, crl_updated: crl?.this_update || crl?.updated_at,
+    crl_next_update: crl?.next_update, crl_next_publish: crl?.next_publish, delta_crl: crl?.delta_crl || null,
+  }
+})
+export const nameOf = (ca) => ca.descr || ca.name || ca.common_name
+/** UCM can sign for it: an authority held without its key only shows what was published elsewhere. */
+export const withKey = (ca) => ca.has_private_key !== false
+export const ocspText = (t, ca) => t(ca.ocsp_enabled ? 'crlOcsp.ocspActive' : 'crlOcsp.ocspInactive')
+/** The responder as a state of service, for a row of facts. */
+export const ocspState = (t, ca) => [ca.ocsp_enabled ? 'good' : 'muted', ocspText(t, ca), ca.ocsp_enabled ? 'check' : 'block']

@@ -74,6 +74,7 @@ vi.mock('../../services/tsa.service', () => ({
 
 import TSAPage from '../TSAPage'
 import { tsaService } from '../../services/tsa.service'
+import './protocolViews'
 
 async function openGenerateModal() {
   render(<MemoryRouter initialEntries={['/tsa-config?tab=config']}><TSAPage /></MemoryRouter>)

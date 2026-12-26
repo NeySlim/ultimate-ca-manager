@@ -7,7 +7,7 @@ export default {
       {
         title: 'Gestión de CRL',
         items: [
-          { label: 'Lista y detalle', text: 'Cada autoridad con su número de CRL, su publicación, su próxima actualización, OCSP y un estado leído de las fechas de la CRL (Al día, Menos de 24 h, Expirada, Sin CRL). Un nombre abre su detalle: Vista general, Publicación (programación, CRL delta, despliegue), OCSP (respondedor, respondedor delegado) y Puntos de distribución (URL con nombre, URL de CDP, OCSP y CA Issuers, CPS)' },
+          { label: 'Lista y detalle', text: 'Una línea sobre la lista dice si el respondedor OCSP está activo y cuántas solicitudes ha atendido. Cada autoridad con su número de CRL, su publicación, su próxima actualización, OCSP y un estado leído de las fechas de la CRL (Al día, Menos de 24 h, Expirada, Sin CRL). Un nombre abre su detalle: Vista general, Publicación (programación, CRL delta, despliegue), OCSP (respondedor, respondedor delegado) y Puntos de distribución (URL con nombre, URL de CDP, OCSP y CA Issuers, CPS)' },
           { label: 'Regeneración automática', text: 'Activar o desactivar la regeneración automática de la CRL por CA, en la pestaña Publicación de su detalle' },
           { label: 'Regenerar manualmente', text: 'Forzar la regeneración inmediata de la CRL' },
           { label: 'Descargar la CRL', text: 'Descargar la CRL en PEM (archivo .crl); la forma DER se sirve en la URL del CDP' },

@@ -28,6 +28,7 @@ vi.mock('../../components', async (orig) => ({
 }))
 
 import ESTPage from '../ESTPage'
+import './protocolViews'
 
 const key = { has_private_key: true }
 const CAS = [

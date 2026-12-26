@@ -8,9 +8,11 @@ from api.est_protocol import EST_OPERATIONS, _est_label_map, est_validity
 from flask import Blueprint, request, g
 from auth.unified import require_auth
 from utils.response import success_response, error_response
+from utils.cert_status import holds_certificate
 from utils.db_transaction import safe_commit
-from models import db, SystemConfig, CA, AuditLog
+from models import db, SystemConfig, CA, AuditLog, Certificate
 from services.audit_service import AuditService
+from services.protocol_activity import protocol_activity
 import json
 import logging
 import re
@@ -240,35 +242,12 @@ def update_est_config():
 @bp.route('/api/v2/est/stats', methods=['GET'])
 @require_auth(['read:est'])
 def get_est_stats():
-    """Get EST enrollment statistics from audit logs"""
-    try:
-        total = AuditLog.query.filter(
-            AuditLog.action.like('est.%') | AuditLog.details.like('%EST enrollment%')
-        ).count()
-        successful = AuditLog.query.filter(
-            (AuditLog.action.like('est.%') | AuditLog.details.like('%EST enrollment%')),
-            AuditLog.success == True
-        ).count()
-        failed = AuditLog.query.filter(
-            (AuditLog.action.like('est.%') | AuditLog.details.like('%EST enrollment%')),
-            AuditLog.success == False
-        ).count()
-
-        # Also count certificate.issued with EST details
-        est_issued = AuditLog.query.filter(
-            AuditLog.action == 'certificate.issued',
-            AuditLog.details.like('%EST%')
-        ).count()
-
-        return success_response(data={
-            'total': total + est_issued,
-            'successful': successful + est_issued,
-            'failed': failed,
-        })
-    except Exception as e:
-        logger.error(f"Failed to get EST stats: {e}")
-        return success_response(data={
-            'total': 0,
-            'successful': 0,
-            'failed': 0,
-        })
+    """Certificates issued over EST, refusals recorded, and the last of each"""
+    issued = Certificate.query.filter(Certificate.source == 'est', holds_certificate()).count()
+    refused = AuditLog.query.filter_by(action='est_serverkeygen_denied', success=False).count()
+    return success_response(data={
+        'total': issued + refused,
+        'successful': issued,
+        'failed': refused,
+        **protocol_activity('est'),
+    })

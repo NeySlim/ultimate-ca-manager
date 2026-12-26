@@ -13,8 +13,8 @@ import { Pill } from './Pill'
 import { hexLines, HEX_PER_LINE, isColonHex } from './helpers'
 import { Breakable } from './Breakable'
 
-export function Section({ title, children }) {
-  return <section><h3 className="section-title">{title}</h3>{children}</section>
+export function Section({ title, className, children }) {
+  return <section className={className}><h3 className="section-title">{title}</h3>{children}</section>
 }
 
 /** items: [[term, value]]; a falsy item is skipped. */

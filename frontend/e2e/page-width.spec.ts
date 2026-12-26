@@ -258,7 +258,11 @@ for (const width of [1280, 1440, 1551, 1552, 1553, 1600, 1920, 2560, 3440]) {
 for (const width of [1280, 1600, 1920, 2560]) {
   test(`at ${width}px the account and the one-group form pages follow the same rule, their contents at the left`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: 1000 })
-    for (const path of ['/account', '/tools', '/operations', '/operations?tab=export', '/acme?tab=config', '/acme?tab=letsencrypt', '/scep-config?tab=config', '/est-config?tab=config', '/tsa-config?tab=config']) {
+    // The proxy form shows once an account of a CA is published
+    await page.route((url) => url.pathname === '/api/v2/acme/client/accounts', (route) => route.request().method() !== 'GET' ? route.continue() : route.fulfill({
+      json: { data: [{ id: 1, label: "Let's Encrypt", directory_url: 'https://acme-v02.api.letsencrypt.org/directory', is_default: true, is_registered: true, proxy_enabled: true, proxy_slug: 'letsencrypt' }] },
+    }))
+    for (const path of ['/account', '/tools', '/operations', '/operations?tab=export', '/acme?tab=config', '/acme-client?tab=config', '/acme-client?tab=proxy', '/scep-config?tab=config', '/est-config?tab=config', '/tsa-config?tab=config']) {
       await open(page, path)
       await expect(page.locator('.atl .settings-layout .settings-section').first()).toBeVisible()
       const { cards, wide } = await expectCards(page, width, path)
@@ -335,7 +339,7 @@ for (const width of [1920, 3440]) {
   test(`at ${width}px the guide keeps its own measure, its bar's contents in the page`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: 1000 })
     await page.goto('/guide/acme')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('ACME')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('ACME server')
     // The guide scrolls the document: the page is the width its scroll bar leaves
     const view = await page.evaluate(() => document.querySelector('.guide-app')!.clientWidth)
     const m = side(view)

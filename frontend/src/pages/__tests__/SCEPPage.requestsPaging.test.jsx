@@ -9,6 +9,7 @@ import './pageRenderingSetup.jsx'
 import { scepService } from '../../services/scep.service'
 import { casService } from '../../services/cas.service'
 import SCEPPage from '../SCEPPage'
+import './protocolViews'
 
 const TOTAL = 80
 const row = (id) => ({ id, transaction_id: `tx${id}`, subject: `CN=dev${id}`, status: 'pending', created_at: '2026-01-01T00:00:00Z' })

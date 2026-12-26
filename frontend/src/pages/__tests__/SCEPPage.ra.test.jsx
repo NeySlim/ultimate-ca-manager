@@ -44,6 +44,7 @@ const setup = vi.hoisted(() => ({ state: { visible: false } }))
 vi.mock('../../components/shell/useSetup', async (actual) => ({ ...(await actual()), useSetup: () => setup.state }))
 
 import SCEPPage from '../SCEPPage'
+import './protocolViews'
 
 const RA = {
   id: 41, serial_number: '123456789', subject: 'CN=SCEP RA Windows,O=Lab', status: 'valid',

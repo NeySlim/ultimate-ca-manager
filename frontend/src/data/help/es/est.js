@@ -7,7 +7,7 @@ export default {
       {
         title: 'Pestañas',
         items: [
-          { label: 'Puntos de inscripción', text: 'El punto por defecto y uno por etiqueta de CA (/.well-known/est/<etiqueta>/), con Autoridad, Autenticación (certificado de cliente, o certificado de cliente o contraseña una vez guardadas las credenciales HTTP Basic) y Estado. Un punto abre su detalle con sus cinco URL y los totales de inscripción' },
+          { label: 'Servicio', text: 'La línea de estado da la CA, la dirección para copiar y la última operación; la ficha da la autenticación aceptada (certificado de cliente, o certificado de cliente o contraseña una vez guardadas las credenciales HTTP Basic), la validez, los certificados emitidos y las solicitudes rechazadas, una dirección por etiqueta de CA y, plegada, la dirección de cada operación' },
           { label: 'Configuración', text: 'Habilitar EST, CA emisora, validez, cadena en las respuestas, etiquetas de CA y credenciales HTTP Basic, en un formulario con su barra de guardado; una etiqueta repetida bloquea el guardado' },
         ]
       },
@@ -37,7 +37,7 @@ export default {
       'EST es el sustituto moderno de SCEP: prefiera EST para nuevas implementaciones',
       'Use autenticación mTLS para la máxima seguridad; Basic Auth es una alternativa',
       'El endpoint /simplereenroll requiere que el cliente presente su certificado actual mediante mTLS',
-      'Copie las URL de los endpoints desde el detalle de un punto de inscripción para configurar sus clientes EST',
+      'Copie las direcciones desde la página para configurar sus clientes EST',
     ],
     warnings: [
       'EST requiere HTTPS: el cliente debe confiar en el certificado del servidor UCM o en la CA',
@@ -141,9 +141,9 @@ La clave privada llega como PKCS#8 sin cifrar (\`application/pkcs8\`), protegida
 
 ## Puntos de acceso
 
-El detalle de un punto de inscripción muestra:
-- **URL de los endpoints**: URL listas para copiar y pegar para cada operación EST
-- **Estadísticas de inscripción**: inscripciones totales, correctas y fallidas
+La página muestra:
+- **Dirección**: la dirección predeterminada, una por etiqueta de CA y la URL lista para pegar de cada operación
+- **Actividad**: certificados emitidos y solicitudes rechazadas, con la última operación y el último fallo
 
 ## Ejemplos de integración
 

@@ -13,6 +13,7 @@ vi.mock('../../hooks', async (orig) => ({
 }))
 
 import SCEPPage from '../SCEPPage'
+import './protocolViews'
 import { scepService } from '../../services/scep.service'
 
 // The shared setup mocks this service with a partial object; complete it here.
@@ -35,7 +36,7 @@ describe('SCEP challenge validity range', () => {
     expect(input.closest('.field')).toHaveTextContent('scep.challengeValidityHelp')
     fireEvent.change(input, { target: { value: '721' } })
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
-    expect(input).toHaveAttribute('aria-invalid', 'true')
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(scepService.updateConfig).not.toHaveBeenCalled()
     fireEvent.change(input, { target: { value: '720' } })
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))

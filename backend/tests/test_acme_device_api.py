@@ -104,7 +104,9 @@ def test_the_list_is_searched_filtered_and_paged(app, auth_client):
     assert page['items'][0]['last_certificate_id'] is None
     assert [d['identifier'] for d in _data(auth_client.get(f'{URL}?search=list2'))['items']] == ['C02LIST2']
     assert _data(auth_client.get(f'{URL}?search=%25'))['meta']['total'] == 0
-    assert _data(auth_client.get(f'{URL}?enabled=false'))['meta']['total'] == 1
+    meta = _data(auth_client.get(f'{URL}?enabled=false&search=list'))['meta']
+    # Each state counted whatever the state asked for
+    assert (meta['total'], meta['states']) == (1, {'enabled': 2, 'disabled': 1})
 
 
 def test_a_viewer_has_no_access(app, viewer_client, ca):

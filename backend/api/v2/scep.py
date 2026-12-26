@@ -15,6 +15,7 @@ from utils.encryption import SecretUnreadable, decrypt_required
 from models import db, SCEPRequest, SystemConfig, CA
 from models.scep import auto_approve_blocked
 from services.audit_service import AuditService
+from services.protocol_activity import protocol_activity
 from services.policy_service import PolicyViolation
 from services.ad_connector.renewal_identity import RenewalAccountGone, RenewalIdentityUnresolved
 from datetime import datetime, timedelta, timezone
@@ -76,7 +77,7 @@ def _default_auto_approve_refusal(data):
     if ca is None or not auto_approve_blocked(True, False, bool(get_config(f'scep_challenge_{ca_id}'))):
         return None
     return error_response(
-        f'Auto-approval needs a challenge for the CA {ca.descr}: generate one under Challenges first.',
+        f'Auto-approval needs a challenge for the CA {ca.descr}: generate one first.',
         400, details={'reason': CHALLENGE_REQUIRED, 'field': 'auto_approve', 'ca_id': ca_id})
 
 
@@ -106,10 +107,12 @@ def get_scep_config():
     """Get SCEP configuration from database"""
     from services.scep.scep_service import _scep_allow_no_challenge
     ca_id = _saved_scep_ca_id()
+    ca = db.session.get(CA, ca_id) if ca_id else None
     auto_approve = get_config('scep_auto_approve', 'false') == 'true'
     return success_response(data={
         'enabled': get_config('scep_enabled', 'true') == 'true',
         'ca_id': ca_id,
+        'ca_name': ca and (ca.descr or ca.common_name),
         'auto_approve': auto_approve,
         # Saved before the check (or restored): every new enrollment is refused, shown not rewritten
         'auto_approve_blocked': bool(ca_id) and auto_approve_blocked(
@@ -459,7 +462,8 @@ def get_scep_stats():
         'total': total,
         'pending': pending,
         'approved': approved,
-        'rejected': rejected
+        'rejected': rejected,
+        **protocol_activity('scep'),
     })
 
 

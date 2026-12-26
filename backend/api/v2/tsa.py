@@ -9,6 +9,7 @@ from auth.unified import require_auth
 from utils.response import success_response, error_response
 from models import db, SystemConfig, CA, Certificate, AuditLog
 from services.audit_service import AuditService
+from services.protocol_activity import protocol_activity
 from utils.datetime_utils import utc_isoformat
 from services.settings_registry import effective
 from services.tsa_service import (
@@ -450,6 +451,7 @@ def get_tsa_stats():
             'total': total,
             'successful': successful,
             'failed': failed,
+            **protocol_activity('tsa'),
         })
     except Exception as e:
         logger.error(f"Failed to get TSA stats: {e}")

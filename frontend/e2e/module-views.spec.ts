@@ -1,8 +1,8 @@
 import { test, expect } from './support/fixtures'
 import { freezeApi } from './support/frozen'
 
-// The views of a protocol page are tabs under its head, those past the room in a « More » menu at the
-// end of the row (never a scroll); the settings table of contents scrolls on its own when taller than the page
+// The views of a protocol page are tabs under its head; short of room the row scrolls, the shown tab
+// brought into sight, and the page never does; the settings table of contents scrolls on its own when taller than the page
 const EPS = 1
 type Box = { x: number; y: number; width: number; height: number }
 const box = async (locator): Promise<Box> => {
@@ -20,21 +20,31 @@ const reachable = (locator) => locator.evaluate((el) => {
 test.describe('the views of a protocol page', () => {
   test.use({ viewport: { width: 1600, height: 1000 } })
 
-  test('ACME: a view is reached by its tab and kept in the address; the arrows go on', async ({ page, api }) => {
-    await page.goto('/acme')
+  test('public certificates: a view is reached by its tab and kept in the address; the arrows go on', async ({ page, api }) => {
+    await page.goto('/acme-client')
     const tabs = page.getByRole('tablist', { name: 'View' })
     const dns = tabs.getByRole('tab', { name: /^DNS providers/ })
     await dns.click()
-    await expect(page).toHaveURL(/\/acme\?tab=dns$/)
+    await expect(page).toHaveURL(/\/acme-client\?tab=dns$/)
     await expect(dns).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'acme-view-tab-dns')
+    await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'acme-client-view-tab-dns')
     await expect(page.getByRole('button', { name: 'Add Provider' }).first()).toBeVisible()
     await dns.press('ArrowRight')
-    await expect(page).toHaveURL(/\/acme\?tab=domains$/)
-    await expect(tabs.getByRole('tab', { name: /^Client domains/ })).toBeFocused()
-    // At 1600 px every tab of the twelve shows: no « More »
-    await expect(tabs.getByRole('tab')).toHaveCount(12)
+    await expect(page).toHaveURL(/\/acme-client\?tab=domains$/)
+    await expect(tabs.getByRole('tab', { name: /^Domains/ })).toBeFocused()
+    await expect(tabs.getByRole('tab')).toHaveCount(7)
+    // The settings close the row
+    await expect(tabs.getByRole('tab').last()).toHaveText('Settings')
     await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
+  })
+
+  test('a former address of the one ACME page leads to the page that holds the view now', async ({ page, api }) => {
+    for (const [from, to] of [['/acme?tab=dns', /\/acme-client\?tab=dns$/], ['/acme?tab=upstream', /\/acme-client\?tab=accounts$/],
+      ['/acme?tab=letsencryptorders', /\/acme-client$/], ['/acme?tab=eab', /\/acme\?tab=eab$/]] as const) {
+      await page.goto(from)
+      await expect(page).toHaveURL(to)
+      await expect(page.locator('h1#main-title')).toBeVisible()
+    }
   })
 
   test('SCEP: a view is reached by its tab and kept in the address', async ({ page, api }) => {
@@ -51,41 +61,34 @@ for (const [width, height] of [[1000, 800], [390, 844]]) {
   test.describe(`${width} px`, () => {
     test.use({ viewport: { width, height } })
 
-    test('the ACME views past the room go into « More », the row never scrolls, the shown one stays in it', async ({ page, api }) => {
-      // The counters widen the tabs: read once, as other tests add accounts and orders, and split once they are in
+    test('the ACME views stay in one row that scrolls on its own, the shown one in sight', async ({ page, api }) => {
+      // The counters widen the tabs: read once, as other tests add accounts and orders
       await freezeApi(page)
       await page.goto('/acme')
       const tabs = page.getByRole('tablist', { name: 'View' })
       await expect(tabs.getByRole('tab').first().locator('.counter')).toBeVisible()
-      await expect(page.locator('.page-views .counter .sk')).toHaveCount(0)
-      const t = await box(page.locator('.page-views'))
+      await expect(tabs.getByRole('tab')).toHaveCount(7)
+      const row = await box(page.locator('.page-views'))
       const head = await box(page.locator('.page-head'))
-      expect(t.x).toBeGreaterThanOrEqual(head.x - EPS)
-      expect(t.x + t.width).toBeLessThanOrEqual(head.x + head.width + EPS)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-      expect(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-      const shown = await tabs.getByRole('tab').count()
-      expect(shown).toBeLessThan(12)
-      const more = page.getByRole('button', { name: 'More', exact: true })
-      const m = await box(more)
-      expect(m.x + m.width).toBeLessThanOrEqual(t.x + t.width + EPS)
-      expect(await reachable(more)).toBe(true)
-      // The menu holds the others, counters with them; the last view taken from it comes into the row
-      await more.click()
-      const menu = page.getByRole('menu', { name: 'Other views' })
-      await expect(menu.getByRole('menuitem')).toHaveCount(12 - shown)
-      await expect(menu.getByRole('menuitem', { name: /^Issued certificates/ }).locator('.counter')).toBeVisible()
-      await menu.getByRole('menuitem', { name: /^Issued certificates/ }).click()
-      await expect(page).toHaveURL(/\/acme\?tab=history/)
-      const last = tabs.getByRole('tab', { name: /^Issued certificates/ })
-      await expect(last).toHaveAttribute('aria-selected', 'true')
+      expect(row.x).toBeGreaterThanOrEqual(head.x - EPS)
+      expect(row.x + row.width).toBeLessThanOrEqual(head.x + head.width + EPS)
+      const pageFits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+      expect(await pageFits()).toBe(true)
+      // The last view, reached from the keyboard, comes into sight whole
+      await tabs.getByRole('tab', { name: /^Accounts/ }).focus()
+      await page.keyboard.press('End')
+      await expect(page).toHaveURL(/\/acme\?tab=config/)
+      const last = tabs.getByRole('tab', { name: 'Settings' })
       await expect(last).toBeFocused()
+      await expect.poll(async () => { const b = await box(last); return b.x >= row.x - EPS && b.x + b.width <= row.x + row.width + EPS }).toBe(true)
       expect(await reachable(last)).toBe(true)
-      // From the keyboard the arrows walk every view, the menu ones included
+      expect(await pageFits()).toBe(true)
+      // The arrows go round: the first view is the page's own address
       await last.press('ArrowRight')
-      // The first view is the page's own address
       await expect(page).toHaveURL(/\/acme$/)
-      await expect(tabs.getByRole('tab', { name: /^Accounts/ })).toBeFocused()
+      const first = tabs.getByRole('tab', { name: /^Accounts/ })
+      await expect(first).toBeFocused()
+      expect(await reachable(first)).toBe(true)
     })
   })
 }

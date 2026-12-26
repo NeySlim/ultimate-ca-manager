@@ -48,6 +48,7 @@ vi.mock('../../components/shell/useSetup', async (actual) => ({ ...(await actual
 
 import { renderAtUrl } from '../../test/dockUrl'
 import SCEPPage from '../SCEPPage'
+import './protocolViews'
 import { paletteViews } from '../../navigation/registry'
 
 const PROFILES = [
@@ -172,9 +173,9 @@ describe('no SCEP profile yet', () => {
     const { unmount } = at('/scep-config')
     const block = await waitFor(() => { const b = document.getElementById('empty-scep'); expect(b).not.toBeNull(); return b })
     expect(within(block).getByRole('heading', { level: 3 })).toHaveTextContent('scep.noProfiles')
-    // Secondary in the block: the head's button above is the primary one
-    expect(within(block).getByRole('button', { name: 'scep.wizard.open' })).not.toHaveClass('primary')
-    expect(document.getElementById('scep-new')).toHaveClass('primary')
+    // The one thing to do: no table, no state line, no button in the head
+    expect(within(block).getByRole('button', { name: 'scep.wizard.open' })).toHaveClass('primary')
+    expect(document.querySelector('table, .toolbar, .protocol-status, .page-head .actions')).toBeNull()
     unmount()
     setup.state = { visible: true, complete: false }
     at('/scep-config')
@@ -233,11 +234,10 @@ describe('the Intune registrations', () => {
 
 describe('the SCEP views', () => {
   it('shows its views as tabs, the profiles and requests counted, the former tab names kept', async () => {
-    at('/scep-config?tab=challenge')
+    at('/scep-config')
     const list = await screen.findByRole('tablist', { name: 'protocols.view' })
     const tabs = within(list).getAllByRole('tab')
-    expect(tabs.map((b) => b.id)).toEqual(['scep-view-tab-profiles', 'scep-view-tab-requests', 'scep-view-tab-challenges', 'scep-view-tab-intune', 'scep-view-tab-config'])
-    expect(within(list).getByRole('tab', { name: /^scep\.views\.challenges/ })).toHaveAttribute('aria-selected', 'true')
+    expect(tabs.map((b) => b.id)).toEqual(['scep-view-tab-profiles', 'scep-view-tab-requests', 'scep-view-tab-intune', 'scep-view-tab-config'])
     await waitFor(() => expect(tabs[0]).toHaveTextContent('scep.profiles2'))
     expect(tabs[1]).toHaveTextContent('scep.requests3')
     // The palette offers each view past the first, at its address
@@ -247,7 +247,7 @@ describe('the SCEP views', () => {
 
   it('a tab opens its view and keeps it in the address', async () => {
     const r = renderAtUrl(<SCEPPage />, '/scep-config')
-    fireEvent.click(await screen.findByRole('tab', { name: /^common\.config/ }))
+    fireEvent.click(await screen.findByRole('tab', { name: /^common\.settings/ }))
     await waitFor(() => expect(r.where()).toBe('/scep-config?tab=config'))
     expect(await screen.findByRole('navigation', { name: /protocols\.sectionsOf/ })).toBeInTheDocument()
   })

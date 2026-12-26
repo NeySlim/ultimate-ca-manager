@@ -1005,15 +1005,12 @@ Off by default. Turned on, the profile gets its own registration authority (RA) 
 - **CA/Browser Forum mode**: the RA certificate is no certificate profile of the Baseline Requirements (BR 7.1.2), so it cannot be turned on for a profile whose CA is in the mode, and the preflight names a profile that already has it; SCEP without RA keeps serving
 
 ### Challenge Passwords
-The **Challenges of the authorities** view shows the challenge passwords. Devices must include a valid challenge password in their enrollment request to authenticate.
+The challenge password of a profile is in its detail; the one of the default profile, kept per CA, is in the detail of **Default profile** and under its CA in the **Settings**. Devices must include a valid challenge password in their enrollment request to authenticate.
 
-- **View password**: Show the current challenge for a CA
+- **View password**: Show the current challenge of the default profile
 - **Regenerate**: Create a new challenge password (invalidates the old one for new enrollments)
 
 A renewal (RenewalReq) signed by a certificate that the same endpoint (profile or global) issued is authenticated by that certificate: its challenge password is not checked, so a regenerated secret does not stop enrolled devices from renewing (RFC 8894 §2.4). A certificate issued elsewhere, by another profile, ACME, EST or the UI, still needs the endpoint's challenge. An EC device still sends a password, which keys the encryption of its reply.
-
-### Information
-Displays the SCEP endpoint URL and integration instructions.
 
 ## SCEP Enrollment Flow
 
@@ -1082,261 +1079,11 @@ Intune-enabled profiles must have **Auto-Approve** on. Intune's enrollment flow 
 
   // ===================================================================
   acme: {
-    title: 'ACME',
+    title: 'ACME server',
     content: `
 ## Overview
 
-UCM supports ACME (Automated Certificate Management Environment) in two modes:
-
-- **ACME Client**: Obtain certificates from any RFC 8555-compliant CA (Let's Encrypt, ZeroSSL, HARICA, or custom)
-- **Local ACME Server**: Built-in ACME server for internal PKI automation with multi-CA support
-
-## ACME Client
-
-### Client Settings
-Manage your ACME client configuration:
-- **Environment**: Staging (testing) or Production (live certificates)
-- **Contact Email**: Required for account registration
-- **Auto-Renewal**: Automatically renew certificates before expiry
-- **Certificate Key Type**: RSA-2048, RSA-4096, ECDSA P-256, ECDSA P-384, Brainpool P-256 or P-384, ML-DSA-44, ML-DSA-65 or ML-DSA-87. ML-DSA is not offered on a build without it, nor in FIPS mode when the FIPS module does not approve it. A configured type this instance cannot generate fails the order instead of falling back to RSA-2048
-- **Account Key Algorithm**: ES256, ES384, or RS256 for ACME account signing
-- **Renewal in place** (v2.251): a renewal keeps the certificate's id and refid, so its HTTPS binding, deployment bindings and webhooks follow it
-- **Failed renewals** (v2.251): the order list shows the failure count and the last error; after 5 failed scheduled renewals an order is retried once a day. The **Automatic renewal** switch of a selected order stops or resumes its renewal
-- **Orders list** (v2.251): every order is loaded, four pages at a time; a page still missing after its retries leaves a notice that the list is partial
-- **Compromised keys** (v2.251): a key revoked as compromised is refused (409) at the request and before any renewal opens an order
-- **Revocation at the CA**: A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrolment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
-
-### Custom ACME Server
-Use any RFC 8555-compliant CA, not just Let's Encrypt:
-
-| CA Provider | Directory URL |
-|---|---|
-| **Let's Encrypt** | *(default, leave empty)* |
-| **ZeroSSL** | \`https://acme.zerossl.com/v2/DV90\` |
-| **HARICA** | \`https://acme-v02.harica.gr/acme/<token>/directory\` |
-| **Google Trust** | \`https://dv.acme-v02.api.pki.goog/directory\` |
-
-Set your CA's directory URL as the **ACME Directory URL** of its account in **Certificate Authorities (CA)**.
-
-### Certificate Authorities (CA)
-Manage every external CA account UCM registers with:
-
-- **Multiple accounts per CA allowed**: several accounts can share the same directory URL (e.g. two Let's Encrypt accounts with different contact emails for administrative separation, useful alongside dns-persist-01). The account row, not the URL, is the identity.
-- **Empty Directory URL**: defaults to Let's Encrypt Production.
-- **Default account**: picked when a request selects no CA account; URL-based lookups resolve to the default.
-- **Import**: bring an existing account's private key at creation: PKCS#8, SEC1/X9.62 (\`BEGIN EC PRIVATE KEY\`) and PKCS#1 (\`BEGIN RSA PRIVATE KEY\`) envelopes are all accepted; the algorithm is derived automatically.
-- **Per-account proxy endpoint**: each account can expose \`/acme/proxy/<slug>/directory\` with its own slug.
-
-### External Account Binding (EAB)
-Some CAs require EAB credentials to link your ACME account with an existing account at the CA:
-
-1. Register at your CA's portal to obtain **EAB Key ID** and **HMAC Key**
-2. Enter both values (**EAB Key ID**, **EAB HMAC Key**) on the CA account in **Certificate Authorities (CA)**
-3. The HMAC key is base64url-encoded (provided by the CA)
-
-> 💡 EAB is required by ZeroSSL, HARICA, Google Trust Services, and most enterprise CAs.
-
-### ECDSA vs RSA Keys
-
-| Key Type | Size | Security | Performance |
-|---|---|---|---|
-| **RSA-2048** | 2048 bit | Standard | Baseline |
-| **RSA-4096** | 4096 bit | Higher | Slower |
-| **ECDSA P-256** | 256 bit | ≈ RSA-3072 | Much faster |
-| **ECDSA P-384** | 384 bit | ≈ RSA-7680 | Faster |
-
-ECDSA keys are recommended for modern deployments: smaller, faster, and equally secure.
-
-### Key Source
-When requesting a certificate, choose where the private key comes from:
-
-- **Generate new key** *(default)*: UCM creates a fresh key pair for each order
-- **Reuse key on renewal**: keep the same private key across renewals (needed for DANE/TLSA records and key pinning); the first issuance generates the key, renewals reload it
-- **Provide external CSR**: paste a PEM CSR generated elsewhere; UCM submits it at finalize and the private key never enters UCM. CSR domains must exactly match the order identifiers
-
-In FIPS mode, reusing the key of a source certificate is refused when FIPS does not approve that key (ML-DSA included).
-
-### Preflight (dry run)
-**Run Preflight** on the request form validates the whole request against the Let's Encrypt **staging** directory, without consuming production rate limits:
-
-- Checks domain syntax, contact email, ACME account / EAB and CA connectivity
-- **Full** mode creates a staging order and previews the exact \`_acme-challenge\` TXT records to publish
-- **Validate only** checks configuration and connectivity without creating an order
-- Optionally verifies DNS TXT propagation after you added the records
-
-> 💡 Custom CAs have no staging endpoint: preflight then validates configuration and connectivity only.
-
-### DNS Providers
-Configure DNS-01 challenge providers for domain validation. Supported providers include:
-- Cloudflare
-- AWS Route 53
-- Azure DNS
-- Google Cloud DNS
-- DigitalOcean
-- OVH
-- Tencent Cloud DNSPod
-- Plesk (XML API): **Verify TLS Certificate** can be turned off for a self-signed panel, and a DNS propagation delay added
-- And more
-
-Each provider requires API credentials specific to the DNS service.
-
-Cleanup removes only the TXT value of its order, so another order, or the wildcard and apex sharing the name, keep theirs; DuckDNS, Hurricane Electric and FreeDNS hold one value per name, so they clear it only when no other order in progress uses it and refuse an order for a domain and its wildcard (v2.252). Vercel takes an optional **Team ID** for domains owned by a team, and RcodeZero needs a token with zone read and write access. A provider name already in use is refused (v2.251). The RFC 2136 provider accepts a host name as DNS server and uses a filled-in **Zone** for the names inside it; otherwise the zone comes from the SOA the configured server returns (v2.252).
-
-#### Custom Command provider
-For DNS services without a native driver, the **Custom Command** provider runs a hook installed by the host administrator to create or delete the TXT record. Record details are passed as environment variables:
-
-- \`DOMAIN\`: base domain being validated
-- \`RECORD_NAME\`: full TXT record name (\`_acme-challenge.example.com\`)
-- \`RECORD_VALUE\`: TXT content (challenge digest)
-- \`TTL\`: record TTL in seconds
-- \`ACTION\`: \`create\` or \`delete\`
-
-The command starts with the **name of a hook** in \`/etc/ucm/dns-hooks\` (a file name, no path), followed by its arguments. The directory and the hook must belong to root and be writable by no one else; a link that leads out of the directory is refused, so holding the ACME permission never chooses what runs. The hook runs without a shell (no pipes or expansion) and is killed after a configurable timeout (5-300 s, default 60). Use a small wrapper script to bridge any external DNS tooling. The **Working directory**, free to whoever edits the provider, becomes the hook's current directory: a hook that runs a relative path or \`python3 -m\` loads code from it, so give the hook absolute paths. In HA an order may run on any node: install the hook on every node.
-
-### Custom DNS Resolvers
-**DNS-01 resolvers** chooses where UCM looks up \`_acme-challenge\` TXT records: **Automatic** (listed resolvers, then the zone's authoritative servers, then public resolvers, then the system resolver), **System resolver only**, or **Listed resolvers only**. The restricted modes never query public resolvers, for networks that block them. Entries are comma-separated IPs with an optional port, e.g. \`127.0.0.1:5353\` or \`[2001:db8::53]:5300\`.
-
-### HTTP-01 Challenges
-UCM serves the challenge file of its pending orders at \`/.well-known/acme-challenge/<token>\`, on the HTTP protocol port (8080 by default). The CA fetches it on port 80 of the domain, so forward that path to UCM from your reverse proxy, or bind UCM to port 80. **Verify Challenge** fetches the file first and does not submit when it is not served; **Force verification** submits anyway. HTTP-01 orders renew automatically.
-
-### Domains
-Map your domains to DNS providers. When requesting a certificate for a domain, UCM uses the mapped provider to create DNS-01 challenge records.
-
-1. Click **Add Domain**
-2. Enter the domain name (e.g., \`example.com\` or \`*.example.com\`)
-3. Select the DNS provider
-4. Click **Save**
-
-> 💡 Wildcard certificates (\`*.example.com\`) require DNS-01 validation.
-
-## ACME Proxy Mode
-
-ACME Proxy lets internal clients request certificates from a public CA (Let's Encrypt, ZeroSSL, etc.) through UCM, without direct internet access. UCM acts as an intermediary, handling DNS-01 challenges and forwarding requests to the upstream CA.
-
-### When to Use Proxy Mode
-- Internal servers that cannot reach the internet directly
-- Centralized DNS-01 challenge handling through UCM's configured DNS providers
-- Audit and tracking of all public certificate issuance
-
-### Setup dialog
-**Set up the proxy**, in any view of the ACME client, sets up the proxy in four steps; each saves on **Next**, so closing keeps what was saved:
-1. **DNS provider**: an existing provider, or a new one, created then tested
-2. **Domains**: each new zone is tested with that provider, then added
-3. **Upstream CA account**: an existing account, or a new one from a preset (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA or another CA), tested, registered with the CA and put on the proxy
-4. **Clients**: the proxy directory URL and configurations to copy for certbot, acme.sh and Traefik
-
-### Configuration
-1. Open **ACME**, view **Client settings**
-2. Scroll down to the **ACME Proxy** section
-3. Select an **Upstream CA account** from **Certificate Authorities (CA)** (Let's Encrypt, Actalis, ZeroSSL, custom directory URL, EAB)
-4. Click **Test Connection** to verify connectivity with the upstream CA
-5. Register the upstream account if needed (email + **Register Account**)
-6. UCM automatically registers an account on first proxy request if not already done
-
-### Dedicated proxy paths (multi-CA)
-Each external CA account can expose its own ACME proxy endpoint:
-
-1. Open the **Upstream CAs** view
-2. Edit or create a CA account
-3. Enable **Expose via ACME proxy**
-4. Set a unique **Proxy path (slug)**: e.g. \`actalis-production\`, \`letsencrypt-staging\`
-5. Save: the URL appears in the proxy section and on the account card
-
-Clients use:
-\`\`\`
-https://your-ucm-server:8443/acme/proxy/<slug>/directory
-\`\`\`
-
-The legacy default path remains available for the account selected in proxy settings:
-\`\`\`
-https://your-ucm-server:8443/acme/proxy/directory
-\`\`\`
-
-Reserved slugs (cannot be used): \`directory\`, \`new-order\`, \`challenge\`, \`acct\`, etc.
-
-### Account Management
-- The **account status badge** shows whether UCM is registered with the upstream CA
-- Each CA account keeps its own upstream registration: switching the upstream account uses that account's, registered on the first proxy request if needed
-- Use the **Reset Account** button to manually clear credentials if needed
-- **Test Connection** checks if the upstream directory is reachable and whether EAB is required
-
-### Prune Replaced Certificates
-Each proxy renewal imports a fresh certificate into the inventory, so replaced ones pile up over time. The **Purge replaced certificates** toggle (proxy settings) cleans up automatically: when a proxy order finalizes, certificates previously imported by proxy orders for the **exact same domain set** are deleted.
-
-- **Revoked certificates are always kept**: the revocation record stays intact
-- Certificates not issued through the proxy are never touched
-- Off by default
-
-### Using the Proxy
-Point your internal ACME clients to the proxy directory for the target CA.
-
-**Per-CA slug URL** (recommended when several CAs are exposed):
-\`\`\`
-https://your-ucm-server:8443/acme/proxy/<slug>/directory
-\`\`\`
-
-**Default URL** (uses the account selected in proxy settings):
-\`\`\`
-https://your-ucm-server:8443/acme/proxy/directory
-\`\`\`
-
-Example with certbot (replace \`<slug>\` with your CA slug):
-\`\`\`
-certbot certonly \\
-  --server https://your-ucm-server:8443/acme/proxy/<slug>/directory \\
-  --preferred-challenges dns-01 \\
-  --authenticator manual \\
-  --manual-auth-hook /bin/true \\
-  --manual-cleanup-hook /bin/true \\
-  --non-interactive --agree-tos -m you@example.com \\
-  -d subdomain.example.com
-\`\`\`
-
-> 💡 The EAB credentials of the upstream CA account are separate from client EAB: they authenticate UCM with the upstream CA, not your clients with UCM. Set them on that account in **Certificate Authorities (CA)**.
-
-> ⚠ Prerequisite: the domain (or a parent domain covering subdomains) must be configured in ACME Domains with a DNS provider. The proxy supports dns-01 only.
-
-> ⚠ Avoid concurrent requests for the same FQDN (Certbot + UCM UI): the second TXT record may overwrite the first.
-
-Errors of the upstream CA reach the client with their ACME type, status and Retry-After (a rate limit is a 429 \`rateLimited\`, not a proxy failure). A profile, \`notBefore\` and \`notAfter\` are passed upstream; a profile the upstream CA does not list is refused with \`invalidProfile\`. When the DNS provider refuses the TXT record, the challenge is not submitted upstream and the order turns invalid, with the provider's message in the logs. When the upstream CA refuses the challenge response, or answers a 5xx or nothing and the authorization does not show the challenge taken, the order also turns invalid for good with the upstream error and its TXT records are removed, so the client's next order is validated again. A CSR that does not name exactly the order's identifiers is refused with \`badCSR\` before reaching the upstream CA (v2.252).
-
-> ℹ️ In lab/self-signed deployments, add \`--no-verify-ssl\` to Certbot.
-
-### DNS UPDATE (RFC 2136)
-Clients that can use only a standard rfc2136 solver can use the ACME proxy too. They send the DNS update to UCM, and UCM creates the TXT record with its own DNS provider.
-
-#### Set up
-1. Enable **Expose via ACME proxy** on the CA account and set a proxy path (see above)
-2. In the **ACME Proxy** section, set the **DNS UPDATE listener port** (0 disables it, 1024 to 65535). Restart UCM to apply it
-3. Make the port reachable from the internal network only. For port 53, map it to the listener in Docker or Kubernetes, or with a firewall redirect
-4. On the CA account card, click **DNS UPDATE keys (RFC 2136)**, then **New key**
-5. Pick an algorithm (hmac-sha256 is the default) and, if needed, an EAB credential
-6. Copy the secret and the configuration snippet for your client. UCM shows the secret once
-
-#### What UCM accepts
-- Only TXT records under \`_acme-challenge\` with the value that UCM expects for the order
-- UCM always answers a delete with NOERROR
-- A key works for the proxy account it belongs to. With an EAB link, it works only for orders of the ACME account registered with that credential
-- Revoke a key to stop it at once. Delete a revoked key to remove it
-
-#### Client notes
-- **Algorithm**: UCM refuses the defaults of many clients (HMAC-MD5, hmac-sha1). Set hmac-sha256 (or sha512) in every client
-- **certbot**: \`dns_rfc2136_server\` must be an IP address. Set \`dns_rfc2136_algorithm = HMAC-SHA256\`
-- **lego**: set \`DNSUPDATE_TSIG_ALGORITHM\`. The default is hmac-sha1. Use \`--dns.propagation-wait\` if lego cannot see the public zone
-- **cert-manager**: supports HMACSHA256 and HMACSHA512 only, not sha384. It finds the zone with its recursive resolvers: set \`--dns01-recursive-nameservers\` to a resolver that sees the public zone
-- **acme.sh**: use \`dns_nsupdate\` with \`NSUPDATE_KEY\` that points to the BIND key file. Use \`--dnssleep\` if the public DNS checks fail
-- **win-acme**: always sends the update to port 53 (\`--serverport\` is used as a timeout), so map port 53 to the UCM listener. It computes hmac-sha384 wrongly: use sha256
-- **Posh-ACME**: \`DDNSNameserver\` is required. Without it, nsupdate sends the update to the zone MNAME on port 53
-
-Example (acme.sh):
-\`\`\`
-export NSUPDATE_SERVER="ucm.example.com"
-export NSUPDATE_SERVER_PORT="8053"
-export NSUPDATE_KEY="/etc/ucm-tsig.key"
-acme.sh --issue --dns dns_nsupdate --server https://ucm.example.com/acme/proxy/<slug>/directory -d www.example.com --dnssleep 30
-\`\`\`
-
-> ⚠ Use the listener in the internal network only. Do not publish it on the internet.
+UCM includes an ACME server (Automated Certificate Management Environment, RFC 8555): the ACME clients of your network obtain certificates signed by your CAs. The certificates UCM obtains from an outside authority are in the **Public certificates** chapter.
 
 ## Local ACME Server
 
@@ -1448,7 +1195,7 @@ The signed certificate contains an **iPAddress** SubjectAltName entry for each v
 The local ACME server supports **dns-persist-01** (draft-ietf-acme-dns-persist): validation through a **persistent** TXT record bound to the ACME account, renewals need no DNS writes.
 
 ### Setup
-1. Enable it under **ACME → Local ACME → Persistent DNS Validation** (off by default).
+1. Enable it under **Settings → Persistent DNS Validation** (off by default).
 2. Create the record once:
 \`\`\`
 _validation-persist.app.example.com. IN TXT "ca.example.com; accounturi=https://ca.example.com/acme/acct/<id>"
@@ -1508,6 +1255,261 @@ The local ACME server advertises \`renewalInfo\` in its directory and serves a p
 - Revoked certificate → window in the past (renew now)
 - Unauthenticated GET on \`/acme/renewalInfo/<certID>\`
 - ACME proxy: the upstream CA's window is relayed with its Retry-After for a certificate issued through the proxy; computed locally when the CA has none or does not answer
+`
+  },
+  acmeClient: {
+    title: 'Public certificates',
+    content: `
+## Overview
+
+UCM is also an ACME client: it obtains and renews certificates from any RFC 8555-compliant CA (Let's Encrypt, ZeroSSL, HARICA, or custom), and its proxy obtains them for your own clients. The certificates your CAs sign over ACME are in the **ACME server** chapter.
+
+## ACME Client
+
+### Client Settings
+Manage your ACME client configuration:
+- **Environment**: Staging (testing) or Production (live certificates)
+- **Contact Email**: Required for account registration
+- **Auto-Renewal**: Automatically renew certificates before expiry
+- **Certificate Key Type**: RSA-2048, RSA-4096, ECDSA P-256, ECDSA P-384, Brainpool P-256 or P-384, ML-DSA-44, ML-DSA-65 or ML-DSA-87. ML-DSA is not offered on a build without it, nor in FIPS mode when the FIPS module does not approve it. A configured type this instance cannot generate fails the order instead of falling back to RSA-2048
+- **Account Key Algorithm**: ES256, ES384, or RS256 for ACME account signing
+- **Renewal in place** (v2.251): a renewal keeps the certificate's id and refid, so its HTTPS binding, deployment bindings and webhooks follow it
+- **Failed renewals** (v2.251): the order list shows the failure count and the last error; after 5 failed scheduled renewals an order is retried once a day. The **Automatic renewal** switch of a selected order stops or resumes its renewal
+- **Orders list** (v2.251): every order is loaded, four pages at a time; a page still missing after its retries leaves a notice that the list is partial
+- **Compromised keys** (v2.251): a key revoked as compromised is refused (409) at the request and before any renewal opens an order
+- **Revocation at the CA**: A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrolment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
+
+### Custom ACME Server
+Use any RFC 8555-compliant CA, not just Let's Encrypt:
+
+| CA Provider | Directory URL |
+|---|---|
+| **Let's Encrypt** | *(default, leave empty)* |
+| **ZeroSSL** | \`https://acme.zerossl.com/v2/DV90\` |
+| **HARICA** | \`https://acme-v02.harica.gr/acme/<token>/directory\` |
+| **Google Trust** | \`https://dv.acme-v02.api.pki.goog/directory\` |
+
+Set your CA's directory URL as the **ACME Directory URL** of its account in **CA accounts**.
+
+### CA accounts
+Manage every external CA account UCM registers with:
+
+- **Multiple accounts per CA allowed**: several accounts can share the same directory URL (e.g. two Let's Encrypt accounts with different contact emails for administrative separation, useful alongside dns-persist-01). The account row, not the URL, is the identity.
+- **Empty Directory URL**: defaults to Let's Encrypt Production.
+- **Default account**: picked when a request selects no CA account; URL-based lookups resolve to the default.
+- **Import**: bring an existing account's private key at creation: PKCS#8, SEC1/X9.62 (\`BEGIN EC PRIVATE KEY\`) and PKCS#1 (\`BEGIN RSA PRIVATE KEY\`) envelopes are all accepted; the algorithm is derived automatically.
+- **Per-account proxy endpoint**: each account can expose \`/acme/proxy/<slug>/directory\` with its own slug.
+
+### External Account Binding (EAB)
+Some CAs require EAB credentials to link your ACME account with an existing account at the CA:
+
+1. Register at your CA's portal to obtain **EAB Key ID** and **HMAC Key**
+2. Enter both values (**EAB Key ID**, **EAB HMAC Key**) on the CA account in **CA accounts**
+3. The HMAC key is base64url-encoded (provided by the CA)
+
+> 💡 EAB is required by ZeroSSL, HARICA, Google Trust Services, and most enterprise CAs.
+
+### ECDSA vs RSA Keys
+
+| Key Type | Size | Security | Performance |
+|---|---|---|---|
+| **RSA-2048** | 2048 bit | Standard | Baseline |
+| **RSA-4096** | 4096 bit | Higher | Slower |
+| **ECDSA P-256** | 256 bit | ≈ RSA-3072 | Much faster |
+| **ECDSA P-384** | 384 bit | ≈ RSA-7680 | Faster |
+
+ECDSA keys are recommended for modern deployments: smaller, faster, and equally secure.
+
+### Key Source
+When requesting a certificate, choose where the private key comes from:
+
+- **Generate new key** *(default)*: UCM creates a fresh key pair for each order
+- **Reuse key on renewal**: keep the same private key across renewals (needed for DANE/TLSA records and key pinning); the first issuance generates the key, renewals reload it
+- **Provide external CSR**: paste a PEM CSR generated elsewhere; UCM submits it at finalize and the private key never enters UCM. CSR domains must exactly match the order identifiers
+
+In FIPS mode, reusing the key of a source certificate is refused when FIPS does not approve that key (ML-DSA included).
+
+### Preflight (dry run)
+**Run Preflight** on the request form validates the whole request against the Let's Encrypt **staging** directory, without consuming production rate limits:
+
+- Checks domain syntax, contact email, ACME account / EAB and CA connectivity
+- **Full** mode creates a staging order and previews the exact \`_acme-challenge\` TXT records to publish
+- **Validate only** checks configuration and connectivity without creating an order
+- Optionally verifies DNS TXT propagation after you added the records
+
+> 💡 Custom CAs have no staging endpoint: preflight then validates configuration and connectivity only.
+
+### DNS Providers
+Configure DNS-01 challenge providers for domain validation. Supported providers include:
+- Cloudflare
+- AWS Route 53
+- Azure DNS
+- Google Cloud DNS
+- DigitalOcean
+- OVH
+- Tencent Cloud DNSPod
+- Plesk (XML API): **Verify TLS Certificate** can be turned off for a self-signed panel, and a DNS propagation delay added
+- And more
+
+Each provider requires API credentials specific to the DNS service.
+
+Cleanup removes only the TXT value of its order, so another order, or the wildcard and apex sharing the name, keep theirs; DuckDNS, Hurricane Electric and FreeDNS hold one value per name, so they clear it only when no other order in progress uses it and refuse an order for a domain and its wildcard (v2.252). Vercel takes an optional **Team ID** for domains owned by a team, and RcodeZero needs a token with zone read and write access. A provider name already in use is refused (v2.251). The RFC 2136 provider accepts a host name as DNS server and uses a filled-in **Zone** for the names inside it; otherwise the zone comes from the SOA the configured server returns (v2.252).
+
+#### Custom Command provider
+For DNS services without a native driver, the **Custom Command** provider runs a hook installed by the host administrator to create or delete the TXT record. Record details are passed as environment variables:
+
+- \`DOMAIN\`: base domain being validated
+- \`RECORD_NAME\`: full TXT record name (\`_acme-challenge.example.com\`)
+- \`RECORD_VALUE\`: TXT content (challenge digest)
+- \`TTL\`: record TTL in seconds
+- \`ACTION\`: \`create\` or \`delete\`
+
+The command starts with the **name of a hook** in \`/etc/ucm/dns-hooks\` (a file name, no path), followed by its arguments. The directory and the hook must belong to root and be writable by no one else; a link that leads out of the directory is refused, so holding the ACME permission never chooses what runs. The hook runs without a shell (no pipes or expansion) and is killed after a configurable timeout (5-300 s, default 60). Use a small wrapper script to bridge any external DNS tooling. The **Working directory**, free to whoever edits the provider, becomes the hook's current directory: a hook that runs a relative path or \`python3 -m\` loads code from it, so give the hook absolute paths. In HA an order may run on any node: install the hook on every node.
+
+### Custom DNS Resolvers
+**DNS-01 resolvers** chooses where UCM looks up \`_acme-challenge\` TXT records: **Automatic** (listed resolvers, then the zone's authoritative servers, then public resolvers, then the system resolver), **System resolver only**, or **Listed resolvers only**. The restricted modes never query public resolvers, for networks that block them. Entries are comma-separated IPs with an optional port, e.g. \`127.0.0.1:5353\` or \`[2001:db8::53]:5300\`.
+
+### HTTP-01 Challenges
+UCM serves the challenge file of its pending orders at \`/.well-known/acme-challenge/<token>\`, on the HTTP protocol port (8080 by default). The CA fetches it on port 80 of the domain, so forward that path to UCM from your reverse proxy, or bind UCM to port 80. **Verify Challenge** fetches the file first and does not submit when it is not served; **Force verification** submits anyway. HTTP-01 orders renew automatically.
+
+### Domains
+Map your domains to DNS providers. When requesting a certificate for a domain, UCM uses the mapped provider to create DNS-01 challenge records.
+
+1. Click **Add Domain**
+2. Enter the domain name (e.g., \`example.com\` or \`*.example.com\`)
+3. Select the DNS provider
+4. Click **Save**
+
+> 💡 Wildcard certificates (\`*.example.com\`) require DNS-01 validation.
+
+## ACME Proxy Mode
+
+ACME Proxy lets internal clients request certificates from a public CA (Let's Encrypt, ZeroSSL, etc.) through UCM, without direct internet access. UCM acts as an intermediary, handling DNS-01 challenges and forwarding requests to the upstream CA.
+
+### When to Use Proxy Mode
+- Internal servers that cannot reach the internet directly
+- Centralized DNS-01 challenge handling through UCM's configured DNS providers
+- Audit and tracking of all public certificate issuance
+
+### Setup dialog
+**Set up the proxy** does it in four steps; each saves on **Next**, so closing keeps what was saved:
+1. **DNS provider**: an existing provider, or a new one, created then tested
+2. **Domains**: each new zone is tested with that provider, then added
+3. **Upstream CA account**: an existing account, or a new one from a preset (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA or another CA), tested, registered with the CA and put on the proxy
+4. **Clients**: the proxy directory URL and configurations to copy for certbot, acme.sh and Traefik
+
+### Configuration
+1. Open **Public certificates**, view **ACME Proxy**
+2. Select an **Upstream CA account** from **CA accounts** (Let's Encrypt, Actalis, ZeroSSL, custom directory URL, EAB)
+3. Click **Test Connection** to verify connectivity with the upstream CA
+4. Register the upstream account if needed (email + **Register Account**)
+5. UCM automatically registers an account on first proxy request if not already done
+
+### Dedicated proxy paths (multi-CA)
+Each external CA account can expose its own ACME proxy endpoint:
+
+1. Open the **CA accounts** view
+2. Edit or create a CA account
+3. Enable **Expose via ACME proxy**
+4. Set a unique **Proxy path (slug)**: e.g. \`actalis-production\`, \`letsencrypt-staging\`
+5. Save: the URL appears in the proxy section and on the account card
+
+Clients use:
+\`\`\`
+https://your-ucm-server:8443/acme/proxy/<slug>/directory
+\`\`\`
+
+The legacy default path remains available for the account selected in proxy settings:
+\`\`\`
+https://your-ucm-server:8443/acme/proxy/directory
+\`\`\`
+
+Reserved slugs (cannot be used): \`directory\`, \`new-order\`, \`challenge\`, \`acct\`, etc.
+
+### Account Management
+- The **account status badge** shows whether UCM is registered with the upstream CA
+- Each CA account keeps its own upstream registration: switching the upstream account uses that account's, registered on the first proxy request if needed
+- Use the **Reset Account** button to manually clear credentials if needed
+- **Test Connection** checks if the upstream directory is reachable and whether EAB is required
+
+### Prune Replaced Certificates
+Each proxy renewal imports a fresh certificate into the inventory, so replaced ones pile up over time. The **Purge replaced certificates** toggle (proxy settings) cleans up automatically: when a proxy order finalizes, certificates previously imported by proxy orders for the **exact same domain set** are deleted.
+
+- **Revoked certificates are always kept**: the revocation record stays intact
+- Certificates not issued through the proxy are never touched
+- Off by default
+
+### Using the Proxy
+Point your internal ACME clients to the proxy directory for the target CA.
+
+**Per-CA slug URL** (recommended when several CAs are exposed):
+\`\`\`
+https://your-ucm-server:8443/acme/proxy/<slug>/directory
+\`\`\`
+
+**Default URL** (uses the account selected in proxy settings):
+\`\`\`
+https://your-ucm-server:8443/acme/proxy/directory
+\`\`\`
+
+Example with certbot (replace \`<slug>\` with your CA slug):
+\`\`\`
+certbot certonly \\
+  --server https://your-ucm-server:8443/acme/proxy/<slug>/directory \\
+  --preferred-challenges dns-01 \\
+  --authenticator manual \\
+  --manual-auth-hook /bin/true \\
+  --manual-cleanup-hook /bin/true \\
+  --non-interactive --agree-tos -m you@example.com \\
+  -d subdomain.example.com
+\`\`\`
+
+> 💡 The EAB credentials of the upstream CA account are separate from client EAB: they authenticate UCM with the upstream CA, not your clients with UCM. Set them on that account in **CA accounts**.
+
+> ⚠ Prerequisite: the domain (or a parent domain covering subdomains) must be configured in ACME Domains with a DNS provider. The proxy supports dns-01 only.
+
+> ⚠ Avoid concurrent requests for the same FQDN (Certbot + UCM UI): the second TXT record may overwrite the first.
+
+Errors of the upstream CA reach the client with their ACME type, status and Retry-After (a rate limit is a 429 \`rateLimited\`, not a proxy failure). A profile, \`notBefore\` and \`notAfter\` are passed upstream; a profile the upstream CA does not list is refused with \`invalidProfile\`. When the DNS provider refuses the TXT record, the challenge is not submitted upstream and the order turns invalid, with the provider's message in the logs. When the upstream CA refuses the challenge response, or answers a 5xx or nothing and the authorization does not show the challenge taken, the order also turns invalid for good with the upstream error and its TXT records are removed, so the client's next order is validated again. A CSR that does not name exactly the order's identifiers is refused with \`badCSR\` before reaching the upstream CA (v2.252).
+
+> ℹ️ In lab/self-signed deployments, add \`--no-verify-ssl\` to Certbot.
+
+### DNS UPDATE (RFC 2136)
+Clients that can use only a standard rfc2136 solver can use the ACME proxy too. They send the DNS update to UCM, and UCM creates the TXT record with its own DNS provider.
+
+#### Set up
+1. Enable **Expose via ACME proxy** on the CA account and set a proxy path (see above)
+2. In the **ACME Proxy** section, set the **DNS UPDATE listener port** (0 disables it, 1024 to 65535). Restart UCM to apply it
+3. Make the port reachable from the internal network only. For port 53, map it to the listener in Docker or Kubernetes, or with a firewall redirect
+4. On the CA account card, click **DNS UPDATE keys (RFC 2136)**, then **New key**
+5. Pick an algorithm (hmac-sha256 is the default) and, if needed, an EAB credential
+6. Copy the secret and the configuration snippet for your client. UCM shows the secret once
+
+#### What UCM accepts
+- Only TXT records under \`_acme-challenge\` with the value that UCM expects for the order
+- UCM always answers a delete with NOERROR
+- A key works for the proxy account it belongs to. With an EAB link, it works only for orders of the ACME account registered with that credential
+- Revoke a key to stop it at once. Delete a revoked key to remove it
+
+#### Client notes
+- **Algorithm**: UCM refuses the defaults of many clients (HMAC-MD5, hmac-sha1). Set hmac-sha256 (or sha512) in every client
+- **certbot**: \`dns_rfc2136_server\` must be an IP address. Set \`dns_rfc2136_algorithm = HMAC-SHA256\`
+- **lego**: set \`DNSUPDATE_TSIG_ALGORITHM\`. The default is hmac-sha1. Use \`--dns.propagation-wait\` if lego cannot see the public zone
+- **cert-manager**: supports HMACSHA256 and HMACSHA512 only, not sha384. It finds the zone with its recursive resolvers: set \`--dns01-recursive-nameservers\` to a resolver that sees the public zone
+- **acme.sh**: use \`dns_nsupdate\` with \`NSUPDATE_KEY\` that points to the BIND key file. Use \`--dnssleep\` if the public DNS checks fail
+- **win-acme**: always sends the update to port 53 (\`--serverport\` is used as a timeout), so map port 53 to the UCM listener. It computes hmac-sha384 wrongly: use sha256
+- **Posh-ACME**: \`DDNSNameserver\` is required. Without it, nsupdate sends the update to the zone MNAME on port 53
+
+Example (acme.sh):
+\`\`\`
+export NSUPDATE_SERVER="ucm.example.com"
+export NSUPDATE_SERVER_PORT="8053"
+export NSUPDATE_KEY="/etc/ucm-tsig.key"
+acme.sh --issue --dns dns_nsupdate --server https://ucm.example.com/acme/proxy/<slug>/directory -d www.example.com --dnssleep 30
+\`\`\`
+
+> ⚠ Use the listener in the internal network only. Do not publish it on the internet.
+
 `
   },
 
@@ -1609,9 +1611,9 @@ The private key comes as unencrypted PKCS#8 (\`application/pkcs8\`), protected b
 
 ## Endpoints
 
-The detail of an endpoint displays:
-- **Endpoint URLs**: Copy-paste ready URLs for each EST operation
-- **Enrollment Statistics**: total, successful and failed enrollments
+The page displays:
+- **Address**: the default address, one per CA label, and the ready-to-paste URL of each operation
+- **Activity**: certificates issued and requests refused, with the last operation and the last failure
 
 ## Integration Examples
 

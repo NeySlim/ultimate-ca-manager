@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, configure } from '@testing-library/react'
-import { MemoryRouter, useNavigate } from 'react-router'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { act } from 'react'
 import contract from '../../../../contracts/queue_links.json'
 
@@ -44,6 +44,8 @@ import SCEPPage from '../SCEPPage'
 import KeyRecoveryPage from '../KeyRecoveryPage'
 import CRLOCSPPage from '../CRLOCSPPage'
 import ACMEPage from '../ACMEPage'
+import ACMEClientPage from '../ACMEClientPage'
+import './protocolViews'
 
 // A loaded machine slows the first render past the default second
 configure({ asyncUtilTimeout: 5000 })
@@ -53,6 +55,10 @@ const PAGES = {
   '/approvals': ApprovalsPage, '/scep-config': SCEPPage, '/key-recovery': KeyRecoveryPage,
   '/crl-ocsp': CRLOCSPPage, '/acme': ACMEPage,
 }
+// The client's orders left /acme for a page of their own: their link is redirected there
+const AcmePages = () => (
+  <Routes><Route path="/acme" element={<ACMEPage />} /><Route path="/acme-client" element={<ACMEClientPage />} /></Routes>
+)
 
 // What the API holds for object 7, by the path the page must ask for, and what the open page then shows
 const OBJECTS = {
@@ -89,7 +95,7 @@ describe('work-queue links open their object', () => {
 
   it.each(linked.map((l) => [l.kind, l]))('%s', async (kind, link) => {
     const target = OBJECTS[kind]
-    const Page = PAGES[link.route]
+    const Page = link.route === '/acme' ? AcmePages : PAGES[link.route]
     render(<MemoryRouter initialEntries={[link.template.replace('{id}', String(ID))]}><Page /></MemoryRouter>)
     if (target.path) await waitFor(() => expect(api.get.mock.calls.some(([u]) => u.split('?')[0] === target.path)).toBe(true))
     if (target.label) expect(await screen.findByLabelText(target.label)).toBeInTheDocument()
@@ -129,7 +135,7 @@ describe('work-queue links open their object', () => {
   ])('%s opens its tab when followed from the open /acme page', async (kind, query) => {
     let go
     const Nav = () => { go = useNavigate(); return null }
-    render(<MemoryRouter initialEntries={['/acme']}><Nav /><ACMEPage /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/acme']}><Nav /><AcmePages /></MemoryRouter>)
     await waitFor(() => expect(go).toBeTruthy())
     await act(async () => { go('/acme' + query) })
     expect((await screen.findAllByText(OBJECTS[kind].shows)).length).toBeGreaterThan(0)

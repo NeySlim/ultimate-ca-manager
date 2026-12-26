@@ -112,7 +112,8 @@ def test_scep_default_ca_saved_as_refid(app, auth_client, cas):
     _, keyless, refids = cas
     with app.app_context():
         _restore('scep_ca_id', refids[keyless['id']])
-    assert auth_client.get('/api/v2/scep/config').get_json()['data']['ca_id'] == keyless['id']
+    config = auth_client.get('/api/v2/scep/config').get_json()['data']
+    assert (config['ca_id'], config['ca_name']) == (keyless['id'], keyless['descr'])
     r = auth_client.patch('/api/v2/scep/config', json={'ca_id': keyless['id']})
     assert r.status_code == 200, r.data
 

@@ -38,6 +38,7 @@ vi.mock('../../components/shell/useSetup', async (actual) => ({ ...(await actual
 
 import { renderAtUrl } from '../../test/dockUrl'
 import SCEPPage from '../SCEPPage'
+import './protocolViews'
 
 const PROFILES = [
   { id: 1, name: 'Kiosks', url_slug: 'kiosks', ca_refid: 'ca-3', ca_name: 'IoT CA', enabled: true, intune_enabled: false, auto_approve: true, challenge_set: false, enrollment_blocked: 'no_challenge' },
@@ -101,9 +102,11 @@ describe('the default endpoint\'s auto-approval', () => {
     renderAtUrl(<SCEPPage />, '/scep-config?tab=config')
     expect(await screen.findByText('scep.enrollmentRefusedNotice')).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('scep.getCaCertChain'))
+    const reads = scep.getChallengeStates.mock.calls.length
     save()
     await waitFor(() => expect(scep.updateConfig).toHaveBeenCalledTimes(1))
-    expect(scep.getChallengeStates).not.toHaveBeenCalled()
+    // No check of the challenge again
+    expect(scep.getChallengeStates).toHaveBeenCalledTimes(reads)
   })
 
   it('translates the server refusal by its reason', async () => {

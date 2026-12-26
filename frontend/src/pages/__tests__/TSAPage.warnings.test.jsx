@@ -4,7 +4,7 @@
  * the request total the stats API returns.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('react-i18next', () => ({
@@ -72,6 +72,7 @@ vi.mock('../../services/cas.service', () => ({
 }))
 
 import TSAPage from '../TSAPage'
+import './protocolViews'
 
 const CA_SIGNS = {
   enabled: true, ca_refid: 'ca-tsa-probe', policy_oid: '1.2.3.4.1',
@@ -125,10 +126,9 @@ describe('TSAPage warnings and stats', () => {
     expect(screen.queryByText('tsa.policyPlaceholderWarning')).not.toBeInTheDocument()
   })
 
-  it('shows the total the stats API returns in the service detail', async () => {
+  it('shows the figures the stats API returns in the sheet', async () => {
     config.current = DEDICATED
     render(<MemoryRouter><TSAPage /></MemoryRouter>)
-    fireEvent.click(await screen.findByText('tsa.serviceName', { selector: '.entity-name .entity-label' }))
-    expect(await screen.findByText('tsa.summaryTotals:17')).toBeInTheDocument()
+    expect((await screen.findByText('tsa.answered')).closest('.row').querySelector('dd')).toHaveTextContent(/^15$/)
   })
 })

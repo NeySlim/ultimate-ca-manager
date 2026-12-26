@@ -27,10 +27,12 @@ import { cardFacts } from './cardFacts'
  * @param {string} [p.storageKey]  where the widths set by hand are kept; by default a key of the page and its columns
  * @param {string} [p.scrollId]  the region's id, its own where several lists share a page (the settings)
  * @param {import('react').ReactNode} [p.batch]  a BatchBar, while rows are ticked
+ * @param {boolean} [p.blank]  nothing exists yet: `empty` alone, without toolbar, header nor footer
  * @param {boolean} [p.cardActions]  the phone records carry the row actions (a list whose detail is a form without them)
  */
-export function ListView({ filters, label, caption, icon, rows: allRows, rowKey, title, status, columns, openedId, onOpen, footer, toolbar, batch, loading, empty, error, selection, rowActions, sort: serverSort, onSort: serverOnSort, nameSort, nameExtra, list, storageKey, scrollId = 'module-scroll', cardActions = false }) {
+export function ListView({ filters, label, caption, icon, rows: allRows, rowKey, title, status, columns, openedId, onOpen, footer, toolbar, batch, loading, empty, error, selection, rowActions, sort: serverSort, onSort: serverOnSort, nameSort, nameExtra, list, storageKey, scrollId = 'module-scroll', cardActions = false, blank = false }) {
   const { t } = useTranslation()
+  if (blank) return <section className="table-workspace module-workspace" aria-label={label}>{empty}</section>
   const rows = list ? list.rows : allRows
   const sort = list ? list.sort : serverSort
   const onSort = list ? list.onSort : serverOnSort

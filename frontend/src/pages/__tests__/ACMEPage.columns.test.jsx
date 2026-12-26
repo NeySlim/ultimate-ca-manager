@@ -15,6 +15,7 @@ vi.mock('../../hooks/usePermission', () => ({
 }))
 
 import ACMEPage from '../ACMEPage'
+import './protocolViews'
 
 const ok = (data) => vi.fn().mockResolvedValue({ data })
 const account = (i, extra = {}) => ({
@@ -96,7 +97,7 @@ describe('the ACME history list', () => {
     expect(acmeService.getHistory.mock.calls.at(-1)[0]).toMatchObject({ page: 1, sort_by: 'created_at', sort_order: 'desc' })
     expect(sortedHeaders(at.container)).toEqual([['common.issued', 'descending']])
     expect(absorbers(at.container)).toEqual(['atelier.name'])
-    expect(sortKeys(at.container)).toEqual(['common_name', 'source', 'valid_to', 'created_at', 'status'])
+    expect(sortKeys(at.container)).toEqual(['common_name', 'valid_to', 'created_at', 'status'])
     fireEvent.click(screen.getByRole('button', { name: 'atelier.name' }))
     await waitFor(() => expect(acmeService.getHistory.mock.calls.at(-1)[0]).toMatchObject({ page: 1, sort_by: 'common_name', sort_order: 'asc' }))
     expect(at.where()).toBe('/acme?tab=history&sort=common_name&order=asc')

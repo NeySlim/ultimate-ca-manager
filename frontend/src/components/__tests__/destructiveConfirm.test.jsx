@@ -95,40 +95,10 @@ describe('denying a request on a Microsoft CA asks first', () => {
   })
 })
 
-// The remaining surfaces live inside pages too large to drive here; these read
-// the source instead, which is enough to catch the guard being removed.
+// The challenge of a CA and the OCSP responder are driven in their pages (SCEPPage.challengeOnDemand,
+// CRLOCSPPage.atelier); what follows reads the source, for the one mechanism every page shares.
 const SRC = join(__dirname, '..', '..')
 const read = (rel) => readFileSync(join(SRC, rel), 'utf8')
-
-/** The body of `const <name> = ...` up to its matching closing brace. */
-function handlerBody(source, name) {
-  const start = source.indexOf(`const ${name} =`)
-  if (start === -1) throw new Error(`handler ${name} not found`)
-  const open = source.indexOf('{', start)
-  let depth = 0
-  for (let i = open; i < source.length; i++) {
-    if (source[i] === '{') depth++
-    else if (source[i] === '}' && --depth === 0) return source.slice(open, i + 1)
-  }
-  throw new Error(`handler ${name} is unbalanced`)
-}
-
-describe('the remaining destructive handlers confirm before calling the API', () => {
-  it.each([
-    ['pages/CRLOCSPPage.jsx', 'handleRemoveResponder'],
-    ['pages/ACMEPage.jsx', 'handleDeleteCaAccount'],
-    ['pages/SCEPPage.jsx', 'regenerateCaChallenge'],
-  ])('%s → %s', (file, handler) => {
-    const body = handlerBody(read(file), handler)
-    expect(body).toContain('showConfirm')
-    expect(body).toMatch(/if \(!confirmed\) return/)
-    // The guard has to come first, not decorate a request already sent.
-    const bail = body.indexOf('if (!confirmed) return')
-    const call = body.search(/await\s+\w+Service\./)
-    expect(call, `${handler} makes no service call`).toBeGreaterThan(-1)
-    expect(bail).toBeLessThan(call)
-  })
-})
 
 describe('one confirmation mechanism, spelled one way', () => {
   const PAGES = ['pages/SettingsPage.jsx', 'pages/DiscoveryPage.jsx', 'pages/OperationsPage.jsx',
@@ -150,8 +120,8 @@ describe('one confirmation mechanism, spelled one way', () => {
   it('leaves no raw window.confirm anywhere in the app', () => {
     const offenders = []
     const files = [
-      'pages/scep/ScepProfileForm.jsx', 'pages/SCEPPage.jsx', 'pages/CRLOCSPPage.jsx',
-      'pages/ACMEPage.jsx', 'components/MscaCaControlModal.jsx',
+      'pages/scep/ScepProfileForm.jsx', 'pages/scep/CaChallenge.jsx', 'pages/crlocsp/OcspTab.jsx',
+      'pages/protocols/useServiceActions.js', 'pages/acme/client/ProxyView.jsx', 'components/MscaCaControlModal.jsx',
     ]
     for (const file of files) {
       if (/\bwindow\.confirm\s*\(/.test(read(file))) offenders.push(file)

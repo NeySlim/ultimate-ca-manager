@@ -7,12 +7,11 @@ export default {
       {
         title: 'Pestañas',
         items: [
+          { label: 'Perfiles', text: 'La página se abre en los perfiles, bajo una línea que dice si SCEP responde, la CA y la dirección del perfil predeterminado y la última operación. Un nombre abre su detalle con Habilitar o Deshabilitar, Regenerar la contraseña… (el nuevo valor se muestra una sola vez, hay que copiarlo antes de cerrar), Editar y Eliminar. Mientras no hay nada configurado, la página propone el asistente SCEP en lugar de una lista vacía' },
+          { label: 'Perfil predeterminado', text: 'La dirección sin nombre de perfil, /scep/pkiclient.exe, atendida por la CA elegida en la configuración. Su detalle contiene la contraseña de desafío de esa CA: Mostrar, Copiar, Regenerar, y el ejemplo de Cisco IOS' },
           { label: 'Solicitudes', text: 'Solicitudes de inscripción SCEP pendientes, aprobadas y rechazadas, filtradas por los chips de estado, buscadas y paginadas por el servidor; una solicitud abre su detalle con Aprobar y Rechazar' },
-          { label: 'Configuración', text: 'Ajustes del servidor SCEP en un formulario con su barra de guardado: selección de CA, aprobación automática, validez del desafío (un valor fuera del rango del servidor se rechaza antes de guardar)' },
-          { label: 'Perfiles', text: 'La página se abre en los perfiles: chips por estado (Todos, Activos, Deshabilitados, Intune), luego Autoridad, Plantilla, Intune y Estado. Un nombre abre su detalle con Habilitar o Deshabilitar, Regenerar la contraseña… (el nuevo valor se muestra una sola vez, hay que copiarlo antes de cerrar), Editar y Eliminar' },
           { label: 'Registros de aplicación de Intune', text: 'Registros de aplicación en Entra (ID de inquilino, ID de cliente, secreto de cliente) compartidos por los perfiles que validan desafíos de Intune; un secreto vacío al editar conserva el actual, Probar conexión solicita un token y descubre el servicio sin consumir ningún desafío, y una app aún usada por un perfil no puede eliminarse' },
-          { label: 'Desafíos de las autoridades', text: 'La contraseña de desafío del endpoint de cada CA, en su detalle con Copiar y Regenerar' },
-          { label: 'Detalles de conexión', text: 'Al final de la configuración: la URL SCEP, las operaciones soportadas y el ejemplo de Cisco IOS' },
+          { label: 'Configuración', text: 'Ajustes del servidor SCEP en un formulario con su barra de guardado: selección de CA, aprobación automática, validez del desafío (un valor fuera del rango del servidor se rechaza antes de guardar)' },
         ]
       },
       {
@@ -100,15 +99,12 @@ Desactivado por defecto. Activado, el perfil recibe su propio certificado de aut
 - **Modo CA/Browser Forum**: el certificado RA no es un perfil de certificado de los Baseline Requirements (BR 7.1.2), por lo que no se activa en un perfil cuya CA está en el modo, y la comprobación previa nombra un perfil que ya lo tiene; SCEP sin RA sigue sirviendo
 
 ### Contraseñas de desafío
-La vista **Desafíos de las autoridades** muestra las contraseñas de desafío. Los dispositivos deben incluir una contraseña de desafío válida en su solicitud de inscripción para autenticarse.
+La contraseña de desafío de un perfil está en su detalle; la del perfil predeterminado, propia de cada CA, está en el detalle de **Perfil predeterminado** y bajo su CA en la **Configuración**. Los dispositivos deben incluir una contraseña de desafío válida en su solicitud de inscripción para autenticarse.
 
-- **Ver la contraseña**: mostrar el desafío actual de una CA
+- **Ver la contraseña**: mostrar el desafío actual del perfil predeterminado
 - **Regenerar**: crear una nueva contraseña de desafío (invalida la anterior para las nuevas inscripciones)
 
 Una renovación (RenewalReq) firmada por un certificado que emitió el mismo endpoint (perfil o global) se autentica con ese certificado: su contraseña de desafío no se comprueba, por lo que un secreto regenerado no impide renovar a los dispositivos inscritos (RFC 8894 §2.4). Un certificado emitido en otro lugar, por otro perfil, ACME, EST o la interfaz, sigue necesitando el desafío del endpoint. Un dispositivo EC envía igualmente una contraseña, que sirve de clave para cifrar su respuesta.
-
-### Información
-Muestra la URL del endpoint SCEP y las instrucciones de integración.
 
 ## Flujo de inscripción SCEP
 

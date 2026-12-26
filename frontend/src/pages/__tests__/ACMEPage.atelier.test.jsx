@@ -1,14 +1,12 @@
 /**
- * ACME as the mockup's acme module draws it: the accounts list (Contact, Créé le, État, Commandes)
- * with its chips and search, Copier l'URL du répertoire in the head, the account dock on its three
- * tabs, the page switch to the product's other views (kept in ?tab=), and the rights.
+ * The ACME server: its state line, the accounts list (contact, creation, state, orders) with its chips and
+ * search, the account dock on its three tabs, its views (kept in ?tab=) and the former addresses of the client's.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { notificationSpies } from './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
-import { apiClient } from '../../services/apiClient'
 
 const perms = vi.hoisted(() => ({ write: true }))
 const clip = vi.hoisted(() => ({ copy: vi.fn().mockResolvedValue(true) }))
@@ -18,6 +16,7 @@ vi.mock('../../hooks/usePermission', () => ({
 vi.mock('../../hooks/useClipboard', () => ({ useClipboard: () => clip }))
 
 import ACMEPage from '../ACMEPage'
+import './protocolViews'
 import { paletteViews } from '../../navigation/registry'
 
 const ok = (data) => vi.fn().mockResolvedValue({ data })
@@ -41,7 +40,9 @@ beforeEach(() => {
   perms.write = true
   notificationSpies.showConfirm = vi.fn().mockResolvedValue(true)
   Object.assign(acmeService, {
-    getSettings: ok({ acme_public_base_url: 'https://pki.example.com/acme' }), getHistory: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
+    getSettings: ok({ enabled: true, acme_public_base_url: 'https://pki.example.com/acme', signing_ca: { id: 3, name: 'Web CA' } }),
+    getStats: ok({ total_accounts: 2, total_orders: 22, local_domains: 0, eab_credentials: 25, devices: 7, issued_certificates: 130,
+      last_operation_at: '2026-11-08T05:40:00Z', last_failure_at: '2026-11-08T05:40:00Z' }), getHistory: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
     getClientSettings: ok({}), getDnsProviders: ok([]), getDnsProviderTypes: ok([]), getDomains: ok([]), getLocalDomains: ok([]),
     getEabRequired: ok({ eab_required: false }), getCaAccounts: ok([]), getClientOrders: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
     getAccounts: ok(ACCOUNTS), getAccountById: vi.fn(async (id) => ({ data: ACCOUNTS.find((a) => a.id === id) })),
@@ -119,26 +120,37 @@ describe('the ACME accounts', () => {
     expect(await screen.findByRole('button', { name: 'acct/abcdefghijkl' })).toBeInTheDocument()
   })
 
-  it('offers the directory URL from the empty list, as the mockup does', async () => {
+  it('an empty server shows no table: what to do, the address to copy in the state line above', async () => {
     acmeService.getAccounts = ok([])
-    at('/acme')
-    const empty = await screen.findByText('acme.emptyAccountsTitle')
-    fireEvent.click(within(empty.closest('.empty')).getByRole('button', { name: 'acme.copyDirectory' }))
-    await waitFor(() => expect(clip.copy).toHaveBeenCalledWith('https://pki.example.com/acme/directory'))
-  })
-
-  it('copies the directory URL from the head', async () => {
     const { container } = at('/acme')
-    await screen.findByRole('button', { name: 'acct/abcdefghijkl' })
-    fireEvent.click(within(container.querySelector('.page-head')).getByRole('button', { name: 'acme.copyDirectory' }))
-    await waitFor(() => expect(clip.copy).toHaveBeenCalledWith('https://pki.example.com/acme/directory'))
+    expect(await screen.findByText('acme.emptyAccountsTitle')).toBeInTheDocument()
+    expect(container.querySelector('table, .toolbar, .table-footer')).toBeNull()
   })
 
-  it('keeps the directory URL a tap away on a phone, where the head shows its main button only', async () => {
-    const { container } = at('/acme?tab=localdomains')
-    const phone = await waitFor(() => { const p = container.querySelector('p.phone-only'); if (!p) throw new Error('none'); return p })
-    fireEvent.click(within(phone).getByRole('button', { name: 'acme.copyDirectory' }))
+  it('an empty server without a CA leads to choosing one before anything else', async () => {
+    acmeService.getAccounts = ok([])
+    acmeService.getSettings = ok({ enabled: true, signing_ca: null })
+    at('/acme')
+    const block = await screen.findByText('acme.emptyAccountsNeedsCa')
+    expect(within(block.closest('#empty-acme')).getByRole('link', { name: 'protocols.status.chooseCa' })).toHaveAttribute('href', '/acme?tab=config')
+  })
+
+  it('its state line names the authority, the address to copy and the last operations', async () => {
+    at('/acme')
+    const line = await screen.findByRole('region', { name: 'common.acmeServer' })
+    expect(line).toHaveTextContent('protocols.status.active')
+    expect(within(line).getByRole('link', { name: 'Web CA' })).toHaveAttribute('href', '/cas?item=3')
+    fireEvent.click(within(line).getByRole('button', { name: 'protocols.copyValue' }))
     await waitFor(() => expect(clip.copy).toHaveBeenCalledWith('https://pki.example.com/acme/directory'))
+    expect(await within(line).findByText('protocols.status.lastFailure')).toBeInTheDocument()
+  })
+
+  it('without an authority able to sign, the state line says it and leads to the settings', async () => {
+    acmeService.getSettings = ok({ enabled: true, signing_ca: null })
+    at('/acme')
+    const line = await screen.findByRole('region', { name: 'common.acmeServer' })
+    expect(line).toHaveTextContent('protocols.status.needsCa')
+    expect(within(line).getByRole('link', { name: 'protocols.status.chooseCa' })).toHaveAttribute('href', '/acme?tab=config')
   })
 
   it('opens the account dock on Compte, then its orders and challenges', async () => {
@@ -176,65 +188,57 @@ describe('the ACME accounts', () => {
   })
 })
 
+const TABS = [['accounts', 'acme.views.accounts2'], ['localorders', 'acme.views.localorders22'], ['localdomains', 'acme.views.localdomains0'], ['eab', 'acme.views.eab25'],
+  ['devices', 'acme.views.devices7'], ['history', 'common.certificates130'], ['config', 'common.settings']]
+
 describe('the ACME views', () => {
-  it('shows its views as tabs under the head, grouped, the accounts counted', async () => {
+  it('names the server\'s views alone, the objects first and the settings last, counted by one answer', async () => {
     at('/acme')
     const list = await screen.findByRole('tablist', { name: 'protocols.view' })
-    expect(within(list).getAllByRole('tab').map((b) => b.id.replace('acme-view-tab-', ''))).toEqual([
-      'accounts', 'localorders', 'localdomains', 'eab', 'devices', 'config', 'letsencrypt', 'letsencryptorders', 'upstream', 'dns', 'domains', 'history',
-    ])
-    await waitFor(() => expect(within(list).getByRole('tab', { name: /^acme\.views\.accounts/ })).toHaveTextContent('acme.views.accounts2'))
-    expect(within(list).getByRole('tab', { name: /^acme\.views\.dns/ })).toHaveAccessibleDescription('acme.groups.client')
+    await waitFor(() => expect(within(list).getAllByRole('tab').map((b) => [b.dataset.view, b.textContent])).toEqual(TABS))
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'acme-view-tab-accounts')
-    // The head keeps its actions only: no select left in it
-    expect(document.querySelector('.page-head select')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'common.more' })).toBeNull()
   })
 
-  it('counts the views the server pages too, in their tab and in the head (orders, EAB credentials)', async () => {
-    acmeService.getLocalOrders = vi.fn().mockResolvedValue({ data: { items: [], meta: { page: 1, per_page: 1, total: 22 } } })
-    acmeService.listEabCredentials = vi.fn().mockResolvedValue({ data: [], meta: { total: 25 } })
-    acmeService.getDevices = vi.fn().mockResolvedValue({ data: { items: [], meta: { total: 7 } } })
-    at('/acme?tab=eab')
-    const list = await screen.findByRole('tablist', { name: 'protocols.view' })
-    await waitFor(() => expect(within(list).getByRole('tab', { name: /^acme\.views\.localorders/ })).toHaveTextContent('acme.views.localorders22'))
-    await waitFor(() => expect(within(list).getByRole('tab', { name: /^acme\.views\.devices/ })).toHaveTextContent('acme.views.devices7'))
-    expect(within(list).getByRole('tab', { name: /^acme\.views\.eab/ })).toHaveTextContent('acme.views.eab25')
-    // The head says how many, never the view's name again
-    expect(document.querySelector('.page-head')).toHaveTextContent('acme.eab.totalCount')
-    expect(document.querySelector('.page-head')).not.toHaveTextContent('acme.views.eab')
-  })
-
-  it('keeps the view in the address, the former tab names included', async () => {
+  it('reads what the open view shows, not the lists of the others', async () => {
     at('/acme')
-    fireEvent.click(await screen.findByRole('tab', { name: /^acme\.views\.history/ }))
+    await screen.findByRole('button', { name: 'acct/abcdefghijkl' })
+    for (const read of ['getSettings', 'getStats', 'getAccounts']) expect(acmeService[read], read).toHaveBeenCalledTimes(1)
+    for (const other of ['getClientSettings', 'getDnsProviders', 'getDnsProviderTypes', 'getDomains', 'getLocalDomains', 'getEabRequired', 'getCaAccounts', 'getClientOrders', 'getHistory']) {
+      expect(acmeService[other], other).not.toHaveBeenCalled()
+    }
+  })
+
+  it('keeps the view in the address', async () => {
+    at('/acme')
+    fireEvent.click(await screen.findByRole('tab', { name: /^common\.certificates/ }))
     expect(location.search).toBe('?tab=history')
-    expect(await screen.findByRole('button', { name: 'table.exportData' })).toBeInTheDocument()
+    await waitFor(() => expect(acmeService.getHistory.mock.calls.at(-1)[0]).toMatchObject({ source: 'acme' }))
     fireEvent.click(screen.getByRole('tab', { name: /^acme\.views\.accounts/ }))
     expect(location.search).toBe('')
   })
 
-  it('opens a view named by a former tab', async () => {
-    at('/acme?tab=localdomains')
-    expect(await screen.findByRole('tab', { name: /^acme\.views\.localdomains/ })).toHaveAttribute('aria-selected', 'true')
-  })
-
   it('moves between its views with the arrows', async () => {
-    at('/acme?tab=domains')
-    const tab = await screen.findByRole('tab', { name: /^acme\.views\.domains/ })
+    at('/acme?tab=history')
+    const tab = await screen.findByRole('tab', { name: /^common\.certificates/ })
     fireEvent.keyDown(tab, { key: 'ArrowRight' })
-    expect(location.search).toBe('?tab=history')
-    fireEvent.keyDown(screen.getByRole('tab', { name: /^acme\.views\.history/ }), { key: 'Home' })
+    expect(location.search).toBe('?tab=config')
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'common.settings' }), { key: 'Home' })
     expect(location.search).toBe('')
   })
 
-  it('the palette offers each view past the first, as the tabs name and order them', async () => {
-    at('/acme')
-    const tabs = within(await screen.findByRole('tablist', { name: 'protocols.view' })).getAllByRole('tab')
-    expect(paletteViews().filter((v) => v.path.startsWith('/acme?')).map((v) => [v.path, v.labelKey]))
-      .toEqual(tabs.slice(1).map((b) => {
-        const tab = b.id.replace('acme-view-tab-', '')
-        return [`/acme?tab=${tab}`, `acme.views.${tab}`]
-      }))
+  it.each([
+    ['?tab=letsencrypt', '/acme-client?tab=config'], ['?tab=letsencryptorders&order=7', '/acme-client?order=7'], ['?tab=letsencryptorders', '/acme-client'],
+    ['?tab=upstream&item=4&section=dnsupdate', '/acme-client?item=4&section=dnsupdate&tab=accounts'], ['?tab=dns', '/acme-client?tab=dns'], ['?tab=domains&item=2', '/acme-client?item=2&tab=domains'],
+  ])('leads the former address /acme%s to the client page', async (query, to) => {
+    at(`/acme${query}`)
+    await waitFor(() => expect(location.pathname).toBe('/acme-client'))
+    const sorted = (q) => [...new URLSearchParams(q)].sort().join('&')
+    expect(sorted(location.search)).toBe(sorted(to.split('?')[1] || ''))
+  })
+
+  it('the palette offers each view past the first, as the tabs name and order them', () => {
+    expect(paletteViews().filter((v) => v.path.startsWith('/acme?')).map((v) => v.path)).toEqual(TABS.slice(1).map(([v]) => `/acme?tab=${v}`))
   })
 })
 
@@ -259,50 +263,8 @@ describe('the ACME docks in the URL', () => {
   it('a view change closes the dock', async () => {
     at('/acme?item=5')
     await screen.findByRole('complementary', { name: /atelier.detailOf/ })
-    fireEvent.click(screen.getByRole('tab', { name: /^acme\.views\.history/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^common\.certificates/ }))
     await waitFor(() => expect(location.search).toBe('?tab=history'))
     expect(screen.queryByRole('complementary', { name: /atelier.detailOf/ })).toBeNull()
-  })
-})
-
-describe('a DNS provider test', () => {
-  // The service's own method over the mocked client: the verdict goes through its wrapper
-  beforeEach(async () => {
-    const actual = await vi.importActual('../../services/acme.service')
-    acmeService.testDnsProvider = actual.acmeService.testDnsProvider
-  })
-
-  const testProvider = async () => {
-    acmeService.getDnsProviders = ok([{ id: 3, name: 'Hetzner prod', provider_type: 'hetzner', enabled: true, credential_keys: ['api_token'] }])
-    at('/acme?tab=dns')
-    fireEvent.click(await screen.findByRole('button', { name: 'Hetzner prod' }))
-    const buttons = await screen.findAllByRole('button', { name: 'common.test' })
-    fireEvent.click(buttons[buttons.length - 1])
-  }
-
-  // This file's `t` returns the key alone: the server's message goes in the `answer` parameter
-  it('shows a failed test answered 400 as an error, its reason in words', async () => {
-    apiClient.post.mockRejectedValueOnce(Object.assign(new Error('Invalid API token'), {
-      status: 400, data: { type: 'urn:ucm:problem:connection-test-failed', details: { reason: 'auth' } },
-    }))
-    await testProvider()
-    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('connectionTest.reasons.auth connectionTest.answer'))
-    expect(apiClient.post).toHaveBeenCalledWith('/dns-providers/3/test')
-    expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
-  })
-
-  it('shows a 200 that says success: false (an older node) as an error, never a pass', async () => {
-    apiClient.post.mockResolvedValueOnce({ data: { success: false, message: 'Invalid API token' } })
-    await testProvider()
-    await waitFor(() => expect(notificationSpies.showError).toHaveBeenCalledWith('connectionTest.reasons.failed connectionTest.answer'))
-    expect(notificationSpies.showSuccess).not.toHaveBeenCalled()
-    expect(notificationSpies.showWarning).not.toHaveBeenCalled()
-  })
-
-  it('reports a pass on data.success', async () => {
-    apiClient.post.mockResolvedValueOnce({ data: { success: true, message: 'Provider reachable' } })
-    await testProvider()
-    await waitFor(() => expect(notificationSpies.showSuccess).toHaveBeenCalledWith('acme.dnsProviderTestSuccess'))
-    expect(notificationSpies.showError).not.toHaveBeenCalled()
   })
 })

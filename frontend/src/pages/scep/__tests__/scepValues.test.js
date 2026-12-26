@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
-  scepUrl, httpScepUrl, rootCertificate, templateValues, trustedCertificates, ciscoSnippet, INTUNE_VALUES,
+  scepUrl, httpScepUrl, rootCertificate, templateValues, trustedCertificates, ciscoSnippet, isLocalAddress, INTUNE_VALUES,
 } from '../scepValues'
 
 const ROOT = { id: 1, name: 'Root CA', is_root: true }
@@ -115,4 +115,11 @@ describe('Cisco snippet carries the profile URL', () => {
     expect(text.startsWith('crypto ca trustpoint UCM-CA\n')).toBe(true)
     expect(text.endsWith('crypto ca enroll UCM-CA')).toBe(true)
   })
+})
+
+describe('an address the devices cannot reach', () => {
+  it.each(['https://localhost:8443', 'https://ucm.localhost', 'https://127.0.0.1:8443', 'http://127.1.2.3', 'https://[::1]:8443', 'https://0.0.0.0', 'https://ucm', ' https://pki:8443/ '])(
+    '%s is local', (base) => expect(isLocalAddress(base)).toBe(true))
+  it.each(['https://ucm.example.com', 'https://10.0.0.5:8443', 'https://192.168.1.10', 'https://[2001:db8::1]', 'https://127.example.com', '', 'ucm'])(
+    '%s is not', (base) => expect(isLocalAddress(base)).toBe(false))
 })

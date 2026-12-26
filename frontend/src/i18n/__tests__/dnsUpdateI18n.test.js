@@ -9,7 +9,7 @@ import { HELP_TRANSLATED_LANGUAGES } from '../../data/helpLanguages'
 const dir = dirname(fileURLToPath(import.meta.url))
 const LOCALE_CODES = ['de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'uk', 'zh']
 const load = (code) => JSON.parse(readFileSync(join(dir, '..', 'locales', `${code}.json`), 'utf8'))
-const helpFile = (code) => join(dir, '..', '..', 'data', 'help', code, 'acme.js')
+const helpFile = (code) => join(dir, '..', '..', 'data', 'help', code, 'acmeClient.js')
 
 const en = load('en').acme.dnsUpdate
 
@@ -59,10 +59,10 @@ describe('acme.dnsUpdate i18n keys (10 locales)', () => {
   })
 
   it('English help carries the DNS UPDATE section and guide, without em dashes', () => {
-    const section = helpContent.acme.sections.find((s) => s.title.includes('DNS UPDATE'))
+    const section = helpContent.acmeClient.sections.find((s) => s.title.includes('DNS UPDATE'))
     expect(section?.items?.length).toBe(7)
     expect(JSON.stringify(section)).not.toContain('—')
-    expect(helpGuides.acme.content).toContain('### DNS UPDATE (RFC 2136)')
+    expect(helpGuides.acmeClient.content).toContain('### DNS UPDATE (RFC 2136)')
   })
 
   it('every translated help file carries the section and the guide, without em dashes', async () => {

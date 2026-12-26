@@ -9,11 +9,10 @@ import { HELP_TRANSLATED_LANGUAGES } from '../../data/helpLanguages'
 const dir = dirname(fileURLToPath(import.meta.url))
 const LOCALES = ['de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'ru', 'uk', 'zh']
 const load = (code) => JSON.parse(readFileSync(join(dir, '..', 'locales', `${code}.json`), 'utf8'))
-const helpFile = (code) => readFileSync(join(dir, '..', '..', 'data', 'help', code, 'acme.js'), 'utf8')
+const helpFile = (code) => readFileSync(join(dir, '..', '..', 'data', 'help', code, 'acmeClient.js'), 'utf8')
 
-// One rule: a string that points at the section contains the exact screen title
-// (acme.certificateAuthorities), suffix included.
-const sectionName = (acme) => acme.certificateAuthorities
+// One rule: a string that points at the CA accounts of the ACME client names their view as its tab does
+const sectionName = (acme) => acme.clientAccounts
 // Old section name per locale; plain account wording (e.g. "No external CA accounts") is not matched.
 const OLD_NAMES = {
   de: ['Externe CA-Konten'],
@@ -27,11 +26,11 @@ const OLD_NAMES = {
   uk: ['Зовнішніх CA'],
   zh: ['“外部 CA 账户”', '外部 CA 账户中'],
 }
-const POINTERS = ['proxyUsageNote', 'proxyUpstreamCAAccountHelper', 'proxyNoCaAccounts', 'proxyManageCaAccountsHint']
+const POINTERS = ['proxyUsageNote', 'proxyUpstreamCAAccountHelper', 'proxyNoCaAccounts']
 
 describe('ACME proxy strings name the CA section as the screen does', () => {
   for (const code of LOCALES) {
-    it(`${code}: the four pointers contain the section title and not the old name`, () => {
+    it(`${code}: the pointers contain the title of the view and not the old name`, () => {
       const acme = load(code).acme
       const name = sectionName(acme)
       expect(name.length).toBeGreaterThan(2)
@@ -67,30 +66,18 @@ describe('built-in help does not cite the old section name', () => {
   }
 })
 
-describe('help pointers to the section carry the exact screen title', () => {
-  const title = (code) => load(code).acme.certificateAuthorities
-  const bare = (code) => title(code).replace(/\s*\([^)]*\)\s*$/, '')
-  // The bare name must always be followed by the suffix of the screen title, "(CA)" or "(ЦС)".
-  const suffix = (code) => title(code).slice(bare(code).length)
-  const bareUses = (text, code) => text.split(bare(code)).slice(1).filter((rest) => !rest.startsWith(suffix(code))).length
+describe('help pointers to the view carry its exact title', () => {
+  const title = (code) => sectionName(load(code).acme)
 
-  it('en: the upstream account item points at the section', () => {
+  it('en: the upstream account item points at the view', () => {
     const item = JSON.stringify(helpContent).match(/"label":"Upstream CA account","text":"([^"]*)"/)
     expect(item[1]).toContain(title('en'))
   })
-  it('en: the ACME help never cites the section without the suffix', () => {
-    // Only the ACME entries: elsewhere the bare name is the CA page itself
-    expect(bareUses(JSON.stringify(helpContent.acme), 'en')).toBe(0)
-    expect(bareUses(JSON.stringify(helpGuides.acme), 'en')).toBe(0)
-  })
   for (const code of HELP_TRANSLATED_LANGUAGES) {
-    it(`${code}: the upstream account item points at the section`, () => {
+    it(`${code}: the upstream account item points at the view`, () => {
       const m = helpFile(code).match(/label: ['"](?:Compte AC en amont|Cuenta de CA de origen|上游 CA 账户|Учётная запись вышестоящего ЦС)['"], text: ['"]((?:[^'"\\]|\\.)*)['"]/)
       expect(m, `${code} item`).not.toBeNull()
       expect(m[1]).toContain(title(code))
-    })
-    it(`${code}: help never cites the section without the suffix`, () => {
-      expect(bareUses(helpFile(code), code)).toBe(0)
     })
   }
 })

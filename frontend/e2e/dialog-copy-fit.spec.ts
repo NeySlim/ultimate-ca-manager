@@ -65,7 +65,7 @@ test('the DNS UPDATE key name, algorithm and secret keep their copy buttons on a
   await page.route(`**/api/v2/acme/client/accounts/${account.id}/dns-update-keys`, (route) => route.fulfill({
     status: route.request().method() === 'POST' ? 201 : 200, json: { data: route.request().method() === 'POST' ? key : [] },
   }))
-  await page.goto(`/acme?tab=upstream&item=${account.id}&section=dnsupdate`)
+  await page.goto(`/acme-client?tab=accounts&item=${account.id}&section=dnsupdate`)
   await page.getByRole('button', { name: 'New key' }).first().click()
   const form = page.getByTestId('dns-update-create-dialog')
   await form.getByRole('button', { name: 'Generate key' }).click()

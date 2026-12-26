@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ListView, Toolbar, IconBtn, Btn, BatchBar, Pill, EmptyBlock, NoMatch, useClientList, useSortParam } from '../../components/atelier'
+import { ListView, Toolbar, IconBtn, Btn, BatchBar, FilterChips, Pill, NoMatch, useClientList, useSortParam } from '../../components/atelier'
 import { stateLabel } from '../../lib/stateLabel'
 import { dateOf } from '../admin/adminDates'
 import { Notice } from '../protocols/atelierParts'
@@ -24,7 +24,7 @@ const SORT_KEYS = ['name', 'account', 'env', 'method', 'created', 'failures', 's
 
 export default function LetsEncryptOrdersTab({
   clientOrders = [], partial = null, selectedClientOrder, onSelectOrder, onRefresh, onCheckOrderStatus, onVerifyChallenge, onFinalizeOrder,
-  onViewCertificate, onDownloadCertificate, onRenewCertificate, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, canDelete = false, canWrite = false, loading = false,
+  onViewCertificate, onDownloadCertificate, onRenewCertificate, onDeleteOrder, onToggleRenewal, dnsProviders = [], onChangeDnsProvider, canDelete = false, canWrite = false, loading = false, empty,
 }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
@@ -68,13 +68,14 @@ export default function LetsEncryptOrdersTab({
     <>
       {partial && <Notice tone="warn" role="status">{t('acme.ordersListPartial', { loaded: partial.loaded, total: partial.total })}</Notice>}
       <ListView label={t('acme.letsEncryptOrders')} caption={t('acme.ordersCaption')} icon="refresh" list={list} nameSort="name" loading={loading}
-        filters={{
-          views: [{ id: '', label: t('common.all'), count: clientOrders.length }, ...present.map((s) => ({ id: s, label: stateLabel(t, s), count: clientOrders.filter((o) => statusOf(o) === s).length }))],
-          active: status, onChange: setStatus, label: t('acme.filterByState'),
-        }}
+        blank={!loading && !clientOrders.length}
         batch={batch}
         selection={canWrite ? { selected: picked, onToggle: toggle, onTogglePage: (on) => setPicked(on ? new Set(shownIds) : new Set()) } : undefined}
-        toolbar={<Toolbar><span className="spacer" /><IconBtn icon="refresh" label={t('common.refresh')} onClick={onRefresh} /></Toolbar>}
+        toolbar={<Toolbar>
+          <FilterChips label={t('acme.filterByState')} active={status} onChange={setStatus}
+            views={[{ id: '', label: t('common.all'), count: clientOrders.length }, ...present.map((s) => ({ id: s, label: stateLabel(t, s), count: clientOrders.filter((o) => statusOf(o) === s).length }))]} />
+          <span className="spacer" /><IconBtn icon="refresh" label={t('common.refresh')} onClick={onRefresh} />
+        </Toolbar>}
         title={name} status={pill} openedId={selectedClientOrder?.id} onOpen={onSelectOrder}
         columns={[
           { id: 'account', label: t('acme.accountOrCa'), cell: account, kind: 'text', priority: 2, labelled: true, sort: 'account' },
@@ -88,7 +89,7 @@ export default function LetsEncryptOrdersTab({
         ]}
         empty={clientOrders.length ? (
           <NoMatch title={t('table.noResults')} resetLabel={t('table.clearFilters')} onReset={() => setStatus('')} />
-        ) : <EmptyBlock id="acme-client-orders" icon="refresh" title={t('acme.noCertificateOrders')} text={t('acme.viewHistoryForCertificates')} />}
+        ) : empty}
         footer={{ range: t('acme.clientOrdersRange', list.counts(clientOrders.length)) }} />
       <SlotDock>
         {selectedClientOrder && (

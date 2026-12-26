@@ -7,8 +7,10 @@ from services.cert_service import CertificateService
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
+from utils.signing_ca import signing_ca_problem
 from utils.acme_public_url import get_acme_public_base, get_acme_public_host
-from services.acme import profiles as acme_profiles
+from services.acme import AcmeService, profiles as acme_profiles
+from services.protocol_activity import protocol_activity
 
 from . import bp, logger
 from services.acme import dns_persist as acme_dns_persist
@@ -143,11 +145,16 @@ def get_acme_settings():
                 pass  # ca_id is not a valid integer
         if ca:
             ca_name = ca.common_name
+        signing_ca = None if signing_ca_problem(ca) else ca
+    else:
+        signing_ca = AcmeService()._select_signing_ca(None, warn=False)
 
     return success_response(data={
         'enabled': enabled,
         'issuing_ca_id': ca_id,
         'issuing_ca_name': ca_name,
+        # The CA orders are signed by today; None: the chosen one cannot sign, or no CA can
+        'signing_ca': signing_ca and {'id': signing_ca.id, 'name': signing_ca.descr or signing_ca.common_name},
         'provider': 'Built-in ACME Server',
         'contact_email': 'admin@ucm.local',
         'acme_public_base_url': get_acme_public_base(request),
@@ -366,8 +373,10 @@ def update_acme_settings():
 @bp.route('/api/v2/acme/stats', methods=['GET'])
 @require_auth(['read:acme'])
 def get_acme_stats():
-    """Get ACME statistics"""
+    """Orders by state, what each view of the ACME page lists, and the last operation"""
     from models import AcmeOrder as _AcmeOrder, AcmeAccount as _AcmeAccount
+    from models.acme_models import AcmeEabCredential, AcmeLocalDomain
+    from models.acme_device import AcmeDevice
     total_orders = _AcmeOrder.query.count()
     pending_orders = _AcmeOrder.query.filter_by(status='pending').count()
     valid_orders = _AcmeOrder.query.filter_by(status='valid').count()
@@ -379,5 +388,11 @@ def get_acme_stats():
         'pending_orders': pending_orders,
         'valid_orders': valid_orders,
         'invalid_orders': invalid_orders,
-        'active_accounts': active_accounts
+        'active_accounts': active_accounts,
+        'total_accounts': _AcmeAccount.query.count(),
+        'local_domains': AcmeLocalDomain.query.count(),
+        'eab_credentials': AcmeEabCredential.query.count(),
+        'devices': AcmeDevice.query.count(),
+        'issued_certificates': Certificate.query.filter_by(source='acme').count(),
+        **protocol_activity('acme'),
     })

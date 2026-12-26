@@ -70,7 +70,7 @@ test.describe('EST, the one server configuration', () => {
 
   test('EST: a configuration saved on screen is read back', async ({ page, api }) => {
     await page.goto('/est-config')
-    await page.getByRole('tablist', { name: 'View' }).getByRole('tab', { name: 'Configuration' }).click()
+    await page.getByRole('tablist', { name: 'View' }).getByRole('tab', { name: 'Settings' }).click()
     const enable = page.getByRole('checkbox', { name: /Enable EST Server/ })
     if (!(await enable.isChecked())) await enable.click()
     const user = uid('est').replace(/-/g, '')
