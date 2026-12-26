@@ -11,6 +11,8 @@ import { overviewService } from '../../services/overview.service'
 import jobsService from '../../services/jobs.service'
 
 export const WORK_POLL_MS = 60000
+// Changes come in bursts, one per kind of object: one reading for them all
+const BURST_MS = 200
 const unwrap = (res) => res?.data ?? res
 
 export function useWorkLeft(can) {
@@ -46,8 +48,10 @@ export function useWorkLeft(can) {
     load(true)
     const refresh = () => load(false)
     const timer = setInterval(refresh, WORK_POLL_MS)
-    window.addEventListener('ucm:data-changed', refresh)
-    return () => { alive = false; clearInterval(timer); window.removeEventListener('ucm:data-changed', refresh) }
+    let burst = null
+    const onChange = () => { burst ??= setTimeout(() => { burst = null; refresh() }, BURST_MS) }
+    window.addEventListener('ucm:data-changed', onChange)
+    return () => { alive = false; clearInterval(timer); clearTimeout(burst); window.removeEventListener('ucm:data-changed', onChange) }
   }, [approvals, renewals, jobs])
 
   // By module id, the entry each count sits on
