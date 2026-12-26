@@ -6552,7 +6552,15 @@
     "dropCustomHeaders": "Rimuovi le intestazioni personalizzate",
     "customHeadersFollowUrl": "Le intestazioni personalizzate restano legate all'URL salvato: rimuovile per modificarlo, oppure reinseriscile tramite l'API.",
     "url": "URL",
-    "searchPlaceholder": "Cerca per nome, URL o evento..."
+    "searchPlaceholder": "Cerca per nome, URL o evento...",
+    "payload": {
+      "title": "Contenuto personalizzato",
+      "label": "Modello JSON",
+      "hint": "Il corpo JSON da inviare al posto di quello di UCM; se vuoto, resta quello di UCM.",
+      "valueHint": "Una variabile va tra virgolette, oppure come {{example}} senza virgolette per un intero valore JSON.",
+      "variables": "Variabili:",
+      "insertExample": "Inserisci un esempio"
+    }
   },
   "safeMode": {
     "title": "Modalità sicura",

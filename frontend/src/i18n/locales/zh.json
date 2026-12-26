@@ -6552,7 +6552,15 @@
     "dropCustomHeaders": "删除自定义请求头",
     "customHeadersFollowUrl": "自定义请求头与已保存的 URL 绑定：如需更改 URL，请删除它们，或通过 API 重新输入。",
     "url": "URL",
-    "searchPlaceholder": "按名称、URL 或事件搜索…"
+    "searchPlaceholder": "按名称、URL 或事件搜索…",
+    "payload": {
+      "title": "自定义内容",
+      "label": "JSON 模板",
+      "hint": "代替 UCM 默认正文发送的 JSON 正文；留空则保留 UCM 的正文。",
+      "valueHint": "变量写在引号内；如需完整的 JSON 值，则写作不带引号的 {{example}}。",
+      "variables": "变量：",
+      "insertExample": "插入示例"
+    }
   },
   "safeMode": {
     "title": "安全模式",

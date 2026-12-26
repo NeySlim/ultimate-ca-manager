@@ -6552,7 +6552,15 @@
     "dropCustomHeaders": "Benutzerdefinierte Header entfernen",
     "customHeadersFollowUrl": "Benutzerdefinierte Header bleiben an die gespeicherte URL gebunden: Entfernen Sie sie, um die URL zu ändern, oder geben Sie sie über die API erneut ein.",
     "url": "URL",
-    "searchPlaceholder": "Nach Name, URL oder Ereignis suchen..."
+    "searchPlaceholder": "Nach Name, URL oder Ereignis suchen...",
+    "payload": {
+      "title": "Eigener Inhalt",
+      "label": "JSON-Vorlage",
+      "hint": "Der JSON-Body, der statt des UCM-Bodys gesendet wird; leer bleibt es beim UCM-Body.",
+      "valueHint": "Eine Variable steht in Anführungszeichen oder, für einen ganzen JSON-Wert, als {{example}} ohne Anführungszeichen.",
+      "variables": "Variablen:",
+      "insertExample": "Beispiel einfügen"
+    }
   },
   "safeMode": {
     "title": "Abgesicherter Modus",

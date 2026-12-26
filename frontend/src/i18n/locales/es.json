@@ -6553,7 +6553,15 @@
     "dropCustomHeaders": "Eliminar los encabezados personalizados",
     "customHeadersFollowUrl": "Los encabezados personalizados quedan ligados a la URL guardada: elimínelos para cambiarla o vuelva a introducirlos mediante la API.",
     "url": "URL",
-    "searchPlaceholder": "Buscar por nombre, URL o evento..."
+    "searchPlaceholder": "Buscar por nombre, URL o evento...",
+    "payload": {
+      "title": "Contenido personalizado",
+      "label": "Plantilla JSON",
+      "hint": "El cuerpo JSON que se envía en lugar del de UCM; vacío, se mantiene el de UCM.",
+      "valueHint": "Una variable va entre comillas, o como {{example}} sin comillas para un valor JSON completo.",
+      "variables": "Variables:",
+      "insertExample": "Insertar un ejemplo"
+    }
   },
   "safeMode": {
     "title": "Modo seguro",
