@@ -8,6 +8,7 @@
  * group: the console group (see GROUPS), null for modules outside any menu.
  * barKey: label of a page of the main bar (MAIN_IDS).
  * descKey: one line under the module in the Modules menu; menuKey: its menu and pin label when shorter.
+ * tabOf: module drawn as a tab of that one: no entry of its own in the Modules menu, still searched, pinned and guided.
  * paths: extra routes of the module (detail routes, aliases).
  * palette: listed by the command palette under its bar or menu name (id, icon, pro may differ from the module's).
  */
@@ -21,6 +22,7 @@ import {
 
 export const GROUPS = [
   { id: 'pki', labelKey: 'common.navPki' },
+  { id: 'ssh', labelKey: 'common.navSsh' },
   { id: 'protocols', labelKey: 'common.navProtocols' },
   { id: 'governance', labelKey: 'common.navGovernance' },
   { id: 'admin', labelKey: 'common.navAdmin' },
@@ -42,11 +44,11 @@ const RAW_MODULES = [
     palette: {} },
   { id: 'templates', path: '/templates', labelKey: 'common.templates', descKey: 'shell.moduleDesc.templates', shortKey: 'common.templatesShort', icon: Layout, group: 'pki', guard: 'auth', pinnable: true,
     palette: {} },
-  { id: 'ssh-cas', path: '/ssh/cas', labelKey: 'common.sshCas', descKey: 'shell.moduleDesc.sshCas', icon: Key, group: 'admin', guard: { permission: 'read:ssh_cas' }, pinnable: true,
+  { id: 'ssh-cas', path: '/ssh/cas', labelKey: 'common.sshCas', descKey: 'shell.moduleDesc.sshCas', icon: Key, group: 'ssh', guard: { permission: 'read:ssh_cas' }, pinnable: true,
     palette: { icon: Terminal } },
-  { id: 'ssh-certificates', path: '/ssh/certificates', labelKey: 'common.sshCertificates', descKey: 'shell.moduleDesc.sshCertificates', icon: Certificate, group: 'admin', guard: { permission: 'read:ssh' }, pinnable: true,
+  { id: 'ssh-certificates', path: '/ssh/certificates', labelKey: 'common.sshCertificates', descKey: 'shell.moduleDesc.sshCertificates', icon: Certificate, group: 'ssh', guard: { permission: 'read:ssh' }, pinnable: true,
     palette: { icon: Terminal } },
-  { id: 'ssh-hosts', path: '/ssh/hosts', labelKey: 'common.sshHosts', descKey: 'shell.moduleDesc.sshHosts', icon: Terminal, group: 'admin', guard: { permission: 'read:ssh' }, pinnable: true,
+  { id: 'ssh-hosts', path: '/ssh/hosts', labelKey: 'common.sshHosts', descKey: 'shell.moduleDesc.sshHosts', icon: Terminal, group: 'ssh', guard: { permission: 'read:ssh' }, pinnable: true,
     palette: { icon: Terminal } },
   { id: 'acme', path: '/acme', labelKey: 'common.acme', descKey: 'shell.moduleDesc.acme', shortKey: 'common.acmeShort', icon: ArrowClockwise, group: 'protocols', guard: { permission: 'read:acme' }, pinnable: true,
     palette: { views: [
@@ -86,7 +88,7 @@ const RAW_MODULES = [
     palette: { pro: true } },
   { id: 'audit', path: '/audit', labelKey: 'common.audit', barKey: 'shell.bar.activity', descKey: 'shell.moduleDesc.audit', shortKey: 'common.auditShort', icon: ClockCounterClockwise, group: 'admin', guard: { permission: 'read:audit' }, pinnable: true,
     palette: {} },
-  { id: 'logs', path: '/logs', labelKey: 'common.systemLogs', descKey: 'shell.moduleDesc.logs', icon: Stack, group: 'admin', guard: 'admin', pinnable: true,
+  { id: 'logs', path: '/logs', labelKey: 'common.systemLogs', descKey: 'shell.moduleDesc.logs', icon: Stack, group: 'admin', tabOf: 'audit', guard: 'admin', pinnable: true,
     palette: {} },
   { id: 'user-certificates', path: '/user-certificates', labelKey: 'userCertificates.title', descKey: 'shell.moduleDesc.userCertificates', icon: Certificate, group: 'pki', guard: { permission: 'read:user_certificates' }, pinnable: true,
     palette: {} },
@@ -149,10 +151,13 @@ export function groupsFor(can) {
 // Pages of the main bar, in its order: never listed in the Modules menu nor pinned
 export const MAIN_IDS = ['dashboard', 'certificates', 'cas', 'audit']
 
-/** Groups of the Modules menu: those of groupsFor without the pages of the main bar. */
-export function menuGroupsFor(can) {
+/**
+ * Groups of the Modules menu: those of groupsFor without the pages of the main bar nor the tabs of another page.
+ * `pinned`: such a tab stays listed while its id is there, the menu being the only place that removes a pin.
+ */
+export function menuGroupsFor(can, pinned = []) {
   return groupsFor(can)
-    .map(g => ({ ...g, modules: g.modules.filter(m => !MAIN_IDS.includes(m.id)) }))
+    .map(g => ({ ...g, modules: g.modules.filter(m => !MAIN_IDS.includes(m.id) && (!m.tabOf || pinned.includes(m.id))) }))
     .filter(g => g.modules.length > 0)
 }
 
@@ -170,6 +175,9 @@ export const glyphOf = (mod) => GLYPHS[mod?.id] || 'cert'
 
 // The family of a module, its console group: Aurore tints its icon by it (data-family); none outside the groups
 export const familyOf = (mod) => mod?.group || undefined
+
+/** The entry of the bar a page belongs to: its own id, or the module it is a tab of. */
+export const barIdOf = (id) => moduleById(id)?.tabOf || id
 
 /** Label of a module in the Modules menu and the bar. */
 export const menuLabelKey = (mod) => mod.menuKey || mod.labelKey
@@ -219,7 +227,7 @@ export function paletteCommands(can) {
   const entries = [
     ...MAIN_IDS.map(moduleById).filter(shown).map(m => entry(m, m.barKey, NAV)),
     ...menuGroupsFor(can).flatMap(g => g.modules.filter(shown).map(m => entry(m, menuLabelKey(m), g.labelKey))),
-    ...MODULES.filter(m => !m.group && !MAIN_IDS.includes(m.id) && shown(m)).map(m => entry(m, m.labelKey, NAV)),
+    ...MODULES.filter(m => (!m.group || m.tabOf) && !MAIN_IDS.includes(m.id) && shown(m)).map(m => entry(m, m.labelKey, NAV)),
   ]
   for (const r of REDIRECTS) {
     const p = r.palette

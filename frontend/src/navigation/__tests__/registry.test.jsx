@@ -281,6 +281,11 @@ describe('visibility (e)', () => {
     const ids = menuGroupsFor(adminCan).flatMap(g => g.modules.map(m => m.id))
     for (const id of MAIN_IDS) expect(ids).not.toContain(id)
     expect(ids).toContain('reports')
+    // The system logs are a tab of Activity: no entry, but for an account that pinned them before (its pin is removed there)
+    expect(ids).not.toContain('logs')
+    const pinned = menuGroupsFor(adminCan, ['logs', 'reports'])
+    expect(pinned.find(g => g.id === 'admin').modules.map(m => m.id)).toContain('logs')
+    expect(menuGroupsFor(makeCan(['read:audit']), ['logs']).flatMap(g => g.modules.map(m => m.id))).not.toContain('logs')
     expect(menuLabelKey(moduleById('crl-ocsp'))).toBe('shell.moduleLabel.crlOcsp')
     expect(menuLabelKey(moduleById('acme'))).toBe('common.acme')
   })
@@ -336,11 +341,12 @@ describe('palette', () => {
     expect(paletteCommands().map(c => `${c.id} ${c.path}`)).toEqual([
       'dashboard /', 'certificates /certificates', 'cas /cas', 'audit /audit',
       'csrs /csrs', 'templates /templates', 'truststore /truststore', 'tools /tools', 'user-certificates /user-certificates',
+      'ssh-cas /ssh/cas', 'ssh-certificates /ssh/certificates', 'ssh-hosts /ssh/hosts',
       'acme /acme', 'scep /scep-config', 'est /est-config', 'tsa /tsa-config', 'crl-ocsp /crl-ocsp',
       'policies /policies', 'approvals /approvals', 'keyRecovery /key-recovery', 'reports /reports', 'discovery /discovery',
-      'ssh-cas /ssh/cas', 'ssh-certificates /ssh/certificates', 'ssh-hosts /ssh/hosts', 'import /operations', 'users /users', 'rbac /rbac', 'hsm /hsm',
-      'logs /logs', 'settings /settings',
-      'account /account', 'groups /users?tab=groups', 'sso /sso',
+      'import /operations', 'users /users', 'rbac /rbac', 'hsm /hsm',
+      'settings /settings',
+      'logs /logs', 'account /account', 'groups /users?tab=groups', 'sso /sso',
       'new-cert /certificates?action=create', 'setup-pki /cas?action=setup-pki', 'new-ca /cas?action=create', 'upload-csr /csrs?action=upload',
     ])
     expect(paletteCommands().filter(c => c.pro).map(c => c.id)).toEqual(['rbac', 'hsm', 'sso'])
@@ -359,6 +365,8 @@ describe('palette', () => {
         expect(c.categoryKey, m.id).toBe(g.labelKey)
       }
     }
+    // Out of the menu, the system logs keep their name on the bar's side
+    expect([byId.logs.labelKey, byId.logs.categoryKey]).toEqual(['common.systemLogs', 'commands.categories.navigation'])
     expect([byId.account.labelKey, byId.account.categoryKey]).toEqual(['common.account', 'commands.categories.navigation'])
     expect([byId.groups.labelKey, byId.groups.categoryKey]).toEqual(['common.groups', 'common.navAdmin'])
     expect([byId.sso.labelKey, byId.sso.categoryKey]).toEqual(['settings.tabs.sso', 'common.navAdmin'])

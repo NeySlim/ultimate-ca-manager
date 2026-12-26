@@ -2035,6 +2035,8 @@ The account then sees only its CAs: lists, searches, counts, the overview, repor
     content: `
 ## Overview
 
+The **System logs** tab of **Activity**, for administrators; **System Logs** in the search (Ctrl K) opens it too.
+
 Reads back what UCM itself wrote, without shell access to the host. It is the log that explains a failure no record was ever created for: a SCEP enrolment refused during validation is rejected before a request row exists, so it appears here and nowhere else.
 
 Lines are shown newest first, and every filter is applied on the server, so a filter never hides lines that were simply not fetched.
@@ -3513,7 +3515,7 @@ The report includes visual elements: risk gauge bar, status distribution, compli
 
 ## The queue
 
-Scheduled reports are grouped by their next run: **Next run within 24 h**, then **Scheduled**. A row gives the report, its frequency and time in a pill (in your timezone; a weekly or monthly run that would fall on another day for you keeps its UTC time, said), the current figure when the certificate counters hold it (Expiring Certificates) or else its format, its recipients, and the next run in short form above its exact date. The reports without a schedule are folded under **Not scheduled**, each with **Download** and **Schedule…**.
+Scheduled reports are grouped by their next run: **Next run within 24 h**, then **Scheduled**. A row gives the report, its frequency and time in a pill (in your timezone; a weekly or monthly run that would fall on another day for you keeps its UTC time, said), the current figure when the certificate counters hold it (Expiring Certificates) or else its format, its recipients, and the next run in short form above its exact date. The reports without a schedule are folded under **Not scheduled** (unfolded while no report is scheduled), each with **Download** and **Schedule…**.
 
 ## Viewing a report
 
@@ -3537,7 +3539,7 @@ Every data report and every PDF template can be scheduled, each with its own fre
 **Daily**, **Weekly** (choose the day of week) or **Monthly** (choose the day of month). The scheduler runs in UTC: the time is typed in your timezone, as the queue shows it, and converted when saved; a weekly or monthly run whose day the conversion would change is typed in UTC, as the dialog says.
 
 ### Configuration
-1. Click **Schedule a report**, or **Schedule…** on a report folded under **Not scheduled**
+1. Click **Schedule a report**, or **Schedule…** on a report listed under **Not scheduled**
 2. Choose the content, the frequency and its day, the sending time (in your timezone) and, for a data report, the format (CSV or JSON)
 3. Give one or more recipients, separated by commas: without a recipient, nothing is sent
 4. Click **Schedule**

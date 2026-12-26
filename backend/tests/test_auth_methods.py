@@ -338,6 +338,58 @@ class TestWebAuthnVerify:
         })
         assert r.status_code == 401, r.data
 
+    def test_unknown_account_and_account_with_or_without_a_key_answer_alike(self, app, client):
+        """The sign-in page repeats no server word: nothing it could show or time out on differs either."""
+        import base64
+        import uuid
+        from models import User, WebAuthnCredential, db
+
+        tag = uuid.uuid4().hex[:8]
+        raw_id = uuid.uuid4().bytes * 2
+        names = {'with_key': f'wa-key-{tag}', 'without_key': f'wa-nokey-{tag}'}
+        with app.app_context():
+            users = {}
+            for kind, name in names.items():
+                users[kind] = User(username=name, email=f'{name}@example.test', role='viewer', active=True)
+                users[kind].set_password('Irrelevant-1!x')
+                db.session.add(users[kind])
+            db.session.flush()
+            db.session.add(WebAuthnCredential(user_id=users['with_key'].id, credential_id=raw_id,
+                                              public_key=b'not-a-cose-key', name='key', enabled=True))
+            db.session.commit()
+            ids = [u.id for u in users.values()]
+        names['unknown'] = f'wa-ghost-{tag}'
+        own = base64.urlsafe_b64encode(raw_id).rstrip(b'=').decode()
+        client_data = base64.urlsafe_b64encode(b'{"challenge":"eA"}').rstrip(b'=').decode()
+        attempts = [
+            {'id': 'ZmFrZQ', 'response': {'clientDataJSON': client_data}},   # another account's key
+            {'id': own, 'response': {'clientDataJSON': client_data}},         # this account's, unproved
+            {'id': 'fake'},                                                   # malformed
+        ]
+        try:
+            starts, refusals = {}, {}
+            for kind, name in names.items():
+                r = _post(client, '/api/v2/auth/login/webauthn/start', {'username': name})
+                options = get_json(r)['data']['options']
+                starts[kind] = (r.status_code, sorted(options), options['userVerification'], options['timeout'],
+                                [sorted(c) for c in options['allowCredentials']])
+                refusals[kind] = []
+                for response in attempts:
+                    r = _post(client, '/api/v2/auth/login/webauthn/verify', {'username': name, 'response': response})
+                    refusals[kind].append((r.status_code, get_json(r), 'Set-Cookie' in r.headers))
+            assert refusals['unknown'][0][0] == 401
+            assert starts['with_key'] == starts['without_key'] == starts['unknown']
+            assert refusals['with_key'] == refusals['without_key'] == refusals['unknown']
+        finally:
+            with app.app_context():
+                from models import WebAuthnChallenge
+                from models.second_factor_failure import SecondFactorFailure
+                db.session.execute(db.delete(SecondFactorFailure).where(SecondFactorFailure.target.in_(list(names.values()))))
+                for model in (WebAuthnChallenge, WebAuthnCredential):
+                    db.session.execute(db.delete(model).where(model.user_id.in_(ids)))
+                db.session.execute(db.delete(User).where(User.id.in_(ids)))
+                db.session.commit()
+
 
 # ============================================================
 # Legacy: POST /api/v2/auth/login — password login (auth.py)

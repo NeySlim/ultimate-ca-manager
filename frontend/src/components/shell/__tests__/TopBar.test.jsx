@@ -97,6 +97,24 @@ describe('TopBar', () => {
     expect(activity).toHaveAttribute('aria-current', 'page')
   })
 
+  it('marks Activity on the system logs too, its second tab, beside the pin that opens them', () => {
+    setup({ activeId: 'logs', pins: ['logs'] })
+    const nav = screen.getByRole('navigation', { name: 'shell.mainNav' })
+    const link = (id) => within(nav).getAllByRole('link').find(a => a.getAttribute('data-module') === id)
+    expect(link('audit')).toHaveClass('active')
+    // The link leads to the first tab: the current section, not the current page
+    expect(link('audit')).toHaveAttribute('aria-current', 'true')
+    expect(link('cas')).not.toHaveClass('active')
+    expect(link('logs')).toHaveAttribute('href', '/logs')
+    expect(link('logs')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('names Activity on the phone picker when the system logs are open', () => {
+    setup({ activeId: 'logs' })
+    expect(screen.getByRole('combobox', { name: 'shell.navigate' })).toHaveValue('audit')
+    expect(screen.getByRole('combobox', { name: 'shell.navigate' })).toHaveAttribute('title', 'shell.bar.activity')
+  })
+
   it('shows Activity only to who may read the journal', () => {
     setup({ permissions: ROLES.operator })
     const nav = screen.getByRole('navigation', { name: 'shell.mainNav' })

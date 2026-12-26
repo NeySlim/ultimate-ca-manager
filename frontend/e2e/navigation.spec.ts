@@ -80,7 +80,7 @@ test('the Modules menu offers every grouped module but the main pages, under its
   await page.goto('/')
   await page.getByRole('button', { name: 'Modules' }).click()
   const menu = page.getByRole('navigation', { name: translate('shell.modulesMenuLabel') })
-  const grouped = MODULES.filter(m => m.group && !MAIN_IDS.includes(m.id))
+  const grouped = MODULES.filter(m => m.group && !m.tabOf && !MAIN_IDS.includes(m.id))
   for (const m of grouped) {
     const label = translate(menuLabelKey(m))
     expect(label, `${menuLabelKey(m)} has an English text`).toBeTruthy()
@@ -89,6 +89,8 @@ test('the Modules menu offers every grouped module but the main pages, under its
     await expect(menu.locator(`a[data-module="${m.id}"] strong`)).toHaveText(label!)
     await expect(menu.locator(`a[data-module="${m.id}"]`)).toHaveAttribute('href', m.path)
   }
+  // A tab of another page (the system logs, in Activity) has no entry
+  for (const m of MODULES.filter(m => m.tabOf)) await expect(menu.locator(`a[data-module="${m.id}"]`)).toHaveCount(0)
   // The main pages are links of the bar, not of the menu
   for (const id of MAIN_IDS) await expect(menu.locator(`a[data-module="${id}"]`)).toHaveCount(0)
   const bar = page.getByRole('navigation', { name: 'Main navigation' })
@@ -99,3 +101,24 @@ test('the Modules menu offers every grouped module but the main pages, under its
   await expect(page).toHaveURL(new RegExp(`${target.path}$`))
   await expect(page.getByRole('heading', { level: 1, name: translate('common.templates') })).toBeVisible()
 })
+
+for (const [width, height] of [[1240, 900], [1440, 900], [1920, 1080]]) {
+  test(`the Modules menu at ${width} px: SSH under PKI, four columns, the menu whole without a scroll`, async ({ page, api: _api }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await page.locator('#modules-button').click()
+    const at = await page.locator('#modules-menu .menu-group').evaluateAll((els) => Object.fromEntries(els.map((e) => {
+      const r = e.querySelector('h2')!.getBoundingClientRect()
+      const last = e.querySelector('li:last-child')!.getBoundingClientRect()
+      return [(e as HTMLElement).dataset.group, { x: Math.round(r.x), top: r.top, bottom: last.bottom }]
+    })))
+    expect(Object.keys(at)).toEqual(['pki', 'ssh', 'protocols', 'governance', 'admin'])
+    expect(at.ssh.x).toBe(at.pki.x)
+    expect(at.ssh.top).toBeGreaterThan(at.pki.bottom)
+    // Right under the group before it: the tall columns beside do not push it down
+    expect(at.ssh.top - at.pki.bottom).toBeLessThanOrEqual(32)
+    expect(new Set([at.pki.x, at.protocols.x, at.governance.x, at.admin.x]).size).toBe(4)
+    for (const g of ['protocols', 'governance', 'admin']) expect(Math.abs(at[g].top - at.pki.top), g).toBeLessThanOrEqual(1)
+    expect(await page.locator('#modules-menu').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1)
+  })
+}

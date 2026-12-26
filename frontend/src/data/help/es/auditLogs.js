@@ -2,7 +2,7 @@ export default {
   helpContent: {
     title: "Actividad",
     subtitle: "El registro de auditoría de cada operación",
-    overview: "Cada operación realizada en UCM, del certificado al registro: quién hizo qué, cuándo, desde dónde y con qué resultado. La lista lee el servidor página a página; los filtros, la exportación, la comprobación de integridad y la limpieza actúan sobre todo el registro.",
+    overview: "Cada operación realizada en UCM, del certificado al registro: quién hizo qué, cuándo, desde dónde y con qué resultado. La lista lee el servidor página a página; los filtros, la exportación, la comprobación de integridad y la limpieza actúan sobre todo el registro. Los administradores tienen además la pestaña Registros del sistema, el registro propio del servidor.",
     sections: [
       {
         title: "Encontrar una entrada",

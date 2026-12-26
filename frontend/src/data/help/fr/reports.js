@@ -87,7 +87,7 @@ Le rapport inclut des éléments visuels : barre de jauge de risque, distributio
 
 ## La file
 
-Les rapports planifiés sont groupés par prochaine exécution : **Prochaine exécution sous 24 h**, puis **Planifiés**. Une ligne donne le rapport, sa fréquence et son heure dans une pastille (dans votre fuseau ; une exécution hebdomadaire ou mensuelle qui tomberait un autre jour pour vous garde son heure UTC, signalée), le chiffre actuel quand les compteurs des certificats le donnent (Certificats expirants) ou sinon son format, ses destinataires, et la prochaine exécution en forme courte au-dessus de sa date exacte. Les rapports sans planification sont repliés sous **Non planifiés**, chacun avec **Télécharger** et **Planifier…**.
+Les rapports planifiés sont groupés par prochaine exécution : **Prochaine exécution sous 24 h**, puis **Planifiés**. Une ligne donne le rapport, sa fréquence et son heure dans une pastille (dans votre fuseau ; une exécution hebdomadaire ou mensuelle qui tomberait un autre jour pour vous garde son heure UTC, signalée), le chiffre actuel quand les compteurs des certificats le donnent (Certificats expirants) ou sinon son format, ses destinataires, et la prochaine exécution en forme courte au-dessus de sa date exacte. Les rapports sans planification sont repliés sous **Non planifiés** (dépliés tant qu’aucun rapport n’est planifié), chacun avec **Télécharger** et **Planifier…**.
 
 ## Consulter un rapport
 
@@ -111,7 +111,7 @@ Chaque rapport de données et chaque modèle PDF peut être planifié, avec sa p
 **Quotidienne**, **Hebdomadaire** (choisissez le jour de la semaine) ou **Mensuelle** (choisissez le jour du mois). Le planificateur tourne en UTC : l’heure se saisit dans votre fuseau, comme la file l’affiche, et se convertit à l’enregistrement ; une exécution hebdomadaire ou mensuelle dont la conversion changerait le jour se saisit en UTC, comme le dialogue le dit.
 
 ### Configuration
-1. Cliquez sur **Planifier un rapport**, ou sur **Planifier…** sur un rapport replié sous **Non planifiés**
+1. Cliquez sur **Planifier un rapport**, ou sur **Planifier…** sur un rapport de la liste **Non planifiés**
 2. Choisissez le contenu, la fréquence et son jour, l’heure d’envoi (dans votre fuseau) et, pour un rapport de données, le format (CSV ou JSON)
 3. Indiquez un ou plusieurs destinataires, séparés par des virgules : sans destinataire, rien n’est envoyé
 4. Cliquez sur **Planifier**

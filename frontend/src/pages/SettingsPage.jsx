@@ -106,13 +106,14 @@ const SECTION_ICONS = {
   audit: 'activity', database: 'server', https: 'cert', updates: 'download', scheduler: 'clock', webhooks: 'bell',
   ct: 'eye', autoRenewal: 'refresh', deploy: 'upload', microsoftCA: 'plug', adConnector: 'globe', xcepWstep: 'monitor', about: 'help',
 }
-// Groups of the table of contents, named by what they hold; the frames follow the same
-// order. Four groups keep every entry in view on a 1000 px high window.
+// Groups of the table of contents, titled by what they hold; the frames follow the same order.
+// About, which sets nothing, closes the page on its own, under no title.
 const SETTINGS_GROUPS = [
-  { id: 'instance', labelKey: 'settings.groups.instance', ids: ['general', 'appearance', 'updates', 'scheduler', 'database', 'https', 'backup', 'about'] },
+  { id: 'instance', labelKey: 'settings.groups.instance', ids: ['general', 'appearance', 'updates', 'scheduler', 'database', 'https', 'backup'] },
   { id: 'security', labelKey: 'settings.groups.security', ids: ['security', 'sso', 'ct', 'audit'] },
   { id: 'automation', labelKey: 'settings.groups.automation', ids: ['email', 'webhooks', 'autoRenewal', 'deploy'] },
   { id: 'integrations', labelKey: 'settings.groups.integrations', ids: ['microsoftCA', 'adConnector', 'xcepWstep'] },
+  { id: 'about', ids: ['about'] },
 ]
 
 // Sections drawn from the page's settings: their body waits for the first read of them
@@ -2379,9 +2380,13 @@ export default function SettingsPage() {
     }
   }
 
+  const groupTitle = (id) => {
+    const { labelKey } = SETTINGS_GROUPS.find(g => g.ids.includes(id))
+    return labelKey && t(labelKey)
+  }
   const sections = sectionIds
     .map(id => allowed.find(cat => cat.id === id))
-    .map(cat => ({ id: cat.id, label: t(cat.labelKey), description: t(cat.descKey), icon: SECTION_ICONS[cat.id] }))
+    .map(cat => ({ id: cat.id, label: t(cat.labelKey), description: t(cat.descKey), icon: SECTION_ICONS[cat.id], group: groupTitle(cat.id) }))
   const head = (bar) => (
     <PageHead title={t('common.settings')} total={t('sectioned.sectionCount', { count: sections.length })} intent={t('shell.moduleDesc.settings')} bar={bar} />
   )

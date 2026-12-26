@@ -81,6 +81,26 @@ const renderPage = (route = '/audit') => render(<MemoryRouter initialEntries={[r
 const ready = async () => { await screen.findByText('device-05.example.com'); await waitFor(() => expect(auditService.getActions).toHaveBeenCalled()) }
 const dialog = () => screen.getByRole('dialog')
 
+describe('the tabs of Activity', () => {
+  it('gives an administrator the system logs beside the audit journal, each at its address', async () => {
+    renderPage()
+    await ready()
+    const tabs = within(screen.getByRole('navigation', { name: 'audit.pageTitle' })).getAllByRole('link')
+    expect(tabs.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual(
+      [['audit.tabAudit', '/audit', 'page'], ['logs.title', '/logs', null]])
+    expect(tabs[0]).toHaveClass('view-btn', 'active')
+    expect(tabs[1]).not.toHaveClass('active')
+  })
+
+  it('draws no row of tabs for a reader of the journal who may not open the system logs', async () => {
+    auth.permissions = ['read:audit', 'read:settings']
+    renderPage()
+    await ready()
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(document.querySelector('.page-views')).toBeNull()
+  })
+})
+
 describe('the journal as the mockup draws it', () => {
   it('shows the page head, the summary and one row per entry', async () => {
     renderPage()

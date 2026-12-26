@@ -2,7 +2,7 @@ export default {
   helpContent: {
     title: "Registros del sistema",
     subtitle: "El registro de aplicación del servidor",
-    overview: "Vuelve a leer lo que UCM escribió, sin acceso de shell al host. Es el registro que explica un fallo de protocolo para el que la solicitud nunca llegó a crear un registro: una inscripción SCEP rechazada durante la validación se descarta antes de que exista una fila de solicitud, y por eso aparece aquí y en ningún otro sitio.",
+    overview: "La segunda pestaña de Actividad, para los administradores. Vuelve a leer lo que UCM escribió, sin acceso de shell al host. Es el registro que explica un fallo de protocolo para el que la solicitud nunca llegó a crear un registro: una inscripción SCEP rechazada durante la validación se descarta antes de que exista una fila de solicitud, y por eso aparece aquí y en ningún otro sitio.",
     sections: [
       {
         title: "Orígenes",
@@ -49,6 +49,8 @@ export default {
     title: "Registros del sistema",
     content: `
 ## Resumen
+
+La pestaña **Registros del sistema** de **Actividad**, para los administradores; **Registros del sistema** en la búsqueda (Ctrl K) también la abre.
 
 Vuelve a leer lo que UCM escribió, sin acceso de shell al host. Es el registro que explica un fallo para el que nunca se creó un registro: una inscripción SCEP rechazada durante la validación se descarta antes de que exista una fila de solicitud, así que aparece aquí y en ningún otro sitio.
 

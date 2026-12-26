@@ -53,7 +53,7 @@ export const helpContent = {
   navigation: {
     title: 'Navigation',
     subtitle: 'The top bar, the Modules menu and pinned modules',
-    overview: 'The top bar holds the main pages (Overview, Certificates, Authorities and Activity, the audit log for who may read it), up to three modules you pin, the Modules menu, search and your account. The Modules menu lists every other page you may open, in four groups with their count, each with one line saying what it is for; pages you have no right to are not shown.',
+    overview: 'The top bar holds the main pages (Overview, Certificates, Authorities and Activity, the audit log for who may read it, with a System logs tab for administrators), up to three modules you pin, the Modules menu, search and your account. The Modules menu lists every other page you may open, in five groups (PKI, SSH, protocols, governance, administration) with their count, each with one line saying what it is for; pages you have no right to are not shown.',
     sections: [
       {
         title: 'Modules menu',
@@ -1190,7 +1190,7 @@ export const helpContent = {
   systemLogs: {
     title: 'System Logs',
     subtitle: 'The server\'s own application log',
-    overview: 'Reads back what UCM itself wrote, without shell access to the host. This is the log that explains a protocol failure the request never reached a record for: a SCEP enrolment refused during validation is rejected before a request row exists, so it appears here and nowhere else.',
+    overview: 'The second tab of Activity, for administrators. Reads back what UCM itself wrote, without shell access to the host. This is the log that explains a protocol failure the request never reached a record for: a SCEP enrolment refused during validation is rejected before a request row exists, so it appears here and nowhere else.',
     sections: [
       {
         title: 'Sources',
@@ -1241,7 +1241,7 @@ export const helpContent = {
   auditLogs: {
     title: 'Activity',
     subtitle: 'The audit log of every operation',
-    overview: 'Every operation performed in UCM, from certificate to log: who did what, when, from where, with what result. The list reads the server page by page; the filters, the export, the integrity check and the clean-up act on the whole log.',
+    overview: 'Every operation performed in UCM, from certificate to log: who did what, when, from where, with what result. The list reads the server page by page; the filters, the export, the integrity check and the clean-up act on the whole log. Administrators also have the System logs tab, the server\'s own log.',
     sections: [
       {
         title: 'Find an entry',
@@ -1283,7 +1283,7 @@ export const helpContent = {
     sections: [
       {
         title: 'Page layout',
-        content: 'Every section is on one page, in a frame of its own; the table of contents on the left lists them one under the other (on a phone, the Go to section list).',
+        content: 'Every section is on one page, in a frame of its own; the table of contents on the left lists them in four groups, Instance, Security and audit, Notifications and automation, Windows integrations, then About (on a phone, the Go to section list, in the same groups).',
         items: [
           { label: 'Save bar', text: 'In the page head, above the form, in view however far the page scrolls (at the bottom of the page on a phone): No changes pending, with the date and the account of the last save of the settings when you can read the audit log (a renewal run or an OAuth consent is not a save); once a field changes, the names of the changed fields (their sections when a field has no label), with Undo changes (back to the values loaded) and Save. Save, or Enter in a field, stores every changed section through its usual route' },
           { label: 'Save in error', text: 'A value out of the bounds the page knows (a port out of 1 to 65535, a duration, a number, a required server, an address or a URL badly formed) is marked on its field with what it expects, and nothing is sent until it is corrected. A section whose save fails is marked To correct in the table of contents and names the error in its frame, and what you typed stays. The parts with a route of their own (SMTP and expiry alerts, syslog, mTLS, CT, Auto-Renewal, automatic updates, the Windows Autoenrollment settings) are saved or fail apart; the other fields go to the general settings in one request, so when it is refused every section with such a change is marked and none of them is saved' },

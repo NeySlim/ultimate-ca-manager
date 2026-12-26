@@ -69,6 +69,14 @@ describe('SystemLogsPage', () => {
   })
   afterEach(() => vi.useRealTimers())
 
+  it('is the second tab of Activity, under its title', async () => {
+    await renderPage()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('audit.pageTitle')
+    const tabs = within(screen.getByRole('navigation', { name: 'audit.pageTitle' })).getAllByRole('link')
+    expect(tabs.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual(
+      [['audit.tabAudit', '/audit', null], ['logs.title', '/logs', 'page']])
+  })
+
   it('heads the table with the column names', async () => {
     await renderPage()
     // the first column holds the page's checkbox

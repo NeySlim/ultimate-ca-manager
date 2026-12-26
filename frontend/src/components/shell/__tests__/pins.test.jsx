@@ -27,6 +27,11 @@ describe('visiblePins', () => {
     expect(visiblePins(['audit', 'cas', 'reports'], admin)).toEqual(['reports'])
   })
 
+  it('keeps a stored pin of the system logs, a tab of Activity, for who may read them', () => {
+    expect(visiblePins(['logs'], admin)).toEqual(['logs'])
+    expect(visiblePins(['logs'], canFor(['read:audit']))).toEqual([])
+  })
+
   it('never shows more than three, and tolerates a missing or malformed value', () => {
     expect(visiblePins(['reports', 'users', 'hsm', 'rbac'], admin)).toHaveLength(MAX_PINS)
     expect(visiblePins(undefined, admin)).toEqual([])

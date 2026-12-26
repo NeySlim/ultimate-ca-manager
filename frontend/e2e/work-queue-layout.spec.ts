@@ -78,8 +78,9 @@ for (const width of [1280, 1549, 1550, 1600, 1920, 2560]) {
   test(`at ${width}px the reports not scheduled take ${width >= 1550 ? 'two columns' : 'one column'}`, async ({ page, api: _api }) => {
     await page.setViewportSize({ width, height: H })
     await page.goto('/reports')
+    // Unfolded by itself while no report is scheduled, as other tests leave the schedule
     const toggle = page.getByRole('main').locator('[data-work-history]')
-    await toggle.click()
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
     const list = page.locator('#work-history .record-list')
     await expect(list).toBeVisible()
     const inner = await box(list)

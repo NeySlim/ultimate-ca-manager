@@ -19,7 +19,7 @@ A menu path in this guide such as **Modules** > **PKI** > **Templates** means: o
 - the UCM logo, which goes back to the Dashboard
 - **Overview**, **Certificates** and **Authorities**, always present, and **Activity** (the audit log) for accounts that may read it; a count on the Certificates link shows how many certificates are expiring or expired, and following the link dismisses it until the count changes
 - up to three modules you pinned
-- the **Modules** menu, which lists every module you may open in four groups: **PKI**, **Protocols**, **Governance** and **Administration**. Modules you have no right to are not shown. The pin button next to a module keeps it in the bar; a message says so when a fourth is refused
+- the **Modules** menu, which lists every module you may open in five groups: **PKI**, **SSH**, **Protocols**, **Governance** and **Administration**. Modules you have no right to are not shown. The pin button next to a module keeps it in the bar; a message says so when a fourth is refused
 - search (`Ctrl K`), the language menu, the theme menu, the notification bell, the help button and your account menu (a card with your initials, name, role and login, your e-mail, sign-in method and its SSO or LDAP provider, two-factor authentication, inactivity lock and end of the session, then **My Account**, **Lock** (also `Alt Shift L` outside a text field: every tab locks, the lock screen says the session was locked; the server keeps the session locked, refusing it everything and reopening it neither for a client certificate nor for an SSO sign-in, until your account unlocks it with its password, then its second factor, or with its client certificate or passkey, all offered together on the lock screen; with a client certificate the lock protects only as well as the certificate itself, since the same certificate unlocks: keep it on a smart card with a PIN, or in a certificate store that asks before using it) and **Sign out**); one menu or panel of the bar is open at a time
 
 The bell lists what needs your attention: critical items and pending approvals from the To handle queue (ACME failure, Approval pending, CRL due, CRL overdue, CRL refused, Manual renewal due, Automatic renewal blocked, CA expiring, Deployment left on the old certificate, HTTPS left on the old certificate, Trust store certificate expiring or expired), plus Backup failed, Restore failed, Session revoked and Sessions revoked from the audit log. Queue entries open the page of the item, audit entries open the audit log, and a queue entry without a path has no link; nothing is approved or retried from the bell itself. Mark an item, or all of them, as read.
@@ -261,7 +261,7 @@ Open **Modules** > **Governance** > **Key Recovery**. It recovers the archived p
 
 ### Reports
 
-Open **Modules** > **Governance** > **Reports**. The scheduled reports are grouped by their next run, and those without a schedule are folded below. A report downloads at once (CSV or JSON for a data report), and its detail shows its schedule, the current figure and a preview. The data reports are:
+Open **Modules** > **Governance** > **Reports**. The scheduled reports are grouped by their next run, and those without a schedule are folded below, unfolded while none is scheduled. A report downloads at once (CSV or JSON for a data report), and its detail shows its schedule, the current figure and a preview. The data reports are:
 
 - **Certificate Inventory**: every certificate with its status
 - **Expiring Certificates**: certificates expiring within a time window
@@ -331,11 +331,11 @@ Open **Activity** in the top bar (shown to accounts that may read the audit log)
 
 ### System Logs
 
-Open **Modules** > **Administration** > **System Logs** (administrators). It reads back the server's own log without shell access: the application log, and on native installs the access and error logs and the service journal. Filter by component, level, text and date. It explains failures that never reached a record, such as a SCEP enrollment refused during validation.
+Open **Activity** in the top bar, then its **System logs** tab (administrators; the tabs show only for them), or **System Logs** from the search (`Ctrl K`). It reads back the server's own log without shell access: the application log, and on native installs the access and error logs and the service journal. Filter by component, level, text and date. It explains failures that never reached a record, such as a SCEP enrollment refused during validation. A pin made while this page was in the **Modules** menu still opens it, and the menu lists the page as long as it is pinned, so that you can unpin it.
 
 ### SSH CAs and SSH Certificates
 
-Open **Modules** > **Administration** > **SSH CAs** to create user and host CAs (Ed25519, ECDSA or RSA 4096, or on an RSA or NIST ECDSA key of an HSM provider) and to download a setup script that makes sshd trust the CA and a key revocation list. Open **Modules** > **Administration** > **SSH Certificates** to issue certificates by signing a public key you paste, or by generating a key pair, with principals, a validity and extensions.
+Open **Modules** > **SSH** > **SSH CAs** to create user and host CAs (Ed25519, ECDSA or RSA 4096, or on an RSA or NIST ECDSA key of an HSM provider) and to download a setup script that makes sshd trust the CA and a key revocation list. Open **Modules** > **SSH** > **SSH Certificates** to issue certificates by signing a public key you paste, or by generating a key pair, with principals, a validity and extensions.
 
 In the detail of an SSH certificate or an SSH CA, the serial number and the fingerprints sit in a chip with a copy button that copies the whole value, as do a critical option's command or addresses.
 
@@ -345,13 +345,13 @@ An SSH CA on an HSM key keeps its private key on the token and needs the `read:h
 
 #### SSH Hosts
 
-The **SSH agent** command of a CA's **Quick Install** tab installs on a server a script that pulls from UCM every 15 minutes; UCM never connects to the server. For a user CA it keeps sshd on the CA's KRL, published at `/ssh/krl/<refid>`, so a revoked certificate is refused within minutes. For a host CA it enrolls the server: open **Modules** > **Administration** > **SSH Hosts**, create an enrollment token for the host CA and the server's host names, and run the command shown with it, as root, before the token expires; the server needs OpenSSH 8.1 or later (`ssh-keygen -Y sign`). The token is shown once and works once; the agent exchanges it for a host certificate of the server's own key, then renews it by signing a challenge with that key once 30 % of its lifetime is left.
+The **SSH agent** command of a CA's **Quick Install** tab installs on a server a script that pulls from UCM every 15 minutes; UCM never connects to the server. For a user CA it keeps sshd on the CA's KRL, published at `/ssh/krl/<refid>`, so a revoked certificate is refused within minutes. For a host CA it enrolls the server: open **Modules** > **SSH** > **SSH Hosts**, create an enrollment token for the host CA and the server's host names, and run the command shown with it, as root, before the token expires; the server needs OpenSSH 8.1 or later (`ssh-keygen -Y sign`). The token is shown once and works once; the agent exchanges it for a host certificate of the server's own key, then renews it by signing a challenge with that key once 30 % of its lifetime is left.
 
 The page lists the enrolled hosts with the state of their certificate, whether they renew, and their last KRL pull as the agent reports it. **Pause renewal** stops the renewals until resumed; **Revoke host** revokes every unexpired certificate of its key, the ones renewals replaced included, which the KRL then lists, and ends its renewals. These actions need `write:ssh`; the page needs `read:ssh`, and choosing the CA of a token `read:ssh_cas`.
 
 ### Settings
 
-Open **Modules** > **Administration** > **Settings** (administrators), or **Settings** from the search (`Ctrl K`). Its sections, one under the other on a single page and listed in the table of contents, are: General, Appearance & Language, SMTP, Security, SSO, Backup, Audit, Database, HTTPS, Updates, Scheduler, Webhooks, CT, Auto-Renewal, Deployment, Microsoft CA, Active Directory, Windows Autoenrollment and About; a section you have no right to is not shown.
+Open **Modules** > **Administration** > **Settings** (administrators), or **Settings** from the search (`Ctrl K`). Its sections, one under the other on a single page and listed by group in the table of contents, are: General, Appearance & Language, Updates, Scheduler, Database, HTTPS and Backup (Instance); Security, SSO, CT and Audit (Security and audit); SMTP, Webhooks, Auto-Renewal and Deployment (Notifications and automation); Microsoft CA, Active Directory and Windows Autoenrollment (Windows integrations); then About. A section you have no right to is not shown.
 
 - **Backup** takes and restores archives. In HA mode they are stored in PostgreSQL.
 - **Updates** installs updates; in HA mode on DEB and RPM it updates the nodes one at a time.
@@ -395,6 +395,8 @@ To replace used or lost backup codes, click **Regenerate** next to **Backup code
 2. Click **Add Key**
 3. Insert and touch your hardware key
 4. Name the key for identification
+
+To sign in with it, enter your username on the sign-in page and choose **Sign in with a security key**: the button names the account the key is asked for. A refusal reads the same whether the key belongs to another account, the account has no key or does not exist, or the request was cancelled.
 
 With 2FA enabled (or enforced by an administrator), a registered key can answer the second step of a password login: choose **Use a security key** instead of typing a code.
 
@@ -455,7 +457,7 @@ On a narrow screen the top bar shows a single list of pages in place of the link
 1. Check username/password
 2. Clear browser cache
 3. Try incognito mode
-4. Check server logs: `journalctl -u ucm -f`, or **Modules** > **Administration** > **System Logs**
+4. Check server logs: `journalctl -u ucm -f`, or the **System logs** tab of **Activity**
 
 ### Certificate Creation Fails
 

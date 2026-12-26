@@ -2,7 +2,7 @@ export default {
   helpContent: {
     title: 'Activité',
     subtitle: 'Le journal d’audit de chaque opération',
-    overview: 'Chaque opération effectuée dans UCM, du certificat au journal : qui a fait quoi, quand, d’où, avec quel résultat. La liste lit le serveur page par page ; les filtres, l’export, la vérification d’intégrité et le nettoyage portent sur tout le journal.',
+    overview: 'Chaque opération effectuée dans UCM, du certificat au journal : qui a fait quoi, quand, d’où, avec quel résultat. La liste lit le serveur page par page ; les filtres, l’export, la vérification d’intégrité et le nettoyage portent sur tout le journal. Les administrateurs ont aussi l’onglet Journaux système, le journal propre au serveur.',
     sections: [
       {
         title: 'Trouver une entrée',

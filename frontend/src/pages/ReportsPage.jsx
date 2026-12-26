@@ -2,7 +2,7 @@
  * Reports: the mockup's reports module, a workView() of the scheduled reports grouped by their
  * next run, each downloadable now, and its moduleInspector() dock (Rapport, Exécutions, then the
  * product's Aperçu). The reports without a schedule take the folded section below the queue, where
- * the mockup lists its runs (the server keeps none it serves). Page actions: compose a PDF,
+ * the mockup lists its runs (the server keeps none it serves); unfolded while none is scheduled. Page actions: compose a PDF,
  * schedule a report (the mockup's scheduleDialog()).
  */
 import { useState, useEffect, useCallback } from 'react'
@@ -143,6 +143,8 @@ export default function ReportsPage() {
           label: t('reports.work.unscheduled'),
           count: unscheduled.length,
           catalog: true,
+          open: scheduledCount === 0,
+          visitKey: 'ucm-reports-unscheduled',
           children: unscheduled.map((e) => (
             <RecordRow key={e.key}
               title={<button type="button" className="text-link" data-item={e.key} data-open={e.key} onClick={() => open(e)}>{reportName(e.key, t)}</button>}

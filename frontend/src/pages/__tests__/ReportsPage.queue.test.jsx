@@ -4,7 +4,7 @@
  * offered only with their right.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within, configure } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, configure, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 configure({ asyncUtilTimeout: 5000 })
@@ -47,6 +47,7 @@ const group = (name) => screen.getByRole('heading', { level: 2, name: new RegExp
 
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
   setAppTimezone('UTC')
   stable.perms = ALL
   certs.getStats.mockResolvedValue({ data: { total: 282, expiring: 8, expired: 3, revoked: 4 } })
@@ -114,6 +115,40 @@ describe('ReportsPage queue', () => {
     expect(screen.getByRole('button', { name: 'Planifier Résumé d’audit' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Télécharger Résumé d’audit' }))
     await waitFor(() => expect(api.download).toHaveBeenCalledWith('audit_summary', 'csv', 30))
+  })
+
+  describe('with no report scheduled', () => {
+    const toggle = () => screen.findByRole('button', { name: /^Non planifiés/ })
+    const reload = () => act(async () => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'report' } })) })
+    const scheduled = () => api.getSchedule.mockResolvedValue({ data: { audit_summary: { enabled: true, frequency: 'daily', time: '06:00', recipients: ['a@example.com'], format: 'csv' } } })
+    beforeEach(() => api.getSchedule.mockResolvedValue({ data: {} }))
+
+    it('unfolds the reports, each at hand', async () => {
+      renderPage()
+      expect(await toggle()).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('button', { name: 'Planifier Résumé d’audit' })).toBeVisible()
+    })
+
+    it('keeps them folded once the reader folded them, over a refresh and a return to the page', async () => {
+      const { unmount } = renderPage()
+      fireEvent.click(await toggle())
+      expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
+      await reload()
+      expect(api.getSchedule).toHaveBeenCalledTimes(2)
+      expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
+      unmount()
+      renderPage()
+      expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it('does not fold the list under the reader who schedules the first report from it', async () => {
+      renderPage()
+      await toggle()
+      scheduled()
+      await reload()
+      expect(await screen.findByText('1 rapport planifié')).toBeInTheDocument()
+      expect(await toggle()).toHaveAttribute('aria-expanded', 'true')
+    })
   })
 
   it('downloads a report in its schedule format', async () => {

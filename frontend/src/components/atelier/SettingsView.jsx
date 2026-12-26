@@ -302,8 +302,16 @@ function useSectionInView(ref, sections, current, follow) {
   return follow ? shown : current
 }
 
+// Consecutive sections of one `group` (its title) together; those of no group in a run without a title
+const runsOf = (sections) => sections.reduce((runs, s) => {
+  const last = runs.at(-1)
+  if (last && last.title === s.group) last.items.push(s)
+  else runs.push({ title: s.group, items: [s] })
+  return runs
+}, [])
+
 /**
- * The table of contents: a link per section, marked « À corriger » or « Modifié »; `current` is the
+ * The table of contents: a link per section, under its group's title when the sections name one (`group`), marked « À corriger » or « Modifié »; `current` is the
  * shown one, or with `follow` the one being read as the page scrolls. `hrefFor` gives a link that opens
  * the section in a new tab (the mockup's anchor otherwise).
  */
@@ -334,31 +342,42 @@ export function SettingsToc({ sections, flags = {}, current, label, onJump, href
     const instant = first.current
     first.current = false
     if (!link || !toc.clientHeight) return
-    const top = link.offsetTop
-    const bottom = top + link.offsetHeight
+    // The first entry of a group comes with the group's title
+    const start = link.closest('li')?.previousElementSibling ? link : link.closest('.toc-group') || link
+    const top = start.offsetTop
+    const bottom = link.offsetTop + link.offsetHeight
     const to = top < toc.scrollTop + TOC_MARGIN ? top - TOC_MARGIN
       : bottom > toc.scrollTop + toc.clientHeight - TOC_MARGIN ? bottom - toc.clientHeight + TOC_MARGIN : null
     if (to !== null) toc.scrollTo?.({ top: Math.max(0, to), behavior: instant || reducedMotion() ? 'auto' : 'smooth' })
   }, [marked, sections.length])
+  const list = (items, labelledBy) => (
+    <ul aria-labelledby={labelledBy}>
+      {items.map((s) => (
+        <li key={s.id}>
+          <a href={hrefFor ? hrefFor(s.id) : `#set-sec-${s.id}`} data-jump={s.id} aria-current={marked === s.id ? 'true' : undefined}
+            onClick={(e) => {
+              if (!plainClick(e)) return
+              e.preventDefault()
+              jumpTo(s.id)
+              onJump?.(s.id)
+            }}>
+            <Icon name={s.icon} /><span>{s.label}</span>
+            {flags[s.id] === 'error' ? <span className="toc-flag bad"><Icon name="warning" />{t('sectioned.flagError')}</span>
+              : flags[s.id] === 'modified' ? <span className="toc-flag">{t('sectioned.flagModified')}</span> : null}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+  const runs = runsOf(sections)
   return (
     <nav className="settings-toc" id="settings-toc" aria-label={label} ref={ref}>
-      <ul>
-        {sections.map((s) => (
-          <li key={s.id}>
-            <a href={hrefFor ? hrefFor(s.id) : `#set-sec-${s.id}`} data-jump={s.id} aria-current={marked === s.id ? 'true' : undefined}
-              onClick={(e) => {
-                if (!plainClick(e)) return
-                e.preventDefault()
-                jumpTo(s.id)
-                onJump?.(s.id)
-              }}>
-              <Icon name={s.icon} /><span>{s.label}</span>
-              {flags[s.id] === 'error' ? <span className="toc-flag bad"><Icon name="warning" />{t('sectioned.flagError')}</span>
-                : flags[s.id] === 'modified' ? <span className="toc-flag">{t('sectioned.flagModified')}</span> : null}
-            </a>
-          </li>
-        ))}
-      </ul>
+      {runs.some((r) => r.title) ? runs.map((r, i) => (
+        <div key={r.items[0].id} className={r.title ? 'toc-group' : 'toc-group untitled'}>
+          {r.title && <h2 className="toc-group-head" id={`toc-group-${i}`}>{r.title}</h2>}
+          {list(r.items, r.title ? `toc-group-${i}` : undefined)}
+        </div>
+      )) : list(sections)}
     </nav>
   )
 }
@@ -368,11 +387,13 @@ export function SettingsJump({ sections, current, onJump, follow = false }) {
   const { t } = useTranslation()
   const ref = useRef(null)
   const marked = useSectionInView(ref, sections, current, follow)
+  const option = (s) => <option key={s.id} value={s.id}>{s.label}</option>
   return (
     <div className="field settings-jump" ref={ref}>
       <label htmlFor="settings-jump">{t('sectioned.jumpLabel')}</label>
       <select id="settings-jump" value={marked || sections[0]?.id || ''} onChange={(e) => { jumpTo(e.target.value); onJump?.(e.target.value) }}>
-        {sections.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        {runsOf(sections).map((r) => (r.title
+          ? <optgroup key={r.items[0].id} label={r.title}>{r.items.map(option)}</optgroup> : r.items.map(option)))}
       </select>
     </div>
   )

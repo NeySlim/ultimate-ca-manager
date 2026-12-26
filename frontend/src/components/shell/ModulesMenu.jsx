@@ -4,7 +4,7 @@
  * toggle. A disclosure, not an ARIA menu: items are links. The button closes the main bar's links,
  * the menu follows the bar (the mockup's order); both share the disclosure `menu` (useDisclosure).
  */
-import { useEffect, useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Icon } from '../atelier/Icon'
@@ -55,7 +55,11 @@ export function ModulesButton({ menu, can, pins, activeId }) {
 /** onNotice(message): the shell's message, for a refused fourth pin; onOpenHelp: the navigation help. */
 export function ModulesMenu({ menu, can, pins, onTogglePin, activeId, onOpenHelp, onNotice }) {
   const { t } = useTranslation()
-  const groups = menuGroupsFor(can)
+  // The pins of the menu as it opened: an entry shown for its pin keeps its place once unpinned, until the menu closes
+  const [held, setHeld] = useState(pins)
+  const pinned = pins.join()
+  useEffect(() => { if (!menu.open) setHeld(pinned.split(',')) }, [menu.open, pinned])
+  const groups = menuGroupsFor(can, [...held, ...pins])
   const pages = groups.reduce((n, g) => n + g.modules.length, 0)
   const full = pins.length >= MAX_PINS
 
@@ -90,7 +94,7 @@ export function ModulesMenu({ menu, can, pins, onTogglePin, activeId, onOpenHelp
       </div>
       <div className="menu-groups">
         {groups.map(g => (
-          <section key={g.id} className="menu-group">
+          <section key={g.id} className="menu-group" data-group={g.id}>
             <h2 className="menu-group-title" id={`menu-group-${g.id}`}>
               {t(g.labelKey)}<span className="counter">{g.modules.length}</span>
             </h2>

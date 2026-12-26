@@ -26,6 +26,8 @@ import { rowTime, eventDate } from './activity/activityDates'
 import { EventDialog } from './activity/EventDialog'
 import { ExportDialog, ActionsDialog, CleanupDialog } from './activity/JournalDialogs'
 import { FiltersDialog } from './activity/FiltersDialog'
+import { ActivityTabs } from './activity/ActivityTabs'
+import { isVisible, moduleById } from '../navigation/registry'
 
 const PAGE_SIZES = [10, 25, 50, 100]
 // A journal sorts by its time only, the newest first, by the server, kept in the address
@@ -44,7 +46,7 @@ export default function AuditLogsPage() {
   const locale = i18n.language || 'en'
   const { showError, showSuccess, showWarning } = useNotification()
   const { openEntity } = useInspector()
-  const { canDelete, canWrite, hasPermission } = usePermission()
+  const { canDelete, canWrite, hasPermission, isAdmin } = usePermission()
 
   const [logs, setLogs] = useState([])
   const [total, setTotal] = useState(0)
@@ -409,6 +411,7 @@ export default function AuditLogsPage() {
           <Btn icon="download" data-action="export-events" onClick={() => setDialog('export')}>{t('audit.exportJournal')}</Btn>
           <IconBtn quiet icon="more" data-action="journal-menu" label={t('audit.moreActions')} onClick={() => setDialog('actions')} />
         </>} />
+      {isVisible(moduleById('logs'), { isAdmin, hasPermission }) && <ActivityTabs current="audit" />}
 
       <Toolbar>
         <SearchField id="event-search" name="eventSearch" label={t('audit.searchLabel')} placeholder={t('audit.searchPlaceholder')} value={search}

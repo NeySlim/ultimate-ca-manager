@@ -1572,7 +1572,7 @@ Key metrics to monitor:
 ### Audit Log
 
 All actions are logged:
-- Go to **Audit** page
+- Open **Activity** in the top bar
 - Filter by action, user, date
 - Export CSV for compliance
 

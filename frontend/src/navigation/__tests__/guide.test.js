@@ -21,13 +21,14 @@ describe('guide chapters', () => {
 
   it('puts the console as a whole first, then the registry groups in their order', () => {
     const groups = guideGroups()
-    expect(groups.map((g) => g.id)).toEqual(['general', 'pki', 'protocols', 'governance', 'admin'])
+    expect(groups.map((g) => g.id)).toEqual(['general', 'pki', 'ssh', 'protocols', 'governance', 'admin'])
     expect(groups[0].labelKey).toBe('guide.general')
     expect(groups[0].chapters.map((c) => c.key)).toEqual(['navigation', 'dashboard', 'account', 'security'])
     expect(groups[1].chapters.map((c) => c.key).slice(0, 2)).toEqual(['certificates', 'cas'])
     const admin = groups.find((g) => g.id === 'admin').chapters.map((c) => c.key)
     expect(admin.slice(admin.indexOf('settings'), admin.indexOf('settings') + 3)).toEqual(['settings', 'sso', 'msca'])
     expect(admin).toContain('systemLogs')
+    expect(groups.find((g) => g.id === 'ssh').chapters.map((c) => c.key)).toEqual(['sshCas', 'sshCertificates', 'sshHosts'])
     for (const c of GUIDE_CHAPTERS) expect(c.labelKey, c.key).toBeTruthy()
   })
 
