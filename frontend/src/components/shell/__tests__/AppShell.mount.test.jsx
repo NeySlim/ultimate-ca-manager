@@ -282,7 +282,7 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('button', { name: 'shell.menu.open' }))
     await user.click(within(screen.getByTestId('menu-drawer')).getByRole('link', { name: 'common.acmeServer' }))
     expect(screen.queryByTestId('menu-drawer')).toBeNull()
-    expect(document.title).toBe('common.acmeServer · UCM')
+    await waitFor(() => expect(document.title).toBe('common.acmeServer · UCM'))
     vi.unstubAllGlobals()
   })
 

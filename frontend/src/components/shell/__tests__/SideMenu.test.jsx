@@ -1,6 +1,6 @@
 /** The side menu: the plan by rights, the entry lit, the counts, the fold and its tips, the drawer, the foot. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { cleanup, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
@@ -265,10 +265,30 @@ describe('the drawer', () => {
     await user.click(screen.getByRole('button', { name: 'open' }))
     await user.click(link('acme'))
     expect(drawer()).toBeNull()
-    expect(screen.getByTestId('where')).toHaveTextContent('/acme')
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/acme'))
     await user.click(screen.getByRole('button', { name: 'open' }))
     await user.click(link('acme'))
     expect(drawer()).toBeNull()
+  })
+  it('closes on Back, the page and its history left as they were', async () => {
+    const user = draw()
+    const marks = () => !!window.history.state?.menuDrawer
+    const heard = vi.fn()
+    window.addEventListener('popstate', heard)
+    try {
+      await user.click(screen.getByRole('button', { name: 'open' }))
+      expect(marks()).toBe(true)
+      act(() => window.history.back())
+      await waitFor(() => expect(drawer()).toBeNull())
+      expect(marks()).toBe(false)
+      await waitFor(() => expect(screen.getByRole('button', { name: 'open' })).toHaveFocus())
+      // Closed another way, its entry goes with it; the router hears of neither
+      await user.click(screen.getByRole('button', { name: 'open' }))
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(marks()).toBe(false))
+      expect(heard).not.toHaveBeenCalled()
+      expect(screen.getByTestId('where')).toHaveTextContent('/cas')
+    } finally { window.removeEventListener('popstate', heard) }
   })
   it('closes on a click beside it', async () => {
     const user = draw()

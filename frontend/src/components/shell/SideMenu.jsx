@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { AtelierDialog } from '../atelier/AtelierDialog'
 import { Icon } from '../atelier/Icon'
 import { markSrc } from '../atelier/icons'
@@ -125,12 +125,37 @@ export function SideMenu({ can, activeId, work, rail, narrow, onToggle, onOpenDr
   )
 }
 
-/** The whole menu over the page: a modal dialog (the focus held, Escape), closed by a page chosen or a click beside it. */
+/**
+ * While the drawer is drawn it holds an entry of its own in the browser's history, on the page's address and out of the
+ * router's sight: Back leaves that entry, closes the drawer and stays on the page. Closed otherwise, the entry goes first,
+ * then what `after` holds runs.
+ */
+function useBackCloses(onClose) {
+  const after = useRef(null)
+  useEffect(() => {
+    const { state } = window.history
+    window.history.pushState({ ...state, idx: (state?.idx ?? 0) + 1, menuDrawer: true }, '')
+    let left = false
+    const onPop = (e) => { e.stopImmediatePropagation(); left = true; onClose() }
+    window.addEventListener('popstate', onPop, true)
+    return () => {
+      window.removeEventListener('popstate', onPop, true)
+      if (left || !window.history.state?.menuDrawer) { after.current?.(); return }
+      window.addEventListener('popstate', (e) => { e.stopImmediatePropagation(); after.current?.() }, { capture: true, once: true })
+      window.history.back()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return after
+}
+
+/** The whole menu over the page: a modal dialog (the focus held, Escape), closed by Back, a page chosen or a click beside it. */
 export function MenuDrawer({ onClose, ...menu }) {
   const { t } = useTranslation()
   const ref = useRef(null)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const opened = useRef(pathname)
+  const navigate = useNavigate()
+  const after = useBackCloses(onClose)
   useEffect(() => { if (pathname !== opened.current) onClose() }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const dialog = ref.current?.closest('dialog')
@@ -138,10 +163,18 @@ export function MenuDrawer({ onClose, ...menu }) {
     dialog?.addEventListener('click', beside)
     return () => dialog?.removeEventListener('click', beside)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // The page chosen opens once the drawer's own entry is gone from the history
+  const choose = (e) => {
+    const link = e.target.closest('a')
+    if (!link || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    const to = link.getAttribute('href')
+    after.current = () => navigate(to, { replace: to === pathname + search })
+    onClose()
+  }
   return (
     <AtelierDialog title={t('common.menu')} size="side-drawer" onClose={onClose} testId="menu-drawer">
-      {/* The entry of the current page chosen again changes no address: the click closes the drawer too */}
-      <nav className="side-menu" ref={ref} aria-label={t('shell.mainNav')} onClick={(e) => { if (e.target.closest('a')) onClose() }}>
+      <nav className="side-menu" ref={ref} aria-label={t('shell.mainNav')} onClickCapture={choose}>
         <MenuBody {...menu} idPrefix="drawer" />
       </nav>
     </AtelierDialog>
