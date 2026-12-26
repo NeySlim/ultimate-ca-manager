@@ -246,9 +246,8 @@ export default function SecuritySection({ settings, fieldErrors = {}, updateSett
             {(mtlsSettings.enabled || mtlsSettings.trusted_ca_id || savedMtls?.trusted_ca_id) && (
               <Select id="set-mtls_trusted_ca_id" label={t('settings.mtls.trustedCA')} value={mtlsSettings.trusted_ca_id || ''}
                 onChange={(val) => setMtlsSettings((prev) => ({ ...prev, trusted_ca_id: val }))}
-                placeholder={mtlsSettings.enabled ? t('settings.mtls.selectCA') : undefined}
                 options={[
-                  ...(mtlsSettings.enabled ? [] : [{ value: '', label: t('common.none') }]),
+                  { value: '', label: t('common.none') },
                   ...withLevels(t, cas, anchorPickerCas(cas, mtlsSettings.trusted_ca_id, savedMtls?.trusted_ca_id), (ca) => ca.descr || ca.subject || ca.refid).map((ca) => ({ value: ca.refid, label: ca.levelLabel })),
                   ...unlistedAnchors.map((id) => ({ value: id, label: savedMtls?.trusted_ca?.refid === id ? savedMtls.trusted_ca.name : id })),
                 ]} />

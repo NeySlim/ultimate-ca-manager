@@ -5117,7 +5117,6 @@
       "title": "mTLS-Authentifizierung",
       "enable": "Client-Zertifikat-Authentifizierung aktivieren",
       "trustedCA": "Vertrauenswürdige Zertifizierungsstelle",
-      "selectCA": "CA auswählen...",
       "required": "Client-Zertifikat erforderlich (kein Passwort-Fallback)",
       "requiredWarning": "Im erforderlichen Modus weist der HTTPS-Port jede Verbindung ohne gültiges Client-Zertifikat ab: Ohne Zertifikat meldet sich niemand an, und jeder Client ohne Zertifikat wird ebenfalls abgewiesen: ACME-, SCEP- und EST-Clients, die TSA, die Windows-Registrierung (CEP/CES, Kerberos und Passwort), die SSH-KRL und die SSH-Einrichtungsskripte (/ssh/krl, /ssh/setup) sowie API-Schlüssel. Nur der HTTP-Protokollport bleibt offen (CRL, OCSP, AIA und SCEP, wenn es über einfaches HTTP bereitgestellt wird). Der Modus lässt sich nur von einem Konto aus aktivieren, das ein gültiges Zertifikat der vertrauenswürdigen Zertifizierungsstelle oder einer ihr untergeordneten besitzt.",
       "offWarning": "Speichern mit deaktiviertem mTLS meldet jede Sitzung ab, die ein Client-Zertifikat geöffnet oder entsperrt hat, auch Ihre, und kein Zertifikat meldet jemanden an, bis es wieder aktiviert wird.",

@@ -74,9 +74,10 @@ describe('SecuritySection mTLS trusted CA', () => {
     expect([...field().options].map((o) => o.textContent)).toEqual([text('common.none'), 'ca-2'])
   })
 
-  it('offers no None with mTLS on', () => {
+  // mTLS may be on without a CA (a proxy that verifies the certificates)
+  it('offers None with mTLS on too', () => {
     renderMtls({ enabled: true, trusted_ca_id: 'ca-1' }, { enabled: true, trusted_ca_id: 'ca-1' })
-    expect(options().filter((o) => o.value === '' && !o.disabled)).toEqual([])
-    expect([...field().options].map((o) => o.textContent)).not.toContain(text('common.none'))
+    expect(options()[0]).toEqual({ value: '', disabled: false })
+    expect(field().options[0].textContent).toBe(text('common.none'))
   })
 })
