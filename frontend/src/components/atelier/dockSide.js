@@ -1,14 +1,22 @@
 import { createContext, useContext, useState } from 'react'
 
-/** Set by the Zone: the dock tells it when it is anchored at the right (#app.dock-right). */
+/** Set by the Zone: the dock tells it where it stands, 'right' of the page, 'cover' over it, null under it. */
 export const DockSideContext = createContext(null)
 
-// The narrowest window that offers the right anchoring: 1200 px by the maintainer's choice (the
-// mockup's dockSide() says 1400). The CSS keys on #app.dock-right, set from this one value.
-export const DOCK_RIGHT_MIN = 1200
+// Beside the panel a list keeps its name, state and expiry in view: under this width the panel covers it
+export const LIST_MIN = 560
+// The panel's own width, and the gap between the two (maquette.css: margin-left of the anchored inspector)
+export const DOCK_WIDTH = [360, 720]
+export const DOCK_GAP = 16
 
-// The defaults of the Atelier layout: a 278 px band under the list, a 460 px column beside it
-export const DOCK_DEFAULTS = { position: 'bottom', height: 278, width: 460 }
+/** The width the panel may take beside the list on a stage `stage` px wide; 0: no room for both. */
+export const widthBeside = (stage) => {
+  const room = Math.min(DOCK_WIDTH[1], Math.floor(stage) - DOCK_GAP - LIST_MIN)
+  return room >= DOCK_WIDTH[0] ? room : 0
+}
+
+// The defaults: a 460 px column beside the list; a 278 px band when the account puts it at the bottom
+export const DOCK_DEFAULTS = { position: 'right', height: 278, width: 460 }
 
 /** The one dock preference of the user (position, height, width, fold), held by InspectorProvider. */
 export const DockPreferenceContext = createContext(null)

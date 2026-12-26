@@ -1,8 +1,9 @@
 /**
- * The mockup's inspector dock: dockFrame() (the frame under the page, its resize grip, the open
- * tabs with their « +N » menu, the size, fold and close tools) and dockBody() (the heading with
- * the object's actions, its section tabs and the panel). On a phone the dock covers the screen as
- * a modal dialog: its close button takes the focus, Tab stays in it and the page behind is inert.
+ * The detail panel: dockFrame() of the mockup (the frame, its resize grip, the kept objects with their « +N »
+ * menu) and dockBody() (the heading with the object's actions, its section tabs and the panel). It stands at the
+ * right of the list; where the two have no room, or once enlarged, it covers the page; the account may put it at
+ * the bottom. Its head holds enlarge and close, the rest is in its menu. On a phone it covers the screen as a
+ * modal dialog: its close button takes the focus, Tab stays in it and the page behind is inert.
  * Escape closes it from anywhere on the page, unless a dialog or a menu answers Escape itself; on
  * close the focus returns to the row button of the object, else to the control that opened it.
  * Its position, size and fold are the user's one dock preference, the same on every page.
@@ -14,22 +15,26 @@ import { splitTabs, tabsThatFit } from '../inspector/tabFit'
 import { useToolbarMenu } from '../list/useToolbarMenu'
 import { Icon } from './Icon'
 import { dockPage, heightMax, heightMin, listRoom } from './helpers'
-import { DOCK_DEFAULTS, DOCK_RIGHT_MIN, DockSideContext, useDockPreference } from './dockSide'
-import { useDockMounted } from './openDocks'
+import { DOCK_DEFAULTS, DOCK_WIDTH as WIDTH, DockSideContext, useDockPreference, widthBeside } from './dockSide'
 
 const STEP = 20
-const WIDTH = [360, 720]
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 const OWN_ESCAPE = '[role="dialog"][aria-modal="true"]:not(.inspector), dialog[open], [role="alertdialog"], [role="menu"]:not([hidden]), [role="listbox"], [data-radix-popper-content-wrapper]'
 const ownLayerOpen = () => [...document.querySelectorAll(OWN_ESCAPE)].some((el) => !el.closest('[hidden]'))
 const visible = (el) => el && el.isConnected && el.getClientRects().length > 0
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]'
-// What the full-screen dock covers on a phone, inert while it is open (the mockup's `cover`)
-const BEHIND = '.skip, .masthead, .shell-banners, .statusbar, .page-content'
+// What the panel covers is inert while it is open: the page, and on a phone the bar too
+const BEHIND = '.skip, .masthead, .shell-banners, .page-content'
+/** The width the stage gives its content; no measure (nothing laid out) counts as all the room. */
+const stageWidth = (dock) => {
+  const stage = dock?.closest('.stage')
+  if (!stage?.clientWidth) return Infinity
+  const { paddingLeft, paddingRight } = getComputedStyle(stage)
+  return stage.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0)
+}
 const MODAL = 'dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]'
 
-/** The section tabs and the panel of the active object. */
-/** idPrefix: set where the body is shown twice (a detached window beside the dock), so its ids stay unique. */
+/** The section tabs and the panel of the active object. idPrefix: set where the body is shown twice (a detached window beside the dock), so its ids stay unique. */
 export function DockBody({ icon, title, badge, actions, sections, section, onSection, sectionsLabel, busy = false, idPrefix = '', children }) {
   const ref = useRef(null)
   const ids = sections.map(([v]) => v)
@@ -64,7 +69,7 @@ export function DockBody({ icon, title, badge, actions, sections, section, onSec
   )
 }
 
-/** The open tabs: closable, the active one always shown, those beyond the width in the « +N » menu. */
+/** The objects kept open: closable tabs, the active one always shown, those beyond the width in the « +N » menu. */
 function OpenTabs({ tabs, activeKey, onSelect, onClose, label, moreTitle, hiddenLabel }) {
   const { t } = useTranslation()
   const strip = useRef(null)
@@ -163,87 +168,121 @@ function OpenTabs({ tabs, activeKey, onSelect, onClose, label, moreTitle, hidden
   )
 }
 
+/** What the panel can do besides growing and closing; an item: { id, icon, label, onClick, checked? }. */
+function PanelMenu({ items }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const { buttonRef, menuRef, onButtonKeyDown } = useToolbarMenu(open, setOpen)
+  useEffect(() => {
+    if (!open) return undefined
+    const away = (e) => { if (!menuRef.current?.contains(e.target) && !buttonRef.current?.contains(e.target)) setOpen(false) }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [open, menuRef, buttonRef])
+  if (!items.length) return null
+  const run = (item) => { setOpen(false); buttonRef.current?.focus(); item.onClick() }
+  return (
+    <div className="pop-wrap">
+      <button ref={buttonRef} type="button" className="icon-btn" data-action="dock-menu" aria-haspopup="menu" aria-expanded={open}
+        aria-controls="dock-menu" aria-label={t('inspector.panelMenu')} title={t('inspector.panelMenu')} onClick={() => setOpen(!open)} onKeyDown={onButtonKeyDown}>
+        <Icon name="more" />
+      </button>
+      <ul ref={menuRef} className="pop-menu" id="dock-menu" role="menu" aria-label={t('inspector.panelMenu')} hidden={!open}>
+        {items.map((item) => (
+          <li key={item.id} role="none">
+            <button type="button" tabIndex={-1} className="pop-item" data-action={item.id} onClick={() => run(item)}
+              {...(item.checked === undefined ? { role: 'menuitem' } : { role: 'menuitemcheckbox', 'aria-checked': item.checked })}>
+              <Icon name={item.icon} /><span className="pop-label">{item.label}</span>
+              {item.checked !== undefined && <span className="pop-check"><Icon name="check" /></span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /**
  * @param {object} p
- * @param {string} p.label  the dock's name (« Inspecteur de certificat », « Détail : Modèles »)
- * @param {string} p.tabsLabel  the name of the open tabs
- * @param {Array<{key, title, icon, badge?}>} p.tabs  with `onCloseTab` they are closable tabs; else the one open object's label
+ * @param {string} p.label  the dock's name (« Detail: Templates »)
+ * @param {string} p.tabsLabel  the name of the kept objects' tabs
+ * @param {Array<{key, title, icon, badge?}>} p.tabs  the open object; with `onCloseTab` there may be several, drawn as tabs
  * @param {string} p.activeKey
  * @param {() => void} p.onClose
- * @param {() => void} [p.onDetach]  opens the active object in a detached window (a tool of the bar)
+ * @param {() => void} [p.onDetach]  opens the active object in a detached window
+ * @param {boolean} [p.kept] @param {() => void} [p.onKeep]  the active object stays open when another opens
  * @param {import('react').ReactNode} p.children  a DockBody
  */
-export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTab, onClose, onDetach, children }) {
+export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTab, onClose, onDetach, kept = false, onKeep, children }) {
   const { t } = useTranslation()
   const { isMobile } = useMobile()
-  useDockMounted()
-  const setZoneRight = useContext(DockSideContext)
+  const setZoneSide = useContext(DockSideContext)
   const ref = useRef(null)
-  const pref = useDockPreference()
-  const { height: stored, width: storedW, position: side, collapsed, setCollapsed } = pref
-  const setStored = (v) => pref.setGeometry({ height: v })
-  const setStoredW = (v) => pref.setGeometry({ width: v })
-  const setSide = (v) => pref.setGeometry({ position: v })
-  const [viewW, setViewW] = useState(() => window.innerWidth)
+  const { height: stored, width: storedW, position, collapsed, setCollapsed, setGeometry } = useDockPreference()
+  const [stage, setStage] = useState(Infinity)
+  // Enlarged over the page, for as long as the panel is open
+  const [grown, setGrown] = useState(false)
   const [drag, setDrag] = useState(null)
   // What the page's list leaves the bottom dock (listRoom); the stored height is held to it on screen, never rewritten
   const [room, setRoom] = useState(Infinity)
-  // The right needs room for the list beside it: under the threshold the dock goes back to the bottom
-  const right = side === 'right' && viewW >= DOCK_RIGHT_MIN && !isMobile
+  const beside = widthBeside(stage)
+  const atRight = position !== 'bottom'
+  const cover = !isMobile && (grown || (atRight && !beside))
+  const right = atRight && !cover && !isMobile
+  const bottom = !atRight && !cover && !isMobile
+  const folded = collapsed && bottom
   const height = clamp(drag ?? (Number(stored) || DOCK_DEFAULTS.height), heightMin(room), heightMax(room))
-  const width = clamp(drag ?? (Number(storedW) || DOCK_DEFAULTS.width), WIDTH[0], WIDTH[1])
-  const folded = collapsed && !isMobile && !right
+  const width = clamp(drag ?? (Number(storedW) || DOCK_DEFAULTS.width), WIDTH[0], beside || WIDTH[1])
+  const side = cover ? 'cover' : right ? 'right' : null
   const opener = useRef(typeof document !== 'undefined' ? document.activeElement : null)
   const active = useRef(activeKey)
   active.current = activeKey
   const close = useRef(onClose)
   close.current = onClose
 
-  useEffect(() => {
-    const onResize = () => setViewW(window.innerWidth)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
   // Read again after each render (rows arriving, another object) and on each resize of the stage or the page's parts
-  const bottom = !right && !isMobile
   // eslint-disable-next-line react-hooks/exhaustive-deps -- every render; set only on a change
   useLayoutEffect(() => {
-    const next = bottom ? listRoom(ref.current) : Infinity
-    setRoom((cur) => (cur === next ? cur : next))
+    setStage(stageWidth(ref.current))
+    setRoom(bottom ? listRoom(ref.current) : Infinity)
   })
   useEffect(() => {
     const dock = ref.current
-    if (!bottom || !dock || typeof ResizeObserver === 'undefined') return undefined
+    const box = dock?.closest('.stage')
+    if (!box || typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(() => {
-      const next = listRoom(dock)
-      setRoom((cur) => (cur === next ? cur : next))
+      setStage(stageWidth(dock))
+      if (bottom) setRoom(listRoom(dock))
     })
-    const stage = dock.closest('.stage')
-    if (stage) observer.observe(stage)
-    for (const el of dockPage(dock)?.children || []) observer.observe(el)
+    observer.observe(box)
+    if (bottom) for (const el of dockPage(dock)?.children || []) observer.observe(el)
     return () => observer.disconnect()
   }, [bottom])
-  useEffect(() => {
-    setZoneRight?.(right)
-    return () => setZoneRight?.(false)
-  }, [right, setZoneRight])
+  useLayoutEffect(() => {
+    setZoneSide?.(side)
+    return () => setZoneSide?.(null)
+  }, [side, setZoneSide])
 
   // A module object opened unfolds the dock (the mockup's openItem()); Certificates unfold in openEntity
   useEffect(() => {
     if (!onCloseTab) setCollapsed(false)
   }, [activeKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // On a phone the dock is a dialog over the page: its close button takes the focus
-  useEffect(() => {
-    if (isMobile) ref.current?.querySelector('[data-action="close-dock"]')?.focus()
-  }, [isMobile])
+  // Over the page the panel holds the focus: on a phone always, else when it was on what is now covered
+  const over = isMobile || cover
+  useLayoutEffect(() => {
+    if (!over) return
+    const cur = document.activeElement
+    if (isMobile || !cur || cur === document.body || cur.closest?.('.page-content')) ref.current?.querySelector('[data-action="close-dock"]')?.focus()
+  }, [over, isMobile])
 
-  // On a phone the page, the bars and the skip link are inert behind the dock, as the mockup's cover;
-  // a part that holds a modal dialog opened over the dock is not (the dialog makes the rest inert)
+  // What the panel covers is inert, as the mockup's cover; a part that holds a modal dialog
+  // opened over the dock is not (the dialog makes the rest inert)
   useEffect(() => {
-    if (!isMobile) return undefined
+    if (!over) return undefined
     const dock = ref.current
-    const covered = [...document.querySelectorAll(BEHIND)].filter((el) => !el.hasAttribute('inert') && !el.contains(dock))
+    const page = dockPage(dock)
+    const covered = (isMobile ? [...document.querySelectorAll(BEHIND)] : [page]).filter((el) => el && !el.hasAttribute('inert') && !el.contains(dock))
     const sync = () => covered.forEach((el) => {
       const holds = el.querySelector(MODAL)
       if (holds && el.hasAttribute('inert')) el.removeAttribute('inert')
@@ -256,7 +295,7 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
       watch.disconnect()
       covered.forEach((el) => el.removeAttribute('inert'))
     }
-  }, [isMobile])
+  }, [over, isMobile])
 
   // On a phone Tab and Shift Tab go round the dock's controls; a dialog over it keeps its own
   useEffect(() => {
@@ -302,20 +341,19 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
 
   // The saved height is bound by the window alone; at the list's ceiling a taller saved height stays as it is
   const setSize = (v) => {
-    if (right) setStoredW(Math.round(clamp(v, WIDTH[0], WIDTH[1])))
+    if (right) setGeometry({ width: Math.round(clamp(v, WIDTH[0], beside)) })
     else {
       const saved = Number(stored) || DOCK_DEFAULTS.height
       const want = Math.round(clamp(v, heightMin(), heightMax()))
       const next = want >= heightMax(room) && saved >= heightMax(room) ? saved : want
-      if (next !== Number(stored)) setStored(next)
+      if (next !== Number(stored)) setGeometry({ height: next })
     }
     setCollapsed(false)
   }
+  const [min, max] = right ? [WIDTH[0], beside] : [heightMin(room), heightMax(room)]
   const size = right ? width : height
   const onGripKey = (e) => {
-    const v = right
-      ? { ArrowLeft: width + STEP, ArrowRight: width - STEP, Home: WIDTH[0], End: WIDTH[1] }[e.key]
-      : { ArrowUp: height + STEP, ArrowDown: height - STEP, Home: heightMin(room), End: heightMax(room) }[e.key]
+    const v = { [right ? 'ArrowLeft' : 'ArrowUp']: size + STEP, [right ? 'ArrowRight' : 'ArrowDown']: size - STEP, Home: min, End: max }[e.key]
     if (v === undefined) return
     e.preventDefault()
     setSize(v)
@@ -327,66 +365,52 @@ export function Dock({ label, tabsLabel, tabs, activeKey, onSelectTab, onCloseTa
     let last = from
     e.currentTarget.setPointerCapture?.(e.pointerId)
     const move = (ev) => {
-      last = right ? clamp(from + start - ev.clientX, WIDTH[0], WIDTH[1]) : clamp(from + start - ev.clientY, heightMin(room), heightMax(room))
+      last = clamp(from + start - (right ? ev.clientX : ev.clientY), min, max)
       setDrag(last)
     }
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDrag(null); setSize(last) }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
   }
-  // The button moves the bottom dock by at least one STEP toward an end, and is off when neither end is a step away
-  const tall = Math.min(420, heightMax(room))
-  const shrunk = DOCK_DEFAULTS.height <= Math.min(heightMax(room), height) - STEP ? DOCK_DEFAULTS.height : heightMin(room)
-  const grown = right ? width >= 600 : height >= 360 || (tall - height < STEP && height - shrunk > tall - height)
-  const stuck = !right && Math.max(tall - height, height - shrunk) < STEP
+
+  const several = !!onCloseTab && tabs.length > 1
+  const items = [
+    onKeep && { id: 'dock-keep', icon: 'pin', label: t('inspector.keepOpen'), checked: kept, onClick: onKeep },
+    !isMobile && { id: 'dock-side', icon: atRight ? 'dockBottom' : 'dockRight', label: t(atRight ? 'inspector.dockBottom' : 'inspector.dockRight'),
+      onClick: () => { setGrown(false); setCollapsed(false); setGeometry({ position: atRight ? 'bottom' : 'right' }) } },
+    bottom && !folded && { id: 'dock-collapse', icon: 'minimize', label: t('inspector.collapse'), onClick: () => setCollapsed(true) },
+    onDetach && !isMobile && { id: 'dock-detach', icon: 'layers', label: t('inspector.detach'), onClick: onDetach },
+  ].filter(Boolean)
+  // Nothing to enlarge where the panel covers the page for want of room
+  const canGrow = grown || right || (bottom && !folded)
+  const tool = (action, icon, key, onClick, more) => (
+    <button type="button" className="icon-btn" data-action={action} aria-label={t(key)} title={t(key)} onClick={onClick} {...more}><Icon name={icon} /></button>
+  )
 
   return (
     <aside ref={ref} className={folded ? 'inspector collapsed' : 'inspector'} id="inspector" aria-label={label}
       {...(isMobile ? { role: 'dialog', 'aria-modal': 'true' } : {})} style={{ '--dock': `${height}px`, '--dock-w': `${width}px` }}>
-      <div className="resize-grip" id="dock-resize" role="separator" tabIndex={0}
-        aria-label={t(right ? 'inspector.resizeWidth' : 'inspector.resizeHeight')} aria-orientation={right ? 'vertical' : 'horizontal'}
-        aria-valuemin={right ? WIDTH[0] : heightMin(room)} aria-valuemax={right ? WIDTH[1] : heightMax(room)} aria-valuenow={Math.round(size)}
-        onKeyDown={onGripKey} onPointerDown={onGripDown} />
-      <div className="dock-tabs">
-        {onCloseTab ? (
+      {(right || bottom) && (
+        <div className="resize-grip" id="dock-resize" role="separator" tabIndex={0}
+          aria-label={t(right ? 'inspector.resizeWidth' : 'inspector.resizeHeight')} aria-orientation={right ? 'vertical' : 'horizontal'}
+          aria-valuemin={min} aria-valuemax={max === Infinity ? undefined : max} aria-valuenow={Math.round(size)}
+          onKeyDown={onGripKey} onPointerDown={onGripDown} />
+      )}
+      {/* One object needs no strip of tabs: the tools sit on its heading's line */}
+      <div className={several || folded ? 'dock-tabs' : 'dock-tabs bare'}>
+        {several ? (
           <OpenTabs tabs={tabs} activeKey={activeKey} onSelect={(k) => { onSelectTab?.(k); setCollapsed(false) }} onClose={onCloseTab} label={tabsLabel}
             moreTitle={(n) => t('inspector.moreOpen', { count: n })} hiddenLabel={(n) => t('inspector.hiddenObjectsCount', { count: n })} />
-        ) : (
-          <div className="open-tabs" aria-label={tabsLabel}>
-            {tabs.map((tab) => (
-              <div key={tab.key} className="open-tab active">
-                <span className="open-tab-label"><Icon name={tab.icon} /><span className="tab-name">{tab.title}</span></span>
-              </div>
-            ))}
+        ) : folded && (
+          <div className="open-tabs">
+            <div className="open-tab active"><span className="open-tab-label"><Icon name={tabs[0]?.icon} /><span className="tab-name">{tabs[0]?.title}</span></span></div>
           </div>
         )}
         <div className="dock-tools">
-          {viewW >= DOCK_RIGHT_MIN && (
-            <button type="button" className="icon-btn dock-side-button" data-action="dock-side" aria-label={t(right ? 'inspector.dockBottom' : 'inspector.dockRight')}
-              title={t(right ? 'inspector.dockBottom' : 'inspector.dockRight')} onClick={() => { setSide(right ? 'bottom' : 'right'); setCollapsed(false) }}>
-              <Icon name={right ? 'dockBottom' : 'dockRight'} />
-            </button>
-          )}
-          <button type="button" className="icon-btn size-button" data-action="dock-size" aria-label={t(grown ? 'inspector.shrink' : 'inspector.grow')}
-            title={t(right ? 'inspector.changeWidth' : 'inspector.changeHeight')}
-            disabled={stuck}
-            onClick={() => setSize(right ? (grown ? DOCK_DEFAULTS.width : 640) : (grown ? shrunk : tall))}>
-            <Icon name="expand" />
-          </button>
-          {!right && (
-            <button type="button" className="icon-btn collapse-button" data-action="dock-collapse" aria-expanded={!folded}
-              aria-label={t(folded ? 'inspector.expand' : 'inspector.collapse')} onClick={() => setCollapsed(!collapsed)}>
-              <Icon name={folded ? 'up' : 'minimize'} />
-            </button>
-          )}
-          {onDetach && !isMobile && (
-            <button type="button" className="icon-btn" data-action="dock-detach" aria-label={t('inspector.detach')} title={t('inspector.detach')} onClick={onDetach}>
-              <Icon name="layers" />
-            </button>
-          )}
-          <button type="button" className="icon-btn" data-action="close-dock" aria-label={t('inspector.close')} onClick={() => close.current?.()}>
-            <Icon name="close" />
-          </button>
+          {folded && tool('dock-unfold', 'up', 'inspector.expand', () => setCollapsed(false), { 'aria-expanded': false })}
+          {canGrow && tool('dock-size', 'expand', grown ? 'inspector.shrink' : 'inspector.grow', () => setGrown(!grown), { 'aria-pressed': grown })}
+          <PanelMenu items={items} />
+          {tool('close-dock', 'close', 'inspector.close', () => close.current?.())}
         </div>
       </div>
       {!folded && children}

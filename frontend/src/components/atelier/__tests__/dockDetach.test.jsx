@@ -1,4 +1,4 @@
-/** The dock's Detach tool: offered with a title where a window can open, never on a phone. */
+/** Detach, in the panel's menu: offered where a window can open, never on a phone. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
@@ -19,23 +19,26 @@ const dock = (onDetach) => render(
 beforeEach(() => { size.isMobile = false })
 
 describe('Detach in the dock', () => {
-  it('is a titled tool of the bar that detaches the object', () => {
+  const item = () => {
+    const more = screen.queryByRole('button', { name: 'inspector.panelMenu' })
+    if (more) fireEvent.click(more)
+    return screen.queryByRole('menuitem', { name: 'inspector.detach' })
+  }
+
+  it('is an entry of the menu that detaches the object', () => {
     const onDetach = vi.fn()
     dock(onDetach)
-    const button = screen.getByRole('button', { name: 'inspector.detach' })
-    expect(button).toHaveAttribute('title', 'inspector.detach')
-    expect(button.closest('.dock-tools')).not.toBeNull()
-    fireEvent.click(button)
+    fireEvent.click(item())
     expect(onDetach).toHaveBeenCalledTimes(1)
   })
 
   it('is absent without a window to open, and on a phone', () => {
     const { unmount } = dock(undefined)
-    expect(screen.queryByRole('button', { name: 'inspector.detach' })).toBeNull()
+    expect(item()).toBeNull()
     unmount()
     size.isMobile = true
     dock(vi.fn())
-    expect(screen.queryByRole('button', { name: 'inspector.detach' })).toBeNull()
+    expect(item()).toBeNull()
   })
 
   it('gives the body ids of its own when asked, so a window beside the dock does not repeat them', () => {

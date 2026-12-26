@@ -82,6 +82,10 @@ const mount = () => render(
   </MemoryRouter>,
 )
 const dock = () => document.getElementById('inspector')
+const keep = () => {
+  fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.panelMenu' }))
+  fireEvent.click(within(dock()).getByRole('menuitemcheckbox', { name: 'inspector.keepOpen' }))
+}
 const open = async (label, name) => {
   fireEvent.click(screen.getByText(label))
   if (name) await within(dock()).findByRole('heading', { name })
@@ -103,20 +107,30 @@ describe('the zone inspector frame (dockFrame)', () => {
     await open('open-7', 'web.example.com')
     expect(dock().closest('.atl')).not.toBeNull()
     expect(dock()).toHaveAttribute('aria-label', 'inspector.regionCertificate')
-    // The tab is named by an effect, which React 19 may run a task after the heading's render
-    expect(await within(dock().querySelector('.open-tabs')).findByRole('button', { name: /web\.example\.com/, pressed: true })).toBeInTheDocument()
+    // One certificate: its heading names it, no strip of tabs repeats it
+    expect(dock().querySelector('.open-tabs')).toBeNull()
   })
 
-  it('opens a second certificate as a tab, switches, and closes a tab by its own button', async () => {
+  it('puts a second certificate in the place of the first', async () => {
     mount()
     await open('open-7', 'web.example.com')
+    await open('open-8', 'api.example.com')
+    expect(within(dock()).queryByRole('heading', { name: 'web.example.com' })).toBeNull()
+    expect(dock().querySelector('.open-tab')).toBeNull()
+  })
+
+  it('keeps one open beside the next as tabs, switches, and closes a tab by its own button', async () => {
+    mount()
+    await open('open-7', 'web.example.com')
+    keep()
     await open('open-8', 'api.example.com')
     const tabs = dock().querySelectorAll('.open-tab')
     expect(tabs).toHaveLength(2)
     fireEvent.click(tabs[0].querySelector('[data-active]'))
     await within(dock()).findByRole('heading', { name: 'web.example.com' })
     fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.closeTab:api.example.com' }))
-    await waitFor(() => expect(dock().querySelectorAll('.open-tab')).toHaveLength(1))
+    await waitFor(() => expect(dock().querySelectorAll('.open-tab')).toHaveLength(0))
+    expect(within(dock()).getByRole('heading', { name: 'web.example.com' })).toBeInTheDocument()
   })
 
   it('closes from its close button, the focus back on the row button', async () => {
@@ -131,9 +145,9 @@ describe('the zone inspector frame (dockFrame)', () => {
   it('keeps its size in the user\'s inspector preference', async () => {
     mount()
     await open('open-7', 'web.example.com')
-    fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.grow' }))
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('ucm-inspector-prefs')).height).toBe(420))
-    expect(dock().style.getPropertyValue('--dock')).toBe('420px')
+    fireEvent.keyDown(within(dock()).getByRole('separator'), { key: 'ArrowLeft' })
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('ucm-inspector-prefs')).width).toBe(480))
+    expect(dock().style.getPropertyValue('--dock-w')).toBe('480px')
   })
 
   it('sends a trusted certificate opened from here to the Trust Store, beside the open certificates', async () => {
@@ -141,7 +155,7 @@ describe('the zone inspector frame (dockFrame)', () => {
     await open('open-7', 'web.example.com')
     fireEvent.click(screen.getByText('open-trusted'))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/truststore/3'))
-    expect(dock().querySelectorAll('.open-tab')).toHaveLength(1)
+    expect(within(dock()).getByRole('heading', { name: 'web.example.com' })).toBeInTheDocument()
   })
 })
 

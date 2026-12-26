@@ -1,6 +1,6 @@
 /**
  * The certificate active in the Certificates zone's dock and its section live in the URL (`item`,
- * `section`), with every open certificate (`open`) once there are several: a reload or a shared link
+ * `section`), with those kept open (`open`): a reload or a shared link
  * reopens them, Back closes the dock, the deep link /certificates/:id becomes the dock's item. The
  * tab titles travel with the open certificates. Real page, real inspector.
  */
@@ -77,6 +77,11 @@ const at = (url) => render(
   </MemoryRouter>,
 )
 const dock = () => document.getElementById('inspector')
+// "Keep open", in the panel's menu
+const keep = () => {
+  fireEvent.click(within(dock()).getByRole('button', { name: 'inspector.panelMenu' }))
+  fireEvent.click(within(dock()).getByRole('menuitemcheckbox', { name: 'inspector.keepOpen' }))
+}
 // Every open tab, shown or under « +N », by its key (the certificate id), with its title
 const tabTitles = () => {
   const out = {}
@@ -127,22 +132,26 @@ describe('the certificate dock in the URL', () => {
     at('/certificates?item=7')
     await waitFor(() => expect(dock()).not.toBeNull())
     fireEvent.click(await screen.findByRole('button', { name: 'mail.example.com' }))
-    await waitFor(() => expect(where).toBe('/certificates?item=8&open=7%2C8'))
+    await waitFor(() => expect(where).toBe('/certificates?item=8'))
+    expect(dock().querySelector('.open-tab')).toBeNull()
     fireEvent.click(dock().querySelector('[data-action="close-dock"]'))
     await waitFor(() => expect(where).toBe('/certificates'))
   })
 })
 
-describe('several open certificates (the mockup\'s open=…&active=…)', () => {
-  it('writes every open certificate in the URL, the active one as item', async () => {
+describe('several certificates kept open (open=…, item the active one)', () => {
+  it('writes those kept in the URL, the active one as item', async () => {
     at('/certificates')
     fireEvent.click(await screen.findByRole('button', { name: 'web.example.com' }))
     await waitFor(() => expect(where).toBe('/certificates?item=7'))
+    keep()
+    await waitFor(() => expect(where).toBe('/certificates?item=7&open=7'))
     fireEvent.click(await screen.findByRole('button', { name: 'mail.example.com' }))
-    await waitFor(() => expect(where).toBe('/certificates?item=8&open=7%2C8'))
+    await waitFor(() => expect(where).toBe('/certificates?item=8&open=7'))
     // Back to the first tab: the list stays, the item follows
     fireEvent.click(dock().querySelector('.open-tab [data-active="7"], .tabs-menu-open[data-active="7"]'))
-    await waitFor(() => expect(where).toBe('/certificates?item=7&open=7%2C8'))
+    await waitFor(() => expect(where).toBe('/certificates?item=7&open=7'))
+    expect(Object.keys(tabTitles())).toEqual(['7', '8'])
   })
 
   it('reopens every certificate the URL lists on a reload, the item active, each tab named', async () => {
@@ -154,12 +163,14 @@ describe('several open certificates (the mockup\'s open=…&active=…)', () => 
     expect(where).toBe('/certificates?item=8&open=7,8,9')
   })
 
-  it('closing a tab rewrites the list, and the last one left goes back to item alone', async () => {
+  it('closing a tab rewrites the list; the last one left needs no strip of tabs', async () => {
     at('/certificates?item=8&open=7,8')
     await waitFor(() => expect(Object.keys(tabTitles())).toEqual(['7', '8']))
     fireEvent.click(dock().querySelector('[data-close-tab="7"]'))
+    await waitFor(() => expect(where).toBe('/certificates?item=8&open=8'))
+    expect(tabTitles()).toEqual({})
+    keep()
     await waitFor(() => expect(where).toBe('/certificates?item=8'))
-    expect(Object.keys(tabTitles())).toEqual(['8'])
   })
 })
 
@@ -168,6 +179,7 @@ describe('the open tabs keep their titles (the entry carries them)', () => {
     at('/certificates')
     fireEvent.click(await screen.findByRole('button', { name: 'web.example.com' }))
     expect(await within(dock()).findByRole('heading', { name: 'web.example.com' })).toBeInTheDocument()
+    keep()
     fireEvent.click(await screen.findByRole('button', { name: 'mail.example.com' }))
     await waitFor(() => expect(tabTitles()).toEqual({ 7: 'web.example.com', 8: 'mail.example.com' }))
     act(() => nav('/elsewhere'))
