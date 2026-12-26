@@ -53,13 +53,19 @@ describe('RowActions', () => {
     expect(document.activeElement).toBe(button())
   })
 
-  it('is walked with the arrows past what is off, and Escape gives the focus back to its button', () => {
+  it('is walked with the arrows, what is off included, and Escape gives the focus back to its button', () => {
     const outer = vi.fn()
     document.addEventListener('keydown', outer)
     show()
     fireEvent.click(button())
     const at = () => document.activeElement.textContent
     expect(at()).toBe('Edit')
+    // Off, it is read and not run
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
+    expect(at()).toBe('Disable')
+    expect(document.activeElement).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(document.activeElement)
+    expect(menu()).not.toBeNull()
     fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
     expect(at()).toBe('Delete')
     fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })

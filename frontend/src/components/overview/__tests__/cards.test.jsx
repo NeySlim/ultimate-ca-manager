@@ -68,6 +68,9 @@ describe('card states', () => {
     fetcher.mockResolvedValueOnce({ data: empty, meta: { total: 0 } })
     show(<Card />)
     expect(await screen.findByText(emptyText)).toBeTruthy()
+    // Nothing is counted: no « ? » that explains figures
+    expect(document.getElementById(`card-${id}-help`)).toBeNull()
+    expect(card(id).querySelector('.card-title .help-tip, .card-title button')).toBeNull()
 
     fetcher.mockRejectedValueOnce(Object.assign(error(500), { request: 'GET /api/v2/x' })).mockResolvedValueOnce({ data: empty, meta: { total: 0 } })
     show(<Card />)
