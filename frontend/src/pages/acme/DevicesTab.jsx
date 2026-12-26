@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Btn, IconBtn, Pill, ListView, Toolbar, SearchField, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, useSortParam } from '../../components/atelier'
+import { Btn, FilterChips, IconBtn, Pill, ListView, Toolbar, SearchField, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, useSortParam } from '../../components/atelier'
 import { useDockSelection, asId } from '../../components/atelier/useDockParam'
 import { Modal } from '../../components/atelier/Form'
 import { copyRow, fact } from '../../components/atelier/facts'
@@ -25,7 +25,7 @@ const NEWEST = { key: 'created_at', asc: false }
 const SORT_KEYS = ['name', 'identifier', 'created_at', 'last_issued_at', 'enabled']
 const EMPTY = { page: 1, per_page: PER_PAGE, total: 0 }
 
-export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete, createSignal = 0, onTotal }) {
+export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete, creating = false, onCreating, onTotal }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const { showError, showSuccess } = useNotification()
@@ -49,9 +49,6 @@ export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete
   const mark = `${sort.key}:${sort.asc}:${state}:${search}`
   const [marked, setMarked] = useState(mark)
   if (marked !== mark) { setMarked(mark); setPage(1) }
-  // The head's button counts its clicks: one more opens the form
-  const [seenSignal, setSeenSignal] = useState(createSignal)
-  if (seenSignal !== createSignal) { setSeenSignal(createSignal); setEditing({}) }
 
   // The open device lives in the URL (`item`); its certificates are read with it
   const loadDevice = useCallback((id) => acmeService.getDevice(asId(id)).then((res) => res?.data), [])
@@ -105,6 +102,9 @@ export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete
   const pages = Math.max(1, Math.ceil((meta.total || 0) / (meta.per_page || PER_PAGE)))
   const certs = device?.valid_certificates
   const filtered = Boolean(query || state)
+  // The head's button and the empty block open the same form
+  const form = editing || (creating ? {} : null)
+  const closeForm = () => { setEditing(null); onCreating?.(false) }
 
   const dock = device && (
     <Dock label={t('atelier.detailOf', { name: t('acme.views.devices') })} tabsLabel={t('atelier.openItem')} activeKey={device.id}
@@ -146,14 +146,14 @@ export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete
     <>
       <DeviceSettings cas={cas} profileNames={profileNames} canWrite={canWrite} />
       <ListView label={t('acme.views.devices')} caption={t('acme.devices.caption')} icon="monitor" rows={items} loading={loading}
-        filters={{
-          views: [{ id: '', label: t('common.all') }, { id: 'true', label: t('acme.devices.authorized') }, { id: 'false', label: t('acme.devices.disabled') }],
-          active: state, onChange: setState, label: t('acme.filterByState'),
-          aside: <span className="phone-aside">{t('acme.devices.totalCount', { count: meta.total })}</span>,
-        }}
+        blank={!loading && !filtered && !search && !meta.total}
         toolbar={(
           <Toolbar>
             <SearchField id="acme-device-search" name="q" label={t('acme.devices.search')} placeholder={t('acme.devices.search')} value={query} onChange={setQuery} />
+            <FilterChips label={t('acme.filterByState')} active={state} onChange={setState} views={[
+              { id: '', label: t('common.all') }, { id: 'true', label: t('acme.devices.authorized'), count: meta.states?.enabled },
+              { id: 'false', label: t('acme.devices.disabled'), count: meta.states?.disabled },
+            ]} />
             {canWrite && <Btn icon="upload" write id="acme-device-import" onClick={() => setImporting(true)}>{t('acme.devices.import')}</Btn>}
             <IconBtn icon="refresh" label={t('common.refresh')} onClick={load} />
           </Toolbar>
@@ -170,7 +170,8 @@ export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete
           <NoMatch title={t('table.noResults')} text={t('table.adjustFilters')} resetLabel={t('table.clearFilters')} onReset={() => { setQuery(''); setState('') }} />
         ) : (
           <EmptyBlock id="acme-devices" icon="monitor" title={t('acme.devices.empty')} text={t('acme.devices.emptyDesc')}
-            action={canWrite ? { label: t('acme.devices.add'), icon: 'plus', onClick: () => setEditing({}), primary: true } : undefined} />
+            action={canWrite ? [{ label: t('acme.devices.add'), icon: 'plus', onClick: () => setEditing({}), primary: true },
+              { label: t('acme.devices.import'), icon: 'upload', onClick: () => setImporting(true), write: true }] : undefined} />
         )}
         footer={{
           range: t('acme.devices.totalCount', { count: meta.total }),
@@ -178,8 +179,8 @@ export default function DevicesTab({ cas, profileNames = [], canWrite, canDelete
         }} />
       <SlotDock>{dock}</SlotDock>
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={t(editing?.id ? 'acme.devices.editTitle' : 'acme.devices.addTitle')} testId="acme-device-dialog">
-        {editing && <DeviceForm device={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); changed() }} />}
+      <Modal open={!!form} onClose={closeForm} title={t(editing?.id ? 'acme.devices.editTitle' : 'acme.devices.addTitle')} testId="acme-device-dialog">
+        {form && <DeviceForm device={form.id ? form : null} onClose={closeForm} onSaved={() => { closeForm(); changed() }} />}
       </Modal>
       <Modal open={importing} onClose={() => setImporting(false)} title={t('acme.devices.importTitle')} testId="acme-device-import-dialog">
         {importing && <DeviceImport onClose={() => setImporting(false)} onImported={load} />}

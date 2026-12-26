@@ -328,7 +328,6 @@
     "passwordMismatch": "Passwords do not match.",
     "privateKey": "Private Key",
     "imported": "Imported",
-    "acme": "ACME",
     "scep": "SCEP",
     "rbac": "Access Control",
     "operations": "Operations",
@@ -493,7 +492,9 @@
     "noExpiry": "No expiry",
     "noExpiryOption": "Without expiry",
     "noExpiryHint": "The certificate never expires (notAfter 9999-12-31): only its revocation ends it.",
-    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed."
+    "noExpiryRenewHint": "Renewed without expiry, unless a duration is typed.",
+    "acmeServer": "ACME server",
+    "acmeClient": "Public certificates"
   },
   "commandPalette": {
     "searchPlaceholder": "Certificate, page or action…",
@@ -2589,7 +2590,6 @@
     "agreeToTermsRequired": "You must agree to the Terms of Service",
     "contactEmailHelper": "Email for certificate expiry notifications",
     "allCAs": "All CAs",
-    "allSources": "All Sources",
     "method": "Method",
     "provider": "DNS Provider",
     "orderId": "Order ID",
@@ -2609,14 +2609,12 @@
     "accountDeletedSuccess": "Account deleted successfully",
     "unknownCA": "Unknown CA",
     "letsEncrypt": "Let's Encrypt",
-    "localAcme": "Local ACME",
     "letsEncryptLabel": "LET'S ENCRYPT",
     "localAcmeLabel": "LOCAL ACME",
     "dnsProviders": "DNS Providers",
     "server": "Local ACME",
     "letsEncryptAbout": "Let's Encrypt Certificates",
     "letsEncryptAboutDesc": "Request free SSL/TLS certificates from Let's Encrypt. Certificates are valid for 90 days and can be automatically renewed.",
-    "viewHistoryForCertificates": "Issued certificates are displayed in the History tab.",
     "requestCertificate": "Request Certificate",
     "requestCertificateTitle": "Request Let's Encrypt Certificate",
     "noClientOrders": "No certificate requests",
@@ -2775,12 +2773,6 @@
     "subtitle": "{{count}} ACME accounts",
     "daysLeft": "{{count}} days left",
     "daysLeft_one": "{{count}} day left",
-    "groups": {
-      "letsEncrypt": "Let's Encrypt",
-      "localAcme": "Local ACME",
-      "history": "History",
-      "client": "ACME client"
-    },
     "challengeValidated": "Challenge validated: order ready for finalization",
     "checkStatus": "Check Status",
     "retryVerification": "Retry",
@@ -2842,7 +2834,6 @@
     "proxyPruneReplacedCertificates": "Purge replaced certificates",
     "proxyPruneReplacedCertificatesDesc": "Automatically delete proxy-imported certificates once a renewal for the same domains succeeds. Revoked certificates are always kept.",
     "proxyNoCaAccounts": "No external CA accounts configured. Add one in Certificate Authorities (CA) below.",
-    "proxyManageCaAccountsHint": "EAB credentials and per-CA settings are managed in Certificate Authorities (CA) below.",
     "proxyEnabled": "Expose via ACME proxy",
     "proxySlug": "Proxy path (slug)",
     "proxySlugHelper": "URL: /acme/proxy/<slug>/directory (lowercase letters, digits, hyphens).",
@@ -3225,8 +3216,6 @@
       "portInvalid": "Enter 0 (disabled) or a port from 1024 to 65535.",
       "portRestartRequired": "Restart UCM to apply the new port."
     },
-    "unit_one": "{{count}} account",
-    "unit_other": "{{count}} accounts",
     "accountsRange_one": "{{shown}} of {{count}} account",
     "accountsRange_other": "{{shown}} of {{count}} accounts",
     "accountsCaption": "ACME accounts. Activate a name to open its detail.",
@@ -3236,7 +3225,6 @@
       "revoked": "Revoked"
     },
     "filterByState": "Filter by state",
-    "copyDirectory": "Copy the directory URL",
     "contact": "Contact",
     "noContact": "None",
     "createdOn": "Created",
@@ -3261,14 +3249,7 @@
       "localdomains": "Domains",
       "eab": "EAB credentials",
       "devices": "Devices",
-      "config": "Server settings",
-      "letsencrypt": "Client settings",
-      "client": "ACME client",
-      "letsencryptorders": "Client orders",
-      "upstream": "Upstream CAs",
-      "dns": "DNS providers",
-      "domains": "Client domains",
-      "history": "Issued certificates"
+      "dns": "DNS providers"
     },
     "ordersCaption": "ACME orders. Activate a name to open its detail.",
     "deleteOrderOf": "Delete the order of {{domain}}",
@@ -3303,8 +3284,8 @@
       "revoked": "Revoked"
     },
     "identifier": "Identifier",
-    "emptyAccountsTitle": "No ACME account",
-    "emptyAccountsText": "ACME clients (certbot, cert-manager, acme.sh) create their account themselves with the directory: copy its URL into their configuration.",
+    "emptyAccountsTitle": "No client yet",
+    "emptyAccountsText": "Give the address above to your ACME clients (certbot, cert-manager, acme.sh): each one opens its account itself.",
     "termsOfServiceTitle": "Title",
     "termsOfServiceBody": "Text",
     "accountsListPartial": "Partial list: {{loaded}} of {{total}} accounts loaded. Refresh to try again.",
@@ -3387,7 +3368,12 @@
       "eabUcm": "The ACME server of UCM requires EAB: in these configurations, <EAB_KID> and <EAB_HMAC> are credentials of the EAB view of UCM, not those of the upstream CA.",
       "eabUcmLink": "Open the EAB view",
       "clients": "Client configuration"
-    }
+    },
+    "clientAccounts": "CA accounts",
+    "proxyByHand": "Set it up by hand",
+    "proxyAddress": "Proxy address",
+    "clientEmptyTitle": "No public certificate yet",
+    "clientEmptyText": "UCM requests and renews certificates from Let's Encrypt or another public CA, and can relay the requests of your own ACME clients."
   },
   "scep": {
     "title": "SCEP Protocol",
@@ -9608,7 +9594,7 @@
       "truststore": "Imported external trust anchors.",
       "tools": "Decode, convert and check certificates and keys.",
       "userCertificates": "Personal certificates of users.",
-      "acme": "Automated accounts, orders and challenges.",
+      "acme": "Certificates your own CA gives to ACME clients.",
       "scep": "Enrollment of devices and MDM.",
       "est": "Secure enrollment over HTTPS.",
       "tsa": "Time-stamping of documents and signatures.",
@@ -9627,7 +9613,8 @@
       "audit": "Journal of operations and sign-ins.",
       "logs": "Technical logs of the service.",
       "settings": "General configuration of the instance.",
-      "sshHosts": "Servers enrolled by the SSH agent and their host certificates"
+      "sshHosts": "Servers enrolled by the SSH agent and their host certificates",
+      "acmeClient": "Let's Encrypt and other public CAs (ACME client)."
     },
     "moduleLabel": {
       "crlOcsp": "CRL / OCSP",

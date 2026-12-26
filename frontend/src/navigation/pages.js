@@ -37,6 +37,7 @@ export const pages = {
   templates: lazyWithRetry(() => import('../pages/TemplatesPage')),
   users: lazyWithRetry(() => import('../pages/UsersGroupsPage')),
   acme: lazyWithRetry(() => import('../pages/ACMEPage')),
+  'acme-client': lazyWithRetry(() => import('../pages/ACMEClientPage')),
   scep: lazyWithRetry(() => import('../pages/SCEPPage')),
   est: lazyWithRetry(() => import('../pages/ESTPage')),
   tsa: lazyWithRetry(() => import('../pages/TSAPage')),

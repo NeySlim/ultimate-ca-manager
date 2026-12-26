@@ -9,16 +9,17 @@ import { compactRun } from '../../lib/relativeTime'
 import { formatDate } from '../../lib/utils'
 
 /**
+ * @param {string} [stateLabel]  what the state is of, when it is not the whole service
  * @param {boolean} enabled
  * @param {string} [needsCa]  where a missing authority is chosen
  * @param {string} [turnOn]  where a disabled service is turned on
  * @param {{name: string, to?: string}} [authority]
- * @param {string} [address]  the one address clients are given
+ * @param {string} [address]  the one address clients are given; `addressLabel` when it needs its own name
  * @param {string|null} [lastOperation]  ISO date, null when there is none, undefined when the protocol does not say
  * @param {string|null} [lastFailure]
  * @param {Array<{id: string, label: string, value: import('react').ReactNode}>} [facts]  what one page adds
  */
-export function ProtocolStatus({ label, enabled, needsCa, turnOn, authority, address, lastOperation, lastFailure, facts = [] }) {
+export function ProtocolStatus({ label, stateLabel, enabled, needsCa, turnOn, authority, address, addressLabel, lastOperation, lastFailure, facts = [] }) {
   const { t } = useTranslation()
   const say = (key) => t(`protocols.status.${key}`)
   const missing = enabled && needsCa
@@ -29,14 +30,14 @@ export function ProtocolStatus({ label, enabled, needsCa, turnOn, authority, add
   return (
     <section className="protocol-status" aria-label={label}>
       <dl>
-        <Cell label={say('state')}>
+        <Cell label={stateLabel || say('state')}>
           <Pill tone={state.tone} label={say(state.key)} />
           {link && <TextLink to={link.to}>{link.label}</TextLink>}
         </Cell>
         {authority && !missing && (
           <Cell label={say('authority')}>{authority.to ? <TextLink to={authority.to}>{authority.name}</TextLink> : authority.name}</Cell>
         )}
-        {address && <Cell label={say('address')} wide><CodeValue value={address} label={say('address')} /></Cell>}
+        {address && <Cell label={addressLabel || say('address')} wide><CodeValue value={address} label={addressLabel || say('address')} /></Cell>}
         {facts.map((f) => <Cell key={f.id} label={f.label}>{f.value}</Cell>)}
         {lastOperation !== undefined && <Cell label={say('lastOperation')}>{lastOperation ? when(lastOperation) : <span className="muted">{say('none')}</span>}</Cell>}
         {lastFailure && (

@@ -133,6 +133,7 @@ def list_devices():
         safe = search.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
         query = query.filter(db.or_(AcmeDevice.identifier.ilike(f'%{safe}%', escape='\\'),
                                     AcmeDevice.name.ilike(f'%{safe}%', escape='\\')))
+    states = dict(query.with_entities(AcmeDevice.enabled, db.func.count()).group_by(AcmeDevice.enabled).all())
     wanted = request.args.get('enabled')
     if wanted in ('true', 'false'):
         query = query.filter(AcmeDevice.enabled.is_(wanted == 'true'))
@@ -141,7 +142,8 @@ def list_devices():
     last = registry.last_certificates(devices)
     return success_response(data={
         'items': [{**d.to_dict(), 'last_certificate_id': last.get(d.id)} for d in devices],
-        'meta': {'page': page, 'per_page': per_page, 'total': total},
+        'meta': {'page': page, 'per_page': per_page, 'total': total,
+                 'states': {'enabled': states.get(True, 0), 'disabled': states.get(False, 0)}},
     })
 
 

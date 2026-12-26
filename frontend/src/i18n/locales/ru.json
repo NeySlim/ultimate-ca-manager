@@ -330,7 +330,6 @@
     "passwordMismatch": "Пароли не совпадают.",
     "privateKey": "Закрытый ключ",
     "imported": "Импортирован",
-    "acme": "ACME",
     "scep": "SCEP",
     "rbac": "Управление доступом",
     "operations": "Операции",
@@ -495,7 +494,9 @@
     "noExpiry": "Без срока окончания",
     "noExpiryOption": "Без срока окончания",
     "noExpiryHint": "Сертификат не истекает никогда (notAfter 9999-12-31): прекратить его действие можно только отзывом.",
-    "noExpiryRenewHint": "Будет продлён без срока окончания, если не указана длительность."
+    "noExpiryRenewHint": "Будет продлён без срока окончания, если не указана длительность.",
+    "acmeServer": "Сервер ACME",
+    "acmeClient": "Публичные сертификаты"
   },
   "commandPalette": {
     "searchPlaceholder": "Сертификат, страница или действие…",
@@ -2697,7 +2698,6 @@
     "agreeToTermsRequired": "Необходимо принять условия использования",
     "contactEmailHelper": "Адрес для уведомлений об истечении сертификатов",
     "allCAs": "Все ЦС",
-    "allSources": "Все источники",
     "method": "Метод",
     "provider": "DNS-провайдер",
     "orderId": "Идентификатор заказа",
@@ -2717,14 +2717,12 @@
     "accountDeletedSuccess": "Учётная запись удалена",
     "unknownCA": "Неизвестный ЦС",
     "letsEncrypt": "Let's Encrypt",
-    "localAcme": "Локальный ACME",
     "letsEncryptLabel": "LET'S ENCRYPT",
     "localAcmeLabel": "ЛОКАЛЬНЫЙ ACME",
     "dnsProviders": "DNS-провайдеры",
     "server": "Локальный ACME",
     "letsEncryptAbout": "Сертификаты Let's Encrypt",
     "letsEncryptAboutDesc": "Запрашивайте бесплатные сертификаты SSL/TLS в Let's Encrypt. Сертификаты действуют 90 дней и могут продлеваться автоматически.",
-    "viewHistoryForCertificates": "Выпущенные сертификаты отображаются на вкладке «История».",
     "requestCertificate": "Запросить сертификат",
     "requestCertificateTitle": "Запрос сертификата Let's Encrypt",
     "noClientOrders": "Нет запросов сертификатов",
@@ -2895,12 +2893,6 @@
     "daysLeft_one": "остался {{count}} день",
     "daysLeft_few": "осталось {{count}} дня",
     "daysLeft_many": "осталось {{count}} дней",
-    "groups": {
-      "letsEncrypt": "Let's Encrypt",
-      "localAcme": "Локальный ACME",
-      "history": "История",
-      "client": "Клиент ACME"
-    },
     "challengeValidated": "Проверка пройдена: заказ готов к завершению",
     "checkStatus": "Проверить статус",
     "retryVerification": "Повторить",
@@ -2962,7 +2954,6 @@
     "proxyPruneReplacedCertificates": "Удалять замещённые сертификаты",
     "proxyPruneReplacedCertificatesDesc": "Автоматически удалять сертификаты, импортированные прокси, после успешного продления для тех же доменов. Отозванные сертификаты сохраняются всегда.",
     "proxyNoCaAccounts": "Учётные записи внешних ЦС не настроены. Добавьте её ниже в разделе «Центры сертификации (ЦС)».",
-    "proxyManageCaAccountsHint": "Учётные данные EAB и параметры каждого ЦС настраиваются ниже в разделе «Центры сертификации (ЦС)».",
     "proxyEnabled": "Открыть через прокси ACME",
     "proxySlug": "Путь прокси (slug)",
     "proxySlugHelper": "URL: /acme/proxy/<slug>/directory (строчные буквы, цифры, дефисы).",
@@ -3363,10 +3354,6 @@
       "portInvalid": "Введите 0 (отключено) или порт от 1024 до 65535.",
       "portRestartRequired": "Перезапустите UCM, чтобы применить новый порт."
     },
-    "unit_one": "{{count}} учётная запись",
-    "unit_other": "{{count}} учётной записи",
-    "unit_few": "{{count}} учётные записи",
-    "unit_many": "{{count}} учётных записей",
     "accountsRange_one": "{{shown}} из {{count}} учётной записи",
     "accountsRange_other": "{{shown}} из {{count}} учётных записей",
     "accountsRange_few": "{{shown}} из {{count}} учётных записей",
@@ -3378,7 +3365,6 @@
       "revoked": "Отозванные"
     },
     "filterByState": "Фильтр по состоянию",
-    "copyDirectory": "Копировать URL каталога",
     "contact": "Контакт",
     "noContact": "Нет",
     "createdOn": "Создан",
@@ -3403,14 +3389,7 @@
       "localdomains": "Домены",
       "eab": "Учётные данные EAB",
       "devices": "Устройства",
-      "config": "Настройки сервера",
-      "letsencrypt": "Настройки клиента",
-      "client": "Клиент ACME",
-      "letsencryptorders": "Заказы клиента",
-      "upstream": "Вышестоящие ЦС",
-      "dns": "DNS-провайдеры",
-      "domains": "Домены клиента",
-      "history": "Выпущенные сертификаты"
+      "dns": "DNS-провайдеры"
     },
     "ordersCaption": "Заказы ACME. Активируйте имя, чтобы открыть подробности.",
     "deleteOrderOf": "Удалить заказ для {{domain}}",
@@ -3455,8 +3434,8 @@
       "revoked": "Отозвана"
     },
     "identifier": "Идентификатор",
-    "emptyAccountsTitle": "Нет учётных записей ACME",
-    "emptyAccountsText": "Клиенты ACME (certbot, cert-manager, acme.sh) сами создают учётную запись в каталоге: скопируйте его URL в их конфигурацию.",
+    "emptyAccountsTitle": "Клиентов пока нет",
+    "emptyAccountsText": "Укажите адрес выше своим клиентам ACME (certbot, cert-manager, acme.sh): каждый сам создаёт учётную запись.",
     "termsOfServiceTitle": "Заголовок",
     "termsOfServiceBody": "Текст",
     "accountsListPartial": "Список неполный: загружено {{loaded}} из {{total}} учётных записей. Обновите страницу, чтобы повторить.",
@@ -3539,7 +3518,12 @@
       "eabUcm": "ACME-сервер UCM требует EAB: в этих конфигурациях <EAB_KID> и <EAB_HMAC> означают учётные данные из раздела EAB в UCM, а не данные вышестоящего ЦС.",
       "eabUcmLink": "Открыть раздел EAB",
       "clients": "Конфигурация клиентов"
-    }
+    },
+    "clientAccounts": "Учётные записи ЦС",
+    "proxyByHand": "Настроить вручную",
+    "proxyAddress": "Адрес прокси",
+    "clientEmptyTitle": "Публичных сертификатов пока нет",
+    "clientEmptyText": "UCM запрашивает и продлевает сертификаты Let's Encrypt или другого публичного ЦС и может передавать запросы ваших собственных клиентов ACME."
   },
   "scep": {
     "title": "Протокол SCEP",
@@ -10068,7 +10052,7 @@
       "truststore": "Импортированные внешние якоря доверия.",
       "tools": "Декодирование, преобразование и проверка сертификатов и ключей.",
       "userCertificates": "Личные сертификаты пользователей.",
-      "acme": "Автоматические учётные записи, заказы и проверки.",
+      "acme": "Сертификаты вашего ЦС для клиентов ACME.",
       "scep": "Регистрация устройств и MDM.",
       "est": "Защищённая регистрация по HTTPS.",
       "tsa": "Метки времени для документов и подписей.",
@@ -10087,7 +10071,8 @@
       "audit": "Журнал операций и входов.",
       "logs": "Технические журналы службы.",
       "settings": "Общая настройка экземпляра.",
-      "sshHosts": "Серверы, зарегистрированные агентом SSH, и их сертификаты хоста"
+      "sshHosts": "Серверы, зарегистрированные агентом SSH, и их сертификаты хоста",
+      "acmeClient": "Let's Encrypt и другие публичные ЦС (клиент ACME)."
     },
     "moduleLabel": {
       "crlOcsp": "CRL и OCSP",

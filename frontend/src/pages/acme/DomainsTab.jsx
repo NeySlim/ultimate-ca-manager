@@ -67,7 +67,7 @@ export default function DomainsTab({ acmeDomains, onAdd, onEdit, onDelete, onTes
             kind: 'fit', priority: 3, labelled: true, sort: 'wildcard' },
           { status: true, sort: 'state' },
         ]}
-        rowActions={actions}
+        rowActions={actions} blank={!acmeDomains.length}
         empty={<EmptyBlock id="acme-domains" icon="globe" title={t('acme.noDomainsYet')} text={t('acme.noDomainsDesc')}
           action={canWrite ? { label: t('acme.addDomain'), icon: 'plus', onClick: onAdd, primary: true } : undefined} />}
         footer={{ range: list.paged ? t('table.range', { start: list.start, end: list.end, total: list.total }) : t('acme.domainsRange', { count: list.total }) }} />

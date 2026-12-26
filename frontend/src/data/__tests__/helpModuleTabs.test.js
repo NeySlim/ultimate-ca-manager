@@ -7,7 +7,7 @@ import { helpContent } from '../helpContent'
 import { helpGuides } from '../helpGuides'
 
 const pages = import.meta.glob('../help/*/*.js', { eager: true })
-const PAGES = ['acme', 'scep', 'est', 'tsa']
+const PAGES = ['acme', 'acmeClient', 'scep', 'est', 'tsa']
 const TABS = { en: 'Tabs', es: 'Pestañas', fr: 'Onglets', ru: 'Вкладки', zh: '选项卡' }
 const RETIRED = [/View menu/i, /menú Vista/i, /menu Vue/i, /Меню «Вид»/, /视图菜单/, /^Views$/, /^Vistas$/, /^Vues$/, /^Представления$/, /^视图$/]
 

@@ -117,6 +117,7 @@ vi.mock('../../services/dashboard.service', () => ({
 }))
 vi.mock('../../services/acme.service', () => ({
   acmeService: {
+    getStats: vi.fn().mockResolvedValue({ data: {} }),
     getAccounts: vi.fn().mockResolvedValue({ data: [] }),
     getOrders: vi.fn().mockResolvedValue({ data: [] }),
   }

@@ -6,7 +6,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import './pageRenderingSetup.jsx'
 import { acmeService } from '../../services/acme.service'
-import ACMEPage from '../ACMEPage'
+import ACMEClientPage from '../ACMEClientPage'
 
 const TOTAL = 150
 const order = (id) => ({ id, primary_domain: `o${id}.example.com`, status: 'valid', environment: 'production' })
@@ -28,10 +28,10 @@ function mockAcme(getClientOrders) {
 }
 
 async function openOrdersTab() {
-  render(<MemoryRouter initialEntries={['/acme?tab=letsencryptorders']}><ACMEPage /></MemoryRouter>)
+  render(<MemoryRouter initialEntries={['/acme-client']}><ACMEClientPage /></MemoryRouter>)
 }
 
-describe('ACMEPage orders under a rate limit', () => {
+describe('ACME client orders under a rate limit', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
   it('shows the pages obtained and says the list is partial', async () => {

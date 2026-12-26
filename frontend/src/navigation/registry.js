@@ -50,11 +50,15 @@ const RAW_MODULES = [
     palette: { icon: Terminal } },
   { id: 'ssh-hosts', path: '/ssh/hosts', labelKey: 'common.sshHosts', descKey: 'shell.moduleDesc.sshHosts', icon: Terminal, group: 'ssh', guard: { permission: 'read:ssh' }, pinnable: true,
     palette: { icon: Terminal } },
-  { id: 'acme', path: '/acme', labelKey: 'common.acme', descKey: 'shell.moduleDesc.acme', shortKey: 'common.acmeShort', icon: ArrowClockwise, group: 'protocols', guard: { permission: 'read:acme' }, pinnable: true,
+  { id: 'acme', path: '/acme', labelKey: 'common.acmeServer', descKey: 'shell.moduleDesc.acme', shortKey: 'common.acmeShort', icon: ArrowClockwise, group: 'protocols', guard: { permission: 'read:acme' }, pinnable: true,
     palette: { views: [
-      ['localorders', 'acme.views.localorders'], ['localdomains', 'acme.views.localdomains'], ['eab', 'acme.views.eab'], ['devices', 'acme.views.devices'], ['config', 'acme.views.config'],
-      ['letsencrypt', 'acme.views.letsencrypt'], ['letsencryptorders', 'acme.views.letsencryptorders'], ['upstream', 'acme.views.upstream'],
-      ['dns', 'acme.views.dns'], ['domains', 'acme.views.domains'], ['history', 'acme.views.history'],
+      ['localorders', 'acme.views.localorders'], ['localdomains', 'acme.views.localdomains'], ['eab', 'acme.views.eab'], ['devices', 'acme.views.devices'],
+      ['history', 'common.certificates'], ['config', 'common.settings'],
+    ] } },
+  { id: 'acme-client', path: '/acme-client', labelKey: 'common.acmeClient', descKey: 'shell.moduleDesc.acmeClient', icon: Certificate, group: 'protocols', guard: { permission: 'read:acme' }, pinnable: true,
+    palette: { views: [
+      ['accounts', 'acme.clientAccounts'], ['dns', 'acme.views.dns'], ['domains', 'acme.views.localdomains'], ['proxy', 'acme.acmeProxy'],
+      ['history', 'common.certificates'], ['config', 'common.settings'],
     ] } },
   { id: 'scep', path: '/scep-config', labelKey: 'common.scep', descKey: 'shell.moduleDesc.scep', shortKey: 'common.scepShort', icon: Globe, group: 'protocols', guard: { permission: 'read:scep' }, pinnable: true,
     palette: { views: [['requests', 'scep.requests'], ['challenges', 'scep.views.challenges'], ['intune', 'scep.intuneApps'], ['config', 'common.config']] } },
@@ -166,7 +170,7 @@ export function menuGroupsFor(can, pinned = []) {
 const GLYPHS = {
   dashboard: 'grid', certificates: 'cert', cas: 'shield', audit: 'activity',
   csrs: 'file', templates: 'template', truststore: 'anchor', 'user-certificates': 'cert', tools: 'command',
-  acme: 'refresh', scep: 'globe', est: 'plug', tsa: 'stamp', 'crl-ocsp': 'crl',
+  acme: 'refresh', 'acme-client': 'cert', scep: 'globe', est: 'plug', tsa: 'stamp', 'crl-ocsp': 'crl',
   policies: 'policy', approvals: 'approve', keyRecovery: 'key', reports: 'chart', discovery: 'radar',
   'ssh-cas': 'terminal', 'ssh-certificates': 'terminal', 'ssh-hosts': 'terminal', operations: 'upload', users: 'users', rbac: 'lock',
   hsm: 'chip', logs: 'rows', settings: 'settings', account: 'users',

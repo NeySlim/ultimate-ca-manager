@@ -102,6 +102,9 @@ def list_acme_orders():
     if domain:
         query = query.filter(AcmeOrder.identifiers.contains(domain))
 
+    # Per state whatever the state asked for: the filter's counters
+    states = dict(db.session.query(AcmeOrder.status, db.func.count()).filter(
+        *([AcmeOrder.identifiers.contains(domain)] if domain else [])).group_by(AcmeOrder.status).all())
     total = query.count()
     orders = (query.order_by(*sort.clauses)
               .offset((page - 1) * per_page).limit(per_page).all())
@@ -110,7 +113,7 @@ def list_acme_orders():
 
     return success_response(data={
         'items': data,
-        'meta': {'page': page, 'per_page': per_page, 'total': total},
+        'meta': {'page': page, 'per_page': per_page, 'total': total, 'states': states},
     })
 
 

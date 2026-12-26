@@ -9,6 +9,7 @@ import './pageRenderingSetup.jsx'
 import ACMEPage from '../ACMEPage'
 import SCEPPage from '../SCEPPage'
 import CRLOCSPPage from '../CRLOCSPPage'
+import { acmeService } from '../../services/acme.service'
 import { scepService } from '../../services/scep.service'
 
 function TestWrapper({ children, route = '/' }) {
@@ -19,13 +20,9 @@ describe('Page Rendering — Protocol pages', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
   it('ACMEPage renders without crashing', () => {
+    Object.assign(acmeService, { getSettings: vi.fn().mockResolvedValue({ data: {} }) })
     const { container } = render(<TestWrapper route="/acme"><ACMEPage /></TestWrapper>)
     expect(container.firstChild).toBeTruthy()
-  })
-
-  it('ACMEPage exposes a dedicated Let’s Encrypt orders view', async () => {
-    render(<TestWrapper route="/acme"><ACMEPage /></TestWrapper>)
-    expect(await screen.findByRole('tab', { name: /^acme\.views\.letsencryptorders/ })).toBeInTheDocument()
   })
 
   it('SCEPPage offers no CA identifier, which no SCEP exchange used', async () => {

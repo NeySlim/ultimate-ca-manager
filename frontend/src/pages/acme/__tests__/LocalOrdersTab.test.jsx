@@ -93,12 +93,13 @@ describe('LocalOrdersTab', () => {
     expect(screen.queryByText('acme.purgeLocalOrders')).not.toBeInTheDocument()
   })
 
-  it('closes its toolbar with Refresh on the right, after the purge', async () => {
+  it('closes its toolbar with the purge, then Refresh on the right', async () => {
     render(<WithDockSlot><LocalOrdersTab /></WithDockSlot>)
     await screen.findAllByText('example.com')
     const bar = document.querySelector('.toolbar')
     expect(bar.lastElementChild).toHaveAccessibleName('common.refresh')
-    expect(bar.lastElementChild.previousElementSibling).toHaveClass('spacer')
+    expect(bar.lastElementChild.previousElementSibling).toHaveAttribute('id', 'acme-orders-purge')
+    expect(bar.querySelector('#acme-orders-purge').previousElementSibling).toHaveClass('spacer')
   })
 
   it('passes translated scope and danger options to delete confirmation', async () => {

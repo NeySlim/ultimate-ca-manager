@@ -1,12 +1,11 @@
 /**
- * Certificates issued through ACME (the built-in server and the client), drawn as the mockup's
- * module list with its dock: paged, sorted and filtered by the server (search, source, state, CA);
- * the export walks every page, in CSV or JSON, as the Activity's export dialog does.
+ * The certificates of one side of ACME (`source`: acme for the server, external for the client), a list with
+ * its dock: paged, sorted and filtered by the server (search, state, CA); the export walks every page, in CSV or JSON.
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  Btn, IconBtn, Pill, ListView, Toolbar, SearchField, FilterSelect, ToolsDivider, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, AtelierDialog,
+  Btn, FilterChips, IconBtn, Pill, ListView, Toolbar, SearchField, FilterSelect, ToolsDivider, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, AtelierDialog,
 } from '../../components/atelier'
 import { exportToCSV, exportToJSON } from '../../lib/utils'
 import { fetchPages } from '../../lib/fetchAllPages'
@@ -20,7 +19,7 @@ const EXPORT_PAGE_SIZE = 100
 const EXPORT_MAX_ROWS = 10000
 
 export default function HistoryTab({ history, total, page, perPage, onPageChange, onPerPageChange, search, onSearchChange, sort, onSort,
-  caOptions, exportLoader, filterStatus, onFilterStatusChange, filterCA, onFilterCAChange, filterSource, onFilterSourceChange, selectedCert, onSelectCert, loading, onRefresh }) {
+  caOptions, exportLoader, filterStatus, onFilterStatusChange, filterCA, onFilterCAChange, source, selectedCert, onSelectCert, loading, onRefresh }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const [exporting, setExporting] = useState(false)
@@ -35,7 +34,7 @@ export default function HistoryTab({ history, total, page, perPage, onPageChange
     : environmentLabel(t, r.environment))
   const pages = Math.max(1, Math.ceil(total / perPage))
   const start = total ? (page - 1) * perPage + 1 : 0
-  const narrowed = Boolean(search || filterSource || filterCA || filterStatus.length)
+  const narrowed = Boolean(search || filterCA || filterStatus)
   const columns = [
     { key: 'common_name', header: t('common.commonName') }, { key: 'issuer', header: t('common.issuer') },
     { key: 'source', header: t('common.source') }, { key: 'challenge_type', header: t('acme.method') },
@@ -90,21 +89,16 @@ export default function HistoryTab({ history, total, page, perPage, onPageChange
   return (
     <>
       <ListView label={t('common.history')} caption={t('acme.historyCaption')} icon="cert" rows={history} loading={loading}
-        filters={{
-          views: [{ id: '', label: t('common.all') }, { id: 'valid', label: t('common.valid') }, { id: 'revoked', label: t('common.revoked') }],
-          active: filterStatus.length === 1 ? filterStatus[0] : '', onChange: (v) => onFilterStatusChange(v ? [v] : []), label: t('acme.filterByState'),
-        }}
+        blank={!loading && !narrowed && !total}
         toolbar={(
           <Toolbar>
             <SearchField id="acme-history-search" name="q" label={t('common.searchCertificates')} placeholder={t('common.searchCertificates')} value={search} onChange={onSearchChange} />
-            <FilterSelect id="acme-history-source" label={t('common.source')} value={filterSource} onChange={onFilterSourceChange}
-              options={[{ value: '', label: t('acme.allSources') }, { value: 'acme', label: t('acme.localAcme') },
-                { value: 'acme_client', label: t('certificates.sourceAcmeClient') }, { value: 'letsencrypt', label: t('acme.letsEncrypt') }]} />
+            <FilterChips label={t('acme.filterByState')} active={filterStatus} onChange={onFilterStatusChange}
+              views={[{ id: '', label: t('common.all') }, { id: 'valid', label: t('common.valid') }, { id: 'revoked', label: t('common.revoked') }]} />
             <FilterSelect id="acme-history-ca" label={t('common.issuer')} value={filterCA} onChange={onFilterCAChange}
               options={[{ value: '', label: t('acme.allCAs') }, ...caOptions]} />
             <ToolsDivider />
             <Btn icon="download" id="acme-history-export" onClick={() => { setNotice(null); setExporting(true) }}>{t('table.exportData')}</Btn>
-            {/* Refresh closes the bar on the right in every ACME list view, as in Accounts */}
             {onRefresh && <IconBtn icon="refresh" label={t('common.refresh')} onClick={onRefresh} />}
           </Toolbar>
         )}
@@ -113,7 +107,8 @@ export default function HistoryTab({ history, total, page, perPage, onPageChange
         columns={[
           // The name takes the room left; the issuer gives way with it, in proportion
           { id: 'issuer', label: t('common.issuer'), cell: (r) => r.issuer || t('common.unknown'), kind: 'text', priority: 2 },
-          { id: 'source', label: t('common.source'), cell: sourceLabel, kind: 'fit', priority: 3, sort: 'source' },
+          // The server's certificates all come from it; the client's say which service issued them
+          ...(source === 'external' ? [{ id: 'source', label: t('common.source'), cell: sourceLabel, kind: 'fit', priority: 3, sort: 'source' }] : []),
           { id: 'method', label: t('acme.method'), cell: (r) => r.challenge_type?.toUpperCase() || '—', kind: 'fit', priority: 3 },
           { id: 'expires', label: t('common.expires'), labelFull: t('table.fullExpires'), cell: (r) => dateOf(r.valid_to, locale) || '—', kind: 'fit', priority: 2, labelled: true, sort: 'valid_to' },
           { id: 'issued', label: t('common.issued'), labelFull: t('table.fullIssued'), cell: (r) => dateOf(r.created_at, locale) || '—', kind: 'fit', priority: 2, labelled: true, sort: 'created_at' },
@@ -121,7 +116,7 @@ export default function HistoryTab({ history, total, page, perPage, onPageChange
         ]}
         empty={narrowed ? (
           <NoMatch title={t('table.noResults')} text={t('table.adjustFilters')} resetLabel={t('table.clearFilters')}
-            onReset={() => { onSearchChange(''); onFilterSourceChange(''); onFilterCAChange(''); onFilterStatusChange([]) }} />
+            onReset={() => { onSearchChange(''); onFilterCAChange(''); onFilterStatusChange('') }} />
         ) : <EmptyBlock id="acme-history" icon="cert" title={t('acme.noCertificates')} text={t('acme.noCertificatesDesc')} />}
         footer={{
           range: t('acme.historyRange', { start, end: Math.min(page * perPage, total), count: total }),

@@ -325,7 +325,6 @@
     "passwordMismatch": "Passwörter stimmen nicht überein",
     "privateKey": "Privater Schlüssel",
     "imported": "Importiert",
-    "acme": "ACME",
     "scep": "SCEP",
     "rbac": "Zugriffskontrolle",
     "operations": "Operationen",
@@ -493,7 +492,9 @@
     "noExpiry": "Kein Ablauf",
     "noExpiryOption": "Ohne Ablauf",
     "noExpiryHint": "Das Zertifikat läuft nie ab (notAfter 9999-12-31): Nur seine Sperrung beendet es.",
-    "noExpiryRenewHint": "Wird ohne Ablauf erneuert, sofern keine Dauer eingegeben wird."
+    "noExpiryRenewHint": "Wird ohne Ablauf erneuert, sofern keine Dauer eingegeben wird.",
+    "acmeServer": "ACME-Server",
+    "acmeClient": "Öffentliche Zertifikate"
   },
   "commandPalette": {
     "searchPlaceholder": "Zertifikat, Seite oder Aktion…",
@@ -2589,7 +2590,6 @@
     "agreeToTermsRequired": "Sie müssen den Nutzungsbedingungen zustimmen",
     "contactEmailHelper": "E-Mail für Zertifikat-Ablaufbenachrichtigungen",
     "allCAs": "Alle CAs",
-    "allSources": "Alle Quellen",
     "method": "Methode",
     "provider": "DNS-Anbieter",
     "orderId": "Auftrags-ID",
@@ -2609,14 +2609,12 @@
     "accountDeletedSuccess": "Konto erfolgreich gelöscht",
     "unknownCA": "Unbekannte CA",
     "letsEncrypt": "Let's Encrypt",
-    "localAcme": "Lokale ACME",
     "letsEncryptLabel": "LET'S ENCRYPT",
     "localAcmeLabel": "LOKALE ACME",
     "dnsProviders": "DNS-Anbieter",
     "server": "ACME-Server",
     "letsEncryptAbout": "Let's Encrypt Zertifikate",
     "letsEncryptAboutDesc": "Fordern Sie kostenlose SSL/TLS-Zertifikate von Let's Encrypt an. Zertifikate sind 90 Tage gültig und können automatisch verlängert werden.",
-    "viewHistoryForCertificates": "Ausgestellte Zertifikate werden im Verlauf-Tab angezeigt.",
     "requestCertificate": "Zertifikat anfordern",
     "requestCertificateTitle": "Let's Encrypt Zertifikat anfordern",
     "noClientOrders": "Keine Zertifikatsanfragen",
@@ -2775,12 +2773,6 @@
     "subtitle": "{{count}} ACME-Konten",
     "daysLeft": "{{count}} Tage übrig",
     "daysLeft_one": "{{count}} Tag übrig",
-    "groups": {
-      "letsEncrypt": "Let's Encrypt",
-      "localAcme": "Lokales ACME",
-      "history": "Verlauf",
-      "client": "ACME-Client"
-    },
     "challengeValidated": "Challenge validiert. Auftrag bereit zur Finalisierung",
     "checkStatus": "Status prüfen",
     "retryVerification": "Erneut versuchen",
@@ -2842,7 +2834,6 @@
     "proxyPruneReplacedCertificates": "Ersetzte Zertifikate bereinigen",
     "proxyPruneReplacedCertificatesDesc": "Vom Proxy importierte Zertifikate automatisch löschen, sobald eine Erneuerung für dieselben Domains erfolgreich war. Widerrufene Zertifikate werden immer behalten.",
     "proxyNoCaAccounts": "Keine externen CA-Konten konfiguriert. Fügen Sie unten unter Zertifizierungsstellen (CA) eines hinzu.",
-    "proxyManageCaAccountsHint": "EAB und CA-spezifische Einstellungen werden unten unter Zertifizierungsstellen (CA) verwaltet.",
     "proxyEnabled": "Über ACME-Proxy bereitstellen",
     "proxySlug": "Proxy-Pfad (Slug)",
     "proxySlugHelper": "URL: /acme/proxy/<slug>/directory (Kleinbuchstaben, Ziffern, Bindestriche).",
@@ -3225,8 +3216,6 @@
       "portInvalid": "Geben Sie 0 (deaktiviert) oder einen Port von 1024 bis 65535 ein.",
       "portRestartRequired": "Starten Sie UCM neu, um den neuen Port zu übernehmen."
     },
-    "unit_one": "{{count}} Konto",
-    "unit_other": "{{count}} Konten",
     "accountsRange_one": "{{shown}} von {{count}} Konto",
     "accountsRange_other": "{{shown}} von {{count}} Konten",
     "accountsCaption": "ACME-Konten. Aktivieren Sie einen Namen, um die Details zu öffnen.",
@@ -3236,7 +3225,6 @@
       "revoked": "Widerrufen"
     },
     "filterByState": "Nach Status filtern",
-    "copyDirectory": "Verzeichnis-URL kopieren",
     "contact": "Kontakt",
     "noContact": "Keiner",
     "createdOn": "Erstellt",
@@ -3261,14 +3249,7 @@
       "localdomains": "Domänen",
       "eab": "EAB-Zugangsdaten",
       "devices": "Geräte",
-      "config": "Servereinstellungen",
-      "letsencrypt": "Clienteinstellungen",
-      "client": "ACME-Client",
-      "letsencryptorders": "Client-Bestellungen",
-      "upstream": "Upstream-CAs",
-      "dns": "DNS-Anbieter",
-      "domains": "Client-Domains",
-      "history": "Ausgestellte Zertifikate"
+      "dns": "DNS-Anbieter"
     },
     "ordersCaption": "ACME-Bestellungen. Aktivieren Sie einen Namen, um die Details zu öffnen.",
     "deleteOrderOf": "Bestellung von {{domain}} löschen",
@@ -3303,8 +3284,8 @@
       "revoked": "Widerrufen"
     },
     "identifier": "Bezeichner",
-    "emptyAccountsTitle": "Kein ACME-Konto",
-    "emptyAccountsText": "ACME-Clients (certbot, cert-manager, acme.sh) legen ihr Konto selbst über das Verzeichnis an: Kopieren Sie dessen URL in ihre Konfiguration.",
+    "emptyAccountsTitle": "Noch kein Client",
+    "emptyAccountsText": "Geben Sie Ihren ACME-Clients (certbot, cert-manager, acme.sh) die obige Adresse: Jeder legt sein Konto selbst an.",
     "termsOfServiceTitle": "Titel",
     "termsOfServiceBody": "Text",
     "accountsListPartial": "Teilweise Liste: {{loaded}} von {{total}} Konten geladen. Aktualisieren Sie, um es erneut zu versuchen.",
@@ -3387,7 +3368,12 @@
       "eabUcm": "Der ACME-Server von UCM verlangt EAB: In diesen Konfigurationen sind <EAB_KID> und <EAB_HMAC> Zugangsdaten aus der EAB-Ansicht von UCM, nicht die der Upstream-CA.",
       "eabUcmLink": "EAB-Ansicht öffnen",
       "clients": "Client-Konfiguration"
-    }
+    },
+    "clientAccounts": "CA-Konten",
+    "proxyByHand": "Von Hand einrichten",
+    "proxyAddress": "Proxy-Adresse",
+    "clientEmptyTitle": "Noch kein öffentliches Zertifikat",
+    "clientEmptyText": "UCM beantragt und erneuert Zertifikate bei Let's Encrypt oder einer anderen öffentlichen CA und kann die Anfragen Ihrer eigenen ACME-Clients weiterleiten."
   },
   "scep": {
     "title": "SCEP-Protokoll",
@@ -9608,7 +9594,7 @@
       "truststore": "Importierte externe Vertrauensanker.",
       "tools": "Zertifikate und Schlüssel dekodieren, umwandeln und prüfen.",
       "userCertificates": "Persönliche Zertifikate der Benutzer.",
-      "acme": "Automatisierte Konten, Aufträge und Challenges.",
+      "acme": "Zertifikate Ihrer eigenen CA für ACME-Clients.",
       "scep": "Registrierung von Geräten und MDM.",
       "est": "Sichere Registrierung über HTTPS.",
       "tsa": "Zeitstempel für Dokumente und Signaturen.",
@@ -9627,7 +9613,8 @@
       "audit": "Protokoll der Vorgänge und Anmeldungen.",
       "logs": "Technische Protokolle des Dienstes.",
       "settings": "Allgemeine Konfiguration der Instanz.",
-      "sshHosts": "Vom SSH-Agenten registrierte Server und ihre Host-Zertifikate"
+      "sshHosts": "Vom SSH-Agenten registrierte Server und ihre Host-Zertifikate",
+      "acmeClient": "Let's Encrypt und andere öffentliche CAs (ACME-Client)."
     },
     "moduleLabel": {
       "crlOcsp": "CRL / OCSP",

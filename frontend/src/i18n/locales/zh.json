@@ -325,7 +325,6 @@
     "passwordMismatch": "密码不匹配。",
     "privateKey": "私钥",
     "imported": "已导入",
-    "acme": "ACME",
     "scep": "SCEP",
     "rbac": "访问控制",
     "operations": "操作",
@@ -493,7 +492,9 @@
     "noExpiry": "无到期时间",
     "noExpiryOption": "无到期时间",
     "noExpiryHint": "该证书永不过期（notAfter 9999-12-31），只有吊销才能使其失效。",
-    "noExpiryRenewHint": "续期后同样无到期时间，除非输入了有效期。"
+    "noExpiryRenewHint": "续期后同样无到期时间，除非输入了有效期。",
+    "acmeServer": "ACME 服务器",
+    "acmeClient": "公共证书"
   },
   "commandPalette": {
     "searchPlaceholder": "证书、页面或操作…",
@@ -2589,7 +2590,6 @@
     "agreeToTermsRequired": "您必须同意服务条款",
     "contactEmailHelper": "证书到期通知邮箱",
     "allCAs": "所有 CA",
-    "allSources": "所有来源",
     "method": "方法",
     "provider": "DNS 提供商",
     "orderId": "订单 ID",
@@ -2609,14 +2609,12 @@
     "accountDeletedSuccess": "账户已删除",
     "unknownCA": "未知 CA",
     "letsEncrypt": "Let's Encrypt",
-    "localAcme": "本地 ACME",
     "letsEncryptLabel": "LET'S ENCRYPT",
     "localAcmeLabel": "本地 ACME",
     "dnsProviders": "DNS 提供商",
     "server": "ACME 服务器",
     "letsEncryptAbout": "Let's Encrypt 证书",
     "letsEncryptAboutDesc": "从 Let's Encrypt 申请免费的 SSL/TLS 证书。证书有效期 90 天，可自动续期。",
-    "viewHistoryForCertificates": "已签发的证书显示在历史记录选项卡中。",
     "requestCertificate": "申请证书",
     "requestCertificateTitle": "申请 Let's Encrypt 证书",
     "noClientOrders": "无证书请求",
@@ -2775,12 +2773,6 @@
     "subtitle": "{{count}} 个 ACME 账户",
     "daysLeft": "剩余{{count}}天",
     "daysLeft_one": "剩余{{count}}天",
-    "groups": {
-      "letsEncrypt": "Let's Encrypt",
-      "localAcme": "本地 ACME",
-      "history": "历史记录",
-      "client": "ACME 客户端"
-    },
     "challengeValidated": "挑战已验证：订单已准备好最终化。",
     "checkStatus": "检查状态",
     "retryVerification": "重试",
@@ -2842,7 +2834,6 @@
     "proxyPruneReplacedCertificates": "清理已被替换的证书",
     "proxyPruneReplacedCertificatesDesc": "当相同域名的续期成功后，自动删除通过代理导入的证书。已吊销的证书始终保留。",
     "proxyNoCaAccounts": "未配置外部 CA 账户。请在下方“证书颁发机构 (CA)”中添加。",
-    "proxyManageCaAccountsHint": "EAB 和各 CA 设置在下方“证书颁发机构 (CA)”中管理。",
     "proxyEnabled": "通过 ACME 代理暴露",
     "proxySlug": "代理路径 (slug)",
     "proxySlugHelper": "URL：/acme/proxy/<slug>/directory（小写字母、数字、连字符）。",
@@ -3225,8 +3216,6 @@
       "portInvalid": "请输入 0（禁用）或 1024 到 65535 之间的端口。",
       "portRestartRequired": "请重启 UCM 以应用新端口。"
     },
-    "unit_one": "{{count}} 个账户",
-    "unit_other": "{{count}} 个账户",
     "accountsRange_one": "{{shown}} / {{count}} 个账户",
     "accountsRange_other": "{{shown}} / {{count}} 个账户",
     "accountsCaption": "ACME 账户。选择名称可打开详情。",
@@ -3236,7 +3225,6 @@
       "revoked": "已吊销"
     },
     "filterByState": "按状态筛选",
-    "copyDirectory": "复制目录 URL",
     "contact": "联系人",
     "noContact": "无",
     "createdOn": "创建于",
@@ -3261,14 +3249,7 @@
       "localdomains": "域名",
       "eab": "EAB 凭据",
       "devices": "设备",
-      "config": "服务器设置",
-      "letsencrypt": "客户端设置",
-      "client": "ACME 客户端",
-      "letsencryptorders": "客户端订单",
-      "upstream": "上游 CA",
-      "dns": "DNS 提供商",
-      "domains": "客户端域名",
-      "history": "已签发证书"
+      "dns": "DNS 提供商"
     },
     "ordersCaption": "ACME 订单。选择名称可打开详情。",
     "deleteOrderOf": "删除 {{domain}} 的订单",
@@ -3303,8 +3284,8 @@
       "revoked": "已吊销"
     },
     "identifier": "标识符",
-    "emptyAccountsTitle": "没有 ACME 账户",
-    "emptyAccountsText": "ACME 客户端（certbot、cert-manager、acme.sh）会自行在目录中创建账户：请将目录 URL 复制到它们的配置中。",
+    "emptyAccountsTitle": "尚无客户端",
+    "emptyAccountsText": "将上方的地址提供给您的 ACME 客户端（certbot、cert-manager、acme.sh）：每个客户端会自行创建账户。",
     "termsOfServiceTitle": "标题",
     "termsOfServiceBody": "正文",
     "accountsListPartial": "部分列表：已加载 {{total}} 个账户中的 {{loaded}} 个。刷新以重试。",
@@ -3387,7 +3368,12 @@
       "eabUcm": "UCM 的 ACME 服务器需要 EAB：在这些配置中，<EAB_KID> 和 <EAB_HMAC> 是 UCM 的 EAB 视图中的凭据，而不是上游 CA 的凭据。",
       "eabUcmLink": "打开 EAB 视图",
       "clients": "客户端配置"
-    }
+    },
+    "clientAccounts": "CA 账户",
+    "proxyByHand": "手动设置",
+    "proxyAddress": "代理地址",
+    "clientEmptyTitle": "尚无公共证书",
+    "clientEmptyText": "UCM 可向 Let's Encrypt 或其他公共 CA 申请并续期证书，也可转发您自己的 ACME 客户端的请求。"
   },
   "scep": {
     "title": "SCEP 协议",
@@ -9608,7 +9594,7 @@
       "truststore": "导入的外部信任锚。",
       "tools": "解码、转换并检查证书和密钥。",
       "userCertificates": "用户的个人证书。",
-      "acme": "自动化的账户、订单和挑战。",
+      "acme": "由您自己的 CA 颁发给 ACME 客户端的证书。",
       "scep": "设备和 MDM 的注册。",
       "est": "通过 HTTPS 的安全注册。",
       "tsa": "文档和签名的时间戳。",
@@ -9627,7 +9613,8 @@
       "audit": "操作和登录日志。",
       "logs": "服务的技术日志。",
       "settings": "实例的常规配置。",
-      "sshHosts": "SSH 代理注册的服务器及其主机证书"
+      "sshHosts": "SSH 代理注册的服务器及其主机证书",
+      "acmeClient": "Let's Encrypt 和其他公共 CA（ACME 客户端）。"
     },
     "moduleLabel": {
       "crlOcsp": "CRL / OCSP",

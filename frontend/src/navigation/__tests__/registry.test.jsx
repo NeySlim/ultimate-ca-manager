@@ -108,7 +108,7 @@ describe('registry and router agree (a)', () => {
 const BASE_GUARDS = {
   '/': 'auth', '/dashboard': 'auth', '/certificates': 'auth', '/certificates/:id': 'auth',
   '/user-certificates': 'read:user_certificates', '/cas': 'auth', '/cas/:id': 'auth', '/csrs': 'auth',
-  '/templates': 'auth', '/users': 'admin', '/acme': 'read:acme', '/scep-config': 'read:scep',
+  '/templates': 'auth', '/users': 'admin', '/acme': 'read:acme', '/acme-client': 'read:acme', '/scep-config': 'read:scep',
   '/est-config': 'read:est', '/tsa-config': 'read:settings', '/settings': 'admin', '/audit': 'read:audit',
   '/logs': 'admin', '/operations': 'admin', '/tools': 'auth', '/account': 'auth', '/crl-ocsp': 'read:crl',
   '/truststore': 'read:truststore', '/truststore/:id': 'read:truststore', '/rbac': 'admin',
@@ -287,7 +287,7 @@ describe('visibility (e)', () => {
     expect(pinned.find(g => g.id === 'admin').modules.map(m => m.id)).toContain('logs')
     expect(menuGroupsFor(makeCan(['read:audit']), ['logs']).flatMap(g => g.modules.map(m => m.id))).not.toContain('logs')
     expect(menuLabelKey(moduleById('crl-ocsp'))).toBe('shell.moduleLabel.crlOcsp')
-    expect(menuLabelKey(moduleById('acme'))).toBe('common.acme')
+    expect(menuLabelKey(moduleById('acme'))).toBe('common.acmeServer')
   })
 
   it('groupsFor drops empty groups', () => {
@@ -307,9 +307,9 @@ describe('visibility (e)', () => {
   // What the old sidebar listed per role, plus the entries it reached from elsewhere
   // (settings from its bottom link, user certificates from no entry at all)
   it.each([
-    ['admin', ['*'], ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'scep', 'est', 'tsa', 'crl-ocsp', 'truststore', 'operations', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'users', 'rbac', 'hsm', 'audit', 'logs', 'user-certificates', 'settings']],
-    ['operator', operator, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'scep', 'est', 'tsa', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'hsm', 'audit', 'user-certificates']],
-    ['auditor', auditor, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'scep', 'est', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'reports', 'discovery', 'hsm', 'audit']],
+    ['admin', ['*'], ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'tsa', 'crl-ocsp', 'truststore', 'operations', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'users', 'rbac', 'hsm', 'audit', 'logs', 'user-certificates', 'settings']],
+    ['operator', operator, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'tsa', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'keyRecovery', 'reports', 'discovery', 'hsm', 'audit', 'user-certificates']],
+    ['auditor', auditor, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'acme', 'acme-client', 'scep', 'est', 'crl-ocsp', 'truststore', 'tools', 'policies', 'approvals', 'reports', 'discovery', 'hsm', 'audit']],
     ['viewer', viewer, ['certificates', 'cas', 'csrs', 'templates', 'ssh-cas', 'ssh-certificates', 'ssh-hosts', 'truststore', 'tools', 'discovery']],
   ])('the Modules menu lists what the old navigation gave %s', (_role, perms, expected) => {
     expect(menuIds(perms)).toEqual([...expected].sort())
@@ -342,7 +342,7 @@ describe('palette', () => {
       'dashboard /', 'certificates /certificates', 'cas /cas', 'audit /audit',
       'csrs /csrs', 'templates /templates', 'truststore /truststore', 'tools /tools', 'user-certificates /user-certificates',
       'ssh-cas /ssh/cas', 'ssh-certificates /ssh/certificates', 'ssh-hosts /ssh/hosts',
-      'acme /acme', 'scep /scep-config', 'est /est-config', 'tsa /tsa-config', 'crl-ocsp /crl-ocsp',
+      'acme /acme', 'acme-client /acme-client', 'scep /scep-config', 'est /est-config', 'tsa /tsa-config', 'crl-ocsp /crl-ocsp',
       'policies /policies', 'approvals /approvals', 'keyRecovery /key-recovery', 'reports /reports', 'discovery /discovery',
       'import /operations', 'users /users', 'rbac /rbac', 'hsm /hsm',
       'settings /settings',
@@ -402,13 +402,13 @@ describe('palette', () => {
 
   it('offers the views of the protocol pages, each at its ?tab= address, the page named, its menu group as the hint', () => {
     expect(paletteViews().map(c => c.path)).toEqual([
-      '/acme?tab=localorders', '/acme?tab=localdomains', '/acme?tab=eab', '/acme?tab=devices', '/acme?tab=config',
-      '/acme?tab=letsencrypt', '/acme?tab=letsencryptorders', '/acme?tab=upstream', '/acme?tab=dns', '/acme?tab=domains', '/acme?tab=history',
+      '/acme?tab=localorders', '/acme?tab=localdomains', '/acme?tab=eab', '/acme?tab=devices', '/acme?tab=history', '/acme?tab=config',
+      '/acme-client?tab=accounts', '/acme-client?tab=dns', '/acme-client?tab=domains', '/acme-client?tab=proxy', '/acme-client?tab=history', '/acme-client?tab=config',
       '/scep-config?tab=requests', '/scep-config?tab=challenges', '/scep-config?tab=intune', '/scep-config?tab=config',
       '/est-config?tab=config', '/tsa-config?tab=config',
     ])
-    const dns = paletteViews().find(c => c.path === '/acme?tab=dns')
-    expect(dns).toMatchObject({ labelKey: 'acme.views.dns', pageKey: 'common.acme', categoryKey: 'common.navProtocols' })
+    const dns = paletteViews().find(c => c.path === '/acme-client?tab=dns')
+    expect(dns).toMatchObject({ labelKey: 'acme.views.dns', pageKey: 'common.acmeClient', categoryKey: 'common.navProtocols' })
     expect(new Set(paletteViews().map(c => c.id)).size).toBe(paletteViews().length)
     // The paths are not pages of their own: the palette's page list stays the mockup's
     expect(paletteCommands().some(c => c.path.includes('?tab=') && !c.path.startsWith('/users'))).toBe(false)
@@ -416,9 +416,9 @@ describe('palette', () => {
 
   it('offers a view only to an account that may open its page', () => {
     const pagesOf = (can) => [...new Set(paletteViews(can).map(c => c.path.split('?')[0]))]
-    expect(pagesOf(makeCan(['read:acme']))).toEqual(['/acme'])
+    expect(pagesOf(makeCan(['read:acme']))).toEqual(['/acme', '/acme-client'])
     expect(pagesOf(makeCan(['read:scep', 'read:est']))).toEqual(['/scep-config', '/est-config'])
     expect(pagesOf(makeCan(['read:certificates']))).toEqual([])
-    expect(pagesOf(adminCan)).toEqual(['/acme', '/scep-config', '/est-config', '/tsa-config'])
+    expect(pagesOf(adminCan)).toEqual(['/acme', '/acme-client', '/scep-config', '/est-config', '/tsa-config'])
   })
 })

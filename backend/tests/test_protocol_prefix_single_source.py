@@ -27,7 +27,7 @@ from utils.public_endpoints import (
 )
 
 # The admin UI pages whose names begin with a protocol endpoint's name.
-_ADMIN_PAGES = ('/tsa-config', '/scep-config', '/est-config', '/crl-ocsp', '/acme')
+_ADMIN_PAGES = ('/tsa-config', '/scep-config', '/est-config', '/crl-ocsp', '/acme', '/acme-client')
 
 # The protocol endpoints themselves, exactly as the routes declare them.
 _PROTOCOL_PATHS = (

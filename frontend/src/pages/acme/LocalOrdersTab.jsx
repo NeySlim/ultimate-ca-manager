@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Btn, IconBtn, Pill, ListView, Toolbar, Dock, DockBody, Section, Facts, EmptyBlock, useSortParam } from '../../components/atelier'
+import { Btn, FilterChips, IconBtn, Pill, ListView, Toolbar, Dock, DockBody, Section, Facts, EmptyBlock, useSortParam } from '../../components/atelier'
 import { useDockSelection, asId } from '../../components/atelier/useDockParam'
 import { apiClient } from '../../services'
 import { buildQueryString } from '../../services/apiClient'
@@ -103,6 +103,7 @@ export default function LocalOrdersTab({ linkedOrder = null, onCloseLinked, onTo
 
   const tone = (o) => TONES[String(o.status || '').toLowerCase()] || 'muted'
   const pill = (o) => <Pill label={stateLabel(t, o.status)} tone={tone(o)} />
+  const everyOrder = meta.states && Object.values(meta.states).reduce((n, c) => n + c, 0)
   const pages = Math.max(1, Math.ceil((meta.total || 0) / (meta.per_page || PER_PAGE)))
   const close = () => { setOpened(null); onCloseLinked?.() }
 
@@ -129,16 +130,13 @@ export default function LocalOrdersTab({ linkedOrder = null, onCloseLinked, onTo
   return (
     <>
       <ListView label={t('acme.localOrders')} caption={t('acme.ordersCaption')} icon="refresh" rows={items} loading={loading}
-        filters={{
-          views: [{ id: '', label: t('common.all') }, ...STATES.map((s) => ({ id: s, label: stateLabel(t, s) }))],
-          active: status, onChange: (v) => { setPage(1); setStatus(v) }, label: t('acme.filterByState'),
-          aside: <span className="phone-aside">{t('acme.localOrdersCount', { count: meta.total })}</span>,
-        }}
+        blank={!loading && !status && !meta.total}
         toolbar={(
           <Toolbar>
-            {canDeleteOrders && <Btn icon="close" id="acme-orders-purge" onClick={handlePurge}>{t('acme.purgeLocalOrders')}</Btn>}
-            {/* Refresh closes the bar on the right in every ACME view, as in Accounts */}
+            <FilterChips label={t('acme.filterByState')} active={status} onChange={(v) => { setPage(1); setStatus(v) }}
+              views={[{ id: '', label: t('common.all'), count: everyOrder }, ...STATES.map((s) => ({ id: s, label: stateLabel(t, s), count: meta.states ? meta.states[s] || 0 : undefined }))]} />
             <span className="spacer" />
+            {canDeleteOrders && <Btn icon="close" id="acme-orders-purge" onClick={handlePurge}>{t('acme.purgeLocalOrders')}</Btn>}
             <IconBtn icon="refresh" label={t('common.refresh')} onClick={() => load()} />
           </Toolbar>
         )}

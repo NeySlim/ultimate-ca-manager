@@ -1082,14 +1082,190 @@ Intune-enabled profiles must have **Auto-Approve** on. Intune's enrollment flow 
 
   // ===================================================================
   acme: {
-    title: 'ACME',
+    title: 'ACME server',
     content: `
 ## Overview
 
-UCM supports ACME (Automated Certificate Management Environment) in two modes:
+UCM includes an ACME server (Automated Certificate Management Environment, RFC 8555): the ACME clients of your network obtain certificates signed by your CAs. The certificates UCM obtains from an outside authority are in the **Public certificates** chapter.
 
-- **ACME Client**: Obtain certificates from any RFC 8555-compliant CA (Let's Encrypt, ZeroSSL, HARICA, or custom)
-- **Local ACME Server**: Built-in ACME server for internal PKI automation with multi-CA support
+## Local ACME Server
+
+### Configuration
+- **Enable/Disable**: Toggle the built-in ACME server
+- **Default CA**: Select which CA signs certificates by default
+- **Terms of Service**: Optional title and Markdown text, served by UCM and linked from the directory
+
+### ACME Directory URL
+\`\`\`
+https://your-server:8443/acme/directory
+\`\`\`
+
+Clients like certbot, acme.sh, or Caddy use this URL to discover the ACME endpoints.
+
+### Local Domains (Multi-CA)
+Map internal domains to specific CAs. This allows different domains to be signed by different CAs.
+
+1. Click **Add Domain**
+2. Enter the domain (e.g., \`internal.corp\` or \`*.dev.local\`)
+3. Select the **Issuing CA**
+4. Enable/disable **Auto-Approve**
+5. Click **Save**
+
+### CA Resolution Order
+When an ACME client requests a certificate, UCM determines the signing CA in this order:
+1. **Local Domain mapping**: Exact match, then parent domain match
+2. **DNS Domain mapping**: The CA configured for the DNS provider
+3. **Global default**: The CA set in ACME server configuration
+4. **First available**: only when nothing above chose a CA, the first CA able to sign (private key, online, not revoked)
+
+A CA chosen by a domain mapping or as the default that cannot sign (deleted, without its private key, offline or revoked) refuses the order: no other CA signs instead.
+
+### EAB Credentials (Server-side)
+When UCM is the ACME server (or proxy), you can require **External Account Binding**: clients must present a pre-issued kid + HMAC key to register an account. Issue and revoke credentials from **ACME → EAB Credentials**.
+
+Each credential can be restricted to the **domains it may request certificates for**:
+- \`*\`: any domain (the default for new and pre-existing credentials)
+- \`*.example.com\`: the domain and all its sub-domains
+- An explicit list of domains
+- An **empty list blocks issuance entirely** for that credential
+
+Restrictions are enforced on new-order and new-authz, on both the built-in ACME server and the proxy. They are only meaningful when **EAB is required**: otherwise clients can simply register without a credential.
+
+Each credential can also be limited to **validation types** (DV, OV, IV, EV, or *No type* for a certificate without a CA/Browser Forum policy), read from the template bound to the ACME profile, else from the CA/Browser Forum mode of the CA, else from the CA's own policy with its CPS when it is a reserved OID, and to **ACME profiles**. **Issuance limits** count the certificates issued to the accounts bound to the credential over a sliding window, from 1 second to 10 years, for every type or one (for example 10 DV every 10 minutes and 5 OV every 5 hours); every limit applies. A type or profile left out refuses new-order with \`unauthorized\`; a limit reached refuses new-order and finalize with \`rateLimited\` and a Retry-After that says when the order may succeed. The list shows each limit with its use (\`3 / 10 in 10 minutes\`). These limits apply to the built-in ACME server only.
+
+### Devices (Apple attestation)
+**ACME → Devices** lets listed Apple devices obtain a certificate for a key their hardware protects (IETF draft *device-attest-01*). Off by default.
+
+1. Choose the issuing CA, and an ACME profile if 90 days of client authentication do not suit, then turn the service on
+2. Add the devices: serial number or UDID exactly as the device shows it, case included, and the name its certificates carry
+3. Put the device directory URL in the ACME certificate payload of your MDM, with the values listed under **Values for the Apple profile** (**Settings**), and the root CA of the TLS certificate of UCM in the same profile
+
+- A device enrolled by User Enrollment, whose attestation holds neither serial number nor UDID, cannot be identified and is refused
+- A device missing from the list learns it only after its attestation is verified; the refusal and its number are in the audit log
+- Two certificates of one device live side by side: neither is revoked by the other
+- Removing or disabling a device refuses its new and open orders and revokes nothing by itself
+
+### Accounts
+View registered ACME client accounts:
+- Account ID and contact email
+- Registration date
+- Number of orders
+
+### History
+Browse the certificates issued through ACME:
+- Common name
+- Status
+- Issuer
+- Expiry date
+- Source
+
+### Requested dates
+An order may carry \`notBefore\` and \`notAfter\` (cert-manager with a \`duration\`, lego \`--not-after\`). The certificate is issued with exactly those dates, or the request is refused as \`malformed\`: a window longer than the profile's validity (15 minutes of clock skew aside), outside the issuing CA's validity, or already past. A window longer than a policy's maximum validity is refused at finalize as \`malformed\` and the order becomes invalid; one ending past a key type horizon is refused as \`badCSR\` and the order stays ready for a CSR with another key. Without them the profile's validity applies.
+
+### Revocation
+A client revokes with its account key or with the certificate's own key, and the certificate it sends must match the stored one byte for byte: a serial number alone is never enough. An account holding valid, unexpired authorizations for every name and IP address of a certificate this ACME server issued may revoke it too, whoever ordered it; authorizations granted by auto-approval do not count. Only an RSA or EC P-256, P-384 or P-521 key can sign an ACME request, so an ML-DSA, EdDSA or Brainpool certificate is revoked with the account that ordered it; UCM says so in the refusal.
+
+## IP Address Certificates (RFC 8738)
+
+The local ACME server can issue certificates for **IP addresses** (IPv4 and IPv6), not only DNS names. This is useful for internal services, appliances, and hosts addressed directly by IP.
+
+### Ordering an IP certificate
+Use the \`ip\` identifier type in the ACME order:
+\`\`\`json
+{
+  "identifiers": [
+    { "type": "ip", "value": "192.0.2.10" },
+    { "type": "ip", "value": "2001:db8::1" }
+  ]
+}
+\`\`\`
+Mixed DNS + IP orders are also supported.
+
+### Validation
+- **HTTP-01** and **TLS-ALPN-01** are the only challenges offered for IP identifiers. **DNS-01 is forbidden** for IPs by RFC 8738.
+- **HTTP-01** connects directly to the IP (IPv6 literals are bracketed, e.g. \`http://[2001:db8::1]/...\`).
+- **TLS-ALPN-01** uses the reverse-DNS form of the IP (\`in-addr.arpa\` / \`ip6.arpa\`) as the SNI hostname.
+
+- **TLS-ALPN-01** requires the validation certificate's SubjectAltName to hold exactly the validated name or IP, nothing else.
+
+### Issued certificate
+The signed certificate contains an **iPAddress** SubjectAltName entry for each validated IP. The CSR may also put one of the order's IP addresses in its common name.
+
+> 💡 Internal addresses (RFC1918, loopback) validate out of the box. UCM's primary deployment model. Cloud-metadata IPs remain blocked.
+
+## Persistent DNS Validation (dns-persist-01)
+
+The local ACME server supports **dns-persist-01** (draft-ietf-acme-dns-persist): validation through a **persistent** TXT record bound to the ACME account, renewals need no DNS writes.
+
+### Setup
+1. Enable it under **Settings → Persistent DNS Validation** (off by default).
+2. Create the record once:
+\`\`\`
+_validation-persist.app.example.com. IN TXT "ca.example.com; accounturi=https://ca.example.com/acme/acct/<id>"
+\`\`\`
+The challenge object advertises the expected \`accounturi\` and \`issuer-domain-names\`.
+
+### Options
+- \`policy=wildcard\`: also authorizes wildcard certificates and subdomains of the validated name (a record on a parent domain covers its children)
+- \`persistUntil=<unix-timestamp>\`: stops new validation attempts after that time
+
+> ⚠️ The record grants issuance capability to the ACME account key for as long as it exists: delete the TXT record to revoke it.
+
+## Using certbot
+
+\`\`\`
+# Register account (Let's Encrypt: default)
+certbot register --agree-tos --email admin@example.com
+
+# Register with custom ACME CA + EAB
+certbot register \\
+  --server 'https://acme.zerossl.com/v2/DV90' \\
+  --eab-kid 'your-key-id' \\
+  --eab-hmac-key 'your-hmac-key' \\
+  --agree-tos --email admin@example.com
+
+# Request certificate with ECDSA key
+certbot certonly --server https://your-server:8443/acme/directory \\
+  --standalone -d myserver.internal.corp \\
+  --key-type ecdsa --elliptic-curve secp256r1
+
+# Renew
+certbot renew --server https://your-server:8443/acme/directory
+\`\`\`
+
+## Using acme.sh
+
+\`\`\`
+# Default (Let's Encrypt)
+acme.sh --issue -d example.com --standalone
+
+# Custom ACME CA with EAB and ECDSA
+acme.sh --issue \\
+  --server 'https://acme-v02.harica.gr/acme/TOKEN/directory' \\
+  --eab-kid 'your-key-id' \\
+  --eab-hmac-key 'your-hmac-key' \\
+  --keylength ec-256 \\
+  -d example.com --standalone
+\`\`\`
+
+> ⚠ For internal ACME, clients must trust the UCM CA. Install the Root CA certificate in the client's trust store.
+
+## Renewal Information (ARI, RFC 9773)
+
+The local ACME server advertises \`renewalInfo\` in its directory and serves a per-certificate **suggested renewal window**.
+
+- Window centered before expiry → renewals spread over time
+- Revoked certificate → window in the past (renew now)
+- Unauthenticated GET on \`/acme/renewalInfo/<certID>\`
+- ACME proxy: the upstream CA's window is relayed with its Retry-After for a certificate issued through the proxy; computed locally when the CA has none or does not answer
+`
+  },
+  acmeClient: {
+    title: 'Public certificates',
+    content: `
+## Overview
+
+UCM is also an ACME client: it obtains and renews certificates from any RFC 8555-compliant CA (Let's Encrypt, ZeroSSL, HARICA, or custom), and its proxy obtains them for your own clients. The certificates your CAs sign over ACME are in the **ACME server** chapter.
 
 ## ACME Client
 
@@ -1219,24 +1395,23 @@ ACME Proxy lets internal clients request certificates from a public CA (Let's En
 - Audit and tracking of all public certificate issuance
 
 ### Setup dialog
-**Set up the proxy**, in any view of the ACME client, sets up the proxy in four steps; each saves on **Next**, so closing keeps what was saved:
+**Set up the proxy** does it in four steps; each saves on **Next**, so closing keeps what was saved:
 1. **DNS provider**: an existing provider, or a new one, created then tested
 2. **Domains**: each new zone is tested with that provider, then added
 3. **Upstream CA account**: an existing account, or a new one from a preset (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA or another CA), tested, registered with the CA and put on the proxy
 4. **Clients**: the proxy directory URL and configurations to copy for certbot, acme.sh and Traefik
 
 ### Configuration
-1. Open **ACME**, view **Client settings**
-2. Scroll down to the **ACME Proxy** section
-3. Select an **Upstream CA account** from **Certificate Authorities (CA)** (Let's Encrypt, Actalis, ZeroSSL, custom directory URL, EAB)
-4. Click **Test Connection** to verify connectivity with the upstream CA
-5. Register the upstream account if needed (email + **Register Account**)
-6. UCM automatically registers an account on first proxy request if not already done
+1. Open **Public certificates**, view **ACME Proxy**
+2. Select an **Upstream CA account** from **Certificate Authorities (CA)** (Let's Encrypt, Actalis, ZeroSSL, custom directory URL, EAB)
+3. Click **Test Connection** to verify connectivity with the upstream CA
+4. Register the upstream account if needed (email + **Register Account**)
+5. UCM automatically registers an account on first proxy request if not already done
 
 ### Dedicated proxy paths (multi-CA)
 Each external CA account can expose its own ACME proxy endpoint:
 
-1. Open the **Upstream CAs** view
+1. Open the **CA accounts** view
 2. Edit or create a CA account
 3. Enable **Expose via ACME proxy**
 4. Set a unique **Proxy path (slug)**: e.g. \`actalis-production\`, \`letsencrypt-staging\`
@@ -1338,176 +1513,6 @@ acme.sh --issue --dns dns_nsupdate --server https://ucm.example.com/acme/proxy/<
 
 > ⚠ Use the listener in the internal network only. Do not publish it on the internet.
 
-## Local ACME Server
-
-### Configuration
-- **Enable/Disable**: Toggle the built-in ACME server
-- **Default CA**: Select which CA signs certificates by default
-- **Terms of Service**: Optional title and Markdown text, served by UCM and linked from the directory
-
-### ACME Directory URL
-\`\`\`
-https://your-server:8443/acme/directory
-\`\`\`
-
-Clients like certbot, acme.sh, or Caddy use this URL to discover the ACME endpoints.
-
-### Local Domains (Multi-CA)
-Map internal domains to specific CAs. This allows different domains to be signed by different CAs.
-
-1. Click **Add Domain**
-2. Enter the domain (e.g., \`internal.corp\` or \`*.dev.local\`)
-3. Select the **Issuing CA**
-4. Enable/disable **Auto-Approve**
-5. Click **Save**
-
-### CA Resolution Order
-When an ACME client requests a certificate, UCM determines the signing CA in this order:
-1. **Local Domain mapping**: Exact match, then parent domain match
-2. **DNS Domain mapping**: The CA configured for the DNS provider
-3. **Global default**: The CA set in ACME server configuration
-4. **First available**: only when nothing above chose a CA, the first CA able to sign (private key, online, not revoked)
-
-A CA chosen by a domain mapping or as the default that cannot sign (deleted, without its private key, offline or revoked) refuses the order: no other CA signs instead.
-
-### EAB Credentials (Server-side)
-When UCM is the ACME server (or proxy), you can require **External Account Binding**: clients must present a pre-issued kid + HMAC key to register an account. Issue and revoke credentials from **ACME → EAB Credentials**.
-
-Each credential can be restricted to the **domains it may request certificates for**:
-- \`*\`: any domain (the default for new and pre-existing credentials)
-- \`*.example.com\`: the domain and all its sub-domains
-- An explicit list of domains
-- An **empty list blocks issuance entirely** for that credential
-
-Restrictions are enforced on new-order and new-authz, on both the built-in ACME server and the proxy. They are only meaningful when **EAB is required**: otherwise clients can simply register without a credential.
-
-Each credential can also be limited to **validation types** (DV, OV, IV, EV, or *No type* for a certificate without a CA/Browser Forum policy), read from the template bound to the ACME profile, else from the CA/Browser Forum mode of the CA, else from the CA's own policy with its CPS when it is a reserved OID, and to **ACME profiles**. **Issuance limits** count the certificates issued to the accounts bound to the credential over a sliding window, from 1 second to 10 years, for every type or one (for example 10 DV every 10 minutes and 5 OV every 5 hours); every limit applies. A type or profile left out refuses new-order with \`unauthorized\`; a limit reached refuses new-order and finalize with \`rateLimited\` and a Retry-After that says when the order may succeed. The list shows each limit with its use (\`3 / 10 in 10 minutes\`). These limits apply to the built-in ACME server only.
-
-### Devices (Apple attestation)
-**ACME → Devices** lets listed Apple devices obtain a certificate for a key their hardware protects (IETF draft *device-attest-01*). Off by default.
-
-1. Choose the issuing CA, and an ACME profile if 90 days of client authentication do not suit, then turn the service on
-2. Add the devices: serial number or UDID exactly as the device shows it, case included, and the name its certificates carry
-3. Put the device directory URL in the ACME certificate payload of your MDM, with the values listed under **Values for the Apple profile** (**Settings**), and the root CA of the TLS certificate of UCM in the same profile
-
-- A device enrolled by User Enrollment, whose attestation holds neither serial number nor UDID, cannot be identified and is refused
-- A device missing from the list learns it only after its attestation is verified; the refusal and its number are in the audit log
-- Two certificates of one device live side by side: neither is revoked by the other
-- Removing or disabling a device refuses its new and open orders and revokes nothing by itself
-
-### Accounts
-View registered ACME client accounts:
-- Account ID and contact email
-- Registration date
-- Number of orders
-
-### History
-Browse the certificates issued through ACME:
-- Common name
-- Status
-- Issuer
-- Expiry date
-- Source
-
-### Requested dates
-An order may carry \`notBefore\` and \`notAfter\` (cert-manager with a \`duration\`, lego \`--not-after\`). The certificate is issued with exactly those dates, or the request is refused as \`malformed\`: a window longer than the profile's validity (15 minutes of clock skew aside), outside the issuing CA's validity, or already past. A window longer than a policy's maximum validity is refused at finalize as \`malformed\` and the order becomes invalid; one ending past a key type horizon is refused as \`badCSR\` and the order stays ready for a CSR with another key. Without them the profile's validity applies.
-
-### Revocation
-A client revokes with its account key or with the certificate's own key, and the certificate it sends must match the stored one byte for byte: a serial number alone is never enough. An account holding valid, unexpired authorizations for every name and IP address of a certificate this ACME server issued may revoke it too, whoever ordered it; authorizations granted by auto-approval do not count. Only an RSA or EC P-256, P-384 or P-521 key can sign an ACME request, so an ML-DSA, EdDSA or Brainpool certificate is revoked with the account that ordered it; UCM says so in the refusal.
-
-## IP Address Certificates (RFC 8738)
-
-The local ACME server can issue certificates for **IP addresses** (IPv4 and IPv6), not only DNS names. This is useful for internal services, appliances, and hosts addressed directly by IP.
-
-### Ordering an IP certificate
-Use the \`ip\` identifier type in the ACME order:
-\`\`\`json
-{
-  "identifiers": [
-    { "type": "ip", "value": "192.0.2.10" },
-    { "type": "ip", "value": "2001:db8::1" }
-  ]
-}
-\`\`\`
-Mixed DNS + IP orders are also supported.
-
-### Validation
-- **HTTP-01** and **TLS-ALPN-01** are the only challenges offered for IP identifiers. **DNS-01 is forbidden** for IPs by RFC 8738.
-- **HTTP-01** connects directly to the IP (IPv6 literals are bracketed, e.g. \`http://[2001:db8::1]/...\`).
-- **TLS-ALPN-01** uses the reverse-DNS form of the IP (\`in-addr.arpa\` / \`ip6.arpa\`) as the SNI hostname.
-
-- **TLS-ALPN-01** requires the validation certificate's SubjectAltName to hold exactly the validated name or IP, nothing else.
-
-### Issued certificate
-The signed certificate contains an **iPAddress** SubjectAltName entry for each validated IP. The CSR may also put one of the order's IP addresses in its common name.
-
-> 💡 Internal addresses (RFC1918, loopback) validate out of the box. UCM's primary deployment model. Cloud-metadata IPs remain blocked.
-
-## Persistent DNS Validation (dns-persist-01)
-
-The local ACME server supports **dns-persist-01** (draft-ietf-acme-dns-persist): validation through a **persistent** TXT record bound to the ACME account, renewals need no DNS writes.
-
-### Setup
-1. Enable it under **ACME → Local ACME → Persistent DNS Validation** (off by default).
-2. Create the record once:
-\`\`\`
-_validation-persist.app.example.com. IN TXT "ca.example.com; accounturi=https://ca.example.com/acme/acct/<id>"
-\`\`\`
-The challenge object advertises the expected \`accounturi\` and \`issuer-domain-names\`.
-
-### Options
-- \`policy=wildcard\`: also authorizes wildcard certificates and subdomains of the validated name (a record on a parent domain covers its children)
-- \`persistUntil=<unix-timestamp>\`: stops new validation attempts after that time
-
-> ⚠️ The record grants issuance capability to the ACME account key for as long as it exists: delete the TXT record to revoke it.
-
-## Using certbot
-
-\`\`\`
-# Register account (Let's Encrypt: default)
-certbot register --agree-tos --email admin@example.com
-
-# Register with custom ACME CA + EAB
-certbot register \\
-  --server 'https://acme.zerossl.com/v2/DV90' \\
-  --eab-kid 'your-key-id' \\
-  --eab-hmac-key 'your-hmac-key' \\
-  --agree-tos --email admin@example.com
-
-# Request certificate with ECDSA key
-certbot certonly --server https://your-server:8443/acme/directory \\
-  --standalone -d myserver.internal.corp \\
-  --key-type ecdsa --elliptic-curve secp256r1
-
-# Renew
-certbot renew --server https://your-server:8443/acme/directory
-\`\`\`
-
-## Using acme.sh
-
-\`\`\`
-# Default (Let's Encrypt)
-acme.sh --issue -d example.com --standalone
-
-# Custom ACME CA with EAB and ECDSA
-acme.sh --issue \\
-  --server 'https://acme-v02.harica.gr/acme/TOKEN/directory' \\
-  --eab-kid 'your-key-id' \\
-  --eab-hmac-key 'your-hmac-key' \\
-  --keylength ec-256 \\
-  -d example.com --standalone
-\`\`\`
-
-> ⚠ For internal ACME, clients must trust the UCM CA. Install the Root CA certificate in the client's trust store.
-
-## Renewal Information (ARI, RFC 9773)
-
-The local ACME server advertises \`renewalInfo\` in its directory and serves a per-certificate **suggested renewal window**.
-
-- Window centered before expiry → renewals spread over time
-- Revoked certificate → window in the past (renew now)
-- Unauthenticated GET on \`/acme/renewalInfo/<certID>\`
-- ACME proxy: the upstream CA's window is relayed with its Retry-After for a certificate issued through the proxy; computed locally when the CA has none or does not answer
 `
   },
 

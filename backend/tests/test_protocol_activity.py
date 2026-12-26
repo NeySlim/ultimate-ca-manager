@@ -121,3 +121,51 @@ def test_history_groups_what_the_client_obtained(app, auth_client, rows, query):
     listed = {row['common_name'] for row in get_json(auth_client.get(f'/api/v2/acme/history?{query}'))['data']}
     wanted = {'acme_client', 'letsencrypt'} if query == 'source=external' else {'acme_client'}
     assert {s for s, name in names.items() if name in listed} == wanted
+
+
+def test_acme_settings_name_the_ca_that_signs(app, auth_client, create_ca):
+    """The CA chosen, or the first able to sign when none is; none when the chosen one cannot."""
+    from models import CA, SystemConfig
+    chosen = create_ca(cn=f'Activity CA {uuid.uuid4().hex[:6]}')
+
+    def signing(value):
+        with app.app_context():
+            row = SystemConfig.query.filter_by(key='acme.issuing_ca_id').first()
+            if row is None:
+                row = SystemConfig(key='acme.issuing_ca_id')
+                db.session.add(row)
+            row.value = value
+            db.session.commit()
+        return get_json(auth_client.get('/api/v2/acme/settings'))['data']['signing_ca']
+    with app.app_context():
+        saved = getattr(SystemConfig.query.filter_by(key='acme.issuing_ca_id').first(), 'value', None)
+    try:
+        assert signing(chosen['refid'])['id'] == chosen['id']
+        assert signing('')['name']
+        with app.app_context():
+            db.session.get(CA, chosen['id']).offline = True
+            db.session.commit()
+        assert signing(chosen['refid']) is None
+    finally:
+        signing(saved or '')
+
+
+def test_acme_orders_count_each_state_whatever_the_state_asked_for(app, auth_client):
+    from models.acme_models import AcmeAccount, AcmeOrder
+    host = f'states-{uuid.uuid4().hex[:8]}.example.test'
+    with app.app_context():
+        account = AcmeAccount(jwk='{}', jwk_thumbprint=uuid.uuid4().hex, contact='[]', status='valid')
+        db.session.add(account)
+        db.session.flush()
+        db.session.add_all([AcmeOrder(account_id=account.account_id, status=state, expires=utc_now() + timedelta(days=1),
+                                      identifiers=f'[{{"type": "dns", "value": "{host}"}}]') for state in ('pending', 'valid', 'valid')])
+        db.session.commit()
+        account_id = account.account_id
+    try:
+        meta = get_json(auth_client.get(f'/api/v2/acme/orders?domain={host}&status=pending'))['data']['meta']
+        assert (meta['total'], meta['states']) == (1, {'pending': 1, 'valid': 2})
+    finally:
+        with app.app_context():
+            AcmeOrder.query.filter_by(account_id=account_id).delete()
+            AcmeAccount.query.filter_by(account_id=account_id).delete()
+            db.session.commit()

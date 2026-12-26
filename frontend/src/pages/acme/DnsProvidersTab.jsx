@@ -65,7 +65,7 @@ export default function DnsProvidersTab({ dnsProviders, providerTypes = [], onAd
           { id: 'default', label: t('common.default'), cell: (p) => t(p.is_default ? 'common.yes' : 'common.no'), kind: 'fit', priority: 3, labelled: true, sort: 'default' },
           { status: true, sort: 'state' },
         ]}
-        rowActions={actions}
+        rowActions={actions} blank={!dnsProviders.length}
         empty={<EmptyBlock id="acme-dns" icon="server" title={t('acme.noDnsProviders')} text={t('acme.noDnsProvidersDesc')}
           action={canWrite ? { label: t('common.addDnsProvider'), icon: 'plus', onClick: onAddProvider, primary: true } : undefined} />}
         footer={{ range: list.paged ? t('table.range', { start: list.start, end: list.end, total: list.total }) : t('acme.providersRange', { count: list.total }) }} />

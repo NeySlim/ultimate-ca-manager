@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Fold, Input, Modal, Textarea, ToggleSwitch } from '../../components/atelier/Form'
-import { Btn, Icon, IconBtn, Pill, ListView, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, Toolbar, SearchField, useClientList, useSortParam } from '../../components/atelier'
+import { Btn, FilterChips, Icon, IconBtn, Pill, ListView, Dock, DockBody, Section, Facts, EmptyBlock, NoMatch, Toolbar, SearchField, useClientList, useSortParam } from '../../components/atelier'
 import { useDockId } from '../../components/atelier/useDockParam'
 import { SlotDock } from '../protocols/dockSlot'
-import { Notice } from '../protocols/atelierParts'
+import { CheckLine, Notice } from '../protocols/atelierParts'
 import { copyRow } from '../../components/atelier/facts'
 import { fetchListing } from '../../lib/fetchAllPages'
 import { dateOf, dateTimeOf } from '../admin/adminDates'
@@ -42,7 +42,7 @@ function AllowedDomainsField({ id, allDomains, onAllDomainsChange, text, onTextC
   )
 }
 
-export default function EabTab({ eabRequired, onToggleEabRequired, showCreateModal, onCloseCreateModal, canWrite, canDelete, onTotal, profileNames = [] }) {
+export default function EabTab({ eabRequired, onToggleEabRequired, creating, onCreating, canWrite, canDelete, onTotal, profileNames = [] }) {
   const { t, i18n } = useTranslation()
   const locale = i18n?.language || 'en'
   const [loading, setLoading] = useState(true)
@@ -55,7 +55,6 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
   const [partial, setPartial] = useState(null)
   const [eabFilterStatus, setEabFilterStatus] = useState('')
   const [eabQuery, setEabQuery] = useState('')
-  const [showLocalCreate, setShowLocalCreate] = useState(false)
   const [newEabSecret, setNewEabSecret] = useState(null)
   const [eabLabel, setEabLabel] = useState('')
   const [eabExpiresInDays, setEabExpiresInDays] = useState('')
@@ -115,8 +114,7 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
       const res = await acmeService.createEabCredential(payload)
       const created = res.data || res
       setNewEabSecret(created)
-      setShowLocalCreate(false)
-      onCloseCreateModal()
+      onCreating(false)
       setEabLabel('')
       setEabExpiresInDays('')
       setEabAllDomains(true)
@@ -239,7 +237,6 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
     }
   }
 
-  const isCreateOpen = showCreateModal || showLocalCreate
   const STATUS_TONES = { active: 'good', used: 'muted', revoked: 'bad' }
   const statusLabel = (c) => t(`acme.eab.status${c.status.charAt(0).toUpperCase() + c.status.slice(1)}`)
   const pill = (c) => <Pill label={statusLabel(c)} tone={STATUS_TONES[c.status] || 'muted'} />
@@ -306,23 +303,20 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
   return (
     <>
       {partial && <Notice tone="warn" role="status">{t('acme.eab.listPartial', partial)}</Notice>}
+      <div className="eab-required">
+        <CheckLine checked={eabRequired} disabled={!canWrite} onChange={onToggleEabRequired}>{t('acme.eab.requiredTitle')}</CheckLine>
+        <span className="muted small">{t('acme.eab.requiredDescription')}</span>
+      </div>
       <ListView label="EAB" caption={t('acme.eab.caption')} icon="lock" list={list} nameSort="name" loading={loading}
-        filters={{
-          views: ['', 'active', 'used', 'revoked'].map((s) => ({
-            id: s, label: s ? t(`acme.eab.status${s.charAt(0).toUpperCase() + s.slice(1)}`) : t('common.all'),
-            count: s ? searchedEabCredentials.filter((c) => c.status === s).length : searchedEabCredentials.length,
-          })),
-          active: eabFilterStatus, onChange: setEabFilterStatus, label: t('acme.filterByState'),
-          aside: (
-            <label className="checkbox-line eab-required phone-aside" title={t('acme.eab.requiredDescription')}>
-              <input type="checkbox" checked={!!eabRequired} disabled={!canWrite || undefined} onChange={(e) => onToggleEabRequired(e.target.checked)} />
-              {t('acme.eab.requiredTitle')}
-            </label>
-          ),
-        }}
+        blank={!loading && !eabCredentials.length}
         toolbar={(
           <Toolbar>
             <SearchField id="acme-eab-search" name="q" label={t('acme.eab.search')} placeholder={t('acme.eab.search')} value={eabQuery} onChange={setEabQuery} />
+            <FilterChips label={t('acme.filterByState')} active={eabFilterStatus} onChange={setEabFilterStatus}
+              views={['', 'active', 'used', 'revoked'].map((s) => ({
+                id: s, label: s ? t(`acme.eab.status${s.charAt(0).toUpperCase() + s.slice(1)}`) : t('common.all'),
+                count: s ? eabCredentials.filter((c) => c.status === s).length : eabCredentials.length,
+              }))} />
           </Toolbar>
         )}
         // A credential without a label reads as a missing value, in grey, not as a name
@@ -341,7 +335,7 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
           <NoMatch title={t('table.noResults')} text={t('table.adjustFilters')} resetLabel={t('table.clearFilters')} onReset={() => { setEabQuery(''); setEabFilterStatus('') }} />
         ) : (
           <EmptyBlock id="acme-eab" icon="lock" title={t('acme.eab.empty')} text={t('acme.eab.emptyDesc')}
-            action={canWrite ? { label: t('acme.eab.new'), icon: 'plus', onClick: () => setShowLocalCreate(true), primary: true } : undefined} />
+            action={canWrite ? { label: t('acme.eab.new'), icon: 'plus', onClick: () => onCreating(true), primary: true } : undefined} />
         )}
         footer={{ range: list.paged ? t('table.range', { start: list.start, end: list.end, total: list.total }) : t('acme.eab.totalCount', { count: list.total }) }} />
       <SlotDock>{dock}</SlotDock>
@@ -362,7 +356,7 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
       )}
 
       {/* Create EAB Credential Modal */}
-      <Modal open={isCreateOpen} onClose={() => { setShowLocalCreate(false); onCloseCreateModal() }} title={t('acme.eab.newTitle')}
+      <Modal open={creating} onClose={() => { onCreating(false) }} title={t('acme.eab.newTitle')}
         subtitle={t('acme.eab.newDescription')} testId="eab-create-dialog">
         <form noValidate onSubmit={(e) => { e.preventDefault(); handleCreateEabCredential() }}>
           <div className="form-fields">
@@ -376,7 +370,7 @@ export default function EabTab({ eabRequired, onToggleEabRequired, showCreateMod
             </Fold>
           </div>
           <div className="modal-actions">
-            <button type="button" className="btn" data-action="close-modal" onClick={() => { setShowLocalCreate(false); onCloseCreateModal() }}>{t('common.cancel')}</button>
+            <button type="button" className="btn" data-action="close-modal" onClick={() => { onCreating(false) }}>{t('common.cancel')}</button>
             <button type="submit" className="btn primary" disabled={creatingEab || undefined} aria-busy={creatingEab || undefined}>{t('acme.eab.generate')}</button>
           </div>
         </form>

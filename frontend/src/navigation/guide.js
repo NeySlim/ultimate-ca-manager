@@ -12,6 +12,7 @@ import { GROUPS, MODULES, isVisible, moduleById } from './registry'
 const MODULE_OF = {
   dashboard: 'dashboard', auditLogs: 'audit', crlocsp: 'crl-ocsp', usersGroups: 'users', certTools: 'tools',
   sshCas: 'ssh-cas', sshCertificates: 'ssh-certificates', sshHosts: 'ssh-hosts', systemLogs: 'logs',
+  acmeClient: 'acme-client',
   sso: 'settings', security: 'settings', msca: 'settings',
 }
 const TAB_OF = { sso: 'sso', security: 'security', msca: 'microsoftCA' }

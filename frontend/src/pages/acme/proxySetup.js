@@ -56,6 +56,12 @@ export function proxyActivation(account, settings) {
   return Number(holder) === Number(account?.id) ? 'self' : 'other'
 }
 
-/** The proxy directory of an account: its own path when it has one, else the default path (as LetsEncryptTab). */
+/** The proxy directory of an account: its own path when it has one, else the default path (as ProxyView). */
 export const proxyDirectoryUrl = (base, account) => (account?.proxy_enabled && account?.proxy_slug
   ? `${base}/${account.proxy_slug}/directory` : `${base}/directory`)
+
+/** The CA account behind the proxy's default path. */
+export const proxyAccount = (settings, accounts) => accounts.find((a) => a.id === settings.proxy_acme_account_id)
+
+/** No account behind the default path nor on a path of its own: nothing answers yet. */
+export const proxyIsUnset = (settings, accounts) => settings.proxy_acme_account_id == null && !accounts.some((a) => a.proxy_enabled)
