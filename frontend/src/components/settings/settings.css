@@ -55,7 +55,6 @@
 
 @media(max-width:800px){
   /* The search under the title, never beside it: the title would break */
-  :root .atl .page-head:has(.settings-search){flex-wrap:wrap}
   :root .atl .page-head:has(.settings-search)>.actions{flex:1 1 100%}
   :root .atl .settings-search{flex:1 1 100%;width:100%}
   :root .atl .settings-search .search input{min-height:42px;font-size:var(--fs-h2)}

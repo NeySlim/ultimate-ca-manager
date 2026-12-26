@@ -541,9 +541,13 @@
 @media(max-width:480px){:root .atl .toolbar>.filter-select{flex:1 1 calc(50% - 4px)}}
 /* The « … » of a phone's head, as tall as the main button beside it. */
 @media(max-width:800px){:root .atl .page-head .actions>.icon-btn{width:40px;min-height:40px}}
-/* On a phone a page title of one long word (German) folds, hyphenated in the page's language, instead of running under
-   the actions; wider, it keeps its min-content so that the actions wrap first. */
-@media(max-width:800px){:root .atl .page-head h1{overflow-wrap:anywhere;hyphens:auto}}
+/* On a phone the title keeps its words whole: short of room beside its longest one, the actions pass under it; a word
+   wider than the screen (German) folds, hyphenated in the page's language. */
+@media(max-width:800px){
+  :root .atl .page-head{flex-wrap:wrap}
+  :root .atl .page-head>div:first-child{flex:1 1 min-content}
+  :root .atl .page-head h1{overflow-wrap:break-word;hyphens:auto}
+}
 /* A head's main action named in full, a short verb on a phone. */
 :root .atl .phone-label{display:none}
 @media(max-width:800px){:root .atl .wide-label{display:none}:root .atl .phone-label{display:inline}}
@@ -563,7 +567,8 @@
 :root[data-theme|=aurore][data-mode] .atl dialog[open]{background:var(--panel)}
 /* Dark modes: the browser draws its own controls (check boxes, scroll bars) dark. */
 :root[data-mode="dark"] .atl:not(.guide-app){color-scheme:dark}
-/* A block left empty: its title and its action apart. */
+/* A block left empty: its title and its actions apart, side by side or one under the other. */
+:root .atl .empty>.btn{margin:0 4px 8px}
 :root .atl .empty>h3+.btn{margin-top:14px}
 /* Phone, narrow: a dialog's paired fields one under the other, so no value is cut under its chevron;
    the column holds to the dialog (minmax(0,…)): a one-line value scrolls in its box, its copy button stays in view. */

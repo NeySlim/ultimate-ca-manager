@@ -138,6 +138,7 @@ test.describe('on a phone', () => {
     const target = await api.post('/deploy/targets', { name: `e2e-phone-${Date.now()}`, kind: 'http', url: 'https://load-balancer.example.com/api/certificates', http_method: 'PUT', body_template: '{}' })
     try {
       await page.goto('/deployment')
+      expect((await title.boundingBox())!.height).toBeLessThan(44)
       await page.locator('.page-head [data-action="page-more"]').click()
       await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Add target' }).click()
       await expect(page.locator('dialog[open]')).toBeVisible()
