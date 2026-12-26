@@ -135,9 +135,11 @@ function useBackCloses(onClose) {
   const after = useRef(null)
   useEffect(() => {
     const { state } = window.history
-    window.history.pushState({ ...state, idx: (state?.idx ?? 0) + 1, menuDrawer: true }, '')
+    // Numbered after the page's own, when the router numbered it
+    window.history.pushState({ ...state, ...(state?.idx != null && { idx: state.idx + 1 }), menuDrawer: true }, '')
     let left = false
-    const release = takePops(() => { left = true; onClose(); return true })
+    // Several entries back at once pass the page's own: the router hears it and the page follows
+    const release = takePops(() => { left = true; onClose(); return window.history.state?.idx === state?.idx })
     return () => {
       release()
       if (left || !window.history.state?.menuDrawer) after.current?.()

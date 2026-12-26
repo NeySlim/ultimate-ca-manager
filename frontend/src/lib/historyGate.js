@@ -2,16 +2,62 @@
  * The console's one listener of Back and Forward. On `window` the listeners run in the order they were added, capture or
  * not: it is added when this module loads, before BrowserRouter mounts, so what it keeps the router never hears.
  */
-const steps = []
 const takers = []
 const onDrawerEntry = () => Boolean(window.history.state?.menuDrawer)
 
+// The console's own steps under way: { to, then }, `to` the number the router gave the entry aimed at, null when it gave
+// none. A press made meanwhile takes the browser elsewhere and may cancel the step: it is then made again, once nothing
+// has moved for STILL ms, TRIES times at most.
+const steps = []
+const STILL = 150
+const LATE = 1000
+const TRIES = 3
+let timer = null
+let tries = 0
+let givingUp = false
+const at = () => window.history.state?.idx ?? null
+const goal = () => steps.at(-1)?.to ?? null
+
+function made() {
+  clearTimeout(timer)
+  tries = 0
+  for (const { then } of steps.splice(0)) then?.()
+}
+const wait = (ms, next) => { clearTimeout(timer); timer = setTimeout(next, ms) }
+
+function makeAgain() {
+  const from = at()
+  if (from === goal()) { made(); return }
+  if (from === null || tries === TRIES) {
+    // Out of reach: the router takes the page to the address, which no longer moves
+    givingUp = true
+    window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+    givingUp = false
+    made()
+    return
+  }
+  tries += 1
+  window.history.go(goal() - from)
+  wait(LATE, () => wait(STILL, makeAgain))
+}
+
 function onPop(e) {
-  const step = steps.shift()
-  let kept = Boolean(step)
-  if (step) step.then?.()
+  if (givingUp) return
+  if (steps.length) {
+    const here = at()
+    const arrived = goal() === null || here === goal()
+    if (arrived || here !== null) {
+      e.stopImmediatePropagation()
+      if (arrived) made()
+      else wait(STILL, makeAgain)
+      return
+    }
+    // An entry of no number, from which no step can be counted: a press like another
+    made()
+  }
+  let kept = false
   // The menu's entry with no menu over the page (Forward, a reload): the page's own is under it, one step back
-  else if (onDrawerEntry()) {
+  if (onDrawerEntry()) {
     kept = true
     window.history.back()
   } else kept = [...takers].some((take) => take(e))
@@ -31,6 +77,16 @@ export function takePops(take) {
 
 /** A step of the console's own, unheard by the rest; `then` runs once it is made. */
 export function stepUnheard(delta, then) {
-  steps.push({ then })
+  const from = goal() ?? at()
+  const to = from === null ? null : from + delta
+  steps.push({ to, then })
   window.history.go(delta)
+  // One the browser never answers
+  if (to !== null) wait(LATE, () => wait(STILL, makeAgain))
+}
+
+/** `fn()` once the history no longer moves: at once with no step under way. */
+export function whenStill(fn) {
+  if (steps.length) steps.push({ to: goal(), then: fn })
+  else fn()
 }

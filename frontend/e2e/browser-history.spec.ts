@@ -98,6 +98,59 @@ for (const { name, box, reach } of PAGES) {
   })
 }
 
+// Playwright's own wait runs in the page, and would wait for a busy one
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// Two presses before the page answers the first: it must end where it is drawn, the question asked once
+for (const [press, back, next, beyond] of [['Back', true, 'certificates', 'cas'], ['Forward', false, 'templates', 'reports']] as const) {
+  for (const busy of [250, 600]) {
+    test(`two quick ${press} presses on a page busy for ${busy} ms: the address stays the page's, and Discard makes one step`, async ({ page, api: _api }) => {
+      await open(page, '/audit')
+      // Two pages on each side of the settings, in the same document
+      for (const id of ['cas', 'certificates', 'settings', 'templates', 'reports']) {
+        await side(page, id)
+        await expect(page).toHaveURL(new RegExp(`/${id}`))
+      }
+      for (const id of ['templates', 'settings']) { await page.goBack(); await expect(page).toHaveURL(new RegExp(`/${id}`)) }
+      const field = page.locator('#set-show_time')
+      await expect(field).toBeEnabled()
+      const here = page.url()
+      await field.click()
+      const cdp = await page.context().newCDPSession(page)
+      const { currentIndex, entries } = await cdp.send('Page.getNavigationHistory')
+      const go = (steps: number) => cdp.send('Page.navigateToHistoryEntry', { entryId: entries[currentIndex + (back ? -steps : steps)].id })
+      const end = page.evaluate((ms) => new Promise<number>((resolve) => setTimeout(() => {
+        const until = Date.now() + ms
+        while (Date.now() < until);
+        resolve(Date.now())
+      })), busy)
+      await sleep(30)
+      const presses = [go(1)]
+      await sleep(120)
+      const second = Date.now()
+      presses.push(go(2))
+      expect(second, 'the page was still busy at the second press').toBeLessThan(await end)
+      await Promise.all(presses)
+      await expect(leave(page)).toBeVisible()
+      await expect(page).toHaveURL(here)
+      // Settled: nothing moves any more
+      await sleep(600)
+      await expect(page).toHaveURL(here)
+      await expect(field).toBeVisible()
+      await answer(page, 'Keep editing')
+      await expect(page).toHaveURL(here)
+      await page[back ? 'goBack' : 'goForward']()
+      await expect(leave(page)).toBeVisible()
+      await answer(page, 'Discard changes')
+      await expect(page).toHaveURL(new RegExp(`/${next}`))
+      await expect(field).toHaveCount(0)
+      // The pages beyond are where they were
+      await page[back ? 'goBack' : 'goForward']()
+      await expect(page).toHaveURL(new RegExp(`/${beyond}`))
+    })
+  }
+}
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   const drawer = (page: Page) => page.getByTestId('menu-drawer')
@@ -167,5 +220,14 @@ test.describe('phone', () => {
     await expect.poll(() => page.evaluate(() => !!history.state?.menuDrawer)).toBe(false)
     await page.goBack()
     await expect(page).toHaveURL(/\/audit$/)
+  })
+  test('two entries back at once with the menu open: the page follows the address', async ({ page, api: _api }) => {
+    await started(page)
+    await menu(page)
+    await page.evaluate(() => history.go(-2))
+    await expect(page).toHaveURL(/\/audit$/)
+    await expect(drawer(page)).toHaveCount(0)
+    await expect(page.locator('#main-title')).toHaveText('Activity')
+    await expect(page.locator('#set-show_time')).toHaveCount(0)
   })
 })

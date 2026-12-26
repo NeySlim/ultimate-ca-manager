@@ -5,7 +5,7 @@
  */
 import { useContext, useEffect, useRef, useState } from 'react'
 import { UNSAFE_NavigationContext as NavigationContext, parsePath, useLocation } from 'react-router'
-import { stepUnheard, takePops } from '../lib/historyGate'
+import { stepUnheard, takePops, whenStill } from '../lib/historyGate'
 import { useUnloadGuard } from './useSaveParts'
 
 const viewOf = (search) => {
@@ -61,7 +61,8 @@ export function useLeaveGuard(active, leaves = leavesView) {
   const pass = (go) => {
     passing.current = true
     setBlocked(null)
-    go?.()
+    // Counted from the page's own entry, once back on it
+    if (go) whenStill(go)
   }
   return {
     active,
