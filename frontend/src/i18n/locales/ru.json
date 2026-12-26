@@ -11101,7 +11101,20 @@
     "sections_other": "{{count}} раздела",
     "sections_few": "{{count}} раздела",
     "sections_many": "{{count}} разделов",
-    "sectionsOf": "Разделы: {{name}}"
+    "sectionsOf": "Разделы: {{name}}",
+    "status": {
+      "state": "Состояние",
+      "active": "Работает",
+      "off": "Выключен",
+      "needsCa": "Нужен ЦС",
+      "chooseCa": "Выбрать ЦС",
+      "turnOn": "Включить",
+      "authority": "Выдающий ЦС",
+      "address": "Адрес",
+      "lastOperation": "Последняя операция",
+      "lastFailure": "Последний сбой",
+      "none": "Пока не было"
+    }
   },
   "guide": {
     "title": "Руководство",

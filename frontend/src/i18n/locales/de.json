@@ -10447,7 +10447,20 @@
     "view": "Ansicht",
     "sections_one": "{{count}} Abschnitt",
     "sections_other": "{{count}} Abschnitte",
-    "sectionsOf": "Abschnitte: {{name}}"
+    "sectionsOf": "Abschnitte: {{name}}",
+    "status": {
+      "state": "Status",
+      "active": "Aktiv",
+      "off": "Aus",
+      "needsCa": "CA fehlt",
+      "chooseCa": "CA wählen",
+      "turnOn": "Einschalten",
+      "authority": "Ausstellende CA",
+      "address": "Adresse",
+      "lastOperation": "Letzter Vorgang",
+      "lastFailure": "Letzter Fehler",
+      "none": "Noch keiner"
+    }
   },
   "guide": {
     "title": "Handbuch",

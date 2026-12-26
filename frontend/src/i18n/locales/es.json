@@ -10448,7 +10448,20 @@
     "view": "Vista",
     "sections_one": "{{count}} sección",
     "sections_other": "{{count}} secciones",
-    "sectionsOf": "Secciones: {{name}}"
+    "sectionsOf": "Secciones: {{name}}",
+    "status": {
+      "state": "Estado",
+      "active": "Activo",
+      "off": "Desactivado",
+      "needsCa": "Falta una CA",
+      "chooseCa": "Elegir una CA",
+      "turnOn": "Activar",
+      "authority": "Autoridad",
+      "address": "Dirección",
+      "lastOperation": "Última operación",
+      "lastFailure": "Último fallo",
+      "none": "Ninguna por ahora"
+    }
   },
   "guide": {
     "title": "Guía",

@@ -11101,7 +11101,20 @@
     "sections_other": "{{count}} розділів",
     "sections_few": "{{count}} розділи",
     "sections_many": "{{count}} розділів",
-    "sectionsOf": "Розділи: {{name}}"
+    "sectionsOf": "Розділи: {{name}}",
+    "status": {
+      "state": "Стан",
+      "active": "Працює",
+      "off": "Вимкнено",
+      "needsCa": "Потрібен ЦС",
+      "chooseCa": "Вибрати ЦС",
+      "turnOn": "Увімкнути",
+      "authority": "ЦС, що видає",
+      "address": "Адреса",
+      "lastOperation": "Остання операція",
+      "lastFailure": "Останній збій",
+      "none": "Ще не було"
+    }
   },
   "guide": {
     "title": "Посібник",

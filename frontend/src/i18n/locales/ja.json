@@ -10447,7 +10447,20 @@
     "view": "表示",
     "sections_one": "{{count}} 件のセクション",
     "sections_other": "{{count}} 件のセクション",
-    "sectionsOf": "セクション: {{name}}"
+    "sectionsOf": "セクション: {{name}}",
+    "status": {
+      "state": "状態",
+      "active": "稼働中",
+      "off": "オフ",
+      "needsCa": "CA が必要",
+      "chooseCa": "CA を選択",
+      "turnOn": "オンにする",
+      "authority": "認証局",
+      "address": "アドレス",
+      "lastOperation": "最後の操作",
+      "lastFailure": "最後の失敗",
+      "none": "まだありません"
+    }
   },
   "guide": {
     "title": "ガイド",

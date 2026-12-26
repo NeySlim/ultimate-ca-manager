@@ -10447,7 +10447,20 @@
     "view": "视图",
     "sections_one": "{{count}} 个部分",
     "sections_other": "{{count}} 个部分",
-    "sectionsOf": "部分：{{name}}"
+    "sectionsOf": "部分：{{name}}",
+    "status": {
+      "state": "状态",
+      "active": "运行中",
+      "off": "已关闭",
+      "needsCa": "缺少 CA",
+      "chooseCa": "选择 CA",
+      "turnOn": "启用",
+      "authority": "颁发机构",
+      "address": "地址",
+      "lastOperation": "最近操作",
+      "lastFailure": "最近失败",
+      "none": "暂无"
+    }
   },
   "guide": {
     "title": "指南",

@@ -10447,7 +10447,20 @@
     "view": "Vue",
     "sections_one": "{{count}} section",
     "sections_other": "{{count}} sections",
-    "sectionsOf": "Sections : {{name}}"
+    "sectionsOf": "Sections : {{name}}",
+    "status": {
+      "state": "État",
+      "active": "Actif",
+      "off": "Désactivé",
+      "needsCa": "Il manque une AC",
+      "chooseCa": "Choisir une AC",
+      "turnOn": "Activer",
+      "authority": "Autorité",
+      "address": "Adresse",
+      "lastOperation": "Dernière opération",
+      "lastFailure": "Dernier échec",
+      "none": "Aucune pour l'instant"
+    }
   },
   "guide": {
     "title": "Guide",

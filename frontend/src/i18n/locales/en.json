@@ -10447,7 +10447,20 @@
     "view": "View",
     "sections_one": "{{count}} section",
     "sections_other": "{{count}} sections",
-    "sectionsOf": "Sections: {{name}}"
+    "sectionsOf": "Sections: {{name}}",
+    "status": {
+      "state": "State",
+      "active": "Active",
+      "off": "Off",
+      "needsCa": "Needs a CA",
+      "chooseCa": "Choose a CA",
+      "turnOn": "Turn on",
+      "authority": "Authority",
+      "address": "Address",
+      "lastOperation": "Last operation",
+      "lastFailure": "Last failure",
+      "none": "None yet"
+    }
   },
   "guide": {
     "title": "Guide",
