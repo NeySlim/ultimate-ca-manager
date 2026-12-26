@@ -141,6 +141,8 @@
 @media(min-width:1001px){:root .atl .scroll-view:has(>.ca-layout){display:flex;flex-direction:column;overflow:hidden}:root .atl .ca-layout{flex:1;min-height:0;align-items:stretch}:root .atl .ca-layout>:is(.ca-tree-panel,.ca-side){min-height:0;overflow:auto;scrollbar-width:thin}}
 
 /* The panel over the page (no room beside the list, or enlarged): the list keeps its place and its scroll under it. */
+/* The page takes the focus from the skip link: no ring around the whole of it */
+:root .atl .stage:focus-visible{outline:none}
 :root .atl #app.dock-cover .stage{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
 :root .atl #app.dock-cover .stage :is(.page-content,.inspector){grid-area:1/1}
 :root .atl #app.dock-cover .page-content[inert]{visibility:hidden}

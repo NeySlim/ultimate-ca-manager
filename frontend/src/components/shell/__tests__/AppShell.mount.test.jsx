@@ -69,7 +69,7 @@ function setup(path = '/') {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<AppShell />}>
-            <Route path="/zone" element={<Zone><h1>zone body</h1></Zone>} />
+            <Route path="/zone" element={<Zone><h1>zone body</h1><button type="button">zone action</button></Zone>} />
             <Route path="*" element={<p>page body <button type="button" className="btn primary" data-write="">Issue</button></p>} />
           </Route>
         </Routes>
@@ -97,6 +97,15 @@ describe('AppShell', () => {
     // A page drawn outside the mockup's zones has no #main: the skip link falls back to the page slot
     expect(document.getElementById('shell-page')).toHaveFocus()
     expect(document.getElementById('shell-page')).toContainElement(screen.getByText(/page body/))
+  })
+
+  it('leads into a zone, whose first control takes the next Tab', async () => {
+    const user = setup('/zone')
+    await user.tab()
+    await user.keyboard('{Enter}')
+    expect(document.getElementById('main')).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'zone action' })).toHaveFocus()
   })
 
   it('names the page in the tab title and paints the browser chrome with the theme background', async () => {

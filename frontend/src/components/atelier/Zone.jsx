@@ -24,7 +24,8 @@ export function Zone({ children, dock, after, testId }) {
     <div className="atl" data-testid={testId}>
       <AtlScopeContext.Provider value>
         <div id="app" className={['zone-app', side && `dock-${side}`, comfortable && 'comfortable'].filter(Boolean).join(' ')}>
-          <main className="stage" id="main">
+          {/* Focusable by the skip link alone */}
+          <main className="stage" id="main" tabIndex={-1}>
             <div className="page-content">{banners}{children}</div>
             <DockSideContext.Provider value={setSide}>{dock}</DockSideContext.Provider>
             {after}
