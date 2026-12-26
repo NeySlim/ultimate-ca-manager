@@ -80,7 +80,6 @@ describe('the TSA page', () => {
     expect(document.querySelector('table, .toolbar, .state-chips, .table-footer')).toBeNull()
     expect(factRow('tsa.columns.policy').querySelector('dd.v .code-value')).toHaveTextContent('1.3.6.1.4.1.55555.1')
     expect(factRow('tsa.columns.digest')).toHaveTextContent('SHA-256, SHA-384, SHA-512')
-    expect(factRow('tsa.signingCert')).toHaveClass('long')
     expect([factRow('tsa.answered'), factRow('tsa.refused')].map((r) => r.querySelector('dd').textContent)).toEqual(['4', '1'])
     // Strict and no dedicated certificate: nothing signs, the state line says so and leads to the fix
     expect(line).toHaveTextContent('tsa.needsSigner')
@@ -96,6 +95,7 @@ describe('the TSA page', () => {
     expect(await screen.findByRole('region', { name: 'common.tsa' })).toHaveTextContent('protocols.status.active')
     expect(screen.getByRole('alert')).toHaveTextContent('tsa.caSignerWarning')
     expect(factRow('tsa.signingCert')).toHaveTextContent('tsa.signingCertCa')
+    expect(factRow('tsa.signingCert')).toHaveClass('long')
   })
 
   it('opens without what only its settings read', async () => {
