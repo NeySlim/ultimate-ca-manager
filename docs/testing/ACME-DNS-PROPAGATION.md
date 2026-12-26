@@ -48,7 +48,7 @@ on such a resolver.
 | `0`   | Skip polling; submit to CA immediately | Skip DNS gate; submit to CA immediately |
 | `> 0` | Poll up to N seconds, then submit anyway if still missing | Verify waits until the TXT is visible, at most N seconds and never more than 30, then answers that the record is not visible yet; use **Force Verify** to override |
 
-The UI helper text on **ACME → Client settings** reflects this split.
+The UI helper text on **Public certificates → Settings** reflects this split.
 
 ## Proxy and Renewal (LOT A)
 
@@ -104,4 +104,4 @@ DEBUG DNS public resolver 9.9.9.9 returned no matching TXT for _acme-challenge.e
   (`NXDOMAIN` / `Timeout` / `NoAnswer` / `ConnectionError` / …) so a flaky
   resolver is distinguishable from a genuine propagation gap. Enable DEBUG on
   the `utils.dns_txt_lookup` logger to see them, or turn on **Verbose ACME/DNS
-  logs** in **ACME → Client settings** to promote poll diagnostics to INFO.
+  logs** in **Public certificates → Settings** to promote poll diagnostics to INFO.

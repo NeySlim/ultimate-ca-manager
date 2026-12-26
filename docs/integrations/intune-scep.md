@@ -37,7 +37,7 @@ SCEP endpoint to devices, and the Intune-side profile.
 
 ## Step 1: Start the SCEP profile in UCM
 
-> **SCEP setup does steps 1 and 3 for you.** Under **Protocols → SCEP → Profiles**,
+> **SCEP setup does steps 1 and 3 for you.** Under **Enrollment → SCEP and MDM → Profiles**,
 > **SCEP setup** creates the app registration and tests it, creates the profile
 > (CA, Client Authentication template, auto-approve) and ends with the values of
 > Step 5 for each platform: the SCEP Server URL (without `/pkiclient.exe` for
@@ -46,7 +46,7 @@ SCEP endpoint to devices, and the Intune-side profile.
 > `.cer`. **Values to report**, in a profile's detail, shows them again. The
 > manual path below stays valid.
 
-**Protocols → SCEP → Profiles → New profile**
+**Enrollment → SCEP and MDM → Profiles → New profile**
 
 ![UCM SCEP profiles](img/intune-scep-profiles-empty.png)
 
@@ -76,7 +76,7 @@ in the form:
 - An **App registration** selector appears, with a **Manage app registrations**
   button. The connection is tested from the app registration itself (Step 3).
   The Entra app is defined once, under
-  **Protocols → SCEP → Intune app registrations**, and every profile that validates with the
+  **Enrollment → SCEP and MDM → Intune app registrations**, and every profile that validates with the
   same tenant picks it from this list.
 
 ![Intune validation enabled on the profile](img/intune-scep-profile-intune.png)
@@ -187,7 +187,7 @@ rows turn to a green **Granted** status.
 
 ## Step 3: Register the app in UCM, pick it in the profile, test
 
-**Protocols → SCEP → Intune app registrations → New app registration**. Give it a name
+**Enrollment → SCEP and MDM → Intune app registrations → New app registration**. Give it a name
 (e.g. `Corp tenant`) and fill in the three values from Step 2:
 
 | Field | Enter |
@@ -577,7 +577,7 @@ among the certificates GetCACert returns, or the device fails with
 "server certs ''") after GetCACert, without a PKIOperation. Turn on **RA certificate** in the UCM
 profile (UCM 3.7 or later) to use that configuration:
 
-1. **Protocols → SCEP → Profiles**, edit the profile, turn on **RA certificate**
+1. **Enrollment → SCEP and MDM → Profiles**, edit the profile, turn on **RA certificate**
    and save. UCM issues the RA certificate from the profile's CA at once: an
    RSA-3072 key, digitalSignature and keyEncipherment, the Certificate Request
    Agent EKU (`1.3.6.1.4.1.311.20.2.1`), 365 days. A CA that cannot sign (offline,

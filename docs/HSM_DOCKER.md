@@ -149,7 +149,7 @@ In HA mode, a CA cannot be created on a key of a local smart card reader provide
 
 ## Cloud HSM
 
-Configure cloud HSM providers via the UCM web UI (**Modules** > **Administration** > **HSM Management**):
+Configure cloud HSM providers via the UCM web UI (**Administration** > **HSM**):
 
 - **AWS CloudHSM**: uses PKCS#11 with the CloudHSM client library
 - **Azure Key Vault**: the vault URL, plus the tenant ID, client ID and client secret in the provider form; leave all three empty to use `DefaultAzureCredential` (a managed identity, or the `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` variables of the UCM service)

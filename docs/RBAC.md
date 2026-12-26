@@ -1,6 +1,6 @@
 # Access Control: Roles, Groups and CA Scope
 
-What an account may do in UCM comes from three sources, added together: its built-in role, its custom role (optional) and the groups it belongs to. A custom role and a group can also limit the certificate permissions they give to chosen CAs. Roles are edited under **Modules > Administration > Access Control**, accounts and groups under **Modules > Administration > Users** (administrators).
+What an account may do in UCM comes from three sources, added together: its built-in role, its custom role (optional) and the groups it belongs to. A custom role and a group can also limit the certificate permissions they give to chosen CAs. Roles are edited under **Administration > Users and roles > Roles**, accounts and groups under the **Users** and **Groups** tabs of the same page (administrators).
 
 ## Built-in roles
 
@@ -18,7 +18,7 @@ Every account has one built-in role. The built-in roles cannot be modified or de
 
 ## Custom roles
 
-A custom role adds permissions to the built-in role of the accounts that hold it. **Create Role** under **Modules > Administration > Access Control** gives it a name, a description and, optionally, a role it inherits from; open it, then grant its permissions in its **Permissions** section, one box per resource and action, and **Save Changes**. A custom role cannot grant what is kept for administrators (full access, wildcards, account and system administration among others): a stored permission it cannot grant is shown as ignored.
+A custom role adds permissions to the built-in role of the accounts that hold it. **Create Role** under **Administration > Users and roles > Roles** gives it a name, a description and, optionally, a role it inherits from; open it, then grant its permissions in its **Permissions** section, one box per resource and action, and **Save Changes**. A custom role cannot grant what is kept for administrators (full access, wildcards, account and system administration among others): a stored permission it cannot grant is shown as ignored.
 
 A role that inherits from another holds what that one gives as well, each with its own CA scope: inheriting a role limited to some CAs gives its permissions on those CAs, not on more.
 
@@ -51,7 +51,7 @@ Any other permission stays global, even on a role that limits some: CA administr
 
 ### Setting a scope on a role
 
-1. Open the custom role under **Modules > Administration > Access Control**, section **Permissions**.
+1. Open the custom role under **Administration > Users and roles > Roles**, section **Permissions**.
 2. Tick the permission. A permission that can be limited has a **CAs** button beside its box: press it to limit the permission to the CAs of the role (its title reads **Selected CAs**; unpressed, **All CAs**).
 3. Open the **Scope: CA** section and tick the CAs. They are listed by hierarchy, each root followed by the CAs under it. **Add its child CAs** ticks every CA that exists under one.
 4. **Save Changes**.

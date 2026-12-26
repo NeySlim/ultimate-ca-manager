@@ -130,7 +130,7 @@ Expected:
 
 ### Web UI
 
-Open **Modules → Administration → HSM Management**, select the **SoftHSM-Default** provider and run **Test**: it succeeds.
+Open **Administration → HSM**, select the **SoftHSM-Default** provider and run **Test**: it succeeds.
 
 ## Troubleshooting
 

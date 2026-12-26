@@ -3,7 +3,7 @@
 The UCM ACME proxy (`/acme/proxy/<slug>/directory` and `/acme/proxy/directory`)
 lets internal ACME clients get certificates from an external CA such as
 Let's Encrypt or ZeroSSL. UCM creates the `_acme-challenge` TXT record itself,
-through the DNS provider set in **ACME → Domains**. The client needs no DNS
+through the DNS provider set in **Public certificates → Domains**. The client needs no DNS
 credentials.
 
 Every ACME client still insists on running a DNS-01 "solver" step. This guide
@@ -23,9 +23,9 @@ UCM is then the only component that talks to the external CA and to the DNS API.
 
 Prerequisites:
 
-- The domain (or a parent domain) is in **ACME → Domains** with a DNS provider.
-- The upstream CA account is exposed through the proxy (**ACME → Let's Encrypt →
-  Certificate Authorities → Expose via ACME proxy**). See
+- The domain (or a parent domain) is in **Public certificates → Domains** with a DNS provider.
+- The upstream CA account is exposed through the proxy (**Expose via ACME proxy**,
+  on the account, in **Public certificates → CA accounts**). See
   [ADMIN_GUIDE.md](../ADMIN_GUIDE.md) for the proxy settings.
 - The proxy supports `dns-01` only. HTTP-01 and TLS-ALPN-01 are not available.
 
@@ -36,7 +36,7 @@ path of the CA account. The default URL
 The clients must trust the TLS certificate of UCM. Install the CA that issued
 it on the host, or use the client's own CA bundle option.
 
-**ACME → Set up the proxy** does these steps in one dialog: DNS provider, domains,
+**Set up the proxy**, on the **Public certificates** page, does these steps in one dialog: DNS provider, domains,
 upstream CA account (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA or
 another CA). It ends with the proxy directory URL and the certbot, acme.sh and
 Traefik configurations below, filled in. See
@@ -411,8 +411,8 @@ default settings.
 ### UCM's own check
 
 UCM also checks that the TXT record is visible before it asks the external CA
-to validate. This check has its own setting: **ACME → Let's Encrypt → DNS-01
-resolvers**. See the section "ACME DNS-01 resolvers" in
+to validate. This check has its own setting: **DNS-01 resolvers**, in
+**Public certificates → Settings**. See the section "ACME DNS-01 resolvers" in
 [ADMIN_GUIDE.md](../ADMIN_GUIDE.md#acme-dns-01-resolvers). It does not change
 the checks that the clients run.
 
@@ -423,7 +423,7 @@ the checks that the clients run.
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | Client times out while it waits for DNS | The client checks the TXT record with resolvers that cannot see the public zone (no internet, or split-horizon DNS). | Skip or move the check: see [DNS resolver limits](#dns-resolver-limits). Use `--dnssleep` (acme.sh), `--dns.propagation-wait` (lego), `PreValidateDns` (win-acme), or the cert-manager resolver flags. Or add a conditional forwarder. |
-| The proxy returns `No DNS provider configured for domain` | The domain, or a parent domain, is not in **ACME → Domains**, or it has no DNS provider. | Add the domain in **ACME → Domains** and select a DNS provider. Request a name under that domain. |
+| The proxy returns `No DNS provider configured for domain` | The domain, or a parent domain, is not in **Public certificates → Domains**, or it has no DNS provider. | Add the domain in **Public certificates → Domains** and select a DNS provider. Request a name under that domain. |
 | cert-manager challenge stays in `Waiting for DNS-01 challenge propagation` with `DNS record for "<domain>" not yet propagated` | The cert-manager resolvers do not see the TXT record, or the cluster cannot reach the authoritative name servers on port 53. | Set `--dns01-recursive-nameservers` to a resolver that sees the public zone and add `--dns01-recursive-nameservers-only`. Or add a conditional forwarder. Check the cert-manager controller log. |
 | cert-manager challenge error `account credentials not found for domain <domain>` | The acme-dns account Secret has no entry for the domain name of the challenge. | Add an entry for that name to the Secret. For `*.example.com`, use `example.com`. |
 | cert-manager error `error getting acmedns accounts secret` | The Secret or the key is missing in the cert-manager cluster resource namespace. | Create the Secret in the `cert-manager` namespace and set `key` to the right file name (`acmedns.json` in the example). |

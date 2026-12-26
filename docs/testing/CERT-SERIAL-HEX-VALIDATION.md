@@ -1,6 +1,6 @@
 # Test plan: hex serial display (certificate details)
 
-**Scope**: certificate inspector (Overview), **Serial number** field, computed by `serialHex` in `frontend/src/lib/certificateDetail.js`
+**Scope**: certificate details (Overview), **Serial number** field, computed by `serialHex` in `frontend/src/lib/certificateDetail.js`
 
 ---
 
@@ -27,16 +27,16 @@ The `serialHex` case covers:
 ## 2. Manual UI test
 
 1. Open **Certificates** and select a certificate issued by UCM.
-2. In the inspector's **Overview**, the **Serial number** field shows the serial in colon-separated uppercase hex (e.g. `47:37:E6:35:30:D7:EA:91:39:2B:51:4E:34:55:DB:E2:2E:A1:D3:0B`). The decimal value is not displayed there.
+2. In the **Overview** of its details, the **Serial number** field shows the serial in colon-separated uppercase hex (e.g. `47:37:E6:35:30:D7:EA:91:39:2B:51:4E:34:55:DB:E2:2E:A1:D3:0B`). The decimal value is not displayed there.
 3. Compare it with `openssl x509 -serial` on the PEM certificate.
 
 ---
 
 ## 3. Serial correspondence
 
-The API returns `serial_number` as a decimal string; the inspector shows it in hex.
+The API returns `serial_number` as a decimal string; the interface shows it in hex.
 
-| Decimal (API) | Hex (inspector) |
+| Decimal (API) | Hex (interface) |
 |---------------|-----------------|
 | `406584939640065587371689749107479415526363616011` | `47:37:E6:35:30:D7:EA:91:39:2B:51:4E:34:55:DB:E2:2E:A1:D3:0B` |
 | `316154770811771731777519343495635219991455236293` | `37:60:DE:C7:AF:D7:7B:9A:B8:9D:86:BF:BD:08:D1:05:BA:A6:80:C5` |

@@ -37,6 +37,7 @@ const PAGE_DIR = { users: 'users', acme: 'acme', scep: 'scep', cas: 'cas', certi
 const sourcesOf = (dir) => fs.existsSync(dir)
   ? fs.readdirSync(dir, { recursive: true }).filter(f => /\.jsx?$/.test(f) && !/(^|\/)__tests__\//.test(f)).map(f => path.join(dir, f))
   : []
+const viewLabels = (mod) => (mod.palette?.views || []).map(([, key]) => lookup(key))
 function labelsOf(mod) {
   const files = [path.join(PAGES_DIR, PAGE_FILE[mod.id] + '.jsx'), ...sourcesOf(path.join(PAGES_DIR, PAGE_DIR[mod.id] || '-'))]
     .filter(f => fs.existsSync(f))
@@ -49,6 +50,8 @@ function labelsOf(mod) {
       for (const [k, v] of Object.entries(flat)) if (k.startsWith(p)) out.add(v)
     }
   }
+  // The views the registry gives it, even when a shared component draws their tabs (EST > Settings)
+  for (const l of viewLabels(mod)) out.add(l)
   // A label with a trailing "(CA)" is written without it in prose
   for (const l of [...out]) out.add(l.replace(/\s*\([^)]*\)$/, ''))
   // The Certificates page shortens its issue button to the first word of the label
@@ -98,7 +101,8 @@ export function problemsWith(steps) {
   } else if (mod.id === 'account' && tail.length) {
     if (!leading(tail[0], accountTabs)) return `${tail[0]} is not a tab of My Account`
   } else if (tail.length) {
-    const own = MODULES.find(m => m.id.toLowerCase() === tail[0].toLowerCase() || leading(tail[0], moduleLabels(m)))
+    // A view of the page may bear the name of a module (ACME server > Settings): the view reads first
+    const own = !leading(tail[0], viewLabels(mod)) && MODULES.find(m => m.id.toLowerCase() === tail[0].toLowerCase() || leading(tail[0], moduleLabels(m)))
     if (own && own !== mod) {
       return `${tail[0]} is a module of its own (${groupLabel[own.group] || 'no group'}), not a part of ${root}`
     }
@@ -122,11 +126,8 @@ function moduleIn(groupId, element) {
 const repoDir = path.resolve(docsDir, '..')
 const markdownUnder = (dir) => fs.readdirSync(path.join(repoDir, dir), { recursive: true })
   .filter(f => f.endsWith('.md')).map(f => path.join(dir, f))
-// Rewritten by another change: its stale path (Settings > ACME client) is left to it, not read here
-const REWRITTEN_ELSEWHERE = ['README.md']
 const guides = [...markdownUnder('docs'), ...markdownUnder('examples'),
-  'UPGRADE.md', 'README.md', 'RELEASE_TESTING.md']
-  .filter(f => !REWRITTEN_ELSEWHERE.includes(f)).sort()
+  'UPGRADE.md', 'README.md', 'RELEASE_TESTING.md'].sort()
 
 describe('documented navigation paths', () => {
   it('reads the guides at the root and the examples too', () => {
@@ -162,6 +163,10 @@ describe('documented navigation paths', () => {
     expect(bad('Open Administration > Users and roles > Groups')).toEqual([])
     expect(bad('Open Governance > Activity > System logs')).toEqual([])
     expect(bad('Open SSH > Hosts')).toEqual([])
+    // A view named like a module, on the pages that have it only
+    expect(bad('Open Enrollment > ACME server > Settings')).toEqual([])
+    expect(bad('Open Enrollment > EST > Settings')).toEqual([])
+    expect(bad('Open Governance > Policies > Settings')).toHaveLength(1)
     expect(bad('Open Governance > Activity > Groups')).toHaveLength(1)
     expect(bad('in Settings > Backup shows the space')).toEqual([])
     expect(bad('Settings > Audit Logs:')).toHaveLength(1)
@@ -318,11 +323,11 @@ describe('user guide claims about the bell and SCEP tabs', () => {
     for (const word of ['CSRs', 'trust store', 'SSH']) expect(row, word).toContain(word)
   })
 
-  it('places the SCEP challenge password in the Challenges of the authorities view, not Configuration', () => {
+  it('places the SCEP challenge password in the default profile, not in the settings', () => {
     const para = guide.split('\n').find(l => l.includes('which enables the server and chooses the CA'))
     expect(para).toBeDefined()
-    expect(para).not.toMatch(/Configuration\*\*[^.]*challenge password/)
-    expect(para).toContain(`**${en.scep.views.challenges}**`)
+    expect(para).not.toMatch(/Settings\*\*[^.]*challenge password/)
+    expect(para).toMatch(new RegExp(`\\*\\*${en.scep.defaultProfile}\\*\\*[^.]*[^*]*challenge password`))
   })
 })
 

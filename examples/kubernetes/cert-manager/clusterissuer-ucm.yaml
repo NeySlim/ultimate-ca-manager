@@ -6,7 +6,7 @@
 # Prerequisites:
 #   - cert-manager installed (>=1.13)
 #   - UCM ACME server reachable from k8s pods (default scheme: https)
-#   - In UCM Settings → ACME, leave "External Account Required" OFF for this issuer.
+#   - In UCM, ACME server → EAB credentials, leave "Require External Account Binding" OFF for this issuer.
 #     If you need EAB instead, see clusterissuer-ucm-eab.yaml.
 #
 # UCM ACME directory: https://<ucm-host>:8443/acme/directory

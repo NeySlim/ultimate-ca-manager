@@ -196,7 +196,7 @@ One file per domain under `frontend/e2e/`; every test creates its own objects th
 | File | Covers |
 |------|--------|
 | `auth.spec.ts` | Password sign-in, refused password, sign-out, a session ended by the server, French and dark mode kept across a reload |
-| `navigation.spec.ts` | Every route of `src/navigation/registry.js` (detail routes with a created object) opens with a heading, no error screen and no console error; the legacy URLs; the Modules menu |
+| `navigation.spec.ts` | Every route of `src/navigation/registry.js` (detail routes with a created object) opens with a heading, no error screen and no console error; the legacy URLs; the side menu |
 | `overview.spec.ts` | The overview cards load; a queue entry opens the object it names |
 | `cas.spec.ts` | A root then an intermediate created on screen, seen in the hierarchy |
 | `certificates.spec.ts` | Issue, inspector detail, renew, revoke (the next CRL lists the serial), PEM export |

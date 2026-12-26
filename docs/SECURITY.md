@@ -255,7 +255,7 @@ POST /api/v2/system/alerts/expiry/check
 
 Alerts switched on need at least one recipient: a `PUT` that would leave them on without one answers `400` (`details.reason` `recipients_required`), and while a stored configuration has none the check reports `skipped: "no_recipients"` instead of sending.
 
-Requires SMTP configuration in Settings > SMTP.
+Alerts leave only through a mail server ready to send, set in Settings > E-mail and alerts; `GET` says so in `delivery`.
 
 ---
 
@@ -418,7 +418,7 @@ FLASK_ENV=production
 ## Security Monitoring
 
 ### Audit Dashboard
-Access security metrics at **Activity** in the top bar:
+Access security metrics at **Governance > Activity**:
 - Failed login attempts
 - Rate limited requests
 - Permission denied events

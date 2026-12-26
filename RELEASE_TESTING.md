@@ -152,7 +152,7 @@ not boot, so a clean `journalctl` is **not** sufficient.
 | Feature              | What to do                                                     | Catches |
 |----------------------|----------------------------------------------------------------|---------|
 | PostgreSQL backend   | Settings → Database → Test                  | Missing `psycopg` (#78) |
-| HSM detect/test      | Modules → Administration → HSM Management → Test                                 | Provider mismatch |
+| HSM detect/test      | Administration → HSM → Test                                                      | Provider mismatch |
 | SSO role mapping     | OIDC/SAML login that mutates a user's role                     | Audit signature drift (#79) |
 | ACME internal domain | Issue cert for `*.lan` / RFC1918                               | SSRF over-block (v2.124) |
 | Webhook to LAN       | Webhook → `http://192.168.x.x/...`                             | SSRF over-block |
