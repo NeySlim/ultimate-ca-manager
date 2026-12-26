@@ -43,7 +43,7 @@ export function certificateColumns(t) {
     { id: 'description', label: t('common.description'), sort: 'description', kind: 'text', priority: 4, grow: true, tone: 'muted', cell: (r) => r.subtitle || '',
       title: (r) => r.subtitle || '', skeleton: { base: 45, spread: 40 } },
     { id: 'status', label: t('certificates.state'), sort: 'status', kind: 'fit', priority: 1, always: true, cell: (r) => <CertBadge cert={r} t={t} />, skeleton: { width: '74px', kind: 'pill' } },
-    { id: 'ca', label: t('common.issuer'), sort: 'ca', kind: 'text', priority: 2, labelled: true, tone: 'muted', cell: (r) => issuerOf(r) || '—', title: (r) => issuerOf(r), skeleton: { base: 50, spread: 40 } },
+    { id: 'ca', label: t('common.issuer'), sort: 'ca', kind: 'text', priority: 3, labelled: true, tone: 'muted', cell: (r) => issuerOf(r) || '—', title: (r) => issuerOf(r), skeleton: { base: 50, spread: 40 } },
     { id: 'source', label: t('certificates.source'), sort: 'source', kind: 'fit', priority: 3, cell: (r) => <span className="source-label"><Icon name={sourceIconOf(r)} />{sourceLabel(sourceOf(r), t)}</span>, skeleton: { width: '52px' } },
     { id: 'expiry', label: t('certificates.expiry'), sort: 'days', kind: 'fit', priority: 2, cell: (r) => <ExpiryCell row={r} t={t} />, skeleton: { width: '92px' } },
     { id: 'key', label: t('common.key'), labelFull: t('common.keyAlgorithm'), sort: 'key', kind: 'fit', priority: 3, tone: ['small', 'muted'], cell: (r) => certificateKeyLabel(r, t) || '—', skeleton: { width: '70px' } },
