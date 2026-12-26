@@ -19,6 +19,7 @@ from sqlalchemy.exc import InvalidRequestError, SQLAlchemyError
 from models import db, CA, Certificate, RevokedSerial, SystemConfig
 from security.encryption import encrypt_private_key
 from services.file_regen_service import mirror_private_key
+from utils.dn_parse import most_specific_common_name
 from utils.key_codec import eddsa_key_name, load_pem_bytes, private_key_to_pem
 from utils import key_algorithms
 from utils.key_algorithms import (
@@ -805,7 +806,7 @@ def _apply_policies(cert, ca, ca_key, original, seconds, pq_hybrid=False):
     dns = _dns_names(original)
     policies = PolicyEvaluationService.applicable_policies(
         ca.id, getattr(cert, 'template_id', None), cn, dns, operation=RENEWAL_OPERATIONS)
-    context = {'operation': 'renewal', 'ca_id': ca.id, 'subject': cn or cert.descr}
+    context = {'operation': 'renewal', 'ca_id': ca.id, 'subject': most_specific_common_name(original.subject) or cert.descr}
     key_label = key_label_for_public_key(original.public_key())
     advisories = []
     tsa_signer = _has_time_stamping(original)

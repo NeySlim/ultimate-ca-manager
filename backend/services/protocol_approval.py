@@ -177,14 +177,15 @@ def expire_if_stale(approval) -> bool:
     return True
 
 
-def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_list=(),
+def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_list=(), name=None,
                            csr_pem: str, identity: str, protocol_ref: str,
                            renewal: bool = False, extra: dict = None,
                            former_refs=(), still_holding: Callable = None) -> Optional[ApprovalRequest]:
     """``None`` when the request may be issued now, else the
     ``ApprovalRequest`` holding it: the one already open for *protocol_ref*
     (pending, or decided and not yet delivered), or a new one when a policy
-    requires approval. *former_refs*: earlier forms of the same reference, still
+    requires approval. *cn* scopes the policies, *name* (else *cn*) is shown to the
+    approvers. *former_refs*: earlier forms of the same reference, still
     recognised for requests held under them. *still_holding*: which of the policies
     requiring approval still hold a new request, all of them when it fails. Raises
     :class:`ApprovalGateUnavailable` when the policies cannot be evaluated."""
@@ -212,12 +213,12 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
         return None
     data = dict(extra or {})
     data.update(protocol=protocol, protocol_ref=protocol_ref, ca_id=ca.id, ca_refid=ca.refid,
-                template_id=template_id, cn=cn, san=list(san_list or []), csr=csr_pem,
+                template_id=template_id, cn=name or cn, san=list(san_list or []), csr=csr_pem,
                 identity=identity, requested_by=f'{protocol}:{identity}', renewal=renewal)
     try:
         return PolicyEvaluationService.create_approval_request(
             policy=policy, request_data=data, requester_id=None, request_type=PROTOCOL_REQUEST_TYPES[protocol],
-            comment=f"{_LABELS[protocol]} {'renewal' if renewal else 'enrolment'} request: {cn or 'unknown'}")
+            comment=f"{_LABELS[protocol]} {'renewal' if renewal else 'enrolment'} request: {name or cn or 'unknown'}")
     except Exception as e:
         raise ApprovalGateUnavailable('The request could not be queued for approval') from e
 

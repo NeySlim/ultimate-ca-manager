@@ -56,7 +56,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Overview, queues and reports: a day begun counts, as in the lists: the same date read "in 8 d" in the queue and "9 d" in the list. The expiry horizon counts from its first certificate, its date on one line.
 - Discovery: on the certificates found, the search showed its words cut and the states took two lines; the states have their own line, and **Delete All** is in the list's menu.
 - SSH: a host certificate named by its CA goes by its host in the list and its panel, not by `host@CA`, which stays under **Key ID**. A key ID someone chose is shown whole.
-- Certificates: a certificate just issued with a description went by it in the overview and the sort by name until the next hourly task; it goes by its common name at once. An imported one whose subject has several goes by the most specific, as those of a directory do.
+- Certificates: a certificate just issued with a description went by it in the overview and the sort by name until the next hourly task; it goes by its common name at once.
+- Certificates: one whose subject has several common names, such as `CN=Users, CN=Alice`, went by the last in the lists and by the first in the overview, the sorts, the ACME history and the approvals. It goes by the last, the most specific, everywhere, and the upgrade corrects those already stored.
 - ACME: with no issuing CA chosen, orders were signed by the first CA able to, often the root. They are now signed by the first intermediate able to sign and not hidden from the issuance pickers; a root signs only when there is none.
 - Overview: a SCEP request waiting for approval goes by its common name, as in the list of the requests, not by its whole subject.
 - Certificate Authorities: a click on **Set up a PKI** was lost when the list was being read again at that moment.

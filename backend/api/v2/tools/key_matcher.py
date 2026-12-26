@@ -6,12 +6,12 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import rsa, ec
 from cryptography.hazmat.backends import default_backend
-from cryptography.x509.oid import NameOID
 
 from auth.unified import require_auth
 from services.smart_import.parser import PasswordNotTried, inspected_key
 from utils import key_algorithms
 from utils.algorithm_refusal import UnsupportedForKeyAlgorithm
+from utils.dn_parse import most_specific_common_name
 from utils.key_codec import MalformedKey, load_private_key_any
 from utils.response import success_response, error_response
 
@@ -75,11 +75,7 @@ def match_keys():
                 public_keys['certificate'] = pub_bytes
 
                 # Get CN for display
-                cn = None
-                for attr in cert.subject:
-                    if attr.oid == NameOID.COMMON_NAME:
-                        cn = attr.value
-                        break
+                cn = most_specific_common_name(cert.subject)
 
                 results['items'].append({
                     'type': 'certificate',
@@ -135,11 +131,7 @@ def match_keys():
                 public_keys['csr'] = pub_bytes
 
                 # Get CN for display
-                cn = None
-                for attr in csr.subject:
-                    if attr.oid == NameOID.COMMON_NAME:
-                        cn = attr.value
-                        break
+                cn = most_specific_common_name(csr.subject)
 
                 results['items'].append({
                     'type': 'csr',

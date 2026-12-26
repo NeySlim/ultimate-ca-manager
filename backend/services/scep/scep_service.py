@@ -25,7 +25,7 @@ from config.settings import Config
 from fips_mode import FipsRestricted
 from models import CA, Certificate, SCEPRequest, db
 from services.crl_service import CRLService
-from utils.dn_parse import subject_common_name
+from utils.dn_parse import most_specific_common_name
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.leaf_key_usage import constrain_builder_key_usage
 from utils.key_codec import refuse_eddsa_key
@@ -1365,7 +1365,7 @@ class SCEPService:
             db.session.flush()
             approval = protocol_approval.gate_protocol_issuance(
                 'scep', ca=self.ca, template_id=getattr(self.template, 'id', None), cn=cn, san_list=dns,
-                csr_pem=csr.public_bytes(serialization.Encoding.PEM).decode(),
+                name=most_specific_common_name(csr.subject), csr_pem=csr.public_bytes(serialization.Encoding.PEM).decode(),
                 identity=f'transaction {scep_req.transaction_id}',
                 protocol_ref=protocol_approval.make_ref('scep', scep_req.transaction_id, self.ca_refid),
                 renewal=renewal,
@@ -1511,9 +1511,8 @@ class SCEPService:
         this CA and profile template: key type, hash (#397) and name count."""
         from services.policy_service import PolicyEvaluationService, key_label_for_public_key
         policies, dns = self._policies_for(csr)
-        cn_attrs = csr.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
         context = {'operation': 'issuance', 'ca_id': self.ca.id,
-                   'subject': cn_attrs[0].value if cn_attrs else None}
+                   'subject': most_specific_common_name(csr.subject)}
         from utils.issuance_defaults import template_digest
         digest = template_digest(self.template, self.ca_key)
         sign_hash, violations = PolicyEvaluationService.checked_signing_hash(
@@ -1961,9 +1960,7 @@ class SCEPService:
         except x509.ExtensionNotFound:
             pass
 
-        # From the subject OBJECT -- see utils.dn_parse.subject_common_name for
-        # why splitting rfc4514_string() picked the WRONG commonName.
-        cn_value = subject_common_name(csr.subject)
+        cn_value = most_specific_common_name(csr.subject)
         if not cn_value and san_dns_list:
             cn_value = san_dns_list[0]
 

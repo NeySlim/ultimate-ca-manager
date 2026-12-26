@@ -9,6 +9,7 @@ from models.acme_models import AcmeOrder
 from services.acme.devices import config as device_config
 from services.acme.devices import issuance as device_orders
 from utils.datetime_utils import utc_now
+from utils.dn_parse import most_specific_common_name
 from utils.csr_extensions import csr_extensions, requested_extensions
 from utils.signing_ca import chain_refusal, hold_refusal
 from utils import caa_checker
@@ -434,6 +435,7 @@ class IssuanceMixin:
         try:
             approval = protocol_approval.gate_protocol_issuance(
                 'acme', ca=ca, template_id=template_id, cn=cn, san_list=dns, csr_pem=csr_pem,
+                name=most_specific_common_name(csr.subject),
                 identity=f'account {order.account_id}', protocol_ref=order.order_id,
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url,
@@ -926,11 +928,7 @@ class IssuanceMixin:
                            if not _is_ip_text(a.value)]
 
             # Try to get CN from subject
-            cn = None
-            for attr in csr.subject:
-                if attr.oid == x509.oid.NameOID.COMMON_NAME:
-                    cn = attr.value
-                    break
+            cn = most_specific_common_name(csr.subject)
             
             # If no CN, try first DNS name from SAN
             if not cn:

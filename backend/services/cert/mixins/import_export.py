@@ -66,8 +66,8 @@ class ImportExportMixin:
         san_upn_list = san_buckets['san_upn']
 
         # Extract CN for subject_cn
-        cn_attrs = cert.subject.get_attributes_for_oid(x509.oid.NameOID.COMMON_NAME)
-        subject_cn = cn_attrs[0].value if cn_attrs else None
+        from utils.dn_parse import most_specific_common_name
+        subject_cn = most_specific_common_name(cert.subject)
 
         # Extract AKI / SKI (populated so ARI and chain lookups work for
         # imported certs, including those issued through the ACME proxy).

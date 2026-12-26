@@ -17,7 +17,7 @@ from utils.ca_serial_counter import (
     rollback_unless_serial_collision)
 from services.file_regen_service import mirror_private_key
 from services.trust_store import TrustStoreService
-from utils.dn_parse import subject_common_name
+from utils.dn_parse import most_specific_common_name
 from utils.request_names import RequestRejected
 from utils.file_naming import cert_cert_path, cert_key_path, cert_csr_path, ca_cert_path, ca_key_path
 
@@ -440,9 +440,7 @@ class CSRMixin:
         # Extract subject and SANs
         subject_str = cert.subject.rfc4514_string() if cert.subject else None
 
-        # From the subject OBJECT -- see utils.dn_parse.subject_common_name for
-        # why splitting rfc4514_string() picked the WRONG commonName.
-        cn_value = subject_common_name(cert.subject)
+        cn_value = most_specific_common_name(cert.subject)
 
         # Extract SANs
         san_dns_list = []
@@ -662,7 +660,7 @@ class CSRMixin:
         if _spki_der(csr_obj.public_key()) != _spki_der(cert.public_key()):
             raise ValueError("Certificate public key does not match the CSR")
 
-        cn_value = subject_common_name(cert.subject)
+        cn_value = most_specific_common_name(cert.subject)
 
         san_dns_list, san_ip_list, san_email_list, san_uri_list = [], [], [], []
         try:

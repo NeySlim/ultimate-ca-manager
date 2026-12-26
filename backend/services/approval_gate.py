@@ -179,7 +179,7 @@ def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = No
     ``scheduled_by`` names the scheduler for the requests it queues (no user,
     the held key re-signed), which only renewal policies hold."""
     ca_id, template_id, cn, dns = certificate_scope(cert)
-    data = {'certificate_id': cert.id, 'ca_id': ca_id, 'cn': cn,
+    data = {'certificate_id': cert.id, 'ca_id': ca_id, 'cn': cert.common_name if cn else cn,
             'cert_type': cert.cert_type, 'validity_days': validity_days}
     if validity_seconds is not None:
         # The exact duration (#477); validity_days is its ceiling in days, for older readers
@@ -225,7 +225,7 @@ def queue_revocation(user, cert, *, reason: str, invalidity_at=None,
         request_type='revocation', operation='revocation', comment=comment,
         partner_policy=(lambda: revocation_policy_for(partner)) if partner is not None else None,
         request_data={'certificate_id': cert.id, 'serial_number': cert.serial_number,
-                      'ca_id': ca_id, 'cn': cn or cert.common_name, 'reason': reason,
+                      'ca_id': ca_id, 'cn': cert.common_name, 'reason': reason,
                       'invalidity_at': utc_isoformat(invalidity_at) if invalidity_at else None,
                       'auth_certificate_id': auth_certificate_id})
 

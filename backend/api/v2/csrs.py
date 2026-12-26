@@ -21,6 +21,7 @@ from utils import notices as notices_mod
 from utils.export_password import validate_export_password
 from utils.export_options import FORMAT, PASSWORD, read_export_options
 from utils.pagination import parse_request_pagination, parse_request_sort
+from utils.dn_parse import most_specific_common_name
 from utils.dn_validation import validate_dn_field
 from utils.san_parse import is_valid_san_email
 from utils.request_names import RequestRejected
@@ -189,7 +190,7 @@ def list_csrs():
         }
     )
 def _csr_identity(cert):
-    """``(cn, dns_names, key_label)`` of a stored request, or raises ValueError."""
+    """``(cn, dns_names, key_label)`` a policy scopes a stored request by, or raises ValueError."""
     from cryptography import x509 as _x509
     from cryptography.x509.oid import ExtensionOID as _ExtOID, NameOID as _NameOID
     csr_obj = _x509.load_pem_x509_csr(base64.b64decode(cert.csr))
@@ -365,11 +366,12 @@ def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_e
     csr_cn, csr_dns, _key = _csr_identity(cert)
     extra_dns = (extra_san or {}).get('san_dns') or []
     csr_dns = csr_dns + [d for d in extra_dns if d not in csr_dns]
+    shown = most_specific_common_name(x509.load_pem_x509_csr(base64.b64decode(cert.csr)).subject)
     return queue_if_approval_required(
         user, ca_id=ca.id, template_id=data.get('template_id'), cn=csr_cn, san_list=csr_dns,
         request_type='csr',
         request_data={
-            'csr_id': cert.id, 'ca_id': ca.id, 'ca_refid': ca.refid, 'cn': csr_cn, 'cert_type': cert_type,
+            'csr_id': cert.id, 'ca_id': ca.id, 'ca_refid': ca.refid, 'cn': shown, 'cert_type': cert_type,
             **_validity_request_data(validity_seconds), 'extra_ekus': extra_ekus,
             'template_id': data.get('template_id'),
             # Names added to the request's own (#389), signed as approved
@@ -887,7 +889,6 @@ def resubmit_csr(csr_id):
         return error_response('The stored request cannot be read', 400)
 
     buckets = san_buckets_from_general_names(names)
-    cn_attrs = csr.subject.get_attributes_for_oid(x509.oid.NameOID.COMMON_NAME)
     row = Certificate(
         refid=str(uuid.uuid4()),
         descr=signed.descr,
@@ -895,7 +896,7 @@ def resubmit_csr(csr_id):
         crt=None,
         prv=signed.prv,
         subject=csr.subject.rfc4514_string(),
-        subject_cn=cn_attrs[0].value if cn_attrs else None,
+        subject_cn=most_specific_common_name(csr.subject),
         **{key: json.dumps(values) if values else None for key, values in buckets.items()},
         # Signed here by an operator, whatever protocol issued the original:
         # an inherited 'acme' would hide it from expiry alerts and renewals

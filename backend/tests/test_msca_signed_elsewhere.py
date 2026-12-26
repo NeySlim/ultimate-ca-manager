@@ -353,8 +353,8 @@ def test_an_import_into_the_csr_loses_to_a_microsoft_ca_completion(app, adcs, mo
     ms_pem = adcs.rows[-1]['pem']
     cert, pem = _external_cert_for(app, csr_id, 'race-import')
     other, done = _once(lambda: _complete_msca(app, msca_id, req_id, ms_pem))
-    real_cn = csr_mod.subject_common_name
-    monkeypatch.setattr(csr_mod, 'subject_common_name', lambda s: (other(), real_cn(s))[1])
+    real_cn = csr_mod.most_specific_common_name
+    monkeypatch.setattr(csr_mod, 'most_specific_common_name', lambda s: (other(), real_cn(s))[1])
     with app.app_context():
         row = db.session.get(Certificate, csr_id)
         with pytest.raises(ValueError):

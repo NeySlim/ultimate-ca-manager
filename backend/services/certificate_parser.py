@@ -6,6 +6,7 @@ from typing import Dict, Optional
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
+from utils.dn_parse import most_specific_common_name
 import re
 import logging
 from urllib.parse import unquote
@@ -96,9 +97,7 @@ class CertificateParser:
         # Extract common name
         cn = None
         try:
-            cn_attrs = cert.subject.get_attributes_for_oid(x509.oid.NameOID.COMMON_NAME)
-            if cn_attrs:
-                cn = cn_attrs[0].value
+            cn = most_specific_common_name(cert.subject)
         except Exception:
             pass
         
