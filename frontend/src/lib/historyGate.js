@@ -87,6 +87,8 @@ export function stepUnheard(delta, then) {
 
 /** `fn()` once the history no longer moves: at once with no step under way. */
 export function whenStill(fn) {
-  if (steps.length) steps.push({ to: goal(), then: fn })
-  else fn()
+  if (!steps.length) { fn(); return }
+  steps.push({ to: goal(), then: fn })
+  // A step that cannot be told to have failed holds nothing for ever
+  if (goal() === null) wait(LATE, made)
 }

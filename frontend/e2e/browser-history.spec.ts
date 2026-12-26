@@ -1,5 +1,5 @@
 import { test, expect, open, createCA, uid, type Api } from './support/fixtures'
-import type { Locator, Page } from '@playwright/test'
+import type { CDPSession, Locator, Page } from '@playwright/test'
 
 // The browser's Back and Forward over a page with a change pending: the question asked, each answer obeyed, and the
 // history left as it was. The phone's menu holds an entry of its own there, never one more press to go through.
@@ -221,6 +221,43 @@ test.describe('phone', () => {
     await page.goBack()
     await expect(page).toHaveURL(/\/audit$/)
   })
+  // A tap as the screen gives it: the browser's own, its click asked of the page as soon as it answers
+  const tapAt = (cdp: CDPSession, { x, y }: { x: number; y: number }) => Promise.all([
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }),
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+  ])
+  for (const busy of [300, 600, 900]) {
+    test(`the menu closed then a link tapped on a page busy for ${busy} ms: the page opened is the address's`, async ({ page, api: _api }) => {
+      await started(page)
+      const link = page.locator('.masthead a.brand')
+      const { x, y, width, height } = (await link.boundingBox())!
+      await menu(page)
+      const cdp = await page.context().newCDPSession(page)
+      const size = page.viewportSize()!
+      // Both taps wait for the page: the second is answered before the step back out of the menu's entry
+      const end = page.evaluate((ms) => new Promise<number>((resolve) => setTimeout(() => {
+        const until = Date.now() + ms
+        while (Date.now() < until);
+        resolve(Date.now())
+      })), busy)
+      await sleep(30)
+      const taps = [tapAt(cdp, { x: size.width - 4, y: size.height / 2 })]
+      await sleep(120)
+      const second = Date.now()
+      taps.push(tapAt(cdp, { x: x + width / 2, y: y + height / 2 }))
+      expect(second, 'the page was still busy at the second tap').toBeLessThan(await end)
+      await Promise.all(taps)
+      await expect(drawer(page)).toHaveCount(0)
+      await expect(page.locator('#main-title')).toHaveText('Overview')
+      await sleep(600)
+      await expect(page).toHaveURL(/\/$/)
+      await expect(page.locator('#main-title')).toHaveText('Overview')
+      await page.goBack()
+      await expect(page).toHaveURL(/\/settings/)
+      await expect(page.locator('#set-show_time')).toBeVisible()
+    })
+  }
+
   test('two entries back at once with the menu open: the page follows the address', async ({ page, api: _api }) => {
     await started(page)
     await menu(page)

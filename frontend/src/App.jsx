@@ -9,6 +9,7 @@ import { pages, lazyWithRetry, GuidePage } from './navigation/pages'
 import { isServedPage, servedAtBoot } from './lib/servedPage'
 import { AppShell, ErrorBoundary, LoadingSpinner, SessionWarning, ForcePasswordChange, ForceEnroll2FA, SafeModeOverlay, InspectorCloseOnNavigate } from './components'
 import { ForbiddenPage } from './components/ForbiddenPage'
+import { StillNavigation } from './components/StillNavigation'
 
 // Lazy load pages for code splitting (module pages are bound in navigation/pages.js)
 const LoginPage = lazyWithRetry(() => import('./pages/LoginPage'))
@@ -180,6 +181,7 @@ export default function App({ Router = BrowserRouter, location }) {
     <ErrorBoundary>
       <ThemeProvider>
         <Router location={location}>
+          <StillNavigation>
           <AuthProvider>
             <NotificationProvider>
             <WebSocketProvider>
@@ -193,6 +195,7 @@ export default function App({ Router = BrowserRouter, location }) {
             </WebSocketProvider>
             </NotificationProvider>
           </AuthProvider>
+          </StillNavigation>
         </Router>
       </ThemeProvider>
     </ErrorBoundary>

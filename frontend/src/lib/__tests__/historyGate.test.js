@@ -113,4 +113,14 @@ describe('whenStill', () => {
     arrive(3)
     expect(go).toHaveBeenCalledTimes(2)
   })
+
+  it('is not held for ever by a step of no number the browser never answers', () => {
+    const go = vi.fn()
+    entries[3] = null
+    stepUnheard(-1)
+    whenStill(go)
+    expect(go).not.toHaveBeenCalled()
+    vi.runAllTimers()
+    expect(go).toHaveBeenCalledTimes(1)
+  })
 })
