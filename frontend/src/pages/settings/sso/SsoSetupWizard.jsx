@@ -602,6 +602,7 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
 
   const bodies = [renderType, renderExchange, renderTrial, renderRoles, renderActivate]
   const nexts = [nextType, nextExchange, nextTrial, nextRoles]
+  const nextAct = [undefined, provider ? 'saveTest' : 'createTest', undefined, 'saveRoles'][step]
 
   return (
     <WizardDialog title={t(`${P}title`)} testId="sso-wizard" steps={stepLabels} step={step} progressLabel={t(`${P}progress`)}
@@ -609,7 +610,7 @@ export default function SsoSetupWizard({ type: openType, providers = [], resume 
       carried={carried?.text} carriedTone={carried?.tone || 'warn'}
       error={error} errorId="sso-wizard-error" problem={problem} problemKeys={[verdict]} problemTestId="sso-wizard-problem"
       keptNote={step === LAST && !activated ? t(`${P}keptDisabled`) : true}
-      onPrevious={() => goTo(step - 1)} onNext={nexts[step]} nextId="sso-wizard-next"
+      onPrevious={() => goTo(step - 1)} onNext={nexts[step]} nextAct={nextAct} nextId="sso-wizard-next"
       onFinish={close} finishId="sso-wizard-finish" finishDisabled={!activated}>
       {bodies[step]()}
     </WizardDialog>

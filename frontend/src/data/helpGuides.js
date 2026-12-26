@@ -114,7 +114,7 @@ A **Tag** is a free word on a CA (a client, a site, production, test) that sorts
 3. **Issuing CA**: an existing issuing CA under that root, or a new one; the first CRLs are produced
 4. **Check**: the pointers the issuing CA's certificate actually carries, and those of the certificates it will issue
 
-An intermediate's certificate copies its parent's pointers when it is signed, and nothing adds them afterwards: this is why the root's are turned on first. Each step saves on **Next**; closing keeps what was created, and a reopening picks it up. An HSM key, a CA signed by an external CA or advanced settings go to **Create CA**.
+An intermediate's certificate copies its parent's pointers when it is signed, and nothing adds them afterwards: this is why the root's are turned on first. The button of each step says what it saves; closing keeps what was created, and a reopening picks it up. An HSM key, a CA signed by an external CA or advanced settings go to **Create CA**.
 
 ### Create Root CA
 1. Click **Create CA** and choose the root type in the dialog
@@ -448,7 +448,7 @@ Export formats:
 **Deploy to a server**, in the ⋯ menu of a certificate's details or beside **Attach target** in its **Deployment** section (administrators), links the certificate to an SSH or HTTP target in four steps:
 1. **Target**: an existing target, or a new one
 2. **Access**: for SSH, UCM's public key and the command that authorizes it on the server, then a connection test; for HTTP, a test of the API
-3. **Files**: where the server receives the files; **Next** saves the deployment and queues the first delivery
+3. **Files**: where the server receives the files; **Queue the deployment** saves it and queues the first delivery
 4. **Delivery and renewal**: the first delivery, and what automatic renewal will do for this certificate; where that global setting is off and would renew it, a box turns it on for every certificate whose key UCM holds
 
 **Deploy a certificate**, in Settings › Deployment, opens the same assistant, which asks for the certificate at its third step.
@@ -1219,7 +1219,7 @@ ACME Proxy lets internal clients request certificates from a public CA (Let's En
 - Audit and tracking of all public certificate issuance
 
 ### Setup dialog
-**Set up the proxy**, in any view of the ACME client, sets up the proxy in four steps; each saves on **Next**, so closing keeps what was saved:
+**Set up the proxy**, in any view of the ACME client, sets up the proxy in four steps; the button of each says what it saves, so closing keeps what was saved:
 1. **DNS provider**: an existing provider, or a new one, created then tested
 2. **Domains**: each new zone is tested with that provider, then added
 3. **Upstream CA account**: an existing account, or a new one from a preset (Let's Encrypt, ZeroSSL, Google Trust Services, HARICA or another CA), tested, registered with the CA and put on the proxy
@@ -2990,7 +2990,7 @@ An HSM key backs one authority, X.509 or SSH. Creating a CA on an HSM key needs 
 SSO allows users to authenticate using their organization's Identity Provider (IDP), eliminating the need for separate UCM credentials. UCM supports **SAML 2.0**, **OAuth2/OIDC**, and **LDAP**.
 
 ## Setup wizard
-**Configure**, on a protocol without a provider, opens a wizard in five steps: **Type** (a preset: Microsoft Entra ID, Google, GitHub or another OpenID Connect provider; SAML by metadata URL or by hand; Active Directory, OpenLDAP or another directory), **Exchange** (the values to declare at the provider and to copy from it; the provider is saved disabled), **Trial** (a real sign-in on that saved provider; for LDAP, a read of a named user and their groups), **Roles** (rules from the groups the trial received, the default role and account creation) and **Activation**. Each step saves on **Next**. **Resume setup**, on a disabled provider, reopens the wizard where it stood. Options the wizard does not carry stay in the full form (**Edit**).
+**Configure**, on a protocol without a provider, opens a wizard in five steps: **Type** (a preset: Microsoft Entra ID, Google, GitHub or another OpenID Connect provider; SAML by metadata URL or by hand; Active Directory, OpenLDAP or another directory), **Exchange** (the values to declare at the provider and to copy from it; the provider is saved disabled), **Trial** (a real sign-in on that saved provider; for LDAP, a read of a named user and their groups), **Roles** (rules from the groups the trial received, the default role and account creation) and **Activation**. The button of each step says what it saves. **Resume setup**, on a disabled provider, reopens the wizard where it stood. Options the wizard does not carry stay in the full form (**Edit**).
 
 ## SAML 2.0
 

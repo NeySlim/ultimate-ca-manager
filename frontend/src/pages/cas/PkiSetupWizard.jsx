@@ -615,6 +615,13 @@ export default function PkiSetupWizard({
 
   const bodies = [renderAddress, renderRoot, renderIssuing, renderCheck]
   const nexts = [nextAddress, nextRoot, nextIssuing]
+  // What the click writes: an address, a CA, the pointers of one that exists, its missing CRL
+  const changes = (ca, targets) => !!ca && Object.keys(pointerPatch(ca, targets)).length > 0
+  const nextAct = [
+    editing && canEditAddress && address.trim() !== stored ? 'saveAddress' : undefined,
+    rootCreating ? 'createRoot' : changes(root, rootTargets) ? 'updateCa' : undefined,
+    issuingCreating ? 'createIssuing' : changes(issuing, issuingTargets) ? 'updateCa' : canCrl ? 'checkCrls' : undefined,
+  ][step]
   const nextDisabled = (step === 0 && endpoints != null && !effective && !canEditAddress)
     || (step === 1 && rootCreating && !!rootPlan.blocked)
     || (step === 2 && issuingCreating && !!issuingPlan.blocked)
@@ -624,7 +631,7 @@ export default function PkiSetupWizard({
       busy={busy} onGo={(i) => goTo(i)} onClose={close} titleId="pki-wizard-step-title" intro={t(`${P}intro${step}`)}
       carried={carried.length > 0 && carried.map((n) => <span key={n.key} style={{ display: 'block' }}>{n.text}</span>)}
       error={error} errorId="pki-wizard-error" problem={lostProblem} problemKeys={[lost]} problemTestId="pki-wizard-problem"
-      onPrevious={() => goTo(step - 1)} onNext={nexts[step]} nextId="pki-wizard-next" nextDisabled={nextDisabled}
+      onPrevious={() => goTo(step - 1)} onNext={nexts[step]} nextAct={nextAct} nextId="pki-wizard-next" nextDisabled={nextDisabled}
       onFinish={() => onFinish?.(issuingId)} finishId="pki-wizard-finish">
       {bodies[step]()}
     </WizardDialog>

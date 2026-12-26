@@ -10415,7 +10415,32 @@
       "keptNote": "What each step saved stays saved if you close.",
       "testFailed": "The test failed: {{message}}",
       "fix": "Fix",
-      "continueAnyway": "Continue anyway"
+      "continueAnyway": "Continue anyway",
+      "act": {
+        "saveAddress": "Save the address",
+        "createRoot": "Create the root CA",
+        "createIssuing": "Create the issuing CA",
+        "updateCa": "Update the CA",
+        "checkCrls": "Check the CRLs",
+        "createTarget": "Create the target",
+        "saveTarget": "Save the target",
+        "test": "Test and continue",
+        "queue": "Queue the deployment",
+        "saveDeliver": "Save and deploy again",
+        "createTest": "Create and test",
+        "saveTest": "Save and test",
+        "saveSettings": "Save the settings",
+        "createProfile": "Create the profile",
+        "saveProfile": "Save the profile",
+        "addZones": "Add the domains",
+        "registerAccount": "Register the account",
+        "useAccount": "Use this account",
+        "saveRoles": "Save the roles",
+        "uploadKeytab": "Upload the keytab",
+        "enableRenewal": "Turn on automatic renewal",
+        "closeWaiting": "Close, delivery pending",
+        "closeFailed": "Close, not delivered"
+      }
     }
   },
   "connectionTest": {

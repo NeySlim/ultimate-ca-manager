@@ -233,7 +233,7 @@ Formatos de exportación:
 **Desplegar en un servidor**, en el menú ⋯ del detalle de un certificado o junto a **Vincular destino** en su sección **Despliegue** (administradores), vincula el certificado a un destino SSH o HTTP en cuatro pasos:
 1. **Destino**: un destino existente, o uno nuevo
 2. **Acceso**: para SSH, la clave pública de UCM y el comando que la autoriza en el servidor, y luego una prueba de conexión; para HTTP, una prueba de la API
-3. **Archivos**: dónde recibe el servidor los archivos; **Siguiente** guarda el despliegue y pone en cola el primer envío
+3. **Archivos**: dónde recibe el servidor los archivos; **Poner el despliegue en cola** lo guarda y pone en cola el primer envío
 4. **Envío y renovación**: el primer envío, y lo que hará la renovación automática con este certificado; cuando ese ajuste global está desactivado y lo renovaría, una casilla lo activa para todos los certificados cuya clave guarda UCM
 
 **Desplegar un certificado**, en Configuración › Despliegue, abre el mismo asistente, que pide el certificado en su tercer paso.

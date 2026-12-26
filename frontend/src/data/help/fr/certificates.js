@@ -232,7 +232,7 @@ Formats d’exportation :
 **Déployer sur un serveur**, dans le menu ⋯ du détail d’un certificat ou à côté de **Attacher une cible** dans sa section **Déploiement** (administrateurs), relie le certificat à une cible SSH ou HTTP en quatre étapes :
 1. **Cible** : une cible existante, ou une nouvelle
 2. **Accès** : pour SSH, la clé publique d’UCM et la commande qui l’autorise sur le serveur, puis un test de connexion ; pour HTTP, un test de l’API
-3. **Fichiers** : où le serveur reçoit les fichiers ; **Suivant** enregistre le déploiement et met en file le premier envoi
+3. **Fichiers** : où le serveur reçoit les fichiers ; **Mettre le déploiement en file** l’enregistre et met en file le premier envoi
 4. **Envoi et renouvellement** : le premier envoi, et ce que fera le renouvellement automatique pour ce certificat ; quand ce réglage global est désactivé et renouvellerait le certificat, une case l’active pour tout certificat dont UCM détient la clé
 
 **Déployer un certificat**, dans Paramètres › Déploiement, ouvre le même assistant, qui demande le certificat à sa troisième étape.

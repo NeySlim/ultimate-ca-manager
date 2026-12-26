@@ -105,7 +105,7 @@ async function open(props = {}) {
 
 // The page keeps what the setup tells it: a reopening gets it back
 const resumeOf = (onResume) => onResume.mock.calls.reduce((r, [patch]) => ({ ...r, ...patch }), {})
-const next = () => fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.next' }))
+const next = () => fireEvent.click(screen.getByRole('button', { name: /^atelier\.wizard\.(next|act\.\w+)$/ }))
 const title = () => document.getElementById('scep-wizard-step-title').textContent
 const atStep = (key) => waitFor(() => expect(title()).toBe(`${P}step_${key}`))
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
@@ -158,10 +158,10 @@ describe('step count follows the client type', () => {
     api.getIntuneApps = record('getIntuneApps', () => { throw refusal(500, 'boom') })
     await open()
     expect(screen.getByTestId('scep-wizard-problem')).toHaveTextContent(`${P}loadFailed {"message":"boom"}`)
-    expect(screen.getByRole('button', { name: 'atelier.wizard.next' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^atelier\.wizard\.(next|act\.\w+)$/ })).toBeDisabled()
     api.getIntuneApps = record('getIntuneApps', () => ({ data: [] }))
     fireEvent.click(screen.getByRole('button', { name: `${P}retry` }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'atelier.wizard.next' })).not.toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^atelier\.wizard\.(next|act\.\w+)$/ })).not.toBeDisabled())
   })
 })
 

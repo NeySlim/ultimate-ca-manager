@@ -21,7 +21,7 @@ vi.mock('../../../hooks', () => ({
 }))
 
 import PkiSetupWizard from '../PkiSetupWizard'
-import { ALL_PERMS, P, atStep, caRecord, loaded, mount, names, next, serve, type } from './pkiWizardKit'
+import { ALL_PERMS, P, atStep, caRecord, loaded, mount, names, next, nextButton, serve, type } from './pkiWizardKit'
 
 let state
 beforeEach(() => { perms.list = [...ALL_PERMS] })
@@ -56,6 +56,7 @@ describe('step 3: the issuing CA', () => {
   it('reads the root again, then creates, patches and produces the first CRLs, root first', async () => {
     await toIssuing()
     type('common.commonName (CN)', 'Acme Issuing')
+    expect(nextButton()).toHaveTextContent('atelier.wizard.act.createIssuing')
     next()
     await atStep('stepCheck')
     expect(writes().slice(0, 5)).toEqual(['getById:1', 'create:intermediate', 'update:100', 'regenerate:1', 'regenerate:100'])

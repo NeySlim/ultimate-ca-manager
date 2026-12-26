@@ -55,6 +55,7 @@ describe('step 2: a new root', () => {
   it('posts exactly the reduced body, then patches the pointers, in that order', async () => {
     await toRoot()
     fill()
+    expect(nextButton()).toHaveTextContent('atelier.wizard.act.createRoot')
     expect(screen.getByLabelText('common.country (C)')).toHaveValue('FR')
     next()
     await atStep('stepIssuing')
@@ -151,6 +152,7 @@ describe('step 2: an existing root', () => {
 
   it('sends no PATCH when everything is already published', async () => {
     await toRoot({ cas: [caRecord({ id: 1, pointers: ['cdp', 'ocsp', 'aia'] })] })
+    expect(nextButton()).toHaveTextContent('atelier.wizard.next')
     next()
     await atStep('stepIssuing')
     expect(names(state)).not.toContain('update')

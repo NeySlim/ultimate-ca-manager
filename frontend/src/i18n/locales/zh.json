@@ -10415,7 +10415,32 @@
       "keptNote": "关闭后，每个步骤已保存的内容仍会保留。",
       "testFailed": "测试失败：{{message}}",
       "fix": "修改",
-      "continueAnyway": "仍然继续"
+      "continueAnyway": "仍然继续",
+      "act": {
+        "saveAddress": "保存地址",
+        "createRoot": "创建根 CA",
+        "createIssuing": "创建签发 CA",
+        "updateCa": "更新 CA",
+        "checkCrls": "检查 CRL",
+        "createTarget": "创建目标",
+        "saveTarget": "保存目标",
+        "test": "测试并继续",
+        "queue": "将部署加入队列",
+        "saveDeliver": "保存并重新部署",
+        "createTest": "创建并测试",
+        "saveTest": "保存并测试",
+        "saveSettings": "保存设置",
+        "createProfile": "创建配置",
+        "saveProfile": "保存配置",
+        "addZones": "添加域名",
+        "registerAccount": "注册帐户",
+        "useAccount": "使用此帐户",
+        "saveRoles": "保存角色",
+        "uploadKeytab": "上传 keytab",
+        "enableRenewal": "开启自动续期",
+        "closeWaiting": "关闭（交付待处理）",
+        "closeFailed": "关闭（未交付）"
+      }
     }
   },
   "connectionTest": {

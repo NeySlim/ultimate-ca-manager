@@ -10415,7 +10415,32 @@
       "keptNote": "各手順で保存した内容は、閉じても保存されたままです。",
       "testFailed": "テストに失敗しました: {{message}}",
       "fix": "修正",
-      "continueAnyway": "このまま続行"
+      "continueAnyway": "このまま続行",
+      "act": {
+        "saveAddress": "アドレスを保存",
+        "createRoot": "ルート CA を作成",
+        "createIssuing": "発行 CA を作成",
+        "updateCa": "CA を更新",
+        "checkCrls": "CRL を確認",
+        "createTarget": "ターゲットを作成",
+        "saveTarget": "ターゲットを保存",
+        "test": "テストして続行",
+        "queue": "デプロイをキューに追加",
+        "saveDeliver": "保存して再デプロイ",
+        "createTest": "作成してテスト",
+        "saveTest": "保存してテスト",
+        "saveSettings": "設定を保存",
+        "createProfile": "プロファイルを作成",
+        "saveProfile": "プロファイルを保存",
+        "addZones": "ドメインを追加",
+        "registerAccount": "アカウントを登録",
+        "useAccount": "このアカウントを使用",
+        "saveRoles": "ロールを保存",
+        "uploadKeytab": "keytab をアップロード",
+        "enableRenewal": "自動更新を有効にする",
+        "closeWaiting": "閉じる（配信待ち）",
+        "closeFailed": "閉じる（未配信）"
+      }
     }
   },
   "connectionTest": {

@@ -622,13 +622,19 @@ export default function ProxySetupWizard({
 
   const bodies = [renderDns, renderDomains, renderAccount, renderClients]
   const nexts = [nextDns, nextZones, nextAccount]
+  const newAccount = acctMode === 'new' || !accounts.length
+  const nextAct = [
+    dnsMode !== 'new' && usableProviders.length ? 'test' : createdProviderId ? 'saveTest' : 'createTest',
+    fresh.length ? 'addZones' : undefined,
+    newAccount || unregistered ? 'registerAccount' : 'useAccount',
+  ][step]
 
   return (
     <WizardDialog title={t(`${P}title`)} testId="acme-proxy-wizard" steps={stepLabels} step={step} progressLabel={t(`${P}progress`)}
       busy={busy} onGo={(i) => goTo(i)} onClose={close} titleId="proxy-wizard-step-title" intro={t(`${P}intro${step}`)}
       carried={carried.length > 0 && carried.map((n) => <span key={n.zone} style={{ display: 'block' }}>{zoneLine(n)}</span>)}
       error={error} errorId="proxy-wizard-error" problem={verdictShown && verdict()} problemKeys={[dnsVerdict, zoneVerdict]}
-      problemTestId="proxy-wizard-problem" onPrevious={() => goTo(step - 1)} onNext={nexts[step]} nextId="proxy-wizard-next"
+      problemTestId="proxy-wizard-problem" onPrevious={() => goTo(step - 1)} onNext={nexts[step]} nextAct={nextAct} nextId="proxy-wizard-next"
       onFinish={onFinish} finishId="proxy-wizard-finish">
       {bodies[step]()}
     </WizardDialog>

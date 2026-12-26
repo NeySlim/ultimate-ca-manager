@@ -38,7 +38,7 @@ export default {
           { label: '手动审批', text: '通过配置文件提交的请求会以该配置文件的模板（有效期、密钥用法）批准，与自动批准签发的结果完全一致' },
           { label: '注册者不得持有的用途', text: '绑定到配置文件的模板不能包含 OCSP 签名、时间戳、任意用途或智能卡登录，SCEP 续期也绝不会沿用这些用途；当配置文件针对 Intune 验证时允许智能卡登录，因为 Intune 为身份作担保' },
           { label: 'RA 证书', text: '默认关闭。开启后，配置文件拥有自己的注册机构证书，在保存配置文件时由其 CA 签发：RSA-3072，digitalSignature 和 keyEncipherment，Certificate Request Agent EKU，有效期 365 天，在到期前 30 天以新密钥替换。GetCACert 连同直至根的 CA 链一起返回它，客户端为它加密请求，并由它签名响应。当 Intune 配置文件指定根 CA 时，Windows 需要它；Apple 设备尚未经过测试。“续订 RA 证书”会立即替换它，上一个证书在到期前仍可解密；再次续订会吊销更早的那个。其私钥永不导出，也不用于其他用途。在高可用模式下，所有节点运行 3.7 后才能开启' },
-          { label: 'SCEP 向导', text: 'SCEP 向导（位于配置文件列表顶部）分步接入 Microsoft Intune、其他 MDM 或网络设备：Intune 的 Entra 应用注册（先创建，再测试），配置文件（其 CA、模板和挑战密码，可生成或自行输入），然后是需填写的值：每个平台的 URL（Windows 不带 /pkiclient.exe）、Root Certificate 及其 SHA-1 指纹、模板的密钥用法和有效期、可下载为 .cer 的受信任证书，以及设备的 Cisco IOS 片段。每一步在点击“下一步”时保存：关闭会保留已保存的内容，只要页面保持打开，下次打开时即可继续。配置文件详情中的“需填写的值”可再次显示它们' },
+          { label: 'SCEP 向导', text: 'SCEP 向导（位于配置文件列表顶部）分步接入 Microsoft Intune、其他 MDM 或网络设备：Intune 的 Entra 应用注册（先创建，再测试），配置文件（其 CA、模板和挑战密码，可生成或自行输入），然后是需填写的值：每个平台的 URL（Windows 不带 /pkiclient.exe）、Root Certificate 及其 SHA-1 指纹、模板的密钥用法和有效期、可下载为 .cer 的受信任证书，以及设备的 Cisco IOS 片段。每一步的按钮会说明它保存什么：关闭会保留已保存的内容，只要页面保持打开，下次打开时即可继续。配置文件详情中的“需填写的值”可再次显示它们' },
         ]
       },
     ],

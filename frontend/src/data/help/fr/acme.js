@@ -85,7 +85,7 @@ export default {
       {
         title: 'Proxy ACME',
         items: [
-          { label: 'Configurer le proxy', text: 'Configurer le proxy (sur toute vue du client ACME) le fait en quatre étapes : un fournisseur DNS (créé, puis testé), ses zones (chacune testée, puis ajoutée), un compte d’AC amont (existant, ou créé depuis un préréglage : Let’s Encrypt par défaut, ZeroSSL, Google Trust Services, HARICA, une autre AC ; testé, créé, enregistré, puis placé sur /acme/proxy/directory ou sur son propre chemin), puis l’URL du proxy et les configurations certbot, acme.sh et Traefik à copier. Chaque étape enregistre à Suivant : fermer garde ce qui est enregistré et la prochaine ouverture le reprend' },
+          { label: 'Configurer le proxy', text: 'Configurer le proxy (sur toute vue du client ACME) le fait en quatre étapes : un fournisseur DNS (créé, puis testé), ses zones (chacune testée, puis ajoutée), un compte d’AC amont (existant, ou créé depuis un préréglage : Let’s Encrypt par défaut, ZeroSSL, Google Trust Services, HARICA, une autre AC ; testé, créé, enregistré, puis placé sur /acme/proxy/directory ou sur son propre chemin), puis l’URL du proxy et les configurations certbot, acme.sh et Traefik à copier. Le bouton de chaque étape dit ce qu’il enregistre : fermer garde ce qui est enregistré et la prochaine ouverture le reprend' },
           { label: 'Compte AC en amont', text: 'Sélectionnez l’un des comptes dans Autorités de certification (AC) : son URL de répertoire (Let’s Encrypt, ZeroSSL, toute AC RFC 8555) et ses identifiants EAB sont définis sur ce compte' },
           { label: 'État du compte', text: 'Indique si UCM est enregistré auprès de l’AC en amont. Les comptes sont auto-enregistrés à la première requête proxy' },
           { label: 'Test de connexion', text: 'Vérifiez la connectivité avec l’AC en amont et vérifiez si des identifiants EAB sont requis' },
@@ -351,7 +351,7 @@ Le proxy ACME permet aux clients internes de demander des certificats à une AC 
 - Audit et suivi de toutes les émissions de certificats publics
 
 ### Boîte de dialogue de mise en place
-**Configurer le proxy**, dans toute vue du client ACME, met en place le proxy en quatre étapes ; chacune enregistre sur **Suivant**, si bien que fermer garde ce qui a été enregistré :
+**Configurer le proxy**, dans toute vue du client ACME, met en place le proxy en quatre étapes ; le bouton de chacune dit ce qu’il enregistre, si bien que fermer garde ce qui a été enregistré :
 1. **Fournisseur DNS** : un fournisseur existant, ou un nouveau, créé puis testé
 2. **Domaines** : chaque nouvelle zone est testée avec ce fournisseur, puis ajoutée
 3. **Compte de l’AC amont** : un compte existant, ou un nouveau à partir d’un préréglage (Let’s Encrypt, ZeroSSL, Google Trust Services, HARICA ou une autre AC), testé, enregistré auprès de l’AC et placé sur le proxy

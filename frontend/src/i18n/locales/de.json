@@ -10415,7 +10415,32 @@
       "keptNote": "Was jeder Schritt gespeichert hat, bleibt beim Schließen gespeichert.",
       "testFailed": "Der Test ist fehlgeschlagen: {{message}}",
       "fix": "Korrigieren",
-      "continueAnyway": "Trotzdem fortfahren"
+      "continueAnyway": "Trotzdem fortfahren",
+      "act": {
+        "saveAddress": "Adresse speichern",
+        "createRoot": "Root-CA erstellen",
+        "createIssuing": "Ausstellende CA erstellen",
+        "updateCa": "CA aktualisieren",
+        "checkCrls": "CRLs prüfen",
+        "createTarget": "Ziel erstellen",
+        "saveTarget": "Ziel speichern",
+        "test": "Testen und fortfahren",
+        "queue": "Bereitstellung einreihen",
+        "saveDeliver": "Speichern und erneut bereitstellen",
+        "createTest": "Erstellen und testen",
+        "saveTest": "Speichern und testen",
+        "saveSettings": "Einstellungen speichern",
+        "createProfile": "Profil erstellen",
+        "saveProfile": "Profil speichern",
+        "addZones": "Domains hinzufügen",
+        "registerAccount": "Konto registrieren",
+        "useAccount": "Dieses Konto verwenden",
+        "saveRoles": "Rollen speichern",
+        "uploadKeytab": "Keytab hochladen",
+        "enableRenewal": "Automatische Erneuerung einschalten",
+        "closeWaiting": "Schließen, Zustellung ausstehend",
+        "closeFailed": "Schließen, nicht zugestellt"
+      }
     }
   },
   "connectionTest": {

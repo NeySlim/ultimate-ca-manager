@@ -10416,7 +10416,32 @@
       "keptNote": "Lo que cada paso guardó sigue guardado si cierra.",
       "testFailed": "La prueba falló: {{message}}",
       "fix": "Corregir",
-      "continueAnyway": "Continuar de todos modos"
+      "continueAnyway": "Continuar de todos modos",
+      "act": {
+        "saveAddress": "Guardar la dirección",
+        "createRoot": "Crear la CA raíz",
+        "createIssuing": "Crear la CA emisora",
+        "updateCa": "Actualizar la CA",
+        "checkCrls": "Comprobar las CRL",
+        "createTarget": "Crear el destino",
+        "saveTarget": "Guardar el destino",
+        "test": "Probar y continuar",
+        "queue": "Poner el despliegue en cola",
+        "saveDeliver": "Guardar y volver a desplegar",
+        "createTest": "Crear y probar",
+        "saveTest": "Guardar y probar",
+        "saveSettings": "Guardar los ajustes",
+        "createProfile": "Crear el perfil",
+        "saveProfile": "Guardar el perfil",
+        "addZones": "Añadir los dominios",
+        "registerAccount": "Registrar la cuenta",
+        "useAccount": "Usar esta cuenta",
+        "saveRoles": "Guardar los roles",
+        "uploadKeytab": "Subir el keytab",
+        "enableRenewal": "Activar la renovación automática",
+        "closeWaiting": "Cerrar, entrega pendiente",
+        "closeFailed": "Cerrar, sin entregar"
+      }
     }
   },
   "connectionTest": {

@@ -85,7 +85,7 @@ export default {
       {
         title: 'ACME 代理',
         items: [
-          { label: '设置代理', text: '“设置代理”（位于 ACME 客户端的任一视图）分四步完成设置：DNS 提供商（先创建，再测试）、其区域（逐个测试，再添加）、上游 CA 账户（现有账户，或按预设创建：默认 Let\'s Encrypt，另有 ZeroSSL、Google Trust Services、HARICA、其他 CA；依次测试、创建、注册，然后放到 /acme/proxy/directory 或其专用路径），最后给出代理 URL 以及可复制的 certbot、acme.sh 和 Traefik 配置。每一步在点击“下一步”时保存：关闭对话框会保留已保存的内容，下次打开时继续' },
+          { label: '设置代理', text: '“设置代理”（位于 ACME 客户端的任一视图）分四步完成设置：DNS 提供商（先创建，再测试）、其区域（逐个测试，再添加）、上游 CA 账户（现有账户，或按预设创建：默认 Let\'s Encrypt，另有 ZeroSSL、Google Trust Services、HARICA、其他 CA；依次测试、创建、注册，然后放到 /acme/proxy/directory 或其专用路径），最后给出代理 URL 以及可复制的 certbot、acme.sh 和 Traefik 配置。每一步的按钮会说明它保存什么：关闭对话框会保留已保存的内容，下次打开时继续' },
           { label: '上游 CA 账户', text: '选择“证书颁发机构 (CA)”中的一个账户：其目录 URL（Let\'s Encrypt、ZeroSSL、任何 RFC 8555 CA）和 EAB 凭据在该账户上设置' },
           { label: '账户状态', text: '显示UCM是否已在上游CA注册。账户在首次代理请求时自动注册' },
           { label: '测试连接', text: '验证与上游CA的连接性并检查是否需要EAB凭据' },
@@ -351,7 +351,7 @@ ACME代理允许内部客户端通过UCM从公共CA（Let's Encrypt、ZeroSSL等
 - 审计和跟踪所有公共证书的签发
 
 ### 设置对话框
-ACME 客户端任一视图中的**设置代理**分四步设置代理；每一步在点击**下一步**时保存，因此关闭会保留已保存的内容：
+ACME 客户端任一视图中的**设置代理**分四步设置代理；每一步的按钮会说明它保存什么，因此关闭会保留已保存的内容：
 1. **DNS 提供商**：现有的提供商，或新建一个，先创建再测试
 2. **域名**：每个新区域先用该提供商测试，再添加
 3. **上游 CA 账户**：现有账户，或按预设新建（Let's Encrypt、ZeroSSL、Google Trust Services、HARICA 或其他 CA），经测试后向该 CA 注册并放到代理上

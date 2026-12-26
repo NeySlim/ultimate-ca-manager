@@ -10415,7 +10415,32 @@
       "keptNote": "O que cada etapa salvou continua salvo se você fechar.",
       "testFailed": "O teste falhou: {{message}}",
       "fix": "Corrigir",
-      "continueAnyway": "Continuar mesmo assim"
+      "continueAnyway": "Continuar mesmo assim",
+      "act": {
+        "saveAddress": "Salvar o endereço",
+        "createRoot": "Criar a CA raiz",
+        "createIssuing": "Criar a CA emissora",
+        "updateCa": "Atualizar a CA",
+        "checkCrls": "Verificar as CRL",
+        "createTarget": "Criar o destino",
+        "saveTarget": "Salvar o destino",
+        "test": "Testar e continuar",
+        "queue": "Colocar a implantação na fila",
+        "saveDeliver": "Salvar e implantar novamente",
+        "createTest": "Criar e testar",
+        "saveTest": "Salvar e testar",
+        "saveSettings": "Salvar as configurações",
+        "createProfile": "Criar o perfil",
+        "saveProfile": "Salvar o perfil",
+        "addZones": "Adicionar os domínios",
+        "registerAccount": "Registrar a conta",
+        "useAccount": "Usar esta conta",
+        "saveRoles": "Salvar as funções",
+        "uploadKeytab": "Enviar o keytab",
+        "enableRenewal": "Ativar a renovação automática",
+        "closeWaiting": "Fechar, entrega pendente",
+        "closeFailed": "Fechar, não entregue"
+      }
     }
   },
   "connectionTest": {

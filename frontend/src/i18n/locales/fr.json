@@ -10415,7 +10415,32 @@
       "keptNote": "Ce que chaque étape a enregistré reste enregistré si vous fermez.",
       "testFailed": "Le test a échoué : {{message}}",
       "fix": "Corriger",
-      "continueAnyway": "Continuer quand même"
+      "continueAnyway": "Continuer quand même",
+      "act": {
+        "saveAddress": "Enregistrer l’adresse",
+        "createRoot": "Créer l’AC racine",
+        "createIssuing": "Créer l’AC émettrice",
+        "updateCa": "Mettre à jour l’AC",
+        "checkCrls": "Vérifier les CRL",
+        "createTarget": "Créer la cible",
+        "saveTarget": "Enregistrer la cible",
+        "test": "Tester et continuer",
+        "queue": "Mettre le déploiement en file",
+        "saveDeliver": "Enregistrer et redéployer",
+        "createTest": "Créer et tester",
+        "saveTest": "Enregistrer et tester",
+        "saveSettings": "Enregistrer les réglages",
+        "createProfile": "Créer le profil",
+        "saveProfile": "Enregistrer le profil",
+        "addZones": "Ajouter les domaines",
+        "registerAccount": "Inscrire le compte",
+        "useAccount": "Utiliser ce compte",
+        "saveRoles": "Enregistrer les rôles",
+        "uploadKeytab": "Téléverser le keytab",
+        "enableRenewal": "Activer le renouvellement automatique",
+        "closeWaiting": "Fermer, livraison en attente",
+        "closeFailed": "Fermer, non livré"
+      }
     }
   },
   "connectionTest": {

@@ -10415,7 +10415,32 @@
       "keptNote": "Quanto salvato da ogni passaggio resta salvato se chiudi.",
       "testFailed": "Il test non è riuscito: {{message}}",
       "fix": "Correggi",
-      "continueAnyway": "Continua comunque"
+      "continueAnyway": "Continua comunque",
+      "act": {
+        "saveAddress": "Salva l’indirizzo",
+        "createRoot": "Crea la CA radice",
+        "createIssuing": "Crea la CA emittente",
+        "updateCa": "Aggiorna la CA",
+        "checkCrls": "Verifica le CRL",
+        "createTarget": "Crea la destinazione",
+        "saveTarget": "Salva la destinazione",
+        "test": "Prova e continua",
+        "queue": "Metti in coda la distribuzione",
+        "saveDeliver": "Salva e distribuisci di nuovo",
+        "createTest": "Crea e prova",
+        "saveTest": "Salva e prova",
+        "saveSettings": "Salva le impostazioni",
+        "createProfile": "Crea il profilo",
+        "saveProfile": "Salva il profilo",
+        "addZones": "Aggiungi i domini",
+        "registerAccount": "Registra l’account",
+        "useAccount": "Usa questo account",
+        "saveRoles": "Salva i ruoli",
+        "uploadKeytab": "Carica il keytab",
+        "enableRenewal": "Attiva il rinnovo automatico",
+        "closeWaiting": "Chiudi, consegna in attesa",
+        "closeFailed": "Chiudi, non consegnato"
+      }
     }
   },
   "connectionTest": {

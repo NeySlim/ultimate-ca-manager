@@ -24,7 +24,7 @@ async function deviceProfile(page, api: Api) {
   await expect(dialog.locator('#scep-wizard-step-title')).toHaveText('Profile')
   await dialog.locator('#scep-wizard-name').fill(name)
   await dialog.locator('#scep-wizard-ca').selectOption(String(ca.id))
-  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('button', { name: 'Create the profile' }).click()
   await expect(dialog.locator('#scep-wizard-step-title')).toHaveText('Values to report')
   return { ca, dialog }
 }
