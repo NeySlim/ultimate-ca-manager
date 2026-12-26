@@ -105,12 +105,9 @@ export function HierarchyCard() {
   const issued = Array.isArray(byCa) ? new Map(byCa.map((e) => [e.caref, recentTotal(e, DAYS)])) : null
   const tree = boundedTree(cas, issued)
   const total = typeof state.meta?.total === 'number' ? state.meta.total : cas.length
-  const sub = casLoaded && [
-    t('overview.hierarchy.sub', {
-      authorities: t('overview.hierarchy.authorities', { count: total }), roots: t('overview.hierarchy.roots', { count: tree.rootCount }),
-    }),
-    tree.listed < cas.length ? t('overview.hierarchy.bounded', { shown: tree.listed, total }) : null,
-  ].filter(Boolean).join(' ')
+  const help = casLoaded ? t('overview.hierarchy.sub', {
+    authorities: t('overview.hierarchy.authorities', { count: total }), roots: t('overview.hierarchy.roots', { count: tree.rootCount }),
+  }) : undefined
 
   return (
     <OverviewCard id="hierarchy" state={state} route="GET /api/v2/cas" missing={state.data?.missing}
@@ -119,7 +116,7 @@ export function HierarchyCard() {
           <EmptyBlock id="cas" icon="shield" title={t('overview.hierarchy.emptyTitle')} text={t('overview.hierarchy.emptyText')} />
         </div>
       )}
-      sub={sub || undefined}
+      help={help} sub={casLoaded && tree.listed < cas.length ? t('overview.hierarchy.bounded', { shown: tree.listed, total }) : undefined}
       tools={casLoaded && <Link to="/cas" className="text-link" data-nav="cas">{t('overview.hierarchy.explore')} <Icon name="right" /></Link>}>
       {casLoaded ? (
         <div className="panel-content hier-columns">

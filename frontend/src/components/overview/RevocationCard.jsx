@@ -56,7 +56,7 @@ export function RevocationCard() {
 
   return (
     <OverviewCard id="revocation" state={state} route="GET /api/v2/dashboard/revocation" table={table}
-      sub={t('overview.revocation.sub')}
+      help={t('overview.revocation.sub')}
       empty={state.status === 'ready' && total === 0}>
       <div className="panel-content">
         <div className="rev-head">

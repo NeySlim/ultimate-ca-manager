@@ -148,6 +148,16 @@ describe('expiry horizon: horizon and table', () => {
     await waitFor(() => expect(api.getExpirations).toHaveBeenLastCalledWith(horizonDays(5, today)))
   })
 
+  it('explains itself in the help beside its title, not in a sentence under it', async () => {
+    await show()
+    expect(card().querySelector('.panel-heading p')).toBeNull()
+    const help = card().querySelector('.panel-heading .help-tip-btn')
+    expect(help).toHaveAccessibleName('common.helpFor')
+    expect(document.getElementById(help.getAttribute('aria-controls')).textContent).toBe('overview.horizon.subWindow:7')
+    // The title keeps its own name
+    expect(card().querySelector('h2').textContent).toBe('overview.cards.horizon')
+  })
+
   it('says in one line that nothing expires', async () => {
     api.getExpirations.mockResolvedValue({ data: { ...answer().data, total: 0, periods: days(10).map((d) => period(d)) } })
     render(<MemoryRouter><HorizonCard /></MemoryRouter>)

@@ -160,7 +160,7 @@ describe('overview cards follow the data', () => {
     await settle()
     expect(api.getQueue).toHaveBeenCalledTimes(2)
     expect(screen.queryByText('overview.state.loading')).toBeNull()
-    expect(document.getElementById('card-queue').textContent).toMatch(/overview\.(state\.errorTitle|queue\.emptyTitle)/)
+    expect(document.getElementById('card-queue').textContent).toMatch(/overview\.(state\.errorTitle|queue\.none)/)
   })
 
   it('the tab coming back to the foreground reloads the cards', async () => {

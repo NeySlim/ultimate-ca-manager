@@ -186,7 +186,7 @@ export function HorizonCard() {
 
   return (
     <OverviewCard id="horizon" state={state} route="GET /api/v2/dashboard/expirations" table={table}
-      sub={data.to ? t('overview.horizon.subWindow', { count: total, date: fmt(data.to, lang, { day: 'numeric', month: 'long' }) }) : undefined}
+      help={data.to ? t('overview.horizon.subWindow', { count: total, date: fmt(data.to, lang, { day: 'numeric', month: 'long' }) }) : undefined}
       empty={state.status === 'ready' && total === 0 && weeks.every((w) => w.cas === 0) && (
         <div className="panel-content">
           <p className="empty-line" role="status"><Icon name="check" />

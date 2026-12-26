@@ -67,7 +67,7 @@ export function RevocationsCard() {
 
   return (
     <OverviewCard id="revocations" state={state} route="GET /api/v2/dashboard/certificate-trend" table={n > 0 ? table : undefined}
-      sub={t('overview.revocations.sub', { count: days })}
+      help={t('overview.revocations.sub', { count: days })}
       empty={state.status === 'ready' && total === 0 && (
         <div className="panel-content"><EmptyLine text={t('overview.revocations.quiet', { count: days })} /></div>
       )}

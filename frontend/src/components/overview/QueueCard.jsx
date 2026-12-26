@@ -18,7 +18,7 @@ import { formatDate } from '../../lib/utils'
 import { serverMs } from '../../lib/serverTime'
 import { cabfRefusalOf } from '../../lib/cabf'
 import { showCabfRefusal } from '../../lib/cabfReport'
-import { CardEmpty, OverviewCard, OverviewContext, num, useCardData } from './shared'
+import { OverviewCard, OverviewContext, num, useCardData } from './shared'
 
 const IssueCertificateDialog = lazy(() => import('../../pages/certificates/IssueCertificateDialog').then((m) => ({ default: m.IssueCertificateDialog })))
 
@@ -269,11 +269,11 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
     </>
   )
   const empty = state.status === 'ready' && shown.length === 0 && (
-    // A filter with no row is not an empty queue: no "nothing to handle" title nor check mark
-    <CardEmpty id="queue-empty" icon={active ? null : 'check'} title={active ? null : t('overview.queue.emptyTitle')}
-      text={active ? t('overview.queue.emptyType', { name: groupName(active) }) : t('overview.queue.emptyHint')}>
-      {active && <button type="button" className="btn" data-queue-type="" onClick={() => setGroup('')}>{t('overview.queue.seeAll')}</button>}
-    </CardEmpty>
+    // A filter with no row is not an empty queue: no check mark
+    <p className="queue-none" id="queue-empty">
+      {!active && <Icon name="check" />}{active ? t('overview.queue.emptyType', { name: groupName(active) }) : t('overview.queue.none')}
+      {active && <button type="button" className="text-link" data-queue-type="" onClick={() => setGroup('')}>{t('overview.queue.seeAll')}</button>}
+    </p>
   )
 
   return (

@@ -56,7 +56,7 @@ describe('a certificate near its end, in the four places', () => {
     expect(horizon().querySelector('.fig').textContent).toBe('1')
     expect(horizon().querySelector('.side-chips').textContent).toBe('1 manual')
     expect(document.querySelectorAll('.hz-side .chip.warn')).toHaveLength(0)
-    expect(document.getElementById('card-queue').textContent).toContain('Nothing to handle')
+    expect(document.getElementById('card-queue').textContent).toContain('Nothing waits for an action.')
   })
 
   it('in its window: the figure, the horizon and the queue all say it is to renew', async () => {

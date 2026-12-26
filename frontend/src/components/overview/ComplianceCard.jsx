@@ -100,7 +100,7 @@ export function ComplianceCard() {
   return (
     <OverviewCard id="compliance" state={state} route="GET /api/v2/dashboard/compliance"
       empty={state.status === 'ready' && summary.total === 0} table={table}
-      sub={t('overview.compliance.subRules', { count: num(total) })}>
+      help={t('overview.compliance.subRules', { count: num(total) })}>
       <div className="panel-content comp">
         {score !== null && (
           <div className="comp-score">

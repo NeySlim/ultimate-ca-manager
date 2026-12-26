@@ -46,7 +46,7 @@ const counter = (id) => document.querySelector(`#card-${id}-title .counter`)
 
 describe('card states', () => {
   const cases = [
-    ['queue', QueueCard, api.getQueue, { items: [], counts: {}, total: 0 }, 'overview.queue.emptyTitle'],
+    ['queue', QueueCard, api.getQueue, { items: [], counts: {}, total: 0 }, 'overview.queue.none'],
     ['compliance', ComplianceCard, api.getCompliance, { total: 0, counters: {}, by_key_algorithm: [] }, 'overview.state.empty'],
     ['health', HealthCard, api.getHealth, { protocols: {} }, 'overview.state.empty'],
     ['hierarchy', HierarchyCard, api.getAll, [], 'overview.hierarchy.emptyTitle'],

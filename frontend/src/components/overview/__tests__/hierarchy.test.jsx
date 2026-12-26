@@ -81,8 +81,9 @@ describe('hierarchy card bounds', () => {
     expect(document.querySelectorAll('a[href^="/cas/"]')).toHaveLength(10)
     expect([...document.querySelectorAll('a[href="/cas"]')].map((a) => a.textContent.trim())).toEqual(['Explorer'])
     const sub = document.querySelector('#card-hierarchy .panel-heading p').textContent
-    expect(sub).toContain('139 autorités sous 45 racines.')
-    expect(sub).toContain('10 autorités affichées sur 139')
+    // Under the title, only that the tree is not whole; the rest is in the help
+    expect(sub).toMatch(/^10 autorités affichées sur 139/)
+    expect(document.getElementById('card-hierarchy-help').textContent).toContain('139 autorités sous 45 racines.')
     // A node whose children were cut says how many are below
     expect(document.querySelectorAll('[data-hidden-below]').length).toBeGreaterThan(0)
   })
@@ -103,7 +104,7 @@ describe('hierarchy card bounds', () => {
     render(<MemoryRouter><HierarchyCard /></MemoryRouter>)
     await screen.findByText('Authority 1')
     expect(document.querySelectorAll('a[href^="/cas/"]')).toHaveLength(3)
-    expect(document.querySelector('#card-hierarchy .panel-heading p').textContent).not.toContain('affichées')
+    expect(document.querySelector('#card-hierarchy .panel-heading p')).toBeNull()
     expect(document.querySelector('[data-hidden-below]')).toBeNull()
     const tree = document.querySelector('.hier-tree')
     expect(tree.getAttribute('aria-label')).toBe('Branche Authority 1')

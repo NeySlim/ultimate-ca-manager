@@ -99,7 +99,7 @@ export function ActivityCard() {
   return (
     <OverviewCard id="activity" state={state} route="GET /api/v2/dashboard/activity"
       empty={state.status === 'ready' && rows.length === 0}
-      sub={t(audit ? 'overview.activity.sub' : 'overview.activity.subOwn')}
+      help={t(audit ? 'overview.activity.sub' : 'overview.activity.subOwn')}
       tools={(
         <>
           <div className="segmented" role="group" aria-label={t('overview.activity.filterLabel')}>

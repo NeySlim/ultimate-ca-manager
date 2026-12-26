@@ -169,11 +169,11 @@ export function CardEmpty({ id, icon = 'check', title, text, children }) {
 
 /**
  * The mockup's card() for one overview card: `state` from useCardData; `route` the request the
- * card reads, named by its load error; `empty` (a node, or true for the common one-line state)
+ * card reads, named by its load error; `help` what its figures are, in the bubble of its title; `empty` (a node, or true for the common one-line state)
  * replaces the body; `missing` lists the parts of the card that did not load; `table` (a function
  * giving [{caption, columns, rows}]) adds the table view of its figures to the card's menu.
  */
-export function OverviewCard({ id, title: own, count, sub, tools, state, route, empty, missing, table, children }) {
+export function OverviewCard({ id, title: own, count, help, sub, tools, state, route, empty, missing, table, children }) {
   const { t } = useTranslation()
   const page = useContext(OverviewContext)
   const { hasPermission } = usePermission()
@@ -232,7 +232,7 @@ export function OverviewCard({ id, title: own, count, sub, tools, state, route, 
     </div>
   )
   return (
-    <Card id={id} title={title} count={ready ? count : undefined} sub={ready && !empty ? sub : undefined}
+    <Card id={id} title={title} count={ready ? count : undefined} help={ready && !empty ? help : undefined} sub={ready && !empty ? sub : undefined}
       tools={ready ? tools : undefined}
       onFold={page?.fold && id !== 'queue' ? () => page.fold(id) : undefined}
       onHide={page?.hide ? () => page.hide(id) : undefined}

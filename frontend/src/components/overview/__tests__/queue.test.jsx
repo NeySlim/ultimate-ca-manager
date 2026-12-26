@@ -125,7 +125,7 @@ describe('chips', () => {
     const empty = document.getElementById('queue-empty')
     expect(empty.textContent).toContain('overview.queue.emptyType:overview.queue.group.acme')
     // Rows filtered away are not "nothing to handle": no such title, no check mark
-    expect(empty.textContent).not.toContain('overview.queue.emptyTitle')
+    expect(empty.textContent).not.toContain('overview.queue.none')
     expect(empty.querySelector('h3, svg')).toBeNull()
     fireEvent.click(within(document.getElementById('queue-empty')).getByText('overview.queue.seeAll'))
     expect(names()).toEqual(['manual_renewal_due-1'])
@@ -135,9 +135,11 @@ describe('chips', () => {
   it('an empty queue asked for one type says it is empty, with no chip', async () => {
     api.getQueue.mockResolvedValue(answer([], {}))
     show()
-    await screen.findByText('overview.queue.emptyTitle')
+    await screen.findByText('overview.queue.none')
     act(() => { window.dispatchEvent(new CustomEvent('ucm:overview-queue', { detail: { group: 'acme' } })) })
-    expect(document.getElementById('queue-empty').textContent).toContain('overview.queue.emptyHint')
+    // One line: a check mark and a sentence, no block with a title
+    expect(document.getElementById('queue-empty').tagName).toBe('P')
+    expect(document.querySelector('#card-queue h3')).toBeNull()
     expect(document.querySelector('.queue-filters')).toBeNull()
   })
 })

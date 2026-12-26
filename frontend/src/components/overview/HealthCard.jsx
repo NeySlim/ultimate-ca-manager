@@ -244,7 +244,7 @@ export function HealthCard() {
     <OverviewCard id="health" state={state} route="GET /api/v2/dashboard/health"
       empty={state.status === 'ready' && series.length + services.length === 0}
       table={withSeries.length > 0 ? table : undefined}
-      sub={[
+      help={[
         typeof days === 'number' ? t('overview.health.sub', { count: days }) : null,
         lastRun ? t('overview.health.subScheduler', { when: clockOf(lastRun, t, lang) }) : null,
       ].filter(Boolean).join(' ')}>

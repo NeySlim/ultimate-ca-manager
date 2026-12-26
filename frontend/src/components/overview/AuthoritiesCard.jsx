@@ -138,7 +138,7 @@ export function AuthoritiesCard() {
 
   return (
     <OverviewCard id="authorities" state={state} route="GET /api/v2/cas" missing={data.missing}
-      sub={t('overview.tiles.sub', { authorities: t('overview.hierarchy.authorities', { count: authorities }), modules: t('overview.tiles.modules', { count: modules }) })}
+      help={t('overview.tiles.sub', { authorities: t('overview.hierarchy.authorities', { count: authorities }), modules: t('overview.tiles.modules', { count: modules }) })}
       // No authority: the hierarchy's empty block, not the green tick of a card with nothing to report
       empty={state.status === 'ready' && tiles.length === 0 && <div className="panel-content"><CardEmpty id="tiles-empty" icon="shield" title={t('overview.hierarchy.emptyTitle')} /></div>}
       tools={<Link to="/cas" className="text-link" data-nav="cas">{t('overview.tiles.explore')} <Icon name="right" /></Link>}>

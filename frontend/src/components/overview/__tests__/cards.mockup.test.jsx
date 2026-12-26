@@ -116,7 +116,7 @@ describe('exact links', () => {
 
 describe('empty state is not the error state', () => {
   const cards = [
-    ['queue', QueueCard, api.getQueue, { items: [], counts: {}, total: 0 }, 'overview.queue.emptyTitle'],
+    ['queue', QueueCard, api.getQueue, { items: [], counts: {}, total: 0 }, 'overview.queue.none'],
     ['health', HealthCard, api.getHealth, { protocols: {} }, 'overview.state.empty'],
     ['hierarchy', HierarchyCard, api.getAll, [], 'overview.hierarchy.emptyTitle'],
     ['horizon', HorizonCard, api.getExpirations, { from: '2026-11-23', total: 0, periods: [{ date: '2026-11-23', total: 0 }] }, 'overview.horizon.quiet'],

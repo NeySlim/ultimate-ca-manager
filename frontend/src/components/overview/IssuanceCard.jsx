@@ -83,7 +83,7 @@ export function IssuanceCard() {
 
   return (
     <OverviewCard id="issuance" state={state} route="GET /api/v2/dashboard/issuance" table={flow ? table : undefined}
-      sub={t('overview.flow.sub', { count: days })}
+      help={t('overview.flow.sub', { count: days })}
       empty={state.status === 'ready' && f.total === 0 && (
         <div className="panel-content"><p className="empty-line" role="status"><Icon name="check" /><span>{t('overview.flow.quiet', { count: days })}</span></p></div>
       )}

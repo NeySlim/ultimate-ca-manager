@@ -63,7 +63,7 @@ test('a chart reads day by day from the keyboard, its tooltip following, Escape 
   // A card loading above moves the chart and its tooltip: every card has loaded first
   await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
   await chart.focus()
-  const tip = page.getByRole('tooltip')
+  const tip = page.getByTestId('chart-tip')
   await expect(tip).toBeVisible()
   await expect(chart).toHaveAttribute('aria-describedby', await tip.getAttribute('id') as string)
   const today = await tip.locator('h4').textContent()
@@ -75,7 +75,7 @@ test('a chart reads day by day from the keyboard, its tooltip following, Escape 
   expect(box!.x).toBeGreaterThanOrEqual(0)
   expect(box!.x + box!.width).toBeLessThanOrEqual(1600)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await expect(page.getByTestId('chart-tip')).toHaveCount(0)
   await expect(chart).toBeFocused()
 })
 
@@ -153,11 +153,11 @@ test('a day of the expiry horizon opens the list of exactly its certificates, an
 
   // The keyboard: the tooltip of the day on focus, a week further with the right arrow, Escape closing it
   await cell.focus()
-  await expect(page.getByRole('tooltip')).toBeVisible()
+  await expect(page.getByTestId('chart-tip')).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(card.locator(`button.day[data-date="${week}"]`)).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await expect(page.getByTestId('chart-tip')).toHaveCount(0)
 
   await cell.click()
   await expect(cell).toHaveAttribute('aria-pressed', 'true')
@@ -177,3 +177,17 @@ test('a day of the expiry horizon opens the list of exactly its certificates, an
   await chip.click()
   await expect(page).not.toHaveURL(/expires_(from|to)=/)
 })
+
+for (const lang of ['en', 'fr', 'de', 'ru']) {
+  test(`the button of a queue row holds its words inside its border, in ${lang}`, async ({ page, api }) => {
+    await createCA(api)
+    await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    const button = page.locator('.queue-row[data-kind="crl_missing"] .queue-action .btn').first()
+    await expect(button).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    // Its natural width: the words, the icon and the padding on both sides
+    expect(await button.evaluate((b) => { const w = b.getBoundingClientRect().width; (b as HTMLElement).style.width = 'max-content'; return b.getBoundingClientRect().width - w })).toBeLessThanOrEqual(0)
+  })
+}
