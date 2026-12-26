@@ -138,8 +138,9 @@ describe('LoginPage 429 banner across methods', () => {
     expect(await findAlert()).toHaveTextContent('auth.page.tooManyWait')
     fireEvent.click(await screen.findByText('auth.page.keyButton'))
     await waitFor(() => expect(s.authenticateWebAuthn).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('no'))
-    expect(screen.getByRole('alert')).not.toHaveTextContent('auth.page.tooManyWait')
+    // An ordinary refusal of the key is said under its button, never in the browser's or the server's words
+    await waitFor(() => expect(document.getElementById('login-key-error')).toHaveTextContent('auth.page.keyRefused'))
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
   })
 
   it('drops a password 429 banner when the next attempt reaches the second factor', async () => {

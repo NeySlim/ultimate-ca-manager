@@ -133,6 +133,8 @@
 .atl .auth-brand>svg{display:block;width:30px;height:34px}
 /* A notice in the card (maintenance, SSO test) takes the card's gap, not the page's margin under it. */
 .atl .auth-card>.notice{margin:0}
+/* The name typed, in the security key's button and its refusal, breaks inside the card. */
+.atl .auth-card :is(.auth-alt,.form-error)>span{min-width:0;overflow-wrap:anywhere}
 /* Strength of a new password: five bars and the level in words, never the colour alone. */
 .atl .auth-meter{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
 .atl .auth-meter-bars{display:flex;gap:4px}

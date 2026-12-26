@@ -396,6 +396,8 @@ To replace used or lost backup codes, click **Regenerate** next to **Backup code
 3. Insert and touch your hardware key
 4. Name the key for identification
 
+To sign in with it, enter your username on the sign-in page and choose **Sign in with a security key**: the button names the account the key is asked for. A refusal reads the same whether the key belongs to another account, the account has no key or does not exist, or the request was cancelled.
+
 With 2FA enabled (or enforced by an administrator), a registered key can answer the second step of a password login: choose **Use a security key** instead of typing a code.
 
 When an administrator enforces 2FA, registering a key fulfils it as well as a TOTP app does; the account must keep at least one of the two.
