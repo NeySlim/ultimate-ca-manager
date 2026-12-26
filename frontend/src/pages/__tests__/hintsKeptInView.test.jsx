@@ -21,7 +21,7 @@ vi.mock('react-i18next', () => ({
 
 import AuditSection from '../settings/AuditSection'
 import BackupSection from '../settings/BackupSection'
-import { ProviderModal } from '../HSMPage'
+import { ProviderModal } from '../hsm/HsmModals'
 import { Field } from '../../components/atelier/Form'
 
 afterEach(async () => { cleanup(); await real.changeLanguage('en') })

@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import './pageRenderingSetup.jsx'
 
-import { ProviderModal } from '../HSMPage'
+import { ProviderModal } from '../hsm/HsmModals'
 
 describe('HSM provider form, AWS CloudHSM', () => {
   it('sends the token label and crypto user, no region or access key', async () => {

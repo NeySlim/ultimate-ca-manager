@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import './pageRenderingSetup.jsx'
 
-import { ProviderModal, HSM_CERTIFICATIONS } from '../HSMPage'
+import { ProviderModal, HSM_CERTIFICATIONS } from '../hsm/HsmModals'
 
 describe('HSM provider form, certification', () => {
   it('sends the stored certification back on save', async () => {

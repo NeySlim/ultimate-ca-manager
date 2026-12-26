@@ -344,6 +344,7 @@
 .atl :is(.card-horizon,.card-authorities) .chip.bad{color:var(--bad)}
 :root[data-theme|=aurore] .atl :is(.card-horizon,.card-authorities) .chip:is(.good,.warn,.bad){border-radius:999px;background:color-mix(in srgb,currentColor 14%,transparent);border:1px solid color-mix(in srgb,currentColor 35%,transparent)}
 /* To handle: the countdown of a deadline still to come, a thin bar that empties over its last 30 days */
+.atl .queue-due small{white-space:nowrap}
 .atl .queue-due .countdown{--tone:var(--s0);display:block;width:64px;height:3px;margin-top:5px;overflow:hidden;border-radius:2px;background:color-mix(in srgb,var(--tone) 15%,var(--panel))}
 .atl .queue-due .countdown i{display:block;height:100%;border-radius:2px;background:var(--tone)}
 .atl .queue-due .countdown[data-tone=warn]{--tone:var(--warn-fill)}

@@ -10,7 +10,7 @@ vi.mock('../../components', async (importOriginal) => ({
   Input: ({ label, helperText, ...props }) => <input aria-label={label} {...props} />,
 }))
 
-import { KeyModal } from '../HSMPage'
+import { KeyModal } from '../hsm/HsmModals'
 
 const PROVIDERS = ['pkcs11', 'openbao', 'azure-keyvault', 'google-kms', 'aws-cloudhsm']
 const offered = (select) => Array.from(select.options).map(o => o.value)
