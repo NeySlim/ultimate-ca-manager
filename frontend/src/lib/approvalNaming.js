@@ -14,7 +14,9 @@ export const typeLabel = (req, t) => {
   return t(`approvals.work.what.${req.request_type}${reasonOnly ? '_reason' : ''}`)
 }
 
-export const subjectOf = (req) => req?.request_summary?.cn || `#${req?.id}`
+// Every CN of a subject with several: the one that brought the policy may not be the one that names it
+export const subjectOf = (req) => (req?.request_summary?.common_names?.length > 1
+  ? req.request_summary.common_names.join(', ') : req?.request_summary?.cn || `#${req?.id}`)
 
 // "CSR to sign: payments.example.com"; the separator follows the language (work.sep)
 export const requestTitle = (req, t) => `${typeLabel(req, t)}${t('work.sep')}${subjectOf(req)}`

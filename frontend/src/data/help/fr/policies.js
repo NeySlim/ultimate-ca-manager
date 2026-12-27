@@ -90,7 +90,7 @@ La règle \`allowed_signature_schemes\`, définie par l’API seulement (le form
 
 ### Restrictions SAN
 - **SANs max** : Limiter le nombre de noms DNS du SAN ; les entrées IP, e-mail et URI ne sont pas comptées. En ACME, un nom DNS porté par le seul CN compte aussi (RFC 8555 §7.4)
-- **Motif DNS** : Limite la politique aux requêtes dont le CN ou les SAN DNS correspondent, étiquette par étiquette et sans tenir compte de la casse : \`*.company.com\` couvre les noms sous company.com, \`company.com\` couvre aussi company.com. Les autres noms ne sont pas refusés : la politique ne s’applique pas à eux
+- **Motif DNS** : Limite la politique aux requêtes dont un CN ou un SAN DNS correspond (tous les CN comptent quand le sujet en a plusieurs), étiquette par étiquette et sans tenir compte de la casse : \`*.company.com\` couvre les noms sous company.com, \`company.com\` couvre aussi company.com. Les autres noms ne sont pas refusés : la politique ne s’applique pas à eux
 
 ## Flux d’approbation
 

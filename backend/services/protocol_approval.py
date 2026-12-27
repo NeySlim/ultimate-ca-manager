@@ -15,10 +15,10 @@ from typing import Callable, Optional
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
-from cryptography.x509.oid import NameOID
 
 from models import db
 from models.policy import ApprovalRequest
+from utils.dn_parse import common_names
 from utils.datetime_utils import utc_isoformat, utc_now
 
 logger = logging.getLogger(__name__)
@@ -124,16 +124,14 @@ def csr_ref(csr) -> str:
 
 
 def csr_names(csr):
-    """``(cn, dns_names)`` a policy scopes a request by."""
+    """``(common_names, dns_names)`` a policy scopes a request by."""
     from utils.csr_extensions import csr_extensions
-    cn_attrs = csr.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
-    cn = str(cn_attrs[0].value) if cn_attrs else None
     try:
         dns = list(csr_extensions(csr).get_extension_for_class(
             x509.SubjectAlternativeName).value.get_values_for_type(x509.DNSName))
     except Exception:
         dns = []
-    return cn, dns
+    return common_names(csr.subject), dns
 
 
 def request_data(approval) -> dict:
@@ -177,19 +175,20 @@ def expire_if_stale(approval) -> bool:
     return True
 
 
-def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_list=(), name=None,
+def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_list=(),
                            csr_pem: str, identity: str, protocol_ref: str,
                            renewal: bool = False, extra: dict = None,
                            former_refs=(), still_holding: Callable = None) -> Optional[ApprovalRequest]:
     """``None`` when the request may be issued now, else the
     ``ApprovalRequest`` holding it: the one already open for *protocol_ref*
     (pending, or decided and not yet delivered), or a new one when a policy
-    requires approval. *cn* scopes the policies, *name* (else *cn*) is shown to the
-    approvers. *former_refs*: earlier forms of the same reference, still
-    recognised for requests held under them. *still_holding*: which of the policies
+    requires approval. *cn* is one common name or all those of the subject, the most
+    specific first: each scopes the policies and is shown to the approvers. *former_refs*: earlier
+    forms of the same reference, still recognised for requests held under them. *still_holding*: which of the policies
     requiring approval still hold a new request, all of them when it fails. Raises
     :class:`ApprovalGateUnavailable` when the policies cannot be evaluated."""
-    from services.policy_service import RENEWAL_OPERATIONS, PolicyEvaluationService
+    from services.approval_gate import NamesApprovalConflict, with_common_names
+    from services.policy_service import RENEWAL_OPERATIONS, PolicyEvaluationService, request_names
     for ref in (protocol_ref, *former_refs):
         existing = find_protocol_request(protocol, ref)
         # A former form may name another CA by now: it is this request on the same CA only
@@ -200,10 +199,15 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
     try:
         scope = dict(ca_id=ca.id, template_id=template_id, cn=cn, san_list=list(san_list or []),
                      operation=RENEWAL_OPERATIONS if renewal else 'issuance')
-        policy = PolicyEvaluationService.check_approval_required(**scope)
+        try:
+            policy = PolicyEvaluationService.check_approval_required(**scope)
+        except NamesApprovalConflict as e:
+            if still_holding is None:
+                raise
+            policy = e.policy  # judged below, among the policies that still hold the request
         if policy is not None and still_holding is not None:
             policies = _still_holding(PolicyEvaluationService.approval_policies(**scope), still_holding, protocol)
-            policy = policies[0] if policies else None
+            policy = PolicyEvaluationService.governing_policy(policies, cn, scope['san_list'])
     except Exception as e:
         # Fail closed: a policy that cannot be read never lets a request through
         logger.error("%s: policy evaluation failed, refusing to issue: %s",
@@ -211,14 +215,15 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
         raise ApprovalGateUnavailable('Policy evaluation failed') from e
     if policy is None:
         return None
-    data = dict(extra or {})
-    data.update(protocol=protocol, protocol_ref=protocol_ref, ca_id=ca.id, ca_refid=ca.refid,
-                template_id=template_id, cn=name or cn, san=list(san_list or []), csr=csr_pem,
+    names = [cn] if isinstance(cn, str) else list(cn or [])
+    data = with_common_names(extra or {}, names)
+    data = dict(data, protocol=protocol, protocol_ref=protocol_ref, ca_id=ca.id, ca_refid=ca.refid,
+                template_id=template_id, cn=names[0] if names else None, san=list(san_list or []), csr=csr_pem,
                 identity=identity, requested_by=f'{protocol}:{identity}', renewal=renewal)
     try:
         return PolicyEvaluationService.create_approval_request(
             policy=policy, request_data=data, requester_id=None, request_type=PROTOCOL_REQUEST_TYPES[protocol],
-            comment=f"{_LABELS[protocol]} {'renewal' if renewal else 'enrolment'} request: {name or cn or 'unknown'}")
+            comment=f"{_LABELS[protocol]} {'renewal' if renewal else 'enrolment'} request: {request_names(data, 'unknown')}")
     except Exception as e:
         raise ApprovalGateUnavailable('The request could not be queued for approval') from e
 

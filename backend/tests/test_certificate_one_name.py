@@ -1,12 +1,14 @@
 """A certificate whose subject holds several CNs (`DC=example, CN=Users, CN=Alice`) bears one name,
-the most specific one, on every row, list and message; the policies keep judging it by its first CN."""
+the most specific one, on every row, list and message; the policies judge it by all of them, and its approvers read them all."""
 import base64
 import datetime
+import inspect
 import json
 import types
 import uuid
 
 import pytest
+from flask import g
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -14,7 +16,7 @@ from cryptography.x509.oid import NameOID
 
 from models import CA, Certificate, db
 from models.policy import CertificatePolicy
-from tests.protocol_approval_support import approval_policy, requests_of
+from tests.protocol_approval_support import approval_policy
 
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 
@@ -182,12 +184,16 @@ def test_the_certificate_a_client_presents(key):
     assert CertificateParser.extract_certificate_info(_cert(key, _directory('Alice')))['common_name'] == 'Alice'
 
 
-def test_the_audit_of_an_est_key_generation(app, client, create_ca, key, monkeypatch):
+@pytest.mark.parametrize('covered', ['leaf', 'first'])
+def test_a_key_generated_over_est_follows_the_policies_of_every_cn(app, client, create_ca, key, covered):
+    """The key is generated in a type the policy of any CN allows; the audit names the certificate."""
     from models import AuditLog
     from models.system_config import SystemConfig
     from tests.test_est_serverkeygen_cms import EST_PASSWORD, EST_USER, _basic_auth, _post_csr
     tag = _tag()
-    refid = create_ca(cn=f'One name EST CA {tag}')['refid']
+    ca = create_ca(cn=f'One name EST CA {tag}')
+    refid = ca['refid']
+    leaf, first = (f'{tag}.prod.test', 'Users') if covered == 'leaf' else (f'Alice {tag}', f'{tag}.prod.test')
     wanted = {'est_enabled': 'true', 'est_ca_refid': refid, 'est_username': EST_USER, 'est_password': EST_PASSWORD}
     with app.app_context():
         before = {k: getattr(SystemConfig.query.filter_by(key=k).first(), 'value', None) for k in wanted}
@@ -200,18 +206,27 @@ def test_the_audit_of_an_est_key_generation(app, client, create_ca, key, monkeyp
                     db.session.add(SystemConfig(key=k, value=v))
             db.session.commit()
     write(wanted)
+    with app.app_context():
+        policy = _policy(ca['id'], f'one-name-{tag}', '*.prod.test', requires_approval=False, rules=json.dumps(
+            {'san_restrictions': {'dns_pattern': '*.prod.test'}, 'allowed_key_types': ['EC-P384']}))
+        db.session.add(policy)
+        db.session.commit()
+        policy_id = policy.id
     try:
-        r = _post_csr(client, 'serverkeygen', _csr(key, _directory(f'Alice {tag}')), headers=_basic_auth())
+        r = _post_csr(client, 'serverkeygen', _csr(key, _directory(leaf, first)), headers=_basic_auth())
         assert r.status_code == 200, r.data
         with app.app_context():
-            assert AuditLog.query.filter_by(action='est_serverkeygen_request', resource_name=f'Alice {tag}').count() == 1
+            assert AuditLog.query.filter_by(action='est_serverkeygen_request', resource_name=leaf).count() == 1
     finally:
+        with app.app_context():
+            db.session.delete(db.session.get(CertificatePolicy, policy_id))
+            db.session.commit()
         write(before)
 
 
-@pytest.mark.parametrize('path', ['scep', 'renewal', 'signing'])
+@pytest.mark.parametrize('path', ['scep', 'renewal', 'signing', 'csr'])
 def test_the_notice_of_a_refused_rule(app, create_ca, key, monkeypatch, path):
-    """The policy covers the first CN, its message names the certificate."""
+    """The policy covers another CN, its message names the certificate."""
     from services import policy_notifications
     said = []
     monkeypatch.setattr(policy_notifications, 'violation', lambda _p, _r, context=None: said.append(context['subject']))
@@ -238,11 +253,18 @@ def test_the_notice_of_a_refused_rule(app, create_ca, key, monkeypatch, path):
                     from services.cert.renewal import RenewalError, _apply_policies
                     with pytest.raises(RenewalError):
                         _apply_policies(Certificate(descr='x'), ca, ca_key, _cert(key, subject), 86400)
+                elif path == 'csr':
+                    from api.v2.csrs import _policy_rule_refusal
+                    assert _policy_rule_refusal(ca, Certificate(csr=_stored(_csr(key, subject))), None, 86400)[0]
                 else:
                     from services.ca_service import CAService
                     from services.policy_service import PolicyViolation
+                    # A SAN of its own: the CN is not added to it, and brings the policy by itself
+                    csr = (x509.CertificateSigningRequestBuilder().subject_name(subject)
+                           .add_extension(x509.SubjectAlternativeName([x509.DNSName('alice.other.test')]), critical=False)
+                           .sign(key, hashes.SHA256()))
                     with pytest.raises(PolicyViolation):
-                        CAService.sign_csr_from_crypto(ca=ca, csr=_csr(key, subject), validity_days=5, source='est',
+                        CAService.sign_csr_from_crypto(ca=ca, csr=csr, validity_days=5, source='est',
                                                        cert_type='client_cert')
         finally:
             db.session.rollback()
@@ -253,16 +275,27 @@ def test_the_notice_of_a_refused_rule(app, create_ca, key, monkeypatch, path):
 
 # --- the decisions
 
+def _policy(ca_id, name, pattern, **columns):
+    return CertificatePolicy(**{**dict(name=name, policy_type='issuance', ca_id=ca_id, is_active=True,
+                                       requires_approval=True, min_approvers=1, priority=1, notify_on_violation=False,
+                                       operations=json.dumps(['issuance', 'renewal', 'revocation']),
+                                       rules=json.dumps({'san_restrictions': {'dns_pattern': pattern}})), **columns})
+
+
 @pytest.fixture
 def scoped_ca(app, create_ca):
-    """A CA whose approval policy covers the names of `*.first.test`, the first CN of the requests."""
+    """A CA whose approval policy covers the names of `*.prod.test`."""
     tag = _tag()
     ca = create_ca(cn=f'One name policy CA {tag}')
     with approval_policy(app, ca['id'], f'one-name-{tag}', operations=['issuance', 'renewal', 'revocation']) as pid:
         with app.app_context():
-            db.session.get(CertificatePolicy, pid).rules = json.dumps({'san_restrictions': {'dns_pattern': '*.first.test'}})
+            db.session.get(CertificatePolicy, pid).rules = json.dumps({'san_restrictions': {'dns_pattern': '*.prod.test'}})
             db.session.commit()
         yield ca['id'], pid
+
+
+# The covered CN first (3.12 held it, naming another) or last (3.12 let it through)
+ORDERS = [('bob.sandbox.test', 'db.prod.test'), ('db.prod.test', 'bob.sandbox.test')]
 
 
 def _asked(protocol, app, ca, csr, subject):
@@ -288,47 +321,193 @@ def _asked(protocol, app, ca, csr, subject):
     return AcmeService(base_url='http://localhost')._approval_gate(order, csr, _pem(csr), ca.refid)[0]
 
 
+def _read(app, pid):
+    """What the approvers of *pid* read of its requests: names, comment, e-mail subject."""
+    from models.policy import ApprovalRequest
+    with app.app_context():
+        rows = ApprovalRequest.query.filter_by(policy_id=pid).order_by(ApprovalRequest.id).all()
+        for row in rows:
+            assert row.naming()['request_summary']['common_names'] == row.to_dict()['request_summary']['common_names']
+        return [(row.to_dict()['request_summary']['cn'], row.to_dict()['request_summary']['common_names'],
+                 row.requester_comment) for row in rows]
+
+
+@pytest.mark.parametrize('leaf, first', ORDERS)
 @pytest.mark.parametrize('protocol', ['wstep', 'est', 'scep', 'acme'])
-def test_a_protocol_request_is_judged_by_its_first_cn_and_shown_by_its_name(app, scoped_ca, key, protocol):
+def test_a_protocol_request_is_judged_and_shown_by_every_cn(app, scoped_ca, key, protocol, leaf, first):
     ca_id, pid = scoped_ca
-    subject = _directory('Alice', 'users.first.test')
+    subject = _directory(leaf, first)
     with app.test_request_context():
         assert _asked(protocol, app, db.session.get(CA, ca_id), _csr(key, subject), subject) is not None
-    (_id, _status, data, _cert_id), = requests_of(app, pid)
-    assert data['cn'] == 'Alice'
+    (cn, names, comment), = _read(app, pid)
+    assert (cn, names) == (leaf, [leaf, first])
+    assert comment.endswith(f'{leaf}, {first}')
 
 
-def test_an_operator_s_request_is_judged_by_its_first_cn_and_shown_by_its_name(app, scoped_ca, key):
+@pytest.mark.parametrize('leaf, first', ORDERS)
+def test_an_operator_s_request_is_judged_and_shown_by_every_cn(app, scoped_ca, key, leaf, first, monkeypatch):
     from api.v2.csrs import _approval_for_csr
-    from services.approval_gate import queue_renewal, queue_revocation
+    from services import policy_notifications
+    from services.approval_gate import queue_ca_revocation, queue_renewal, queue_revocation
     ca_id, pid = scoped_ca
-    subject = _directory('Alice', 'users.first.test')
+    subject = _directory(leaf, first)
+    said = []
+    monkeypatch.setattr(policy_notifications, '_dispatch', lambda _p, _k, _r, details: said.append(details['subject']))
     with app.app_context():
+        db.session.get(CertificatePolicy, pid).notify_on_violation = True
         ca = db.session.get(CA, ca_id)
         cert = _cert(key, subject)
         row = Certificate(refid=str(uuid.uuid4()), descr='one name', caref=ca.refid, crt=_stored(cert),
                           csr=_stored(_csr(key, subject)), subject=subject.rfc4514_string(), serial_number=str(cert.serial_number))
-        db.session.add(row)
+        sub = CA(refid=str(uuid.uuid4()), descr='one name', caref=ca.refid, crt=_stored(cert), subject=row.subject)
+        db.session.add_all([row, sub])
         db.session.commit()
         user = types.SimpleNamespace(id=None, username='one')
         assert queue_renewal(user, row, validity_days=30)[1] is not None
         assert queue_revocation(user, row, reason='superseded')[1] is not None
         assert _approval_for_csr(user, ca, row, {}, 86400, 'client_cert', [])[1] is not None
-    assert [data['cn'] for _id, _status, data, _c in requests_of(app, pid)] == ['Alice'] * 3
+        assert queue_ca_revocation(user, sub, ca, reason='superseded')[1] is not None
+    read = _read(app, pid)
+    assert [r[:2] for r in read] == [(leaf, [leaf, first])] * 4
+    assert all(f'{leaf}, {first}' in text for text in [r[2] for r in read] + said) and len(said) == 4
 
 
-def test_the_renewal_of_an_ocsp_responder_stays_under_the_policy_of_its_first_cn(app, create_ca, key):
-    """subject_cn moved to the last CN: the policies that covered the responder still do."""
+def test_a_request_with_one_cn_lists_no_other(app, scoped_ca, key):
+    from api.v2.csrs import _approval_for_csr
+    ca_id, pid = scoped_ca
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'db.prod.test')])
+    with app.app_context():
+        assert _approval_for_csr(types.SimpleNamespace(id=None, username='one'), db.session.get(CA, ca_id),
+                                 Certificate(csr=_stored(_csr(key, name))), {}, 86400, 'client_cert', [])[1]
+    assert _read(app, pid) == [('db.prod.test', [], 'Certificate request: db.prod.test')]
+
+
+@pytest.fixture
+def lax(app, scoped_ca):
+    """A second approval policy, first by priority, over `*.sandbox.test`; returns a setter of both."""
+    ca_id, pid = scoped_ca
+    with app.app_context():
+        policy = _policy(ca_id, f'one-name-lax-{_tag()}', '*.sandbox.test', priority=0)
+        db.session.add(policy)
+        db.session.commit()
+        lax_id = policy.id
+
+    def write(strict, other):
+        with app.app_context():
+            for policy_id, columns in ((pid, strict), (lax_id, other)):
+                for k, v in columns.items():
+                    setattr(db.session.get(CertificatePolicy, policy_id), k, v)
+            db.session.commit()
+    yield ca_id, pid, write
+    with app.app_context():
+        from models.policy import ApprovalRequest
+        ApprovalRequest.query.filter_by(policy_id=lax_id).delete()
+        db.session.delete(db.session.get(CertificatePolicy, lax_id))
+        db.session.commit()
+
+
+@pytest.fixture
+def groups(app):
+    from models import Group
+    with app.app_context():
+        rows = [Group(name=f'one-name-{n}-{_tag()}') for n in (1, 2)]
+        db.session.add_all(rows)
+        db.session.commit()
+        ids = [g.id for g in rows]
+    yield ids
+    with app.app_context():
+        CertificatePolicy.query.filter(CertificatePolicy.approval_group_id.in_(ids)).update(
+            {CertificatePolicy.approval_group_id: None}, synchronize_session=False)
+        Group.query.filter(Group.id.in_(ids)).delete(synchronize_session=False)
+        db.session.commit()
+
+
+@pytest.mark.parametrize('leaf, first', ORDERS)
+@pytest.mark.parametrize('stricter', ['votes', 'group'])
+def test_a_second_cn_never_chooses_a_laxer_approval(app, lax, groups, key, stricter, leaf, first):
+    """Each CN has its policy, the first by priority; the one asking for more governs the request."""
+    ca_id, pid, write = lax
+    write({'min_approvers': 2} if stricter == 'votes' else {'approval_group_id': groups[0]}, {})
+    subject = _directory(leaf, first)
+    with app.test_request_context():
+        approval = _asked('est', app, db.session.get(CA, ca_id), _csr(key, subject), subject)
+        assert approval.status_code == 202
+    assert len(_read(app, pid)) == 1
+
+
+def test_an_exemption_that_applies_to_none_leaves_the_stricter_approval(app, lax, key):
+    from services.protocol_approval import gate_protocol_issuance
+    ca_id, pid, write = lax
+    write({'min_approvers': 2}, {})
+    with app.app_context():
+        held = gate_protocol_issuance('acme', ca=db.session.get(CA, ca_id), cn=list(ORDERS[0]), csr_pem=_pem(_csr(key, _directory(*ORDERS[0]))),
+                                      identity='account one', protocol_ref=_tag(), still_holding=lambda policies: policies)
+        assert held.policy_id == pid
+
+
+@pytest.mark.parametrize('leaf, first', ORDERS)
+def test_cns_under_policies_neither_of_which_covers_the_other_are_refused(app, lax, groups, key, leaf, first):
+    """Two groups: one request cannot carry both decisions, as for a related pair."""
+    from api.v2.csrs import _approval_for_csr
+    from services.approval_gate import PairApprovalConflict, revocation_policy_for
+    from services.policy_service import PolicyEvaluationService
+    from services.protocol_approval import ApprovalGateUnavailable, gate_protocol_issuance
+    ca_id, pid, write = lax
+    write({'approval_group_id': groups[0], 'min_approvers': 2}, {'approval_group_id': groups[1], 'min_approvers': 3})
+    csr = _csr(key, _directory(leaf, first))
+    with app.app_context():
+        ca = db.session.get(CA, ca_id)
+        user = types.SimpleNamespace(id=None, username='one', role='operator')
+        with pytest.raises(PairApprovalConflict):
+            _approval_for_csr(user, ca, Certificate(csr=_stored(csr)), {}, 86400, 'client_cert', [])
+        with pytest.raises(ApprovalGateUnavailable):
+            gate_protocol_issuance('est', ca=ca, cn=[leaf, first], csr_pem=_pem(csr), identity='basic:one', protocol_ref=_tag())
+        # An exempted policy takes no part: the one that remains governs
+        held = gate_protocol_issuance('est', ca=ca, cn=[leaf, first], csr_pem=_pem(csr), identity='basic:one',
+                                      protocol_ref=_tag(), still_holding=lambda ps: [p for p in ps if p.id == pid])
+        assert held.policy_id == pid
+        assert gate_protocol_issuance('est', ca=ca, cn=[leaf, first], csr_pem=_pem(csr), identity='basic:one',
+                                      protocol_ref=_tag(), still_holding=lambda ps: []) is None
+        # Who cannot queue a request is still told that one is needed
+        row = Certificate(caref=ca.refid, crt=_stored(_cert(key, _directory(leaf, first))))
+        assert revocation_policy_for(row) is not None
+        assert PolicyEvaluationService.check_approval_required(ca_id, cn=leaf) is not None
+
+
+def test_the_routes_say_so(app, lax, groups, key, auth_client, create_user, create_ca):
+    from tests.conftest import get_json
+    ca_id, _pid, write = lax
+    write({'approval_group_id': groups[0]}, {'approval_group_id': groups[1]})
+    r = auth_client.post('/api/v2/csrs/upload', json={'pem': _pem(_csr(key, _directory(*ORDERS[0]))), 'name': _tag()})
+    csr_id = get_json(r)['data']['id']
+    operator = app.test_client()
+    name = f'one-{_tag()}'
+    create_user(username=name, password='Operator-Pass-123!', role='operator')
+    assert operator.post('/api/v2/auth/login', json={'username': name, 'password': 'Operator-Pass-123!'}).status_code == 200
+    r = operator.post(f'/api/v2/csrs/{csr_id}/sign', json={'ca_id': ca_id, 'cert_type': 'client'})
+    assert r.status_code == 409 and 'different policies' in get_json(r)['message'], r.data
+    r = operator.post('/api/v2/csrs/bulk/sign', json={'ids': [csr_id], 'ca_id': ca_id})
+    assert 'different policies' in json.dumps(get_json(r)), r.data
+    sub_id = create_ca(cn=f'One name sub {_tag()}', type='intermediate', parentCAId=ca_id)['id']
+    with app.app_context():
+        db.session.get(CA, sub_id).subject = _directory(*ORDERS[0]).rfc4514_string()
+        db.session.commit()
+    r = operator.post(f'/api/v2/cas/{sub_id}/revoke', json={'reason': 'superseded'})
+    assert r.status_code == 409 and 'different policies' in get_json(r)['message'], r.data
+
+
+@pytest.mark.parametrize('leaf, first', ORDERS)
+def test_the_renewal_of_an_ocsp_responder_is_judged_by_every_cn(app, create_ca, key, leaf, first):
     from services.ocsp_responder_renewal import _renew_responder_cert
     from services.policy_service import PolicyViolation
     from utils.key_codec import store_pem_bytes
     tag = _tag()
-    subject = _directory('Responder', 'ocsp.first.test')
+    subject = _directory(leaf, first)
     with app.app_context():
         ca = db.session.get(CA, create_ca(cn=f'One name OCSP CA {tag}')['id'])
         policy = CertificatePolicy(name=f'one-name-ocsp-{tag}', policy_type='issuance', ca_id=ca.id, is_active=True,
                                    requires_approval=False, priority=1, notify_on_violation=False,
-                                   rules=json.dumps({'san_restrictions': {'dns_pattern': '*.first.test'},
+                                   rules=json.dumps({'san_restrictions': {'dns_pattern': '*.prod.test'},
                                                      'allowed_key_types': ['RSA-4096']}))
         row = Certificate(refid=str(uuid.uuid4()), descr='responder', caref=ca.refid,
                           crt=_stored(_cert(key, subject)), subject=subject.rfc4514_string(),
@@ -338,7 +517,7 @@ def test_the_renewal_of_an_ocsp_responder_stays_under_the_policy_of_its_first_cn
                               serialization.NoEncryption())))
         db.session.add_all([policy, row])
         db.session.commit()
-        assert row.subject_cn == 'Responder'
+        assert row.subject_cn == leaf
         try:
             with pytest.raises(PolicyViolation):
                 _renew_responder_cert(ca, row)
@@ -346,3 +525,73 @@ def test_the_renewal_of_an_ocsp_responder_stays_under_the_policy_of_its_first_cn
             db.session.rollback()
             db.session.delete(policy)
             db.session.commit()
+
+
+def _ca_certificate(key, subject):
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return (x509.CertificateBuilder().subject_name(subject).issuer_name(subject).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1))
+            .not_valid_after(now + datetime.timedelta(days=900))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(key, hashes.SHA256()))
+
+
+@pytest.mark.parametrize('leaf, first', ORDERS)
+@pytest.mark.parametrize('path', ['cross', 'reissue'])
+def test_the_certificate_of_a_ca_is_judged_by_every_cn(app, create_ca, path, leaf, first):
+    """A cross-signature under the policies of its issuer, a root's reissue under those of every CA."""
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from services.ca.cross_signing import cross_sign
+    from services.ca.serial_reissue import _signing_hash
+    issuer_id = create_ca(cn=f'One name issuer {_tag()}')['id']
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    cert = _ca_certificate(key, _directory(leaf, first))
+    with app.app_context():
+        policy = _policy(issuer_id if path == 'cross' else None, f'one-name-{_tag()}', '*.prod.test',
+                         requires_approval=False,
+                         rules=json.dumps({'san_restrictions': {'dns_pattern': '*.prod.test'}, 'allowed_key_types': ['RSA-4096']}))
+        subject = CA(refid=str(uuid.uuid4()), descr='one name', crt=_stored(cert), subject=cert.subject.rfc4514_string(),
+                     serial_number=str(cert.serial_number))
+        db.session.add_all([policy, subject])
+        db.session.commit()
+        try:
+            with pytest.raises(Exception, match='RSA-2048'):
+                if path == 'cross':
+                    cross_sign(db.session.get(CA, issuer_id), subject)
+                else:
+                    _signing_hash(subject, cert, key)
+        finally:
+            db.session.rollback()
+            db.session.delete(policy)
+            db.session.delete(subject)
+            db.session.commit()
+
+
+@pytest.mark.parametrize('path', ['ca-reason', 'cross', 'cross-reason'])
+def test_a_conflict_on_a_ca_or_its_cross_certificate_is_told(app, create_ca, monkeypatch, path):
+    from api.v2.cas import cross_certificates, crud
+    from services import approval_gate
+    from services.ca import cross_certs
+
+    def conflict(*_a, **_k):
+        raise approval_gate.NamesApprovalConflict([CertificatePolicy(name='one'), CertificatePolicy(name='two')])
+    ca_id = create_ca(cn=f'One name told {_tag()}')['id']
+    row = types.SimpleNamespace(id=1, revoked=False)
+    monkeypatch.setattr(approval_gate, 'queue_ca_revocation', conflict)
+    monkeypatch.setattr(approval_gate, 'queue_cross_revocation', conflict)
+    monkeypatch.setattr(crud.CAService, 'revocation_reason_record', lambda *_a: (None, None))
+    monkeypatch.setattr(cross_certs, 'reason_record', lambda *_a: (None, None))
+    monkeypatch.setattr(cross_certs, 'issuer_of', lambda _r: db.session.get(CA, ca_id))
+    monkeypatch.setattr(cross_certs, 'published_record', lambda *_a: None)
+    monkeypatch.setattr(cross_certificates, '_ca_and_row',
+                        lambda *_a: (db.session.get(CA, ca_id), row, None))
+    with app.test_request_context(json={'reason': 'superseded'}):
+        g.current_user = types.SimpleNamespace(id=None, username='one', role='operator')
+        if path == 'ca-reason':
+            answer = crud._give_revocation_reason(db.session.get(CA, ca_id), 'superseded', {})
+        elif path == 'cross-reason':
+            answer = cross_certificates._give_reason(None, row, 'superseded', {})
+        else:
+            answer = inspect.unwrap(cross_certificates.revoke_cross_certificate)(ca_id, 1)
+        response = app.make_response(answer)
+        assert response.status_code == 409 and '"one", "two"' in response.get_json()['message']

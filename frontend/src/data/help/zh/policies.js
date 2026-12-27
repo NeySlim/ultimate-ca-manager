@@ -90,7 +90,7 @@ export default {
 
 ### SAN 限制
 - **最大 SAN 数量**: 限制 SAN 中 DNS 名称的数量；IP、电子邮件和 URI 条目不计入。通过 ACME 时，仅出现在 CN 中的 DNS 名称同样计入（RFC 8555 §7.4）
-- **DNS 模式**: 将策略限定于其 CN 或 DNS SAN 匹配的请求，逐个标签比较且忽略大小写：\`*.company.com\` 涵盖 company.com 之下的名称，\`company.com\` 同样涵盖 company.com。其他名称不会被拒绝：策略不适用于它们
+- **DNS 模式**: 将策略限定于任一 CN 或 DNS SAN 匹配的请求（主体含多个 CN 时全部计入），逐个标签比较且忽略大小写：\`*.company.com\` 涵盖 company.com 之下的名称，\`company.com\` 同样涵盖 company.com。其他名称不会被拒绝：策略不适用于它们
 
 ## 审批工作流
 

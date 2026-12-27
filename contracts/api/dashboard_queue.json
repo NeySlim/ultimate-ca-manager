@@ -54,6 +54,7 @@
           "id": 2,
           "request_summary": {
             "cn": "queue-calm.test",
+            "common_names": [],
             "reason_only": false,
             "trigger": null
           },

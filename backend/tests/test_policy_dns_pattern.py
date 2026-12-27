@@ -92,3 +92,10 @@ def test_a_list_in_the_dns_pattern_is_refused_on_save(app, auth_client, pattern)
         with app.app_context():
             CertificatePolicy.query.filter_by(name=name).delete()
             db.session.commit()
+
+
+@pytest.mark.parametrize('names, in_scope', [
+    (['bob.sandbox.test', 'api.company.com'], True), (['api.company.com', 'bob.sandbox.test'], True),
+    (['bob.sandbox.test', 'web.sandbox.test'], False), ([], False)])
+def test_every_common_name_counts(names, in_scope):
+    assert PolicyEvaluationService._matches_rules(_Policy('*.company.com'), cn=names) is in_scope

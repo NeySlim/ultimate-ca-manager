@@ -9,6 +9,7 @@ from auth import ca_scope
 from auth.unified import has_permission, require_auth
 from models import CA, db
 from models.ca_cross_certificate import CACrossCertificate
+from services.approval_gate import PairApprovalConflict
 from services.audit_service import AuditService
 from services.ca import cross_certs
 from services.ca.chain_usage import chain_usage
@@ -189,6 +190,8 @@ def revoke_cross_certificate(ca_id, xid):
                 policy, approval = queue_cross_revocation(
                     g.current_user, row, issuer, reason=reason, invalidity_at=invalidity_at,
                     comment=data.get('approval_comment'))
+            except PairApprovalConflict as e:
+                return error_response(str(e), 409)
             except Exception as e:
                 logger.error(f"Policy evaluation failed for cross-certificate {xid}: {e}", exc_info=True)
                 return error_response('Policy evaluation failed; the cross-certificate was not revoked', 500)
@@ -216,6 +219,8 @@ def _give_reason(ca, row, reason, data):
         from services.approval_gate import approval_payload, queue_cross_revocation
         policy, approval = queue_cross_revocation(g.current_user, row, issuer, reason=reason, reason_only=True,
                                                   comment=data.get('approval_comment'))
+    except PairApprovalConflict as e:
+        return error_response(str(e), 409)
     except Exception as e:
         logger.error(f"Policy evaluation failed for cross-certificate {row.id}: {e}", exc_info=True)
         return error_response('Policy evaluation failed; the revocation reason was not set', 500)

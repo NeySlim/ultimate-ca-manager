@@ -15,13 +15,14 @@ from auth.ca_scope import (ALL, NOT_IN_SCOPE, OutOfScope, ca_filter, ca_for, cer
                            covers_certificate, hide_unreadable_related, readable_request, scope_of,
                            with_readable_related)
 from auth.unified import has_permission, require_auth
+from services.approval_gate import PairApprovalConflict
 from services.cert.unique_subject import OVERRIDE_FIELD, SubjectTaken, override_requested, taken_response
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils import notices as notices_mod
 from utils.export_password import validate_export_password
 from utils.export_options import FORMAT, PASSWORD, read_export_options
 from utils.pagination import parse_request_pagination, parse_request_sort
-from utils.dn_parse import most_specific_common_name
+from utils.dn_parse import common_names, most_specific_common_name
 from utils.dn_validation import validate_dn_field
 from utils.san_parse import is_valid_san_email
 from utils.request_names import RequestRejected
@@ -190,22 +191,20 @@ def list_csrs():
         }
     )
 def _csr_identity(cert):
-    """``(cn, dns_names, key_label)`` a policy scopes a stored request by, or raises ValueError."""
+    """``(common_names, dns_names, key_label)`` a policy scopes a stored request by, or raises ValueError."""
     from cryptography import x509 as _x509
-    from cryptography.x509.oid import ExtensionOID as _ExtOID, NameOID as _NameOID
+    from cryptography.x509.oid import ExtensionOID as _ExtOID
     csr_obj = _x509.load_pem_x509_csr(base64.b64decode(cert.csr))
     unsignable = unsignable_csr_key(csr_obj)
     if unsignable:
         raise ValueError(unsignable)
-    cn_attrs = csr_obj.subject.get_attributes_for_oid(_NameOID.COMMON_NAME)
-    csr_cn = cn_attrs[0].value if cn_attrs else None
     try:
         csr_dns = list(requested_extensions(csr_obj).get_extension_for_oid(
             _ExtOID.SUBJECT_ALTERNATIVE_NAME).value.get_values_for_type(_x509.DNSName))
     except _x509.ExtensionNotFound:
         csr_dns = []
     from services.policy_service import key_label_for_public_key
-    return csr_cn, csr_dns, key_label_for_public_key(csr_obj.public_key())
+    return common_names(csr_obj.subject), csr_dns, key_label_for_public_key(csr_obj.public_key())
 
 
 def _san_type_refusal(cert, template_id, extra_san=None):
@@ -240,10 +239,10 @@ def _policy_rule_refusal(ca, cert, template_id, validity_seconds, extra_dns=(), 
     terms than the ones asked for says so."""
     try:
         from services.policy_service import PolicyEvaluationService
-        csr_cn, csr_dns, key_label = _csr_identity(cert)
+        csr_cns, csr_dns, key_label = _csr_identity(cert)
         csr_dns = csr_dns + [d for d in extra_dns if d not in csr_dns]
         requested = validity_seconds
-        policies = PolicyEvaluationService.applicable_policies(ca.id, template_id, csr_cn, csr_dns)
+        policies = PolicyEvaluationService.applicable_policies(ca.id, template_id, csr_cns, csr_dns)
         advisories = []
         # A CA is judged in days: a cap under one day is refused, never applied
         unit = {'validity_days': validity_seconds // SECONDS_PER_DAY} if whole_days else {
@@ -251,7 +250,7 @@ def _policy_rule_refusal(ca, cert, template_id, validity_seconds, extra_dns=(), 
         violations, granted, capped_by = PolicyEvaluationService.enforce_rules(
             policies, key_type=key_label, dns_name_count=len(set(csr_dns)),
             signer=ca, notices=advisories,
-            context={'operation': 'csr', 'subject': csr_cn, 'ca_id': ca.id}, **unit)
+            context={'operation': 'csr', 'subject': csr_cns[0] if csr_cns else None, 'ca_id': ca.id}, **unit)
         validity_seconds = granted * SECONDS_PER_DAY if whole_days else granted
     except (ValueError, TypeError) as e:
         return f'Invalid CSR: {e}', validity_seconds, None
@@ -363,15 +362,15 @@ def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_e
     """Queue the signing for approval when a policy requires it: ``(policy,
     approval)`` or ``(None, None)``. Raises on evaluation error."""
     from services.approval_gate import queue_if_approval_required
-    csr_cn, csr_dns, _key = _csr_identity(cert)
+    csr_cns, csr_dns, _key = _csr_identity(cert)
     extra_dns = (extra_san or {}).get('san_dns') or []
     csr_dns = csr_dns + [d for d in extra_dns if d not in csr_dns]
-    shown = most_specific_common_name(x509.load_pem_x509_csr(base64.b64decode(cert.csr)).subject)
     return queue_if_approval_required(
-        user, ca_id=ca.id, template_id=data.get('template_id'), cn=csr_cn, san_list=csr_dns,
+        user, ca_id=ca.id, template_id=data.get('template_id'), cn=csr_cns, san_list=csr_dns,
         request_type='csr',
         request_data={
-            'csr_id': cert.id, 'ca_id': ca.id, 'ca_refid': ca.refid, 'cn': shown, 'cert_type': cert_type,
+            'csr_id': cert.id, 'ca_id': ca.id, 'ca_refid': ca.refid, 'cn': csr_cns[0] if csr_cns else None,
+            'cert_type': cert_type,
             **_validity_request_data(validity_seconds), 'extra_ekus': extra_ekus,
             'template_id': data.get('template_id'),
             # Names added to the request's own (#389), signed as approved
@@ -1340,6 +1339,8 @@ def sign_csr(csr_id):
             g.current_user, ca, cert, data, validity_seconds, backend_cert_type, extra_ekus,
             validity_notice=validity_notice, extra_san=extra_san, custom_extensions=custom_extensions,
             override=override, no_expiry=no_expiry)
+    except PairApprovalConflict as e:
+        return error_response(str(e), 409)
     except Exception as e:
         refused = locked_refusal(e)
         if refused is not None:
@@ -1543,6 +1544,9 @@ def bulk_sign_csrs():
                 policy, approval = _approval_for_csr(
                     g.current_user, ca, cert, data, item_validity, 'server_cert', None,
                     validity_notice=_item_notice, no_expiry=no_expiry)
+            except PairApprovalConflict as e:
+                results['failed'].append({'id': csr_id, 'error': str(e)})
+                continue
             except Exception as e:
                 # Rolled back: a failed flush would otherwise fail every request after this one
                 db.session.rollback()

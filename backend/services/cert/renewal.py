@@ -12,14 +12,14 @@ from datetime import timedelta
 
 import cryptography.x509 as x509
 from cryptography.hazmat.primitives import serialization
-from cryptography.x509.oid import ExtensionOID, NameOID
+from cryptography.x509.oid import ExtensionOID
 from sqlalchemy import select
 from sqlalchemy.exc import InvalidRequestError, SQLAlchemyError
 
 from models import db, CA, Certificate, RevokedSerial, SystemConfig
 from security.encryption import encrypt_private_key
 from services.file_regen_service import mirror_private_key
-from utils.dn_parse import most_specific_common_name
+from utils.dn_parse import common_names
 from utils.key_codec import eddsa_key_name, load_pem_bytes, private_key_to_pem
 from utils import key_algorithms
 from utils.key_algorithms import (
@@ -768,11 +768,6 @@ def _requested_seconds(original, validity_days, validity_seconds=None) -> int:
     return min(seconds, seconds_before_no_expiry() - 1)
 
 
-def _common_name(certificate):
-    attrs = certificate.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
-    return str(attrs[0].value) if attrs else None
-
-
 def _san_entries(certificate) -> list:
     try:
         return list(certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName).value)
@@ -802,11 +797,12 @@ def _apply_policies(cert, ca, ca_key, original, seconds, pq_hybrid=False):
     """``(signing hash, granted seconds, notices)``; every violation in one 400."""
     from services.policy_service import (
         PolicyEvaluationService, RENEWAL_OPERATIONS, key_label_for_public_key)
-    cn = _common_name(original)
+    names = common_names(original.subject)
+    name = (names[0] if names else None) or cert.descr
     dns = _dns_names(original)
     policies = PolicyEvaluationService.applicable_policies(
-        ca.id, getattr(cert, 'template_id', None), cn, dns, operation=RENEWAL_OPERATIONS)
-    context = {'operation': 'renewal', 'ca_id': ca.id, 'subject': most_specific_common_name(original.subject) or cert.descr}
+        ca.id, getattr(cert, 'template_id', None), names, dns, operation=RENEWAL_OPERATIONS)
+    context = {'operation': 'renewal', 'ca_id': ca.id, 'subject': name}
     key_label = key_label_for_public_key(original.public_key())
     advisories = []
     tsa_signer = _has_time_stamping(original)
@@ -816,7 +812,7 @@ def _apply_policies(cert, ca, ca_key, original, seconds, pq_hybrid=False):
         key_type=key_label, context=context, tsa_signer=tsa_signer, notices=advisories,
         pq_hybrid=pq_hybrid)
     if not violations:
-        log_renewal_digest(logger, original, sign_hash, cn or cert.descr)
+        log_renewal_digest(logger, original, sign_hash, name)
     rule_violations, granted, capped_by = PolicyEvaluationService.enforce_rules(
         policies, key_type=key_label, dns_name_count=len(dns), validity_seconds=seconds,
         context=context, tsa_signer=tsa_signer, notices=advisories, pq_hybrid=pq_hybrid)

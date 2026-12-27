@@ -166,8 +166,9 @@ def approval_queued(policy, approval, request_data: dict):
     """Report an operation held for approval, once per request."""
     if not getattr(policy, 'notify_on_violation', False):
         return
+    from services.policy_service import request_names
     data = request_data or {}
-    subject = data.get('cn') or data.get('target_ca_name')
+    subject = request_names(data) or data.get('target_ca_name')
     if data.get('serial_number'):
         subject = f"{subject or ''} (serial {data['serial_number']})".strip()
     requester = data.get('requested_by') or (approval.requester.username if approval.requester else None)

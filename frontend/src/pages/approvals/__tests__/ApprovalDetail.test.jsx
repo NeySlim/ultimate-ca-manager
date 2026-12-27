@@ -57,6 +57,16 @@ describe('ApprovalDetail', () => {
     expect(screen.getByText(/^Déjà révoqué : approuver donne cette raison/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['est_enroll', 'bob.sandbox.test', 'db.prod.test'],
+    ['csr', 'CN=bob.sandbox.test', 'CN=db.prod.test'],
+  ])('shows every common name of a subject with several (%s): one of them brought the policy', (type, named, other) => {
+    show({ ...PROTOCOL, request_type: type, request_summary: { cn: 'bob.sandbox.test', common_names: ['bob.sandbox.test', 'db.prod.test'] } })
+    expect(screen.getByText(named)).toBeInTheDocument()
+    expect(screen.getByText(other)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('bob.sandbox.test, db.prod.test')
+  })
+
   it('shows the protocol, its identity and the CSR of a held enrolment', () => {
     show(PROTOCOL)
     expect(screen.getByRole('heading', { level: 2, name: 'Enrôlement EST : device.example' })).toBeInTheDocument()

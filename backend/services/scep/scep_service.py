@@ -19,13 +19,13 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.x509.oid import ExtensionOID, NameOID
+from cryptography.x509.oid import ExtensionOID
 
 from config.settings import Config
 from fips_mode import FipsRestricted
 from models import CA, Certificate, SCEPRequest, db
 from services.crl_service import CRLService
-from utils.dn_parse import most_specific_common_name
+from utils.dn_parse import common_names, most_specific_common_name
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.leaf_key_usage import constrain_builder_key_usage
 from utils.key_codec import refuse_eddsa_key
@@ -1365,7 +1365,7 @@ class SCEPService:
             db.session.flush()
             approval = protocol_approval.gate_protocol_issuance(
                 'scep', ca=self.ca, template_id=getattr(self.template, 'id', None), cn=cn, san_list=dns,
-                name=most_specific_common_name(csr.subject), csr_pem=csr.public_bytes(serialization.Encoding.PEM).decode(),
+                csr_pem=csr.public_bytes(serialization.Encoding.PEM).decode(),
                 identity=f'transaction {scep_req.transaction_id}',
                 protocol_ref=protocol_approval.make_ref('scep', scep_req.transaction_id, self.ca_refid),
                 renewal=renewal,
@@ -1495,7 +1495,6 @@ class SCEPService:
     def _policies_for(self, csr):
         """``(policies, dns names)`` of this CA and profile template for *csr*."""
         from services.policy_service import PolicyEvaluationService
-        cn_attrs = csr.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
         try:
             dns = csr_extensions(csr).get_extension_for_oid(
                 ExtensionOID.SUBJECT_ALTERNATIVE_NAME).value.get_values_for_type(x509.DNSName)
@@ -1503,7 +1502,7 @@ class SCEPService:
             dns = []
         policies = PolicyEvaluationService.applicable_policies(
             self.ca.id, self.template.id if self.template is not None else None,
-            cn_attrs[0].value if cn_attrs else None, list(dns))
+            common_names(csr.subject), list(dns))
         return policies, list(dns)
 
     def _policy_signing_hash(self, csr):

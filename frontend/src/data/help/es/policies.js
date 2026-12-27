@@ -90,7 +90,7 @@ La regla \`allowed_signature_schemes\`, que solo se define por la API (el formul
 
 ### Restricciones de SAN
 - **SANs máximos**: limita el número de nombres DNS en el SAN; las entradas IP, de correo y URI no se cuentan. En ACME, un nombre DNS que lleva solo el CN también cuenta (RFC 8555 §7.4)
-- **Restricción de patrón DNS**: limita la política a las solicitudes cuyo CN o SAN DNS coinciden, etiqueta por etiqueta y sin distinguir mayúsculas: \`*.company.com\` cubre los nombres bajo company.com, \`company.com\` cubre también company.com. Los demás nombres no se rechazan: la política no se les aplica
+- **Restricción de patrón DNS**: limita la política a las solicitudes con algún CN o SAN DNS que coincida (cuentan todos los CN cuando el sujeto tiene varios), etiqueta por etiqueta y sin distinguir mayúsculas: \`*.company.com\` cubre los nombres bajo company.com, \`company.com\` cubre también company.com. Los demás nombres no se rechazan: la política no se les aplica
 
 ## Flujos de aprobación
 

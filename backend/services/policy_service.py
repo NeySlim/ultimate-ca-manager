@@ -314,6 +314,16 @@ def strip_dead_rules(rules):
     return rules
 
 
+def _cn_list(cn) -> list:
+    """The non-empty common names of *cn*, one name or a list of them."""
+    return [name for name in ([cn] if isinstance(cn, str) else cn or []) if name]
+
+
+def request_names(request_data: dict, default=None):
+    """What names a stored request in a sentence: every CN of a subject with several."""
+    return ', '.join(request_data.get('common_names') or []) or request_data.get('cn') or default
+
+
 class PolicyEvaluationService:
     """Evaluates certificate requests against policies"""
 
@@ -344,12 +354,34 @@ class PolicyEvaluationService:
     def check_approval_required(ca_id: int, template_id: int = None,
                                 cn: str = None, san_list: list = None,
                                 operation='issuance') -> Optional[CertificatePolicy]:
-        """The first active policy governing *operation* that requires
-        approval for this CA / template / name (dns_pattern), None otherwise.
-        For a revocation or renewal, *ca_id* is the issuing CA."""
-        matching = PolicyEvaluationService.approval_policies(
-            ca_id, template_id=template_id, cn=cn, san_list=san_list, operation=operation)
-        return matching[0] if matching else None
+        """The active policy governing *operation* that requires approval for this CA /
+        template / names (dns_pattern; *cn* is one common name or a list), None otherwise:
+        ``governing_policy`` of those in scope. For a revocation or renewal, *ca_id* is the issuing CA."""
+        return PolicyEvaluationService.governing_policy(PolicyEvaluationService.approval_policies(
+            ca_id, template_id=template_id, cn=cn, san_list=san_list, operation=operation), cn, san_list)
+
+    @staticmethod
+    def governing_policy(policies: list, cn=None, san_list: list = None) -> Optional[CertificatePolicy]:
+        """The one of *policies* (by priority) whose approval a request needs, or None. Each common name
+        has its own, the first that covers it or a SAN; of several, the one asking for at least as many
+        votes, from the same group, as every other: a further CN never chooses a laxer approval.
+        Raises NamesApprovalConflict when none does."""
+        governing = []
+        for name in _cn_list(cn) or [None]:
+            first = next((p for p in policies if PolicyEvaluationService._matches_rules(p, name, san_list)), None)
+            if first is not None and first not in governing:
+                governing.append(first)
+        if len(governing) < 2:
+            return governing[0] if governing else None
+
+        def covers(one, other):
+            return ((one.min_approvers or 1) >= (other.min_approvers or 1)
+                    and other.approval_group_id in (None, one.approval_group_id))
+        strictest = next((p for p in governing if all(covers(p, other) for other in governing)), None)
+        if strictest is None:
+            from services.approval_gate import NamesApprovalConflict
+            raise NamesApprovalConflict(governing)
+        return strictest
 
     @staticmethod
     def approval_policies(ca_id: int, template_id: int = None, cn: str = None, san_list: list = None,
@@ -637,10 +669,11 @@ class PolicyEvaluationService:
         }
 
     @staticmethod
-    def _matches_rules(policy: CertificatePolicy, cn: str = None, san_list: list = None) -> bool:
+    def _matches_rules(policy: CertificatePolicy, cn=None, san_list: list = None) -> bool:
         """
         Check if the request matches this policy's rules.
-        If the policy has narrowing rules (e.g. dns_pattern), the request must match them.
+        If the policy has narrowing rules (e.g. dns_pattern), one name of the request must match
+        them: any common name (*cn*, one or a list) or SAN.
         If the policy has no narrowing rules, it matches everything in its scope.
         """
         rules = policy.get_rules() if hasattr(policy, 'get_rules') else {}
@@ -651,9 +684,7 @@ class PolicyEvaluationService:
             return True
         
         # Collect all names to check
-        names = []
-        if cn:
-            names.append(cn)
+        names = _cn_list(cn)
         if san_list:
             names.extend(san_list)
         
@@ -707,7 +738,7 @@ class PolicyEvaluationService:
             requester_id=requester_id,
             requester_comment=comment or (
                 f"{_REQUEST_LABELS.get(request_type, 'Certificate')} request: "
-                f"{request_data.get('cn', 'unknown')}"),
+                f"{request_names(request_data, 'unknown')}"),
             request_data=json.dumps(request_data),
             required_approvals=policy.min_approvers or 1,
             expires_at=utc_now() + APPROVAL_REQUEST_LIFETIME,

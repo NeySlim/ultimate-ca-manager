@@ -20,6 +20,11 @@ def legacy_operations(policy_type):
     return []
 
 
+def _names(stored) -> list:
+    names = stored.get('common_names')
+    return names if isinstance(names, list) else []
+
+
 class CertificatePolicy(db.Model):
     """
     Certificate Policy defines rules for certificate issuance.
@@ -225,7 +230,7 @@ class ApprovalRequest(db.Model):
         return {
             'id': self.id, 'request_type': self.request_type,
             'requester_username': self.requester.username if self.requester else stored.get('requested_by') or None,
-            'request_summary': {'cn': stored.get('cn'), 'reason_only': stored.get('reason_only') is True,
+            'request_summary': {'cn': stored.get('cn'), 'common_names': _names(stored), 'reason_only': stored.get('reason_only') is True,
                                 'trigger': stored.get('trigger')},
             'created_at': utc_isoformat(self.created_at),
         }
@@ -257,6 +262,8 @@ class ApprovalRequest(db.Model):
                 no_expiry = rd.get('no_expiry') is True
                 result['request_summary'] = {
                     'cn': rd.get('cn'),
+                    # Every CN of a subject with several, the most specific first; else empty
+                    'common_names': _names(rd),
                     'ca_id': rd.get('ca_id'),
                     'cert_type': rd.get('cert_type'),
                     'no_expiry': no_expiry,

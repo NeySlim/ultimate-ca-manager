@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 from models import CA, Certificate, db
 from services import protocol_approval
 from services.protocol_approval import ProtocolRequestGone
-from utils.dn_parse import most_specific_common_name
+from utils.dn_parse import common_names
 from utils.validity import stored_validity
 
 logger = logging.getLogger(__name__)
@@ -32,8 +32,6 @@ def make_gate(ca, *, operation, profile, identity=None, extra=None):
     A renewal's identity is the certificate it renews; the decision replays *profile*."""
     def gate(*, csr, template, subject, san, signing_cert=None, renewed=None):
         requester = certificate_identity(signing_cert) if signing_cert is not None else identity
-        cn_attrs = subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
-        cn = str(cn_attrs[0].value) if cn_attrs else None
         if san is not None:
             dns = [n.value for n in san if isinstance(n, x509.DNSName)]
         else:
@@ -46,8 +44,7 @@ def make_gate(ca, *, operation, profile, identity=None, extra=None):
         if renewal_of is not None:
             data['renewal_of'] = renewal_of.public_bytes(Encoding.PEM).decode()
         return protocol_approval.gate_protocol_issuance(
-            'wstep', ca=ca, template_id=getattr(template, 'id', None), cn=cn, san_list=dns,
-            name=most_specific_common_name(subject),
+            'wstep', ca=ca, template_id=getattr(template, 'id', None), cn=common_names(subject), san_list=dns,
             csr_pem=csr.public_bytes(Encoding.PEM).decode(), identity=requester,
             # By refid, which a restore keeps; the id form names requests held before it
             protocol_ref=protocol_approval.make_ref('wstep', operation, ca.refid, requester, csr_ref),

@@ -43,7 +43,7 @@ export function ApprovalRequestPanel({ req }) {
   const target = s.certificate_id || req.certificate_id
   const signing = s.csr || req.request_type === 'csr'
   // A subject goes under its term in a narrow panel only when it is a long one
-  const subjectText = req.request_type === 'csr' ? `CN=${s.cn}` : s.cn
+  const names = (s.common_names?.length > 1 ? s.common_names : [s.cn]).map((cn) => (req.request_type === 'csr' ? `CN=${cn}` : cn))
   // The authority reads as the mockup's text, and still opens the CA
   const caText = ca?.name ? <>{ca.name} <span className="muted">· {t('cas.tree.level', { level: ca.level })}</span></> : `#${caId}`
   return (
@@ -64,7 +64,7 @@ export function ApprovalRequestPanel({ req }) {
       </Section>
       <Section title={signing ? t('approvals.work.detail.csr') : t('approvals.work.detail.object')}>
         <Facts items={[
-          s.cn && { label: t('approvals.work.detail.subject'), value: subjectText, long: subjectText.length > 24 },
+          s.cn && { label: t('approvals.work.detail.subject'), value: names.length > 1 ? names.map((v, i) => <span key={i}>{i > 0 && <br />}{v}</span>) : names[0], long: names.length > 1 || names[0].length > 24 },
           caId && [t('approvals.work.detail.ca'), <button type="button" className="text-link" onClick={() => openEntity('ca', caId)}>{caText}</button>],
           // The exact seconds of a request below or between whole days (#477)
           // Without expiry (#497): said as such, never as a duration

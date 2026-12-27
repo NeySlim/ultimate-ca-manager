@@ -1113,7 +1113,7 @@ When an ACME client requests a certificate, UCM determines the signing CA in thi
 1. **Local Domain mapping**: Exact match, then parent domain match
 2. **DNS Domain mapping**: The CA configured for the DNS provider
 3. **Global default**: The CA set in ACME server configuration
-4. **First available**: only when nothing above chose a CA, the first intermediate CA able to sign (private key, online, valid, not revoked) and offered for issuance; without one, the first CA able to sign, a root included
+4. **First available**: only when nothing above chose a CA, the first intermediate CA able to sign (private key, online, valid, not revoked), offered for issuance and free of limits (CA/Browser Forum mode, name constraints, an extended key usage without server authentication); without one, the first CA able to sign, a root included
 
 A CA chosen by a domain mapping or as the default that cannot sign (deleted, without its private key, offline or revoked) refuses the order: no other CA signs instead.
 
@@ -3333,7 +3333,7 @@ The \`allowed_signature_schemes\` rule, set through the API only (the policy for
 
 ### SAN Restrictions
 - **Max SANs**: Limit the number of DNS names in the SAN; IP, e-mail and URI entries are not counted. Over ACME, a DNS name the CN alone carries counts too (RFC 8555 §7.4)
-- **DNS Pattern**: Scopes the policy to the requests whose CN or DNS SANs match, label by label and ignoring case: \`*.company.com\` covers the names under company.com, \`company.com\` covers company.com as well. Other names are not refused: the policy does not apply to them
+- **DNS Pattern**: Scopes the policy to the requests with a CN or DNS SAN that matches (every CN counts when the subject has several), label by label and ignoring case: \`*.company.com\` covers the names under company.com, \`company.com\` covers company.com as well. Other names are not refused: the policy does not apply to them
 
 ## Approval Workflows
 
