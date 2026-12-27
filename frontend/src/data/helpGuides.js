@@ -2805,7 +2805,7 @@ Parse and display certificate details:
 1. Paste a certificate, a fullchain or a PKCS#7 bundle in PEM, or choose a file (DER, PKCS#7, PKCS#12 without a password)
 2. Click **Decode**
 
-Shows: Subject, Issuer, SANs, validity, serial number, key usage, extensions, fingerprints.
+Shows: Subject, Issuer, SANs, validity, serial number, key usage, authority key identifier (with the issuer and serial number of the CA certificate when it carries them), fingerprints.
 
 Every certificate given is read, at most 32. The one decoded is the certificate that issues none of the others; the others are listed under it, its issuance path first (each one's issuer by name, a CA certificate chosen over another of the same name), then the rest in the order given. The list is not verified.
 

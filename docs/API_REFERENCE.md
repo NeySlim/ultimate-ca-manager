@@ -1199,8 +1199,10 @@ The `GET` answers `eligible`, `reason` (why not), `old_serial`, `valid_to`, `iss
 (the hash the new certificate is signed with: the old one while it is a SHA-2 the CA's policies and compliance profile
 allow, else the one they take for this key, so a SHA-1 root comes back in SHA-256; the policies are read as for a root
 creation, unscoped ones and the CA's profile, not those scoped to this CA, which bind what it signs),
-`remaining_validity_refused` (why the policies refuse to keep the remaining validity, else null) and `aki_serial_bound`,
-the number of certificates, CAs and cross-certificates it signed whose authority key identifier names it by issuer
+`remaining_validity_refused` (why the policies refuse to keep the remaining validity, else null), `aki_serial_bound_items`,
+the first 100 of what `aki_serial_bound` counts (`[{kind, id, name}]`, `kind` being `ca`, `cross_certificate`, whose `id` and
+`name` are those of the CA it certifies, or `certificate`, named only to an account that holds `read:certificates` on this CA),
+and `aki_serial_bound`, the number of certificates, CAs and cross-certificates it signed whose authority key identifier names it by issuer
 and old serial:
 those keep chaining to the old certificate only. The `POST` (`{"validity_days": 3650, "acknowledge_aki": true}`, both
 optional; without `validity_days` the new certificate ends when the old one does) signs a new certificate with the same
@@ -1390,6 +1392,8 @@ GET /api/v2/certificates/{cert_id}
 `validation_type` is `dv`, `ov`, `iv` or `ev` when the certificate carries exactly one CA/Browser Forum reserved policy OID, read from the certificate and not from its template; it is null without one, with several, and for a CA certificate. `extensions.certificate_policies.policies` names those OIDs (`domain-validated`, `organization-validated`, `individual-validated`, `ev-guidelines`). `GET /api/v2/cas/{ca_id}` has no `validation_type`. The list (`GET /api/v2/certificates`) carries the same field on each item and filters on it (`validation_type=dv`, or `none`; see [Certificate list filters](#certificate-list-filters)).
 
 `no_rev_avail` is true when the certificate carries noRevAvail (RFC 9608), read from the certificate, an imported one included; the list carries it on each item too, and `extensions.other_extensions` names the extension `noRevAvail`.
+
+`extensions.authority_key_identifier` gives the fields the extension carries: `key_id`, `issuer` (`[{type, value}]`, a `DirName` in RFC 4514 form) and `serial` (hexadecimal, `0` included); an absent field has no key (#527).
 
 `extensions.other_extensions` lists the extensions without a section of their own, custom ones included: `[{oid, name, critical, value_hex, reserved}]`, `name` being null for an OID UCM cannot name. `reserved` is true for an extension UCM sets itself or the X.509 parser models (TLS Feature, relatedCertificate, qcStatements...), whose OID `custom_extensions` refuses. `GET /api/v2/cas/{ca_id}` returns the same under `extensions`, and `GET /api/v2/csrs/{csr_id}` lists under `other_extensions` the extensions of the request outside basic constraints, key usage, extended key usage, names, key identifiers, CRL distribution points, authority information access, certificate policies, name constraints and SCT.
 
@@ -4968,6 +4972,8 @@ The answer describes the subject, the certificate that issues none of the others
 The interface saves this answer as it saves the checker's: the download is built in the browser (the chain only offered when more than one certificate was read), and the import sends the subject alone to `POST /api/v2/certificates/import`, which stores a CA certificate among the CAs, without a key unless it completes a request waiting in UCM, whose key it then takes, and asks `write:cas` for it; the CA certificates of the path go to the trust store when the chain is included.
 
 Both decoders, and the SSL checker, list `extensions.subject_alt_names` as `TYPE:value` strings: `DNS:www.example.com`, `IP:192.0.2.1`, `Email:…`, `URI:…`, `UPN:…`, and for the rarer types `DirName:commonName=…, organizationName=…`, `RegisteredID:<OID>`, `OtherName(<OID>):<UTF-8 value, else hex>` and `Unknown:<description>`. The type is always what comes before the first colon.
+
+The certificate decoder and the SSL checker give the authority key identifier in `extensions.authority_key_identifier` (the key identifier) and, when the certificate carries them, `authority_cert_issuer` (a list of the same `TYPE:value` strings, a `DirName` in RFC 4514 form) and `authority_cert_serial_number` (hexadecimal).
 
 ### Match Keys
 ```http

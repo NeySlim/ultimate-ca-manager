@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../atelier/Icon'
 import { AtelierDialog } from '../atelier/AtelierDialog'
+import { TextLink } from '../atelier/Btn'
+import { RecordList, RecordRow } from '../atelier/Detail'
 import { ValidityDaysHint } from '../atelier/ValidityDaysHint'
 import { validityHintId } from '../../lib/duration'
 import { SideAction } from './SideField'
@@ -68,6 +70,25 @@ export function SerialConformitySection({ ca, canWrite = false, onChanged }) {
       )}
       {open && <ReissueDialog ca={ca} onClose={() => setOpen(false)} onChanged={onChanged} />}
     </>
+  )
+}
+
+const BOUND_META = { ca: 'common.ca', cross_certificate: 'cas.serial.crossCertificate' }
+
+/** What names the old serial, each a link to its page; `count` also holds those the server did not name. */
+function BoundList({ items, count, onLeave }) {
+  const { t } = useTranslation()
+  if (!items.length) return null
+  return (
+    <div data-testid="serial-aki-list" style={{ gridColumn: '1 / -1' }}>
+      <RecordList label={t('common.certificates')} step={5}>
+        {items.map((it, i) => (
+          <RecordRow key={i} meta={BOUND_META[it.kind] && t(BOUND_META[it.kind])}
+            title={<TextLink to={it.kind === 'certificate' ? `/certificates/${it.id}` : `/cas?authority=${it.id}`} onClick={onLeave}>{it.name || `#${it.id}`}</TextLink>} />
+        ))}
+      </RecordList>
+      {count > items.length && <p className="muted small">{t('bulk.andMore', { count: count - items.length })}</p>}
+    </div>
   )
 }
 
@@ -155,6 +176,7 @@ function ReissueDialog({ ca, onClose, onChanged }) {
             {bound > 0 && (
               <>
                 <p className="notice warn"><Icon name="warning" /><span>{t('cas.serial.akiWarning', { count: bound })}</span></p>
+                <BoundList items={preview.aki_serial_bound_items || []} count={bound} onLeave={onClose} />
                 <label className="checkbox-line">
                   <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} data-testid="serial-aki-check" />
                   <span>{t('cas.serial.akiConfirm')}</span>

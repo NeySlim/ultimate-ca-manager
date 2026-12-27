@@ -55,7 +55,7 @@ import TrustStorePage from '../TrustStorePage'
 
 const ROWS = [
   { id: 1, name: 'Bank Root', subject: 'CN=Bank Root,O=Bank', description: 'Chain of the bank client', purpose: 'root_ca',
-    not_after: '2035-03-14T00:00:00Z', notes: 'Completes the imported chain', issuer: 'CN=Bank Root,O=Bank', serial_number: '0A0B',
+    not_after: '2035-03-14T00:00:00Z', notes: 'Completes the imported chain', issuer: 'CN=Bank Root,O=Bank', serial_number: '1234',
     key_type: 'RSA 4096', signature_algorithm: 'SHA256-RSA', fingerprint_sha256: 'abcd', certificate_pem: '-----BEGIN CERTIFICATE-----' },
   { id: 2, name: 'Old proxy', subject: 'CN=Old proxy', description: '', purpose: 'custom', not_after: '2020-09-01T00:00:00Z' },
 ]
@@ -154,7 +154,7 @@ describe('Trust anchor dock', () => {
     expect([...dock.querySelectorAll('[role=tab]')].map((x) => x.textContent)).toEqual(['Overview', 'Details', 'PEM'])
     expect(dock.querySelector('.summary')).toHaveTextContent('Completes the imported chain')
     fireEvent.click(within(dock).getByRole('tab', { name: 'Details' }))
-    expect(dock).toHaveTextContent('0A:0B')
+    expect(dock).toHaveTextContent('12:34')
     expect(dock).toHaveTextContent('RSA 4096')
     fireEvent.click(within(dock).getByRole('tab', { name: 'PEM' }))
     expect(dock.querySelector('.code-preview')).toHaveTextContent('BEGIN CERTIFICATE')
@@ -187,7 +187,7 @@ describe('Trust anchor dock', () => {
     expect(dock.querySelector('dl.props')).toBeNull()
     expect(row('Issuer')).toHaveClass('long', 'wide')
     expect(row('Issuer').querySelector('.mono')).toBeNull()
-    expect(row('Serial Number').querySelector('dd.v .code-value.hex')).toHaveTextContent('0A:0B')
+    expect(row('Serial Number').querySelector('dd.v .code-value.hex')).toHaveTextContent('12:34')
     // the stored digest in pairs of the certificate's form, 4 lines of 8 bytes, copied whole
     const digest = row('SHA-256')
     expect(digest.querySelectorAll('dd.v .code-value.hex .line')).toHaveLength(4)

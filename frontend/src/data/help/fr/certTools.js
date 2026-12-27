@@ -93,7 +93,7 @@ Analyser et afficher les détails d’un certificat :
 1. Collez un certificat, une chaîne complète ou un paquet PKCS#7 au format PEM, ou choisissez un fichier (DER, PKCS#7, PKCS#12 sans mot de passe)
 2. Cliquez sur **Décoder**
 
-Affiche : Sujet, émetteur, SAN, validité, numéro de série, utilisation de la clé, extensions, empreintes.
+Affiche : Sujet, émetteur, SAN, validité, numéro de série, utilisation de la clé, identifiant de clé de l’autorité (avec l’émetteur et le numéro de série du certificat de l’AC quand il les porte), empreintes.
 
 Tous les certificats donnés sont lus, 32 au plus. Le certificat décodé est celui qui n’émet aucun des autres ; les autres sont listés dessous, d’abord son chemin d’émission (l’émetteur de chacun par son nom, un certificat d’AC préféré à un autre du même nom), puis le reste dans l’ordre donné. La liste n’est pas vérifiée.
 

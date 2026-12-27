@@ -102,7 +102,7 @@ export default {
           { label: "Aviso", text: "El detalle de la CA muestra Número de serie no positivo (RFC 5280 §4.1.2.2) con la acción adecuada; la lista la marca como Certificado no conforme" },
           { label: "Raíz", text: "Reemitir la raíz con la misma clave firma un certificado nuevo con el mismo sujeto, clave, SKI y extensiones bajo un número de serie positivo aleatorio, hasta el fin del anterior o durante los días elegidos. Requiere write:cas y queda auditado" },
           { label: "Certificado anterior", text: "Se conserva junto al nuevo y se descarga desde el detalle de la CA; lo que la CA firmó antes se verifica con cualquiera de los dos" },
-          { label: "Emisor y número", text: "Un certificado cuyo identificador de clave de autoridad nombra la CA por su número anterior solo encadena con el certificado anterior: UCM los cuenta y pide una confirmación antes" },
+          { label: "Emisor y número", text: "Un certificado cuyo identificador de clave de autoridad nombra la CA por su número anterior solo encadena con el certificado anterior: UCM los cuenta, enlaza los 100 primeros (los certificados solo para una cuenta que puede leerlos) y pide una confirmación antes" },
           { label: "Intermedia", text: "No se reemite aquí: debe reemitirla su CA padre" },
           { label: "Ilegible", text: "Si la biblioteca cryptography rechaza el certificado, la CA sigue en la lista con su sujeto y fechas guardados, marcada como ilegible, y no puede firmar" },
         ]

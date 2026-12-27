@@ -15,7 +15,7 @@ from cryptography.x509.oid import NameOID, ExtensionOID
 
 import logging
 
-from utils.cert_extensions import san_texts
+from utils.cert_extensions import aki_fields, san_texts
 from utils.csr_extensions import csr_extensions
 from utils.datetime_utils import utc_isoformat
 from utils.foreign_algorithms import describe_public_key, spki_der
@@ -148,8 +148,14 @@ def cert_to_dict(cert):
 
     # Authority Key Identifier
     aki = get_extension_value(cert, ExtensionOID.AUTHORITY_KEY_IDENTIFIER)
-    if aki and aki.key_identifier:
-        result['extensions']['authority_key_identifier'] = aki.key_identifier.hex(':').upper()
+    if aki:
+        fields = aki_fields(aki)
+        if 'key_id' in fields:
+            result['extensions']['authority_key_identifier'] = fields['key_id']
+        if 'issuer' in fields:
+            result['extensions']['authority_cert_issuer'] = [f"{n['type']}:{n['value']}" for n in fields['issuer']]
+        if 'serial' in fields:
+            result['extensions']['authority_cert_serial_number'] = fields['serial']
 
     # Subject Key Identifier
     ski = get_extension_value(cert, ExtensionOID.SUBJECT_KEY_IDENTIFIER)

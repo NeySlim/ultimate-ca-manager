@@ -19,6 +19,7 @@ from cryptography.utils import CryptographyDeprecationWarning
 from cryptography.x509.oid import NameOID
 
 from models import CA, AuditLog, Certificate, db
+from tests.ca_scope_support import world  # noqa: F401 (fixture)
 from tests.fixtures.cross_pki import key_pem, make_cert, new_key, openssl_verify, pem
 from utils.key_codec import store_pem_bytes
 
@@ -356,17 +357,116 @@ def test_issued_certificates_citing_the_old_serial_are_announced(app, auth_clien
     assert preview.status_code == 200, preview.get_json()
     data = preview.get_json()['data']
     assert data['eligible'] is True and data['aki_serial_bound'] == 1
+    assert [(i['kind'], i['name']) for i in data['aki_serial_bound_items']] == [('certificate', 'aki.example')]
+    assert auth_client.get(f"/api/v2/certificates/{data['aki_serial_bound_items'][0]['id']}").status_code == 200
     refused = auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={})
     assert refused.status_code == 409 and refused.get_json()['message']
     assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key',
                             json={'acknowledge_aki': True}).status_code == 200
 
 
+def _bound_root(app, tag, leaves):
+    cn, key, der = _root(tag, 'zero')
+    ca_id, refid = _store(app, cn, der, key)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', CryptographyDeprecationWarning)
+        certs = [_leaf_citing_serial(cn, key, _quiet_load(der)) for _ in range(leaves)]
+    with app.app_context():
+        for leaf in certs:
+            db.session.add(Certificate(refid=str(uuid.uuid4()), descr='aki leaf', caref=refid,
+                                       crt=base64.b64encode(pem(leaf).encode()).decode(),
+                                       serial_number=str(leaf.serial_number), subject='CN=aki.example'))
+        db.session.commit()
+    return ca_id
+
+
+def test_the_named_certificates_are_bounded_not_their_count(app, auth_client, monkeypatch):
+    from services.ca import serial_reissue
+    monkeypatch.setattr(serial_reissue, 'BOUND_NAMED', 2)
+    data = auth_client.get(f"/api/v2/cas/{_bound_root(app, 'aki cap', 3)}/reissue-same-key").get_json()['data']
+    assert data['aki_serial_bound'] == 3 and len(data['aki_serial_bound_items']) == 2
+
+
+@pytest.mark.parametrize('permissions, named', [(['write:cas'], 0), (['write:cas', 'read:certificates'], 1)])
+def test_certificates_are_named_only_to_who_reads_them(app, auth_client, permissions, named):
+    ca_id = _bound_root(app, 'aki rights', 1)
+    from auth.unified import AuthManager
+    from models import User
+    with app.app_context():
+        admin = User.query.filter_by(role='admin').first()
+        key = AuthManager().create_api_key(admin.id, f'aki-{uuid.uuid4().hex[:6]}', permissions)['key']
+    answer = app.test_client().get(f'/api/v2/cas/{ca_id}/reissue-same-key',
+                                   headers={'X-API-Key': key})
+    assert answer.status_code == 200, answer.get_json()
+    data = answer.get_json()['data']
+    assert data['aki_serial_bound'] == 1 and len(data['aki_serial_bound_items']) == named
+
+
+def test_certificates_are_named_within_the_ca_scope_of_the_reader(app, world):  # noqa: F811
+    from auth.unified import AuthManager
+    from tests.ca_scope_scene import KeyClient
+    ca_id, other = _bound_root(app, 'aki scope', 1), world.ca()
+    for scope, named in ((ca_id, 1), (other, 0)):
+        user = world.user(custom_role=world.role(
+            permissions=['write:cas'], scoped=['read:certificates'], ca_ids=[scope]))
+        with app.app_context():
+            key = AuthManager().create_api_key(user, 'aki scope', ['write:cas', 'read:certificates'])['key']
+        answer = KeyClient(app, key).get(f'/api/v2/cas/{ca_id}/reissue-same-key')
+        assert answer.status_code == 200, answer.get_json()
+        data = answer.get_json()['data']
+        assert data['aki_serial_bound'] == 1 and len(data['aki_serial_bound_items']) == named
+
+
+@pytest.mark.parametrize('serial, shown', [
+    (b'\x10', '10'), (b'\x12\x34', '12:34'), (b'\x10\x00\x01', '10:00:01'), (b'\x00', '00'), (b'\x80', '-80'), (b'\x0a\xbc', '0A:BC')])
+def test_the_ca_detail_shows_the_serial_of_its_certificate(app, auth_client, monkeypatch, serial, shown):
+    monkeypatch.setitem(SERIALS, 'shown', serial)
+    cn, key, der = _root('shown', 'shown')
+    ca_id, _ = _store(app, cn, der, key)
+    assert auth_client.get(f'/api/v2/cas/{ca_id}').get_json()['data']['serial_number'] == shown
+
+
+def test_the_aki_names_its_issuer_and_a_zero_serial(app, auth_client):
+    """#527: the detail and the decoder give the three fields of the AKI, the serial 0 included."""
+    cn, key, der = _root('aki shown', 'zero')
+    ca_id, refid = _store(app, cn, der, key)
+    old = _quiet_load(der)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', CryptographyDeprecationWarning)
+        leaf = _leaf_citing_serial(cn, key, old)
+    ski = old.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value.key_identifier.hex(':').upper()
+    with app.app_context():
+        row = Certificate(refid=str(uuid.uuid4()), descr='aki shown', caref=refid,
+                          crt=base64.b64encode(pem(leaf).encode()).decode(),
+                          serial_number=str(leaf.serial_number), subject='CN=aki.example')
+        db.session.add(row)
+        db.session.commit()
+        cert_id = row.id
+    detail = auth_client.get(f'/api/v2/certificates/{cert_id}').get_json()['data']['extensions']
+    assert detail['authority_key_identifier'] == {
+        'critical': False, 'key_id': ski, 'serial': '0', 'issuer': [{'type': 'DirName', 'value': f'CN={cn}'}]}
+    decoded = auth_client.post('/api/v2/tools/decode-cert', json={'pem': pem(leaf)}).get_json()['data']['extensions']
+    assert decoded['authority_key_identifier'] == ski
+    assert decoded['authority_cert_issuer'] == [f'DirName:CN={cn}']
+    assert decoded['authority_cert_serial_number'] == '0'
+
+
+@pytest.mark.parametrize('issuer, serial, expected', [
+    (None, None, {'key_id': '0A:0B'}),
+    ([x509.DNSName('ca.example'), x509.RegisteredID(x509.ObjectIdentifier('1.2.3'))], 171,
+     {'key_id': '0A:0B', 'serial': 'AB',
+      'issuer': [{'type': 'DNS', 'value': 'ca.example'}, {'type': 'RegisteredID', 'value': '1.2.3'}]}),
+])
+def test_an_aki_gives_only_the_fields_it_carries(issuer, serial, expected):
+    from utils.cert_extensions import aki_fields
+    assert aki_fields(x509.AuthorityKeyIdentifier(b'\x0a\x0b', issuer, serial)) == expected
+
+
 def test_preview_of_a_clean_root(app, auth_client):
     cn, key, der = _root('preview', 'zero')
     ca_id, _ = _store(app, cn, der, key)
     data = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
-    assert data['eligible'] is True and data['aki_serial_bound'] == 0
+    assert data['eligible'] is True and data['aki_serial_bound'] == 0 and data['aki_serial_bound_items'] == []
     assert data['old_serial'] == '0'
 
 
@@ -554,6 +654,8 @@ def test_cross_certificates_citing_the_old_serial_are_counted(app, auth_client):
         db.session.commit()
     data = auth_client.get(f'/api/v2/cas/{ca_id}/reissue-same-key').get_json()['data']
     assert data['aki_serial_bound'] == 1
+    # A cross-certificate is found on the CA it certifies
+    assert data['aki_serial_bound_items'] == [{'kind': 'cross_certificate', 'id': other_id, 'name': other_cn}]
     assert auth_client.post(f'/api/v2/cas/{ca_id}/reissue-same-key', json={}).status_code == 409
 
 

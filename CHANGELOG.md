@@ -20,6 +20,14 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Renewals: the start and the end of a renewed certificate were read from the clock on either side of the generation of its key, so it could last seconds less than asked. It now lasts exactly what was granted.
 - Approvals: the list reads each policy, account and template once, instead of once per request, and a duration stored as no number no longer makes its answer invalid JSON.
+### Added
+
+- Certificates: the **Authority Key Identifier** shows the issuer and the serial number it names, when it carries them, in the details of certificates, CAs and discovered certificates and in the certificate decoder, which did not show the extension at all (#527).
+- CAs: reissuing a root with the same key links to the certificates that keep its old serial number, the first 100, instead of only counting them (#527).
+
+### Fixed
+
+- CAs, trust store and discovered certificates: the details showed a wrong serial number when its hexadecimal form holds digits only, `0A` for `10`; the certificate itself was right.
 
 ## [3.13] - 2026-12-27
 

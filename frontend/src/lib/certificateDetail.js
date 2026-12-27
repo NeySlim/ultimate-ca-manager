@@ -45,6 +45,26 @@ export function serialHex(serial) {
   return (hex.length % 2 ? `0${hex}` : hex).match(/../g).join(':')
 }
 
+/** A serial the API gives in hexadecimal, as octets: "1234" reads "12:34", never the decimal 1234. */
+export function hexOctets(serial) {
+  const hex = String(serial ?? '').replace(/[:\s]/g, '').toUpperCase()
+  if (!/^[0-9A-F]+$/.test(hex)) return String(serial ?? '')
+  return (hex.length % 2 ? `0${hex}` : hex).match(/../g).join(':')
+}
+
+/** The lines of an authority key identifier: the key identifier bare, then the issuer and serial of its certificate. */
+export function akiLines(aki) {
+  const octets = hexOctets(aki?.serial)
+  return [
+    aki?.key_id,
+    ...(aki?.issuer || []).map((n) => (n.type === 'DirName' ? `Issuer (DirName): ${n.value}` : `Issuer: ${n.type}: ${n.value}`)),
+    octets && `Serial Number: ${octets}`,
+  ].filter(Boolean)
+}
+
+/** Whether a line is a digest in octets, "BB:71:47", as a key identifier is. */
+export const isOctets = (line) => /^[0-9A-F]{2}(?::[0-9A-F]{2})+$/i.test(line)
+
 const toMs = (d) => {
   if (!d) return null
   const ms = serverMs(d)
@@ -201,7 +221,7 @@ export function extensionRows(ext, sanCombined, t) {
   if (e.key_usage) add('key_usage', 'details.ext.keyUsage', (e.key_usage.usages || []).map(keyUsageName).join(', '), e.key_usage.critical)
   if (e.extended_key_usage) add('extended_key_usage', 'details.ext.extKeyUsage', (e.extended_key_usage.usages || []).map((u) => (u.name ? extKeyUsageName(u.name) : u.oid)), e.extended_key_usage.critical)
   if (e.subject_key_identifier) add('subject_key_identifier', 'details.ext.ski', e.subject_key_identifier.value)
-  if (e.authority_key_identifier) add('authority_key_identifier', 'details.ext.aki', e.authority_key_identifier.key_id)
+  if (e.authority_key_identifier) add('authority_key_identifier', 'details.ext.aki', akiLines(e.authority_key_identifier), e.authority_key_identifier.critical)
   if (e.authority_info_access) {
     const aia = e.authority_info_access
     add('authority_info_access', 'details.ext.aia', [

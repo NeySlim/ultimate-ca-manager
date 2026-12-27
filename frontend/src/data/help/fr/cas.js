@@ -102,7 +102,7 @@ export default {
           { label: "Avertissement", text: "Le détail de l’AC affiche Numéro de série non positif (RFC 5280 §4.1.2.2) avec l’action adaptée ; la liste la marque Certificat non conforme" },
           { label: "Racine", text: "Réémettre la racine avec la même clé signe un nouveau certificat avec le même sujet, la même clé, le même SKI et les mêmes extensions sous un numéro de série positif aléatoire, jusqu’à la fin de l’ancien ou pour la durée choisie. Exige write:cas et est audité" },
           { label: "Ancien certificat", text: "Conservé à côté du nouveau et téléchargeable depuis le détail de l’AC ; ce que l’AC a signé avant se vérifie avec l’un comme avec l’autre" },
-          { label: "Émetteur et numéro", text: "Un certificat dont l’identifiant de clé d’autorité désigne l’AC par son ancien numéro ne se chaîne plus qu’à l’ancien certificat : UCM les compte et demande une confirmation avant" },
+          { label: "Émetteur et numéro", text: "Un certificat dont l’identifiant de clé d’autorité désigne l’AC par son ancien numéro ne se chaîne plus qu’à l’ancien certificat : UCM les compte, donne un lien vers les 100 premiers (les certificats seulement à un compte qui peut les lire) et demande une confirmation avant" },
           { label: "Intermédiaire", text: "Pas de réémission ici : son AC parente doit la réémettre" },
           { label: "Illisible", text: "Si la bibliothèque cryptography refuse le certificat, l’AC reste listée d’après son sujet et ses dates enregistrés, marquée illisible, et ne peut plus signer" },
         ]

@@ -93,7 +93,7 @@ Analizar y mostrar los detalles de un certificado:
 1. Pegue un certificado, una cadena completa o un paquete PKCS#7 en formato PEM, o elija un archivo (DER, PKCS#7, PKCS#12 sin contraseña)
 2. Haga clic en **Decodificar**
 
-Muestra: sujeto, emisor, SAN, validez, número de serie, uso de clave, extensiones, huellas digitales.
+Muestra: sujeto, emisor, SAN, validez, número de serie, uso de clave, identificador de clave de la autoridad (con el emisor y el número de serie del certificado de la CA cuando los lleva), huellas digitales.
 
 Se leen todos los certificados indicados, 32 como máximo. El certificado decodificado es el que no emite ninguno de los demás; los demás se listan debajo, primero su ruta de emisión (el emisor de cada uno por su nombre, un certificado de CA preferido a otro del mismo nombre), luego el resto en el orden indicado. La lista no se verifica.
 
