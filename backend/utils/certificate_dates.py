@@ -226,36 +226,57 @@ def _check_table(conn, dates, postgres, outcome):
 _HOLDERS = (('certificates', 'caref'), ('certificate_authorities', 'caref'), ('ca_cross_certificates', 'issuer_caref'))
 
 
+def _held_records(conn, tables):
+    """``(record, table, row)`` for each revocation record and the row that holds its certificate, their
+    serials read as numbers: one is stored in decimal or in hexadecimal."""
+    from utils.serial_format import serial_to_int, unambiguous_serial_spellings
+
+    def number(serial):
+        read = serial_to_int(serial)
+        return serial if read is None else read
+    records = conn.execute(text('SELECT id, caref, serial_number, valid_to FROM revoked_serials').columns(
+        id=Integer, valid_to=DateTime)).fetchall()
+    for start in range(0, len(records), 500):
+        batch = {}
+        for r in records[start:start + 500]:
+            batch.setdefault((r.caref, number(r.serial_number)), []).append(r)
+        spellings = sorted({s for _, serial in batch for s in (
+            unambiguous_serial_spellings(serial) if isinstance(serial, int) else [serial])})
+        for table, issuer in _HOLDERS:
+            if table not in tables:
+                continue
+            for row in conn.execute(text(
+                f"SELECT id, {issuer} AS issuer, serial_number, valid_to, COALESCE(crt, '') <> '' AS certified "
+                f'FROM {table} WHERE serial_number IN :spellings').bindparams(
+                    bindparam('spellings', expanding=True)).columns(id=Integer, valid_to=DateTime),
+                    {'spellings': spellings}):
+                for record in batch.get((row.issuer, number(row.serial_number)), ()):
+                    yield record, table, row
+
+
 def _revocation_records(conn, tables):
     """The CRL keeps a revocation record until the date copied from its certificate (RFC 5280 s3.3),
     that of a CA or a cross-certificate included."""
-    shifted = {}
-    for table, issuer in _HOLDERS:
-        if table not in tables:
-            continue
-        rows = conn.execute(text(
-            f'SELECT r.id AS id, r.valid_to AS stored, h.valid_to AS held FROM revoked_serials r JOIN {table} h '
-            f'ON h.{issuer} = r.caref AND h.serial_number = r.serial_number WHERE r.valid_to <> h.valid_to'
-        ).columns(id=Integer, stored=DateTime, held=DateTime)).fetchall()
-        shifted.update((row_id, held) for row_id, stored, held in rows
-                       if abs((stored - held).total_seconds()) <= _WIDEST)
+    shifted = {record.id: row.valid_to for record, _, row in _held_records(conn, tables)
+               if record.valid_to and row.valid_to and record.valid_to != row.valid_to
+               and abs((record.valid_to - row.valid_to).total_seconds()) <= _WIDEST}
     if not shifted:
         return 0
     return conn.execute(text('UPDATE revoked_serials SET valid_to = :at WHERE id = :id').bindparams(
         bindparam('at', type_=DateTime)), [{'id': row_id, 'at': held} for row_id, held in shifted.items()]).rowcount
 
 
-def _prolong_unverified_records(conn, unread):
+def _prolong_unverified_records(conn, tables, unread):
     """PostgreSQL, once: a record whose certificate is gone may end hours early, shifted west of UTC. It is
     kept 12 hours longer: an entry that outlives its certificate harms nothing (RFC 5280 s3.3). *unread*:
     ``{table: ids}`` of the certificates that do not read."""
-    held = ' '.join(
-        f"AND NOT EXISTS (SELECT 1 FROM {table} h WHERE h.{issuer} = r.caref AND h.serial_number = r.serial_number "
-        f"AND h.crt <> '' AND h.id <> ALL(CAST(:{table} AS bigint[])))" for table, issuer in _HOLDERS)
+    broken = {table: set(ids) for table, ids in unread.items()}
+    verified = {record.id for record, table, row in _held_records(conn, tables)
+                if row.certified and row.id not in broken.get(table, ())}
     return conn.execute(text(
-        f"UPDATE revoked_serials r SET valid_to = LEAST(valid_to + INTERVAL '12 hours', TIMESTAMP '{_LAST}') "
-        f"WHERE valid_to < TIMESTAMP '{_LAST}' {held}"),
-        {table: unread.get(table, []) for table, _ in _HOLDERS}).rowcount
+        f"UPDATE revoked_serials SET valid_to = LEAST(valid_to + INTERVAL '12 hours', TIMESTAMP '{_LAST}') "
+        f"WHERE valid_to < TIMESTAMP '{_LAST}' AND id <> ALL(CAST(:verified AS bigint[]))"),
+        {'verified': sorted(verified)}).rowcount
 
 
 def correct(conn):
@@ -288,7 +309,7 @@ def correct_once(engine):
             return None
         started = time.monotonic()
         outcome = correct(conn)
-        outcome.prolonged = _prolong_unverified_records(conn, outcome.unread)
+        outcome.prolonged = _prolong_unverified_records(conn, set(inspect(conn).get_table_names()), outcome.unread)
         conn.execute(text('INSERT INTO system_config (key, value, encrypted, updated_at) '
                           "VALUES (:k, 'true', false, LOCALTIMESTAMP) ON CONFLICT (key) DO NOTHING"), {'k': DONE_KEY})
     logger.info('Stored dates: %s (%.1f s)', outcome.describe(), time.monotonic() - started)
