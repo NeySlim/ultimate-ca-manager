@@ -34,6 +34,10 @@ export function stateOf(req, t, now = Date.now()) {
   }
 }
 
+/** The names *summary* issues, those of its terms when they are told; a second certificate of another CA has its own list. */
+export const issuedNames = ({ terms, names = [], related_certificate: apart } = {}) => (terms?.names
+  ? [...new Set([...terms.names, ...(apart ? [] : terms.related?.names || [])])] : names)
+
 /** The approvals that count: one given to terms changed since does not. */
 export const approvalsCounted = (req) => (req?.approvals || []).filter((v) => v.action === 'approve' && !v.outdated).length
 

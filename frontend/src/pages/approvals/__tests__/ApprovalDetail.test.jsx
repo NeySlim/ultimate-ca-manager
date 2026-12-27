@@ -104,6 +104,22 @@ describe('what will be issued', () => {
     expect(await screen.findByTestId('terms-error')).toHaveTextContent('The template holds invalid extensions')
   })
 
+  it('lists the names issued, read now, over those of the request made', async () => {
+    const asked = withTerms(null, { status: 'pending' }, { names: ['CN:old.test'] })
+    api.getById.mockResolvedValueOnce({ data: withTerms({ ...LEAF, names: ['CN:www.test', 'DNS:new.test'], related: { ...LEAF, names: ['CN:www.test', 'DNS:pair.test'] } },
+      { status: 'pending' }, { names: ['CN:old.test'] }) })
+    show(asked)
+    const list = await screen.findByRole('list', { name: 'Noms (3)' })
+    for (const name of ['DNS : new.test', 'DNS : pair.test']) expect(within(list).getByText(name)).toBeInTheDocument()
+    expect(screen.queryByText('CN : old.test')).toBeNull()
+  })
+
+  it('keeps apart the names of a second certificate of another authority', () => {
+    show(withTerms({ ...LEAF, names: ['CN:www.test'], related: { ...LEAF, names: ['CN:pair.test'] } }, {},
+      { names: ['CN:www.test'], related_certificate: { names: ['CN:pair.test'], trigger_names: [] } }))
+    expect(screen.getByRole('list', { name: 'Noms (1)' })).toHaveTextContent('www.test')
+  })
+
   it('reads alone a request decided before its terms were kept, no other', async () => {
     api.getById.mockClear()
     const told = show(withTerms(LEAF))

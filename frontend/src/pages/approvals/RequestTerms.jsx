@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Facts, Icon, Pill, Section } from '../../components/atelier'
 import { formatDate } from '../../lib/utils'
 import { DAY_SECONDS, subDayWords } from '../../lib/duration'
-import { nameLine } from './approvalModel'
+import { issuedNames, nameLine } from './approvalModel'
 import { ISSUE_NOTHING, useRequestTerms } from './useRequestTerms'
 
 const TYPE_LABELS = { server_cert: 'server', client_cert: 'client', combined_cert: 'combined', code_signing: 'codeSigning', email_cert: 'email' }
@@ -117,7 +117,8 @@ const NAMES_SHOWN = 5
 /** The names a decision bears on, those its policy covers first. */
 function DecisionNames({ summary }) {
   const { t } = useTranslation()
-  const { names = [], trigger_names: covered = [] } = summary
+  const { trigger_names: covered = [] } = summary
+  const names = issuedNames(summary)
   if (!names.length) return null
   const ordered = [...names.filter((n) => covered.includes(n)), ...names.filter((n) => !covered.includes(n))]
   const list = (some) => <span className="mono">{some.map((n, i) => <span key={n}>{i > 0 && <br />}{nameLine(n, t)}</span>)}</span>
@@ -139,7 +140,7 @@ export function DecisionTerms({ req, ca, onRead }) {
   const ready = read.status === 'ready'
   const digest = ready ? read.summary.terms?.digest || '' : null
   useEffect(() => { tell.current(req.id, digest) }, [req.id, digest])
-  const names = <DecisionNames summary={read.summary.names ? read.summary : req.request_summary || {}} />
+  const names = <DecisionNames summary={{ ...req.request_summary, ...read.summary }} />
   if (ISSUE_NOTHING.includes(req.request_type)) return names
   return (
     <>

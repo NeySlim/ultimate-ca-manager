@@ -263,7 +263,7 @@ describe('ApprovalsPage queue', () => {
     api.getById.mockImplementation(async (id) => {
       const row = rows.find((r) => r.id === id)
       return { data: { ...row, request_summary: { ...row.request_summary, names: [`CN:${row.request_summary.cn}`], terms_error: null, terms_changed: [],
-        terms: id === 118 ? TERMS : { ...TERMS, kind: 'leaf', extended_key_usage: [{ oid: '2.5.29.37.0', name: 'anyExtendedKeyUsage', sensitive: true }] } } } }
+        terms: id === 118 ? TERMS : { ...TERMS, kind: 'leaf', names: ['CN:issued.example.com'], extended_key_usage: [{ oid: '2.5.29.37.0', name: 'anyExtendedKeyUsage', sensitive: true }] } } } }
     })
     renderPage()
     await screen.findByText('CSR à signer : payments.example.com')
@@ -276,7 +276,7 @@ describe('ApprovalsPage queue', () => {
     expect(within(of(118)).getByTestId('terms-ca')).toBeInTheDocument()
     expect(within(of(120)).queryByTestId('terms-ca')).toBeNull()
     expect(of(120).querySelector('.badge.warn')).not.toBeNull()
-    expect(within(of(120)).getByTestId('decision-names')).toHaveTextContent('nodeadline.example.com')
+    expect(within(of(120)).getByTestId('decision-names')).toHaveTextContent('issued.example.com')
   })
 
   it('says of each request of a group that could not be told that nothing was read', async () => {

@@ -12,7 +12,7 @@ import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { formatDate } from '../../lib/utils'
 import { subDayWords } from '../../lib/duration'
 import { serialHex } from '../../lib/certificateDetail'
-import { requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed, approvalsCounted } from './approvalModel'
+import { issuedNames, requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed, approvalsCounted } from './approvalModel'
 import { RequestNames } from './RequestNames'
 import { TermsSection } from './RequestTerms'
 import { useRequestTerms } from './useRequestTerms'
@@ -35,13 +35,13 @@ function useCaLabel(id) {
 }
 
 // The names of the request and, for a pair of two authorities, those of the second certificate when this user may read it
-function NamesSection({ req }) {
+function NamesSection({ req, read }) {
   const { t } = useTranslation()
-  const s = req.request_summary || {}
+  const s = { ...req.request_summary, ...read?.summary }
   const related = s.related_certificate
   return (
     <>
-      <RequestNames id={req.id} names={s.names} covered={s.trigger_names} policy={req.policy_name}>
+      <RequestNames id={req.id} names={issuedNames(s)} covered={s.trigger_names} policy={req.policy_name}>
         {s.posed_names?.length > 0 && (
           <p className="notice" data-testid="approval-posed-names"><Icon name="help" /><span>{t('approvals.work.detail.posedNamesOnly')}</span></p>
         )}
@@ -126,7 +126,7 @@ export function ApprovalRequestPanel({ req, read }) {
           <p className="notice" data-testid="approval-reason-only"><Icon name="help" /><span>{t('approvals.work.detail.reasonOnly')}</span></p>
         )}
       </Section>
-      <NamesSection req={req} />
+      <NamesSection req={req} read={read} />
       {s.csr && <Section title={t('approvals.summaryCsr')}><pre className="code-preview">{s.csr}</pre></Section>}
       {!pending && (
         <Section title={t('approvals.work.detail.decision')}>
