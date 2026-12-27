@@ -47,6 +47,8 @@ class _Policy:
     ('*.db.prod.test', '*.prod.test', False),
     ('db.prod.test', '*.sandbox.test', False),
     ('prod.test', '*.', False),
+    ('db.prod.test', '*.eu.prod.test', False),
+    ('aa.prod.test', 'a.prod.test', False),
 ])
 def test_policy_dns_pattern_matches_by_label(pattern, name, in_scope):
     assert PolicyEvaluationService._matches_rules(_Policy(pattern), cn=name) is in_scope
