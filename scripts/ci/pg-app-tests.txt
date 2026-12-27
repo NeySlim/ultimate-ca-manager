@@ -254,3 +254,5 @@ tests/test_migration_190*.py
 tests/test_scep_ra_cert*.py
 tests/test_ca_parent_gone_routes.py
 tests/test_last_admin_concurrency.py
+tests/test_decided_during_signature.py
+tests/test_one_decision_per_request.py

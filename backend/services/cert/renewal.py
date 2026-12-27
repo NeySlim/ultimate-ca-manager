@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import InvalidRequestError, SQLAlchemyError
 
 from models import db, CA, Certificate, RevokedSerial, SystemConfig
+from models.ca import cached_scope
 from security.encryption import encrypt_private_key
 from services.file_regen_service import mirror_private_key
 from utils.dn_parse import most_specific_common_name
@@ -47,6 +48,7 @@ from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, cert_not_before, utc_isof
 from utils.serial_format import canonical_serial
 from utils.ca_signing_window import IssuerWindowError, check_issuer_window, clamp_not_after
 from utils.db_transaction import commit_or_rollback
+from services.ca.ca_signing import IssuerWithdrawn
 from services.cert.unique_subject import SubjectTaken, lock_issuers, refuse_taken_subject
 from utils.ca_serial_counter import next_ca_serial
 from utils.file_naming import cert_cert_path, cert_key_path
@@ -71,6 +73,8 @@ _ISSUER_OWNED_EXTENSION_OIDS = frozenset({
     RELATED_CERT_EXTENSION_OID,  # recomputed: A's hash changes when A is renewed
     NO_REV_AVAIL_OID,  # RFC 9608: follows the renewed window, not the original's
 })
+
+REVOKED_REFUSAL = 'Cannot renew a revoked certificate. Issue a new certificate instead.'
 
 # How long the CRL keeps a superseded serial whose expiry is unknown
 _SUPERSEDED_FALLBACK = timedelta(days=365)
@@ -188,7 +192,7 @@ def check_renewable(cert: Certificate, trigger: str = 'manual') -> None:
         raise RenewalError('Certificate data not available', 400)
     # Any revocation, a suspension included: renewing would hand back a good serial
     if cert.revoked:
-        raise RenewalError('Cannot renew a revoked certificate. Issue a new certificate instead.', 409)
+        raise RenewalError(REVOKED_REFUSAL, 409)
     # The record outlives the row: a row left unrevoked beside it renews nothing
     _refuse_recorded_revocation(cert, None, trigger)
     if cert.source == 'msca':
@@ -256,7 +260,7 @@ def _refuse_recorded_revocation(cert: Certificate, ca, trigger: str) -> None:
         raise RenewalError('Certificate no longer exists', 404)
     if stored[0] != cert.serial_number:
         raise _renewed_meanwhile(trigger)
-    raise RenewalError('Cannot renew a revoked certificate. Issue a new certificate instead.', 409)
+    raise RenewalError(REVOKED_REFUSAL, 409)
 
 
 def _stored_eddsa_name(cert: Certificate):
@@ -266,6 +270,7 @@ def _stored_eddsa_name(cert: Certificate):
         return None
 
 
+@cached_scope
 def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 'system',
                                actor_user_id=None, rekey: bool = True, regenerate_crl: bool = True,
                                trigger: str = 'manual', known_serial=SERIAL_UNSET,
@@ -323,7 +328,10 @@ def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 's
             raise RenewalError('Failed to renew certificate', 500) from e
         lock_issuers([s['ca'] for s in staged_all])
         for s in sorted(staged_all, key=lambda s: s['ca'].id):
-            next_ca_serial(s['ca'])
+            try:
+                next_ca_serial(s['ca'])
+            except IssuerWithdrawn as e:
+                raise RenewalError(str(e), 409) from e
         # The renewed row is the same entity (RFC 5280 §4.1.2.6), and so is its pair partner
         rows = [s['cert'] for s in staged_all]
         for s in staged_all:
@@ -968,12 +976,16 @@ def _apply_ct(renewed, ca_cert, ca_key):
 
 
 def _take_serial(cert_id, old_serial, new_serial, trigger) -> None:
-    """Swap the serial only if the row still carries the one this renewal read."""
+    """Swap the serial only if the row still carries the one this renewal read, unrevoked."""
     holds_old = (Certificate.serial_number.is_(None) if old_serial is None
                  else Certificate.serial_number == old_serial)
-    taken = db.session.query(Certificate).filter(Certificate.id == cert_id, holds_old).update(
+    taken = db.session.query(Certificate).filter(
+        Certificate.id == cert_id, holds_old, Certificate.revoked.isnot(True)).update(
         {Certificate.serial_number: new_serial}, synchronize_session=False)
     if taken != 1:
+        if db.session.query(Certificate.id).filter(
+                Certificate.id == cert_id, holds_old, Certificate.revoked.is_(True)).first():
+            raise RenewalError(REVOKED_REFUSAL, 409)
         raise _renewed_meanwhile(trigger)
 
 

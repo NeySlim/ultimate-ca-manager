@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 bp = Blueprint('policies_pro', __name__)
 
 
+from utils.pending_decision import lock_pending
 from utils.signing_ca import chain_refusal
 from utils.validity import (SECONDS_PER_DAY as _DAY, coerce_validity_seconds, seconds_before_no_expiry,
                             seconds_rule, stored_validity, validity_seconds_in_range)
@@ -108,7 +109,11 @@ def _approval_is_expired(approval):
 
 def _expire_request(approval, notify=True):
     """Close a request found past its deadline; its protocol (if any) follows
-    (a read route passes *notify* False: no Intune call from a GET)."""
+    (a read route passes *notify* False: no Intune call from a GET). One decided since it was
+    read keeps its decision."""
+    if (lock_pending(ApprovalRequest, approval.id) or approval).status != 'pending':
+        db.session.commit()
+        return
     approval.status = 'expired'
     approval.resolved_at = utc_now()
     ok, _err = safe_commit(logger, "Failed to expire request")
@@ -1623,10 +1628,9 @@ def approve_approval_request(request_id, comment=None):
     """Record the current user's approval of a request (also reached from
     the SCEP queue for a request a policy holds).
 
-    Race-safe: takes a row-level lock on the approval (Postgres SELECT
-    ... FOR UPDATE; harmless no-op on SQLite which serialises writes
-    anyway) so concurrent reviewers cannot both flip status='approved'
-    and trigger duplicate certificate issuance. Also enforces:
+    Race-safe: the pending row is taken by a write (``lock_pending``) before
+    anything is decided, held until the commit on both engines, so a
+    concurrent vote or rejection waits, then reads this one. Also enforces:
       * one vote per user (idempotency for double-clicks / multiple tabs)
       * single issuance via approval.certificate_id sentinel
     """
@@ -1634,15 +1638,8 @@ def approve_approval_request(request_id, comment=None):
     user_id = getattr(user, 'id', None)
     username = getattr(user, 'username', None) or 'system'
 
-    # Drop any stale identity-map copy so with_for_update actually
-    # re-reads the row inside the lock.
     db.session.expire_all()
-    approval = (
-        ApprovalRequest.query
-        .with_for_update()
-        .filter_by(id=request_id)
-        .first()
-    )
+    approval = lock_pending(ApprovalRequest, request_id)
     if approval is None:
         return error_response('Approval request not found', 404)
     refused = _scope_refusal(approval)
@@ -1741,7 +1738,7 @@ def approve_approval_request(request_id, comment=None):
             # unreachable, policy rule) is dealt with. Re-recording the vote
             # used to flip the request to `approved` with no certificate and
             # no way to ever issue it.
-            approval = ApprovalRequest.query.with_for_update().filter_by(id=request_id).first()
+            approval = lock_pending(ApprovalRequest, request_id)
             if approval is None:
                 return error_response('Approval request not found', 404)
             if approval.status != 'pending':
@@ -1827,12 +1824,7 @@ def reject_approval_request(request_id, comment):
         return error_response("Rejection reason is required", 400)
 
     db.session.expire_all()
-    approval = (
-        ApprovalRequest.query
-        .with_for_update()
-        .filter_by(id=request_id)
-        .first()
-    )
+    approval = lock_pending(ApprovalRequest, request_id)
     if approval is None:
         return error_response('Approval request not found', 404)
     refused = _scope_refusal(approval)

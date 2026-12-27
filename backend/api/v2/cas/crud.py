@@ -44,6 +44,7 @@ from utils.ca_profile import (
 )
 from models import Certificate, CA, db
 from models.ca_parent_lock import ParentGone
+from services.ca.ca_signing import IssuerWithdrawn
 from utils.ca_serial_counter import IssuerGone
 from models.hsm import HsmKey, HsmProvider
 from services.hsm import HsmService
@@ -812,6 +813,9 @@ def create_ca():
     except (FipsRestricted, HaRestricted):
         raise
     except HsmKeyBound as e:
+        return error_response(str(e), 409)
+    except IssuerWithdrawn as e:
+        db.session.rollback()
         return error_response(str(e), 409)
     except ValueError as e:
         # Validation errors (HSM key conflicts, missing fields, etc.) -- surface to user

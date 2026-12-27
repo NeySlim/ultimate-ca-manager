@@ -70,7 +70,13 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Keyboard: on the settings, the row of a box that takes the focus could stay cut at the edge of the screen.
 - Keyboard: **Skip to content** did not move the focus into the page.
 - Reports: `PUT /api/v2/reports/schedule` and `POST /api/v2/reports/send-test` took a format the report cannot be sent in and sent CSV without a word. They now answer `400` with the formats it takes, and nothing of a refused body is saved.
-- Issuance on SQLite: signing a CSR, or an issuance by EST, ACME or Windows enrollment, could answer `503` "database is busy" at once when another process wrote during the signature. It no longer does.
+- Issuance on SQLite: signing a CSR, or an issuance by EST or Windows enrollment, could answer `503` "database is busy" at once when another process wrote during the signature. It no longer does.
+- Issuance: a CA taken offline, or revoked (it or a CA above it), a unique subject option turned on, or a renewed certificate revoked while the certificate was being signed is now applied: the certificate is not stored, and the request is refused with the reason (`409` in the API). A renewed certificate revoked meanwhile is refused as revoked by EST, SCEP and Windows enrollment too.
+- Issuance on SQLite: signing a CSR whose key UCM generated no longer blocks the other writes during the whole signature, the Certificate Transparency logs included.
+- Signing a CSR deleted during the signature answers `409` instead of `500`.
+- Approvals on SQLite: a request approved and rejected at the same moment could take both decisions, its certificate issued after the rejection. The first decision stands and the other one is refused, in the SCEP queue too (on PostgreSQL as well).
+- Approvals: a request approved just as it expired could be written back as expired, its certificate issued. The approval stands.
+- EST on SQLite: two simultaneous retries of an approved server key generation could each be issued a certificate and a key; only one is.
 - EST: `GET /api/v2/est/stats` counted each enrollment twice and left out the refusals of `serverkeygen`.
 - States: an offline CA, a TSA without a signing certificate, an HSM never read and a certificate found by discovery now show what they really are, and the bell says e-mail alerts are on only when a mail server can send them.
 - A page the account may not open names the missing permission and leads back to the overview, and the sign-in page says in the user's language that a session is locked.

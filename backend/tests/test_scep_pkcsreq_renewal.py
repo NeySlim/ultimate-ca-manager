@@ -201,6 +201,28 @@ def test_held_pkcsreq_renewal_is_approved_as_a_renewal(app, scep_ca, revoked):
         assert _row(issued).archived is True
 
 
+@pytest.mark.parametrize('how', ['revoked', 'superseded'])
+def test_a_renewal_lost_during_its_signature_names_why(app, scep_ca, monkeypatch, how):
+    from services.ca import ca_signing
+    from tests.test_est_reenroll_race import _revoked_at_the_claim
+    ca, ca_cert = scep_ca
+    cn = _cn(f'lost-{how}')
+    old_key = _new_key()
+    issued = _enroll(ca, ca_cert, old_key, cn)
+    service = _service(ca, auto_approve=False)
+    service.process_pkcs_req(_message(ca_cert, issued, old_key, 19, _csr(_new_key(), cn, ORIGINAL)), '127.0.0.1')
+    held = SCEPRequest.query.filter_by(ca_refid=ca.refid, status='pending').filter(
+        SCEPRequest.subject.contains(cn)).one()
+    transaction = held.transaction_id
+    if how == 'revoked':
+        _revoked_at_the_claim(monkeypatch, issued.serial_number)
+    else:
+        monkeypatch.setattr(ca_signing, '_claim_superseded', lambda *a, **k: False)
+    with pytest.raises(ValueError, match='has been revoked' if how == 'revoked' else 'superseded by a newer'):
+        service.approve_request(transaction, 'admin')
+    db.session.rollback()
+
+
 def test_intune_profile_pkcsreq_is_unchanged(app, scep_ca, webhooks):
     """Intune validates every request itself: a PKCSReq stays a new enrollment there."""
     ca, ca_cert = scep_ca

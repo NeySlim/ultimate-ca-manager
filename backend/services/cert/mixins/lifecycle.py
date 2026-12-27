@@ -12,6 +12,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 
 from models import db, CA, CertificateTemplate, Certificate, SystemConfig
+from models.ca import cached_scope
 from services.cert.unique_subject import SubjectTaken, refuse_taken_subject
 from utils.ca_serial_counter import (
     log_commit_failure, next_ca_serial, retry_on_serial_collision,
@@ -94,6 +95,7 @@ def _propagate_to_acme_ca(partner, reason):
 class LifecycleMixin:
 
     @staticmethod
+    @cached_scope
     @retry_on_serial_collision
     def create_certificate(
         descr: str,

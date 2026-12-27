@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.backends import default_backend
 
 from models import CA, Certificate, db
+from models.ca import cached_scope
 from utils.ca_serial_counter import (
     log_commit_failure, next_ca_serial, retry_on_serial_collision,
     rollback_unless_serial_collision)
@@ -30,14 +31,32 @@ class CAOfflineError(Exception):
     pass
 
 
+class IssuerWithdrawn(CAOfflineError, ValueError):
+    """The CA went offline or was revoked while it signed: the certificate is not stored."""
+
+
 class AlreadySuperseded(Exception):
     """The certificate being renewed was superseded by a concurrent renewal."""
+
+
+class RenewedRevoked(AlreadySuperseded):
+    """The certificate being renewed was revoked meanwhile."""
+
+
+def renewal_lost(row, presented=None):
+    """Why :func:`_claim_superseded` returned False, read once its transaction is rolled back."""
+    from services.cert.issued_lookup import _rows_holding
+    held = presented if presented is not None else \
+        x509.load_pem_x509_certificate(base64.b64decode(row.crt))
+    if _rows_holding(held, Certificate.revoked.is_(True)):
+        return RenewedRevoked('the renewed certificate has been revoked')
+    return AlreadySuperseded('the renewed certificate is already superseded')
 
 
 def _claim_superseded(row, presented=None, successor=None):
     """Archive every live row holding *presented*, the certificate the client renews (by
     default *row*'s), same DER under any CA: it is replaced everywhere. False when another
-    renewal got there first. One row at a time in id order, so two claims never cross.
+    renewal got there first, or a revocation did. One row at a time in id order, so two claims never cross.
     With *successor*, the archived rows' bindings move to it in the same transaction."""
     from sqlalchemy import update
     from sqlalchemy.orm.attributes import set_committed_value
@@ -53,6 +72,7 @@ def _claim_superseded(row, presented=None, successor=None):
         result = db.session.execute(
             update(Certificate)
             .where(Certificate.id == row_id, Certificate.archived.isnot(True),
+                   Certificate.revoked.isnot(True),
                    Certificate.serial_number.in_(serial_variants(held.serial_number)))
             .values(archived=True)
             .execution_options(synchronize_session=False)
@@ -145,6 +165,7 @@ class CASigningMixin:
             )
 
     @staticmethod
+    @cached_scope
     @retry_on_serial_collision
     def sign_csr_from_crypto(
         ca: CA,
@@ -377,7 +398,7 @@ class CASigningMixin:
             # compare-and-set: of two concurrent renewals, only one stores a certificate
             if supersedes is not None and not _claim_superseded(supersedes, renewal_of, new_cert):
                 db.session.rollback()
-                raise AlreadySuperseded('the renewed certificate is already superseded')
+                raise renewal_lost(supersedes, renewal_of)
             # A verified relatedCertRequest proves A's key: B is A's entity (RFC 9763 pair)
             a_row = link_issued(new_cert, cert_obj, related_a)
             # The renewed row's lineage first: its archived predecessor stays this entity
@@ -398,6 +419,10 @@ class CASigningMixin:
                                  audited=audit_subject_refusal)
             db.session.commit()
         except (AlreadySuperseded, SubjectTaken):
+            raise
+        except CAOfflineError as e:
+            db.session.rollback()
+            logger.warning(f"Certificate signed via {source} not stored: {e}")
             raise
         except Exception as _commit_err:
             rollback_unless_serial_collision(_commit_err)

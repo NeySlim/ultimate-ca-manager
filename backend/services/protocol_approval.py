@@ -20,6 +20,7 @@ from cryptography.x509.oid import NameOID
 from models import db
 from models.policy import ApprovalRequest
 from utils.datetime_utils import utc_isoformat, utc_now
+from utils.pending_decision import lock_pending
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +171,9 @@ def expire_if_stale(approval) -> bool:
     from services.approval_gate import approval_is_expired
     if approval.status != 'pending' or not approval_is_expired(approval):
         return False
+    if (lock_pending(ApprovalRequest, approval.id) or approval).status != 'pending':
+        db.session.commit()  # decided since it was read: that decision stands
+        return False
     approval.status = 'expired'
     approval.resolved_at = utc_now()
     db.session.commit()
@@ -259,8 +263,11 @@ def mark_delivered(approval) -> None:
 def claim_delivery(approval) -> bool:
     """Lock *approval*'s row, read it again and mark it delivered: True for
     the one caller that does, False when another delivered it first. Committed
-    before anything is issued, so two retries never issue twice."""
-    row = (ApprovalRequest.query.with_for_update().populate_existing()
+    before anything is issued, so two retries never issue twice. A write takes
+    the lock: SELECT ... FOR UPDATE locks nothing on SQLite."""
+    db.session.query(ApprovalRequest).filter(ApprovalRequest.id == approval.id).update(
+        {ApprovalRequest.status: ApprovalRequest.status}, synchronize_session=False)
+    row = (ApprovalRequest.query.populate_existing()
            .filter_by(id=approval.id).first())
     if row is None or row.status != 'approved' or request_data(row).get('delivered_at'):
         db.session.rollback()

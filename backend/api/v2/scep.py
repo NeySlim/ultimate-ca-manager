@@ -9,6 +9,7 @@ from flask import Blueprint, request, g
 from auth.unified import require_auth
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
+from utils.pending_decision import lock_pending
 from utils.json_body import optional_json_text
 from utils.secret_target import SECRET_TARGET_MESSAGE, keeps_saved_secret, retarget_error
 from utils.encryption import SecretUnreadable, decrypt_required
@@ -290,7 +291,7 @@ def _vote_on_held(approval, vote):
 
 def _close_refused(request_id, username, reason):
     # Read again after the rollback: the request may be gone or decided meanwhile
-    scep_req = db.session.get(SCEPRequest, request_id)
+    scep_req = lock_pending(SCEPRequest, request_id)
     if scep_req is None:
         return error_response('SCEP request not found', 404)
     if scep_req.status != 'pending':
@@ -426,6 +427,9 @@ def reject_scep_request(request_id):
         from api.v2.policies import reject_approval_request
         return _vote_on_held(held, lambda: reject_approval_request(held.id, reason))
 
+    scep_req = lock_pending(SCEPRequest, request_id)
+    if scep_req is None or scep_req.status != 'pending':
+        return error_response('SCEP request is no longer pending', 409)
     scep_req.status = 'rejected'
     scep_req.rejection_reason = reason
     scep_req.approved_by = username

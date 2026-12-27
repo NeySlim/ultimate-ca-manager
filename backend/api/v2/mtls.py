@@ -24,6 +24,7 @@ from auth.unified import require_auth, has_permission
 from models import User, Certificate, CA, SystemConfig, db
 from models.auth_certificate import AuthCertificate
 from services.audit_service import AuditService
+from services.ca.ca_signing import IssuerWithdrawn
 from services.cert_service import CertificateService
 from services.certificate_parser import CertificateParser
 from utils import trusted_proxy
@@ -299,6 +300,9 @@ def create_mtls_certificate():
             username=user.username,
             notices=issue_notices,
         )
+    except IssuerWithdrawn as e:
+        db.session.rollback()
+        return error_response(str(e), 409)
     except ValueError as e:
         # A refusal by the issuance service (CA offline, expired, without a
         # key...) is the caller's to act on, not a server fault

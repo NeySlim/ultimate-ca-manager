@@ -267,8 +267,13 @@ def issue_tsa_signer_certificate(*, ca, cn=None, validity_days=None,
     )
     db.session.add(db_cert)
     # Counted in the commit that writes the certificate, undone with it
+    from services.ca.ca_signing import IssuerWithdrawn
     from utils.ca_serial_counter import next_ca_serial
-    next_ca_serial(ca)
+    try:
+        next_ca_serial(ca)
+    except IssuerWithdrawn as exc:
+        db.session.rollback()
+        raise TsaSignerIssueError(str(exc), 409) from exc
     ok, _err = safe_commit(logger, 'Failed to persist TSA signer certificate')
     if not ok:
         raise TsaSignerIssueError('Failed to persist TSA signer certificate', 500)

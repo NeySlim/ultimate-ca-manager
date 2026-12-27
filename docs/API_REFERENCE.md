@@ -691,6 +691,12 @@ a pending CA completed under a parent deleted meanwhile (`POST /api/v2/cas/{ca_i
 `POST /api/v2/certificates/import`), and `POST /api/v2/csrs/{csr_id}/sign` when the signing CA goes meanwhile (`The signing CA was
 deleted meanwhile`).
 
+An issuance judges its CA again when it stores the certificate: a CA taken offline, or revoked (it or a
+CA above it), during the signature stores nothing and `POST /api/v2/csrs/{csr_id}/sign`,
+`POST /api/v2/certificates`, `POST /api/v2/cas`, the user certificates, a renewal, a cross-signature and a
+SCEP approval answer `409` with the reason. A CA above it that is offline refuses nothing. A CSR deleted
+during its signature answers `409` too.
+
 `keyAlgo` is `RSA` (`keySize` 2048, 3072 or 4096), `ECDSA` or `EC` (`keySize` a curve:
 `prime256v1`, `secp384r1`, `secp521r1`, or a Brainpool curve), `EdDSA` (`keySize` `Ed25519` or
 `Ed448`) or `ML-DSA` (`keySize` 44, 65 or 87, required). A full label such as `RSA-3072`, `EC-P384`,
@@ -2538,6 +2544,7 @@ Content-Type: application/json
   "reason": "Invalid device"
 }
 ```
+A request decided meanwhile, by a rejection during its approval or the other way round, keeps that decision: the second one answers `409`.
 
 ### List Challenge States
 ```http

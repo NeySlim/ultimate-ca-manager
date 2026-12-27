@@ -51,6 +51,26 @@ def test_second_reenroll_loses_the_claim(client, app, est_config, monkeypatch):
         assert Certificate.query.count() == before
 
 
+def _revoked_at_the_claim(monkeypatch, serial):
+    """The renewed certificate is revoked between its check and its claim, which then fails."""
+    from services.ca import ca_signing
+
+    def lost(*args, **kwargs):
+        db.session.rollback()
+        Certificate.query.filter_by(serial_number=str(serial)).update({'revoked': True})
+        db.session.commit()
+        return False
+    monkeypatch.setattr(ca_signing, '_claim_superseded', lost)
+
+
+def test_a_certificate_revoked_meanwhile_is_refused_as_revoked(client, app, est_config, monkeypatch):
+    leaf, key = _enrol(client, 'reenroll-revoked.example.test')
+    _revoked_at_the_claim(monkeypatch, leaf.serial_number)
+    csr, _ = _csr('reenroll-revoked.example.test', key=key)
+    r = _post_csr(client, 'simplereenroll', csr, client_cert_pem=_pem(leaf))
+    assert r.status_code == 403 and b'has been revoked' in r.data, r.data
+
+
 @pytest.mark.parametrize('twin', ['hex_serial', 'crlf_pem'])
 def test_a_twin_row_is_superseded_with_the_renewed_one(client, app, est_config, twin, no_serial_index):
     """A certificate stored twice renews once, however the twin stores its serial or PEM."""
