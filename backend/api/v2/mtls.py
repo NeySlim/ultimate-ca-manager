@@ -26,6 +26,7 @@ from models.auth_certificate import AuthCertificate
 from services.audit_service import AuditService
 from services.cert_service import CertificateService
 from services.certificate_parser import CertificateParser
+from utils import notices as notices_mod
 from utils import trusted_proxy
 from utils.key_codec import load_pem_bytes
 from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS
@@ -234,6 +235,7 @@ def create_mtls_certificate():
     if not re.match(r'^[a-zA-Z0-9\s\-\.]{1,64}$', org):
         return error_response('Invalid organization name', 400)
 
+    issue_notices = []
     try:
         cert_obj = CertificateService.create_certificate(
             descr=cert_name,
@@ -247,6 +249,7 @@ def create_mtls_certificate():
             key_type=browser_key_type(ca, f'{user.username}@mtls'),
             validity_days=validity_days,
             username=user.username,
+            notices=issue_notices,
         )
     except ValueError as e:
         # A refusal by the issuance service (CA offline, expired, without a
@@ -305,7 +308,7 @@ def create_mtls_certificate():
             'created_at': utc_isoformat(cert_obj.valid_from) or '',
             'expires_at': utc_isoformat(cert_obj.valid_to) or '',
             'status': 'valid',
-        }, message='mTLS certificate created')
+        }, message='mTLS certificate created', meta=notices_mod.meta_with_notices(issue_notices))
 
     except Exception as e:
         logger.error(f'mTLS cert creation error: {e}', exc_info=True)

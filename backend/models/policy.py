@@ -258,26 +258,28 @@ class ApprovalRequest(db.Model):
             return {**self._summary_of(stored), 'unreadable': False}
         except Exception as e:  # noqa: BLE001 - told to the approvers, and never approved
             logger.error('Approval request %s cannot be read: %s', self.id, e, exc_info=True)
-            return {'cn': _scalar((stored or {}).get('cn')),
-                    'names': approval_names.told_names(self.request_type, stored)[0],
-                    'trigger_names': [], 'unreadable': True}
+            names, label = approval_names.told_names(self.request_type, stored)
+            return {'cn': _scalar((stored or {}).get('cn')), 'names': names, 'trigger_names': [],
+                    'label': label, 'unreadable': True}
 
     def unreadable(self) -> bool:
         """Whether an approver cannot read what the stored request asks for."""
         return bool(self.request_data) and self._summary()['unreadable']
 
     def _summary_of(self, stored) -> dict:
-        from services import approval_names
+        from services import approval_names, approval_terms
         rd = approval_names.shown_fields(self.request_type, stored)
-        names, brought, _label = approval_names.of_request(self.request_type, stored)
+        names, brought, label = approval_names.of_request(self.request_type, stored)
+        terms = approval_terms.of_request(self.request_type, rd, self.policy, pending=self.status == 'pending')
         return {
             'cn': _scalar(rd.get('cn')),
-            # Every name asked for, "TYPE:value", CNs first; those the policy covers
+            # Every name asked for, "TYPE:value", CNs first; those the policy covers; its short name
             'names': names,
             'trigger_names': brought,
+            'label': label,
             'ca_id': _scalar(rd.get('ca_id')),
             'cert_type': _scalar(rd.get('cert_type')),
-            'validity_days': _scalar(rd.get('validity_days')),
+            'validity_days': _scalar(terms.get('validity_days', rd.get('validity_days'))),
             'csr_id': _scalar(rd.get('csr_id')),
             'certificate_id': _scalar(rd.get('certificate_id')),
             'extra_ekus': _texts(rd.get('extra_ekus')),
@@ -290,4 +292,15 @@ class ApprovalRequest(db.Model):
             'reason': _scalar(rd.get('reason')),
             'invalidity_at': _scalar(rd.get('invalidity_at')),
             'trigger': _scalar(rd.get('trigger')),
+            # What else will be issued, for a request of the form or a CSR (services/approval_terms.py)
+            'template_id': _scalar(terms.get('template_id')),
+            'template_name': _scalar(terms.get('template_name')),
+            'key_type': _scalar(terms.get('key_type')),
+            'organization': _texts(terms.get('organization')),
+            'organizational_unit': _texts(terms.get('organizational_unit')),
+            'subject_attributes': _texts(terms.get('subject_attributes')),
+            'custom_extensions': [
+                {'oid': _scalar(e.get('oid')), 'critical': e.get('critical') is True, 'value': _scalar(e.get('value'))}
+                for e in terms.get('custom_extensions') or []],
+            'ocsp_must_staple': terms.get('ocsp_must_staple') is True,
         }

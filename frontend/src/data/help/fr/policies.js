@@ -33,7 +33,7 @@ export default {
       },
     ],
     tips: [
-      'Nombre de priorité plus bas = précédence plus élevée pour l\'approbation. Les règles de toutes les politiques concernées s\'appliquent ensemble, la plus stricte l\'emportant.',
+      'Chaque nom relève de la première politique qui le couvre (plus petit nombre de priorité d\'abord), et l\'approbation la plus exigeante l\'emporte. Les règles de toutes les politiques concernées s\'appliquent ensemble, la plus stricte l\'emportant.',
       'Scopez les politiques à des CA spécifiques pour un contrôle granulaire.',
       'Activez les notifications pour détecter tôt les violations de politique.',
     ],
@@ -105,7 +105,7 @@ Les politiques sont évaluées par ordre de priorité. Les nombres plus bas ont 
 - **10-20** : Conformité standard (TLS public, PKI interne)
 - **20+** : Valeurs par défaut permissives
 
-Lorsque plusieurs politiques correspondent à une demande de certificat, la politique de priorité la plus élevée (nombre le plus bas) décide de l'approbation ; les règles de toutes les politiques correspondantes s'appliquent ensemble (la validité maximale la plus petite, l'intersection des types de clé autorisés, etc.).
+Chaque nom d'une demande relève de la première politique, par priorité (plus petit nombre d'abord), qui le couvre, et l'approbation la plus exigeante l'emporte : le plus de votes, du même groupe. Une nouvelle demande dont les approbations ne se combinent pas est refusée, et ses noms doivent être demandés séparément. Les règles de toutes les politiques correspondantes s'appliquent ensemble (la validité maximale la plus petite, l'intersection des types de clé autorisés, etc.).
 
 ## Portée
 

@@ -35,7 +35,6 @@ logger = logging.getLogger(__name__)
 bp = Blueprint('policies_pro', __name__)
 
 
-from utils.validity import MAX_VALIDITY_DAYS as _MAX_VALIDITY_DAYS
 
 
 from utils.x509_aki import authority_key_identifier_from_issuer
@@ -227,6 +226,13 @@ def _issue_approved_csr(approval, data):
     ca = _ca_for_request(data)
     if ca is None:
         raise ValueError('The signing CA no longer exists')
+    template_id = data.get('template_id') or None
+    if template_id is not None:
+        from utils.row_id import row_id
+        # The policies scoped to it could not be told to apply
+        template_id = row_id(template_id)
+        if template_id is None:
+            raise ValueError('The template this request names is not one: reject the request, and have it made again')
     duplicate_ids = _close_duplicate_requests(approval, 'csr_id', cert.id)
     sign_notices = []
     signed = CertificateService.sign_csr(
@@ -237,7 +243,7 @@ def _issue_approved_csr(approval, data):
         allow_sensitive_ekus=True,
         username=approval.requester.username if approval.requester else 'system',
         extra_san=general_names_from_buckets(data['extra_san']) if data.get('extra_san') else None,
-        policy_template_id=data.get('template_id'),
+        policy_template_id=template_id,
         notices=sign_notices,
         custom_extensions=data.get('custom_extensions'),
     )
@@ -473,20 +479,10 @@ def _issue_approved_certificate(approval):
     # Re-clamp validity at issuance time:
     #   0) template default when the request didn't pick one (digest behaves
     #      the same way — the template's digest is imposed at signing)
-    requested_validity = int(data.get('validity_days')
-                             or (template.validity_days if template and template.validity_days else 365))
-    if requested_validity <= 0:
-        requested_validity = 365
-    effective_max = _MAX_VALIDITY_DAYS
-    try:
-        if approval.policy and approval.policy.is_active:
-            policy_rules = approval.policy.get_rules() or {}
-            policy_max = policy_rules.get('max_validity_days')
-            if isinstance(policy_max, int) and policy_max > 0:
-                effective_max = min(effective_max, policy_max)
-    except Exception as e:
-        logger.warning(f"Could not re-evaluate policy at issuance for approval {approval.id}: {e}")
-    validity_days = min(requested_validity, effective_max)
+    #   1) the cap of the approving policy (services/approval_terms.py, shared with what the approver reads)
+    from services.approval_terms import form_key, form_validity
+    requested_validity, validity_days = form_validity(data, template, approval.policy)
+    shortened = validity_days < requested_validity
     data['validity_days'] = validity_days  # propagate clamp to the rest of the function
     
     ca = _ca_for_request(data)
@@ -515,17 +511,7 @@ def _issue_approved_certificate(approval):
     # same template fill and key parse the direct route does. Without it an EC
     # template with a blank key_size silently fell back to SECP256R1 via the old
     # curve_map default (#226, #318).
-    from utils.key_type import parse_issue_key_type, fill_key_params_from_template, issue_key_size
-
-    key_type = data.get('key_type') or data.get('keyType')
-    key_size = data.get('key_size') or data.get('keySize')
-    if template:
-        key_type, key_size = fill_key_params_from_template(
-            key_type, key_size, template.key_type)
-    key_type = key_type or 'RSA'
-    key_size = issue_key_size(key_type, key_size, '2048')
-
-    normalized_key = parse_issue_key_type(key_type, key_size, curve=data.get('curve'))
+    normalized_key = form_key(data, template)
 
     # Policy Rules (#335), re-checked at issuance time against every policy in
     # scope (the approving policy included): key type, DNS SAN cap, validity cap.
@@ -558,7 +544,7 @@ def _issue_approved_certificate(approval):
     data['validity_days'] = validity_days
     # Reported to the approver like the issue form reports it to the requester
     _notices = []
-    _capper = _capped_by or (approval.policy.name if approval.policy and effective_max < requested_validity else None)
+    _capper = _capped_by or (approval.policy.name if approval.policy and shortened else None)
     if _capper and validity_days < requested_validity:
         _notices.append(notices_mod.validity_shortened(
             requested_validity, validity_days,

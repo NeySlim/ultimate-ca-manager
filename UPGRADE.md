@@ -164,9 +164,17 @@ Database migrations run automatically at startup.
 
 Each name of a request (every common name and DNS name, wildcards included) now falls under the first policy, by priority, that covers it, and the approval that asks for at least as many votes from the same group as every other governs. Where none does (two approval groups, for instance), a new request, from the form or a CSR, is refused with `409` and the message lists the names to request separately. To accept such requests, give the policies the same approval group, or widen a pattern: `*.example.com` does not cover `example.com`, `example.com` covers both.
 
-Nothing changes for what already exists: the renewal of a valid certificate and a revocation are never refused for their names, they wait under the policy that asks for the most votes. Requests already waiting stay approvable, and now show all their names. One whose stored content cannot be read can only be rejected.
+Nothing changes for what already exists: the renewal of a valid certificate and a revocation are never refused for their names, they wait under the policy that asks for the most votes. Requests already waiting stay approvable, and now show all their names. One whose stored content cannot be read can only be rejected, and so can a CSR request stored with a `template_id` that is not a number: reject it and make it again.
 
-Scripts: a `template_id` that names no template answers `400` (it was `404` on the issue form, and ignored when signing a CSR), and so does a policy created or changed with a `ca_id` or a `template_id` that does not exist.
+A revocation or a renewal can also concern two certificates issued as a pair. The revocation of a pair whose certificates are under two different policies now waits for approval (it was refused with `409`), and so does a revocation whose policies could not be evaluated (it was a `500`). The renewal of such a pair is still refused with `409`.
+
+A DNS pattern written with non-ASCII letters, which covered nothing before, now applies: check the policies that have one.
+
+Scripts: a `template_id` that names no template answers `400` (it was `404` on the issue form, and ignored when signing a CSR), and so does a policy created or changed with a `ca_id` or a `template_id` that does not exist. On the issue form, a `validity_days` that is not a whole number from 1 to 3650 answers `400` before the request waits for approval.
+
+### The maximum validity of a policy binds mTLS certificates
+
+The mTLS certificates made for sign-in, by a user or by an administrator for a user, are now issued for no longer than the `max_validity_days` of the policies in scope. The answer says so under `meta.notices`. Certificates already issued are unchanged.
 
 ### PostgreSQL outside UTC: stored dates are put right at the first start
 

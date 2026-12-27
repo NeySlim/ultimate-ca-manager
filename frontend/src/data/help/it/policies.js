@@ -33,7 +33,7 @@ export default {
       },
     ],
     tips: [
-      'Numero di priorità più basso = precedenza più alta per l\'approvazione. Le regole di ogni policy nell\'ambito si applicano insieme, prevale la più rigida.',
+      'Ogni nome ricade nella prima policy che lo copre (numero di priorità più basso per primo), e prevale l\'approvazione più rigida. Le regole di ogni policy nell\'ambito si applicano insieme, prevale la più rigida.',
       'Limita le politiche a CA specifiche per un controllo granulare.',
       'Abilita le notifiche per individuare presto le violazioni delle politiche.',
     ],
@@ -105,7 +105,7 @@ Le politiche vengono valutate in ordine di priorità. Numeri più bassi hanno pr
 - **10–20**: Conformità standard (TLS pubblico, PKI interna)
 - **20+**: Impostazioni predefinite permissive
 
-Quando più politiche corrispondono a una richiesta di certificato, la politica con la priorità più alta (numero più basso) decide l'approvazione; le regole di ogni politica corrispondente si applicano insieme (la validità massima più piccola, l'intersezione dei tipi di chiave consentiti, e così via).
+Ogni nome di una richiesta ricade nella prima politica, per priorità (numero più basso per primo), che lo copre, e prevale l'approvazione più rigida: quella che chiede più voti, dallo stesso gruppo. Una nuova richiesta le cui approvazioni non si combinano viene rifiutata, e i suoi nomi vanno richiesti separatamente. Le regole di ogni politica corrispondente si applicano insieme (la validità massima più piccola, l'intersezione dei tipi di chiave consentiti, e così via).
 
 ## Ambito
 

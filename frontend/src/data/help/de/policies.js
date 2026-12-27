@@ -33,7 +33,7 @@ export default {
       },
     ],
     tips: [
-      'Niedrigere Prioritätsnummer = höhere Priorität für die Genehmigung. Die Regeln aller Richtlinien im Geltungsbereich gelten zusammen, die strengste gewinnt.',
+      'Jeder Name fällt unter die erste Richtlinie, die ihn abdeckt (niedrigste Prioritätsnummer zuerst), und die strengste Genehmigung gilt. Die Regeln aller Richtlinien im Geltungsbereich gelten zusammen, die strengste gewinnt.',
       'Richten Sie Richtlinien auf bestimmte CAs aus für granulare Kontrolle.',
       'Aktivieren Sie Benachrichtigungen, um Richtlinienverstöße frühzeitig zu erkennen.',
     ],
@@ -105,7 +105,7 @@ Richtlinien werden in Prioritätsreihenfolge ausgewertet. Niedrigere Nummern hab
 - **10–20**: Standard-Compliance (öffentliches TLS, interne PKI)
 - **20+**: Permissive Standardwerte
 
-Wenn mehrere Richtlinien auf eine Zertifikatsanfrage zutreffen, entscheidet die Richtlinie mit der höchsten Priorität (niedrigste Nummer) über die Genehmigung; die Regeln aller passenden Richtlinien gelten zusammen (die kleinste maximale Gültigkeit, die Schnittmenge der erlaubten Schlüsseltypen usw.).
+Jeder Name einer Anfrage fällt unter die erste Richtlinie nach Priorität (niedrigste Nummer zuerst), die ihn abdeckt, und die strengste Genehmigung gilt: die meisten Stimmen aus derselben Gruppe. Eine neue Anfrage, deren Genehmigungen sich nicht vereinen lassen, wird abgelehnt, und ihre Namen müssen getrennt angefragt werden. Die Regeln aller passenden Richtlinien gelten zusammen (die kleinste maximale Gültigkeit, die Schnittmenge der erlaubten Schlüsseltypen usw.).
 
 ## Geltungsbereich
 

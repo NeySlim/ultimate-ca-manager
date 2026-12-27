@@ -2,7 +2,7 @@
  * ApprovalsPage — Approval Request Management
  * View, approve, and reject certificate approval requests.
  */
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Fragment, useState, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -58,6 +58,27 @@ function RequestNames({ summary, t }) {
       )}
     </>
   )
+}
+
+/** What else the certificate will be, computed by the server as it will issue it; only the lines it has. */
+function RequestTerms({ summary, t }) {
+  const template = summary?.template_name || (summary?.template_id ? `#${summary.template_id}` : '')
+  const lines = [
+    [t('certificates.template'), template],
+    [t('common.keyType'), summary?.key_type],
+    [t('common.organization'), summary?.organization?.join(', ')],
+    [t('common.orgUnit'), summary?.organizational_unit?.join(', ')],
+    [t('approvals.summarySubjectAttributes'), summary?.subject_attributes?.join(', ')],
+    [t('customExtensions.title'), summary?.custom_extensions?.map((e) => (
+      `${e.oid}${e.critical ? ` (${t('customExtensions.critical')})` : ''} ${e.value ?? ''}`)).join('\n')],
+    ['OCSP Must-Staple', summary?.ocsp_must_staple ? t('common.yes') : ''],
+  ].filter(([, value]) => value)
+  return lines.map(([label, value]) => (
+    <Fragment key={label}>
+      <div className="text-text-tertiary">{label}</div>
+      <div className="text-text-primary font-mono break-all whitespace-pre-line">{value}</div>
+    </Fragment>
+  ))
 }
 
 const STATUS_VARIANTS = {
@@ -177,9 +198,9 @@ export default function ApprovalsPage() {
       render: (val, row) => (
         <div>
           <RequestTypeBadge type={val} t={t} />
-          {row.request_summary?.cn && (
+          {row.request_summary?.label && (
             <div className="text-xs text-text-tertiary mt-0.5 font-mono truncate max-w-48">
-              {row.request_summary.cn}{row.request_summary.names?.length > 1 && ` +${row.request_summary.names.length - 1}`}
+              {row.request_summary.label}
             </div>
           )}
         </div>
@@ -331,9 +352,9 @@ export default function ApprovalsPage() {
                     ? `CA #${selectedRequest.request_summary.target_ca_id}`
                     : selectedRequest.request_summary.certificate_id
                     ? `#${selectedRequest.request_summary.certificate_id}`
-                    : (selectedRequest.request_summary.cn || '—')}
-                {selectedRequest.request_summary.cn && (selectedRequest.request_summary.csr_id || selectedRequest.request_summary.certificate_id || selectedRequest.request_summary.target_ca_id)
-                  ? ` (${selectedRequest.request_summary.cn})` : ''}
+                    : (selectedRequest.request_summary.label || '—')}
+                {selectedRequest.request_summary.label && (selectedRequest.request_summary.csr_id || selectedRequest.request_summary.certificate_id || selectedRequest.request_summary.target_ca_id)
+                  ? ` (${selectedRequest.request_summary.label})` : ''}
               </div>
               {selectedRequest.request_summary.serial_number && (
                 <>
@@ -367,6 +388,7 @@ export default function ApprovalsPage() {
                   <div className="text-text-primary">{selectedRequest.request_summary.validity_days}</div>
                 </>
               )}
+              <RequestTerms summary={selectedRequest.request_summary} t={t} />
               {selectedRequest.request_summary.extra_ekus?.length > 0 && (
                 <>
                   <div className="text-text-tertiary">{t('approvals.summaryExtraEkus')}</div>
@@ -517,6 +539,9 @@ export default function ApprovalsPage() {
           </div>
 
           <RequestNames summary={actionModal?.request?.request_summary} t={t} />
+          <div className="grid grid-cols-2 gap-2 text-sm empty:hidden">
+            <RequestTerms summary={actionModal?.request?.request_summary} t={t} />
+          </div>
 
           <Textarea
             label={t('approvals.comment')}

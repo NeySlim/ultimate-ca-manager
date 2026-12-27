@@ -4388,6 +4388,7 @@
     "summaryValidity": "有効期間（日）",
     "summaryExtraEkus": "追加の拡張キー使用法",
     "summaryExtraSan": "追加された名前",
+    "summarySubjectAttributes": "その他のサブジェクト属性",
     "comment": "コメント",
     "commentPlaceholder": "任意のコメント...",
     "commentRequired": "却下理由は必須です",

@@ -3821,9 +3821,17 @@ GET /api/v2/approvals/{request_id}
 |-------|-------------|
 | `names` | Every name, common names first, as `TYPE:value` (`CN:`, `DNS:`, `IP:`, `Email:`, `URI:`, `UPN:`) |
 | `trigger_names` | Those of `names` that the DNS pattern of the policy covers; empty for a policy without a pattern |
+| `label` | A short name for lists: the first name, and how many others (`web.test +2`) |
 | `unreadable` | `true` when the stored request cannot be read: approving it answers `409`, it can only be rejected |
+| `validity_days` | The days it will be issued for, capped by the policies in scope; the end of the CA can shorten it further |
+| `template_id`, `template_name` | The template it names |
+| `key_type` | The key generated, or the one of the CSR (`RSA-4096`, `EC-P384`) |
+| `organization`, `organizational_unit` | Lists, from the form or the subject of the CSR |
+| `subject_attributes` | The other attributes of the subject, as `TYPE=value` (`C=FR`) |
+| `custom_extensions` | `[{oid, critical, value}]` (value: DER in hexadecimal), those of the template included |
+| `ocsp_must_staple` | `true` when the certificate will require a stapled OCSP response |
 
-The other fields (`cn`, `ca_id`, `cert_type`, `validity_days`, `csr_id`, `certificate_id`, `target_ca_id`, `serial_number`, `reason`, `invalidity_at`, `trigger`, `extra_ekus`, `extra_san`) are `null` or empty when they do not apply to the request type.
+From `validity_days` on, these lines describe a certificate or CSR request. The other fields (`cn`, `ca_id`, `cert_type`, `csr_id`, `certificate_id`, `target_ca_id`, `serial_number`, `reason`, `invalidity_at`, `trigger`, `extra_ekus`, `extra_san`) are `null` or empty when they do not apply to the request type.
 
 ### Approve Request
 ```http

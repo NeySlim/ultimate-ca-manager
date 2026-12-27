@@ -4449,6 +4449,7 @@
     "summaryValidity": "Validity (days)",
     "summaryExtraEkus": "Extra key usages",
     "summaryExtraSan": "Names added",
+    "summarySubjectAttributes": "Other subject attributes",
     "expiresAt": "Expires At",
     "resolvedAt": "Resolved At",
     "requestDetails": "Request Details",

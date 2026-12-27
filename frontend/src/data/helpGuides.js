@@ -3018,7 +3018,7 @@ Policies are evaluated in priority order. Lower numbers have higher precedence:
 - **10–20**: Standard compliance (public TLS, internal PKI)
 - **20+**: Permissive defaults
 
-When multiple policies match a certificate request, the highest-priority (lowest number) policy decides the approval; the rules of every matching policy apply together (the smallest maximum validity, the intersection of the allowed key types, and so on).
+Every name of a request falls under the first policy, by priority (lowest number first), that covers it, and the strictest approval governs: the most votes, from the same group. A new request whose approvals do not combine is refused, and its names must be requested separately. The rules of every matching policy apply together (the smallest maximum validity, the intersection of the allowed key types, and so on).
 
 ## Scope
 

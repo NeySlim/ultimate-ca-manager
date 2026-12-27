@@ -4462,6 +4462,7 @@
     "summaryValidity": "Validité (jours)",
     "summaryExtraEkus": "Usages étendus supplémentaires",
     "summaryExtraSan": "Noms ajoutés",
+    "summarySubjectAttributes": "Autres attributs du sujet",
     "expiresAt": "Expire le",
     "resolvedAt": "Résolu le",
     "requestDetails": "Détails de la demande",

@@ -565,12 +565,13 @@ class PolicyEvaluationService:
     @staticmethod
     def checked_signing_hash(policies: list, ca_key, digest=None, *, explicit=True,
                              key_type=None, context=None, validity_days=None, not_after=None,
-                             tsa_signer=False, notices=None, ca_id=None, pq_hybrid=False):
+                             tsa_signer=False, notices=None, ca_id=None, pq_hybrid=False, capped=None):
         """``(hash for builder.sign(), violations)``. Without *digest*, the one
         matching the CA key; an implicit *digest* is a preference kept while the
         policies allow it, else the CA key's yields to them. The hash the key really
         signs with (HSM-bound, None for Ed25519, Ed448 and ML-DSA) is then checked
-        with *key_type*, and *ca_key* (its scheme and storage) against the signature rules."""
+        with *key_type*, and *ca_key* (its scheme and storage) against the signature rules.
+        *capped* (a dict) receives the capped ``validity`` and the ``policy`` that capped it."""
         from cryptography.hazmat.primitives import hashes
         from services.trust_store.constants import hash_algorithm
         from utils.issuance_defaults import digest_for_key
@@ -589,11 +590,13 @@ class PolicyEvaluationService:
             except ValueError as e:
                 return hashes.SHA256(), [str(e)]
         sign_hash = signing_hash_for(ca_key, requested)
-        violations, _, _ = PolicyEvaluationService.enforce_rules(
+        violations, validity, capped_by = PolicyEvaluationService.enforce_rules(
             policies, key_type=key_type,
             digest=sign_hash.name if sign_hash is not None else None, context=context,
             signer=ca_key, validity_days=validity_days, not_after=not_after,
             tsa_signer=tsa_signer, notices=notices, ca_id=ca_id, pq_hybrid=pq_hybrid)
+        if capped is not None:
+            capped.update(validity=validity, policy=capped_by)
         return sign_hash, violations
 
     @staticmethod

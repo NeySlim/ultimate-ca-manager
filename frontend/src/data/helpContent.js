@@ -1661,7 +1661,7 @@ export const helpContent = {
       },
     ],
     tips: [
-      'Lower priority number = higher precedence for the approval. The rules of every policy in scope apply together, the strictest winning.',
+      'Each name falls under the first policy that covers it (lowest priority number first), and the strictest approval governs. The rules of every policy in scope apply together, the strictest winning.',
       'Scope policies to specific CAs for granular control.',
       'Enable notifications to catch policy violations early.',
     ],

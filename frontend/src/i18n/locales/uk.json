@@ -4447,6 +4447,7 @@
     "summaryValidity": "Термін дії (днів)",
     "summaryExtraEkus": "Додаткові розширені призначення ключа",
     "summaryExtraSan": "Додані імена",
+    "summarySubjectAttributes": "Інші атрибути суб'єкта",
     "comment": "Коментар",
     "commentPlaceholder": "Необов'язковий коментар...",
     "commentRequired": "Причина відхилення є обов'язковою",

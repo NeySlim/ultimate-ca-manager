@@ -35,7 +35,7 @@ import ApprovalsPage from '../ApprovalsPage'
 const MARKUP = 'URI:https://a.test/<img src=x onerror=alert(1)>'
 const SUMMARY = {
   cn: 'bob.sandbox.test', names: ['CN:bob.sandbox.test', MARKUP, 'IP:192.0.2.9', 'DNS:vpn.prod.test'],
-  trigger_names: ['DNS:vpn.prod.test'], unreadable: false,
+  trigger_names: ['DNS:vpn.prod.test'], unreadable: false, label: 'bob.sandbox.test +3',
 }
 const show = async (summary) => {
   list.mockResolvedValue({ data: [{ id: 1, request_type: 'certificate', status: 'pending', requester_username: 'alice',
@@ -64,7 +64,43 @@ describe('ApprovalsPage: the names of a request', () => {
   })
 
   it('says that a request cannot be read', async () => {
-    fireEvent.click(await show({ cn: 'bob.sandbox.test', names: ['CN:bob.sandbox.test'], trigger_names: [], unreadable: true }))
+    fireEvent.click(await show({ cn: 'bob.sandbox.test', names: ['CN:bob.sandbox.test'], trigger_names: [], label: 'bob.sandbox.test', unreadable: true }))
     expect(screen.getAllByRole('alert')[0]).toHaveTextContent('approvals.unreadable')
+  })
+
+  it('names a request as the server does, with or without a CN', async () => {
+    await show({ ...SUMMARY, cn: null, label: 'bob.sandbox.test' })
+    expect(screen.getByText('bob.sandbox.test')).toBeInTheDocument()
+    expect(screen.queryByText(/\+3/)).toBeNull()
+  })
+
+  const TERMS = {
+    template_id: 4, template_name: 'Web', key_type: 'EC-P384', organization: ['Example'], organizational_unit: ['Ops', 'Net'],
+    subject_attributes: ['C=FR', MARKUP], ocsp_must_staple: true,
+    custom_extensions: [{ oid: '1.3.6.1.4.1.55555.1', critical: true, value: '0500' }, { oid: '1.3.6.1.4.1.55555.2', critical: false, value: '0101ff' }],
+  }
+  const LABELS = {
+    'certificates.template': 'Web', 'common.keyType': 'EC-P384', 'common.organization': 'Example', 'common.orgUnit': 'Ops, Net',
+    'approvals.summarySubjectAttributes': `C=FR, ${MARKUP}`, 'OCSP Must-Staple': 'common.yes',
+    'customExtensions.title': '1.3.6.1.4.1.55555.1 (customExtensions.critical) 0500\n1.3.6.1.4.1.55555.2 0101ff',
+  }
+  const told = (root) => Object.fromEntries(Object.keys(LABELS).map((l) => [l, within(root).queryByText(l)?.nextSibling.textContent]))
+
+  it('tells what else will be issued, in the detail', async () => {
+    fireEvent.click(await show({ ...SUMMARY, ...TERMS }))
+    expect(told(document.body)).toEqual(LABELS)
+    expect(document.querySelector('img')).toBeNull()
+  })
+
+  it('tells it again where the decision is confirmed', async () => {
+    await show({ ...SUMMARY, ...TERMS })
+    fireEvent.click(await screen.findByTitle('approvals.approve'))
+    expect(told(await screen.findByRole('dialog'))).toEqual(LABELS)
+  })
+
+  it('shows only the lines a request has', async () => {
+    fireEvent.click(await show({ ...SUMMARY, template_id: 4, template_name: null, organization: [], organizational_unit: [],
+      subject_attributes: [], custom_extensions: [], ocsp_must_staple: false, key_type: null }))
+    expect(told(document.body)).toEqual({ 'certificates.template': '#4' })
   })
 })

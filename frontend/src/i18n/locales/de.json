@@ -4385,6 +4385,7 @@
     "summaryValidity": "Gültigkeit (Tage)",
     "summaryExtraEkus": "Zusätzliche erweiterte Schlüsselverwendungen",
     "summaryExtraSan": "Hinzugefügte Namen",
+    "summarySubjectAttributes": "Weitere Subjektattribute",
     "comment": "Kommentar",
     "commentPlaceholder": "Optionaler Kommentar...",
     "commentRequired": "Ein Ablehnungsgrund ist erforderlich",

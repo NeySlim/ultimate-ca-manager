@@ -109,6 +109,7 @@ class LifecycleMixin:
         template_id: Optional[int] = None,
         username: str = 'system',
         ocsp_must_staple: bool = False,
+        notices: Optional[list] = None,
     ) -> Certificate:
         """
         Create a certificate signed by a CA
@@ -130,6 +131,7 @@ class LifecycleMixin:
             template_id: Certificate template ID (optional)
             username: User creating certificate
             ocsp_must_staple: Enable OCSP Must-Staple extension
+            notices: list that receives what was granted on other terms than asked
 
         Returns:
             Certificate model instance
@@ -216,6 +218,8 @@ class LifecycleMixin:
         # Issuance policies (#397): key type and signature hash
         from services.policy_service import PolicyEvaluationService, PolicyViolation
         from services.template_service import _normalize_key_type_label
+        # The policies' validity cap binds this path too: the capped duration is the one issued
+        capped = {}
         sign_hash, violations = PolicyEvaluationService.checked_signing_hash(
             PolicyEvaluationService.applicable_policies(
                 ca.id, template_id, (dn or {}).get('CN'), san_dns),
@@ -223,9 +227,19 @@ class LifecycleMixin:
             digest if digest_explicit else template_digest(template, ca_private_key),
             explicit=digest_explicit,
             context={'operation': 'issuance', 'subject': (dn or {}).get('CN'), 'ca_id': ca.id},
-            key_type=_normalize_key_type_label(key_type) or key_type, validity_days=validity_days)
+            key_type=_normalize_key_type_label(key_type) or key_type, validity_days=validity_days,
+            capped=capped)
         if violations:
             raise PolicyViolation('Policy violation: ' + '; '.join(violations))
+        if capped.get('policy') and capped['validity'] < validity_days:
+            from utils import notices as notices_mod
+            if notices is not None:
+                notices.append(notices_mod.validity_shortened(
+                    validity_days, capped['validity'],
+                    notices_mod.policy_validity_reason(capped['policy'], capped['validity'])))
+            validity_days = capped['validity']
+            template_overrides = compute_template_overrides(
+                template, key_type=key_type, validity_days=validity_days, digest=digest)
         if sign_hash is not None:
             digest = sign_hash.name
         elif template_overrides:

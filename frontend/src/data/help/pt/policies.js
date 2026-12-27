@@ -33,7 +33,7 @@ export default {
       },
     ],
     tips: [
-      'Número de prioridade menor = maior precedência para a aprovação. As regras de todas as políticas no escopo se aplicam em conjunto, prevalecendo a mais estrita.',
+      'Cada nome fica sob a primeira política que o abrange (menor número de prioridade primeiro), e prevalece a aprovação mais estrita. As regras de todas as políticas no escopo se aplicam em conjunto, prevalecendo a mais estrita.',
       'Atribua políticas a CAs específicas para controle granular.',
       'Ative notificações para detectar violações de políticas rapidamente.',
     ],
@@ -105,7 +105,7 @@ As políticas são avaliadas em ordem de prioridade. Números menores têm maior
 - **10–20**: Conformidade padrão (TLS público, PKI interna)
 - **20+**: Padrões permissivos
 
-Quando múltiplas políticas correspondem a uma solicitação de certificado, a política de maior prioridade (menor número) decide a aprovação; as regras de todas as políticas correspondentes se aplicam em conjunto (a menor validade máxima, a interseção dos tipos de chave permitidos, e assim por diante).
+Cada nome de uma solicitação fica sob a primeira política, por prioridade (menor número primeiro), que o abrange, e prevalece a aprovação mais estrita: a que pede mais votos, do mesmo grupo. Uma nova solicitação cujas aprovações não se combinam é recusada, e seus nomes devem ser solicitados separadamente. As regras de todas as políticas correspondentes se aplicam em conjunto (a menor validade máxima, a interseção dos tipos de chave permitidos, e assim por diante).
 
 ## Escopo
 

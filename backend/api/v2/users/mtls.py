@@ -14,6 +14,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 
 from auth.unified import refuse_api_key_on_own_account, require_auth
+from utils import notices as notices_mod
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.db_transaction import safe_commit
 from models import db, User, Certificate, CA
@@ -178,15 +179,17 @@ def create_user_mtls_certificate(user_id):
         if not ca:
             return error_response('No CA available for mTLS certificate generation', 400)
 
+        issue_notices = []
         try:
             result = CertificateService.create_certificate(
                 descr=f"mTLS certificate for {target_user.username}",
                 caref=ca.refid,
-                dn={'commonName': name},
+                dn={'CN': name},
                 cert_type='usr_cert',
                 key_type=browser_key_type(ca, name),
                 validity_days=validity_days,
                 username=target_user.username,
+                notices=issue_notices,
             )
         except ValueError as e:
             logger.warning(f"mTLS cert generation refused for user {user_id}: {e}")
@@ -236,7 +239,8 @@ def create_user_mtls_certificate(user_id):
             resp['certificate'] = cert_pem.decode('utf-8')
             resp['private_key'] = key_pem
             resp['cert_id'] = result.id
-            return created_response(data=resp, message='Certificate generated')
+            return created_response(data=resp, message='Certificate generated',
+                                    meta=notices_mod.meta_with_notices(issue_notices))
 
         except Exception as e:
             logger.error(f"Failed to generate mTLS cert for user {user_id}: {e}")

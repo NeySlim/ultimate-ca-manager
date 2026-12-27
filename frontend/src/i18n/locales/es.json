@@ -4385,6 +4385,7 @@
     "summaryValidity": "Validez (días)",
     "summaryExtraEkus": "Usos de clave adicionales",
     "summaryExtraSan": "Nombres añadidos",
+    "summarySubjectAttributes": "Otros atributos del sujeto",
     "comment": "Comentario",
     "commentPlaceholder": "Comentario opcional...",
     "commentRequired": "Se requiere un motivo de rechazo",

@@ -33,7 +33,7 @@ export default {
       },
     ],
     tips: [
-      'Un número de prioridad más bajo = mayor precedencia para la aprobación. Las reglas de todas las políticas en alcance se aplican juntas, y gana la más estricta.',
+      'Cada nombre corresponde a la primera política que lo cubre (número de prioridad más bajo primero), y rige la aprobación más estricta. Las reglas de todas las políticas en alcance se aplican juntas, y gana la más estricta.',
       'Aplique políticas a CA específicas para un control granular.',
       'Active las notificaciones para detectar infracciones de políticas a tiempo.',
     ],
@@ -105,7 +105,7 @@ Las políticas se evalúan en orden de prioridad. Los números más bajos tienen
 - **10–20**: Cumplimiento estándar (TLS público, PKI interna)
 - **20+**: Valores predeterminados permisivos
 
-Cuando varias políticas coinciden con una solicitud de certificado, la de mayor prioridad (número más bajo) decide la aprobación; las reglas de todas las políticas coincidentes se aplican juntas (la validez máxima más pequeña, la intersección de los tipos de clave permitidos, etc.).
+Cada nombre de una solicitud corresponde a la primera política, por prioridad (número más bajo primero), que lo cubre, y rige la aprobación más estricta: la que pide más votos, del mismo grupo. Una solicitud nueva cuyas aprobaciones no se combinan se rechaza, y sus nombres deben solicitarse por separado. Las reglas de todas las políticas coincidentes se aplican juntas (la validez máxima más pequeña, la intersección de los tipos de clave permitidos, etc.).
 
 ## Alcance
 

@@ -171,6 +171,23 @@ def create_certificate():
     if raw_san is not None and not isinstance(raw_san, str) and (
             not isinstance(raw_san, list) or not all(isinstance(s, str) for s in raw_san)):
         return error_response('san must be a list of names', 400)
+    # Validity: the shared bound, rejecting 0/negative/non-int before anything is queued
+    from utils.validity import MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS, coerce_validity_days
+    raw_validity = data.get('validity_days')
+    if raw_validity in (None, ''):
+        # Template validity is the default when the request doesn't set one
+        # (same rationale as key_type below); an explicit value still wins.
+        raw_validity = template.validity_days if template and template.validity_days else 365
+        data['validity_days'] = None
+    validity_days = coerce_validity_days(raw_validity)
+    if validity_days is None:
+        return error_response(
+            f"validity_days must be an integer ({MIN_VALIDITY_DAYS}..{MAX_VALIDITY_DAYS})", 400)
+    if validity_days < MIN_VALIDITY_DAYS or validity_days > MAX_VALIDITY_DAYS:
+        return error_response(
+            f"validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}", 400)
+    if data['validity_days'] is not None:
+        data['validity_days'] = validity_days
     try:
         user_role = getattr(g.current_user, 'role', None) if hasattr(g, 'current_user') else None
         if user_role != 'admin':
@@ -263,25 +280,6 @@ def create_certificate():
             subject_attrs.append(x509.NameAttribute(NameOID.EMAIL_ADDRESS, data['email']))
 
         subject = x509.Name(subject_attrs)
-
-        # Validity: the shared bound, rejecting 0/negative/non-int
-        from utils.validity import (MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS,
-                                    coerce_validity_days)
-        # Template validity is the default when the request doesn't set one
-        # (same rationale as key_type above); an explicit value still wins.
-        raw_validity = data.get('validity_days')
-        if raw_validity in (None, ''):
-            raw_validity = (template.validity_days if template and template.validity_days
-                            else 365)
-        validity_days = coerce_validity_days(raw_validity)
-        if validity_days is None:
-            return error_response(
-                f"validity_days must be an integer ({MIN_VALIDITY_DAYS}..{MAX_VALIDITY_DAYS})",
-                400)
-        if validity_days < MIN_VALIDITY_DAYS or validity_days > MAX_VALIDITY_DAYS:
-            return error_response(
-                f"validity_days must be between {MIN_VALIDITY_DAYS} and {MAX_VALIDITY_DAYS}",
-                400)
 
         # Policy Rules (#335): allowed key types, DNS SAN cap and validity cap,
         # for every role. What administrators bypass above is the approval

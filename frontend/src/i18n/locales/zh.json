@@ -4385,6 +4385,7 @@
     "summaryValidity": "有效期（天）",
     "summaryExtraEkus": "附加扩展密钥用法",
     "summaryExtraSan": "添加的名称",
+    "summarySubjectAttributes": "其他主题属性",
     "comment": "备注",
     "commentPlaceholder": "可选备注...",
     "commentRequired": "必须提供拒绝原因",
