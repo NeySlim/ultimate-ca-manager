@@ -209,10 +209,11 @@ def get_scep_request(request_id):
 
 def _close_refused(request_id, username, reason):
     # Read again after the rollback: the request may be gone or decided meanwhile
-    scep_req = db.session.get(SCEPRequest, request_id)
+    scep_req = lock_pending(SCEPRequest, request_id)
     if scep_req is None:
         return error_response('SCEP request not found', 404)
     if scep_req.status != 'pending':
+        db.session.rollback()
         return error_response('SCEP request is no longer pending', 400)
     scep_req.status = 'rejected'
     scep_req.rejection_reason = reason[:255]
