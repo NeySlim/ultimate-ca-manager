@@ -74,7 +74,7 @@ class HeldForApproval(Exception):
         self.approval = approval
 
 
-def _pass_gate(gate, csr, template, subject, san, signing_cert=None, renewed=None):
+def _pass_gate(gate, csr, template, subject, san, signing_cert=None, renewed=None, requester_sid=None):
     """None when *gate* lets the request through, else the error to answer;
     raises :class:`HeldForApproval` when a policy holds it. ``renewed``: the certificate
     a Kerberos request renews, held with the request."""
@@ -83,7 +83,7 @@ def _pass_gate(gate, csr, template, subject, san, signing_cert=None, renewed=Non
     from services.protocol_approval import ApprovalGateUnavailable, ApprovalsNotCombined, NamesChanged
     try:
         approval = gate(csr=csr, template=template, subject=subject, san=san, signing_cert=signing_cert,
-                        renewed=renewed)
+                        renewed=renewed, requester_sid=requester_sid)
     except (ApprovalsNotCombined, NamesChanged) as e:
         return str(e)
     except ApprovalGateUnavailable:
@@ -1383,7 +1383,7 @@ def issue(ca, csr_der, validity_days, source='wstep', require_pop=True, kerberos
     # The approval gate sees the subject and names the certificate will carry
     err = _pass_gate(gate, csr, matched_template,
                      override_subject if override_subject is not None else csr.subject, override_san,
-                     renewed=renewed)
+                     renewed=renewed, requester_sid=requester_sid)
     if err:
         return None, err
 
@@ -1871,7 +1871,7 @@ def _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require
 
     err = _pass_gate(gate, csr, matched_template,
                      override_subject if override_subject is not None else csr.subject, None,
-                     signing_cert=signing_cert)
+                     signing_cert=signing_cert, requester_sid=requester_sid)
     if err:
         return None, err
 

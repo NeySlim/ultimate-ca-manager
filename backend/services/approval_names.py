@@ -160,13 +160,23 @@ def others_of(names) -> list:
     return [n for n in names if not n.startswith(('CN:', 'DNS:'))]
 
 
+def _plain(entry) -> str:
+    return entry.lower().rstrip('.') if entry.startswith('DNS:') else entry
+
+
+def same_names(names) -> set:
+    """The entries of *names* to compare, DNS names without case nor root dot (RFC 4343); a CN that is one
+    of them follows it."""
+    dns = {_plain(n)[4:] for n in names if n.startswith('DNS:')}
+    return {f'CN:{_plain("DNS:" + n[3:])[4:]}' if n.startswith('CN:') and _plain('DNS:' + n[3:])[4:] in dns else _plain(n)
+            for n in names}
+
+
 def no_new_name(names, organization, certificate) -> bool:
     """Whether *certificate* has every entry of *names*, of any type, and the *organization* fields asked for."""
-    def plain(entry):
-        return entry.lower().rstrip('.') if entry.startswith('DNS:') else entry
-    held, owner = {plain(n) for n in object_names(certificate)}, organization_of(certificate.subject)
+    held, owner = same_names(object_names(certificate)), organization_of(certificate.subject)
     # A character that shows nothing is written as another: such a name is never told to be the same
-    return bool(names) and all(plain(n) in held and '\ufffd' not in n for n in names) and all(
+    return bool(names) and same_names(names) <= held and not any('\ufffd' in n for n in names) and all(
         set((organization or {}).get(field) or ()) <= set(values) for field, values in owner.items())
 
 

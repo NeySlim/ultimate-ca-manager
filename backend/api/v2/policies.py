@@ -1650,6 +1650,22 @@ def approve_approval_request(request_id, comment=None):
     username = getattr(user, 'username', None) or 'system'
 
     db.session.expire_all()
+    from services.protocol_approval import directory_asked
+    # The directory may take seconds: it answers before the row is locked, and the state is read again under the lock
+    with directory_asked(_issued_by_this_vote(user, request_id)):
+        return _approve_locked(request_id, comment, user, user_id, username)
+
+
+def _issued_by_this_vote(user, request_id):
+    """The request when the caller's approval would issue it, as far as is known before it is locked; else None."""
+    approval = db.session.get(ApprovalRequest, request_id)
+    if approval is None or approval.status != 'pending' or _decision_rights(user, approval)['approve']:
+        return None
+    votes = sum(1 for v in approval.get_approvals() if v.get('action') == 'approve')
+    return approval if votes + 1 >= (approval.required_approvals or 1) else None
+
+
+def _approve_locked(request_id, comment, user, user_id, username):
     approval = lock_pending(ApprovalRequest, request_id)
     if approval is None:
         return error_response('Approval request not found', 404)

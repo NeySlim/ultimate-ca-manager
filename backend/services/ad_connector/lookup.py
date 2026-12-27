@@ -37,7 +37,9 @@ search raises or returns an LDAP error result, or the enabled connector lacks a 
 or base DN, so a caller can refuse the request or fault on its own side.
 """
 from utils.encryption import SecretUnreadable, decrypt_required
+import contextlib
 import contextvars
+import functools
 import logging
 import os
 import re
@@ -73,6 +75,42 @@ UNUSABLE_SID = _Falsy('UNUSABLE_SID')
 # connector does not serve.
 NO_ACCOUNT = _Falsy('NO_ACCOUNT')
 FOREIGN_REALM = _Falsy('FOREIGN_REALM')
+
+
+class _Answers(dict):
+    """What the directory answered so far; once ``sealed``, a question it was not asked is ``UNREACHABLE``."""
+    sealed = False
+
+
+_answers = contextvars.ContextVar('ad_connector_answers', default=None)
+
+
+@contextlib.contextmanager
+def answers_kept():
+    """Each question asked within is asked once. Sealed before a row is locked, no lock waits for the directory."""
+    answers = _Answers()
+    token = _answers.set(answers)
+    try:
+        yield answers
+    finally:
+        _answers.reset(token)
+
+
+def kept(ask):
+    """*ask*, answering from ``answers_kept`` within it."""
+    @functools.wraps(ask)
+    def answer(config, *args):
+        answers = _answers.get()
+        if answers is None:
+            return ask(config, *args)
+        question = (ask.__name__, getattr(config, 'id', None), *args)
+        if question not in answers:
+            if answers.sealed:
+                logger.info('AD Connector: %s not asked, a request is held', ask.__name__)
+                return UNREACHABLE
+            answers[question] = ask(config, *args)
+        return answers[question]
+    return answer
 
 
 def _enabled_config(config):
@@ -484,6 +522,7 @@ def _single_entry(entries, sam_account_name, what='named'):
     return entries[0]
 
 
+@kept
 def lookup_computer_dns_hostname(config, sam_account_name):
     """The AD computer object's ``dNSHostName`` for ``sam_account_name``
     (e.g. ``'WIN11$'``, trailing ``$`` included -- it's a real part of the
@@ -497,6 +536,7 @@ def lookup_computer_dns_hostname(config, sam_account_name):
     return identity['dns_hostname'] if identity else identity
 
 
+@kept
 def lookup_computer_identity(config, sam_account_name):
     """``{'dns_hostname', 'sam_account_name', 'dn_components'}`` of the AD computer object, from
     one search; ``dn_components`` (leaf to root, as ``lookup_user_ad_identity``'s) is None when
@@ -594,6 +634,7 @@ def sid_domain(sid):
     return head if sep and rid.isdecimal() and head.count('-') >= 3 else None
 
 
+@kept
 def lookup_object_sid(config, sam_account_name):
     """The AD object's ``objectSid`` (user or computer -- no ``objectClass``
     filter needed since ``sAMAccountName`` is domain-unique, machine
@@ -678,6 +719,7 @@ def primary_group_sid(object_sid, primary_group_id):
     return sid[:-4] + rid.to_bytes(4, 'little')
 
 
+@kept
 def lookup_account_by_sid(config, sid):
     """The ``sAMAccountName`` of the one directory object whose ``objectSid`` is ``sid``.
 
@@ -726,6 +768,7 @@ def lookup_account_by_sid(config, sid):
             pass
 
 
+@kept
 def lookup_user_ad_identity(config, sam_account_name):
     """The AD user object's directory path (as ordered RDN components, for
     building an x509.Name matching real ADCS's directory-path subject),
@@ -805,6 +848,7 @@ def _looks_like_dn(value):
     return '=' in value and ',' in value
 
 
+@kept
 def is_member_of_group(config, sam_account_name, group):
     """Whether the AD account ``sam_account_name`` (no trailing ``$``
     stripped -- caller passes it exactly as parsed from the Kerberos

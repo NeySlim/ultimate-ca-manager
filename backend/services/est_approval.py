@@ -5,6 +5,8 @@ would have; the client receives it when it sends the same request again. A
 server key generation is approved only: its key is generated when the
 client comes back, so no private key waits in the database.
 """
+import base64
+
 from cryptography import x509
 
 from models import Certificate, db
@@ -42,11 +44,19 @@ def _issue(approval, data):
             'serial_number': row.serial_number if row is not None else None}
 
 
+def _ask_directory(approval, data):
+    from services.ad_connector.renewal_identity import renewal_requester_sid
+    ca = stored_ca(data)
+    if ca is not None and data.get('operation') == 'reenroll':
+        renewal_requester_sid(x509.load_pem_x509_certificate(data['renewal_of'].encode()),
+                              x509.load_pem_x509_certificate(base64.b64decode(ca.crt)), 'EST')
+
+
 def _gone(approval, data):
     if stored_ca(data) is None:
         return 'The EST CA no longer exists'
     return None
 
 
-protocol_approval.register('est_enroll', _issue, gone=_gone)
+protocol_approval.register('est_enroll', _issue, gone=_gone, ask=_ask_directory)
 

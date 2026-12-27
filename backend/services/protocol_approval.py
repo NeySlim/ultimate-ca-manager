@@ -7,6 +7,7 @@ protocol registers how an approved request is issued and how a closed one
 reaches its own state (order, SCEP request), so the approval routes never
 learn the protocols' internals.
 """
+import contextlib
 import hashlib
 import json
 import logging
@@ -92,15 +93,16 @@ class _Handler:
     closed: Optional[Callable] = None  # (approval, data) after a rejection or an expiry -> notice owed
     gone: Optional[Callable] = None  # (approval, data) -> reason or None
     notice: Optional[Callable] = None  # (approval, data): the closure told outside (Intune)
+    ask: Optional[Callable] = None  # (approval, data): asks the directory all the issuance will read of it
 
 
 _HANDLERS = {}
 
 
 def register(request_type: str, issue: Callable, closed: Callable = None, gone: Callable = None,
-             notice: Callable = None):
+             notice: Callable = None, ask: Callable = None):
     """Declare how a protocol issues its approved requests and follows closed ones."""
-    _HANDLERS[request_type] = _Handler(issue=issue, closed=closed, gone=gone, notice=notice)
+    _HANDLERS[request_type] = _Handler(issue=issue, closed=closed, gone=gone, notice=notice, ask=ask)
 
 
 def _handler(request_type):
@@ -231,7 +233,7 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
     forms of the same reference, still recognised for requests held under them. *still_holding*: which of the policies
     requiring approval still hold a new request, all of them when it fails. *renewed*: the certificate the
     protocol verified the request renews, or what returns it when asked; valid, of this
-    CA and holding every name asked for already, it is never refused for them. Raises
+    CA and holding every name asked for already, it is never refused for them; *issued*: these names when *names* does not write them whole. Raises
     :class:`ApprovalsNotCombined` when its names need approvals no request can carry together,
     :class:`ApprovalGateUnavailable` when the policies cannot be evaluated."""
     from services.approval_gate import NamesApprovalConflict
@@ -419,6 +421,24 @@ def issue_approved(approval, data: dict) -> dict:
         # Checked again at approval (RFC 5280 §4.1.2.6): the request is closed, its client refused
         raise ProtocolRequestGone(f'The request can no longer be issued: {e.audited}',
                                   refusal=ISSUANCE_REFUSAL) from e
+
+
+@contextlib.contextmanager
+def directory_asked(approval):
+    """The directory asked, before any row is locked, all the issuance of *approval* will read of it (None:
+    nothing to issue). Within, the issuance has these answers; anything else is unreachable and to be tried again."""
+    from services.ad_connector import lookup
+    with lookup.answers_kept() as answers:
+        handler = _handler(approval.request_type) if approval is not None else None
+        if handler is not None and handler.ask is not None:
+            try:
+                handler.ask(approval, request_data(approval))
+            except Exception as e:  # noqa: BLE001 - the issuance meets it again, and says it
+                logger.info('Approval #%s: the directory was not asked in advance: %s', approval.id, e)
+            finally:
+                db.session.rollback()
+        answers.sealed = True
+        yield
 
 
 def target_gone(approval) -> Optional[str]:

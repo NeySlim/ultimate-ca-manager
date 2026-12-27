@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 
 from models import CA, Certificate, db
 from services import protocol_approval
+from services.approval_names import same_names
 from services.protocol_approval import ProtocolRequestGone
 from utils.validity import stored_validity
 
@@ -37,10 +38,10 @@ def _issued(csr, template, subject, san, signing_cert):
 def make_gate(ca, *, operation, profile, identity=None, extra=None):
     """The gate ``wstep_service.issue`` and the renewals call before signing.
     A renewal's identity is the certificate it renews; the decision replays *profile*."""
-    def gate(*, csr, template, subject, san, signing_cert=None, renewed=None):
+    def gate(*, csr, template, subject, san, signing_cert=None, renewed=None, requester_sid=None):
         requester = certificate_identity(signing_cert) if signing_cert is not None else identity
         issued = _issued(csr, template, subject, san, signing_cert)
-        data = dict(extra or {}, **issued.organization, operation=operation, profile_id=getattr(profile, 'id', None),
+        data = dict(extra or {}, **issued.organization, requester_sid=requester_sid, operation=operation, profile_id=getattr(profile, 'id', None),
                     profile_name=getattr(profile, 'name', None), profile_realm=getattr(profile, 'realm', None))
         csr_ref = protocol_approval.csr_ref(csr)
         # A Kerberos renewal keeps the certificate it renews, which the approval supersedes
@@ -62,11 +63,13 @@ NAMES_CHANGED = 'its names changed since the approval request'
 
 
 def _names_as_approved(data):
-    """The gate of an approved request: the names the directory gives now must be those its approver read.
-    A request held before 3.13 did not record them."""
-    def gate(*, csr, template, subject, san, signing_cert=None, renewed=None):
-        read = data.get('names')
-        if isinstance(read, list) and set(read) != set(_issued(csr, template, subject, san, signing_cert).shown):
+    """The gate of an approved request: the names, the organization and the SID the directory gives now
+    must be those it was held with. A request held before 3.13 did not record them all."""
+    def gate(*, csr, template, subject, san, signing_cert=None, renewed=None, requester_sid=None):
+        issued = _issued(csr, template, subject, san, signing_cert)
+        now = {'names': same_names(issued.shown), 'requester_sid': requester_sid, **issued.organization}
+        held = {k: same_names(data[k]) if k == 'names' else data[k] for k in now if k in data}
+        if isinstance(data.get('names'), list) and any(now[k] != value for k, value in held.items()):
             raise protocol_approval.NamesChanged(NAMES_CHANGED)
     return gate
 
@@ -119,10 +122,11 @@ def held_ca(data):
     return db.session.get(CA, int(data['ca_id'])) if data.get('ca_id') is not None else None
 
 
-def _issue(approval, data):
+def _issue(approval, data, gate=None):
     """Issue an approved request under the profile it was held for; refused at issuance
-    when the CA or the profile is gone, or the profile no longer serves."""
+    when the CA or the profile is gone, or the profile no longer serves. *gate*: ``_names_as_approved``."""
     from services.wstep import wstep_service
+    gate = gate or _names_as_approved(data)
     ca = held_ca(data)
     if ca is None:
         raise ProtocolRequestGone('The WSTEP CA no longer exists', refusal=protocol_approval.ISSUANCE_REFUSAL)
@@ -142,7 +146,7 @@ def _issue(approval, data):
         if not err:
             # The proof of possession was checked when the request came in
             cert_pem, err = wstep_service._sign_renewal(
-                ca, signing_cert, db_cert, csr, validity_days, 'wstep', require_pop, _names_as_approved(data),
+                ca, signing_cert, db_cert, csr, validity_days, 'wstep', require_pop, gate,
                 on_stored=protocol_approval.linker(approval), profile=profile,
                 validity_seconds=validity_seconds)
     else:
@@ -150,7 +154,7 @@ def _issue(approval, data):
         # arrival, so an expiry, a revocation or a renewal since withdraws it
         renewed = x509.load_pem_x509_certificate(data['renewal_of'].encode()) if data.get('renewal_of') else None
         cert_pem, err = wstep_service.issue(
-            ca, csr.public_bytes(Encoding.DER), validity_days, require_pop=require_pop, gate=_names_as_approved(data),
+            ca, csr.public_bytes(Encoding.DER), validity_days, require_pop=require_pop, gate=gate,
             kerberos_principal=data.get('kerberos_principal'), approved_renewal=renewed,
             on_stored=protocol_approval.linker(approval), profile=profile, validity_seconds=validity_seconds)
     if err:
@@ -168,13 +172,27 @@ def _issue(approval, data):
             '_audit_details': floor_audit_details(cert, ca.refid)}
 
 
+class _Asked(Exception):
+    """The directory gave all the issuance reads of it."""
+
+
+def _ask_directory(approval, data):
+    """Go through the issuance up to its gate, for the directory's answers alone: nothing is signed nor stored."""
+    def stop(**_names):
+        raise _Asked
+    try:
+        _issue(approval, data, gate=stop)
+    except _Asked:
+        pass
+
+
 def _gone(approval, data):
     if held_ca(data) is None:
         return 'The WSTEP CA no longer exists'
     return _profile_gone(data) if _held_profile(data) is None else None
 
 
-protocol_approval.register('wstep_request', _issue, gone=_gone)
+protocol_approval.register('wstep_request', _issue, gone=_gone, ask=_ask_directory)
 
 
 def request_for(request_id, ca, identity):
