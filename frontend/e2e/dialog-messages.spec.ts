@@ -1,4 +1,5 @@
 import { test, expect, createCA, uid } from './support/fixtures'
+import { hearOnly } from './support/live'
 import type { Locator, Page } from '@playwright/test'
 
 // The element the browser hits at the centre of `target`: inside it, the target is on top and not inert
@@ -40,6 +41,7 @@ test('the error of a form dialog shows in the dialog, above its buttons (#456)',
 
 test('a toast raised before a dialog opens stays above it and its button answers (#456)', async ({ page, api }) => {
   const ca = await createCA(api)
+  await hearOnly(page)
   let publishes = 0
   await page.route(`**/api/v2/crl/${ca.id}/regenerate`, (route) => {
     publishes += 1
@@ -86,35 +88,38 @@ test('a toast raised before a dialog opens stays above it and its button answers
   await expect(dialog).toBeVisible()
 })
 
-for (const [width, height] of [[390, 844], [1280, 800]]) {
-  test(`at ${width}x${height} a message leaves the buttons of a long dialog to the pointer`, async ({ page, api }) => {
+// A long form whose foot reaches the message's place, on a phone and on a wide window; a short dialog, whose foot stops above it
+const DIALOGS = [
+  { width: 390, height: 844, path: '/cas', opener: '[data-action=create-ca]', raised: true },
+  { width: 1280, height: 800, path: '/cas', opener: '[data-action=create-ca]', raised: true },
+  { width: 1800, height: 809, path: '/certificates', opener: 'button:has-text("Columns")', raised: false },
+]
+for (const { width, height, path, opener, raised } of DIALOGS) {
+  test(`at ${width}x${height} a message leaves the buttons of a dialog of ${path} to the pointer`, async ({ page, api }) => {
     const told = uid('told-in-dialog')
-    // Of the events of the server, this page hears its own only: the message line is not another test's
-    await page.routeWebSocket(/socket\.io/, (ws) => {
-      const server = ws.connectToServer()
-      ws.onMessage((m) => server.send(m))
-      server.onMessage((m) => { if (!String(m).startsWith('42["event"') || String(m).includes(told)) ws.send(m) })
-    })
+    await hearOnly(page, (event) => event.includes(told))
     await page.setViewportSize({ width, height })
-    await page.goto('/cas')
-    await page.locator('[data-action=create-ca]').first().click()
-    const dialog = page.locator('dialog[data-testid=create-ca-dialog]')
+    await page.goto(path)
+    await page.getByRole('main').locator(opener).first().click()
+    const dialog = page.locator('dialog[open]').last()
     await expect(dialog).toBeVisible()
     // A long name: several lines on a phone
-    await api.post('/groups', { name: `${told}-${'w'.repeat(40)}`, description: '' })
+    await api.post('/groups', { name: raised ? `${told}-${'w'.repeat(40)}` : told, description: '' })
     const toast = dialog.locator('#toast.visible')
     await expect(toast).toContainText(told)
     const m = await dialog.evaluate((d) => {
       const t = d.querySelector('#toast')!.getBoundingClientRect()
-      const buttons = [...d.querySelectorAll('.modal-actions')].filter((a) => (a as HTMLElement).offsetParent).pop()!.querySelectorAll('button')
+      const buttons = [...[...d.querySelectorAll('.modal-actions')].filter((a) => (a as HTMLElement).offsetParent).pop()!.querySelectorAll('button')]
+      const reach = (b: Element) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }
       return {
         inWindow: t.top >= 0 && t.left >= 0 && t.right <= innerWidth && t.bottom <= innerHeight,
-        covered: [...buttons].filter((b) => { const r = b.getBoundingClientRect(); return r.top < t.bottom && r.bottom > t.top && r.left < t.right && r.right > t.left }).map((b) => b.textContent),
-        buttons: buttons.length, gap: Math.round(buttons[0].getBoundingClientRect().top - t.bottom),
+        covered: buttons.filter((b) => { const r = b.getBoundingClientRect(); return !reach(b) || (r.top < t.bottom && r.bottom > t.top && r.left < t.right && r.right > t.left) }).map((b) => b.textContent),
+        buttons: buttons.length, foot: Math.round(innerHeight - t.bottom),
       }
     })
     expect(m).toMatchObject({ inWindow: true, covered: [] })
     expect(m.buttons).toBeGreaterThan(1)
-    expect(m.gap, JSON.stringify(m)).toBeGreaterThanOrEqual(8)
+    if (raised) expect(m.foot).toBeGreaterThan(40)
+    else expect(m.foot).toBe(40)
   })
 }

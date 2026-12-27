@@ -1,4 +1,5 @@
 import { test, expect, uid } from './support/fixtures'
+import { hearOnly } from './support/live'
 import type { Page } from '@playwright/test'
 
 // The save bar of the settings forms never covers the field that has the focus, walked by the keyboard from one end of
@@ -71,11 +72,7 @@ test.describe('phone', () => {
     test(`${path}: a message leaves Save and Undo changes to the finger, at the foot of the page and above it`, async ({ page, api }) => {
       // The events of the tests beside would take the message line: this page hears the server, of its events only the group's
       let heard = uid('told-group')
-      await page.routeWebSocket(/socket\.io/, (ws) => {
-        const server = ws.connectToServer()
-        ws.onMessage((m) => server.send(m))
-        server.onMessage((m) => { if (!String(m).startsWith('42["event"') || String(m).includes(heard)) ws.send(m) })
-      })
+      await hearOnly(page, (event) => event.includes(heard))
       await page.goto(path)
       const change = page.locator('.settings-form input[type=checkbox]:enabled:visible').first()
       await change.tap()
