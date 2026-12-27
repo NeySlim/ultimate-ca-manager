@@ -17,6 +17,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- Renewals: the start and the end of a renewed certificate were read from the clock on either side of the generation of its key, so it could last seconds less than asked. It now lasts exactly what was granted.
 - Approvals: the list reads each policy, account and template once, instead of once per request, and a duration stored as no number no longer makes its answer invalid JSON.
 
 ## [3.13] - 2026-12-27

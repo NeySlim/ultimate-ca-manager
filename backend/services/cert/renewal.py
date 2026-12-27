@@ -621,7 +621,17 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     if not _is_ca_certificate(original):  # BR 6.3.2: a configured duration capped in the mode
         granted = cabf_profile.configured_duration(ca_key, granted, int(CERT_NOT_BEFORE_SKEW.total_seconds()),
                                                    notices)
-    now = utc_now()
+    _check_name_constraints(ca_cert, original)
+
+    new_key = None
+    if rekey:
+        try:
+            new_key = (_rehearsal_key if rehearsing() else _generate_like)(public_key)
+        except FipsRestricted as e:
+            raise RenewalError.from_fips(e) from e
+        public_key = new_key.public_key()
+
+    now = utc_now()  # once the key is there: the one clock of both ends
     # Bounded at the clock of the signature, not of _requested_seconds: never an overflow
     if validity_days is None and validity_seconds is None:
         # The original's span, capped at the clock of _requested_seconds, stays capped at this one
@@ -643,16 +653,6 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
             granted, shown, notices_mod.issuer_expiry_reason(not_after)))
     if dropped:
         notices.append(dropped)
-    _check_name_constraints(ca_cert, original)
-
-    new_key = None
-    if rekey and not rehearsing():  # rehearsed for an approver: nothing is signed, the kind of key is the same
-        try:
-            new_key = _generate_like(public_key)
-        except FipsRestricted as e:
-            raise RenewalError.from_fips(e) from e
-        public_key = new_key.public_key()
-
     builder = _builder(original, ca, ca_cert, public_key, not_after,
                        _template_policy_oids(getattr(cert, 'template_id', None)), related_to,
                        _template_custom_extensions(getattr(cert, 'template_id', None)), now=now)
@@ -874,6 +874,18 @@ def _generate_like(public_key):
     if label is None:
         raise ValueError(f'No generator reproduces a {type(public_key).__name__} key')
     return key_algorithms.generate(label)
+
+
+_REHEARSAL_KEYS = {}
+
+
+def _rehearsal_key(public_key):
+    """A key like *public_key* for the renewals rehearsed for an approver, which sign nothing: made once."""
+    kind = (label_for_public_key(public_key), getattr(public_key, 'key_size', None),
+            getattr(getattr(public_key, 'curve', None), 'name', None), fips_mode.enabled())
+    if kind not in _REHEARSAL_KEYS:
+        _REHEARSAL_KEYS[kind] = _generate_like(public_key)
+    return _REHEARSAL_KEYS[kind]
 
 
 def _template_policy_oids(template_id):
