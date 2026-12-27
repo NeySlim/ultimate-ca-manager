@@ -22,7 +22,7 @@ from models.policy import ApprovalRequest, CertificatePolicy
 from utils.dn_parse import common_names, stored_dn_attributes
 from utils.validity import days_view, is_no_expiry
 from utils.pending_decision import lock_pending
-from services.approval_names import ca_names
+from services.approval_names import ca_names, others_of, stored_names
 from services.policy_service import (APPROVAL_REQUEST_LIFETIME, RENEWAL_OPERATIONS,
                                      PolicyEvaluationService)
 
@@ -54,14 +54,48 @@ class PairApprovalConflict(Exception):
             f'policies ("{policy.name}" and "{other.name}"): an administrator must perform it')
 
 
-class NamesApprovalConflict(PairApprovalConflict):
-    """The names of one request fall under approvals none of which covers the others."""
+NAMES_CONFLICT_PROBLEM = 'urn:ucm:problem:names-need-separate-approvals'
+_NAMES_SAID = 3
 
-    def __init__(self, policies):
+
+class NamesApprovalConflict(PairApprovalConflict):
+    """The names of one request fall under approvals none of which covers the others; *names*: those of each policy."""
+
+    def __init__(self, policies, names=None):
+        from services.approval_names import written
         self.policy = policies[0]
-        Exception.__init__(
-            self, 'The names of this request require approval under different policies ('
-            + ', '.join(f'"{p.name}"' for p in policies) + '), none of which covers the others: an administrator must perform it')
+        self.groups = [{'policy': p.name, 'names': [written(n) for n in theirs[:_NAMES_SAID]],
+                        'more': max(0, len(theirs) - _NAMES_SAID)}
+                       for p, theirs in zip(policies, names or [[] for _ in policies])]
+        Exception.__init__(self, f'{self._cause()}: an administrator must perform it')
+
+    @staticmethod
+    def _names(group) -> str:
+        return ', '.join(group['names']) + (f" (+{group['more']})" if group['more'] else '')
+
+    def _cause(self) -> str:
+        return ('The names of this request require approval under different policies ('
+                + '; '.join(f'"{g["policy"]}"' + (f': {self._names(g)}' if g['names'] else '') for g in self.groups)
+                + '), none of which covers the others')
+
+    def separately(self) -> str:
+        """The refusal of a new request, with the way out: a certificate for the names of each policy."""
+        return (f'{self._cause()}: request a separate certificate for the names of each policy, or widen a pattern '
+                '(*.example.com does not cover example.com; the pattern example.com covers both)')
+
+    def for_client(self, reason) -> str:
+        """*reason* for the client of a protocol: its names as they must be asked for, never the policies'."""
+        asked = [self._names(g) for g in self.groups if g['names']]
+        return f"{reason}; request separate certificates for: {' | '.join(asked)}" if asked else reason
+
+
+def new_request_conflict(conflict):
+    """The 409 a new request gets for its names (``NAMES_CONFLICT_PROBLEM``); any other conflict's own text."""
+    from utils.response import error_response
+    if not isinstance(conflict, NamesApprovalConflict):
+        return error_response(str(conflict), 409)
+    return error_response(conflict.separately(), 409, details={'groups': conflict.groups},
+                          problem_type=NAMES_CONFLICT_PROBLEM)
 
 
 def pair_policy(policy, other):
@@ -131,20 +165,20 @@ def close_requests_of_deleted_ca(ca, username: str, user_id=None) -> list:
 def queue_if_approval_required(user, *, ca_id, template_id, cn, san_list,
                                request_type: str, request_data: dict,
                                comment: Optional[str] = None,
-                               operation='issuance', partner_policy=None, title=None,
+                               operation='issuance', partner_policy=None, title=None, others=(), no_new_name=None,
                                ) -> Tuple[Optional[CertificatePolicy], Optional[ApprovalRequest]]:
     """``(policy, approval)`` when a policy governing *operation* (a name or
     a tuple of them) requires approval for this request (queued), else
     ``(None, None)``. Administrators bypass, as on the issue form; ``user``
     None is the renewal scheduler, which never does. ``cn`` is one common name or all those of the
     subject; ``request_data['names']`` is what the approvers read. ``partner_policy`` returns
-    the policy of the other member of a pair the operation also acts on. Any
+    the policy of the other member of a pair the operation also acts on. ``others``, ``no_new_name``: see ``governing_policy``. Any
     evaluation error propagates: the caller must fail closed (never act on a policy it could not evaluate)."""
     if getattr(user, 'role', None) == 'admin':
         return None, None
     policy = PolicyEvaluationService.check_approval_required(
         ca_id=ca_id, template_id=template_id, cn=cn, san_list=list(san_list or []),
-        operation=operation)
+        operation=operation, others=others, no_new_name=no_new_name)
     if partner_policy is not None:
         policy = pair_policy(policy, partner_policy())
     if policy is None:
@@ -180,14 +214,25 @@ def renewal_policy_for(cert, operation=RENEWAL_OPERATIONS) -> Optional[Certifica
     """The policy that requires approval to renew ``cert``, whoever asks."""
     ca_id, template_id, cn, dns = certificate_scope(cert)
     return PolicyEvaluationService.check_approval_required(
-        ca_id=ca_id, template_id=template_id, cn=cn, san_list=dns, operation=operation)
+        ca_id=ca_id, template_id=template_id, cn=cn, san_list=dns, operation=operation,
+        others=others_of(stored_names(cert.crt)), no_new_name=_renewed_as_is(cert))
+
+
+def _renewed_as_is(cert):
+    """The ``no_new_name`` of a renewal in place, whose names never change: only while *cert* is valid."""
+    def valid() -> bool:
+        from services.cert.issued_lookup import OK, issued_certificate_status
+        from services.cert.renewal import resolve_issuing_ca
+        ca = resolve_issuing_ca(cert)
+        return ca is not None and issued_certificate_status(
+            ca, x509.load_pem_x509_certificate(base64.b64decode(cert.crt)))[1] == OK
+    return valid
 
 
 def _pair_names(cert, partner=None) -> dict:
     """The names of *cert* and of the *partner* it is renewed or revoked with; those of a partner of
     another CA apart, for the approvers who may read that certificate alone."""
     from models import CA
-    from services.approval_names import stored_names
     names = stored_names(cert.crt)
     if partner is None:
         return {'names': names}
@@ -219,6 +264,7 @@ def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = No
     return queue_if_approval_required(
         user, ca_id=ca_id, template_id=template_id, cn=cn, san_list=dns,
         request_type='renewal', request_data=data, comment=comment, operation=operation,
+        others=others_of(stored_names(cert.crt)), no_new_name=_renewed_as_is(cert),
         partner_policy=(lambda: renewal_policy_for(partner, operation)) if partner is not None else None)
 
 
@@ -231,7 +277,8 @@ def _revocation_scope(ca_id):
 def _revocation_policy(cert) -> Optional[CertificatePolicy]:
     ca_id, template_id, cn, dns = certificate_scope(cert)
     return PolicyEvaluationService.check_approval_required(
-        ca_id=_revocation_scope(ca_id), template_id=template_id, cn=cn, san_list=dns, operation='revocation')
+        ca_id=_revocation_scope(ca_id), template_id=template_id, cn=cn, san_list=dns, operation='revocation',
+        others=others_of(stored_names(cert.crt)))
 
 
 def revocation_policy_for(cert, partner=None) -> Optional[CertificatePolicy]:
@@ -256,7 +303,7 @@ def queue_revocation(user, cert, *, reason: str, invalidity_at=None,
     ca_id, template_id, cn, dns = certificate_scope(cert)
     return queue_if_approval_required(
         user, ca_id=_revocation_scope(ca_id), template_id=template_id, cn=cn, san_list=dns,
-        request_type='revocation', operation='revocation', comment=comment,
+        request_type='revocation', operation='revocation', comment=comment, others=others_of(stored_names(cert.crt)),
         partner_policy=(lambda: _revocation_policy(partner)) if partner is not None else None,
         request_data={'certificate_id': cert.id, 'serial_number': cert.serial_number,
                       'ca_id': ca_id, 'cn': cert.common_name, **_pair_names(cert, partner), 'reason': reason,

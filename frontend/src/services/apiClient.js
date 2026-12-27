@@ -59,6 +59,17 @@ const HTTP_ERROR_MESSAGES = {
 export const BUSY_PROBLEM = 'urn:ucm:problem:database-busy'
 export const BUSY_MESSAGE = 'The database is busy with another write: retry shortly.'
 
+// A new request whose names fall under approvals that do not combine (backend services/approval_gate.py)
+export const NAMES_CONFLICT_PROBLEM = 'urn:ucm:problem:names-need-separate-approvals'
+
+function namesConflictMessage(data) {
+  const groups = data?.details?.groups
+  if (data?.type !== NAMES_CONFLICT_PROBLEM || !Array.isArray(groups) || !i18next.isInitialized) return null
+  return i18next.t('messages.errors.namesConflict', {
+    groups: groups.map(({ policy, names = [], more }) => `${policy}: ${names.join(', ')}${more ? ` (+${more})` : ''}`).join('; '),
+  })
+}
+
 export const isBusyRefusal = (status, data) => status === 503
   && (data?.type === BUSY_PROBLEM || ((!data?.type || data.type === 'about:blank') && data?.detail === BUSY_MESSAGE))
 
@@ -286,7 +297,7 @@ class APIClient {
         }
         const busy = isBusyRefusal(response.status, data)
         // Busy: nothing was written, the page's language says so and asks to send it again
-        const msg = busy && i18next.isInitialized ? i18next.t('messages.errors.serverBusy') : buildErrorMessage(response.status, data)
+        const msg = busy && i18next.isInitialized ? i18next.t('messages.errors.serverBusy') : namesConflictMessage(data) || buildErrorMessage(response.status, data)
         const error = new Error(msg)
         error.status = response.status
         if (busy) error.busy = true

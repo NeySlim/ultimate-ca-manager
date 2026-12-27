@@ -6964,6 +6964,7 @@
         "extraSan": "Nomi alternativi aggiunti",
         "names": "Nomi ({{total}})",
         "nameCovered": "Coperto dalla policy",
+        "nameNotCovered": "Non coperto dalla policy",
         "nameCoveredNote": "La policy {{policy}} trattiene questa richiesta: il suo modello di nome copre i nomi segnalati, in cima all'elenco.",
         "posedNamesOnly": "Del CSR qui sotto si usa solo la chiave pubblica: il certificato porta i nomi qui sopra, presi dall’elenco dei dispositivi, e nulla di ciò che il CSR chiede.",
         "relatedNames": "Nomi del secondo certificato ({{total}})",
@@ -7135,6 +7136,7 @@
       },
       "serverBusy": "Il server è occupato con un'altra modifica: riprova tra qualche secondo.",
       "csrfStale": "Questa pagina non è aggiornata: ricaricala (F5) per continuare. Non è stato salvato nulla.",
+      "namesConflict": "I nomi di questa richiesta esigono approvazioni che non possono essere combinate ({{groups}}). Richiedi un certificato separato per i nomi di ciascuna policy, oppure amplia un modello: *.example.com non copre example.com, il modello example.com copre entrambi.",
       "downloadFailed": {
         "publicKey": "Impossibile scaricare la chiave pubblica",
         "krl": "Impossibile scaricare la KRL",

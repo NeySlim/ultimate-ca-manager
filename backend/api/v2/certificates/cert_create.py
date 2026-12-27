@@ -21,7 +21,7 @@ from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested
 from utils.signing_ca import chain_refusal
 from utils.signing_hash import rsa_padding_for
 from models import Certificate, CertificateTemplate, CA, db
-from services.approval_gate import PairApprovalConflict
+from services.approval_gate import PairApprovalConflict, new_request_conflict
 from services.trust_store.constraints_mixin import validate_name_constraints
 from services.template_service import compute_template_overrides
 from cryptography import x509
@@ -272,7 +272,8 @@ def create_certificate():
                 ca_id=ca.id,
                 template_id=data.get('template_id'),
                 cn=data.get('cn'),
-                san_list=san_list
+                san_list=san_list,
+                others=approval_names.others_of(approval_names.form_names(data)),
             )
             if policy and pair:
                 # The approval replay issues one certificate: refused before anything is queued
@@ -305,7 +306,7 @@ def create_certificate():
                     message='Certificate request submitted for approval'
                 )
     except PairApprovalConflict as e:
-        return error_response(str(e), 409)
+        return new_request_conflict(e)
     except Exception as e:
         logger.error(f"Policy evaluation failed; refusing to issue: {e}", exc_info=True)
         return error_response(

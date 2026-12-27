@@ -744,7 +744,7 @@ def _approval_gate(ca, csr, operation, identity, extra=None, renewal_of=None):
         approval = protocol_approval.gate_protocol_issuance(
             'est', ca=ca, cn=issued.cn, san_list=issued.dns, names=issued.shown,
             identity=identity, protocol_ref=ref,
-            renewal=operation == 'reenroll',
+            renewal=operation == 'reenroll', renewed=renewal_of,
             csr_pem=csr.public_bytes(_crypto_serialization.Encoding.PEM).decode(),
             extra=dict(extra or {}, operation=operation, **issued.organization))
     except protocol_approval.ApprovalsNotCombined as e:

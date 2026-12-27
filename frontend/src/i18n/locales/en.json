@@ -7046,6 +7046,7 @@
         "extraSan": "Added alternative names",
         "names": "Names ({{total}})",
         "nameCovered": "Covered by the policy",
+        "nameNotCovered": "Not covered by the policy",
         "nameCoveredNote": "The policy {{policy}} holds this request: its name pattern covers the names marked, listed first.",
         "posedNamesOnly": "Of the CSR below, only the public key is used: the certificate carries the names above, taken from the device list, and nothing the CSR asks for.",
         "relatedNames": "Names of the second certificate ({{total}})",
@@ -7438,6 +7439,7 @@
       },
       "serverBusy": "The server is busy with another change: try again in a few seconds.",
       "csrfStale": "This page is out of date: reload it (F5) to continue. Nothing was saved.",
+      "namesConflict": "The names of this request require approvals that cannot be combined ({{groups}}). Request a separate certificate for the names of each policy, or widen a pattern: *.example.com does not cover example.com, the pattern example.com covers both.",
       "downloadFailed": {
         "publicKey": "Failed to download the public key",
         "krl": "Failed to download the KRL",

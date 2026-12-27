@@ -474,8 +474,8 @@ PROD, SANDBOX = '*.prod.test', '*.sandbox.test'
 
 
 @pytest.mark.parametrize('policies, governs', [
-    ([(PROD, 1, 1), (None, 1, 2)], 0),               # two groups: the pattern governs
-    ([(PROD, 1, 1), (None, 3, None)], 0),            # neither covers the other
+    ([(PROD, 1, 1), (None, 1, 2)], 'refused'),       # two groups, a general policy like any other
+    ([(PROD, 1, 1), (None, 3, None)], 'refused'),    # neither covers the other
     ([(PROD, 1, None), (None, 2, None)], 1),         # the general one asks for more
     ([(PROD, 1, None), (None, 1, 2)], 1),
     ([(PROD, 2, 1), (None, 1, None)], 0),
@@ -483,7 +483,7 @@ PROD, SANDBOX = '*.prod.test', '*.sandbox.test'
     ([(PROD, 1, 1), (SANDBOX, 1, 2), (None, 1, 1)], 'refused'),
     ([(PROD, 1, 1), (SANDBOX, 1, 2)], 'refused'),
     ([(None, 1, 2), (PROD, 5, 1)], 0)])              # first by priority, a general policy judges every name
-def test_a_policy_without_a_pattern_refuses_no_request(app, policies, governs):
+def test_the_policy_that_governs_names_of_several(app, policies, governs):
     with app.app_context():
         assert _governing(*policies, names=['Payroll server', 'db.prod.test', 'bob.sandbox.test']) == governs
 
@@ -569,30 +569,6 @@ def test_a_partner_of_another_ca_is_named_to_who_may_read_it(app, scoped_ca, key
     summary = _summary(auth_client, approval_id)['request_summary']
     assert summary['names'] == ['CN:db.prod.test'] and summary['label'] == 'db.prod.test'
     assert summary['related_certificate'] == {'names': ['CN:hidden.prod.test'], 'trigger_names': ['CN:hidden.prod.test']}
-
-
-def test_the_scheduler_reports_a_conflict_as_a_failure(app, lax, groups, key, monkeypatch):  # noqa: F811
-    from services import auto_renewal_service as module
-    ca_id, _pid, write = lax
-    write({'approval_group_id': groups[0], 'operations': json.dumps(['renewal'])},
-          {'approval_group_id': groups[1], 'operations': json.dumps(['renewal'])})
-    failures = []
-    with app.app_context():
-        refid = db.session.get(CA, ca_id).refid
-        row = Certificate(refid=str(uuid.uuid4()), descr='x', caref=refid, crt=_stored(_cert(key, _directory('bob.sandbox.test', 'db.prod.test'))),
-                          subject='CN=db.prod.test', serial_number='77')
-        db.session.add(row)
-        db.session.commit()
-        service = module.AutoRenewalService
-        config = {**service.get_renewal_config(), 'enabled': True}
-        monkeypatch.setattr(service, 'get_renewal_config', staticmethod(lambda: config))
-        monkeypatch.setattr(service, 'get_certificates_for_renewal', staticmethod(lambda: [row]))
-        monkeypatch.setattr(module, 'check_renewable', lambda *a, **k: None)
-        monkeypatch.setattr(service, '_log_failure', staticmethod(lambda *a: failures.append(a)))
-        monkeypatch.setattr(service, 'send_summary_notification', staticmethod(lambda *a, **k: None), raising=False)
-        stats = service.run_auto_renewal()
-    assert stats['failed'] == 1 and stats['renewed'] == 0
-    assert len(failures) == 1 and 'different policies' in failures[0][2]
 
 
 # --- the protocols

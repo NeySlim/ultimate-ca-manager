@@ -17,7 +17,8 @@ export function RequestNames({ id, names = [], covered = [], policy, titleKey = 
       <RecordList key={id} label={title} step={NAMES_STEP}>
         {ordered.map((n) => (
           <RecordRow key={n} title={nameLine(n, t)} data-name={n}
-            badge={marked.has(n) && <Pill label={t('approvals.work.detail.nameCovered')} tone="warn" />} />
+            badge={marked.has(n) ? <Pill label={t('approvals.work.detail.nameCovered')} tone="warn" />
+              : marked.size > 0 && <Pill label={t('approvals.work.detail.nameNotCovered')} tone="muted" />} />
         ))}
       </RecordList>
       {children}

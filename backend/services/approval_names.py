@@ -25,12 +25,12 @@ _SAN_FIELDS = (('san_dns', 'DNS'), ('san_ip', 'IP'), ('san_email', 'Email'), ('s
 
 
 # Printable for Python, blank for a reader: the Hangul fillers, the empty Braille cell, what Unicode ignores
-_BLANK = re.compile('[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]')
+HIDDEN = re.compile('[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]')
 
 
 def written(value) -> str:
     """*value* on one line, a character that shows nothing (a line end, a text direction, a blank letter) made visible."""
-    return _BLANK.sub('\ufffd', ''.join(c if c.isprintable() else '\ufffd' for c in str(value)))
+    return HIDDEN.sub('\ufffd', ''.join(c if c.isprintable() else '\ufffd' for c in str(value)))
 
 
 def _entries(cns, sans=()) -> list:
@@ -153,6 +153,21 @@ def requested_key(data):
         return _normalize_key_type_label(parse_issue_key_type(kind, size, curve=data.get('curve')))
     except ValueError:
         return ' '.join(str(v) for v in (kind, size, data.get('curve')) if v)
+
+
+def others_of(names) -> list:
+    """The entries of *names* that no DNS pattern can cover: every SAN but the DNS names."""
+    return [n for n in names if not n.startswith(('CN:', 'DNS:'))]
+
+
+def no_new_name(names, organization, certificate) -> bool:
+    """Whether *certificate* has every entry of *names*, of any type, and the *organization* fields asked for."""
+    def plain(entry):
+        return entry.lower().rstrip('.') if entry.startswith('DNS:') else entry
+    held, owner = {plain(n) for n in object_names(certificate)}, organization_of(certificate.subject)
+    # A character that shows nothing is written as another: such a name is never told to be the same
+    return bool(names) and all(plain(n) in held and '\ufffd' not in n for n in names) and all(
+        set((organization or {}).get(field) or ()) <= set(values) for field, values in owner.items())
 
 
 def names_covered(policy, names) -> list:

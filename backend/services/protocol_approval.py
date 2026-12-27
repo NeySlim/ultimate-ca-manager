@@ -221,7 +221,7 @@ def expire_if_stale(approval) -> bool:
 def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_list=(),
                            csr_pem: str, identity: str, protocol_ref: str,
                            renewal: bool = False, extra: dict = None,
-                           former_refs=(), still_holding: Callable = None, names: list = None) -> Optional[ApprovalRequest]:
+                           former_refs=(), still_holding: Callable = None, names: list = None, renewed=None) -> Optional[ApprovalRequest]:
     """``None`` when the request may be issued now, else the
     ``ApprovalRequest`` holding it: the one already open for *protocol_ref*
     (pending, or decided and not yet delivered), or a new one when a policy
@@ -229,7 +229,9 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
     specific first: each scopes the policies. *names*: what the approvers read
     (``approval_names``), those of the CSR when UCM sets none. *former_refs*: earlier
     forms of the same reference, still recognised for requests held under them. *still_holding*: which of the policies
-    requiring approval still hold a new request, all of them when it fails. Raises
+    requiring approval still hold a new request, all of them when it fails. *renewed*: the certificate the
+    protocol verified the request renews, or what returns it when asked; valid, of this
+    CA and holding every name asked for already, it is never refused for them. Raises
     :class:`ApprovalsNotCombined` when its names need approvals no request can carry together,
     :class:`ApprovalGateUnavailable` when the policies cannot be evaluated."""
     from services.approval_gate import NamesApprovalConflict
@@ -241,21 +243,32 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
                                      in (None, getattr(ca, 'refid', None))):
             return existing
     policy = None
+    cns = [cn] if isinstance(cn, str) else list(cn or [])
+    if names is None:
+        names = approval_names.csr_names(csr_pem, cns, san_list or ())
+
+    def no_new_name():
+        from services.cert.issued_lookup import OK, issued_certificate_status
+        certificate = renewed() if callable(renewed) else renewed
+        return (certificate is not None and issued_certificate_status(ca, certificate)[1] == OK
+                and approval_names.no_new_name(names, extra, certificate))
+    others = approval_names.others_of(names)
     try:
         scope = dict(ca_id=ca.id, template_id=template_id, cn=cn, san_list=list(san_list or []),
                      operation=RENEWAL_OPERATIONS if renewal else 'issuance')
         try:
-            policy = PolicyEvaluationService.check_approval_required(**scope)
+            policy = PolicyEvaluationService.check_approval_required(
+                **scope, others=others, no_new_name=no_new_name)
         except NamesApprovalConflict as e:
             if still_holding is None:
                 raise
             policy = e.policy  # judged below, among the policies that still hold the request
         if policy is not None and still_holding is not None:
             policies = _still_holding(PolicyEvaluationService.approval_policies(**scope), still_holding, protocol)
-            policy = PolicyEvaluationService.governing_policy(policies, cn, scope['san_list'])
+            policy = PolicyEvaluationService.governing_policy(policies, cn, scope['san_list'], others, no_new_name)
     except NamesApprovalConflict as e:
         logger.warning("%s: request refused: %s", _LABELS[protocol], e)
-        raise ApprovalsNotCombined(NOT_COMBINED) from e
+        raise ApprovalsNotCombined(e.for_client(NOT_COMBINED)) from e
     except Exception as e:
         # Fail closed: a policy that cannot be read never lets a request through
         logger.error("%s: policy evaluation failed, refusing to issue: %s",
@@ -263,9 +276,6 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
         raise ApprovalGateUnavailable('Policy evaluation failed') from e
     if policy is None:
         return None
-    cns = [cn] if isinstance(cn, str) else list(cn or [])
-    if names is None:
-        names = approval_names.csr_names(csr_pem, cns, san_list or ())
     data = dict(extra or {}, names=names, protocol=protocol, protocol_ref=protocol_ref, ca_id=ca.id, ca_refid=ca.refid,
                 template_id=template_id, cn=cns[0] if cns else None, san=list(san_list or []), csr=csr_pem,
                 identity=identity, requested_by=f'{protocol}:{identity}', renewal=renewal)

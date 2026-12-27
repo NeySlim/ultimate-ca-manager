@@ -348,42 +348,65 @@ class PolicyEvaluationService:
     @staticmethod
     def check_approval_required(ca_id: int, template_id: int = None,
                                 cn: str = None, san_list: list = None,
-                                operation='issuance') -> Optional[CertificatePolicy]:
+                                operation='issuance', others=(), no_new_name=None) -> Optional[CertificatePolicy]:
         """The active policy governing *operation* that requires approval for this CA /
         template / names (dns_pattern; *cn* is one common name or a list), None otherwise:
         ``governing_policy`` of those in scope. For a revocation or renewal, *ca_id* is the issuing CA."""
         return PolicyEvaluationService.governing_policy(PolicyEvaluationService.approval_policies(
-            ca_id, template_id=template_id, cn=cn, san_list=san_list, operation=operation), cn, san_list)
+            ca_id, template_id=template_id, cn=cn, san_list=san_list, operation=operation),
+            cn, san_list, others, no_new_name)
 
     @staticmethod
-    def governing_policy(policies: list, cn=None, san_list: list = None) -> Optional[CertificatePolicy]:
-        """The one of *policies* (by priority) whose approval a request needs, or None. Each name, CN or
-        DNS SAN, has its own, the first that covers it; of several, the one asking for at least as many
-        votes, from the same group, as every other: a further name never chooses a laxer approval.
-        When none does, those with a name pattern govern over the one without; raises
-        NamesApprovalConflict only when two of these cannot be combined."""
-        governing = []
-        patterns = [(p, PolicyEvaluationService.dns_pattern_of(p)) for p in policies]
-        for name in dict.fromkeys([*_cn_list(cn), *(san_list or ())]) or [None]:
-            first = next((p for p, pattern in patterns if not pattern or (
-                name and PolicyEvaluationService._dns_pattern_covers(pattern, str(name)))), None)
-            if first is not None and first not in governing:
-                governing.append(first)
-                if len(governing) == len(patterns):
-                    break
-        if len(governing) < 2:
-            return governing[0] if governing else None
+    def governing_policy(policies: list, cn=None, san_list: list = None, others=(),
+                         no_new_name=None) -> Optional[CertificatePolicy]:
+        """The one of *policies* (by priority) whose approval a request needs, or None. Each DNS name, a
+        CN that may be one included, falls under the first that covers it; what no pattern can cover (a CN
+        in free text, *others*: the SANs of the other types) under the first without a pattern. The one
+        asking for at least as many votes, from the same group, as every other governs. Names that are
+        not DNS never refuse a request: those of its DNS names then govern. When these do not combine:
+        NamesApprovalConflict, unless *no_new_name* (called only then) tells that the request renews a
+        certificate verified by its caller that has every name already: the most votes, then priority."""
+        from utils.request_names import cn_may_be_host
+        patterns = [PolicyEvaluationService.dns_pattern_of(p) for p in policies]
+        general = next((i for i, pattern in enumerate(patterns) if not pattern), None)
+
+        def policy_of(name):
+            return next((i for i, pattern in enumerate(patterns) if not pattern
+                         or PolicyEvaluationService._dns_pattern_covers(pattern, name)), None)
+        names = [str(n) for n in san_list or () if n]
+        free = any(others or ())
+        for name in map(str, _cn_list(cn)):
+            index = policy_of(name)
+            if cn_may_be_host(name) or (index is not None and patterns[index]):
+                names.append(name)
+            else:
+                free = True
+        found = set()
+        for name in dict.fromkeys(names):
+            found |= {policy_of(name)} - {None}
+            if len(found) == len(policies):
+                break
+        wider = found | {general} if general is not None and (free or not names) else found
 
         def covers(one, other):
             return ((one.min_approvers or 1) >= (other.min_approvers or 1)
                     and other.approval_group_id in (None, one.approval_group_id))
-        narrowed = [p for p, pattern in patterns if pattern and p in governing]
-        for among in (governing, narrowed):
-            strictest = next((p for p in among if all(covers(p, other) for other in among)), None)
+        for among in (wider, found):
+            governing = [policies[i] for i in sorted(among)]
+            strictest = next((p for p in governing if all(covers(p, other) for other in governing)), None)
             if strictest is not None:
                 return strictest
+        if not found:
+            return None
+        if no_new_name is not None and no_new_name():
+            return max(governing, key=lambda p: p.min_approvers or 1)  # the first of equal ones
         from services.approval_gate import NamesApprovalConflict
-        raise NamesApprovalConflict(narrowed)
+        by_policy = {i: [] for i in sorted(found)}
+        for name in dict.fromkeys(names):
+            index = policy_of(name)
+            if index is not None:
+                by_policy[index].append(name)
+        raise NamesApprovalConflict(governing, list(by_policy.values()))
 
     @staticmethod
     def approval_policies(ca_id: int, template_id: int = None, cn: str = None, san_list: list = None,
@@ -703,9 +726,10 @@ class PolicyEvaluationService:
         """Label match, case and root dot ignored (RFC 4343): ``*.x`` and ``.x`` cover
         the names under x, ``x`` covers x too; ``*.`` covers wildcard names only. A wildcard name
         stands for one label (RFC 9525 §6.3): covered as soon as it can be a covered name."""
+        from utils.request_names import visible_host_text
         if pattern.strip() in ('*.', '*'):
             return name.strip().startswith('*.')
-        name = name.strip().lower().rstrip('.')
+        name = visible_host_text(name)
         if name.startswith('dns:'):
             name = name[4:].strip()
         base = pattern.strip().lower().rstrip('.')

@@ -597,4 +597,4 @@ def test_a_conflict_on_a_ca_or_its_cross_certificate_is_told(app, create_ca, mon
         else:
             answer = inspect.unwrap(cross_certificates.revoke_cross_certificate)(ca_id, 1)
         response = app.make_response(answer)
-        assert response.status_code == 409 and '"one", "two"' in response.get_json()['message']
+        assert response.status_code == 409 and '"one"; "two"' in response.get_json()['message']

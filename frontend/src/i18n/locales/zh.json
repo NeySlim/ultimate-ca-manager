@@ -6964,6 +6964,7 @@
         "extraSan": "新增的备用名称",
         "names": "名称（{{total}}）",
         "nameCovered": "受该策略约束",
+        "nameNotCovered": "不受该策略约束",
         "nameCoveredNote": "策略 {{policy}} 暂缓了此请求：其名称模式涵盖列表开头标记的名称。",
         "posedNamesOnly": "下方 CSR 中只使用其公钥：证书采用上方来自设备列表的名称，不包含 CSR 请求的任何其他内容。",
         "relatedNames": "第二张证书的名称 ({{total}})",
@@ -7135,6 +7136,7 @@
       },
       "serverBusy": "服务器正在处理另一项更改：请几秒钟后重试。",
       "csrfStale": "此页面已过期：请重新加载 (F5) 后继续。未保存任何内容。",
+      "namesConflict": "此请求中的名称需要无法合并的审批（{{groups}}）。请为每个策略的名称分别申请证书，或放宽名称模式：*.example.com 不涵盖 example.com，而模式 example.com 两者都涵盖。",
       "downloadFailed": {
         "publicKey": "下载公钥失败",
         "krl": "下载 KRL 失败",

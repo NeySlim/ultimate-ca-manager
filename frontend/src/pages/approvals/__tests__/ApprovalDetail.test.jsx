@@ -63,8 +63,8 @@ describe('ApprovalDetail', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('bob.sandbox.test, db.prod.test +4')
     const list = screen.getByRole('list', { name: 'Noms (7)' })
     expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'DNS : db.prod.testCouvert par la politique', 'CN : bob.sandbox.test', 'IP : 2001:db8::1', 'E-mail : a@b.test',
-      'URI : https://b.test/', 'UPN : bob@corp.test', 'DirName : CN=x'])
+      'DNS : db.prod.testCouvert par la politique', ...['CN : bob.sandbox.test', 'IP : 2001:db8::1', 'E-mail : a@b.test',
+        'URI : https://b.test/', 'UPN : bob@corp.test', 'DirName : CN=x'].map((n) => `${n}Non couvert par la politique`)])
     expect(screen.getByTestId('approval-names-note')).toHaveTextContent('Équipements')
   })
 
@@ -73,8 +73,8 @@ describe('ApprovalDetail', () => {
   it('names the second certificate of a pair to who may read it', () => {
     pair({ names: ['CN:b.prod.test', 'DNS:c.test'], trigger_names: ['CN:b.prod.test'] })
     const list = screen.getByRole('list', { name: 'Noms du second certificat (2)' })
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['CN : b.prod.testCouvert par la politique', 'DNS : c.test'])
-    expect(within(screen.getByRole('list', { name: 'Noms (1)' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['CN : b.prod.testCouvert par la politique', 'DNS : c.testNon couvert par la politique'])
+    expect(within(screen.getByRole('list', { name: 'Noms (1)' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['CN : a.test'])
     expect(screen.queryByTestId('approval-related-hidden')).toBeNull()
   })
 

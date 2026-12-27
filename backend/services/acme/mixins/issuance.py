@@ -454,7 +454,7 @@ class IssuanceMixin:
         from models.certificate_template import CertificateTemplate
         issued = protocol_approval.issued_names(
             csr, 'server_cert', san_template=db.session.get(CertificateTemplate, template_id) if template_id else None)
-        from services.acme.renewal_exemption import RenewalExemption
+        from services.acme.renewal_exemption import RenewalExemption, held_certificate
         self._renewal_exemption = RenewalExemption(order, csr, ca, template_id)
         try:
             approval = protocol_approval.gate_protocol_issuance(
@@ -463,7 +463,7 @@ class IssuanceMixin:
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url, **issued.organization,
                        'identifiers': json.loads(order.identifiers)},
-                still_holding=self._renewal_exemption.still_holding)
+                still_holding=self._renewal_exemption.still_holding, renewed=lambda: held_certificate(order, ca))
         except protocol_approval.ApprovalsNotCombined as e:
             self._names_refused = True
             return None, str(e)
@@ -484,6 +484,7 @@ class IssuanceMixin:
     def _device_approval_gate(self, order, csr_pem, ca):
         """``_approval_gate`` of a device order, judged and shown by the names UCM sets."""
         from services import protocol_approval
+        from services.acme.renewal_exemption import held_certificate
         try:
             _device, names = device_orders.order_names(order)
         except device_orders.DeviceWithdrawn:
@@ -496,7 +497,7 @@ class IssuanceMixin:
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url, 'identifiers': json.loads(order.identifiers),
                        'posed_names': names.described()},
-                names=posed_entries(names.described()))
+                names=posed_entries(names.described()), renewed=lambda: held_certificate(order, ca))
         except protocol_approval.ApprovalsNotCombined as e:
             self._names_refused = True
             return None, str(e)

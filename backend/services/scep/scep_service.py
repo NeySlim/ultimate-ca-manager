@@ -755,18 +755,18 @@ class SCEPService:
 
             # A policy requiring approval holds the request whatever the
             # profile's auto-approval: the approval queue then decides
-            held, gate_error = self._approval_gate(scep_req, csr, renewal)
+            held, gate_error = self._approval_gate(scep_req, csr, renewal, signer_cert if renewal else None)
             if gate_error:
                 if renewal:
                     # The gate rolled the request back already; nothing of it rides the entry's commit
                     db.session.rollback()
                     self._audit_renewal_refusal(signer_cert, gate_error, client_ip)
                 from services.protocol_approval import NOT_COMBINED
-                if gate_error == NOT_COMBINED:
+                if gate_error.startswith(NOT_COMBINED):
                     self._notify_intune_failure(transaction_id, csr_data, gate_error)
                 return self._create_error_response(
                     self.FAIL_BAD_REQUEST,
-                    gate_error if gate_error == NOT_COMBINED else "Server error evaluating the request",
+                    gate_error if gate_error.startswith(NOT_COMBINED) else "Server error evaluating the request",
                     transaction_id=transaction_id, recipient_nonce=sender_nonce,
                 ), 200
 
@@ -1376,7 +1376,7 @@ class SCEPService:
             return False
         return renewed == signer_cert
 
-    def _approval_gate(self, scep_req, csr, renewal):
+    def _approval_gate(self, scep_req, csr, renewal, renewed=None):
         """``(approval, None)`` when a policy holds the request (it stays
         pending, linked to the approval), ``(None, None)`` otherwise,
         ``(None, error)`` when the policies cannot be read (nothing stored)."""
@@ -1390,7 +1390,7 @@ class SCEPService:
                 csr_pem=csr.public_bytes(serialization.Encoding.PEM).decode(),
                 identity=f'transaction {scep_req.transaction_id}',
                 protocol_ref=protocol_approval.make_ref('scep', scep_req.transaction_id, self.ca_refid),
-                renewal=renewal,
+                renewal=renewal, renewed=renewed,
                 extra={'scep_request_id': scep_req.id, 'transaction_id': scep_req.transaction_id,
                        'profile_id': self.profile_id, 'client_ip': scep_req.client_ip,
                        **organization_of(csr.subject)})
