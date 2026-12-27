@@ -91,7 +91,7 @@ Uma solicitação aguarda **sete dias** por uma decisão. Passado esse prazo, é
 ## O que será emitido
 Antes da decisão, o detalhe e a janela de decisão descrevem o certificado tal como a sua emissão o construiria, com o CSR, o tipo, o modelo e as opções em conjunto. Uma CA intermediária é indicada em primeiro lugar, com os seus níveis e os seus limites de nome. A assinatura de respostas OCSP, a assinatura de código, o carimbo temporal, o início de sessão com cartão inteligente e «qualquer uso» são destacados, tal como um certificado cuja revogação os clientes não verificam. O que o UCM acrescenta a todos os certificados (identificadores de chave, endereços e política da CA) não é listado.
 
-Uma renovação diz se é idêntica ao certificado que renova ou o que difere. Quando um modelo, uma política ou a substituição da CA altera o que uma solicitação em espera emitiria, o detalhe diz o que mudou, as aprovações já dadas deixam de contar e os seus autores podem aprovar de novo. O UCM só assina o que o aprovador leu, e uma solicitação decidida conserva os termos da sua decisão.
+Uma renovação diz se é idêntica ao certificado que renova ou o que difere. Quando um modelo, uma política ou a substituição da CA altera o que uma solicitação em espera emitiria, o detalhe diz o que mudou, as aprovações já dadas deixam de contar e os seus autores podem aprovar de novo. O UCM só assina o que o aprovador leu, e uma solicitação aprovada conserva os termos da sua aprovação.
 
 ## Aprovando uma Solicitação
 

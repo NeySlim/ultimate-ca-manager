@@ -94,7 +94,7 @@ Une demande attend **sept jours** une décision. Passé ce délai, elle est clô
 ## Ce qui sera émis
 Avant la décision, le détail et la fenêtre de décision décrivent le certificat tel que son émission le construirait, CSR, type, modèle et options réunis. Une AC intermédiaire est annoncée en premier, avec ses niveaux et ses limites de nom. La signature des réponses OCSP, la signature de code, l’horodatage, l’ouverture de session par carte à puce et « tout usage » ressortent, comme un certificat dont les clients ne vérifient pas la révocation. Ce qu’UCM ajoute à chaque certificat (identifiants de clé, adresses et politique de l’AC) n’est pas listé.
 
-Un renouvellement dit s’il est identique au certificat renouvelé, ou ce qui en diffère. Quand un modèle, une politique ou le remplacement de l’AC change ce qu’une demande en attente émettrait, le détail dit ce qui a changé, les approbations déjà données ne comptent plus et leurs auteurs peuvent approuver de nouveau. UCM ne signe que ce que l’approbateur a lu, et une demande décidée garde les termes de sa décision.
+Un renouvellement dit s’il est identique au certificat renouvelé, ou ce qui en diffère. Quand un modèle, une politique ou le remplacement de l’AC change ce qu’une demande en attente émettrait, le détail dit ce qui a changé, les approbations déjà données ne comptent plus et leurs auteurs peuvent approuver de nouveau. UCM ne signe que ce que l’approbateur a lu, et une demande approuvée garde les termes de son approbation.
 
 ## Approuver une demande
 

@@ -91,7 +91,7 @@ Una richiesta attende **sette giorni** una decisione. Oltre quel termine viene c
 ## Cosa verrà emesso
 Prima della decisione, il dettaglio e la finestra di decisione descrivono il certificato come lo costruirebbe la sua emissione, con CSR, tipo, modello e opzioni insieme. Una CA intermedia viene indicata per prima, con i suoi livelli e i suoi limiti di nome. La firma delle risposte OCSP, la firma del codice, la marcatura temporale, l'accesso con smart card e «qualsiasi uso» sono evidenziati, come un certificato di cui i client non verificano la revoca. Ciò che UCM aggiunge a ogni certificato (identificatori di chiave, indirizzi e politica della CA) non è elencato.
 
-Un rinnovo dice se è identico al certificato che rinnova o che cosa cambia. Quando un modello, una politica o la sostituzione della CA cambia ciò che una richiesta in attesa emetterebbe, il dettaglio dice che cosa è cambiato, le approvazioni già date non contano più e i loro autori possono approvare di nuovo. UCM firma solo ciò che l'approvatore ha letto, e una richiesta decisa conserva i termini della sua decisione.
+Un rinnovo dice se è identico al certificato che rinnova o che cosa cambia. Quando un modello, una politica o la sostituzione della CA cambia ciò che una richiesta in attesa emetterebbe, il dettaglio dice che cosa è cambiato, le approvazioni già date non contano più e i loro autori possono approvare di nuovo. UCM firma solo ciò che l'approvatore ha letto, e una richiesta approvata conserva i termini della sua approvazione.
 
 ## Approvazione di una richiesta
 

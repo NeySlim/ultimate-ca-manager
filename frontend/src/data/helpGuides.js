@@ -3082,7 +3082,7 @@ A request waits **seven days** for a decision. Past that it is closed as expired
 ## What will be issued
 Before the decision, the detail and the decision window describe the certificate as its issuance would build it, the CSR, the type, the template and the options together. An intermediate CA is said first, with its levels and its name limits. OCSP response signing, code signing, time stamping, smart card logon and any usage stand out, as does a certificate whose revocation clients do not check. What UCM adds to every certificate (key identifiers, the addresses and the policy of the CA) is not listed.
 
-A renewal says whether it is identical to the certificate it renews, or what differs. When a template, a policy or the replacement of the CA changes what a waiting request would issue, the detail says what changed, the approvals already given no longer count and their authors may approve again. UCM signs nothing but what the approver read, and a decided request keeps the terms of its decision.
+A renewal says whether it is identical to the certificate it renews, or what differs. When a template, a policy or the replacement of the CA changes what a waiting request would issue, the detail says what changed, the approvals already given no longer count and their authors may approve again. UCM signs nothing but what the approver read, and an approved request keeps the terms of its approval.
 
 ## Approving a Request
 

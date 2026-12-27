@@ -176,7 +176,7 @@ Scripts: a `template_id` that names no template answers `400` (it was `404` on t
 
 The details and the decision window of a request now give the certificate as its issuance would build it: an intermediate CA, its limits, the usages, `ocsp-nocheck`, the policies, the addresses and every other extension, whether the CSR, the type, the template or the requester brings them. Look again at the requests already waiting before you approve them: they show it too.
 
-When a template, a policy or the replacement of a CA changes these terms while a request waits, the request says what changed. The approvals given from 2.254.11 on, before the change, no longer count, and their authors approve again; those given before the upgrade still count. A decided request keeps the terms of its decision.
+When a template, a policy or the replacement of a CA changes these terms while a request waits, the request says what changed. The approvals given from 2.254.11 on, before the change, no longer count, and their authors approve again; those given before the upgrade still count. An approved request keeps the terms of its approval, a rejected one those it was made with.
 
 Scripts: `POST /api/v2/approvals/{id}/approve` answers `409` with the type `urn:ucm:problem:approval-terms-changed` when the request would no longer issue what it did when it was made. Read the request and send `request_summary.terms.digest` as `terms_digest`. On SQLite, approving or rejecting while another write holds the database answers `503` with `Retry-After`: send it again.
 

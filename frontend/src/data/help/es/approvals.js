@@ -91,7 +91,7 @@ Una solicitud espera **siete días** una decisión. Pasado ese plazo se cierra c
 ## Lo que se emitirá
 Antes de la decisión, el detalle y la ventana de decisión describen el certificado tal como lo construiría su emisión, con el CSR, el tipo, la plantilla y las opciones. Una CA intermedia se anuncia en primer lugar, con sus niveles y sus límites de nombre. La firma de respuestas OCSP, la firma de código, el sellado de tiempo, el inicio de sesión con tarjeta inteligente y «cualquier uso» se destacan, igual que un certificado cuya revocación no comprueban los clientes. Lo que UCM añade a todo certificado (identificadores de clave, direcciones y política de la CA) no se enumera.
 
-Una renovación dice si es idéntica al certificado que renueva o qué cambia. Cuando una plantilla, una política o la sustitución de la CA cambia lo que emitiría una solicitud en espera, el detalle dice qué ha cambiado, las aprobaciones ya dadas dejan de contar y sus autores pueden aprobar de nuevo. UCM solo firma lo que leyó el aprobador, y una solicitud decidida conserva los términos de su decisión.
+Una renovación dice si es idéntica al certificado que renueva o qué cambia. Cuando una plantilla, una política o la sustitución de la CA cambia lo que emitiría una solicitud en espera, el detalle dice qué ha cambiado, las aprobaciones ya dadas dejan de contar y sus autores pueden aprobar de nuevo. UCM solo firma lo que leyó el aprobador, y una solicitud aprobada conserva los términos de su aprobación.
 
 ## Aprobar una solicitud
 
