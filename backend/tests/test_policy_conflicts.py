@@ -554,6 +554,17 @@ def test_the_whole_subject_must_be_there_already(asked, held):
         assert no_new_name(names_of(subject(HELD)), new, certificate)
 
 
+def test_a_cn_and_an_address_are_compared_as_names():
+    """A CN that is a DNS name in another case, an address moved from the SAN to the subject: nothing new."""
+    from services.approval_names import names_of, no_new_name
+    san = [x509.DNSName('a.test'), x509.RFC822Name('ops@a.test')]
+    certificate = x509.CertificateSigningRequestBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'a.test')])
+                                                                       ).add_extension(x509.SubjectAlternativeName(san), critical=False).sign(KEY, hashes.SHA256())
+    for cn, address, held in (('A.test', 'ops@a.test', True), ('A.test', 'other@a.test', False), ('b.test', 'ops@a.test', False)):
+        new = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn), x509.NameAttribute(NameOID.EMAIL_ADDRESS, address)])
+        assert no_new_name(names_of(new, san[:1]), new, certificate) is held
+
+
 def test_a_renewal_that_changes_its_subject_is_a_new_request(app, create_ca, policies):
     ca_id = create_ca(cn=f'Conflict CA {_tag()}')['id']
     old = _issued(app, ca_id, _key())
