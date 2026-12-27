@@ -88,6 +88,11 @@ Una chiusura come rifiutata notifica i webhook come un rifiuto; una chiusura com
 ## Termine ultimo
 Una richiesta attende **sette giorni** una decisione. Oltre quel termine viene chiusa come scaduta, non viene mai conteggiata tra quelle in attesa e lo scheduler dei rinnovi riprende per il suo certificato. Mentre un rinnovo attende l'approvazione, lo scheduler lascia il certificato a quella decisione, purché possa arrivare prima della scadenza del certificato; con una politica di rinnovo non rinnova mai senza di essa.
 
+## Cosa verrà emesso
+Prima della decisione, il dettaglio e la finestra di decisione descrivono il certificato come lo costruirebbe la sua emissione, con CSR, tipo, modello e opzioni insieme. Una CA intermedia viene indicata per prima, con i suoi livelli e i suoi limiti di nome. La firma delle risposte OCSP, la firma del codice, la marcatura temporale, l'accesso con smart card e «qualsiasi uso» sono evidenziati, come un certificato di cui i client non verificano la revoca. Ciò che UCM aggiunge a ogni certificato (identificatori di chiave, indirizzi e politica della CA) non è elencato.
+
+Un rinnovo dice se è identico al certificato che rinnova o che cosa cambia. Quando un modello, una politica o la CA cambia ciò che una richiesta in attesa emetterebbe, il dettaglio dice che cosa è cambiato, le approvazioni già date non contano più e i loro autori possono approvare di nuovo. UCM firma solo ciò che l'approvatore ha letto, e una richiesta decisa conserva i termini della sua decisione.
+
 ## Approvazione di una richiesta
 
 1. Clicca su una richiesta in attesa per visualizzarne i dettagli

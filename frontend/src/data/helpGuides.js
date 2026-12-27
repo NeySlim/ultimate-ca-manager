@@ -3079,6 +3079,11 @@ A closure as rejected notifies the webhooks as a rejection does; a closure as ap
 ## Deadline
 A request waits **seven days** for a decision. Past that it is closed as expired, is never counted as pending, and the renewal scheduler resumes for its certificate. While a renewal awaits approval, the scheduler leaves the certificate to that decision, as long as it can come before the certificate expires; under a renewal policy it never renews without one.
 
+## What will be issued
+Before the decision, the detail and the decision window describe the certificate as its issuance would build it, the CSR, the type, the template and the options together. An intermediate CA is said first, with its levels and its name limits. OCSP response signing, code signing, time stamping, smart card logon and any usage stand out, as does a certificate whose revocation clients do not check. What UCM adds to every certificate (key identifiers, the addresses and the policy of the CA) is not listed.
+
+A renewal says whether it is identical to the certificate it renews, or what differs. When a template, a policy or the CA changes what a waiting request would issue, the detail says what changed, the approvals already given no longer count and their authors may approve again. UCM signs nothing but what the approver read, and a decided request keeps the terms of its decision.
+
 ## Approving a Request
 
 1. Click a pending request to view its details

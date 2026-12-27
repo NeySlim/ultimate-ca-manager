@@ -88,6 +88,11 @@ Eine Schließung als abgelehnt benachrichtigt die Webhooks wie eine Ablehnung; e
 ## Frist
 Eine Anfrage wartet **sieben Tage** auf eine Entscheidung. Danach wird sie als abgelaufen geschlossen, nie als ausstehend gezählt, und der Erneuerungsplaner nimmt die Arbeit für ihr Zertifikat wieder auf. Während eine Erneuerung auf Genehmigung wartet, überlässt der Planer das Zertifikat dieser Entscheidung, solange sie vor dem Ablauf des Zertifikats fallen kann; unter einer Erneuerungsrichtlinie erneuert er nie ohne eine solche.
 
+## Was ausgestellt wird
+Vor der Entscheidung beschreiben die Details und das Entscheidungsfenster das Zertifikat so, wie seine Ausstellung es erzeugen würde: CSR, Typ, Vorlage und Optionen zusammen. Eine Zwischenzertifizierungsstelle wird zuerst genannt, mit ihren Ebenen und Namensbeschränkungen. OCSP-Antwortsignatur, Codesignatur, Zeitstempel, Smartcard-Anmeldung und „jede Verwendung“ sind hervorgehoben, ebenso ein Zertifikat, dessen Sperrung Clients nicht prüfen. Was UCM jedem Zertifikat hinzufügt (Schlüsselkennungen, Adressen und Richtlinie der CA), wird nicht aufgeführt.
+
+Eine Erneuerung sagt, ob sie mit dem erneuerten Zertifikat identisch ist oder was abweicht. Ändert eine Vorlage, eine Richtlinie oder die CA, was eine wartende Anfrage ausstellen würde, nennen die Details die Änderung, bereits erteilte Genehmigungen zählen nicht mehr und ihre Urheber können erneut genehmigen. UCM signiert nur, was der Genehmigende gelesen hat, und eine entschiedene Anfrage behält die Bedingungen ihrer Entscheidung.
+
 ## Eine Anfrage genehmigen
 
 1. Klicken Sie auf eine ausstehende Anfrage, um ihre Details anzuzeigen

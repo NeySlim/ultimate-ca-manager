@@ -69,7 +69,10 @@ const clickApproveOrReject = async (label) => {
     fireEvent.change(document.querySelector('textarea'), { target: { value: 'no' } })
   }
   const dialogButtons = screen.getAllByText(`approvals.${label}`).map(el => el.closest('button')).filter(Boolean)
-  fireEvent.click(dialogButtons[dialogButtons.length - 1])
+  const button = dialogButtons[dialogButtons.length - 1]
+  // Nothing is approved before its terms are read
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
 }
 
 describe('ApprovalsPage — opening what an approval issued', () => {
@@ -78,6 +81,7 @@ describe('ApprovalsPage — opening what an approval issued', () => {
     openWindow.mockReset()
     list.mockReset(); getStats.mockReset(); approve.mockReset(); reject.mockReset()
     list.mockResolvedValue({ data: [REQUEST] })
+    getById.mockReset().mockResolvedValue({ data: { ...REQUEST, request_summary: { terms: null } } })
     getStats.mockResolvedValue({ data: { pending: 1, approved: 0, rejected: 0, total: 1 } })
   })
 

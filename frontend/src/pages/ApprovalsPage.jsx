@@ -19,6 +19,8 @@ import { usePermission } from '../hooks'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { formatDate, cn } from '../lib/utils'
 import { showNotices } from '../lib/notices'
+import { DecisionTerms, TermsSection } from './approvals/RequestTerms'
+import { TERMS_CHANGED_PROBLEM } from './approvals/useRequestTerms'
 
 // What a request asks for: labels resolved via t() inside component
 const REQUEST_TYPES = {
@@ -60,10 +62,11 @@ function RequestNames({ summary, t }) {
   )
 }
 
-/** What else the certificate will be, computed by the server as it will issue it; only the lines it has. */
-function RequestTerms({ summary, t }) {
+/** What was asked for, where what will be issued is not known: only the lines it has. */
+function AskedTerms({ summary, t }) {
   const template = summary?.template_name || (summary?.template_id ? `#${summary.template_id}` : '')
   const lines = [
+    [t('approvals.summaryValidity'), summary?.validity_days],
     [t('certificates.template'), template],
     [t('common.keyType'), summary?.key_type],
     [t('common.organization'), summary?.organization?.join(', ')],
@@ -72,6 +75,7 @@ function RequestTerms({ summary, t }) {
     [t('customExtensions.title'), summary?.custom_extensions?.map((e) => (
       `${e.oid}${e.critical ? ` (${t('customExtensions.critical')})` : ''} ${e.value ?? ''}`)).join('\n')],
     ['OCSP Must-Staple', summary?.ocsp_must_staple ? t('common.yes') : ''],
+    [t('approvals.summaryExtraEkus'), summary?.extra_ekus?.join(', ')],
   ].filter(([, value]) => value)
   return lines.map(([label, value]) => (
     <Fragment key={label}>
@@ -118,6 +122,9 @@ export default function ApprovalsPage() {
   const [actionModal, setActionModal] = useState(null) // { type: 'approve'|'reject', request }
   const [comment, setComment] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
+  // The digest of the terms read, null until they are: nothing is approved before
+  const [digest, setDigest] = useState(null)
+  const [round, setRound] = useState(0)
 
   const loadData = useCallback(async () => {
     try {
@@ -260,7 +267,7 @@ export default function ApprovalsPage() {
       {
         label: t('approvals.approve'),
         icon: CheckCircle,
-        onClick: () => { setActionModal({ type: 'approve', request: row }); setComment('') },
+        onClick: () => { setDigest(null); setActionModal({ type: 'approve', request: row }); setComment('') },
       },
       {
         label: t('approvals.reject'),
@@ -285,7 +292,7 @@ export default function ApprovalsPage() {
       setActionLoading(true)
       let result
       if (type === 'approve') {
-        result = await approvalsService.approve(req.id, comment || undefined)
+        result = await approvalsService.approve(req.id, comment || undefined, digest || undefined)
         if (result?.data?.certificate_issued && result.data.certificate?.revoked) {
           showSuccess(t('approvals.revocationPerformed'))
         } else if (result?.data?.certificate_issued) {
@@ -312,6 +319,13 @@ export default function ApprovalsPage() {
       if (issued?.id) openEntity('certificate', issued.id)
       else if (issued?.ca_id) openEntity('ca', issued.ca_id)
     } catch (err) {
+      if (err?.data?.type === TERMS_CHANGED_PROBLEM) {
+        // Read again in the same window, then decided
+        showError(t('approvals.terms.changedMeanwhile'))
+        setDigest(null)
+        setRound((n) => n + 1)
+        return
+      }
       // The server says why (already closed by someone else, expired...);
       // the list is reloaded so the request shows its real state
       showError(err?.message || t('approvals.actionFailed'))
@@ -331,6 +345,8 @@ export default function ApprovalsPage() {
         </Badge>
         <RequestTypeBadge type={selectedRequest.request_type} t={t} />
       </div>
+
+      <TermsSection key={selectedRequest.id} req={selectedRequest} />
 
       <RequestNames summary={selectedRequest.request_summary} t={t} />
 
@@ -382,19 +398,7 @@ export default function ApprovalsPage() {
                   <div className="text-text-primary">{t('approvals.triggerScheduler')}</div>
                 </>
               )}
-              {selectedRequest.request_summary.validity_days && (
-                <>
-                  <div className="text-text-tertiary">{t('approvals.summaryValidity')}</div>
-                  <div className="text-text-primary">{selectedRequest.request_summary.validity_days}</div>
-                </>
-              )}
-              <RequestTerms summary={selectedRequest.request_summary} t={t} />
-              {selectedRequest.request_summary.extra_ekus?.length > 0 && (
-                <>
-                  <div className="text-text-tertiary">{t('approvals.summaryExtraEkus')}</div>
-                  <div className="text-text-primary font-mono break-all">{selectedRequest.request_summary.extra_ekus.join(', ')}</div>
-                </>
-              )}
+              {!selectedRequest.request_summary.terms && <AskedTerms summary={selectedRequest.request_summary} t={t} />}
               {selectedRequest.request_summary.extra_san?.length > 0 && (
                 <>
                   <div className="text-text-tertiary">{t('approvals.summaryExtraSan')}</div>
@@ -452,6 +456,7 @@ export default function ApprovalsPage() {
                     <span className="font-medium text-text-primary">{approval.username}</span>
                     <span className="text-text-tertiary text-xs">{formatDate(approval.timestamp)}</span>
                   </div>
+                  {approval.outdated && <p className="status-warning-text mt-0.5">{t('approvals.terms.voteOutdated')}</p>}
                   {approval.comment && (
                     <p className="text-text-secondary mt-0.5">{approval.comment}</p>
                   )}
@@ -467,7 +472,7 @@ export default function ApprovalsPage() {
         <div className="border-t border-border pt-3 flex gap-2">
           <Button
             size="sm"
-            onClick={() => { setActionModal({ type: 'approve', request: selectedRequest }); setComment('') }}
+            onClick={() => { setDigest(null); setActionModal({ type: 'approve', request: selectedRequest }); setComment('') }}
           >
             <CheckCircle size={14} className="mr-1" /> {t('approvals.approve')}
           </Button>
@@ -522,7 +527,7 @@ export default function ApprovalsPage() {
         open={!!actionModal}
         onOpenChange={(open) => { if (!open) { setActionModal(null); setComment('') } }}
         title={actionModal?.type === 'approve' ? t('approvals.approveRequest') : t('approvals.rejectRequest')}
-        size="sm"
+        size="md"
       >
         <div className="p-4 space-y-4">
           <div className="flex items-center gap-2 text-sm">
@@ -538,10 +543,8 @@ export default function ApprovalsPage() {
             </span>
           </div>
 
+          {actionModal && <DecisionTerms key={`${actionModal.request.id}:${round}`} req={actionModal.request} onRead={setDigest} />}
           <RequestNames summary={actionModal?.request?.request_summary} t={t} />
-          <div className="grid grid-cols-2 gap-2 text-sm empty:hidden">
-            <RequestTerms summary={actionModal?.request?.request_summary} t={t} />
-          </div>
 
           <Textarea
             label={t('approvals.comment')}
@@ -562,7 +565,7 @@ export default function ApprovalsPage() {
             <Button
               variant={actionModal?.type === 'approve' ? 'primary' : 'danger'}
               onClick={handleAction}
-              disabled={actionLoading || (actionModal?.type === 'reject' && !comment.trim())}
+              disabled={actionLoading || (actionModal?.type === 'reject' ? !comment.trim() : digest === null)}
             >
               {actionLoading ? <LoadingSpinner size="sm" /> : (
                 actionModal?.type === 'approve' ? t('approvals.approve') : t('approvals.reject')
