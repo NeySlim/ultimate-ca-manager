@@ -172,12 +172,17 @@ def same_names(names) -> set:
             for n in names}
 
 
-def no_new_name(names, organization, certificate) -> bool:
-    """Whether *certificate* has every entry of *names*, of any type, and the *organization* fields asked for."""
-    held, owner = same_names(object_names(certificate)), organization_of(certificate.subject)
+def _attributes(subject) -> set:
+    """The attributes of an x509 *subject* that ``names_of`` does not write, whatever their order and string type."""
+    return {(a.oid, a.value) for a in subject if a.oid not in (x509.NameOID.COMMON_NAME, x509.NameOID.EMAIL_ADDRESS)}
+
+
+def no_new_name(names, subject, certificate) -> bool:
+    """Whether *certificate* has every entry of *names*, of any type, and every attribute of the *subject* asked for."""
+    held = same_names(object_names(certificate))
     # A character that shows nothing is written as another: such a name is never told to be the same
-    return bool(names) and same_names(names) <= held and not any('\ufffd' in n for n in names) and all(
-        set((organization or {}).get(field) or ()) <= set(values) for field, values in owner.items())
+    return (bool(names) and same_names(names) <= held and not any('\ufffd' in n for n in names)
+            and subject is not None and _attributes(subject) <= _attributes(certificate.subject))
 
 
 def names_covered(policy, names) -> list:

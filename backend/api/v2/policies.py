@@ -1621,7 +1621,8 @@ def decidable_approvals() -> set:
     member_of = _group_membership_of(user)
     pending = (ApprovalRequest.query.options(db.joinedload(ApprovalRequest.policy))
                .filter(ApprovalRequest.status == 'pending', _approvals_seen(), _approvals_seen('write:approvals')))
-    return {req.id for req in pending if _decision_rights(user, req, member_of)['approve'] is None}
+    return {req.id for req in pending
+            if _decision_rights(user, req, member_of)['approve'] is None and not req.unreadable()}
 
 
 @bp.route('/api/v2/approvals', methods=['GET'])

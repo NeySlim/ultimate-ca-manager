@@ -156,6 +156,7 @@ class IssuedNames(NamedTuple):
     dns: list
     shown: list
     organization: dict
+    subject: x509.Name
 
 
 def issued_names(csr, cert_type, *, override_subject=None, override_san=None, renewal_of=None,
@@ -173,7 +174,7 @@ def issued_names(csr, cert_type, *, override_subject=None, override_san=None, re
         sans = [*(override_san or ()), *(approval_names.sans_of(csr) if override_san is None else ()),
                 *(approval_names.sans_of(renewal_of) if renewal_of is not None else ())]
     return IssuedNames(common_names(subject), [n.value for n in sans if isinstance(n, x509.DNSName)],
-                       approval_names.names_of(subject, sans), approval_names.organization_of(subject))
+                       approval_names.names_of(subject, sans), approval_names.organization_of(subject), subject)
 
 
 def request_data(approval) -> dict:
@@ -224,7 +225,7 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
                            csr_pem: str, identity: str, protocol_ref: str,
                            renewal: bool = False, extra: dict = None,
                            former_refs=(), still_holding: Callable = None, names: list = None, renewed=None,
-                           issued: list = None) -> Optional[ApprovalRequest]:
+                           issued: list = None, subject=None) -> Optional[ApprovalRequest]:
     """``None`` when the request may be issued now, else the
     ``ApprovalRequest`` holding it: the one already open for *protocol_ref*
     (pending, or decided and not yet delivered), or a new one when a policy
@@ -234,7 +235,7 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
     forms of the same reference, still recognised for requests held under them. *still_holding*: which of the policies
     requiring approval still hold a new request, all of them when it fails. *renewed*: the certificate the
     protocol verified the request renews, or what returns it when asked; valid, of this
-    CA and holding every name asked for already, it is never refused for them; *issued*: these names when *names* does not write them whole. Raises
+    CA and holding every name and attribute of *subject* asked for already, it is never refused for them; *issued*: these names when *names* does not write them whole. Raises
     :class:`ApprovalsNotCombined` when its names need approvals no request can carry together,
     :class:`ApprovalGateUnavailable` when the policies cannot be evaluated."""
     from services.approval_gate import NamesApprovalConflict
@@ -254,7 +255,7 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
         from services.cert.issued_lookup import OK, issued_certificate_status
         certificate = renewed() if callable(renewed) else renewed
         return (certificate is not None and issued_certificate_status(ca, certificate)[1] == OK
-                and approval_names.no_new_name(issued or names, extra, certificate))
+                and approval_names.no_new_name(issued or names, subject, certificate))
     others = approval_names.others_of(names)
     try:
         scope = dict(ca_id=ca.id, template_id=template_id, cn=cn, san_list=list(san_list or []),

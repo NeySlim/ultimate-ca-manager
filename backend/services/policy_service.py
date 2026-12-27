@@ -409,13 +409,13 @@ class PolicyEvaluationService:
     def governing_policy(policies: list, cn=None, san_list: list = None, others=(),
                          no_new_name=None) -> Optional[CertificatePolicy]:
         """The one of *policies* (by priority) whose approval a request needs, or None. Each DNS name, a
-        CN that may be one included, falls under the first that covers it; what no pattern can cover (a CN
-        in free text, *others*: the SANs of the other types) under the first without a pattern. The one
-        asking for at least as many votes, from the same group, as every other governs. Names that are
+        CN that may be one included, falls under the first that covers it; what no pattern covers (a CN
+        in free text, or of one label beside a DNS name, *others*: the SANs of the other types) under the
+        first without a pattern. The one asking for at least as many votes, from the same group, as every other governs. Names that are
         not DNS never refuse a request: those of its DNS names then govern. When these do not combine:
         NamesApprovalConflict, unless *no_new_name* (called only then) tells that the request renews a
         certificate verified by its caller that has every name already: the most votes, then priority."""
-        from utils.request_names import cn_may_be_host
+        from utils.request_names import cn_may_be_host, visible_host_text
         patterns = [PolicyEvaluationService.dns_pattern_of(p) for p in policies]
         general = next((i for i, pattern in enumerate(patterns) if not pattern), None)
 
@@ -423,10 +423,12 @@ class PolicyEvaluationService:
             return next((i for i, pattern in enumerate(patterns) if not pattern
                          or PolicyEvaluationService._dns_pattern_covers(pattern, name)), None)
         names = [str(n) for n in san_list or () if n]
-        free = any(others or ())
+        free, beside_dns = any(others or ()), bool(names)
         for name in map(str, _cn_list(cn)):
             index = policy_of(name)
-            if cn_may_be_host(name) or (index is not None and patterns[index]):
+            # A CN of one label (a machine, an account) beside a DNS name is never issued as one
+            host = cn_may_be_host(name) and not (beside_dns and '.' not in visible_host_text(name))
+            if host or (index is not None and patterns[index]):
                 names.append(name)
             else:
                 free = True

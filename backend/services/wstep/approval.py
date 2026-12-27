@@ -55,7 +55,7 @@ def make_gate(ca, *, operation, profile, identity=None, extra=None):
             # By refid, which a restore keeps; the id form names requests held before it
             protocol_ref=protocol_approval.make_ref('wstep', operation, ca.refid, requester, csr_ref),
             former_refs=(protocol_approval.make_ref('wstep', operation, ca.id, requester, csr_ref),),
-            renewal=operation == 'renew', extra=data, renewed=renewal_of)
+            renewal=operation == 'renew', extra=data, renewed=renewal_of, subject=issued.subject)
     return gate
 
 

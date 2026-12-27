@@ -152,6 +152,19 @@ def test_the_stats_count_what_the_caller_may_decide_not_what_it_sees(app, create
     assert _decidable(bob) == before['bob'] - 1
 
 
+def test_a_request_that_does_not_read_is_not_work_left(app, setting):
+    """Approve would refuse it: neither the menu nor the overview counts it."""
+    bob = _login(app, setting['bob'])
+    before = _decidable(bob)
+    with app.app_context():
+        db.session.get(ApprovalRequest, setting['req']).request_data = 'not JSON'
+        db.session.commit()
+    assert _rights(bob, setting['req']) == {'approve': 'unreadable', 'reject': None}
+    assert _decidable(bob) == before - 1
+    items = bob.get('/api/v2/dashboard/queue?kind=approval_pending').get_json()['data']['items']
+    assert {i['id']: i['decidable'] for i in items}[setting['req']] is False
+
+
 def test_the_queue_tells_the_approvals_the_caller_may_settle(app, setting):
     """The overview's count and the side menu's are one: a request the caller asked for is not its work."""
     for name, able in (('alice', False), ('bob', True), ('carol', False)):

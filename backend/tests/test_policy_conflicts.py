@@ -121,12 +121,70 @@ def test_a_cn_in_free_text_never_refuses_a_dns_name(app, create_ca, policies, cn
 @pytest.mark.parametrize('cn', [
     'secret.corp.test', 'secret.corp.test.', ' secret.corp.test ', 'SECRET.Corp.Test', '*.corp.test', 's*.corp.test',
     'xn--bcher-kva.corp.test', 'bücher.corp.test', 'secret。corp。test', 'ｓｅｃｒｅｔ.corp.test', 'secret\u200b.corp.test',
-    'secret.corp.test\u3164', 'my_host.corp.test', 'db_1.prod.test', 'münchen.prod.test', 'd*.prod.test', 'intranet', 'secret.corp.999'])
+    'secret.corp.test\u3164', 'my_host.corp.test', 'db_1.prod.test', 'münchen.prod.test', 'd*.prod.test', 'secret.corp.999'])
 def test_a_cn_that_may_name_a_host_is_judged_however_it_is_written(app, create_ca, policies, cn):
     ca_id = create_ca(cn=f'Conflict CA {_tag()}')['id']
     policies(ca_id, (SANDBOX, 1, 0), (None, 1, 1))
     with app.app_context(), pytest.raises(NamesApprovalConflict):
         PolicyEvaluationService.check_approval_required(ca_id, cn=cn, san_list=['x.sandbox.test'])
+
+
+ONE_LABEL = ['WIN11', '1f0c7e9a-52d4-4a4e-9d0f-6d1c0f0a9b11', 'alice', 'intranet', 'intranet.', '*']
+
+
+@pytest.mark.parametrize('cn', ONE_LABEL)
+def test_a_cn_of_one_label_beside_a_dns_name_only_asks_for_more(app, create_ca, policies, cn):
+    ca_id = create_ca(cn=f'Conflict CA {_tag()}')['id']
+    ids = policies(ca_id, (SANDBOX, 1, 0), (None, 1, 1))
+    assert _asks(app, ca_id, cn=cn, san_list=['x.sandbox.test']) == ids[0]
+    assert _asks(app, ca_id, cn=cn, san_list=[]) == ids[1]  # alone, it is the name of the host
+    with pytest.raises(NamesApprovalConflict):
+        _asks(app, ca_id, cn=cn, san_list=['x.sandbox.test', 'www.other.test'])
+    with app.app_context():
+        db.session.get(CertificatePolicy, ids[1]).approval_group_id = None
+        db.session.get(CertificatePolicy, ids[0]).approval_group_id = None
+        db.session.get(CertificatePolicy, ids[1]).min_approvers = 2
+        db.session.commit()
+    assert _asks(app, ca_id, cn=cn, san_list=['x.sandbox.test']) == ids[1]
+
+
+def test_a_cn_of_one_label_a_pattern_covers_is_judged(app, create_ca, policies):
+    ca_id = create_ca(cn=f'Conflict CA {_tag()}')['id']
+    policies(ca_id, (SANDBOX, 1, 0), ('intranet', 1, 1))
+    with pytest.raises(NamesApprovalConflict):
+        _asks(app, ca_id, cn='intranet', san_list=['x.sandbox.test'])
+
+
+@pytest.mark.parametrize('cert_type', ['server', 'client', 'email', 'combined'])
+@pytest.mark.parametrize('cn', ONE_LABEL[:4])
+def test_the_issuance_never_copies_it_to_a_dns_name_beside_another(cert_type, cn):
+    from services.trust_store.csr_operations_mixin import certificate_names
+    from utils.san_parse import auto_san_buckets_from_cn
+    assert auto_san_buckets_from_cn(cn, cert_type)['san_dns'] == []
+    for kind in ('server_cert', 'device_cert', 'client_cert', 'email_cert', 'code_signing'):
+        _subject, sans, *_ = certificate_names(_request(KEY, cn, ['x.sandbox.test']), kind)
+        assert [n.value for n in sans if isinstance(n, x509.DNSName)] == ['x.sandbox.test']
+
+
+@pytest.mark.parametrize('path', ['form', 'csr', 'est', 'scep', 'wstep'])
+def test_a_machine_named_by_one_label_is_queued(app, create_ca, operator, auth_client, policies, path):  # noqa: F811
+    ca_id = create_ca(cn=f'Conflict CA {_tag()}')['id']
+    ids = policies(ca_id, (SANDBOX, 1, 0), (None, 1, 1))
+    csr = _request(_key(), 'WIN11', ['win11.sandbox.test'])
+    if path == 'form':
+        r = operator.post('/api/v2/certificates', json={'cn': 'WIN11', 'san_dns': ['win11.sandbox.test'], 'ca_id': ca_id})
+        assert r.status_code == 200, r.data
+    elif path == 'csr':
+        pem = csr.public_bytes(serialization.Encoding.PEM).decode()
+        csr_id = auth_client.post('/api/v2/csrs/upload', json={'pem': pem, 'name': _tag()}).get_json()['data']['id']
+        r = operator.post(f'/api/v2/csrs/{csr_id}/sign', json={'ca_id': ca_id})
+        assert r.status_code == 200, r.data
+    else:
+        with app.test_request_context():
+            _gate(path, db.session.get(CA, ca_id), csr, None)
+    assert _held(app, ids) == [1, 0]
+    data = requests_of(app, ids[0])[0][2]
+    assert 'CN:WIN11' in data.get('names', ['CN:WIN11']) and data['trigger_names'] == ['DNS:win11.sandbox.test']
 
 
 def test_a_cn_a_pattern_covers_is_judged_whatever_its_shape(app, create_ca, policies):
@@ -454,7 +512,7 @@ def _order(order_id):
     ({'org': None}, True), ({'cn': 'ren\u200bewed'}, False)])
 def test_every_name_of_any_type_must_be_there_already(asked, held):
     import ipaddress
-    from services.approval_names import names_of, no_new_name, organization_of, sans_of
+    from services.approval_names import names_of, no_new_name, sans_of
     from utils.upn_san import build_upn_other_name
 
     def request(cn='renewed', dns=('a.test', 'b.test', '*.w.test'), ip='192.0.2.1', mail='a@a.test', uri='urn:a',
@@ -467,7 +525,44 @@ def test_every_name_of_any_type_must_be_there_already(asked, held):
         return x509.CertificateSigningRequestBuilder().subject_name(x509.Name(subject)).add_extension(
             x509.SubjectAlternativeName(sans), critical=False).sign(KEY, hashes.SHA256())
     new = request(**asked)
-    assert no_new_name(names_of(new.subject, sans_of(new)), organization_of(new.subject), request()) is held
+    assert no_new_name(names_of(new.subject, sans_of(new)), new.subject, request()) is held
+
+
+O, OU, L, UID, DC = (NameOID.ORGANIZATION_NAME, NameOID.ORGANIZATIONAL_UNIT_NAME, NameOID.LOCALITY_NAME, NameOID.USER_ID,
+                     NameOID.DOMAIN_COMPONENT)
+HELD = ((NameOID.COMMON_NAME, 'a.test'), (O, 'Example'), (OU, 'IT'), (OU, 'Web'), (L, 'Paris'), (UID, 'u1'), (DC, 'corp'),
+        (NameOID.TITLE, 'Engineer'), (NameOID.SERIAL_NUMBER, '42'), (NameOID.COUNTRY_NAME, 'FR'))
+
+
+@pytest.mark.parametrize('asked, held', [
+    (HELD, True), (HELD[::-1], True), (HELD[:3], True), ((*HELD, (OU, 'IT')), True),
+    *(((*HELD[:1], (oid, 'other')), False) for oid in (O, OU, L, UID, DC, NameOID.TITLE, NameOID.SERIAL_NUMBER, NameOID.GIVEN_NAME)),
+    ((*HELD[:1], (NameOID.COUNTRY_NAME, 'BE')), False), ((*HELD[:1], (O, 'IT')), False), ((*HELD[:1], (O, 'Example\u200b')), False)])
+def test_the_whole_subject_must_be_there_already(asked, held):
+    from cryptography.x509.name import _ASN1Type
+    from services.approval_names import names_of, no_new_name
+
+    def subject(attributes, **kwargs):
+        return x509.Name([x509.NameAttribute(oid, value, **kwargs) for oid, value in attributes])
+    certificate = x509.CertificateSigningRequestBuilder().subject_name(subject(HELD)).sign(KEY, hashes.SHA256())
+    new = subject(asked)
+    assert no_new_name(names_of(new), new, certificate) is held
+    if asked is HELD:  # another string type is the same value (RFC 5280 §7.1)
+        new = subject(HELD[1:3], _type=_ASN1Type.BMPString)
+        assert no_new_name(names_of(subject(HELD)), new, certificate)
+
+
+def test_a_renewal_that_changes_its_subject_is_a_new_request(app, create_ca, policies):
+    ca_id = create_ca(cn=f'Conflict CA {_tag()}')['id']
+    old = _issued(app, ca_id, _key())
+    ids = policies(ca_id, *TORN)
+    for extra, held in (((NameOID.TITLE, 'Administrator'),), 0), ((), 1):
+        name = x509.Name([*_directory('renewed'), *(x509.NameAttribute(*a) for a in extra)])
+        csr = x509.CertificateSigningRequestBuilder().subject_name(name).add_extension(
+            x509.SubjectAlternativeName([x509.DNSName(n) for n in BOTH]), critical=False).sign(_key(), hashes.SHA256())
+        with app.test_request_context():
+            _gate('scep', db.session.get(CA, ca_id), csr, old)
+        assert _held(app, ids) == [0, held]
 
 
 @pytest.mark.parametrize('state', ['revoked', 'archived', 'expired', 'other-ca'])

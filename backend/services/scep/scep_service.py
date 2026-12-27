@@ -1390,7 +1390,7 @@ class SCEPService:
                 csr_pem=csr.public_bytes(serialization.Encoding.PEM).decode(),
                 identity=f'transaction {scep_req.transaction_id}',
                 protocol_ref=protocol_approval.make_ref('scep', scep_req.transaction_id, self.ca_refid),
-                renewal=renewal, renewed=renewed,
+                renewal=renewal, renewed=renewed, subject=csr.subject,
                 extra={'scep_request_id': scep_req.id, 'transaction_id': scep_req.transaction_id,
                        'profile_id': self.profile_id, 'client_ip': scep_req.client_ip,
                        **organization_of(csr.subject)})
