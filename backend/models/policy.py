@@ -213,7 +213,7 @@ class ApprovalRequest(db.Model):
             'username': username,
             'action': action,  # 'approve' or 'reject'
             'comment': comment,
-            'timestamp': utc_isoformat(utc_now())
+            'timestamp': utc_now().isoformat()
         })
         self.approvals = json.dumps(approvals)
         
