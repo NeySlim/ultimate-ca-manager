@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.backends import default_backend
 
 from models import CA, Certificate, db
+from models.ca import cached_scope
 from utils.ca_serial_counter import (
     log_commit_failure, next_ca_serial, retry_on_serial_collision,
     rollback_unless_serial_collision)
@@ -150,6 +151,7 @@ class CASigningMixin:
             )
 
     @staticmethod
+    @cached_scope
     @retry_on_serial_collision
     def sign_csr_from_crypto(
         ca: CA,

@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import InvalidRequestError, SQLAlchemyError
 
 from models import db, CA, Certificate, RevokedSerial, SystemConfig
+from models.ca import cached_scope
 from security.encryption import encrypt_private_key
 from services.file_regen_service import mirror_private_key
 from utils.dn_parse import most_specific_common_name
@@ -269,6 +270,7 @@ def _stored_eddsa_name(cert: Certificate):
         return None
 
 
+@cached_scope
 def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 'system',
                                actor_user_id=None, rekey: bool = True, regenerate_crl: bool = True,
                                trigger: str = 'manual', known_serial=SERIAL_UNSET,

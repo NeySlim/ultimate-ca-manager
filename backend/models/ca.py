@@ -69,15 +69,21 @@ def _request_cache(name):
     return None if scope is None else scope.setdefault(name, {})
 
 
-def clear_request_caches():
+def forget_revocations():
+    """Forget the cached revocations and holds, not the issuers: those hang on the certificates."""
+    clear_request_caches([n for n in _CACHE_NAMES if n not in ('_ucm_issuing_ca', '_ucm_is_root')])
+
+
+def clear_request_caches(names=_CACHE_NAMES):
     """Forget the cached chain walks (after a revocation in the same request or scope)."""
     scope = _SCOPE.get()
     if scope is not None:
-        scope.clear()
+        for name in names:
+            scope.pop(name, None)
     try:
         from flask import g, has_request_context
         if has_request_context():
-            for name in _CACHE_NAMES:
+            for name in names:
                 if hasattr(g, name):
                     delattr(g, name)
     except Exception:

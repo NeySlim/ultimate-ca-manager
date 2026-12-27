@@ -10,6 +10,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 
 from models import db, CA, Certificate
+from models.ca import cached_scope
 from services.ca.ca_signing import CAOfflineError
 from services.cert.unique_subject import (SubjectTaken, audit_override, refuse_taken_subject,
                                           successor_holder)
@@ -219,6 +220,7 @@ class CSRMixin:
         return certificate
 
     @staticmethod
+    @cached_scope
     @retry_on_serial_collision
     def sign_csr(
         cert_id: int,
