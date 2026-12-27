@@ -107,14 +107,16 @@ def _retry_message(what: str, trigger: str) -> str:
 class RenewalError(Exception):
     """A renewal refused or failed: ``status`` is the HTTP code to answer,
     ``problem_type`` the FIPS problem type when FIPS mode refused it, ``overtaken``
-    True when another request changed the row or its pair meanwhile (a retry may pass)."""
+    True when another request changed the row or its pair meanwhile (a retry may pass),
+    ``of_related`` True when it is the other member of the pair that is refused."""
 
-    def __init__(self, message: str, status: int = 400, problem_type=None, overtaken=False):
+    def __init__(self, message: str, status: int = 400, problem_type=None, overtaken=False, of_related=False):
         super().__init__(message)
         self.message = str(message)
         self.status = int(status)
         self.problem_type = problem_type
         self.overtaken = bool(overtaken)
+        self.of_related = bool(of_related)
 
     def __str__(self) -> str:
         return self.message
@@ -312,7 +314,7 @@ def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 's
                 if is_cert:
                     raise
                 raise RenewalError(f'Related certificate {member.id}: {e.message}', e.status,
-                                   e.problem_type, e.overtaken) from e
+                                   e.problem_type, e.overtaken, of_related=True) from e
             if pair and index == 0:
                 renewed_a = x509.load_pem_x509_certificate(staged_member['cert_pem'])
             staged_all.append(staged_member)
@@ -332,12 +334,16 @@ def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 's
             try:
                 next_ca_serial(s['ca'])
             except IssuerWithdrawn as e:
-                raise RenewalError(str(e), 409) from e
+                raise RenewalError(str(e), 409, of_related=s['cert'].id != cert.id) from e
         # The renewed row is the same entity (RFC 5280 §4.1.2.6), and so is its pair partner
         rows = [s['cert'] for s in staged_all]
         for s in staged_all:
-            _refuse_taken(s['ca'], x509.load_pem_x509_certificate(s['cert_pem']), rows, trigger, username,
-                          previous=previous)
+            try:
+                _refuse_taken(s['ca'], x509.load_pem_x509_certificate(s['cert_pem']), rows, trigger, username,
+                              previous=previous)
+            except RenewalError as e:
+                e.of_related = s['cert'].id != cert.id
+                raise
     except Exception:
         db.session.rollback()
         raise
@@ -490,11 +496,11 @@ def _strict_refusal(row, related=False) -> 'RenewalError | None':
         reason = f'its subjectAltName {kind} {value!r} is not ASCII (IA5String)'
     elif defects.empty_san and defects.empty_subject:
         return RenewalError(f'{what} cannot be renewed: its subjectAltName and its subject are '
-                            'both empty (RFC 5280 section 4.2.1.6)', 400)
+                            'both empty (RFC 5280 section 4.2.1.6)', 400, of_related=related)
     else:
         return None
     return RenewalError(f'{what} cannot be renewed: {reason}, which strict readers refuse; '
-                        'issue a new certificate with an ASCII value instead', 400)
+                        'issue a new certificate with an ASCII value instead', 400, of_related=related)
 
 
 def _pem_defects(crt):
@@ -511,9 +517,9 @@ def _pem_defects(crt):
 def _unreadable(row_id, related, link=True) -> 'RenewalError':
     what = f'Related certificate {row_id}' if related else f'Certificate {row_id}'
     if not link:
-        return RenewalError(f'{what} cannot be read: the renewal is refused', 409)
+        return RenewalError(f'{what} cannot be read: the renewal is refused', 409, of_related=related)
     return RenewalError(f'{what} cannot be read: renewing would drop its RFC 9763 link, so the '
-                        f'renewal is refused', 409)
+                        f'renewal is refused', 409, of_related=related)
 
 
 def _as_stored(row_id):

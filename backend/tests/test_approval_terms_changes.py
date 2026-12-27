@@ -14,6 +14,7 @@ from api.v2 import policies
 from models import CA, Certificate, CertificateTemplate, db
 from models.policy import ApprovalRequest, CertificatePolicy
 from services import approval_terms
+from tests.ca_scope_b2_support import MARK, scoped  # noqa: F401
 from tests.protocol_approval_support import approval_policy, requests_of
 from tests.test_approval_on_sign_and_renew import _cert_row, _policy
 from tests.test_approval_terms import (  # noqa: F401
@@ -30,6 +31,7 @@ from tests.test_windows_profile_routing import world  # noqa: F401
 from tests.test_wstep_issue import wstep_config  # noqa: F401
 from tests.test_wstep_kerberos_no_template import realm_a  # noqa: F401
 from tests.windows_profile_support import windows_profiles_restored  # noqa: F401
+from utils import signature_watch
 
 pytestmark = pytest.mark.usefixtures('drop_new_users', 'drop_new_cas_and_certificates')
 CHANGED = 'urn:ucm:problem:approval-terms-changed'
@@ -666,7 +668,6 @@ def test_a_duration_in_seconds_is_told_and_issued_to_the_second(app, auth_client
 @pytest.mark.parametrize('span', [timedelta(days=30), timedelta(days=20, seconds=61), timedelta(days=30, seconds=897)])
 def test_a_certificate_without_backdating_is_renewed_the_same(app, auth_client, operator, create_ca, span):
     """An ACME certificate with a start date, one of an earlier release: its renewal lasts as long."""
-    from cryptography.hazmat.primitives.asymmetric import ec
     ca = create_ca(cn='Terms span CA')
     cert_id = _cert_row(app, ca['id'], 'span.terms.test')
     with app.app_context():
@@ -724,6 +725,86 @@ def test_the_error_of_the_second_member_is_marked(app, auth_client, operator, cr
         with app.app_context():
             outcome = approval_terms.rehearse(db.session.get(ApprovalRequest, approval_id))
         assert outcome.of_related is True and outcome.error
+
+
+@pytest.fixture
+def pair_of_two_cas(app, scoped, operator):  # noqa: F811
+    """The renewal of the certificate of CA1, held: the one of CA2 goes with it."""
+    def write(**second):
+        with app.app_context():
+            one, two = db.session.get(Certificate, scoped.cert1), db.session.get(Certificate, scoped.cert2)
+            one.related_certificate_id, two.related_certificate_id = (two.id, one.id) if second.pop('linked') else (None, None)
+            kept = two.crt
+            for field, value in second.items():
+                setattr(two, field, value)
+            db.session.commit()
+            return kept
+    crt = write(linked=True)
+    with approval_policy(app, scoped.ca1, 'terms-two-cas', ['renewal']):
+        yield lambda: _held(operator.post(f'/api/v2/certificates/{scoped.cert1}/renew', json={}))
+    write(linked=False, crt=crt)
+
+
+@pytest.mark.parametrize('when', ['at the reading', 'since the reading', 'at the commit', 'subject taken', 'unreadable'])
+@pytest.mark.parametrize('hidden_first', [False, True])
+def test_approving_never_quotes_the_second_member_to_who_may_not_read_it(
+        app, auth_client, scoped, pair_of_two_cas, monkeypatch, when, hidden_first):  # noqa: F811
+    from services.ca.ca_signing import IssuerWithdrawn
+    from services.cert import related_pair, renewal
+    refusal = f'{MARK} refuses'
+    if hidden_first:
+        monkeypatch.setattr(related_pair, 'anchor_first', lambda one, two: sorted((one, two), key=lambda c: c.id != scoped.cert2))
+    approval_id = pair_of_two_cas()
+
+    def refuse(name, error, of):
+        real = getattr(renewal, name)
+
+        def called(*args, **kwargs):
+            if of(args[0]) and (when == 'at the reading' or not signature_watch.rehearsing()):
+                raise error(refusal)
+            return real(*args, **kwargs)
+        monkeypatch.setattr(renewal, name, called)
+    if when == 'unreadable':
+        with app.app_context():
+            db.session.get(Certificate, scoped.cert2).crt = base64.b64encode(b'no certificate').decode()
+            db.session.commit()
+        refusal = 'cannot be read'
+    elif when == 'at the commit':
+        refuse('next_ca_serial', IssuerWithdrawn, lambda ca: ca.id == scoped.ca2)
+    elif when == 'subject taken':
+        real_taken = renewal._refuse_taken
+
+        def taken(ca, *args, locked=True, **kwargs):
+            if ca.id == scoped.ca2 and locked:
+                raise renewal.RenewalError(refusal, 409)
+            return real_taken(ca, *args, locked=locked, **kwargs)
+        monkeypatch.setattr(renewal, '_refuse_taken', taken)
+    else:
+        refuse('_signing_ca', renewal.RenewalError, lambda cert: cert.id == scoped.cert2)
+    limited = scoped.client(scoped=('read:approvals', 'write:approvals', 'read:certificates'))
+    assert refusal not in limited.get(f'/api/v2/approvals/{approval_id}').get_data(as_text=True)
+    told = limited.post(f'/api/v2/approvals/{approval_id}/approve', json={}).get_data(as_text=True)
+    assert refusal not in told and 'The second certificate of the pair cannot be issued' in told, told
+    assert refusal in _approve(auth_client, approval_id).get_data(as_text=True)
+    assert _read(auth_client, approval_id)['status'] == 'pending'
+
+
+def test_a_pair_made_after_the_request_is_as_hidden(app, auth_client, scoped, pair_of_two_cas):  # noqa: F811
+    """A request that kept no names of a second certificate: its CA is read where it stands."""
+    approval_id = pair_of_two_cas()
+    with app.app_context():
+        row = db.session.get(ApprovalRequest, approval_id)
+        row.request_data = json.dumps({k: v for k, v in json.loads(row.request_data).items() if not k.startswith('related_')})
+        db.session.commit()
+    limited = scoped.client(scoped=('read:approvals', 'write:approvals', 'read:certificates'))
+    url = f'/api/v2/approvals/{approval_id}'
+    assert MARK not in limited.get(url).get_data(as_text=True)
+    assert MARK in auth_client.get(url).get_data(as_text=True)
+    with app.app_context():  # decided, its terms kept
+        row = db.session.get(ApprovalRequest, approval_id)
+        approval_terms.keep(row, approval_terms.rehearse(row).terms)
+        db.session.commit()
+    assert MARK not in limited.get('/api/v2/approvals').get_data(as_text=True)
 
 
 # --- the directory

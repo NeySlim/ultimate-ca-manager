@@ -402,6 +402,7 @@ def _told(label, read) -> Outcome:
         db.session.rollback()
         related = isinstance(e, _RelatedRefused)
         cause = e.__cause__ if related else e
+        related = related or getattr(e, 'of_related', False)
         if is_locked(cause):
             raise cause  # SQLite held by another writer: to be tried again, not a reason to tell
         logger.info('%s: what it would issue cannot be told: %s', label, cause)

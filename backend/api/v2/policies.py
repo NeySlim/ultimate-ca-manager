@@ -9,7 +9,7 @@ from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from utils import issuance_defaults, key_algorithms, notices as notices_mod
 from models import db, CA, Certificate
-from models.policy import CertificatePolicy, ApprovalRequest, OPERATIONS, legacy_operations
+from models.policy import CertificatePolicy, ApprovalRequest, OPERATIONS, RELATED_REFUSED, legacy_operations
 from models.certificate_template import CertificateTemplate
 from datetime import datetime, timedelta
 import json
@@ -1610,11 +1610,32 @@ def _decision_rights(user, approval, member_of=None, digest=None):
     return {'approve': 'own_request' if own else None, 'reject': None}
 
 
+def _reads_second(approval, related, live=True):
+    """Whether the caller may read the second certificate of a pair, *related* being what the request kept of
+    it. *live*: without anything kept, the pair as it is now (made since, or by an earlier release)."""
+    scope = ca_scope.scope_of('read:certificates')
+    if related or scope is ca_scope.ALL:
+        return not related or ca_scope.covers(scope, related[0])
+    if not live or approval.request_type != 'renewal':
+        return True
+    from services.policy_service import PolicyEvaluationService
+    cert = _row(Certificate, (PolicyEvaluationService.get_request_data(approval) or {}).get('certificate_id'))
+    second = db.session.get(Certificate, cert.related_certificate_id) if cert and cert.related_certificate_id else None
+    return second is None or second.caref == cert.caref or ca_scope.covers_certificate(second, 'read:certificates')
+
+
+def _told_of_second(approval, text):
+    """*text*, about the second certificate of a pair, for a caller who may read it; else that it is refused."""
+    if approval is None or _reads_second(approval, approval.related_names()):
+        return text
+    return RELATED_REFUSED
+
+
 def _with_rights(approval, member_of=None, outcome=None, alone=False):
     """*alone*: one request read by itself, with *outcome*, what approving it would issue now."""
     user = getattr(g, 'current_user', None)
     related = approval.related_names()
-    readable = not related or ca_scope.covers(ca_scope.scope_of('read:certificates'), related[0])
+    readable = _reads_second(approval, related, live=alone or bool((approval_terms.stored(approval) or {}).get('related')))
     data = approval.to_dict(outcome, related=readable, alone=alone)
     if related and data.get('request_summary') and readable:
         data['request_summary']['related_certificate'] = related[1]
@@ -1720,6 +1741,9 @@ def approve_approval_request(request_id, comment=None, as_read=None):
         except signature_watch.NotAsRead as e:
             # Changed between the reading and the signature: nothing was signed, no vote is kept
             db.session.rollback()
+            if outcome.of_related:
+                logger.warning('Approval #%s: %s', request_id, outcome.error)
+                outcome = outcome._replace(error=_told_of_second(db.session.get(ApprovalRequest, request_id), outcome.error))
             return refused_as_not_read(outcome, e.certificate, 'approval', request_id, f'Approval #{request_id}',
                                        'approval_issue_failed', username)
 
@@ -1849,6 +1873,7 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
     issued_cert = None
     issue_error = None
     issue_refusal = None
+    of_second = False  # the refusal is the one of the second certificate of a pair
     if approval.status == 'approved' and approval.request_data and approval.certificate_id is None:
         try:
             with approval_terms.signing_only(outcome):
@@ -1874,6 +1899,7 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
                 # Each violation as the direct route's problem names it (#483)
                 issue_refusal = {'type': CABF_PROBLEM, 'details': e.as_details()}
             issue_error = issue_error_text(e)
+            of_second = getattr(e, 'of_related', False)
             db.session.rollback()
             # The rollback discarded the vote along with the failed
             # issuance, and that is the point: the request stays pending so
@@ -1940,7 +1966,7 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
             result['already_issued'] = True
     elif issue_error is not None:
         result['certificate_issued'] = False
-        result['issue_error'] = issue_error
+        result['issue_error'] = _told_of_second(approval, issue_error) if of_second else issue_error
         if issue_refusal:
             result['issue_refusal'] = issue_refusal
 

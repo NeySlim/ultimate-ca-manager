@@ -185,7 +185,7 @@ class CertificatePolicy(db.Model):
 
 
 # Told of the second certificate of a pair to who may not read it
-_RELATED_REFUSED = 'The second certificate of the pair cannot be issued'
+RELATED_REFUSED = 'The second certificate of the pair cannot be issued'
 
 
 class ApprovalRequest(db.Model):
@@ -318,7 +318,7 @@ class ApprovalRequest(db.Model):
         if self.status != 'pending':
             told['terms'] = asked or (approval_terms.of_issued(self) if alone else None)  # decided before the terms were kept
         elif outcome is not None and (outcome.terms or outcome.error):
-            told.update(terms=outcome.terms, terms_error=outcome.error if related or not outcome.of_related else _RELATED_REFUSED,
+            told.update(terms=outcome.terms, terms_error=outcome.error if related or not outcome.of_related else RELATED_REFUSED,
                         terms_changed=approval_terms.changes(asked, outcome.terms))
         return told
 
