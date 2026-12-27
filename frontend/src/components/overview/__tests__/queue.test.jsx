@@ -41,6 +41,7 @@ vi.mock('../../../pages/certificates/IssueCertificateDialog', () => ({
 
 import { QueueCard } from '..'
 import { OverviewContext } from '../shared'
+import { REFRESH_EVENT } from '../../../lib/overviewRefresh'
 
 const NOW = Date.parse('2026-11-19T12:00:00Z')
 const DAY = 86400000
@@ -149,6 +150,19 @@ describe('chips', () => {
     await act(async () => give(answer([row('manual_renewal_due', 7), row('manual_renewal_due', 8)], { crl_missing: 251, manual_renewal_due: 2 })))
     expect(names()).toEqual(['manual_renewal_due-7', 'manual_renewal_due-8'])
     expect(document.querySelector('[data-partial]')).toBeNull()
+  })
+
+  it('the rows of the type chosen are read again with the queue: one settled goes', async () => {
+    const crls = Array.from({ length: 100 }, (_, i) => row('crl_missing', i + 1, { tier: 'critical' }))
+    api.getQueue.mockImplementation(async () => answer(crls, { crl_missing: 251, manual_renewal_due: 2 }))
+    api.getQueueOf.mockResolvedValueOnce(answer([row('manual_renewal_due', 7), row('manual_renewal_due', 8)], {}))
+    api.getQueueOf.mockResolvedValueOnce(answer([row('manual_renewal_due', 8)], {}))
+    show()
+    await screen.findByText('crl_missing-1')
+    await act(async () => { fireEvent.click(document.getElementById('queue-chip-renew')) })
+    expect(names()).toEqual(['manual_renewal_due-7', 'manual_renewal_due-8'])
+    await act(async () => { window.dispatchEvent(new Event(REFRESH_EVENT)) })
+    await waitFor(() => expect(names()).toEqual(['manual_renewal_due-8']))
   })
 
   it('a type whose rows could not be read says how many are missing', async () => {

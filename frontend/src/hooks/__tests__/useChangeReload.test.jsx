@@ -48,6 +48,26 @@ describe('useChangeReload', () => {
     await end()
   })
 
+  it('a read of an earlier filter that never answers does not hold the changes back', async () => {
+    const hung = slow(), now = slow()
+    const { result, rerender } = renderHook(({ load }) => useChangeReload(load, 'certificate'), { initialProps: { load: hung.load } })
+    await act(async () => { result.current() })
+    rerender({ load: now.load })
+    await act(async () => { result.current() })
+    await changed()
+    await changed()
+    expect(now.load).toHaveBeenCalledTimes(1)
+    await now.end()
+    expect(now.load).toHaveBeenCalledTimes(2)
+    // The first one answering at last changes nothing
+    await changed()
+    await hung.end()
+    expect(now.load).toHaveBeenCalledTimes(2)
+    await now.end()
+    expect(now.load).toHaveBeenCalledTimes(3)
+    expect(hung.load).toHaveBeenCalledTimes(1)
+  })
+
   it('the read that follows is the one of the filters of now; a page left reads no more', async () => {
     const before = slow(), after = slow()
     const { rerender, unmount } = renderHook(({ load }) => useChangeReload(load, 'certificate'), { initialProps: { load: before.load } })
