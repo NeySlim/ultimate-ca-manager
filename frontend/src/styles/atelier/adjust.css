@@ -91,6 +91,11 @@
 :root .atl .table-actions .btn-sm:not(:disabled){color:var(--accent)}
 /* The number of folded columns follows the range in the footer. */
 :root .atl .table-footer .folded-note{margin-right:auto}
+/* Short of room the paging goes to a line of its own, at the right, no word nor button cut */
+@media not all and (max-width:800px){
+  :root .atl .table-footer{flex-wrap:wrap;row-gap:6px}
+  :root .atl .table-footer .controls{flex-wrap:wrap;justify-content:flex-end;margin-left:auto;row-gap:6px}
+}
 
 /* On a phone a row that opens a detail is a record (the mockup's mobile list): the whole record
    opens it, and its chevron stays on screen at the right, a 44 px target. */
@@ -603,7 +608,7 @@
 :root .atl .columns-list>label:last-of-type{border-bottom:0}
 :root .atl .pdf-select{display:flex;gap:8px;margin:0 0 10px}
 /* Phone, narrow: the page size on a line of its own, previous, page and next together on the next. */
-@media(max-width:480px){:root .atl .table-footer .controls{flex-wrap:wrap;row-gap:8px}:root .atl .table-footer .page-size{flex-basis:100%}}
+@media(max-width:480px){:root .atl .table-footer .controls{flex-wrap:wrap;gap:8px 6px}:root .atl .page-jump input{width:56px}:root .atl .table-footer .page-size{flex-basis:100%}}
 /* The settings' contents mark the section read, as the guide's. */
 :root .atl .settings-toc:not(.guide-toc) a[aria-current]{background:var(--selected);color:var(--text)}
 /* The guide page reads a quick help as an article: one column, the article's type sizes (the help dialog keeps its grid). */

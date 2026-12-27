@@ -36,7 +36,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
-- Lists: a certificate that expires within days, or whose CA is revoked, no longer pushes the list past its edge beside the open details. Once no column is left to fold, the state and the date go on two lines.
+- Lists: a certificate that expires within days, or whose CA is revoked, no longer pushes the list past its edge beside the open details. Once no column is left to fold, the state and the date go on several lines, and the paging under the list on a line of its own.
 - Overview: a type chosen in the queue shows its own rows on an instance with more than a hundred items to handle, where it said there were none.
 - Certificates and CSRs: the list shows its rows while certificates are issued without a pause, where each new one restarted the read before its answer.
 - Dialogs: a message that arrives while a long form is open shows above its buttons, no longer over them.
