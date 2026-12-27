@@ -88,7 +88,7 @@ An error carries `details` too when the route gives any.
 
 ### Request bodies
 
-Except for file uploads, a body is a JSON object sent with `Content-Type: application/json`. An action whose body is optional may be called without one; a body it cannot read, or that is not an object, answers `400` (`415` on some routes for another content type) and nothing is done.
+Except for file uploads, a body is a JSON object sent with `Content-Type: application/json`. An action whose body is optional may be called without one (an empty body, or `null`); a body it cannot read, or that is not an object, answers `400` (`415` on some routes for another content type) and nothing is done. `POST /api/v2/auth/lock` is the exception: it locks the session whatever the body holds.
 
 ### Sorting
 
@@ -6390,7 +6390,9 @@ The body maps schedule keys to their configuration. Keys are the report type key
 | `day_of_week` | integer | No | For weekly: `0` (Mon) – `6` (Sun) |
 | `day_of_month` | integer | No | For monthly: `1` – `28` |
 | `recipients` | array | Yes | Email addresses (max 50) |
-| `format` | string | No | `csv` (default) or `json`; always `pdf` for `pdf_<template>` keys |
+| `format` | string | No | `csv` (default) or `json`; `pdf`, the default and only value, for the PDF templates |
+
+An invalid entry answers `400` and nothing of the body is saved. For a `format` the report cannot be sent in, `details.allowed_formats` lists those it takes. A schedule saved before 3.13 with such a format is still sent, as CSV (PDF for a template), and `GET` shows the format that is sent.
 
 ### Send Test Report
 ```http
@@ -6411,7 +6413,7 @@ Generates the report immediately and sends it to the specified recipient, attach
 |-------|------|----------|-------------|
 | `report_type` | string | Yes | A schedule key (report type or `pdf_<template>`) |
 | `recipient` | string | Yes | Email address to send the test report to |
-| `format` | string | No | `csv` or `json`, overrides the saved format |
+| `format` | string | No | A format of this report, as in the schedule: overrides the saved one; another answers `400` |
 
 ### Report Downloads and PDF Templates
 ```http

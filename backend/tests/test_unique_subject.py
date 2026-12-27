@@ -775,6 +775,7 @@ def _database_on_two_connections(app, path):
         try:
             target = sqlite3.connect(path)
             raw.driver_connection.backup(target)
+            target.execute('PRAGMA journal_mode=WAL')  # as the product's
             target.close()
         finally:
             raw.close()
@@ -804,9 +805,8 @@ def test_two_entities_at_once_get_one_certificate(app, create_ca, monkeypatch, t
         for thread in (first, second):
             thread.join(60)
         assert outcome['first'] == 'issued', outcome
-        # PostgreSQL re-reads after the lock wait and refuses the subject; SQLite refuses the
-        # second write transaction itself (its reads began before the first commit)
-        assert ('SubjectTaken' if _on_postgresql(app) else 'database is locked') in outcome['second'], outcome
+        # Both read again once the lock is theirs (the CA row, the database), and refuse the subject
+        assert 'SubjectTaken' in outcome['second'], outcome
         with app.app_context():
             assert Certificate.query.filter_by(caref=ca['refid']).count() == 1
 
@@ -885,7 +885,7 @@ def test_two_twin_records_at_once_get_one_certificate(app, twins, monkeypatch, t
         for thread in (first, second):
             thread.join(60)
         assert outcome['first'] == 'issued', outcome
-        assert ('SubjectTaken' if _on_postgresql(app) else 'database is locked') in outcome['second'], outcome
+        assert 'SubjectTaken' in outcome['second'], outcome
         with app.app_context():
             assert Certificate.query.filter(Certificate.caref.in_(refids)).count() == 1
 

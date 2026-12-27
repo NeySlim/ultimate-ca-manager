@@ -1,4 +1,4 @@
-import { test as base, expect, type Browser, type Page, type TestInfo } from '@playwright/test'
+import { test as base, expect, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
 import { Api, ADMIN_USER, ADMIN_PASSWORD, dismissSupportCard } from './api'
 
 export * from './api'
@@ -19,6 +19,7 @@ export const test = base.extend<Fixtures>({
     await forceEnglish(page)
     await use(page)
     await dumpOnFailure(page, testInfo)
+    await releaseRoutes(page.context())
   },
   signIn: async ({ browser }, use, testInfo) => {
     const opened: Awaited<ReturnType<Browser['newContext']>>[] = []
@@ -33,6 +34,7 @@ export const test = base.extend<Fixtures>({
     })
     for (const context of opened) {
       for (const page of context.pages()) await dumpOnFailure(page, testInfo)
+      await releaseRoutes(context)
       await context.close()
     }
   },
@@ -55,6 +57,13 @@ const DUMP = process.env.UCM_E2E_DUMP !== '0'
 async function dumpOnFailure(page: Page, testInfo: TestInfo) {
   if (!DUMP || testInfo.status === testInfo.expectedStatus || page.isClosed() || page.url() === 'about:blank') return
   console.log(`--- page at failure (${page.url()})\n` + await page.locator('body').ariaSnapshot().catch(e => String(e)))
+}
+
+// A request the console sends as the test ends (its polling) finds the context closing under its
+// route handler ("Response has been disposed"): the routes leave before the context does
+async function releaseRoutes(context: BrowserContext) {
+  for (const page of context.pages()) await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
 }
 
 // English unless a test chooses otherwise; the choice is kept across reloads

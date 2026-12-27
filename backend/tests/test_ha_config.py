@@ -117,7 +117,7 @@ def test_env_key_with_master_key_file_warns_file_wins(ha_cfg, monkeypatch, tmp_p
     assert 'overrides KEY_ENCRYPTION_KEY' in caplog.text
 
 
-def test_validation_runs_after_logging_is_configured(monkeypatch):
+def test_validation_runs_after_logging_is_configured(monkeypatch, root_log_as_it_was):
     import app as app_module
     seen = []
     real_add = logging.Logger.addHandler
@@ -132,13 +132,6 @@ def test_validation_runs_after_logging_is_configured(monkeypatch):
         raise Stop
 
     monkeypatch.setattr(ha, 'validate_ha_config', spy)
-    root = logging.getLogger()
-    before = list(root.handlers)
-    try:
-        with pytest.raises(Stop):
-            app_module.create_app('testing')
-    finally:
-        for h in list(root.handlers):
-            if h not in before:
-                root.removeHandler(h)
+    with pytest.raises(Stop):
+        app_module.create_app('testing')
     assert 'handler' in seen and seen.index('handler') < seen.index('validate')

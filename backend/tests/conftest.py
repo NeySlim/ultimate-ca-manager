@@ -960,6 +960,37 @@ def drop_new_config_rows(app, request):
         db.session.remove()
 
 
+@pytest.fixture
+def root_log_as_it_was():
+    """The root logger gets back its handlers and level: a create_app of the test replaced
+    them, and no later test of this worker would log until the next one."""
+    import logging
+    root = logging.getLogger()
+    handlers, level = list(root.handlers), root.level
+    yield root
+    for handler in list(root.handlers):
+        if handler not in handlers:
+            root.removeHandler(handler)
+            handler.close()
+    root.handlers[:] = handlers
+    root.setLevel(level)
+
+
+@pytest.fixture
+def no_profiles_key(app):
+    """No `acme_profiles` row before the test, whatever ran earlier on this worker, nor after
+    it: the teardown runs even when an assertion fails halfway."""
+    def drop():
+        from models import db, SystemConfig
+        with app.app_context():
+            db.session.rollback()
+            SystemConfig.query.filter_by(key='acme_profiles').delete()
+            db.session.commit()
+    drop()
+    yield
+    drop()
+
+
 @pytest.fixture(scope='module')
 def drop_new_users(app):
     """Deletes, through the admin route, the accounts a module created (ids above the

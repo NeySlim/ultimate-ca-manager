@@ -349,6 +349,13 @@ def test_locking_is_audited_with_its_reason(app, make_user, reason, said):
         assert '<script>' not in row.details
 
 
+@pytest.mark.parametrize('body', ['{"reason": ', '["idle"]', 'reason=idle'])
+def test_locking_never_fails_on_its_body(app, make_user, body):
+    c = _password_session(app, make_user())
+    assert c.post('/api/v2/auth/lock', data=body, content_type='application/json').status_code == 200
+    assert not _signed_in(c)
+
+
 def test_a_locked_session_is_refused_with_its_own_problem_type(app, make_user):
     """The cookie held before the lock opens nothing: a 401 that says locked, not signed out."""
     user = make_user()

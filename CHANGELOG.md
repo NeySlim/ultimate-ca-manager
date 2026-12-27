@@ -66,6 +66,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Phone: a message covered **Save** and **Undo changes** at the foot of a form for about five seconds; it shows above them.
 - Keyboard: on the settings, the row of a box that takes the focus could stay cut at the edge of the screen.
 - Keyboard: **Skip to content** did not move the focus into the page.
+- Reports: `PUT /api/v2/reports/schedule` and `POST /api/v2/reports/send-test` took a format the report cannot be sent in and sent CSV without a word. They now answer `400` with the formats it takes, and nothing of a refused body is saved.
+- Issuance on SQLite: signing a CSR, or an issuance by EST, ACME or Windows enrollment, could answer `503` "database is busy" at once when another process wrote during the signature. It no longer does.
 - EST: `GET /api/v2/est/stats` counted each enrollment twice and left out the refusals of `serverkeygen`.
 - States: an offline CA, a TSA without a signing certificate, an HSM never read and a certificate found by discovery now show what they really are, and the bell says e-mail alerts are on only when a mail server can send them.
 - A page the account may not open names the missing permission and leads back to the overview, and the sign-in page says in the user's language that a session is locked.

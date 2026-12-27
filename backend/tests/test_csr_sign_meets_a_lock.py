@@ -11,6 +11,7 @@ import sqlite3
 from models import Certificate, SystemConfig, db
 from services.trust_store import TrustStoreService
 from utils import sqlite_wait
+from tests.test_csr_sign_extra_names import _csr, _upload
 from tests.test_restore_held_database import (  # noqa: F401 (fixture)
     _admin_user, _client, busy_app)
 
@@ -216,3 +217,80 @@ def test_a_signing_whose_approval_meets_a_writer_answers_busy_without_an_error(
     assert refused.get_json()['type'] == BUSY_CONTRACT['type']
     assert refused.get_json()['detail'] == sqlite_wait.BUSY_MESSAGE
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR and 'CSR' in r.getMessage()]
+
+
+def _commit_during(monkeypatch, path, owner, name):
+    """Another connection writes and commits while the certificate is being signed, each time.
+    The database is in WAL, as the product's: its readers never stop that writer."""
+    assert sqlite3.connect(path).execute('PRAGMA journal_mode=WAL').fetchone()[0] == 'wal'
+    real = getattr(owner, name)
+    calls = []
+
+    def sign(*args, **kwargs):
+        pem = real(*args, **kwargs)
+        calls.append(True)
+        other = sqlite3.connect(path, timeout=5, isolation_level=None)
+        other.execute("INSERT INTO system_config (key, value) VALUES (?, 'x')", (f'snapshot.{len(calls)}',))
+        other.close()
+        return pem
+    monkeypatch.setattr(owner, name, staticmethod(sign))
+    return calls
+
+
+def test_a_write_committed_during_the_signature_does_not_refuse_it(busy_app, monkeypatch):
+    app, path = busy_app
+    client = _client(app, _admin_user(app)['username'])
+    ca_id, _generated = _ca_and_csr(client)
+    csr_id = _upload(client, _csr('uploaded.lock.test'))
+    calls = _commit_during(monkeypatch, path, TrustStoreService, 'sign_csr')
+    signed = _post(client, f'/api/v2/csrs/{csr_id}/sign', {'ca_id': ca_id, 'validity_days': 30})
+    assert calls
+    assert signed.status_code == 200, signed.data
+    with app.app_context():
+        assert db.session.get(Certificate, csr_id).crt
+
+
+def test_a_write_committed_during_the_signature_does_not_refuse_the_protocols(busy_app, monkeypatch):
+    """The issuance EST and Windows enrollment share (sign_csr_from_crypto)."""
+    import base64
+    from cryptography import x509
+    from models import CA
+    from services.ca_service import CAService
+    app, path = busy_app
+    client = _client(app, _admin_user(app)['username'])
+    ca_id, csr_id = _ca_and_csr(client)
+    calls = _commit_during(monkeypatch, path, TrustStoreService, 'sign_csr')
+    with app.app_context():
+        request = x509.load_pem_x509_csr(base64.b64decode(db.session.get(Certificate, csr_id).csr))
+        CAService.sign_csr_from_crypto(db.session.get(CA, ca_id), request, validity_days=30, source='est')
+        db.session.commit()
+        assert Certificate.query.filter_by(source='est').count() >= 1
+    assert calls
+
+
+def test_a_collision_keeps_what_the_caller_wrote_and_undoes_the_attempt(busy_app):
+    """With and without a row the caller wrote before: the refused attempt leaves nothing."""
+    from sqlalchemy.exc import IntegrityError
+    from utils.ca_serial_counter import retry_on_serial_collision
+    app, _path = busy_app
+    for written in (False, True):
+        attempts = []
+
+        @retry_on_serial_collision
+        def issue(tag):
+            attempts.append(True)
+            db.session.add(SystemConfig(key=f'attempt.{tag}.{len(attempts)}', value='x'))
+            db.session.flush()
+            if len(attempts) == 1:
+                raise IntegrityError('INSERT', {}, Exception(
+                    'UNIQUE constraint failed: certificates.caref, certificates.serial_number'))
+            db.session.commit()
+
+        with app.app_context():
+            if written:
+                db.session.add(SystemConfig(key='caller.wrote', value='x'))
+            issue(written)
+            kept = {row.key for row in SystemConfig.query.filter(
+                SystemConfig.key.like('attempt.%') | (SystemConfig.key == 'caller.wrote'))}
+        expected = {'attempt.False.2'} | ({'attempt.True.2', 'caller.wrote'} if written else set())
+        assert kept == expected
