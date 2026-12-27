@@ -264,7 +264,7 @@ def test_issued_certificates_keep_their_dates(app, client, auth_client, create_c
     row = _ok(auth_client.post('/api/v2/csrs/upload', json={
         'pem': csr.public_bytes(serialization.Encoding.PEM).decode(), 'name': 'tz csr'}))
     _ok(auth_client.post(f"/api/v2/csrs/{row['id']}/sign", json={'ca_id': root['id'], 'validity_days': 30}))
-    # the signature EST, WSTEP and ACME share
+    # the signature EST and WSTEP share; ACME goes through CertificateService.sign_csr, as the CSR above
     _, csr = _csr(_name('tz-protocol'))
     CAService.sign_csr_from_crypto(ca=db.session.get(CA, root['id']), csr=csr, validity_days=30, source='est')
     db.session.commit()
