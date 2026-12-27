@@ -403,6 +403,33 @@ def test_the_first_policy_by_priority_among_those_that_cover_a_name_judges_it(ap
         assert PolicyEvaluationService.check_approval_required(ca_id, cn='bob.sandbox.test').id != pid
 
 
+def _governing(*policies, names):
+    made = [CertificatePolicy(name=str(i), min_approvers=votes, approval_group_id=group, rules=json.dumps(
+        {'san_restrictions': {'dns_pattern': pattern}} if pattern else {})) for i, (pattern, votes, group) in enumerate(policies)]
+    try:
+        return made.index(PolicyEvaluationService.governing_policy(made, names[0], names[1:]))
+    except NamesApprovalConflict:
+        return 'refused'
+
+
+PROD, SANDBOX = '*.prod.test', '*.sandbox.test'
+
+
+@pytest.mark.parametrize('policies, governs', [
+    ([(PROD, 1, 1), (None, 1, 2)], 0),               # two groups: the pattern governs
+    ([(PROD, 1, 1), (None, 3, None)], 0),            # neither covers the other
+    ([(PROD, 1, None), (None, 2, None)], 1),         # the general one asks for more
+    ([(PROD, 1, None), (None, 1, 2)], 1),
+    ([(PROD, 2, 1), (None, 1, None)], 0),
+    ([(PROD, 1, 1), (SANDBOX, 2, 1), (None, 1, 2)], 1),
+    ([(PROD, 1, 1), (SANDBOX, 1, 2), (None, 1, 1)], 'refused'),
+    ([(PROD, 1, 1), (SANDBOX, 1, 2)], 'refused'),
+    ([(None, 1, 2), (PROD, 5, 1)], 0)])              # first by priority, a general policy judges every name
+def test_a_policy_without_a_pattern_refuses_no_request(app, policies, governs):
+    with app.app_context():
+        assert _governing(*policies, names=['Payroll server', 'db.prod.test', 'bob.sandbox.test']) == governs
+
+
 def test_the_form_answers_a_conflict_as_such(app, lax, groups, operator):  # noqa: F811
     ca_id, _pid, write = lax
     write({'approval_group_id': groups[0]}, {'approval_group_id': groups[1]})

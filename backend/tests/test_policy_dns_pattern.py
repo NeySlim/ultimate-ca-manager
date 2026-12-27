@@ -36,6 +36,17 @@ class _Policy:
     ('*.company.com', '*.company.com', True),
     ('*.', '*.company.com', True),
     ('*.', 'www.company.com', False),
+    # a wildcard name stands for one label (RFC 9525 §6.3): it is in scope when it can be a protected name
+    ('db.prod.test', '*.prod.test', True),
+    ('db.prod.test', '*.PROD.test.', True),
+    ('prod.test', '*.test', True),
+    ('db.prod.test', 'd*.prod.test', True),
+    ('db.prod.test', 'w*.prod.test', False),
+    ('db.prod.test', '*.test', False),
+    ('*.prod.test', '*.test', False),
+    ('*.db.prod.test', '*.prod.test', False),
+    ('db.prod.test', '*.sandbox.test', False),
+    ('prod.test', '*.', False),
 ])
 def test_policy_dns_pattern_matches_by_label(pattern, name, in_scope):
     assert PolicyEvaluationService._matches_rules(_Policy(pattern), cn=name) is in_scope

@@ -360,7 +360,8 @@ class PolicyEvaluationService:
         """The one of *policies* (by priority) whose approval a request needs, or None. Each name, CN or
         DNS SAN, has its own, the first that covers it; of several, the one asking for at least as many
         votes, from the same group, as every other: a further name never chooses a laxer approval.
-        Raises NamesApprovalConflict when none does."""
+        When none does, those with a name pattern govern over the one without; raises
+        NamesApprovalConflict only when two of these cannot be combined."""
         governing = []
         patterns = [(p, PolicyEvaluationService.dns_pattern_of(p)) for p in policies]
         for name in dict.fromkeys([*_cn_list(cn), *(san_list or ())]) or [None]:
@@ -376,11 +377,13 @@ class PolicyEvaluationService:
         def covers(one, other):
             return ((one.min_approvers or 1) >= (other.min_approvers or 1)
                     and other.approval_group_id in (None, one.approval_group_id))
-        strictest = next((p for p in governing if all(covers(p, other) for other in governing)), None)
-        if strictest is None:
-            from services.approval_gate import NamesApprovalConflict
-            raise NamesApprovalConflict(governing)
-        return strictest
+        narrowed = [p for p, pattern in patterns if pattern and p in governing]
+        for among in (governing, narrowed):
+            strictest = next((p for p in among if all(covers(p, other) for other in among)), None)
+            if strictest is not None:
+                return strictest
+        from services.approval_gate import NamesApprovalConflict
+        raise NamesApprovalConflict(narrowed)
 
     @staticmethod
     def approval_policies(ca_id: int, template_id: int = None, cn: str = None, san_list: list = None,
@@ -698,7 +701,8 @@ class PolicyEvaluationService:
     @staticmethod
     def _dns_pattern_covers(pattern: str, name: str) -> bool:
         """Label match, case and root dot ignored (RFC 4343): ``*.x`` and ``.x`` cover
-        the names under x, ``x`` covers x too; ``*.`` covers wildcard names only."""
+        the names under x, ``x`` covers x too; ``*.`` covers wildcard names only. A wildcard name
+        stands for one label (RFC 9525 §6.3): covered as soon as it can be a covered name."""
         if pattern.strip() in ('*.', '*'):
             return name.strip().startswith('*.')
         name = name.strip().lower().rstrip('.')
@@ -709,7 +713,14 @@ class PolicyEvaluationService:
         base = base[2:] if base.startswith('*.') else base.lstrip('.')
         if not base:
             return True
-        return name.endswith('.' + base) or (not subdomains_only and name == base)
+        if name.endswith('.' + base) or (not subdomains_only and name == base):
+            return True
+        # Every name under x ends with it: what is left for a wildcard to be is x itself
+        label, _, parent = name.partition('.')
+        own, _, above = base.partition('.')
+        head, tail = label.partition('*')[0], label.rpartition('*')[2]
+        return ('*' in label and not subdomains_only and bool(parent) and parent == above
+                and own.startswith(head) and own.endswith(tail) and len(own) >= len(head) + len(tail))
 
     @staticmethod
     def create_approval_request(

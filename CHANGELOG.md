@@ -36,6 +36,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 - Policies: a DNS pattern read only the first common name of a subject, so that `CN=bob.sandbox.test, CN=db.prod.test` escaped a policy on `*.prod.test`, and a name under a laxer policy could replace the approval another name needed. Every name, CN or DNS, is judged apart now, and the strictest approval governs.
+- Policies: a wildcard name escaped a policy on a name it can stand for (`*.prod.test` under the pattern `db.prod.test`). It now falls under it, approval and limits included.
+- Approvals: an EST or WSTEP renewal whose request had no alternative name was issued with those of the renewed certificate without the approval they needed, and an approved Windows request was issued under the name the directory gave at that moment. Policies judge the names issued, and a request whose names changed since is closed.
 - Approvals: the approver did not see the alternative names of a request, and a body sent to the API could make it show other names, another protocol or another requester. Every name asked for is listed, the one that brought the policy marked, and nothing is shown but what UCM will issue.
 
 ### Fixed
