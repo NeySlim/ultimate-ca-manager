@@ -36,6 +36,12 @@ describe('overviewService.getQueue', () => {
     expect(res.data.total).toBe(5)
   })
 
+  it('the rows of one type are asked by their kinds', async () => {
+    get.mockResolvedValueOnce({ data: { items: [crl(1)], total: 1, counts: {} } })
+    await overviewService.getQueueOf(['crl_due', 'crl_missing'])
+    expect(get).toHaveBeenCalledWith('/dashboard/queue?limit=100&kind=crl_due&kind=crl_missing')
+  })
+
   it('a row already listed is not added twice; a cut queue whose rows to watch are all there asks nothing more', async () => {
     get.mockResolvedValueOnce({ data: { items: [crl(1), expiring(7, 'critical')], total: 4, counts: { crl_missing: 2, ca_expiring: 2 } } })
     get.mockResolvedValueOnce({ data: { items: [expiring(7, 'critical'), expiring(8)] } })
