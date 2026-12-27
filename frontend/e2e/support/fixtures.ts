@@ -74,6 +74,9 @@ async function forceEnglish(page: Page) {
   })
 }
 
+/** The messages of the other tests (a CA created) pass over the bottom of the page: kept out of the way, once it is open. */
+export const quietMessages = (page: Page) => page.addStyleTag({ content: '#toast { display: none !important }' })
+
 /** Opens `path` and waits for its page heading. */
 export async function open(page: Page, path: string) {
   await page.goto(path)

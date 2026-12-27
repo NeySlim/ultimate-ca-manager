@@ -1,4 +1,4 @@
-import { test, expect, createCA, issueCert, uid } from './support/fixtures'
+import { test, expect, createCA, issueCert, quietMessages, uid } from './support/fixtures'
 import { panelOption } from './support/shell'
 
 // The detached windows and the comparison of certificates, and the foot of the side menu that lists them
@@ -346,9 +346,6 @@ async function seedWindows(page, certs, places) {
   const rects = Object.fromEntries(windows.map((w, i) => [w.key, places[i]]))
   await page.addInitScript((s) => { try { sessionStorage.setItem('ucm-detached', s) } catch { /* noop */ } }, JSON.stringify({ windows, rects, maxed: {} }))
 }
-
-// The messages of the other tests (a certificate issued) pass over the bottom of the page: kept out of the probes
-const quietMessages = (page) => page.addStyleTag({ content: '#toast { display: none !important }' })
 
 // Every probed point of the layer shows the layer itself: nothing is drawn over it there
 const onTop = (page, sel: string) => page.locator(sel).evaluate((el) => {

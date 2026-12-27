@@ -1,4 +1,4 @@
-import { test, expect, uid, createCA } from './support/fixtures'
+import { test, expect, uid, createCA, quietMessages } from './support/fixtures'
 
 // The configuration of a protocol page is one of its view tabs, saved by the form's save bar
 const save = (page) => page.locator('#settings-save').click()
@@ -41,6 +41,7 @@ test.describe('a phone of 360 px', () => {
     const ca = await createCA(api)
     await api.patch('/est/config', { enabled: true, ca_id: ca.id })
     await page.goto('/est-config')
+    await quietMessages(page)
     const more = page.locator('details.service-more')
     await more.locator('summary').click()
     await expect(more.locator('dl.kv .row.long .code-value.url')).toHaveCount(5)
