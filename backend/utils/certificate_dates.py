@@ -216,9 +216,14 @@ def _revocation_records(conn, tables):
     records = conn.execute(text(
         'SELECT id, caref, serial_number, valid_to FROM revoked_serials '
         'WHERE serial_number IS NOT NULL AND valid_to IS NOT NULL').columns(id=Integer, valid_to=DateTime)).fetchall()
-    shifted = {record.id: held for start in range(0, len(records), BATCH)
-               for record, held in _held_ends(conn, tables, records[start:start + BATCH])
-               if held and held != record.valid_to and abs((record.valid_to - held).total_seconds()) <= _WIDEST}
+    ends = {}
+    for start in range(0, len(records), BATCH):
+        for record, held in _held_ends(conn, tables, records[start:start + BATCH]):
+            if held:
+                ends.setdefault(record, set()).add(held)
+    # One that is the end of a certificate of this serial stays, whatever another holds
+    shifted = {record.id: held for record, all_held in ends.items() if record.valid_to not in all_held
+               for held in sorted(all_held) if abs((record.valid_to - held).total_seconds()) <= _WIDEST}
     _write(conn, 'revoked_serials', 'valid_to', [{'id': row_id, 'at': held} for row_id, held in shifted.items()])
     return len(shifted)
 

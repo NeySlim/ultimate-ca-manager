@@ -261,6 +261,19 @@ def test_the_revocation_of_a_ca_follows_its_certificate_too(base, holder, issuer
     assert not certificate_dates.correct(base.conn)
 
 
+@pytest.mark.parametrize('order', [1, -1])
+def test_a_record_that_follows_one_of_two_certificates_stays(base, order):
+    """A serial kept twice, with two ends: a second run writes nothing."""
+    caref, later = _authority(base), SUMMER + timedelta(hours=2)
+    for table, end in list(zip(('certificates', 'certificate_authorities'), (SUMMER, later)))[::order]:
+        base.add(table, _pem(_cert(end=end)), WINTER, end, caref=caref, serial_number='23')
+    kept = SUMMER if order == 1 else later
+    record = _record(base, caref, '23', kept)
+    assert not certificate_dates.correct(base.conn)
+    records = db.metadata.tables['revoked_serials']
+    assert base.conn.execute(db.select(records.c.valid_to).where(records.c.id == record)).scalar() == kept
+
+
 @pytest.mark.parametrize('table, issuer', [('certificates', 'caref'), ('ca_cross_certificates', 'issuer_caref')])
 @pytest.mark.parametrize('kept, recorded', [('255', 'ff'), ('ff', '255'), ('FF', '255')])
 def test_a_serial_written_otherwise_is_the_same_certificate(base, table, issuer, kept, recorded):
