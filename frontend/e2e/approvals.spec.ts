@@ -88,9 +88,20 @@ test('names under two approval groups are refused with both ways out', async ({ 
   await dialog.getByLabel('Common name').fill(zone)
   await dialog.getByLabel('Value of alternative name 1').fill(`www.${zone}`)
   await dialog.getByRole('button', { name: 'Review the request' }).click()
-  await page.getByRole('dialog', { name: 'Review the request' }).getByRole('button', { name: 'Issue the certificate' }).click()
-  await expect(page.getByText(`(${names[0]}: www.${zone}; ${names[1]}: ${zone})`)).toBeVisible()
-  await expect(page.getByText(/or widen a pattern/)).toBeVisible()
+  const review = page.getByRole('dialog', { name: 'Review the request' })
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await review.locator('h3').evaluate((title) => title.scrollIntoView())
+    await review.getByRole('button', { name: 'Issue the certificate' }).click()
+    const refusal = review.getByTestId('issue-error')
+    await expect(refusal).toContainText(`(${names[0]}: www.${zone}; ${names[1]}: ${zone})`)
+    await expect(refusal).toContainText('or widen a pattern')
+    // Read whole without scrolling, above the buttons that stay at the foot
+    await expect.poll(async () => {
+      const [text, foot] = [await refusal.boundingBox(), await review.locator('.modal-actions').boundingBox()]
+      return text!.y >= 0 && text!.y + text!.height <= foot!.y
+    }, { message: `the refusal at ${width}px` }).toBe(true)
+  }
 })
 
 // A fact without a space (the transaction of a SCEP request) keeps to its column beside the open dock

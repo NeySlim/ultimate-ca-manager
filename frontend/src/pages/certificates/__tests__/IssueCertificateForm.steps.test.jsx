@@ -185,6 +185,26 @@ describe('IssueCertificateForm steps', () => {
     expect(screen.queryByTestId('issue-error')).toBeNull()
   })
 
+  it.each([
+    ['of the server', new Error('CA is offline'), 'issue-error'],
+    ['of the CA/Browser Forum mode', Object.assign(new Error('Refused'), {
+      status: 400, data: { type: 'urn:ucm:problem:cabf-refused', details: { br_version: '2.3.2', violations: [{ section: '6.3.2', code: 'cabf.validity', message: 'at most 199 days' }] } },
+    }), 'cabf-refusal'],
+  ])('brings the refusal %s into view, above the buttons of the foot', async (_name, error, testid) => {
+    const seen = []
+    const real = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (options) { seen.push([this, options]) }
+    try {
+      const onSubmit = vi.fn().mockRejectedValueOnce(error)
+      renderForm({ onSubmit })
+      fill()
+      await reviewAndIssue(onSubmit)
+      const refusal = await screen.findByTestId(testid)
+      expect(seen.at(-1)[0].contains(refusal)).toBe(true)
+      expect(seen.at(-1)[1]).toEqual({ block: 'center' })
+    } finally { Element.prototype.scrollIntoView = real }
+  })
+
   it('keeps its buttons in place while sending and gives the focus back to Issue after a refusal', async () => {
     let refuse
     const onSubmit = vi.fn(() => new Promise((_, reject) => { refuse = reject }))

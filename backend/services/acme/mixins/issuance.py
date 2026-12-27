@@ -463,7 +463,8 @@ class IssuanceMixin:
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url, **issued.organization,
                        'identifiers': json.loads(order.identifiers)},
-                still_holding=self._renewal_exemption.still_holding, renewed=lambda: held_certificate(order, ca))
+                still_holding=self._renewal_exemption.still_holding, renewed=lambda: held_certificate(order, ca),
+                subject=issued.subject)
         except protocol_approval.ApprovalsNotCombined as e:
             self._names_refused = True
             return None, str(e)
@@ -498,7 +499,7 @@ class IssuanceMixin:
                        'base_url': self.base_url, 'identifiers': json.loads(order.identifiers),
                        'posed_names': names.described()},
                 names=posed_entries(names.described()), renewed=lambda: held_certificate(order, ca),
-                issued=names_of(*names))
+                issued=names_of(*names), subject=names[0])
         except protocol_approval.ApprovalsNotCombined as e:
             self._names_refused = True
             return None, str(e)

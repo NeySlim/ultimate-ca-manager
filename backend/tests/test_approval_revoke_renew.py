@@ -344,9 +344,9 @@ class TestRevocation:
         assert ap.status == 'cancelled' and ap.get_approvals() == []
         _assert_cancellation_audited(app, two)
 
-    def test_policy_evaluation_failure_revokes_nothing(self, app, create_user, scoped, monkeypatch):
+    def test_a_policy_that_cannot_be_evaluated_queues_the_revocation(self, app, create_user, scoped, monkeypatch):
         from services.policy_service import PolicyEvaluationService
-        ca, _pid = scoped('rv-boom')
+        ca, pid = scoped('rv-boom')
         cid = scoped.cert(ca, 'rv-boom.example.test')
         operator, _ = _login(app, create_user)
 
@@ -354,7 +354,8 @@ class TestRevocation:
             raise RuntimeError('policy store unavailable')
         monkeypatch.setattr(PolicyEvaluationService, 'check_approval_required', staticmethod(boom))
         r = _json(operator, 'post', f'/api/v2/certificates/{cid}/revoke', {'reason': 'superseded'})
-        assert r.status_code == 500
+        assert r.status_code == 200
+        assert _request(app, r.get_json()['data']['approval_id']).policy_id == pid
         assert not _cert(app, cid)['revoked']
 
 

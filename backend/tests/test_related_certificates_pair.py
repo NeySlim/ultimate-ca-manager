@@ -803,17 +803,17 @@ def test_a_bulk_listing_both_members_queues_one_request(app, auth_client, create
         _drop_policy(app, pid)
 
 
-def test_two_policies_on_a_pair_refuse_the_operator(app, auth_client, create_ca, create_user):
+def test_two_policies_on_a_pair_refuse_its_renewal_and_queue_its_revocation(app, auth_client, create_ca, create_user):
     a, b = _pair(auth_client, create_ca, 'pair-two-policies.example.com')
     p1 = _approval_policy(app, _ca_id_of(app, a['id']), ['revocation', 'renewal'])
     p2 = _approval_policy(app, _move_to_new_ca(app, create_ca, b['id'], 'Pair CA2 two'), ['revocation', 'renewal'])
     try:
         operator = _login(app, create_user)
         r = operator.post(f"/api/v2/certificates/{a['id']}/revoke", json={'reason': 'keyCompromise'})
-        assert r.status_code == 409 and b'different policies' in r.data, r.data
+        assert r.status_code == 200 and json.loads(r.data)['data']['approval_required'], r.data
         r = operator.post(f"/api/v2/certificates/{a['id']}/renew", json={})
         assert r.status_code == 409 and b'different policies' in r.data, r.data
-        assert (_pending(app, p1), _pending(app, p2)) == (0, 0)
+        assert _pending(app, p1) + _pending(app, p2) == 1  # equal ones: the first by priority
         assert _revoked(app, a['id'], b['id']) == [False, False]
     finally:
         _drop_policy(app, p1)

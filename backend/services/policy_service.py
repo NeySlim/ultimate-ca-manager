@@ -370,16 +370,52 @@ class PolicyEvaluationService:
             cn, san_list, others, no_new_name)
 
     @staticmethod
+    def _strictest(policies: list) -> Optional[CertificatePolicy]:
+        """The first of *policies* asking for at least as many votes, from the same group, as every other."""
+        def covers(one, other):
+            return ((one.min_approvers or 1) >= (other.min_approvers or 1)
+                    and other.approval_group_id in (None, one.approval_group_id))
+        return next((p for p in policies if all(covers(p, other) for other in policies)), None)
+
+    @staticmethod
+    def most_demanding(policies: list) -> Optional[CertificatePolicy]:
+        """The one of *policies* (by priority) that holds a request never refused: the strictest, else the
+        one of the most votes, the first of equal ones; None without any."""
+        return PolicyEvaluationService._strictest(policies) or max(
+            policies, key=lambda p: p.min_approvers or 1, default=None)
+
+    @staticmethod
+    def may_hold(operation, ca_id, template_id, names) -> list:
+        """The approval policies that may govern *operation*, by priority, when part of the request or of a
+        policy does not read: what cannot be told excludes none (*ca_id* or *names* None: not known)."""
+        from utils.row_id import row_id
+        ca_ids = ca_id if isinstance(ca_id, (tuple, list)) else (ca_id,)
+        template = row_id(template_id)
+
+        def excluded(policy):
+            if ca_id is not None and policy.ca_id not in (None, *ca_ids):
+                return True
+            if policy.template_id not in (None, template) and (template_id is None or template is not None):
+                return True
+            try:
+                return names is not None and not PolicyEvaluationService._matches_rules(policy, None, names)
+            except Exception:  # noqa: BLE001 - rules that do not read may cover any name
+                return False
+        query = CertificatePolicy.query.filter_by(is_active=True, requires_approval=True)
+        return [p for p in query.order_by(CertificatePolicy.priority.asc()).all()
+                if p.applies_to(operation) and not excluded(p)]
+
+    @staticmethod
     def governing_policy(policies: list, cn=None, san_list: list = None, others=(),
                          no_new_name=None) -> Optional[CertificatePolicy]:
         """The one of *policies* (by priority) whose approval a request needs, or None. Each DNS name, a
-        CN that may be one included, falls under the first that covers it; what no pattern can cover (a CN
-        in free text, *others*: the SANs of the other types) under the first without a pattern. The one
-        asking for at least as many votes, from the same group, as every other governs. Names that are
+        CN that may be one included, falls under the first that covers it; what no pattern covers (a CN
+        in free text, or of one label beside a DNS name, *others*: the SANs of the other types) under the
+        first without a pattern. The one asking for at least as many votes, from the same group, as every other governs. Names that are
         not DNS never refuse a request: those of its DNS names then govern. When these do not combine:
         NamesApprovalConflict, unless *no_new_name* (called only then) tells that the request renews a
         certificate verified by its caller that has every name already: the most votes, then priority."""
-        from utils.request_names import cn_may_be_host
+        from utils.request_names import cn_may_be_host, visible_host_text
         patterns = [PolicyEvaluationService.dns_pattern_of(p) for p in policies]
         general = next((i for i, pattern in enumerate(patterns) if not pattern), None)
 
@@ -387,10 +423,12 @@ class PolicyEvaluationService:
             return next((i for i, pattern in enumerate(patterns) if not pattern
                          or PolicyEvaluationService._dns_pattern_covers(pattern, name)), None)
         names = [str(n) for n in san_list or () if n]
-        free = any(others or ())
+        free, beside_dns = any(others or ()), bool(names)
         for name in map(str, _cn_list(cn)):
             index = policy_of(name)
-            if cn_may_be_host(name) or (index is not None and patterns[index]):
+            # A CN of one label (a machine, an account) beside a DNS name is never issued as one
+            host = cn_may_be_host(name) and not (beside_dns and '.' not in visible_host_text(name))
+            if host or (index is not None and patterns[index]):
                 names.append(name)
             else:
                 free = True
@@ -401,18 +439,15 @@ class PolicyEvaluationService:
                 break
         wider = found | {general} if general is not None and (free or not names) else found
 
-        def covers(one, other):
-            return ((one.min_approvers or 1) >= (other.min_approvers or 1)
-                    and other.approval_group_id in (None, one.approval_group_id))
         for among in (wider, found):
             governing = [policies[i] for i in sorted(among)]
-            strictest = next((p for p in governing if all(covers(p, other) for other in governing)), None)
+            strictest = PolicyEvaluationService._strictest(governing)
             if strictest is not None:
                 return strictest
         if not found:
             return None
         if no_new_name is not None and no_new_name():
-            return max(governing, key=lambda p: p.min_approvers or 1)  # the first of equal ones
+            return PolicyEvaluationService.most_demanding(governing)
         from services.approval_gate import NamesApprovalConflict
         by_policy = {i: [] for i in sorted(found)}
         for name in dict.fromkeys(names):
