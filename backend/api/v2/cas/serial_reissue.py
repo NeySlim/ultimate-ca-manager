@@ -31,7 +31,9 @@ def preview_serial_reissue(ca_id):
     ca = db.session.get(CA, ca_id)
     if not ca:
         return error_response('CA not found', 404)
-    return success_response(data=serial_reissue.preview(ca))
+    # write:cas reads every CA; the certificates are named to those who read them on this CA
+    readable = ca_scope.covers(ca_scope.read_scope_of('read:certificates'), ca.id)
+    return success_response(data=serial_reissue.preview(ca, name_certificates=readable))
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/reissue-same-key', methods=['POST'])

@@ -1705,6 +1705,7 @@
       "akiWarning_one": "{{count}} certificat émis par cette AC la désigne par son ancien numéro de série dans son identifiant de clé d’autorité : il ne se chaînera plus qu’à l’ancien certificat.",
       "akiWarning_other": "{{count}} certificats émis par cette AC la désignent par son ancien numéro de série dans leur identifiant de clé d’autorité : ils ne se chaîneront plus qu’à l’ancien certificat.",
       "akiConfirm": "Réémettre quand même",
+      "crossCertificate": "Certificat croisé",
       "done": "Certificat de l’AC réémis avec la même clé",
       "failed": "Le certificat de l’AC n’a pas pu être réémis",
       "previousTitle": "Certificats remplacés par une réémission :",

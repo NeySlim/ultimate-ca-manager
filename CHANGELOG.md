@@ -9,6 +9,11 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Added
+
+- Certificates: the **Authority Key Identifier** shows the issuer and the serial number it names, when it carries them, in the details of certificates, CAs and discovered certificates and in the certificate decoder, which did not show the extension at all (#527).
+- CAs: reissuing a root with the same key names the certificates that keep its old serial number, each with a link, instead of only counting them (#527).
+
 ## [3.13] - 2026-12-27
 
 ### Added

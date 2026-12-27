@@ -126,6 +126,17 @@ describe('extensionRows', () => {
     expect(extensionRows({ certificate_policies: policies })[0].values[0]).toBe('domain-validated (2.23.140.1.2.1) https://cps.example')
   })
 
+  it('gives the issuer and the serial an authority key identifier carries (#527)', () => {
+    const of = (aki) => extensionRows({ authority_key_identifier: aki })[0]?.values
+    const issuer = [{ type: 'DirName', value: 'CN=example-root-ca' }]
+    expect(of({ key_id: 'BB:71', serial: '0', issuer })).toEqual(['BB:71', 'Issuer (DirName): CN=example-root-ca', 'Serial Number: 00'])
+    // An even hexadecimal made of digits alone is not taken for a decimal
+    expect(of({ serial: '1234', issuer: [{ type: 'DNS', value: 'ca.example' }] })).toEqual(['Issuer: DNS: ca.example', 'Serial Number: 12:34'])
+    expect(of({ serial: '-5', issuer })).toEqual(['Issuer (DirName): CN=example-root-ca', 'Serial Number: -5'])
+    expect(of({ key_id: 'BB:71' })).toEqual(['BB:71'])
+    expect(of({})).toBeUndefined()
+  })
+
   it('falls back to the combined SAN text', () => {
     expect(extensionRows({}, 'DNS:a, DNS:b')[0].values).toEqual(['DNS:a', 'DNS:b'])
   })

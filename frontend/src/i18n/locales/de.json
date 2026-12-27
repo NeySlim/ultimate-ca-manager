@@ -1744,6 +1744,7 @@
       "akiWarning_one": "{{count}} von dieser CA ausgestelltes Zertifikat nennt sie im Authority Key Identifier mit ihrer alten Seriennummer: Es bleibt nur an das alte Zertifikat gekettet.",
       "akiWarning_other": "{{count}} von dieser CA ausgestellte Zertifikate nennen sie im Authority Key Identifier mit ihrer alten Seriennummer: Sie bleiben nur an das alte Zertifikat gekettet.",
       "akiConfirm": "Trotzdem neu ausstellen",
+      "crossCertificate": "Kreuzzertifikat",
       "done": "CA-Zertifikat mit demselben Schlüssel neu ausgestellt",
       "failed": "Das CA-Zertifikat konnte nicht neu ausgestellt werden",
       "previousTitle": "Durch eine Neuausstellung ersetzte Zertifikate:",

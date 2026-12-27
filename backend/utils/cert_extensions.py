@@ -177,12 +177,7 @@ def parse_certificate_extensions(pem_data):
     # Authority Key Identifier
     ext = _get_ext(ExtensionOID.AUTHORITY_KEY_IDENTIFIER)
     if ext:
-        aki_data = {'critical': ext.critical}
-        if ext.value.key_identifier:
-            aki_data['key_id'] = ext.value.key_identifier.hex(':').upper()
-        if ext.value.authority_cert_serial_number:
-            aki_data['serial'] = format(ext.value.authority_cert_serial_number, 'X')
-        extensions['authority_key_identifier'] = aki_data
+        extensions['authority_key_identifier'] = {'critical': ext.critical, **aki_fields(ext.value)}
 
     # CRL Distribution Points
     ext = _get_ext(ExtensionOID.CRL_DISTRIBUTION_POINTS)
@@ -327,6 +322,21 @@ def parse_certificate_info(pem_data):
     info['fingerprint_sha1'] = hashlib.sha1(der_data, usedforsecurity=False).hexdigest()
 
     return info
+
+
+def aki_fields(aki):
+    """The fields an AKI carries (RFC 5280 §4.2.1.1): ``key_id``, ``issuer`` (typed names as the SANs,
+    a DirName in RFC 4514) and ``serial`` in hexadecimal, 0 included; an absent field has no key."""
+    fields = {}
+    if aki.key_identifier:
+        fields['key_id'] = aki.key_identifier.hex(':').upper()
+    if aki.authority_cert_issuer:
+        fields['issuer'] = [
+            {'type': 'DirName', 'value': name.value.rfc4514_string()} if isinstance(name, x509.DirectoryName)
+            else _parse_san([name])[0] for name in aki.authority_cert_issuer]
+    if aki.authority_cert_serial_number is not None:
+        fields['serial'] = format(aki.authority_cert_serial_number, 'X')
+    return fields
 
 
 def san_texts(san_value):

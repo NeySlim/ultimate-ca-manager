@@ -88,6 +88,20 @@ describe('certificate tools results', () => {
     expect(buttons.every((b) => b.closest('.code-value'))).toBe(true)
   })
 
+  it('shows the authority key identifier with its issuer and serial, nothing when absent (#527)', async () => {
+    await decode({ ...CERT, extensions: { ...CERT.extensions, authority_key_identifier: 'BB:71:47',
+      authority_cert_issuer: ['DirName:CN=example-root-ca,O=Acme: Labs'], authority_cert_serial_number: '0' } })
+    const aki = row(en.details.ext.aki)
+    expect(aki.querySelector('.code-value.hex')).toHaveTextContent('BB:71:47')
+    expect(aki).toHaveTextContent('Issuer (DirName): CN=example-root-ca,O=Acme: Labs')
+    expect(aki).toHaveTextContent('Serial Number: 00')
+  })
+
+  it('leaves the authority key identifier out when the certificate has none', async () => {
+    await decode(CERT)
+    expect(row(en.details.ext.aki)).toBeUndefined()
+  })
+
   it('writes the result of a check as a pill and its digest in a chip', async () => {
     decoded.data = { ...CERT, status: 'valid', tls_version: 'TLSv1.3', cipher: { name: 'TLS_AES_256_GCM_SHA384' } }
     render(<MemoryRouter><CertificateToolsPage /></MemoryRouter>)

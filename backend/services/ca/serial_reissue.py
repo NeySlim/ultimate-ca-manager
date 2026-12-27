@@ -21,7 +21,8 @@ from utils.datetime_utils import cert_not_before, to_naive_utc, utc_now
 
 logger = logging.getLogger(__name__)
 
-
+# What the preview names at most of the certificates citing the old serial; the count covers all of them
+BOUND_NAMED = 100
 
 class ReissueRefused(Exception):
     def __init__(self, message, status=409, details=None):
@@ -71,22 +72,39 @@ def _cites_serial(crt, serial: int) -> bool:
     return aki.authority_cert_serial_number == serial
 
 
-def aki_serial_bound(ca: CA, serial: int) -> int:
-    """Certificates, CAs and cross-certificates *ca* signed whose AKI names it by issuer and the old
-    serial (RFC 5280 §4.2.1.1). A relying party that matches authorityCertSerialNumber chains them
-    to the old certificate only."""
+def _bound_to_serial(ca: CA, serial: int):
+    """``(kind, id, name)`` of the CAs, cross-certificates (id and name of the CA they certify) and
+    certificates *ca* signed whose AKI names it by issuer and the old serial (RFC 5280 §4.2.1.1).
+    A relying party that matches authorityCertSerialNumber chains them to the old certificate only."""
     from models.ca_cross_certificate import CACrossCertificate
-    count = 0
-    rows = (Certificate.query.with_entities(Certificate.crt)
-            .filter(Certificate.caref == ca.refid, Certificate.crt.isnot(None)).yield_per(500))
-    for (crt,) in rows:
-        count += _cites_serial(crt, serial)
-    for (crt,) in CA.query.with_entities(CA.crt).filter(CA.caref == ca.refid, CA.id != ca.id).all():
-        count += _cites_serial(crt, serial)
-    for (crt,) in CACrossCertificate.query.with_entities(CACrossCertificate.crt).filter(
-            CACrossCertificate.issuer_caref == ca.refid).all():
-        count += _cites_serial(crt, serial)
-    return count
+    cas = CA.query.with_entities(CA.id, CA.descr, CA.crt).filter(CA.caref == ca.refid, CA.id != ca.id)
+    crosses = (CACrossCertificate.query.join(CA, CA.id == CACrossCertificate.ca_id)
+               .with_entities(CA.id, CA.descr, CACrossCertificate.crt)
+               .filter(CACrossCertificate.issuer_caref == ca.refid))
+    for kind, query in (('ca', cas.order_by(CA.id)), ('cross_certificate', crosses.order_by(CACrossCertificate.id))):
+        for row_id, name, crt in query.all():
+            if _cites_serial(crt, serial):
+                yield kind, row_id, name
+    rows = (Certificate.query.with_entities(Certificate.id, Certificate.descr, Certificate.subject_cn, Certificate.crt)
+            .filter(Certificate.caref == ca.refid, Certificate.crt.isnot(None))
+            .order_by(Certificate.id).yield_per(500))
+    for row_id, descr, subject_cn, crt in rows:
+        if _cites_serial(crt, serial):
+            yield 'certificate', row_id, subject_cn or descr
+
+
+def aki_serial_bound(ca: CA, serial: int) -> int:
+    return sum(1 for _ in _bound_to_serial(ca, serial))
+
+
+def _bound_preview(ca: CA, serial: int, name_certificates: bool) -> dict:
+    """How many name the old serial, and the first of them; certificates only when the caller reads them."""
+    count, named = 0, []
+    for kind, row_id, name in _bound_to_serial(ca, serial):
+        count += 1
+        if len(named) < BOUND_NAMED and (name_certificates or kind != 'certificate'):
+            named.append({'kind': kind, 'id': row_id, 'name': name})
+    return {'aki_serial_bound': count, 'aki_serial_bound_items': named}
 
 
 def _signing_hash(ca: CA, old: x509.Certificate, key, *, days=None, not_after=None, notify=True):
@@ -145,7 +163,7 @@ def remaining_days(not_after, now) -> int:
     return math.ceil((not_after - now).total_seconds() / 86400)
 
 
-def preview(ca: CA) -> dict:
+def preview(ca: CA, *, name_certificates: bool = False) -> dict:
     """What the reissue would do, read only: refusal, or the old serial, the signature hash and
     what still names the old serial."""
     try:
@@ -153,7 +171,8 @@ def preview(ca: CA) -> dict:
         key = _signing_key(ca, cert)
         sign_hash = _signing_hash(ca, cert, key, notify=False)
     except ReissueRefused as e:
-        return {'eligible': False, 'reason': e.message, 'old_serial': None, 'aki_serial_bound': 0}
+        return {'eligible': False, 'reason': e.message, 'old_serial': None,
+                'aki_serial_bound': 0, 'aki_serial_bound_items': []}
     # The default keeps the remaining validity: say beforehand what the POST would refuse
     now = utc_now()
     end = to_naive_utc(cert.not_valid_after_utc)
@@ -171,7 +190,7 @@ def preview(ca: CA) -> dict:
         'signature_hash': sign_hash.name if sign_hash is not None else None,
         'valid_to': cert.not_valid_after_utc.isoformat(),
         'issued_certificates': Certificate.query.filter_by(caref=ca.refid).count(),
-        'aki_serial_bound': aki_serial_bound(ca, serial),
+        **_bound_preview(ca, serial, name_certificates),
     }
 
 

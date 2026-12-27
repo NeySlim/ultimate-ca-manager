@@ -6,7 +6,7 @@
 import { CodeValue, Facts, Icon } from '../../components/atelier'
 import { SideFold } from '../../components/cas/SideField'
 import { useClipboard } from '../../hooks/useClipboard'
-import { extensionRows } from '../../lib/certificateDetail'
+import { extensionRows, isOctets } from '../../lib/certificateDetail'
 import { formatDate } from '../../lib/utils'
 
 const present = (v) => v !== null && v !== undefined
@@ -20,7 +20,8 @@ function extensionValue(r) {
   return r.values.map((v, i) => {
     const text = String(v)
     const url = !r.hex && URL_LINE.exec(text)
-    const shown = r.hex || HEX_EXTENSIONS.has(r.key) ? <CodeValue value={text} kind={HEX_EXTENSIONS.has(r.key) ? 'hex' : undefined} label={r.label} />
+    const digest = HEX_EXTENSIONS.has(r.key) && isOctets(text)
+    const shown = r.hex || digest ? <CodeValue value={text} kind={digest ? 'hex' : undefined} label={r.label} />
       : url ? <>{url[1] && <>{url[1]} </>}<CodeValue value={url[2]} kind="url" label={r.label} /></>
         : text
     return <div key={i}>{shown}</div>

@@ -11,6 +11,7 @@ import { useClipboard } from '../hooks'
 import { usePermission } from '../hooks/usePermission'
 import { formatDate, downloadBlob } from '../lib/utils'
 import { keyAlgorithmLabel } from '../lib/keyAlgorithms'
+import { akiLines, isOctets } from '../lib/certificateDetail'
 import { maxCheckSeconds, parseSslTargets, targetKey } from '../lib/sslTargets'
 import { protocolLabel, protocolOptions } from '../lib/starttls'
 import { waitShort } from '../lib/relativeTime'
@@ -18,7 +19,7 @@ import { CertificateSave } from './tools/CertificateSave'
 import { certName } from './tools/chain'
 import { SslBatch } from './tools/SslBatch'
 import { SslBatchSave } from './tools/SslBatchSave'
-import { Zone, PageHead, Btn, Pill, Facts, RecordList, RecordRow } from '../components/atelier'
+import { Zone, PageHead, Btn, CodeValue, Pill, Facts, RecordList, RecordRow } from '../components/atelier'
 import { copyRow, fact } from '../components/atelier/facts'
 import { digestHex } from '../lib/digestHex'
 import { SettingsLayout, SettingsToc, SettingsJump, SettingsFrame, SettingsGroup, SettingsTest } from '../components/atelier/SettingsView'
@@ -348,6 +349,14 @@ export default function CertificateToolsPage() {
     const [type, ...rest] = String(v).split(':')
     return type === 'DNS' ? rest.join(':') : `${type}: ${rest.join(':')}`
   }))
+  // The authority key identifier of decode-cert, field by field when it names its issuer's certificate too
+  const authorityKey = (e) => {
+    const lines = akiLines({ key_id: e?.authority_key_identifier, serial: e?.authority_cert_serial_number,
+      issuer: e?.authority_cert_issuer?.map((v) => ({ type: v.slice(0, v.indexOf(':')), value: v.slice(v.indexOf(':') + 1) })) })
+    const label = t('details.ext.aki')
+    return lines.length > 0 && { label, long: true,
+      value: lines.map((v) => <div key={v}>{isOctets(v) ? <CodeValue value={v} kind="hex" label={label} /> : v}</div>) }
+  }
   const dated = (value) => value && formatDate(value)
   // A digest in its chip on a long row; a serial in octets (the API writes it in hexadecimal, unpadded)
   const digest = (label, value) => ({ ...fact(label, value), kind: 'hex', long: true })
@@ -593,6 +602,7 @@ export default function CertificateToolsPage() {
         listed(d.extensions?.key_usage) && { label: t('common.keyUsage'), value: listed(d.extensions.key_usage), long: true },
         listed(d.extensions?.extended_key_usage) && { label: t('common.extKeyUsage'), value: listed(d.extensions.extended_key_usage), long: true },
         sanListed(d.extensions?.subject_alt_names) && { label: t('common.subjectAltNames'), value: sanListed(d.extensions.subject_alt_names), long: true },
+        authorityKey(d.extensions),
         digest(t('tools.sha1'), d.fingerprints?.sha1),
         digest(t('tools.sha256'), d.fingerprints?.sha256),
       ]} />
