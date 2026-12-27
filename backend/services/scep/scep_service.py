@@ -32,7 +32,7 @@ from utils.key_codec import load_pem_bytes, refuse_eddsa_key
 from utils.csr_extensions import csr_extensions
 from utils.datetime_utils import utc_now
 from utils.file_naming import cert_cert_path
-from utils.pending_decision import is_locked
+from utils.pending_decision import is_locked, lock_pending
 
 from services.scep.crypto_helpers import (
     AES128_CBC,
@@ -961,6 +961,11 @@ class SCEPService:
                                f"approving as an initial enrolment: {e}")
         cert_refid = self._auto_approve_request(scep_req, csr, validity_days, renewal_of=renewal_of)
 
+        # Taken once signed: a rejection or another approval decided during the signature stands
+        scep_req = lock_pending(SCEPRequest, scep_req.id)
+        if scep_req is None or scep_req.status != "pending":
+            db.session.rollback()
+            raise ValueError('The request was decided meanwhile; the certificate was not issued')
         scep_req.status = "approved"
         scep_req.cert_refid = cert_refid
         scep_req.approved_by = approved_by
@@ -987,6 +992,10 @@ class SCEPService:
             transaction_id=transaction_id, ca_refid=self.ca_refid
         ).first()
         if not scep_req or scep_req.status != "pending":
+            return False
+        scep_req = lock_pending(SCEPRequest, scep_req.id)
+        if scep_req is None or scep_req.status != "pending":
+            db.session.rollback()
             return False
 
         scep_req.status = "rejected"

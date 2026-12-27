@@ -13,7 +13,7 @@ from models import db, SCEPRequest, SystemConfig, CA
 from services.audit_service import AuditService
 from services.policy_service import PolicyViolation
 from services.ad_connector.renewal_identity import RenewalAccountGone, RenewalIdentityUnresolved
-from utils.pending_decision import busy_answers_503, is_locked
+from utils.pending_decision import busy_answers_503, is_locked, lock_pending
 from utils.signature_watch import NotAsRead
 from datetime import datetime, timedelta, timezone
 import secrets
@@ -328,6 +328,7 @@ def approve_scep_request(request_id):
 
 @bp.route('/api/v2/scep/<int:request_id>/reject', methods=['POST'])
 @require_auth(['write:scep'])
+@busy_answers_503
 def reject_scep_request(request_id):
     """Reject SCEP request"""
     data = request.json
@@ -344,6 +345,10 @@ def reject_scep_request(request_id):
         return error_response('Authentication context required', 401)
     username = g.current_user.username
 
+    scep_req = lock_pending(SCEPRequest, request_id)
+    if scep_req is None or scep_req.status != 'pending':
+        db.session.rollback()
+        return error_response('SCEP request is no longer pending', 400)
     scep_req.status = 'rejected'
     scep_req.rejection_reason = reason
     scep_req.approved_by = username
