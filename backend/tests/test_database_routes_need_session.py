@@ -131,7 +131,9 @@ def test_the_connection_test_asks_no_password(admin, calls):
     assert calls == ['test_connection']
 
 
-def test_failed_password_checks_lock_the_proof_not_the_login(app, create_user, calls):
+def test_failed_password_checks_lock_the_proof_not_the_login(app, create_user, calls, monkeypatch):
+    # Another file on the same database may have changed the stored threshold
+    monkeypatch.setattr('api.v2.auth_methods._get_2fa_lockout_settings', lambda: (5, 900))
     client = _signed_in(app, create_user, 'db_routes_bounded')
     for _ in range(5):
         r = _post(client, WITH_PROOF[0], {'database_url': TARGET, 'password': 'wrong'})
