@@ -140,14 +140,15 @@ function share(shown, measures, room, level, wide, fixed = {}) {
  * The layout of a list in `room` px (its region less the checkbox and the actions), from each column's measures
  * ({ natural, header, floor }): the fewest folds, in foldOrder, with which the columns fit. No column of priority 1
  * or 2 goes under its comfort floor while a column of priority 3 or 4 can still fold.
- * `fixed`: the widths set by hand ({ id: px }).
+ * `fixed`: the widths set by hand ({ id: px }); `tight`: the cells are measured on several lines, for want of room once
+ * every column had folded: they all stay folded.
  * @returns {{ folded: string[], widths: Record<string, number>, caps: Record<string, {min?, max?}>, absorber: string|null,
  *   fixed: Record<string, number>, fits: boolean }}  `fixed`: the widths set by hand this layout holds
  */
-export function layoutColumns(columns, measures, room, { sortKey, wide = false, fixed = {} } = {}) {
+export function layoutColumns(columns, measures, room, { sortKey, wide = false, fixed = {}, tight = false } = {}) {
   const order = foldOrder(columns, sortKey)
   const run = (set) => {
-    for (let k = 0; ; k += 1) {
+    for (let k = tight ? order.length : 0; ; k += 1) {
       const folded = order.slice(0, k)
       const next = columns.find((c) => c.id === order[k])
       const level = next && (columnPriority(next) ?? 4) > 2 ? 'comfort' : 'hard'

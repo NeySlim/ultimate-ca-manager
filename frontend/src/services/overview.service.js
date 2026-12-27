@@ -51,6 +51,10 @@ export const overviewService = {
   getQueue(limit = 100, { reuse = false } = {}) {
     return sharedRequest(`dashboard/queue:${limit}`, () => readQueue(limit), { reuseMs: reuse ? QUEUE_REUSE_MS : 0 })
   },
+  /** The rows of these kinds alone, in the order of the queue: a type whose rows are past the limit of the whole. */
+  getQueueOf(kinds, limit = 100) {
+    return apiClient.get(`/dashboard/queue${buildQueryString({ limit, kind: kinds })}`)
+  },
   /** The queue as the tab last read it, both parts when it needed two, or undefined. */
   peekQueue(limit = 100) {
     const res = peekRead(queueUrl(limit))

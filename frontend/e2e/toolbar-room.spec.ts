@@ -38,6 +38,8 @@ for (const lang of ['en', 'fr', 'de', 'es', 'it', 'pt', 'uk', 'ru', 'zh', 'ja'])
 
 for (const lang of ['en', 'fr', 'de']) {
   test(`no button of a toolbar stands alone on a line beside the panel, in ${lang}`, async ({ page, api }) => {
+    // Eight pages at each size, opened one after the other on the shared instance
+    test.slow()
     const ca = await createCA(api)
     const cert = await issueCert(api, ca.id)
     await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
@@ -95,5 +97,56 @@ for (const lang of ['en', 'fr', 'de', 'ru']) {
       })
       expect(drawn, `${width}`).toEqual({ cut: false, lines: 1 })
     }
+  })
+}
+
+// The foot of a paged list beside the panel and on a phone: every word and button of it whole, inside the list
+for (const lang of ['en', 'fr', 'de', 'es', 'it', 'pt', 'uk', 'ru', 'zh', 'ja']) {
+  test(`the foot of a paged list cuts nothing, in ${lang}`, async ({ page, api }) => {
+    test.slow()
+    const cert = await issueCert(api, (await createCA(api)).id)
+    await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
+    // The long range and page number of a large instance
+    await page.route((url) => /^\/api\/v2\/(certificates|audit\/logs|csrs|users|templates|truststore|cas)$/.test(url.pathname), async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const response = await route.fetch()
+      const body = await response.json()
+      if (body?.meta) body.meta = { ...body.meta, total: 123456, total_pages: 4939 }
+      return route.fulfill({ response, json: body })
+    })
+    const cut: string[] = []
+    let paged = 0
+    for (const path of [`/certificates?item=${cert.id}`, '/audit', '/csrs', '/csrs?tab=history', '/users', '/templates', '/truststore', '/crl-ocsp', '/user-certificates']) {
+      await page.setViewportSize({ width: 1240, height: 809 })
+      await page.goto(path)
+      const foot = page.locator('.atl .page-content .table-footer').first()
+      await expect(page.locator('.atl .page-content tbody tr:not(.sk-row)').first()).toBeVisible()
+      if (!await foot.count()) continue
+      if (!path.includes('item=')) {
+        const name = page.locator('.atl .page-content tbody button[data-open]').first()
+        if (await name.count()) await name.click()
+      }
+      await page.evaluate(() => document.fonts.ready)
+      for (const width of [1240, 1300, 390]) {
+        await page.setViewportSize({ width, height: 809 })
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+        if (!await foot.count()) continue
+        const m = await foot.evaluate((el) => {
+          const f = el.getBoundingClientRect()
+          const parts = [...el.querySelectorAll('button, select, input, span, label')].filter((p) => p.getBoundingClientRect().width > 0)
+          return {
+            next: !!el.querySelector('[data-page=next]'),
+            out: parts.filter((p) => { const r = p.getBoundingClientRect(); return r.left < f.left - 1 || r.right > f.right + 1 || r.top < f.top - 1 || r.bottom > f.bottom + 1 }).map((p) => p.textContent || p.id || p.tagName),
+            clipped: parts.filter((p) => !p.matches('input, select') && p.scrollWidth > p.clientWidth + 1 && getComputedStyle(p).display !== 'inline').map((p) => p.textContent),
+            wrapped: [...el.querySelectorAll('.controls span, .controls .btn, .folded-note')].filter((p) => { const r = document.createRange(); r.selectNodeContents(p); return new Set([...r.getClientRects()].map((x) => Math.round(x.top / 4))).size > 1 }).map((p) => p.textContent),
+            over: el.scrollWidth - el.clientWidth, edge: Math.round(f.right - el.parentElement!.getBoundingClientRect().right),
+          }
+        })
+        if (m.next) paged += 1
+        if (m.out.length || m.clipped.length || m.wrapped.length || m.over > 1 || m.edge > 1) cut.push(`${path} at ${width}: ${JSON.stringify(m)}`)
+      }
+    }
+    expect(cut).toEqual([])
+    expect(paged).toBeGreaterThan(9)
   })
 }

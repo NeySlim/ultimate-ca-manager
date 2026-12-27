@@ -23,6 +23,8 @@ import { OverviewCard, OverviewContext, num, useCardData } from './shared'
 const IssueCertificateDialog = lazy(() => import('../../pages/certificates/IssueCertificateDialog').then((m) => ({ default: m.IssueCertificateDialog })))
 
 const VISIBLE = 6
+// The most rows the server sends at once
+const QUEUE_LIMIT = 100
 // The mockup's queueTypes icons; a group the mockup has not (deployments) takes the server icon
 const GROUP_ICON = { renew: 'refresh', acme: 'warning', request: 'approve', crl: 'crl', ca: 'shield', deploy: 'server' }
 // The mockup colours its kind pill by data-type: its approval type is the product's request group
@@ -177,8 +179,8 @@ function Row({ item, actions, hidden, acts }) {
 export function QueueCard({ defaultOpen = false, onToggle }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const state = useCardData((o) => overviewService.getQueue(100, { reuse: o?.mount }), ['certificate', 'ca', 'truststore'], 'queue',
-    () => overviewService.peekQueue(100))
+  const state = useCardData((o) => overviewService.getQueue(QUEUE_LIMIT, { reuse: o?.mount }), ['certificate', 'ca', 'truststore'], 'queue',
+    () => overviewService.peekQueue(QUEUE_LIMIT))
   const actions = useRowActions(state.refresh)
   const acts = actsOn(usePermission())
   const watcher = onlyWatches(acts)
@@ -220,7 +222,19 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
   const whole = typeof data.total === 'number' ? data.total : items.length
   const active = QUEUE_GROUPS[group] && whole > 0 ? group : ''
   const groups = Object.keys(QUEUE_GROUPS).filter((g) => groupTotal(g) > 0 || g === active)
-  const shown = active ? items.filter((i) => GROUP_OF[i.kind] === active) : items
+  const loaded = active ? items.filter((i) => GROUP_OF[i.kind] === active) : items
+  // The type chosen counts rows the whole queue's limit left out: they are asked for themselves
+  const short = active && loaded.length < Math.min(QUEUE_LIMIT, inGroup(active, listed)) ? active : ''
+  const [typed, setTyped] = useState(null)
+  useEffect(() => {
+    if (!short) return undefined
+    let live = true
+    const keep = (rows) => { if (live) setTyped((prev) => ({ group: short, items: rows ?? (prev?.group === short ? prev.items : null) })) }
+    overviewService.getQueueOf(QUEUE_GROUPS[short], QUEUE_LIMIT).then((res) => keep(Array.isArray(res?.data?.items) ? res.data.items : null), () => keep(null))
+    return () => { live = false }
+  }, [short, state.data])
+  const answered = !short || typed?.group === short
+  const shown = (short && answered && typed.items) || loaded
   const act = watcher ? shown : shown.filter((i) => !isWatch(i, acts))
   const watch = watcher ? [] : shown.filter((i) => isWatch(i, acts))
   const capped = act.length > VISIBLE && !open
@@ -268,7 +282,7 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
       </ol>
     </>
   )
-  const empty = state.status === 'ready' && shown.length === 0 && (
+  const empty = state.status === 'ready' && shown.length === 0 && !short && (
     // A filter with no row is not an empty queue: no check mark
     <p className="queue-none" id="queue-empty">
       {!active && <Icon name="check" />}{active ? t('overview.queue.emptyType', { name: groupName(active) }) : t('overview.queue.none')}
@@ -303,7 +317,7 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
           {watchGroup}
         </>
       )}
-      {shown.length < expected && (
+      {answered && shown.length < expected && (
         <p className="queue-none" data-partial="">{t('overview.queue.partial', { shown: shown.length, total: expected })}</p>
       )}
     </OverviewCard>

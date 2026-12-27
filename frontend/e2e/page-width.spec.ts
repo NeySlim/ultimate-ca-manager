@@ -247,6 +247,8 @@ for (const width of [1280, 1440, 1600, 1771, 1772, 1773, 1920, 2560, 3440]) {
 
 for (const width of [1280, 1600, 1920, 2560]) {
   test(`at ${width}px the account and the one-group form pages follow the same rule, their contents at the left`, async ({ page, api: _api }) => {
+    // Ten pages opened one after the other on the shared instance
+    test.slow()
     await page.setViewportSize({ width, height: 1000 })
     // The proxy form shows once an account of a CA is published
     await page.route((url) => url.pathname === '/api/v2/acme/client/accounts', (route) => route.request().method() !== 'GET' ? route.continue() : route.fulfill({

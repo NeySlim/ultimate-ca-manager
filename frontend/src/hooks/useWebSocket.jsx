@@ -110,15 +110,20 @@ const DATA_CHANGED_TYPE = {
 
 // A bulk revoke emits one event per certificate. Announcing each one had every
 // open tab reload its whole page that many times over, so the announcements
-// are collected and sent once the burst is over.
+// are collected and sent once the burst is over, a second after its first event at the latest.
 const ANNOUNCE_DELAY_MS = 250;
+const ANNOUNCE_MAX_WAIT_MS = 1000;
 let pendingResources = null;
 let pendingTimer = null;
+let pendingDeadline = null;
 
 function flushDataChanges() {
   const resources = pendingResources;
   pendingResources = null;
+  clearTimeout(pendingTimer);
+  clearTimeout(pendingDeadline);
   pendingTimer = null;
+  pendingDeadline = null;
   if (!resources) return;
   for (const resource of resources) {
     window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: resource } }));
@@ -126,7 +131,10 @@ function flushDataChanges() {
 }
 
 function queueDataChange(resource) {
-  if (!pendingResources) pendingResources = new Set();
+  if (!pendingResources) {
+    pendingResources = new Set();
+    pendingDeadline = setTimeout(flushDataChanges, ANNOUNCE_MAX_WAIT_MS);
+  }
   pendingResources.add(resource);
   if (pendingTimer) clearTimeout(pendingTimer);
   pendingTimer = setTimeout(flushDataChanges, ANNOUNCE_DELAY_MS);

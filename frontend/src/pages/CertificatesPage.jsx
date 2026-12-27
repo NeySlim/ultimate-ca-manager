@@ -24,6 +24,7 @@ import { SetupWizardView } from '../components/overview/SetupWizard'
 import { soleImported } from '../lib/importResult'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { useBulkAction } from '../hooks/useBulkAction'
+import { useChangeReload } from '../hooks/useChangeReload'
 import { PAGE_SIZES } from '../components/atelier/useClientList'
 import { useLatestLocation, useLatestNavigate } from '../components/atelier/useLatestLocation'
 import { IssueCertificateDialog } from './certificates/IssueCertificateDialog'
@@ -188,7 +189,7 @@ export default function CertificatesPage() {
   const failed = Boolean(loadError) && certificates.length === 0
   const requestSeq = useRef(0)
   const listParams = useRef({})
-  const loadData = useCallback(async () => {
+  const readData = useCallback(async () => {
     // A read started earlier must not overwrite a later one
     const seq = ++requestSeq.current
     const params = { page, per_page: perPage, sort_by: SORT_FIELDS[sort.key] || 'valid_to', sort_order: sort.asc ? 'asc' : 'desc' }
@@ -248,16 +249,11 @@ export default function CertificatesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, perPage, JSON.stringify(savedStatus), JSON.stringify(savedCA), JSON.stringify(savedTag), JSON.stringify(savedSource), JSON.stringify(savedTemplate), JSON.stringify(savedValidation), urlFiltersKey, sort.key, sort.asc, searchValue, showError, t, casByScope])
 
+  // Read again when an action elsewhere changes the data, with the filters of now (#345)
+  const loadData = useChangeReload(readData, 'certificate')
   useEffect(() => { loadData() }, [loadData])
   // A new query drops the « every result » selection
   useEffect(() => { setSelectAll(false) }, [searchValue, viewKey, urlFiltersKey, JSON.stringify(savedCA), JSON.stringify(savedTag), JSON.stringify(savedSource), JSON.stringify(savedTemplate), JSON.stringify(savedValidation)]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Reload when an action elsewhere changes the data (loadData in the deps: a stale loader would drop the filters, #345)
-  useEffect(() => {
-    const handler = (e) => { if (e.detail?.type === 'certificate') loadData() }
-    window.addEventListener('ucm:data-changed', handler)
-    return () => window.removeEventListener('ucm:data-changed', handler)
-  }, [loadData])
 
   // `?action=create` (the overview's Émettre) opens the form, then leaves the URL
   useEffect(() => {

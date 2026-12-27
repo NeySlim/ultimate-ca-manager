@@ -1,4 +1,5 @@
 import { test, expect, createCA, uid } from './support/fixtures'
+import { hearOnly } from './support/live'
 import type { Locator, Page } from '@playwright/test'
 
 // The element the browser hits at the centre of `target`: inside it, the target is on top and not inert
@@ -13,6 +14,7 @@ async function hitInside(page: Page, target: Locator) {
 
 test('the error of a form dialog shows in the dialog, above its buttons (#456)', async ({ page, api }) => {
   void api // signs the page in
+  await hearOnly(page)
   await page.route('**/api/v2/templates', (route) => route.request().method() === 'POST'
     ? route.fulfill({ status: 409, contentType: 'application/problem+json',
       body: JSON.stringify({ status: 409, detail: 'E2E: a template of this name exists', message: 'E2E: a template of this name exists' }) })
@@ -40,6 +42,7 @@ test('the error of a form dialog shows in the dialog, above its buttons (#456)',
 
 test('a toast raised before a dialog opens stays above it and its button answers (#456)', async ({ page, api }) => {
   const ca = await createCA(api)
+  await hearOnly(page)
   let publishes = 0
   await page.route(`**/api/v2/crl/${ca.id}/regenerate`, (route) => {
     publishes += 1
@@ -84,4 +87,61 @@ test('a toast raised before a dialog opens stays above it and its button answers
   // Another test's message may take the line at once
   await expect(toast).not.toContainText('E2E: publication failed')
   await expect(dialog).toBeVisible()
+})
+
+// A long form whose foot reaches the message's place, on a phone and on a wide window; a short dialog, whose foot stops above it
+const DIALOGS = [
+  { width: 390, height: 844, path: '/cas', opener: '[data-action=create-ca]', raised: true },
+  { width: 1280, height: 800, path: '/cas', opener: '[data-action=create-ca]', raised: true },
+  { width: 1800, height: 809, path: '/certificates', opener: 'button:has-text("Columns")', raised: false },
+]
+for (const { width, height, path, opener, raised } of DIALOGS) {
+  test(`at ${width}x${height} a message leaves the buttons of a dialog of ${path} to the pointer`, async ({ page, api }) => {
+    const told = uid('told-in-dialog')
+    await hearOnly(page, (event) => event.includes(told))
+    await page.setViewportSize({ width, height })
+    await page.goto(path)
+    await page.getByRole('main').locator(opener).first().click()
+    const dialog = page.locator('dialog[open]').last()
+    await expect(dialog).toBeVisible()
+    // A long name: several lines on a phone
+    await api.post('/groups', { name: raised ? `${told}-${'w'.repeat(40)}` : told, description: '' })
+    const toast = dialog.locator('#toast.visible')
+    await expect(toast).toContainText(told)
+    const m = await dialog.evaluate((d) => {
+      const t = d.querySelector('#toast')!.getBoundingClientRect()
+      const buttons = [...[...d.querySelectorAll('.modal-actions')].filter((a) => (a as HTMLElement).offsetParent).pop()!.querySelectorAll('button')]
+      const reach = (b: Element) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }
+      return {
+        inWindow: t.top >= 0 && t.left >= 0 && t.right <= innerWidth && t.bottom <= innerHeight,
+        covered: buttons.filter((b) => { const r = b.getBoundingClientRect(); return !reach(b) || (r.top < t.bottom && r.bottom > t.top && r.left < t.right && r.right > t.left) }).map((b) => b.textContent),
+        buttons: buttons.length, foot: Math.round(innerHeight - t.bottom),
+      }
+    })
+    expect(m).toMatchObject({ inWindow: true, covered: [] })
+    expect(m.buttons).toBeGreaterThan(1)
+    if (raised) expect(m.foot).toBeGreaterThan(40)
+    else expect(m.foot).toBe(40)
+  })
+}
+
+test('a message in a long dialog keeps clear of its foot when a refusal makes the foot taller', async ({ page, api }) => {
+  const told = uid('told-in-dialog')
+  await hearOnly(page, (event) => event.includes(told))
+  await page.route('**/api/v2/cas', (route) => route.request().method() === 'POST'
+    ? route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ status: 409, detail: 'E2E: refused', message: 'E2E: refused' }) })
+    : route.fallback())
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/cas')
+  await page.locator('[data-action=create-ca]').first().click()
+  const dialog = page.locator('dialog[data-testid=create-ca-dialog]')
+  await dialog.locator('#ca-cn').fill(uid('refused'))
+  await api.post('/groups', { name: told, description: '' })
+  const toast = dialog.locator('#toast.visible')
+  await expect(toast).toContainText(told)
+  await dialog.locator('.modal-actions').last().getByRole('button').last().click()
+  await expect(dialog.locator('.dialog-notice')).toBeVisible()
+  await expect(toast).toContainText(told)
+  const gap = () => dialog.evaluate((d) => Math.round(d.querySelector('.dialog-notice')!.closest('.modal-actions')!.getBoundingClientRect().top - d.querySelector('#toast')!.getBoundingClientRect().bottom))
+  await expect.poll(gap, { timeout: 2000 }).toBeGreaterThanOrEqual(8)
 })

@@ -1,4 +1,5 @@
 import { test, expect, uid } from './support/fixtures'
+import { hearOnly } from './support/live'
 import type { Page } from '@playwright/test'
 
 // The save bar of the settings forms never covers the field that has the focus, walked by the keyboard from one end of
@@ -69,6 +70,9 @@ test.describe('phone', () => {
   })
   for (const path of ['/settings', '/acme-client?tab=config', '/deployment?tab=renewal']) {
     test(`${path}: a message leaves Save and Undo changes to the finger, at the foot of the page and above it`, async ({ page, api }) => {
+      // The events of the tests beside would take the message line: this page hears the server, of its events only the group's
+      let heard = uid('told-group')
+      await hearOnly(page, (event) => event.includes(heard))
       await page.goto(path)
       const change = page.locator('.settings-form input[type=checkbox]:enabled:visible').first()
       await change.tap()
@@ -77,7 +81,7 @@ test.describe('phone', () => {
       for (const foot of [true, false]) {
         await page.evaluate((down) => scrollTo({ top: down ? document.documentElement.scrollHeight : 0, behavior: 'instant' }), foot)
         // Another session's work, told here as it happens
-        const name = uid('told-group')
+        const name = heard = uid('told-group')
         await api.post('/groups', { name, description: '' })
         await expect(toast).toContainText(name)
         expect(await toast.evaluate((el) => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.left >= 0 && b.right <= innerWidth })).toBe(true)

@@ -165,8 +165,8 @@ describe('DUP-FE-017b — the #345 dependency, structural', () => {
     expect(source).toMatch(/const loadCertificates = useCallback\(/)
   })
 
-  it('the three pages already fixed keep the dependency', () => {
-    expect(busEffectDeps(src('CertificatesPage.jsx'))).toBe('loadData')
+  // CertificatesPage: by its behaviour, in CertificatesPage.filterAfterAction.test.jsx
+  it('UserCertificatesPage, already fixed, keeps the dependency', () => {
     expect(busEffectDeps(src('UserCertificatesPage.jsx'))).toBe('loadData')
   })
 })

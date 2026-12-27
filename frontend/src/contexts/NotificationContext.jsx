@@ -377,6 +377,9 @@ function Announce({ host, text, assertive, onDone }) {
   )
 }
 
+// Between the message and the foot of a dialog it stands above
+const FOOT_GAP = 12
+
 function ToastLine({ toast, onClose, onPause, closeLabel }) {
   const ref = useRef(null)
   const origin = useRef(null)
@@ -405,6 +408,33 @@ function ToastLine({ toast, onClose, onPause, closeLabel }) {
     let shown = false
     try { shown = el.matches(':popover-open') } catch { /* an engine without the selector */ }
     if (!shown) try { el.showPopover() } catch { /* not in the document */ }
+  }, [host, id])
+
+  // In a dialog whose foot reaches its place, the line shows above that foot: its buttons stay to the pointer
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!host || !id || !el) return undefined
+    let sized = null
+    let followed = null
+    const place = () => {
+      el.style.removeProperty('bottom')
+      const actions = [...host.querySelectorAll('.modal-actions')].filter((a) => a.offsetParent).pop()
+      // The foot grows (an error in it) without the dialog changing size once at its full height
+      if (sized && actions !== followed) {
+        if (followed) sized.unobserve(followed)
+        if (actions) sized.observe(actions)
+        followed = actions
+      }
+      const foot = actions?.getBoundingClientRect()
+      // Its own place, whatever its opening or a swipe moves it by
+      const top = el.offsetTop
+      if (foot && foot.top < top + el.offsetHeight + FOOT_GAP && foot.bottom > top) el.style.bottom = `${window.innerHeight - foot.top + FOOT_GAP}px`
+    }
+    if (typeof ResizeObserver !== 'undefined') sized = new ResizeObserver(place)
+    place()
+    window.addEventListener('resize', place)
+    sized?.observe(host)
+    return () => { window.removeEventListener('resize', place); sized?.disconnect(); el.style.removeProperty('bottom') }
   }, [host, id])
 
   // Escape outside a dialog or a menu closes the message shown; one typed in a dialog stays the dialog's.

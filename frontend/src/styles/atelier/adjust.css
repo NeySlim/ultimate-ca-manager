@@ -28,6 +28,13 @@
    painted, every column takes its natural width; then one column takes the room left, the others are fitted. */
 :root .atl .table-container table.measuring{width:max-content}
 :root .atl .table-container table.measuring :is(td.description-cell,th.col-description){width:auto;max-width:none}
+/* No column left to fold and still no room: a cell puts its parts on several lines, then its words, never past the list. */
+:root .atl .table-container table.tight td :is(.cert-state,.expiry-cell){flex-wrap:wrap;row-gap:2px}
+:root .atl .table-container table.tight td:has(.cert-state,.expiry-cell){padding-block:4px}
+:root .atl .table-container table.tight td .expiry-cell .remaining{min-width:0;text-align:start}
+:root .atl .table-container table.by-word td:not(.entity-cell,.text-cell,.description-cell,.check-col,:last-child),:root .atl .table-container table.by-word td:not(.entity-cell,.text-cell,.description-cell,.check-col,:last-child) *{white-space:normal}
+:root .atl .table-container table.by-word:not(.measuring) :is(th,td).fit:not(:last-child){width:auto}
+:root .atl .table-container table.by-word .entity-line{flex-wrap:wrap}
 /* A number reads at the right of its column, digits aligned, its header too. */
 :root .atl .table-container :is(th,td).num{text-align:right;font-variant-numeric:tabular-nums}
 /* The checkbox column is 40 px in every list, module lists and journals included. */
@@ -84,6 +91,11 @@
 :root .atl .table-actions .btn-sm:not(:disabled){color:var(--accent)}
 /* The number of folded columns follows the range in the footer. */
 :root .atl .table-footer .folded-note{margin-right:auto}
+/* Short of room the paging goes to a line of its own, at the right, no word nor button cut */
+@media not all and (max-width:800px){
+  :root .atl .table-footer{flex-wrap:wrap;row-gap:6px}
+  :root .atl .table-footer .controls{flex-wrap:wrap;justify-content:flex-end;margin-left:auto;row-gap:6px}
+}
 
 /* On a phone a row that opens a detail is a record (the mockup's mobile list): the whole record
    opens it, and its chevron stays on screen at the right, a 44 px target. */
@@ -596,7 +608,7 @@
 :root .atl .columns-list>label:last-of-type{border-bottom:0}
 :root .atl .pdf-select{display:flex;gap:8px;margin:0 0 10px}
 /* Phone, narrow: the page size on a line of its own, previous, page and next together on the next. */
-@media(max-width:480px){:root .atl .table-footer .controls{flex-wrap:wrap;row-gap:8px}:root .atl .table-footer .page-size{flex-basis:100%}}
+@media(max-width:480px){:root .atl .table-footer .controls{flex-wrap:wrap;gap:8px 6px}:root .atl .page-jump input{width:56px}:root .atl .table-footer .page-size{flex-basis:100%}}
 /* The settings' contents mark the section read, as the guide's. */
 :root .atl .settings-toc:not(.guide-toc) a[aria-current]{background:var(--selected);color:var(--text)}
 /* The guide page reads a quick help as an article: one column, the article's type sizes (the help dialog keeps its grid). */
@@ -703,7 +715,7 @@
   :root .atl .settings-form .settings-savebar .settings-state{margin:0}
   :root .atl .settings-form .settings-savebar .settings-state-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
   :root .atl .settings-form .settings-savebar .settings-save-buttons{display:flex;gap:10px;flex:1 1 100%}
-  /* A message shows above the bar, whose buttons stay to the finger; in a dialog, which covers the bar, at its own place */
+  /* A message shows above the bar, whose buttons stay to the finger; in a dialog, which covers the bar, clear of the dialog's own (NotificationContext) */
   :root body:has(.settings-savebar.dirty) .atl #toast:not([popover]){bottom:136px}
 }
 /* Settings: the row of a box that takes the focus shows whole, with the focus ring: the scroll that brings it stops at the box alone */

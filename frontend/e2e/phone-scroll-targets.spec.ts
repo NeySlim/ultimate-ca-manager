@@ -28,7 +28,8 @@ test('a CA tapped in the tree brings its panel title below the masthead', async 
   await main.locator(`[data-ca="${subs[2].id}"]`).first().click()
   const title = main.locator('aside.ca-side h2').first()
   await expect(title).toHaveText(subs[2].common_name)
-  expect(await clearOfMasthead(title)).toMatchObject({ scrolled: true, below: true, drawn: true })
+  // A page still settling may hold a scroll for some frames: where it ends is judged
+  await expect.poll(() => clearOfMasthead(title)).toMatchObject({ scrolled: true, below: true, drawn: true })
 })
 
 // The queue on the page has no figure of its own: the failures of ACME lead back up to it
@@ -48,7 +49,8 @@ test('the failures of the health card bring the To handle title below the masthe
   await expect(page.locator('.metric[data-metric="queue"]')).toHaveCount(0)
   await page.locator('#card-health .fail-link').tap()
   await expect(title).toBeFocused()
-  expect(await clearOfMasthead(title)).toMatchObject({ scrolled: true, below: true, drawn: true })
+  // A page still settling may hold a scroll for some frames: where it ends is judged
+  await expect.poll(() => clearOfMasthead(title)).toMatchObject({ scrolled: true, below: true, drawn: true })
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
@@ -90,6 +92,7 @@ test('a hidden queue shown again by the To handle figure brings its title below 
   await figure.click()
   const title = page.locator('#card-queue-title')
   await expect(title).toBeFocused()
-  expect(await clearOfMasthead(title)).toMatchObject({ scrolled: true, below: true, drawn: true })
+  // A page still settling may hold a scroll for some frames: where it ends is judged
+  await expect.poll(() => clearOfMasthead(title)).toMatchObject({ scrolled: true, below: true, drawn: true })
   expect(((await api.get('/account/preferences')) || {}).dashboard).toEqual(before)
 })
