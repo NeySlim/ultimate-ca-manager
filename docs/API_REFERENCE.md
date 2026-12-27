@@ -3782,6 +3782,10 @@ With `notify_on_violation`, a refusal by the policy's rules or a request held fo
 
 When a policy requires approval, `POST /certificates/{id}/revoke`, `POST /certificates/bulk/revoke` (under `pending_approval`), `POST /user-certificates/{id}/revoke` and `POST /cas/{id}/revoke` (held by the policies of the parent CA and of the CA itself) answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation` or `ca_revocation`) instead of revoking; the approval revokes with the stored reason and invalidity date. ACME `revokeCert` answers `403 unauthorized` for such a certificate (it revokes the certificate presented and never its related one), and removing an mTLS enrolment `409` until its certificate is revoked (administrators bypass). A pending request whose requester performs the action directly, or approves a duplicate, is closed as `cancelled`.
 
+**The policy that governs.** Each name of a request (every common name and every DNS name) falls under the first approval policy, by priority, whose DNS pattern covers it, or that has no pattern; a wildcard name falls under the pattern of any name it can stand for. Among the policies found, the one that asks for at least as many votes from the same group as every other governs. When none does, `POST /certificates` and `POST /csrs/{id}/sign` answer `409` with the problem type `urn:ucm:problem:names-need-separate-approvals`; `details.groups` lists `policy`, `names` (three at most) and `more` (how many others) for each policy. `POST /csrs/bulk/sign` lists the request under `failed` with the same message. Names that are not DNS (address, e-mail, URI, UPN, common name in free text) can ask for a stricter approval, never cause this refusal. The renewal of a valid certificate and a revocation are held by the policy that asks for the most votes instead. The rules of a policy (key types, validity, digests) bind a request as soon as one of its names matches.
+
+`ca_id` and `template_id` are read as numbers, written as text or not. A `template_id` that names no template answers `400` when issuing and signing, and a `ca_id` or `template_id` that does not exist answers `400` when a policy is created or updated.
+
 ### Update Policy
 ```http
 PUT /api/v2/policies/{policy_id}
@@ -3810,6 +3814,16 @@ GET /api/v2/approvals?status=pending
 ```http
 GET /api/v2/approvals/{request_id}
 ```
+
+`request_summary` tells what the approval will perform, read by UCM from what it will issue, renew or revoke; nothing else of the requester's body appears in it.
+
+| Field | Description |
+|-------|-------------|
+| `names` | Every name, common names first, as `TYPE:value` (`CN:`, `DNS:`, `IP:`, `Email:`, `URI:`, `UPN:`) |
+| `trigger_names` | Those of `names` that the DNS pattern of the policy covers; empty for a policy without a pattern |
+| `unreadable` | `true` when the stored request cannot be read: approving it answers `409`, it can only be rejected |
+
+The other fields (`cn`, `ca_id`, `cert_type`, `validity_days`, `csr_id`, `certificate_id`, `target_ca_id`, `serial_number`, `reason`, `invalidity_at`, `trigger`, `extra_ekus`, `extra_san`) are `null` or empty when they do not apply to the request type.
 
 ### Approve Request
 ```http

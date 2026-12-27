@@ -160,6 +160,20 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Approval policies judge every name of a request
+
+Each name of a request (every common name and DNS name, wildcards included) now falls under the first policy, by priority, that covers it, and the approval that asks for at least as many votes from the same group as every other governs. Where none does (two approval groups, for instance), a new request, from the form or a CSR, is refused with `409` and the message lists the names to request separately. To accept such requests, give the policies the same approval group, or widen a pattern: `*.example.com` does not cover `example.com`, `example.com` covers both.
+
+Nothing changes for what already exists: the renewal of a valid certificate and a revocation are never refused for their names, they wait under the policy that asks for the most votes. Requests already waiting stay approvable, and now show all their names. One whose stored content cannot be read can only be rejected.
+
+Scripts: a `template_id` that names no template answers `400` (it was `404` on the issue form, and ignored when signing a CSR), and so does a policy created or changed with a `ca_id` or a `template_id` that does not exist.
+
+### PostgreSQL outside UTC: stored dates are put right at the first start
+
+Nothing to do. UCM now works in UTC on every PostgreSQL connection, whatever the time zone of the server, the database or the role. The first start compares the stored validity dates of CAs, certificates, mTLS enrollments, trust store entries and discovered certificates with the certificates themselves and corrects those that differ; the log gives the count under `Stored dates`. It takes a few seconds for 250,000 certificates and runs once. A restored backup and a migration to another database are corrected the same way.
+
+A revoked certificate that had left the CRL too early is listed again in the next CRL. If your server is not in UTC, generate the CRLs once after the upgrade rather than wait for their schedule. Returning to an earlier version afterwards stores shifted dates again, and a later upgrade does not compare them a second time.
+
 ### Testing, switching and migrating the database need a session and the password
 
 `POST /api/v2/database/test`, `/api/v2/database/switch` and `/api/v2/database/migrate` now answer `403` to any API key, whatever its scopes. Switching and migrating also need the caller's `password` in the JSON body, or `code`, the authenticator code, for an account that signs in through its identity provider only (`403` with `details.reauth` set to `password`, `code` or `none` otherwise); the dialog of Settings > Database asks for it. An account with neither a local password nor an authenticator app can no longer switch or migrate: set up the app first. A script that switched the backend with a key must sign in (`POST /api/v2/auth/login`) and send the password.
