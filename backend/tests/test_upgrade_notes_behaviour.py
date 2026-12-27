@@ -25,7 +25,7 @@ def test_a_discovered_date_with_an_offset_is_stored_in_utc():
 
 @pytest.mark.postgres
 def test_on_a_server_off_utc_the_discovered_date_is_no_longer_shifted():
-    """The aware value 2.x stored was cast in the server's time zone; the naive UTC one is kept."""
+    """The aware value 2.x stored was cast in the server's time zone; it is now stored in UTC, as the naive one."""
     import os
     from services.discovery.helpers import _parse_iso
     from utils.db_url import sqlalchemy_url
@@ -38,13 +38,12 @@ def test_on_a_server_off_utc_the_discovered_date_is_no_longer_shifted():
             conn.execute(sql_text("SET TIME ZONE 'Etc/GMT-2'"))  # UTC+2
             conn.execute(sql_text('CREATE TEMP TABLE discovered_dates (d timestamp without time zone)'))
             insert = sql_text('INSERT INTO discovered_dates (d) VALUES (:d) RETURNING d')
-            as_2x = conn.execute(insert, {'d': datetime.fromisoformat('2026-01-01T12:00:00+00:00')}).scalar()
-            as_30 = conn.execute(insert, {'d': _parse_iso('2026-01-01T12:00:00+00:00')}).scalar()
+            aware = conn.execute(insert, {'d': datetime.fromisoformat('2026-01-01T12:00:00+00:00')}).scalar()
+            naive = conn.execute(insert, {'d': _parse_iso('2026-01-01T12:00:00+00:00')}).scalar()
             conn.rollback()
     finally:
         engine.dispose()
-    assert as_2x == datetime(2026, 1, 1, 14, 0)
-    assert as_30 == datetime(2026, 1, 1, 12, 0)
+    assert aware == naive == datetime(2026, 1, 1, 12, 0)
 
 
 # --- Dashboard activity: an error is an error -----------------------------------------------
