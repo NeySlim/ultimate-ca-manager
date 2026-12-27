@@ -189,3 +189,24 @@ def test_every_question_to_the_directory_is_kept():
             answers.sealed = True
             assert getattr(ad_lookup, name)(types.SimpleNamespace(id=1), 'x', *(['g'] if name == 'is_member_of_group' else [])
                                             ) is ad_lookup.UNREACHABLE
+
+
+@pytest.mark.parametrize('fails', [False, True])
+def test_the_directory_is_asked_outside_any_transaction_and_only_then(app, monkeypatch, fails):
+    from services import protocol_approval
+    asked = []
+    ask = ad_lookup.kept(lambda config, name: asked.append(name) or name)
+
+    def go_through(_approval, _data):
+        db.session.add(ApprovalRequest(request_type='wstep_request', status='pending', request_data='{"left": "behind"}'))
+        db.session.flush()
+        ask(None, 'known')
+        if fails:
+            raise ValueError('refused')
+    monkeypatch.setattr(protocol_approval, '_handler', lambda _type: types.SimpleNamespace(ask=go_through))
+    with app.app_context():
+        with protocol_approval.directory_asked(ApprovalRequest(id=1, request_type='wstep_request', request_data='{}')):
+            assert not db.session().in_transaction()
+            assert ask(None, 'known') == 'known' and ask(None, 'other') is ad_lookup.UNREACHABLE
+        assert ApprovalRequest.query.filter(ApprovalRequest.request_data.like('%behind%')).count() == 0
+    assert asked == ['known']
