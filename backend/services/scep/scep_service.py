@@ -2006,9 +2006,12 @@ class SCEPService:
         if renewal_of is not None:
             # Archived in the same transaction, and claimed once: the scheduler
             # does not renew it again, nor does a concurrent renewal
-            from services.ca.ca_signing import _claim_superseded
+            from services.ca.ca_signing import RenewedRevoked, _claim_superseded, renewal_lost
             live = next((r for r in rows if not r.archived), None)
             if rows and (live is None or not _claim_superseded(live, renewal_of, cert_obj)):
+                db.session.rollback()
+                if isinstance(renewal_lost(rows[0], renewal_of), RenewedRevoked):
+                    raise SCEPRequestRefused('Signing certificate has been revoked')
                 raise ValueError('Signing certificate has been superseded by a newer one')
         cert_obj.subject_holder = successor_holder(None, rows)
         self._staged_issuance = (cert, cert_obj, rows, requester_sid)

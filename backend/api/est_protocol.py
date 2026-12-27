@@ -7,7 +7,7 @@ from models import db, CA
 from services.cabf import CabfRefused
 from services.ad_connector import renewal_identity
 from services.ca_service import CAService
-from services.ca.ca_signing import AlreadySuperseded, SubjectTaken
+from services.ca.ca_signing import AlreadySuperseded, IssuerWithdrawn, RenewedRevoked, SubjectTaken
 from services.est_key_generator import DelegateRenewedMeanwhile
 from services.policy_service import PolicyViolation
 from utils.request_names import RequestRejected
@@ -791,6 +791,15 @@ def _refuse_claim(approval):
         protocol_approval.close_withdrawn(approval, protocol_approval.REFUSED_AT_ISSUANCE)
 
 
+def _issuer_withdrawn(error, approved):
+    """The CA went offline or was revoked meanwhile: nothing issued, the approval kept for a retry;
+    the cause stays in the log, not in the client's answer."""
+    logger.warning(f"EST serverkeygen not issued: {error}")
+    db.session.rollback()
+    _release_claim(approved)
+    return Response('The issuing CA can no longer sign; retry the request later', status=409)
+
+
 def _key_generator_refused(error, approval, subject_cn, auth_method, username, remote_ip):
     """A CA subject the key generator cannot copy refuses the request for good: logged, audited."""
     logger.warning(f"EST serverkeygen refused: {error}")
@@ -1050,6 +1059,9 @@ def simple_reenroll(label=None):
         cert = x509.load_pem_x509_certificate(cert_pem.encode(), default_backend())
         return _certs_only_response(cert, ca=ca)
         
+    except RenewedRevoked:
+        logger.warning('EST reenroll: client certificate revoked during the renewal')
+        return Response('Client certificate has been revoked', status=403)
     except AlreadySuperseded:
         logger.warning('EST reenroll: client certificate superseded by a concurrent renewal')
         return Response('Client certificate has been superseded by a newer one', status=403)
@@ -1247,6 +1259,8 @@ def server_keygen(label=None):
                 _release_claim(approved)
                 return Response('The EST key generator certificate was renewed meanwhile; '
                                 'retry the request', status=409)
+            except IssuerWithdrawn as e:
+                return _issuer_withdrawn(e, approved)
             except RequestRejected as e:
                 return _key_generator_refused(e, approved, name, auth_method, username, remote_ip)
             except Exception as e:
@@ -1371,6 +1385,8 @@ Content-Transfer-Encoding: base64\r
         logger.warning(f"EST serverkeygen refused: {e}")
         _refuse_claim(approved)
         return Response(str(e), status=400)
+    except IssuerWithdrawn as e:
+        return _issuer_withdrawn(e, approved)
     except Exception as e:
         logger.error(f"EST serverkeygen failed: {e}")
         _release_claim(approved)

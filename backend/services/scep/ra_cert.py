@@ -269,6 +269,7 @@ def ra_for_profile(profile, *, force=False, username=None):
         cert, not_after = _issue(ca, ca_cert, key, common_name, ca_key=ca_key)
     except Exception as e:
         return _keep_serving(profile, link, reason, e, force, username)
+    from services.ca.ca_signing import IssuerWithdrawn
     previous = _named_row(link)
     previous_serial = previous.serial_number if previous is not None else None
     dropped = _named_row(ScepRaCert.query.filter_by(profile_id=profile.id, role=PREVIOUS).first()) \
@@ -301,6 +302,8 @@ def ra_for_profile(profile, *, force=False, username=None):
                 _stage_entry('scep_ra.rotate_now' if force else 'scep_ra.rotated', profile, details,
                              username=(username or ACTOR) if force else ACTOR)
         db.session.commit()
+    except IssuerWithdrawn as e:  # while it signed: as a CA that could not sign at all
+        return _keep_serving(profile, link, reason, e, force, username)
     except IntegrityError:  # the savepoint goes, the caller's transaction stays
         logger.info('SCEP RA of profile %s replaced by a concurrent request', profile.id)
         winner = ScepRaCert.query.filter_by(profile_id=profile.id, role=CURRENT).first()

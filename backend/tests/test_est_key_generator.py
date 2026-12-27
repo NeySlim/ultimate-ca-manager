@@ -349,6 +349,34 @@ def test_serverkeygen_answers_409_when_its_delegate_was_renewed_meanwhile(app, c
     _reset(app, ca_id)
 
 
+@pytest.mark.parametrize('certificate', ['generator', 'requested'])
+def test_serverkeygen_answers_409_when_its_ca_is_withdrawn_meanwhile(app, client, use, monkeypatch, certificate):
+    """The cause stays in the log; nothing is stored under the CA."""
+    from services.ca import ca_signing
+    from utils import ca_serial_counter
+    ca_id, ca_cert = use('main')
+    _reset(app, ca_id)
+    transport, _, client_pem = _enrol_transport(client, f'transport-{certificate}.withdrawn.test')
+    if certificate == 'requested':
+        with app.app_context():
+            est_key_generator.key_generator(db.session.get(CA, ca_id), ca_cert)
+    with app.app_context():
+        before = Certificate.query.count()
+
+    def withdrawn(ca):
+        raise ca_signing.IssuerWithdrawn(f"CA '{ca.descr}' is offline: secret reason")
+    monkeypatch.setattr(ca_serial_counter if certificate == 'generator' else ca_signing, 'next_ca_serial',
+                        withdrawn)
+    csr, _ = _make_csr(common_name=f'{certificate}.withdrawn.test',
+                       extra_attributes=((ASYMMETRIC_ID, _ski(transport)),))
+    r = _post_csr(client, 'serverkeygen', csr, client_cert_pem=client_pem)
+    assert r.status_code == 409, r.data
+    assert b'can no longer sign' in r.data and b'secret reason' not in r.data
+    with app.app_context():
+        assert Certificate.query.count() == before
+    _reset(app, ca_id)
+
+
 def _ca_like(key, *, hsm_key_id=None, name=None, days=3650, extensions=()):
     from utils.key_codec import store_pem_bytes
     name = name or x509.Name([x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'Generator Org'),
