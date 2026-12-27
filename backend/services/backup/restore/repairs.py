@@ -251,6 +251,8 @@ def _order_duplicates(backup_data, plan):
 def _shifted_dates(backup_data, plan):
     """211 on either engine: an archive of a PostgreSQL outside UTC carries the shifted dates."""
     from utils import certificate_dates
+    # A Core connection flushes nothing, and expire_all drops what the repairs before left unwritten
+    db.session.flush()
     outcome = certificate_dates.correct(db.session.connection())
     if not outcome:
         return None

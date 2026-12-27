@@ -55,7 +55,7 @@ def _seed():
     db.session.commit()
 
 
-def _archive(older):
+def _archive(older, without=(), text_groups=True):
     """An archive of this installation, in the shape a pre-101..105 one has when `older`."""
     svc = _service()
     blob = svc.create_backup(PASSWORD, include=_only(*SECTIONS))
@@ -65,13 +65,15 @@ def _archive(older):
             'acme_eab_keys': json.dumps({'lot7-kid': 'bG90Ny1rZXk='}),
             'site_name': 'Old PKI', 'scep_url': 'http://old.example.test/scep',
             'ldap_bind_password': 'lot7-bind-secret'})
+        for key in without:
+            del data['configuration']['settings'][key]
         for row in data['certificate_templates']:
             row.pop('enforce_san_types', None)
         for row in data['sso_providers']:
             row.pop('saml_allow_idp_initiated', None)
         for row in data['trusted_certificates']:    # taken on a PostgreSQL in Paris
             row.update(not_before='2026-01-15T11:00:00Z', not_after='2027-07-01T12:00:00Z')
-        for row in data['groups']:
+        for row in data['groups'] if text_groups else ():
             row['permissions'] = json.dumps(row['permissions'])
     return _reseal(blob, data)
 
@@ -112,6 +114,19 @@ def test_an_older_archive_is_repaired_once_restored(target, migration):
     _service().restore_backup(_archive(older=True), PASSWORD, mode='merge')
     db.session.expire_all()
     assert _state()[migration] == REPAIRED[migration]
+
+
+@pytest.mark.parametrize('last, text_groups', [('104_group_permissions_lists', True), ('103_saml_strict', False)])
+def test_shifted_dates_lose_no_repair_made_before_them(target, last, text_groups):
+    """Without an ldap_* setting no query writes the last repair before 211 reads the dates."""
+    _seed()
+    archive = _archive(older=True, without=('ldap_bind_password',), text_groups=text_groups)
+    results = _service().restore_backup(archive, PASSWORD, mode='merge')
+    db.session.expire_all()
+    assert {last, '211_dates_shifted_by_the_server_zone'} <= set(results['repairs'])
+    state = _state()
+    for migration in (last, '211_dates_shifted_by_the_server_zone'):
+        assert state[migration] == REPAIRED[migration]
 
 
 def test_a_current_archive_is_left_as_it_is(target):
