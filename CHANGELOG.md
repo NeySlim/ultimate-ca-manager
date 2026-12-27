@@ -36,6 +36,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Fixed
 
+- PostgreSQL whose time zone is not UTC: the validity dates of CAs, certificates, mTLS enrollments and trust store entries could be stored shifted by the server's offset. East of UTC, a CA or certificate without expiry then made its list answer `500`; west of UTC, a revoked certificate left the CRL hours before it expired. Every date is now stored in UTC whatever the zone, and the upgrade puts the stored ones right.
 - EST, TSA and ACME: the CA field stays editable while the service is off and a CA is saved, so that the CA can be released and deleted; on TSA, an expired or revoked dedicated signer no longer refuses that save, and stays listed (#522, by @Hemsby).
 - mTLS: the trusted CA can be cleared (**None** in the Security settings, or `null` in `PUT /api/v2/mtls/settings`), so the CA can be deleted, and the refusal says where. A non-boolean `enabled` or `required`, or a body that is not a JSON object, answers `400` (#522, reported by @ByteAfterlife, by @Hemsby).
 - mTLS: turned on without a trusted CA, the section says that UCM asks for no client certificate and that nobody signs in with one, except behind a proxy that checks them.
