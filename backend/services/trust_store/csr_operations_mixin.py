@@ -10,6 +10,7 @@ from typing import List, Optional, Tuple
 
 from cryptography import x509
 from utils.csr_extensions import csr_extensions
+from utils.dn_parse import common_names
 from utils.request_names import (RequestRejected, cn_implied_names, cn_may_name_host,
                                  cn_without_name_notice, refuse_malformed_request,
                                  subject_email_names)
@@ -801,10 +802,9 @@ class CSROperationsMixin:
                                              key_label_for_public_key)
         policies = []
         if policy_scope is not None:
-            cn_attrs = subject.get_attributes_for_oid(NameOID.COMMON_NAME)
             policies = PolicyEvaluationService.applicable_policies(
                 policy_scope.get('ca_id'), policy_scope.get('template_id'),
-                cn_attrs[0].value if cn_attrs else None,
+                common_names(subject),
                 [n.value for n in (effective_sans or []) if isinstance(n, x509.DNSName)])
         policy_context = {'operation': 'issuance', 'ca_id': (policy_scope or {}).get('ca_id'),
                           'subject': next((a.value for a in subject.get_attributes_for_oid(

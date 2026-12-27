@@ -89,7 +89,7 @@ class TestTemplateDigestHonored:
     def test_unknown_template_id_rejected(self, auth_client, create_ca):
         ca = create_ca(cn='Digest Unknown Tpl CA')
         r = _issue_cert(auth_client, ca['id'], 'digest-bad.test', template_id=999999)
-        assert r.status_code == 404
+        assert r.status_code == 400
 
 
 class TestTemplateUsageCount:

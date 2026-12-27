@@ -331,3 +331,8 @@ def _parse_san(san_value):
         else:
             entries.append({'type': 'Unknown', 'value': str(name)})
     return entries
+
+
+def san_texts(san_value):
+    """Each SAN as "TYPE:value" ("DNS:a.example", "IP:192.0.2.1"): DNS, IP, Email, URI, UPN, DirName, ..."""
+    return [f"{e['type']}:{e['value']}" for e in _parse_san(san_value)]

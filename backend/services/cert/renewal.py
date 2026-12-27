@@ -12,7 +12,7 @@ from datetime import timedelta
 
 import cryptography.x509 as x509
 from cryptography.hazmat.primitives import serialization
-from cryptography.x509.oid import ExtensionOID, NameOID
+from cryptography.x509.oid import ExtensionOID
 from sqlalchemy.exc import InvalidRequestError
 
 from models import db, CA, Certificate, RevokedSerial, SystemConfig
@@ -40,6 +40,7 @@ from utils.spki_digest import certificate_key_sha256
 from utils.datetime_utils import cert_not_before, utc_isoformat, utc_now
 from utils.ca_signing_window import IssuerWindowError, check_issuer_window, clamp_not_after
 from utils.db_transaction import commit_or_rollback
+from utils.dn_parse import common_names
 from utils.file_naming import cert_cert_path, cert_key_path
 from utils.upn_san import extract_upns_from_san_list
 from utils import notices as notices_mod
@@ -455,11 +456,6 @@ def _requested_days(original, validity_days) -> int:
     return min(days, MAX_RENEWAL_DAYS)
 
 
-def _common_name(certificate):
-    attrs = certificate.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
-    return str(attrs[0].value) if attrs else None
-
-
 def _san_entries(certificate) -> list:
     try:
         return list(certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName).value)
@@ -489,10 +485,11 @@ def _apply_policies(cert, ca, ca_key, original, days, pq_hybrid=False):
     """``(signing hash, granted days, notices)``; every violation in one 400."""
     from services.policy_service import (
         PolicyEvaluationService, RENEWAL_OPERATIONS, key_label_for_public_key)
-    cn = _common_name(original)
+    cns = common_names(original.subject)
+    cn = cns[0] if cns else None
     dns = _dns_names(original)
     policies = PolicyEvaluationService.applicable_policies(
-        ca.id, getattr(cert, 'template_id', None), cn, dns, operation=RENEWAL_OPERATIONS)
+        ca.id, getattr(cert, 'template_id', None), cns, dns, operation=RENEWAL_OPERATIONS)
     context = {'operation': 'renewal', 'ca_id': ca.id, 'subject': cn or cert.descr}
     key_label = key_label_for_public_key(original.public_key())
     advisories = []

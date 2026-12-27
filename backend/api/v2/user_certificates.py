@@ -23,7 +23,7 @@ from utils.key_codec import load_pem_bytes
 from services.audit_service import AuditService
 from services.key_export_audit import encrypt_key_pem
 from services.cert_service import CertificateService
-from services.approval_gate import PairApprovalConflict, approval_payload, queue_revocation
+from services.approval_gate import approval_payload, queue_revocation
 from services.cert.related_pair import mutual_partner
 from services.mtls_enrollment import remove_enrolment
 from utils.pagination import parse_request_pagination
@@ -544,8 +544,6 @@ def revoke_user_certificate(cert_id):
                                             comment=data.get('approval_comment'),
                                             auth_certificate_id=auth_cert.id,
                                             partner=partner if partner is not None and revocable(partner, reason) else None)
-    except PairApprovalConflict as e:
-        return error_response(str(e), 409)
     except Exception as e:
         logger.error(f"Policy evaluation failed for revocation of user certificate {cert_id}: {e}",
                      exc_info=True)

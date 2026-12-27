@@ -18,6 +18,7 @@ from services.ca import cross_certs
 from services.ca.cross_certs import CrossCertError
 from utils import notices as notices_mod
 from utils.datetime_utils import to_naive_utc, utc_now
+from utils.dn_parse import common_names
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +159,8 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     except (IssuerWindowError, ValueError) as e:
         raise CrossCertError(str(e))
 
-    policies = PolicyEvaluationService.applicable_policies(issuer.id, None, subject.common_name)
+    policies = PolicyEvaluationService.applicable_policies(
+        issuer.id, None, common_names(subject_cert.subject) or subject.common_name)
     key_label = key_label_for_public_key(subject_cert.public_key())
     context = {'operation': 'ca_cross_signing', 'subject': subject.common_name}
     requested_days = validity_days

@@ -25,6 +25,7 @@ from utils.eku_validation import add_ocsp_nocheck_if_responder
 
 from models import CA, AuditLog, Certificate, SystemConfig, db
 from utils.datetime_utils import cert_not_before, utc_now
+from utils.dn_parse import common_names
 from utils.key_codec import load_pem_bytes, refuse_eddsa_key
 
 logger = logging.getLogger(__name__)
@@ -114,7 +115,8 @@ def _renew_responder_cert(ca: CA, cert: Certificate):
                                          key_label_for_public_key)
     from utils.issuance_defaults import log_renewal_digest, renewal_digest
     sign_hash, violations = PolicyEvaluationService.checked_signing_hash(
-        PolicyEvaluationService.applicable_policies(ca.id, cert.template_id, cert.subject_cn),
+        PolicyEvaluationService.applicable_policies(ca.id, cert.template_id,
+                                                    common_names(old_cert.subject) or cert.subject_cn),
         ca_key, renewal_digest(old_cert, ca_key), explicit=False,
         key_type=key_label_for_public_key(private_key.public_key()),
         not_after=not_after.date(),

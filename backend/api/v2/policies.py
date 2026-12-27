@@ -126,9 +126,8 @@ def _link_duplicates(duplicate_ids, certificate_id):
 
 def _row(model, ref):
     """The row ``ref`` names, None when absent or not an id."""
-    if ref is None or not str(ref).isdecimal():
-        return None
-    return db.session.get(model, int(ref))
+    from utils.row_id import row_of
+    return row_of(model, ref)
 
 
 def _ca_for_request(data):
@@ -137,7 +136,7 @@ def _ca_for_request(data):
     if ca_ref is None:
         return None
     if isinstance(ca_ref, int) or str(ca_ref).isdecimal():
-        return db.session.get(CA, int(ca_ref))
+        return _row(CA, ca_ref)
     return CA.query.filter_by(refid=str(ca_ref)).first()
 
 
@@ -450,7 +449,7 @@ def _issue_approved_certificate(approval):
     # template promised.
     template = None
     if data.get('template_id'):
-        template = db.session.get(CertificateTemplate, data['template_id'])
+        template = _row(CertificateTemplate, data['template_id'])
         if not template:
             raise ValueError(f"Template {data['template_id']} not found")
         if not template.is_active:
@@ -460,6 +459,8 @@ def _issue_approved_certificate(approval):
         if san_refusal:
             from services.policy_service import PolicyViolation
             raise PolicyViolation(san_refusal)
+    # As a number: the policies scoped to the template are found by it
+    data['template_id'] = template.id if template else None
 
     # Re-clamp validity at issuance time:
     #   0) template default when the request didn't pick one (digest behaves
@@ -480,11 +481,10 @@ def _issue_approved_certificate(approval):
     validity_days = min(requested_validity, effective_max)
     data['validity_days'] = validity_days  # propagate clamp to the rest of the function
     
-    ca_ref = data['ca_id']
-    ca = (db.session.get(CA, int(ca_ref)) if isinstance(ca_ref, int) or str(ca_ref).isdecimal()
-          else CA.query.filter_by(refid=str(ca_ref)).first())
+    ca = _ca_for_request(data)
     if not ca:
-        raise ValueError(f"CA {data['ca_id']} not found")
+        raise ValueError(f"CA {data.get('ca_id')} not found")
+    data['ca_id'] = ca.id
     if not ca.has_private_key:
         raise ValueError("CA private key not available")
     if not ca.crt:
@@ -998,8 +998,9 @@ def effective_policy_algorithms():
     leave for a CA and template, so a form offers only what issuance will accept
     (null = unrestricted)."""
     from services.policy_service import PolicyEvaluationService
-    ca_id = request.args.get('ca_id', type=int)
-    template_id = request.args.get('template_id', type=int)
+    from utils.row_id import row_id
+    ca_id = row_id(request.args.get('ca_id'))
+    template_id = row_id(request.args.get('template_id'))
     key_types, digests = PolicyEvaluationService.effective_algorithms(ca_id, template_id)
     data = {'allowed_key_types': key_types, 'allowed_digests': digests,
             **PolicyEvaluationService.effective_signature_rules(ca_id, template_id),
@@ -1024,6 +1025,20 @@ def get_policy(policy_id):
     return success_response(data=policy.to_dict())
 
 
+def _scope_refusal(data):
+    """The refusal of a ``ca_id`` or a ``template_id`` that names nothing, else None; each becomes the row's own id."""
+    for field, model, label in (('ca_id', CA, 'CA'), ('template_id', CertificateTemplate, 'Template')):
+        if data.get(field) in (None, ''):
+            if field in data:
+                data[field] = None
+            continue
+        row = _row(model, data[field])
+        if row is None:
+            return f'{label} not found'
+        data[field] = row.id
+    return None
+
+
 @bp.route('/api/v2/policies', methods=['POST'])
 @require_auth(['write:policies'])
 def create_policy():
@@ -1043,6 +1058,9 @@ def create_policy():
     emails, emails_error = validated_emails(data.get('notification_emails'))
     if emails_error:
         return error_response(emails_error, 400)
+    scope_error = _scope_refusal(data)
+    if scope_error:
+        return error_response(scope_error, 400)
 
     policy = CertificatePolicy(
         name=data['name'],
@@ -1104,6 +1122,9 @@ def update_policy(policy_id):
     emails, emails_error = validated_emails(data.get('notification_emails'))
     if emails_error:
         return error_response(emails_error, 400)
+    scope_error = _scope_refusal(data)
+    if scope_error:
+        return error_response(scope_error, 400)
 
     # Update fields
     if 'name' in data:

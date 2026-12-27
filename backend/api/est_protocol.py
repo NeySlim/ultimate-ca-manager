@@ -20,6 +20,7 @@ from utils.est_key_encryption import (
 )
 from utils.csr_diagnostics import WEAK_CSR_HASH_ALGORITHMS, weak_csr_hash_algorithm
 from utils.csr_extensions import csr_extensions, extensions_of
+from utils.dn_parse import common_names
 import base64
 import hmac
 import json
@@ -1065,7 +1066,7 @@ def server_keygen(label=None):
         from utils.signing_hash import HASH_BY_NAME
         from services.ca.helpers import get_ca_cert_pem
         policies = PolicyEvaluationService.applicable_policies(
-            ca.id, None, subject_cn, [v for t, v in (_san_values(csr) or ()) if t == 'DNSName'])
+            ca.id, None, common_names(csr.subject), [v for t, v in (_san_values(csr) or ()) if t == 'DNSName'])
         alg = generated_key_algorithm(
             x509.load_pem_x509_certificate(get_ca_cert_pem(ca)).public_key(), policies,
             ca_id=ca.id, request_public_key=request_key)

@@ -117,16 +117,22 @@ def _split_unescaped(text: str, separators: str) -> list[str]:
 
 
 def stored_dn_attribute(dn, types) -> str | None:
-    """The first value, in the string, of an attribute named in `types` (any case), or None.
-    Reads what `get_dn_attribute` reads, and also what RFC 4514 allows and ldap3 refuses:
+    """The first value, in the string, of an attribute named in `types` (any case),
+    or None. Reads what `get_dn_attribute` reads, and also what RFC 4514 allows and ldap3 refuses:
     a numeric OID type, an unescaped '=', an empty value."""
+    return next(iter(stored_dn_attributes(dn, types)), None)
+
+
+def stored_dn_attributes(dn, types) -> list[str]:
+    """Every value `stored_dn_attribute` chooses from, in the order of the string."""
     if not dn:
-        return None
+        return []
     wanted = {t.casefold() for t in types}
     try:
         dn = _normalize_quoted_values(dn)
     except ValueError:
         pass
+    values = []
     for ava in _split_unescaped(dn, ',+'):
         attribute, sep, value = ava.partition('=')
         if not sep or attribute.strip().casefold() not in wanted:
@@ -135,10 +141,10 @@ def stored_dn_attribute(dn, types) -> str | None:
         while value.endswith(' ') and not value.endswith('\\ '):
             value = value[:-1]
         try:
-            return _unescape_value(value)
+            values.append(_unescape_value(value))
         except ValueError:
-            return value
-    return None
+            values.append(value)
+    return values
 
 
 def get_parent_dn(dn: str) -> str:
@@ -171,3 +177,8 @@ def subject_common_name(subject) -> str | None:
     """
     attrs = subject.get_attributes_for_oid(NameOID.COMMON_NAME)
     return attrs[0].value if attrs else None
+
+
+def common_names(subject) -> list[str]:
+    """Every commonName of an x509 subject, the one `subject_common_name` gives first."""
+    return [str(a.value) for a in subject.get_attributes_for_oid(NameOID.COMMON_NAME)]

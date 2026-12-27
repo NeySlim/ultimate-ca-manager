@@ -1,7 +1,6 @@
 """Certificate create route"""
 import logging
 import base64
-import re
 import uuid
 import json
 from datetime import timedelta
@@ -17,7 +16,7 @@ from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.cert_profiles import profile_for
 from utils.leaf_key_usage import key_usage_for_key, key_usage_notice
 from utils.signing_hash import rsa_padding_for
-from models import Certificate, CertificateTemplate, CA, db
+from models import Certificate, CA, db
 from services.trust_store.constraints_mixin import validate_name_constraints
 from services.template_service import compute_template_overrides
 from cryptography import x509
@@ -37,6 +36,9 @@ from utils.custom_extensions import (TemplateConfigError, add_custom_extensions,
 from utils import key_algorithms
 from utils.key_codec import private_key_to_pem
 from utils.x509_aki import authority_key_identifier_from_issuer
+from utils.row_id import row_of
+from services import approval_names
+from services.approval_gate import PairApprovalConflict, new_request_conflict
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +66,12 @@ def create_certificate():
 
     data = request.json
 
-    if not data or not data.get('cn'):
+    if not data:
+        return error_response('Common Name (cn) is required', 400)
+    refused = approval_names.form_error(data)
+    if refused:
+        return error_response(refused, 400)
+    if not data.get('cn'):
         return error_response('Common Name (cn) is required', 400)
 
     if not data.get('ca_id'):
@@ -89,9 +96,8 @@ def create_certificate():
     san_buckets, san_err = parse_cert_san_payload(data)
     if san_err:
         return error_response(san_err, 400)
-    for key, values in san_buckets.items():
-        if values:
-            data[key] = values
+    # The names checked are those issued, shown to an approver and judged: none is left as it was sent
+    data.update(san_buckets)
 
     # RFC 9763 pair: A with the classical key, B with the post-quantum one naming A
     pair = None
@@ -102,7 +108,7 @@ def create_certificate():
 
     # Get the CA
     ca_ref = data['ca_id']
-    ca = (db.session.get(CA, int(ca_ref)) if isinstance(ca_ref, int) or str(ca_ref).isdecimal()
+    ca = (row_of(CA, ca_ref) if isinstance(ca_ref, int) or str(ca_ref).isdecimal()
           else CA.query.filter_by(refid=str(ca_ref)).first())
     if not ca:
         return error_response('CA not found', 404)
@@ -111,13 +117,11 @@ def create_certificate():
 
     # Resolve template: its digest is honored at signing and the link is
     # persisted on the issued row (usage counting, "template used" display)
-    template = None
-    if data.get('template_id'):
-        template = db.session.get(CertificateTemplate, data['template_id'])
-        if not template:
-            return error_response('Template not found', 404)
-        if not template.is_active:
-            return error_response(f"Template '{template.name}' is disabled", 400)
+    from services.template_service import requested_template
+    template, refused = requested_template(data)
+    if refused:
+        return error_response(refused, 400)
+    if template is not None:
         from services.template_service import bucket_san_refusal
         san_refusal = bucket_san_refusal(template, data)
         if san_refusal:
@@ -164,26 +168,20 @@ def create_certificate():
     # into an issuance without approval. A malformed `san` was enough to
     # raise inside the evaluation and skip the approval workflow.
     raw_san = data.get('san')
-    if raw_san is None:
-        raw_san = []
-    if isinstance(raw_san, str):
-        raw_san = [s.strip() for s in re.split(r'[,\n;]+', raw_san) if s.strip()]
-    if not isinstance(raw_san, list) or not all(isinstance(s, str) for s in raw_san):
+    if raw_san is not None and not isinstance(raw_san, str) and (
+            not isinstance(raw_san, list) or not all(isinstance(s, str) for s in raw_san)):
         return error_response('san must be a list of names', 400)
     try:
         user_role = getattr(g.current_user, 'role', None) if hasattr(g, 'current_user') else None
         if user_role != 'admin':
             from services.policy_service import PolicyEvaluationService
-            san_list = [s.strip() for s in raw_san if s.strip()]
-            # The issue form sends san_dns; a dns_pattern policy must see it (#335)
-            san_list = san_list + [
-                s for s in (san_buckets.get('san_dns') or []) if s not in san_list
-            ]
             policy = PolicyEvaluationService.check_approval_required(
                 ca_id=ca.id,
                 template_id=data.get('template_id'),
                 cn=data.get('cn'),
-                san_list=san_list
+                # The names issued: a dns_pattern policy must see them (#335)
+                san_list=san_buckets['san_dns'],
+                others=approval_names.others_of(approval_names.form_names(data)),
             )
             if policy and pair:
                 # The approval replay issues one certificate: refused before anything is queued
@@ -196,7 +194,7 @@ def create_certificate():
                     return error_response('Authentication required for approval workflow', 401)
                 approval = PolicyEvaluationService.create_approval_request(
                     policy=policy,
-                    request_data=data,
+                    request_data=approval_names.shown_fields('certificate', data),
                     requester_id=user_id,
                     comment=data.get('approval_comment')
                 )
@@ -210,6 +208,8 @@ def create_certificate():
                     },
                     message='Certificate request submitted for approval'
                 )
+    except PairApprovalConflict as e:
+        return new_request_conflict(e)
     except Exception as e:
         logger.error(f"Policy evaluation failed; refusing to issue: {e}", exc_info=True)
         return error_response(

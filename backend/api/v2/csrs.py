@@ -24,8 +24,11 @@ from models import db, Certificate, CA
 from services.cert_service import CertificateService
 from services.cert.mixins.csr import RelatedSignerError
 from services.deletion_blockers import parse_bulk_ids
+from services.approval_gate import NamesApprovalConflict, PairApprovalConflict, new_request_conflict
+from services.approval_names import names_of, others_of, sans_of
 from services.policy_service import PolicyViolation
 from utils.csr_extensions import csr_extensions
+from utils.dn_parse import common_names
 from utils.custom_extensions import TemplateConfigError
 from fips_mode import FipsRestricted
 from utils.key_type import unsignable_csr_key
@@ -159,22 +162,20 @@ def list_csrs():
         }
     )
 def _csr_identity(cert):
-    """``(cn, dns_names, key_label)`` of a stored request, or raises ValueError."""
+    """``(common_names, dns_names, key_label)`` of a stored request, or raises ValueError."""
     from cryptography import x509 as _x509
-    from cryptography.x509.oid import ExtensionOID as _ExtOID, NameOID as _NameOID
+    from cryptography.x509.oid import ExtensionOID as _ExtOID
     csr_obj = _x509.load_pem_x509_csr(base64.b64decode(cert.csr))
     unsignable = unsignable_csr_key(csr_obj)
     if unsignable:
         raise ValueError(unsignable)
-    cn_attrs = csr_obj.subject.get_attributes_for_oid(_NameOID.COMMON_NAME)
-    csr_cn = cn_attrs[0].value if cn_attrs else None
     try:
         csr_dns = list(csr_extensions(csr_obj).get_extension_for_oid(
             _ExtOID.SUBJECT_ALTERNATIVE_NAME).value.get_values_for_type(_x509.DNSName))
     except _x509.ExtensionNotFound:
         csr_dns = []
     from services.policy_service import key_label_for_public_key
-    return csr_cn, csr_dns, key_label_for_public_key(csr_obj.public_key())
+    return common_names(csr_obj.subject), csr_dns, key_label_for_public_key(csr_obj.public_key())
 
 
 def _san_type_refusal(cert, template_id, extra_san=None):
@@ -207,15 +208,15 @@ def _policy_rule_refusal(ca, cert, template_id, validity_days, extra_dns=()):
     honoured on other terms than the ones asked for says so."""
     try:
         from services.policy_service import PolicyEvaluationService
-        csr_cn, csr_dns, key_label = _csr_identity(cert)
+        csr_cns, csr_dns, key_label = _csr_identity(cert)
         csr_dns = csr_dns + [d for d in extra_dns if d not in csr_dns]
         requested = validity_days
-        policies = PolicyEvaluationService.applicable_policies(ca.id, template_id, csr_cn, csr_dns)
+        policies = PolicyEvaluationService.applicable_policies(ca.id, template_id, csr_cns, csr_dns)
         advisories = []
         violations, validity_days, capped_by = PolicyEvaluationService.enforce_rules(
             policies, key_type=key_label, dns_name_count=len(set(csr_dns)),
             validity_days=validity_days, signer=ca, notices=advisories,
-            context={'operation': 'csr', 'subject': csr_cn, 'ca_id': ca.id})
+            context={'operation': 'csr', 'subject': csr_cns[0] if csr_cns else None, 'ca_id': ca.id})
     except (ValueError, TypeError) as e:
         return f'Invalid CSR: {e}', validity_days, None
     if violations:
@@ -251,19 +252,41 @@ def _malformed_request_refusal(cert, cert_type, template_id=None):
     return None
 
 
+def _names_issued(cert, cert_type, template_id, extra_san):
+    """The entries of the certificate the signature gives, for the policies and the approver: the names
+    of the request, else those its subject implies, and the ones added to it."""
+    from models.certificate_template import CertificateTemplate
+    from services.template_service import allowed_san_types, san_type_of
+    from utils.request_names import cn_implied_names
+    csr_obj = x509.load_pem_x509_csr(base64.b64decode(cert.csr))
+    names = sans_of(csr_obj)
+    subject = csr_obj.subject
+    if not list(subject):  # the signature names it after its first DNS name or address
+        first = next((str(n.value) for n in names if isinstance(n, (x509.DNSName, x509.IPAddress))
+                      and len(str(n.value)) <= 64), None)
+        subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, first)] if first else [])
+    if not names:
+        template = db.session.get(CertificateTemplate, template_id) if template_id else None
+        allowed = allowed_san_types(template) if template is not None else None
+        names = [n for n in cn_implied_names(subject, cert_type) if allowed is None or san_type_of(n) in allowed]
+    return names_of(subject, names + general_names_from_buckets(extra_san or {}))
+
+
 def _approval_for_csr(user, ca, cert, data, validity_days, cert_type, extra_ekus, validity_notice=None,
                       extra_san=None, custom_extensions=None):
     """Queue the signing for approval when a policy requires it: ``(policy,
     approval)`` or ``(None, None)``. Raises on evaluation error."""
     from services.approval_gate import queue_if_approval_required
-    csr_cn, csr_dns, _key = _csr_identity(cert)
+    csr_cns, csr_dns, _key = _csr_identity(cert)
     extra_dns = (extra_san or {}).get('san_dns') or []
     csr_dns = csr_dns + [d for d in extra_dns if d not in csr_dns]
+    names = _names_issued(cert, cert_type, data.get('template_id'), extra_san)
     return queue_if_approval_required(
-        user, ca_id=ca.id, template_id=data.get('template_id'), cn=csr_cn, san_list=csr_dns,
-        request_type='csr',
+        user, ca_id=ca.id, template_id=data.get('template_id'), cn=csr_cns, san_list=csr_dns,
+        others=others_of(names), request_type='csr',
         request_data={
-            'csr_id': cert.id, 'ca_id': ca.id, 'cn': csr_cn, 'cert_type': cert_type,
+            'csr_id': cert.id, 'ca_id': ca.id, 'cn': csr_cns[0] if csr_cns else None,
+            'names': names, 'cert_type': cert_type,
             'validity_days': validity_days, 'extra_ekus': extra_ekus,
             'template_id': data.get('template_id'),
             # Names added to the request's own (#389), signed as approved
@@ -1094,10 +1117,10 @@ def sign_csr(csr_id):
     if ca.revoked_in_chain:
         return error_response('CA is revoked and can no longer sign', 400)
 
-    from services.template_service import disabled_template_error
-    disabled = disabled_template_error(data.get('template_id'))
-    if disabled:
-        return error_response(disabled, 400)
+    from services.template_service import requested_template
+    _template, refused = requested_template(data)
+    if refused:
+        return error_response(refused, 400)
     try:
         san_refusal = _san_type_refusal(cert, data.get('template_id'), extra_san)
     except (ValueError, TypeError) as e:
@@ -1122,6 +1145,8 @@ def sign_csr(csr_id):
         policy, approval = _approval_for_csr(
             g.current_user, ca, cert, data, validity_days, backend_cert_type, extra_ekus,
             validity_notice=validity_notice, extra_san=extra_san, custom_extensions=custom_extensions)
+    except PairApprovalConflict as e:
+        return new_request_conflict(e)
     except Exception as e:
         logger.error(f"Policy evaluation failed for CSR {csr_id}; refusing to sign: {e}", exc_info=True)
         return error_response('Policy evaluation failed; the request was not signed', 500)
@@ -1237,10 +1262,10 @@ def bulk_sign_csrs():
     ca = _ca_by_id_or_refid(ca_id)
     if not ca or not ca.crt or not ca.has_private_key:
         return error_response('CA not found or not valid for signing', 404)
-    from services.template_service import disabled_template_error
-    disabled = disabled_template_error(data.get('template_id'))
-    if disabled:
-        return error_response(disabled, 400)
+    from services.template_service import requested_template
+    _template, refused = requested_template(data)
+    if refused:
+        return error_response(refused, 400)
 
     # Clamp validity to CA expiration
     bulk_clamp_notice = None
@@ -1292,6 +1317,9 @@ def bulk_sign_csrs():
                 policy, approval = _approval_for_csr(
                     g.current_user, ca, cert, data, item_validity, 'server_cert', None,
                     validity_notice=_item_notice)
+            except NamesApprovalConflict as e:
+                results['failed'].append({'id': csr_id, 'error': e.separately()})
+                continue
             except Exception as e:
                 logger.error(f"Policy evaluation failed for CSR {csr_id}: {e}", exc_info=True)
                 results['failed'].append({'id': csr_id, 'error': 'Policy evaluation failed'})

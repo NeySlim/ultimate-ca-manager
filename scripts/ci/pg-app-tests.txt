@@ -19,3 +19,4 @@ tests/test_smtp_target_admin_only.py
 tests/test_base_url_needs_session.py
 tests/test_api_key_route_scopes.py
 tests/test_apikey_scopes.py
+tests/test_policy_every_name.py

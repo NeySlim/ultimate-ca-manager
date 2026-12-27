@@ -87,9 +87,6 @@ def bulk_revoke_certificates():
                 policy, approval = queue_revocation(
                     g.current_user, cert, reason=reason,
                     partner=partner if revoke_related and partner_id else None)
-            except PairApprovalConflict as e:
-                results['failed'].append({'id': cert_id, 'error': str(e)})
-                continue
             except Exception as e:
                 db.session.rollback()
                 logger.error(f"Policy evaluation failed for revocation of {cert_id}: {e}", exc_info=True)
