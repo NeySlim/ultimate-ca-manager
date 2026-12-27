@@ -37,6 +37,7 @@ class Dates:
 CHECKED = (
     Dates('certificate_authorities', 'valid_from', 'valid_to', 'crt'),
     Dates('certificates', 'valid_from', 'valid_to', 'crt'),
+    Dates('ca_cross_certificates', 'valid_from', 'valid_to', 'crt'),
     Dates('auth_certificates', 'valid_from', 'valid_until', 'cert_pem'),
     Dates('trusted_certificates', 'not_before', 'not_after', 'certificate_pem'),
     Dates('discovered_certificates', 'not_before', 'not_after', 'pem_certificate'),
@@ -186,15 +187,24 @@ def _zone_shift(seconds):
     return offset if 0 < abs(offset) <= _WIDEST and abs(seconds - offset) <= 60 else 0
 
 
-def _revocation_records(conn):
-    """The CRL keeps a revocation record until the date copied from its certificate (RFC 5280 s3.3)."""
-    rows = conn.execute(text(
-        'SELECT r.id AS id, r.valid_to AS stored, c.valid_to AS held FROM revoked_serials r JOIN certificates c '
-        'ON c.caref = r.caref AND c.serial_number = r.serial_number WHERE r.valid_to <> c.valid_to'
-    ).columns(id=Integer, stored=DateTime, held=DateTime)).fetchall()
-    shifted = [{'id': row_id, 'at': held} for row_id, stored, held in rows
-               if abs((stored - held).total_seconds()) <= _WIDEST]
-    _write(conn, 'revoked_serials', 'valid_to', shifted)
+# Where the certificate of a revocation record may be, and the column of its issuer
+_HOLDERS = (('certificates', 'caref'), ('certificate_authorities', 'caref'), ('ca_cross_certificates', 'issuer_caref'))
+
+
+def _revocation_records(conn, tables):
+    """The CRL keeps a revocation record until the date copied from its certificate (RFC 5280 s3.3),
+    that of a CA or a cross-certificate included."""
+    shifted = {}
+    for table, issuer in _HOLDERS:
+        if table not in tables:
+            continue
+        rows = conn.execute(text(
+            f'SELECT r.id AS id, r.valid_to AS stored, h.valid_to AS held FROM revoked_serials r JOIN {table} h '
+            f'ON h.{issuer} = r.caref AND h.serial_number = r.serial_number WHERE r.valid_to <> h.valid_to'
+        ).columns(id=Integer, stored=DateTime, held=DateTime)).fetchall()
+        shifted.update((row_id, held) for row_id, stored, held in rows
+                       if abs((stored - held).total_seconds()) <= _WIDEST)
+    _write(conn, 'revoked_serials', 'valid_to', [{'id': row_id, 'at': held} for row_id, held in shifted.items()])
     return len(shifted)
 
 
@@ -279,7 +289,7 @@ def correct(conn, after_batch=lambda _checked: None):
             _check_table(conn, dates, postgres, outcome, after_batch, unannounced)
     unannounced.store(conn)
     if {'revoked_serials', 'certificates'} <= tables:
-        outcome.add('revoked_serials', _revocation_records(conn))
+        outcome.add('revoked_serials', _revocation_records(conn, tables))
     if {'scep_requests', 'audit_logs'} <= tables:
         outcome.add('scep_requests', _scep_rejections(conn))
     return outcome

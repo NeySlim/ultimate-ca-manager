@@ -46,7 +46,7 @@ def _pem(cert):
 
 def _stored(table, pem):
     """The certificate as each table keeps it."""
-    if table in ('certificates', 'certificate_authorities'):
+    if table in ('certificates', 'certificate_authorities', 'ca_cross_certificates'):
         return base64.b64encode(pem).decode()
     return pem if table == 'auth_certificates' else pem.decode()
 
@@ -58,9 +58,12 @@ class Base:
     def add(self, table, pem, start, end, zone=None, **values):
         """A row holding *start* and *end* as a server in *zone* stored them."""
         dates, unique = TABLES[table], uuid.uuid4().hex
+        if table == 'ca_cross_certificates' and 'ca_id' not in values:
+            values['ca_id'] = self.add('certificate_authorities', '', None, None)
         required = {
             'certificate_authorities': {'refid': unique, 'descr': 'step 211'},
             'certificates': {'refid': unique, 'descr': 'step 211'},
+            'ca_cross_certificates': {'fingerprint_sha256': unique},
             'auth_certificates': {'user_id': 1, 'cert_serial': unique, 'cert_subject': 'CN=x', 'cert_issuer': unique},
             'trusted_certificates': {'name': 'step 211', 'fingerprint_sha256': unique},
             'discovered_certificates': {'target': unique},
@@ -244,6 +247,20 @@ def test_a_revocation_record_follows_its_certificate_only(base):
     assert ends == {held: SUMMER, other: SUMMER - timedelta(hours=4), fallback: SUMMER + timedelta(days=200)}
 
 
+@pytest.mark.parametrize('holder, issuer', [('certificate_authorities', 'caref'), ('ca_cross_certificates', 'issuer_caref')])
+def test_the_revocation_of_a_ca_follows_its_certificate_too(base, holder, issuer):
+    """The CRL of its issuer names it until it expires: 3.13 left the record hours short."""
+    caref = _authority(base)
+    base.add(holder, _pem(_cert()), WINTER, SUMMER, zone='America/New_York', **{issuer: caref}, serial_number='21')
+    # Its own dates already right, as 3.13 left them
+    base.add(holder, _pem(_cert()), WINTER, SUMMER, **{issuer: caref}, serial_number='22')
+    ids = [_record(base, caref, serial, SUMMER - timedelta(hours=4)) for serial in ('21', '22')]
+    assert certificate_dates.correct(base.conn).corrected == {holder: 1, 'revoked_serials': 2}
+    records = db.metadata.tables['revoked_serials']
+    assert dict(base.conn.execute(db.select(records.c.id, records.c.valid_to)).fetchall()) == dict.fromkeys(ids, SUMMER)
+    assert not certificate_dates.correct(base.conn)
+
+
 def test_a_scep_refusal_moves_only_when_its_audit_entry_proves_it(base):
     requests, audits = db.metadata.tables['scep_requests'], db.metadata.tables['audit_logs']
 
@@ -346,6 +363,20 @@ def test_the_zone_of_the_session_that_upgrades_changes_nothing(pg, now, capsys):
     assert 'corrected: certificates 3' in capsys.readouterr().out
     _step().upgrade(pg.conn)
     assert 'none to correct' in capsys.readouterr().out
+
+
+@_marked
+def test_a_database_3_13_went_through_gets_its_ca_revocations_right(pg):
+    from migration_runner import UPGRADE_MIGRATION, pending_steps
+    from migrations._from_2_254 import STEPS, recorded
+    last = '212_ca_revocations_shifted_by_the_server_zone'
+    assert pending_steps({UPGRADE_MIGRATION, *(recorded(s) for s in STEPS if s != last)}) == [last]
+    caref = _authority(pg)
+    pg.add('certificate_authorities', _pem(_cert()), WINTER, SUMMER, caref=caref, serial_number='23')
+    record = _record(pg, caref, '23', SUMMER - timedelta(hours=4))
+    importlib.import_module(f'migrations._from_2_254.{last}').upgrade(pg.conn)
+    records = db.metadata.tables['revoked_serials']
+    assert pg.conn.execute(db.select(records.c.valid_to).where(records.c.id == record)).scalar() == SUMMER
 
 
 @_marked
