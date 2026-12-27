@@ -41,8 +41,9 @@ def ticking(monkeypatch):
 
     def ticked():
         return utc_now() + timedelta(seconds=next(seconds))
-    for module in list(sys.modules.values()):
-        if getattr(module, '__name__', '').split('.')[0] in ('api', 'services', 'utils') and getattr(
+    for name, module in list(sys.modules.items()):
+        # Not the audit log, whose entries stay behind: one dated ahead counts in every later window
+        if name.split('.')[0] in ('api', 'services', 'utils') and not name.startswith('services.audit') and getattr(
                 module, 'utc_now', None) is utc_now:
             monkeypatch.setattr(module, 'utc_now', ticked)
 
