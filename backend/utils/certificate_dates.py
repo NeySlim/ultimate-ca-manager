@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import DateTime, Integer, bindparam, inspect, text
+from sqlalchemy import DateTime, Integer, String, bindparam, inspect, text
 
 from utils.datetime_utils import to_naive_utc
 
@@ -202,21 +202,27 @@ def _scep_rejections(conn):
     """The time of a SCEP refusal, bound with an offset too: put right when the audit entry
     written with it is a whole zone away, left as it is without that proof."""
     from models.audit_log import AuditLog
-    offsets = {}
-    for row_id, decided, audited in conn.execute(text(
-            'SELECT r.id AS id, r.approved_at AS decided, a.timestamp AS audited FROM scep_requests r '
-            "JOIN audit_logs a ON a.action = 'scep_reject' AND a.resource_type = 'scep_request' "
-            "AND a.resource_id = CAST(r.id AS VARCHAR(20)) "
-            # The predicate of the index on the entries of one resource
-            f'AND {AuditLog.RESOURCE_ID_BYTES[conn.dialect.name].replace("resource_id", "a.resource_id")} <= 1024 '
-            "WHERE r.status = 'rejected' AND r.approved_at IS NOT NULL"
-    ).columns(id=Integer, decided=DateTime, audited=DateTime)):
-        offsets.setdefault((row_id, decided), []).append((decided - audited).total_seconds())
-    shifted = []
-    for (row_id, decided), found in offsets.items():
-        zones = {_zone_shift(seconds) for seconds in found} - {0}
-        if len(zones) == 1 and not any(abs(seconds) <= 60 for seconds in found):
-            shifted.append({'id': row_id, 'at': decided - timedelta(seconds=zones.pop())})
+    refused = text(
+        "SELECT id, approved_at FROM scep_requests WHERE status = 'rejected' AND approved_at IS NOT NULL "
+        f'AND id > :after ORDER BY id LIMIT {BATCH}').columns(id=Integer, approved_at=DateTime)
+    # Page by page and not as a join: on tables without statistics it is planned row against row
+    entries = text(
+        "SELECT resource_id, timestamp FROM audit_logs WHERE action = 'scep_reject' "
+        "AND resource_type = 'scep_request' AND resource_id IN :ids "
+        # The predicate of the index on the entries of one resource
+        f'AND {AuditLog.RESOURCE_ID_BYTES[conn.dialect.name]} <= {AuditLog.RESOURCE_ID_INDEXED}'
+    ).bindparams(bindparam('ids', expanding=True)).columns(resource_id=String, timestamp=DateTime)
+    shifted, after = [], 0
+    while rows := conn.execute(refused, {'after': after}).fetchall():
+        after = rows[-1][0]
+        audited = {}
+        for resource_id, at in conn.execute(entries, {'ids': [str(row_id) for row_id, _ in rows]}):
+            audited.setdefault(resource_id, []).append(at)
+        for row_id, decided in rows:
+            found = [(decided - at).total_seconds() for at in audited.get(str(row_id), ()) if at]
+            zones = {_zone_shift(seconds) for seconds in found} - {0}
+            if len(zones) == 1 and not any(abs(seconds) <= 60 for seconds in found):
+                shifted.append({'id': row_id, 'at': decided - timedelta(seconds=zones.pop())})
     _write(conn, 'scep_requests', 'approved_at', shifted)
     return len(shifted)
 
