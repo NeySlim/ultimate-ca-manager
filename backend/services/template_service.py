@@ -647,6 +647,20 @@ def disabled_template_error(template_id):
     return None
 
 
+def requested_template(data):
+    """``(template, refusal)`` of the template *data* names, whose ``template_id`` becomes the row's own id
+    (None without one): the policies scoped to it are found by that id."""
+    from utils.row_id import row_of
+    if data.get('template_id') in (None, '', 0):
+        data['template_id'] = None
+        return None, None
+    template = row_of(CertificateTemplate, data['template_id'])
+    if template is None:
+        return None, 'Template not found'
+    data['template_id'] = template.id
+    return template, disabled_template_error(template.id)
+
+
 def template_extensions(template):
     """A template's ``extensions_template`` as a dict ({} when unset or unusable).
 

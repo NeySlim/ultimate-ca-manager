@@ -6962,8 +6962,15 @@
         "csrId": "Gespeicherter CSR",
         "validity": "Gültigkeit",
         "extraSan": "Hinzugefügte alternative Namen",
-        "posedNames": "Von UCM gesetzte Namen",
+        "names": "Namen ({{total}})",
+        "nameCovered": "Von der Richtlinie erfasst",
+        "nameNotCovered": "Von der Richtlinie nicht erfasst",
+        "nameCoveredNote": "Die Richtlinie {{policy}} hält diese Anfrage zurück: Ihr Namensmuster erfasst die markierten Namen am Anfang der Liste.",
         "posedNamesOnly": "Aus dem CSR unten wird nur der öffentliche Schlüssel übernommen: Das Zertifikat trägt die obigen Namen aus der Geräteliste und nichts von dem, was der CSR anfordert.",
+        "relatedNames": "Namen des zweiten Zertifikats ({{total}})",
+        "relatedHidden": "Diese Anfrage betrifft auch ein zweites Zertifikat einer anderen Zertifizierungsstelle. Sie dürfen es nicht lesen: Seine Namen werden nicht angezeigt.",
+        "mustStaple": "OCSP Must-Staple",
+        "uniqueExempt": "Ausnahme beantragt: Ausstellung auch dann, wenn ein Zertifikat einer anderen Entität dieses Subject bereits trägt",
         "days_one": "{{count}} Tag",
         "days_other": "{{count}} Tage",
         "decision": "Entscheidung",
@@ -6971,6 +6978,9 @@
         "on": "Am",
         "noReason": "Keiner",
         "san": {
+          "cn": "CN: {{value}}",
+          "upn": "UPN: {{value}}",
+          "other": "{{type}}: {{value}}",
           "dns": "DNS: {{value}}",
           "ip": "IP: {{value}}",
           "email": "E-Mail: {{value}}",
@@ -6996,6 +7006,7 @@
         "rejectedMany_other": "{{count}} Anfragen abgelehnt"
       },
       "cannot": {
+        "unreadable": "Der Inhalt dieser Anfrage kann nicht gelesen werden, sie kann daher nicht genehmigt werden. Lehnen Sie sie ab und lassen Sie sie neu stellen.",
         "own_request": "Sie können Ihre eigene Anfrage nicht genehmigen; Sie können sie jedoch ablehnen, um sie zurückzuziehen.",
         "not_in_group": "Nur Mitglieder der Genehmigungsgruppe der Richtlinie können über diese Anfrage entscheiden.",
         "already_voted": "Sie haben über diese Anfrage bereits abgestimmt.",
@@ -7126,6 +7137,7 @@
       },
       "serverBusy": "Der Server ist mit einer anderen Änderung beschäftigt: Versuchen Sie es in einigen Sekunden erneut.",
       "csrfStale": "Diese Seite ist veraltet: Laden Sie sie neu (F5), um fortzufahren. Es wurde nichts gespeichert.",
+      "namesConflict": "Die Namen dieser Anfrage verlangen Genehmigungen, die sich nicht kombinieren lassen ({{groups}}). Fordern Sie für die Namen jeder Richtlinie ein eigenes Zertifikat an oder erweitern Sie ein Muster: *.example.com erfasst example.com nicht, das Muster example.com erfasst beide.",
       "downloadFailed": {
         "publicKey": "Öffentlicher Schlüssel konnte nicht heruntergeladen werden",
         "krl": "KRL konnte nicht heruntergeladen werden",

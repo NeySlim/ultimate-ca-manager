@@ -1,4 +1,5 @@
 """Certificate issuance mixin for ACME service"""
+import functools
 import ipaddress
 import json
 import logging
@@ -6,6 +7,7 @@ from typing import Optional, Tuple, List
 
 from models import db
 from models.acme_models import AcmeOrder
+from services.approval_names import names_of, posed_entries
 from services.acme.devices import config as device_config
 from services.acme.devices import issuance as device_orders
 from utils.datetime_utils import utc_now
@@ -33,6 +35,23 @@ def _is_ip_text(value: str) -> bool:
 
 class IssuingCAUnusable(Exception):
     """An issuing CA was chosen (domain or default) but cannot sign: the order is refused."""
+
+
+def _limits_server_names(cert) -> bool:
+    """Whether a CA certificate carries name constraints, an EKU that covers no server, or
+    extensions that do not read: what they limit is not known."""
+    from cryptography import x509
+    from cryptography.x509.oid import ExtendedKeyUsageOID as Eku
+    try:
+        extensions = list(cert.extensions)
+    except Exception:  # noqa: BLE001 - malformed, repeated or unsupported
+        return True
+    for ext in extensions:
+        if isinstance(ext.value, x509.NameConstraints):
+            return True
+        if isinstance(ext.value, x509.ExtendedKeyUsage) and not {Eku.SERVER_AUTH, Eku.ANY_EXTENDED_KEY_USAGE} & set(ext.value):
+            return True
+    return False
 
 
 class IssuanceMixin:
@@ -89,6 +108,7 @@ class IssuanceMixin:
             approval (it stays ``processing``).
         """
         self._pending_approval = None
+        self._names_refused = False  # by the approval gate, for good
         self._renewal_exemption = None
         # badCSR unless a step below names another type
         self._last_finalize_error_type = None
@@ -223,6 +243,8 @@ class IssuanceMixin:
 
         if approval is None:
             held, gate_error = self._approval_gate(order, csr, csr_pem, ca_refid)
+            if gate_error and self._names_refused:  # any CSR of the order carries these names
+                return self._refuse_order(order, 'unauthorized', gate_error, approval)
             if gate_error:
                 self._last_finalize_error_type = 'serverInternal'
                 return False, gate_error
@@ -429,18 +451,22 @@ class IssuanceMixin:
             return self._device_approval_gate(order, csr_pem, ca)
         from services.acme import profiles as acme_profiles
         template_id = acme_profiles.issuance_params(getattr(order, 'profile', None)).get('template_id')
-        cn, dns = protocol_approval.csr_names(csr)
-        from services.acme.renewal_exemption import RenewalExemption
+        from models.certificate_template import CertificateTemplate
+        issued = protocol_approval.issued_names(
+            csr, 'server_cert', san_template=db.session.get(CertificateTemplate, template_id) if template_id else None)
+        from services.acme.renewal_exemption import RenewalExemption, held_certificate
         self._renewal_exemption = RenewalExemption(order, csr, ca, template_id)
         try:
             approval = protocol_approval.gate_protocol_issuance(
-                'acme', ca=ca, template_id=template_id, cn=cn, san_list=dns, csr_pem=csr_pem,
-                name=most_specific_common_name(csr.subject),
+                'acme', ca=ca, template_id=template_id, cn=issued.cn, san_list=issued.dns, names=issued.shown, csr_pem=csr_pem,
                 identity=f'account {order.account_id}', protocol_ref=order.order_id,
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
-                       'base_url': self.base_url,
+                       'base_url': self.base_url, **issued.organization,
                        'identifiers': json.loads(order.identifiers)},
-                still_holding=self._renewal_exemption.still_holding)
+                still_holding=self._renewal_exemption.still_holding, renewed=lambda: held_certificate(order, ca))
+        except protocol_approval.ApprovalsNotCombined as e:
+            self._names_refused = True
+            return None, str(e)
         except protocol_approval.ApprovalGateUnavailable as e:
             return None, str(e)
         if approval is None:
@@ -458,6 +484,7 @@ class IssuanceMixin:
     def _device_approval_gate(self, order, csr_pem, ca):
         """``_approval_gate`` of a device order, judged and shown by the names UCM sets."""
         from services import protocol_approval
+        from services.acme.renewal_exemption import held_certificate
         try:
             _device, names = device_orders.order_names(order)
         except device_orders.DeviceWithdrawn:
@@ -469,7 +496,12 @@ class IssuanceMixin:
                 identity=f'account {order.account_id}', protocol_ref=order.order_id,
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url, 'identifiers': json.loads(order.identifiers),
-                       'posed_names': names.described()})
+                       'posed_names': names.described()},
+                names=posed_entries(names.described()), renewed=lambda: held_certificate(order, ca),
+                issued=names_of(*names))
+        except protocol_approval.ApprovalsNotCombined as e:
+            self._names_refused = True
+            return None, str(e)
         except protocol_approval.ApprovalGateUnavailable as e:
             return None, str(e)
         if approval is None:
@@ -520,6 +552,7 @@ class IssuanceMixin:
         from models import CA
         if ca_refid:
             return CA.query.filter_by(refid=ca_refid).first()
+        from services.trust_store.constraints_mixin import ca_certificates_by_subject
         # No issuing CA configured: the fallback must be a CA able to
         # sign (a key that is not an empty sentinel, not offline), chosen
         # deterministically rather than in database order
@@ -528,7 +561,8 @@ class IssuanceMixin:
             CA.crt.isnot(None), CA.crt != '',
             CA.offline.is_(False),
         ).order_by(CA.id.asc()).all()
-        ca = (next((c for c in candidates if self._issues_by_default(c) and not c.revoked_in_chain), None)
+        stored = functools.cache(ca_certificates_by_subject)  # read once, and only when a chain is needed
+        ca = (next((c for c in candidates if self._issues_by_default(c, stored) and not c.revoked_in_chain), None)
               or next((c for c in candidates if not c.revoked_in_chain), None))
         if ca is not None and warn:
             logger.warning(
@@ -538,21 +572,29 @@ class IssuanceMixin:
         return ca
 
     @staticmethod
-    def _issues_by_default(ca) -> bool:
-        """Whether *ca* is listed, inside its validity (out of it every order would fail) and holds no
-        root's key, a root's cross-certificate included."""
+    def _issues_by_default(ca, stored) -> bool:
+        """Whether *ca* is listed, holds no root's key (a root's cross-certificate included) and signs
+        any server certificate the root would: inside its validity, out of CA/Browser Forum mode, and
+        without name constraints nor a usage other than servers, on it or on an intermediate above
+        (found in *stored*, a reader of the CA certificates)."""
         import base64
         from cryptography import x509
         from models import CA
+        from services.trust_store.constraints_mixin import _chain_certs_above
         from utils.ca_signing_window import check_issuer_window
         from utils.cert_issuer import same_key_refids
-        if ca.issuance_hidden:
+        if ca.issuance_hidden or ca.cabf_mode:
             return False
         try:
-            check_issuer_window(x509.load_pem_x509_certificate(base64.b64decode(ca.crt)))
+            cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
+            check_issuer_window(cert)
+            if cert.subject != cert.issuer and _limits_server_names(cert):
+                return False
         except ValueError:  # IssuerWindowError, or a certificate that cannot be read
             return False
-        return not any(c.is_root for c in CA.query.filter(CA.refid.in_(same_key_refids(ca))))
+        if any(c.is_root for c in CA.query.filter(CA.refid.in_(same_key_refids(ca)))):
+            return False
+        return not any(_limits_server_names(c) for c in _chain_certs_above(cert, stored()) if c.subject != c.issuer)
 
     def _auto_supersede(self, new_order, new_cert_id: int):
         """Revoke previous certificates for the same domains if revoke_on_renewal is enabled."""

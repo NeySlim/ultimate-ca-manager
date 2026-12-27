@@ -314,6 +314,23 @@ def strip_dead_rules(rules):
     return rules
 
 
+def _cn_list(cn) -> list:
+    """The non-empty common names of *cn*, one name or a list of them."""
+    return [name for name in ([cn] if isinstance(cn, str) else cn or []) if name]
+
+
+def _scope_id(value):
+    """The id a request names a CA or a template by, None without one. Raises ValueError for anything
+    else: a policy scoped to it could not be told to apply."""
+    from utils.row_id import row_id
+    if value is None:
+        return None
+    found = row_id(value)
+    if found is None:
+        raise ValueError(f'{value!r} is not the id of a CA or of a template')
+    return found
+
+
 class PolicyEvaluationService:
     """Evaluates certificate requests against policies"""
 
@@ -323,7 +340,8 @@ class PolicyEvaluationService:
         whose CA (*ca_id*, or any of a tuple), template and name pattern
         cover the request, by priority (lower number first)."""
         operations = (operation,) if isinstance(operation, str) else tuple(operation)
-        ca_ids = tuple(ca_id) if isinstance(ca_id, (tuple, list)) else (ca_id,)
+        ca_ids = {_scope_id(i) for i in (ca_id if isinstance(ca_id, (tuple, list)) else (ca_id,))}
+        template_id = _scope_id(template_id)
         query = CertificatePolicy.query.filter_by(is_active=True)
         if approval:
             query = query.filter_by(requires_approval=True)
@@ -343,13 +361,65 @@ class PolicyEvaluationService:
     @staticmethod
     def check_approval_required(ca_id: int, template_id: int = None,
                                 cn: str = None, san_list: list = None,
-                                operation='issuance') -> Optional[CertificatePolicy]:
-        """The first active policy governing *operation* that requires
-        approval for this CA / template / name (dns_pattern), None otherwise.
-        For a revocation or renewal, *ca_id* is the issuing CA."""
-        matching = PolicyEvaluationService.approval_policies(
-            ca_id, template_id=template_id, cn=cn, san_list=san_list, operation=operation)
-        return matching[0] if matching else None
+                                operation='issuance', others=(), no_new_name=None) -> Optional[CertificatePolicy]:
+        """The active policy governing *operation* that requires approval for this CA /
+        template / names (dns_pattern; *cn* is one common name or a list), None otherwise:
+        ``governing_policy`` of those in scope. For a revocation or renewal, *ca_id* is the issuing CA."""
+        return PolicyEvaluationService.governing_policy(PolicyEvaluationService.approval_policies(
+            ca_id, template_id=template_id, cn=cn, san_list=san_list, operation=operation),
+            cn, san_list, others, no_new_name)
+
+    @staticmethod
+    def governing_policy(policies: list, cn=None, san_list: list = None, others=(),
+                         no_new_name=None) -> Optional[CertificatePolicy]:
+        """The one of *policies* (by priority) whose approval a request needs, or None. Each DNS name, a
+        CN that may be one included, falls under the first that covers it; what no pattern can cover (a CN
+        in free text, *others*: the SANs of the other types) under the first without a pattern. The one
+        asking for at least as many votes, from the same group, as every other governs. Names that are
+        not DNS never refuse a request: those of its DNS names then govern. When these do not combine:
+        NamesApprovalConflict, unless *no_new_name* (called only then) tells that the request renews a
+        certificate verified by its caller that has every name already: the most votes, then priority."""
+        from utils.request_names import cn_may_be_host
+        patterns = [PolicyEvaluationService.dns_pattern_of(p) for p in policies]
+        general = next((i for i, pattern in enumerate(patterns) if not pattern), None)
+
+        def policy_of(name):
+            return next((i for i, pattern in enumerate(patterns) if not pattern
+                         or PolicyEvaluationService._dns_pattern_covers(pattern, name)), None)
+        names = [str(n) for n in san_list or () if n]
+        free = any(others or ())
+        for name in map(str, _cn_list(cn)):
+            index = policy_of(name)
+            if cn_may_be_host(name) or (index is not None and patterns[index]):
+                names.append(name)
+            else:
+                free = True
+        found = set()
+        for name in dict.fromkeys(names):
+            found |= {policy_of(name)} - {None}
+            if len(found) == len(policies):
+                break
+        wider = found | {general} if general is not None and (free or not names) else found
+
+        def covers(one, other):
+            return ((one.min_approvers or 1) >= (other.min_approvers or 1)
+                    and other.approval_group_id in (None, one.approval_group_id))
+        for among in (wider, found):
+            governing = [policies[i] for i in sorted(among)]
+            strictest = next((p for p in governing if all(covers(p, other) for other in governing)), None)
+            if strictest is not None:
+                return strictest
+        if not found:
+            return None
+        if no_new_name is not None and no_new_name():
+            return max(governing, key=lambda p: p.min_approvers or 1)  # the first of equal ones
+        from services.approval_gate import NamesApprovalConflict
+        by_policy = {i: [] for i in sorted(found)}
+        for name in dict.fromkeys(names):
+            index = policy_of(name)
+            if index is not None:
+                by_policy[index].append(name)
+        raise NamesApprovalConflict(governing, list(by_policy.values()))
 
     @staticmethod
     def approval_policies(ca_id: int, template_id: int = None, cn: str = None, san_list: list = None,
@@ -637,23 +707,19 @@ class PolicyEvaluationService:
         }
 
     @staticmethod
-    def _matches_rules(policy: CertificatePolicy, cn: str = None, san_list: list = None) -> bool:
+    def _matches_rules(policy: CertificatePolicy, cn=None, san_list: list = None) -> bool:
         """
         Check if the request matches this policy's rules.
-        If the policy has narrowing rules (e.g. dns_pattern), the request must match them.
+        If the policy has narrowing rules (e.g. dns_pattern), one name of the request must match
+        them: any common name (*cn*, one or a list) or SAN.
         If the policy has no narrowing rules, it matches everything in its scope.
         """
-        rules = policy.get_rules() if hasattr(policy, 'get_rules') else {}
-        san_restrictions = rules.get('san_restrictions', {})
-        dns_pattern = san_restrictions.get('dns_pattern', '')
-        
+        dns_pattern = PolicyEvaluationService.dns_pattern_of(policy)
         if not dns_pattern:
             return True
         
         # Collect all names to check
-        names = []
-        if cn:
-            names.append(cn)
+        names = _cn_list(cn)
         if san_list:
             names.extend(san_list)
         
@@ -663,20 +729,35 @@ class PolicyEvaluationService:
         return any(PolicyEvaluationService._dns_pattern_covers(dns_pattern, str(name)) for name in names)
 
     @staticmethod
+    def dns_pattern_of(policy) -> str:
+        """The name pattern that narrows *policy*, empty when nothing does."""
+        rules = (policy.get_rules() if hasattr(policy, 'get_rules') else None) or {}
+        return (rules.get('san_restrictions') or {}).get('dns_pattern') or ''
+
+    @staticmethod
     def _dns_pattern_covers(pattern: str, name: str) -> bool:
         """Label match, case and root dot ignored (RFC 4343): ``*.x`` and ``.x`` cover
-        the names under x, ``x`` covers x too; ``*.`` covers wildcard names only."""
+        the names under x, ``x`` covers x too; ``*.`` covers wildcard names only. A wildcard name
+        stands for one label (RFC 9525 §6.3): covered as soon as it can be a covered name."""
+        from utils.request_names import a_labels, visible_host_text
         if pattern.strip() in ('*.', '*'):
             return name.strip().startswith('*.')
-        name = name.strip().lower().rstrip('.')
+        name = visible_host_text(name)
         if name.startswith('dns:'):
             name = name[4:].strip()
-        base = pattern.strip().lower().rstrip('.')
+        name, base = a_labels(name), a_labels(pattern.strip().lower().rstrip('.'))
         subdomains_only = base.startswith(('*.', '.'))
         base = base[2:] if base.startswith('*.') else base.lstrip('.')
         if not base:
             return True
-        return name.endswith('.' + base) or (not subdomains_only and name == base)
+        if name.endswith('.' + base) or (not subdomains_only and name == base):
+            return True
+        # Every name under x ends with it: what is left for a wildcard to be is x itself
+        label, _, parent = name.partition('.')
+        own, _, above = base.partition('.')
+        head, tail = label.partition('*')[0], label.rpartition('*')[2]
+        return ('*' in label and not subdomains_only and bool(parent) and parent == above
+                and own.startswith(head) and own.endswith(tail) and len(own) >= len(head) + len(tail))
 
     @staticmethod
     def create_approval_request(
@@ -685,20 +766,30 @@ class PolicyEvaluationService:
         requester_id: Optional[int],
         comment: str = None,
         request_type: str = 'certificate',
+        title: str = None,
     ) -> ApprovalRequest:
         """
         Create an approval request for deferred certificate issuance.
         
         Args:
             policy: The policy that requires approval
-            request_data: The full certificate request data (stored as JSON)
+            request_data: What the approval replays, its ``names`` included (stored as JSON)
             requester_id: ID of the requesting user
             comment: Optional requester comment
+            title: What the default comment calls the request
             
         Returns:
             The created ApprovalRequest
         """
+        from services import approval_names
         from services.approval_gate import request_scope_ca
+        names, _, _ = approval_names.of_request(request_type, request_data)
+        covered = approval_names.names_covered(policy, names)
+        request_data = {**request_data, 'trigger_names': covered}
+        if request_data.get('related_names'):
+            request_data['related_trigger_names'] = approval_names.names_covered(policy, request_data['related_names'])
+        if request_type != 'certificate':  # read from the very fields issued, never kept twice
+            request_data['names'] = names
         ca = request_scope_ca(request_type, request_data)
         approval = ApprovalRequest(
             request_type=request_type,
@@ -706,8 +797,8 @@ class PolicyEvaluationService:
             policy_id=policy.id,
             requester_id=requester_id,
             requester_comment=comment or (
-                f"{_REQUEST_LABELS.get(request_type, 'Certificate')} request: "
-                f"{request_data.get('cn', 'unknown')}"),
+                f"{title or _REQUEST_LABELS.get(request_type, 'Certificate') + ' request'}: "
+                f"{approval_names.label(request_data.get('cn'), names, covered, 'unknown')}"),
             request_data=json.dumps(request_data),
             required_approvals=policy.min_approvers or 1,
             expires_at=utc_now() + APPROVAL_REQUEST_LIFETIME,

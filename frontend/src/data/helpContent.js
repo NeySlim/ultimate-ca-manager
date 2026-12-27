@@ -921,7 +921,7 @@ export const helpContent = {
           '1. Local Domain mapping: exact domain match, then parent domain',
           '2. DNS Domain mapping: checks the issuing CA configured for the DNS provider',
           '3. Global default: the CA set in ACME server configuration',
-          '4. Only when none of the above chose a CA: the first intermediate CA able to sign (private key, online, valid, not revoked) and offered for issuance; without one, the first CA able to sign, a root included',
+          '4. Only when none of the above chose a CA: the first intermediate CA able to sign (private key, online, valid, not revoked), offered for issuance and free of limits (CA/Browser Forum mode, name constraints, an extended key usage without server authentication); without one, the first CA able to sign, a root included',
           'A chosen CA (domain mapping or default) that cannot sign (deleted, without its private key, offline or revoked) refuses the order: no other CA signs instead',
         ]
       },

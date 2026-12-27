@@ -96,9 +96,9 @@ def world(app, create_ca, monkeypatch):
     monkeypatch.setattr(negotiate_auth, 'authenticate_negotiate', lambda header, key: negotiate_auth.NegotiateResult(
         status='authenticated', client_principal=state['principal']))
     monkeypatch.setattr(ad_lookup, 'lookup_object_sid',
-                        lambda config, sam: state['asked'].append((config.id, 'sid')) or SID)
-    monkeypatch.setattr(ad_lookup, 'is_member_of_group', lambda config, sam, group: state['asked'].append(
-        (config.id, group)) or group in state['groups'])
+                        ad_lookup.kept(lambda config, sam: state['asked'].append((config.id, 'sid')) or SID))
+    monkeypatch.setattr(ad_lookup, 'is_member_of_group', ad_lookup.kept(lambda config, sam, group: state['asked'].append(
+        (config.id, group)) or group in state['groups']))
     template_ids = []
     with connectors_kept(app):
         with app.app_context():

@@ -11,6 +11,7 @@ from utils.response import success_response, error_response, no_content_response
 from models import Certificate, CA, db
 from utils.revocation_reasons import normalize_revocation_reason, invalid_reason_message, revocable, HOLD_REASONS
 from services.cert_service import CertificateService
+from services.approval_names import comment_error
 from services.approval_gate import (PairApprovalConflict, approval_payload, queue_revocation,
                                     revocation_policy_for)
 from services.cert.related_pair import revocation_partner, unhold_partner
@@ -62,6 +63,9 @@ def revoke_certificate(cert_id):
     data = request.json
     if not isinstance(data, dict):
         return error_response('Request body must be a JSON object', 400)
+    refused = comment_error(data)
+    if refused:
+        return error_response(refused, 400)
     reason = data.get('reason', 'unspecified') if data else 'unspecified'
     # RFC 5280 reason names only, stored in canonical spelling (#334)
     canonical = normalize_revocation_reason(reason)

@@ -7,6 +7,7 @@ from utils.json_body import optional_json_object
 from utils.response import success_response, error_response
 from models import db, Certificate
 from services.approval_gate import PairApprovalConflict
+from services.approval_names import comment_error
 from services.audit_service import AuditService
 from services.cert.renewal import RenewalError, renew_certificate_in_place, check_renewable
 from utils import notices as notices_mod
@@ -60,6 +61,9 @@ def renew_certificate(cert_id):
     data, refused = optional_json_object()
     if refused:
         return refused
+    refused = comment_error(data)
+    if refused:
+        return error_response(refused, 400)
     validity_days, validity_seconds, validity_error = _requested_duration(data)
     if validity_error:
         return error_response(validity_error, 400)

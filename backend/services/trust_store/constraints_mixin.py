@@ -82,20 +82,13 @@ def _validate_against_cert(ca_cert, names_to_check):
         raise RequestRejected("; ".join(errors))
 
 
-def _chain_certs_above(ca_cert):
-    """Return the issuer CA certs above ca_cert, walking the DB CA table by
-    subject/issuer name. Best-effort: on any error, returns what was collected
-    so far (the direct-CA check still applies). Bounded to avoid cycles."""
-    chain = []
+def ca_certificates_by_subject():
+    """``[(subject, certificate)]`` of every CA certificate stored that parses, as
+    ``_chain_certs_above`` walks them; what was read so far on an error."""
+    candidates = []
     try:
         import base64
         from models import CA
-    except Exception:
-        return chain
-
-    # Load and parse the CA table once, not once per chain level
-    try:
-        candidates = []
         for ca in CA.query.filter(holds_certificate(CA)).all():
             try:
                 pem = base64.b64decode(ca.crt)
@@ -104,8 +97,17 @@ def _chain_certs_above(ca_cert):
             except Exception:
                 continue
     except Exception:
-        return chain
+        return candidates
+    return candidates
 
+
+def _chain_certs_above(ca_cert, candidates=None):
+    """Return the issuer CA certs above ca_cert, walking the DB CA table by
+    subject/issuer name (*candidates*, when a caller already read it). Best-effort: on any
+    error, returns what was collected so far (the direct-CA check still applies). Bounded to avoid cycles."""
+    chain = []
+    # Read and parsed once, not once per chain level
+    candidates = ca_certificates_by_subject() if candidates is None else candidates
     current = ca_cert
     seen = set()
     for _ in range(16):  # depth guard

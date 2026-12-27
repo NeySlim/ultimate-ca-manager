@@ -57,6 +57,58 @@ describe('ApprovalDetail', () => {
     expect(screen.getByText(/^Déjà révoqué : approuver donne cette raison/)).toBeInTheDocument()
   })
 
+  it('lists every name asked for, first the one that brought the policy, marked', () => {
+    show({ ...PROTOCOL, request_summary: { cn: 'bob.sandbox.test', label: 'bob.sandbox.test, db.prod.test +4', trigger_names: ['DNS:db.prod.test'],
+      names: ['CN:bob.sandbox.test', 'IP:2001:db8::1', 'Email:a@b.test', 'URI:https://b.test/', 'UPN:bob@corp.test', 'DirName:CN=x', 'DNS:db.prod.test'] } })
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('bob.sandbox.test, db.prod.test +4')
+    const list = screen.getByRole('list', { name: 'Noms (7)' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'DNS : db.prod.testCouvert par la politique', ...['CN : bob.sandbox.test', 'IP : 2001:db8::1', 'E-mail : a@b.test',
+        'URI : https://b.test/', 'UPN : bob@corp.test', 'DirName : CN=x'].map((n) => `${n}Non couvert par la politique`)])
+    expect(screen.getByTestId('approval-names-note')).toHaveTextContent('Équipements')
+  })
+
+  const pair = (related) => show({ ...PROTOCOL, request_type: 'revocation', request_summary: { cn: 'a.test', names: ['CN:a.test'], related_certificate: related } })
+
+  it('names the second certificate of a pair to who may read it', () => {
+    pair({ names: ['CN:b.prod.test', 'DNS:c.test'], trigger_names: ['CN:b.prod.test'] })
+    const list = screen.getByRole('list', { name: 'Noms du second certificat (2)' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['CN : b.prod.testCouvert par la politique', 'DNS : c.testNon couvert par la politique'])
+    expect(within(screen.getByRole('list', { name: 'Noms (1)' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['CN : a.test'])
+    expect(screen.queryByTestId('approval-related-hidden')).toBeNull()
+  })
+
+  it('says a second certificate is concerned to who may not read it', () => {
+    pair({ names: null, trigger_names: [] })
+    expect(screen.getByTestId('approval-related-hidden')).toHaveTextContent('porte aussi sur un second certificat')
+    expect(screen.queryByRole('list', { name: /second certificat/ })).toBeNull()
+  })
+
+  it('shows what else the certificate would be, and only what was asked', () => {
+    const terms = ['Modèle', 'Type de clé', 'Organisation', 'Unité d’organisation', 'Extensions personnalisées', 'OCSP Must-Staple', 'Sujet unique']
+    const term = (name) => screen.queryByText(name, { selector: 'dt' })
+    const { unmount } = show({ ...PROTOCOL, request_summary: { cn: 'a.test', template_id: 4, template_name: 'Web', key_type: 'EC-P384',
+      organization: ['Example'], organizational_unit: ['Ops', 'Web'], ocsp_must_staple: true, override_unique_subject: true,
+      custom_extensions: [{ oid: '1.2.3.4', critical: true, value: '0500' }, { oid: '1.2.3.5', critical: false, value: '0101ff' }] } })
+    expect(terms.map((name) => term(name)?.nextElementSibling.textContent)).toEqual(['Web', 'EC-P384', 'Example', 'Ops, Web',
+      '1.2.3.4 (critique) : 05001.2.3.5 : 0101ff', 'Oui', expect.stringContaining('Exemption demandée')])
+    unmount()
+    show({ ...PROTOCOL, request_summary: { cn: 'a.test', template_id: null, template_name: null, key_type: null, organization: [],
+      organizational_unit: [], custom_extensions: [], ocsp_must_staple: false, override_unique_subject: false, related_certificate: null } })
+    expect(terms.filter(term)).toEqual([])
+    expect(screen.queryByTestId('approval-related-hidden')).toBeNull()
+  })
+
+  it('draws a thousand names by steps, the one that brought the policy always first', () => {
+    const names = Array.from({ length: 1000 }, (_, i) => `DNS:n${i}.test`)
+    show({ ...PROTOCOL, request_summary: { cn: 'n0.test', names, trigger_names: ['DNS:n900.test'] } })
+    const list = screen.getByRole('list', { name: 'Noms (1000)' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(100)
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('n900.test')
+    fireEvent.click(document.querySelector('[data-action="records-more"]'))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(200)
+  })
+
   it('shows the protocol, its identity and the CSR of a held enrolment', () => {
     show(PROTOCOL)
     expect(screen.getByRole('heading', { level: 2, name: 'Enrôlement EST : device.example' })).toBeInTheDocument()
@@ -70,15 +122,14 @@ describe('ApprovalDetail', () => {
 
   it('shows the names UCM sets for an attested device, and that the CSR gives its key alone', () => {
     show({ ...PROTOCOL, id: 53, request_type: 'acme_order', request_summary: { ...PROTOCOL.request_summary, protocol: 'acme', cn: 'alice iphone',
-      posed_names: ['CN=alice iphone', 'DNS:alice.example.test', 'permanent-identifier'] } })
-    const value = screen.getByText('Noms posés par UCM').nextElementSibling
-    for (const name of ['CN=alice iphone', 'DNS:alice.example.test', 'permanent-identifier']) expect(within(value).getByText(name)).toBeInTheDocument()
+      names: ['CN:alice iphone', 'DNS:alice.example.test', 'permanent-identifier'], posed_names: ['CN=alice iphone', 'DNS:alice.example.test', 'permanent-identifier'] } })
+    const list = screen.getByRole('list', { name: 'Noms (3)' })
+    for (const name of ['CN : alice iphone', 'DNS : alice.example.test', 'permanent-identifier']) expect(within(list).getByText(name)).toBeInTheDocument()
     expect(screen.getByTestId('approval-posed-names')).toHaveTextContent('seule la clé publique est reprise')
   })
 
   it('says nothing of names UCM sets for another request', () => {
     show({ ...PROTOCOL, request_summary: { ...PROTOCOL.request_summary, posed_names: [] } })
-    expect(screen.queryByText('Noms posés par UCM')).toBeNull()
     expect(screen.queryByTestId('approval-posed-names')).toBeNull()
   })
 
@@ -178,7 +229,7 @@ describe('ApprovalDetail', () => {
     expect(screen.getByRole('button', { name: /^Refuser/ })).toBeInTheDocument()
     expect(screen.getByText(/ne pouvez pas approuver votre propre demande/)).toBeInTheDocument()
     unmount()
-    for (const code of ['not_in_group', 'already_voted', 'no_permission', 'not_in_scope']) {
+    for (const code of ['unreadable', 'not_in_group', 'already_voted', 'no_permission', 'not_in_scope']) {
       // every refusal the server may give has its sentence, never the bare key
       expect(frI18n.t(`approvals.work.cannot.${code}`), code).not.toBe(`approvals.work.cannot.${code}`)
       const view = show({ ...PROTOCOL, decision_rights: { approve: code, reject: code } })

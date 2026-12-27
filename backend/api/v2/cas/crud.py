@@ -16,6 +16,8 @@ from utils.pagination import parse_request_pagination
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.pagination import paginate
 from utils.dn_validation import validate_dn_field, validate_dn
+from services.approval_gate import PairApprovalConflict
+from services.approval_names import comment_error
 from services.hsm.base_provider import HsmKeyExistsError
 from services.hsm.key_binding import HsmKeyBound
 from utils.process_lock import LockBusyError
@@ -1395,6 +1397,9 @@ def revoke_ca(ca_id):
         data = {}
     if not isinstance(data, dict):
         return error_response('JSON body must be an object', 400)
+    refused = comment_error(data)
+    if refused:
+        return error_response(refused, 400)
     if ca.revoked:
         if not data.get('reason'):
             return error_response('CA is already revoked', 409)
@@ -1433,6 +1438,8 @@ def revoke_ca(ca_id):
             policy, approval = queue_ca_revocation(
                 g.current_user, ca, parent, reason=reason, invalidity_at=invalidity_at,
                 comment=data.get('approval_comment'))
+        except PairApprovalConflict as e:
+            return error_response(str(e), 409)
         except Exception as e:
             logger.error(f"Policy evaluation failed for revocation of CA {ca_id}: {e}", exc_info=True)
             return error_response('Policy evaluation failed; the CA was not revoked', 500)
@@ -1477,6 +1484,8 @@ def _give_revocation_reason(ca, reason, data):
         from services.approval_gate import approval_payload, queue_ca_revocation
         policy, approval = queue_ca_revocation(g.current_user, ca, issuer, reason=reason, reason_only=True,
                                                comment=data.get('approval_comment'))
+    except PairApprovalConflict as e:
+        return error_response(str(e), 409)
     except Exception as e:
         logger.error(f"Policy evaluation failed for the revocation reason of CA {ca.id}: {e}", exc_info=True)
         return error_response('Policy evaluation failed; the revocation reason was not set', 500)

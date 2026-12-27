@@ -74,6 +74,17 @@ def _issue(approval, data):
             'serial_number': cert.serial_number, 'scep_request_id': scep_req.id}
 
 
+def _ask_directory(approval, data):
+    from cryptography import x509
+    from models import CA
+    from services.ad_connector.renewal_identity import renewal_requester_sid
+    scep_req = _scep_request(data)
+    ca = CA.query.filter_by(refid=scep_req.ca_refid).first() if scep_req is not None and scep_req.renewal_of else None
+    if ca is not None:
+        renewal_requester_sid(x509.load_pem_x509_certificate(base64.b64decode(scep_req.renewal_of)),
+                              x509.load_pem_x509_certificate(base64.b64decode(ca.crt)), 'SCEP')
+
+
 def _closed(approval, data):
     """Reject the SCEP request; True when it was rejected now (Intune is owed a notice)."""
     scep_req = _scep_request(data)
@@ -106,7 +117,7 @@ def _gone(approval, data):
     return None if scep_req is not None and scep_req.status == 'pending' else _GONE
 
 
-protocol_approval.register('scep_request', _issue, closed=_closed, gone=_gone, notice=_notice)
+protocol_approval.register('scep_request', _issue, closed=_closed, gone=_gone, notice=_notice, ask=_ask_directory)
 
 
 def linked_approval(scep_req):
@@ -116,6 +127,23 @@ def linked_approval(scep_req):
     if approval is None or approval.status != 'pending':
         return None
     return approval
+
+
+def holding_approvals(rows) -> dict:
+    """``{request id: policy}`` of the pending *rows* a policy holds: its name, the approval, the names it covers."""
+    from models.policy import ApprovalRequest
+    wanted = {row.id: protocol_approval.make_ref('scep', row.transaction_id, row.ca_refid)
+              for row in rows if row.status == 'pending'}
+    held = {}
+    for approval in ApprovalRequest.query.filter_by(request_type='scep_request', status='pending').filter(
+            db.or_(*(ApprovalRequest.request_data.like(f'%"{ref}"%') for ref in wanted.values()))).all() if wanted else ():
+        data = protocol_approval.request_data(approval)
+        if data.get('scep_request_id') in wanted:
+            summary = approval.to_dict().get('request_summary') or {}
+            held[data['scep_request_id']] = {
+                'approval_id': approval.id, 'policy_name': approval.policy.name if approval.policy else None,
+                'trigger_names': summary.get('trigger_names') or []}
+    return held
 
 
 def approved_request(scep_req):

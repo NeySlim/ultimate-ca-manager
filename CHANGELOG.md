@@ -34,8 +34,21 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Reports: the list of reports is unfolded while none is scheduled.
 - API: `stats` of ACME, SCEP, EST and the TSA give the last operation and the last failure; the overview queue names an approval (`request`) and says whether a CRL can be signed (`can_publish`); `GET /api/v2/approvals/stats` counts the requests the caller may approve (`decidable`), as the overview queue does; `GET /api/v2/dashboard/expirations` counts the certificates to renew by hand now (`to_renew`). The `pins` preference is dropped.
 
+### Security
+- Policies: a DNS pattern read only the first common name of a subject, so that `CN=bob.sandbox.test, CN=db.prod.test` escaped a policy on `*.prod.test`, and a name under a laxer policy could replace the approval another name needed. Every name is judged apart now, the strictest approval governs, and a new request whose DNS names need approvals that do not combine is refused with the names to separate; a renewal without a new name is not.
+- Policies: a wildcard name escaped a policy on a name it can stand for (`*.prod.test` under the pattern `db.prod.test`). It now falls under it, approval and limits included.
+- Policies: a `template_id` sent as a text escaped the policies of that template, approval and limits included. Ids are compared by value now, and one that names no template is refused with a `400`.
+- Policies: a DNS pattern outside ASCII covered no DNS name. It is kept in its A-label form and covers the names written either way.
+- Approvals: a request whose details could not be read was shown without them and could still be approved. It now shows the names it holds and can only be rejected.
+- Approvals: an approved Windows request is issued only if the organization, the unit and the SID the directory gives are those it was held with, as for its names.
+- Approvals: an EST or WSTEP renewal whose request had no alternative name was issued with those of the renewed certificate without the approval they needed, and an approved Windows request was issued under the name the directory gave at that moment. Policies judge the names issued, and a request whose names changed since is closed.
+- Approvals: the approver did not see the alternative names of a request, and a body sent to the API could make it show other names, another protocol or another requester. Every name asked for is listed, the one that brought the policy marked, and nothing is shown but what UCM will issue.
+
 ### Fixed
 
+- Approvals: approving a Windows, EST or SCEP request no longer keeps the database locked while the directory answers; every write waited for it on SQLite.
+- Approvals: a long identifier, such as a SCEP transaction, no longer runs under the date and the buttons of the list beside the open details.
+- SCEP: the list of requests reads only the approvals of the page shown.
 - PostgreSQL whose time zone is not UTC: the validity dates of CAs, certificates, mTLS enrollments and trust store entries could be stored shifted by the server's offset. East of UTC, a CA or certificate without expiry then made its list answer `500`; west of UTC, a revoked certificate left the CRL hours before it expired. Every date is now stored in UTC whatever the zone, and the upgrade puts the stored ones right.
 - Lists: a certificate that expires within days, or whose CA is revoked, no longer pushes the list past its edge beside the open details. Once no column is left to fold, the state and the date go on several lines, and the paging under the list on a line of its own.
 - Overview: a type chosen in the queue shows its own rows on an instance with more than a hundred items to handle, where it said there were none.
@@ -64,7 +77,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - SSH: a host certificate named by its CA goes by its host in the list and its panel, not by `host@CA`, which stays under **Key ID**. A key ID someone chose is shown whole.
 - Certificates: a certificate just issued with a description went by it in the overview and the sort by name until the next hourly task; it goes by its common name at once.
 - Certificates: one whose subject has several common names, such as `CN=Users, CN=Alice`, went by the last in the lists and by the first in the overview, the sorts, the ACME history and the approvals. It goes by the last, the most specific, everywhere, and the upgrade corrects those already stored.
-- ACME: with no issuing CA chosen, orders were signed by the first CA able to, often the root. They are now signed by the first intermediate able to sign and not hidden from the issuance pickers; a root signs only when there is none.
+- ACME: with no issuing CA chosen, orders were signed by the first CA able to, often the root. They are now signed by the first intermediate able to sign, not hidden from the issuance pickers and free of limits (CA/Browser Forum mode, name constraints, an extended key usage without server authentication, extensions that cannot be read); a root signs only when there is none.
 - Overview: a SCEP request waiting for approval goes by its common name, as in the list of the requests, not by its whole subject.
 - Certificate Authorities: a click on **Set up a PKI** was lost when the list was being read again at that moment.
 - CRL and OCSP: **Download** could give the previous CRL when a new one had been published since the panel was opened. It says so when there is no CRL any more.
@@ -86,6 +99,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - A page the account may not open names the missing permission and leads back to the overview, and the sign-in page says in the user's language that a session is locked.
 - Detached windows: a window could stay without its layout until the page was reloaded, when the browser failed to load their style sheet; that sheet now comes with the main one. A window whose code cannot be loaded says so and offers to retry, instead of replacing the whole console.
 - Pages: when the code of a page could not be loaded, the console reloaded in a loop. It now asks again, reloads once, then shows the error.
+- Approvals: a certificate asked with a SAN field left `null` was queued and could never be issued. It is issued now, those already waiting included, and a blank SAN field or a key type the form refuses is refused before anything is queued.
+- Approvals: the stored names of an approved certificate leave none out, its CN and subject e-mail address included, and its start date is that of the certificate.
+- SCEP and approvals: the details of a SCEP request list all its names and the policy that holds it; those of an approval request also show the template, the key type, the organization, the extensions and the exemption asked for.
 
 ## [3.12] - 2026-12-24
 

@@ -17,7 +17,7 @@ from utils import key_algorithms
 from utils.client_cert import trusted_client_cert
 from utils.trusted_proxy import client_ip, is_request_from_trusted_proxy
 from utils.db_transaction import safe_commit
-from utils.dn_parse import most_specific_common_name
+from utils.dn_parse import common_names
 from utils.est_cms import build_server_generated_key_cms
 from utils.est_key_encryption import (
     UnsupportedCapabilities, choose_key_encryption, recipient_refusal, smime_capabilities,
@@ -729,7 +729,7 @@ def _approved_delivery(ca, csr, operation, identity, renewed_revoked=False):
     return response
 
 
-def _approval_gate(ca, csr, operation, identity, extra=None):
+def _approval_gate(ca, csr, operation, identity, extra=None, renewal_of=None):
     """``(response, approval)``: the answer for a request a policy holds
     (RFC 7030 §4.2.3: 202 with Retry-After while pending, the certificate
     once approved, 403 once rejected), or ``(None, None)`` to issue now;
@@ -738,15 +738,17 @@ def _approval_gate(ca, csr, operation, identity, extra=None):
     generate twice. The client sends the same request again: it is found by
     its CSR, CA, operation and identity."""
     from services import protocol_approval
-    cn, dns = protocol_approval.csr_names(csr)
+    issued = protocol_approval.issued_names(csr, 'device_cert', renewal_of=renewal_of)
     ref = _request_ref(ca, csr, operation, identity)
     try:
         approval = protocol_approval.gate_protocol_issuance(
-            'est', ca=ca, cn=cn, san_list=dns, name=most_specific_common_name(csr.subject),
+            'est', ca=ca, cn=issued.cn, san_list=issued.dns, names=issued.shown,
             identity=identity, protocol_ref=ref,
-            renewal=operation == 'reenroll',
+            renewal=operation == 'reenroll', renewed=renewal_of,
             csr_pem=csr.public_bytes(_crypto_serialization.Encoding.PEM).decode(),
-            extra=dict(extra or {}, operation=operation))
+            extra=dict(extra or {}, operation=operation, **issued.organization))
+    except protocol_approval.ApprovalsNotCombined as e:
+        return Response(str(e), status=403), None
     except protocol_approval.ApprovalGateUnavailable:
         return Response('Policy evaluation failed; the request was not processed', status=500), None
     if approval is None:
@@ -759,7 +761,7 @@ def _approval_gate(ca, csr, operation, identity, extra=None):
             if protocol_approval.claim_delivery(approval):
                 return None, approval
             # Another retry took this approval: this one is a new request
-            return _approval_gate(ca, csr, operation, identity, extra)
+            return _approval_gate(ca, csr, operation, identity, extra, renewal_of)
         from models import Certificate
         row = db.session.get(Certificate, approval.certificate_id) if approval.certificate_id else None
         if row is None or not row.crt:
@@ -1036,7 +1038,7 @@ def simple_reenroll(label=None):
             return Response('Invalid client certificate', status=400)
         
         held, _approved = _approval_gate(
-            ca, csr, 'reenroll', _est_identity(None),
+            ca, csr, 'reenroll', _est_identity(None), renewal_of=client_cert_obj,
             extra={'label': label, 'renewal_of': client_cert_obj.public_bytes(
                 _crypto_serialization.Encoding.PEM).decode()})
         if held is not None:
@@ -1239,8 +1241,8 @@ def server_keygen(label=None):
                 success=False,
             )
             return Response('CSR subject must include a non-empty CN', status=400)
-        subject_cn = str(cn_attrs[0].value).strip()  # what the policies judge
-        name = str(most_specific_common_name(csr.subject)).strip() or subject_cn
+        names = common_names(csr.subject)
+        name = names[0].strip() or str(cn_attrs[0].value).strip()
 
         # RFC 7030 §4.4.2 answers a held request as §4.2.3 does; the key is
         # generated only once approved, when the client sends the request again
@@ -1295,7 +1297,7 @@ def server_keygen(label=None):
         from utils.signing_hash import HASH_BY_NAME
         from services.ca.helpers import get_ca_cert_pem
         policies = PolicyEvaluationService.applicable_policies(
-            ca.id, None, subject_cn, [v for t, v in (_san_values(csr) or ()) if t == 'DNSName'])
+            ca.id, None, names, [v for t, v in (_san_values(csr) or ()) if t == 'DNSName'])
         alg = generated_key_algorithm(
             x509.load_pem_x509_certificate(get_ca_cert_pem(ca)).public_key(), policies,
             ca_id=ca.id, request_public_key=request_key)

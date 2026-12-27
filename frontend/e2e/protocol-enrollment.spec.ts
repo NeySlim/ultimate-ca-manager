@@ -123,3 +123,31 @@ test('SCEP: a request without challenge waits in the requests, is approved there
   expect(cert).toMatchObject({ source: 'scep', issuer: `CN=${ca.common_name}` })
   await expect(origin(await openCertificate(page, cn))).toHaveText(/^SCEP/)
 })
+
+test('SCEP: a request a policy holds shows its names and that policy in the requests', async ({ page, api, request }) => {
+  const ca = await createCA(api)
+  const [slug, zone] = [uid('scep').toLowerCase(), `${uid('zone').toLowerCase()}.test`]
+  await api.post('/scep/profiles', { name: slug, url_slug: slug, ca_id: ca.id, auto_approve: false })
+  const policy = await api.post('/policies', {
+    name: uid('scep-policy'), ca_id: ca.id, requires_approval: true, min_approvers: 1, operations: ['issuance'],
+    rules: { san_restrictions: { dns_pattern: `*.${zone}` } },
+  })
+  const caPem = (await api.bytes('POST', `/cas/${ca.id}/export`, { format: 'pem' })).toString('utf8')
+  const cn = `device.${zone}`
+  const r = await request.post(`/scep/${slug}/pkiclient.exe?operation=PKIOperation`, {
+    headers: { 'Content-Type': 'application/x-pki-message' }, data: scepRequest(caPem, cn).message,
+  })
+  expect(r.status(), await r.text()).toBe(200)
+
+  await page.goto('/scep-config?tab=requests')
+  await page.getByRole('main').getByRole('searchbox').fill(cn)
+  const row = page.getByRole('main').getByRole('row').filter({ hasText: cn })
+  await row.getByRole('button').first().click()
+  const dock = page.locator('#inspector')
+  await expect(dock.getByRole('list', { name: /^Names \(/ }).getByRole('listitem').first()).toContainText(`CN: ${cn}`)
+  await expect(dock.getByRole('list', { name: /^Names \(/ })).toContainText('Covered by the policy')
+  await expect(dock.getByTestId('approval-names-note')).toContainText(policy.name)
+  await dock.getByRole('button', { name: 'Approve', exact: true }).click()
+  await expect(row).toContainText('Approved')
+  expect(await issued(api, cn)).toHaveLength(1)
+})

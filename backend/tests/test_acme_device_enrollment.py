@@ -804,6 +804,23 @@ def test_an_approver_reads_the_names_ucm_sets(app, ca, auth_client, client, auth
     assert public_key_sha256(cert.public_key()) == public_key_sha256(key.public_key())
 
 
+@pytest.mark.parametrize('identifier_in_san', [False, True])
+def test_a_device_renewed_under_the_same_names_is_not_refused_for_them(app, ca, client, authority, key, identifier_in_san):
+    """Its entry's names fall under two approval groups: refused once, held when it renews."""
+    from tests.test_policy_conflicts import names_policies
+    configure(app, ca['id'], identifier_in_san=identifier_in_san)
+    two = add_device(app, san_dns=['bob.sandbox.test', 'db.prod.test'])[0]
+    order, _answer = client.attested_order(authority, key, two, serial=two)
+    assert client.finalize(order, device_csr(key)).get_json()['status'] == 'valid'
+    new = add_device(app, san_dns=['bob.sandbox.test', 'db.prod.test'])[0]
+    with names_policies(app, ca['id'], ('*.sandbox.test', 1, True), ('*.prod.test', 2, True)) as ids:
+        first, _answer = client.attested_order(authority, key, new, serial=new)
+        assert client.finalize(first, device_csr(key)).status_code == 403
+        again, _answer = client.attested_order(authority, key, two, serial=two)
+        assert client.finalize(again, device_csr(key)).get_json()['status'] == 'processing'
+        assert [len(requests_of(app, pid)) for pid in ids] == [0, 1]
+
+
 def test_the_option_for_acme_renewals_lets_no_device_order_through(app, ca, client, authority, key, device):
     """The same device, account and key again, its certificate near its end: still held."""
     from models.policy import CertificatePolicy

@@ -13,6 +13,7 @@ import { formatDate } from '../../lib/utils'
 import { subDayWords } from '../../lib/duration'
 import { serialHex } from '../../lib/certificateDetail'
 import { requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed } from './approvalModel'
+import { RequestNames } from './RequestNames'
 import { decidesOn, refusalOf } from '../../lib/caScope'
 
 const when = (d) => formatDate(d, { time: true })
@@ -29,6 +30,27 @@ function useCaLabel(id) {
     return () => { live = false }
   }, [id, allowed])
   return allowed ? label : null
+}
+
+// The names of the request and, for a pair of two authorities, those of the second certificate when this user may read it
+function NamesSection({ req }) {
+  const { t } = useTranslation()
+  const s = req.request_summary || {}
+  const related = s.related_certificate
+  return (
+    <>
+      <RequestNames id={req.id} names={s.names} covered={s.trigger_names} policy={req.policy_name}>
+        {s.posed_names?.length > 0 && (
+          <p className="notice" data-testid="approval-posed-names"><Icon name="help" /><span>{t('approvals.work.detail.posedNamesOnly')}</span></p>
+        )}
+      </RequestNames>
+      {related && !related.names && (
+        <p className="notice" data-testid="approval-related-hidden"><Icon name="help" /><span>{t('approvals.work.detail.relatedHidden')}</span></p>
+      )}
+      <RequestNames id={`${req.id}-related`} names={related?.names || []} covered={related?.trigger_names} policy={req.policy_name}
+        titleKey="approvals.work.detail.relatedNames" />
+    </>
+  )
 }
 
 export function ApprovalRequestPanel({ req }) {
@@ -70,9 +92,12 @@ export function ApprovalRequestPanel({ req }) {
           // Without expiry (#497): said as such, never as a duration
           s.no_expiry === true && [t('approvals.work.detail.validity'), t('common.noExpiry')],
           !s.no_expiry && s.validity_days && [t('approvals.work.detail.validity'), subDayWords(s.validity_seconds, t) || t('approvals.work.detail.days', { count: s.validity_days })],
+          s.template_id && [t('certificates.template'), s.template_name || `#${s.template_id}`],
+          s.key_type && [t('common.keyType'), s.key_type],
+          s.organization?.length > 0 && { label: t('common.organization'), value: s.organization.join(', '), long: s.organization.join(', ').length > 24 },
+          s.organizational_unit?.length > 0 && { label: t('common.orgUnit'), value: s.organizational_unit.join(', '), long: s.organizational_unit.join(', ').length > 24 },
           s.extra_san?.length > 0 && [t('approvals.work.detail.extraSan'),
             <>{s.extra_san.map((v, i) => <span key={i}>{i > 0 && <br />}{sanLine(v, t)}</span>)}</>],
-          s.posed_names?.length > 0 && { label: t('approvals.work.detail.posedNames'), value: <span className="mono">{s.posed_names.map((v, i) => <span key={i}>{i > 0 && <br />}{v}</span>)}</span>, long: true },
           s.csr_id && [t('approvals.work.detail.csrId'), `#${s.csr_id}`],
           target && [t('approvals.certificateId'), <button type="button" className="text-link" onClick={() => openEntity('certificate', target)}>#{target}</button>],
           // Written as the certificate's inspector writes it, so the two read alike
@@ -86,14 +111,17 @@ export function ApprovalRequestPanel({ req }) {
             : { label: t('approvals.summaryIdentity'), absent: '—' }),
           s.key_usage?.length > 0 && { label: t('approvals.summaryKeyUsage'), value: <span className="mono">{s.key_usage.join(', ')}</span>, long: true },
           s.extra_ekus?.length > 0 && { label: t('approvals.summaryExtraEkus'), value: <span className="mono">{s.extra_ekus.join(', ')}</span>, long: true },
+          s.custom_extensions?.length > 0 && { label: t('customExtensions.title'), long: true,
+            value: s.custom_extensions.map((e, i) => (
+              <span key={i} className="mono">{i > 0 && <br />}{e.oid}{e.critical && ` (${t('certificates.issueForm.critical')})`}{t('work.sep')}{e.value}</span>)) },
+          s.ocsp_must_staple === true && [t('approvals.work.detail.mustStaple'), t('common.yes')],
+          s.override_unique_subject === true && { label: t('cas.uniqueSubject'), value: t('approvals.work.detail.uniqueExempt'), long: true },
         ]} />
-        {s.posed_names?.length > 0 && (
-          <p className="notice" data-testid="approval-posed-names"><Icon name="help" /><span>{t('approvals.work.detail.posedNamesOnly')}</span></p>
-        )}
         {s.reason_only === true && (
           <p className="notice" data-testid="approval-reason-only"><Icon name="help" /><span>{t('approvals.work.detail.reasonOnly')}</span></p>
         )}
       </Section>
+      <NamesSection req={req} />
       {s.csr && <Section title={t('approvals.summaryCsr')}><pre className="code-preview">{s.csr}</pre></Section>}
       {!pending && (
         <Section title={t('approvals.work.detail.decision')}>

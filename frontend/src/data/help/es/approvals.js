@@ -77,6 +77,9 @@ Además del formulario de emisión, una política que exige aprobación también
 
 Los administradores saltan la cola en todas las vías.
 
+## Los nombres de una solicitud
+La lista, la vista general, la campana y el correo electrónico dan el nombre principal, el que hizo aplicar la política y cuántos más: \`bob.sandbox.test, db.prod.test +3\`. El detalle enumera todos los nombres, CN y nombres alternativos de cualquier tipo, primero los que cubre la política, señalados. UCM los lee de lo que se emitirá, nunca de lo que afirma la solicitud. También da, cuando la solicitud los fija, la plantilla, el tipo de clave, la organización, las extensiones y la exención de sujeto único. Si un segundo certificado acompaña al primero y no tiene permiso para leerlo, lo indica sin dar sus nombres.
+
 ## Quién decide
 
 Un administrador siempre puede votar. Si no, vota un usuario que tenga write:approvals, en todas las CA o en la CA de la solicitud; cuando la política nombra un grupo de aprobación, solo votan sus miembros. Nadie aprueba su propia solicitud. Una política que menos usuarios pueden aprobar de lo que exige se rechaza al guardarla; una ya guardada en ese estado muestra **No se puede aprobar** en la página Políticas.

@@ -166,11 +166,12 @@ def approval_queued(policy, approval, request_data: dict):
     """Report an operation held for approval, once per request."""
     if not getattr(policy, 'notify_on_violation', False):
         return
+    from services import approval_names
     data = request_data or {}
-    subject = data.get('cn') or data.get('target_ca_name')
+    subject = approval_names.of_request(approval.request_type, data)[2] or data.get('target_ca_name')
     if data.get('serial_number'):
         subject = f"{subject or ''} (serial {data['serial_number']})".strip()
-    requester = data.get('requested_by') or (approval.requester.username if approval.requester else None)
+    requester = approval.requester.username if approval.requester else data.get('requested_by')
     # The id alone may be one SQLite reused from a deleted request
     born = approval.created_at.strftime('%Y%m%d%H%M%S%f') if approval.created_at else ''
     _dispatch(policy.id, APPROVAL_PENDING, f'approval:{approval.id}:{born}', {

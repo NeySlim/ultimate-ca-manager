@@ -162,6 +162,12 @@ def renewed_order(order, csr, ca, template_id) -> Optional[AcmeOrder]:
     return prior
 
 
+def held_certificate(order, ca) -> Optional[x509.Certificate]:
+    """The certificate *order* renews: the newest this account got for the same names, CA and profile."""
+    prior = _newest(order, ca)
+    return x509.load_pem_x509_certificate(base64.b64decode(prior.certificate.crt)) if prior is not None else None
+
+
 class RenewalExemption:
     """The exemption one finalize may obtain, and give back when it issues nothing."""
 

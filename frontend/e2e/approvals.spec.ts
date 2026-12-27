@@ -33,3 +33,84 @@ test('an issuance a policy holds is approved on the Approvals page, and the cert
   expect(certs).toHaveLength(1)
   expect(certs[0]).toMatchObject({ issuer: `CN=${ca.common_name}`, revoked: false })
 })
+
+// The approver reads what will be issued: every name, the one that brought the policy first, whatever the body claims
+test('a held request shows every name asked for, and the one its policy covers', async ({ page, api, signIn }) => {
+  const ca = await createCA(api)
+  const zone = `${uid('prod')}.test`
+  const policy = await api.post('/policies', {
+    name: uid('names'), ca_id: ca.id, requires_approval: true, min_approvers: 1, operations: ['issuance'],
+    rules: { san_restrictions: { dns_pattern: `*.${zone}` } },
+  })
+  const operator = await createUser(api, 'operator')
+  const { api: own } = await signIn(operator.username, operator.password)
+  const cn = `${uid('bob')}.sandbox.test`
+  const others = Array.from({ length: 1000 }, (_, i) => `n${i}.sandbox.test`)
+  const held = await own.post('/certificates', {
+    cn, ca_id: ca.id, validity_days: 90, san_dns: [...others, `db.${zone}`], san_ip: ['192.0.2.7'], san_email: ['ops@example.test'],
+    organization: 'Example', key_type: 'EC', key_size: '384', override_unique_subject: true,
+    common_names: ['harmless.example', 'other.example'], protocol: 'acme', identity: 'harmless', requested_by: 'harmless',
+  })
+
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/approvals?request=${held.approval_id}`)
+    const names = page.getByRole('list', { name: 'Names (1005)' })
+    await expect(names.getByRole('listitem')).toHaveCount(100)
+    await expect(names.getByRole('listitem').first()).toContainText(`DNS: db.${zone}`)
+    await expect(names.getByRole('listitem').first()).toContainText('Covered by the policy')
+    await expect(page.getByTestId('approval-names-note')).toContainText(policy.name)
+    await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: `${cn}, db.${zone} +1002` })).toBeVisible()
+    const object = page.locator('#inspector')
+    for (const fact of ['Example', 'EC-P384', 'Exemption requested']) await expect(object).toContainText(fact)
+    await expect(page.locator('body')).not.toContainText('harmless')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  }
+})
+
+// Two policies whose approvals do not combine: the form says which names to separate, in the page's words
+test('names under two approval groups are refused with both ways out', async ({ api, signIn }) => {
+  const ca = await createCA(api)
+  const zone = `${uid('zone')}.test`
+  const names = []
+  for (const [priority, rules] of [[1, { san_restrictions: { dns_pattern: `*.${zone}` } }], [2, {}]] as const) {
+    const group = await api.post('/groups', { name: uid('approvers') })
+    names.push((await api.post('/policies', {
+      name: uid('split'), ca_id: ca.id, requires_approval: true, min_approvers: 1, approval_group_id: group.id, priority, rules, operations: ['issuance'],
+    })).name)
+  }
+  const operator = await createUser(api, 'operator')
+  const { page } = await signIn(operator.username, operator.password)
+  await page.goto('/certificates')
+  await page.getByRole('button', { name: 'Issue', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Issue a certificate' })
+  await dialog.getByLabel('Authority').selectOption(String(ca.id))
+  await dialog.getByLabel('Common name').fill(zone)
+  await dialog.getByLabel('Value of alternative name 1').fill(`www.${zone}`)
+  await dialog.getByRole('button', { name: 'Review the request' }).click()
+  await page.getByRole('dialog', { name: 'Review the request' }).getByRole('button', { name: 'Issue the certificate' }).click()
+  await expect(page.getByText(`(${names[0]}: www.${zone}; ${names[1]}: ${zone})`)).toBeVisible()
+  await expect(page.getByText(/or widen a pattern/)).toBeVisible()
+})
+
+// A fact without a space (the transaction of a SCEP request) keeps to its column beside the open dock
+test('a long identifier never runs under the date and the buttons', async ({ page, api, signIn }) => {
+  const ca = await createCA(api)
+  const policy = await api.post('/policies', {
+    name: `${uid('long')}${'x'.repeat(70)}`, ca_id: ca.id, requires_approval: true, min_approvers: 1, operations: ['issuance'] })
+  const operator = await createUser(api, 'operator')
+  const { api: own } = await signIn(operator.username, operator.password)
+  const held = await own.post('/certificates', { cn: `${uid('held')}.example.com`, ca_id: ca.id, validity_days: 90 })
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(width === 390 ? '/approvals' : `/approvals?request=${held.approval_id}`)
+    const row = page.locator(`[data-work-row="${held.approval_id}"]`)
+    await expect(row).toContainText(policy.name)
+    const overflow = await row.locator('.work-main').evaluate((el) => {
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      return text.getBoundingClientRect().right - el.getBoundingClientRect().right
+    })
+    expect(overflow).toBeLessThanOrEqual(1)
+  }
+})

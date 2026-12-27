@@ -175,7 +175,7 @@ def _request(verb):
     def said(d):
         csr = _dict(d.get('csr'))
         text = _after('Approval request', csr.get('id'), ' {}')
-        text = _after(text, _dict(csr.get('request_summary')).get('cn'), ' for {}')
+        text = _after(text, _word(_dict(csr.get('request_summary')).get('label'), _dict(csr.get('request_summary')).get('cn')), ' for {}')
         return _after(f'{text} was {verb}', d.get('reason'))
     return said
 

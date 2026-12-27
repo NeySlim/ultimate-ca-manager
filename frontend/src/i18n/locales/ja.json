@@ -6962,8 +6962,15 @@
         "csrId": "保存済みCSR",
         "validity": "有効期間",
         "extraSan": "追加された代替名",
-        "posedNames": "UCM が設定する名前",
+        "names": "名前（{{total}}）",
+        "nameCovered": "ポリシーの対象",
+        "nameNotCovered": "ポリシーの対象外",
+        "nameCoveredNote": "ポリシー {{policy}} がこの申請を保留しています。先頭に表示された印付きの名前が、その名前パターンに該当します。",
         "posedNamesOnly": "下の CSR から使われるのは公開鍵だけです。証明書にはデバイス一覧にある上記の名前が入り、CSR が要求する内容は一切反映されません。",
+        "relatedNames": "2 枚目の証明書の名前 ({{total}})",
+        "relatedHidden": "この申請は、別の認証局が発行した 2 枚目の証明書にも適用されます。閲覧権限がないため、その名前は表示されません。",
+        "mustStaple": "OCSP Must-Staple",
+        "uniqueExempt": "例外を申請中: 別のエンティティの証明書が同じサブジェクトをすでに持っていても発行されます",
         "days_one": "{{count}}日",
         "days_other": "{{count}}日",
         "decision": "判断",
@@ -6971,6 +6978,9 @@
         "on": "日時",
         "noReason": "なし",
         "san": {
+          "cn": "CN: {{value}}",
+          "upn": "UPN: {{value}}",
+          "other": "{{type}}: {{value}}",
           "dns": "DNS: {{value}}",
           "ip": "IP: {{value}}",
           "email": "メール: {{value}}",
@@ -6996,6 +7006,7 @@
         "rejectedMany_other": "{{count}} 件のリクエストを却下しました"
       },
       "cannot": {
+        "unreadable": "この申請の内容を読み取れないため、承認できません。却下して、もう一度申請してもらってください。",
         "own_request": "自分のリクエストは承認できません。取り下げるには却下できます。",
         "not_in_group": "このリクエストを決定できるのは、ポリシーの承認グループのメンバーのみです。",
         "already_voted": "このリクエストには既に投票済みです。",
@@ -7126,6 +7137,7 @@
       },
       "serverBusy": "サーバーは別の変更を処理中です。数秒後にもう一度お試しください。",
       "csrfStale": "このページは古くなっています。続行するには再読み込み (F5) してください。何も保存されていません。",
+      "namesConflict": "この申請の名前には、組み合わせられない承認が必要です（{{groups}}）。ポリシーごとに名前を分けて証明書を申請するか、パターンを広げてください。*.example.com は example.com を対象に含みませんが、パターン example.com は両方を対象に含みます。",
       "downloadFailed": {
         "publicKey": "公開鍵をダウンロードできませんでした",
         "krl": "KRL をダウンロードできませんでした",

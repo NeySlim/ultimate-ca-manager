@@ -14,6 +14,7 @@ import { reportFailure } from '../../lib/cabfReport'
 import { stateLabel } from '../../lib/stateLabel'
 import { scepService } from '../../services'
 import { dateTimeOf } from '../admin/adminDates'
+import { RequestNames } from '../approvals/RequestNames'
 import { SlotDock } from '../protocols/dockSlot'
 import { parseDN } from '../protocols/protocolStates'
 import { useServiceActions } from '../protocols/useServiceActions'
@@ -164,12 +165,14 @@ export default function RequestsView({ data, cas }) {
                     [t('scep.columns.profile'), profileName(req)],
                     [t('scep.columns.ca'), caName(req.ca_refid)],
                     req.client_ip && [t('scep.clientIp'), req.client_ip],
+                    req.held_by?.policy_name && [t('approvals.policy'), req.held_by.policy_name],
                     fact(t('common.created'), dateTimeOf(req.created_at, locale)),
                     // The server writes « auto » for an approval no one gave: said in words
                     req.approved_at && { label: t('scep.approvedAt'), value: dateTimeOf(req.approved_at, locale), sub: req.approved_by === 'auto' ? t('scep.approvedAuto') : req.approved_by || undefined },
                     req.rejection_reason && { label: t('scep.rejectionReason'), value: req.rejection_reason, long: true },
                   ]} />
                 </Section>
+                <RequestNames id={req.id} names={req.names} covered={req.held_by?.trigger_names} policy={req.held_by?.policy_name} />
                 {req.csr_pem && <Section title={t('common.csrContent')}><pre className="code-preview">{req.csr_pem}</pre></Section>}
               </div>
             </DockBody>

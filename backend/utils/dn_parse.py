@@ -117,8 +117,8 @@ def _split_unescaped(text: str, separators: str) -> list[str]:
 
 
 def stored_dn_common_name(dn) -> str | None:
-    """The first CN of a DN kept as text (for a stored `rfc4514_string()`, the most
-    specific one), or None. Reads what `get_dn_attribute` reads, and also what RFC 4514
+    """The first CN of a DN kept as text (for a stored `rfc4514_string()`, the one
+    `most_specific_common_name` gives), or None. Reads what `get_dn_attribute` reads, and also what RFC 4514
     allows and ldap3 refuses: a numeric OID type, an unescaped '=', an empty value."""
     return stored_dn_attribute(dn, ('cn', '2.5.4.3'))
 
@@ -162,29 +162,24 @@ def get_parent_dn(dn: str) -> str:
     )
 
 
-def subject_common_name(subject) -> str | None:
-    """The FIRST commonName of an x509 subject, or None: the one the policies judge an issuance by.
-
-    Never a name stored or shown, which `most_specific_common_name` gives. Do NOT split
-    `subject.rfc4514_string()`: RFC 4514 s2.1 emits the RDNs in REVERSE order and escapes a
-    comma inside a value.
-    """
-    attrs = subject.get_attributes_for_oid(NameOID.COMMON_NAME)
-    return attrs[0].value if attrs else None
+def common_names(subject) -> list[str]:
+    """Every commonName of an x509 subject, the most specific first: those `stored_dn_attributes`
+    reads in the stored subject, in the same order. The RDNs are read from the last (RFC 4514 s2.1),
+    and an RDN holding several CNs in its own order."""
+    return [str(a.value) for rdn in reversed(subject.rdns) for a in rdn if a.oid == NameOID.COMMON_NAME]
 
 
 def most_specific_common_name(subject) -> str | None:
-    """The LAST commonName of an x509 subject (the leaf of a directory path), or None: the name a
-    certificate bears wherever one is stored or shown (RFC 2818 s3.1). `stored_dn_common_name`
-    reads the same one in a stored subject."""
-    attrs = subject.get_attributes_for_oid(NameOID.COMMON_NAME)
-    return attrs[-1].value if attrs else None
+    """The CN of the last RDN of an x509 subject that holds one (the leaf of a directory path; the
+    first of that RDN when it holds several), or None: the name a certificate bears wherever one is
+    stored or shown (RFC 2818 s3.1). `stored_dn_common_name` reads the same one in a stored subject."""
+    return next(iter(common_names(subject)), None)
 
 
 def certificate_name_over(current, subject) -> str | None:
     """The `subject_cn` of a row holding a certificate of *subject*: its most specific CN over an
     empty name or another of its CNs; any other *current* name stays."""
-    names = [str(a.value) for a in subject.get_attributes_for_oid(NameOID.COMMON_NAME)]
-    if current and (not names or not names[-1] or current not in names):
+    names = common_names(subject)
+    if current and (not names or not names[0] or current not in names):
         return current
-    return (names[-1] if names else '')[:255] or None
+    return (names[0] if names else '')[:255] or None

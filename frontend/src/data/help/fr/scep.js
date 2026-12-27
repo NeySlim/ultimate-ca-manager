@@ -66,6 +66,8 @@ Voir toutes les requêtes d’inscription SCEP :
 - **Approuvées** : Émises avec succès
 - **Rejetées** : Refusées par un administrateur
 
+Le détail d’une demande liste tous les noms qu’elle demande et, tant qu’une politique la retient, cette politique et les noms qu’elle couvre.
+
 ### Configuration
 Configurer le serveur SCEP :
 - **Activer/Désactiver** : Basculer le service SCEP

@@ -174,6 +174,38 @@ def cert_type_for_ekus(eku_oids) -> str:
     return 'code_signing' if dotted == {_CODE_SIGNING} else 'server_cert'
 
 
+def visible_host_text(name) -> str:
+    """*name* as a reader takes it for a host: its hidden characters, the space around it and its root
+    dots removed, the full-width and ideographic forms made plain (UTS #46), the case lowered."""
+    import unicodedata
+    text = name if isinstance(name, str) else ''
+    if not (text.isascii() and text.isprintable()):
+        from services.approval_names import HIDDEN
+        text = unicodedata.normalize('NFKC', text).replace('\u3002', '.')
+        text = ''.join(c for c in text if c.isspace() or (c.isprintable() and not HIDDEN.match(c)))
+    return text.strip().rstrip('.').lower()
+
+
+def a_labels(name: str) -> str:
+    """*name* with each label outside ASCII in its A-label form (RFC 5890 §2.3.2.1); as written when it has none."""
+    import idna
+
+    def plain(label):
+        try:
+            return label if label.isascii() else idna.encode(label, uts46=True).decode('ascii')
+        except (idna.IDNAError, UnicodeError):
+            return label
+    return name if name.isascii() else '.'.join(map(plain, name.split('.')))
+
+
+def cn_may_be_host(cn) -> bool:
+    """Whether *cn* is a host name or a wildcard, by the very rules that copy a CN to a DNS name, however
+    it is written: a letter outside ASCII (an IDN) and a wildcard count as a letter there."""
+    from utils.san_parse import cn_looks_like_hostname
+    text = ''.join('x' if c == '*' or (not c.isascii() and c.isalnum()) else c for c in visible_host_text(cn))
+    return any(cn_looks_like_hostname(v) or _cn_dns_name(v.strip()) is not None for v in (cn, text) if isinstance(v, str))
+
+
 def _non_host_cn_dns_name(cn: str, cert_type: str) -> str | None:
     """A client or code-signing CN names a host only when dotted and valid, as a
     machine's client certificate does (#389); an S/MIME CN never does."""

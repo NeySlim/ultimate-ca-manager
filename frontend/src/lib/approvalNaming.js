@@ -14,7 +14,8 @@ export const typeLabel = (req, t) => {
   return t(`approvals.work.what.${req.request_type}${reasonOnly ? '_reason' : ''}`)
 }
 
-export const subjectOf = (req) => req?.request_summary?.cn || `#${req?.id}`
+// The server's short name: the subject, a name that brought the policy, and how many more ("+N")
+export const subjectOf = (req) => req?.request_summary?.label || req?.request_summary?.cn || `#${req?.id}`
 
 // "CSR to sign: payments.example.com"; the separator follows the language (work.sep)
 export const requestTitle = (req, t) => `${typeLabel(req, t)}${t('work.sep')}${subjectOf(req)}`

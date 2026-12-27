@@ -6963,8 +6963,15 @@
         "csrId": "CSR almacenada",
         "validity": "Validez",
         "extraSan": "Nombres alternativos añadidos",
-        "posedNames": "Nombres puestos por UCM",
+        "names": "Nombres ({{total}})",
+        "nameCovered": "Cubierto por la política",
+        "nameNotCovered": "No cubierto por la política",
+        "nameCoveredNote": "La política {{policy}} retiene esta solicitud: su patrón de nombre cubre los nombres señalados, al principio de la lista.",
         "posedNamesOnly": "Del CSR de abajo solo se toma la clave pública: el certificado lleva los nombres de arriba, tomados de la lista de dispositivos, y nada de lo que pide el CSR.",
+        "relatedNames": "Nombres del segundo certificado ({{total}})",
+        "relatedHidden": "Esta solicitud afecta también a un segundo certificado, de otra autoridad. No tiene permiso para leerlo: sus nombres no se muestran.",
+        "mustStaple": "OCSP Must-Staple",
+        "uniqueExempt": "Exención solicitada: se emite aunque un certificado de otra entidad ya lleve este sujeto",
         "days_one": "{{count}} día",
         "days_other": "{{count}} días",
         "decision": "Decisión",
@@ -6972,6 +6979,9 @@
         "on": "El",
         "noReason": "Ninguno",
         "san": {
+          "cn": "CN: {{value}}",
+          "upn": "UPN: {{value}}",
+          "other": "{{type}}: {{value}}",
           "dns": "DNS: {{value}}",
           "ip": "IP: {{value}}",
           "email": "Correo: {{value}}",
@@ -6997,6 +7007,7 @@
         "rejectedMany_other": "{{count}} solicitudes rechazadas"
       },
       "cannot": {
+        "unreadable": "No se puede leer lo que pide esta solicitud, por lo que no puede aprobarse. Rechácela y haga que se presente de nuevo.",
         "own_request": "No puede aprobar su propia solicitud; aún puede rechazarla para retirarla.",
         "not_in_group": "Solo los miembros del grupo de aprobación de la política pueden decidir sobre esta solicitud.",
         "already_voted": "Ya ha votado sobre esta solicitud.",
@@ -7127,6 +7138,7 @@
       },
       "serverBusy": "El servidor está ocupado con otro cambio: vuelva a intentarlo en unos segundos.",
       "csrfStale": "Esta página está desactualizada: recárguela (F5) para continuar. No se ha guardado nada.",
+      "namesConflict": "Los nombres de esta solicitud exigen aprobaciones que no pueden combinarse ({{groups}}). Solicite un certificado distinto para los nombres de cada política, o amplíe un patrón: *.example.com no cubre example.com, el patrón example.com cubre ambos.",
       "downloadFailed": {
         "publicKey": "Error al descargar la clave pública",
         "krl": "Error al descargar la KRL",

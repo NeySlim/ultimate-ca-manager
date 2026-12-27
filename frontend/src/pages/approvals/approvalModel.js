@@ -100,6 +100,17 @@ export function loadCaIndex(now = Date.now()) {
 }
 export const resetCaIndex = () => { caIndex = null }
 
+const NAME_TYPES = ['cn', 'dns', 'ip', 'email', 'uri', 'upn']
+
+/** A name of the request ("DNS:a.example", its first colon ends the type) as sanLine() writes it. */
+export function nameLine(entry, t) {
+  const at = entry.indexOf(':')
+  if (at < 0) return entry
+  const [type, value] = [entry.slice(0, at), entry.slice(at + 1)]
+  const kind = type.toLowerCase()
+  return t(`approvals.work.detail.san.${NAME_TYPES.includes(kind) ? kind : 'other'}`, { type, value })
+}
+
 /** "DNS : name", "IP : 192.0.2.1", "E-mail : a@b", "URI : https://…": the type read from the value. */
 export function sanLine(value, t) {
   const v = String(value || '')

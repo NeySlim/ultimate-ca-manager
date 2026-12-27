@@ -24,6 +24,7 @@ from services.audit_service import AuditService
 from services.key_export_audit import encrypt_key_pem
 from services.cert_service import CertificateService
 from services.approval_gate import PairApprovalConflict, approval_payload, queue_revocation
+from services.approval_names import comment_error
 from services.cert.related_pair import revocation_partner
 from services.cert.chain_revocation import chain_revocation_of
 from services.mtls_enrollment import remove_enrolment
@@ -571,6 +572,11 @@ def revoke_user_certificate(cert_id):
         return error_response('Certificate data not found', 404)
 
     data = request.json or {}
+    if not isinstance(data, dict):
+        return error_response('Request body must be a JSON object', 400)
+    refused = comment_error(data)
+    if refused:
+        return error_response(refused, 400)
     reason = normalize_revocation_reason(data.get('reason', 'unspecified'))
     if reason is None:
         return error_response(invalid_reason_message(data.get('reason')), 400)

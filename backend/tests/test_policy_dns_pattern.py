@@ -36,6 +36,19 @@ class _Policy:
     ('*.company.com', '*.company.com', True),
     ('*.', '*.company.com', True),
     ('*.', 'www.company.com', False),
+    # a wildcard name stands for one label (RFC 9525 §6.3): it is in scope when it can be a protected name
+    ('db.prod.test', '*.prod.test', True),
+    ('db.prod.test', '*.PROD.test.', True),
+    ('prod.test', '*.test', True),
+    ('db.prod.test', 'd*.prod.test', True),
+    ('db.prod.test', 'w*.prod.test', False),
+    ('db.prod.test', '*.test', False),
+    ('*.prod.test', '*.test', False),
+    ('*.db.prod.test', '*.prod.test', False),
+    ('db.prod.test', '*.sandbox.test', False),
+    ('prod.test', '*.', False),
+    ('db.prod.test', '*.eu.prod.test', False),
+    ('aa.prod.test', 'a.prod.test', False),
 ])
 def test_policy_dns_pattern_matches_by_label(pattern, name, in_scope):
     assert PolicyEvaluationService._matches_rules(_Policy(pattern), cn=name) is in_scope
@@ -92,3 +105,10 @@ def test_a_list_in_the_dns_pattern_is_refused_on_save(app, auth_client, pattern)
         with app.app_context():
             CertificatePolicy.query.filter_by(name=name).delete()
             db.session.commit()
+
+
+@pytest.mark.parametrize('names, in_scope', [
+    (['bob.sandbox.test', 'api.company.com'], True), (['api.company.com', 'bob.sandbox.test'], True),
+    (['bob.sandbox.test', 'web.sandbox.test'], False), ([], False)])
+def test_every_common_name_counts(names, in_scope):
+    assert PolicyEvaluationService._matches_rules(_Policy('*.company.com'), cn=names) is in_scope

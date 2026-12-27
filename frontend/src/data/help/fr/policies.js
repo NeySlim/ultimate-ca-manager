@@ -90,7 +90,10 @@ La règle \`allowed_signature_schemes\`, définie par l’API seulement (le form
 
 ### Restrictions SAN
 - **SANs max** : Limiter le nombre de noms DNS du SAN ; les entrées IP, e-mail et URI ne sont pas comptées. En ACME, un nom DNS porté par le seul CN compte aussi (RFC 8555 §7.4)
-- **Motif DNS** : Limite la politique aux requêtes dont le CN ou les SAN DNS correspondent, étiquette par étiquette et sans tenir compte de la casse : \`*.company.com\` couvre les noms sous company.com, \`company.com\` couvre aussi company.com. Les autres noms ne sont pas refusés : la politique ne s’applique pas à eux
+- **Motif DNS** : Limite la politique aux requêtes dont un CN ou un SAN DNS correspond (tous les CN comptent quand le sujet en a plusieurs), étiquette par étiquette et sans tenir compte de la casse : \`*.company.com\` couvre les noms sous company.com, \`company.com\` couvre aussi company.com. Un nom générique compte dès qu’il peut désigner un nom couvert : \`*.company.com\` relève aussi du motif \`db.company.com\`. Les autres noms ne sont pas refusés : la politique ne s’applique pas à eux
+- **Plusieurs noms** : chaque nom DNS relève de la première politique par priorité qui le couvre, et l’approbation la plus exigeante l’emporte. Avec un vote pour \`*.sandbox.test\` et deux pour \`*.prod.test\`, une demande pour bob.sandbox.test et db.prod.test en exige deux. Une politique sans motif DNS couvre tout nom qu’aucune politique placée avant elle ne couvre
+- **Approbations qui ne se combinent pas** (deux groupes d’approbation) : une demande neuve est refusée, avec les noms à séparer. Demandez un certificat séparé pour les noms de chaque politique, ou élargissez le motif : \`*.example.com\` ne couvre pas example.com, le motif \`example.com\` couvre les deux. Un renouvellement sans nom nouveau n’est jamais refusé pour cela : la politique qui demande le plus de votes l’emporte. EST \`simpleenroll\` est une demande neuve
+- **Autres noms** (e-mail, UPN, IP, URI, CN en texte libre) : ils relèvent de la première politique sans motif DNS, qui l’emporte quand elle exige davantage mais ne fait jamais refuser la demande pour eux ; l’approbateur voit les noms que la politique ne couvre pas
 
 ## Flux d’approbation
 

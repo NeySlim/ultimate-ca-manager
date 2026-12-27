@@ -149,7 +149,7 @@ class TestEstReenrolment:
     def test_connector_without_the_account_refuses(self, client, app, est_config, monkeypatch):
         old, key = _issue(app, est_config['id'], 'est-sid-gone.example.test')
         _configure_ad_connector(app)
-        monkeypatch.setattr(ad_lookup, 'lookup_account_by_sid', lambda _config, sid: ad_lookup.NO_ACCOUNT)
+        monkeypatch.setattr(ad_lookup, 'lookup_account_by_sid', ad_lookup.kept(lambda _config, sid: ad_lookup.NO_ACCOUNT))
         before = _count(app)
         r = _est_reenrol(client, old, key)
         assert r.status_code == 400
@@ -188,7 +188,7 @@ class TestEstReenrolment:
             assert _est_reenrol(client, old, key).status_code == 202
             (approval_id, *_), = requests_of(app, pid, 'est_enroll')
             _configure_ad_connector(app)
-            monkeypatch.setattr(ad_lookup, 'lookup_account_by_sid', lambda _config, sid: ad_lookup.NO_ACCOUNT)
+            monkeypatch.setattr(ad_lookup, 'lookup_account_by_sid', ad_lookup.kept(lambda _config, sid: ad_lookup.NO_ACCOUNT))
             r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={'comment': 'ok'})
             assert r.get_json()['message'] == 'Request closed'
             (_id, status, _data, cert_id), = requests_of(app, pid, 'est_enroll')
@@ -268,7 +268,7 @@ class TestScepRenewal:
         with approval_policy(app, ca_id, 'scep-held-renew-sid-gone', operations=['renewal']) as pid:
             approval_id = self._held(app, ca_id, 'scep-sid-held-gone.example.test', pid)
             _configure_ad_connector(app)
-            monkeypatch.setattr(ad_lookup, 'lookup_account_by_sid', lambda _config, sid: ad_lookup.NO_ACCOUNT)
+            monkeypatch.setattr(ad_lookup, 'lookup_account_by_sid', ad_lookup.kept(lambda _config, sid: ad_lookup.NO_ACCOUNT))
             r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={'comment': 'ok'})
             assert r.get_json()['message'] == 'Request closed'
             (_id, status, _data, cert_id), = requests_of(app, pid, 'scep_request')
@@ -324,7 +324,7 @@ class TestScepManualApproval:
         from services.ad_connector.renewal_identity import NOT_FOUND_MESSAGE
         request_id = self._pending(app, scep_ca, 'scep-manual-sid-gone.example.test')
         _configure_ad_connector(app)
-        monkeypatch.setattr(ad_lookup, 'lookup_account_by_sid', lambda _config, sid: ad_lookup.NO_ACCOUNT)
+        monkeypatch.setattr(ad_lookup, 'lookup_account_by_sid', ad_lookup.kept(lambda _config, sid: ad_lookup.NO_ACCOUNT))
         before = _count(app)
         r = auth_client.post(f'/api/v2/scep/{request_id}/approve', json={})
         assert r.status_code == 400

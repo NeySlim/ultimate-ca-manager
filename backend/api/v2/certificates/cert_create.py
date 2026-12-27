@@ -1,7 +1,6 @@
 """Certificate create route"""
 import logging
 import base64
-import re
 import uuid
 import json
 from datetime import timedelta
@@ -11,6 +10,7 @@ from auth.ca_scope import ca_for
 from auth.unified import require_auth
 from fips_mode import FipsRestricted
 from utils.encryption import SecretUnreadable
+from utils.row_id import row_of
 from utils.response import success_response, error_response, created_response
 from utils import notices as notices_mod
 from utils.dn_validation import validate_dn_field
@@ -22,6 +22,7 @@ from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested
 from utils.signing_ca import chain_refusal
 from utils.signing_hash import rsa_padding_for
 from models import Certificate, CertificateTemplate, CA, db
+from services.approval_gate import PairApprovalConflict, new_request_conflict
 from services.trust_store.constraints_mixin import validate_name_constraints
 from services.template_service import compute_template_overrides
 from cryptography import x509
@@ -72,7 +73,13 @@ def create_certificate():
 
     data = request.json
 
-    if not data or not data.get('cn'):
+    if not data:
+        return error_response('Common Name (cn) is required', 400)
+    from services import approval_names
+    refused = approval_names.form_error(data)
+    if refused:
+        return error_response(refused, 400)
+    if not data.get('cn'):
         return error_response('Common Name (cn) is required', 400)
 
     if not data.get('ca_id'):
@@ -117,7 +124,7 @@ def create_certificate():
 
     # Get the CA
     ca_ref = data['ca_id']
-    ca = (db.session.get(CA, int(ca_ref)) if isinstance(ca_ref, int) or str(ca_ref).isdecimal()
+    ca = (row_of(CA, ca_ref) if isinstance(ca_ref, int) or str(ca_ref).isdecimal()
           else CA.query.filter_by(refid=str(ca_ref)).first())
     # A CA outside the caller's scope is not found, or refused when it can read it
     ca = ca_for(ca, 'write:certificates')
@@ -126,13 +133,11 @@ def create_certificate():
 
     # Resolve template: its digest is honored at signing and the link is
     # persisted on the issued row (usage counting, "template used" display)
-    template = None
-    if data.get('template_id'):
-        template = db.session.get(CertificateTemplate, data['template_id'])
-        if not template:
-            return error_response('Template not found', 404)
-        if not template.is_active:
-            return error_response(f"Template '{template.name}' is disabled", 400)
+    from services.template_service import requested_template
+    template, refused = requested_template(data)
+    if refused:
+        return error_response(refused, 400)
+    if template is not None:
         from services.template_service import bucket_san_refusal
         san_refusal = bucket_san_refusal(template, data)
         if san_refusal:
@@ -177,6 +182,18 @@ def create_certificate():
         return error_response(str(e), 400)
     data['key_usage'] = requested_key_usage_names(requested_ku) if requested_ku else None
 
+    # Same: what the approval would refuse, or read as absent, is never queued
+    _oids, eku_err = normalize_extra_ekus(data.get('extra_ekus'))
+    if eku_err:
+        return error_response(f'Invalid extra_ekus: {eku_err}', 400)
+    if data.get('validity_days') not in (None, ''):
+        from utils.validity import days_rule, validity_days_in_range
+        asked_days = coerce_validity_days(data['validity_days'])
+        if asked_days is None:
+            return error_response(f'validity_days must be an integer ({days_rule()})', 400)
+        if not validity_days_in_range(asked_days):
+            return error_response(f'validity_days must be {days_rule()}', 400)
+
     if not ca.has_private_key:
         return error_response('CA private key not available', 400)
 
@@ -204,31 +221,58 @@ def create_certificate():
         if refusal:
             return error_response(refusal, 400)
 
+    # The key, refused before an approval is queued as the rest
+    from utils.key_type import parse_issue_key_type, fill_key_params_from_template
+    from utils.issuance_defaults import complete_issue_key
+
+    key_type_in = data.get('key_type') or data.get('keyType')
+    key_size_in = data.get('key_size') or data.get('keySize')
+    # Template key params ("EC-P384", "RSA-3072") are the default when the
+    # request leaves them unset, for API parity with the UI prefill (issue
+    # #226 follow-up); key_size only inherits when the algorithm still
+    # matches (#318).
+    from services.policy_service import PolicyViolation
+    template_id = template.id if template else None
+    try:
+        if template and not pair:
+            key_type_in, key_size_in = fill_key_params_from_template(
+                key_type_in, key_size_in, template.key_type)
+        if not pair:
+            key_type_in, key_size_in = complete_issue_key(
+                key_type_in, key_size_in, ca.id, template_id, curve=data.get('curve'))
+    except PolicyViolation as exc:
+        return error_response(str(exc), 400)
+    try:
+        # A pair names its two keys; key_type and key_size do not apply to it
+        normalized_key = pair[0] if pair else parse_issue_key_type(
+            key_type_in,
+            key_size_in,
+            curve=data.get('curve'),
+        )
+    except ValueError as exc:
+        return error_response(str(exc), 400)
+
     # Policy evaluation — check if approval is required (admins bypass).
     # Fail closed: an error while evaluating the policies must never turn
     # into an issuance without approval. A malformed `san` was enough to
     # raise inside the evaluation and skip the approval workflow.
     raw_san = data.get('san')
-    if raw_san is None:
+    if raw_san is None or isinstance(raw_san, str):
         raw_san = []
-    if isinstance(raw_san, str):
-        raw_san = [s.strip() for s in re.split(r'[,\n;]+', raw_san) if s.strip()]
     if not isinstance(raw_san, list) or not all(isinstance(s, str) for s in raw_san):
         return error_response('san must be a list of names', 400)
     try:
         user_role = getattr(g.current_user, 'role', None) if hasattr(g, 'current_user') else None
         if user_role != 'admin':
             from services.policy_service import PolicyEvaluationService
-            san_list = [s.strip() for s in raw_san if s.strip()]
-            # The issue form sends san_dns; a dns_pattern policy must see it (#335)
-            san_list = san_list + [
-                s for s in (san_buckets.get('san_dns') or []) if s not in san_list
-            ]
+            # The names issued, a dns_pattern policy sees them (#335)
+            san_list = list(san_buckets.get('san_dns') or [])
             policy = PolicyEvaluationService.check_approval_required(
                 ca_id=ca.id,
                 template_id=data.get('template_id'),
                 cn=data.get('cn'),
-                san_list=san_list
+                san_list=san_list,
+                others=approval_names.others_of(approval_names.form_names(data)),
             )
             if policy and pair:
                 # The approval replay issues one certificate: refused before anything is queued
@@ -236,12 +280,17 @@ def create_certificate():
                     f'Policy "{policy.name}" requires approval, and a hybrid pair cannot be '
                     'issued through the approval workflow yet', 400)
             if policy:
+                refused_key, _, _ = PolicyEvaluationService.enforce_rules(
+                    PolicyEvaluationService.applicable_policies(ca.id, data.get('template_id'), data.get('cn'), san_list),
+                    key_type=normalized_key, context={'operation': 'issuance', 'subject': data.get('cn'), 'ca_id': ca.id})
+                if refused_key:
+                    return error_response('Policy violation: ' + '; '.join(refused_key), 400)
                 user_id = g.current_user.id if hasattr(g, 'current_user') else None
                 if not user_id:
                     return error_response('Authentication required for approval workflow', 401)
                 approval = PolicyEvaluationService.create_approval_request(
                     policy=policy,
-                    request_data=data,
+                    request_data=approval_names.shown_fields('certificate', data),
                     requester_id=user_id,
                     comment=data.get('approval_comment')
                 )
@@ -255,6 +304,8 @@ def create_certificate():
                     },
                     message='Certificate request submitted for approval'
                 )
+    except PairApprovalConflict as e:
+        return new_request_conflict(e)
     except Exception as e:
         logger.error(f"Policy evaluation failed; refusing to issue: {e}", exc_info=True)
         return error_response(
@@ -265,36 +316,6 @@ def create_certificate():
         # Load the CA key (its certificate was parsed with the state checks)
         from services.hsm.ca_key_loader import get_ca_signing_key
         ca_key = get_ca_signing_key(ca)
-
-        from utils.key_type import parse_issue_key_type, fill_key_params_from_template
-        from utils.issuance_defaults import complete_issue_key
-
-        key_type_in = data.get('key_type') or data.get('keyType')
-        key_size_in = data.get('key_size') or data.get('keySize')
-        # Template key params ("EC-P384", "RSA-3072") are the default when the
-        # request leaves them unset, for API parity with the UI prefill (issue
-        # #226 follow-up); key_size only inherits when the algorithm still
-        # matches (#318).
-        from services.policy_service import PolicyViolation
-        template_id = template.id if template else None
-        try:
-            if template and not pair:
-                key_type_in, key_size_in = fill_key_params_from_template(
-                    key_type_in, key_size_in, template.key_type)
-            if not pair:
-                key_type_in, key_size_in = complete_issue_key(
-                    key_type_in, key_size_in, ca.id, template_id, curve=data.get('curve'))
-        except PolicyViolation as exc:
-            return error_response(str(exc), 400)
-        try:
-            # A pair names its two keys; key_type and key_size do not apply to it
-            normalized_key = pair[0] if pair else parse_issue_key_type(
-                key_type_in,
-                key_size_in,
-                curve=data.get('curve'),
-            )
-        except ValueError as exc:
-            return error_response(str(exc), 400)
 
         new_key = key_algorithms.generate(normalized_key)
         pq_key = key_algorithms.generate(pair[1]) if pair else None

@@ -972,6 +972,8 @@ View all SCEP enrollment requests:
 - **Approved**: Successfully issued
 - **Rejected**: Denied by an administrator
 
+The details of a request list every name it asks for and, while a policy holds it, that policy and the names it covers.
+
 ### Configuration
 Configure the SCEP server:
 - **Enable/Disable**: Toggle the SCEP service
@@ -1113,7 +1115,7 @@ When an ACME client requests a certificate, UCM determines the signing CA in thi
 1. **Local Domain mapping**: Exact match, then parent domain match
 2. **DNS Domain mapping**: The CA configured for the DNS provider
 3. **Global default**: The CA set in ACME server configuration
-4. **First available**: only when nothing above chose a CA, the first intermediate CA able to sign (private key, online, valid, not revoked) and offered for issuance; without one, the first CA able to sign, a root included
+4. **First available**: only when nothing above chose a CA, the first intermediate CA able to sign (private key, online, valid, not revoked), offered for issuance and free of limits (CA/Browser Forum mode, name constraints, an extended key usage without server authentication); without one, the first CA able to sign, a root included
 
 A CA chosen by a domain mapping or as the default that cannot sign (deleted, without its private key, offline or revoked) refuses the order: no other CA signs instead.
 
@@ -3333,7 +3335,10 @@ The \`allowed_signature_schemes\` rule, set through the API only (the policy for
 
 ### SAN Restrictions
 - **Max SANs**: Limit the number of DNS names in the SAN; IP, e-mail and URI entries are not counted. Over ACME, a DNS name the CN alone carries counts too (RFC 8555 §7.4)
-- **DNS Pattern**: Scopes the policy to the requests whose CN or DNS SANs match, label by label and ignoring case: \`*.company.com\` covers the names under company.com, \`company.com\` covers company.com as well. Other names are not refused: the policy does not apply to them
+- **DNS Pattern**: Scopes the policy to the requests with a CN or DNS SAN that matches (every CN counts when the subject has several), label by label and ignoring case: \`*.company.com\` covers the names under company.com, \`company.com\` covers company.com as well. A wildcard name counts as soon as it can stand for a covered name: \`*.company.com\` also falls under the pattern \`db.company.com\`. Other names are not refused: the policy does not apply to them
+- **Several names**: each DNS name falls under the first policy by priority that covers it, and the strictest approval governs. With one vote for \`*.sandbox.test\` and two for \`*.prod.test\`, a request for bob.sandbox.test and db.prod.test needs two. A policy without a DNS pattern covers every name no policy before it covers
+- **Approvals that do not combine** (two approval groups): a new request is refused, with the names to separate. Request a separate certificate for the names of each policy, or widen the pattern: \`*.example.com\` does not cover example.com, the pattern \`example.com\` covers both. A renewal without a new name is never refused for this: the policy asking for the most votes governs. EST \`simpleenroll\` is a new request
+- **Other names** (e-mail, UPN, IP, URI, CN in free text): they fall under the first policy without a DNS pattern, which governs when it asks for more but never refuses the request for them; the approver sees which names the policy does not cover
 
 ## Approval Workflows
 
@@ -3402,6 +3407,9 @@ Beyond the issue form, a policy that requires approval also queues:
 - The **renewal scheduler**, under a renewal policy: it queues the renewal once, and the approval performs it as the scheduler would have
 
 Administrators bypass the queue on every path.
+
+## The names of a request
+The list, the overview, the bell and the e-mail give the main name, the name that brought the policy and how many more: \`bob.sandbox.test, db.prod.test +3\`. The details list every name, CN and alternative names of any type, first those the policy covers, marked. UCM reads them from what will be issued, never from what the request claims. They also give, when the request sets them, the template, the key type, the organization, the extensions and the exemption from the unique subject. When a second certificate goes with the first and you may not read it, they say so without its names.
 
 ## Who decides
 

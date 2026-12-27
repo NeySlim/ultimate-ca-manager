@@ -5,8 +5,7 @@ and not the container in `DC=...,CN=Users,CN=Roy Hagland`, as RFC 2818 s3.1 name
 specific) Common Name" and as `Certificate.common_name` reads the stored subject. ACME proves
 every CN of a subject before it signs (#251), so whichever is recorded was validated.
 
-`subject_common_name`, the FIRST CN, is what the policies judge an issuance by: never a name
-stored or shown. Both read the x509 Name, never a split of `rfc4514_string()`, which emits the
+The policies judge an issuance by every CN (`common_names`). Both read the x509 Name, never a split of `rfc4514_string()`, which emits the
 RDNs in reverse and escapes a comma inside a value.
 """
 import datetime
@@ -17,7 +16,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-from utils.dn_parse import most_specific_common_name, subject_common_name
+from utils.dn_parse import common_names, most_specific_common_name, stored_dn_attributes, stored_dn_common_name
 
 # The CAs create_ca makes, and any row a test leaves, are deleted after the module
 pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
@@ -49,15 +48,6 @@ def _self_signed(subject, key):
     )
 
 
-def _the_old_way(subject):
-    """The derivation both recorders used before the fix, kept ONLY to prove
-    the two disagree -- never as the expected value."""
-    for part in subject.rfc4514_string().split(','):
-        if part.strip().upper().startswith('CN='):
-            return part.strip()[3:]
-    return None
-
-
 def test_rfc4514_really_does_reverse_rdn_order():
     """Pin the premise. If cryptography ever stopped reversing, the rest of
     this module would still pass but would no longer be testing anything."""
@@ -66,29 +56,22 @@ def test_rfc4514_really_does_reverse_rdn_order():
     assert subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value == 'web.example.com'
 
 
-def test_multi_cn_subject_resolves_to_the_first_common_name():
-    subject = _subject('web.example.com', 'admin.example.com')
-    assert subject_common_name(subject) == 'web.example.com'
-    # The exact inversion that made a smuggled name the displayed identity.
-    assert _the_old_way(subject) == 'admin.example.com'
-    assert subject_common_name(subject) != _the_old_way(subject)
+def _rdns(*rdns):
+    return x509.Name([x509.RelativeDistinguishedName([x509.NameAttribute(NameOID.COMMON_NAME, c) for c in rdn])
+                      for rdn in rdns])
 
 
-def test_it_reads_a_real_certificates_subject(key):
-    cert = _self_signed(_subject('web.example.com', 'admin.example.com'), key)
-    assert subject_common_name(cert.subject) == 'web.example.com'
-
-
-def test_a_comma_inside_another_value_does_not_split_the_cn():
-    r"""RFC 4514 escapes a comma in a value as '\,'; the old split ignored
-    that, so an O= containing a comma could truncate or mis-pick the CN."""
-    subject = _subject('host.example.com', org='Example, Inc.')
-    assert subject_common_name(subject) == 'host.example.com'
-
-
-def test_subject_without_a_common_name_is_none_not_a_crash():
-    subject = x509.Name([x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'Example')])
-    assert subject_common_name(subject) is None
+@pytest.mark.parametrize('subject, names', [
+    (_subject('web.example.com', 'admin.example.com'), ['admin.example.com', 'web.example.com']),
+    (_subject('host.example.com', org='Example, Inc.'), ['host.example.com']),
+    (_rdns(('Users',), ('Alice', 'Bob')), ['Alice', 'Bob', 'Users']),  # two CNs in one RDN keep its order
+    (_rdns(('Alice', 'Bob')), ['Alice', 'Bob']),
+    (x509.Name([x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'Example')]), []),
+])
+def test_the_object_and_its_stored_string_give_the_same_names(subject, names):
+    stored = subject.rfc4514_string()
+    assert common_names(subject) == stored_dn_attributes(stored, ('cn',)) == names
+    assert most_specific_common_name(subject) == stored_dn_common_name(stored) == (names or [None])[0]
 
 
 def _multi_cn_csr(key, tag):

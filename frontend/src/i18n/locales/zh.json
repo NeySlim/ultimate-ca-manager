@@ -6962,8 +6962,15 @@
         "csrId": "已存储的 CSR",
         "validity": "有效期",
         "extraSan": "新增的备用名称",
-        "posedNames": "由 UCM 设定的名称",
+        "names": "名称（{{total}}）",
+        "nameCovered": "受该策略约束",
+        "nameNotCovered": "不受该策略约束",
+        "nameCoveredNote": "策略 {{policy}} 暂缓了此请求：其名称模式涵盖列表开头标记的名称。",
         "posedNamesOnly": "下方 CSR 中只使用其公钥：证书采用上方来自设备列表的名称，不包含 CSR 请求的任何其他内容。",
+        "relatedNames": "第二张证书的名称 ({{total}})",
+        "relatedHidden": "此请求还涉及由另一个 CA 签发的第二张证书。您无权查看该证书，因此不显示其名称。",
+        "mustStaple": "OCSP Must-Staple",
+        "uniqueExempt": "已申请豁免：即使其他实体的证书已使用此主体，仍会签发",
         "days_one": "{{count}} 天",
         "days_other": "{{count}} 天",
         "decision": "决定",
@@ -6971,6 +6978,9 @@
         "on": "时间",
         "noReason": "无",
         "san": {
+          "cn": "CN：{{value}}",
+          "upn": "UPN：{{value}}",
+          "other": "{{type}}：{{value}}",
           "dns": "DNS：{{value}}",
           "ip": "IP：{{value}}",
           "email": "电子邮件：{{value}}",
@@ -6996,6 +7006,7 @@
         "rejectedMany_other": "已拒绝 {{count}} 个请求"
       },
       "cannot": {
+        "unreadable": "无法读取此请求的内容，因此不能批准。请拒绝它，并要求重新提交。",
         "own_request": "您不能批准自己的请求；但可以拒绝它以撤回该请求。",
         "not_in_group": "只有该策略审批组的成员才能对此请求作出决定。",
         "already_voted": "您已对此请求投过票。",
@@ -7126,6 +7137,7 @@
       },
       "serverBusy": "服务器正在处理另一项更改：请几秒钟后重试。",
       "csrfStale": "此页面已过期：请重新加载 (F5) 后继续。未保存任何内容。",
+      "namesConflict": "此请求中的名称需要无法合并的审批（{{groups}}）。请为每个策略的名称分别申请证书，或放宽名称模式：*.example.com 不涵盖 example.com，而模式 example.com 两者都涵盖。",
       "downloadFailed": {
         "publicKey": "下载公钥失败",
         "krl": "下载 KRL 失败",

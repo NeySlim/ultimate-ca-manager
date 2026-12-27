@@ -19,13 +19,13 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.x509.oid import ExtensionOID, NameOID
+from cryptography.x509.oid import ExtensionOID
 
 from config.settings import Config
 from fips_mode import FipsRestricted
 from models import CA, Certificate, SCEPRequest, db
 from services.crl_service import CRLService
-from utils.dn_parse import most_specific_common_name
+from utils.dn_parse import common_names, most_specific_common_name
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.leaf_key_usage import constrain_builder_key_usage
 from utils.key_codec import refuse_eddsa_key
@@ -755,14 +755,18 @@ class SCEPService:
 
             # A policy requiring approval holds the request whatever the
             # profile's auto-approval: the approval queue then decides
-            held, gate_error = self._approval_gate(scep_req, csr, renewal)
+            held, gate_error = self._approval_gate(scep_req, csr, renewal, signer_cert if renewal else None)
             if gate_error:
                 if renewal:
                     # The gate rolled the request back already; nothing of it rides the entry's commit
                     db.session.rollback()
                     self._audit_renewal_refusal(signer_cert, gate_error, client_ip)
+                from services.protocol_approval import NOT_COMBINED
+                if gate_error.startswith(NOT_COMBINED):
+                    self._notify_intune_failure(transaction_id, csr_data, gate_error)
                 return self._create_error_response(
-                    self.FAIL_BAD_REQUEST, "Server error evaluating the request",
+                    self.FAIL_BAD_REQUEST,
+                    gate_error if gate_error.startswith(NOT_COMBINED) else "Server error evaluating the request",
                     transaction_id=transaction_id, recipient_nonce=sender_nonce,
                 ), 200
 
@@ -1372,22 +1376,24 @@ class SCEPService:
             return False
         return renewed == signer_cert
 
-    def _approval_gate(self, scep_req, csr, renewal):
+    def _approval_gate(self, scep_req, csr, renewal, renewed=None):
         """``(approval, None)`` when a policy holds the request (it stays
         pending, linked to the approval), ``(None, None)`` otherwise,
         ``(None, error)`` when the policies cannot be read (nothing stored)."""
         from services import protocol_approval
+        from services.approval_names import organization_of
         cn, dns = protocol_approval.csr_names(csr)
         try:
             db.session.flush()
             approval = protocol_approval.gate_protocol_issuance(
                 'scep', ca=self.ca, template_id=getattr(self.template, 'id', None), cn=cn, san_list=dns,
-                name=most_specific_common_name(csr.subject), csr_pem=csr.public_bytes(serialization.Encoding.PEM).decode(),
+                csr_pem=csr.public_bytes(serialization.Encoding.PEM).decode(),
                 identity=f'transaction {scep_req.transaction_id}',
                 protocol_ref=protocol_approval.make_ref('scep', scep_req.transaction_id, self.ca_refid),
-                renewal=renewal,
+                renewal=renewal, renewed=renewed,
                 extra={'scep_request_id': scep_req.id, 'transaction_id': scep_req.transaction_id,
-                       'profile_id': self.profile_id, 'client_ip': scep_req.client_ip})
+                       'profile_id': self.profile_id, 'client_ip': scep_req.client_ip,
+                       **organization_of(csr.subject)})
         except protocol_approval.ApprovalGateUnavailable as e:
             db.session.rollback()
             return None, str(e)
@@ -1512,7 +1518,6 @@ class SCEPService:
     def _policies_for(self, csr):
         """``(policies, dns names)`` of this CA and profile template for *csr*."""
         from services.policy_service import PolicyEvaluationService
-        cn_attrs = csr.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
         try:
             dns = csr_extensions(csr).get_extension_for_oid(
                 ExtensionOID.SUBJECT_ALTERNATIVE_NAME).value.get_values_for_type(x509.DNSName)
@@ -1520,7 +1525,7 @@ class SCEPService:
             dns = []
         policies = PolicyEvaluationService.applicable_policies(
             self.ca.id, self.template.id if self.template is not None else None,
-            cn_attrs[0].value if cn_attrs else None, list(dns))
+            common_names(csr.subject), list(dns))
         return policies, list(dns)
 
     def _policy_signing_hash(self, csr):

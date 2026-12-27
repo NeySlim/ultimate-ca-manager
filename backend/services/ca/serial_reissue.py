@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from models import CA, Certificate, db
 from models.ca_previous_certificate import CAPreviousCertificate
+from utils.dn_parse import common_names
 from utils.datetime_utils import cert_not_before, to_naive_utc, utc_now
 
 logger = logging.getLogger(__name__)
@@ -98,7 +99,7 @@ def _signing_hash(ca: CA, old: x509.Certificate, key, *, days=None, not_after=No
     # Read as for a root creation: unscoped policies and the CA's own profile; the policies
     # scoped to this root bind the certificates it signs, not its own certificate
     import compliance_profiles
-    policies = PolicyEvaluationService.applicable_policies(None, None, ca.common_name)
+    policies = PolicyEvaluationService.applicable_policies(None, None, common_names(old.subject) or ca.common_name)
     own_profile = compliance_profiles.profile_of_ca(ca.id)
     if own_profile:
         own = compliance_profiles.profile_policy(own_profile)

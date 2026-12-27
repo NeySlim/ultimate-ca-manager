@@ -1,10 +1,20 @@
 /** The names of an approval request, shared by the Approvals page, the overview queue and the bell. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { requestedLine } from '../approvalNaming'
+import { requestedLine, subjectOf } from '../approvalNaming'
 
 const t = (k, o) => (o?.ago !== undefined ? `${k}:${o.user}:${o.ago}` : o?.count !== undefined ? `${k}=${o.count}` : k)
 
 afterEach(() => vi.useRealTimers())
+
+describe('subjectOf', () => {
+  it.each([
+    [{ cn: 'bob.test', label: 'bob.test, db.test +3' }, 'bob.test, db.test +3'],
+    [{ cn: 'bob.test' }, 'bob.test'],
+    [{ cn: null, label: null }, '#7'],
+  ])('%j reads %s', (request_summary, text) => {
+    expect(subjectOf({ id: 7, request_summary })).toBe(text)
+  })
+})
 
 describe('requestedLine', () => {
   it('counts minutes under an hour: a request just sent is not « 1 h ago »', () => {

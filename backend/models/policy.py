@@ -5,7 +5,10 @@ Defines certificate policies and approval workflows for compliance.
 from datetime import datetime
 from models import db
 import json
+import logging
 from utils.datetime_utils import utc_now, utc_isoformat, utc_iso_text
+
+logger = logging.getLogger(__name__)
 
 # Operations a policy can govern
 OPERATIONS = ('issuance', 'renewal', 'revocation')
@@ -18,6 +21,45 @@ def legacy_operations(policy_type):
     if policy_type in (None, '', 'issuance'):
         return ['issuance']
     return []
+
+
+def _scalar(value):
+    """*value* when an interface can show it as such, a text on one line and without a hidden character, else None."""
+    from services.approval_names import written
+    return written(value) if isinstance(value, str) else value if isinstance(value, (int, float)) else None
+
+
+def _texts(value) -> list:
+    from services.approval_names import written
+    return [written(v) for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _extensions(value) -> list:
+    """The custom extensions of a stored request (``utils.custom_extensions``), as an interface reads them."""
+    return [{'oid': _scalar(e.get('oid')), 'critical': e.get('critical') is True, 'value': _scalar(e.get('value'))}
+            for e in value if isinstance(e, dict)] if isinstance(value, list) else []
+
+
+def _listed(value) -> list:
+    return value if isinstance(value, list) else [value] if value else []
+
+
+def _template_name(template_id):
+    from models.certificate_template import CertificateTemplate
+    from utils.row_id import row_of
+    template = row_of(CertificateTemplate, template_id)
+    return template.name if template is not None else None
+
+
+def _related(data):
+    if not isinstance(data, dict) or not isinstance(data.get('related_names'), list):
+        return None
+    ca_id = data.get('related_ca_id')
+    if data.get('related_ca_refid'):  # an id given again since names another CA
+        from models import CA
+        ca_id = db.session.query(CA.id).filter_by(refid=str(data['related_ca_refid'])).scalar()
+    return ca_id, {'names': _texts(data['related_names']),
+                                       'trigger_names': _texts(data.get('related_trigger_names'))}
 
 
 class CertificatePolicy(db.Model):
@@ -217,18 +259,51 @@ class ApprovalRequest(db.Model):
     
     def naming(self):
         """What names the request (its object and who asked), in the shape of ``to_dict``."""
+        from services import approval_names
+        stored = self._stored()
         try:
-            stored = json.loads(self.request_data or '{}')
-        except ValueError:
-            stored = None
-        stored = stored if isinstance(stored, dict) else {}
+            label = approval_names.of_request(self.request_type, stored)[2]
+        except Exception as e:  # noqa: BLE001 - named by what it holds; unreadable() keeps it from being approved
+            logger.warning('Names of approval request %s not read: %s', self.id, e)
+            label = approval_names.told_names(self.request_type, stored)[1]
+        stored = approval_names.shown_fields(self.request_type, stored)
         return {
             'id': self.id, 'request_type': self.request_type,
             'requester_username': self.requester.username if self.requester else stored.get('requested_by') or None,
-            'request_summary': {'cn': stored.get('cn'), 'reason_only': stored.get('reason_only') is True,
-                                'trigger': stored.get('trigger')},
+            'request_summary': {'cn': _scalar(stored.get('cn')), 'label': label,
+                                'reason_only': stored.get('reason_only') is True, 'trigger': _scalar(stored.get('trigger'))},
             'created_at': utc_isoformat(self.created_at),
         }
+
+    def _stored(self):
+        """The stored request, None when it is not a JSON object."""
+        try:
+            stored = json.loads(self.request_data or '{}')
+        except ValueError:
+            return None
+        return stored if isinstance(stored, dict) else None
+
+    def _summary(self) -> dict:
+        """``request_summary``, always with ``names`` and ``label``: these alone, and ``unreadable``, when the rest fails."""
+        from services import approval_names
+        stored = self._stored()
+        try:
+            if stored is None:
+                raise ValueError('it is not a JSON object')
+            return {**self._summary_of(stored), 'unreadable': False}
+        except Exception as e:  # noqa: BLE001 - told to the approvers, and never approved
+            logger.error('Approval request %s cannot be read: %s', self.id, e, exc_info=True)
+            names, label = approval_names.told_names(self.request_type, stored)
+            return {'cn': _scalar((stored or {}).get('cn')), 'names': names, 'trigger_names': [], 'label': label,
+                    'unreadable': True}
+
+    def unreadable(self) -> bool:
+        """Whether an approver cannot read what the stored request asks for."""
+        return bool(self.request_data) and self._summary()['unreadable']
+
+    def related_names(self):
+        """``(ca_id, {'names', 'trigger_names'})`` of the second certificate ``to_dict`` tells without its names, or None."""
+        return _related(self._stored())
 
     def to_dict(self):
         result = {
@@ -251,44 +326,63 @@ class ApprovalRequest(db.Model):
         }
         # Include certificate request summary if available
         if self.request_data:
-            try:
-                rd = json.loads(self.request_data)
-                # Without expiry (#497): the approver reads that, not the probe duration stored
-                no_expiry = rd.get('no_expiry') is True
-                result['request_summary'] = {
-                    'cn': rd.get('cn'),
-                    'ca_id': rd.get('ca_id'),
-                    'cert_type': rd.get('cert_type'),
-                    'no_expiry': no_expiry,
-                    'validity_days': None if no_expiry else rd.get('validity_days'),
-                    # The exact duration asked when not whole days (#477), else None
-                    'validity_seconds': None if no_expiry else rd.get('validity_seconds'),
-                    'csr_id': rd.get('csr_id'),
-                    'certificate_id': rd.get('certificate_id'),
-                    'extra_ekus': rd.get('extra_ekus') or [],
-                    # The key usage the approval will grant, as requested (#474)
-                    'key_usage': rd['key_usage'] if isinstance(rd.get('key_usage'), list) else [],
-                    # Names the requester added to a CSR's own (#389)
-                    'extra_san': [v for vs in rd['extra_san'].values() for v in vs]
-                    if isinstance(rd.get('extra_san'), dict) else [],
-                    # Revocations: what is revoked, why, from when
-                    'serial_number': rd.get('serial_number'),
-                    'target_ca_id': rd.get('target_ca_id'),
-                    'reason': rd.get('reason'),
-                    # A reason for a CA or cross-certificate already revoked, nothing revoked anew
-                    'reason_only': rd.get('reason_only') is True,
-                    'invalidity_at': rd.get('invalidity_at'),
-                    'trigger': rd.get('trigger'),
-                    # Enrolment protocols: who asked, through which protocol, with which CSR
-                    'protocol': rd.get('protocol'),
-                    'identity': rd.get('identity'),
-                    'operation': rd.get('operation'),
-                    'csr': rd.get('csr'),
-                    # Attested device: every name of the certificate; the CSR gives its key alone (#515)
-                    'posed_names': rd['posed_names'] if isinstance(rd.get('posed_names'), list) else [],
-                }
-                if self.requester is None and rd.get('requested_by'):
-                    result['requester_username'] = rd['requested_by']
-            except Exception:
-                pass
+            result['request_summary'] = self._summary()
+            asked_by = (self._stored() or {}).get('requested_by')
+            if self.requester is None and self.request_type != 'certificate' and asked_by:
+                result['requester_username'] = asked_by
         return result
+
+    def _summary_of(self, stored) -> dict:
+        from services import approval_names
+        rd = approval_names.shown_fields(self.request_type, stored)
+        names, brought, label = approval_names.of_request(self.request_type, stored)
+        # Without expiry (#497): the approver reads that, not the probe duration stored
+        no_expiry = rd.get('no_expiry') is True
+        return {
+            'cn': _scalar(rd.get('cn')),
+            # Every name asked for, "TYPE:value", CNs first; those the policy covers; its short name
+            'names': names,
+            'trigger_names': brought,
+            'label': label,
+            'ca_id': _scalar(rd.get('ca_id')),
+            'cert_type': _scalar(rd.get('cert_type')),
+            'no_expiry': no_expiry,
+            'validity_days': None if no_expiry else _scalar(rd.get('validity_days')),
+            # The exact duration asked when not whole days (#477), else None
+            'validity_seconds': None if no_expiry else _scalar(rd.get('validity_seconds')),
+            'csr_id': _scalar(rd.get('csr_id')),
+            'certificate_id': _scalar(rd.get('certificate_id')),
+            'extra_ekus': _texts(rd.get('extra_ekus')),
+            # The key usage the approval will grant, as requested (#474)
+            'key_usage': _texts(rd.get('key_usage')),
+            # Names the requester added to a CSR's own (#389)
+            'extra_san': _texts([v for vs in rd['extra_san'].values() for v in vs or []])
+            if isinstance(rd.get('extra_san'), dict) else [],
+            # Revocations: what is revoked, why, from when
+            'serial_number': _scalar(rd.get('serial_number')),
+            'target_ca_id': _scalar(rd.get('target_ca_id')),
+            'reason': _scalar(rd.get('reason')),
+            # A reason for a CA or cross-certificate already revoked, nothing revoked anew
+            'reason_only': rd.get('reason_only') is True,
+            'invalidity_at': _scalar(rd.get('invalidity_at')),
+            'trigger': _scalar(rd.get('trigger')),
+            # Enrolment protocols: who asked, through which protocol, with which CSR
+            'protocol': _scalar(rd.get('protocol')),
+            'identity': _scalar(rd.get('identity')),
+            'operation': _scalar(rd.get('operation')),
+            'csr': rd['csr'] if isinstance(rd.get('csr'), str) else None,
+            # Attested device: every name of the certificate; the CSR gives its key alone (#515)
+            'posed_names': _texts(rd.get('posed_names')),
+            # What else the certificate would be: the template, the key named, the organisation of the subject
+            'template_id': _scalar(rd.get('template_id')),
+            'template_name': _template_name(rd.get('template_id')),
+            'key_type': _scalar(approval_names.requested_key(rd)) if self.request_type == 'certificate' else None,
+            'organization': _texts(_listed(rd.get('organization'))),
+            'organizational_unit': _texts(_listed(rd.get('organizational_unit'))),
+            'custom_extensions': _extensions(rd.get('custom_extensions')),
+            'ocsp_must_staple': rd.get('ocsp_must_staple') is True,
+            'override_unique_subject': rd.get('override_unique_subject') is True,
+            # A second certificate of another CA, renewed or revoked with the first: named by the
+            # route to those who may read it (``related_names``), told to the others
+            'related_certificate': {'names': None, 'trigger_names': []} if _related(rd) else None,
+        }
