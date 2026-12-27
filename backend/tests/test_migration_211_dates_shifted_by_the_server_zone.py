@@ -261,6 +261,17 @@ def test_the_revocation_of_a_ca_follows_its_certificate_too(base, holder, issuer
     assert not certificate_dates.correct(base.conn)
 
 
+@pytest.mark.parametrize('table, issuer', [('certificates', 'caref'), ('ca_cross_certificates', 'issuer_caref')])
+@pytest.mark.parametrize('kept, recorded', [('255', 'ff'), ('ff', '255'), ('FF', '255')])
+def test_a_serial_written_otherwise_is_the_same_certificate(base, table, issuer, kept, recorded):
+    caref = _authority(base)
+    base.add(table, _pem(_cert()), WINTER, SUMMER, **{issuer: caref}, serial_number=kept)
+    record = _record(base, caref, recorded, SUMMER - timedelta(hours=4))
+    assert certificate_dates.correct(base.conn).corrected == {'revoked_serials': 1}
+    records = db.metadata.tables['revoked_serials']
+    assert base.conn.execute(db.select(records.c.valid_to).where(records.c.id == record)).scalar() == SUMMER
+
+
 def test_a_scep_refusal_moves_only_when_its_audit_entry_proves_it(base):
     requests, audits = db.metadata.tables['scep_requests'], db.metadata.tables['audit_logs']
 

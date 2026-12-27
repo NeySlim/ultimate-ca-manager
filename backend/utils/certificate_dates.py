@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import DateTime, Integer, String, bindparam, inspect, text
 
 from utils.datetime_utils import to_naive_utc
+from utils.serial_format import canonical_serial, serial_variants
 
 logger = logging.getLogger(__name__)
 
@@ -191,19 +192,33 @@ def _zone_shift(seconds):
 _HOLDERS = (('certificates', 'caref'), ('certificate_authorities', 'caref'), ('ca_cross_certificates', 'issuer_caref'))
 
 
-def _revocation_records(conn, tables):
-    """The CRL keeps a revocation record until the date copied from its certificate (RFC 5280 s3.3),
-    that of a CA or a cross-certificate included."""
-    shifted = {}
+def _held_ends(conn, tables, records):
+    """``(record, the end stored with its certificate)`` for *records*, their serials read as numbers: a
+    cross-certificate may keep its own in hexadecimal, and so may a row of an earlier release."""
+    wanted = {}
+    for r in records:
+        wanted.setdefault((r.caref, canonical_serial(r.serial_number)), []).append(r)
+    spelled = sorted({s for _, serial in wanted for s in (
+        serial_variants(int(serial)) if serial.isdigit() else {serial})})
     for table, issuer in _HOLDERS:
         if table not in tables:
             continue
-        rows = conn.execute(text(
-            f'SELECT r.id AS id, r.valid_to AS stored, h.valid_to AS held FROM revoked_serials r JOIN {table} h '
-            f'ON h.{issuer} = r.caref AND h.serial_number = r.serial_number WHERE r.valid_to <> h.valid_to'
-        ).columns(id=Integer, stored=DateTime, held=DateTime)).fetchall()
-        shifted.update((row_id, held) for row_id, stored, held in rows
-                       if abs((stored - held).total_seconds()) <= _WIDEST)
+        for row in conn.execute(text(
+                f'SELECT {issuer} AS issuer, serial_number, valid_to FROM {table} WHERE serial_number IN :spelled'
+        ).bindparams(bindparam('spelled', expanding=True)).columns(valid_to=DateTime), {'spelled': spelled}):
+            for record in wanted.get((row.issuer, canonical_serial(row.serial_number)), ()):
+                yield record, row.valid_to
+
+
+def _revocation_records(conn, tables):
+    """The CRL keeps a revocation record until the date copied from its certificate (RFC 5280 s3.3),
+    that of a CA or a cross-certificate included."""
+    records = conn.execute(text(
+        'SELECT id, caref, serial_number, valid_to FROM revoked_serials '
+        'WHERE serial_number IS NOT NULL AND valid_to IS NOT NULL').columns(id=Integer, valid_to=DateTime)).fetchall()
+    shifted = {record.id: held for start in range(0, len(records), BATCH)
+               for record, held in _held_ends(conn, tables, records[start:start + BATCH])
+               if held and held != record.valid_to and abs((record.valid_to - held).total_seconds()) <= _WIDEST}
     _write(conn, 'revoked_serials', 'valid_to', [{'id': row_id, 'at': held} for row_id, held in shifted.items()])
     return len(shifted)
 
