@@ -388,6 +388,67 @@ def test_once_the_dates_are_right_the_next_crl_lists_the_certificate_again(app, 
         assert scheduled_crl() is not None
 
 
+@pytest.mark.parametrize('how', ['deleted', 'renewed'])
+def test_a_revocation_whose_certificate_is_gone_stays_on_the_crl_until_its_end(app, auth_client, create_cert, root, monkeypatch, how):
+    """As New York stored it, the record ended four or five hours before the certificate it speaks of."""
+    from services.crl import query
+    from utils import certificate_dates
+    with app.app_context():
+        cn = _name('tz-gone')
+        cert = db.session.get(Certificate, create_cert(cn=cn, ca_id=root['id'])['id'])
+        cert_id, serial, held = cert.id, cert.serial_number, _load(cert.crt)
+        if how == 'deleted':
+            _ok(auth_client.post(f'/api/v2/certificates/{cert_id}/revoke', json={'reason': 'keyCompromise'}))
+            db.session.execute(text("UPDATE certificates SET valid_to = now() - interval '1 day' WHERE id = :i"), {'i': cert_id})
+            db.session.commit()
+            assert auth_client.delete(f'/api/v2/certificates/{cert_id}').status_code in (200, 204)
+        else:
+            from services.cert.renewal import renew_certificate_in_place
+            renew_certificate_in_place(cert, username='admin', rekey=True)
+        shifted = db.session.execute(text("UPDATE revoked_serials SET valid_to = (CAST(:end AS timestamp) AT TIME ZONE 'UTC') "
+                                "AT TIME ZONE 'America/New_York' WHERE serial_number = :s"),
+                           {'end': held.not_valid_after_utc.replace(tzinfo=None), 's': serial}).rowcount
+        assert shifted == 1
+        db.session.execute(text('DELETE FROM system_config WHERE key = :k'), {'k': certificate_dates.DONE_KEY})
+        db.session.commit()
+        at = (held.not_valid_after_utc - timedelta(hours=1)).replace(tzinfo=None)
+        monkeypatch.setattr(query, 'utc_now', lambda: at)
+
+        def listed():
+            db.session.expire_all()
+            return held.serial_number in {query.resolve_record_serial(e)
+                                          for e in query.CRLQueryMixin.get_revoked_certificates(root['id'])}
+        assert not listed()
+        db.session.commit()
+        assert certificate_dates.correct_once(db.engine).prolonged >= 1
+        assert listed()
+
+
+def test_a_revoked_ssh_certificate_stays_in_the_krl_until_it_expires(app, auth_client):
+    """As New York stored it, the row passed for expired, could be deleted, and left the KRL."""
+    from models.ssh import SSHCertificate
+    from tests.test_ssh import _create_ssh_ca, _generate_test_ssh_key, post_json
+    from utils import certificate_dates
+    with app.app_context():
+        ca = _create_ssh_ca(auth_client, descr=_name('tz-ssh'))
+        cert_id = _ok(post_json(auth_client, '/api/v2/ssh/certificates', {
+            'ca_id': ca['id'], 'public_key': _generate_test_ssh_key(), 'cert_type': 'user', 'principals': ['tz'],
+            'validity_seconds': 7200}))['id']
+        _ok(post_json(auth_client, f'/api/v2/ssh/certificates/{cert_id}/revoke', {'reason': 'unspecified'}))
+        before = db.session.get(SSHCertificate, cert_id).valid_to
+        db.session.execute(text("UPDATE ssh_certificates SET valid_from = valid_from - interval '5 hours', "
+                                "valid_to = valid_to - interval '5 hours' WHERE id = :i"), {'i': cert_id})
+        db.session.execute(text('DELETE FROM system_config WHERE key = :k'), {'k': certificate_dates.DONE_KEY})
+        db.session.commit()
+        assert db.session.get(SSHCertificate, cert_id).valid_to < utc_now()
+        db.session.commit()
+        assert certificate_dates.correct_once(db.engine).corrected['ssh_certificates'] >= 1
+        db.session.expire_all()
+        assert db.session.get(SSHCertificate, cert_id).valid_to == before
+        r = auth_client.delete(f'/api/v2/ssh/certificates/{cert_id}')
+        assert r.status_code == 409 and 'stays in the KRL' in r.get_json()['message']
+
+
 def test_a_start_puts_right_the_dates_an_earlier_version_stored(app, root):
     """RFC 5280 s3.3: what the next CRL reads is right before anything is served."""
     from app import create_app

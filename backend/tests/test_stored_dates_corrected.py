@@ -4,7 +4,7 @@ import base64
 import os
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from cryptography import x509
@@ -33,6 +33,19 @@ def _cert(start=WINTER, end=SUMMER, cn='dates.example.test'):
             .sign(KEY, hashes.SHA256()))
 
 
+def _ssh(start, end, principals=1):
+    """The OpenSSH certificate of the span; *end* None for one that never ends."""
+    from cryptography.hazmat.primitives.serialization import ssh
+    at = [2 ** 64 - 1 if d is None else int(d.replace(tzinfo=timezone.utc).timestamp()) for d in (start, end)]
+    return (ssh.SSHCertificateBuilder().public_key(KEY.public_key()).serial(1).key_id(b'dates')
+            .type(ssh.SSHCertificateType.USER).valid_principals([b'principal-%04d' % n for n in range(principals)])
+            .valid_after(at[0]).valid_before(at[1]).sign(KEY).public_bytes().decode())
+
+
+def _certified(table, span):
+    return _ssh(*span) if table == 'ssh_certificates' else _pem(_cert(*span))
+
+
 def _pem(cert):
     return cert.public_bytes(serialization.Encoding.PEM)
 
@@ -47,6 +60,14 @@ def _stored(table, pem):
 class Base:
     def __init__(self, engine, conn):
         self.engine, self.conn, self.postgres = engine, conn, engine.dialect.name == 'postgresql'
+        self._ssh_ca = None
+
+    def ssh_ca(self):
+        if self._ssh_ca is None:
+            self._ssh_ca = self.conn.execute(db.metadata.tables['ssh_cas'].insert().values(
+                refid=uuid.uuid4().hex, descr='dates', ca_type='user', public_key='x', private_key='x', fingerprint=uuid.uuid4().hex,
+                key_type='ed25519')).inserted_primary_key[0]
+        return self._ssh_ca
 
     def add(self, table, pem, start, end, zone=None, **values):
         """A row holding *start* and *end* as a server in *zone* stored them."""
@@ -57,7 +78,11 @@ class Base:
             'auth_certificates': {'user_id': 1, 'cert_serial': unique, 'cert_subject': 'CN=x', 'cert_issuer': unique},
             'trusted_certificates': {'name': 'dates', 'fingerprint_sha256': unique},
             'discovered_certificates': {'target': unique},
+            'ssh_certificates': {'refid': unique, 'cert_type': 'user', 'key_id': 'dates', 'public_key': 'x', 'serial': 1,
+                                 'principals': '[]', 'key_type': 'ed25519', 'fingerprint': 'x'},
         }[table]
+        if table == 'ssh_certificates':
+            required['ssh_ca_id'] = self.ssh_ca()
         row = {**required, dates.start: start, dates.end: end,
                dates.certificate: _stored(table, pem) if isinstance(pem, bytes) else pem, **values}
         row_id = self.conn.execute(db.metadata.tables[table].insert().values(**row)).inserted_primary_key[0]
@@ -72,7 +97,6 @@ class Base:
             self.conn.execute(text(f"UPDATE {table} SET {column} = ({column} AT TIME ZONE 'UTC') AT TIME ZONE :z "
                                    "WHERE id = :i"), {'z': zone, 'i': row_id})
             return
-        from datetime import timezone
         from zoneinfo import ZoneInfo
         at = db.metadata.tables[table].c[column]
         here = self.conn.execute(db.select(at).where(at.table.c.id == row_id)).scalar()
@@ -135,8 +159,8 @@ def test_the_dates_come_back_from_the_certificate(base, table, zone):
              (datetime(2049, 12, 31, 23, 30), datetime(2050, 1, 1, 0, 30))]
     if base.postgres or zone == 'America/New_York':     # east, only PostgreSQL holds year 10000
         spans.append((WINTER, NO_EXPIRY))
-    wrong = [(base.add(table, _pem(_cert(*span)), *span, zone=zone), span) for span in spans]
-    right = [(base.add(table, _pem(_cert(*span)), *span), span) for span in spans]
+    wrong = [(base.add(table, _certified(table, span), *span, zone=zone), span) for span in spans]
+    right = [(base.add(table, _certified(table, span), *span), span) for span in spans]
     outcome = certificate_dates.correct(base.conn)
     assert outcome.corrected == {table: len(wrong)} and outcome.checked == len(wrong + right)
     for row_id, span in wrong + right:
@@ -196,8 +220,30 @@ def test_a_row_renewed_between_the_read_and_the_write_keeps_its_dates(base, monk
         base.conn.execute(rows.update().where(rows.c.id == row_id).values(valid_from=renewed[0], valid_to=renewed[1]))
         return read(blob)
     monkeypatch.setattr(certificate_dates, '_certificate_dates', renew_meanwhile)
-    certificate_dates.correct(base.conn)
+    assert not certificate_dates.correct(base.conn).corrected    # what was not written is not counted
     assert base.dates('certificates', row_id) == renewed
+
+
+@pytest.mark.parametrize('begin', ['-----BEGIN CERTIFICATE-----\nFriendly-Name: dates\n\n', '-----BEGIN X509 CERTIFICATE-----\n'])
+def test_a_certificate_the_product_reads_is_read(base, begin):
+    """RFC 1421 headers, and the former label, are read by the loader UCM uses everywhere."""
+    pem = _pem(_cert()).decode().replace('-----BEGIN CERTIFICATE-----\n', begin)
+    if 'X509' in begin:
+        pem = pem.replace('END CERTIFICATE', 'END X509 CERTIFICATE')
+    row_id = base.add('certificates', pem.encode(), WINTER, SUMMER, zone='America/New_York')
+    outcome = certificate_dates.correct(base.conn)
+    assert outcome.corrected == {'certificates': 1} and outcome.unreadable == 0
+    assert base.dates('certificates', row_id) == (WINTER, SUMMER)
+
+
+def test_ssh_certificates_without_an_end_or_that_do_not_read_are_left(base):
+    kept = [base.add('ssh_certificates', text_, WINTER, SUMMER)
+            for text_ in (_ssh(WINTER, None), 'not a certificate', _ssh(WINTER, SUMMER).split()[0])]
+    # One whose principals push its validity past the head read first is parsed whole
+    long = base.add('ssh_certificates', _ssh(WINTER, SUMMER, principals=200), WINTER, SUMMER, zone='America/New_York')
+    outcome = certificate_dates.correct(base.conn)
+    assert outcome.corrected == {'ssh_certificates': 1} and outcome.unreadable == 3
+    assert {base.dates('ssh_certificates', i) for i in (*kept, long)} == {(WINTER, SUMMER)}
 
 
 def _authority(base):
@@ -263,6 +309,37 @@ def test_a_start_corrects_once_and_only_once(pg, now, monkeypatch):
     monkeypatch.setattr(certificate_dates, 'correct', lambda _conn: pytest.fail('compared again'))
     assert certificate_dates.correct_once(pg.engine) is None
     event.remove(pg.engine, 'connect', listener)
+
+
+@_marked
+def test_a_start_keeps_longer_the_records_no_certificate_dates(pg):
+    """RFC 5280 s3.3: kept 12 hours too long is harmless, gone hours early is not. Once, at the start only."""
+    caref, early = _authority(pg), SUMMER - timedelta(hours=4)
+    pg.add('certificates', _pem(_cert()), WINTER, SUMMER, caref=caref, serial_number='held')
+    pg.add('certificates', 'broken', WINTER, early, caref=caref, serial_number='broken')
+    pg.add('certificates', None, WINTER, early, caref=caref, serial_number='pending')
+    pg.add('certificate_authorities', _pem(_cert()), WINTER, SUMMER, caref=caref, serial_number='child')
+    pg.conn.execute(db.metadata.tables['ca_cross_certificates'].insert().values(
+        ca_id=pg.value('SELECT min(id) FROM certificate_authorities'), crt='x', issuer_caref=caref, serial_number='cross',
+        subject='CN=x', issuer='CN=y', fingerprint_sha256=uuid.uuid4().hex))
+    said = {'held': SUMMER, 'child': SUMMER, 'cross': SUMMER, 'no end': NO_EXPIRY, 'gone': early, 'broken': early,
+            'pending': early, 'nearly no end': NO_EXPIRY - timedelta(hours=5)}
+    for serial, end in said.items():
+        _record(pg, caref, serial, end)
+    records = db.metadata.tables['revoked_serials']
+
+    def ends():
+        return dict(pg.conn.execute(db.select(records.c.serial_number, records.c.valid_to)).fetchall())
+    assert not certificate_dates.correct(pg.conn)    # what a restore or a switch runs prolongs none
+    assert ends() == said
+    pg.conn.commit()
+    outcome = certificate_dates.correct_once(pg.engine)
+    assert outcome.prolonged == 4 and '4 revocation record(s)' in outcome.describe()
+    longer = early + timedelta(hours=12)
+    after = {**said, 'gone': longer, 'broken': longer, 'pending': longer, 'nearly no end': NO_EXPIRY}
+    assert ends() == after
+    pg.conn.commit()
+    assert certificate_dates.correct_once(pg.engine) is None and ends() == after
 
 
 @_marked

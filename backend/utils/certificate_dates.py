@@ -8,8 +8,11 @@ Works on any SQLAlchemy connection, and never reads a date column as a Python da
 import base64
 import logging
 import re
+import struct
 import time
+from calendar import timegm
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, Integer, bindparam, inspect, text
 
@@ -32,6 +35,7 @@ class Dates:
     start: str
     end: str
     certificate: str
+    ssh: bool = False
 
 
 CHECKED = (
@@ -40,6 +44,8 @@ CHECKED = (
     Dates('auth_certificates', 'valid_from', 'valid_until', 'cert_pem'),
     Dates('trusted_certificates', 'not_before', 'not_after', 'certificate_pem'),
     Dates('discovered_certificates', 'not_before', 'not_after', 'pem_certificate'),
+    # A revoked SSH certificate leaves the KRL with its row, which can be deleted once it has expired
+    Dates('ssh_certificates', 'valid_from', 'valid_to', 'certificate', ssh=True),
 )
 
 
@@ -47,17 +53,24 @@ CHECKED = (
 class Outcome:
     checked: int = 0
     corrected: dict = field(default_factory=dict)   # table: rows written
-    unreadable: int = 0                             # rows whose certificate cannot be read, left alone
+    unread: dict = field(default_factory=dict)      # table: ids whose certificate cannot be read, left alone
+    prolonged: int = 0                              # revocation records no certificate dates, kept longer
     out_of_range: int = 0                           # dates past year 9999 brought back before the comparison
 
     def __bool__(self):
-        return bool(self.corrected or self.out_of_range)
+        return bool(self.corrected or self.out_of_range or self.prolonged)
+
+    @property
+    def unreadable(self):
+        return sum(map(len, self.unread.values()))
 
     def describe(self):
         written = ', '.join(f'{table} {rows}' for table, rows in sorted(self.corrected.items()))
         return (f'{self.checked} certificate(s) compared with their stored dates, '
                 + (f'corrected: {written}' if written else 'none to correct')
                 + (f'; {self.out_of_range} date(s) past year 9999 brought back' if self.out_of_range else '')
+                + (f'; {self.prolonged} revocation record(s) without a certificate kept 12 hours longer'
+                   if self.prolonged else '')
                 + (f'; {self.unreadable} unreadable certificate(s) left as they are' if self.unreadable else ''))
 
     def add(self, table, rows):
@@ -84,15 +97,42 @@ def _head_der(head):
         return b''
 
 
+def _ssh_validity(start, end):
+    """The validity of an OpenSSH certificate as it encodes it: two uint64 in a row, seconds of the epoch."""
+    try:
+        return struct.pack('>QQ', *(timegm(time.strptime(at[:14], '%Y%m%d%H%M%S')) for at in (start, end)))
+    except (ValueError, struct.error):  # before 1970: the whole certificate is parsed instead
+        return None
+
+
+def _head_ssh(head):
+    try:
+        body = head.split()[1]
+        return base64.b64decode(body[:len(body) // 4 * 4])
+    except Exception:  # noqa: BLE001 - the whole certificate is parsed instead
+        return b''
+
+
+def _ssh_dates(text_):
+    """The validity of a stored OpenSSH certificate, None when it cannot be read or has no end."""
+    from cryptography.hazmat.primitives.serialization import ssh
+    try:
+        cert = ssh.load_ssh_public_identity(text_.strip().encode())
+        return tuple(datetime.fromtimestamp(at, tz=timezone.utc).replace(tzinfo=None)
+                     for at in (cert.valid_after, cert.valid_before))
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _certificate_dates(blob):
     """(notBefore, notAfter) of a stored certificate as naive UTC, None when it cannot be read."""
     from cryptography import x509
-    from utils.trust_pem import certificate_blocks
     try:
         raw = bytes(blob) if isinstance(blob, (bytes, memoryview)) else blob.encode()
         if b'-----' not in raw:
             raw = base64.b64decode(raw)
-        cert = x509.load_pem_x509_certificate(certificate_blocks(raw))
+        # As the product reads it: RFC 1421 headers and the X509 CERTIFICATE label included
+        cert = x509.load_pem_x509_certificate(raw)
         return to_naive_utc(cert.not_valid_before_utc), to_naive_utc(cert.not_valid_after_utc)
     except Exception:  # noqa: BLE001
         return None
@@ -116,35 +156,38 @@ def _bring_into_range(conn, present):
     return count
 
 
-def _differing(rows, postgres):
+def _differing(rows, postgres, ssh=False):
     """{id: (stored notBefore, stored notAfter)} of the rows the head of their certificate does not confirm."""
     out = {}
     for row_id, start, end, head in rows:
         if start and end:
-            validity = _der_time(start[:14]) + _der_time(end[:14])
-            if (not postgres or start.endswith('AD') and end.endswith('AD')) and validity in _head_der(head):
+            validity = _ssh_validity(start, end) if ssh else _der_time(start[:14]) + _der_time(end[:14])
+            if (not postgres or start.endswith('AD') and end.endswith('AD')) and validity and validity in (
+                    _head_ssh(head) if ssh else _head_der(head)):
                 continue
         out[row_id] = (start, end)
     return out
 
 
 def _write_dates(conn, dates, postgres, wrong):
-    """The dates as they were read are part of the condition: a row renewed meanwhile keeps its own."""
+    """How many rows were written. The dates as they were read are part of the condition: a row renewed
+    meanwhile keeps its own."""
     sets = ', '.join(f'{c} = CASE WHEN {c} IS NULL THEN NULL ELSE {{{name}}} END'
                      for c, name in ((dates.start, 'start'), (dates.end, 'end')))
     where = (f"id = {{id}} AND COALESCE({_stamp(postgres, dates.start)}, '') = {{was_start}} "
              f"AND COALESCE({_stamp(postgres, dates.end)}, '') = {{was_end}}")
     names = ('id', 'start', 'end', 'was_start', 'was_end')
     if not postgres:
-        conn.execute(text(f'UPDATE {dates.table} SET {sets} WHERE {where}'.format(**{n: f':{n}' for n in names})
-                          ).bindparams(bindparam('start', type_=DateTime), bindparam('end', type_=DateTime)), wrong)
-        return
+        return conn.execute(
+            text(f'UPDATE {dates.table} SET {sets} WHERE {where}'.format(**{n: f':{n}' for n in names})
+                 ).bindparams(bindparam('start', type_=DateTime), bindparam('end', type_=DateTime)), wrong).rowcount
     # One statement a page rather than one a row
     kinds = dict(zip(names, ('bigint[]', 'timestamp[]', 'timestamp[]', 'text[]', 'text[]')))
     arrays = ', '.join(f'CAST(:{n} AS {kinds[n]})' for n in names)
-    conn.execute(text(f'UPDATE {dates.table} SET {sets} FROM unnest({arrays}) AS v (v_id, v_start, v_end, v_was_start, '
-                      f'v_was_end) WHERE {where}'.format(**{n: f'v.v_{n}' for n in names})),
-                 {n: [row[n] for row in wrong] for n in names})
+    return conn.execute(
+        text(f'UPDATE {dates.table} SET {sets} FROM unnest({arrays}) AS v (v_id, v_start, v_end, v_was_start, '
+             f'v_was_end) WHERE {where}'.format(**{n: f'v.v_{n}' for n in names})),
+        {n: [row[n] for row in wrong] for n in names}).rowcount
 
 
 def _check_table(conn, dates, postgres, outcome):
@@ -159,14 +202,15 @@ def _check_table(conn, dates, postgres, outcome):
     while rows := conn.execute(page, {'after': after}).fetchall():
         after = rows[-1][0]
         outcome.checked += len(rows)
-        differing = _differing(rows, postgres)
+        differing = _differing(rows, postgres, dates.ssh)
         wrong = []
         if differing:
             for row_id, blob in conn.execute(whole, {'ids': list(differing)}).fetchall():
                 was_start, was_end = differing[row_id]
-                true = _certificate_dates(blob)
+                true = _ssh_dates(blob) if dates.ssh else _certificate_dates(blob)
                 if true is None:
-                    outcome.unreadable += bool(blob)
+                    if blob:
+                        outcome.unread.setdefault(dates.table, []).append(row_id)
                     continue
                 expected = [d.strftime('%Y%m%d%H%M%S').zfill(14) + ('AD' if postgres else '') for d in true]
                 if all(was in (None, now) for was, now in zip((was_start, was_end), expected)):
@@ -174,8 +218,7 @@ def _check_table(conn, dates, postgres, outcome):
                 wrong.append({'id': row_id, 'start': true[0], 'end': true[1],
                               'was_start': was_start or '', 'was_end': was_end or ''})
         if wrong:
-            _write_dates(conn, dates, postgres, wrong)
-            outcome.add(dates.table, len(wrong))
+            outcome.add(dates.table, _write_dates(conn, dates, postgres, wrong))
 
 
 def _revocation_records(conn):
@@ -186,14 +229,27 @@ def _revocation_records(conn):
     ).columns(id=Integer, stored=DateTime, held=DateTime)).fetchall()
     shifted = [{'id': row_id, 'at': held} for row_id, stored, held in rows
                if abs((stored - held).total_seconds()) <= _WIDEST]
-    _write(conn, 'revoked_serials', 'valid_to', shifted)
-    return len(shifted)
+    if not shifted:
+        return 0
+    return conn.execute(text('UPDATE revoked_serials SET valid_to = :at WHERE id = :id').bindparams(
+        bindparam('at', type_=DateTime)), shifted).rowcount
 
 
-def _write(conn, table, column, rows):
-    if rows:
-        conn.execute(text(f'UPDATE {table} SET {column} = :at WHERE id = :id').bindparams(
-            bindparam('at', type_=DateTime)), rows)
+# Where the certificate of a revocation record may still be: the column of its issuer
+_HOLDERS = (('certificates', 'caref'), ('certificate_authorities', 'caref'), ('ca_cross_certificates', 'issuer_caref'))
+
+
+def _prolong_unverified_records(conn, unread):
+    """PostgreSQL, once: a record whose certificate is gone may end hours early, shifted west of UTC. It is
+    kept 12 hours longer: an entry that outlives its certificate harms nothing (RFC 5280 s3.3). *unread*:
+    ``{table: ids}`` of the certificates that do not read."""
+    held = ' '.join(
+        f"AND NOT EXISTS (SELECT 1 FROM {table} h WHERE h.{issuer} = r.caref AND h.serial_number = r.serial_number "
+        f"AND h.crt <> '' AND h.id <> ALL(CAST(:{table} AS bigint[])))" for table, issuer in _HOLDERS)
+    return conn.execute(text(
+        f"UPDATE revoked_serials r SET valid_to = LEAST(valid_to + INTERVAL '12 hours', TIMESTAMP '{_LAST}') "
+        f"WHERE valid_to < TIMESTAMP '{_LAST}' {held}"),
+        {table: unread.get(table, []) for table, _ in _HOLDERS}).rowcount
 
 
 def correct(conn):
@@ -226,6 +282,7 @@ def correct_once(engine):
             return None
         started = time.monotonic()
         outcome = correct(conn)
+        outcome.prolonged = _prolong_unverified_records(conn, outcome.unread)
         conn.execute(text('INSERT INTO system_config (key, value, encrypted, updated_at) '
                           "VALUES (:k, 'true', false, LOCALTIMESTAMP) ON CONFLICT (key) DO NOTHING"), {'k': DONE_KEY})
     logger.info('Stored dates: %s (%.1f s)', outcome.describe(), time.monotonic() - started)

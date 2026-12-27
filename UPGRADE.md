@@ -170,9 +170,14 @@ Scripts: a `template_id` that names no template answers `400` (it was `404` on t
 
 ### PostgreSQL outside UTC: stored dates are put right at the first start
 
-Nothing to do. UCM now works in UTC on every PostgreSQL connection, whatever the time zone of the server, the database or the role. The first start compares the stored validity dates of CAs, certificates, mTLS enrollments, trust store entries and discovered certificates with the certificates themselves and corrects those that differ; the log gives the count under `Stored dates`. It takes a few seconds for 250,000 certificates and runs once. A restored backup and a migration to another database are corrected the same way.
+UCM now works in UTC on every PostgreSQL connection, whatever the time zone of the server, the database or the role. The first start compares the stored validity dates of CAs, certificates, mTLS enrollments, trust store entries, discovered certificates and SSH certificates with the certificates themselves and corrects those that differ; the log gives the count under `Stored dates`. It takes under a minute for 250,000 certificates and runs once. A restored backup and a migration to another database are corrected the same way.
 
-A revoked certificate that had left the CRL too early is listed again in the next CRL. If your server is not in UTC, generate the CRLs once after the upgrade rather than wait for their schedule. Returning to an earlier version afterwards stores shifted dates again, and a later upgrade does not compare them a second time.
+If your PostgreSQL server is or was not in UTC:
+
+- **CRL.** West of UTC, a revoked certificate could leave the CRL hours before it expired. One that has not expired yet is listed again by the next CRL UCM generates, not by the one already published: generate the CRLs once after the upgrade rather than wait for their schedule.
+- **Revocations whose certificate is no longer in UCM** (deleted, or replaced by a renewal). Nothing is left to compare their date with, so the first start on PostgreSQL keeps them on the CRL 12 hours longer. An entry kept too long is harmless. A backup made before 2.254.11 and restored later brings such records back with their old date, and they are not prolonged.
+- **`certificate.expired` webhook.** East of UTC, it may be missing for a certificate that expired in the hours before the upgrade.
+- **Returning to 2.254.10 or earlier** stores shifted dates again, and a later upgrade does not compare them by itself. Before that upgrade, with UCM stopped, delete the setting that records the comparison: `DELETE FROM system_config WHERE key = 'certificate_dates_corrected';`. The next start compares every date again.
 
 ### Testing, switching and migrating the database need a session and the password
 

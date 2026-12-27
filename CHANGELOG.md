@@ -15,7 +15,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Policies: a wildcard name escaped a policy on a name it can stand for, and a `template_id` sent as a text escaped the policies of that template. Approval and limits both apply now, and an id that names no template is refused with 400.
 - Approvals: the approver did not see the alternative names of a request, and a body sent to the API could make it show fields UCM would not issue. Every name asked for is listed, the ones that brought the policy marked, and only what UCM will issue is shown, for the requests already waiting too.
 - Approvals on SQLite: a rejection sent at the same moment as the last approval could be overwritten and the certificate issued. One decision counts per request now, and the second is answered 400.
-- PostgreSQL whose time zone is not UTC: the validity dates of CAs and certificates could be stored shifted by the server's offset, so that west of UTC a revoked certificate left the CRL hours before it expired. Every date is stored in UTC now, and the first start puts the stored ones right.
+- PostgreSQL whose time zone is not UTC: the validity dates of CAs, certificates and SSH certificates could be stored shifted by the server's offset, so that west of UTC a revoked certificate left the CRL, and could leave the SSH KRL, hours before it expired. Every date is stored in UTC now, and the first start puts the stored ones right.
 
 ## [2.254.10] - 2026-12-22
 
