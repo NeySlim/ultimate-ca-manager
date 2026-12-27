@@ -1514,8 +1514,9 @@ Optional **`invalidity_date`** / **`invalidity_at`** (ISO 8601): RFC 5280 §5.3.
 
 **`revoke_related`** (JSON boolean, default `true`): revoking a member of a hybrid pair revokes the
 other one too, reported as `related_revoked` (its id). `false` keeps it, except under a policy that
-requires approval, which revokes both: such a request answers `400` for a non-administrator. Two
-different approval policies on the two members answer `409`. When the other member could not be
+requires approval, which revokes both: such a request answers `400` for a non-administrator. Under two
+different approval policies, one request is queued for both members under the most demanding of the
+two (see **Which policy holds a request** under [Get Approval Request](#get-approval-request)). When the other member could not be
 revoked, the certificate stays revoked and the answer carries `related_not_revoked` (its id) and a
 message asking to revoke it separately.
 
@@ -6204,7 +6205,9 @@ When no policy covers the approvals of the others for the DNS names (two approva
 
 The template and the CA that scope a policy are found by their id, a JSON number or the same number as a text. A `template_id` that names no template answers `400` (`Template not found`) when issuing, signing, signing in bulk or previewing names. A `dns_pattern` outside ASCII is stored in its A-label form (`*.xn--mnchen-3ya.example`) and covers the names written either way.
 
-A renewal is not refused for this when the certificate it renews, checked by the server (same CA, valid, not revoked nor replaced), has every name asked for already, compared exactly and by type (a wildcard does not stand for its subdomains; DNS names ignore case and the final dot), and the same organization and units. The policy asking for the most votes then governs, the first by priority when equal. This holds for a renewal by an operator, in bulk or by the scheduler, EST `simplereenroll`, SCEP, WSTEP, and an ACME order for the same names as the newest certificate of its account from the same CA and profile. EST `simpleenroll` is always a new request. Revoking a certificate whose names are in this case answers `409` to an operator.
+A renewal is not refused for this when the certificate it renews, checked by the server (same CA, valid, not revoked nor replaced), has every name asked for already, compared exactly and by type (a wildcard does not stand for its subdomains; DNS names ignore case and the final dot), and the same organization and units. The policy asking for the most votes then governs, the first by priority when equal. This holds for a renewal by an operator, in bulk or by the scheduler, EST `simplereenroll`, SCEP, WSTEP, and an ACME order for the same names as the newest certificate of its account from the same CA and profile. EST `simpleenroll` is always a new request.
+
+A revocation is never refused for this, whatever the certificate: it is queued under the strictest of the policies that apply, or, when they do not combine, under the one asking for the most votes, the first by priority when equal. This holds for a certificate, in bulk, for a user certificate, both members of a hybrid pair, a CA and a cross-certificate. When a certificate, its template or a policy cannot be read, the revocation is queued under the most demanding of the policies that may apply; when none may, it is performed. An administrator is never held. ACME `revokeCert` (`unauthorized`) and the removal of an mTLS enrollment (`409`) queue nothing: they name the policy that governs.
 
 `request_summary.posed_names` lists every name of the certificate when UCM sets them itself, for an order of [ACME device attestation](#attested-devices) (`CN=...`, `DNS:...`, `email:...`, and `permanent-identifier` when the serial number or UDID goes in the SAN): the CSR then gives its public key alone. It is empty for any other request, whose names are those of the request.
 
