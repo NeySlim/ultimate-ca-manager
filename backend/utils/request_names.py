@@ -186,6 +186,18 @@ def visible_host_text(name) -> str:
     return text.strip().rstrip('.').lower()
 
 
+def a_labels(name: str) -> str:
+    """*name* with each label outside ASCII in its A-label form (RFC 5890 §2.3.2.1); as written when it has none."""
+    import idna
+
+    def plain(label):
+        try:
+            return label if label.isascii() else idna.encode(label, uts46=True).decode('ascii')
+        except (idna.IDNAError, UnicodeError):
+            return label
+    return name if name.isascii() else '.'.join(map(plain, name.split('.')))
+
+
 def cn_may_be_host(cn) -> bool:
     """Whether *cn* is a host name or a wildcard, by the very rules that copy a CN to a DNS name, however
     it is written: a letter outside ASCII (an IDN) and a wildcard count as a letter there."""

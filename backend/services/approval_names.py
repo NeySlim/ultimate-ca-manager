@@ -125,10 +125,10 @@ def form_names(data: dict) -> list:
 
 def _allowed(template_id, buckets) -> dict:
     """*buckets* without the types the template of the request refuses, as the issuance drops them."""
-    from models import CertificateTemplate, db
+    from models import CertificateTemplate
     from services.template_service import allowed_implicit_buckets
-    template = db.session.get(CertificateTemplate, int(template_id)) if str(template_id or '').isdecimal() else None
-    return allowed_implicit_buckets(template, buckets)
+    from utils.row_id import row_of
+    return allowed_implicit_buckets(row_of(CertificateTemplate, template_id), buckets)
 
 
 def _texts(value) -> list:
@@ -220,25 +220,37 @@ def of_request(request_type, data) -> tuple:
 
 
 def _names_before_3_13(request_type, data) -> list:
-    """The names of a request queued without them, read from what its approval acts on."""
-    from models import CA, Certificate, db
-    cn = [data['cn']] if isinstance(data.get('cn'), str) else []
-    try:
-        if data.get('posed_names'):
-            return posed_entries(_texts(data['posed_names']))
-        if data.get('csr'):
-            return object_names(x509.load_pem_x509_csr(data['csr'].encode()))
-        if request_type == 'csr':
-            row = db.session.get(Certificate, data['csr_id'])
-            added = data.get('extra_san') or {}
-            return list(dict.fromkeys(stored_names(row.csr) + form_names(added)))
-        if request_type in ('renewal', 'revocation'):
-            return stored_names(db.session.get(Certificate, data['certificate_id']).crt)
-        if request_type == 'ca_revocation':
-            return ca_names(db.session.get(CA, data['target_ca_id']))
-    except Exception as e:  # noqa: BLE001 - its object is gone or does not read: the name it was queued with stays
-        logger.debug('Names of an approval request not read: %s', e)
-    return _entries(cn)
+    """The names of a request queued without them, read from what its approval acts on; the one it was
+    queued with once that is gone. Raises when it is there and does not read."""
+    from models import CA, Certificate
+    from utils.row_id import row_of
+    if data.get('posed_names'):
+        return posed_entries(_texts(data['posed_names']))
+    if data.get('csr'):
+        return object_names(x509.load_pem_x509_csr(data['csr'].encode()))
+    if request_type == 'csr':
+        row = row_of(Certificate, data.get('csr_id'))
+        if row is not None and row.csr:
+            return list(dict.fromkeys(stored_names(row.csr) + form_names(data.get('extra_san') or {})))
+    if request_type in ('renewal', 'revocation'):
+        row = row_of(Certificate, data.get('certificate_id'))
+        if row is not None and row.crt:
+            return stored_names(row.crt)
+    if request_type == 'ca_revocation':
+        ca = row_of(CA, data.get('target_ca_id'))
+        if ca is not None:
+            return ca_names(ca)
+    return _entries([data['cn']] if isinstance(data.get('cn'), str) else [])
+
+
+def told_names(request_type, data) -> tuple:
+    """``(names, label)`` of a request ``of_request`` cannot read whole: what it holds as names, and no more."""
+    data = shown_fields(request_type, data)
+    cn = data.get('cn') if isinstance(data.get('cn'), str) else None
+    names = _entries([cn], [f'{kind}:{v}' for field, kind in _SAN_FIELDS for v in _texts(data.get(field))]
+                     if request_type == 'certificate' else ())
+    names = names if request_type == 'certificate' else [written(n) for n in _texts(data.get('names'))] or names
+    return names, label(cn, names)
 
 
 # --- the operator's body

@@ -319,6 +319,18 @@ def _cn_list(cn) -> list:
     return [name for name in ([cn] if isinstance(cn, str) else cn or []) if name]
 
 
+def _scope_id(value):
+    """The id a request names a CA or a template by, None without one. Raises ValueError for anything
+    else: a policy scoped to it could not be told to apply."""
+    from utils.row_id import row_id
+    if value is None:
+        return None
+    found = row_id(value)
+    if found is None:
+        raise ValueError(f'{value!r} is not the id of a CA or of a template')
+    return found
+
+
 class PolicyEvaluationService:
     """Evaluates certificate requests against policies"""
 
@@ -328,7 +340,8 @@ class PolicyEvaluationService:
         whose CA (*ca_id*, or any of a tuple), template and name pattern
         cover the request, by priority (lower number first)."""
         operations = (operation,) if isinstance(operation, str) else tuple(operation)
-        ca_ids = tuple(ca_id) if isinstance(ca_id, (tuple, list)) else (ca_id,)
+        ca_ids = {_scope_id(i) for i in (ca_id if isinstance(ca_id, (tuple, list)) else (ca_id,))}
+        template_id = _scope_id(template_id)
         query = CertificatePolicy.query.filter_by(is_active=True)
         if approval:
             query = query.filter_by(requires_approval=True)
@@ -726,13 +739,13 @@ class PolicyEvaluationService:
         """Label match, case and root dot ignored (RFC 4343): ``*.x`` and ``.x`` cover
         the names under x, ``x`` covers x too; ``*.`` covers wildcard names only. A wildcard name
         stands for one label (RFC 9525 §6.3): covered as soon as it can be a covered name."""
-        from utils.request_names import visible_host_text
+        from utils.request_names import a_labels, visible_host_text
         if pattern.strip() in ('*.', '*'):
             return name.strip().startswith('*.')
         name = visible_host_text(name)
         if name.startswith('dns:'):
             name = name[4:].strip()
-        base = pattern.strip().lower().rstrip('.')
+        name, base = a_labels(name), a_labels(pattern.strip().lower().rstrip('.'))
         subdomains_only = base.startswith(('*.', '.'))
         base = base[2:] if base.startswith('*.') else base.lstrip('.')
         if not base:

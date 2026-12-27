@@ -167,9 +167,8 @@ def _link_duplicates(duplicate_ids, certificate_id):
 
 def _row(model, ref):
     """The row ``ref`` names, None when absent or not an id."""
-    if ref is None or not str(ref).isdecimal():
-        return None
-    return db.session.get(model, int(ref))
+    from utils.row_id import row_of
+    return row_of(model, ref)
 
 
 def _ca_for_request(data):
@@ -250,6 +249,16 @@ def _requester_out_of_scope(approval):
     return REQUESTER_OUT_OF_SCOPE
 
 
+def _requested_template(data):
+    """The template a stored request names, by the id its policies are found by; raises when it is not usable."""
+    from services.template_service import requested_template
+    named = data.get('template_id')
+    template, refused = requested_template(data)
+    if refused:
+        raise ValueError(refused if template is not None else f'Template {named} not found')
+    return template
+
+
 class UnissuableRequest(ValueError):
     """The stored request itself is invalid: the vote that completes the approvals closes it as rejected."""
 
@@ -287,6 +296,7 @@ def _issue_approved_csr(approval, data):
     ca = _ca_for_request(data)
     if ca is None:
         raise ValueError('The signing CA no longer exists')
+    _requested_template(data)
     duplicate_ids = _close_duplicate_requests(approval, 'csr_id', cert.id)
     sign_notices = []
     from cryptography.x509 import load_pem_x509_certificate
@@ -586,13 +596,8 @@ def _issue_approved_certificate(approval):
     # type / validity). Without this, approved requests silently degraded to
     # the legacy hardcoded profile and produced certs that were NOT what the
     # template promised.
-    template = None
-    if data.get('template_id'):
-        template = db.session.get(CertificateTemplate, data['template_id'])
-        if not template:
-            raise ValueError(f"Template {data['template_id']} not found")
-        if not template.is_active:
-            raise ValueError(f"Template '{template.name}' is disabled")
+    template = _requested_template(data)
+    if template is not None:
         from services.template_service import bucket_san_refusal
         san_refusal = bucket_san_refusal(template, data)
         if san_refusal:
@@ -1118,6 +1123,13 @@ def _validated_dns_pattern(rules):
         return 'dns_pattern must be a string'
     if ',' in pattern or any(c.isspace() for c in pattern.strip()):
         return 'dns_pattern holds a single pattern: create one policy per domain'
+    if not pattern.isascii():
+        # Stored as certificates write it, whatever form a request uses
+        from utils.request_names import a_labels
+        plain = a_labels(pattern.strip())
+        if not plain.isascii():
+            return f'dns_pattern {pattern!r} is not a domain name'
+        rules['san_restrictions'] = {**san, 'dns_pattern': plain}
     return None
 
 
@@ -1187,8 +1199,8 @@ def effective_policy_algorithms():
     leave for a CA and template, so a form offers only what issuance will accept
     (null = unrestricted)."""
     from services.policy_service import PolicyEvaluationService, PolicyViolation
-    ca_id = request.args.get('ca_id', type=int)
-    template_id = request.args.get('template_id', type=int)
+    from utils.row_id import row_id
+    ca_id, template_id = row_id(request.args.get('ca_id')), row_id(request.args.get('template_id'))
     key_types, digests = PolicyEvaluationService.effective_algorithms(ca_id, template_id)
     data = {'allowed_key_types': key_types, 'allowed_digests': digests,
             **PolicyEvaluationService.effective_signature_rules(ca_id, template_id),
@@ -1243,6 +1255,20 @@ def _approval_fields_refusal(data, policy=None):
         from models.group import Group
         if not _is_int(group_id) or db.session.get(Group, group_id) is None:
             return _refusal('Approval group not found', 'approval_group_not_found', 'approval_group_id')
+    return None
+
+
+def _scope_refusal_of(data, policy=None):
+    """400 for a ``ca_id`` or a ``template_id`` that names nothing, else None; each becomes the row's own id."""
+    for field, model, label in (('ca_id', CA, 'CA'), ('template_id', CertificateTemplate, 'Template')):
+        if data.get(field) in (None, ''):
+            if field in data:
+                data[field] = None
+        elif not _as_stored(data, policy, field):
+            row = _row(model, data[field])
+            if row is None:
+                return _refusal(f'{label} not found', f"{field.removesuffix('_id')}_not_found", field)
+            data[field] = row.id
     return None
 
 
@@ -1314,7 +1340,7 @@ def create_policy():
     emails, emails_error = validated_emails(data.get('notification_emails'))
     if emails_error:
         return error_response(emails_error, 400)
-    refused = _approval_fields_refusal(data)
+    refused = _approval_fields_refusal(data) or _scope_refusal_of(data)
     if refused:
         return refused
     refused, warnings, pool = _approval_feasibility(_approval_state(data))
@@ -1382,7 +1408,7 @@ def update_policy(policy_id):
     emails, emails_error = validated_emails(data.get('notification_emails'))
     if emails_error:
         return error_response(emails_error, 400)
-    refused = _approval_fields_refusal(data, policy)
+    refused = _approval_fields_refusal(data, policy) or _scope_refusal_of(data, policy)
     if refused:
         return refused
     refused, warnings, pool = _approval_feasibility(_approval_state(data, policy), policy, data)
@@ -1568,7 +1594,10 @@ def _with_rights(approval, member_of=None):
     related = approval.related_names()
     if related and data.get('request_summary') and ca_scope.covers(ca_scope.scope_of('read:certificates'), related[0]):
         data['request_summary']['related_certificate'] = related[1]
-    return {**data, 'decision_rights': _decision_rights(user, approval, member_of)}
+    rights = _decision_rights(user, approval, member_of)
+    if (data.get('request_summary') or {}).get('unreadable'):
+        rights = {**rights, 'approve': rights['approve'] or 'unreadable'}
+    return {**data, 'decision_rights': rights}
 
 
 def _group_membership_of(user):
@@ -1697,6 +1726,10 @@ def _approve_locked(request_id, comment, user, user_id, username):
         existing_votes = approval.get_approvals()
         if any(v.get('user_id') == user_id for v in existing_votes):
             return error_response('You have already voted on this request', 409)
+
+    if approval.unreadable():
+        return error_response('What this request asks for cannot be read, so it cannot be approved: '
+                              'reject it, and have it made again', 409)
 
     gone = _approval_target_gone(approval) or _requester_out_of_scope(approval)
     if gone:

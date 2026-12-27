@@ -10,6 +10,7 @@ from auth.ca_scope import ca_for
 from auth.unified import require_auth
 from fips_mode import FipsRestricted
 from utils.encryption import SecretUnreadable
+from utils.row_id import row_of
 from utils.response import success_response, error_response, created_response
 from utils import notices as notices_mod
 from utils.dn_validation import validate_dn_field
@@ -123,7 +124,7 @@ def create_certificate():
 
     # Get the CA
     ca_ref = data['ca_id']
-    ca = (db.session.get(CA, int(ca_ref)) if isinstance(ca_ref, int) or str(ca_ref).isdecimal()
+    ca = (row_of(CA, ca_ref) if isinstance(ca_ref, int) or str(ca_ref).isdecimal()
           else CA.query.filter_by(refid=str(ca_ref)).first())
     # A CA outside the caller's scope is not found, or refused when it can read it
     ca = ca_for(ca, 'write:certificates')
@@ -132,13 +133,11 @@ def create_certificate():
 
     # Resolve template: its digest is honored at signing and the link is
     # persisted on the issued row (usage counting, "template used" display)
-    template = None
-    if data.get('template_id'):
-        template = db.session.get(CertificateTemplate, data['template_id'])
-        if not template:
-            return error_response('Template not found', 404)
-        if not template.is_active:
-            return error_response(f"Template '{template.name}' is disabled", 400)
+    from services.template_service import requested_template
+    template, refused = requested_template(data)
+    if refused:
+        return error_response(refused, 400)
+    if template is not None:
         from services.template_service import bucket_san_refusal
         san_refusal = bucket_san_refusal(template, data)
         if san_refusal:

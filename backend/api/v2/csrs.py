@@ -19,6 +19,7 @@ from services.approval_gate import NamesApprovalConflict, PairApprovalConflict, 
 from services.approval_names import names_of, organization_of, others_of, signing_error, stored_names
 from services.cert.unique_subject import OVERRIDE_FIELD, SubjectTaken, override_requested, taken_response
 from utils.response import success_response, error_response, created_response, no_content_response
+from utils.row_id import row_of
 from utils import notices as notices_mod
 from utils.export_password import validate_export_password
 from utils.export_options import FORMAT, PASSWORD, read_export_options
@@ -94,7 +95,7 @@ def _ca_by_id_or_refid(ca_id):
     if ca_id is None or ca_id == '':
         return None
     if isinstance(ca_id, int) or str(ca_id).isdecimal():
-        return db.session.get(CA, int(ca_id))
+        return row_of(CA, ca_id)
     return CA.query.filter_by(refid=str(ca_id)).first()
 
 # Backend cert_type values that produce a CA record with signing authority.
@@ -1205,10 +1206,10 @@ def preview_csr_sans():
     ca_refusal = _ca_signing_refusal(backend_cert_type, extra_san)
     if ca_refusal:
         return error_response(*ca_refusal)
-    from services.template_service import disabled_template_error
-    disabled = disabled_template_error(data.get('template_id'))
-    if disabled:
-        return error_response(disabled, 400)
+    from services.template_service import requested_template
+    _template, refused = requested_template(data)
+    if refused:
+        return error_response(refused, 400)
     try:
         csr_obj = x509.load_pem_x509_csr(pem.strip().encode())
     except (ValueError, TypeError) as e:
@@ -1322,10 +1323,10 @@ def sign_csr(csr_id):
     if refusal:
         return error_response(refusal, 400)
 
-    from services.template_service import disabled_template_error
-    disabled = disabled_template_error(data.get('template_id'))
-    if disabled:
-        return error_response(disabled, 400)
+    from services.template_service import requested_template
+    _template, refused = requested_template(data)
+    if refused:
+        return error_response(refused, 400)
     try:
         san_refusal = _san_type_refusal(cert, data.get('template_id'), extra_san)
     except (ValueError, TypeError) as e:
@@ -1511,10 +1512,10 @@ def bulk_sign_csrs():
     ca = _signing_ca(_ca_by_id_or_refid(ca_id))
     if not ca.crt or not ca.has_private_key:
         return error_response('CA is not valid for signing', 400)
-    from services.template_service import disabled_template_error
-    disabled = disabled_template_error(data.get('template_id'))
-    if disabled:
-        return error_response(disabled, 400)
+    from services.template_service import requested_template
+    _template, refused = requested_template(data)
+    if refused:
+        return error_response(refused, 400)
 
     if no_expiry:
         refusal = _no_expiry_refusal(ca, 1, 0)

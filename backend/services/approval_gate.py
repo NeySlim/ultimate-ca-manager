@@ -22,6 +22,7 @@ from models.policy import ApprovalRequest, CertificatePolicy
 from utils.dn_parse import common_names, stored_dn_attributes
 from utils.validity import days_view, is_no_expiry
 from utils.pending_decision import lock_pending
+from utils.row_id import row_of
 from services.approval_names import ca_names, others_of, stored_names
 from services.policy_service import (APPROVAL_REQUEST_LIFETIME, RENEWAL_OPERATIONS,
                                      PolicyEvaluationService)
@@ -118,7 +119,7 @@ def stored_ca(data: dict):
     if ca_ref is None or isinstance(ca_ref, bool):
         return None
     if isinstance(ca_ref, int) or str(ca_ref).isdecimal():
-        return db.session.get(CA, int(ca_ref))
+        return row_of(CA, ca_ref)
     return CA.query.filter_by(refid=str(ca_ref)).first()
 
 
@@ -240,7 +241,8 @@ def _pair_names(cert, partner=None) -> dict:
     if partner.caref and partner.caref == cert.caref:
         return {'names': list(dict.fromkeys(names + theirs))}
     issuer = CA.query.filter_by(refid=partner.caref).first() if partner.caref else None
-    return {'names': names, 'related_names': theirs, 'related_ca_id': issuer.id if issuer is not None else None}
+    return {'names': names, 'related_names': theirs, 'related_ca_id': issuer.id if issuer is not None else None,
+            'related_ca_refid': partner.caref}
 
 
 def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = None,
