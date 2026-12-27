@@ -7,7 +7,7 @@ from typing import Optional, Tuple, List
 
 from models import db
 from models.acme_models import AcmeOrder
-from services.approval_names import posed_entries
+from services.approval_names import names_of, posed_entries
 from services.acme.devices import config as device_config
 from services.acme.devices import issuance as device_orders
 from utils.datetime_utils import utc_now
@@ -497,7 +497,8 @@ class IssuanceMixin:
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url, 'identifiers': json.loads(order.identifiers),
                        'posed_names': names.described()},
-                names=posed_entries(names.described()), renewed=lambda: held_certificate(order, ca))
+                names=posed_entries(names.described()), renewed=lambda: held_certificate(order, ca),
+                issued=names_of(*names))
         except protocol_approval.ApprovalsNotCombined as e:
             self._names_refused = True
             return None, str(e)

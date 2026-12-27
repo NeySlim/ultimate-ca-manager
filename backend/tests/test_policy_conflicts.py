@@ -3,7 +3,6 @@ name that is not DNS can only ask for more; a renewal that obtains no new name i
 import contextlib
 import json
 import types
-import uuid
 
 import pytest
 from cryptography import x509
@@ -26,22 +25,33 @@ SANDBOX, PROD = '*.sandbox.test', '*.prod.test'
 BOTH = ['bob.sandbox.test', 'db.prod.test']
 
 
+@contextlib.contextmanager
+def names_policies(app, ca_id, *wanted, operations=('issuance', 'renewal')):
+    """Approval policies by priority, each ``(pattern, votes, group)``, *group*: an id, True for a group of its own,
+    None; yields their ids."""
+    with contextlib.ExitStack() as stack:
+        ids = [stack.enter_context(approval_policy(app, ca_id, f'conflict-{n}-{_tag()}', operations=list(operations)))
+               for n in range(len(wanted))]
+        with app.app_context():
+            for priority, (pid, (pattern, votes, group)) in enumerate(zip(ids, wanted), 1):
+                if group is True:
+                    own = Group(name=f'conflict-{_tag()}')
+                    db.session.add(own)
+                    db.session.flush()
+                    group = own.id
+                row = db.session.get(CertificatePolicy, pid)
+                row.priority, row.min_approvers, row.approval_group_id = priority, votes, group
+                row.rules = json.dumps({'san_restrictions': {'dns_pattern': pattern}} if pattern else {})
+            db.session.commit()
+        yield ids
+
+
 @pytest.fixture
 def policies(app, groups):  # noqa: F811
-    """``make(ca_id, *(pattern, votes, group index or None))``: approval policies by priority; their ids."""
+    """``make(ca_id, *(pattern, votes, group index or None))``: the ids of these ``names_policies``."""
     with contextlib.ExitStack() as stack:
-        def make(ca_id, *wanted, operations=('issuance', 'renewal')):
-            ids = [stack.enter_context(approval_policy(app, ca_id, f'conflict-{n}-{_tag()}', operations=list(operations)))
-                   for n in range(len(wanted))]
-            with app.app_context():
-                for priority, (pid, (pattern, votes, group)) in enumerate(zip(ids, wanted), 1):
-                    row = db.session.get(CertificatePolicy, pid)
-                    row.priority, row.min_approvers = priority, votes
-                    row.approval_group_id = None if group is None else groups[group]
-                    row.rules = json.dumps({'san_restrictions': {'dns_pattern': pattern}} if pattern else {})
-                db.session.commit()
-            return ids
-        yield make
+        yield lambda ca_id, *wanted, **kwargs: stack.enter_context(names_policies(app, ca_id, *(
+            (pattern, votes, None if group is None else groups[group]) for pattern, votes, group in wanted), **kwargs))
 
 
 def _held(app, ids):
@@ -64,8 +74,19 @@ def test_a_name_of_a_lax_pattern_never_takes_the_place_of_the_general_approval(a
     assert r.status_code == 409 and body['type'] == NAMES_CONFLICT_PROBLEM, r.data
     assert 'request a separate certificate' in body['message']
     assert [g['names'] for g in body['details']['groups']] == [['x.sandbox.test'], ['secret.corp.test']]
-    assert 'the pattern example.com covers both' in body['message']
+    assert 'or widen a pattern' in body['message'] and 'the pattern example.com covers both' in body['message']
     assert _held(app, ids) == [0, 0]
+
+
+def test_a_csr_signed_alone_or_in_bulk_is_told_both_ways_out(app, create_ca, operator, auth_client, policies):  # noqa: F811
+    ca_id = create_ca(cn=f'Conflict CA {_tag()}')['id']
+    policies(ca_id, (SANDBOX, 1, 0), (None, 1, 1))
+    csr = _request(KEY, 'x.sandbox.test', ['secret.corp.test']).public_bytes(serialization.Encoding.PEM).decode()
+    csr_id = auth_client.post('/api/v2/csrs/upload', json={'pem': csr, 'name': _tag()}).get_json()['data']['id']
+    alone = operator.post(f'/api/v2/csrs/{csr_id}/sign', json={'ca_id': ca_id})
+    assert alone.status_code == 409 and alone.get_json()['type'] == NAMES_CONFLICT_PROBLEM
+    bulk = operator.post('/api/v2/csrs/bulk/sign', json={'ids': [csr_id], 'ca_id': ca_id}).get_json()['data']['failed']
+    assert [f['error'] for f in bulk] == [alone.get_json()['message']] and 'request a separate' in bulk[0]['error']
 
 
 def test_the_strict_pattern_and_the_general_policy_do_not_combine_either(app, create_ca, operator, policies):  # noqa: F811
@@ -106,6 +127,13 @@ def test_a_cn_that_may_name_a_host_is_judged_however_it_is_written(app, create_c
     policies(ca_id, (SANDBOX, 1, 0), (None, 1, 1))
     with app.app_context(), pytest.raises(NamesApprovalConflict):
         PolicyEvaluationService.check_approval_required(ca_id, cn=cn, san_list=['x.sandbox.test'])
+
+
+def test_a_cn_a_pattern_covers_is_judged_whatever_its_shape(app, create_ca, policies):
+    ca_id = create_ca(cn=f'Conflict CA {_tag()}')['id']
+    policies(ca_id, (SANDBOX, 1, 0), (PROD, 1, 1))
+    with app.app_context(), pytest.raises(NamesApprovalConflict):
+        PolicyEvaluationService.check_approval_required(ca_id, cn='Backend / db.prod.test', san_list=['x.sandbox.test'])
 
 
 @pytest.mark.parametrize('cn', ['db.prod.test\u200b', ' db.prod.test', 'db。prod。test', 'ｄｂ.prod.test', 'DB.Prod.Test..'])
@@ -326,6 +354,46 @@ def test_a_scep_renewal_over_the_wire(app, scep_ca, policies):  # noqa: F811
             assert _held(app, ids) == held
 
 
+SEPARATELY = 'request separate certificates for: bob.sandbox.test | db.prod.test'
+
+
+def test_a_new_est_or_wstep_request_reads_its_names_apart(app, client, policies, est_config, wstep_config):  # noqa: F811
+    from tests.test_est_rfc7030 import _basic_auth
+    from tests.test_protocol_approval_wstep import _issue_rst
+    with app.app_context():
+        _set_config('est_enabled', 'true')
+        est_id = CA.query.filter_by(refid=est_config['refid']).one().id
+    ids = [*policies(est_id, *TORN), *policies(wstep_config['id'], *TORN)]
+    csr = _request(KEY, dns=BOTH)
+    r = _post_csr(client, 'simpleenroll', csr, headers=_basic_auth())
+    assert r.status_code == 403 and r.data.decode().endswith(SEPARATELY) and 'conflict-' not in r.data.decode()
+    r = _issue_rst(client, csr)
+    assert r.status_code == 400 and SEPARATELY in r.data.decode() and 'conflict-' not in r.data.decode()
+    assert _held(app, ids) == [0] * 4
+
+
+def test_a_new_scep_request_reads_its_names_apart_and_is_closed(app, scep_ca, policies, monkeypatch):  # noqa: F811
+    from models import SCEPRequest
+    from services.scep.scep_service import SCEPService
+    from tests.test_scep_renewal_challenge import _message
+    from tests.test_scep_rfc8894_operations import _client_identity, _load_ca_material
+    ids, told, notified = policies(scep_ca, *TORN), [], []
+    real = SCEPService._create_error_response
+    monkeypatch.setattr(SCEPService, '_create_error_response',
+                        lambda self, info, text, **k: told.append((info, text)) or real(self, info, text, **k))
+    monkeypatch.setattr(SCEPService, '_notify_intune_failure', lambda self, _txn, _csr, text: notified.append(text))
+    with app.app_context():
+        ca, ca_cert, _ = _load_ca_material(scep_ca)
+        signer, _key_ = _client_identity('renewed', key=KEY)
+        SCEPService(ca.refid, challenge_password='', auto_approve=False).process_pkcs_req(
+            _message(ca_cert, signer, KEY, 19, _request(KEY, dns=BOTH)), '127.0.0.1')
+        (info, text), = told
+        assert info == SCEPService.FAIL_BAD_REQUEST and text.endswith(SEPARATELY) and 'conflict-' not in text
+        assert notified == [text]
+        assert SCEPRequest.query.filter_by(ca_refid=ca.refid, status='pending').count() == 0
+    assert _held(app, ids) == [0, 0]
+
+
 @pytest.mark.parametrize('case, held', [
     ('newest', True), ('replaces', True), ('one-more', False), ('one-more-replaces', False), ('first', False),
     ('other-account', False), ('other-account-replaces', False), ('revoked', False), ('expired', False), ('other-ca', False)])
@@ -334,6 +402,7 @@ def test_an_acme_renewal(app, request, client, acme_ca, policies, create_ca, cas
     from tests.test_acme_ari import _certid_for
     from tests.test_protocol_approval_acme_renewal import DAY, age, finalize, new_account, order_status, ready, request_of
     ca_id, account = acme_ca[0], new_account(app)
+    other = create_ca(cn=f'Conflict CA {_tag()}')['refid'] if case == 'other-ca' else None
     with app.app_context():
         db.session.add_all(AcmeLocalDomain(domain=d, issuing_ca_id=ca_id) for d in ('sandbox.test', 'prod.test'))
         db.session.commit()
@@ -351,7 +420,7 @@ def test_an_acme_renewal(app, request, client, acme_ca, policies, create_ca, cas
             if case == 'revoked':
                 row.revoked = True
             if case == 'other-ca':
-                row.caref = str(uuid.uuid4())
+                row.caref = other
             db.session.commit()
     if case == 'expired':
         age(app, prior, elapsed=100 * DAY)

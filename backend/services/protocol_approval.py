@@ -223,7 +223,8 @@ def expire_if_stale(approval) -> bool:
 def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_list=(),
                            csr_pem: str, identity: str, protocol_ref: str,
                            renewal: bool = False, extra: dict = None,
-                           former_refs=(), still_holding: Callable = None, names: list = None, renewed=None) -> Optional[ApprovalRequest]:
+                           former_refs=(), still_holding: Callable = None, names: list = None, renewed=None,
+                           issued: list = None) -> Optional[ApprovalRequest]:
     """``None`` when the request may be issued now, else the
     ``ApprovalRequest`` holding it: the one already open for *protocol_ref*
     (pending, or decided and not yet delivered), or a new one when a policy
@@ -253,7 +254,7 @@ def gate_protocol_issuance(protocol: str, *, ca, template_id=None, cn=None, san_
         from services.cert.issued_lookup import OK, issued_certificate_status
         certificate = renewed() if callable(renewed) else renewed
         return (certificate is not None and issued_certificate_status(ca, certificate)[1] == OK
-                and approval_names.no_new_name(names, extra, certificate))
+                and approval_names.no_new_name(issued or names, extra, certificate))
     others = approval_names.others_of(names)
     try:
         scope = dict(ca_id=ca.id, template_id=template_id, cn=cn, san_list=list(san_list or []),
