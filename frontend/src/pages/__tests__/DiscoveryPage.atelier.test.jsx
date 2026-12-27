@@ -239,7 +239,7 @@ describe('DiscoveryPage found certificates and history (the product views)', () 
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
     svc.getById.mockResolvedValue({ data: {
-      fingerprint_sha256: 'ab'.repeat(32), extensions: { subject_key_identifier: { value: 'a1b2c3d4' }, key_usage: { usages: ['digital_signature'], critical: true } },
+      fingerprint_sha256: 'ab'.repeat(32), extensions: { subject_key_identifier: { value: 'a1b2c3d4' }, authority_key_identifier: { key_id: 'BB:71', serial: '1234', issuer: [{ type: 'DirName', value: 'CN=Root' }] }, key_usage: { usages: ['digital_signature'], critical: true } },
     } })
     renderAt('/discovery?tab=discovered')
     fireEvent.click(await screen.findByRole('button', { name: 'intranet.example.com' }))
@@ -258,6 +258,8 @@ describe('DiscoveryPage found certificates and history (the product views)', () 
     // A key identifier is a digest too; an extension's OID and criticality under its value
     expect(row('Subject Key Identifier').querySelector('.code-value.hex')).toHaveTextContent('A1:B2:C3:D4')
     expect(row('Subject Key Identifier')).toHaveClass('wide')
+    expect(row('Authority Key Identifier').querySelector('.code-value.hex')).toHaveTextContent('BB:71')
+    expect(row('Authority Key Identifier')).toHaveTextContent('Issuer (DirName): CN=RootSerial Number: 12:34')
     expect(row('Key Usage').querySelector('dd.v > .sub')).toHaveTextContent('2.5.29.15 · inspector.cert.critical')
   })
 

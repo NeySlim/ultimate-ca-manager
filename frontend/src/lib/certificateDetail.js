@@ -45,10 +45,16 @@ export function serialHex(serial) {
   return (hex.length % 2 ? `0${hex}` : hex).match(/../g).join(':')
 }
 
+/** A serial the API gives in hexadecimal, as octets: "1234" reads "12:34", never the decimal 1234. */
+export function hexOctets(serial) {
+  const hex = String(serial ?? '').replace(/[:\s]/g, '').toUpperCase()
+  if (!/^[0-9A-F]+$/.test(hex)) return String(serial ?? '')
+  return (hex.length % 2 ? `0${hex}` : hex).match(/../g).join(':')
+}
+
 /** The lines of an authority key identifier: the key identifier bare, then the issuer and serial of its certificate. */
 export function akiLines(aki) {
-  const serial = aki?.serial
-  const octets = /^[0-9A-F]+$/i.test(serial ?? '') ? `${serial.length % 2 ? '0' : ''}${serial}`.toUpperCase().match(/../g).join(':') : serial
+  const octets = hexOctets(aki?.serial)
   return [
     aki?.key_id,
     ...(aki?.issuer || []).map((n) => (n.type === 'DirName' ? `Issuer (DirName): ${n.value}` : `Issuer: ${n.type}: ${n.value}`)),

@@ -1,6 +1,6 @@
 /** What the certificate inspector derives from the API detail. */
 import { describe, it, expect } from 'vitest'
-import { validityFacts, chainNodes, extensionRows, historyEntries, lastAcmeFailure, certificateKeyLabel, keyLabel, serialHex, certTypeLabel, originLabel, complianceReasonLabel } from '../certificateDetail'
+import { validityFacts, chainNodes, extensionRows, historyEntries, lastAcmeFailure, certificateKeyLabel, keyLabel, hexOctets, serialHex, certTypeLabel, originLabel, complianceReasonLabel } from '../certificateDetail'
 import { signatureHashName } from '../signatureName'
 
 const NOW = new Date('2026-11-20T12:00:00Z')
@@ -185,6 +185,12 @@ describe('lastAcmeFailure', () => {
     const orders = [{ id: 2, certificate_id: 7, status: 'invalid', error_message: 'dns', last_error_at: at(-5) }]
     expect(lastAcmeFailure({ id: 7, renewed_at: at(-1) }, orders)).toBeNull()
     expect(lastAcmeFailure({ id: 7 }, [])).toBeNull()
+  })
+})
+
+describe('hexOctets', () => {
+  it('reads a hexadecimal serial made of digits alone as hexadecimal', () => {
+    expect(['10', '1234', 'abc', '4A:8B', '0', '-80', '', null].map(hexOctets)).toEqual(['10', '12:34', '0A:BC', '4A:8B', '00', '-80', '', ''])
   })
 })
 

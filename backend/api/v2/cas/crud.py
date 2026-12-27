@@ -857,7 +857,8 @@ def ca_certificate_fields(ca, crl_status, next_crl_update):
         from utils.serial_format import format_serial_colon
         serial_raw = details.get('serial_number')
         if serial_raw:
-            out['serial_number'] = format_serial_colon(serial_raw)
+            # Hexadecimal here: read as such, "1234" would pass for a decimal
+            out['serial_number'] = format_serial_colon(int(serial_raw, 16))
     except Exception:
         # Fallback if parsing fails
         pass

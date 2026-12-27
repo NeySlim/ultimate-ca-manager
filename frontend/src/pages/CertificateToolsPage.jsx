@@ -355,7 +355,7 @@ export default function CertificateToolsPage() {
       issuer: e?.authority_cert_issuer?.map((v) => ({ type: v.slice(0, v.indexOf(':')), value: v.slice(v.indexOf(':') + 1) })) })
     const label = t('details.ext.aki')
     return lines.length > 0 && { label, long: true,
-      value: lines.map((v) => <div key={v}>{isOctets(v) ? <CodeValue value={v} kind="hex" label={label} /> : v}</div>) }
+      value: lines.map((v, i) => <div key={i}>{isOctets(v) ? <CodeValue value={v} kind="hex" label={label} /> : v}</div>) }
   }
   const dated = (value) => value && formatDate(value)
   // A digest in its chip on a long row; a serial in octets (the API writes it in hexadecimal, unpadded)

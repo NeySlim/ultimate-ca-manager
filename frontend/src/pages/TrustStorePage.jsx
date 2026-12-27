@@ -26,7 +26,7 @@ import { soleImported } from '../lib/importResult'
 import { trustStoreExpiryStatus } from '../lib/expiry'
 import { runInBatches } from '../lib/bulkChunks'
 import { useOpenEntity } from '../hooks/useOpenEntity'
-import { certificateKeyLabel, serialHex } from '../lib/certificateDetail'
+import { certificateKeyLabel, hexOctets } from '../lib/certificateDetail'
 import { dateOf, dateTimeOf } from './admin/adminDates'
 import { PemPanel } from './certificates/inspector/PemPanel'
 import { trustStoreText } from './pki/systemTexts'
@@ -447,7 +447,7 @@ export default function TrustStorePage() {
               <Facts items={[
                 { ...fact(t('common.issuer'), open.issuer), long: true, wide: true },
                 // a serial of more than 8 bytes goes under its term when narrow, as the CA panel's
-                { ...fact(t('common.serialNumber'), serialHex(open.serial_number)), kind: 'hex', long: serialHex(open.serial_number).length > 23 },
+                { ...fact(t('common.serialNumber'), hexOctets(open.serial_number)), kind: 'hex', long: hexOctets(open.serial_number).length > 23 },
                 fact(t('common.keyType'), certificateKeyLabel(open)),
                 fact(t('common.issuerSignatureAlgorithm'), open.signature_algorithm),
                 fact(t('common.validFrom'), dateOf(open.not_before, locale)),

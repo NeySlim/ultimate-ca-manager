@@ -19,6 +19,7 @@ from cryptography.utils import CryptographyDeprecationWarning
 from cryptography.x509.oid import NameOID
 
 from models import CA, AuditLog, Certificate, db
+from tests.ca_scope_support import world  # noqa: F401 (fixture)
 from tests.fixtures.cross_pki import key_pem, make_cert, new_key, openssl_verify, pem
 from utils.key_codec import store_pem_bytes
 
@@ -399,6 +400,30 @@ def test_certificates_are_named_only_to_who_reads_them(app, auth_client, permiss
     assert answer.status_code == 200, answer.get_json()
     data = answer.get_json()['data']
     assert data['aki_serial_bound'] == 1 and len(data['aki_serial_bound_items']) == named
+
+
+def test_certificates_are_named_within_the_ca_scope_of_the_reader(app, world):  # noqa: F811
+    from auth.unified import AuthManager
+    from tests.ca_scope_scene import KeyClient
+    ca_id, other = _bound_root(app, 'aki scope', 1), world.ca()
+    for scope, named in ((ca_id, 1), (other, 0)):
+        user = world.user(custom_role=world.role(
+            permissions=['write:cas'], scoped=['read:certificates'], ca_ids=[scope]))
+        with app.app_context():
+            key = AuthManager().create_api_key(user, 'aki scope', ['write:cas', 'read:certificates'])['key']
+        answer = KeyClient(app, key).get(f'/api/v2/cas/{ca_id}/reissue-same-key')
+        assert answer.status_code == 200, answer.get_json()
+        data = answer.get_json()['data']
+        assert data['aki_serial_bound'] == 1 and len(data['aki_serial_bound_items']) == named
+
+
+@pytest.mark.parametrize('serial, shown', [
+    (b'\x10', '10'), (b'\x12\x34', '12:34'), (b'\x10\x00\x01', '10:00:01'), (b'\x00', '00'), (b'\x80', '-80'), (b'\x0a\xbc', '0A:BC')])
+def test_the_ca_detail_shows_the_serial_of_its_certificate(app, auth_client, monkeypatch, serial, shown):
+    monkeypatch.setitem(SERIALS, 'shown', serial)
+    cn, key, der = _root('shown', 'shown')
+    ca_id, _ = _store(app, cn, der, key)
+    assert auth_client.get(f'/api/v2/cas/{ca_id}').get_json()['data']['serial_number'] == shown
 
 
 def test_the_aki_names_its_issuer_and_a_zero_serial(app, auth_client):

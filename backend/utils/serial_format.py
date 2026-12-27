@@ -182,12 +182,13 @@ def format_serial_colon(serial: str | int | None) -> str:
         return ''
     n = serial_to_int(serial)
     if n is not None:
-        hex_str = format(n, 'X')
+        hex_str = format(abs(n), 'X')
     else:
         hex_str = str(serial).replace(':', '').upper()
     if len(hex_str) % 2:
         hex_str = '0' + hex_str
-    return ':'.join(hex_str[i:i + 2] for i in range(0, len(hex_str), 2))
+    sign = '-' if n is not None and n < 0 else ''
+    return sign + ':'.join(hex_str[i:i + 2] for i in range(0, len(hex_str), 2))
 
 
 def serial_to_hex(serial: str | int | None) -> str:

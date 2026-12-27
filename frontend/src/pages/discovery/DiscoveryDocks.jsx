@@ -9,7 +9,7 @@ import { ActionMenu, Btn, CodeValue, Dock, DockBody, Facts, Icon, Pill, RecordLi
 import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { discoveryService } from '../../services'
 import { formatDate } from '../../lib/utils'
-import { extensionRows, isOctets, serialHex } from '../../lib/certificateDetail'
+import { extensionRows, hexOctets, isOctets } from '../../lib/certificateDetail'
 import { digestHex } from '../../lib/digestHex'
 import { keyAlgorithmLabel } from '../../lib/keyAlgorithms'
 import { protocolLabel } from '../../lib/starttls'
@@ -156,7 +156,7 @@ export function FoundDock({ cert, onClose, actions }) {
                 action: cert.ucm_certificate_id
                   && <button type="button" className="text-link" onClick={() => openEntity('certificate', cert.ucm_certificate_id)}>#{cert.ucm_certificate_id}</button> },
               !failed && (cert.serial_number
-                ? { label: t('common.serialNumber'), value: serialHex(cert.serial_number), kind: 'hex', long: serialHex(cert.serial_number).length > 23 }
+                ? { label: t('common.serialNumber'), value: hexOctets(cert.serial_number), kind: 'hex', long: hexOctets(cert.serial_number).length > 23 }
                 : { label: t('common.serialNumber'), absent: '—' }),
               !failed && moment(t('common.notBefore'), cert.not_before),
               !failed && [t('common.notAfter'), <FoundEnd key="end" cert={cert} time />],
@@ -175,7 +175,7 @@ export function FoundDock({ cert, onClose, actions }) {
                 // A key identifier takes the whole width, its octets on lines of their own
                 key: r.key, label: r.label, long: !HEX_EXTENSIONS.has(r.key), wide: HEX_EXTENSIONS.has(r.key),
                 value: HEX_EXTENSIONS.has(r.key)
-                  ? r.values.map((v) => <div key={v}>{isOctets(v) ? <CodeValue value={digestHex(v)} kind="hex" label={r.label} /> : v}</div>)
+                  ? r.values.map((v, i) => <div key={i}>{isOctets(digestHex(v)) ? <CodeValue value={digestHex(v)} kind="hex" label={r.label} /> : v}</div>)
                   : <>{r.values.map((v, i) => <span key={i}>{i > 0 && <br />}{v}</span>)}</>,
                 sub: <span className="mono">{r.oid}{r.critical ? ` · ${t('inspector.cert.critical')}` : ''}</span>,
               }))
