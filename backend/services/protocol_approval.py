@@ -20,6 +20,7 @@ from cryptography.x509.oid import NameOID
 from models import db
 from models.policy import ApprovalRequest
 from utils.datetime_utils import utc_isoformat, utc_now
+from utils.pending_decision import lock_pending
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +170,9 @@ def expire_if_stale(approval) -> bool:
     and let its protocol follow; True when it did."""
     from services.approval_gate import approval_is_expired
     if approval.status != 'pending' or not approval_is_expired(approval):
+        return False
+    if (lock_pending(ApprovalRequest, approval.id) or approval).status != 'pending':
+        db.session.commit()  # decided since it was read: that decision stands
         return False
     approval.status = 'expired'
     approval.resolved_at = utc_now()

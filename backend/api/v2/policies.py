@@ -109,7 +109,11 @@ def _approval_is_expired(approval):
 
 def _expire_request(approval, notify=True):
     """Close a request found past its deadline; its protocol (if any) follows
-    (a read route passes *notify* False: no Intune call from a GET)."""
+    (a read route passes *notify* False: no Intune call from a GET). One decided since it was
+    read keeps its decision."""
+    if (lock_pending(ApprovalRequest, approval.id) or approval).status != 'pending':
+        db.session.commit()
+        return
     approval.status = 'expired'
     approval.resolved_at = utc_now()
     ok, _err = safe_commit(logger, "Failed to expire request")

@@ -161,3 +161,28 @@ def test_two_retries_of_a_client_claim_one_delivery(app, approval_rows, monkeypa
         claim('first')
         racer[0].join(60)
     assert claims == {'first': True, 'second': False}
+
+
+@pytest.mark.parametrize('where', ['protocol', 'read-route'])
+def test_an_expiry_does_not_undo_an_approval_committed_meanwhile(
+        app, auth_client, approval_rows, monkeypatch, two_connections, where):
+    from datetime import timedelta
+    from api.v2 import policies
+    from services import approval_gate, protocol_approval
+    from utils.datetime_utils import utc_now
+    request_id = approval_rows(status='pending', request_data='{}', expires_at=utc_now() - timedelta(hours=1))
+
+    def approved():
+        _elsewhere(update(ApprovalRequest).where(ApprovalRequest.id == request_id).values(status='approved'))
+    with two_connections():
+        if where == 'protocol':
+            calls = _during(monkeypatch, approval_gate, 'approval_is_expired', approved, static=False)
+            with app.app_context():
+                assert protocol_approval.expire_if_stale(db.session.get(ApprovalRequest, request_id)) is False
+        else:
+            calls = _during(monkeypatch, policies, '_approval_is_expired', approved, static=False)
+            shown = auth_client.get(f'/api/v2/approvals/{request_id}')
+            assert shown.get_json()['data']['status'] == 'approved'
+        assert calls
+        with app.app_context():
+            assert db.session.get(ApprovalRequest, request_id).status == 'approved'
