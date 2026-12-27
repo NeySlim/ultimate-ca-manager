@@ -112,6 +112,41 @@ def test_a_request_that_cannot_be_issued_says_why(app, auth_client, waiting):
     read = _read(auth_client, request_id)
     assert read['terms'] is None and read['terms_error'] == 'The CA is offline: bring it back online first'
     assert _approve(auth_client, request_id).status_code == 409
+    with app.app_context():
+        CA.query.filter_by(refid=db.session.get(SCEPRequest, request_id).ca_refid).one().offline = False
+        db.session.commit()
+    # The page still open read nothing: it is sent back to read, whatever a script may do without a digest
+    r = _approve(auth_client, request_id, terms_digest='')
+    assert r.status_code == 409 and r.get_json()['type'] == CHANGED, r.data
+    now = _read(auth_client, request_id)
+    assert now['status'] == 'pending' and _approve(auth_client, request_id, terms_digest=now['terms']['digest']).status_code == 200
+
+
+@pytest.mark.parametrize('at_the_commit', [True, False])
+def test_an_approval_that_meets_another_writer_is_to_be_tried_again(app, auth_client, waiting, monkeypatch, at_the_commit):
+    import sqlite3
+    from sqlalchemy.exc import OperationalError
+    from services.scep.scep_service import SCEPService
+    request_id, _ = waiting()
+    locked = sqlite3.OperationalError('database is locked')
+    locked.sqlite_errorcode = sqlite3.SQLITE_BUSY
+
+    def busy(*_a, **_k):
+        raise OperationalError('COMMIT', {}, locked)
+
+    def issued_then_busy(*_a, **_k):
+        monkeypatch.setattr(db.session, 'commit', busy)
+        return 'never-kept'
+    terms = _read(auth_client, request_id)['terms']
+    with monkeypatch.context() as m:
+        from api.v2 import scep
+        from services import approval_terms
+        m.setattr(scep, '_terms_read', lambda _id: approval_terms.Outcome(terms))
+        m.setattr(SCEPService, '_auto_approve_request', issued_then_busy if at_the_commit else busy)
+        r = _approve(auth_client, request_id)
+        monkeypatch.undo()
+    assert r.status_code == 503 and r.headers['Retry-After'], r.data
+    assert _read(auth_client, request_id)['status'] == 'pending'
 
 
 def test_a_digest_that_is_no_text_is_refused_and_a_missing_request_is_not_found(auth_client, waiting):

@@ -27,9 +27,9 @@ export const scepService = {
     return apiClient.get(`/scep/requests/${id}`)
   },
 
-  /** *termsDigest*: the terms the approver read; the server refuses to issue any other. */
+  /** *termsDigest*: the terms the approver read, '' when they could not be told; the server refuses to issue any other. */
   async approveRequest(id, termsDigest) {
-    return apiClient.post(`/scep/${id}/approve`, { terms_digest: termsDigest || undefined })
+    return apiClient.post(`/scep/${id}/approve`, { terms_digest: termsDigest ?? '' })
   },
 
   async rejectRequest(id, reason) {

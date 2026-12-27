@@ -32,6 +32,7 @@ from utils.key_codec import load_pem_bytes, refuse_eddsa_key
 from utils.csr_extensions import csr_extensions
 from utils.datetime_utils import utc_now
 from utils.file_naming import cert_cert_path
+from utils.pending_decision import is_locked
 
 from services.scep.crypto_helpers import (
     AES128_CBC,
@@ -969,6 +970,8 @@ class SCEPService:
         except Exception as e:
             db.session.rollback()
             logger.error(f"SCEP approve_request: DB commit failed: {e}")
+            if is_locked(e):
+                raise  # to be tried again, the request still waits
             return None
 
         return cert_refid

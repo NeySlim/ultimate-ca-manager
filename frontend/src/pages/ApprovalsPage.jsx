@@ -267,7 +267,7 @@ export default function ApprovalsPage() {
       setActionLoading(true)
       let result
       if (type === 'approve') {
-        result = await approvalsService.approve(req.id, comment || undefined, digest || undefined)
+        result = await approvalsService.approve(req.id, comment || undefined, digest)
         if (result?.data?.certificate_issued && result.data.certificate?.revoked) {
           showSuccess(t('approvals.revocationPerformed'))
         } else if (result?.data?.certificate_issued) {

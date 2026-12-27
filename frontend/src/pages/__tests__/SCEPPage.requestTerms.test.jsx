@@ -67,4 +67,11 @@ describe('SCEPPage: what a waiting request issues', () => {
     const { section } = await open()
     expect(await within(section).findByTestId('terms-error')).toHaveTextContent('The CA is offline')
   })
+
+  it('says that it renews', async () => {
+    scepService.getRequests.mockResolvedValue({ data: [{ id: 5, status: 'pending', renewal: true, subject: 'CN=device.test', transaction_id: 'txn', created_at: '2026-01-01T00:00:00Z' }] })
+    scepService.getRequest.mockResolvedValue({ data: { terms: TERMS } })
+    const { section } = await open()
+    expect(section).toHaveTextContent('approvals.requestType.renewal')
+  })
 })

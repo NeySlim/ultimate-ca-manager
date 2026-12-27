@@ -1410,7 +1410,7 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
         return _close_request_target_gone(approval, gone, user_id, username)
 
     asked = approval_terms.stored(approval)
-    if outcome.digest and (as_read or (asked or outcome.terms)['digest']) != outcome.digest:
+    if outcome.digest and (as_read if as_read is not None else (asked or outcome.terms)['digest']) != outcome.digest:
         db.session.rollback()
         return terms_changed(approval_terms.changes(asked, outcome.terms))
 

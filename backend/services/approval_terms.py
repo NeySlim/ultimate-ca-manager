@@ -166,7 +166,8 @@ def _raw(ext, certificate, paired) -> dict:
     text = ad_security_extension_sid(certificate) if ext.oid == _SID_SECURITY_EXT_OID else None
     return {'oid': ext.oid.dotted_string, 'name': extension_name(ext.oid), 'critical': ext.critical,
             'value': None if paired and ext.oid == RELATED_CERT_EXTENSION_OID else text or (
-                value if len(value) <= _LONGEST_VALUE else f'{value[:_LONGEST_VALUE]}…')}
+                value if len(value) <= _LONGEST_VALUE else  # cut, a change beyond the cut still shows
+                f'{value[:_LONGEST_VALUE]}… sha256:{hashlib.sha256(bytes.fromhex(value)).hexdigest()}')}
 
 
 def terms_of(certificate, issuer: Issuer, given_key=False, paired=False) -> dict:

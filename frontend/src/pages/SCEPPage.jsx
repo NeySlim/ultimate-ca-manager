@@ -391,6 +391,7 @@ export default function SCEPPage() {
       {selectedRequest.status === 'pending' && (
         <div className="space-y-2" data-testid="scep-terms">
           <h4 className="text-sm font-semibold text-text-primary">{t('approvals.terms.title')}</h4>
+          {selectedRequest.renewal && <Badge variant="info" size="sm">{t('approvals.requestType.renewal')}</Badge>}
           <TermsRead read={read} issuer />
           <RequestNames summary={read.summary?.terms} />
         </div>

@@ -208,6 +208,8 @@ def test_a_request_held_before_is_told_and_still_approved(app, auth_client, seco
     listed = auth_client.get('/api/v2/approvals').get_json()['data']
     assert next(r for r in listed if r['id'] == approval_id)['request_summary']['terms'] is None
     assert 'timeStamping' in _names(_read(auth_client, approval_id)['request_summary'])
+    r = _approve(second_approver, approval_id, terms_digest='')  # a page that could not read them
+    assert r.status_code == 409 and r.get_json()['type'] == CHANGED, r.data
     _approved(second_approver, approval_id)
 
 
@@ -327,6 +329,19 @@ def test_a_renewal_says_that_it_changes_nothing_or_what(app, auth_client, operat
         issued = _approved(auth_client, approval_id, terms_digest=now['terms']['digest'])
         assert '1.3.6.1.4.1.99999.8' in {
             e.oid.dotted_string for e in _certificate(app, issued).extensions}
+
+
+def test_a_long_extension_that_differs_at_its_end_is_told(app, auth_client, operator, held_ca):
+    def ending(last):
+        content = b'A' * 700 + last
+        return json.dumps([{'oid': '1.3.6.1.4.1.99999.8', 'critical': False,
+                            'value': (b'\x0c\x82' + len(content).to_bytes(2, 'big') + content).hex()}])
+    template_id = _template(app, custom_extensions=ending(b'1'))
+    approval_id = _form(operator, held_ca, template_id)
+    before = _read(auth_client, approval_id)['request_summary']['terms']
+    _give(app, template_id, custom_extensions=ending(b'2'))
+    after = _read(auth_client, approval_id)['request_summary']['terms']
+    assert approval_terms.changes(before, {**after, 'validity_seconds': after['validity_seconds'] + 5}, slack=60) == ['extensions']
 
 
 # --- what else the digest covers, and how a refusal is told

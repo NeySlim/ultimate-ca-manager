@@ -13,7 +13,7 @@ from models import db, SCEPRequest, SystemConfig, CA
 from services.audit_service import AuditService
 from services.policy_service import PolicyViolation
 from services.ad_connector.renewal_identity import RenewalAccountGone, RenewalIdentityUnresolved
-from utils.pending_decision import busy_answers_503
+from utils.pending_decision import busy_answers_503, is_locked
 from utils.signature_watch import NotAsRead
 from datetime import datetime, timedelta, timezone
 import secrets
@@ -232,8 +232,8 @@ def _close_refused(request_id, username, reason):
 @require_auth(['write:scep'])
 @busy_answers_503
 def approve_scep_request(request_id):
-    """Approve SCEP request. ``terms_digest`` (optional): the terms the approver read; the CA signs nothing
-    but what its reading here gives"""
+    """Approve SCEP request. ``terms_digest`` (optional): the terms the approver read, empty when they could
+    not be told; the CA signs nothing but what its reading here gives"""
     data = request.get_json(silent=True)
     as_read = data.get('terms_digest') if isinstance(data, dict) else None
     if as_read is not None and not isinstance(as_read, str):
@@ -254,7 +254,7 @@ def approve_scep_request(request_id):
     from api.v2.policies import refused_as_not_read, terms_changed
     from services import approval_terms
     outcome = _terms_read(request_id) or approval_terms.Outcome()
-    if as_read and outcome.digest and as_read != outcome.digest:
+    if as_read is not None and outcome.digest and as_read != outcome.digest:
         return terms_changed([])
     scep_req = db.session.get(SCEPRequest, request_id)
     if scep_req is None or scep_req.status != 'pending':
@@ -293,9 +293,11 @@ def approve_scep_request(request_id):
         logger.warning(f"SCEP approve: issuance refused for request {request_id}: {e}")
         return error_response(str(e), 409)
     except Exception as e:
+        if is_locked(e):
+            raise
         logger.error(f"SCEP approve: issuance failed for request {request_id}: {e}", exc_info=True)
         db.session.rollback()
-        return error_response('Failed to issue the certificate for this request', 500)
+        return error_response(outcome.error or 'Failed to issue the certificate for this request', 500)
     if not cert_refid:
         db.session.rollback()
         return error_response('Failed to issue the certificate for this request', 500)

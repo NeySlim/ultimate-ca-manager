@@ -13,9 +13,9 @@ export const approvalsService = {
     return apiClient.get(`/approvals/${id}`)
   },
 
-  /** *termsDigest*: the terms the approver read; the server refuses to issue any other. */
+  /** *termsDigest*: the terms the approver read, '' when they could not be told; the server refuses to issue any other. */
   async approve(id, comment, termsDigest) {
-    return apiClient.post(`/approvals/${id}/approve`, { comment, terms_digest: termsDigest || undefined })
+    return apiClient.post(`/approvals/${id}/approve`, { comment, terms_digest: termsDigest ?? '' })
   },
 
   async reject(id, comment) {

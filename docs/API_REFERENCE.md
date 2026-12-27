@@ -1638,7 +1638,7 @@ Content-Type: application/json
 }
 ```
 
-`terms_digest`, optional, is the `terms.digest` that was read: when the request would now issue something else, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed`, and nothing is signed.
+`terms_digest`, optional, is the `terms.digest` that was read: when the request would now issue something else, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed`, and nothing is signed. An empty text says that they could not be read, and never matches terms that can be.
 
 ### Reject Request
 ```http
@@ -3862,7 +3862,7 @@ Content-Type: application/json
 }
 ```
 
-`terms_digest` is the `request_summary.terms.digest` the approver read, optional. UCM issues these terms or nothing: when the request would now issue others, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed` and the differing fields in `details.changes`; read the request again, then send its new digest. Without `terms_digest`, the terms compared are those at the time of the request. Each approval in `approvals` carries the digest it was given on (`terms`); once the terms change, it is marked `outdated`, no longer counts, and its author may approve again.
+`terms_digest` is the `request_summary.terms.digest` the approver read, optional. UCM issues these terms or nothing: when the request would now issue others, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed` and the differing fields in `details.changes`; read the request again, then send its new digest. An empty text says that the terms could not be read, and never matches terms that can be. Without `terms_digest`, the terms compared are those at the time of the request. Each approval in `approvals` carries the digest it was given on (`terms`); once the terms change, it is marked `outdated`, no longer counts, and its author may approve again.
 
 Approving or rejecting answers `503` with `Retry-After` when the SQLite database is held by another write: send it again.
 
