@@ -12,6 +12,7 @@ from models import db
 
 from security.master_key_bootstrap import OPT_OUT_KEY
 from auth.session_epoch import EPOCH_KEY as SESSION_EPOCH_KEY
+from utils.certificate_dates import DONE_KEY as DATES_KEY
 
 from .errors import BackupExportError
 
@@ -21,7 +22,7 @@ CONFIG_KEY = 'backup_installation_id'
 METADATA_KEY = 'installation_id'
 # Settings about this installation itself (the session epoch a restore advances
 # included): never exported, never restored
-LOCAL_SETTINGS = frozenset((CONFIG_KEY, OPT_OUT_KEY, SESSION_EPOCH_KEY))
+LOCAL_SETTINGS = frozenset((CONFIG_KEY, OPT_OUT_KEY, SESSION_EPOCH_KEY, DATES_KEY))
 
 
 def installation_id(create: bool = False) -> Optional[str]:

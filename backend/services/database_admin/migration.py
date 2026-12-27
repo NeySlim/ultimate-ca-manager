@@ -24,6 +24,7 @@ from typing import Dict, List, Tuple
 
 from sqlalchemy import create_engine, inspect, text
 
+from utils import certificate_dates
 from utils.db_url import postgres_connect_args, sqlalchemy_url
 
 from .copy import (
@@ -475,6 +476,10 @@ def migrate_data(target_url: str) -> Tuple[bool, str, dict]:
         # after the switch, and the check below is what makes it blocking.
         if target_is_pg:
             _reset_pg_sequences(target_engine)
+
+        # A database that was on a PostgreSQL outside UTC hands its shifted dates over with its rows
+        with target_engine.begin() as tx:
+            stats["dates_corrected"] = certificate_dates.correct(tx).corrected
 
         # 6. What landed is checked before the caller is told it can switch.
         stats["validation"] = verify_migration(

@@ -11,11 +11,25 @@ _TLS_SSLMODES = ('require', 'verify-ca', 'verify-full')
 _PREPARE_OFF = ('0', 'none', 'off', 'disable')
 
 
+def work_in_utc():
+    """Every psycopg connection opened from here on, on any engine: a date with an offset is
+    bound as naive UTC, what every column holds, and the session's own clock is in UTC.
+
+    PGTZ travels in the startup packet: it wins over the server's, the database's and the
+    role's zone, and a pooler in transaction mode follows it, unlike `options`.
+    """
+    os.environ['PGTZ'] = 'UTC'
+    from utils.pg_dates import register
+    register()
+
+
 def sqlalchemy_url(url: str) -> str:
-    """Pin a PostgreSQL URL to psycopg 3, which binds parameters on the server.
+    """Pin a PostgreSQL URL to psycopg 3, which binds parameters on the server, and to UTC.
 
     Any other explicit driver, and non-PostgreSQL URLs, are returned unchanged.
     """
+    if is_postgres_url(url):
+        work_in_utc()
     for prefix in _POSTGRES_PREFIXES:
         if url.startswith(prefix):
             return 'postgresql+psycopg://' + url[len(prefix):]

@@ -563,6 +563,13 @@ def create_app(config_name=None):
                 
                 # Migrations already run at startup before SQLAlchemy init
                 
+                # Dates an earlier version stored in the zone of the server; not repaired, retried at the next start
+                try:
+                    from utils import certificate_dates
+                    certificate_dates.correct_once(db.engine)
+                except Exception as e:
+                    app.logger.error(f"Stored dates not compared with their certificates: {type(e).__name__}: {e}")
+
                 # Run database health check and repair
                 app.logger.info("Running database health check...")
                 from database_health import check_and_repair_database

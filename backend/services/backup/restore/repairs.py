@@ -249,10 +249,24 @@ REPAIRS = (
 )
 
 
+def _shifted_dates() -> Dict[str, int]:
+    """An archive of a PostgreSQL outside UTC carries the dates it shifted, whatever engine reads it."""
+    from utils import certificate_dates
+    outcome = certificate_dates.correct(db.session.connection())
+    if outcome:
+        db.session.expire_all()
+    return outcome.corrected
+
+
 def replay_repairs(backup_data: Dict[str, Any], plan) -> Dict[str, Any]:
     """Every declared repair, on what this restore wrote. Returns what each one changed."""
     db.session.flush()
     done = {}
+    # Before the renewal schedule, which reads the end of the certificates; not the shape of a migration
+    corrected = _shifted_dates()
+    if corrected:
+        done['certificate_dates'] = corrected
+        logger.info("Restore: stored dates put back to those of their certificate: %s", corrected)
     for repair in REPAIRS:
         outcome = repair.run(backup_data, plan)
         if outcome:

@@ -1,0 +1,232 @@
+"""Stored validity dates put back to those of the certificate they were read from.
+
+Until 2.254.10 a PostgreSQL session outside UTC shifted, by its offset, the dates bound with one
+(utils/pg_dates.py). The zone may have changed since, so nothing but the certificate tells a
+shifted row from a right one: every row is compared, and only the ones that differ are written.
+Works on any SQLAlchemy connection, and never reads a date column as a Python date.
+"""
+import base64
+import logging
+import re
+import time
+from dataclasses import dataclass, field
+
+from sqlalchemy import DateTime, Integer, bindparam, inspect, text
+
+from utils.datetime_utils import to_naive_utc
+
+logger = logging.getLogger(__name__)
+
+BATCH = 2000
+# Characters of the stored certificate that hold its validity, unless its issuer name is very long
+_HEAD = 1600
+_LAST = '9999-12-31 23:59:59'
+# A zone is 14 hours at most from UTC, in seconds
+_WIDEST = 14 * 3600
+_ARMOUR = re.compile(rb'-----BEGIN (?:X\.?509 |TRUSTED )?CERTIFICATE-----([^-]*)')
+
+
+@dataclass(frozen=True)
+class Dates:
+    table: str
+    start: str
+    end: str
+    certificate: str
+
+
+CHECKED = (
+    Dates('certificate_authorities', 'valid_from', 'valid_to', 'crt'),
+    Dates('certificates', 'valid_from', 'valid_to', 'crt'),
+    Dates('auth_certificates', 'valid_from', 'valid_until', 'cert_pem'),
+    Dates('trusted_certificates', 'not_before', 'not_after', 'certificate_pem'),
+    Dates('discovered_certificates', 'not_before', 'not_after', 'pem_certificate'),
+)
+
+
+@dataclass
+class Outcome:
+    checked: int = 0
+    corrected: dict = field(default_factory=dict)   # table: rows written
+    unreadable: int = 0                             # rows whose certificate cannot be read, left alone
+    out_of_range: int = 0                           # dates past year 9999 brought back before the comparison
+
+    def __bool__(self):
+        return bool(self.corrected or self.out_of_range)
+
+    def describe(self):
+        written = ', '.join(f'{table} {rows}' for table, rows in sorted(self.corrected.items()))
+        return (f'{self.checked} certificate(s) compared with their stored dates, '
+                + (f'corrected: {written}' if written else 'none to correct')
+                + (f'; {self.out_of_range} date(s) past year 9999 brought back' if self.out_of_range else '')
+                + (f'; {self.unreadable} unreadable certificate(s) left as they are' if self.unreadable else ''))
+
+    def add(self, table, rows):
+        if rows:
+            self.corrected[table] = self.corrected.get(table, 0) + rows
+
+
+def _der_time(stamp):
+    """The DER of a YYYYMMDDHHMMSS instant as RFC 5280 s4.1.2.5 encodes it in a Validity."""
+    if '1950' <= stamp[:4] < '2050':
+        return b'\x17\x0d' + stamp[2:].encode() + b'Z'
+    return b'\x18\x0f' + stamp.encode() + b'Z'
+
+
+def _head_der(head):
+    """The first bytes of the DER in the first characters of a stored certificate; b'' when unclear."""
+    try:
+        raw = bytes(head) if isinstance(head, (bytes, memoryview)) else head.encode()
+        if b'-----' not in raw:
+            raw = base64.b64decode(raw[:len(raw) // 4 * 4])
+        body = _ARMOUR.search(raw).group(1).translate(None, b'\r\n \t')
+        return base64.b64decode(body[:len(body) // 4 * 4])
+    except Exception:  # noqa: BLE001 - the whole certificate is parsed instead
+        return b''
+
+
+def _certificate_dates(blob):
+    """(notBefore, notAfter) of a stored certificate as naive UTC, None when it cannot be read."""
+    from cryptography import x509
+    from utils.trust_pem import certificate_blocks
+    try:
+        raw = bytes(blob) if isinstance(blob, (bytes, memoryview)) else blob.encode()
+        if b'-----' not in raw:
+            raw = base64.b64decode(raw)
+        cert = x509.load_pem_x509_certificate(certificate_blocks(raw))
+        return to_naive_utc(cert.not_valid_before_utc), to_naive_utc(cert.not_valid_after_utc)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _stamp(postgres, column):
+    # The era keeps a date before year 1 apart; SQLite has none
+    return f"to_char({column}, 'YYYYMMDDHH24MISSBC')" if postgres else f"strftime('%Y%m%d%H%M%S', {column})"
+
+
+def _bring_into_range(conn, present):
+    """PostgreSQL alone stores the dates past year 9999 a shift made; Python can read none of them."""
+    count = 0
+    columns = [(d.table, c) for d in CHECKED for c in (d.start, d.end)] + [('revoked_serials', 'valid_to')]
+    for table, column in columns:
+        if column in present.get(table, ()):
+            count += conn.execute(text(
+                f"UPDATE {table} SET {column} = TIMESTAMP '{_LAST}' WHERE {column} >= TIMESTAMP '10000-01-01'")).rowcount
+            count += conn.execute(text(
+                f"UPDATE {table} SET {column} = TIMESTAMP '0001-01-01' WHERE {column} < TIMESTAMP '0001-01-01'")).rowcount
+    return count
+
+
+def _differing(rows, postgres):
+    """{id: (stored notBefore, stored notAfter)} of the rows the head of their certificate does not confirm."""
+    out = {}
+    for row_id, start, end, head in rows:
+        if start and end:
+            validity = _der_time(start[:14]) + _der_time(end[:14])
+            if (not postgres or start.endswith('AD') and end.endswith('AD')) and validity in _head_der(head):
+                continue
+        out[row_id] = (start, end)
+    return out
+
+
+def _write_dates(conn, dates, postgres, wrong):
+    """The dates as they were read are part of the condition: a row renewed meanwhile keeps its own."""
+    sets = ', '.join(f'{c} = CASE WHEN {c} IS NULL THEN NULL ELSE {{{name}}} END'
+                     for c, name in ((dates.start, 'start'), (dates.end, 'end')))
+    where = (f"id = {{id}} AND COALESCE({_stamp(postgres, dates.start)}, '') = {{was_start}} "
+             f"AND COALESCE({_stamp(postgres, dates.end)}, '') = {{was_end}}")
+    names = ('id', 'start', 'end', 'was_start', 'was_end')
+    if not postgres:
+        conn.execute(text(f'UPDATE {dates.table} SET {sets} WHERE {where}'.format(**{n: f':{n}' for n in names})
+                          ).bindparams(bindparam('start', type_=DateTime), bindparam('end', type_=DateTime)), wrong)
+        return
+    # One statement a page rather than one a row
+    kinds = dict(zip(names, ('bigint[]', 'timestamp[]', 'timestamp[]', 'text[]', 'text[]')))
+    arrays = ', '.join(f'CAST(:{n} AS {kinds[n]})' for n in names)
+    conn.execute(text(f'UPDATE {dates.table} SET {sets} FROM unnest({arrays}) AS v (v_id, v_start, v_end, v_was_start, '
+                      f'v_was_end) WHERE {where}'.format(**{n: f'v.v_{n}' for n in names})),
+                 {n: [row[n] for row in wrong] for n in names})
+
+
+def _check_table(conn, dates, postgres, outcome):
+    start, end = _stamp(postgres, dates.start), _stamp(postgres, dates.end)
+    # An unknown date stays unknown: only a stored one can be shifted
+    page = text(f'SELECT id, {start}, {end}, substr({dates.certificate}, 1, {_HEAD}) FROM {dates.table} '
+                f'WHERE id > :after AND {dates.certificate} IS NOT NULL '
+                f'AND ({dates.start} IS NOT NULL OR {dates.end} IS NOT NULL) ORDER BY id LIMIT {BATCH}')
+    whole = text(f'SELECT id, {dates.certificate} FROM {dates.table} WHERE id IN :ids').bindparams(
+        bindparam('ids', expanding=True))
+    after = 0
+    while rows := conn.execute(page, {'after': after}).fetchall():
+        after = rows[-1][0]
+        outcome.checked += len(rows)
+        differing = _differing(rows, postgres)
+        wrong = []
+        if differing:
+            for row_id, blob in conn.execute(whole, {'ids': list(differing)}).fetchall():
+                was_start, was_end = differing[row_id]
+                true = _certificate_dates(blob)
+                if true is None:
+                    outcome.unreadable += bool(blob)
+                    continue
+                expected = [d.strftime('%Y%m%d%H%M%S').zfill(14) + ('AD' if postgres else '') for d in true]
+                if all(was in (None, now) for was, now in zip((was_start, was_end), expected)):
+                    continue
+                wrong.append({'id': row_id, 'start': true[0], 'end': true[1],
+                              'was_start': was_start or '', 'was_end': was_end or ''})
+        if wrong:
+            _write_dates(conn, dates, postgres, wrong)
+            outcome.add(dates.table, len(wrong))
+
+
+def _revocation_records(conn):
+    """The CRL keeps a revocation record until the date copied from its certificate (RFC 5280 s3.3)."""
+    rows = conn.execute(text(
+        'SELECT r.id AS id, r.valid_to AS stored, c.valid_to AS held FROM revoked_serials r JOIN certificates c '
+        'ON c.caref = r.caref AND c.serial_number = r.serial_number WHERE r.valid_to <> c.valid_to'
+    ).columns(id=Integer, stored=DateTime, held=DateTime)).fetchall()
+    shifted = [{'id': row_id, 'at': held} for row_id, stored, held in rows
+               if abs((stored - held).total_seconds()) <= _WIDEST]
+    _write(conn, 'revoked_serials', 'valid_to', shifted)
+    return len(shifted)
+
+
+def _write(conn, table, column, rows):
+    if rows:
+        conn.execute(text(f'UPDATE {table} SET {column} = :at WHERE id = :id').bindparams(
+            bindparam('at', type_=DateTime)), rows)
+
+
+def correct(conn):
+    """Compare every stored validity with its certificate and write the rows that differ. Idempotent."""
+    inspector, postgres, outcome = inspect(conn), conn.dialect.name == 'postgresql', Outcome()
+    tables = set(inspector.get_table_names())
+    present = {name: {c['name'] for c in inspector.get_columns(name)}
+               for name in tables & {*(d.table for d in CHECKED), 'revoked_serials'}}
+    if postgres:
+        outcome.out_of_range = _bring_into_range(conn, present)
+    for dates in CHECKED:
+        if {dates.start, dates.end, dates.certificate} <= present.get(dates.table, set()):
+            _check_table(conn, dates, postgres, outcome)
+    if {'revoked_serials', 'certificates'} <= tables:
+        outcome.add('revoked_serials', _revocation_records(conn))
+    return outcome
+
+
+# Set once this database was gone through: it describes the database, no backup carries it
+DONE_KEY = 'certificate_dates_corrected'
+
+
+def correct_once(engine):
+    """At start, before anything reads a date: the comparison, once per PostgreSQL database.
+    SQLite never shifted one. The setting is committed with the rows: a cut start begins again."""
+    if engine.dialect.name != 'postgresql':
+        return None
+    with engine.begin() as conn:
+        if conn.execute(text('SELECT 1 FROM system_config WHERE key = :k'), {'k': DONE_KEY}).first():
+            return None
+        started = time.monotonic()
+        outcome = correct(conn)
+        conn.execute(text('INSERT INTO system_config (key, value, encrypted, updated_at) '
+                          "VALUES (:k, 'true', false, LOCALTIMESTAMP) ON CONFLICT (key) DO NOTHING"), {'k': DONE_KEY})
+    logger.info('Stored dates: %s (%.1f s)', outcome.describe(), time.monotonic() - started)
+    return outcome

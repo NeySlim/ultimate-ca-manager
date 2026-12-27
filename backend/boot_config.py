@@ -76,6 +76,8 @@ def open_boot_database(data_path: str):
         # keeps a blackholed server from hanging the gunicorn master, which
         # reads this before any worker forks.
         import psycopg
+        from utils.db_url import work_in_utc
+        work_in_utc()
         _scheme, _, rest = url.partition('://')
         return BootDatabase(
             psycopg.connect('postgresql://' + rest,
