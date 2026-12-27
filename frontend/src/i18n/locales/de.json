@@ -7006,6 +7006,7 @@
         "rejectedMany_other": "{{count}} Anfragen abgelehnt"
       },
       "cannot": {
+        "unreadable": "Der Inhalt dieser Anfrage kann nicht gelesen werden, sie kann daher nicht genehmigt werden. Lehnen Sie sie ab und lassen Sie sie neu stellen.",
         "own_request": "Sie können Ihre eigene Anfrage nicht genehmigen; Sie können sie jedoch ablehnen, um sie zurückzuziehen.",
         "not_in_group": "Nur Mitglieder der Genehmigungsgruppe der Richtlinie können über diese Anfrage entscheiden.",
         "already_voted": "Sie haben über diese Anfrage bereits abgestimmt.",

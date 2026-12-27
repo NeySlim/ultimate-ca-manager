@@ -7006,6 +7006,7 @@
         "rejectedMany_other": "{{count}} pedidos rejeitados"
       },
       "cannot": {
+        "unreadable": "O conteúdo deste pedido não pode ser lido, por isso não pode ser aprovado. Rejeite-o e peça que seja feito de novo.",
         "own_request": "Você não pode aprovar sua própria solicitação; ainda pode rejeitá-la para retirá-la.",
         "not_in_group": "Somente membros do grupo de aprovação da política podem decidir sobre esta solicitação.",
         "already_voted": "Você já votou nesta solicitação.",

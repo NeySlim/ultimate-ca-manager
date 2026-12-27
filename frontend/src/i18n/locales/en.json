@@ -7088,6 +7088,7 @@
         "rejectedMany_other": "{{count}} requests rejected"
       },
       "cannot": {
+        "unreadable": "What this request asks for cannot be read, so it cannot be approved. Reject it, and have it made again.",
         "own_request": "You cannot approve your own request; you may still reject it to withdraw it.",
         "not_in_group": "Only members of the policy's approver group can decide on this request.",
         "already_voted": "You have already voted on this request.",

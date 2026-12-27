@@ -7006,6 +7006,7 @@
         "rejectedMany_other": "{{count}} richieste rifiutate"
       },
       "cannot": {
+        "unreadable": "Il contenuto di questa richiesta non può essere letto, quindi non può essere approvata. Rifiutala e falla ripresentare.",
         "own_request": "Non puoi approvare la tua richiesta; puoi comunque rifiutarla per ritirarla.",
         "not_in_group": "Solo i membri del gruppo di approvazione della policy possono decidere su questa richiesta.",
         "already_voted": "Hai già votato su questa richiesta.",

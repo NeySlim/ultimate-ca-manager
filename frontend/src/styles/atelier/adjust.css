@@ -726,3 +726,5 @@
 :root .atl .host-cell>.sub{display:block;margin-top:1px;color:var(--muted);font-size:var(--fs-aid);font-weight:400;overflow:hidden;text-overflow:ellipsis}
 /* The queue's action column holds the longest of its labels, « Опубликовать сейчас », with its icon and padding. */
 @media not all and (max-width:800px){:root .atl .queue-row{grid-template-columns:18px minmax(0,1fr) 180px 206px}}
+/* A request's facts hold identifiers without a space (a SCEP transaction): they stay in their column */
+:root .atl .work-detail{overflow-wrap:anywhere}

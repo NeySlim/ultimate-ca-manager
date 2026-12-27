@@ -7007,6 +7007,7 @@
         "rejectedMany_other": "{{count}} solicitudes rechazadas"
       },
       "cannot": {
+        "unreadable": "No se puede leer lo que pide esta solicitud, por lo que no puede aprobarse. Rechácela y haga que se presente de nuevo.",
         "own_request": "No puede aprobar su propia solicitud; aún puede rechazarla para retirarla.",
         "not_in_group": "Solo los miembros del grupo de aprobación de la política pueden decidir sobre esta solicitud.",
         "already_voted": "Ya ha votado sobre esta solicitud.",
