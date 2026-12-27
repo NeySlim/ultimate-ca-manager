@@ -732,5 +732,8 @@
 :root .atl .term-usages{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 :root .atl .decision-terms{margin:10px 0 0;line-height:1.5;overflow-wrap:anywhere}
 :root .atl .decision-terms>.notice{margin:0 0 10px}
+:root .atl .decision-names{margin:10px 0 0;line-height:1.5;overflow-wrap:anywhere}
+:root .atl .decision-names>strong{display:block}
+:root .atl .decision-names summary{cursor:pointer;color:var(--accent)}
 :root .atl .decision-list>li+li{margin-top:16px}
 :root .atl .module-detail .notice+.kv{margin-top:10px}

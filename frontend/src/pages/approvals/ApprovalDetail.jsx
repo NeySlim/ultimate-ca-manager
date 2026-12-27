@@ -15,6 +15,7 @@ import { serialHex } from '../../lib/certificateDetail'
 import { requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed, approvalsCounted } from './approvalModel'
 import { RequestNames } from './RequestNames'
 import { TermsSection } from './RequestTerms'
+import { useRequestTerms } from './useRequestTerms'
 import { decidesOn, refusalOf } from '../../lib/caScope'
 
 const when = (d) => formatDate(d, { time: true })
@@ -54,7 +55,7 @@ function NamesSection({ req }) {
   )
 }
 
-export function ApprovalRequestPanel({ req }) {
+export function ApprovalRequestPanel({ req, read }) {
   const { t } = useTranslation()
   const openEntity = useOpenEntity()
   const s = req.request_summary || {}
@@ -73,7 +74,7 @@ export function ApprovalRequestPanel({ req }) {
   const told = !!s.terms
   return (
     <div className="module-detail">
-      <TermsSection req={req} />
+      <TermsSection req={req} read={read} />
       <Section title={t('approvals.work.detail.request')}>
         <Facts items={[
           [t('approvals.work.detail.id'), <span className="mono">#{req.id}</span>],
@@ -186,9 +187,12 @@ export function DecisionButtons({ onDecide, disabled, name, refused }) {
 }
 
 /** The dock of the open request; onDecide(kind) asks for a decision on it. */
-export function ApprovalDock({ req, section, onSection, onClose, onDecide }) {
+export function ApprovalDock({ req: listed, section, onSection, onClose, onDecide }) {
   const { t } = useTranslation()
   const { canWrite, canOnCa, canAny } = usePermission()
+  const read = useRequestTerms(listed)
+  // The approvals and the rights of now: one given on earlier terms no longer counts, and may be given again
+  const req = { ...listed, approvals: read.data?.approvals || listed.approvals, decision_rights: read.data?.decision_rights || listed.decision_rights }
   const title = requestTitle(req, t)
   const state = stateOf(req, t)
   // Decided on the request's own CA when write:approvals holds on some CAs only (#464)
@@ -201,7 +205,7 @@ export function ApprovalDock({ req, section, onSection, onClose, onDecide }) {
         actions={decidable && <DecisionButtons onDecide={onDecide} name={title} refused={req.decision_rights} />}
         sections={[['request', t('approvals.work.sections.request')], ['log', t('approvals.work.sections.log')]]}
         section={section} onSection={onSection} sectionsLabel={t('atelier.sectionsOf', { name: title })}>
-        {section === 'log' ? <ApprovalLog req={req} /> : <ApprovalRequestPanel req={req} />}
+        {section === 'log' ? <ApprovalLog req={req} /> : <ApprovalRequestPanel req={req} read={read} />}
       </DockBody>
     </Dock>
   )

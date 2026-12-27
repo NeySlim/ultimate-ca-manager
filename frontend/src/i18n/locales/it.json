@@ -6938,8 +6938,8 @@
         "rejectHint": "Obbligatorio per un rifiuto: aggiunto al log insieme alla decisione.",
         "reasonRequired": "Indica il motivo del rifiuto, almeno {{min}} caratteri.",
         "manyNote": "Ogni richiesta viene decisa a turno; se una non riesce, un esito indica quale e perché.",
-        "decidedNote": "La richiesta esce dalla coda, dalla barra di stato e dalla scheda Da gestire.",
-        "decidedNoteMany": "Le richieste escono dalla coda, dalla barra di stato e dalla scheda Da gestire.",
+        "decidedNote": "La richiesta esce dalla coda e dalla scheda Da gestire.",
+        "decidedNoteMany": "Le richieste escono dalla coda e dalla scheda Da gestire.",
         "csrNote": "Una CSR approvata emette il proprio certificato."
       },
       "sections": {
@@ -7067,7 +7067,11 @@
         "extensions": "estensioni",
         "critical": "estensioni critiche",
         "validity": "validità",
-        "related_certificate": "secondo certificato"
+        "related_certificate": "secondo certificato",
+        "issuer": "CA emittente",
+        "public_key": "chiave pubblica",
+        "signature_algorithm": "algoritmo di firma",
+        "not_before": "inizio della validità"
       },
       "usage": {
         "serverAuth": "Server TLS",
@@ -7077,8 +7081,11 @@
         "timeStamping": "Marcatura temporale",
         "OCSPSigning": "Firma delle risposte OCSP",
         "msSmartcardLogin": "Accesso con smart card",
-        "anyExtendedKeyUsage": "Qualsiasi uso"
-      }
+        "anyExtendedKeyUsage": "Qualsiasi uso",
+        "msCertificateRequestAgent": "Agente di richiesta certificati"
+      },
+      "signature": "Algoritmo di firma",
+      "start": "Valido dal"
     }
   },
   "messages": {

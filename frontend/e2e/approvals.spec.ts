@@ -181,6 +181,7 @@ for (const [kind, csr, body] of [
       const terms = dialog.getByTestId('decision-terms')
       await expect(terms).toContainText(ca.common_name)
       await expect(terms).toContainText('OCSP response signing')
+      await expect(dialog.getByTestId('decision-names')).toContainText('Names (')
       await expect(dialog.getByTestId('decision-confirm')).toBeEnabled()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
       if (shots) await page.screenshot({ path: `${shots}/${kind}-window-${width}.png` })
@@ -195,3 +196,50 @@ for (const [kind, csr, body] of [
     expect(decided.terms.kind).toBe(kind === 'ca' ? 'ca' : 'leaf')
   })
 }
+
+test('a grouped decision warns of each request, with its names', async ({ page, api, signIn }) => {
+  const ca = await createCA(api)
+  await api.post('/policies', { name: uid('group'), ca_id: ca.id, requires_approval: true, min_approvers: 1, operations: ['issuance'] })
+  const operator = await createUser(api, 'operator')
+  const { api: own } = await signIn(operator.username, operator.password)
+  const held = []
+  for (const [csr, body] of [[OCSP_CSR, { cert_type: 'server' }], [CA_CSR, { cert_type: 'intermediate_ca' }]] as const) {
+    const stored = await own.post('/csrs/upload', { name: uid('group'), pem: csr })
+    held.push((await own.post(`/csrs/${stored.id}/sign`, { ca_id: ca.id, validity_days: 90, ...body })).approval_id)
+  }
+  const shots = process.env.UCM_E2E_CAPTURES
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/approvals')
+    for (const id of held) await page.locator(`#work-sel-${id}`).check()
+    await page.getByRole('group', { name: 'Bulk actions' }).getByRole('button', { name: /Approve/ }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('decision-confirm')).toBeEnabled()
+    await expect(dialog.getByTestId('terms-ca')).toHaveCount(1)
+    await expect(dialog.getByTestId('decision-names')).toHaveCount(2)
+    if (shots) await page.screenshot({ path: `${shots}/group-window-${width}.png` })
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+  }
+})
+
+// The queue drawn from a stored answer: no device enrols here
+test('a waiting SCEP request says what it will issue', async ({ page, api }) => {
+  await api.get('/approvals/stats') // signs the page in
+  const row = { id: 5, status: 'pending', subject: 'CN=device.test', transaction_id: '8F2C11D09A7B4410', created_at: '2026-12-27T10:00:00Z',
+    ca_refid: 'x', profile_id: null, held_by: null, names: ['CN:device.test', 'DNS:device.test', 'DNS:other.test'] }
+  const terms = { digest: 'd1', kind: 'leaf', cert_type: null, subject: 'CN=device.test', names: row.names, key_type: 'EC-P256', signature_algorithm: 'sha256_rsa',
+    key_usage: [], key_usage_as_usual: true, extensions: [], critical: [], validity_seconds: 365 * 86400, no_expiry: false, ends_with_ca: false, fixed_end: false,
+    extended_key_usage: [{ oid: '1.3.6.1.5.5.7.3.2', name: 'clientAuth', sensitive: false }, { oid: '1.3.6.1.5.5.7.3.3', name: 'codeSigning', sensitive: true }] }
+  await page.route(/\/api\/v2\/scep\/requests(\?|$)/, (route) => route.fulfill({ json: { data: [row], meta: { total: 1 } } }))
+  await page.route(/\/api\/v2\/scep\/requests\/5$/, (route) => route.fulfill({ json: { data: { ...row, terms, terms_error: null } } }))
+  const shots = process.env.UCM_E2E_CAPTURES
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/scep-config?tab=requests&item=5')
+    const panel = page.locator('#inspector')
+    await expect(panel.getByTestId('scep-terms')).toContainText('TLS client')
+    await expect(panel.locator('.badge.warn', { hasText: 'Code signing' })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Approve' })).toBeEnabled()
+    if (shots) await page.screenshot({ path: `${shots}/scep-panel-${width}.png` })
+  }
+})

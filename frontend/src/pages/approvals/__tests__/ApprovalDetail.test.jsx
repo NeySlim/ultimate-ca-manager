@@ -67,6 +67,15 @@ describe('what will be issued', () => {
     expect(screen.queryByTestId('terms-ca')).toBeNull()
   })
 
+  it('names the signature algorithm, a start asked for by date and the request agent usage', () => {
+    show(withTerms({ ...LEAF, signature_algorithm: 'sha384_rsassa_pss', fixed_start: true, not_before: '2027-03-01T08:00:00Z',
+      extended_key_usage: [{ oid: '1.3.6.1.4.1.311.20.2.1', name: 'msCertificateRequestAgent', sensitive: true }] }))
+    const row = (label) => [...screen.getByTestId('issued-terms').querySelectorAll('.row')].find((r) => r.querySelector('dt').textContent === label)
+    expect(row('Algorithme de signature')).toHaveTextContent('sha384 rsassa pss')
+    expect(row('Valide à partir du')).toHaveTextContent(/2027/)
+    expect(screen.getByText('Agent de demande de certificat')).toHaveClass('badge', 'warn')
+  })
+
   it('says a CA first, with its limits, and everything the request brought', () => {
     show(withTerms({
       ...LEAF, kind: 'ca', cert_type: 'intermediate_ca', path_length: 0, name_constraints: { permitted: ['DNS:corp.test'], excluded: ['DNS:x.test'] },
@@ -93,6 +102,17 @@ describe('what will be issued', () => {
     api.getById.mockResolvedValueOnce({ data: withTerms(null, { status: 'pending' }, { terms_error: 'The template holds invalid extensions' }) })
     show(pending)
     expect(await screen.findByTestId('terms-error')).toHaveTextContent('The template holds invalid extensions')
+  })
+
+  it('reads alone a request decided before its terms were kept, no other', async () => {
+    api.getById.mockClear()
+    const told = show(withTerms(LEAF))
+    expect(screen.getByTestId('issued-terms')).toBeInTheDocument()
+    expect(api.getById).not.toHaveBeenCalled()
+    told.unmount()
+    api.getById.mockResolvedValueOnce({ data: withTerms(LEAF) })
+    show(withTerms(null))
+    expect(await screen.findByTestId('issued-terms')).toBeInTheDocument()
   })
 
   it('writes an approval of earlier terms as one that no longer counts', () => {

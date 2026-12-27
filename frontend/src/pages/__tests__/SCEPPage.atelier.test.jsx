@@ -188,14 +188,52 @@ describe('no SCEP profile yet', () => {
   })
 })
 
+const TERMS = {
+  digest: 'd1', kind: 'leaf', cert_type: 'code_signing', subject: 'CN=device-9', key_type: 'EC-P256', signature_algorithm: 'sha256_rsa',
+  key_usage: [], key_usage_as_usual: true, extensions: [], critical: [], validity_seconds: 365 * 86400,
+  extended_key_usage: [{ oid: '1.3.6.1.5.5.7.3.3', name: 'codeSigning', sensitive: true }],
+}
+
 describe('the SCEP requests', () => {
   it('filters by state on the server and approves a pending request', async () => {
+    let answer
+    scep.getRequest.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
     at('/scep-config?tab=requests')
     fireEvent.click(await screen.findByRole('button', { name: 'device-9' }))
     fireEvent.click(within(screen.getByRole('group', { name: 'scep.filterByState' })).getByRole('button', { name: /common.pending/ }))
     await waitFor(() => expect(scep.getRequests.mock.calls.at(-1)[0]).toMatchObject({ status: ['pending'], page: 1 }))
-    fireEvent.click(within(await dock()).getByRole('button', { name: 'scep.approve' }))
-    await waitFor(() => expect(scep.approveRequest).toHaveBeenCalledWith(9))
+    // What it issues is read first, then sent back
+    const approve = within(await dock()).getByRole('button', { name: 'scep.approve' })
+    expect(approve).toBeDisabled()
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    answer({ data: { ...REQUEST, terms: TERMS, terms_error: null } })
+    await waitFor(() => expect(approve).toBeEnabled())
+    expect(within(await dock()).getByTestId('scep-terms')).toHaveTextContent('approvals.terms.usage.codeSigning')
+    fireEvent.click(approve)
+    await waitFor(() => expect(scep.approveRequest).toHaveBeenCalledWith(9, 'd1'))
+  })
+
+  it('says that a request is a renewal, and why it cannot be told', async () => {
+    scep.getRequests.mockResolvedValue({ data: [{ ...REQUEST, renewal: true }], meta: { total: 1 } })
+    scep.getRequest.mockResolvedValue({ data: { ...REQUEST, terms: null, terms_error: 'The CA is offline' } })
+    at('/scep-config?tab=requests')
+    fireEvent.click(await screen.findByRole('button', { name: 'device-9' }))
+    expect(await within(await dock()).findByTestId('terms-error')).toHaveTextContent('The CA is offline')
+    expect(await dock()).toHaveTextContent('approvals.requestType.renewal')
+  })
+
+  it('reads again a request whose terms changed meanwhile', async () => {
+    scep.getRequest.mockResolvedValueOnce({ data: { ...REQUEST, terms: TERMS } }).mockResolvedValue({ data: { ...REQUEST, terms: { ...TERMS, digest: 'd2' } } })
+    scep.approveRequest.mockRejectedValueOnce(Object.assign(new Error('changed'), { data: { type: 'urn:ucm:problem:approval-terms-changed' } }))
+    at('/scep-config?tab=requests')
+    fireEvent.click(await screen.findByRole('button', { name: 'device-9' }))
+    const approve = within(await dock()).getByRole('button', { name: 'scep.approve' })
+    await waitFor(() => expect(approve).toBeEnabled())
+    fireEvent.click(approve)
+    await waitFor(() => expect(scep.getRequest).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(approve).toBeEnabled())
+    fireEvent.click(approve)
+    await waitFor(() => expect(scep.approveRequest).toHaveBeenLastCalledWith(9, 'd2'))
   })
 
   it('rejects with the typed reason', async () => {

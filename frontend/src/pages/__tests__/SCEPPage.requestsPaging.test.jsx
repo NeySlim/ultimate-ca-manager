@@ -54,6 +54,7 @@ describe('SCEPPage requests paging', () => {
     const names = ['CN:dev1', 'DNS:db.prod.test', 'IP:192.0.2.1']
     scepService.getRequests = vi.fn(async () => ({ meta: { total: 2 }, data: [
       { ...row(1), names, held_by: { approval_id: 7, policy_name: 'Production', trigger_names: ['DNS:db.prod.test'] } }, { ...row(2), names: ['CN:dev2'], held_by: null }] }))
+    scepService.getRequest = vi.fn(async () => ({ data: { terms: null, terms_error: null } }))
     render(<MemoryRouter initialEntries={['/scep-config?tab=requests']}><SCEPPage /></MemoryRouter>)
     fireEvent.click((await screen.findAllByText('dev1'))[0])
     const drawn = () => [...document.querySelectorAll('[data-name]')].map((n) => n.dataset.name)

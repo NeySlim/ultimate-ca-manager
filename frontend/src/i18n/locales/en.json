@@ -7020,8 +7020,8 @@
         "rejectHint": "Required for a rejection: added to the log with the decision.",
         "reasonRequired": "Give the reason for the rejection, {{min}} characters at least.",
         "manyNote": "Each request is decided in turn; if one fails, an outcome says which and why.",
-        "decidedNote": "The request leaves the queue, the status bar and the To handle card.",
-        "decidedNoteMany": "The requests leave the queue, the status bar and the To handle card.",
+        "decidedNote": "The request leaves the queue and the To handle card.",
+        "decidedNoteMany": "The requests leave the queue and the To handle card.",
         "csrNote": "An approved CSR issues its certificate."
       },
       "sections": {
@@ -7149,7 +7149,11 @@
         "extensions": "extensions",
         "critical": "critical extensions",
         "validity": "validity",
-        "related_certificate": "second certificate"
+        "related_certificate": "second certificate",
+        "issuer": "issuing CA",
+        "public_key": "public key",
+        "signature_algorithm": "signature algorithm",
+        "not_before": "start of validity"
       },
       "usage": {
         "serverAuth": "TLS server",
@@ -7159,8 +7163,11 @@
         "timeStamping": "Time stamping",
         "OCSPSigning": "OCSP response signing",
         "msSmartcardLogin": "Smart card logon",
-        "anyExtendedKeyUsage": "Any usage"
-      }
+        "anyExtendedKeyUsage": "Any usage",
+        "msCertificateRequestAgent": "Certificate request agent"
+      },
+      "signature": "Signature algorithm",
+      "start": "Valid from"
     }
   },
   "reports": {

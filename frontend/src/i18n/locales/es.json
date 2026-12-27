@@ -6939,8 +6939,8 @@
         "rejectHint": "Obligatorio para un rechazo: se añade al registro con la decisión.",
         "reasonRequired": "Indique el motivo del rechazo, {{min}} caracteres como mínimo.",
         "manyNote": "Cada solicitud se decide por turno; si una falla, un resultado indica cuál y por qué.",
-        "decidedNote": "La solicitud sale de la cola, de la barra de estado y de la tarjeta Por tramitar.",
-        "decidedNoteMany": "Las solicitudes salen de la cola, de la barra de estado y de la tarjeta Por tramitar.",
+        "decidedNote": "La solicitud sale de la cola y de la tarjeta Por tramitar.",
+        "decidedNoteMany": "Las solicitudes salen de la cola y de la tarjeta Por tramitar.",
         "csrNote": "Una CSR aprobada emite su certificado."
       },
       "sections": {
@@ -7068,7 +7068,11 @@
         "extensions": "extensiones",
         "critical": "extensiones críticas",
         "validity": "validez",
-        "related_certificate": "segundo certificado"
+        "related_certificate": "segundo certificado",
+        "issuer": "CA emisora",
+        "public_key": "clave pública",
+        "signature_algorithm": "algoritmo de firma",
+        "not_before": "inicio de validez"
       },
       "usage": {
         "serverAuth": "Servidor TLS",
@@ -7078,8 +7082,11 @@
         "timeStamping": "Sellado de tiempo",
         "OCSPSigning": "Firma de respuestas OCSP",
         "msSmartcardLogin": "Inicio de sesión con tarjeta inteligente",
-        "anyExtendedKeyUsage": "Cualquier uso"
-      }
+        "anyExtendedKeyUsage": "Cualquier uso",
+        "msCertificateRequestAgent": "Agente de solicitud de certificados"
+      },
+      "signature": "Algoritmo de firma",
+      "start": "Válido desde"
     }
   },
   "messages": {

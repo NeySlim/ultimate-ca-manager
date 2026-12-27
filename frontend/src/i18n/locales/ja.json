@@ -6938,8 +6938,8 @@
         "rejectHint": "却下には必須です。判断とともにログに追加されます。",
         "reasonRequired": "却下の理由を{{min}}文字以上で入力してください。",
         "manyNote": "各リクエストは順に処理されます。失敗した場合は、どれがなぜ失敗したかが結果に表示されます。",
-        "decidedNote": "リクエストはキュー、ステータスバー、「要処理」カードから外れます。",
-        "decidedNoteMany": "リクエストはキュー、ステータスバー、「要処理」カードから外れます。",
+        "decidedNote": "リクエストはキューと「要処理」カードから外れます。",
+        "decidedNoteMany": "リクエストはキューと「要処理」カードから外れます。",
         "csrNote": "承認されたCSRは、証明書を発行します。"
       },
       "sections": {
@@ -7067,7 +7067,11 @@
         "extensions": "拡張",
         "critical": "クリティカル拡張",
         "validity": "有効期間",
-        "related_certificate": "2 つ目の証明書"
+        "related_certificate": "2 つ目の証明書",
+        "issuer": "発行 CA",
+        "public_key": "公開鍵",
+        "signature_algorithm": "署名アルゴリズム",
+        "not_before": "有効期間の開始"
       },
       "usage": {
         "serverAuth": "TLS サーバー",
@@ -7077,8 +7081,11 @@
         "timeStamping": "タイムスタンプ",
         "OCSPSigning": "OCSP 応答の署名",
         "msSmartcardLogin": "スマートカードログオン",
-        "anyExtendedKeyUsage": "あらゆる用途"
-      }
+        "anyExtendedKeyUsage": "あらゆる用途",
+        "msCertificateRequestAgent": "証明書要求エージェント"
+      },
+      "signature": "署名アルゴリズム",
+      "start": "有効期間の開始"
     }
   },
   "messages": {

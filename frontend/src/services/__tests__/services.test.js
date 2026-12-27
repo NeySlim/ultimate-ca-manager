@@ -961,6 +961,7 @@ describe('scepService', () => {
     expect(mockApiClient.post).toHaveBeenCalled()
     const call = mockApiClient.post.mock.calls[0]
     expect(call[0]).toContain('/scep/5/approve')
+    expect(call[1]).toEqual({ terms_digest: '' }) // nothing read is said, never left out
   })
 
   it('rejectRequest → POST /scep/:id/reject with reason', async () => {
@@ -1225,7 +1226,7 @@ describe('approvalsService', () => {
 
   it('approve → POST /approvals/:id/approve', async () => {
     await approvalsService.approve(5, 'Looks good')
-    expect(mockApiClient.post).toHaveBeenCalledWith('/approvals/5/approve', { comment: 'Looks good' })
+    expect(mockApiClient.post).toHaveBeenCalledWith('/approvals/5/approve', { comment: 'Looks good', terms_digest: '' })
   })
 
   it('reject → POST /approvals/:id/reject', async () => {

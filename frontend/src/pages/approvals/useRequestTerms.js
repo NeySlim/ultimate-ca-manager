@@ -7,25 +7,31 @@ export const ISSUE_NOTHING = ['revocation', 'ca_revocation', 'cross_revocation']
 export const TERMS_CHANGED_PROBLEM = 'urn:ucm:problem:approval-terms-changed'
 
 /**
- * The summary of *req* read by itself, its terms being those of now: `{ status, summary, error, again }`,
- * status 'reading' | 'ready' | 'failed'. A request that issues nothing, or decided, is ready as listed.
+ * What *fetch* answers, read again for another *key* or at `again()`: `{ status, data, error, again }`,
+ * status 'reading' | 'ready' | 'failed'. Without a key nothing is read: ready, without data.
  */
-export function useRequestTerms(req) {
-  const live = req?.status === 'pending' && !ISSUE_NOTHING.includes(req.request_type)
+export function useTermsRead(id, fetch) {
   const [read, setRead] = useState(null)
   const [turn, setTurn] = useState(0)
-  const key = live ? `${req.id}:${(req.approvals || []).length}:${turn}` : null
+  const key = id ? `${id}:${turn}` : null
   useEffect(() => {
     if (!key) return undefined
     let current = true
-    Promise.resolve(approvalsService.getById(req.id)).then(
-      (res) => {
-        if (current) setRead(res?.data ? { key, status: 'ready', summary: res.data.request_summary || {} } : { key, status: 'failed' })
-      },
+    Promise.resolve(fetch()).then(
+      (res) => { if (current) setRead(res?.data ? { key, status: 'ready', data: res.data } : { key, status: 'failed' }) },
       (error) => { if (current) setRead({ key, status: 'failed', error: error?.message }) })
     return () => { current = false }
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   const again = useCallback(() => setTurn((n) => n + 1), [])
-  if (!key) return { status: 'ready', summary: req?.request_summary || {}, again }
+  if (!key) return { status: 'ready', again }
   return { ...(read?.key === key ? read : { status: 'reading' }), again }
+}
+
+/** The approval *req* read by itself, `summary` being its request_summary: its terms are those of now or, for a
+ * request decided before they were kept, those of its certificate. One that issues nothing is ready as listed. */
+export function useRequestTerms(req) {
+  const unread = req?.status === 'pending' || (req?.status === 'approved' && !req.request_summary?.terms)
+  const live = unread && !ISSUE_NOTHING.includes(req.request_type)
+  const read = useTermsRead(live ? `${req.id}:${(req.approvals || []).length}` : null, () => approvalsService.getById(req.id))
+  return { ...read, summary: (live ? read.data : req)?.request_summary || {} }
 }

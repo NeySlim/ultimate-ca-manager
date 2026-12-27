@@ -11,7 +11,7 @@ import { nameLine } from './approvalModel'
 import { ISSUE_NOTHING, useRequestTerms } from './useRequestTerms'
 
 const TYPE_LABELS = { server_cert: 'server', client_cert: 'client', combined_cert: 'combined', code_signing: 'codeSigning', email_cert: 'email' }
-const USAGES = ['serverAuth', 'clientAuth', 'codeSigning', 'emailProtection', 'timeStamping', 'OCSPSigning', 'msSmartcardLogin', 'anyExtendedKeyUsage']
+const USAGES = ['serverAuth', 'clientAuth', 'codeSigning', 'emailProtection', 'timeStamping', 'OCSPSigning', 'msSmartcardLogin', 'msCertificateRequestAgent', 'anyExtendedKeyUsage']
 
 const fieldsText = (fields, t) => fields.map((f) => t(`approvals.terms.fields.${f}`)).join(', ')
 const mono = (values) => <span className="mono">{values.map((v, i) => <span key={i}>{i > 0 && <br />}{v}</span>)}</span>
@@ -46,9 +46,11 @@ export function IssuedTerms({ terms, ca, cn }) {
         constraints?.permitted?.length > 0 && long(t('approvals.terms.permitted'), names(constraints.permitted)),
         constraints?.excluded?.length > 0 && long(t('approvals.terms.excluded'), names(constraints.excluded)),
         ca && [t('approvals.work.detail.ca'), ca],
+        terms.fixed_start && [t('approvals.terms.start'), formatDate(terms.not_before, { time: true })],
         [t('approvals.work.detail.validity'), validityOf(terms, t)],
         terms.subject && terms.subject !== `CN=${cn}` && long(t('approvals.terms.subject'), <span className="mono">{terms.subject}</span>),
         terms.key_type && [t('common.keyType'), terms.key_type],
+        terms.signature_algorithm && [t('approvals.terms.signature'), terms.signature_algorithm.replace(/_/g, ' ')],
         (usages.length > 0 || !isCa) && { ...long(t('approvals.terms.usages'), usages.length
           ? <span className="term-usages">{usages.map((u) => (u.sensitive
             ? <Pill key={u.oid} tone="warn" icon="warning" label={usageText(u, t)} /> : <span key={u.oid}>{usageText(u, t)}</span>))}</span>
@@ -61,17 +63,17 @@ export function IssuedTerms({ terms, ca, cn }) {
         terms.crl_distribution_points?.length > 0 && long(t('approvals.terms.crl'), mono(terms.crl_distribution_points)),
         terms.authority_info_access?.length > 0 && long(t('approvals.terms.aia'), mono(terms.authority_info_access.map((v) => v.replace(':', ': ')))),
         terms.extensions?.length > 0 && long(t('approvals.terms.extensions'), <span className="mono">{terms.extensions.map((e, i) => (
-          <span key={i}>{i > 0 && <br />}{e.name ? `${e.name} (${e.oid})` : e.oid}{e.critical && ` (${t('certificates.issueForm.critical')})`}{t('work.sep')}{e.value}</span>))}</span>),
+          <span key={i}>{i > 0 && <br />}{e.name ? `${e.name} (${e.oid})` : e.oid}{e.critical && ` (${t('certificates.issueForm.critical')})`}{e.value && <>{t('work.sep')}{e.value}</>}</span>))}</span>),
         terms.critical?.length > 0 && long(t('approvals.terms.critical'), mono(terms.critical)),
       ]} />
     </>
   )
 }
 
-/** What *read* (useRequestTerms) says of *req*, in words: its terms, what changed, or why they cannot be told. */
-export function TermsRead({ req, read, ca }) {
+/** What *read* (useRequestTerms) says, in words: the terms, what changed, or why they cannot be told. */
+export function TermsRead({ cn, read, ca }) {
   const { t } = useTranslation()
-  const { summary } = read
+  const summary = read.summary || read.data || {}
   if (read.status === 'reading') return <p className="muted small" role="status">{t('approvals.terms.reading')}</p>
   if (read.status === 'failed') {
     return (
@@ -90,7 +92,7 @@ export function TermsRead({ req, read, ca }) {
       {terms && renewal && (renewal.length > 0
         ? <div className="notice warn" data-testid="terms-renewal"><Icon name="warning" /><span>{t('approvals.terms.renewalChanged', { fields: fieldsText(renewal, t) })}</span></div>
         : <p className="muted small" data-testid="terms-renewal">{t('approvals.terms.renewalSame')}</p>)}
-      {terms && <IssuedTerms terms={terms} ca={ca} cn={req.request_summary?.cn} />}
+      {terms && <IssuedTerms terms={terms} ca={ca} cn={cn} />}
       {terms?.related && <>
         <p className="muted small">{t('approvals.terms.related')}</p>
         <IssuedTerms terms={terms.related} />
@@ -100,17 +102,36 @@ export function TermsRead({ req, read, ca }) {
 }
 
 /** The section of the panel; nothing for a request that issues nothing or that tells nothing. */
-export function TermsSection({ req }) {
+export function TermsSection({ req, read }) {
   const { t } = useTranslation()
-  const read = useRequestTerms(req)
   const { summary } = read
   if (ISSUE_NOTHING.includes(req.request_type)
     || (read.status === 'ready' && !summary.terms && !summary.terms_error)) return null
   const title = req.status === 'pending' ? 'title' : req.status === 'approved' ? 'titleIssued' : 'titleAsked'
-  return <Section title={t(`approvals.terms.${title}`)}><TermsRead req={req} read={read} /></Section>
+  return <Section title={t(`approvals.terms.${title}`)}><TermsRead cn={req.request_summary?.cn} read={read} /></Section>
 }
 
-/** The terms of *req* in the decision dialog; onRead tells the digest read, null until then. */
+// The names a decision shows at once; the others are one click away
+const NAMES_SHOWN = 5
+
+/** The names a decision bears on, those its policy covers first. */
+function DecisionNames({ summary }) {
+  const { t } = useTranslation()
+  const { names = [], trigger_names: covered = [] } = summary
+  if (!names.length) return null
+  const ordered = [...names.filter((n) => covered.includes(n)), ...names.filter((n) => !covered.includes(n))]
+  const list = (some) => <span className="mono">{some.map((n, i) => <span key={n}>{i > 0 && <br />}{nameLine(n, t)}</span>)}</span>
+  const rest = ordered.slice(NAMES_SHOWN)
+  return (
+    <div className="decision-names" data-testid="decision-names">
+      <strong>{t('approvals.work.detail.names', { total: names.length })}</strong>
+      {list(ordered.slice(0, NAMES_SHOWN))}
+      {rest.length > 0 && <details><summary>{t('bulk.andMore', { count: rest.length })}</summary>{list(rest)}</details>}
+    </div>
+  )
+}
+
+/** The terms and the names of *req* in the decision dialog; onRead tells the digest read, null until then. */
 export function DecisionTerms({ req, ca, onRead }) {
   const read = useRequestTerms(req)
   const tell = useRef(onRead)
@@ -118,7 +139,13 @@ export function DecisionTerms({ req, ca, onRead }) {
   const ready = read.status === 'ready'
   const digest = ready ? read.summary.terms?.digest || '' : null
   useEffect(() => { tell.current(req.id, digest) }, [req.id, digest])
-  if (ISSUE_NOTHING.includes(req.request_type)) return null
-  return <div className="decision-terms" data-testid="decision-terms"><TermsRead req={req} read={read} ca={ca} /></div>
+  const names = <DecisionNames summary={read.summary.names ? read.summary : req.request_summary || {}} />
+  if (ISSUE_NOTHING.includes(req.request_type)) return names
+  return (
+    <>
+      <div className="decision-terms" data-testid="decision-terms"><TermsRead cn={req.request_summary?.cn} read={read} ca={ca} /></div>
+      {names}
+    </>
+  )
 }
 

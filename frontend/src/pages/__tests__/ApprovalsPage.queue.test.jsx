@@ -168,7 +168,7 @@ describe('ApprovalsPage queue', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('2 demandes')).toBeInTheDocument()
     // The notice is the one sentence of the decision, as the mockup's
-    expect(dialog.querySelector('.notice')).toHaveTextContent(/^Les demandes quittent la file, la barre d’état et la carte À traiter\.$/)
+    expect(dialog.querySelector('.notice')).toHaveTextContent(/^Les demandes quittent la file et la carte À traiter\.$/)
     fireEvent.change(within(dialog).getByLabelText('Motif'), { target: { value: 'Mauvais modèle' } })
     fireEvent.click(within(dialog).getByTestId('decision-confirm'))
     await waitFor(() => expect(success).toHaveBeenCalledWith('2 demandes refusées'))
@@ -219,6 +219,7 @@ describe('ApprovalsPage queue', () => {
     expect(terms).toHaveTextContent('Services CA G2')
     expect(within(terms).getByText('Signature des réponses OCSP')).toHaveClass('badge', 'warn')
     expect(terms).toHaveTextContent(/Validité30 jours/)
+    await waitFor(() => expect(within(dialog).getByTestId('decision-confirm')).toBeEnabled())
     fireEvent.click(within(dialog).getByTestId('decision-confirm'))
     await waitFor(() => expect(api.approve).toHaveBeenCalledWith(118, undefined, 'd1'))
   })
@@ -240,6 +241,75 @@ describe('ApprovalsPage queue', () => {
     fireEvent.click(confirm)
     await waitFor(() => expect(api.approve).toHaveBeenLastCalledWith(118, undefined, 'd2'))
     error.mockRestore()
+  })
+
+  it('names what a decision bears on, the first ones at once, the others a click away', async () => {
+    const names = ['CN:payments.example.com', ...[1, 2, 3, 4, 5, 6].map((n) => `DNS:n${n}.example.com`)]
+    api.getById.mockResolvedValue(withTerms(TERMS, { names, trigger_names: ['DNS:n6.example.com'] }))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approuver CSR à signer : payments.example.com' }))
+    const box = await within(await screen.findByRole('dialog')).findByTestId('decision-names')
+    expect(box).toHaveTextContent('Noms (7)')
+    // The one its policy covers first
+    expect(box.querySelector('.mono').textContent).toMatch(/^DNS.*n6\.example\.com/)
+    const folded = box.querySelector('details')
+    expect(folded.open).toBe(false)
+    expect(folded.querySelector('summary').textContent).toMatch(/2/)
+    expect(folded).toHaveTextContent('n5.example.com')
+    expect(box.querySelector('.mono')).not.toHaveTextContent('n5.example.com')
+  })
+
+  it('warns of each request of a grouped decision, with its names', async () => {
+    api.getById.mockImplementation(async (id) => {
+      const row = rows.find((r) => r.id === id)
+      return { data: { ...row, request_summary: { ...row.request_summary, names: [`CN:${row.request_summary.cn}`], terms_error: null, terms_changed: [],
+        terms: id === 118 ? TERMS : { ...TERMS, kind: 'leaf', extended_key_usage: [{ oid: '2.5.29.37.0', name: 'anyExtendedKeyUsage', sensitive: true }] } } } }
+    })
+    renderPage()
+    await screen.findByText('CSR à signer : payments.example.com')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner : À traiter sous 48 h' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Actions groupées' })).getByRole('button', { name: /Approuver…/ }))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByTestId('decision-confirm')).toBeEnabled())
+    const lines = within(dialog).getByTestId('decision-list').children
+    const of = (id) => [...lines].find((li) => li.querySelector('strong').textContent === `#${id}`)
+    expect(within(of(118)).getByTestId('terms-ca')).toBeInTheDocument()
+    expect(within(of(120)).queryByTestId('terms-ca')).toBeNull()
+    expect(of(120).querySelector('.badge.warn')).not.toBeNull()
+    expect(within(of(120)).getByTestId('decision-names')).toHaveTextContent('nodeadline.example.com')
+  })
+
+  it('says of each request of a group that could not be told that nothing was read', async () => {
+    api.getById.mockImplementation(async (id) => {
+      const row = rows.find((r) => r.id === id)
+      return { data: { ...row, request_summary: { ...row.request_summary, terms: id === 118 ? TERMS : null, terms_error: id === 118 ? null : 'offline', terms_changed: [] } } }
+    })
+    api.approve.mockResolvedValue({ data: { certificate_issued: true, certificate: { id: 7 } } })
+    renderPage()
+    await screen.findByText('CSR à signer : payments.example.com')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner : À traiter sous 48 h' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Actions groupées' })).getByRole('button', { name: /Approuver…/ }))
+    const confirm = within(await screen.findByRole('dialog')).getByTestId('decision-confirm')
+    await waitFor(() => expect(confirm).toBeEnabled())
+    fireEvent.click(confirm)
+    await waitFor(() => expect(api.approve).toHaveBeenCalledTimes(2))
+    expect(api.approve).toHaveBeenCalledWith(118, undefined, 'd1')
+    expect(api.approve).toHaveBeenCalledWith(120, undefined, '')
+  })
+
+  it('takes the rights of the open request from its own reading, not from the list', async () => {
+    const vote = { ...apiContract('approvals_detail').approvals[0], username: 'zoe', action: 'approve', timestamp: at(-1) }
+    Object.assign(rows[0], { approvals: [vote], required_approvals: 2, decision_rights: { approve: 'already_voted', reject: 'already_voted' } })
+    let answer
+    api.getById.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    renderPage()
+    fireEvent.click((await screen.findAllByText('CSR à signer : payments.example.com'))[0])
+    const dock = () => document.querySelector('.module-detail').closest('aside, [role=region], section.dock, .dock')
+    await waitFor(() => expect(dock()).not.toBeNull())
+    expect(dock().querySelector('[data-decision="approve"]')).toBeNull()
+    answer({ data: { ...withTerms(TERMS).data, approvals: [{ ...vote, outdated: true }], decision_rights: { approve: null, reject: null } } })
+    await waitFor(() => expect(dock().querySelector('[data-decision="approve"]')).not.toBeNull())
+    expect(dock()).toHaveTextContent('0 approbation sur 2')
   })
 
   it('does not approve what could not be read', async () => {

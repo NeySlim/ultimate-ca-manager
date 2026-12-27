@@ -6938,8 +6938,8 @@
         "rejectHint": "Obrigatório para uma rejeição: acrescentado ao registro com a decisão.",
         "reasonRequired": "Indique o motivo da rejeição, com pelo menos {{min}} carateres.",
         "manyNote": "Cada pedido é decidido um de cada vez; se um falhar, um resultado indica qual e porquê.",
-        "decidedNote": "O pedido sai da fila, da barra de estado e do cartão Pendências.",
-        "decidedNoteMany": "Os pedidos saem da fila, da barra de estado e do cartão Pendências.",
+        "decidedNote": "O pedido sai da fila e do cartão Pendências.",
+        "decidedNoteMany": "Os pedidos saem da fila e do cartão Pendências.",
         "csrNote": "Um CSR aprovado emite o respectivo certificado."
       },
       "sections": {
@@ -7067,7 +7067,11 @@
         "extensions": "extensões",
         "critical": "extensões críticas",
         "validity": "validade",
-        "related_certificate": "segundo certificado"
+        "related_certificate": "segundo certificado",
+        "issuer": "CA emissora",
+        "public_key": "chave pública",
+        "signature_algorithm": "algoritmo de assinatura",
+        "not_before": "início da validade"
       },
       "usage": {
         "serverAuth": "Servidor TLS",
@@ -7077,8 +7081,11 @@
         "timeStamping": "Carimbo temporal",
         "OCSPSigning": "Assinatura de respostas OCSP",
         "msSmartcardLogin": "Início de sessão com cartão inteligente",
-        "anyExtendedKeyUsage": "Qualquer uso"
-      }
+        "anyExtendedKeyUsage": "Qualquer uso",
+        "msCertificateRequestAgent": "Agente de pedido de certificados"
+      },
+      "signature": "Algoritmo de assinatura",
+      "start": "Válido a partir de"
     }
   },
   "messages": {

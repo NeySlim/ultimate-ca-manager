@@ -6938,8 +6938,8 @@
         "rejectHint": "Für eine Ablehnung erforderlich: wird mit der Entscheidung zum Protokoll hinzugefügt.",
         "reasonRequired": "Geben Sie den Grund der Ablehnung an, mindestens {{min}} Zeichen.",
         "manyNote": "Jede Anfrage wird nacheinander entschieden; schlägt eine fehl, nennt ein Ergebnis welche und warum.",
-        "decidedNote": "Die Anfrage verlässt die Warteschlange, die Statusleiste und die Karte Zu bearbeiten.",
-        "decidedNoteMany": "Die Anfragen verlassen die Warteschlange, die Statusleiste und die Karte Zu bearbeiten.",
+        "decidedNote": "Die Anfrage verlässt die Warteschlange und die Karte Zu bearbeiten.",
+        "decidedNoteMany": "Die Anfragen verlassen die Warteschlange und die Karte Zu bearbeiten.",
         "csrNote": "Ein genehmigter CSR stellt sein Zertifikat aus."
       },
       "sections": {
@@ -7067,7 +7067,11 @@
         "extensions": "Erweiterungen",
         "critical": "kritische Erweiterungen",
         "validity": "Gültigkeit",
-        "related_certificate": "zweites Zertifikat"
+        "related_certificate": "zweites Zertifikat",
+        "issuer": "ausstellende CA",
+        "public_key": "öffentlicher Schlüssel",
+        "signature_algorithm": "Signaturalgorithmus",
+        "not_before": "Beginn der Gültigkeit"
       },
       "usage": {
         "serverAuth": "TLS-Server",
@@ -7077,8 +7081,11 @@
         "timeStamping": "Zeitstempel",
         "OCSPSigning": "Signieren von OCSP-Antworten",
         "msSmartcardLogin": "Smartcard-Anmeldung",
-        "anyExtendedKeyUsage": "Jede Verwendung"
-      }
+        "anyExtendedKeyUsage": "Jede Verwendung",
+        "msCertificateRequestAgent": "Zertifikatanforderungs-Agent"
+      },
+      "signature": "Signaturalgorithmus",
+      "start": "Gültig ab"
     }
   },
   "messages": {

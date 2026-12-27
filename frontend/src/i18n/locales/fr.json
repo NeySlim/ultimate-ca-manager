@@ -7033,8 +7033,8 @@
         "rejectHint": "Obligatoire pour un refus : ajouté au journal avec la décision.",
         "reasonRequired": "Indiquez le motif du refus, {{min}} caractères au moins.",
         "manyNote": "Chaque demande est traitée à son tour ; si l’une échoue, un bilan dit laquelle et pourquoi.",
-        "decidedNote": "La demande quitte la file, la barre d’état et la carte À traiter.",
-        "decidedNoteMany": "Les demandes quittent la file, la barre d’état et la carte À traiter.",
+        "decidedNote": "La demande quitte la file et la carte À traiter.",
+        "decidedNoteMany": "Les demandes quittent la file et la carte À traiter.",
         "csrNote": "Une CSR approuvée émet son certificat."
       },
       "sections": {
@@ -7162,7 +7162,11 @@
         "extensions": "extensions",
         "critical": "extensions critiques",
         "validity": "validité",
-        "related_certificate": "second certificat"
+        "related_certificate": "second certificat",
+        "issuer": "AC émettrice",
+        "public_key": "clé publique",
+        "signature_algorithm": "algorithme de signature",
+        "not_before": "début de validité"
       },
       "usage": {
         "serverAuth": "Serveur TLS",
@@ -7172,8 +7176,11 @@
         "timeStamping": "Horodatage",
         "OCSPSigning": "Signature des réponses OCSP",
         "msSmartcardLogin": "Ouverture de session par carte à puce",
-        "anyExtendedKeyUsage": "Tout usage"
-      }
+        "anyExtendedKeyUsage": "Tout usage",
+        "msCertificateRequestAgent": "Agent de demande de certificat"
+      },
+      "signature": "Algorithme de signature",
+      "start": "Valide à partir du"
     }
   },
   "reports": {

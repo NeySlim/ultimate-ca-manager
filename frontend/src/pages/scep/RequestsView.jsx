@@ -15,8 +15,8 @@ import { stateLabel } from '../../lib/stateLabel'
 import { scepService } from '../../services'
 import { dateTimeOf } from '../admin/adminDates'
 import { RequestNames } from '../approvals/RequestNames'
-import { DecisionTerms } from '../approvals/RequestTerms'
-import { TERMS_CHANGED_PROBLEM } from '../approvals/useRequestTerms'
+import { DecisionTerms, TermsRead } from '../approvals/RequestTerms'
+import { TERMS_CHANGED_PROBLEM, useTermsRead } from '../approvals/useRequestTerms'
 import { SlotDock } from '../protocols/dockSlot'
 import { parseDN } from '../protocols/protocolStates'
 import { useServiceActions } from '../protocols/useServiceActions'
@@ -102,7 +102,7 @@ export default function RequestsView({ data, cas }) {
 
   const approve = async () => {
     try {
-      await scepService.approveRequest(req.id, termsRead[req.held_by?.approval_id])
+      await scepService.approveRequest(req.id, held ? termsRead[held.id] : read.data?.terms?.digest)
       showSuccess(t('scep.requestApproved'))
       close()
       reload()
@@ -110,6 +110,7 @@ export default function RequestsView({ data, cas }) {
       if (error?.data?.type === TERMS_CHANGED_PROBLEM) {
         setTermsRead({})
         setRound((n) => n + 1)
+        read.again()
         showError(t('approvals.terms.changedMeanwhile'))
         return
       }
@@ -118,7 +119,9 @@ export default function RequestsView({ data, cas }) {
     }
   }
   const held = req?.status === 'pending' && req.held_by ? { id: req.held_by.approval_id, status: 'pending', request_type: 'scep_request' } : null
-  const unread = !!held && (termsRead[held.id] ?? null) === null
+  // One no policy holds has its terms itself
+  const read = useTermsRead(req?.status === 'pending' && !held ? req.id : null, () => scepService.getRequest(req.id))
+  const unread = held ? (termsRead[held.id] ?? null) === null : read.status !== 'ready'
   const closeReject = () => { setRejecting(null); setReason('') }
   const reject = async () => {
     if (!await run(() => scepService.rejectRequest(rejecting.id, reason), 'scep.requestRejected', 'messages.errors.updateFailed.generic')) return
@@ -175,10 +178,15 @@ export default function RequestsView({ data, cas }) {
                   <DecisionTerms key={`${held.id}:${round}`} req={held}
                     onRead={(id, digest) => setTermsRead((all) => (all[id] === digest ? all : { ...all, [id]: digest }))} />
                 </Section>}
+                {!held && req.status === 'pending' && (
+                  <Section title={t('approvals.terms.title')}>
+                    <div data-testid="scep-terms"><TermsRead cn={parseDN(req.subject).cn} read={read} ca={caName(req.ca_refid)} /></div>
+                  </Section>)}
                 <Section title={t('common.requestDetails')}>
                   <Facts items={[
                     copyRow(t('scep.transactionId'), req.transaction_id, undefined, { long: true }),
                     { ...fact(t('common.subject'), req.subject), long: true },
+                    req.renewal && [t('common.type'), t('approvals.requestType.renewal')],
                     [t('scep.columns.profile'), profileName(req)],
                     [t('scep.columns.ca'), caName(req.ca_refid)],
                     req.client_ip && [t('scep.clientIp'), req.client_ip],

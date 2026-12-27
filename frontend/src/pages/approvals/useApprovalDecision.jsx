@@ -85,7 +85,7 @@ export function useApprovalDecision({ onDone, refocus } = {}) {
       showSuccess(t('approvals.work.toast.rejectedOne', { id: req.id }))
       return
     }
-    const result = await approvalsService.approve(req.id, comment.trim() || undefined, digests[req.id] || undefined)
+    const result = await approvalsService.approve(req.id, comment.trim() || undefined, digests[req.id])
     const d = result?.data
     if (d?.certificate_issued && d.certificate?.revoked) {
       showSuccess(t('approvals.revocationPerformed'))
@@ -141,7 +141,7 @@ export function useApprovalDecision({ onDone, refocus } = {}) {
       } else {
         const done = await runEach(requests, async (req) => {
           const result = kind === 'approve'
-            ? await approvalsService.approve(req.id, comment.trim() || undefined, digests[req.id] || undefined)
+            ? await approvalsService.approve(req.id, comment.trim() || undefined, digests[req.id])
             : await approvalsService.reject(req.id, comment.trim())
           const failed = kind === 'approve' ? approvalFailure(result, t) : null
           if (failed) throw new Error(failed)

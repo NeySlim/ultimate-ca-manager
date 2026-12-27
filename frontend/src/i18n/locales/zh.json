@@ -6938,8 +6938,8 @@
         "rejectHint": "拒绝时必填：与决定一起记入日志。",
         "reasonRequired": "请填写拒绝理由，至少 {{min}} 个字符。",
         "manyNote": "逐个处理每个请求；如有失败，结果会说明是哪一个及原因。",
-        "decidedNote": "该请求将离开队列、状态栏和“待处理”卡片。",
-        "decidedNoteMany": "这些请求将离开队列、状态栏和“待处理”卡片。",
+        "decidedNote": "该请求将离开队列和“待处理”卡片。",
+        "decidedNoteMany": "这些请求将离开队列和“待处理”卡片。",
         "csrNote": "批准的 CSR 会签发其证书。"
       },
       "sections": {
@@ -7067,7 +7067,11 @@
         "extensions": "扩展",
         "critical": "关键扩展",
         "validity": "有效期",
-        "related_certificate": "第二个证书"
+        "related_certificate": "第二个证书",
+        "issuer": "颁发 CA",
+        "public_key": "公钥",
+        "signature_algorithm": "签名算法",
+        "not_before": "生效时间"
       },
       "usage": {
         "serverAuth": "TLS 服务器",
@@ -7077,8 +7081,11 @@
         "timeStamping": "时间戳",
         "OCSPSigning": "OCSP 响应签名",
         "msSmartcardLogin": "智能卡登录",
-        "anyExtendedKeyUsage": "任何用途"
-      }
+        "anyExtendedKeyUsage": "任何用途",
+        "msCertificateRequestAgent": "证书申请代理"
+      },
+      "signature": "签名算法",
+      "start": "生效时间"
     }
   },
   "messages": {
