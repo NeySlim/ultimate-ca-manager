@@ -69,6 +69,7 @@ from services.scep.response_builder import (
 )
 
 logger = logging.getLogger(__name__)
+DECIDED_MEANWHILE = 'The request was decided meanwhile; the certificate was not issued'
 
 
 def notify_intune_failure(intune_client, transaction_id, csr_data, description):
@@ -1101,7 +1102,7 @@ class SCEPService:
         scep_req = lock_pending(SCEPRequest, scep_req.id)
         if scep_req is None or scep_req.status != "pending":
             db.session.rollback()
-            raise ValueError('The request was decided meanwhile; the certificate was not issued')
+            raise ValueError(DECIDED_MEANWHILE)
         scep_req.status = "approved"
         scep_req.cert_refid = cert_refid
         scep_req.approved_by = approved_by
@@ -1963,6 +1964,11 @@ class SCEPService:
                              locked=False)
         # Same CT policy as every other leaf path (a ValueError here is a
         # refusal the SCEP layer reports as a failure)
+        # Decided meanwhile: no pre-certificate is left in the CT logs (approve_request decides under the lock)
+        stored_id = getattr(scep_req, 'id', None)
+        if stored_id is not None and db.session.query(SCEPRequest.status).filter_by(id=stored_id).scalar() in (
+                'approved', 'rejected'):
+            raise ValueError(DECIDED_MEANWHILE)
         from utils.ct_client import apply_ct_policy
         cert, _ = apply_ct_policy(cert, self.ca_cert, self.ca_key)
         cert_pem = cert.public_bytes(serialization.Encoding.PEM)

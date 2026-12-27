@@ -92,6 +92,22 @@ def test_two_scep_approvals_at_once_keep_one_certificate(app, auth_client, creat
         assert _state(app, ca)[0] - before == 1 and answers == [200, 409], answers
 
 
+def test_a_scep_request_decided_while_it_is_signed_reaches_no_ct_log(app, auth_client, create_ca, monkeypatch, two_connections):
+    from services.scep import scep_service
+    from utils import ct_client
+    ca = create_ca(cn='SCEP CT CA')
+    request_id = _scep_pending(app, ca)
+    submitted, real = [], ct_client.apply_ct_policy
+    monkeypatch.setattr(ct_client, 'apply_ct_policy', lambda *a, **k: submitted.append(1) or real(*a, **k))
+    with two_connections():
+        before = _state(app, ca)
+        decided = _during(monkeypatch, scep_service, 'refuse_taken_subject', lambda: _elsewhere(
+            update(SCEPRequest).where(SCEPRequest.id == request_id).values(status='rejected')), static=False)
+        refused = auth_client.post(f'/api/v2/scep/{request_id}/approve', json={})
+        assert decided and refused.status_code == 409, refused.get_json()
+        assert submitted == [] and _state(app, ca) == before
+
+
 # --- The approval queue: one decision per request -------------------------------------------------
 
 @pytest.mark.parametrize('kind', ['certificate', 'csr'])
