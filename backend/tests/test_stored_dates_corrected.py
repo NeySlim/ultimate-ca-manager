@@ -52,7 +52,7 @@ def _pem(cert):
 
 def _stored(table, pem):
     """The certificate as each table keeps it."""
-    if table in ('certificates', 'certificate_authorities'):
+    if table in ('certificates', 'certificate_authorities', 'ca_cross_certificates'):
         return base64.b64encode(pem).decode()
     return pem if table == 'auth_certificates' else pem.decode()
 
@@ -72,9 +72,12 @@ class Base:
     def add(self, table, pem, start, end, zone=None, **values):
         """A row holding *start* and *end* as a server in *zone* stored them."""
         dates, unique = TABLES[table], uuid.uuid4().hex
+        if table == 'ca_cross_certificates' and 'ca_id' not in values:
+            values['ca_id'] = self.add('certificate_authorities', '', None, None)
         required = {
             'certificate_authorities': {'refid': unique, 'descr': 'dates'},
             'certificates': {'refid': unique, 'descr': 'dates'},
+            'ca_cross_certificates': {'fingerprint_sha256': unique},
             'auth_certificates': {'user_id': 1, 'cert_serial': unique, 'cert_subject': 'CN=x', 'cert_issuer': unique},
             'trusted_certificates': {'name': 'dates', 'fingerprint_sha256': unique},
             'discovered_certificates': {'target': unique},
@@ -270,6 +273,20 @@ def test_a_revocation_record_follows_its_certificate_only(base):
     assert ends == {held: SUMMER, other: SUMMER - timedelta(hours=4), fallback: SUMMER + timedelta(days=200)}
 
 
+@pytest.mark.parametrize('holder, issuer', [('certificate_authorities', 'caref'), ('ca_cross_certificates', 'issuer_caref')])
+def test_the_revocation_of_a_ca_follows_its_certificate_too(base, holder, issuer):
+    """The CRL of its issuer names it until it expires: the record stayed hours short."""
+    caref = _authority(base)
+    base.add(holder, _pem(_cert()), WINTER, SUMMER, zone='America/New_York', **{issuer: caref}, serial_number='21')
+    # Its own dates already right
+    base.add(holder, _pem(_cert()), WINTER, SUMMER, **{issuer: caref}, serial_number='22')
+    ids = [_record(base, caref, serial, SUMMER - timedelta(hours=4)) for serial in ('21', '22')]
+    assert certificate_dates.correct(base.conn).corrected == {holder: 1, 'revoked_serials': 2}
+    records = db.metadata.tables['revoked_serials']
+    assert dict(base.conn.execute(db.select(records.c.id, records.c.valid_to)).fetchall()) == dict.fromkeys(ids, SUMMER)
+    assert not certificate_dates.correct(base.conn)
+
+
 # --- PostgreSQL only: dates Python cannot read, the pass of a start -------
 
 def _marked(test):
@@ -394,7 +411,7 @@ def test_the_archive_of_a_shifted_database_is_restored_with_the_right_dates(app,
         db.session.expire_all()
         ca = db.session.get(CA, ca_id)
         assert (ca.valid_from, ca.valid_to) == true
-        assert done['repairs']['certificate_dates'] == {'certificate_authorities': 1}
+        assert done['repairs']['certificate_dates']['certificate_authorities'] == 1  # other files leave dates of their own
 
 
 @pytest.mark.usefixtures('drop_new_cas_and_certificates')
