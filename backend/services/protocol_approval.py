@@ -259,8 +259,11 @@ def mark_delivered(approval) -> None:
 def claim_delivery(approval) -> bool:
     """Lock *approval*'s row, read it again and mark it delivered: True for
     the one caller that does, False when another delivered it first. Committed
-    before anything is issued, so two retries never issue twice."""
-    row = (ApprovalRequest.query.with_for_update().populate_existing()
+    before anything is issued, so two retries never issue twice. A write takes
+    the lock: SELECT ... FOR UPDATE locks nothing on SQLite."""
+    db.session.query(ApprovalRequest).filter(ApprovalRequest.id == approval.id).update(
+        {ApprovalRequest.status: ApprovalRequest.status}, synchronize_session=False)
+    row = (ApprovalRequest.query.populate_existing()
            .filter_by(id=approval.id).first())
     if row is None or row.status != 'approved' or request_data(row).get('delivered_at'):
         db.session.rollback()

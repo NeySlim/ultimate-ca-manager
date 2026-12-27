@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from models import db
 from models.policy import ApprovalRequest, CertificatePolicy
 from utils.validity import days_view, is_no_expiry
+from utils.pending_decision import lock_pending
 from services.policy_service import (APPROVAL_REQUEST_LIFETIME, RENEWAL_OPERATIONS,
                                      PolicyEvaluationService)
 
@@ -321,8 +322,7 @@ def _pending_query(request_type: str, key: str, lock: bool = False):
     ``key`` (SQL prefilter on the JSON text; the caller parses it). With
     ``lock`` the rows are taken FOR UPDATE SKIP LOCKED on PostgreSQL, so a
     request an approver is acting on at that moment is left to them (its
-    votes are never overwritten); SQLite serialises writers and ignores the
-    clause."""
+    votes are never overwritten); SQLite ignores the clause."""
     query = ApprovalRequest.query.filter_by(status='pending', request_type=request_type).filter(
         ApprovalRequest.request_data.like(f'%"{key}"%'))
     if lock:
@@ -515,6 +515,9 @@ def _resolve_moot_requests(request_type: str, key: str, target_id, *, outcome: s
     for approval in pending_requests_naming(request_type, key, target_id, lock=True):
         if naming is not None and not naming(approval):
             continue
+        approval = lock_pending(ApprovalRequest, approval.id)
+        if approval is None or approval.status != 'pending':
+            continue  # decided since it was read (SQLite: the query above locks nothing)
         touched += 1
         if approval_is_expired(approval):
             # Past its expiry and not yet noticed: it expired, the action

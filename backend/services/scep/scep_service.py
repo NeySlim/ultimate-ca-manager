@@ -30,7 +30,9 @@ from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.leaf_key_usage import constrain_builder_key_usage
 from utils.key_codec import refuse_eddsa_key
 from utils.csr_extensions import csr_extensions, requested_extensions
+from services.ca.ca_signing import IssuerWithdrawn
 from utils.ca_serial_counter import next_ca_serial
+from utils.pending_decision import lock_pending
 from services.cert.unique_subject import SubjectTaken, refuse_taken_subject, successor_holder
 from utils.datetime_utils import CERT_NOT_BEFORE_SKEW, utc_now
 from utils.signing_ca import chain_refusal
@@ -858,6 +860,8 @@ class SCEPService:
                 except Exception as e:
                     db.session.rollback()
                     logger.error(f"SCEP: DB commit failed during auto-approve: {e}")
+                    if isinstance(e, IssuerWithdrawn):
+                        self._notify_intune_failure(transaction_id, csr_data, str(e))
                     if renewal:
                         self._audit_renewal_refusal(signer_cert, str(e), client_ip)
                     return self._create_error_response(
@@ -1088,6 +1092,11 @@ class SCEPService:
             self._notify_intune_failure(transaction_id, base64.b64decode(scep_req.csr), str(e))
             raise
 
+        # Taken once signed: a rejection or another approval decided during the signature stands
+        scep_req = lock_pending(SCEPRequest, scep_req.id)
+        if scep_req is None or scep_req.status != "pending":
+            db.session.rollback()
+            raise ValueError('The request was decided meanwhile; the certificate was not issued')
         scep_req.status = "approved"
         scep_req.cert_refid = cert_refid
         scep_req.approved_by = approved_by
@@ -1112,6 +1121,10 @@ class SCEPService:
         except SubjectTaken as e:
             self._notify_intune_failure(transaction_id, base64.b64decode(scep_req.csr), str(e))
             raise
+        except IssuerWithdrawn as e:
+            db.session.rollback()
+            self._notify_intune_failure(transaction_id, base64.b64decode(scep_req.csr), str(e))
+            raise
         except Exception as e:
             db.session.rollback()
             logger.error(f"SCEP approve_request: DB commit failed: {e}")
@@ -1132,6 +1145,10 @@ class SCEPService:
             transaction_id=transaction_id, ca_refid=self.ca_refid
         ).first()
         if not scep_req or scep_req.status != "pending":
+            return False
+        scep_req = lock_pending(SCEPRequest, scep_req.id)
+        if scep_req is None or scep_req.status != "pending":
+            db.session.rollback()
             return False
 
         scep_req.status = "rejected"
