@@ -64,9 +64,10 @@ class CertificateCreationMixin:
         builder = builder.issuer_name(ca_cert.subject)
         builder = builder.public_key(private_key.public_key())
         builder = builder.serial_number(x509.random_serial_number())
-        builder = builder.not_valid_before(cert_not_before())
+        now = utc_now()
+        builder = builder.not_valid_before(cert_not_before(now))
         builder = builder.not_valid_after(
-            clamp_not_after(utc_now() + timedelta(days=validity_days), ca_cert)
+            clamp_not_after(now + timedelta(days=validity_days), ca_cert)
         )
 
         # Basic Constraints

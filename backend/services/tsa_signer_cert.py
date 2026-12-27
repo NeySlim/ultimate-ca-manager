@@ -123,7 +123,7 @@ def issue_tsa_signer_certificate(*, ca, cn=None, validity_days=None,
     ca_cert = x509.load_pem_x509_certificate(
         base64.b64decode(ca.crt), default_backend())
     now = utc_now()
-    not_before = cert_not_before()
+    not_before = cert_not_before(now)
     from utils.ca_signing_window import check_issuer_window, clamp_not_after
     try:
         # Refused before the CA key is loaded (HSM included) or a key generated

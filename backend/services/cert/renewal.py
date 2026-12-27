@@ -355,12 +355,6 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     days = _requested_days(original, validity_days)
     sign_hash, granted, notices = _apply_policies(cert, ca, ca_key, original, days,
                                                   pq_hybrid=related_to is not None)
-    now = utc_now()
-    wanted = now + timedelta(days=granted)
-    not_after = clamp_not_after(wanted, ca_cert)
-    if not_after < wanted:
-        notices.append(notices_mod.validity_shortened(
-            granted, max((not_after - now).days, 0), notices_mod.issuer_expiry_reason(not_after)))
     _check_name_constraints(ca_cert, original)
 
     new_key = None
@@ -371,7 +365,13 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
             raise RenewalError.from_fips(e) from e
         public_key = new_key.public_key()
 
-    builder = _builder(original, ca, ca_cert, public_key, not_after,
+    now = utc_now()  # once the key is there: the one clock of both ends
+    wanted = now + timedelta(days=granted)
+    not_after = clamp_not_after(wanted, ca_cert)
+    if not_after < wanted:
+        notices.append(notices_mod.validity_shortened(
+            granted, max((not_after - now).days, 0), notices_mod.issuer_expiry_reason(not_after)))
+    builder = _builder(original, ca, ca_cert, public_key, now, not_after,
                        _template_policy_oids(getattr(cert, 'template_id', None)), related_to,
                        _template_custom_extensions(getattr(cert, 'template_id', None)))
     renewed = builder.sign(private_key=ca_key, algorithm=sign_hash,
@@ -588,7 +588,7 @@ def _signed_by(cert, ca_cert) -> bool:
         return False
 
 
-def _builder(original, ca, ca_cert, public_key, not_after, template_oids=(),
+def _builder(original, ca, ca_cert, public_key, now, not_after, template_oids=(),
              related_to=None, template_extensions=()) -> x509.CertificateBuilder:
     """The original's subject and extensions; the issuer's own rebuilt from the CA,
     and the link to *related_to* (A) from A as it is now. The template's custom
@@ -603,7 +603,7 @@ def _builder(original, ca, ca_cert, public_key, not_after, template_oids=(),
         .issuer_name(ca_cert.subject)
         .public_key(public_key)
         .serial_number(x509.random_serial_number())
-        .not_valid_before(cert_not_before())
+        .not_valid_before(cert_not_before(now))
         .not_valid_after(not_after)
     )
     ekus = []

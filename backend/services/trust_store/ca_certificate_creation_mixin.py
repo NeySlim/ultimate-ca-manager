@@ -86,8 +86,9 @@ class CACertificateCreationMixin:
         builder = builder.serial_number(
             serial if serial else x509.random_serial_number()
         )
-        builder = builder.not_valid_before(cert_not_before())
-        not_after = utc_now() + timedelta(days=validity_days)
+        now = utc_now()
+        builder = builder.not_valid_before(cert_not_before(now))
+        not_after = now + timedelta(days=validity_days)
         max_end = to_naive_utc(not_valid_after_max)
         if max_end is not None and not_after > max_end:
             not_after = max_end

@@ -12,9 +12,9 @@ from datetime import datetime, timedelta, timezone
 CERT_NOT_BEFORE_SKEW = timedelta(minutes=15)
 
 
-def cert_not_before() -> datetime:
-    """notBefore for newly issued certificates: utc_now() minus a fixed skew."""
-    return utc_now() - CERT_NOT_BEFORE_SKEW
+def cert_not_before(now: datetime) -> datetime:
+    """notBefore of a certificate issued at *now*, the clock its notAfter is counted from: the span is exact."""
+    return now - CERT_NOT_BEFORE_SKEW
 
 
 def utc_now() -> datetime:

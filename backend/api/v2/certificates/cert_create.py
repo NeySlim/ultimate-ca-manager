@@ -339,7 +339,7 @@ def create_certificate():
             validity_days=validity_days,
         )
         now = utc_now()
-        not_before = cert_not_before()
+        not_before = cert_not_before(now)
         not_after = now + timedelta(days=validity_days)
 
         # Cert validity must not exceed CA cert validity
