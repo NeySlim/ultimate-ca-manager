@@ -203,6 +203,24 @@ class TestTheAgent:
         assert (host.ssh / 'sshd_config').read_text() == original
         assert not host.krl.exists() and not host.agent.exists() and not host.conf_dir.exists()
 
+    @pytest.mark.parametrize('timer', [False, True])
+    def test_uninstall_calls_systemd_only_for_units_it_removes(self, auth_client, host, server, tmp_path, timer):
+        ca = _create_ssh_ca(auth_client, descr=f'Agent units CA {timer}')
+        script = _installer(server, ca['refid'])
+        assert host.install(script).returncode == 0
+        units = host.root / 'etc/systemd/system'
+        if timer:
+            units.mkdir(parents=True, exist_ok=True)
+            for kind in ('timer', 'service'):
+                (units / f'ucm-ssh-agent.{kind}').write_text('')
+        assert host.install(script, '--uninstall').returncode == 0
+        log = tmp_path / 'systemctl.log'
+        calls = log.read_text().splitlines() if log.exists() else []
+        assert any('disable --now ucm-ssh-agent.timer' in c for c in calls) is timer
+        if not timer:
+            assert calls == []
+        assert not list(units.glob('ucm-ssh-agent.*'))
+
     def test_a_host_ca_is_refused(self, auth_client, host, server):
         ca = _create_ssh_ca(auth_client, ca_type='host', descr='Agent host-type CA')
         out = host.install(_installer(server, ca['refid']))

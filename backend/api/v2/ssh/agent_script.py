@@ -282,11 +282,13 @@ install_scheduler() {
     fi
 }
 remove_scheduler() {
+    units=""
+    if [ -f "$UNIT_DIR/ucm-ssh-agent.timer" ] || [ -f "$UNIT_DIR/ucm-ssh-agent.service" ]; then units=1; fi
     if have systemctl && [ -f "$UNIT_DIR/ucm-ssh-agent.timer" ]; then
         systemctl disable --now ucm-ssh-agent.timer >/dev/null 2>&1 || true
     fi
     rm -f "$UNIT_DIR/ucm-ssh-agent.timer" "$UNIT_DIR/ucm-ssh-agent.service" "$CRON_FILE"
-    if have systemctl && [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+    if [ -n "$units" ] && have systemctl && [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
 }
 
 # --- commands

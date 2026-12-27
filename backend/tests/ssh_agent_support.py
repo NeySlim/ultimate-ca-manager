@@ -106,7 +106,9 @@ class AgentHost:
         self.bin.mkdir()
         self.sshd_log = tmp_path / 'sshd.log'
         if not real_tools:
-            for name, body in (('curl', FAKE_CURL), ('sshd', FAKE_SSHD)):
+            # The suite runs as root: systemctl must never be the machine's own
+            systemctl = f'#!/bin/sh\necho "$*" >> "{tmp_path}/systemctl.log"\n'
+            for name, body in (('curl', FAKE_CURL), ('sshd', FAKE_SSHD), ('systemctl', systemctl)):
                 path = self.bin / name
                 path.write_text(body)
                 path.chmod(0o755)
