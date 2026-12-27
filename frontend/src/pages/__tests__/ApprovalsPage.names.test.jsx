@@ -2,7 +2,7 @@
  * ApprovalsPage: the approver reads every name of a request, as plain text, before approving it.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 const stable = vi.hoisted(() => ({
@@ -188,5 +188,22 @@ describe('ApprovalsPage: what will be issued', () => {
     await waitFor(() => expect(button).toBeEnabled())
     fireEvent.click(button)
     await waitFor(() => expect(approve).toHaveBeenLastCalledWith(1, undefined, 'd2'))
+  })
+
+  it('reads alone a request decided before the terms were kept, never the others', async () => {
+    const decided = async (summary) => {
+      cleanup()
+      getById.mockClear()
+      list.mockResolvedValue({ data: [{ id: 1, request_type: 'certificate', status: 'approved', requester_username: 'alice',
+        created_at: '2026-01-01T00:00:00Z', request_summary: summary }] })
+      render(<MemoryRouter><ApprovalsPage /></MemoryRouter>)
+      fireEvent.click(await screen.findByText(/^bob\.sandbox\.test/))
+    }
+    getById.mockResolvedValue({ data: { request_summary: withTerms(CA) } })
+    await decided(withTerms(null))
+    expect(await screen.findByTestId('terms-ca')).toBeInTheDocument()
+    await decided(withTerms(LEAF))
+    expect(await screen.findByTestId('issued-terms')).toBeInTheDocument()
+    expect(getById).not.toHaveBeenCalled()
   })
 })

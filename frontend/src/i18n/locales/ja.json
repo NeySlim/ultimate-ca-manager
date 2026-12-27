@@ -4482,7 +4482,10 @@
         "extensions": "拡張",
         "critical": "クリティカル拡張",
         "validity": "有効期間",
-        "related_certificate": "2 つ目の証明書"
+        "related_certificate": "2 つ目の証明書",
+        "issuer": "発行 CA",
+        "public_key": "公開鍵",
+        "signature_algorithm": "署名アルゴリズム"
       },
       "usage": {
         "serverAuth": "TLS サーバー",
@@ -4492,11 +4495,13 @@
         "timeStamping": "タイムスタンプ",
         "OCSPSigning": "OCSP 応答の署名",
         "msSmartcardLogin": "スマートカードログオン",
-        "anyExtendedKeyUsage": "あらゆる用途"
+        "anyExtendedKeyUsage": "あらゆる用途",
+        "msCertificateRequestAgent": "証明書要求エージェント"
       },
       "validity": "有効期間",
       "keyUsage": "キー使用法",
-      "retry": "再試行"
+      "retry": "再試行",
+      "signature": "署名アルゴリズム"
     }
   },
   "messages": {

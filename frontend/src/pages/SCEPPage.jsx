@@ -17,6 +17,8 @@ import {
   CompactHeader, CompactSection, CompactGrid, CompactField, CompactStats
 } from '../components'
 import { scepService, casService, templatesService } from '../services'
+import { RequestNames, TermsRead } from './approvals/RequestTerms'
+import { TERMS_CHANGED_PROBLEM, useTermsRead } from './approvals/useRequestTerms'
 import ScepProfilesTab from './scep/ScepProfilesTab'
 import ScepIntuneAppsTab from './scep/ScepIntuneAppsTab'
 import { useNotification } from '../contexts'
@@ -106,12 +108,22 @@ export default function SCEPPage() {
     }
   }
 
+  // What approving the open request issues, read by the server from the issuance itself
+  const read = useTermsRead(
+    selectedRequest?.status === 'pending' ? selectedRequest.id : null,
+    () => scepService.getRequest(selectedRequest.id).then((res) => res?.data))
+
   const handleApprove = async (req) => {
     try {
-      await scepService.approveRequest(req.id)
+      await scepService.approveRequest(req.id, read.summary?.terms?.digest)
       showSuccess(t('scep.requestApproved'))
       loadData()
     } catch (error) {
+      if (error?.data?.type === TERMS_CHANGED_PROBLEM) {
+        showError(t('approvals.terms.changedMeanwhile'))
+        read.again()
+        return
+      }
       showError(error.message || t('messages.errors.updateFailed.generic'))
     }
   }
@@ -367,12 +379,20 @@ export default function SCEPPage() {
 
       {selectedRequest.status === 'pending' && hasPermission('write:scep') && (
         <div className="flex gap-2">
-          <Button type="button" size="sm" variant="primary" className="flex-1" onClick={() => handleApprove(selectedRequest)}>
+          <Button type="button" size="sm" variant="primary" className="flex-1" disabled={read.status !== 'ready'} onClick={() => handleApprove(selectedRequest)}>
             <CheckCircle size={14} /> {t('scep.approve')}
           </Button>
           <Button type="button" size="sm" variant="danger" onClick={() => setShowRejectModal(true)}>
             <XCircle size={14} /> {t('scep.reject')}
           </Button>
+        </div>
+      )}
+
+      {selectedRequest.status === 'pending' && (
+        <div className="space-y-2" data-testid="scep-terms">
+          <h4 className="text-sm font-semibold text-text-primary">{t('approvals.terms.title')}</h4>
+          <TermsRead read={read} issuer />
+          <RequestNames summary={read.summary?.terms} />
         </div>
       )}
 

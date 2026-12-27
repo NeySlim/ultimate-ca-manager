@@ -22,8 +22,14 @@ export const scepService = {
     return apiClient.get(`/scep/requests${buildQueryString(filters)}`)
   },
 
-  async approveRequest(id) {
-    return apiClient.post(`/scep/${id}/approve`)
+  /** One request, with the terms of the certificate approving it would issue while it waits. */
+  async getRequest(id) {
+    return apiClient.get(`/scep/requests/${id}`)
+  },
+
+  /** *termsDigest*: the terms the approver read; the server refuses to issue any other. */
+  async approveRequest(id, termsDigest) {
+    return apiClient.post(`/scep/${id}/approve`, { terms_digest: termsDigest || undefined })
   },
 
   async rejectRequest(id, reason) {

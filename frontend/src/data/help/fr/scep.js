@@ -34,7 +34,7 @@ export default {
           { label: 'Challenge par profil', text: 'Chaque profil a son propre mot de passe de défi, stocké chiffré, avec la même fenêtre d\'expiration que le challenge global' },
           { label: 'Endpoint par défaut', text: 'L\'endpoint /scep/pkiclient.exe sans segment continue de servir la configuration globale' },
           { label: 'Validation Microsoft Intune', text: 'Un profil peut se valider face au challenge SCEP propre à Intune par appareil au lieu d\'un mot de passe statique : choisissez une inscription d\'application dans l\'onglet Inscriptions d\'application Intune (permissions SCEP challenge validation + Application.Read.All), l\'approbation automatique reste obligatoire ; à la mise à niveau, chaque profil existant reçoit une app nommée d\'après lui, dédupliquée par locataire et client' },
-          { label: 'Approbation manuelle', text: 'Une requête arrivée via un profil est approuvée avec le template de ce profil (validité, usages de clé), exactement comme l\'approbation automatique l\'émettrait' },
+          { label: 'Approbation manuelle', text: 'Une requête arrivée via un profil est approuvée avec le template de ce profil (validité, usages de clé), exactement comme l\'approbation automatique l\'émettrait. Avant l\'approbation, le détail montre tout ce qui sera émis ; UCM ne signe rien d\'autre' },
           { label: 'Usages interdits aux enrôlés', text: 'Un template lié à un profil ne peut pas porter la signature OCSP, l\'horodatage, « any purpose » ou Smartcard Logon, et un renouvellement SCEP ne les reporte jamais ; Smartcard Logon est autorisé quand le profil se valide face à Intune, qui se porte garant de l\'identité' },
         ]
       },

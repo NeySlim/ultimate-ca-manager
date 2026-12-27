@@ -4479,7 +4479,10 @@
         "extensions": "Erweiterungen",
         "critical": "kritische Erweiterungen",
         "validity": "Gültigkeit",
-        "related_certificate": "zweites Zertifikat"
+        "related_certificate": "zweites Zertifikat",
+        "issuer": "Aussteller",
+        "public_key": "öffentlicher Schlüssel",
+        "signature_algorithm": "Signaturalgorithmus"
       },
       "usage": {
         "serverAuth": "TLS-Server",
@@ -4489,11 +4492,13 @@
         "timeStamping": "Zeitstempel",
         "OCSPSigning": "Signieren von OCSP-Antworten",
         "msSmartcardLogin": "Smartcard-Anmeldung",
-        "anyExtendedKeyUsage": "Jede Verwendung"
+        "anyExtendedKeyUsage": "Jede Verwendung",
+        "msCertificateRequestAgent": "Zertifikatanforderungs-Agent"
       },
       "validity": "Gültigkeit",
       "keyUsage": "Schlüsselverwendung",
-      "retry": "Wiederholen"
+      "retry": "Wiederholen",
+      "signature": "Signaturalgorithmus"
     }
   },
   "messages": {

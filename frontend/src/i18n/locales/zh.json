@@ -4479,7 +4479,10 @@
         "extensions": "扩展",
         "critical": "关键扩展",
         "validity": "有效期",
-        "related_certificate": "第二个证书"
+        "related_certificate": "第二个证书",
+        "issuer": "颁发 CA",
+        "public_key": "公钥",
+        "signature_algorithm": "签名算法"
       },
       "usage": {
         "serverAuth": "TLS 服务器",
@@ -4489,11 +4492,13 @@
         "timeStamping": "时间戳",
         "OCSPSigning": "OCSP 响应签名",
         "msSmartcardLogin": "智能卡登录",
-        "anyExtendedKeyUsage": "任何用途"
+        "anyExtendedKeyUsage": "任何用途",
+        "msCertificateRequestAgent": "证书申请代理"
       },
       "validity": "有效期",
       "keyUsage": "密钥用途",
-      "retry": "重试"
+      "retry": "重试",
+      "signature": "签名算法"
     }
   },
   "messages": {

@@ -91,7 +91,7 @@ Eine Anfrage wartet **sieben Tage** auf eine Entscheidung. Danach wird sie als a
 ## Was ausgestellt wird
 Vor der Entscheidung beschreiben die Details und das Entscheidungsfenster das Zertifikat so, wie seine Ausstellung es erzeugen würde: CSR, Typ, Vorlage und Optionen zusammen. Eine Zwischenzertifizierungsstelle wird zuerst genannt, mit ihren Ebenen und Namensbeschränkungen. OCSP-Antwortsignatur, Codesignatur, Zeitstempel, Smartcard-Anmeldung und „jede Verwendung“ sind hervorgehoben, ebenso ein Zertifikat, dessen Sperrung Clients nicht prüfen. Was UCM jedem Zertifikat hinzufügt (Schlüsselkennungen, Adressen und Richtlinie der CA), wird nicht aufgeführt.
 
-Eine Erneuerung sagt, ob sie mit dem erneuerten Zertifikat identisch ist oder was abweicht. Ändert eine Vorlage, eine Richtlinie oder die CA, was eine wartende Anfrage ausstellen würde, nennen die Details die Änderung, bereits erteilte Genehmigungen zählen nicht mehr und ihre Urheber können erneut genehmigen. UCM signiert nur, was der Genehmigende gelesen hat, und eine entschiedene Anfrage behält die Bedingungen ihrer Entscheidung.
+Eine Erneuerung sagt, ob sie mit dem erneuerten Zertifikat identisch ist oder was abweicht. Ändert eine Vorlage, eine Richtlinie oder ein Austausch der CA, was eine wartende Anfrage ausstellen würde, nennen die Details die Änderung, bereits erteilte Genehmigungen zählen nicht mehr und ihre Urheber können erneut genehmigen. UCM signiert nur, was der Genehmigende gelesen hat, und eine entschiedene Anfrage behält die Bedingungen ihrer Entscheidung.
 
 ## Eine Anfrage genehmigen
 

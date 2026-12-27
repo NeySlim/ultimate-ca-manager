@@ -5,11 +5,12 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Warning } from '@phosphor-icons/react'
+import { Badge } from '../../components'
 import { formatDate, cn } from '../../lib/utils'
 import { ISSUE_NOTHING, useRequestTerms } from './useRequestTerms'
 
 const TYPE_LABELS = { server_cert: 'server', client_cert: 'client', combined_cert: 'combined', code_signing: 'codeSigning', email_cert: 'email' }
-const USAGES = ['serverAuth', 'clientAuth', 'codeSigning', 'emailProtection', 'timeStamping', 'OCSPSigning', 'msSmartcardLogin', 'anyExtendedKeyUsage']
+const USAGES = ['serverAuth', 'clientAuth', 'codeSigning', 'emailProtection', 'timeStamping', 'OCSPSigning', 'msSmartcardLogin', 'msCertificateRequestAgent', 'anyExtendedKeyUsage']
 const DAY_SECONDS = 86400
 
 const fieldsText = (fields, t) => fields.map((f) => t(`approvals.terms.fields.${f}`)).join(', ')
@@ -57,6 +58,7 @@ export function IssuedTerms({ terms, cn: name, issuer, template }) {
     [t('certificates.template'), template],
     terms.subject !== `CN=${name}` && [t('approvals.terms.subject'), lines(terms.subject ? [terms.subject] : [])],
     [t('common.keyType'), terms.key_type],
+    [t('approvals.terms.signature'), terms.signature_algorithm?.replace(/_/g, ' ')],
     (usages.length > 0 || !isCa) && [t('approvals.terms.usages'), usages.length
       ? <span className="flex flex-wrap gap-1.5">{usages.map((u) => (u.sensitive
         ? <Highlighted key={u.oid}>{usageText(u, t)}</Highlighted> : <span key={u.oid}>{usageText(u, t)}</span>))}</span>
@@ -69,7 +71,7 @@ export function IssuedTerms({ terms, cn: name, issuer, template }) {
     [t('approvals.terms.crl'), lines(terms.crl_distribution_points)],
     [t('approvals.terms.aia'), lines(terms.authority_info_access)],
     [t('approvals.terms.extensions'), lines(terms.extensions?.map((e) => (
-      `${e.name ? `${e.name} (${e.oid})` : e.oid}${e.critical ? ` (${t('customExtensions.critical')})` : ''} ${e.value}`)))],
+      `${e.name ? `${e.name} (${e.oid})` : e.oid}${e.critical ? ` (${t('customExtensions.critical')})` : ''} ${e.value ?? ''}`)))],
     [t('approvals.terms.critical'), lines(terms.critical)],
   ].filter((row) => row && row[1])
   return (
@@ -87,8 +89,34 @@ export function IssuedTerms({ terms, cn: name, issuer, template }) {
   )
 }
 
-/** What *read* (useRequestTerms) says of *req*, in words: its terms, what changed, or why they cannot be told. */
-function TermsRead({ req, read, issuer }) {
+/** Every name a request asks for, of any type; first those that brought its policy. Plain text only. */
+export function RequestNames({ summary }) {
+  const { t } = useTranslation()
+  const names = summary?.names || []
+  const covered = new Set(summary?.trigger_names || [])
+  const ordered = [...names.filter((n) => covered.has(n)), ...names.filter((n) => !covered.has(n))]
+  return (
+    <>
+      {summary?.unreadable && <p role="alert" className="text-sm text-status-danger">{t('approvals.unreadable')}</p>}
+      {names.length > 0 && (
+        <div>
+          <h4 className="text-sm font-semibold text-text-primary mb-2">{t('approvals.names', { total: names.length })}</h4>
+          <ul aria-label={t('approvals.names', { total: names.length })} className="space-y-1 text-sm max-h-64 overflow-y-auto">
+            {ordered.map((name) => (
+              <li key={name} className="flex items-start justify-between gap-2">
+                <span className="font-mono text-text-primary break-all">{name}</span>
+                {covered.has(name) && <Badge variant="warning">{t('approvals.nameCovered')}</Badge>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** What *read* (useTermsRead) says, in words: the terms, what changed, or why they cannot be told. */
+export function TermsRead({ cn: name, read, issuer }) {
   const { t } = useTranslation()
   const { summary } = read
   if (read.status === 'reading') return <p role="status" className="text-sm text-text-tertiary">{t('approvals.terms.reading')}</p>
@@ -110,7 +138,7 @@ function TermsRead({ req, read, issuer }) {
       {terms && renewal && (renewal.length > 0
         ? <Notice data-testid="terms-renewal">{t('approvals.terms.renewalChanged', { fields: fieldsText(renewal, t) })}</Notice>
         : <p data-testid="terms-renewal" className="text-sm text-text-tertiary">{t('approvals.terms.renewalSame')}</p>)}
-      {terms && <IssuedTerms terms={terms} cn={req.request_summary?.cn} issuer={issuer} template={template} />}
+      {terms && <IssuedTerms terms={terms} cn={name} issuer={issuer} template={template} />}
       {terms?.related && <>
         <p className="text-sm text-text-tertiary">{t('approvals.terms.related')}</p>
         <IssuedTerms terms={terms.related} issuer={issuer} />
@@ -129,7 +157,7 @@ export function TermsSection({ req }) {
   return (
     <div className="space-y-2">
       <h4 className="text-sm font-semibold text-text-primary">{t(`approvals.terms.${title}`)}</h4>
-      <TermsRead req={req} read={read} issuer />
+      <TermsRead cn={req.request_summary?.cn} read={read} issuer />
     </div>
   )
 }
@@ -142,5 +170,5 @@ export function DecisionTerms({ req, onRead }) {
   const digest = read.status === 'ready' ? read.summary.terms?.digest || '' : null
   useEffect(() => { tell.current(digest) }, [digest])
   if (ISSUE_NOTHING.includes(req.request_type)) return null
-  return <div data-testid="decision-terms" className="space-y-2"><TermsRead req={req} read={read} issuer /></div>
+  return <div data-testid="decision-terms" className="space-y-2"><TermsRead cn={req.request_summary?.cn} read={read} issuer /></div>
 }

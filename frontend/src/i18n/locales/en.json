@@ -4540,7 +4540,10 @@
         "extensions": "extensions",
         "critical": "critical extensions",
         "validity": "validity",
-        "related_certificate": "second certificate"
+        "related_certificate": "second certificate",
+        "issuer": "issuing CA",
+        "public_key": "public key",
+        "signature_algorithm": "signature algorithm"
       },
       "usage": {
         "serverAuth": "TLS server",
@@ -4550,11 +4553,13 @@
         "timeStamping": "Time stamping",
         "OCSPSigning": "OCSP response signing",
         "msSmartcardLogin": "Smart card logon",
-        "anyExtendedKeyUsage": "Any usage"
+        "anyExtendedKeyUsage": "Any usage",
+        "msCertificateRequestAgent": "Certificate request agent"
       },
       "validity": "Validity",
       "keyUsage": "Key usage",
-      "retry": "Retry"
+      "retry": "Retry",
+      "signature": "Signature algorithm"
     }
   },
   "reports": {

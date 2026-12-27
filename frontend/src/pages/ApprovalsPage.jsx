@@ -19,7 +19,7 @@ import { usePermission } from '../hooks'
 import { useOpenEntity } from '../hooks/useOpenEntity'
 import { formatDate, cn } from '../lib/utils'
 import { showNotices } from '../lib/notices'
-import { DecisionTerms, TermsSection } from './approvals/RequestTerms'
+import { DecisionTerms, RequestNames, TermsSection } from './approvals/RequestTerms'
 import { TERMS_CHANGED_PROBLEM } from './approvals/useRequestTerms'
 
 // What a request asks for: labels resolved via t() inside component
@@ -35,31 +35,6 @@ const REQUEST_TYPES = {
 function RequestTypeBadge({ type, t }) {
   const known = REQUEST_TYPES[type]
   return <Badge variant={known?.variant || 'default'}>{known ? t(known.labelKey) : type}</Badge>
-}
-
-/** Every name a request asks for, of any type; first those that brought its policy. Plain text only. */
-function RequestNames({ summary, t }) {
-  const names = summary?.names || []
-  const covered = new Set(summary?.trigger_names || [])
-  const ordered = [...names.filter((n) => covered.has(n)), ...names.filter((n) => !covered.has(n))]
-  return (
-    <>
-      {summary?.unreadable && <p role="alert" className="text-sm text-status-danger">{t('approvals.unreadable')}</p>}
-      {names.length > 0 && (
-        <div>
-          <h4 className="text-sm font-semibold text-text-primary mb-2">{t('approvals.names', { total: names.length })}</h4>
-          <ul aria-label={t('approvals.names', { total: names.length })} className="space-y-1 text-sm max-h-64 overflow-y-auto">
-            {ordered.map((name) => (
-              <li key={name} className="flex items-start justify-between gap-2">
-                <span className="font-mono text-text-primary break-all">{name}</span>
-                {covered.has(name) && <Badge variant="warning">{t('approvals.nameCovered')}</Badge>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </>
-  )
 }
 
 /** What was asked for, where what will be issued is not known: only the lines it has. */
@@ -348,7 +323,7 @@ export default function ApprovalsPage() {
 
       <TermsSection key={selectedRequest.id} req={selectedRequest} />
 
-      <RequestNames summary={selectedRequest.request_summary} t={t} />
+      <RequestNames summary={selectedRequest.request_summary} />
 
       {/* Request Info */}
       <div className="border-t border-border pt-3">
@@ -544,7 +519,7 @@ export default function ApprovalsPage() {
           </div>
 
           {actionModal && <DecisionTerms key={`${actionModal.request.id}:${round}`} req={actionModal.request} onRead={setDigest} />}
-          <RequestNames summary={actionModal?.request?.request_summary} t={t} />
+          <RequestNames summary={actionModal?.request?.request_summary} />
 
           <Textarea
             label={t('approvals.comment')}

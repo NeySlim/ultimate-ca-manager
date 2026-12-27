@@ -4479,7 +4479,10 @@
         "extensions": "extensiones",
         "critical": "extensiones críticas",
         "validity": "validez",
-        "related_certificate": "segundo certificado"
+        "related_certificate": "segundo certificado",
+        "issuer": "CA emisora",
+        "public_key": "clave pública",
+        "signature_algorithm": "algoritmo de firma"
       },
       "usage": {
         "serverAuth": "Servidor TLS",
@@ -4489,11 +4492,13 @@
         "timeStamping": "Sellado de tiempo",
         "OCSPSigning": "Firma de respuestas OCSP",
         "msSmartcardLogin": "Inicio de sesión con tarjeta inteligente",
-        "anyExtendedKeyUsage": "Cualquier uso"
+        "anyExtendedKeyUsage": "Cualquier uso",
+        "msCertificateRequestAgent": "Agente de solicitud de certificados"
       },
       "validity": "Validez",
       "keyUsage": "Uso de clave",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "signature": "Algoritmo de firma"
     }
   },
   "messages": {

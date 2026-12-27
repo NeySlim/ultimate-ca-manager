@@ -4541,7 +4541,10 @@
         "extensions": "розширення",
         "critical": "критичні розширення",
         "validity": "термін дії",
-        "related_certificate": "другий сертифікат"
+        "related_certificate": "другий сертифікат",
+        "issuer": "ЦС-видавець",
+        "public_key": "відкритий ключ",
+        "signature_algorithm": "алгоритм підпису"
       },
       "usage": {
         "serverAuth": "Сервер TLS",
@@ -4551,11 +4554,13 @@
         "timeStamping": "Позначки часу",
         "OCSPSigning": "Підпис відповідей OCSP",
         "msSmartcardLogin": "Вхід зі смарт-карткою",
-        "anyExtendedKeyUsage": "Будь-яке призначення"
+        "anyExtendedKeyUsage": "Будь-яке призначення",
+        "msCertificateRequestAgent": "Агент запиту сертифікатів"
       },
       "validity": "Термін дії",
       "keyUsage": "Використання ключа",
-      "retry": "Повторити"
+      "retry": "Повторити",
+      "signature": "Алгоритм підпису"
     }
   },
   "messages": {

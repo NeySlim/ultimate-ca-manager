@@ -34,7 +34,7 @@ export default {
           { label: 'Challenge per profilo', text: 'Ogni profilo ha la propria password di challenge, memorizzata cifrata, con la stessa finestra di scadenza della challenge globale' },
           { label: 'Endpoint predefinito', text: 'L\'endpoint /scep/pkiclient.exe senza segmento continua a servire la configurazione globale' },
           { label: 'Validazione Microsoft Intune', text: 'Un profilo può validarsi contro la challenge SCEP propria di Intune per dispositivo invece di una password statica: scegli una registrazione app dalla scheda Registrazioni dell\'app Intune (permessi SCEP challenge validation + Application.Read.All), l\'approvazione automatica resta obbligatoria; all\'aggiornamento ogni profilo esistente ottiene un\'app con il suo nome, deduplicata per tenant e client' },
-          { label: 'Approvazione manuale', text: 'Una richiesta arrivata tramite un profilo viene approvata con il modello di quel profilo (validità, key usage), esattamente come la emetterebbe l\'approvazione automatica' },
+          { label: 'Approvazione manuale', text: 'Una richiesta arrivata tramite un profilo viene approvata con il modello di quel profilo (validità, key usage), esattamente come la emetterebbe l\'approvazione automatica. Prima dell\'approvazione il dettaglio mostra tutto ciò che verrà emesso; UCM non firma altro' },
           { label: 'Scopi preclusi a chi si iscrive', text: 'Un modello associato a un profilo non può includere firma OCSP, marca temporale, "qualsiasi scopo" (any purpose) o Smartcard Logon, e un rinnovo SCEP non li riporta mai; Smartcard Logon è consentito quando il profilo si valida contro Intune, che garantisce l\'identità' },
         ]
       },

@@ -34,7 +34,7 @@ export default {
           { label: 'Challenge pro Profil', text: 'Jedes Profil hat ein eigenes, verschlüsselt gespeichertes Challenge-Passwort mit demselben Ablauffenster wie die globale Challenge' },
           { label: 'Standard-Endpunkt', text: 'Der Endpunkt /scep/pkiclient.exe ohne Segment bedient weiterhin die globale Konfiguration' },
           { label: 'Microsoft Intune-Validierung', text: 'Ein Profil kann anstelle eines statischen Passworts gegen Intunes eigene gerätespezifische SCEP-Challenge validieren: im Profil eine App-Registrierung aus dem Tab Intune-App-Registrierungen auswählen (Berechtigungen SCEP challenge validation + Application.Read.All), Auto-Genehmigung bleibt Pflicht; beim Upgrade erhält jedes bestehende Profil eine nach ihm benannte App, dedupliziert nach Mandant und Client' },
-          { label: 'Manuelle Genehmigung', text: 'Eine über ein Profil eingegangene Anfrage wird mit der Vorlage dieses Profils (Gültigkeit, Key Usages) genehmigt, genau wie die Auto-Genehmigung sie ausstellen würde' },
+          { label: 'Manuelle Genehmigung', text: 'Eine über ein Profil eingegangene Anfrage wird mit der Vorlage dieses Profils (Gültigkeit, Key Usages) genehmigt, genau wie die Auto-Genehmigung sie ausstellen würde. Die Details zeigen vor der Genehmigung alles, was ausgestellt wird; UCM signiert nichts anderes' },
           { label: 'Zwecke, die kein Antragsteller erhalten darf', text: 'Eine an ein Profil gebundene Vorlage darf weder OCSP-Signierung, Zeitstempelung, „Any Purpose" noch Smartcard-Anmeldung tragen, und eine SCEP-Erneuerung übernimmt sie nie; Smartcard-Anmeldung ist erlaubt, wenn das Profil gegen Intune validiert, das für die Identität bürgt' },
         ]
       },
