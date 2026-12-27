@@ -4422,7 +4422,10 @@
     "summarySerial": "Seriennummer",
     "summaryInvalidity": "Ungültigkeitsdatum",
     "summaryTrigger": "Angefordert von",
-    "triggerScheduler": "Erneuerungsplaner"
+    "triggerScheduler": "Erneuerungsplaner",
+    "names": "Namen ({{total}})",
+    "nameCovered": "Von der Richtlinie erfasst",
+    "unreadable": "Der Inhalt dieser Anfrage kann nicht gelesen werden, sie kann daher nicht genehmigt werden. Lehnen Sie sie ab und lassen Sie sie neu stellen."
   },
   "messages": {
     "confirm": {

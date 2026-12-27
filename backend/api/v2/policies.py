@@ -442,6 +442,13 @@ def _issue_approved_certificate(approval):
     if approval.request_type == 'cross_revocation':
         return _revoke_approved_cross_certificate(approval, data)
 
+    # The fields the approver read, the names as the issue form reads them
+    from services.approval_names import shown_fields
+    from utils.san_parse import _coerce_san_list
+    data = shown_fields(approval.request_type, data)
+    for field in ('san_dns', 'san_ip', 'san_email', 'san_uri', 'san_upn'):
+        data[field] = _coerce_san_list(data.get(field))
+
     # Resolve the template the request was made against (issue #226 semantics:
     # templates govern issuance — KU/EKU, digest, and the defaults for key
     # type / validity). Without this, approved requests silently degraded to
@@ -1318,6 +1325,10 @@ def approve_request(request_id):
         existing_votes = approval.get_approvals()
         if any(v.get('user_id') == user_id for v in existing_votes):
             return error_response('You have already voted on this request', 409)
+
+    if approval.unreadable():
+        return error_response('What this request asks for cannot be read, so it cannot be approved: '
+                              'reject it, and have it made again', 409)
 
     gone = _approval_target_gone(approval)
     if gone:

@@ -4483,7 +4483,10 @@
     "summarySerial": "Serial number",
     "summaryInvalidity": "Invalidity date",
     "summaryTrigger": "Requested by",
-    "triggerScheduler": "Renewal scheduler"
+    "triggerScheduler": "Renewal scheduler",
+    "names": "Names ({{total}})",
+    "nameCovered": "Covered by the policy",
+    "unreadable": "What this request asks for cannot be read, so it cannot be approved. Reject it, and have it made again."
   },
   "reports": {
     "title": "Reports",

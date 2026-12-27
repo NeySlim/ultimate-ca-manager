@@ -4422,7 +4422,10 @@
     "summarySerial": "序列号",
     "summaryInvalidity": "失效日期",
     "summaryTrigger": "请求方",
-    "triggerScheduler": "续期调度器"
+    "triggerScheduler": "续期调度器",
+    "names": "名称（{{total}}）",
+    "nameCovered": "受该策略约束",
+    "unreadable": "无法读取此请求的内容，因此不能批准。请拒绝它，并要求重新提交。"
   },
   "messages": {
     "confirm": {

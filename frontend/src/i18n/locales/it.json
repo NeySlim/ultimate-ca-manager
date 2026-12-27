@@ -4422,7 +4422,10 @@
     "summarySerial": "Numero di serie",
     "summaryInvalidity": "Data di invalidità",
     "summaryTrigger": "Richiesto da",
-    "triggerScheduler": "Scheduler dei rinnovi"
+    "triggerScheduler": "Scheduler dei rinnovi",
+    "names": "Nomi ({{total}})",
+    "nameCovered": "Coperto dalla policy",
+    "unreadable": "Il contenuto di questa richiesta non può essere letto, quindi non può essere approvata. Rifiutala e falla ripresentare."
   },
   "messages": {
     "confirm": {

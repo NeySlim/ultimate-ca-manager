@@ -4496,7 +4496,10 @@
     "summarySerial": "Numéro de série",
     "summaryInvalidity": "Date d'invalidité",
     "summaryTrigger": "Demandé par",
-    "triggerScheduler": "Planificateur de renouvellement"
+    "triggerScheduler": "Planificateur de renouvellement",
+    "names": "Noms ({{total}})",
+    "nameCovered": "Couvert par la politique",
+    "unreadable": "Le contenu de cette demande ne peut pas être lu : elle ne peut pas être approuvée. Refusez-la et faites-la refaire."
   },
   "reports": {
     "title": "Rapports",

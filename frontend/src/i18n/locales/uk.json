@@ -4484,7 +4484,10 @@
     "summarySerial": "Серійний номер",
     "summaryInvalidity": "Дата недійсності",
     "summaryTrigger": "Запит від",
-    "triggerScheduler": "Планувальник оновлень"
+    "triggerScheduler": "Планувальник оновлень",
+    "names": "Імена ({{total}})",
+    "nameCovered": "Підпадає під політику",
+    "unreadable": "Вміст цього запиту не читається, тому його не можна затвердити. Відхиліть його та попросіть подати знову."
   },
   "messages": {
     "confirm": {

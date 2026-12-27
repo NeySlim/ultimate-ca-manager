@@ -4422,7 +4422,10 @@
     "summarySerial": "Número de serie",
     "summaryInvalidity": "Fecha de invalidez",
     "summaryTrigger": "Solicitado por",
-    "triggerScheduler": "Planificador de renovaciones"
+    "triggerScheduler": "Planificador de renovaciones",
+    "names": "Nombres ({{total}})",
+    "nameCovered": "Cubierto por la política",
+    "unreadable": "No se puede leer lo que pide esta solicitud, por lo que no puede aprobarse. Rechácela y haga que se presente de nuevo."
   },
   "messages": {
     "confirm": {

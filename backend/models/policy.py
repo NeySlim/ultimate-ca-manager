@@ -5,7 +5,10 @@ Defines certificate policies and approval workflows for compliance.
 from datetime import datetime
 from models import db
 import json
+import logging
 from utils.datetime_utils import utc_now, utc_isoformat
+
+logger = logging.getLogger(__name__)
 
 # Operations a policy can govern
 OPERATIONS = ('issuance', 'renewal', 'revocation')
@@ -18,6 +21,17 @@ def legacy_operations(policy_type):
     if policy_type in (None, '', 'issuance'):
         return ['issuance']
     return []
+
+
+def _scalar(value):
+    """*value* when an interface can show it as such, a text on one line and without a hidden character, else None."""
+    from services.approval_names import written
+    return written(value) if isinstance(value, str) else value if isinstance(value, (int, float)) else None
+
+
+def _texts(value) -> list:
+    from services.approval_names import written
+    return [written(v) for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
 
 class CertificatePolicy(db.Model):
@@ -220,28 +234,60 @@ class ApprovalRequest(db.Model):
         }
         # Include certificate request summary if available
         if self.request_data:
-            try:
-                rd = json.loads(self.request_data)
-                result['request_summary'] = {
-                    'cn': rd.get('cn'),
-                    'ca_id': rd.get('ca_id'),
-                    'cert_type': rd.get('cert_type'),
-                    'validity_days': rd.get('validity_days'),
-                    'csr_id': rd.get('csr_id'),
-                    'certificate_id': rd.get('certificate_id'),
-                    'extra_ekus': rd.get('extra_ekus') or [],
-                    # Names the requester added to a CSR's own (#389)
-                    'extra_san': [v for vs in rd['extra_san'].values() for v in vs]
-                    if isinstance(rd.get('extra_san'), dict) else [],
-                    # Revocations: what is revoked, why, from when
-                    'serial_number': rd.get('serial_number'),
-                    'target_ca_id': rd.get('target_ca_id'),
-                    'reason': rd.get('reason'),
-                    'invalidity_at': rd.get('invalidity_at'),
-                    'trigger': rd.get('trigger'),
-                }
-                if self.requester is None and rd.get('requested_by'):
-                    result['requester_username'] = rd['requested_by']
-            except Exception:
-                pass
+            result['request_summary'] = self._summary()
+            asked_by = (self._stored() or {}).get('requested_by')
+            if self.requester is None and self.request_type != 'certificate' and asked_by:
+                result['requester_username'] = asked_by
         return result
+
+    def _stored(self):
+        """The stored request, None when it is not a JSON object."""
+        try:
+            stored = json.loads(self.request_data or '{}')
+        except ValueError:
+            return None
+        return stored if isinstance(stored, dict) else None
+
+    def _summary(self) -> dict:
+        """``request_summary``, always with ``names``: these alone, and ``unreadable``, when the rest fails."""
+        from services import approval_names
+        stored = self._stored()
+        try:
+            if stored is None:
+                raise ValueError('it is not a JSON object')
+            return {**self._summary_of(stored), 'unreadable': False}
+        except Exception as e:  # noqa: BLE001 - told to the approvers, and never approved
+            logger.error('Approval request %s cannot be read: %s', self.id, e, exc_info=True)
+            return {'cn': _scalar((stored or {}).get('cn')),
+                    'names': approval_names.told_names(self.request_type, stored)[0],
+                    'trigger_names': [], 'unreadable': True}
+
+    def unreadable(self) -> bool:
+        """Whether an approver cannot read what the stored request asks for."""
+        return bool(self.request_data) and self._summary()['unreadable']
+
+    def _summary_of(self, stored) -> dict:
+        from services import approval_names
+        rd = approval_names.shown_fields(self.request_type, stored)
+        names, brought, _label = approval_names.of_request(self.request_type, stored)
+        return {
+            'cn': _scalar(rd.get('cn')),
+            # Every name asked for, "TYPE:value", CNs first; those the policy covers
+            'names': names,
+            'trigger_names': brought,
+            'ca_id': _scalar(rd.get('ca_id')),
+            'cert_type': _scalar(rd.get('cert_type')),
+            'validity_days': _scalar(rd.get('validity_days')),
+            'csr_id': _scalar(rd.get('csr_id')),
+            'certificate_id': _scalar(rd.get('certificate_id')),
+            'extra_ekus': _texts(rd.get('extra_ekus')),
+            # Names the requester added to a CSR's own (#389)
+            'extra_san': _texts([v for vs in rd['extra_san'].values() for v in vs or []])
+            if isinstance(rd.get('extra_san'), dict) else [],
+            # Revocations: what is revoked, why, from when
+            'serial_number': _scalar(rd.get('serial_number')),
+            'target_ca_id': _scalar(rd.get('target_ca_id')),
+            'reason': _scalar(rd.get('reason')),
+            'invalidity_at': _scalar(rd.get('invalidity_at')),
+            'trigger': _scalar(rd.get('trigger')),
+        }

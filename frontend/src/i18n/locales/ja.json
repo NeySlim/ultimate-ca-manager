@@ -4425,7 +4425,10 @@
     "summarySerial": "シリアル番号",
     "summaryInvalidity": "無効日",
     "summaryTrigger": "要求元",
-    "triggerScheduler": "更新スケジューラ"
+    "triggerScheduler": "更新スケジューラ",
+    "names": "名前（{{total}}）",
+    "nameCovered": "ポリシーの対象",
+    "unreadable": "この申請の内容を読み取れないため、承認できません。却下して、もう一度申請してもらってください。"
   },
   "messages": {
     "confirm": {

@@ -35,6 +35,31 @@ function RequestTypeBadge({ type, t }) {
   return <Badge variant={known?.variant || 'default'}>{known ? t(known.labelKey) : type}</Badge>
 }
 
+/** Every name a request asks for, of any type; first those that brought its policy. Plain text only. */
+function RequestNames({ summary, t }) {
+  const names = summary?.names || []
+  const covered = new Set(summary?.trigger_names || [])
+  const ordered = [...names.filter((n) => covered.has(n)), ...names.filter((n) => !covered.has(n))]
+  return (
+    <>
+      {summary?.unreadable && <p role="alert" className="text-sm text-status-danger">{t('approvals.unreadable')}</p>}
+      {names.length > 0 && (
+        <div>
+          <h4 className="text-sm font-semibold text-text-primary mb-2">{t('approvals.names', { total: names.length })}</h4>
+          <ul aria-label={t('approvals.names', { total: names.length })} className="space-y-1 text-sm max-h-64 overflow-y-auto">
+            {ordered.map((name) => (
+              <li key={name} className="flex items-start justify-between gap-2">
+                <span className="font-mono text-text-primary break-all">{name}</span>
+                {covered.has(name) && <Badge variant="warning">{t('approvals.nameCovered')}</Badge>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  )
+}
+
 const STATUS_VARIANTS = {
   pending: 'warning',
   approved: 'success',
@@ -153,7 +178,9 @@ export default function ApprovalsPage() {
         <div>
           <RequestTypeBadge type={val} t={t} />
           {row.request_summary?.cn && (
-            <div className="text-xs text-text-tertiary mt-0.5 font-mono truncate max-w-48">{row.request_summary.cn}</div>
+            <div className="text-xs text-text-tertiary mt-0.5 font-mono truncate max-w-48">
+              {row.request_summary.cn}{row.request_summary.names?.length > 1 && ` +${row.request_summary.names.length - 1}`}
+            </div>
           )}
         </div>
       ),
@@ -283,6 +310,8 @@ export default function ApprovalsPage() {
         </Badge>
         <RequestTypeBadge type={selectedRequest.request_type} t={t} />
       </div>
+
+      <RequestNames summary={selectedRequest.request_summary} t={t} />
 
       {/* Request Info */}
       <div className="border-t border-border pt-3">
@@ -486,6 +515,8 @@ export default function ApprovalsPage() {
               }
             </span>
           </div>
+
+          <RequestNames summary={actionModal?.request?.request_summary} t={t} />
 
           <Textarea
             label={t('approvals.comment')}
