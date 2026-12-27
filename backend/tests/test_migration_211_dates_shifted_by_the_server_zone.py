@@ -270,6 +270,19 @@ def test_a_scep_refusal_moves_only_when_its_audit_entry_proves_it(base):
     assert not certificate_dates.correct(base.conn)
 
 
+def test_scep_refusals_are_read_page_by_page(base, monkeypatch):
+    monkeypatch.setattr(certificate_dates, 'BATCH', 3)
+    requests, audits = db.metadata.tables['scep_requests'], db.metadata.tables['audit_logs']
+    for n in range(10):
+        row_id = base.conn.execute(requests.insert().values(
+            transaction_id=f'page-{n}', csr='x', status='rejected',
+            approved_at=SUMMER + timedelta(hours=2))).inserted_primary_key[0]
+        base.conn.execute(audits.insert().values(timestamp=SUMMER, action='scep_reject',
+                                                 resource_type='scep_request', resource_id=str(row_id)))
+    assert certificate_dates.correct(base.conn).corrected == {'scep_requests': 10}
+    assert set(base.conn.execute(db.select(requests.c.approved_at)).scalars()) == {SUMMER}
+
+
 def test_the_expiry_mark_goes_back_before_a_certificate_nobody_announced(base):
     """East of UTC a certificate expired before its stored date, and the pass in between did not see it."""
     settings = db.metadata.tables['system_config']
@@ -285,6 +298,17 @@ def test_the_expiry_mark_goes_back_before_a_certificate_nobody_announced(base):
     assert SUMMER - timedelta(minutes=1) < read() < SUMMER
     from services.notification.scheduler import EXPIRY_WEBHOOKS_MARK_KEY
     assert certificate_dates._MARK == EXPIRY_WEBHOOKS_MARK_KEY
+
+
+def test_the_expiry_mark_stays_for_an_end_no_zone_explains(base):
+    """A stored end a year late is put right, and announces nothing: no server zone made it."""
+    mark = SUMMER + timedelta(minutes=30)
+    base.conn.execute(db.metadata.tables['system_config'].insert().values(
+        key=certificate_dates._MARK, value=mark.isoformat()))
+    row_id = base.add('certificates', _pem(_cert()), WINTER, SUMMER + timedelta(days=365))
+    assert certificate_dates.correct(base.conn).corrected == {'certificates': 1}
+    assert base.dates('certificates', row_id) == (WINTER, SUMMER)
+    assert base.value('SELECT value FROM system_config') == mark.isoformat()
 
 
 # --- PostgreSQL only: the step, dates Python cannot read, the runner, a rolling update -------

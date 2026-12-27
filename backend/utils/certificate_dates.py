@@ -247,7 +247,9 @@ class _Unannounced:
         if self.mark is None or dates.table != 'certificates':
             return
         passed = self.mark.strftime('%Y%m%d%H%M%S')
-        missed = [w['end'] for w in wrong if w['end'] <= self.mark and w['was_end'][:14] > passed]
+        # An end further off than any zone is not a shift: it announces nothing
+        missed = [w['end'] for w in wrong if w['end'] <= self.mark and w['was_end'][:14] > passed
+                  and datetime.strptime(w['was_end'][:14], '%Y%m%d%H%M%S') - w['end'] <= timedelta(seconds=_WIDEST)]
         self.first = min(missed + ([self.first] if self.first else []), default=None)
 
     def store(self, conn):
