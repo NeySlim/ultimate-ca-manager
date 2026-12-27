@@ -675,6 +675,9 @@ def _resolve_moot_requests(request_type: str, key: str, target_id, *, outcome: s
         approval.resolved_at = utc_now()
         if outcome == 'approved' and certificate_id is not None:
             approval.certificate_id = certificate_id
+            # What was issued is what the action made, not what this request asked
+            from services import approval_terms
+            approval_terms.keep(approval, approval_terms.of_issued(approval))
         resolved.append(approval)
         logger.info("Approval request #%s resolved as %s: %s", approval.id, outcome, reason)
     if touched and commit:

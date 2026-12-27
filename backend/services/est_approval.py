@@ -44,6 +44,20 @@ def _issue(approval, data):
             'serial_number': row.serial_number if row is not None else None}
 
 
+def _rehearse(approval, data):
+    """As ``_issue``, for a server key generation too: with a key of the kind its client will get."""
+    if data.get('operation') != 'serverkeygen':
+        return _issue(approval, data)
+    from api.est_protocol import server_key_request, sign_est_csr
+    from services.cabf import ucm_generated_keys
+    ca = stored_ca(data)
+    if ca is None:
+        raise ProtocolRequestGone('The EST CA no longer exists')
+    key, csr = server_key_request(ca, x509.load_pem_x509_csr(data['csr'].encode()))
+    with ucm_generated_keys(key.public_key()):
+        return sign_est_csr(ca, csr)
+
+
 def _ask_directory(approval, data):
     from services.ad_connector.renewal_identity import renewal_requester_sid
     ca = stored_ca(data)
@@ -58,5 +72,5 @@ def _gone(approval, data):
     return None
 
 
-protocol_approval.register('est_enroll', _issue, gone=_gone, ask=_ask_directory)
+protocol_approval.register('est_enroll', _issue, gone=_gone, ask=_ask_directory, rehearse=_rehearse)
 

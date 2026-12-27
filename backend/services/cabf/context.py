@@ -34,7 +34,8 @@ def _remember(public_keys) -> None:
         from flask import has_app_context
     except Exception:  # noqa: BLE001
         return
-    if not has_app_context():
+    from utils.signature_watch import rehearsing
+    if not has_app_context() or rehearsing():
         return
     from models.generated_key import key_generated_by_ucm, remember_generated_key
     for key in public_keys:

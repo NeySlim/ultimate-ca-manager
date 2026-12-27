@@ -11,6 +11,7 @@ from services.ca.ca_signing import AlreadySuperseded, IssuerWithdrawn, RenewedRe
 from services.est_key_generator import DelegateRenewedMeanwhile
 from services.policy_service import PolicyViolation
 from utils.request_names import RequestRejected
+from utils.signature_watch import NotAsRead
 from utils.validity import ValidityOutOfRange
 from services.audit_service import AuditService
 from utils import key_algorithms
@@ -689,6 +690,29 @@ def sign_est_csr(ca, csr, *, renewal_of=None, supersedes=None, on_stored=None, r
     )
 
 
+def server_key_request(ca, csr):
+    """``(key, CSR)`` of a server key generation: a new key, and the request's subject and extensions signed
+    by it. RFC 7030 §4.4 leaves the key to the server: the request key's family (its values are ignored)
+    else the CA's, at the CA's strength, bounded by the policies."""
+    from services.ca.helpers import get_ca_cert_pem
+    from services.policy_service import PolicyEvaluationService
+    from utils.issuance_defaults import digest_for_key, generated_key_algorithm
+    from utils.signing_hash import HASH_BY_NAME
+    try:
+        request_key = csr.public_key()
+    except Exception:  # an algorithm pyca cannot read: no hint
+        request_key = None
+    policies = PolicyEvaluationService.applicable_policies(
+        ca.id, None, common_names(csr.subject), [v for t, v in (_san_values(csr) or ()) if t == 'DNSName'])
+    alg = generated_key_algorithm(
+        x509.load_pem_x509_certificate(get_ca_cert_pem(ca)).public_key(), policies,
+        ca_id=ca.id, request_public_key=request_key)
+    key = key_algorithms.generate(alg.label)
+    builder = _copy_csr_extensions(x509.CertificateSigningRequestBuilder().subject_name(csr.subject), csr)
+    digest = digest_for_key(key)
+    return key, builder.sign(key, HASH_BY_NAME[digest]() if digest else None, default_backend())
+
+
 def _client_certificate_entity(ca, client_cert, csr):
     """The rows of the TLS client certificate when *ca* issued it with the subject asked for: the
     serverkeygen request is that entity's (a designated replacement, as simplereenroll's)."""
@@ -1286,22 +1310,7 @@ def server_keygen(label=None):
             success=True,
         )
         
-        # RFC 7030 §4.4 leaves the key to the server: the request key's family (its values
-        # are ignored) else the CA's, at the CA's strength, bounded by the policies
-        try:
-            request_key = csr.public_key()
-        except Exception:  # an algorithm pyca cannot read: no hint
-            request_key = None
-        from services.policy_service import PolicyEvaluationService
-        from utils.issuance_defaults import digest_for_key, generated_key_algorithm
-        from utils.signing_hash import HASH_BY_NAME
-        from services.ca.helpers import get_ca_cert_pem
-        policies = PolicyEvaluationService.applicable_policies(
-            ca.id, None, names, [v for t, v in (_san_values(csr) or ()) if t == 'DNSName'])
-        alg = generated_key_algorithm(
-            x509.load_pem_x509_certificate(get_ca_cert_pem(ca)).public_key(), policies,
-            ca_id=ca.id, request_public_key=request_key)
-        key = key_algorithms.generate(alg.label)
+        key, new_csr = server_key_request(ca, csr)
 
         # Built before issuance: a package that cannot be signed leaves no certificate behind
         if recipient_cert is None:
@@ -1329,19 +1338,10 @@ def server_keygen(label=None):
                 'application/pkcs7-mime; smime-type=server-generated-key'
             )
 
-        # Create a new CSR with the server-generated key while retaining the
-        # subject and requested extensions (including SubjectAltName).
-        new_csr_builder = x509.CertificateSigningRequestBuilder().subject_name(
-            csr.subject
-        )
-        new_csr_builder = _copy_csr_extensions(new_csr_builder, csr)
-        csr_digest = digest_for_key(key)
-        new_csr = new_csr_builder.sign(key, HASH_BY_NAME[csr_digest]() if csr_digest else None,
-                                       default_backend())
-        
         # The key is UCM's: a CA in CA/Browser Forum mode refuses it for TLS (BR 6.1.1.3)
+        from services.approval_terms import signing_as_approved
         from services.cabf import ucm_generated_keys
-        with ucm_generated_keys(key.public_key()):
+        with signing_as_approved(approved), ucm_generated_keys(key.public_key()):
             cert_pem, serial = sign_est_csr(ca, new_csr,
                                             renews=_client_certificate_entity(ca, mtls_cert_obj, csr))
 
@@ -1379,6 +1379,10 @@ Content-Transfer-Encoding: base64\r
             content_type=f'{MULTIPART_MIXED}; boundary={boundary}'
         )
         
+    except NotAsRead:  # a template or a policy changed since the approval: the next retry is a new request
+        logger.warning('EST serverkeygen refused: its terms changed since its approval')
+        _refuse_claim(approved)
+        return Response('The request changed since its approval; ask again', status=403)
     except PolicyViolation as e:
         logger.warning(f"EST serverkeygen refused by policy: {e}")
         _refuse_claim(approved)

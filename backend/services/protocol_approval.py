@@ -94,15 +94,18 @@ class _Handler:
     gone: Optional[Callable] = None  # (approval, data) -> reason or None
     notice: Optional[Callable] = None  # (approval, data): the closure told outside (Intune)
     ask: Optional[Callable] = None  # (approval, data): asks the directory all the issuance will read of it
+    rehearse: Optional[Callable] = None  # (approval, data): the signature alone, when ``issue`` needs more than it
+    ends_on: Optional[Callable] = None  # (data) -> whether the client asked for an end date, not a duration
 
 
 _HANDLERS = {}
 
 
 def register(request_type: str, issue: Callable, closed: Callable = None, gone: Callable = None,
-             notice: Callable = None, ask: Callable = None):
+             notice: Callable = None, ask: Callable = None, rehearse: Callable = None, ends_on: Callable = None):
     """Declare how a protocol issues its approved requests and follows closed ones."""
-    _HANDLERS[request_type] = _Handler(issue=issue, closed=closed, gone=gone, notice=notice, ask=ask)
+    _HANDLERS[request_type] = _Handler(issue=issue, closed=closed, gone=gone, notice=notice, ask=ask,
+                                       rehearse=rehearse, ends_on=ends_on)
 
 
 def _handler(request_type):
@@ -425,10 +428,24 @@ def issue_approved(approval, data: dict) -> dict:
                                   refusal=ISSUANCE_REFUSAL) from e
 
 
+def rehearsed_issuance(approval, data) -> Callable:
+    """What ``approval_terms`` runs up to its signature: the protocol's own issuance."""
+    handler = _handler(approval.request_type)
+    if handler is None:
+        raise ValueError(f'No issuer for {approval.request_type} requests')
+    return lambda: (handler.rehearse or handler.issue)(approval, data)
+
+
+def end_asked_for(approval, data) -> bool:
+    handler = _handler(approval.request_type)
+    return bool(handler is not None and handler.ends_on is not None and handler.ends_on(data))
+
+
 @contextlib.contextmanager
-def directory_asked(approval):
+def directory_asked(approval, meanwhile: Callable = None):
     """The directory asked, before any row is locked, all the issuance of *approval* will read of it (None:
-    nothing to issue). Within, the issuance has these answers; anything else is unreachable and to be tried again."""
+    nothing to issue). Within, the issuance has these answers; anything else is unreachable and to be tried again.
+    Yields what *meanwhile* returns, called while the directory may still be asked."""
     from services.ad_connector import lookup
     with lookup.answers_kept() as answers:
         handler = _handler(approval.request_type) if approval is not None else None
@@ -439,8 +456,9 @@ def directory_asked(approval):
                 logger.info('Approval #%s: the directory was not asked in advance: %s', approval.id, e)
             finally:
                 db.session.rollback()
+        found = meanwhile() if meanwhile is not None else None
         answers.sealed = True
-        yield
+        yield found
 
 
 def target_gone(approval) -> Optional[str]:

@@ -8,6 +8,8 @@ issuance itself refuses (CAA, bad CSR) closes with that refusal's error.
 """
 import logging
 
+from cryptography import x509
+
 from models import db
 from models.acme_models import AcmeOrder
 from services import protocol_approval
@@ -78,6 +80,27 @@ def _issue(approval, data):
             'protocol': 'acme'}
 
 
+def _rehearse(approval, data):
+    """The signature finalize asks for, refused as its approval would be, whatever the state of the order.
+    The CAA records are looked up at the issuance alone."""
+    from services.acme.devices.issuance import CHANGED_SINCE_REQUEST
+    order = AcmeOrder.query.filter_by(order_id=str(data.get('order_id'))).first()
+    if order is None:
+        raise ProtocolRequestGone(_GONE)
+    service = _service(data)
+    refusal = service.csr_refusal(order, x509.load_pem_x509_csr(data['csr'].encode())) or service.order_refusal(order)
+    if not refusal and order.device_identifier is not None and service._changed_since_request(order, approval):
+        refusal = CHANGED_SINCE_REQUEST
+    if not refusal:
+        _signed, _id, refusal = service._sign_certificate_with_ca(order, data['csr'], data.get('ca_refid'))
+    raise ValueError(f'The ACME order was refused: {refusal}')
+
+
+def _ends_on(data):
+    order = AcmeOrder.query.filter_by(order_id=str(data.get('order_id'))).first()
+    return order is not None and order.not_after is not None
+
+
 def _closed(approval, data):
     order = _held_order(data)
     if order is None:
@@ -95,7 +118,7 @@ def _gone(approval, data):
     return None if _held_order(data) is not None else _GONE
 
 
-protocol_approval.register('acme_order', _issue, closed=_closed, gone=_gone)
+protocol_approval.register('acme_order', _issue, closed=_closed, gone=_gone, rehearse=_rehearse, ends_on=_ends_on)
 
 
 def held_by_approval(order) -> bool:

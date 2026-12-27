@@ -6,6 +6,7 @@ from datetime import datetime
 from models import db
 import json
 import logging
+import math
 from utils.datetime_utils import utc_now, utc_isoformat, utc_iso_text
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,10 @@ def legacy_operations(policy_type):
 def _scalar(value):
     """*value* when an interface can show it as such, a text on one line and without a hidden character, else None."""
     from services.approval_names import written
-    return written(value) if isinstance(value, str) else value if isinstance(value, (int, float)) else None
+    if isinstance(value, str):
+        return written(value)
+    # A NaN or an Infinity an old request stored is no JSON
+    return value if isinstance(value, int) or (isinstance(value, float) and math.isfinite(value)) else None
 
 
 def _texts(value) -> list:
@@ -235,10 +239,19 @@ class ApprovalRequest(db.Model):
         except Exception:
             return []
     
-    def add_approval(self, user_id, username, action, comment=None):
-        """Add an approval/rejection"""
-        approvals = self.get_approvals()
+    @staticmethod
+    def outdated(vote, digest=None):
+        """Whether *vote* approved other terms than *digest*: it does not count for them."""
+        if vote.get('action') != 'approve':
+            return False
+        return bool(vote.get('outdated')) or (digest is not None and 'terms' in vote and vote['terms'] != digest)
+
+    def add_approval(self, user_id, username, action, comment=None, terms=None):
+        """Add an approval/rejection. *terms*: the digest of what was approved; the approvals given to
+        others no longer count, and may be given again."""
+        approvals = [{**v, 'outdated': True} if self.outdated(v, terms) else v for v in self.get_approvals()]
         approvals.append({
+            'terms': terms,
             'user_id': user_id,
             'username': username,
             'action': action,  # 'approve' or 'reject'
@@ -248,7 +261,7 @@ class ApprovalRequest(db.Model):
         self.approvals = json.dumps(approvals)
         
         # Check if enough approvals
-        approve_count = sum(1 for a in approvals if a['action'] == 'approve')
+        approve_count = sum(1 for a in approvals if a['action'] == 'approve' and not self.outdated(a))
         reject_count = sum(1 for a in approvals if a['action'] == 'reject')
         
         if approve_count >= self.required_approvals:
@@ -284,6 +297,27 @@ class ApprovalRequest(db.Model):
             return None
         return stored if isinstance(stored, dict) else None
 
+    @staticmethod
+    def templates_named(requests) -> list:
+        """The templates *requests* name, read in one query: a list held by the caller keeps them in the session."""
+        from models.certificate_template import CertificateTemplate
+        from utils.row_id import row_id
+        ids = {row_id((r._stored() or {}).get('template_id')) for r in requests} - {None}
+        return CertificateTemplate.query.filter(CertificateTemplate.id.in_(ids)).all() if ids else []
+
+    def _terms_told(self, outcome) -> dict:
+        """``terms`` of the certificate: those issued now while pending, else those of the decision.
+        ``terms_error``: why they cannot be told; ``terms_changed``: what differs from the request made."""
+        from services import approval_terms
+        asked = approval_terms.stored(self)
+        told = {'terms': asked, 'terms_error': None, 'terms_changed': []}
+        if self.status != 'pending':
+            told['terms'] = asked or approval_terms.of_issued(self)  # decided before the terms were kept
+        elif outcome is not None and (outcome.terms or outcome.error):
+            told.update(terms=outcome.terms, terms_error=outcome.error,
+                        terms_changed=approval_terms.changes(asked, outcome.terms))
+        return told
+
     def _summary(self) -> dict:
         """``request_summary``, always with ``names`` and ``label``: these alone, and ``unreadable``, when the rest fails."""
         from services import approval_names
@@ -306,7 +340,9 @@ class ApprovalRequest(db.Model):
         """``(ca_id, {'names', 'trigger_names'})`` of the second certificate ``to_dict`` tells without its names, or None."""
         return _related(self._stored())
 
-    def to_dict(self):
+    def to_dict(self, outcome=None, related=False):
+        """*outcome*: what approving would issue now (``services.approval_terms``), for a request read alone.
+        *related*: its reader may read the second certificate too, whose terms are left out otherwise."""
         result = {
             'id': self.id,
             'request_type': self.request_type,
@@ -327,7 +363,15 @@ class ApprovalRequest(db.Model):
         }
         # Include certificate request summary if available
         if self.request_data:
-            result['request_summary'] = self._summary()
+            summary = self._summary()
+            result['request_summary'] = {**summary, **self._terms_told(outcome)}
+            if not related and result['request_summary']['terms']:
+                result['request_summary']['terms'] = {
+                    k: v for k, v in result['request_summary']['terms'].items() if k != 'related'}
+            decided = result['request_summary']['terms'] if self.status != 'pending' else None
+            if decided and not summary['unreadable']:  # never the names or the template of the day
+                result['request_summary'].update(names=decided['names'], template_name=decided.get(
+                    'template_name', summary['template_name']))
             asked_by = (self._stored() or {}).get('requested_by')
             if self.requester is None and self.request_type != 'certificate' and asked_by:
                 result['requester_username'] = asked_by

@@ -47,9 +47,10 @@ def _gate(app, ca_id, ref, protocol='wstep'):
 @pytest.fixture
 def fake_handler(monkeypatch):
     """A protocol handler recording what the approval routes hand it."""
+    from utils.signature_watch import rehearsing
     calls = []
     handler = protocol_approval._Handler(
-        issue=lambda approval, data: calls.append(('issue', data['protocol_ref'])) or {'id': None},
+        issue=lambda approval, data: rehearsing() or calls.append(('issue', data['protocol_ref'])) or {'id': None},
         closed=lambda approval, data: calls.append(('closed', approval.status)),
         gone=lambda approval, data: None)
     monkeypatch.setitem(protocol_approval._HANDLERS, 'wstep_request', handler)

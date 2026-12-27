@@ -32,6 +32,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from utils.key_codec import load_pem_bytes, refuse_eddsa_key
 from utils.signing_hash import PssBoundRSAKey
+from utils.signature_watch import watched
 from services.cabf.gate import gate_ca_key
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False, prv=None):
     key here, so a revoked CA signs nothing new. Serving its existing CRL
     stays possible with ``allow_revoked=True``. *prv*, a key arriving for a CA that holds
     none, is loaded instead of ``ca.prv`` without being written to the record.
+    An issuance rehearsed or checked for its approver gets a watched key (``utils.signature_watch``).
     """
     if ca is None:
         raise ValueError("CA is required")
@@ -71,7 +73,7 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False, prv=None):
             _refuse_hsm_key_in_fips_mode(ca.hsm_key_id)
             raise
         _refuse_hsm_key_in_fips_mode(ca.hsm_key_id)
-        return gate_ca_key(ca, bind_signature_scheme(key, scheme))
+        return watched(gate_ca_key(ca, bind_signature_scheme(key, scheme)))
 
     prv = prv or ca.prv
     if not prv:
@@ -82,9 +84,9 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False, prv=None):
 
     pem = load_pem_bytes(prv, context=f"CA {getattr(ca, 'refid', ca.id)}")
     refuse_eddsa_key(pem, f"CA '{getattr(ca, 'descr', None) or getattr(ca, 'refid', ca.id)}'")
-    return gate_ca_key(ca, bind_signature_scheme(serialization.load_pem_private_key(
+    return watched(gate_ca_key(ca, bind_signature_scheme(serialization.load_pem_private_key(
         pem, password=None, backend=default_backend()
-    ), scheme))
+    ), scheme)))
 
 
 def _refuse_hsm_key_in_fips_mode(hsm_key_id, cached_only: bool = False) -> None:

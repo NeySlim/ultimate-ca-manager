@@ -338,10 +338,13 @@ def approve_scep_request(request_id):
     comment, refused = optional_json_text('comment')
     if refused:
         return refused
+    as_read, refused = optional_json_text('terms_digest')
+    if refused:
+        return refused
     held = _held_by_policy(scep_req)
     if held is not None:
         from api.v2.policies import approve_approval_request
-        return _vote_on_held(held, lambda: approve_approval_request(held.id, comment or None))
+        return _vote_on_held(held, lambda: approve_approval_request(held.id, comment or None, as_read or None))
     # Approving means issuing: the client polls for the certificate, and a
     # request flipped to "approved" without one stayed PENDING for it forever
     try:

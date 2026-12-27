@@ -54,6 +54,7 @@ from utils.ca_serial_counter import next_ca_serial
 from utils.file_naming import cert_cert_path, cert_key_path
 from utils.upn_san import extract_upns_from_san_list
 from utils import notices as notices_mod
+from utils.signature_watch import rehearsing
 from utils.signing_hash import rsa_padding_for
 from utils.related_cert import RELATED_CERT_EXTENSION_OID
 
@@ -372,6 +373,24 @@ def renew_certificate_in_place(cert: Certificate, ca=None, *, username: str = 's
     return outcome
 
 
+def rehearsed_members(cert, *, rekey, trigger, validity_days=None, validity_seconds=None) -> list:
+    """``(certificate, its CA, stage)`` for *cert*, then for the other member of its pair: *stage* goes
+    through the checks of its renewal up to the signature (``services.approval_terms``)."""
+    members, linked = _linked_members(cert)
+    anchor = _stored(members[0]) if len(members) == 2 else None
+
+    def stage_of(index, member):
+        # B names A whatever A is: its renewal gives it a new one
+        return lambda: _stage_renewal(
+            member, None, rekey=rekey, trigger=trigger, known_serial=SERIAL_UNSET,
+            link=members[1 - index].id if anchor is not None else linked,
+            validity_days=validity_days, validity_seconds=validity_seconds,
+            related_to=anchor if index == 1 else CURRENT_RELATED)
+    found = [(member is not cert, _stored(member), resolve_issuing_ca(member), stage_of(i, member))
+             for i, member in enumerate(members)]
+    return [entry[1:] for entry in sorted(found, key=lambda entry: entry[0])]
+
+
 def current_issuer(cert_id):
     """``(id, refid, cdp_enabled)`` of the CA the certificate row names now, read as plain
     values: once committed, the record it was signed under may have been merged away."""
@@ -627,7 +646,7 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     _check_name_constraints(ca_cert, original)
 
     new_key = None
-    if rekey:
+    if rekey and not rehearsing():  # rehearsed for an approver: nothing is signed, the kind of key is the same
         try:
             new_key = _generate_like(public_key)
         except FipsRestricted as e:

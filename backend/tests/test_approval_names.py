@@ -91,7 +91,8 @@ def test_the_form_s_request_shows_what_will_be_issued_whatever_the_body_claims(a
     with app.app_context():
         row = db.session.get(ApprovalRequest, approval_id)
         assert row.naming()['request_summary']['label'] == summary['label']
-        assert set(json.loads(row.request_data)) <= {*approval_names.CERTIFICATE_FIELDS, 'trigger_names'}
+        assert set(json.loads(row.request_data)) <= {
+            *approval_names.CERTIFICATE_FIELDS, 'trigger_names', 'issued_terms'}
         assert b'harmless' not in row.request_data.encode()
 
 

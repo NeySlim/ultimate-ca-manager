@@ -36,7 +36,7 @@ def test_a_machine_renamed_since_its_request_is_not_issued(app, client, auth_cli
         if before_3_13:
             with app.app_context():
                 row = db.session.get(ApprovalRequest, approval_id)
-                row.request_data = json.dumps({k: v for k, v in data.items() if k not in ('names', 'trigger_names')})
+                row.request_data = json.dumps({k: v for k, v in data.items() if k not in ('names', 'trigger_names', 'issued_terms')})
                 db.session.commit()
         monkeypatch.setattr(ad_lookup, 'lookup_computer_dns_hostname', lambda config, sam: now)
         count = _issued_count(app, world)
@@ -160,7 +160,7 @@ def test_a_write_passes_while_the_directory_answers(app, client, auth_client, wo
         assert asked and len(asked) == len(set(asked)), asked
 
 
-def test_the_directory_is_not_asked_for_a_vote_that_issues_nothing(app, client, auth_client, world, realm_a):  # noqa: F811
+def test_a_vote_that_issues_nothing_is_given_to_what_the_directory_says_now(app, client, auth_client, world, realm_a):  # noqa: F811
     with approval_policy(app, world['cas']['A']['id'], 'names-votes') as pid:
         with app.app_context():
             db.session.get(CertificatePolicy, pid).min_approvers = 2
@@ -168,8 +168,9 @@ def test_the_directory_is_not_asked_for_a_vote_that_issues_nothing(app, client, 
         assert b'Pending' in _post(client, world, MACHINE, _csr(template_oid=realm_a['machine'])).data
         (approval_id, *_), = requests_of(app, pid, 'wstep_request')
         before = len(world['asked'])
-        assert _decided(auth_client, approval_id)['data']['status'] == 'pending'
-        assert len(world['asked']) == before
+        voted = _decided(auth_client, approval_id)['data']
+        # Asked once, before the row is held: the vote bears on terms the directory has its part in
+        assert voted['status'] == 'pending' and voted['approvals'][0]['terms'] and len(world['asked']) == before + 1
 
 
 def test_a_question_not_asked_before_the_lock_is_not_answered():
