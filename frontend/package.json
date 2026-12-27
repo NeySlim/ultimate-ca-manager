@@ -1,7 +1,7 @@
 {
   "name": "ucm-radix",
   "private": true,
-  "version": "2.254.11",
+  "version": "2.254.12-dev",
   "type": "module",
   "scripts": {
     "dev": "vite",
