@@ -85,8 +85,9 @@ function headerWidth(th) {
 /**
  * A name's floor: its marks beside it whole and NAME_TEXT_FLOOR of its own text, or the widest badge of a group
  * under it (.ca-badges, whose box spans the cell: its content counts, an empty group nothing), plus the cell's padding.
+ * By word, the marks go under the name.
  */
-function nameFloor(rows, index) {
+function nameFloor(rows, index, byWord) {
   return Math.max(0, ...rows.map((tr) => {
     const td = tr.children[index]
     const line = td?.querySelector('.entity-line')
@@ -96,6 +97,7 @@ function nameFloor(rows, index) {
     for (const el of line.children) {
       if (el.classList.contains('entity-name')) continue
       if (el.classList.contains('ca-badges')) under = Math.max(under, ...[...el.children].map((b) => b.offsetWidth))
+      else if (byWord) under = Math.max(under, el.offsetWidth)
       else {
         const ms = getComputedStyle(el)
         beside += el.offsetWidth + px(ms.marginLeft) + px(ms.marginRight)
@@ -103,7 +105,7 @@ function nameFloor(rows, index) {
     }
     const gap = px(getComputedStyle(line).columnGap) * [...line.children].filter((el) => !el.classList.contains('ca-badges')).slice(1).length
     const cs = getComputedStyle(td)
-    return Math.max(beside + gap + NAME_TEXT_FLOOR, under) + px(cs.paddingLeft) + px(cs.paddingRight)
+    return Math.max(byWord ? NAME_TEXT_FLOOR : beside + gap + NAME_TEXT_FLOOR, under) + px(cs.paddingLeft) + px(cs.paddingRight)
   }))
 }
 
@@ -121,7 +123,11 @@ function useColumnLayout(scrollRef, columns, { lead, trail, rowsKey, sortKey, ac
   // A content that changes under the same key (a state, a cell resolved later) and overflows measures once more
   const [again, setAgain] = useState(null)
   const [, setGrown] = useState(0)
-  const key = again === base ? `${base}|again` : base
+  // Every column folded and still no room (a short-lived date and a revoked chain beside the dock): the cells go on
+  // several lines, by their parts (1), then by their words (2)
+  const [lines, setLines] = useState({ base: null, level: 0 })
+  const tight = lines.base === base ? lines.level : 0
+  const key = `${base}${again === base ? '|again' : ''}${tight ? `|tight${tight}` : ''}`
   const measuring = active && layout?.key !== key
   useEffect(() => {
     const el = scrollRef.current
@@ -161,18 +167,24 @@ function useColumnLayout(scrollRef, columns, { lead, trail, rowsKey, sortKey, ac
       measures[c.id] = {
         natural: th.getBoundingClientRect().width,
         header: headerWidth(th),
-        floor: columnKind(c) === 'entity' ? nameFloor(rows, lead + i) : 0,
+        floor: columnKind(c) === 'entity' ? nameFloor(rows, lead + i, tight > 1) : 0,
       }
     })
-    setLayout({ key, measures, room: el.clientWidth - sides, wide: window.innerWidth >= 1800 })
+    const room = el.clientWidth - sides
+    const wide = window.innerWidth >= 1800
+    if (tight < 2 && !layoutColumns(columns, measures, room, { sortKey, wide }).fits) setLines({ base, level: tight + 1 })
+    else setLayout({ key, measures, room, wide })
   }, [measuring, key]) // eslint-disable-line react-hooks/exhaustive-deps -- the key names everything the measure reads
   const shown = (ids) => Object.fromEntries(Object.entries(fixed).filter(([id]) => ids.includes(id)))
   // The widths set by hand give way only once the layout measured again finds no room for them
   const settled = !active || !layout?.measures || again === base
-  if (measuring) return { measuring, width, folded: [], caps: {}, held: {}, settled }
+  if (measuring) return { measuring, tight, width, folded: [], caps: {}, held: {}, settled }
   if (!active || !layout?.measures) return { measuring, width, folded: [], caps: {}, held: shown(columns.map((c) => c.id)), settled }
-  const out = layoutColumns(columns, layout.measures, layout.room, { sortKey, wide: layout.wide, fixed })
-  return { measuring, width, folded: out.folded, caps: out.caps, held: out.fixed, widths: out.widths, absorber: out.absorber, measures: layout.measures, wide: layout.wide, settled }
+  const out = layoutColumns(columns, layout.measures, layout.room, { sortKey, wide: layout.wide, fixed, tight: tight > 0 })
+  // By word, the name keeps its floor and the room left spares the other cells a line
+  const name = tight > 1 && columns.find((c) => columnKind(c) === 'entity')
+  if (name && !out.fixed[name.id]) out.caps[name.id] = { max: columnBounds(name, layout.measures[name.id], { wide: layout.wide }).min }
+  return { measuring, tight, width, folded: out.folded, caps: out.caps, held: out.fixed, widths: out.widths, absorber: out.absorber, measures: layout.measures, wide: layout.wide, settled }
 }
 
 /** The sign of a sortable column that is not the sorted one: two solid triangles in the label's colour. */
@@ -244,7 +256,7 @@ export function DataTable({
   const [draft, setDraft] = useState(null)
   const live = draft ? { ...widths, [draft.id]: draft.w } : widths
   const liveKey = Object.entries(live).sort().join(';')
-  const { measuring, width: regionWidth, folded, caps, held: laid, widths: laidWidths, absorber: laidAbsorber, measures, wide, settled } = useColumnLayout(scrollRef, allColumns, {
+  const { measuring, tight, width: regionWidth, folded, caps, held: laid, widths: laidWidths, absorber: laidAbsorber, measures, wide, settled } = useColumnLayout(scrollRef, allColumns, {
     lead: selection ? 1 : 0, trail: hasActions ? 1 : 0, rowsKey: rows.map(rowKey).join(','), sortKey: sort?.key, active: Boolean(k.share && !cards),
     observe: !cards, fixed: live, lang: i18n?.language,
   })
@@ -382,7 +394,7 @@ export function DataTable({
           </div>
         ) : (
           <div className="table-scroll" ref={scrollRef} id={scrollId} role="region" tabIndex={0} aria-label={label}>
-            <table className={join(k.table, measuring && 'measuring')}>
+            <table className={join(k.table, measuring && 'measuring', tight > 0 && 'tight', tight > 1 && 'by-word')}>
               {(caption || sortable) && <caption className="sr-only">{[caption, sortable && t('table.sortHint')].filter(Boolean).join(' ')}</caption>}
               <thead>
                 <tr>

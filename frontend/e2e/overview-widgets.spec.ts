@@ -216,6 +216,8 @@ const linesOf = (page: Page) => page.locator('.metric-strip small').evaluateAll(
 
 for (const width of [1440, 390]) {
   test(`what situates a figure is one line of text, in every language at ${width} px`, async ({ page, api }) => {
+    // Ten openings of the overview, slower as the shared instance fills
+    test.slow()
     const ca = await createCA(api)
     await issueCert(api, ca.id)
     await page.setViewportSize({ width, height: 900 })
@@ -240,6 +242,8 @@ test('the horizon says its day on one line, counted as the queue and the list co
   const day = String(cert.valid_to).slice(0, 10)
   await page.setViewportSize({ width: 1600, height: 1000 })
   await defaultLayout(page)
+  // The missing CRL of the test's CA comes first: a queue cut after it stands for the hundreds of a large instance
+  await page.route(/\/dashboard\/queue\?limit=100$/, (route) => route.continue({ url: route.request().url().replace('limit=100', 'limit=1') }))
   await page.goto('/')
   await expect(page.locator('.sk-card, .sk-metric')).toHaveCount(0)
   await page.locator(`#card-horizon button.day[data-date="${day}"]`).click()
@@ -247,6 +251,9 @@ test('the horizon says its day on one line, counted as the queue and the list co
   await expect(title).toContainText('in 9 days')
   const lines = await title.evaluate((p) => { const r = document.createRange(); r.selectNodeContents(p); return new Set([...r.getClientRects()].map((x) => Math.round(x.top / 6))).size })
   expect(lines).toBe(1)
+  // The queue shows its most urgent rows: the type chosen brings its own, whatever comes before them
+  await page.locator('#queue-chip-renew').click()
+  await expect(page.locator('#queue-list .queue-row').first()).toBeVisible()
   if (await page.locator('#queue-more').isVisible()) await page.locator('#queue-more').click()
   await expect(page.locator('.queue-row').filter({ hasText: cn }).locator('.queue-due')).toContainText('in 9 d')
 })

@@ -3,7 +3,7 @@
  * dock and its tabs, the read error, the empty and no-match blocks, the server sort, the rights.
  */
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { renderAtUrl } from '../../test/dockUrl'
 import { sortKeys, sortedHeaders, absorbing } from '../../test/listColumns'
@@ -83,6 +83,15 @@ beforeEach(() => {
 })
 
 describe('CSRs list', () => {
+  it('is read again when a certificate changed elsewhere, on the list and the words shown', async () => {
+    renderAt()
+    await screen.findByRole('button', { name: 'CSR-139' })
+    getAll.mockImplementation(() => page([{ ...PENDING, id: 140 }], 7))
+    act(() => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'certificate' } })) })
+    expect(await screen.findByRole('button', { name: 'CSR-140' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'CSR-139' })).toBeNull()
+  })
+
   it('draws the module head, the two lists as counted chips and the rows in the mockup\'s columns', async () => {
     const { container } = renderAt()
     const row = (await screen.findByRole('button', { name: 'CSR-139' })).closest('tr')

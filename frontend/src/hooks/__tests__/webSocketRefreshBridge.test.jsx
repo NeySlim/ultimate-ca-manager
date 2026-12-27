@@ -115,3 +115,38 @@ describe('a reconnection refreshes what it may have missed', () => {
     expect(seen.length).toBe(4)
   })
 })
+
+describe('a flow of events without a pause', () => {
+  beforeEach(() => { socketHandlers.clear(); vi.useFakeTimers() })
+  afterEach(() => vi.useRealTimers())
+
+  it('is announced once a second at most apart, each change once, the last one too', () => {
+    render(<WebSocketProvider><div /></WebSocketProvider>)
+    const at = []
+    const start = Date.now()
+    const listener = (e) => at.push([e.detail.type, Date.now() - start])
+    window.addEventListener('ucm:data-changed', listener)
+    // One issuance every 200 ms for two seconds, a CA in the middle
+    for (let i = 0; i < 10; i += 1) {
+      act(() => { socketHandlers.get('event')({ type: i === 6 ? 'ca.created' : 'certificate.issued', data: {} }) })
+      act(() => { vi.advanceTimersByTime(200) })
+    }
+    act(() => { vi.advanceTimersByTime(5000) })
+    window.removeEventListener('ucm:data-changed', listener)
+    // First deadline 1000 ms after the first event; the next flow starts at 1000 ms and ends with its pause
+    expect(at).toEqual([['certificate', 1000], ['certificate', 2000], ['ca', 2000]])
+  })
+
+  it('a burst over leaves nothing behind that would cut the next one short', () => {
+    render(<WebSocketProvider><div /></WebSocketProvider>)
+    const at = []
+    const start = Date.now()
+    const listener = () => at.push(Date.now() - start)
+    window.addEventListener('ucm:data-changed', listener)
+    const issued = () => act(() => { socketHandlers.get('event')({ type: 'certificate.issued', data: {} }) })
+    const wait = (ms) => act(() => { vi.advanceTimersByTime(ms) })
+    issued(); wait(900); issued(); wait(200); issued(); wait(5000)
+    window.removeEventListener('ucm:data-changed', listener)
+    expect(at).toEqual([250, 1350])
+  })
+})

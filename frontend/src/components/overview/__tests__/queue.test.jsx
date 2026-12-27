@@ -15,10 +15,10 @@ vi.mock('react-i18next', () => ({
   } }),
 }))
 const api = vi.hoisted(() => ({
-  getQueue: vi.fn(), getById: vi.fn(), renew: vi.fn(), renewOrder: vi.fn(), regenerate: vi.fn(), can: vi.fn(),
+  getQueue: vi.fn(), getQueueOf: vi.fn(), getById: vi.fn(), renew: vi.fn(), renewOrder: vi.fn(), regenerate: vi.fn(), can: vi.fn(),
 }))
 vi.mock('../../../services', () => ({
-  overviewService: { getQueue: api.getQueue },
+  overviewService: { getQueue: api.getQueue, getQueueOf: api.getQueueOf },
   certificatesService: { getById: api.getById, renew: api.renew },
   acmeService: { renewOrder: api.renewOrder },
   crlService: { regenerate: api.regenerate },
@@ -41,6 +41,7 @@ vi.mock('../../../pages/certificates/IssueCertificateDialog', () => ({
 
 import { QueueCard } from '..'
 import { OverviewContext } from '../shared'
+import { REFRESH_EVENT } from '../../../lib/overviewRefresh'
 
 const NOW = Date.parse('2026-11-19T12:00:00Z')
 const DAY = 86400000
@@ -130,6 +131,50 @@ describe('chips', () => {
     fireEvent.click(within(document.getElementById('queue-empty')).getByText('overview.queue.seeAll'))
     expect(names()).toEqual(['manual_renewal_due-1'])
     expect(document.getElementById('queue-chip-acme')).toBeNull()
+  })
+
+  it('a type whose rows are past the limit of the queue asks for them, never said empty', async () => {
+    const crls = Array.from({ length: 100 }, (_, i) => row('crl_missing', i + 1, { tier: 'critical' }))
+    api.getQueue.mockResolvedValue(answer(crls, { crl_missing: 251, manual_renewal_due: 2 }))
+    let give
+    api.getQueueOf.mockReturnValue(new Promise((r) => { give = r }))
+    show()
+    await screen.findByText('crl_missing-1')
+    expect(api.getQueueOf).not.toHaveBeenCalled()
+    fireEvent.click(document.getElementById('queue-chip-renew'))
+    expect(api.getQueueOf).toHaveBeenCalledTimes(1)
+    expect(api.getQueueOf).toHaveBeenCalledWith(['manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked', 'renewal_declined'], 100)
+    // On its way: neither « nothing » nor « 0 of 2 »
+    expect(document.getElementById('queue-empty')).toBeNull()
+    expect(document.querySelector('[data-partial]')).toBeNull()
+    await act(async () => give(answer([row('manual_renewal_due', 7), row('manual_renewal_due', 8)], { crl_missing: 251, manual_renewal_due: 2 })))
+    expect(names()).toEqual(['manual_renewal_due-7', 'manual_renewal_due-8'])
+    expect(document.querySelector('[data-partial]')).toBeNull()
+  })
+
+  it('the rows of the type chosen are read again with the queue: one settled goes', async () => {
+    const crls = Array.from({ length: 100 }, (_, i) => row('crl_missing', i + 1, { tier: 'critical' }))
+    api.getQueue.mockImplementation(async () => answer(crls, { crl_missing: 251, manual_renewal_due: 2 }))
+    api.getQueueOf.mockResolvedValueOnce(answer([row('manual_renewal_due', 7), row('manual_renewal_due', 8)], {}))
+    api.getQueueOf.mockResolvedValueOnce(answer([row('manual_renewal_due', 8)], {}))
+    show()
+    await screen.findByText('crl_missing-1')
+    await act(async () => { fireEvent.click(document.getElementById('queue-chip-renew')) })
+    expect(names()).toEqual(['manual_renewal_due-7', 'manual_renewal_due-8'])
+    await act(async () => { window.dispatchEvent(new Event(REFRESH_EVENT)) })
+    await waitFor(() => expect(names()).toEqual(['manual_renewal_due-8']))
+  })
+
+  it('a type whose rows could not be read says how many are missing', async () => {
+    const crls = Array.from({ length: 100 }, (_, i) => row('crl_missing', i + 1, { tier: 'critical' }))
+    api.getQueue.mockResolvedValue(answer(crls, { crl_missing: 100, manual_renewal_due: 2 }))
+    api.getQueueOf.mockRejectedValue(new Error('down'))
+    show()
+    await screen.findByText('crl_missing-1')
+    await act(async () => { fireEvent.click(document.getElementById('queue-chip-renew')) })
+    expect(rows()).toHaveLength(0)
+    expect(document.querySelector('[data-partial]').textContent).toBe('overview.queue.partial:0,2')
+    expect(document.getElementById('queue-empty')).toBeNull()
   })
 
   it('an empty queue asked for one type says it is empty, with no chip', async () => {

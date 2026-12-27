@@ -73,7 +73,10 @@ test.describe('at 1240 px with the dock at the right', () => {
   // Beside the right dock the list folds its secondary columns and its toolbar: no horizontal scroll, the chevron in view.
   // The page alone reads the dock at the right: the shared account's preference is never written.
   test('the lists fit beside the dock', async ({ page, api }) => {
-    await issueCert(api, (await createCA(api)).id)
+    // The widest row there is, first of the list: its hour of expiry, what is left of it, and « CA revoked » beside its state
+    const root = await createCA(api), gone = await createCA(api, { parentCAId: root.id })
+    await issueCert(api, gone.id, { validity_days: 1 })
+    await api.post(`/cas/${gone.id}/revoke`, { reason: 'cACompromise' })
     // The session restore (/auth/verify) and the preference read carry the account's preferences
     const right = { position: 'right', height: 278, width: 460 }
     await page.route('**/api/v2/account/preferences', async (route) => {

@@ -29,7 +29,12 @@ const seed = (api) => seedOnce('list-columns-pki', () => make(api))
 async function make(api) {
   const ca = await createCA(api, { commonName: `Regional Issuing Authority for the West ${uid('ca')}` })
   // Described and first to expire: the first page has a description, without which the column is not drawn
-  await issueCert(api, ca.id, { cn: `${uid('a-long-service-name')}.internal.example.com`, description: 'Front door of the regional services', validity_days: 1 })
+  const described = `${uid('a-long-service-name')}.internal.example.com`
+  await issueCert(api, ca.id, { cn: described, description: 'Front door of the regional services', validity_days: 1 })
+  // The widest row there is, on the first page too: its hour of expiry, what is left of it, and « CA revoked » beside its state
+  const gone = await createCA(api, { parentCAId: ca.id })
+  await issueCert(api, gone.id, { cn: `${uid('under-a-revoked-authority')}.internal.example.com`, validity_days: 1 })
+  await api.post(`/cas/${gone.id}/revoke`, { reason: 'cACompromise' })
   const pending = await api.post('/csrs', { cn: `${uid('csr-long-subject-name')}.internal.example.com`, key_type: 'RSA 2048' })
   const signed = await api.post('/csrs', { cn: `${uid('csr-signed')}.internal.example.com`, key_type: 'RSA 2048' })
   await api.post(`/csrs/${signed.id}/sign`, { ca_id: ca.id, validity_days: 30 })
@@ -38,7 +43,7 @@ async function make(api) {
   await api.post('/mtls/certificates', { ca_id: ca.id, validity_days: 30, name: uid('user-cert'), password: ADMIN_PASSWORD })
   const ssh = await api.post('/ssh/cas', { descr: uid('ssh-users'), ca_type: 'user', key_type: 'ed25519', allowed_principals: ['alice', 'bob', 'carol', 'deploy'] })
   await api.post('/ssh/certificates/generate', { ca_id: ssh.id, cert_type: 'user', principals: ['alice', 'bob', 'carol', 'deploy'], key_type: 'ed25519', validity_seconds: 86400 })
-  return { pending }
+  return { pending, described }
 }
 
 // The page reads the dock at the right; the shared account's preference is never written
@@ -128,13 +133,17 @@ for (const width of [1000, 1280, 1600]) {
     // One test per list: a loop over every list overran the timeout on two cores
     for (const list of LISTS) {
       test(`${list.name}: fits, keeps its chevrons, cuts nothing without a title, shows one sort`, async ({ page, api }) => {
-        await seed(api)
+        const { described } = await seed(api)
         await open(page, list)
         await soft.poll(() => measure(page, list.region).then((m) => m.over), { message: list.name, timeout: 3000 }).toBeLessThanOrEqual(1)
         const m = await measure(page, list.region)
         console.log(`COLP1 ${JSON.stringify({ width, dock: 'closed', list: list.name, ...m })}`)
         check(m, list, `${width}`)
-        if (width === 1600) soft(m.absorbing, list.name).toEqual([list.absorber])
+        if (width !== 1600) return
+        // The certificates of the other files may ask for the room of the description, first to fold: its row alone
+        if (list.name === 'certificates') await open(page, { ...list, url: `${list.url}?q=${described}` })
+        if (list.name === 'certificates') await expect(page.locator(`${list.region} tbody tr`)).toHaveCount(1)
+        soft((await measure(page, list.region)).absorbing, list.name).toEqual([list.absorber])
       })
     }
   })
@@ -158,6 +167,8 @@ test.describe('at 1406 px beside the dock at the right', () => {
       const m = await measure(page, list.region)
       console.log(`COLP1 ${JSON.stringify({ width: 1406, dock: 'right', list: list.name, ...m })}`)
       check(m, list, '1406 dock right')
+      // A state and its mark, a date and what is left: one under the other, never cut between two words
+      if (list.name === 'certificates') await soft(page.locator(`${list.region} table`)).toHaveClass(/(^| )tight$/)
       for (const head of list.keep || []) soft(m.heads, `${list.name} keeps ${head}`).toContain(head)
     })
   }
