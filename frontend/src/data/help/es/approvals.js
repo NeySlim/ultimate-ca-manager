@@ -80,6 +80,11 @@ Los administradores saltan la cola en todas las vías.
 ## Los nombres de una solicitud
 La lista, la vista general, la campana y el correo electrónico dan el nombre principal, el que hizo aplicar la política y cuántos más: \`bob.sandbox.test, db.prod.test +3\`. El detalle enumera todos los nombres, CN y nombres alternativos de cualquier tipo, primero los que cubre la política, señalados. UCM los lee de lo que se emitirá, nunca de lo que afirma la solicitud. También da, cuando la solicitud los fija, la plantilla, el tipo de clave, la organización, las extensiones y la exención de sujeto único. Si un segundo certificado acompaña al primero y no tiene permiso para leerlo, lo indica sin dar sus nombres.
 
+## Lo que se emitirá
+Antes de la decisión, el detalle y la ventana de decisión describen el certificado tal como lo construiría su emisión, con el CSR, el tipo, la plantilla y las opciones. Una CA intermedia se anuncia en primer lugar, con sus niveles y sus límites de nombre. La firma de respuestas OCSP, la firma de código, el sellado de tiempo, el inicio de sesión con tarjeta inteligente y «cualquier uso» se destacan, igual que un certificado cuya revocación no comprueban los clientes. Lo que UCM añade a todo certificado (identificadores de clave, direcciones y política de la CA) no se enumera.
+
+Una renovación dice si es idéntica al certificado que renueva o qué cambia. Cuando una plantilla, una política o la CA cambia lo que emitiría una solicitud en espera, el detalle dice qué ha cambiado, las aprobaciones ya dadas dejan de contar y sus autores pueden aprobar de nuevo. UCM solo firma lo que leyó el aprobador, y una solicitud decidida conserva los términos de su decisión.
+
 ## Quién decide
 
 Un administrador siempre puede votar. Si no, vota un usuario que tenga write:approvals, en todas las CA o en la CA de la solicitud; cuando la política nombra un grupo de aprobación, solo votan sus miembros. Nadie aprueba su propia solicitud. Una política que menos usuarios pueden aprobar de lo que exige se rechaza al guardarla; una ya guardada en ese estado muestra **No se puede aprobar** en la página Políticas.

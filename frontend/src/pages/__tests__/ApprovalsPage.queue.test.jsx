@@ -60,6 +60,7 @@ beforeEach(() => {
       approvals: [{ ...apiContract('approvals_detail').approvals[0], username: 'bob', action: 'reject', comment: 'Mauvais modèle', timestamp: at(-30) }] }),
   ]
   api.list.mockImplementation(async () => ({ data: rows }))
+  api.getById.mockImplementation(async (id) => ({ data: rows.find((r) => r.id === id) }))
 })
 
 describe('ApprovalsPage queue', () => {
@@ -135,6 +136,7 @@ describe('ApprovalsPage queue', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Approuver les demandes')).toBeInTheDocument()
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(3)
+    await waitFor(() => expect(within(dialog).getByTestId('decision-confirm')).toBeEnabled())
     fireEvent.click(within(dialog).getByTestId('decision-confirm'))
     const outcome = await within(dialog).findByTestId('bulk-outcome')
     expect(api.approve.mock.calls.map((c) => c[0])).toEqual([120, 118, 119])
@@ -184,12 +186,69 @@ describe('ApprovalsPage queue', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Approuver CSR à signer : payments.example.com' }))
     const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByTestId('decision-confirm')).toBeEnabled())
     fireEvent.click(within(dialog).getByTestId('decision-confirm'))
     await waitFor(() => expect(confirm).toHaveBeenCalled())
     expect(confirm.mock.calls[0][0].props.refusal.violations).toEqual([violation])
     expect(error).not.toHaveBeenCalled()
     confirm.mockRestore()
     error.mockRestore()
+  })
+
+  const TERMS = {
+    digest: 'd1', kind: 'ca', cert_type: 'intermediate_ca', path_length: 0, name_constraints: null, subject: 'CN=payments.example.com',
+    key_type: 'EC-P256', key_usage: ['keyCertSign', 'cRLSign'], key_usage_as_usual: true, ocsp_nocheck: false, validity_seconds: 30 * 86400,
+    extended_key_usage: [{ oid: '1.3.6.1.5.5.7.3.9', name: 'OCSPSigning', sensitive: true }], extensions: [],
+  }
+  const withTerms = (terms, more = {}) => ({ data: { ...rows[0], request_summary: { ...rows[0].request_summary, terms, terms_error: null, terms_changed: [], ...more } } })
+
+  it('approves nothing before the terms are read, then sends the ones read', async () => {
+    let answer
+    api.getById.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    api.approve.mockResolvedValue({ data: { certificate_issued: true, certificate: { ca_id: 9 } } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approuver CSR à signer : payments.example.com' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('decision-confirm')).toBeDisabled()
+    expect(within(dialog).getByText('Lecture de ce qui sera émis…')).toBeInTheDocument()
+    answer(withTerms(TERMS))
+    // The CA first, then its duration, its authority and the usage that stands out
+    const terms = await within(dialog).findByTestId('decision-terms')
+    await waitFor(() => expect(within(terms).getByTestId('terms-ca')).toHaveTextContent('certificat d’AC intermédiaire'))
+    expect(terms.firstElementChild).toBe(within(terms).getByTestId('terms-ca'))
+    expect(terms).toHaveTextContent('Services CA G2')
+    expect(within(terms).getByText('Signature des réponses OCSP')).toHaveClass('badge', 'warn')
+    expect(terms).toHaveTextContent(/Validité30 jours/)
+    fireEvent.click(within(dialog).getByTestId('decision-confirm'))
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith(118, undefined, 'd1'))
+  })
+
+  it('reads again, in the same dialog, terms that changed meanwhile', async () => {
+    const error = vi.spyOn(stable.notify, 'showError')
+    api.getById.mockResolvedValueOnce(withTerms(TERMS)).mockResolvedValue(withTerms({ ...TERMS, digest: 'd2', kind: 'leaf' }, { terms_changed: ['kind'] }))
+    api.approve.mockRejectedValueOnce(Object.assign(new Error('changed'), { status: 409, data: { type: 'urn:ucm:problem:approval-terms-changed' } }))
+      .mockResolvedValue({ data: { certificate_issued: true, certificate: { id: 7 } } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approuver CSR à signer : payments.example.com' }))
+    const dialog = await screen.findByRole('dialog')
+    const confirm = within(dialog).getByTestId('decision-confirm')
+    await waitFor(() => expect(confirm).toBeEnabled())
+    fireEvent.click(confirm)
+    expect(await within(dialog).findByTestId('terms-changed')).toHaveTextContent('nature')
+    expect(error).toHaveBeenCalledWith('Ce que cette demande émettrait a changé : relisez, puis décidez.')
+    await waitFor(() => expect(confirm).toBeEnabled())
+    fireEvent.click(confirm)
+    await waitFor(() => expect(api.approve).toHaveBeenLastCalledWith(118, undefined, 'd2'))
+    error.mockRestore()
+  })
+
+  it('does not approve what could not be read', async () => {
+    api.getById.mockRejectedValue(new Error('Refusé'))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approuver CSR à signer : payments.example.com' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(/n’a pas pu être lu.*Refusé/)).toBeInTheDocument()
+    expect(within(dialog).getByTestId('decision-confirm')).toBeDisabled()
   })
 
   it('says which request a single rejection was for', async () => {

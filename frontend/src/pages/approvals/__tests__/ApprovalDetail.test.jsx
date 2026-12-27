@@ -49,6 +49,58 @@ const show = (req, section = 'request', props = {}) => render(
 
 beforeEach(() => { vi.clearAllMocks(); stable.canWrite = true; stable.scoped = false; stable.approvesSomewhere = true })
 
+// A decided request shows its terms as listed
+const LEAF = {
+  digest: 'd', kind: 'leaf', cert_type: 'server_cert', path_length: null, name_constraints: null, subject: 'CN=www.test', key_type: 'EC-P256',
+  key_usage: ['digitalSignature'], key_usage_as_usual: true, ocsp_nocheck: false, tls_features: [], policies: [], crl_distribution_points: [],
+  authority_info_access: [], extensions: [], critical: [], validity_seconds: 90 * 86400, no_expiry: false, ends_with_ca: false, fixed_end: false,
+  extended_key_usage: [{ oid: '1.3.6.1.5.5.7.3.1', name: 'serverAuth', sensitive: false }],
+}
+const withTerms = (terms, over = {}, more = {}) => ({ ...PROTOCOL, status: 'approved', ...over, request_summary: { cn: 'www.test', terms, terms_error: null, terms_changed: [], ...more } })
+
+describe('what will be issued', () => {
+  it('stays sober for an ordinary certificate', () => {
+    show(withTerms(LEAF))
+    const rows = [...screen.getByTestId('issued-terms').querySelectorAll('.row')].map((r) => r.querySelector('dt').textContent)
+    expect(rows).toEqual(['Nature', 'Validité', 'Type de clé', 'Usages étendus de la clé'])
+    expect(screen.getByRole('heading', { name: 'Ce qui a été émis' })).toBeInTheDocument()
+    expect(screen.queryByTestId('terms-ca')).toBeNull()
+  })
+
+  it('says a CA first, with its limits, and everything the request brought', () => {
+    show(withTerms({
+      ...LEAF, kind: 'ca', cert_type: 'intermediate_ca', path_length: 0, name_constraints: { permitted: ['DNS:corp.test'], excluded: ['DNS:x.test'] },
+      ocsp_nocheck: true, key_usage: ['keyCertSign', 'nonRepudiation'], key_usage_as_usual: false, tls_features: ['status_request'],
+      policies: [{ oid: '1.2.3', name: null, cps: ['https://their.test/cps'] }], crl_distribution_points: ['http://their.test/x.crl'],
+      authority_info_access: ['OCSP:http://their.test/ocsp'], critical: ['TLSFeature'], ends_with_ca: true, not_after: '2027-06-01T00:00:00Z',
+      extensions: [{ oid: '1.2.3.4', name: null, critical: true, value: '0c01' }],
+      extended_key_usage: [{ oid: '2.5.29.37.0', name: 'anyExtendedKeyUsage', sensitive: true }],
+    }))
+    const text = document.querySelector('.module-detail').textContent
+    expect(document.querySelector('.module-detail section .notice')).toBe(screen.getByTestId('terms-ca'))
+    for (const said of ['Aucun : certificats finaux seulement', 'corp.test', 'x.test', 'ocsp-nocheck', 'keyCertSign, nonRepudiation', '1.2.3', 'https://their.test/cps',
+      'http://their.test/x.crl', 'http://their.test/ocsp', 'TLSFeature', '1.2.3.4', '0c01', 'Aussi longtemps que son autorité']) expect(text).toContain(said)
+    expect(screen.getByText('Tout usage')).toHaveClass('badge', 'warn')
+  })
+
+  it('says what changed, what a renewal changes and why terms cannot be told, read by the request itself', async () => {
+    const pending = withTerms(null, { status: 'pending' })
+    api.getById.mockResolvedValueOnce({ data: withTerms({ ...LEAF, renewal_changes: [] }, { status: 'pending' }, { terms_changed: ['validity', 'extended_key_usage'] }) })
+    const { unmount } = show(pending)
+    expect(await screen.findByTestId('terms-changed')).toHaveTextContent('validité, usages étendus')
+    expect(screen.getByTestId('terms-renewal')).toHaveTextContent('Identique au certificat renouvelé')
+    unmount()
+    api.getById.mockResolvedValueOnce({ data: withTerms(null, { status: 'pending' }, { terms_error: 'The template holds invalid extensions' }) })
+    show(pending)
+    expect(await screen.findByTestId('terms-error')).toHaveTextContent('The template holds invalid extensions')
+  })
+
+  it('writes an approval of earlier terms as one that no longer counts', () => {
+    show({ ...PROTOCOL, required_approvals: 2, approvals: [vote({ action: 'approve', outdated: true })] }, 'log')
+    expect(screen.getByText('Approuvé sur des termes antérieurs : ne compte plus')).toBeInTheDocument()
+  })
+})
+
 describe('ApprovalDetail', () => {
   it('says a request that only gives a reason to a revoked CA is that, not a revocation', () => {
     show({ ...PROTOCOL, id: 52, request_type: 'ca_revocation', requester_username: 'alice',

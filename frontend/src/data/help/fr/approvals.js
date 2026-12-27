@@ -81,6 +81,11 @@ Les administrateurs contournent la file sur tous les chemins.
 ## Les noms d’une demande
 La liste, la vue d’ensemble, la cloche et l’e-mail donnent le nom principal, celui qui a amené la politique et combien d’autres : \`bob.sandbox.test, db.prod.test +3\`. Le détail liste tous les noms, CN et noms alternatifs de tout type, d’abord ceux que la politique couvre, signalés. UCM les lit dans ce qui sera émis, jamais dans ce que la demande prétend. Il donne aussi, quand la demande les fixe, le modèle, le type de clé, l’organisation, les extensions et l’exemption de sujet unique. Quand un second certificat accompagne le premier et que vous n’avez pas le droit de le lire, il le dit sans en donner les noms.
 
+## Ce qui sera émis
+Avant la décision, le détail et la fenêtre de décision décrivent le certificat tel que son émission le construirait, CSR, type, modèle et options réunis. Une AC intermédiaire est annoncée en premier, avec ses niveaux et ses limites de nom. La signature des réponses OCSP, la signature de code, l’horodatage, l’ouverture de session par carte à puce et « tout usage » ressortent, comme un certificat dont les clients ne vérifient pas la révocation. Ce qu’UCM ajoute à chaque certificat (identifiants de clé, adresses et politique de l’AC) n’est pas listé.
+
+Un renouvellement dit s’il est identique au certificat renouvelé, ou ce qui en diffère. Quand un modèle, une politique ou l’AC change ce qu’une demande en attente émettrait, le détail dit ce qui a changé, les approbations déjà données ne comptent plus et leurs auteurs peuvent approuver de nouveau. UCM ne signe que ce que l’approbateur a lu, et une demande décidée garde les termes de sa décision.
+
 ## Qui décide
 
 Un administrateur peut toujours voter. Sinon vote un utilisateur qui détient write:approvals, sur toutes les AC ou sur l’AC de la demande ; quand la politique nomme un groupe d’approbation, seuls ses membres votent. Personne n’approuve sa propre demande. Une politique que moins d’utilisateurs peuvent approuver qu’elle n’en exige est refusée à l’enregistrement ; une politique déjà enregistrée dans cet état affiche **Approbation impossible** dans la page Politiques.

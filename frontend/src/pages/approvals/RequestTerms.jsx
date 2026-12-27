@@ -1,0 +1,124 @@
+/**
+ * What approving a request issues, as the server read it from the issuance itself: the panel and the
+ * decision dialog show this same list. A CA is said first, the usages that act for others stand out.
+ */
+import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Facts, Icon, Pill, Section } from '../../components/atelier'
+import { formatDate } from '../../lib/utils'
+import { DAY_SECONDS, subDayWords } from '../../lib/duration'
+import { nameLine } from './approvalModel'
+import { ISSUE_NOTHING, useRequestTerms } from './useRequestTerms'
+
+const TYPE_LABELS = { server_cert: 'server', client_cert: 'client', combined_cert: 'combined', code_signing: 'codeSigning', email_cert: 'email' }
+const USAGES = ['serverAuth', 'clientAuth', 'codeSigning', 'emailProtection', 'timeStamping', 'OCSPSigning', 'msSmartcardLogin', 'anyExtendedKeyUsage']
+
+const fieldsText = (fields, t) => fields.map((f) => t(`approvals.terms.fields.${f}`)).join(', ')
+const mono = (values) => <span className="mono">{values.map((v, i) => <span key={i}>{i > 0 && <br />}{v}</span>)}</span>
+const long = (label, value) => ({ label, value, long: true })
+const usageText = (usage, t) => (USAGES.includes(usage.name) ? t(`approvals.terms.usage.${usage.name}`)
+  : usage.name === usage.oid ? usage.oid : `${usage.name} (${usage.oid})`)
+
+function validityOf(terms, t) {
+  if (terms.no_expiry) return t('common.noExpiry')
+  if (terms.ends_with_ca) return t('approvals.terms.untilCaEnds', { date: formatDate(terms.not_after) })
+  if (terms.fixed_end) return t('approvals.terms.until', { date: formatDate(terms.not_after) })
+  // The exact seconds of a duration that is no whole number of days (#477)
+  return subDayWords(terms.validity_seconds, t) || t('approvals.work.detail.days', { count: Math.round(terms.validity_seconds / DAY_SECONDS) })
+}
+
+/** The list itself; *ca* names the authority where nothing else does. */
+export function IssuedTerms({ terms, ca, cn }) {
+  const { t } = useTranslation()
+  const isCa = terms.kind === 'ca'
+  const usages = terms.extended_key_usage || []
+  const constraints = terms.name_constraints
+  const names = (list) => mono(list.map((n) => nameLine(n, t)))
+  const type = TYPE_LABELS[terms.cert_type]
+  return (
+    <>
+      {isCa && <div className="notice bad" data-testid="terms-ca"><Icon name="warning" /><span><strong>{t('approvals.terms.caTitle')}</strong> {t('approvals.terms.caText')}</span></div>}
+      <Facts data-testid="issued-terms" items={[
+        [t('approvals.terms.kind'), isCa ? t('common.intermediateCA')
+          : type ? t('approvals.terms.leafOf', { type: t(`certificates.certTypes.${type}`) }) : t('approvals.terms.leaf')],
+        isCa && [t('approvals.terms.pathLength'), terms.path_length === null ? t('approvals.terms.pathUnlimited')
+          : terms.path_length === 0 ? t('approvals.terms.pathNone') : String(terms.path_length)],
+        constraints?.permitted?.length > 0 && long(t('approvals.terms.permitted'), names(constraints.permitted)),
+        constraints?.excluded?.length > 0 && long(t('approvals.terms.excluded'), names(constraints.excluded)),
+        ca && [t('approvals.work.detail.ca'), ca],
+        [t('approvals.work.detail.validity'), validityOf(terms, t)],
+        terms.subject && terms.subject !== `CN=${cn}` && long(t('approvals.terms.subject'), <span className="mono">{terms.subject}</span>),
+        terms.key_type && [t('common.keyType'), terms.key_type],
+        (usages.length > 0 || !isCa) && { ...long(t('approvals.terms.usages'), usages.length
+          ? <span className="term-usages">{usages.map((u) => (u.sensitive
+            ? <Pill key={u.oid} tone="warn" icon="warning" label={usageText(u, t)} /> : <span key={u.oid}>{usageText(u, t)}</span>))}</span>
+          : t('approvals.terms.anyUsage')) },
+        !terms.key_usage_as_usual && long(t('approvals.summaryKeyUsage'), terms.key_usage?.length ? mono([terms.key_usage.join(', ')]) : t('approvals.terms.anyUsage')),
+        terms.ocsp_nocheck && long(t('approvals.terms.nocheck'), <Pill tone="warn" icon="warning" label={t('approvals.terms.nocheckText')} />),
+        terms.tls_features?.length > 0 && [t('approvals.terms.tlsFeatures'), terms.tls_features.map((f) => (f === 'status_request' ? t('approvals.work.detail.mustStaple') : f)).join(', ')],
+        terms.policies?.length > 0 && long(t('approvals.terms.policies'),
+          mono(terms.policies.flatMap((p) => [p.name ? `${p.oid} (${p.name})` : p.oid, ...(p.cps || [])]))),
+        terms.crl_distribution_points?.length > 0 && long(t('approvals.terms.crl'), mono(terms.crl_distribution_points)),
+        terms.authority_info_access?.length > 0 && long(t('approvals.terms.aia'), mono(terms.authority_info_access.map((v) => v.replace(':', ': ')))),
+        terms.extensions?.length > 0 && long(t('approvals.terms.extensions'), <span className="mono">{terms.extensions.map((e, i) => (
+          <span key={i}>{i > 0 && <br />}{e.name ? `${e.name} (${e.oid})` : e.oid}{e.critical && ` (${t('certificates.issueForm.critical')})`}{t('work.sep')}{e.value}</span>))}</span>),
+        terms.critical?.length > 0 && long(t('approvals.terms.critical'), mono(terms.critical)),
+      ]} />
+    </>
+  )
+}
+
+/** What *read* (useRequestTerms) says of *req*, in words: its terms, what changed, or why they cannot be told. */
+export function TermsRead({ req, read, ca }) {
+  const { t } = useTranslation()
+  const { summary } = read
+  if (read.status === 'reading') return <p className="muted small" role="status">{t('approvals.terms.reading')}</p>
+  if (read.status === 'failed') {
+    return (
+      <div className="notice bad" role="alert"><Icon name="warning" /><span>{t('approvals.terms.readFailed')}{read.error ? ` ${read.error}` : ''}{' '}
+        <button type="button" className="text-link" onClick={read.again}>{t('table.retry')}</button></span></div>
+    )
+  }
+  const { terms } = summary
+  const renewal = terms?.renewal_changes
+  return (
+    <>
+      {summary.terms_error && <div className="notice bad" data-testid="terms-error"><Icon name="warning" /><span>{t('approvals.terms.error')}{' '}{summary.terms_error}</span></div>}
+      {summary.terms_changed?.length > 0 && (
+        <div className="notice warn" data-testid="terms-changed"><Icon name="warning" /><span>{t('approvals.terms.changed', { fields: fieldsText(summary.terms_changed, t) })}</span></div>
+      )}
+      {terms && renewal && (renewal.length > 0
+        ? <div className="notice warn" data-testid="terms-renewal"><Icon name="warning" /><span>{t('approvals.terms.renewalChanged', { fields: fieldsText(renewal, t) })}</span></div>
+        : <p className="muted small" data-testid="terms-renewal">{t('approvals.terms.renewalSame')}</p>)}
+      {terms && <IssuedTerms terms={terms} ca={ca} cn={req.request_summary?.cn} />}
+      {terms?.related && <>
+        <p className="muted small">{t('approvals.terms.related')}</p>
+        <IssuedTerms terms={terms.related} />
+      </>}
+    </>
+  )
+}
+
+/** The section of the panel; nothing for a request that issues nothing or that tells nothing. */
+export function TermsSection({ req }) {
+  const { t } = useTranslation()
+  const read = useRequestTerms(req)
+  const { summary } = read
+  if (ISSUE_NOTHING.includes(req.request_type)
+    || (read.status === 'ready' && !summary.terms && !summary.terms_error)) return null
+  const title = req.status === 'pending' ? 'title' : req.status === 'approved' ? 'titleIssued' : 'titleAsked'
+  return <Section title={t(`approvals.terms.${title}`)}><TermsRead req={req} read={read} /></Section>
+}
+
+/** The terms of *req* in the decision dialog; onRead tells the digest read, null until then. */
+export function DecisionTerms({ req, ca, onRead }) {
+  const read = useRequestTerms(req)
+  const tell = useRef(onRead)
+  tell.current = onRead
+  const ready = read.status === 'ready'
+  const digest = ready ? read.summary.terms?.digest || '' : null
+  useEffect(() => { tell.current(req.id, digest) }, [req.id, digest])
+  if (ISSUE_NOTHING.includes(req.request_type)) return null
+  return <div className="decision-terms" data-testid="decision-terms"><TermsRead req={req} read={read} ca={ca} /></div>
+}
+

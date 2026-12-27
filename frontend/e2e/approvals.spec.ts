@@ -125,3 +125,73 @@ test('a long identifier never runs under the date and the buttons', async ({ pag
     expect(overflow).toBeLessThanOrEqual(1)
   }
 })
+
+// PKCS#10, EC P-256: www.test asking for serverAuth, OCSPSigning and codeSigning with ocsp-nocheck; "Terms Sub CA" for the CA bits,
+// a path length of 0, the names of corp.test only, OCSPSigning, a policy and a CRL address
+const OCSP_CSR = `-----BEGIN CERTIFICATE REQUEST-----
+MIIBLzCB1QIBADATMREwDwYDVQQDDAh3d3cudGVzdDBZMBMGByqGSM49AgEGCCqG
+SM49AwEHA0IABPiUkgJnaqfk1X8tv2Q9MVnzApA9ZpdgFP52KpahZmsqajzobZXJ
+GcsmsUYGzVCy9x0q2irGY8rRZbjKAOQup6mgYDBeBgkqhkiG9w0BCQ4xUTBPMCcG
+A1UdJQQgMB4GCCsGAQUFBwMBBggrBgEFBQcDCQYIKwYBBQUHAwMwDwYJKwYBBQUH
+MAEFBAIFADATBgNVHREEDDAKggh3d3cudGVzdDAKBggqhkjOPQQDAgNJADBGAiEA
+wfSMqWiGq6pkNz2FrdUC/AT+Wlmtw3ON8x8Mxxmi48oCIQDt9FGTlR4EKmQWVYON
+oz/49Pyq8j6kFsRZljbWV1sKdw==
+-----END CERTIFICATE REQUEST-----`
+const CA_CSR = `-----BEGIN CERTIFICATE REQUEST-----
+MIIBbzCCARYCAQAwFzEVMBMGA1UEAwwMVGVybXMgU3ViIENBMFkwEwYHKoZIzj0C
+AQYIKoZIzj0DAQcDQgAE5CktdXO8evElGiPWZtFBJjOcfevNjuWqT9msN7Ue8rnM
+8Hc6h49fco6TUNdfclUi/BbwtdMncN2MO5bdl5qJB6CBnDCBmQYJKoZIhvcNAQkO
+MYGLMIGIMBIGA1UdEwEB/wQIMAYBAf8CAQAwEwYDVR0lBAwwCgYIKwYBBQUHAwkw
+GwYDVR0eAQH/BBEwD6ANMAuCCWNvcnAudGVzdDAWBgNVHSAEDzANMAsGCSsGAQQB
+ho0fAjAoBgNVHR8EITAfMB2gG6AZhhdodHRwOi8vdGhlaXIudGVzdC94LmNybDAK
+BggqhkjOPQQDAgNHADBEAiA8obgG+2225t6lE/cgx/0kaYNSKn8eNnzHraYka3c2
+nwIgNZ4xM7vIcAYyQXiF1/xAelphtF0kVQivhgECFscZmmQ=
+-----END CERTIFICATE REQUEST-----`
+
+// The approver reads what will be issued, from the issuance itself, in the panel and again in the decision window
+for (const [kind, csr, body] of [
+  ['ocsp', OCSP_CSR, { cert_type: 'server' }], ['ca', CA_CSR, { cert_type: 'intermediate_ca' }],
+] as const) {
+  test(`a held CSR tells its approver what will be issued (${kind})`, async ({ page, api, signIn }) => {
+    const ca = await createCA(api)
+    await api.post('/policies', { name: uid('terms'), ca_id: ca.id, requires_approval: true, min_approvers: 1, operations: ['issuance'] })
+    const operator = await createUser(api, 'operator')
+    const { api: own } = await signIn(operator.username, operator.password)
+    const stored = await own.post('/csrs/upload', { name: uid('terms'), pem: csr })
+    const held = await own.post(`/csrs/${stored.id}/sign`, { ca_id: ca.id, validity_days: 90, ...body })
+    const shots = process.env.UCM_E2E_CAPTURES
+
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      await page.goto(`/approvals?request=${held.approval_id}`)
+      const panel = page.locator('#inspector')
+      await expect(panel.getByRole('heading', { name: 'What will be issued' })).toBeVisible()
+      await expect(panel.locator('.badge.warn', { hasText: 'OCSP response signing' })).toBeVisible()
+      if (kind === 'ca') {
+        await expect(panel.getByTestId('terms-ca')).toContainText('This request is for an intermediate CA certificate.')
+        for (const fact of ['None: end-entity certificates only', 'corp.test', '1.3.6.1.4.1.99999.2', 'http://their.test/x.crl']) await expect(panel).toContainText(fact)
+      } else {
+        await expect(panel.locator('.badge.warn', { hasText: 'Code signing' })).toBeVisible()
+        await expect(panel).toContainText('Clients will not check it (ocsp-nocheck)')
+        await expect(panel.getByTestId('terms-ca')).toHaveCount(0)
+      }
+      if (shots) await page.screenshot({ path: `${shots}/${kind}-panel-${width}.png` })
+      await panel.getByRole('button', { name: /^Approve / }).click()
+      const dialog = page.getByRole('dialog', { name: 'Approve the request' })
+      const terms = dialog.getByTestId('decision-terms')
+      await expect(terms).toContainText(ca.common_name)
+      await expect(terms).toContainText('OCSP response signing')
+      await expect(dialog.getByTestId('decision-confirm')).toBeEnabled()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      if (shots) await page.screenshot({ path: `${shots}/${kind}-window-${width}.png` })
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+    }
+
+    await page.locator('#inspector').getByRole('button', { name: /^Approve / }).click()
+    const answered = page.waitForResponse((r) => r.url().endsWith(`/approvals/${held.approval_id}/approve`))
+    await page.getByRole('dialog', { name: 'Approve the request' }).getByTestId('decision-confirm').click()
+    expect((await (await answered).json()).data.certificate_issued).toBe(true)
+    const { request_summary: decided } = await api.get(`/approvals/${held.approval_id}`)
+    expect(decided.terms.kind).toBe(kind === 'ca' ? 'ca' : 'leaf')
+  })
+}

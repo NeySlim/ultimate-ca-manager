@@ -3411,6 +3411,11 @@ Administrators bypass the queue on every path.
 ## The names of a request
 The list, the overview, the bell and the e-mail give the main name, the name that brought the policy and how many more: \`bob.sandbox.test, db.prod.test +3\`. The details list every name, CN and alternative names of any type, first those the policy covers, marked. UCM reads them from what will be issued, never from what the request claims. They also give, when the request sets them, the template, the key type, the organization, the extensions and the exemption from the unique subject. When a second certificate goes with the first and you may not read it, they say so without its names.
 
+## What will be issued
+Before the decision, the detail and the decision window describe the certificate as its issuance would build it, the CSR, the type, the template and the options together. An intermediate CA is said first, with its levels and its name limits. OCSP response signing, code signing, time stamping, smart card logon and any usage stand out, as does a certificate whose revocation clients do not check. What UCM adds to every certificate (key identifiers, the addresses and the policy of the CA) is not listed.
+
+A renewal says whether it is identical to the certificate it renews, or what differs. When a template, a policy or the CA changes what a waiting request would issue, the detail says what changed, the approvals already given no longer count and their authors may approve again. UCM signs nothing but what the approver read, and a decided request keeps the terms of its decision.
+
 ## Who decides
 
 An administrator can always vote. Otherwise a user holding write:approvals, on every CA or on the CA of the request, votes; when the policy names an approval group, only its members do. Nobody approves their own request. A policy that fewer users can approve than it needs is refused when saved; one already stored that way shows **Cannot be approved** on the Policies page.

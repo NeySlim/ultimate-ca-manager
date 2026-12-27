@@ -58,6 +58,7 @@ vi.mock('../../services', () => ({
     reject: (...args) => reject(...args),
     getById: (...args) => getById(...args),
   },
+  casService: { getAll: async () => ({ data: [] }) },
 }))
 
 import { renderAtUrl } from '../../test/dockUrl'
@@ -74,7 +75,9 @@ const clickApproveOrReject = async (label) => {
   if (label === 'reject') {
     fireEvent.change(document.querySelector('#decision-reason'), { target: { value: 'Wrong profile' } })
   }
-  fireEvent.click(await screen.findByTestId('decision-confirm'))
+  // Approving waits for the terms to be read
+  await waitFor(() => expect(screen.getByTestId('decision-confirm')).toBeEnabled())
+  fireEvent.click(screen.getByTestId('decision-confirm'))
 }
 
 describe('ApprovalsPage — opening what an approval issued', () => {
@@ -83,6 +86,7 @@ describe('ApprovalsPage — opening what an approval issued', () => {
     openEntity.mockReset()
     list.mockReset(); getStats.mockReset(); approve.mockReset(); reject.mockReset()
     list.mockResolvedValue({ data: [REQUEST] })
+    getById.mockReset().mockResolvedValue({ data: REQUEST })
     getStats.mockResolvedValue({ data: { pending: 1, approved: 0, rejected: 0, total: 1 } })
   })
 

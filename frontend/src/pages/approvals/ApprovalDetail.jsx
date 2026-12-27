@@ -12,8 +12,9 @@ import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { formatDate } from '../../lib/utils'
 import { subDayWords } from '../../lib/duration'
 import { serialHex } from '../../lib/certificateDetail'
-import { requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed } from './approvalModel'
+import { requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed, approvalsCounted } from './approvalModel'
 import { RequestNames } from './RequestNames'
+import { TermsSection } from './RequestTerms'
 import { decidesOn, refusalOf } from '../../lib/caScope'
 
 const when = (d) => formatDate(d, { time: true })
@@ -68,8 +69,11 @@ export function ApprovalRequestPanel({ req }) {
   const subjectText = req.request_type === 'csr' ? `CN=${s.cn}` : s.cn
   // The authority reads as the mockup's text, and still opens the CA
   const caText = ca?.name ? <>{ca.name} <span className="muted">· {t('cas.tree.level', { level: ca.level })}</span></> : `#${caId}`
+  // The terms below say what is issued; what was asked for shows only where they are not known
+  const told = !!s.terms
   return (
     <div className="module-detail">
+      <TermsSection req={req} />
       <Section title={t('approvals.work.detail.request')}>
         <Facts items={[
           [t('approvals.work.detail.id'), <span className="mono">#{req.id}</span>],
@@ -81,7 +85,7 @@ export function ApprovalRequestPanel({ req }) {
           req.requester_comment && { label: t('approvals.work.detail.reason'), value: req.requester_comment, long: true },
           req.policy_name && [t('approvals.policy'), req.policy_name],
           (req.required_approvals || 1) > 1 && [t('approvals.work.detail.votes'),
-            t('approvals.work.votes', { count: (req.approvals || []).filter((v) => v.action === 'approve').length, need: req.required_approvals })],
+            t('approvals.work.votes', { count: approvalsCounted(req), need: req.required_approvals })],
         ]} />
       </Section>
       <Section title={signing ? t('approvals.work.detail.csr') : t('approvals.work.detail.object')}>
@@ -90,10 +94,10 @@ export function ApprovalRequestPanel({ req }) {
           caId && [t('approvals.work.detail.ca'), <button type="button" className="text-link" onClick={() => openEntity('ca', caId)}>{caText}</button>],
           // The exact seconds of a request below or between whole days (#477)
           // Without expiry (#497): said as such, never as a duration
-          s.no_expiry === true && [t('approvals.work.detail.validity'), t('common.noExpiry')],
-          !s.no_expiry && s.validity_days && [t('approvals.work.detail.validity'), subDayWords(s.validity_seconds, t) || t('approvals.work.detail.days', { count: s.validity_days })],
+          !told && s.no_expiry === true && [t('approvals.work.detail.validity'), t('common.noExpiry')],
+          !told && !s.no_expiry && s.validity_days && [t('approvals.work.detail.validity'), subDayWords(s.validity_seconds, t) || t('approvals.work.detail.days', { count: s.validity_days })],
           s.template_id && [t('certificates.template'), s.template_name || `#${s.template_id}`],
-          s.key_type && [t('common.keyType'), s.key_type],
+          !told && s.key_type && [t('common.keyType'), s.key_type],
           s.organization?.length > 0 && { label: t('common.organization'), value: s.organization.join(', '), long: s.organization.join(', ').length > 24 },
           s.organizational_unit?.length > 0 && { label: t('common.orgUnit'), value: s.organizational_unit.join(', '), long: s.organizational_unit.join(', ').length > 24 },
           s.extra_san?.length > 0 && [t('approvals.work.detail.extraSan'),
@@ -109,12 +113,12 @@ export function ApprovalRequestPanel({ req }) {
           s.protocol && (s.identity
             ? { label: t('approvals.summaryIdentity'), value: <span className="mono">{s.identity}</span>, long: true }
             : { label: t('approvals.summaryIdentity'), absent: '—' }),
-          s.key_usage?.length > 0 && { label: t('approvals.summaryKeyUsage'), value: <span className="mono">{s.key_usage.join(', ')}</span>, long: true },
-          s.extra_ekus?.length > 0 && { label: t('approvals.summaryExtraEkus'), value: <span className="mono">{s.extra_ekus.join(', ')}</span>, long: true },
-          s.custom_extensions?.length > 0 && { label: t('customExtensions.title'), long: true,
+          !told && s.key_usage?.length > 0 && { label: t('approvals.summaryKeyUsage'), value: <span className="mono">{s.key_usage.join(', ')}</span>, long: true },
+          !told && s.extra_ekus?.length > 0 && { label: t('approvals.summaryExtraEkus'), value: <span className="mono">{s.extra_ekus.join(', ')}</span>, long: true },
+          !told && s.custom_extensions?.length > 0 && { label: t('customExtensions.title'), long: true,
             value: s.custom_extensions.map((e, i) => (
               <span key={i} className="mono">{i > 0 && <br />}{e.oid}{e.critical && ` (${t('certificates.issueForm.critical')})`}{t('work.sep')}{e.value}</span>)) },
-          s.ocsp_must_staple === true && [t('approvals.work.detail.mustStaple'), t('common.yes')],
+          !told && s.ocsp_must_staple === true && [t('approvals.work.detail.mustStaple'), t('common.yes')],
           s.override_unique_subject === true && { label: t('cas.uniqueSubject'), value: t('approvals.work.detail.uniqueExempt'), long: true },
         ]} />
         {s.reason_only === true && (
@@ -146,7 +150,7 @@ export function ApprovalLog({ req }) {
     { at: req.created_at, label: t('approvals.work.log.submitted'), meta: t('approvals.work.log.what', { what: typeLabel(req, t), subject: subjectOf(req) }), actor: requesterOf(req, t) },
     ...(req.approvals || []).map((v) => ({
       at: v.timestamp,
-      label: t(v.action === 'approve' ? 'approvals.work.log.approved' : 'approvals.work.log.rejected'),
+      label: t(v.outdated ? 'approvals.terms.voteOutdated' : v.action === 'approve' ? 'approvals.work.log.approved' : 'approvals.work.log.rejected'),
       meta: v.comment || t('approvals.work.log.noReason'),
       actor: v.username,
     })),

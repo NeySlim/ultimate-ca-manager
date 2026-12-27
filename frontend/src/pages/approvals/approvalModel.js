@@ -34,9 +34,12 @@ export function stateOf(req, t, now = Date.now()) {
   }
 }
 
+/** The approvals that count: one given to terms changed since does not. */
+export const approvalsCounted = (req) => (req?.approvals || []).filter((v) => v.action === 'approve' && !v.outdated).length
+
 /** The facts line: who asked and when, the policy, the authority, the votes still owed. */
 export function requestFacts(req, t, { caName } = {}) {
-  const votes = req?.approvals?.filter((v) => v.action === 'approve').length || 0
+  const votes = approvalsCounted(req)
   const need = req?.required_approvals || 1
   return [
     requestedLine(req, t),

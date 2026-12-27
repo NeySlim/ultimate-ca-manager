@@ -27,8 +27,8 @@ export const scepService = {
     return apiClient.get(`/scep/requests/${id}`)
   },
 
-  async approveRequest(id) {
-    return apiClient.post(`/scep/${id}/approve`)
+  async approveRequest(id, termsDigest) {
+    return apiClient.post(`/scep/${id}/approve`, termsDigest ? { terms_digest: termsDigest } : undefined)
   },
 
   async rejectRequest(id, reason) {

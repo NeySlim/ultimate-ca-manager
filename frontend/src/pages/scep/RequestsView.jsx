@@ -15,6 +15,8 @@ import { stateLabel } from '../../lib/stateLabel'
 import { scepService } from '../../services'
 import { dateTimeOf } from '../admin/adminDates'
 import { RequestNames } from '../approvals/RequestNames'
+import { DecisionTerms } from '../approvals/RequestTerms'
+import { TERMS_CHANGED_PROBLEM } from '../approvals/useRequestTerms'
 import { SlotDock } from '../protocols/dockSlot'
 import { parseDN } from '../protocols/protocolStates'
 import { useServiceActions } from '../protocols/useServiceActions'
@@ -41,6 +43,9 @@ export default function RequestsView({ data, cas }) {
   const [status, setStatus] = useState('')
   const [rejecting, setRejecting] = useState(null)
   const [reason, setReason] = useState('')
+  // The terms read of a request a policy holds, by its approval: it is not approved before they are
+  const [termsRead, setTermsRead] = useState({})
+  const [round, setRound] = useState(0)
   const { sort, onSort } = useSortParam(NEWEST, SORT_KEYS)
   // A sort read from the address (a click, Back, a shared link) goes back to page one
   const mark = `${sort.key}:${sort.asc}`
@@ -97,15 +102,23 @@ export default function RequestsView({ data, cas }) {
 
   const approve = async () => {
     try {
-      await scepService.approveRequest(req.id)
+      await scepService.approveRequest(req.id, termsRead[req.held_by?.approval_id])
       showSuccess(t('scep.requestApproved'))
       close()
       reload()
     } catch (error) {
+      if (error?.data?.type === TERMS_CHANGED_PROBLEM) {
+        setTermsRead({})
+        setRound((n) => n + 1)
+        showError(t('approvals.terms.changedMeanwhile'))
+        return
+      }
       // A refusal of the CA/Browser Forum mode lists its violations (#483)
       reportFailure(error, t('messages.errors.updateFailed.generic'), { showError, showConfirm }, t)
     }
   }
+  const held = req?.status === 'pending' && req.held_by ? { id: req.held_by.approval_id, status: 'pending', request_type: 'scep_request' } : null
+  const unread = !!held && (termsRead[held.id] ?? null) === null
   const closeReject = () => { setRejecting(null); setReason('') }
   const reject = async () => {
     if (!await run(() => scepService.rejectRequest(rejecting.id, reason), 'scep.requestRejected', 'messages.errors.updateFailed.generic')) return
@@ -154,10 +167,14 @@ export default function RequestsView({ data, cas }) {
             <DockBody icon="globe" title={nameOf(req)} badge={pill(req)} section="request" onSection={() => {}}
               sectionsLabel={t('atelier.sectionsOf', { name: nameOf(req) })} sections={[['request', t('common.requestDetails')]]}
               actions={req.status === 'pending' && hasPermission('write:scep') && <>
-                <Btn tone="primary" icon="check" id="scep-approve" onClick={approve}>{t('scep.approve')}</Btn>
+                <Btn tone="primary" icon="check" id="scep-approve" disabled={unread || undefined} onClick={approve}>{t('scep.approve')}</Btn>
                 <Btn tone="danger" icon="refuse" id="scep-reject" onClick={() => setRejecting(req)}>{t('scep.reject')}</Btn>
               </>}>
               <div className="module-detail">
+                {held && <Section title={t('approvals.terms.title')}>
+                  <DecisionTerms key={`${held.id}:${round}`} req={held}
+                    onRead={(id, digest) => setTermsRead((all) => (all[id] === digest ? all : { ...all, [id]: digest }))} />
+                </Section>}
                 <Section title={t('common.requestDetails')}>
                   <Facts items={[
                     copyRow(t('scep.transactionId'), req.transaction_id, undefined, { long: true }),

@@ -728,3 +728,9 @@
 @media not all and (max-width:800px){:root .atl .queue-row{grid-template-columns:18px minmax(0,1fr) 180px 206px}}
 /* A request's facts hold identifiers without a space (a SCEP transaction): they stay in their column */
 :root .atl .work-detail{overflow-wrap:anywhere}
+/* What a request issues: its usages on one line that wraps; in the decision dialog, a list apart from the names above */
+:root .atl .term-usages{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+:root .atl .decision-terms{margin:10px 0 0;line-height:1.5;overflow-wrap:anywhere}
+:root .atl .decision-terms>.notice{margin:0 0 10px}
+:root .atl .decision-list>li+li{margin-top:16px}
+:root .atl .module-detail .notice+.kv{margin-top:10px}
