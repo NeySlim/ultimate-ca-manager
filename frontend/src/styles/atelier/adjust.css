@@ -28,6 +28,13 @@
    painted, every column takes its natural width; then one column takes the room left, the others are fitted. */
 :root .atl .table-container table.measuring{width:max-content}
 :root .atl .table-container table.measuring :is(td.description-cell,th.col-description){width:auto;max-width:none}
+/* No column left to fold and still no room: a cell puts its parts on several lines, then its words, never past the list. */
+:root .atl .table-container table.tight td :is(.cert-state,.expiry-cell){flex-wrap:wrap;row-gap:2px}
+:root .atl .table-container table.tight td:has(.cert-state,.expiry-cell){padding-block:4px}
+:root .atl .table-container table.tight td .expiry-cell .remaining{min-width:0;text-align:start}
+:root .atl .table-container table.by-word td:not(.entity-cell,.text-cell,.description-cell,.check-col,:last-child),:root .atl .table-container table.by-word td:not(.entity-cell,.text-cell,.description-cell,.check-col,:last-child) *{white-space:normal}
+:root .atl .table-container table.by-word:not(.measuring) :is(th,td).fit:not(:last-child){width:auto}
+:root .atl .table-container table.by-word .entity-line{flex-wrap:wrap}
 /* A number reads at the right of its column, digits aligned, its header too. */
 :root .atl .table-container :is(th,td).num{text-align:right;font-variant-numeric:tabular-nums}
 /* The checkbox column is 40 px in every list, module lists and journals included. */
