@@ -176,9 +176,11 @@ Scripts: a `template_id` that names no template answers `400` (it was `404` on t
 
 The details and the decision window of a request now give the certificate as its issuance would build it: an intermediate CA, its limits, the usages, `ocsp-nocheck`, the policies, the addresses and every other extension, whether the CSR, the type, the template or the requester brings them. Look again at the requests already waiting before you approve them: they show it too.
 
-When a template, a policy or a CA changes these terms while a request waits, the request says what changed. The approvals given from 2.254.11 on, before the change, no longer count, and their authors approve again; those given before the upgrade still count. A decided request keeps the terms of its decision.
+When a template, a policy or the replacement of a CA changes these terms while a request waits, the request says what changed. The approvals given from 2.254.11 on, before the change, no longer count, and their authors approve again; those given before the upgrade still count. A decided request keeps the terms of its decision.
 
 Scripts: `POST /api/v2/approvals/{id}/approve` answers `409` with the type `urn:ucm:problem:approval-terms-changed` when the request would no longer issue what it did when it was made. Read the request and send `request_summary.terms.digest` as `terms_digest`. On SQLite, approving or rejecting while another write holds the database answers `503` with `Retry-After`: send it again.
+
+The SCEP requests waiting for manual approval show the same terms. `POST /api/v2/scep/{id}/approve` works without `terms_digest` as before, and answers `409` with the same type when what it would sign changed since it was read.
 
 ### The maximum validity of a policy binds mTLS certificates
 

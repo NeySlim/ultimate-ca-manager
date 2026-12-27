@@ -1621,10 +1621,24 @@ GET /api/v2/scep/requests
 GET /api/v2/scep/requests?status=pending
 ```
 
+### Get Request
+```http
+GET /api/v2/scep/requests/{request_id}
+```
+
+While the request waits, `terms` describes the certificate approving it would issue, with the fields of `request_summary.terms` of an approval request (see [Get Approval Request](#get-approval-request)), and `terms_error` says why they cannot be told. Both are `null` once it is decided.
+
 ### Approve Request
 ```http
 POST /api/v2/scep/{request_id}/approve
+Content-Type: application/json
+
+{
+  "terms_digest": "5e0c..."
+}
 ```
+
+`terms_digest`, optional, is the `terms.digest` that was read: when the request would now issue something else, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed`, and nothing is signed.
 
 ### Reject Request
 ```http
@@ -3833,9 +3847,9 @@ GET /api/v2/approvals/{request_id}
 
 From `validity_days` on, these lines describe a certificate or CSR request, read from `terms` where they are known, as asked for otherwise. The other fields (`cn`, `ca_id`, `cert_type`, `csr_id`, `certificate_id`, `target_ca_id`, `serial_number`, `reason`, `invalidity_at`, `trigger`, `extra_ekus`, `extra_san`) are `null` or empty when they do not apply to the request type.
 
-`request_summary.terms` describes the certificate itself, read from its own issuance run up to the signature: `kind` (`ca` or `leaf`), `cert_type` (`null` when the usages make no usual type), `path_length` and `name_constraints` (`permitted`, `excluded`), `subject` and `issuer` (RFC 4514), `names`, `key_type`, `extended_key_usage` (list of `{oid, name, sensitive}`), `key_usage` and `key_usage_as_usual` (`false` when it is not the one of a CA or of the type), `ocsp_nocheck`, `tls_features`, `policies` (`oid`, `name`, `cps`), `crl_distribution_points` and `authority_info_access` when they are not the CA's own, `extensions` (every other one: `oid`, `name`, `critical`, `value` in hexadecimal, 1024 digits shown), `critical` (the extensions marked critical that usually are not), `validity_seconds`, `not_after`, `ends_with_ca` (cut at the end of the CA), `template_name` and `digest`. Key identifiers and the CA's own addresses and policies, which UCM puts on every certificate, are not listed. A renewal adds `renewal_changes`, the fields that differ from the certificate it renews (empty: identical), and `related`, the terms of the second certificate of a pair.
+`request_summary.terms` describes the certificate itself, read from its own issuance run up to the signature: `kind` (`ca` or `leaf`), `cert_type` (`null` when the usages make no usual type), `path_length` and `name_constraints` (`permitted`, `excluded`), `subject` and `issuer` (RFC 4514), `names`, `key_type`, `public_key` (SHA-256 of the key certified, `null` when UCM makes one for each issuance), `signature_algorithm`, `extended_key_usage` (list of `{oid, name, sensitive}`), `key_usage` and `key_usage_as_usual` (`false` when it is not the one of a CA or of the type), `ocsp_nocheck`, `tls_features`, `policies` (`oid`, `name`, `cps`), `crl_distribution_points` and `authority_info_access` when they are not the CA's own, `extensions` (every other one: `oid`, `name`, `critical`, `value` in hexadecimal, 1024 digits shown), `critical` (the extensions marked critical that usually are not), `validity_seconds`, `not_after`, `ends_with_ca` (cut at the end of the CA), `template_name` and `digest`. Key identifiers and the CA's own addresses and policies, which UCM puts on every certificate, are not listed. A renewal adds `renewal_changes`, the fields that differ from the certificate it renews (empty: identical), and `related`, the terms of the second certificate of a pair.
 
-`GET /api/v2/approvals/{id}` reads the terms of a pending request as of now: `terms_changed` lists the fields that differ from those at the time of the request, `terms_error` says why they cannot be told (a template that no longer reads, a CA that cannot sign), `terms` being then `null`. The list gives the terms at the time of the request, `null` for one made before 2.254.11. A decided request keeps the terms of its decision. `terms` is `null` for a revocation.
+`GET /api/v2/approvals/{id}` reads the terms of a pending request as of now: `terms_changed` lists the fields that differ from those at the time of the request, `terms_error` says why they cannot be told (a template that no longer reads, a CA that cannot sign), `terms` being then `null`. The list gives the terms at the time of the request, `null` for one made before 2.254.11. A request approved keeps the terms of its decision, a rejected one those it was made with. The list leaves `terms` `null` for a request decided before 2.254.11; read alone, it gives those of its certificate. `terms` is `null` for a revocation.
 
 ### Approve Request
 ```http
