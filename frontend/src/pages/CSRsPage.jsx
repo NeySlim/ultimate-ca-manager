@@ -34,6 +34,7 @@ import {
 import { useKeyPlatform } from '../lib/policyAlgorithms'
 import { BrainpoolNotice } from '../components/BrainpoolNotice'
 import { useOpenEntity } from '../hooks/useOpenEntity'
+import { useChangeReload } from '../hooks/useChangeReload'
 import { useDockSelection, asId } from '../components/atelier/useDockParam'
 import { DurationField } from '../components/atelier/DurationField'
 import { DAY_UNITS, daysDuration, DURATION_UNITS, durationBody, durationErrorText } from '../lib/duration'
@@ -229,7 +230,7 @@ export default function CSRsPage() {
   showErrorRef.current = showError
   const tRef = useRef(t)
   tRef.current = t
-  const loadLists = useCallback(async () => {
+  const readLists = useCallback(async () => {
     const seq = ++listSeq.current
     const fetchPending = (params) => csrsService.getAll(params)
     const fetchHistory = (params) => csrsService.getHistory(params)
@@ -269,6 +270,8 @@ export default function CSRsPage() {
       if (seq === listSeq.current) setLoading(false)
     }
   }, [activeTab, page, perPage, searchValue, sort])
+  // Read again when the change was made elsewhere
+  const loadLists = useChangeReload(readLists, 'certificate')
 
   useEffect(() => {
     loadLists()
@@ -304,13 +307,12 @@ export default function CSRsPage() {
 
   const loadData = () => Promise.all([loadLists(), loadAux()])
 
-  // Reload when the change was made elsewhere. The loader is read through a
-  // ref so the listener never holds the filters of the moment it registered.
-  const loadDataRef = useRef(loadData)
-  loadDataRef.current = loadData
+  // What the sign dialog offers is read again with the lists; through a ref, the listener never holds an old loader
+  const loadAuxRef = useRef(loadAux)
+  loadAuxRef.current = loadAux
   useEffect(() => {
     const handler = (e) => {
-      if (e.detail?.type === 'certificate') loadDataRef.current()
+      if (e.detail?.type === 'certificate') loadAuxRef.current()
     }
     window.addEventListener('ucm:data-changed', handler)
     return () => window.removeEventListener('ucm:data-changed', handler)

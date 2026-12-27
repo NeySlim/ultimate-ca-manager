@@ -98,6 +98,22 @@ describe('CertificatesPage and the read memory', () => {
     first.unmount()
   }
 
+  it('shows its rows while certificates are issued without a pause: a change heard during a read never drops its answer', async () => {
+    const change = () => act(async () => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'certificate' } })) })
+    const answer = hold()
+    list = answer.promise
+    open()
+    await waitFor(() => expect(listCalls()).toBe(1))
+    list = hold().promise
+    await change()
+    await change()
+    expect(listCalls()).toBe(1)
+    await act(async () => { answer.settle([cert('valid')]) })
+    await waitFor(() => expect(row()).toHaveTextContent(/valid/))
+    // What changed meanwhile is read once
+    await waitFor(() => expect(listCalls()).toBe(2))
+  })
+
   it('opens on what it read last time, and still reads again; the answer replaces it', async () => {
     await visitedOnce()
     const answer = hold()

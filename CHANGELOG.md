@@ -38,6 +38,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Lists: a certificate that expires within days, or whose CA is revoked, no longer pushes the list past its edge beside the open details. Once no column is left to fold, the state and the date go on two lines.
 - Overview: a type chosen in the queue shows its own rows on an instance with more than a hundred items to handle, where it said there were none.
+- Certificates and CSRs: the list shows its rows while certificates are issued without a pause, where each new one restarted the read before its answer.
 - EST, TSA and ACME: the CA field stays editable while the service is off and a CA is saved, so that the CA can be released and deleted; on TSA, an expired or revoked dedicated signer no longer refuses that save, and stays listed (#522, by @Hemsby).
 - mTLS: the trusted CA can be cleared (**None** in the Security settings, or `null` in `PUT /api/v2/mtls/settings`), so the CA can be deleted, and the refusal says where. A non-boolean `enabled` or `required`, or a body that is not a JSON object, answers `400` (#522, reported by @ByteAfterlife, by @Hemsby).
 - mTLS: turned on without a trusted CA, the section says that UCM asks for no client certificate and that nobody signs in with one, except behind a proxy that checks them.
