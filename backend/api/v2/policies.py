@@ -593,7 +593,7 @@ def _issue_approved_certificate(approval):
     builder = builder.issuer_name(ca_cert.subject)
     builder = builder.public_key(new_key.public_key())
     builder = builder.serial_number(x509.random_serial_number())
-    builder = builder.not_valid_before(cert_not_before())
+    builder = builder.not_valid_before(cert_not_before(now))
     builder = builder.not_valid_after(now + timedelta(days=validity_days))
     
     builder = builder.add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
@@ -1272,13 +1272,29 @@ def get_approval(request_id):
         approval.resolved_at = utc_now()
         safe_commit(logger, "Failed to expire request")
     outcome = approval_terms.rehearse(approval) if approval.status == 'pending' else None
-    return success_response(data=approval.to_dict(outcome))
+    return success_response(data=approval.to_dict(outcome, alone=True))
 
 
 def _has_voted(approval, user_id, digest=None):
     """Whether *user_id*'s vote still counts: an approval of other terms than *digest* may be given again."""
-    return user_id is not None and any(
+    return approval is not None and user_id is not None and any(
         v.get('user_id') == user_id for v in approval.get_approvals() if not approval.outdated(v, digest))
+
+
+def refused_as_not_read(outcome, certificate, kind, request_id, label, action, username):
+    """The answer to an approval whose *certificate*, never signed, was not the one read; logged and audited."""
+    differing = approval_terms.differing(outcome, certificate)
+    logger.warning('%s: not signed, what it issues is not what was read (%s)', label,
+                   ', '.join(differing) or outcome.error or 'nothing could be read')
+    AuditService.log_action(
+        action=action, resource_type=kind, resource_id=str(request_id), resource_name=label,
+        details=f"Approval vote by {username} not kept: what it issues is not what was read"
+                f"{' (' + ', '.join(differing) + ')' if differing else ''}", success=False)
+    if not outcome.terms:
+        return error_response('What this request would issue could not be told'
+                              f"{': ' + outcome.error if outcome.error else ''}", 409,
+                              problem_type=approval_terms.CHANGED_PROBLEM)
+    return terms_changed(differing)
 
 
 def _outcome_of(request_id):
@@ -1288,10 +1304,13 @@ def _outcome_of(request_id):
     return approval_terms.rehearse(approval)
 
 
-def _terms_changed(changes):
+def terms_changed(changes):
     return error_response(
         'What this request would issue changed since you read it: read it again, then decide', 409,
         details={'changes': changes}, problem_type=approval_terms.CHANGED_PROBLEM)
+
+
+ISSUE_FAILED = 'Certificate issuance failed. Check server logs.'
 
 
 def issue_error_text(e) -> str:
@@ -1313,7 +1332,7 @@ def issue_error_text(e) -> str:
         # approver needs the reason to know what to fix before retrying. Key-material failures stay
         # generic, as on the direct route.
         return str(e)
-    return 'Certificate issuance failed. Check server logs.'
+    return ISSUE_FAILED
 
 
 @bp.route('/api/v2/approvals/<int:request_id>/approve', methods=['POST'])
@@ -1343,13 +1362,11 @@ def approve_request(request_id):
     db.session.expire_all()
     try:
         return _approve_locked(request_id, data.get('comment'), user, user_id, username, outcome, as_read)
-    except signature_watch.NotAsRead:
+    except signature_watch.NotAsRead as e:
         # Changed between the reading and the signature: nothing was signed, no vote is kept
         db.session.rollback()
-        if outcome.error:
-            return error_response(f'What this request would issue could not be told: {outcome.error}', 409,
-                                  problem_type=approval_terms.CHANGED_PROBLEM)
-        return _terms_changed([])
+        return refused_as_not_read(outcome, e.certificate, 'approval', request_id, f'Approval #{request_id}',
+                                   'approval_issue_failed', username)
 
 
 def _approve_locked(request_id, comment, user, user_id, username, outcome, as_read):
@@ -1395,7 +1412,7 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
     asked = approval_terms.stored(approval)
     if outcome.digest and (as_read or (asked or outcome.terms)['digest']) != outcome.digest:
         db.session.rollback()
-        return _terms_changed(approval_terms.changes(asked, outcome.terms))
+        return terms_changed(approval_terms.changes(asked, outcome.terms))
 
     approval.add_approval(
         user_id=user_id,
@@ -1501,7 +1518,9 @@ def reject_request(request_id):
         return error_response("Rejection reason is required", 400)
 
     db.session.expire_all()
-    outcome = _outcome_of(request_id)
+    # A rejection issues nothing: only whether the approval its author gave still counts is read
+    voted = _has_voted(db.session.get(ApprovalRequest, request_id), user_id)
+    outcome = _outcome_of(request_id) if voted else approval_terms.Outcome()
     db.session.expire_all()
     approval = lock_pending(ApprovalRequest, request_id)
     if approval is None:
@@ -1530,7 +1549,6 @@ def reject_request(request_id):
         comment=data.get('comment'),
         terms=outcome.digest,
     )
-    approval_terms.keep(approval, outcome.terms)
 
     ok, _err = safe_commit(logger, "Failed to reject request")
     if not ok:

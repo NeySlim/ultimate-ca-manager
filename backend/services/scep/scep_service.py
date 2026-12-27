@@ -194,12 +194,14 @@ class SCEPService:
         self.ca_cert = x509.load_pem_x509_certificate(
             base64.b64decode(self.ca.crt), default_backend()
         )
-        ca_key_pem = load_pem_bytes(self.ca.prv, context=f"SCEP CA {self.ca.id}")
-        refuse_eddsa_key(ca_key_pem, f"CA '{self.ca.descr}'")
         from services.hsm.ca_key_loader import bind_signature_scheme
-        self.ca_key = bind_signature_scheme(serialization.load_pem_private_key(
-            ca_key_pem, password=None, backend=default_backend(),
-        ), self.ca.signature_scheme)
+        from utils.signature_watch import loading_key, watched
+        with loading_key():
+            ca_key_pem = load_pem_bytes(self.ca.prv, context=f"SCEP CA {self.ca.id}")
+            refuse_eddsa_key(ca_key_pem, f"CA '{self.ca.descr}'")
+            self.ca_key = watched(bind_signature_scheme(serialization.load_pem_private_key(
+                ca_key_pem, password=None, backend=default_backend(),
+            ), self.ca.signature_scheme))
 
     # ------------------------------------------------------------------
     # Public protocol methods

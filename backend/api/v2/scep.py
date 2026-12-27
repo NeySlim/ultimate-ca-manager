@@ -13,6 +13,8 @@ from models import db, SCEPRequest, SystemConfig, CA
 from services.audit_service import AuditService
 from services.policy_service import PolicyViolation
 from services.ad_connector.renewal_identity import RenewalAccountGone, RenewalIdentityUnresolved
+from utils.pending_decision import busy_answers_503
+from utils.signature_watch import NotAsRead
 from datetime import datetime, timedelta, timezone
 import secrets
 import logging
@@ -176,6 +178,35 @@ def _issuing_service(scep_req):
     return SCEPService(ca_refid=scep_req.ca_refid, template=template, profile_id=scep_req.profile_id)
 
 
+def _terms_read(request_id):
+    """What approving the request would issue now (``services.approval_terms``), None once decided."""
+    from services import approval_terms
+
+    def issue():
+        scep_req = db.session.get(SCEPRequest, request_id)
+        try:
+            _issuing_service(scep_req).approve_request(scep_req.transaction_id, 'reading')
+        except (LookupError, RenewalAccountGone) as e:
+            raise ValueError(str(e)) from e
+    scep_req = db.session.get(SCEPRequest, request_id)
+    if scep_req is None or scep_req.status != 'pending':
+        return None
+    return approval_terms.rehearse_issuance(
+        f'SCEP request {request_id}', lambda: CA.query.filter_by(refid=scep_req.ca_refid).first(), issue, given_key=True)
+
+
+@bp.route('/api/v2/scep/requests/<int:request_id>', methods=['GET'])
+@require_auth(['read:scep'])
+def get_scep_request(request_id):
+    """A SCEP request, with the terms of the certificate approving it would issue while it waits"""
+    outcome = _terms_read(request_id)
+    scep_req = db.session.get(SCEPRequest, request_id)
+    if scep_req is None:
+        return error_response('Request not found', 404)
+    return success_response(data={**scep_req.to_dict(), 'terms': outcome.terms if outcome else None,
+                                  'terms_error': outcome.error if outcome else None})
+
+
 def _close_refused(request_id, username, reason):
     # Read again after the rollback: the request may be gone or decided meanwhile
     scep_req = db.session.get(SCEPRequest, request_id)
@@ -199,8 +230,14 @@ def _close_refused(request_id, username, reason):
 
 @bp.route('/api/v2/scep/<int:request_id>/approve', methods=['POST'])
 @require_auth(['write:scep'])
+@busy_answers_503
 def approve_scep_request(request_id):
-    """Approve SCEP request"""
+    """Approve SCEP request. ``terms_digest`` (optional): the terms the approver read; the CA signs nothing
+    but what its reading here gives"""
+    data = request.get_json(silent=True)
+    as_read = data.get('terms_digest') if isinstance(data, dict) else None
+    if as_read is not None and not isinstance(as_read, str):
+        return error_response('terms_digest must be a string', 400)
     scep_req = db.session.get(SCEPRequest, request_id)
     if not scep_req:
         return error_response('Request not found', 404)
@@ -214,12 +251,25 @@ def approve_scep_request(request_id):
     if not (hasattr(g, 'current_user') and g.current_user):
         return error_response('Authentication context required', 401)
     username = g.current_user.username
+    from api.v2.policies import refused_as_not_read, terms_changed
+    from services import approval_terms
+    outcome = _terms_read(request_id) or approval_terms.Outcome()
+    if as_read and outcome.digest and as_read != outcome.digest:
+        return terms_changed([])
+    scep_req = db.session.get(SCEPRequest, request_id)
+    if scep_req is None or scep_req.status != 'pending':
+        return error_response('SCEP request is no longer pending', 400)
     # Approving means issuing: the client polls for the certificate, and a
     # request flipped to "approved" without one stayed PENDING for it forever
     try:
-        cert_refid = _issuing_service(scep_req).approve_request(
-            scep_req.transaction_id, username,
-        )
+        with approval_terms.signing_only(outcome):
+            cert_refid = _issuing_service(scep_req).approve_request(
+                scep_req.transaction_id, username,
+            )
+    except NotAsRead as e:
+        db.session.rollback()
+        return refused_as_not_read(outcome, e.certificate, 'scep_request', request_id, f'SCEP request {request_id}',
+                                   'scep_approve', username)
     except LookupError as e:
         # The profile or template the request was made under is gone
         db.session.rollback()

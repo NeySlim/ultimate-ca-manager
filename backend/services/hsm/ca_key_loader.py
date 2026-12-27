@@ -30,7 +30,7 @@ from services.hsm.hsm_private_key import (
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from utils.key_codec import load_pem_bytes, refuse_eddsa_key
-from utils.signature_watch import watched
+from utils.signature_watch import loading_key, watched
 from utils.signing_hash import PssBoundRSAKey
 
 logger = logging.getLogger(__name__)
@@ -58,7 +58,8 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
 
     scheme = getattr(ca, 'signature_scheme', None)
     if getattr(ca, 'hsm_key_id', None):
-        return watched(bind_signature_scheme(load_hsm_private_key(ca.hsm_key_id), scheme))
+        with loading_key():
+            return watched(bind_signature_scheme(load_hsm_private_key(ca.hsm_key_id), scheme))
 
     if not ca.prv:
         raise ValueError(
@@ -66,11 +67,12 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
             "(neither local nor HSM)"
         )
 
-    pem = load_pem_bytes(ca.prv, context=f"CA {getattr(ca, 'refid', ca.id)}")
-    refuse_eddsa_key(pem, f"CA '{getattr(ca, 'descr', None) or getattr(ca, 'refid', ca.id)}'")
-    return watched(bind_signature_scheme(serialization.load_pem_private_key(
-        pem, password=None, backend=default_backend()
-    ), scheme))
+    with loading_key():
+        pem = load_pem_bytes(ca.prv, context=f"CA {getattr(ca, 'refid', ca.id)}")
+        refuse_eddsa_key(pem, f"CA '{getattr(ca, 'descr', None) or getattr(ca, 'refid', ca.id)}'")
+        return watched(bind_signature_scheme(serialization.load_pem_private_key(
+            pem, password=None, backend=default_backend()
+        ), scheme))
 
 
 def bind_signature_scheme(key, scheme):

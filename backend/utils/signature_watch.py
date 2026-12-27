@@ -5,6 +5,7 @@ comes from the issuance itself: ``rehearsal`` runs it up to its signature and si
 ``expecting`` lets it sign only the certificates that were read.
 """
 import contextvars
+import logging
 from contextlib import contextmanager
 
 from asn1crypto import core, x509 as asn1_x509
@@ -12,6 +13,7 @@ from cryptography import x509
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
+logger = logging.getLogger(__name__)
 _WATCH = contextvars.ContextVar('signature_watch', default=None)
 _REHEARSAL = object()
 
@@ -64,6 +66,37 @@ def expecting(as_read):
 def _nothing_committed(session):
     if rehearsing() and not session.in_nested_transaction():
         raise RehearsalWrote('An issuance rehearsed for its approver tried to commit')
+
+
+@event.listens_for(Session, 'do_orm_execute')
+def _no_row_locked(state):
+    """A reading waits for no other transaction, and makes none wait."""
+    if rehearsing() and state.is_select and state.statement._for_update_arg is not None:
+        unlocked = state.statement._generate()
+        unlocked._for_update_arg = None
+        state.statement = unlocked
+
+
+class SigningKeyUnavailable(Exception):
+    """The key of a CA did not load while an approver read or decided: the library's words are for the logs."""
+
+    def __init__(self):
+        super().__init__('The signing key of the CA cannot be loaded')
+
+
+@contextmanager
+def loading_key():
+    """Around the load of a CA key: inside a watch, what a library says of it stays in the logs."""
+    from fips_mode import FipsRestricted
+    try:
+        yield
+    except FipsRestricted:
+        raise
+    except Exception as e:
+        if _WATCH.get() is None:
+            raise
+        logger.error('The signing key of a CA cannot be loaded: %s', e, exc_info=True)
+        raise SigningKeyUnavailable() from None
 
 
 def watched(key):

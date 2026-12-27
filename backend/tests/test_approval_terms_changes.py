@@ -1,14 +1,16 @@
 """The terms an approver reads are those issued: a template changed since is told, a vote given on other terms
 no longer counts, a decided request keeps the terms of its decision; renewals included."""
+import base64
 import contextlib
 import json
 import sqlite3
+import time
 
 import pytest
 from cryptography import x509
-from cryptography.hazmat.primitives import serialization
 from cryptography.x509.oid import ExtendedKeyUsageOID as E
 
+from api.v2 import policies
 from models import CA, Certificate, db
 from models.certificate_template import CertificateTemplate
 from models.policy import ApprovalRequest, CertificatePolicy
@@ -84,10 +86,11 @@ def test_a_template_changed_since_is_told_and_approved_only_once_read(app, auth_
     assert _names(row) == ['serverAuth', 'OCSPSigning'] and row['template_name'] == summary['template_name']
 
 
-def test_a_rejected_request_keeps_the_terms_refused(app, auth_client, operator, held_ca):
+def test_a_rejected_request_keeps_its_terms_and_rehearses_nothing(app, auth_client, operator, held_ca, monkeypatch):
     template_id = _template(app)
-    approval_id = _form(operator, held_ca, template_id)
     _give(app, template_id, 'serverAuth')
+    approval_id = _form(operator, held_ca, template_id)
+    monkeypatch.setattr(approval_terms, 'rehearse', lambda _a: pytest.fail('rehearsed'))
     assert auth_client.post(f'/api/v2/approvals/{approval_id}/reject', json={'comment': 'not this'}).status_code == 200
     _give(app, template_id, 'clientAuth')
     assert _names(_read(auth_client, approval_id)['request_summary']) == ['serverAuth']
@@ -116,7 +119,6 @@ def test_a_vote_on_other_terms_no_longer_counts(app, auth_client, second_approve
 def test_a_change_between_the_reading_and_the_signature_signs_nothing(app, auth_client, operator, held_ca, monkeypatch):
     template_id = _template(app)
     approval_id = _form(operator, held_ca, template_id)
-    from api.v2 import policies
     issue = policies._issue_approved_certificate
 
     def changed_meanwhile(approval):
@@ -157,7 +159,6 @@ def test_reading_a_request_writes_nothing_and_signs_nothing(app, auth_client, op
 
 
 def test_an_issuance_that_writes_before_it_signs_leaves_nothing_when_read(app, auth_client, operator, held_ca, monkeypatch):
-    from api.v2 import policies
     approval_id = _form(operator, held_ca, _template(app))
 
     def written_first(approval):
@@ -184,7 +185,7 @@ def test_a_template_that_does_not_read_says_why_and_the_request_waits(app, auth_
 
 
 def _as_before(app, approval_id, **over):
-    """The stored request as 3.13 left it."""
+    """The stored request as 2.254.10 left it."""
     with app.app_context():
         row = db.session.get(ApprovalRequest, approval_id)
         data = json.loads(row.request_data)
@@ -326,6 +327,152 @@ def test_a_renewal_says_that_it_changes_nothing_or_what(app, auth_client, operat
         issued = _approved(auth_client, approval_id, terms_digest=now['terms']['digest'])
         assert '1.3.6.1.4.1.99999.8' in {
             e.oid.dotted_string for e in _certificate(app, issued).extensions}
+
+
+# --- what else the digest covers, and how a refusal is told
+
+def _refused(client, approval_id, *fields):
+    r = _approve(client, approval_id)
+    assert r.status_code == 409 and r.get_json()['details']['changes'] == list(fields), r.data
+
+
+def test_another_key_in_the_csr_is_told(app, auth_client, operator, held_ca):
+    approval_id = _signed(operator, held_ca, _csr_pem('key.terms.test'))
+    with app.app_context():
+        csr_id = json.loads(db.session.get(ApprovalRequest, approval_id).request_data)['csr_id']
+        db.session.get(Certificate, csr_id).csr = base64.b64encode(
+            _csr_pem('key.terms.test').encode()).decode()
+        db.session.commit()
+    assert _read(auth_client, approval_id)['request_summary']['terms_changed'] == ['public_key']
+    _refused(auth_client, approval_id, 'public_key')
+
+
+def test_another_signature_algorithm_is_told(app, auth_client, operator, held_ca):
+    template_id = _template(app)
+    approval_id = _form(operator, held_ca, template_id)
+    assert _read(auth_client, approval_id)['request_summary']['terms']['signature_algorithm'] == 'sha256_rsa'
+    _give(app, template_id, digest='sha384')
+    _refused(auth_client, approval_id, 'signature_algorithm')
+
+
+def test_a_ca_replaced_by_another_name_is_told_as_the_issuer(app, auth_client, operator, held_ca, create_ca):
+    approval_id = _form(operator, held_ca, _template(app))
+    other = create_ca(cn='Replaced terms CA')
+    with app.app_context():
+        row, by = db.session.get(CA, held_ca['id']), db.session.get(CA, other['id'])
+        row.crt, row.prv = by.crt, by.prv
+        db.session.commit()
+    assert 'issuer' in _read(auth_client, approval_id)['request_summary']['terms_changed']
+    assert 'extensions' not in _read(auth_client, approval_id)['request_summary']['terms_changed']
+
+
+def test_a_refusal_at_the_signature_is_audited_and_says_what_differs(app, auth_client, operator, held_ca, monkeypatch, caplog):
+    from models import AuditLog
+    from utils.signature_watch import rehearsing
+    approval_id = _form(operator, held_ca, _template(app))
+    issue = policies._issue_approved_certificate
+
+    def changed_meanwhile(approval):
+        if not rehearsing():
+            db.session.get(CertificateTemplate, json.loads(approval.request_data)['template_id']).extensions_template = \
+                json.dumps({'key_usage': ['digitalSignature', 'nonRepudiation'], 'extended_key_usage': ['OCSPSigning']})
+        return issue(approval)
+    monkeypatch.setattr(policies, '_issue_approved_certificate', changed_meanwhile)
+    with caplog.at_level('WARNING', logger='api.v2.policies'):
+        r = _approve(auth_client, approval_id)
+    assert r.status_code == 409 and 'extended_key_usage' in r.get_json()['details']['changes'], r.data
+    assert any(f'#{approval_id}' in m and 'extended_key_usage' in m for m in caplog.messages)
+    with app.app_context():
+        entry = AuditLog.query.filter_by(action='approval_issue_failed', resource_id=str(approval_id)).order_by(
+            AuditLog.id.desc()).first()
+        assert entry.success is False and 'extended_key_usage' in entry.details
+
+
+# --- extensions only a CA certificate takes from its CSR
+
+def test_the_ct_and_related_extensions_of_a_ca_request_are_told(app, auth_client, operator, held_ca):
+    related = b'\x30\x24' + b'\x04\x22' + bytes(range(34))
+    asked = [(x509.UnrecognizedExtension(x509.ObjectIdentifier(oid), value), False) for oid, value in (
+        ('1.3.6.1.4.1.11129.2.4.2', b'\x04\x02\x00\x00'), ('1.3.6.1.5.5.7.1.36', related))]
+    approval_id = _signed(operator, held_ca, _csr_pem('Sub CA', *asked, (x509.PrecertPoison(), False)),
+                          cert_type='intermediate_ca')
+    told = {e['oid']: e['value'] for e in _read(auth_client, approval_id)['request_summary']['terms']['extensions']}
+    assert told['1.3.6.1.4.1.11129.2.4.2'] == '04020000' and '1.3.6.1.4.1.11129.2.4.3' in told
+    assert told['1.3.6.1.5.5.7.1.36'] == related.hex()
+
+
+def test_any_usage_and_the_request_agent_are_named_and_sensitive(app, auth_client, operator, held_ca):
+    approval_id = _signed(operator, held_ca, _csr_pem('agent.terms.test', (x509.ExtendedKeyUsage(
+        [x509.ObjectIdentifier(o) for o in ('2.5.29.37.0', '1.3.6.1.4.1.311.20.2.1')]), False)))
+    terms = _read(auth_client, approval_id)['request_summary']['terms']
+    assert {'anyExtendedKeyUsage', 'msCertificateRequestAgent'} <= {
+        e['name'] for e in terms['extended_key_usage'] if e['sensitive']}
+    assert 'anyExtendedKeyUsage' in approval_terms.warnings_of(terms)[0]
+
+
+# --- what cannot be read
+
+@pytest.mark.parametrize('damage, said', [
+    (dict(prv='bm90IGEga2V5'), 'The signing key of the CA cannot be loaded. Check the server logs.'),
+    (dict(offline=True, offline_reason='vault 7'), 'The CA is offline: bring it back online first')])
+def test_a_reading_that_fails_says_why_in_its_own_words(app, auth_client, operator, held_ca, damage, said):
+    ids = _form(operator, held_ca, _template(app)), _signed(operator, held_ca, _csr_pem('broken.terms.test'))
+    with app.app_context():
+        for field, value in damage.items():
+            setattr(db.session.get(CA, held_ca['id']), field, value)
+        db.session.commit()
+    for approval_id in ids:
+        assert _read(auth_client, approval_id)['request_summary']['terms_error'] == said
+        r = _approve(auth_client, approval_id).get_json()['data']
+        assert r['certificate_issued'] is False and 'deserialize' not in r['issue_error'], r
+
+
+def test_an_unexpected_failure_of_a_reading_claims_no_attempt(app, auth_client, operator, held_ca, monkeypatch):
+    approval_id = _form(operator, held_ca, _template(app))
+
+    def broken(_approval):
+        raise KeyError('secret')
+    monkeypatch.setattr(policies, '_issue_approved_certificate', broken)
+    error = _read(auth_client, approval_id)['request_summary']['terms_error']
+    assert error == 'Unexpected error. Check the server logs.'
+
+
+def test_a_reading_waits_for_no_other_transaction(app, auth_client, operator, create_ca):
+    ca = create_ca(cn='Terms lock CA')
+    cert_id = _cert_row(app, ca['id'], 'lock.terms.test')
+    with policies_of(app, ca['id'], (None, 1, None), operations=('renewal',)):
+        approval_id = _held(operator.post(f'/api/v2/certificates/{cert_id}/renew', json={}))
+        with app.app_context():
+            if db.engine.dialect.name != 'postgresql':
+                pytest.skip('PostgreSQL: rows locked one by one')
+            engine = db.engine
+        with engine.connect() as other:
+            other.execute(db.text('SELECT id FROM certificates WHERE id = :i FOR UPDATE'), {'i': cert_id})
+            started = time.monotonic()
+            assert _read(auth_client, approval_id)['request_summary']['terms']
+            assert time.monotonic() - started < 2.5
+            other.rollback()
+
+
+def test_the_list_reads_no_certificate_of_a_request_decided_before(app, auth_client, operator, held_ca):
+    from sqlalchemy import event
+    approval_id = _form(operator, held_ca, _template(app))
+    _approved(auth_client, approval_id)
+    _as_before(app, approval_id)
+    seen = []
+    with app.app_context():
+        engine = db.engine
+
+    def note(*args):
+        seen.append(args[2])
+    event.listen(engine, 'before_cursor_execute', note)
+    try:
+        listed = auth_client.get('/api/v2/approvals?status=all').get_json()['data']
+    finally:
+        event.remove(engine, 'before_cursor_execute', note)
+    assert next(r for r in listed if r['id'] == approval_id)['request_summary']['terms'] is None
+    assert not any('FROM certificates' in q for q in seen)
+    assert _read(auth_client, approval_id)['request_summary']['terms']['kind'] == 'leaf'
 
 
 # --- a database held by another writer

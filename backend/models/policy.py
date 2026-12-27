@@ -228,8 +228,9 @@ class ApprovalRequest(db.Model):
             self.status = 'rejected'
             self.resolved_at = utc_now()
     
-    def to_dict(self, outcome=None):
-        """*outcome*: what approving would issue now (``services.approval_terms``), for a request read alone."""
+    def to_dict(self, outcome=None, alone=False):
+        """*alone*: a request read by itself, with *outcome*, what approving would issue now
+        (``services.approval_terms``), or the certificate a request decided without its terms issued."""
         result = {
             'id': self.id,
             'request_type': self.request_type,
@@ -249,7 +250,7 @@ class ApprovalRequest(db.Model):
         # Include certificate request summary if available
         if self.request_data:
             summary = self._summary()
-            told = self._terms_told(outcome)
+            told = self._terms_told(outcome, alone)
             if not summary['unreadable']:  # what the certificate will be, rather than what was asked
                 from services.approval_terms import fields_of
                 summary.update(fields_of(told['terms']))
@@ -279,14 +280,14 @@ class ApprovalRequest(db.Model):
         ids = {row_id((r._stored() or {}).get('template_id')) for r in requests} - {None}
         return CertificateTemplate.query.filter(CertificateTemplate.id.in_(ids)).all() if ids else []
 
-    def _terms_told(self, outcome) -> dict:
+    def _terms_told(self, outcome, alone) -> dict:
         """``terms`` of the certificate: those issued now while pending, else those of the decision.
         ``terms_error``: why they cannot be told; ``terms_changed``: what differs from the request made."""
         from services import approval_terms
         asked = approval_terms.stored(self)
         told = {'terms': asked, 'terms_error': None, 'terms_changed': []}
         if self.status != 'pending':
-            told['terms'] = asked or approval_terms.of_issued(self)  # decided before the terms were kept
+            told['terms'] = asked or (approval_terms.of_issued(self) if alone else None)  # decided before the terms were kept
         elif outcome is not None and (outcome.terms or outcome.error):
             told.update(terms=outcome.terms, terms_error=outcome.error,
                         terms_changed=approval_terms.changes(asked, outcome.terms))
