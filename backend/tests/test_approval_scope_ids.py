@@ -119,6 +119,12 @@ def test_a_ca_id_no_column_holds_is_not_found(operator, auth_client, route):  # 
     assert _ask(route, operator, auth_client, TOO_LONG, None).status_code in (403, 404)
 
 
+def test_a_stored_request_whose_ca_id_no_column_holds_names_none(app):
+    from services.approval_gate import stored_ca
+    with app.app_context():
+        assert stored_ca({'ca_id': TOO_LONG}) is None and stored_ca({'ca_id': int(TOO_LONG)}) is None
+
+
 # --- what an approver reads
 
 def _stored(app, pid, ca_id, request_type='csr', **data):

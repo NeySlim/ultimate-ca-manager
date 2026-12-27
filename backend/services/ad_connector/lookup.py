@@ -103,7 +103,7 @@ def kept(ask):
         answers = _answers.get()
         if answers is None:
             return ask(config, *args)
-        question = (ask.__name__, getattr(config, 'id', None), *args)
+        question = (ask, getattr(config, 'id', None), *args)
         if question not in answers:
             if answers.sealed:
                 logger.info('AD Connector: %s not asked, a request is held', ask.__name__)
