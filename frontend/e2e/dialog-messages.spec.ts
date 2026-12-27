@@ -85,3 +85,36 @@ test('a toast raised before a dialog opens stays above it and its button answers
   await expect(toast).not.toContainText('E2E: publication failed')
   await expect(dialog).toBeVisible()
 })
+
+for (const [width, height] of [[390, 844], [1280, 800]]) {
+  test(`at ${width}x${height} a message leaves the buttons of a long dialog to the pointer`, async ({ page, api }) => {
+    const told = uid('told-in-dialog')
+    // Of the events of the server, this page hears its own only: the message line is not another test's
+    await page.routeWebSocket(/socket\.io/, (ws) => {
+      const server = ws.connectToServer()
+      ws.onMessage((m) => server.send(m))
+      server.onMessage((m) => { if (!String(m).startsWith('42["event"') || String(m).includes(told)) ws.send(m) })
+    })
+    await page.setViewportSize({ width, height })
+    await page.goto('/cas')
+    await page.locator('[data-action=create-ca]').first().click()
+    const dialog = page.locator('dialog[data-testid=create-ca-dialog]')
+    await expect(dialog).toBeVisible()
+    // A long name: several lines on a phone
+    await api.post('/groups', { name: `${told}-${'w'.repeat(40)}`, description: '' })
+    const toast = dialog.locator('#toast.visible')
+    await expect(toast).toContainText(told)
+    const m = await dialog.evaluate((d) => {
+      const t = d.querySelector('#toast')!.getBoundingClientRect()
+      const buttons = [...d.querySelectorAll('.modal-actions')].filter((a) => (a as HTMLElement).offsetParent).pop()!.querySelectorAll('button')
+      return {
+        inWindow: t.top >= 0 && t.left >= 0 && t.right <= innerWidth && t.bottom <= innerHeight,
+        covered: [...buttons].filter((b) => { const r = b.getBoundingClientRect(); return r.top < t.bottom && r.bottom > t.top && r.left < t.right && r.right > t.left }).map((b) => b.textContent),
+        buttons: buttons.length, gap: Math.round(buttons[0].getBoundingClientRect().top - t.bottom),
+      }
+    })
+    expect(m).toMatchObject({ inWindow: true, covered: [] })
+    expect(m.buttons).toBeGreaterThan(1)
+    expect(m.gap, JSON.stringify(m)).toBeGreaterThanOrEqual(8)
+  })
+}
