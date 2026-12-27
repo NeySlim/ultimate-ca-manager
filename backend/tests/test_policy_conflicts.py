@@ -140,6 +140,8 @@ def test_a_cn_of_one_label_beside_a_dns_name_only_asks_for_more(app, create_ca, 
     assert _asks(app, ca_id, cn=cn, san_list=[]) == ids[1]  # alone, it is the name of the host
     with pytest.raises(NamesApprovalConflict):
         _asks(app, ca_id, cn=cn, san_list=['x.sandbox.test', 'www.other.test'])
+    with pytest.raises(NamesApprovalConflict):  # no DNS alternative name: judged as one
+        _asks(app, ca_id, cn=[cn, 'x.sandbox.test'], san_list=[])
     with app.app_context():
         db.session.get(CertificatePolicy, ids[1]).approval_group_id = None
         db.session.get(CertificatePolicy, ids[0]).approval_group_id = None
