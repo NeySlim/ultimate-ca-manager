@@ -2,13 +2,11 @@
 the most specific one, on every row, list and message; the policies judge it by all of them, and its approvers read them all."""
 import base64
 import datetime
-import inspect
 import json
 import types
 import uuid
 
 import pytest
-from flask import g
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -495,8 +493,9 @@ def test_the_routes_say_so(app, lax, groups, key, auth_client, create_user, crea
     with app.app_context():
         db.session.get(CA, sub_id).subject = _directory(*ORDERS[0]).rfc4514_string()
         db.session.commit()
+    # A revocation is queued all the same
     r = operator.post(f'/api/v2/cas/{sub_id}/revoke', json={'reason': 'superseded'})
-    assert r.status_code == 409 and 'different policies' in get_json(r)['message'], r.data
+    assert r.status_code == 200 and get_json(r)['data']['approval_required'], r.data
 
 
 @pytest.mark.parametrize('leaf, first', ORDERS)
@@ -568,33 +567,3 @@ def test_the_certificate_of_a_ca_is_judged_by_every_cn(app, create_ca, path, lea
             db.session.delete(policy)
             db.session.delete(subject)
             db.session.commit()
-
-
-@pytest.mark.parametrize('path', ['ca-reason', 'cross', 'cross-reason'])
-def test_a_conflict_on_a_ca_or_its_cross_certificate_is_told(app, create_ca, monkeypatch, path):
-    from api.v2.cas import cross_certificates, crud
-    from services import approval_gate
-    from services.ca import cross_certs
-
-    def conflict(*_a, **_k):
-        raise approval_gate.NamesApprovalConflict([CertificatePolicy(name='one'), CertificatePolicy(name='two')])
-    ca_id = create_ca(cn=f'One name told {_tag()}')['id']
-    row = types.SimpleNamespace(id=1, revoked=False)
-    monkeypatch.setattr(approval_gate, 'queue_ca_revocation', conflict)
-    monkeypatch.setattr(approval_gate, 'queue_cross_revocation', conflict)
-    monkeypatch.setattr(crud.CAService, 'revocation_reason_record', lambda *_a: (None, None))
-    monkeypatch.setattr(cross_certs, 'reason_record', lambda *_a: (None, None))
-    monkeypatch.setattr(cross_certs, 'issuer_of', lambda _r: db.session.get(CA, ca_id))
-    monkeypatch.setattr(cross_certs, 'published_record', lambda *_a: None)
-    monkeypatch.setattr(cross_certificates, '_ca_and_row',
-                        lambda *_a: (db.session.get(CA, ca_id), row, None))
-    with app.test_request_context(json={'reason': 'superseded'}):
-        g.current_user = types.SimpleNamespace(id=None, username='one', role='operator')
-        if path == 'ca-reason':
-            answer = crud._give_revocation_reason(db.session.get(CA, ca_id), 'superseded', {})
-        elif path == 'cross-reason':
-            answer = cross_certificates._give_reason(None, row, 'superseded', {})
-        else:
-            answer = inspect.unwrap(cross_certificates.revoke_cross_certificate)(ca_id, 1)
-        response = app.make_response(answer)
-        assert response.status_code == 409 and '"one"; "two"' in response.get_json()['message']

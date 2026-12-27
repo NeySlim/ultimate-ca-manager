@@ -16,7 +16,7 @@ from cryptography.x509.oid import NameOID
 from models import CA, Certificate, db
 from models.policy import ApprovalRequest, CertificatePolicy
 from services import approval_names
-from services.approval_gate import NamesApprovalConflict, PairApprovalConflict
+from services.approval_gate import NamesApprovalConflict
 from services.policy_service import PolicyEvaluationService
 from tests.protocol_approval_support import approve, requests_of
 from tests.test_certificate_one_name import (  # noqa: F401
@@ -510,7 +510,7 @@ def test_a_thousand_names_are_judged_at_a_bounded_cost(monkeypatch):
     assert len(compared) == 20  # a name given twice is judged once
 
 
-def test_the_conflict_of_a_partner_is_not_swallowed(app, lax, groups, key):  # noqa: F811
+def test_the_policies_of_a_partner_hold_the_revocation(app, lax, groups, key):  # noqa: F811
     """A pair is revoked by one request: its partner's names bring no less than its own."""
     from services.approval_gate import queue_revocation, revocation_policy_for
     ca_id, _pid, write = lax
@@ -521,9 +521,8 @@ def test_the_conflict_of_a_partner_is_not_swallowed(app, lax, groups, key):  # n
                       for cns in (('free.test',), ('bob.sandbox.test', 'db.prod.test')))
         db.session.add_all([free, torn])
         db.session.commit()
-        with pytest.raises(PairApprovalConflict):
-            queue_revocation(types.SimpleNamespace(id=None, username='one'), free, reason='superseded', partner=torn)
-        assert revocation_policy_for(torn) is not None
+        policy, approval = queue_revocation(types.SimpleNamespace(id=None, username='one'), free, reason='superseded', partner=torn)
+        assert approval is not None and policy.id == revocation_policy_for(torn).id
 
 
 def test_a_pair_shows_the_names_of_both(app, scoped_ca, key):  # noqa: F811

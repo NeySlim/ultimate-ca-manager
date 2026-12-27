@@ -181,11 +181,15 @@ def no_new_name(names, organization, certificate) -> bool:
 
 
 def names_covered(policy, names) -> list:
-    """Those of *names* the name pattern of *policy* covers; none for a policy without a pattern."""
+    """Those of *names* the name pattern of *policy* covers; none for a policy without a pattern, or whose rules do not read."""
     from services.policy_service import PolicyEvaluationService
-    pattern = PolicyEvaluationService.dns_pattern_of(policy)
-    return [n for n in names if pattern and n.startswith(('CN:', 'DNS:'))
-            and PolicyEvaluationService._dns_pattern_covers(pattern, n.partition(':')[2])]
+    try:
+        pattern = PolicyEvaluationService.dns_pattern_of(policy)
+        return [n for n in names if pattern and n.startswith(('CN:', 'DNS:'))
+                and PolicyEvaluationService._dns_pattern_covers(pattern, n.partition(':')[2])]
+    except Exception as e:  # noqa: BLE001 - it only tells the approvers why; the policy was judged before
+        logger.warning('Rules of policy %s not read: %s', policy.id, e)
+        return []
 
 
 def label(cn, names, covered=(), default=None):
