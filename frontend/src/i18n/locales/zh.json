@@ -8889,7 +8889,7 @@
       "ocsp_cache_cleanup": "OCSP 缓存清理",
       "update_check": "更新检查",
       "update_result": "更新结果",
-      "certificate_dates_recheck": "Certificate dates after a rolling update",
+      "certificate_dates_recheck": "滚动更新后的证书日期",
       "files_reconcile": "证书和密钥文件",
       "sqlite_statistics": "数据库统计",
       "msca_crl_sync": "Microsoft CA CRL 同步",

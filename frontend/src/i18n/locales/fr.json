@@ -8889,7 +8889,7 @@
       "ocsp_cache_cleanup": "Nettoyage du cache OCSP",
       "update_check": "Vérification des mises à jour",
       "update_result": "Résultat de la mise à jour",
-      "certificate_dates_recheck": "Certificate dates after a rolling update",
+      "certificate_dates_recheck": "Dates des certificats après une mise à jour progressive",
       "files_reconcile": "Fichiers de certificats et de clés",
       "sqlite_statistics": "Statistiques de la base de données",
       "msca_crl_sync": "Synchronisation des CRL des AC Microsoft",

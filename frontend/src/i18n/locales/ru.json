@@ -9275,7 +9275,7 @@
       "ocsp_cache_cleanup": "Очистка кэша OCSP",
       "update_check": "Проверка обновлений",
       "update_result": "Результат обновления",
-      "certificate_dates_recheck": "Certificate dates after a rolling update",
+      "certificate_dates_recheck": "Даты сертификатов после поочерёдного обновления",
       "files_reconcile": "Файлы сертификатов и ключей",
       "sqlite_statistics": "Статистика базы данных",
       "msca_crl_sync": "Синхронизация CRL Microsoft CA",
