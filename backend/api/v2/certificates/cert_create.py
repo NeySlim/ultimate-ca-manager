@@ -34,6 +34,7 @@ from websocket.emitters import on_certificate_issued
 from utils.datetime_utils import utc_now, utc_isoformat, cert_not_before
 from security.encryption import encrypt_private_key
 from utils.ca_serial_counter import next_ca_serial
+from services.ca.ca_signing import IssuerWithdrawn
 from services.cert.unique_subject import (
     SubjectTaken, audit_override, lineage, override_requested, refuse_taken_subject, taken_response)
 from utils.db_transaction import safe_commit
@@ -804,6 +805,9 @@ def create_certificate():
 
     except SubjectTaken as e:
         return taken_response(e)
+    except IssuerWithdrawn as e:
+        db.session.rollback()
+        return error_response(str(e), 409)
     except FipsRestricted:
         db.session.rollback()
         raise  # the app handler answers 400 with the FIPS problem type

@@ -20,6 +20,7 @@ from utils.response import success_response, error_response, created_response, n
 from utils.db_transaction import safe_commit
 from models import db, User, Certificate, CA
 from services.audit_service import AuditService
+from services.ca.ca_signing import IssuerWithdrawn
 from utils.key_codec import load_pem_bytes
 from utils.dn_parse import most_specific_common_name
 from utils.certificate_readability import UnreadableCertificate, require_readable_extensions
@@ -218,6 +219,9 @@ def create_user_mtls_certificate(user_id):
                 username=target_user.username,
                 notices=issue_notices,
             )
+        except IssuerWithdrawn as e:
+            db.session.rollback()
+            return error_response(str(e), 409)
         except ValueError as e:
             logger.warning(f"mTLS cert generation refused for user {user_id}: {e}")
             return error_response(str(e), 400)

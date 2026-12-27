@@ -8894,6 +8894,7 @@
       "ocsp_cache_cleanup": "OCSPキャッシュのクリーンアップ",
       "update_check": "アップデートの確認",
       "update_result": "アップデート結果",
+      "certificate_dates_recheck": "ローリングアップデート後の証明書の日付",
       "files_reconcile": "証明書と鍵のファイル",
       "sqlite_statistics": "データベース統計",
       "msca_crl_sync": "Microsoft CAのCRL同期",

@@ -32,6 +32,7 @@ from migration_runner import (
     pivot_refusal,
     record_fresh_registry,
 )
+from utils import certificate_dates
 from utils.db_url import postgres_connect_args, sqlalchemy_url
 
 from .copy import (
@@ -679,6 +680,10 @@ def migrate_data(target_url: str) -> Tuple[bool, str, dict]:
         # A deleted account's id stays unused on the target too
         carry_id_high_water(target_engine, high_water, target_is_pg)
         raise_ssh_serial_counters(target_engine)
+
+        # A database that was on a PostgreSQL outside UTC hands its shifted dates over with its rows
+        with target_engine.begin() as tx:
+            stats["dates_corrected"] = certificate_dates.correct(tx).corrected
 
         # 6. What landed is checked before the caller is told it can switch.
         stats["validation"] = verify_migration(

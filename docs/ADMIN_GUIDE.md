@@ -546,6 +546,8 @@ CREATE DATABASE ucm OWNER ucm ENCODING 'UTF8' TEMPLATE template0;
 GRANT ALL PRIVILEGES ON DATABASE ucm TO ucm;
 ```
 
+The time zone of the server, of the database and of the role does not matter: UCM opens its connections in UTC and stores every date in UTC.
+
 **Activate PostgreSQL (DEB/RPM):**
 ```bash
 echo 'DATABASE_URL=postgresql://ucm:strong-password@db.example.com:5432/ucm' | sudo tee -a /etc/ucm/ucm.env

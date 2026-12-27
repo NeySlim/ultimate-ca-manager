@@ -10,6 +10,8 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 
 from models import db, CA, Certificate
+from models.ca import cached_scope
+from services.ca.ca_signing import CAOfflineError
 from services.cert.unique_subject import (SubjectTaken, audit_override, refuse_taken_subject,
                                           successor_holder)
 from utils.ca_serial_counter import (
@@ -93,6 +95,10 @@ def _related_signer(cert_id):
     key = serialization.load_pem_private_key(
         load_pem_bytes(row.prv, context=f'certificate {row.id}'), password=None)
     return row, cert, key
+
+
+class CSRGone(ValueError):
+    """The CSR was deleted while it was being signed."""
 
 
 class CSRMixin:
@@ -214,6 +220,7 @@ class CSRMixin:
         return certificate
 
     @staticmethod
+    @cached_scope
     @retry_on_serial_collision
     def sign_csr(
         cert_id: int,
@@ -464,8 +471,6 @@ class CSRMixin:
         if not cn_value and certificate.descr:
             cn_value = certificate.descr
 
-        # Update certificate record
-        certificate.caref = caref
         # Only the request that still sees the row unsigned may store the
         # certificate: two workers signing the same CSR would otherwise both
         # issue, the second overwriting the first's certificate
@@ -476,7 +481,10 @@ class CSRMixin:
                  synchronize_session=False)
         if claimed != 1:
             db.session.rollback()
+            if db.session.query(Certificate.id).filter(Certificate.id == cert_id).first() is None:
+                raise CSRGone('The CSR was deleted meanwhile')
             raise ValueError('CSR was signed by another request')
+        certificate.caref = caref
         certificate.crt = base64.b64encode(cert_pem).decode('utf-8')
         certificate.cert_type = cert_type
         certificate.descr = settle_csr_descr(certificate.descr, cn_value)
@@ -588,6 +596,10 @@ class CSRMixin:
                     requester=username)
             db.session.commit()
         except SubjectTaken:
+            raise
+        except CAOfflineError as e:
+            db.session.rollback()
+            logger.warning(f"Signed CSR {cert_id} not stored: {e}")
             raise
         except Exception as _commit_err:
             rollback_unless_serial_collision(_commit_err)

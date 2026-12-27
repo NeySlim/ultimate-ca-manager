@@ -24,6 +24,8 @@ tests/test_shared_files_pg.py
 tests/test_boot_lock_pg.py
 tests/test_discovery_recovery_ha.py
 tests/test_discovery_timestamps.py
+tests/test_dates_any_server_timezone.py
+tests/test_migration_211*.py
 tests/test_discovery_dns*.py
 tests/test_health_ha.py
 tests/test_ha_softhsm.py
@@ -252,3 +254,5 @@ tests/test_migration_190*.py
 tests/test_scep_ra_cert*.py
 tests/test_ca_parent_gone_routes.py
 tests/test_last_admin_concurrency.py
+tests/test_decided_during_signature.py
+tests/test_one_decision_per_request.py

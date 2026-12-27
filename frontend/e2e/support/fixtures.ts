@@ -62,8 +62,9 @@ async function dumpOnFailure(page: Page, testInfo: TestInfo) {
 // A request the console sends as the test ends (its polling) finds the context closing under its
 // route handler ("Response has been disposed"): the routes leave before the context does
 async function releaseRoutes(context: BrowserContext) {
-  for (const page of context.pages()) await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await context.unrouteAll({ behavior: 'ignoreErrors' })
+  for (const page of context.pages()) await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+  // A test may have closed its context itself: nothing is left to release
+  await context.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
 }
 
 // English unless a test chooses otherwise; the choice is kept across reloads

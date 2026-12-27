@@ -215,7 +215,11 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
     # A cross-certificate is an issuance of the issuer, counted in the commit that stores it
     from utils.ca_serial_counter import next_ca_serial
     row, warnings = cross_certs.attach_certificate(subject, cert, username, commit=False)
-    next_ca_serial(issuer)
+    try:
+        next_ca_serial(issuer)
+    except CAOfflineError as e:
+        db.session.rollback()
+        raise CrossCertError(str(e), 409, 'issuer_offline') from e
     db.session.commit()
     notices = []
     if capped_by and validity_days < requested_days:

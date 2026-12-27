@@ -22,7 +22,7 @@ from cryptography.x509.oid import NameOID
 
 from models import Certificate
 from services.ad_connector import renewal_identity
-from services.ca.ca_signing import AlreadySuperseded, SubjectTaken
+from services.ca.ca_signing import AlreadySuperseded, RenewedRevoked, SubjectTaken
 from services.cert.unique_subject import applies as applies_unique_subject, sid_holder
 from services.ca_service import CAService
 from services.policy_service import PolicyViolation
@@ -1416,6 +1416,8 @@ def issue(ca, csr_der, validity_days, source='wstep', require_pop=True, kerberos
             renews=(find_issued_rows(renewal_ca, exempted)
                     if exempted is not None and applies_unique_subject(ca, patterned) else None),
         )
+    except RenewedRevoked:
+        return None, RENEWED_REVOKED
     except AlreadySuperseded:
         return None, RENEWED_SUPERSEDED
     except SubjectTaken as e:
@@ -1892,6 +1894,8 @@ def _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require
             windows_profile_id=profile.id, unique_subject=override_subject is not None,
             subject_holder=sid_holder(requester_sid), audit_subject_refusal=False,
         )
+    except RenewedRevoked:
+        return None, 'Signing certificate has been revoked'
     except AlreadySuperseded:
         return None, 'Signing certificate has been superseded by a newer one'
     except SubjectTaken as e:

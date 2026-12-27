@@ -8894,6 +8894,7 @@
       "ocsp_cache_cleanup": "Bereinigung des OCSP-Caches",
       "update_check": "Update-Prüfung",
       "update_result": "Update-Ergebnis",
+      "certificate_dates_recheck": "Gültigkeitsdaten der Zertifikate nach einem Rolling Update",
       "files_reconcile": "Zertifikat- und Schlüsseldateien",
       "sqlite_statistics": "Datenbankstatistiken",
       "msca_crl_sync": "CRL-Synchronisierung der Microsoft CA",

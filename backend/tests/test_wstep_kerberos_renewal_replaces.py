@@ -120,6 +120,19 @@ def test_a_renewal_replaces_the_renewed_certificate_on_either_binding(
     assert not ok and expected in details
 
 
+@pytest.mark.parametrize('binding', ['kerberos', 'certificate'])
+def test_a_certificate_revoked_during_its_renewal_is_refused_as_revoked(
+        app, client, world, realm_a, directory, monkeypatch, binding):
+    from tests.test_est_reenroll_race import _revoked_at_the_claim
+    old, key = _old(app, client, world, realm_a, True)
+    before = _count(app)
+    _revoked_at_the_claim(monkeypatch, old.serial_number)
+    assert _fault(_renewal(binding, client, world, realm_a, old, key, True)) == (
+        400, 's:Sender', wstep_service.RENEWED_REVOKED if binding == 'kerberos'
+        else 'Signing certificate has been revoked')
+    assert _count(app) == before
+
+
 def test_a_kerberos_renewal_overtaken_by_another_is_refused_and_stores_nothing(
         app, client, world, realm_a, monkeypatch):
     """Of two concurrent renewals only one archives the renewed row (compare-and-set): the other

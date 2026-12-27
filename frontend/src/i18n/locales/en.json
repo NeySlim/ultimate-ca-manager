@@ -8894,6 +8894,7 @@
       "ocsp_cache_cleanup": "OCSP cache cleanup",
       "update_check": "Update check",
       "update_result": "Update result",
+      "certificate_dates_recheck": "Certificate dates after a rolling update",
       "files_reconcile": "Certificate and key files",
       "sqlite_statistics": "Database statistics",
       "msca_crl_sync": "Microsoft CA CRL sync",
