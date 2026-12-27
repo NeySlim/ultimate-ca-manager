@@ -560,6 +560,10 @@ def test_a_partner_of_another_ca_is_named_to_who_may_read_it(app, scoped_ca, key
         _policy_, approval = (queue_revocation(one, rows[0], reason='superseded', partner=rows[1])
                               if operation == 'revocation' else queue_renewal(one, rows[0], partner=rows[1]))
         approval_id = approval.id
+        if operation == 'renewal':
+            from services import approval_terms
+            approval_terms.keep(approval, {'digest': 'x', 'names': ['CN:db.prod.test'], 'related': {'names': ['CN:hidden.prod.test']}})
+            db.session.commit()
         assert 'hidden' not in json.dumps([approval.to_dict(), approval.naming()])
     limited = scoped.client(scoped=('read:approvals', 'write:approvals', 'read:certificates'))
     for read in (_summary(limited, approval_id),

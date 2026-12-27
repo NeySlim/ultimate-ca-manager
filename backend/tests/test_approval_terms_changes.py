@@ -165,6 +165,19 @@ def test_reading_a_request_writes_nothing_and_signs_nothing(app, auth_client, op
         assert db.session.get(ApprovalRequest, approval_id).request_data == stored
 
 
+def test_an_issuance_that_writes_before_it_signs_leaves_nothing_when_read(app, auth_client, operator, held_ca, monkeypatch):
+    from api.v2 import policies
+    approval_id = _form(operator, held_ca, _template(app))
+
+    def written_first(approval):
+        approval.requester_comment = 'written'
+        db.session.commit()
+    monkeypatch.setattr(policies, '_issue_approved_certificate', written_first)
+    assert _read(auth_client, approval_id)['request_summary']['terms_error'] is None
+    with app.app_context():
+        assert db.session.get(ApprovalRequest, approval_id).requester_comment != 'written'
+
+
 def test_a_template_that_does_not_read_says_why_and_the_request_waits(app, auth_client, operator, held_ca):
     template_id = _template(app)
     approval_id = _form(operator, held_ca, template_id)
