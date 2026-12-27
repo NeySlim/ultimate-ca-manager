@@ -30,6 +30,7 @@ from services.hsm.hsm_private_key import (
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from utils.key_codec import load_pem_bytes, refuse_eddsa_key
+from utils.signature_watch import watched
 from utils.signing_hash import PssBoundRSAKey
 
 logger = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
     Raises :class:`ValueError` if neither key source is available, or when
     the CA (or an ancestor) is revoked (#343): every issuance path loads the
     key here, so a revoked CA signs nothing new. Serving its existing CRL
-    stays possible with ``allow_revoked=True``.
+    stays possible with ``allow_revoked=True``. Under ``utils.signature_watch`` it signs only what was read.
     """
     if ca is None:
         raise ValueError("CA is required")
@@ -57,7 +58,7 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
 
     scheme = getattr(ca, 'signature_scheme', None)
     if getattr(ca, 'hsm_key_id', None):
-        return bind_signature_scheme(load_hsm_private_key(ca.hsm_key_id), scheme)
+        return watched(bind_signature_scheme(load_hsm_private_key(ca.hsm_key_id), scheme))
 
     if not ca.prv:
         raise ValueError(
@@ -67,9 +68,9 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False):
 
     pem = load_pem_bytes(ca.prv, context=f"CA {getattr(ca, 'refid', ca.id)}")
     refuse_eddsa_key(pem, f"CA '{getattr(ca, 'descr', None) or getattr(ca, 'refid', ca.id)}'")
-    return bind_signature_scheme(serialization.load_pem_private_key(
+    return watched(bind_signature_scheme(serialization.load_pem_private_key(
         pem, password=None, backend=default_backend()
-    ), scheme)
+    ), scheme))
 
 
 def bind_signature_scheme(key, scheme):

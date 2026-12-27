@@ -455,7 +455,7 @@ def drop_new_cas_and_certificates(app):
     for model, delete in ((Certificate, CertificateService.delete_certificate),
                           (CA, CAService.delete_ca)):
         with app.app_context():
-            for row_id in [row.id for row in model.query.filter(model.id > floors[model])]:
+            for row_id in [row.id for row in model.query.filter(model.id > floors[model]).order_by(model.id.desc())]:
                 delete(row_id)
 
 

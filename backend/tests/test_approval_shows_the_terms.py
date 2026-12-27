@@ -170,12 +170,19 @@ def _waiting(app, scene, request_type='certificate', **data):
         return row.id
 
 
-@pytest.mark.parametrize('days, told', [(-5, 365), (0, 365), (None, 365), (99999, 3650), (30, 30)])
+@pytest.mark.parametrize('days, told', [(-5, 365), (0, 365), (None, 365), (30, 30)])
 def test_a_request_already_waiting_shows_the_duration_issued(app, create_ca, scene, auth_client, days, told):
     approval_id = _waiting(app, scene, cn='a.test', validity_days=days)
     assert summary_of(auth_client, approval_id)['validity_days'] == told
-    if told < 3650:     # the CA does not last longer
-        assert _of(_issued(app, approve(auth_client, approval_id)))['validity_days'] == told
+    assert _of(_issued(app, approve(auth_client, approval_id)))['validity_days'] == told
+
+
+def test_a_waiting_request_longer_than_its_ca_says_why_it_cannot_be_approved(app, scene, auth_client):
+    approval_id = _waiting(app, scene, cn='a.test', validity_days=99999)
+    summary = summary_of(auth_client, approval_id)
+    assert (summary['validity_days'], summary['terms']) == (99999, None) and summary['terms_error']
+    r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={}).get_json()['data']
+    assert r['certificate_issued'] is False and r['issue_error'] == summary['terms_error'], r
 
 
 def test_the_duration_told_is_capped_by_every_policy_in_scope(app, scene, operator, auth_client):
@@ -278,6 +285,13 @@ def test_the_limits_bind_the_mtls_certificate_made_for_a_user(app, auth_client, 
     assert (cert.not_valid_after_utc - cert.not_valid_before_utc).days == 7
     assert 'instead of the 300 requested' in ' '.join(body['meta']['notices'])
     assert _days(app, body['data']['cert_serial']) == 7
+
+
+def test_a_name_too_long_for_a_common_name_is_refused(auth_client, create_user, capped_mtls):
+    user = create_user(username=f'terms{tag()}')
+    r = auth_client.post(f"/api/v2/users/{user['id']}/mtls/certificates", json={
+        'mode': 'generate', 'ca_id': capped_mtls, 'name': 'a' * 61 + '.mtls.test', 'validity_days': 30})
+    assert r.status_code == 400 and '64' in r.get_json()['message'], r.data
 
 
 def test_the_limits_bind_the_mtls_certificate_of_the_account(app, auth_client, create_ca):

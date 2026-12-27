@@ -44,6 +44,7 @@ from utils.dn_parse import common_names
 from utils.file_naming import cert_cert_path, cert_key_path
 from utils.upn_san import extract_upns_from_san_list
 from utils import notices as notices_mod
+from utils.signature_watch import rehearsing
 from utils.signing_hash import rsa_padding_for
 from utils.related_cert import RELATED_CERT_EXTENSION_OID
 
@@ -293,6 +294,22 @@ def _renewal_members(cert):
     return list(anchor_first(cert, partner))
 
 
+def rehearsed_members(cert, *, rekey, trigger, validity_days=None) -> list:
+    """``(certificate, its CA, stage)`` for *cert*, then for the other member of its pair: *stage* goes
+    through the checks of its renewal up to the signature (``services.approval_terms``)."""
+    members = _renewal_members(cert)
+    anchor = x509.load_pem_x509_certificate(b64decode(members[0].crt)) if len(members) == 2 else None
+
+    def stage_of(index, member):
+        # B names A whatever A is: its renewal gives it a new one
+        return lambda: _stage_renewal(
+            member, None, rekey=rekey, trigger=trigger, known_serial=SERIAL_UNSET, validity_days=validity_days,
+            related_to=anchor if index == 1 else _current_related(member))
+    found = [(member is not cert, x509.load_pem_x509_certificate(b64decode(member.crt)), resolve_issuing_ca(member),
+              stage_of(i, member)) for i, member in enumerate(members)]
+    return [entry[1:] for entry in sorted(found, key=lambda entry: entry[0])]
+
+
 def renewal_partner(cert):
     """The other member of the pair renewed with ``cert``, None when it renews alone."""
     return next((m for m in _renewal_members(cert) if m is not cert), None)
@@ -347,7 +364,7 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     _check_name_constraints(ca_cert, original)
 
     new_key = None
-    if rekey:
+    if rekey and not rehearsing():  # rehearsed for an approver: nothing is signed, the kind of key is the same
         try:
             new_key = _generate_like(public_key)
         except FipsRestricted as e:

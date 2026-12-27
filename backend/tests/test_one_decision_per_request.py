@@ -15,7 +15,7 @@ from tests.test_approval_fail_closed import _approval_policy, _cleanup, _json, _
 
 
 @contextlib.contextmanager
-def _two_connections(app, path):
+def _two_connections(app, path, timeout=30):
     """SQLite: the session database copied to a file opened with one connection per thread
     (the in-memory one is a single shared connection); PostgreSQL already does so."""
     with app.app_context():
@@ -33,7 +33,7 @@ def _two_connections(app, path):
         target.close()
         raw.close()
         engines = db._app_engines[app]
-        engines[None] = create_engine(f'sqlite:///{path}', connect_args={'timeout': 30})
+        engines[None] = create_engine(f'sqlite:///{path}', connect_args={'timeout': timeout})
     try:
         yield
     finally:

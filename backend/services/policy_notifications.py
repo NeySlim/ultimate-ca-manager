@@ -93,6 +93,9 @@ def _current_requester():
 def violation(policies, reasons_by_policy: dict, context: dict = None):
     """Report refused rules: one message per policy and refusal, the repeats of
     the same refusal within DEDUP_WINDOW dropped."""
+    from utils.signature_watch import rehearsing
+    if rehearsing():  # read for an approver: nothing is refused yet
+        return
     context = dict(context or {})
     context.setdefault('requester', _current_requester())
     for policy in policies:
@@ -118,7 +121,7 @@ def approval_queued(policy, approval, request_data: dict):
     """Report an operation held for approval, once per request."""
     if not getattr(policy, 'notify_on_violation', False):
         return
-    from services import approval_names
+    from services import approval_names, approval_terms
     data = request_data or {}
     subject = approval_names.of_request(approval.request_type, data)[2] or data.get('target_ca_name')
     if data.get('serial_number'):
@@ -131,6 +134,7 @@ def approval_queued(policy, approval, request_data: dict):
         'subject': subject,
         'ca': _ca_name(data.get('ca_id')),
         'requester': requester or _current_requester(),
+        'warnings': approval_terms.warnings_of(approval_terms.stored(approval)),
         'reasons': [r for r in (data.get('reason'), approval.requester_comment) if r],
         'approval_id': approval.id,
         'link': _approvals_link(approval.id),
@@ -273,6 +277,7 @@ def _render(policy, kind, details):
         intro = 'An operation is waiting for approval under this policy.'
         subject = f"UCM: approval required ({operation}) - {details.get('subject') or policy.name}"
         rows.append(('Request', f"#{details['approval_id']}"))
+        rows += [('Attention', warning) for warning in details.get('warnings') or ()]
         link = details.get('link')
     else:
         title = 'Policy violation'

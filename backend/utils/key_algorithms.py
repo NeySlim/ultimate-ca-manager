@@ -7,6 +7,7 @@ lookups go through the table, never by splitting a label on '-'.
 """
 from __future__ import annotations
 
+import functools
 import re
 import shutil
 import subprocess
@@ -359,7 +360,8 @@ def label_for_private_key(private_key) -> str | None:
 
 
 def generate(label):
-    """A new private key for *label*; ValueError when the label is unknown or this build lacks it."""
+    """A new private key for *label*; ValueError when the label is unknown or this build lacks it.
+    An issuance rehearsed for its approver signs nothing: it gets the same key each time."""
     alg = get(label)
     if alg is None:
         missing = _UNAVAILABLE.by_spelling.get(_collapse(label)) if label else None
@@ -367,7 +369,15 @@ def generate(label):
             raise ValueError(f'{missing.label} keys are not available on this build: '
                              'they need OpenSSL 3.5 or later')
         raise ValueError(f'Unsupported key algorithm: {label}')
+    from utils.signature_watch import rehearsing
+    if rehearsing():
+        return _rehearsal_key(alg.label, fips_mode.enabled())
     return alg.generate()
+
+
+@functools.lru_cache(maxsize=None)
+def _rehearsal_key(label, _fips):
+    return get(label).generate()
 
 
 @dataclass(frozen=True)

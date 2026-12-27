@@ -794,6 +794,14 @@ class PolicyEvaluationService:
             f"by user #{requester_id}, policy={policy.name}"
         )
         try:
+            # Read once the request is stored, before anyone hears of it
+            from services import approval_terms
+            approval_terms.keep(approval, approval_terms.rehearse(approval).terms)
+            db.session.commit()
+        except Exception as e:  # noqa: BLE001 - read again when an approver opens it
+            db.session.rollback()
+            logger.warning("Terms of approval request not kept: %s", e)
+        try:
             from services import policy_notifications
             policy_notifications.approval_queued(policy, approval, request_data)
         except Exception as e:  # the request is queued whatever happens to the e-mail

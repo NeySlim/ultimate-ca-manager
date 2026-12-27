@@ -17,7 +17,9 @@ import base64
 import uuid
 import fips_mode
 from utils.datetime_utils import cert_not_before, utc_now
-from utils.pending_decision import lock_pending
+from services import approval_terms
+from utils import signature_watch
+from utils.pending_decision import busy_answers_503, lock_pending
 from utils.leaf_key_usage import key_usage_for_key, key_usage_notice
 from utils.revocation_reasons import revocable
 from services.audit_service import AuditService
@@ -104,12 +106,16 @@ def _close_duplicate_requests(approval, key, target_id):
     They ride the issuance transaction, so a failed issuance leaves them
     pending, and are linked to the certificate by ``_link_duplicates`` once
     it exists. Returns the ids of the approved ones."""
+    if signature_watch.rehearsing():
+        return []
     from services.approval_gate import resolve_moot_requests
     user = getattr(g, 'current_user', None)
     duplicates = resolve_moot_requests(
         approval.request_type, key, target_id, outcome='approved',
         username=getattr(user, 'username', None) or 'system', user_id=getattr(user, 'id', None),
         reason=f'Approved with request #{approval.id}', commit=False)
+    for duplicate in duplicates:  # what was issued is this request's certificate, not the one they asked for
+        approval_terms.keep(duplicate, approval_terms.stored(approval))
     return [dup.id for dup in duplicates]
 
 
@@ -237,7 +243,7 @@ def _issue_approved_csr(approval, data):
     sign_notices = []
     signed = CertificateService.sign_csr(
         cert_id=cert.id, caref=ca.refid,
-        validity_days=int(data.get('validity_days') or 365),
+        validity_days=approval_terms.days_of(data.get('validity_days') or 365),
         cert_type=data.get('cert_type') or 'server_cert',
         extra_ekus=data.get('extra_ekus'),
         allow_sensitive_ekus=True,
@@ -267,30 +273,39 @@ def _issue_approved_csr(approval, data):
     }
 
 
+def approved_renewal(approval, data):
+    """``(certificate, options)`` the renewal of *data* is performed with; the certificate None once
+    renewed meanwhile."""
+    cert = _row(Certificate, data.get('certificate_id'))
+    if cert is None or not cert.crt:
+        raise ValueError('The certificate to renew no longer exists')
+    # A renewal the scheduler queued is performed as the scheduler would
+    # have: the held key pair re-signed, recorded as an automatic renewal
+    scheduled = data.get('trigger') == 'auto'
+    renewed = cert.renewed_at and approval.created_at and cert.renewed_at > approval.created_at
+    return None if renewed else cert, {'rekey': not scheduled, 'trigger': 'auto' if scheduled else 'manual',
+                                       'validity_days': data.get('validity_days')}
+
+
 def _issue_approved_renewal(approval, data):
     """Renew the certificate an approved 'renewal' request names, exactly as
     the renew route would have."""
     from services.cert.renewal import renew_certificate_in_place
     from utils.datetime_utils import utc_isoformat
-    cert = _row(Certificate, data.get('certificate_id'))
-    if cert is None or not cert.crt:
-        raise ValueError('The certificate to renew no longer exists')
-    if cert.renewed_at and approval.created_at and cert.renewed_at > approval.created_at:
+    renewable, options = approved_renewal(approval, data)
+    cert = renewable or _row(Certificate, data.get('certificate_id'))
+    if renewable is None:
         # Renewed meanwhile: the approval is closed on the renewed certificate
         _link_approval(approval, cert.id)
         return {'id': cert.id, 'cn': data.get('cn'), 'serial_number': cert.serial_number,
                 'valid_from': utc_isoformat(cert.valid_from), 'valid_to': utc_isoformat(cert.valid_to),
                 'already_issued': True}
     duplicate_ids = _close_duplicate_requests(approval, 'certificate_id', cert.id)
-    # A renewal the scheduler queued is performed as the scheduler would
-    # have: the held key pair re-signed, recorded as an automatic renewal
-    scheduled = data.get('trigger') == 'auto'
     outcome = renew_certificate_in_place(
         cert,
         username=_requester_name(approval, data),
         actor_user_id=approval.requester_id,
-        rekey=not scheduled, regenerate_crl=True, trigger='auto' if scheduled else 'manual',
-        validity_days=data.get('validity_days'),
+        regenerate_crl=True, **options,
     )
     _link_duplicates(duplicate_ids, cert.id)
     _link_approval(approval, cert.id)
@@ -1237,11 +1252,13 @@ def list_approvals():
     from services.approval_gate import expire_stale_requests
     expire_stale_requests()
 
-    query = ApprovalRequest.query
+    query = ApprovalRequest.query.options(
+        db.joinedload(ApprovalRequest.policy), db.joinedload(ApprovalRequest.requester))
     if status != 'all':
         query = query.filter_by(status=status)
     
     requests = query.order_by(ApprovalRequest.created_at.desc()).all()
+    named = ApprovalRequest.templates_named(requests)  # held until the answer is written: each is read once  # noqa: F841
     return success_response(data=[r.to_dict() for r in requests])
 
 
@@ -1254,11 +1271,54 @@ def get_approval(request_id):
         approval.status = 'expired'
         approval.resolved_at = utc_now()
         safe_commit(logger, "Failed to expire request")
-    return success_response(data=approval.to_dict())
+    outcome = approval_terms.rehearse(approval) if approval.status == 'pending' else None
+    return success_response(data=approval.to_dict(outcome))
+
+
+def _has_voted(approval, user_id, digest=None):
+    """Whether *user_id*'s vote still counts: an approval of other terms than *digest* may be given again."""
+    return user_id is not None and any(
+        v.get('user_id') == user_id for v in approval.get_approvals() if not approval.outdated(v, digest))
+
+
+def _outcome_of(request_id):
+    approval = db.session.get(ApprovalRequest, request_id)
+    if approval is None or approval.status != 'pending':
+        return approval_terms.Outcome()
+    return approval_terms.rehearse(approval)
+
+
+def _terms_changed(changes):
+    return error_response(
+        'What this request would issue changed since you read it: read it again, then decide', 409,
+        details={'changes': changes}, problem_type=approval_terms.CHANGED_PROBLEM)
+
+
+def issue_error_text(e) -> str:
+    """What an approver is told of an issuance that raised *e*."""
+    from services.cert.renewal import RenewalError
+    from services.policy_service import PolicyViolation
+    from utils.custom_extensions import TemplateConfigError
+    if isinstance(e, PolicyViolation):
+        return f'Policy violation: {e}'
+    if isinstance(e, RenewalError):
+        return e.message
+    if isinstance(e, TemplateConfigError):
+        return str(e)
+    if isinstance(e, RuntimeError) and 'already issued' in str(e):
+        return 'A certificate was already issued for this request by another approver; reload it'
+    if isinstance(e, ValueError) and not any(
+            marker in str(e) for marker in ('signing key', 'KEY_ENCRYPTION_KEY', 'HSM')):
+        # The issuance service's own refusals (CA offline, validity past the CA, template gone...): the
+        # approver needs the reason to know what to fix before retrying. Key-material failures stay
+        # generic, as on the direct route.
+        return str(e)
+    return 'Certificate issuance failed. Check server logs.'
 
 
 @bp.route('/api/v2/approvals/<int:request_id>/approve', methods=['POST'])
 @require_auth(['write:approvals'])
+@busy_answers_503
 def approve_request(request_id):
     """Approve a request — triggers certificate issuance if fully approved.
 
@@ -1267,13 +1327,32 @@ def approve_request(request_id):
     reads this one. Also enforces:
       * one vote per user (idempotency for double-clicks / multiple tabs)
       * single issuance via approval.certificate_id sentinel
+      * nothing issued but the terms read (``services.approval_terms``)
     """
     data = request.get_json() or {}
+    as_read = data.get('terms_digest')
+    if as_read is not None and not isinstance(as_read, str):
+        return error_response('terms_digest must be a string', 400)
     user = g.current_user if hasattr(g, 'current_user') else None
     user_id = getattr(user, 'id', None)
     username = getattr(user, 'username', None) or 'system'
 
     db.session.expire_all()
+    # Read before the row is locked, and compared with what is signed once it is
+    outcome = _outcome_of(request_id)
+    db.session.expire_all()
+    try:
+        return _approve_locked(request_id, data.get('comment'), user, user_id, username, outcome, as_read)
+    except signature_watch.NotAsRead:
+        # Changed between the reading and the signature: nothing was signed, no vote is kept
+        db.session.rollback()
+        if outcome.error:
+            return error_response(f'What this request would issue could not be told: {outcome.error}', 409,
+                                  problem_type=approval_terms.CHANGED_PROBLEM)
+        return _terms_changed([])
+
+
+def _approve_locked(request_id, comment, user, user_id, username, outcome, as_read):
     approval = lock_pending(ApprovalRequest, request_id)
     if approval is None:
         return error_response('Approval request not found', 404)
@@ -1300,10 +1379,8 @@ def approve_request(request_id):
     # Idempotency: same user must not vote twice (covers double-click,
     # multiple tabs, replay). Anonymous/system votes (user_id is None)
     # bypass this check — these only happen for backfill/automation.
-    if user_id is not None:
-        existing_votes = approval.get_approvals()
-        if any(v.get('user_id') == user_id for v in existing_votes):
-            return error_response('You have already voted on this request', 409)
+    if _has_voted(approval, user_id, outcome.digest):
+        return error_response('You have already voted on this request', 409)
 
     if approval.unreadable():
         return error_response('What this request asks for cannot be read, so it cannot be approved: '
@@ -1315,12 +1392,20 @@ def approve_request(request_id):
         # closed by this vote rather than left pending until it expires
         return _close_request_target_gone(approval, gone, user_id, username)
 
+    asked = approval_terms.stored(approval)
+    if outcome.digest and (as_read or (asked or outcome.terms)['digest']) != outcome.digest:
+        db.session.rollback()
+        return _terms_changed(approval_terms.changes(asked, outcome.terms))
+
     approval.add_approval(
         user_id=user_id,
         username=username,
         action='approve',
-        comment=data.get('comment'),
+        comment=comment,
+        terms=outcome.digest,
     )
+    if approval.status == 'approved':
+        approval_terms.keep(approval, outcome.terms)
 
     # Issue the certificate inside the SAME transaction so the row
     # lock is held until certificate_id is set. A concurrent approver
@@ -1329,33 +1414,14 @@ def approve_request(request_id):
     issue_error = None
     if approval.status == 'approved' and approval.request_data and approval.certificate_id is None:
         try:
-            issued_cert = _issue_approved_certificate(approval)
+            with approval_terms.signing_only(outcome):
+                issued_cert = _issue_approved_certificate(approval)
             if issued_cert:
                 logger.info(f"Certificate issued for approval #{approval.id}")
         except Exception as e:
             logger.error(f"Failed to issue certificate for approval #{approval.id}: {e}",
                          exc_info=True)
-            from services.policy_service import PolicyViolation
-            from services.cert.renewal import RenewalError
-            from utils.custom_extensions import TemplateConfigError
-            if isinstance(e, PolicyViolation):
-                issue_error = f'Policy violation: {e}'
-            elif isinstance(e, RenewalError):
-                issue_error = e.message
-            elif isinstance(e, TemplateConfigError):
-                issue_error = str(e)
-            elif isinstance(e, RuntimeError) and 'already issued' in str(e):
-                issue_error = 'A certificate was already issued for this request by another approver; reload it'
-            elif isinstance(e, ValueError) and not any(
-                marker in str(e) for marker in ('signing key', 'KEY_ENCRYPTION_KEY', 'HSM')
-            ):
-                # The issuance service's own refusals (CA offline, validity
-                # past the CA, template gone...): the approver needs the
-                # reason to know what to fix before retrying. Key-material
-                # failures stay generic, as on the direct route.
-                issue_error = str(e)
-            else:
-                issue_error = 'Certificate issuance failed. Check server logs.'
+            issue_error = issue_error_text(e)
             db.session.rollback()
             # The rollback discarded the vote along with the failed
             # issuance, and that is the point: the request stays pending so
@@ -1423,6 +1489,7 @@ def approve_request(request_id):
 
 @bp.route('/api/v2/approvals/<int:request_id>/reject', methods=['POST'])
 @require_auth(['write:approvals'])
+@busy_answers_503
 def reject_request(request_id):
     """Reject a request (race-safe, single vote per user)"""
     data = request.get_json() or {}
@@ -1433,6 +1500,8 @@ def reject_request(request_id):
     if not data.get('comment'):
         return error_response("Rejection reason is required", 400)
 
+    db.session.expire_all()
+    outcome = _outcome_of(request_id)
     db.session.expire_all()
     approval = lock_pending(ApprovalRequest, request_id)
     if approval is None:
@@ -1451,17 +1520,17 @@ def reject_request(request_id):
     if not allowed:
         return error_response(reason or "Not authorized to act on this request", 403)
 
-    if user_id is not None:
-        existing_votes = approval.get_approvals()
-        if any(v.get('user_id') == user_id for v in existing_votes):
-            return error_response('You have already voted on this request', 409)
+    if _has_voted(approval, user_id, outcome.digest):
+        return error_response('You have already voted on this request', 409)
 
     approval.add_approval(
         user_id=user_id,
         username=username,
         action='reject',
         comment=data.get('comment'),
+        terms=outcome.digest,
     )
+    approval_terms.keep(approval, outcome.terms)
 
     ok, _err = safe_commit(logger, "Failed to reject request")
     if not ok:

@@ -75,7 +75,7 @@ def test_the_form_s_request_shows_what_will_be_issued_whatever_the_body_claims(a
         ('bob.sandbox.test, db.prod.test +6', read['requester_username'], [read['requester_comment']])]
     with app.app_context():
         stored = db.session.get(ApprovalRequest, approval_id).request_data
-        assert set(json.loads(stored)) <= {*approval_names.CERTIFICATE_FIELDS, 'trigger_names'} and 'harmless' not in stored
+        assert set(json.loads(stored)) <= {*approval_names.CERTIFICATE_FIELDS, 'trigger_names', 'issued_terms'} and 'harmless' not in stored
 
 
 @pytest.mark.parametrize('cert_type', ['server', 'client', 'combined', 'email'])
