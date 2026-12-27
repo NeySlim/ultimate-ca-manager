@@ -30,6 +30,8 @@ from utils.sanitize import content_disposition
 from models import db, Certificate, CA
 from models.ca_parent_lock import ParentGone
 from utils.ca_serial_counter import IssuerGone
+from services.ca.ca_signing import IssuerWithdrawn
+from services.cert.mixins.csr import CSRGone
 from services.cabf.context import requested_validity
 from services.cert_service import CertificateService
 from services.cert.mixins.csr import RelatedSignerError
@@ -1415,6 +1417,8 @@ def sign_csr(csr_id):
         )
     except FipsRestricted:
         raise
+    except (IssuerWithdrawn, CSRGone) as e:
+        return error_response(str(e), 409)
     except (ParentGone, IssuerGone):
         # The signing CA's tree was deleted between the request's read and the write
         db.session.rollback()
@@ -1577,7 +1581,8 @@ def bulk_sign_csrs():
             results['failed'].append({'id': csr_id, 'error': f'Policy violation: {e}'})
         except SubjectTaken as e:
             results['failed'].append({'id': csr_id, 'error': e.audited})
-        except (FipsRestricted, TemplateConfigError, RequestRejected, ValidityOutOfRange) as e:
+        except (FipsRestricted, TemplateConfigError, RequestRejected, ValidityOutOfRange,
+                IssuerWithdrawn, CSRGone) as e:
             results['failed'].append({'id': csr_id, 'error': str(e)})
         except Exception as e:
             # Rolled back: the next requests go on, this one is sent again by its caller

@@ -30,6 +30,10 @@ class CAOfflineError(Exception):
     pass
 
 
+class IssuerWithdrawn(CAOfflineError, ValueError):
+    """The CA went offline or was revoked while it signed: the certificate is not stored."""
+
+
 class AlreadySuperseded(Exception):
     """The certificate being renewed was superseded by a concurrent renewal."""
 
@@ -37,7 +41,7 @@ class AlreadySuperseded(Exception):
 def _claim_superseded(row, presented=None, successor=None):
     """Archive every live row holding *presented*, the certificate the client renews (by
     default *row*'s), same DER under any CA: it is replaced everywhere. False when another
-    renewal got there first. One row at a time in id order, so two claims never cross.
+    renewal got there first, or a revocation did. One row at a time in id order, so two claims never cross.
     With *successor*, the archived rows' bindings move to it in the same transaction."""
     from sqlalchemy import update
     from sqlalchemy.orm.attributes import set_committed_value
@@ -53,6 +57,7 @@ def _claim_superseded(row, presented=None, successor=None):
         result = db.session.execute(
             update(Certificate)
             .where(Certificate.id == row_id, Certificate.archived.isnot(True),
+                   Certificate.revoked.isnot(True),
                    Certificate.serial_number.in_(serial_variants(held.serial_number)))
             .values(archived=True)
             .execution_options(synchronize_session=False)
@@ -398,6 +403,10 @@ class CASigningMixin:
                                  audited=audit_subject_refusal)
             db.session.commit()
         except (AlreadySuperseded, SubjectTaken):
+            raise
+        except CAOfflineError as e:
+            db.session.rollback()
+            logger.warning(f"Certificate signed via {source} not stored: {e}")
             raise
         except Exception as _commit_err:
             rollback_unless_serial_collision(_commit_err)

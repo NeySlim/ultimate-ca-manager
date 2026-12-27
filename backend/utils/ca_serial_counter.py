@@ -13,8 +13,26 @@ class IssuerGone(LookupError):
     """The CA counting an issuance was deleted by another transaction (its row is gone)."""
 
 
+def _refuse_withdrawn(ca) -> None:
+    """Judge the locked issuer again as stored now, its parents included: one taken offline or revoked
+    while the certificate was being signed stores nothing. Raises IssuerWithdrawn."""
+    from models import CA, db
+    from models.ca import clear_request_caches
+    from services.ca.ca_signing import CAOfflineError, CASigningMixin, IssuerWithdrawn
+    for row in list(db.session.identity_map.values()):
+        if isinstance(row, CA) and row is not ca and not db.session.is_modified(row):
+            db.session.expire(row, ['offline', 'revoked'])
+    db.session.refresh(ca, ['offline', 'offline_reason', 'revoked', 'enforce_unique_subject'])
+    clear_request_caches()
+    try:
+        CASigningMixin._check_ca_offline(ca)
+    except CAOfflineError as e:
+        raise IssuerWithdrawn(str(e)) from e
+
+
 def next_ca_serial(ca) -> int:
-    """Count one more issuance under *ca* in the current transaction; return the new count."""
+    """Count one more issuance under *ca* in the current transaction; return the new count.
+    The CA is locked, then judged again: IssuerWithdrawn when it can no longer sign."""
     from models import CA, db
     from services.cert.unique_subject import lock_issuer_records
     table = CA.__table__
@@ -26,6 +44,10 @@ def next_ca_serial(ca) -> int:
     with db.session.no_autoflush:
         # A twin record's lowest one is locked before this row (unique subject); a caller
         # counting under several CAs locks them all first, in id order (lock_issuers)
+        enforced = db.session.execute(
+            select(table.c.enforce_unique_subject).where(table.c.id == ca.id)).first()
+        if enforced is not None:  # read now: the option may have been turned on during the signature
+            set_committed_value(ca, 'enforce_unique_subject', enforced[0])
         lock_issuer_records(ca)
         if not db.session.get_bind().dialect.update_returning:
             # SQLite before 3.35: no RETURNING; the UPDATE holds the write lock until the commit
@@ -37,6 +59,8 @@ def next_ca_serial(ca) -> int:
     if count is None:
         # Said to whoever asked for the issuance: no internal identifier
         raise IssuerGone('The issuing CA was deleted meanwhile')
+    with db.session.no_autoflush:
+        _refuse_withdrawn(ca)
     set_committed_value(ca, 'serial', count)
     return count
 

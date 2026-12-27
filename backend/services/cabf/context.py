@@ -28,15 +28,18 @@ def ucm_generated_keys(*public_keys):
 
 
 def _remember(public_keys) -> None:
+    """A key already recorded is not written again: the write would hold the database (SQLite)
+    during the whole signature, the CT logs included."""
     try:
         from flask import has_app_context
     except Exception:  # noqa: BLE001
         return
     if not has_app_context():
         return
-    from models.generated_key import remember_generated_key
+    from models.generated_key import key_generated_by_ucm, remember_generated_key
     for key in public_keys:
-        remember_generated_key(key)
+        if not key_generated_by_ucm(key):
+            remember_generated_key(key)
 
 
 def is_ucm_generated(spki: bytes) -> bool:
