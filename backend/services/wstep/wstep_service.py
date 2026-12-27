@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 from cryptography.x509.oid import NameOID
 
 from models import Certificate
+from services.ad_connector import lookup as directory
 from services.ad_connector import renewal_identity
 from services.ca.ca_signing import AlreadySuperseded, RenewedRevoked, SubjectTaken
 from services.cert.unique_subject import applies as applies_unique_subject, sid_holder
@@ -1137,6 +1138,7 @@ def _user_directory_subject(connector, sam_account_name, patterned=None, *, prof
     return subject, san
 
 
+@directory.answers_kept()
 def issue(ca, csr_der, validity_days, source='wstep', require_pop=True, kerberos_principal=None,
           outer_signed_data=None, gate=None, on_stored=None, renewal=None, approved_renewal=None, *, profile,
           validity_seconds=None):
@@ -1821,6 +1823,7 @@ def _renewal_pattern_subject(template, found, *, profile):
     return (None, refusal) if refusal else (subject, None)
 
 
+@directory.answers_kept()
 def _sign_renewal(ca, signing_cert, db_cert, csr, validity_days, source, require_pop, gate=None,
                   on_stored=None, *, profile, validity_seconds=None):
     """Issue the renewal once the caller has authenticated ``signing_cert``, under the

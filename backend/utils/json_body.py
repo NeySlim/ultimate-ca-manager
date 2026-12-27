@@ -28,12 +28,12 @@ def sent_json_object():
     return data, None
 
 
-def optional_json_text(field):
-    """(text of *field*, None), '' when absent; (None, 400) for an unreadable body or a value that is no text."""
+def optional_json_text(field, absent=''):
+    """(text of *field*, None), *absent* without one; (None, 400) for an unreadable body or a value that is no text."""
     data, refused = optional_json_object()
     if refused:
         return None, refused
     text = data.get(field)
     if text is not None and not isinstance(text, str):
         return None, error_response(f'{field} must be a string', 400)
-    return (text or '').strip(), None
+    return (absent if text is None else text.strip()), None

@@ -14,6 +14,7 @@ from models import db
 from models.acme_models import AcmeOrder
 from services import protocol_approval
 from services.protocol_approval import ProtocolRequestGone
+from utils.sqlite_wait import is_locked
 
 logger = logging.getLogger(__name__)
 
@@ -93,12 +94,15 @@ def _rehearse(approval, data):
         refusal = CHANGED_SINCE_REQUEST
     if not refusal:
         _signed, _id, refusal = service._sign_certificate_with_ca(order, data['csr'], data.get('ca_refid'))
+        met = getattr(service, '_last_signing_exception', None)
+        if met is not None and is_locked(met):
+            raise met  # another writer holds the database: to be read again, not a refusal
     raise ValueError(f'The ACME order was refused: {refusal}')
 
 
-def _ends_on(data):
+def _dates_asked(data):
     order = AcmeOrder.query.filter_by(order_id=str(data.get('order_id'))).first()
-    return order is not None and order.not_after is not None
+    return {'fixed_start': bool(order and order.not_before), 'fixed_end': bool(order and order.not_after)}
 
 
 def _closed(approval, data):
@@ -118,7 +122,7 @@ def _gone(approval, data):
     return None if _held_order(data) is not None else _GONE
 
 
-protocol_approval.register('acme_order', _issue, closed=_closed, gone=_gone, rehearse=_rehearse, ends_on=_ends_on)
+protocol_approval.register('acme_order', _issue, closed=_closed, gone=_gone, rehearse=_rehearse, dates_asked=_dates_asked)
 
 
 def held_by_approval(order) -> bool:

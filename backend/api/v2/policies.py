@@ -1586,7 +1586,7 @@ def _scope_refusal(approval):
 
 def _has_voted(approval, user_id, digest=None):
     """Whether *user_id*'s vote still counts: an approval of other terms than *digest* may be given again."""
-    return user_id is not None and any(
+    return approval is not None and user_id is not None and any(
         v.get('user_id') == user_id for v in approval.get_approvals() if not approval.outdated(v, digest))
 
 
@@ -1610,12 +1610,12 @@ def _decision_rights(user, approval, member_of=None, digest=None):
     return {'approve': 'own_request' if own else None, 'reject': None}
 
 
-def _with_rights(approval, member_of=None, outcome=None):
-    """*outcome*: what approving would issue now, for one request read alone."""
+def _with_rights(approval, member_of=None, outcome=None, alone=False):
+    """*alone*: one request read by itself, with *outcome*, what approving it would issue now."""
     user = getattr(g, 'current_user', None)
     related = approval.related_names()
     readable = not related or ca_scope.covers(ca_scope.scope_of('read:certificates'), related[0])
-    data = approval.to_dict(outcome, related=readable)
+    data = approval.to_dict(outcome, related=readable, alone=alone)
     if related and data.get('request_summary') and readable:
         data['request_summary']['related_certificate'] = related[1]
     rights = _decision_rights(user, approval, member_of, outcome.digest if outcome is not None else None)
@@ -1681,7 +1681,7 @@ def get_approval(request_id):
     if approval.status == 'pending' and _approval_is_expired(approval):
         _expire_request(approval, notify=False)
     outcome = approval_terms.rehearse(approval) if approval.status == 'pending' else None
-    return success_response(data=_with_rights(approval, outcome=outcome))
+    return success_response(data=_with_rights(approval, outcome=outcome, alone=True))
 
 
 @bp.route('/api/v2/approvals/<int:request_id>/approve', methods=['POST'])
@@ -1691,8 +1691,8 @@ def approve_request(request_id):
     comment, refused = optional_json_text('comment')
     if refused:
         return refused
-    as_read, refused = optional_json_text('terms_digest')
-    return refused or approve_approval_request(request_id, comment or None, as_read or None)
+    as_read, refused = optional_json_text('terms_digest', absent=None)
+    return refused or approve_approval_request(request_id, comment or None, as_read)
 
 
 def approve_approval_request(request_id, comment=None, as_read=None):
@@ -1717,13 +1717,27 @@ def approve_approval_request(request_id, comment=None, as_read=None):
     with directory_asked(_issued_by_this_vote(user, request_id), lambda: _outcome_of(request_id)) as outcome:
         try:
             return _approve_locked(request_id, comment, user, user_id, username, outcome, as_read)
-        except signature_watch.NotAsRead:
+        except signature_watch.NotAsRead as e:
             # Changed between the reading and the signature: nothing was signed, no vote is kept
             db.session.rollback()
-            if outcome.error:
-                return error_response(f'What this request would issue could not be told: {outcome.error}', 409,
-                                      problem_type=approval_terms.CHANGED_PROBLEM)
-            return _terms_changed([])
+            return refused_as_not_read(outcome, e.certificate, 'approval', request_id, f'Approval #{request_id}',
+                                       'approval_issue_failed', username)
+
+
+def refused_as_not_read(outcome, certificate, kind, request_id, label, action, username):
+    """The answer to an approval whose *certificate*, never signed, was not the one read; logged and audited."""
+    differing = approval_terms.differing(outcome, certificate) if certificate is not None else []
+    logger.warning('%s: not signed, what it issues is not what was read (%s)', label,
+                   ', '.join(differing) or outcome.error or 'nothing could be read')
+    AuditService.log_action(
+        action=action, resource_type=kind, resource_id=str(request_id), resource_name=label,
+        details=f"Approval vote by {username} not kept: what it issues is not what was read"
+                f"{' (' + ', '.join(differing) + ')' if differing else ''}", success=False)
+    if not outcome.terms:
+        return error_response('What this request would issue could not be told'
+                              f"{': ' + outcome.error if outcome.error else ''}", 409,
+                              problem_type=approval_terms.CHANGED_PROBLEM)
+    return terms_changed(differing)
 
 
 def _outcome_of(request_id):
@@ -1733,7 +1747,7 @@ def _outcome_of(request_id):
     return approval_terms.rehearse(approval)
 
 
-def _terms_changed(changes):
+def terms_changed(changes):
     return error_response(
         'What this request would issue changed since you read it: read it again, then decide', 409,
         details={'changes': changes}, problem_type=approval_terms.CHANGED_PROBLEM)
@@ -1815,9 +1829,9 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
         return _close_request_target_gone(approval, gone, user_id, username)
 
     asked = approval_terms.stored(approval)
-    if outcome.digest and (as_read or (asked or outcome.terms)['digest']) != outcome.digest:
+    if outcome.digest and (as_read if as_read is not None else (asked or outcome.terms)['digest']) != outcome.digest:
         db.session.rollback()
-        return _terms_changed(approval_terms.changes(asked, outcome.terms))
+        return terms_changed(approval_terms.changes(asked, outcome.terms))
 
     approval.add_approval(
         user_id=user_id,
@@ -1839,6 +1853,8 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
         try:
             with approval_terms.signing_only(outcome):
                 issued_cert = _issue_approved_certificate(approval)
+                if (issued_cert or {}).get('deferred') and not outcome.terms:
+                    raise signature_watch.NotAsRead(None)  # issued later: by then nothing would say what was read
             if issued_cert:
                 logger.info(f"Certificate issued for approval #{approval.id}")
         except Exception as e:
@@ -1952,7 +1968,9 @@ def reject_approval_request(request_id, comment):
 
     db.session.expire_all()
     from services.protocol_approval import directory_asked
-    with directory_asked(None, lambda: _outcome_of(request_id)) as outcome:
+    # A rejection issues nothing: only whether the approval its author gave still counts is read
+    voted = _has_voted(db.session.get(ApprovalRequest, request_id), user_id)
+    with directory_asked(None, lambda: _outcome_of(request_id) if voted else approval_terms.Outcome()) as outcome:
         return _reject_locked(request_id, comment, user, user_id, username, outcome)
 
 
@@ -1985,7 +2003,6 @@ def _reject_locked(request_id, comment, user, user_id, username, outcome):
         comment=comment,
         terms=outcome.digest,
     )
-    approval_terms.keep(approval, outcome.terms)
 
     ok, _err = safe_commit(logger, "Failed to reject request")
     if not ok:

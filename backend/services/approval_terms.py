@@ -12,7 +12,9 @@ import json
 import logging
 from typing import NamedTuple, Optional
 
+from asn1crypto import x509 as asn1_x509
 from cryptography import x509
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from cryptography.x509.oid import ExtensionOID
 
 from models import db
@@ -28,15 +30,17 @@ logger = logging.getLogger(__name__)
 STORED = 'issued_terms'
 CHANGED_PROBLEM = 'urn:ucm:problem:approval-terms-changed'
 
-_ANY_EKU, _SMARTCARD_LOGON = '2.5.29.37.0', '1.3.6.1.4.1.311.20.2.2'
+_ANY_EKU, _SMARTCARD_LOGON, _REQUEST_AGENT = '2.5.29.37.0', '1.3.6.1.4.1.311.20.2.2', '1.3.6.1.4.1.311.20.2.1'
+_USAGE_NAMES = {**EKU_NAMES, _ANY_EKU: 'anyExtendedKeyUsage', _REQUEST_AGENT: 'msCertificateRequestAgent'}
 SENSITIVE_EKUS = frozenset({
     x509.ExtendedKeyUsageOID.OCSP_SIGNING.dotted_string, x509.ExtendedKeyUsageOID.TIME_STAMPING.dotted_string,
-    x509.ExtendedKeyUsageOID.CODE_SIGNING.dotted_string, _ANY_EKU, _SMARTCARD_LOGON})
+    x509.ExtendedKeyUsageOID.CODE_SIGNING.dotted_string, _ANY_EKU, _SMARTCARD_LOGON,
+    _REQUEST_AGENT})
 _CA_USAGES = ({'keyCertSign', 'cRLSign'}, {'keyCertSign', 'cRLSign', 'digitalSignature'})
 _SCT_OIDS = frozenset({'1.3.6.1.4.1.11129.2.4.2', '1.3.6.1.4.1.11129.2.4.3'})  # the CT logs' answer, and the poison
-# Set by UCM on every certificate, from its key, its issuer or the CT logs: never the requester's
+# Set by UCM on every certificate, from its key and its issuer; the CT logs answer for a leaf only
 _OWN_OIDS = frozenset({ExtensionOID.SUBJECT_KEY_IDENTIFIER.dotted_string,
-                       ExtensionOID.AUTHORITY_KEY_IDENTIFIER.dotted_string}) | _SCT_OIDS
+                       ExtensionOID.AUTHORITY_KEY_IDENTIFIER.dotted_string})
 _LONGEST_VALUE = 1024  # hexadecimal digits of an extension shown; the digest covers it whole
 
 
@@ -64,19 +68,20 @@ def issuer_of(ca) -> Issuer:
                   x509.load_pem_x509_certificate(base64.b64decode(ca.crt)).not_valid_after_utc if ca.crt else None, cabf)
 
 
-def _set_by_issuer(ext, issuer) -> bool:
-    """Whether *ext* holds nothing but what the CA puts on every certificate."""
-    if ext.oid.dotted_string in _OWN_OIDS:
+def _set_by_issuer(ext, issuer, is_ca) -> bool:
+    """Whether *ext* holds nothing but what UCM or the CA puts on every certificate."""
+    if ext.oid.dotted_string in _OWN_OIDS or (not is_ca and ext.oid.dotted_string in _SCT_OIDS):
         return True
     own = {ExtensionOID.CRL_DISTRIBUTION_POINTS: issuer.crl, ExtensionOID.AUTHORITY_INFORMATION_ACCESS: issuer.aia,
            ExtensionOID.CERTIFICATE_POLICIES: issuer.policies}.get(ext.oid)
     return own is not None and not ext.critical and set(ext.value) <= own
 
 
-def _der(ext) -> bytes:
+def _der(ext, paired=False) -> bytes:
+    """*paired*: a leaf renewed with the certificate it names, whose hash is not known yet."""
     from utils.related_cert import RELATED_CERT_EXTENSION_OID
-    if ext.oid == RELATED_CERT_EXTENSION_OID:
-        return b'related'  # the hash of a certificate renewed in the same operation
+    if paired and ext.oid == RELATED_CERT_EXTENSION_OID:
+        return b'related'
     return ext.value.value if isinstance(ext.value, x509.UnrecognizedExtension) else ext.value.public_bytes()
 
 
@@ -100,7 +105,7 @@ def _key_usage(ext, shown):
 
 def _ekus(ext, shown):
     return {'extended_key_usage': [
-        {'oid': o.dotted_string, 'name': EKU_NAMES.get(o.dotted_string) or extension_name(o) or o.dotted_string,
+        {'oid': o.dotted_string, 'name': _USAGE_NAMES.get(o.dotted_string) or extension_name(o) or o.dotted_string,
          'sensitive': o.dotted_string in SENSITIVE_EKUS} for o in ext.value]}, True
 
 
@@ -156,48 +161,69 @@ _CRITICAL_AS_USUAL = frozenset({ExtensionOID.BASIC_CONSTRAINTS, ExtensionOID.KEY
                                 ExtensionOID.NAME_CONSTRAINTS, ExtensionOID.SUBJECT_ALTERNATIVE_NAME})
 
 
-def _raw(ext, certificate) -> dict:
+def _raw(ext, certificate, paired) -> dict:
+    from utils.related_cert import RELATED_CERT_EXTENSION_OID
     from services.trust_store.csr_operations_mixin import _SID_SECURITY_EXT_OID, ad_security_extension_sid
     value = _der(ext).hex()
     text = ad_security_extension_sid(certificate) if ext.oid == _SID_SECURITY_EXT_OID else None
     return {'oid': ext.oid.dotted_string, 'name': extension_name(ext.oid), 'critical': ext.critical,
-            'value': text or (value if len(value) <= _LONGEST_VALUE else f'{value[:_LONGEST_VALUE]}…')}
+            'value': None if paired and ext.oid == RELATED_CERT_EXTENSION_OID else text or (
+                value if len(value) <= _LONGEST_VALUE else  # cut, a change beyond the cut still shows
+                f'{value[:_LONGEST_VALUE]}… sha256:{hashlib.sha256(bytes.fromhex(value)).hexdigest()}')}
 
 
-def terms_of(certificate, issuer: Issuer, fixed_end=False) -> dict:
-    """*certificate*, signed or about to be, as an approver reads it. *fixed_end*: its end is a date asked
-    for, not a duration."""
+def terms_of(certificate, issuer: Issuer, given_key=False, paired=False, fixed_start=False, fixed_end=False) -> dict:
+    """*certificate*, signed or about to be, as an approver reads it. *given_key*: its key is not made for it,
+    so another one is another certificate. *paired*: renewed with the certificate it names. *fixed_start*,
+    *fixed_end*: this end is a date asked for, not counted from the signature."""
     from services.approval_names import names_of, sans_of, written
     from services.policy_service import key_label_for_public_key
     shown = parse_certificate_extensions(certificate)
     is_ca = bool((shown.get('basic_constraints') or {}).get('ca'))
     terms = {'kind': 'ca' if is_ca else 'leaf', 'names': names_of(certificate.subject, sans_of(certificate)),
-             'subject': certificate.subject.rfc4514_string(), 'key_usage': [], 'extended_key_usage': [],
+             'subject': certificate.subject.rfc4514_string(), 'issuer': certificate.issuer.rfc4514_string(), 'key_usage': [], 'extended_key_usage': [],
              'ocsp_nocheck': False, 'tls_features': [], 'path_length': None, 'name_constraints': None, 'policies': [],
              'crl_distribution_points': [], 'authority_info_access': [], 'extensions': [], 'critical': []}
     covered = []
     for ext in certificate.extensions:
-        if _set_by_issuer(ext, issuer):
+        if _set_by_issuer(ext, issuer, is_ca):
             continue
         covered.append([ext.oid.dotted_string, ext.critical, _san_key(ext) if isinstance(
-            ext.value, x509.SubjectAlternativeName) else _der(ext).hex()])
+            ext.value, x509.SubjectAlternativeName) else _der(ext, paired).hex()])
         writer = _WRITTEN.get(ext.oid)
         fields, whole = writer(ext, shown) if writer is not None else ({}, False)
         terms.update(fields)
         if not whole:
-            terms['extensions'].append(_raw(ext, certificate))
+            terms['extensions'].append(_raw(ext, certificate, paired))
         elif ext.critical and ext.oid not in _CRITICAL_AS_USUAL:
             terms['critical'].append(extension_name(ext.oid) or ext.oid.dotted_string)
     ekus = [e['oid'] for e in terms['extended_key_usage']]
     terms['cert_type'] = 'intermediate_ca' if is_ca else _leaf_type(ekus)
     terms['key_type'] = key_label_for_public_key(certificate.public_key())
+    terms['public_key'] = hashlib.sha256(certificate.public_key().public_bytes(
+        Encoding.DER, PublicFormat.SubjectPublicKeyInfo)).hexdigest() if given_key else None
+    algorithm = _signature_algorithm(certificate)
+    terms['signature_algorithm'] = _signature_name(algorithm)
     terms['key_usage_as_usual'] = _usual(certificate, set(terms['key_usage']), ekus, is_ca, issuer)
-    terms.update(_validity(certificate, issuer, fixed_end))
+    terms.update(_validity(certificate, issuer, fixed_start, fixed_end))
     terms = _made_visible(terms, written)
     terms['digest'] = hashlib.sha256(json.dumps(
         [_name_key(certificate.subject), certificate.issuer.public_bytes().hex(), terms['key_type'],
-         _lasts(terms), sorted(covered)]).encode()).hexdigest()
+         terms['public_key'], algorithm.dump().hex(), _starts(terms), _lasts(terms), sorted(covered)]).encode()).hexdigest()
     return terms
+
+
+def _signature_algorithm(certificate):
+    return asn1_x509.TbsCertificate.load(certificate.tbs_certificate_bytes)['signature']
+
+
+def _signature_name(algorithm) -> str:
+    """``sha256_rsa``, ``sha384_rsassa_pss``, ``sha256_ecdsa``: the name of the algorithm, its hash when apart."""
+    name = algorithm['algorithm'].native
+    if name == 'rsassa_pss':
+        return f"{algorithm['parameters']['hash_algorithm']['algorithm'].native}_{name}"
+    named = getattr(x509.ObjectIdentifier(algorithm['algorithm'].dotted), '_name', None)
+    return named if name == algorithm['algorithm'].dotted and named and named != 'Unknown OID' else name
 
 
 def _leaf_type(ekus):
@@ -240,59 +266,82 @@ def _usual(certificate, usages, ekus, is_ca, issuer) -> bool:
     return any(usages == names(p) for p in profiles)
 
 
-def _validity(certificate, issuer, fixed_end) -> dict:
+def _validity(certificate, issuer, fixed_start, fixed_end) -> dict:
     from utils.no_expiry import is_no_expiry
     end = certificate.not_valid_after_utc
-    span = end - certificate.not_valid_before_utc
-    lasting = span - CERT_NOT_BEFORE_SKEW if span > CERT_NOT_BEFORE_SKEW else span
+    start = certificate.not_valid_before_utc
+    span = end - start
+    # Backdated but from a start asked for
+    lasting = span if fixed_start or span <= CERT_NOT_BEFORE_SKEW else span - CERT_NOT_BEFORE_SKEW
     no_expiry = is_no_expiry(end)
     return {'no_expiry': no_expiry, 'not_after': utc_isoformat(end),
             'validity_seconds': None if no_expiry else int(lasting.total_seconds()), 'fixed_end': bool(fixed_end),
+            'fixed_start': bool(fixed_start), 'not_before': utc_isoformat(start) if fixed_start else None,
             # As long as its CA lasts: the duration left shrinks every second, the end does not
             'ends_with_ca': not no_expiry and issuer.ends is not None
             and end >= issuer.ends - datetime.timedelta(minutes=2)}
 
 
+def _starts(terms):
+    return terms.get('not_before') if terms.get('fixed_start') else 'at the signature'
+
+
 def _lasts(terms):
-    if terms['no_expiry'] or terms['ends_with_ca']:
-        return 'no expiry' if terms['no_expiry'] else 'as long as its CA'
-    return terms['not_after'] if terms['fixed_end'] else terms['validity_seconds']
+    if terms.get('no_expiry') or terms['ends_with_ca']:
+        return 'no expiry' if terms.get('no_expiry') else 'as long as its CA'
+    return terms['not_after'] if terms.get('fixed_end') else terms['validity_seconds']
 
 
-_COMPARED = ('kind', 'names', 'subject', 'key_type', 'extended_key_usage', 'key_usage', 'ocsp_nocheck', 'tls_features',
+_COMPARED = ('kind', 'names', 'subject', 'issuer', 'key_type', 'public_key', 'signature_algorithm', 'not_before',
+             'extended_key_usage', 'key_usage', 'ocsp_nocheck', 'tls_features',
              'path_length', 'name_constraints', 'policies', 'crl_distribution_points', 'authority_info_access',
              'extensions', 'critical')
 
 
-def changes(before, after) -> list:
-    """The fields two terms differ by, the duration as ``validity``."""
+# Told beside the terms, on some of them only
+_APART = {'template_name', 'renewal_changes', 'related'}
+
+
+def changes(before, after, slack=0) -> list:
+    """The fields two terms differ by, the duration as ``validity`` beyond *slack* seconds. Terms kept by a
+    2.254 have fewer fields: only those both have are compared."""
     if not before or not after or before.get('digest') == after.get('digest'):
         return []
-    found = [f for f in _COMPARED if before.get(f) != after.get(f)]
-    if _lasts(before) != _lasts(after):
+    found = [f for f in _COMPARED if f in before and f in after and before[f] != after[f]]
+    was, now = _lasts(before), _lasts(after)
+    if was != now and not (isinstance(was, int) and isinstance(now, int) and abs(was - now) <= slack):
         found.append('validity')
     if before.get('related') or after.get('related'):
         found += ['related_certificate'] if changes(before.get('related'), after.get('related')) else []
-    return found or ['extensions']
+    return found or ([] if slack or (before.keys() ^ after.keys()) - _APART else ['extensions'])
 
 
 # --- the issuance of a request, rehearsed
 
 class _Read(NamedTuple):
     issuer: Issuer
-    fixed_end: bool
-    digest: str
+    how: dict
+    terms: dict
+
+    def of(self, certificate) -> dict:
+        return terms_of(certificate, self.issuer, **self.how)
 
 
 class Outcome(NamedTuple):
-    """``terms`` of what approving would issue, or the ``error`` it would meet; both None when it issues nothing."""
+    """``terms`` of what approving would issue, or the ``error`` it would meet; both None when it issues nothing.
+    *of_related*: the error is the one of the second certificate of a pair."""
     terms: Optional[dict] = None
     error: Optional[str] = None
     read: tuple = ()
+    of_related: bool = False
 
     @property
     def digest(self):
         return self.terms['digest'] if self.terms else None
+
+
+class _RelatedRefused(Exception):
+    """What the second certificate of a pair met, its cause."""
 
 
 def _issues(approval) -> bool:
@@ -318,30 +367,57 @@ def rehearse(approval) -> Outcome:
     """What approving *approval* now would issue. The session is rolled back: call it with nothing pending."""
     if not _issues(approval):
         return Outcome()
-    from services.protocol_approval import request_data
-    request_id = approval.id
-    try:
-        data = request_data(approval)
-        if approval.request_type == 'renewal':
-            return _renewal(data, approval)
-        from api.v2.policies import _issue_approved_certificate
-        from services import protocol_approval
-        from services.approval_gate import stored_ca
-        run = (protocol_approval.rehearsed_issuance(approval, data) if protocol_approval.is_protocol_request(approval)
-               else lambda: _issue_approved_certificate(approval))
-        issuer, fixed_end = issuer_of(stored_ca(data)), protocol_approval.end_asked_for(approval, data)
-        certificate = _until_signed(run)
+    from api.v2.policies import _issue_approved_certificate
+    from services import protocol_approval
+    from services.approval_gate import stored_ca
+    data = protocol_approval.request_data(approval)
+    if approval.request_type == 'renewal':
+        return _told(f'Approval #{approval.id}', lambda: _renewal(data, approval))
+    if protocol_approval.is_protocol_request(approval):
+        run, how = protocol_approval.rehearsed_issuance(approval, data), protocol_approval.how_issued(approval, data)
+    else:  # the key of the issue form is made for each issuance; the one of a CSR is its requester's
+        run, how = lambda: _issue_approved_certificate(approval), {'given_key': approval.request_type == 'csr'}
+    return rehearse_issuance(f'Approval #{approval.id}', lambda: stored_ca(data), run, **how)
+
+
+def rehearse_issuance(label, ca_of, issue, **how) -> Outcome:
+    """What *issue* would sign under the CA *ca_of* gives; *how*: see ``terms_of``."""
+    def told():
+        issuer = issuer_of(ca_of())
+        certificate = _until_signed(issue)
         if certificate is None:
             return Outcome()
-        terms = terms_of(certificate, issuer, fixed_end)
-        return Outcome(terms, None, (_Read(issuer, fixed_end, terms['digest']),))
+        read = _Read(issuer, how, {})
+        terms = read.of(certificate)
+        return Outcome(terms, None, (read._replace(terms=terms),))
+    return _told(label, told)
+
+
+def _told(label, read) -> Outcome:
+    from services.ad_connector.lookup import answers_kept
+    try:
+        with answers_kept():
+            return read()
     except Exception as e:  # noqa: BLE001 - told to the approver, whose approval would meet it too
         db.session.rollback()
-        if is_locked(e):
-            raise  # SQLite held by another writer: to be tried again, not a reason to tell
-        from api.v2.policies import issue_error_text
-        logger.info('Approval #%s: what it would issue cannot be told: %s', request_id, e)
-        return Outcome(error=issue_error_text(e))
+        related = isinstance(e, _RelatedRefused)
+        cause = e.__cause__ if related else e
+        if is_locked(cause):
+            raise cause  # SQLite held by another writer: to be tried again, not a reason to tell
+        logger.info('%s: what it would issue cannot be told: %s', label, cause)
+        return Outcome(error=_reading_error(cause), of_related=related)
+
+
+def _reading_error(e) -> str:
+    """Why a reading failed, nothing having been attempted: never what a library said of a key."""
+    from api.v2.policies import issue_error_text
+    from services.protocol_approval import GENERIC_ISSUE_ERROR
+    text = issue_error_text(e)
+    if isinstance(e, signature_watch.SigningKeyUnavailable) or 'signing key' in str(e):
+        return 'The signing key of the CA cannot be loaded. Check the server logs.'
+    if 'is offline' in text:
+        return 'The CA is offline: bring it back online first'
+    return 'Unexpected error. Check the server logs.' if text == GENERIC_ISSUE_ERROR else text
 
 
 def _renewal(data, approval) -> Outcome:
@@ -351,29 +427,49 @@ def _renewal(data, approval) -> Outcome:
     cert, scope, options = approved_renewal(approval, data)
     if cert is None:
         return Outcome()
-    told, read = [], []
+    told, reads = [], []
     with scope():
-        for original, ca, stage in rehearsed_members(cert, **options):
-            issuer = issuer_of(ca)
-            certificate = _until_signed(stage)
+        members = rehearsed_members(cert, **options)
+        for index, (original, ca, stage) in enumerate(members):
+            read = _Read(issuer_of(ca), {'given_key': not options['rekey'], 'paired': len(members) > 1}, {})
+            try:
+                certificate = _until_signed(stage)
+            except Exception as e:
+                if index:
+                    raise _RelatedRefused() from e
+                raise
             if certificate is None:
                 return Outcome()
-            terms = terms_of(certificate, issuer)
-            read.append(_Read(issuer, False, terms['digest']))
-            told.append({**terms, 'renewal_changes': changes(terms_of(original, issuer), terms)})
+            terms = read.of(certificate)
+            reads.append(read._replace(terms=terms))
+            told.append({**terms, 'renewal_changes': changes(_as_renewed(read, original), terms, slack=60)})
     terms = told[0]
     if len(told) > 1:
         terms['related'] = told[1]
         terms['digest'] = hashlib.sha256(''.join(t['digest'] for t in told).encode()).hexdigest()
-    return Outcome(terms, None, tuple(read))
+    return Outcome(terms, None, tuple(reads))
+
+
+def _as_renewed(read, original) -> dict:
+    """The terms of *original*, with the duration its renewal counts it for: backdated or not, to a few
+    seconds when it was issued before both ends shared a clock."""
+    from services.cert.renewal import _requested_seconds
+    terms = read.of(original)
+    return terms if terms['no_expiry'] else {**terms, 'validity_seconds': _requested_seconds(original, None)}
 
 
 @contextlib.contextmanager
 def signing_only(outcome: Outcome):
     """Inside the block a CA signs no certificate but those of *outcome*, whatever changed since."""
-    with signature_watch.expecting(lambda certificate: any(
-            terms_of(certificate, r.issuer, r.fixed_end)['digest'] == r.digest for r in outcome.read)):
+    with signature_watch.expecting(outcome.read and (lambda certificate: any(
+            r.of(certificate)['digest'] == r.terms['digest'] for r in outcome.read))):
         yield
+
+
+def differing(outcome: Outcome, certificate) -> list:
+    """The fields of *certificate*, refused by ``signing_only``, that were not read; [] when nothing was."""
+    return min((changes(r.terms, r.of(certificate)) for r in outcome.read),
+               key=len, default=[])
 
 
 @contextlib.contextmanager
@@ -386,7 +482,7 @@ def signing_as_approved(approval):
     if not terms:
         yield
         return
-    with signing_only(Outcome(terms, None, (_Read(issuer_of(stored_ca(data)), False, terms['digest']),))):
+    with signing_only(Outcome(terms, None, (_Read(issuer_of(stored_ca(data)), {}, terms),))):
         yield
 
 
@@ -417,8 +513,11 @@ def of_issued(approval) -> Optional[dict]:
             or (row.renewed_at and (approval.resolved_at is None or row.renewed_at > approval.resolved_at))):
         return None
     ca = CA.query.filter_by(refid=row.caref).first() if row.caref else None
+    from services import protocol_approval
+    how = (protocol_approval.how_issued(approval, protocol_approval.request_data(approval))
+           if protocol_approval.is_protocol_request(approval) else {'given_key': approval.request_type == 'csr'})
     try:
-        return terms_of(x509.load_pem_x509_certificate(base64.b64decode(row.crt)), issuer_of(ca))
+        return terms_of(x509.load_pem_x509_certificate(base64.b64decode(row.crt)), issuer_of(ca), **how)
     except Exception as e:  # noqa: BLE001 - a row that does not read leaves the lists readable
         logger.warning('Certificate of approval request #%s not read: %s', approval.id, e)
         return None

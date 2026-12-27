@@ -32,7 +32,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from utils.key_codec import load_pem_bytes, refuse_eddsa_key
 from utils.signing_hash import PssBoundRSAKey
-from utils.signature_watch import watched
+from utils.signature_watch import loading_key, watched
 from services.cabf.gate import gate_ca_key
 
 logger = logging.getLogger(__name__)
@@ -66,12 +66,13 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False, prv=None):
         # Refused on load as a software key is (HsmService.sign still refuses on its own): before
         # loading when a public key is cached, and by label when a module cannot load it
         _refuse_hsm_key_in_fips_mode(ca.hsm_key_id, cached_only=True)
-        try:
-            key = load_hsm_private_key(ca.hsm_key_id)
-        except (ValueError, UnsupportedAlgorithm):
-            # UnsupportedAlgorithm: a curve the module cannot build, not a ValueError
-            _refuse_hsm_key_in_fips_mode(ca.hsm_key_id)
-            raise
+        with loading_key():
+            try:
+                key = load_hsm_private_key(ca.hsm_key_id)
+            except (ValueError, UnsupportedAlgorithm):
+                # UnsupportedAlgorithm: a curve the module cannot build, not a ValueError
+                _refuse_hsm_key_in_fips_mode(ca.hsm_key_id)
+                raise
         _refuse_hsm_key_in_fips_mode(ca.hsm_key_id)
         return watched(gate_ca_key(ca, bind_signature_scheme(key, scheme)))
 
@@ -82,11 +83,11 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False, prv=None):
             "(neither local nor HSM)"
         )
 
-    pem = load_pem_bytes(prv, context=f"CA {getattr(ca, 'refid', ca.id)}")
-    refuse_eddsa_key(pem, f"CA '{getattr(ca, 'descr', None) or getattr(ca, 'refid', ca.id)}'")
-    return watched(gate_ca_key(ca, bind_signature_scheme(serialization.load_pem_private_key(
-        pem, password=None, backend=default_backend()
-    ), scheme)))
+    with loading_key():
+        pem = load_pem_bytes(prv, context=f"CA {getattr(ca, 'refid', ca.id)}")
+        refuse_eddsa_key(pem, f"CA '{getattr(ca, 'descr', None) or getattr(ca, 'refid', ca.id)}'")
+        key = serialization.load_pem_private_key(pem, password=None, backend=default_backend())
+    return watched(gate_ca_key(ca, bind_signature_scheme(key, scheme)))
 
 
 def _refuse_hsm_key_in_fips_mode(hsm_key_id, cached_only: bool = False) -> None:

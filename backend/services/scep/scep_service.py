@@ -72,8 +72,9 @@ logger = logging.getLogger(__name__)
 
 
 def notify_intune_failure(intune_client, transaction_id, csr_data, description):
-    """Tell Intune a request it validated will not be issued; best effort."""
-    if intune_client is None:
+    """Tell Intune a request it validated will not be issued; best effort, and never while an approver reads it."""
+    from utils.signature_watch import rehearsing
+    if intune_client is None or rehearsing():
         return
     try:
         intune_client.send_failure_notification(

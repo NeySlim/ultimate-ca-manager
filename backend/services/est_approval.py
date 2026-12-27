@@ -72,5 +72,6 @@ def _gone(approval, data):
     return None
 
 
-protocol_approval.register('est_enroll', _issue, gone=_gone, ask=_ask_directory, rehearse=_rehearse)
+protocol_approval.register('est_enroll', _issue, gone=_gone, ask=_ask_directory, rehearse=_rehearse,
+                          given_key=lambda data: data.get('operation') != 'serverkeygen')
 

@@ -69,6 +69,29 @@ def test_a_scep_rejection_does_not_undo_an_approval_committed_meanwhile(
             assert db.session.get(SCEPRequest, request_id).status == 'approved'
 
 
+def test_two_scep_approvals_at_once_keep_one_certificate(app, auth_client, create_ca, monkeypatch, two_connections):
+    """The second one goes through while the first signs: the first reads that it is decided, and keeps nothing."""
+    from utils import ct_client
+    ca = create_ca(cn='SCEP twice CA')
+    request_id = _scep_pending(app, ca)
+    real, answers, racer = ct_client.apply_ct_policy, [], []
+
+    def approve():
+        answers.append(auth_client.post(f'/api/v2/scep/{request_id}/approve', json={}).status_code)
+
+    def signing(certificate, *args, **kwargs):
+        if not racer:
+            racer.append(threading.Thread(target=approve))
+            racer[0].start()
+            racer[0].join(60)
+        return real(certificate, *args, **kwargs)
+    monkeypatch.setattr(ct_client, 'apply_ct_policy', signing)
+    with two_connections():
+        before = _state(app, ca)[0]
+        approve()
+        assert _state(app, ca)[0] - before == 1 and answers == [200, 409], answers
+
+
 # --- The approval queue: one decision per request -------------------------------------------------
 
 @pytest.mark.parametrize('kind', ['certificate', 'csr'])

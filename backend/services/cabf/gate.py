@@ -72,14 +72,20 @@ class _GatedKey:
 
 
 class CabfGatedRSAKey(_GatedKey):
-    def sign(self, data, padding_alg, algorithm):
+    def cabf_inspect(self, data, padding_alg, algorithm):
         self._cabf_check(data, padding_alg, algorithm)
+
+    def sign(self, data, padding_alg, algorithm):
+        self.cabf_inspect(data, padding_alg, algorithm)
         return self._cabf_key.sign(data, padding_alg, algorithm)
 
 
 class CabfGatedECKey(_GatedKey):
-    def sign(self, data, signature_algorithm):
+    def cabf_inspect(self, data, signature_algorithm):
         self._cabf_check(data, None, signature_algorithm)
+
+    def sign(self, data, signature_algorithm):
+        self.cabf_inspect(data, signature_algorithm)
         return self._cabf_key.sign(data, signature_algorithm)
 
 

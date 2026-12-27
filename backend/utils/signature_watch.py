@@ -5,6 +5,7 @@ comes from the issuance itself: ``rehearsal`` runs it up to its signature and si
 ``expecting`` lets it sign only the certificates that were read.
 """
 import contextvars
+import logging
 from contextlib import contextmanager
 
 from asn1crypto import core, x509 as asn1_x509
@@ -12,8 +13,10 @@ from cryptography import x509
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
+logger = logging.getLogger(__name__)
 _WATCH = contextvars.ContextVar('signature_watch', default=None)
 _REHEARSAL = object()
+_NOTHING_READ = object()
 
 
 class Rehearsed(BaseException):
@@ -52,8 +55,9 @@ def rehearsal():
 
 @contextmanager
 def expecting(as_read):
-    """Inside the block a CA key signs a certificate only when *as_read* (a certificate -> bool) says so."""
-    token = _WATCH.set(as_read)
+    """Inside the block a CA key signs a certificate only when *as_read* (a certificate -> bool) says so,
+    none at all when it is None: nothing could be read."""
+    token = _WATCH.set(as_read or _NOTHING_READ)
     try:
         yield
     finally:
@@ -64,6 +68,37 @@ def expecting(as_read):
 def _nothing_committed(session):
     if rehearsing() and not session.in_nested_transaction():
         raise RehearsalWrote('An issuance rehearsed for its approver tried to commit')
+
+
+@event.listens_for(Session, 'do_orm_execute')
+def _no_row_locked(state):
+    """A reading waits for no other transaction, and makes none wait."""
+    if rehearsing() and state.is_select and state.statement._for_update_arg is not None:
+        unlocked = state.statement._generate()
+        unlocked._for_update_arg = None
+        state.statement = unlocked
+
+
+class SigningKeyUnavailable(Exception):
+    """The key of a CA did not load while an approver read or decided: the library's words are for the logs."""
+
+    def __init__(self):
+        super().__init__('The signing key of the CA cannot be loaded')
+
+
+@contextmanager
+def loading_key():
+    """Around the load of a CA key: inside a watch, what a library says of it stays in the logs."""
+    from fips_mode import FipsRestricted
+    try:
+        yield
+    except FipsRestricted:
+        raise
+    except Exception as e:
+        if _WATCH.get() is None:
+            raise
+        logger.error('The signing key of a CA cannot be loaded: %s', e, exc_info=True)
+        raise SigningKeyUnavailable() from None
 
 
 def watched(key):
@@ -93,10 +128,19 @@ class _WatchedKey:
             if watch is _REHEARSAL:
                 if certificate is None:
                     raise RehearsalWrote('An issuance rehearsed for its approver tried to sign something else')
+                self._inspected(data, *args, **kwargs)  # what the CA/Browser Forum mode refuses is read too
                 raise Rehearsed(certificate)
+            if certificate is not None and watch is _NOTHING_READ:
+                self._inspected(data, *args, **kwargs)  # its refusal may be why: told with its violations
+                raise NotAsRead(certificate)
             if certificate is not None and not watch(certificate):
                 raise NotAsRead(certificate)
         return self._watched_key.sign(data, *args, **kwargs)
+
+    def _inspected(self, data, *args, **kwargs):
+        inspect = getattr(self._watched_key, 'cabf_inspect', None)
+        if inspect is not None:
+            inspect(data, *args, **kwargs)
 
     def __copy__(self):
         return self

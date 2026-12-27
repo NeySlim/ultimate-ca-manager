@@ -259,3 +259,6 @@ tests/test_ca_parent_gone_routes.py
 tests/test_last_admin_concurrency.py
 tests/test_decided_during_signature.py
 tests/test_one_decision_per_request.py
+tests/test_approval_terms_changes.py
+tests/test_scep_request_terms.py
+tests/test_issuance_clock.py

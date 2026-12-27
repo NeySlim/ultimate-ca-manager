@@ -87,7 +87,16 @@ _answers = contextvars.ContextVar('ad_connector_answers', default=None)
 
 @contextlib.contextmanager
 def answers_kept():
-    """Each question asked within is asked once. Sealed before a row is locked, no lock waits for the directory."""
+    """Each question asked within is asked once, a block inside another sharing its answers. Sealed before
+    a row is locked, no lock waits for the directory."""
+    outer = _answers.get()
+    if outer is not None:
+        sealed = outer.sealed
+        try:
+            yield outer
+        finally:
+            outer.sealed = sealed
+        return
     answers = _Answers()
     token = _answers.set(answers)
     try:

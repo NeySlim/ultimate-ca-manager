@@ -95,17 +95,19 @@ class _Handler:
     notice: Optional[Callable] = None  # (approval, data): the closure told outside (Intune)
     ask: Optional[Callable] = None  # (approval, data): asks the directory all the issuance will read of it
     rehearse: Optional[Callable] = None  # (approval, data): the signature alone, when ``issue`` needs more than it
-    ends_on: Optional[Callable] = None  # (data) -> whether the client asked for an end date, not a duration
+    dates_asked: Optional[Callable] = None  # (data) -> which ends the client asked for by date
+    given_key: Optional[Callable] = None  # (data) -> whether the key certified is the one of the request
 
 
 _HANDLERS = {}
 
 
 def register(request_type: str, issue: Callable, closed: Callable = None, gone: Callable = None,
-             notice: Callable = None, ask: Callable = None, rehearse: Callable = None, ends_on: Callable = None):
+             notice: Callable = None, ask: Callable = None, rehearse: Callable = None,
+             dates_asked: Callable = None, given_key: Callable = None):
     """Declare how a protocol issues its approved requests and follows closed ones."""
     _HANDLERS[request_type] = _Handler(issue=issue, closed=closed, gone=gone, notice=notice, ask=ask,
-                                       rehearse=rehearse, ends_on=ends_on)
+                                       rehearse=rehearse, dates_asked=dates_asked, given_key=given_key)
 
 
 def _handler(request_type):
@@ -436,9 +438,12 @@ def rehearsed_issuance(approval, data) -> Callable:
     return lambda: (handler.rehearse or handler.issue)(approval, data)
 
 
-def end_asked_for(approval, data) -> bool:
+def how_issued(approval, data) -> dict:
+    """What a protocol request fixes of its certificate: ``fixed_start`` and ``fixed_end``, dates it gave, and
+    ``given_key``, its own key."""
     handler = _handler(approval.request_type)
-    return bool(handler is not None and handler.ends_on is not None and handler.ends_on(data))
+    dates = handler.dates_asked(data) if handler is not None and handler.dates_asked is not None else {}
+    return {**dates, 'given_key': handler is None or handler.given_key is None or handler.given_key(data)}
 
 
 @contextlib.contextmanager

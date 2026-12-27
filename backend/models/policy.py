@@ -184,6 +184,10 @@ class CertificatePolicy(db.Model):
         return data
 
 
+# Told of the second certificate of a pair to who may not read it
+_RELATED_REFUSED = 'The second certificate of the pair cannot be issued'
+
+
 class ApprovalRequest(db.Model):
     """
     Tracks certificate approval requests for workflow compliance.
@@ -305,16 +309,16 @@ class ApprovalRequest(db.Model):
         ids = {row_id((r._stored() or {}).get('template_id')) for r in requests} - {None}
         return CertificateTemplate.query.filter(CertificateTemplate.id.in_(ids)).all() if ids else []
 
-    def _terms_told(self, outcome) -> dict:
+    def _terms_told(self, outcome, related, alone) -> dict:
         """``terms`` of the certificate: those issued now while pending, else those of the decision.
         ``terms_error``: why they cannot be told; ``terms_changed``: what differs from the request made."""
         from services import approval_terms
         asked = approval_terms.stored(self)
         told = {'terms': asked, 'terms_error': None, 'terms_changed': []}
         if self.status != 'pending':
-            told['terms'] = asked or approval_terms.of_issued(self)  # decided before the terms were kept
+            told['terms'] = asked or (approval_terms.of_issued(self) if alone else None)  # decided before the terms were kept
         elif outcome is not None and (outcome.terms or outcome.error):
-            told.update(terms=outcome.terms, terms_error=outcome.error,
+            told.update(terms=outcome.terms, terms_error=outcome.error if related or not outcome.of_related else _RELATED_REFUSED,
                         terms_changed=approval_terms.changes(asked, outcome.terms))
         return told
 
@@ -340,8 +344,9 @@ class ApprovalRequest(db.Model):
         """``(ca_id, {'names', 'trigger_names'})`` of the second certificate ``to_dict`` tells without its names, or None."""
         return _related(self._stored())
 
-    def to_dict(self, outcome=None, related=False):
-        """*outcome*: what approving would issue now (``services.approval_terms``), for a request read alone.
+    def to_dict(self, outcome=None, related=False, alone=False):
+        """*alone*: a request read by itself, with *outcome*, what approving would issue now
+        (``services.approval_terms``), or the certificate a request decided without its terms issued.
         *related*: its reader may read the second certificate too, whose terms are left out otherwise."""
         result = {
             'id': self.id,
@@ -361,10 +366,13 @@ class ApprovalRequest(db.Model):
             'expires_at': utc_isoformat(self.expires_at),
             'resolved_at': utc_isoformat(self.resolved_at),
         }
+        if outcome is not None and outcome.digest:  # an approval of other terms than those of now no longer counts
+            result['approvals'] = [{**v, 'outdated': True} if self.outdated(v, outcome.digest) else v
+                                   for v in result['approvals']]
         # Include certificate request summary if available
         if self.request_data:
             summary = self._summary()
-            result['request_summary'] = {**summary, **self._terms_told(outcome)}
+            result['request_summary'] = {**summary, **self._terms_told(outcome, related, alone)}
             if not related and result['request_summary']['terms']:
                 result['request_summary']['terms'] = {
                     k: v for k, v in result['request_summary']['terms'].items() if k != 'related'}
