@@ -299,6 +299,85 @@ def test_a_name_is_shown_on_one_line_without_a_hidden_character():
     assert approval_names.names_of(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'a\nCN:b\u202ec')])) == ['CN:a\ufffdCN:b\ufffdc']
 
 
+# --- the names judged and shown are those issued
+
+def _issued_names(app, cert):
+    return set(approval_names.object_names(cert))
+
+
+@pytest.fixture
+def protected(app):
+    """Puts a policy over `*.prod.test` on a CA; yields a function returning its id."""
+    from contextlib import ExitStack
+    from tests.protocol_approval_support import approval_policy
+    with ExitStack() as stack:
+        def write(ca_id):
+            pid = stack.enter_context(approval_policy(app, ca_id, f'names-issued-{_tag()}', operations=['issuance', 'renewal']))
+            with app.app_context():
+                db.session.get(CertificatePolicy, pid).rules = json.dumps({'san_restrictions': {'dns_pattern': '*.prod.test'}})
+                db.session.commit()
+            return pid
+        yield write
+
+
+def test_an_est_renewal_without_san_is_judged_by_the_names_it_keeps(app, client, est_config, protected, auth_client):  # noqa: F811
+    from cryptography.hazmat.primitives import serialization
+    from tests.test_est_rfc7030_conformance import _issued
+    with app.app_context():
+        _set_config('est_enabled', 'true')
+        ca_id = CA.query.filter_by(refid=est_config['refid']).one().id
+    csr, _ = _make_csr('est-kept', san_names=('db.prod.test', 'www.sandbox.test'))
+    leaf = _issued(_post_csr(client, 'simpleenroll', csr, headers=_basic_auth()))
+    pid = protected(ca_id)
+    again, _ = _make_csr('est-kept')
+    pem = leaf.public_bytes(serialization.Encoding.PEM).decode()
+    assert _post_csr(client, 'simplereenroll', again, client_cert_pem=pem).status_code == 202
+    (approval_id, _s, _d, _c), = requests_of(app, pid)
+    summary = _summary(auth_client, approval_id)['request_summary']
+    assert summary['names'] == ['CN:est-kept', 'DNS:db.prod.test', 'DNS:www.sandbox.test']
+    assert summary['trigger_names'] == ['DNS:db.prod.test']
+    approve(auth_client, approval_id)
+    renewed = _issued(_post_csr(client, 'simplereenroll', again, client_cert_pem=pem))
+    assert _issued_names(app, renewed) == set(summary['names'])
+
+
+def test_a_wstep_renewal_without_san_is_judged_by_the_names_it_keeps(app, client, wstep_config, protected, auth_client):  # noqa: F811
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from services.ca_service import CAService
+    from tests.test_protocol_approval_wstep import _issued_cert_from_rstr, _pending, _query_rst
+    from tests.test_wstep_renew_tls import _cmc_renewal, _post, _rst
+    old_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    subject = _directory('wstep-kept')
+    with app.app_context():
+        pem, _serial = CAService.sign_csr_from_crypto(
+            ca=db.session.get(CA, wstep_config['id']), csr=_csr(old_key, subject), validity_days=30, source='wstep',
+            override_san=[x509.DNSName('db.prod.test'), x509.DNSName('www.sandbox.test')])
+    old = x509.load_pem_x509_certificate(pem.encode())
+    pid = protected(wstep_config['id'])
+    bare = _csr(rsa.generate_private_key(public_exponent=65537, key_size=2048), subject)
+    request_id = _pending(_post(client, _rst(_cmc_renewal(bare, [(old_key, old)])), tls_cert=old))
+    (approval_id, _s, _d, _c), = requests_of(app, pid)
+    summary = _summary(auth_client, approval_id)['request_summary']
+    assert summary['names'] == ['CN:wstep-kept', 'DNS:db.prod.test', 'DNS:www.sandbox.test']
+    approve(auth_client, approval_id)
+    renewed = _issued_cert_from_rstr(_post(client, _query_rst(request_id), tls_cert=old).data)
+    assert _issued_names(app, renewed) == set(summary['names'])
+
+
+@pytest.mark.parametrize('protocol', ['est', 'acme', 'wstep'])
+def test_the_names_the_signature_adds_are_shown(app, scoped_ca, key, protocol):
+    """A CN that is a host name becomes a DNS name, a request without subject takes its first SAN as CN."""
+    ca_id, pid = scoped_ca
+    bare = (x509.CertificateSigningRequestBuilder().subject_name(x509.Name([])).add_extension(
+        x509.SubjectAlternativeName([x509.DNSName('db.prod.test')]), critical=True).sign(key, hashes.SHA256()))
+    with app.test_request_context():
+        ca = db.session.get(CA, ca_id)
+        for csr in (_csr(key, _directory('db.prod.test')), bare):
+            _asked(protocol, app, ca, csr, csr.subject)
+        rows = ApprovalRequest.query.filter_by(policy_id=pid).order_by(ApprovalRequest.id).all()
+        assert [r.to_dict()['request_summary']['names'] for r in rows] == [['CN:db.prod.test', 'DNS:db.prod.test']] * 2
+
+
 # --- each name judged apart
 
 def _of_form(cn, sans):

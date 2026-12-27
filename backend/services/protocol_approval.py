@@ -11,7 +11,7 @@ import hashlib
 import json
 import logging
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Callable, NamedTuple, Optional
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
@@ -66,6 +66,10 @@ NOT_COMBINED = 'The names of this request need approvals that cannot be combined
 
 class ApprovalsNotCombined(ApprovalGateUnavailable):
     """No approval can ever cover the names of the request: a final refusal, not a failure of UCM."""
+
+
+class NamesChanged(Exception):
+    """An approved request would be issued with other names than its approver read."""
 
 
 # What EST and WSTEP record when their issuance refuses an approved request
@@ -142,6 +146,31 @@ def csr_names(csr):
     except Exception:
         dns = []
     return common_names(csr.subject), dns
+
+
+class IssuedNames(NamedTuple):
+    """The names of the certificate a request is issued as: what its policies judge and its approvers read."""
+    cn: list
+    dns: list
+    shown: list
+
+
+def issued_names(csr, cert_type, *, override_subject=None, override_san=None, renewal_of=None,
+                 san_template=None) -> IssuedNames:
+    """The names the signature gives *csr* (the arguments of ``sign_csr``), by the signature's own rule;
+    all those known of a request it would refuse."""
+    from services.trust_store.csr_operations_mixin import certificate_names
+    try:
+        subject, sans, *_ = certificate_names(
+            csr, cert_type, override_subject=override_subject, override_san=override_san, renewal_of=renewal_of,
+            san_template=san_template)
+    except Exception as e:  # noqa: BLE001 - refused at issuance: until then, judged by every name it carries
+        logger.debug('Names of a request the signature refuses: %s', e)
+        subject = override_subject if override_subject is not None else csr.subject
+        sans = [*(override_san or ()), *(approval_names.sans_of(csr) if override_san is None else ()),
+                *(approval_names.sans_of(renewal_of) if renewal_of is not None else ())]
+    return IssuedNames(common_names(subject), [n.value for n in sans if isinstance(n, x509.DNSName)],
+                       approval_names.names_of(subject, sans))
 
 
 def request_data(approval) -> dict:

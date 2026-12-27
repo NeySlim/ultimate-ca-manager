@@ -15,9 +15,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 
 from models import CA, Certificate, db
 from services import protocol_approval
-from services.approval_names import names_of, sans_of
 from services.protocol_approval import ProtocolRequestGone
-from utils.dn_parse import common_names
 from utils.validity import stored_validity
 
 logger = logging.getLogger(__name__)
@@ -28,15 +26,20 @@ def certificate_identity(cert) -> str:
     return 'cert:' + hashlib.sha256(cert.public_bytes(Encoding.DER)).hexdigest()
 
 
+def _issued(csr, template, subject, san, signing_cert):
+    """The names of the certificate the request is issued as; *subject*: the CSR's or the one UCM sets."""
+    from services.wstep.wstep_service import _template_profile
+    return protocol_approval.issued_names(
+        csr, _template_profile(template, csr)[0], override_subject=None if subject == csr.subject else subject,
+        override_san=san, renewal_of=signing_cert, san_template=template)
+
+
 def make_gate(ca, *, operation, profile, identity=None, extra=None):
     """The gate ``wstep_service.issue`` and the renewals call before signing.
     A renewal's identity is the certificate it renews; the decision replays *profile*."""
     def gate(*, csr, template, subject, san, signing_cert=None, renewed=None):
         requester = certificate_identity(signing_cert) if signing_cert is not None else identity
-        if san is not None:
-            dns = [n.value for n in san if isinstance(n, x509.DNSName)]
-        else:
-            dns = protocol_approval.csr_names(csr)[1]
+        issued = _issued(csr, template, subject, san, signing_cert)
         data = dict(extra or {}, operation=operation, profile_id=getattr(profile, 'id', None),
                     profile_name=getattr(profile, 'name', None), profile_realm=getattr(profile, 'realm', None))
         csr_ref = protocol_approval.csr_ref(csr)
@@ -45,13 +48,26 @@ def make_gate(ca, *, operation, profile, identity=None, extra=None):
         if renewal_of is not None:
             data['renewal_of'] = renewal_of.public_bytes(Encoding.PEM).decode()
         return protocol_approval.gate_protocol_issuance(
-            'wstep', ca=ca, template_id=getattr(template, 'id', None), cn=common_names(subject), san_list=dns,
-            names=names_of(subject, san if san is not None else sans_of(csr)),
+            'wstep', ca=ca, template_id=getattr(template, 'id', None), cn=issued.cn, san_list=issued.dns,
+            names=issued.shown,
             csr_pem=csr.public_bytes(Encoding.PEM).decode(), identity=requester,
             # By refid, which a restore keeps; the id form names requests held before it
             protocol_ref=protocol_approval.make_ref('wstep', operation, ca.refid, requester, csr_ref),
             former_refs=(protocol_approval.make_ref('wstep', operation, ca.id, requester, csr_ref),),
             renewal=operation == 'renew', extra=data)
+    return gate
+
+
+NAMES_CHANGED = 'its names changed since the approval request'
+
+
+def _names_as_approved(data):
+    """The gate of an approved request: the names the directory gives now must be those its approver read.
+    A request held before 3.13 did not record them."""
+    def gate(*, csr, template, subject, san, signing_cert=None, renewed=None):
+        read = data.get('names')
+        if isinstance(read, list) and set(read) != set(_issued(csr, template, subject, san, signing_cert).shown):
+            raise protocol_approval.NamesChanged(NAMES_CHANGED)
     return gate
 
 
@@ -126,7 +142,7 @@ def _issue(approval, data):
         if not err:
             # The proof of possession was checked when the request came in
             cert_pem, err = wstep_service._sign_renewal(
-                ca, signing_cert, db_cert, csr, validity_days, 'wstep', require_pop,
+                ca, signing_cert, db_cert, csr, validity_days, 'wstep', require_pop, _names_as_approved(data),
                 on_stored=protocol_approval.linker(approval), profile=profile,
                 validity_seconds=validity_seconds)
     else:
@@ -134,7 +150,7 @@ def _issue(approval, data):
         # arrival, so an expiry, a revocation or a renewal since withdraws it
         renewed = x509.load_pem_x509_certificate(data['renewal_of'].encode()) if data.get('renewal_of') else None
         cert_pem, err = wstep_service.issue(
-            ca, csr.public_bytes(Encoding.DER), validity_days, require_pop=require_pop,
+            ca, csr.public_bytes(Encoding.DER), validity_days, require_pop=require_pop, gate=_names_as_approved(data),
             kerberos_principal=data.get('kerberos_principal'), approved_renewal=renewed,
             on_stored=protocol_approval.linker(approval), profile=profile, validity_seconds=validity_seconds)
     if err:

@@ -674,6 +674,9 @@ def est_validity():
     return days, seconds
 
 
+EST_CERT_TYPE = 'device_cert'
+
+
 def sign_est_csr(ca, csr, *, renewal_of=None, supersedes=None, on_stored=None, renews=None):
     """Sign an EST request (direct or approved): ``(cert_pem, serial)``. *renews*: rows of the
     entity the request designates without renewing them (serverkeygen by its client certificate)."""
@@ -683,7 +686,7 @@ def sign_est_csr(ca, csr, *, renewal_of=None, supersedes=None, on_stored=None, r
         renewal_of, x509.load_pem_x509_certificate(base64.b64decode(ca.crt), default_backend()), 'EST')
         if renewal_of is not None else None)
     return CAService.sign_csr_from_crypto(
-        ca=ca, csr=csr, validity_days=days, validity_seconds=seconds, source='est', cert_type='device_cert',
+        ca=ca, csr=csr, validity_days=days, validity_seconds=seconds, source='est', cert_type=EST_CERT_TYPE,
         renewal_of=renewal_of, supersedes=supersedes, on_stored=on_stored,
         requester_sid=requester_sid, renews=renews,
     )
@@ -729,7 +732,7 @@ def _approved_delivery(ca, csr, operation, identity, renewed_revoked=False):
     return response
 
 
-def _approval_gate(ca, csr, operation, identity, extra=None):
+def _approval_gate(ca, csr, operation, identity, extra=None, renewal_of=None):
     """``(response, approval)``: the answer for a request a policy holds
     (RFC 7030 §4.2.3: 202 with Retry-After while pending, the certificate
     once approved, 403 once rejected), or ``(None, None)`` to issue now;
@@ -738,11 +741,11 @@ def _approval_gate(ca, csr, operation, identity, extra=None):
     generate twice. The client sends the same request again: it is found by
     its CSR, CA, operation and identity."""
     from services import protocol_approval
-    cn, dns = protocol_approval.csr_names(csr)
+    issued = protocol_approval.issued_names(csr, EST_CERT_TYPE, renewal_of=renewal_of)
     ref = _request_ref(ca, csr, operation, identity)
     try:
         approval = protocol_approval.gate_protocol_issuance(
-            'est', ca=ca, cn=cn, san_list=dns,
+            'est', ca=ca, cn=issued.cn, san_list=issued.dns, names=issued.shown,
             identity=identity, protocol_ref=ref,
             renewal=operation == 'reenroll',
             csr_pem=csr.public_bytes(_crypto_serialization.Encoding.PEM).decode(),
@@ -761,7 +764,7 @@ def _approval_gate(ca, csr, operation, identity, extra=None):
             if protocol_approval.claim_delivery(approval):
                 return None, approval
             # Another retry took this approval: this one is a new request
-            return _approval_gate(ca, csr, operation, identity, extra)
+            return _approval_gate(ca, csr, operation, identity, extra, renewal_of)
         from models import Certificate
         row = db.session.get(Certificate, approval.certificate_id) if approval.certificate_id else None
         if row is None or not row.crt:
@@ -1038,7 +1041,7 @@ def simple_reenroll(label=None):
             return Response('Invalid client certificate', status=400)
         
         held, _approved = _approval_gate(
-            ca, csr, 'reenroll', _est_identity(None),
+            ca, csr, 'reenroll', _est_identity(None), renewal_of=client_cert_obj,
             extra={'label': label, 'renewal_of': client_cert_obj.public_bytes(
                 _crypto_serialization.Encoding.PEM).decode()})
         if held is not None:

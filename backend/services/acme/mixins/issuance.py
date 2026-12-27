@@ -451,12 +451,14 @@ class IssuanceMixin:
             return self._device_approval_gate(order, csr_pem, ca)
         from services.acme import profiles as acme_profiles
         template_id = acme_profiles.issuance_params(getattr(order, 'profile', None)).get('template_id')
-        cn, dns = protocol_approval.csr_names(csr)
+        from models.certificate_template import CertificateTemplate
+        issued = protocol_approval.issued_names(
+            csr, 'server_cert', san_template=db.session.get(CertificateTemplate, template_id) if template_id else None)
         from services.acme.renewal_exemption import RenewalExemption
         self._renewal_exemption = RenewalExemption(order, csr, ca, template_id)
         try:
             approval = protocol_approval.gate_protocol_issuance(
-                'acme', ca=ca, template_id=template_id, cn=cn, san_list=dns, csr_pem=csr_pem,
+                'acme', ca=ca, template_id=template_id, cn=issued.cn, san_list=issued.dns, names=issued.shown, csr_pem=csr_pem,
                 identity=f'account {order.account_id}', protocol_ref=order.order_id,
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url,
