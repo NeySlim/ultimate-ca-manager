@@ -216,19 +216,17 @@ def test_a_policy_that_holds_nothing_holds_no_unreadable_certificate(app, issue,
         assert approval_gate.revocation_policy_for(row) is None
 
 
-@pytest.mark.parametrize('what, held', [('names', True), ('rules', False)])
-def test_an_issuing_ca_that_cannot_be_told_may_be_any(app, issue, create_ca, policies, what, held):
-    """One that does read and is of no CA held here falls under no policy of a CA."""
+@pytest.mark.parametrize('what, governs', [('names', 0), ('rules', 1)])
+def test_an_issuing_ca_that_cannot_be_told_may_be_any(app, issue, policies, what, governs):
+    """A certificate that does read and is of no CA held here falls under no policy of a CA."""
+    from tests.test_certificate_one_name import _cert, _directory, _stored
+    from tests.test_policy_conflicts import KEY
     ca_id, cert_id = issue()
-    ids = [*policies(ca_id, (None, 1, None), operations=REVOKES), *policies(None, (SANDBOX, 1, None), operations=('renewal',))]
-    _spoil(app, cert_id, ids[0], what)
+    ids = [*policies(ca_id, (None, 2, None), operations=REVOKES), *policies(None, (SANDBOX, 1, None), operations=REVOKES)]
+    _spoil(app, cert_id, ids[1], what)
     with app.app_context():
-        from tests.test_certificate_one_name import _cert, _directory, _stored
-        from tests.test_policy_conflicts import KEY
-        stored = db.session.get(Certificate, cert_id)
-        row = Certificate(id=0, crt=stored.crt if what == 'names' else _stored(_cert(KEY, _directory('x.sandbox.test'))))
-        found = approval_gate.revocation_policy_for(row)
-        assert (found and found.id) == (ids[0] if held else None)
+        crt = db.session.get(Certificate, cert_id).crt if what == 'names' else _stored(_cert(KEY, _directory('x.sandbox.test')))
+        assert approval_gate.revocation_policy_for(Certificate(id=0, crt=crt)).id == ids[governs]
 
 
 def test_an_unreadable_member_does_not_block_its_pair(app, issue, policies):
@@ -244,8 +242,9 @@ def test_an_unreadable_member_does_not_block_its_pair(app, issue, policies):
     assert len(requests_of(app, ids[0])) == 2
 
 
-@pytest.mark.parametrize('template_id, held', [('not an id', True), (None, False)])
-def test_an_unreadable_template_may_be_any(app, issue, policies, template_id, held):
+@pytest.mark.parametrize('template_id, crt, held', [
+    ('not an id', None, True), (None, None, False), (None, 'bm90IGEgY2VydGlmaWNhdGU=', False)])
+def test_an_unreadable_template_may_be_any(app, issue, policies, template_id, crt, held):
     from models import CertificateTemplate
     ca_id, cert_id = issue()
     ids = policies(ca_id, (None, 1, None), operations=REVOKES)
@@ -257,7 +256,7 @@ def test_an_unreadable_template_may_be_any(app, issue, policies, template_id, he
         db.session.commit()
         try:
             stored = db.session.get(Certificate, cert_id)
-            row = Certificate(crt=stored.crt, caref=stored.caref, template_id=template_id)
+            row = Certificate(id=0, crt=crt or stored.crt, caref=stored.caref, template_id=template_id)
             found = approval_gate.revocation_policy_for(row)
             assert (found and found.id) == (ids[0] if held else None)
         finally:
