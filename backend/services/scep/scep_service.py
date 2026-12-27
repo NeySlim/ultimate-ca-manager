@@ -1381,6 +1381,7 @@ class SCEPService:
         pending, linked to the approval), ``(None, None)`` otherwise,
         ``(None, error)`` when the policies cannot be read (nothing stored)."""
         from services import protocol_approval
+        from services.approval_names import organization_of
         cn, dns = protocol_approval.csr_names(csr)
         try:
             db.session.flush()
@@ -1391,7 +1392,8 @@ class SCEPService:
                 protocol_ref=protocol_approval.make_ref('scep', scep_req.transaction_id, self.ca_refid),
                 renewal=renewal,
                 extra={'scep_request_id': scep_req.id, 'transaction_id': scep_req.transaction_id,
-                       'profile_id': self.profile_id, 'client_ip': scep_req.client_ip})
+                       'profile_id': self.profile_id, 'client_ip': scep_req.client_ip,
+                       **organization_of(csr.subject)})
         except protocol_approval.ApprovalGateUnavailable as e:
             db.session.rollback()
             return None, str(e)

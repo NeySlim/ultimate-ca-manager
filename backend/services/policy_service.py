@@ -749,6 +749,8 @@ class PolicyEvaluationService:
         names, _, _ = approval_names.of_request(request_type, request_data)
         covered = approval_names.names_covered(policy, names)
         request_data = {**request_data, 'trigger_names': covered}
+        if request_data.get('related_names'):
+            request_data['related_trigger_names'] = approval_names.names_covered(policy, request_data['related_names'])
         if request_type != 'certificate':  # read from the very fields issued, never kept twice
             request_data['names'] = names
         ca = request_scope_ca(request_type, request_data)

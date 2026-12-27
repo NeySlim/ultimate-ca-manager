@@ -461,7 +461,7 @@ class IssuanceMixin:
                 'acme', ca=ca, template_id=template_id, cn=issued.cn, san_list=issued.dns, names=issued.shown, csr_pem=csr_pem,
                 identity=f'account {order.account_id}', protocol_ref=order.order_id,
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
-                       'base_url': self.base_url,
+                       'base_url': self.base_url, **issued.organization,
                        'identifiers': json.loads(order.identifiers)},
                 still_holding=self._renewal_exemption.still_holding)
         except protocol_approval.ApprovalsNotCombined as e:

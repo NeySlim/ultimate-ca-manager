@@ -222,6 +222,37 @@ def create_certificate():
         if refusal:
             return error_response(refusal, 400)
 
+    # The key, refused before an approval is queued as the rest
+    from utils.key_type import parse_issue_key_type, fill_key_params_from_template
+    from utils.issuance_defaults import complete_issue_key
+
+    key_type_in = data.get('key_type') or data.get('keyType')
+    key_size_in = data.get('key_size') or data.get('keySize')
+    # Template key params ("EC-P384", "RSA-3072") are the default when the
+    # request leaves them unset, for API parity with the UI prefill (issue
+    # #226 follow-up); key_size only inherits when the algorithm still
+    # matches (#318).
+    from services.policy_service import PolicyViolation
+    template_id = template.id if template else None
+    try:
+        if template and not pair:
+            key_type_in, key_size_in = fill_key_params_from_template(
+                key_type_in, key_size_in, template.key_type)
+        if not pair:
+            key_type_in, key_size_in = complete_issue_key(
+                key_type_in, key_size_in, ca.id, template_id, curve=data.get('curve'))
+    except PolicyViolation as exc:
+        return error_response(str(exc), 400)
+    try:
+        # A pair names its two keys; key_type and key_size do not apply to it
+        normalized_key = pair[0] if pair else parse_issue_key_type(
+            key_type_in,
+            key_size_in,
+            curve=data.get('curve'),
+        )
+    except ValueError as exc:
+        return error_response(str(exc), 400)
+
     # Policy evaluation — check if approval is required (admins bypass).
     # Fail closed: an error while evaluating the policies must never turn
     # into an issuance without approval. A malformed `san` was enough to
@@ -249,6 +280,11 @@ def create_certificate():
                     f'Policy "{policy.name}" requires approval, and a hybrid pair cannot be '
                     'issued through the approval workflow yet', 400)
             if policy:
+                refused_key, _, _ = PolicyEvaluationService.enforce_rules(
+                    PolicyEvaluationService.applicable_policies(ca.id, data.get('template_id'), data.get('cn'), san_list),
+                    key_type=normalized_key, context={'operation': 'issuance', 'subject': data.get('cn'), 'ca_id': ca.id})
+                if refused_key:
+                    return error_response('Policy violation: ' + '; '.join(refused_key), 400)
                 user_id = g.current_user.id if hasattr(g, 'current_user') else None
                 if not user_id:
                     return error_response('Authentication required for approval workflow', 401)
@@ -280,36 +316,6 @@ def create_certificate():
         # Load the CA key (its certificate was parsed with the state checks)
         from services.hsm.ca_key_loader import get_ca_signing_key
         ca_key = get_ca_signing_key(ca)
-
-        from utils.key_type import parse_issue_key_type, fill_key_params_from_template
-        from utils.issuance_defaults import complete_issue_key
-
-        key_type_in = data.get('key_type') or data.get('keyType')
-        key_size_in = data.get('key_size') or data.get('keySize')
-        # Template key params ("EC-P384", "RSA-3072") are the default when the
-        # request leaves them unset, for API parity with the UI prefill (issue
-        # #226 follow-up); key_size only inherits when the algorithm still
-        # matches (#318).
-        from services.policy_service import PolicyViolation
-        template_id = template.id if template else None
-        try:
-            if template and not pair:
-                key_type_in, key_size_in = fill_key_params_from_template(
-                    key_type_in, key_size_in, template.key_type)
-            if not pair:
-                key_type_in, key_size_in = complete_issue_key(
-                    key_type_in, key_size_in, ca.id, template_id, curve=data.get('curve'))
-        except PolicyViolation as exc:
-            return error_response(str(exc), 400)
-        try:
-            # A pair names its two keys; key_type and key_size do not apply to it
-            normalized_key = pair[0] if pair else parse_issue_key_type(
-                key_type_in,
-                key_size_in,
-                curve=data.get('curve'),
-            )
-        except ValueError as exc:
-            return error_response(str(exc), 400)
 
         new_key = key_algorithms.generate(normalized_key)
         pq_key = key_algorithms.generate(pair[1]) if pair else None

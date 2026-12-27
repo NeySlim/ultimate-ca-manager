@@ -40,7 +40,7 @@ def make_gate(ca, *, operation, profile, identity=None, extra=None):
     def gate(*, csr, template, subject, san, signing_cert=None, renewed=None):
         requester = certificate_identity(signing_cert) if signing_cert is not None else identity
         issued = _issued(csr, template, subject, san, signing_cert)
-        data = dict(extra or {}, operation=operation, profile_id=getattr(profile, 'id', None),
+        data = dict(extra or {}, **issued.organization, operation=operation, profile_id=getattr(profile, 'id', None),
                     profile_name=getattr(profile, 'name', None), profile_realm=getattr(profile, 'realm', None))
         csr_ref = protocol_approval.csr_ref(csr)
         # A Kerberos renewal keeps the certificate it renews, which the approval supersedes

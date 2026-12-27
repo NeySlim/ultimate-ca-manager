@@ -749,7 +749,7 @@ def _approval_gate(ca, csr, operation, identity, extra=None, renewal_of=None):
             identity=identity, protocol_ref=ref,
             renewal=operation == 'reenroll',
             csr_pem=csr.public_bytes(_crypto_serialization.Encoding.PEM).decode(),
-            extra=dict(extra or {}, operation=operation))
+            extra=dict(extra or {}, operation=operation, **issued.organization))
     except protocol_approval.ApprovalsNotCombined as e:
         return Response(str(e), status=403), None
     except protocol_approval.ApprovalGateUnavailable:

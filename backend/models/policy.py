@@ -21,12 +21,39 @@ def legacy_operations(policy_type):
 
 
 def _scalar(value):
-    """*value* when an interface can show it as such, else None."""
-    return value if value is None or isinstance(value, (str, int, float)) else None
+    """*value* when an interface can show it as such, a text on one line and without a hidden character, else None."""
+    from services.approval_names import written
+    return written(value) if isinstance(value, str) else value if isinstance(value, (int, float)) else None
 
 
 def _texts(value) -> list:
-    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+    from services.approval_names import written
+    return [written(v) for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _extensions(value) -> list:
+    """The custom extensions of a stored request (``utils.custom_extensions``), as an interface reads them."""
+    return [{'oid': _scalar(e.get('oid')), 'critical': e.get('critical') is True, 'value': _scalar(e.get('value'))}
+            for e in value if isinstance(e, dict)] if isinstance(value, list) else []
+
+
+def _listed(value) -> list:
+    return value if isinstance(value, list) else [value] if value else []
+
+
+def _template_name(template_id):
+    if isinstance(template_id, bool) or not str(template_id or '').isdecimal():
+        return None
+    from models.certificate_template import CertificateTemplate
+    template = db.session.get(CertificateTemplate, int(template_id))
+    return template.name if template is not None else None
+
+
+def _related(data):
+    if not isinstance(data, dict) or not isinstance(data.get('related_names'), list):
+        return None
+    return data.get('related_ca_id'), {'names': _texts(data['related_names']),
+                                       'trigger_names': _texts(data.get('related_trigger_names'))}
 
 
 class CertificatePolicy(db.Model):
@@ -241,6 +268,13 @@ class ApprovalRequest(db.Model):
             'created_at': utc_isoformat(self.created_at),
         }
 
+    def related_names(self):
+        """``(ca_id, {'names', 'trigger_names'})`` of the second certificate ``to_dict`` tells without its names, or None."""
+        try:
+            return _related(json.loads(self.request_data or '{}'))
+        except ValueError:
+            return None
+
     def to_dict(self):
         result = {
             'id': self.id,
@@ -287,7 +321,7 @@ class ApprovalRequest(db.Model):
                     # The key usage the approval will grant, as requested (#474)
                     'key_usage': _texts(rd.get('key_usage')),
                     # Names the requester added to a CSR's own (#389)
-                    'extra_san': [v for vs in rd['extra_san'].values() for v in vs]
+                    'extra_san': _texts([v for vs in rd['extra_san'].values() for v in vs or []])
                     if isinstance(rd.get('extra_san'), dict) else [],
                     # Revocations: what is revoked, why, from when
                     'serial_number': _scalar(rd.get('serial_number')),
@@ -301,9 +335,21 @@ class ApprovalRequest(db.Model):
                     'protocol': _scalar(rd.get('protocol')),
                     'identity': _scalar(rd.get('identity')),
                     'operation': _scalar(rd.get('operation')),
-                    'csr': _scalar(rd.get('csr')),
+                    'csr': rd['csr'] if isinstance(rd.get('csr'), str) else None,
                     # Attested device: every name of the certificate; the CSR gives its key alone (#515)
                     'posed_names': _texts(rd.get('posed_names')),
+                    # What else the certificate would be: the template, the key named, the organisation of the subject
+                    'template_id': _scalar(rd.get('template_id')),
+                    'template_name': _template_name(rd.get('template_id')),
+                    'key_type': _scalar(approval_names.requested_key(rd)) if self.request_type == 'certificate' else None,
+                    'organization': _texts(_listed(rd.get('organization'))),
+                    'organizational_unit': _texts(_listed(rd.get('organizational_unit'))),
+                    'custom_extensions': _extensions(rd.get('custom_extensions')),
+                    'ocsp_must_staple': rd.get('ocsp_must_staple') is True,
+                    'override_unique_subject': rd.get('override_unique_subject') is True,
+                    # A second certificate of another CA, renewed or revoked with the first: named by the
+                    # route to those who may read it (``related_names``), told to the others
+                    'related_certificate': {'names': None, 'trigger_names': []} if _related(rd) else None,
                 }
                 if self.requester is None and rd.get('requested_by'):
                     result['requester_username'] = rd['requested_by']

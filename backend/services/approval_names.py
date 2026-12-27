@@ -24,13 +24,17 @@ CERTIFICATE_FIELDS = (
 _SAN_FIELDS = (('san_dns', 'DNS'), ('san_ip', 'IP'), ('san_email', 'Email'), ('san_uri', 'URI'), ('san_upn', 'UPN'))
 
 
-def _written(value) -> str:
-    """*value* on one line, a character that does not print (a line end, a text direction) shown as such."""
-    return ''.join(c if c.isprintable() else '\ufffd' for c in str(value))
+# Printable for Python, blank for a reader: the Hangul fillers, the empty Braille cell, what Unicode ignores
+_BLANK = re.compile('[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]')
+
+
+def written(value) -> str:
+    """*value* on one line, a character that shows nothing (a line end, a text direction, a blank letter) made visible."""
+    return _BLANK.sub('\ufffd', ''.join(c if c.isprintable() else '\ufffd' for c in str(value)))
 
 
 def _entries(cns, sans=()) -> list:
-    return list(dict.fromkeys(_written(e) for e in [*(f'CN:{n}' for n in cns if n), *sans]))
+    return list(dict.fromkeys(written(e) for e in [*(f'CN:{n}' for n in cns if n), *sans]))
 
 
 def names_of(subject, sans=()) -> list:
@@ -71,11 +75,24 @@ def stored_names(pem_b64) -> list:
         obj = x509.load_pem_x509_certificate(raw)
     except ValueError:
         obj = x509.load_pem_x509_csr(raw)
+    return _names_read(obj)
+
+
+def _names_read(obj) -> list:
     try:
         return object_names(obj)
     except Exception as e:  # noqa: BLE001 - an extension that cannot be read hides no CN
-        logger.warning('Names of an approval request not read whole: %s', e)
+        logger.warning('Names of a request not read whole: %s', e)
         return _entries(common_names(obj.subject))
+
+
+def request_names(csr_b64) -> list:
+    """The entries of a request stored as base64 (DER or PEM); none when it does not parse."""
+    try:
+        raw = base64.b64decode(csr_b64 or '')
+        return _names_read(x509.load_pem_x509_csr(raw) if raw.startswith(b'-----') else x509.load_der_x509_csr(raw))
+    except ValueError:
+        return []
 
 
 def posed_entries(described) -> list:
@@ -93,16 +110,49 @@ def ca_names(ca) -> list:
 
 
 def form_names(data: dict) -> list:
-    """The entries of a request of the issue form, from the very fields its approval issues."""
+    """The entries of a request of the issue form, from the very fields its approval issues, those its
+    CN brings (a host name is also a DNS name) included."""
+    from utils.san_parse import auto_san_buckets_from_cn
     sans = [f'{kind}:{v}' for field, kind in _SAN_FIELDS for v in _texts(data.get(field))]
     email = data.get('email')
+    if isinstance(data.get('cn'), str) and data['cn']:
+        brought = auto_san_buckets_from_cn(data['cn'], data.get('cert_type', 'server'))
+        sans += [f'{kind}:{v}' for field, kind in _SAN_FIELDS for v in _allowed(data.get('template_id'), brought).get(field) or ()]
     if isinstance(email, str) and email and f'Email:{email}' not in sans:
         sans.append(f'Email:{email}')
     return _entries([data['cn']] if isinstance(data.get('cn'), str) else [], sans)
 
 
+def _allowed(template_id, buckets) -> dict:
+    """*buckets* without the types the template of the request refuses, as the issuance drops them."""
+    from models import CertificateTemplate, db
+    from services.template_service import allowed_implicit_buckets
+    template = db.session.get(CertificateTemplate, int(template_id)) if str(template_id or '').isdecimal() else None
+    return allowed_implicit_buckets(template, buckets)
+
+
 def _texts(value) -> list:
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def organization_of(subject) -> dict:
+    """The organisations and units of an x509 *subject*, as ``request_summary`` shows them."""
+    return {field: [str(a.value) for a in subject.get_attributes_for_oid(oid)]
+            for field, oid in (('organization', x509.NameOID.ORGANIZATION_NAME),
+                               ('organizational_unit', x509.NameOID.ORGANIZATIONAL_UNIT_NAME))}
+
+
+def requested_key(data):
+    """The key a request of the issue form names (``EC-P384``), as written when it is not one UCM knows; else None."""
+    from services.template_service import _normalize_key_type_label
+    from utils.key_type import parse_issue_key_type
+    kind, size = data.get('key_type') or data.get('keyType'), data.get('key_size') or data.get('keySize')
+    if not (kind or size or data.get('curve')):
+        return None
+    try:
+        return _normalize_key_type_label(parse_issue_key_type(kind, size, curve=data.get('curve')))
+    except ValueError:
+        return ' '.join(str(v) for v in (kind, size, data.get('curve')) if v)
 
 
 def names_covered(policy, names) -> list:
@@ -116,7 +166,7 @@ def names_covered(policy, names) -> list:
 def label(cn, names, covered=(), default=None):
     """The request in a few words: its name, one that brought the policy, and how many more (``+N``)."""
     values = list(dict.fromkeys(n.partition(':')[2] for n in names))
-    shown = [_written(cn)] if isinstance(cn, str) and cn else values[:1]
+    shown = [written(cn)] if isinstance(cn, str) and cn else values[:1]
     brought = [n.partition(':')[2] for n in covered]
     if brought and not {v.casefold() for v in brought} & {v.casefold() for v in shown}:
         shown.append(brought[0])

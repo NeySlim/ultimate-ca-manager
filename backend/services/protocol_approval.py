@@ -153,6 +153,7 @@ class IssuedNames(NamedTuple):
     cn: list
     dns: list
     shown: list
+    organization: dict
 
 
 def issued_names(csr, cert_type, *, override_subject=None, override_san=None, renewal_of=None,
@@ -170,7 +171,7 @@ def issued_names(csr, cert_type, *, override_subject=None, override_san=None, re
         sans = [*(override_san or ()), *(approval_names.sans_of(csr) if override_san is None else ()),
                 *(approval_names.sans_of(renewal_of) if renewal_of is not None else ())]
     return IssuedNames(common_names(subject), [n.value for n in sans if isinstance(n, x509.DNSName)],
-                       approval_names.names_of(subject, sans))
+                       approval_names.names_of(subject, sans), approval_names.organization_of(subject))
 
 
 def request_data(approval) -> dict:

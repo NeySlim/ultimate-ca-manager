@@ -118,6 +118,21 @@ def linked_approval(scep_req):
     return approval
 
 
+def holding_approvals(rows) -> dict:
+    """``{request id: policy}`` of the pending *rows* a policy holds: its name, the approval, the names it covers."""
+    from models.policy import ApprovalRequest
+    wanted = {row.id for row in rows if row.status == 'pending'}
+    held = {}
+    for approval in ApprovalRequest.query.filter_by(request_type='scep_request', status='pending').all() if wanted else ():
+        data = protocol_approval.request_data(approval)
+        if data.get('scep_request_id') in wanted:
+            summary = approval.to_dict().get('request_summary') or {}
+            held[data['scep_request_id']] = {
+                'approval_id': approval.id, 'policy_name': approval.policy.name if approval.policy else None,
+                'trigger_names': summary.get('trigger_names') or []}
+    return held
+
+
 def approved_request(scep_req):
     """The approved request that held *scep_req*, delivered or not; None when none did."""
     from models.policy import ApprovalRequest

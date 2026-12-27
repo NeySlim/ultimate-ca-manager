@@ -236,7 +236,7 @@ def list_scep_requests():
 
     query = query.order_by(*sort.clauses)
     result = paginate(query, page, per_page)
-    return success_response(data=[req.to_dict() for req in result['items']], meta=result['meta'])
+    return success_response(data=_as_shown(result['items']), meta=result['meta'])
 
 
 @bp.route('/api/v2/scep/requests/<int:request_id>', methods=['GET'])
@@ -246,7 +246,15 @@ def get_scep_request(request_id):
     scep_req = db.session.get(SCEPRequest, request_id)
     if not scep_req:
         return error_response('Request not found', 404)
-    return success_response(data=scep_req.to_dict())
+    return success_response(data=_as_shown([scep_req])[0])
+
+
+def _as_shown(rows):
+    """*rows* serialized with every name they ask for and, while one is held, the policy that holds it."""
+    from services.approval_names import request_names
+    from services.scep.approval import holding_approvals
+    held = holding_approvals(rows)
+    return [{**row.to_dict(), 'names': request_names(row.csr), 'held_by': held.get(row.id)} for row in rows]
 
 
 def _issuing_service(scep_req):

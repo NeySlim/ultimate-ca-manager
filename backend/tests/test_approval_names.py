@@ -10,7 +10,7 @@ import uuid
 
 import pytest
 from cryptography import x509
-from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509.oid import NameOID
 
 from models import CA, Certificate, db
@@ -78,7 +78,7 @@ def test_the_form_s_request_shows_what_will_be_issued_whatever_the_body_claims(a
         **FORGED, **SANS, 'cn': 'bob.sandbox.test', 'ca_id': ca_id, 'email': 'bob@example.test'}))
     read = _summary(auth_client, approval_id)
     summary = read['request_summary']
-    assert summary['names'] == ['CN:bob.sandbox.test', *SAN_ENTRIES, 'Email:bob@example.test']
+    assert summary['names'] == ['CN:bob.sandbox.test', *SAN_ENTRIES, 'DNS:bob.sandbox.test', 'Email:bob@example.test']
     assert summary['trigger_names'] == ['DNS:db.prod.test']
     assert summary['label'] == 'bob.sandbox.test, db.prod.test +6'
     assert read['requester_username'] == operator.username
@@ -95,10 +95,11 @@ def test_the_form_s_request_shows_what_will_be_issued_whatever_the_body_claims(a
         assert b'harmless' not in row.request_data.encode()
 
 
-def test_the_names_shown_are_those_issued(app, scoped_ca, operator, auth_client):
+@pytest.mark.parametrize('cert_type', ['server', 'client', 'combined', 'email'])
+def test_the_names_shown_are_those_issued(app, scoped_ca, operator, auth_client, cert_type):
     ca_id, _pid = scoped_ca
     approval_id = _queued(operator.post('/api/v2/certificates', json={
-        **SANS, 'cn': 'bob.prod.test', 'ca_id': ca_id, 'email': 'bob@example.test', 'cert_type': 'client'}))
+        **SANS, 'cn': 'bob.prod.test', 'ca_id': ca_id, 'email': 'bob@example.test', 'cert_type': cert_type}))
     names = _summary(auth_client, approval_id)['request_summary']['names']
     issued = approve(auth_client, approval_id)
     with app.app_context():
@@ -175,7 +176,7 @@ def test_a_request_queued_by_3_12_is_read_without_its_claims_and_still_approved(
         db.session.commit()
         approval_id = row.id
     read = _summary(auth_client, approval_id)
-    assert read['request_summary']['names'] == ['CN:bob.sandbox.test', 'DNS:db.prod.test']
+    assert read['request_summary']['names'] == ['CN:bob.sandbox.test', 'DNS:db.prod.test', 'DNS:bob.sandbox.test']
     assert read['request_summary']['trigger_names'] == [] and read['request_summary']['label'] == 'bob.sandbox.test +1'
     assert 'harmless' not in json.dumps(read)
     with app.app_context():
@@ -297,6 +298,42 @@ def test_an_address_in_the_subject_is_a_name():
 
 def test_a_name_is_shown_on_one_line_without_a_hidden_character():
     assert approval_names.names_of(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'a\nCN:b\u202ec')])) == ['CN:a\ufffdCN:b\ufffdc']
+
+
+@pytest.mark.parametrize('blank', ['\u3164', '\u2800', '\u115f', '\uffa0', '\ufe0f', '\u200b', '\u00a0'])
+def test_no_name_shown_holds_a_blank(app, blank):
+    row = ApprovalRequest(request_type='certificate', request_data=json.dumps({'cn': f'a{blank}b', 'san_dns': [f'c{blank}']}))
+    with app.app_context():
+        for summary in (row.to_dict()['request_summary'], row.naming()['request_summary']):
+            assert summary['cn'] == 'a\ufffdb' and blank not in json.dumps(summary, ensure_ascii=False)
+
+
+def test_the_scep_queue_names_everything_and_the_policy_that_holds(app, client, auth_client, scoped_ca, key):
+    from models import SCEPRequest
+    from services.scep.scep_service import SCEPService
+    ca_id, pid = scoped_ca
+    csr, _cert_, entries = _with_every_san(key)
+    with app.test_request_context():
+        refid = db.session.get(CA, ca_id).refid
+        rows = [SCEPRequest(transaction_id=_tag(), ca_refid=refid, status='pending', subject='CN=bob.sandbox.test',
+                            csr=body) for body in (base64.b64encode(csr.public_bytes(serialization.Encoding.DER)).decode(), 'AAAA')]
+        db.session.add_all(rows)
+        db.session.commit()
+        SCEPService(ca_refid=refid)._approval_gate(rows[0], csr, False)
+        held, unread = (r.id for r in rows)
+    try:
+        listed = {r['id']: r for r in auth_client.get('/api/v2/scep/requests?per_page=100').get_json()['data']}
+        for row in (listed[held], auth_client.get(f'/api/v2/scep/requests/{held}').get_json()['data']):
+            assert set(row['names']) == set(entries)
+            with app.app_context():
+                approval = ApprovalRequest.query.filter_by(policy_id=pid).one()
+                assert row['held_by'] == {'approval_id': approval.id, 'policy_name': approval.policy.name,
+                                          'trigger_names': ['DNS:db.prod.test']}
+        assert listed[unread]['names'] == [] and listed[unread]['held_by'] is None
+    finally:
+        with app.app_context():
+            SCEPRequest.query.filter(SCEPRequest.id.in_([held, unread])).delete(synchronize_session=False)
+            db.session.commit()
 
 
 # --- the names judged and shown are those issued
@@ -480,6 +517,37 @@ def test_a_pair_shows_the_names_of_both(app, scoped_ca, key):  # noqa: F811
         queue_revocation(types.SimpleNamespace(id=None, username='one'), rows[0], reason='superseded', partner=rows[1])
         summary = ApprovalRequest.query.filter_by(policy_id=pid).one().to_dict()['request_summary']
     assert summary['names'] == ['CN:free.test', 'CN:db.prod.test'] and summary['trigger_names'] == ['CN:db.prod.test']
+
+
+from tests.ca_scope_b2_support import scoped  # noqa: E402,F401
+
+
+@pytest.mark.parametrize('operation', ['revocation', 'renewal'])
+def test_a_partner_of_another_ca_is_named_to_who_may_read_it(app, scoped_ca, key, scoped, auth_client, operation):  # noqa: F811
+    """A pair may span two CAs: who decides for the first alone learns that a second certificate goes with it."""
+    from services.approval_gate import queue_renewal, queue_revocation
+    _ca, pid = scoped_ca
+    with app.app_context():
+        db.session.get(CertificatePolicy, pid).ca_id = None
+        refids = [db.session.get(CA, c).refid for c in (scoped.ca1, scoped.ca2)]
+        rows = [Certificate(refid=str(uuid.uuid4()), descr='x', caref=refid, crt=_stored(_cert(key, _directory(cn))),
+                            subject=f'CN={cn}', serial_number=str(uuid.uuid4().int)) for cn, refid in zip(
+                                ('db.prod.test', 'hidden.prod.test'), refids)]
+        db.session.add_all(rows)
+        db.session.commit()
+        one = types.SimpleNamespace(id=None, username='one')
+        _policy_, approval = (queue_revocation(one, rows[0], reason='superseded', partner=rows[1])
+                              if operation == 'revocation' else queue_renewal(one, rows[0], partner=rows[1]))
+        approval_id = approval.id
+        assert 'hidden' not in json.dumps([approval.to_dict(), approval.naming()])
+    limited = scoped.client(scoped=('read:approvals', 'write:approvals', 'read:certificates'))
+    for read in (_summary(limited, approval_id),
+                 next(r for r in limited.get('/api/v2/approvals').get_json()['data'] if r['id'] == approval_id)):
+        assert 'hidden' not in json.dumps(read)
+        assert read['request_summary']['related_certificate'] == {'names': None, 'trigger_names': []}
+    summary = _summary(auth_client, approval_id)['request_summary']
+    assert summary['names'] == ['CN:db.prod.test'] and summary['label'] == 'db.prod.test'
+    assert summary['related_certificate'] == {'names': ['CN:hidden.prod.test'], 'trigger_names': ['CN:hidden.prod.test']}
 
 
 def test_the_scheduler_reports_a_conflict_as_a_failure(app, lax, groups, key, monkeypatch):  # noqa: F811

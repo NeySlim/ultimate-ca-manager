@@ -16,7 +16,7 @@ from auth.ca_scope import (ALL, NOT_IN_SCOPE, OutOfScope, ca_filter, ca_for, cer
                            with_readable_related)
 from auth.unified import has_permission, require_auth
 from services.approval_gate import PairApprovalConflict
-from services.approval_names import names_of, signing_error, stored_names
+from services.approval_names import names_of, organization_of, signing_error, stored_names
 from services.cert.unique_subject import OVERRIDE_FIELD, SubjectTaken, override_requested, taken_response
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils import notices as notices_mod
@@ -375,6 +375,7 @@ def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_e
     approval)`` or ``(None, None)``. Raises on evaluation error."""
     from services.approval_gate import queue_if_approval_required
     csr_cns, csr_dns, _key = _csr_identity(cert)
+    subject = x509.load_pem_x509_csr(base64.b64decode(cert.csr)).subject
     extra_dns = (extra_san or {}).get('san_dns') or []
     csr_dns = csr_dns + [d for d in extra_dns if d not in csr_dns]
     return queue_if_approval_required(
@@ -384,7 +385,7 @@ def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_e
             'csr_id': cert.id, 'ca_id': ca.id, 'ca_refid': ca.refid, 'cn': csr_cns[0] if csr_cns else None,
             'names': _names_shown(cert, cert_type, data.get('template_id'), extra_san), 'cert_type': cert_type,
             **_validity_request_data(validity_seconds), 'extra_ekus': extra_ekus,
-            'template_id': data.get('template_id'),
+            'template_id': data.get('template_id'), **organization_of(subject),
             # Names added to the request's own (#389), signed as approved
             'extra_san': extra_san,
             'custom_extensions': custom_extensions or [],

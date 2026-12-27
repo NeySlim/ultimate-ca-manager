@@ -183,10 +183,19 @@ def renewal_policy_for(cert, operation=RENEWAL_OPERATIONS) -> Optional[Certifica
         ca_id=ca_id, template_id=template_id, cn=cn, san_list=dns, operation=operation)
 
 
-def _pair_names(cert, partner=None) -> list:
-    """The names of *cert* and of the *partner* it is renewed or revoked with."""
+def _pair_names(cert, partner=None) -> dict:
+    """The names of *cert* and of the *partner* it is renewed or revoked with; those of a partner of
+    another CA apart, for the approvers who may read that certificate alone."""
+    from models import CA
     from services.approval_names import stored_names
-    return list(dict.fromkeys(stored_names(cert.crt) + (stored_names(partner.crt) if partner is not None else [])))
+    names = stored_names(cert.crt)
+    if partner is None:
+        return {'names': names}
+    theirs = stored_names(partner.crt)
+    if partner.caref and partner.caref == cert.caref:
+        return {'names': list(dict.fromkeys(names + theirs))}
+    issuer = CA.query.filter_by(refid=partner.caref).first() if partner.caref else None
+    return {'names': names, 'related_names': theirs, 'related_ca_id': issuer.id if issuer is not None else None}
 
 
 def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = None,
@@ -198,7 +207,7 @@ def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = No
     the held key re-signed), which only renewal policies hold."""
     ca_id, template_id, cn, dns = certificate_scope(cert)
     data = {'certificate_id': cert.id, 'ca_id': ca_id, 'cn': cert.common_name if cn else None,
-            'names': _pair_names(cert, partner), 'cert_type': cert.cert_type, 'validity_days': validity_days}
+            **_pair_names(cert, partner), 'cert_type': cert.cert_type, 'validity_days': validity_days}
     if validity_seconds is not None:
         # The exact duration (#477); validity_days is its ceiling in days, for older readers
         data.update(validity_seconds=validity_seconds, validity_days=days_view(validity_seconds))
@@ -250,7 +259,7 @@ def queue_revocation(user, cert, *, reason: str, invalidity_at=None,
         request_type='revocation', operation='revocation', comment=comment,
         partner_policy=(lambda: _revocation_policy(partner)) if partner is not None else None,
         request_data={'certificate_id': cert.id, 'serial_number': cert.serial_number,
-                      'ca_id': ca_id, 'cn': cert.common_name, 'names': _pair_names(cert, partner), 'reason': reason,
+                      'ca_id': ca_id, 'cn': cert.common_name, **_pair_names(cert, partner), 'reason': reason,
                       'invalidity_at': utc_isoformat(invalidity_at) if invalidity_at else None,
                       'auth_certificate_id': auth_certificate_id})
 

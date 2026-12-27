@@ -576,6 +576,11 @@ def _issue_approved_certificate(approval):
     if protocol_approval.is_protocol_request(approval):
         return _issue_approved_protocol_request(approval, data)
 
+    # As the issue form reads them: a field left null, or an empty text kept by 3.12, names nothing
+    from utils.san_parse import SAN_FIELDS, coerce_san_list
+    for field in SAN_FIELDS:
+        data[field] = coerce_san_list(data.get(field))
+
     # Resolve the template the request was made against (issue #226 semantics:
     # templates govern issuance — KU/EKU, digest, and the defaults for key
     # type / validity). Without this, approved requests silently degraded to
@@ -930,7 +935,7 @@ def _issue_approved_certificate(approval):
     ) if template else None
     db_cert = Certificate(
         refid=str(uuid.uuid4())[:8],
-        descr=data.get('description', data['cn']),
+        descr=data.get('description') or data['cn'],
         caref=ca.refid,
         crt=base64.b64encode(cert_pem.encode()).decode(),
         prv=prv_encoded,
@@ -940,13 +945,14 @@ def _issue_approved_certificate(approval):
         serial_number=new_cert.serial_number,
         aki=cert_aki,
         ski=cert_ski,
-        valid_from=now,
+        valid_from=cert_not_before(now),
         valid_to=not_after,
-        san_dns=json.dumps(data.get('san_dns', [])),
-        san_ip=json.dumps(data.get('san_ip', [])),
-        san_email=json.dumps(data.get('san_email', [])),
-        san_uri=json.dumps(data.get('san_uri', []) or []),
-        san_upn=json.dumps(data.get('san_upn', []) or []),
+        # Those signed, the names the CN and the e-mail bring included, as the issue form stores them
+        san_dns=json.dumps([s.value for s in san_list if isinstance(s, x509.DNSName)]),
+        san_ip=json.dumps([str(s.value) for s in san_list if isinstance(s, x509.IPAddress)]),
+        san_email=json.dumps([s.value for s in san_list if isinstance(s, x509.RFC822Name)]),
+        san_uri=json.dumps([s.value for s in san_list if isinstance(s, x509.UniformResourceIdentifier)]),
+        san_upn=json.dumps(data['san_upn']) if data['san_upn'] else None,
         ocsp_must_staple=bool(data.get('ocsp_must_staple')),
         source='approval',
         template_id=template.id if template else None,
@@ -994,7 +1000,7 @@ def _issue_approved_certificate(approval):
         'id': db_cert.id,
         'cn': data['cn'],
         'serial_number': db_cert.serial_number,
-        'valid_from': utc_isoformat(now),
+        'valid_from': utc_isoformat(cert_not_before(now)),
         'valid_to': utc_isoformat(not_after),
         'notices': _notices,
     }
@@ -1558,7 +1564,11 @@ def _decision_rights(user, approval, member_of=None):
 
 def _with_rights(approval, member_of=None):
     user = getattr(g, 'current_user', None)
-    return {**approval.to_dict(), 'decision_rights': _decision_rights(user, approval, member_of)}
+    data = approval.to_dict()
+    related = approval.related_names()
+    if related and data.get('request_summary') and ca_scope.covers(ca_scope.scope_of('read:certificates'), related[0]):
+        data['request_summary']['related_certificate'] = related[1]
+    return {**data, 'decision_rights': _decision_rights(user, approval, member_of)}
 
 
 def _group_membership_of(user):
