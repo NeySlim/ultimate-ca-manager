@@ -247,6 +247,21 @@ def _stale_seconds():
     return STALE_PASSES * WAKE_INTERVAL_SECONDS
 
 
+def nodes_on_another_version(conn):
+    """HA: ["node (version)"...] for the other nodes of cluster_nodes beating fresh on another version."""
+    from config.settings import Config
+    from services.scheduler_leader import cluster_utc_now
+    from services.updates import versions_match
+    own, stale = Config.APP_VERSION, _stale_seconds()
+    now = cluster_utc_now(conn)
+    rows = conn.execute(text("SELECT node_id, version, heartbeat_at, pid FROM cluster_nodes")).fetchall()
+    # This node's own row still holds the version it ran before this start; pid NULL: stopped cleanly
+    return sorted(f"{node} ({version or 'unknown version'})" for node, version, beat, pid in rows
+                  if node != Config.NODE_ID and beat is not None and pid is not None
+                  and (now - _instant(beat)).total_seconds() <= stale
+                  and not (versions_match(version, own) or versions_match(own, version)))
+
+
 def _full_stop_hold(engine, pending):
     """({marked migration: reason}, ["node (version)"...]): HA, the marked migrations among
     *pending*, and the other nodes beating fresh on another version that hold them."""
@@ -256,18 +271,8 @@ def _full_stop_hold(engine, pending):
     marked = {n: r for n in pending if (r := full_stop_reason(MIGRATIONS_DIR / f"{n}.py"))}
     if not marked or "cluster_nodes" not in inspect(engine).get_table_names():
         return marked, []
-    from config.settings import Config
-    from services.scheduler_leader import cluster_utc_now
-    from services.updates import versions_match
-    own, stale = Config.APP_VERSION, _stale_seconds()
     with engine.connect() as conn:
-        now = cluster_utc_now(conn)
-        rows = conn.execute(text("SELECT node_id, version, heartbeat_at, pid FROM cluster_nodes")).fetchall()
-    # This node's own row still holds the version it ran before this start; pid NULL: stopped cleanly
-    others = sorted(f"{node} ({version or 'unknown version'})" for node, version, beat, pid in rows
-                    if node != Config.NODE_ID and beat is not None and pid is not None
-                    and (now - _instant(beat)).total_seconds() <= stale
-                    and not (versions_match(version, own) or versions_match(own, version)))
+        others = nodes_on_another_version(conn)
     return marked, others
 
 

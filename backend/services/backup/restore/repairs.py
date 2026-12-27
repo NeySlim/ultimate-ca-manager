@@ -248,6 +248,16 @@ def _order_duplicates(backup_data, plan):
     return replay_order_repairs(written) if written else None
 
 
+def _shifted_dates(backup_data, plan):
+    """211 on either engine: an archive of a PostgreSQL outside UTC carries the shifted dates."""
+    from utils import certificate_dates
+    outcome = certificate_dates.correct(db.session.connection())
+    if not outcome:
+        return None
+    db.session.expire_all()
+    return outcome.corrected
+
+
 @dataclass(frozen=True)
 class Repair:
     migration: str
@@ -270,6 +280,9 @@ REPAIRS = (
     Repair('104_group_permissions_lists', 'the groups the restore wrote as JSON text',
            _group_permission_lists),
     Repair('105_legacy_ldap_settings', 'the ldap_* settings the restore wrote', _legacy_ldap_settings),
+    # Before the renewal schedule, which reads the end of the certificates
+    Repair('211_dates_shifted_by_the_server_zone', 'the stored dates that are not those of their certificate',
+           _shifted_dates),
     Repair(_ORDER_DUPLICATES, 'the ACME client orders the restore wrote', _order_duplicates),
 )
 

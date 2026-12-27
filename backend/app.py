@@ -948,6 +948,17 @@ def create_app(config_name=None):
                 description="Refresh the SQLite planner statistics (PRAGMA optimize from 3.46, bounded ANALYZE before)"
             )
 
+        # HA: dates a node still on the former version shifted during a rolling update (step 211)
+        from utils.ha import ha_enabled
+        if ha_enabled():
+            from utils.certificate_dates import recheck_after_rolling_update
+            scheduler.register_task(
+                name="certificate_dates_recheck",
+                func=recheck_after_rolling_update,
+                interval=300,
+                description="Compare the stored certificate dates once more after a rolling update"
+            )
+
         # Register discovery scheduler task (checks every 60s for due profiles)
         try:
             from services.discovery_scheduler_task import DiscoverySchedulerTask

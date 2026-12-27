@@ -7,10 +7,12 @@ stored as text. Each repair touches only what the restore wrote.
 """
 import json
 import uuid
+from datetime import datetime
 
 import pytest
+from cryptography.hazmat.primitives import hashes
 
-from models import SystemConfig, db
+from models import SystemConfig, TrustedCertificate, db
 from models.acme_models import AcmeEabCredential
 from models.certificate_template import CertificateTemplate
 from models.group import Group
@@ -21,7 +23,7 @@ from tests.test_backup_restore_failfast import _reseal
 from tests.test_restore_replace_dependents import PASSWORD, _only, _service, _target
 
 SECTIONS = ('configuration', 'certificate_templates', 'certificate_policies',
-            'sso_providers', 'groups')
+            'sso_providers', 'groups', 'trusted_certificates')
 
 
 @pytest.fixture
@@ -30,8 +32,19 @@ def target(app, tmp_path):
         yield
 
 
+START, END = datetime(2026, 1, 15, 10), datetime(2027, 7, 1, 10)
+
+
+def _anchor():
+    from tests.test_migration_211_dates_shifted_by_the_server_zone import _cert, _pem
+    cert = _cert(START, END)
+    return TrustedCertificate(name='lot7-anchor', certificate_pem=_pem(cert).decode(), not_before=START,
+                              not_after=END, fingerprint_sha256=cert.fingerprint(hashes.SHA256()).hex())
+
+
 def _seed():
     db.session.add_all([
+        _anchor(),
         CertificateTemplate(name='VPN Client', template_type='vpn_client', is_system=True,
                             extensions_template=json.dumps({'san_types': ['email']})),
         CertificatePolicy(name='lot7-policy',
@@ -56,6 +69,8 @@ def _archive(older):
             row.pop('enforce_san_types', None)
         for row in data['sso_providers']:
             row.pop('saml_allow_idp_initiated', None)
+        for row in data['trusted_certificates']:    # taken on a PostgreSQL in Paris
+            row.update(not_before='2026-01-15T11:00:00Z', not_after='2027-07-01T12:00:00Z')
         for row in data['groups']:
             row['permissions'] = json.dumps(row['permissions'])
     return _reseal(blob, data)
@@ -65,7 +80,9 @@ def _state():
     settings = {row.key: row.value for row in SystemConfig.query.all()}
     template = CertificateTemplate.query.filter_by(name='VPN Client').one()
     provider = SSOProvider.query.filter_by(name='lot7-saml').one()
+    anchor = TrustedCertificate.query.filter_by(name='lot7-anchor').one()
     return {
+        '211_dates_shifted_by_the_server_zone': (anchor.not_before, anchor.not_after),
         '101_acme_eab_keys_import': (AcmeEabCredential.query.filter_by(kid='lot7-kid').count(),
                                      'acme_eab_keys' in settings),
         '102_dead_settings': (settings.get('system_name'), 'site_name' in settings,
@@ -80,6 +97,7 @@ def _state():
 
 
 REPAIRED = {
+    '211_dates_shifted_by_the_server_zone': (START, END),
     '101_acme_eab_keys_import': (1, False),
     '102_dead_settings': ('Old PKI', False, False, ['dns', 'email', 'upn'], False),
     '103_saml_strict': (True, False),

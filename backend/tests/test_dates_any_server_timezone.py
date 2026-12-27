@@ -350,3 +350,41 @@ def test_a_revoked_certificate_stays_on_the_crl_until_it_expires(auth_client, zo
         monkeypatch.setattr(query, 'utc_now', lambda: at)
         entries = query.CRLQueryMixin.get_revoked_certificates(root['id'])
         assert (held.serial_number in {query.resolve_record_serial(e) for e in entries}) is listed, minutes
+
+
+def test_once_the_dates_are_right_the_next_crl_lists_the_certificate_again(app, auth_client, root, monkeypatch):
+    """Nothing keeps the former decision: the scheduled CRL is signed from the dates read at that time."""
+    from models.crl import CRLMetadata
+    from services.ca_service import CAService
+    from services.crl import query
+    from services.crl_scheduler_task import CRLSchedulerTask
+    from utils import certificate_dates
+    with app.app_context():
+        ca = db.session.get(CA, root['id'])
+        ca.cdp_enabled = True
+        cn = _name('tz-back')
+        CAService.sign_csr_from_crypto(ca=ca, csr=_csr(cn)[1], validity_days=30, source='est')
+        db.session.commit()
+        cert = Certificate.query.filter_by(subject_cn=cn).one()
+        cert_id, held = cert.id, _load(cert.crt)
+        _ok(auth_client.post(f'/api/v2/certificates/{cert_id}/revoke', json={'reason': 'keyCompromise'}))
+        # As a server in New York stored both: five hours, or four, before the end
+        for table, key in (('certificates', 'id'), ('revoked_serials', 'certificate_id')):
+            db.session.execute(text(f"UPDATE {table} SET valid_to = (valid_to AT TIME ZONE 'UTC') "
+                                    f"AT TIME ZONE 'America/New_York' WHERE {key} = :id"), {'id': cert_id})
+        db.session.commit()
+        at = (held.not_valid_after_utc - timedelta(hours=1)).replace(tzinfo=None)
+        monkeypatch.setattr(query, 'utc_now', lambda: at)
+
+        def scheduled_crl():
+            CRLMetadata.query.filter_by(ca_id=root['id']).update({'next_update': utc_now() - timedelta(minutes=1)})
+            db.session.commit()
+            CRLSchedulerTask.execute()
+            db.session.expire_all()
+            last = CRLMetadata.query.filter_by(ca_id=root['id'], is_delta=False).order_by(CRLMetadata.id.desc()).first()
+            assert last.next_update > utc_now()
+            return x509.load_pem_x509_crl(last.crl_pem.encode()).get_revoked_certificate_by_serial_number(held.serial_number)
+        assert scheduled_crl() is None
+        assert certificate_dates.correct(db.session.connection()).corrected == {'certificates': 1, 'revoked_serials': 1}
+        db.session.commit()
+        assert scheduled_crl() is not None
