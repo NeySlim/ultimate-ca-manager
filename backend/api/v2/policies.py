@@ -17,6 +17,7 @@ import base64
 import uuid
 import fips_mode
 from utils.datetime_utils import cert_not_before, utc_now
+from utils.pending_decision import lock_pending
 from utils.leaf_key_usage import key_usage_for_key, key_usage_notice
 from utils.revocation_reasons import revocable
 from services.audit_service import AuditService
@@ -1275,10 +1276,9 @@ def get_approval(request_id):
 def approve_request(request_id):
     """Approve a request — triggers certificate issuance if fully approved.
 
-    Race-safe: takes a row-level lock on the approval (Postgres SELECT
-    ... FOR UPDATE; harmless no-op on SQLite which serialises writes
-    anyway) so concurrent reviewers cannot both flip status='approved'
-    and trigger duplicate certificate issuance. Also enforces:
+    Race-safe: the pending row is taken by a write (``lock_pending``) held until
+    the commit on both engines, so a concurrent vote or rejection waits, then
+    reads this one. Also enforces:
       * one vote per user (idempotency for double-clicks / multiple tabs)
       * single issuance via approval.certificate_id sentinel
     """
@@ -1287,15 +1287,8 @@ def approve_request(request_id):
     user_id = getattr(user, 'id', None)
     username = getattr(user, 'username', None) or 'system'
 
-    # Drop any stale identity-map copy so with_for_update actually
-    # re-reads the row inside the lock.
     db.session.expire_all()
-    approval = (
-        ApprovalRequest.query
-        .with_for_update()
-        .filter_by(id=request_id)
-        .first()
-    )
+    approval = lock_pending(ApprovalRequest, request_id)
     if approval is None:
         return error_response('Approval request not found', 404)
 
@@ -1384,7 +1377,7 @@ def approve_request(request_id):
             # unreachable, policy rule) is dealt with. Re-recording the vote
             # used to flip the request to `approved` with no certificate and
             # no way to ever issue it.
-            approval = ApprovalRequest.query.with_for_update().filter_by(id=request_id).first()
+            approval = lock_pending(ApprovalRequest, request_id)
             if approval is None:
                 return error_response('Approval request not found', 404)
             if approval.status != 'pending':
@@ -1455,12 +1448,7 @@ def reject_request(request_id):
         return error_response("Rejection reason is required", 400)
 
     db.session.expire_all()
-    approval = (
-        ApprovalRequest.query
-        .with_for_update()
-        .filter_by(id=request_id)
-        .first()
-    )
+    approval = lock_pending(ApprovalRequest, request_id)
     if approval is None:
         return error_response('Approval request not found', 404)
 

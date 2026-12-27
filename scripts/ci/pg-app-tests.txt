@@ -23,3 +23,4 @@ tests/test_dates_any_server_timezone.py
 tests/test_stored_dates_corrected.py
 tests/test_policy_every_name.py
 tests/test_approval_shows_what_is_issued.py
+tests/test_one_decision_per_request.py
