@@ -10,7 +10,7 @@ import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import NameOID
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from models import CA, SystemConfig, db
 from services.acme.acme_service import AcmeService
@@ -47,14 +47,16 @@ def _change(ca_id, **columns):
     db.session.commit()
 
 
-def _signed_again(ca, not_before, not_after, issuer=None):
-    """The stored certificate of *ca*, same name and key, with other dates or another issuer."""
+def _signed_again(ca, not_before, not_after, issuer=None, extensions=(), key=None):
+    """The stored certificate of *ca*, same name and key, with other dates, extensions or another issuer."""
     own = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
     crt = (x509.CertificateBuilder().subject_name(own.subject).issuer_name(issuer or own.issuer)
            .public_key(own.public_key()).serial_number(x509.random_serial_number())
            .not_valid_before(not_before).not_valid_after(not_after)
-           .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
-           .sign(ec.generate_private_key(ec.SECP256R1()), hashes.SHA256()))
+           .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True))
+    for extension in extensions:
+        crt = crt.add_extension(extension, critical=False)
+    crt = crt.sign(key or ec.generate_private_key(ec.SECP256R1()), hashes.SHA256())
     return base64.b64encode(crt.public_bytes(serialization.Encoding.PEM)).decode()
 
 
@@ -114,6 +116,60 @@ def test_an_intermediate_out_of_its_validity_never_replaces_a_root_that_signs(ap
         for ca_id in (issuing, second):
             _change(ca_id, crt=_signed_again(db.session.get(CA, ca_id), *(now + timedelta(days=d) for d in days)))
         assert _signer() == root
+
+
+def _limited(root_id, ca_id, extension):
+    """The intermediate reissued by its root with *extension*."""
+    from utils.key_codec import load_pem_bytes
+    now = datetime.now(timezone.utc)
+    key = serialization.load_pem_private_key(load_pem_bytes(db.session.get(CA, root_id).prv, context='test'), None)
+    return _signed_again(db.session.get(CA, ca_id), now - timedelta(days=1), now + timedelta(days=900),
+                         extensions=[extension], key=key)
+
+
+LIMITS = {
+    'cabf': None,
+    'constraints': x509.NameConstraints([x509.DNSName('internal.test')], None),
+    'exclusion': x509.NameConstraints(None, [x509.DNSName('example.com')]),
+    'eku': x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH]),
+}
+
+
+@pytest.mark.parametrize('limit', LIMITS)
+def test_an_intermediate_that_may_refuse_or_mis_sign_is_passed_over(app, monkeypatch, pki, limit):
+    """The next intermediate signs, the root when all are limited: the orders it signed until now go on."""
+    root, issuing, second = pki
+    with app.app_context():
+        for ca_id, signer in ((issuing, second), (second, root)):
+            _change(ca_id, **({'cabf_mode': True} if limit == 'cabf' else {'crt': _limited(root, ca_id, LIMITS[limit])}))
+            success, error, _service, order = _finalize(monkeypatch, _domain())
+            assert success, error
+            assert _issuer_refid(order) == db.session.get(CA, signer).refid
+
+
+@pytest.mark.parametrize('limit', ['constraints', 'eku'])
+def test_a_limit_above_the_intermediate_counts(app, pki, create_ca, limit):
+    root, issuing, second = pki
+    below = create_ca(cn=f'Below {uuid.uuid4().hex[:6]}', type='intermediate', parentCAId=issuing)['id']
+    with app.app_context():
+        _change(second, issuance_hidden=True)
+        _change(issuing, crt=_limited(root, issuing, LIMITS[limit]))
+        assert below and _signer() == root
+
+
+def test_a_limit_of_the_root_binds_it_as_well(app, pki):
+    root, issuing, _second = pki
+    with app.app_context():
+        _change(root, crt=_limited(root, root, LIMITS['constraints']))
+        assert _signer() == issuing
+
+
+@pytest.mark.parametrize('usage', [ExtendedKeyUsageOID.SERVER_AUTH, ExtendedKeyUsageOID.ANY_EXTENDED_KEY_USAGE])
+def test_an_eku_that_covers_servers_is_no_limit(app, pki, usage):
+    root, issuing, _second = pki
+    with app.app_context():
+        _change(issuing, crt=_limited(root, issuing, x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH, usage])))
+        assert _signer() == issuing
 
 
 def test_the_cross_certificate_of_a_root_is_no_intermediate(app, alone, create_ca):

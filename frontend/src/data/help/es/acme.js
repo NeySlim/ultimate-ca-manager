@@ -81,7 +81,7 @@ export default {
           '1. Mapeo de dominio local: coincidencia exacta de dominio, luego dominio padre',
           '2. Mapeo de dominio DNS: verifica la CA emisora configurada para el proveedor DNS',
           '3. Predeterminado global: la CA establecida en la configuración del servidor ACME',
-          '4. Solo si ningún paso anterior eligió una CA: la primera CA intermedia capaz de firmar (clave privada, en línea, válida, no revocada) y ofrecida para la emisión; en su defecto, la primera CA capaz de firmar, raíz incluida',
+          '4. Solo si ningún paso anterior eligió una CA: la primera CA intermedia capaz de firmar (clave privada, en línea, válida, no revocada), ofrecida para la emisión y sin límites (modo CA/Browser Forum, restricciones de nombres, uso extendido de clave sin autenticación de servidor); en su defecto, la primera CA capaz de firmar, raíz incluida',
           'Una CA elegida (mapeo de dominio o predeterminada) que no puede firmar (eliminada, sin clave privada, sin conexión o revocada) hace rechazar el pedido: ninguna otra CA firma en su lugar',
         ]
       },
@@ -155,7 +155,7 @@ Cuando un cliente ACME solicita un certificado, UCM determina la CA firmante en 
 1. **Mapeo de dominio local**: Coincidencia exacta, luego coincidencia de dominio padre
 2. **Mapeo de dominio DNS**: La CA configurada para el proveedor DNS
 3. **Predeterminado global**: La CA establecida en la configuración del servidor ACME
-4. **Primera disponible**: solo si ningún paso anterior eligió una CA, la primera CA intermedia capaz de firmar (clave privada, en línea, válida, no revocada) y ofrecida para la emisión; en su defecto, la primera CA capaz de firmar, raíz incluida
+4. **Primera disponible**: solo si ningún paso anterior eligió una CA, la primera CA intermedia capaz de firmar (clave privada, en línea, válida, no revocada), ofrecida para la emisión y sin límites (modo CA/Browser Forum, restricciones de nombres, uso extendido de clave sin autenticación de servidor); en su defecto, la primera CA capaz de firmar, raíz incluida
 
 Una CA elegida por un mapeo de dominio o como predeterminada que no puede firmar (eliminada, sin clave privada, sin conexión o revocada) hace rechazar el pedido: ninguna otra CA firma en su lugar.
 

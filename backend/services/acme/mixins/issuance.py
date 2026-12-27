@@ -35,6 +35,18 @@ class IssuingCAUnusable(Exception):
     """An issuing CA was chosen (domain or default) but cannot sign: the order is refused."""
 
 
+def _limits_server_names(cert) -> bool:
+    """Whether a CA certificate carries name constraints, or an EKU that covers no server."""
+    from cryptography import x509
+    from cryptography.x509.oid import ExtendedKeyUsageOID as Eku
+    for ext in cert.extensions:
+        if isinstance(ext.value, x509.NameConstraints):
+            return True
+        if isinstance(ext.value, x509.ExtendedKeyUsage) and not {Eku.SERVER_AUTH, Eku.ANY_EXTENDED_KEY_USAGE} & set(ext.value):
+            return True
+    return False
+
+
 class IssuanceMixin:
     def _caa_request_context(self, order):
         """Return the RFC 8657 account URL and validation method per DNS authz."""
@@ -435,7 +447,6 @@ class IssuanceMixin:
         try:
             approval = protocol_approval.gate_protocol_issuance(
                 'acme', ca=ca, template_id=template_id, cn=cn, san_list=dns, csr_pem=csr_pem,
-                name=most_specific_common_name(csr.subject),
                 identity=f'account {order.account_id}', protocol_ref=order.order_id,
                 extra={'order_id': order.order_id, 'account_id': order.account_id,
                        'base_url': self.base_url,
@@ -539,17 +550,22 @@ class IssuanceMixin:
 
     @staticmethod
     def _issues_by_default(ca) -> bool:
-        """Whether *ca* is listed, inside its validity (out of it every order would fail) and holds no
-        root's key, a root's cross-certificate included."""
+        """Whether *ca* is listed, holds no root's key (a root's cross-certificate included) and signs
+        any server certificate the root would: inside its validity, out of CA/Browser Forum mode, and
+        without name constraints nor a usage other than servers, on it or on an intermediate above."""
         import base64
         from cryptography import x509
         from models import CA
+        from services.trust_store.constraints_mixin import _chain_certs_above
         from utils.ca_signing_window import check_issuer_window
         from utils.cert_issuer import same_key_refids
-        if ca.issuance_hidden:
+        if ca.issuance_hidden or ca.cabf_mode:
             return False
         try:
-            check_issuer_window(x509.load_pem_x509_certificate(base64.b64decode(ca.crt)))
+            cert = x509.load_pem_x509_certificate(base64.b64decode(ca.crt))
+            check_issuer_window(cert)
+            if any(_limits_server_names(c) for c in (cert, *_chain_certs_above(cert)) if c.subject != c.issuer):
+                return False
         except ValueError:  # IssuerWindowError, or a certificate that cannot be read
             return False
         return not any(c.is_root for c in CA.query.filter(CA.refid.in_(same_key_refids(ca))))
