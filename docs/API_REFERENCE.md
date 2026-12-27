@@ -6197,6 +6197,10 @@ Each request, listed or read, carries `decision_rights`: for `approve` and `reje
 
 Beside its names, `request_summary` gives what else the certificate would be: `template_id` and `template_name`, `key_type` (issue form only, as asked, `null` when the default applies), `organization` and `organizational_unit` (lists), `extra_ekus`, `key_usage`, `custom_extensions` (`oid`, `critical`, `value`), `ocsp_must_staple` and `override_unique_subject`. A character that does not print, or shows nothing, is replaced by U+FFFD.
 
+`request_summary.terms` describes the certificate itself, read from its own issuance run up to the signature: `kind` (`ca` or `leaf`), `cert_type` (`null` when the usages make no usual type), `path_length` and `name_constraints` (`permitted`, `excluded`), `subject` (RFC 4514), `names`, `key_type`, `extended_key_usage` (list of `{oid, name, sensitive}`), `key_usage` and `key_usage_as_usual` (`false` when it is not the one of a CA or of the type), `ocsp_nocheck`, `tls_features`, `policies` (`oid`, `name`, `cps`), `crl_distribution_points` and `authority_info_access` when they are not the CA's own, `extensions` (every other one: `oid`, `name`, `critical`, `value` in hexadecimal, 1024 digits shown), `critical` (the extensions marked critical that usually are not), `validity_seconds`, `not_after`, `no_expiry`, `ends_with_ca` (cut at the end of the CA), `fixed_end` (an end date asked for, by an ACME order), `template_name` and `digest`. Key identifiers, SCTs and the CA's own addresses and policies, which UCM puts on every certificate, are not listed. A renewal adds `renewal_changes`, the fields that differ from the certificate it renews (empty: identical), and `related`, the terms of the second certificate of a pair, for a caller who may read it.
+
+`GET /api/v2/approvals/{id}` reads the terms of a pending request as of now: `terms_changed` lists the fields that differ from those at the time of the request, `terms_error` says why they cannot be told (a template that no longer reads, a CA that cannot sign), `terms` being then `null`. The list gives the terms at the time of the request, `null` for one made before 3.14. A decided request keeps the terms of its decision. `terms` is `null` for a revocation.
+
 `related_certificate` is `null` unless a second certificate, of another CA, is renewed or revoked with the first. It then carries `names` and `trigger_names`; `names` is `null` for a caller who does not hold `read:certificates` on that CA, and in the answers to `approve` and `reject`. When both certificates are of the same CA, `names` lists those of both.
 
 **Which policy holds a request.** Each DNS name, a CN that can be a host name included, falls under the first policy requiring approval, by priority, whose DNS pattern covers it (a policy without a pattern covers every name; a wildcard name is covered as soon as it can stand for a covered one, `*.prod.test` by `db.prod.test`). The names are those the certificate will carry: a renewal over EST or WSTEP whose request has no alternative name keeps those of the certificate it renews. Of these policies, the one asking for at least as many votes as each other, from the same approval group (or when the other has no group), governs the request. With `*.sandbox.test` needing one vote and `*.prod.test` two, a request for `bob.sandbox.test` and `db.prod.test` needs two, whichever is the CN.
@@ -6219,9 +6223,12 @@ POST /api/v2/approvals/{request_id}/approve
 Content-Type: application/json
 
 {
-  "comment": "Approved for production use"
+  "comment": "Approved for production use",
+  "terms_digest": "5e0c..."
 }
 ```
+
+`terms_digest` is the `request_summary.terms.digest` the approver read, optional. UCM issues these terms or nothing: when the request would now issue others, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed` and the differing fields in `details.changes`; read the request again, then send its new digest. Without `terms_digest`, the terms compared are those at the time of the request. Each approval in `approvals` carries the digest it was given on (`terms`); once the terms change, it is marked `outdated`, no longer counts, and its author may approve again. `POST /api/v2/scep/{request_id}/approve` takes `terms_digest` too for a request a policy holds.
 
 A vote that completes the approvals issues the request. When the issuance is refused, the answer
 is `200` with `certificate_issued` `false` and the reason in `issue_error`, the vote not kept and the

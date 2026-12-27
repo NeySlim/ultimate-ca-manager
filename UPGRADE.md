@@ -179,6 +179,13 @@ Database migrations run automatically at startup.
 
 ## Version-Specific Notes
 
+### Upgrading to v3.14
+
+- **Approvals: the approver reads everything that will be issued.** The details and the decision window now give the certificate as its issuance would build it: an intermediate CA, its limits, the usages, `ocsp-nocheck`, the policies, the addresses and every other extension, whether the CSR, the type, the template or the requester brings them. Look again at the requests already waiting before you approve them: they show it too.
+- **Approvals: a template, a policy or a CA changed while a request waits.** The request now says what changed. The approvals given from 3.14 on, before the change, no longer count, and their authors approve again; those given before the upgrade still count. A decided request keeps the terms of its decision.
+- **API: `POST /api/v2/approvals/{id}/approve`.** It answers `409` with the type `urn:ucm:problem:approval-terms-changed` when the request would no longer issue what it did when it was made. A script that approves must then read the request and send `request_summary.terms.digest` as `terms_digest`. An EST server key generation whose terms changed after its approval answers `403`, and the client asks again.
+- **Migration 212 (PostgreSQL): revocations of CAs.** On a server whose time zone was not UTC, the first start of 3.14 puts right the end of the CRL entries of revoked CAs and cross-certificates, and the dates of the cross-certificates, which migration 211 had left. SQLite is not concerned.
+
 ### Upgrading to v3.13
 
 - **A new layout.** At the first start of 3.13 the interface changes for every account, and no setting or right does:

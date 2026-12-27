@@ -9,6 +9,16 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Security
+
+- Approvals: the approver was not told of an intermediate CA, nor of usages and extensions a CSR or a template brings, such as OCSP response signing. The details and the decision window now describe the certificate as its issuance builds it, for every kind of request, renewals included, and UCM signs nothing else than what was read; the e-mail names a CA and the usages that act for others.
+- Approvals: a template, a policy or a CA changed while a request waited changed what was issued without a word. The request now says what changed, the approvals given before no longer count, and a decided request keeps the terms of its decision.
+- PostgreSQL whose time zone was not UTC: the revocation of a CA or of a cross-certificate could still leave the CRL hours before it expired. The upgrade puts these records right too.
+
+### Fixed
+
+- Approvals: the list reads each policy, account and template once, instead of once per request, and a duration stored as no number no longer makes its answer invalid JSON.
+
 ## [3.13] - 2026-12-27
 
 ### Added
