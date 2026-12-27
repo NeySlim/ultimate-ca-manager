@@ -85,16 +85,16 @@ def test_two_opposite_decisions_at_once_leave_one(
     def decide(name):
         answers[name] = other.post(f'/api/v2/approvals/{approval_id}/{name}',
                                    json={'comment': name}).status_code
-    real = policies._user_can_act_on_approval
+    real = policies.lock_pending
 
-    def race(user, approval):
-        allowed = real(user, approval)
+    def race(model, request_id):
+        row = real(model, request_id)
         if not racer:
             racer.append(threading.Thread(target=decide, args=(second,)))
             racer[0].start()
             racer[0].join(2)  # done before the first one writes, unless the first holds the request
-        return allowed
-    monkeypatch.setattr(policies, '_user_can_act_on_approval', race)
+        return row
+    monkeypatch.setattr(policies, 'lock_pending', race)
     with two_connections():
         before = _state(app, ca)[0]
         decide(first)
@@ -104,6 +104,32 @@ def test_two_opposite_decisions_at_once_leave_one(
         assert answers == {first: 200, second: 400}
         assert status == {'approve': 'approved', 'reject': 'rejected'}[first]
         assert _state(app, ca)[0] - before == (1 if first == 'approve' else 0)
+
+
+def test_a_rejection_committed_before_the_approval_holds_the_request_wins(
+        app, auth_client, create_ca, create_user, monkeypatch, two_connections):
+    """The directory is asked before the row is held: what was decided meanwhile is read under the lock."""
+    from api.v2 import policies
+    ca = create_ca(cn='Race before the lock CA')
+    _policy(app, ca['id'], 'race-before-the-lock')
+    approval_id = _queued(app, _operator(app, create_user), ca, 'certificate')
+    real, answers = policies._issued_by_this_vote, []
+
+    def asked(user, request_id):
+        row = real(user, request_id)
+        racer = threading.Thread(target=lambda: answers.append(auth_client.post(
+            f'/api/v2/approvals/{approval_id}/reject', json={'comment': 'no'}).status_code))
+        racer.start()
+        racer.join(60)
+        return row
+    monkeypatch.setattr(policies, '_issued_by_this_vote', asked)
+    with two_connections():
+        before = _state(app, ca)[0]
+        refused = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={'comment': 'yes'})
+        assert answers == [200] and refused.status_code == 400, refused.get_json()
+        with app.app_context():
+            assert db.session.get(ApprovalRequest, approval_id).status == 'rejected'
+        assert _state(app, ca)[0] == before
 
 
 def _approval(app, **values):
