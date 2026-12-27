@@ -48,18 +48,21 @@ test('a held request shows every name asked for, and the one its policy covers',
   const others = Array.from({ length: 1000 }, (_, i) => `n${i}.sandbox.test`)
   const held = await own.post('/certificates', {
     cn, ca_id: ca.id, validity_days: 90, san_dns: [...others, `db.${zone}`], san_ip: ['192.0.2.7'], san_email: ['ops@example.test'],
+    organization: 'Example', key_type: 'EC', key_size: '384', override_unique_subject: true,
     common_names: ['harmless.example', 'other.example'], protocol: 'acme', identity: 'harmless', requested_by: 'harmless',
   })
 
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     await page.setViewportSize({ width, height })
     await page.goto(`/approvals?request=${held.approval_id}`)
-    const names = page.getByRole('list', { name: 'Names (1004)' })
+    const names = page.getByRole('list', { name: 'Names (1005)' })
     await expect(names.getByRole('listitem')).toHaveCount(100)
     await expect(names.getByRole('listitem').first()).toContainText(`DNS: db.${zone}`)
     await expect(names.getByRole('listitem').first()).toContainText('Covered by the policy')
     await expect(page.getByTestId('approval-names-note')).toContainText(policy.name)
     await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: `${cn}, db.${zone} +1002` })).toBeVisible()
+    const object = page.locator('#inspector')
+    for (const fact of ['Example', 'EC-P384', 'Exemption requested']) await expect(object).toContainText(fact)
     await expect(page.locator('body')).not.toContainText('harmless')
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   }

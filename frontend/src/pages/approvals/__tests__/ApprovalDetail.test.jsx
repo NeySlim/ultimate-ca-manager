@@ -68,6 +68,37 @@ describe('ApprovalDetail', () => {
     expect(screen.getByTestId('approval-names-note')).toHaveTextContent('Équipements')
   })
 
+  const pair = (related) => show({ ...PROTOCOL, request_type: 'revocation', request_summary: { cn: 'a.test', names: ['CN:a.test'], related_certificate: related } })
+
+  it('names the second certificate of a pair to who may read it', () => {
+    pair({ names: ['CN:b.prod.test', 'DNS:c.test'], trigger_names: ['CN:b.prod.test'] })
+    const list = screen.getByRole('list', { name: 'Noms du second certificat (2)' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['CN : b.prod.testCouvert par la politique', 'DNS : c.test'])
+    expect(within(screen.getByRole('list', { name: 'Noms (1)' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.queryByTestId('approval-related-hidden')).toBeNull()
+  })
+
+  it('says a second certificate is concerned to who may not read it', () => {
+    pair({ names: null, trigger_names: [] })
+    expect(screen.getByTestId('approval-related-hidden')).toHaveTextContent('porte aussi sur un second certificat')
+    expect(screen.queryByRole('list', { name: /second certificat/ })).toBeNull()
+  })
+
+  it('shows what else the certificate would be, and only what was asked', () => {
+    const terms = ['Modèle', 'Type de clé', 'Organisation', 'Unité d’organisation', 'Extensions personnalisées', 'OCSP Must-Staple', 'Sujet unique']
+    const term = (name) => screen.queryByText(name, { selector: 'dt' })
+    const { unmount } = show({ ...PROTOCOL, request_summary: { cn: 'a.test', template_id: 4, template_name: 'Web', key_type: 'EC-P384',
+      organization: ['Example'], organizational_unit: ['Ops', 'Web'], ocsp_must_staple: true, override_unique_subject: true,
+      custom_extensions: [{ oid: '1.2.3.4', critical: true, value: '0500' }, { oid: '1.2.3.5', critical: false, value: '0101ff' }] } })
+    expect(terms.map((name) => term(name)?.nextElementSibling.textContent)).toEqual(['Web', 'EC-P384', 'Example', 'Ops, Web',
+      '1.2.3.4 (critique) : 05001.2.3.5 : 0101ff', 'Oui', expect.stringContaining('Exemption demandée')])
+    unmount()
+    show({ ...PROTOCOL, request_summary: { cn: 'a.test', template_id: null, template_name: null, key_type: null, organization: [],
+      organizational_unit: [], custom_extensions: [], ocsp_must_staple: false, override_unique_subject: false, related_certificate: null } })
+    expect(terms.filter(term)).toEqual([])
+    expect(screen.queryByTestId('approval-related-hidden')).toBeNull()
+  })
+
   it('draws a thousand names by steps, the one that brought the policy always first', () => {
     const names = Array.from({ length: 1000 }, (_, i) => `DNS:n${i}.test`)
     show({ ...PROTOCOL, request_summary: { cn: 'n0.test', names, trigger_names: ['DNS:n900.test'] } })

@@ -674,9 +674,6 @@ def est_validity():
     return days, seconds
 
 
-EST_CERT_TYPE = 'device_cert'
-
-
 def sign_est_csr(ca, csr, *, renewal_of=None, supersedes=None, on_stored=None, renews=None):
     """Sign an EST request (direct or approved): ``(cert_pem, serial)``. *renews*: rows of the
     entity the request designates without renewing them (serverkeygen by its client certificate)."""
@@ -686,7 +683,7 @@ def sign_est_csr(ca, csr, *, renewal_of=None, supersedes=None, on_stored=None, r
         renewal_of, x509.load_pem_x509_certificate(base64.b64decode(ca.crt), default_backend()), 'EST')
         if renewal_of is not None else None)
     return CAService.sign_csr_from_crypto(
-        ca=ca, csr=csr, validity_days=days, validity_seconds=seconds, source='est', cert_type=EST_CERT_TYPE,
+        ca=ca, csr=csr, validity_days=days, validity_seconds=seconds, source='est', cert_type='device_cert',
         renewal_of=renewal_of, supersedes=supersedes, on_stored=on_stored,
         requester_sid=requester_sid, renews=renews,
     )
@@ -741,7 +738,7 @@ def _approval_gate(ca, csr, operation, identity, extra=None, renewal_of=None):
     generate twice. The client sends the same request again: it is found by
     its CSR, CA, operation and identity."""
     from services import protocol_approval
-    issued = protocol_approval.issued_names(csr, EST_CERT_TYPE, renewal_of=renewal_of)
+    issued = protocol_approval.issued_names(csr, 'device_cert', renewal_of=renewal_of)
     ref = _request_ref(ca, csr, operation, identity)
     try:
         approval = protocol_approval.gate_protocol_issuance(

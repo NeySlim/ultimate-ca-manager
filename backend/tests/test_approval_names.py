@@ -260,6 +260,27 @@ def test_every_kind_of_request_shows_every_name_and_the_one_that_brought_the_pol
     assert summary['label'] == f'bob.sandbox.test, db.prod.test +{len(entries) - 2}'
 
 
+@pytest.mark.parametrize('kind', ['csr', 'est', 'scep', 'wstep', 'acme'])
+def test_a_signed_request_shows_the_organisation_of_its_subject(app, scoped_ca, key, kind):
+    from api.v2.csrs import _approval_for_csr
+    ca_id, pid = scoped_ca
+    subject = x509.Name([x509.NameAttribute(oid, v) for oid, v in (
+        (NameOID.ORGANIZATION_NAME, 'Example'), (NameOID.ORGANIZATIONAL_UNIT_NAME, 'Ops'),
+        (NameOID.ORGANIZATIONAL_UNIT_NAME, 'Web'), (NameOID.COMMON_NAME, 'db.prod.test'))])
+    csr = _csr(key, subject)
+    with app.test_request_context():
+        ca = db.session.get(CA, ca_id)
+        if kind == 'csr':
+            row = Certificate(refid=str(uuid.uuid4()), descr='x', caref=ca.refid, csr=_stored(csr), subject='CN=db.prod.test')
+            db.session.add(row)
+            db.session.commit()
+            _approval_for_csr(types.SimpleNamespace(id=None, username='one'), ca, row, {}, 86400, 'server_cert', [])
+        else:
+            _asked(kind, app, ca, csr, subject)
+        summary = ApprovalRequest.query.filter_by(policy_id=pid).one().to_dict()['request_summary']
+    assert (summary['organization'], summary['organizational_unit']) == (['Example'], ['Ops', 'Web'])
+
+
 def test_a_wstep_request_shows_the_names_ucm_sets_not_those_of_the_csr(app, scoped_ca, key):
     from services.wstep.approval import make_gate
     ca_id, pid = scoped_ca

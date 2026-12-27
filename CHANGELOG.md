@@ -88,6 +88,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - A page the account may not open names the missing permission and leads back to the overview, and the sign-in page says in the user's language that a session is locked.
 - Detached windows: a window could stay without its layout until the page was reloaded, when the browser failed to load their style sheet; that sheet now comes with the main one. A window whose code cannot be loaded says so and offers to retry, instead of replacing the whole console.
 - Pages: when the code of a page could not be loaded, the console reloaded in a loop. It now asks again, reloads once, then shows the error.
+- Approvals: a certificate asked with a SAN field left `null` was queued and could never be issued. It is issued now, those already waiting included, and a blank SAN field or a key type the form refuses is refused before anything is queued.
+- Approvals: the stored names of an approved certificate leave none out, its CN and subject e-mail address included, and its start date is that of the certificate.
+- SCEP and approvals: the details of a SCEP request list all its names and the policy that holds it; those of an approval request also show the template, the key type, the organization, the extensions and the exemption asked for.
 
 ## [3.12] - 2026-12-24
 

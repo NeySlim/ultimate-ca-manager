@@ -972,6 +972,8 @@ View all SCEP enrollment requests:
 - **Approved**: Successfully issued
 - **Rejected**: Denied by an administrator
 
+The details of a request list every name it asks for and, while a policy holds it, that policy and the names it covers.
+
 ### Configuration
 Configure the SCEP server:
 - **Enable/Disable**: Toggle the SCEP service
@@ -3405,7 +3407,7 @@ Beyond the issue form, a policy that requires approval also queues:
 Administrators bypass the queue on every path.
 
 ## The names of a request
-The list, the overview, the bell and the e-mail give the main name, the name that brought the policy and how many more: \`bob.sandbox.test, db.prod.test +3\`. The details list every name, CN and alternative names of any type, first those the policy covers, marked. UCM reads them from what will be issued, never from what the request claims.
+The list, the overview, the bell and the e-mail give the main name, the name that brought the policy and how many more: \`bob.sandbox.test, db.prod.test +3\`. The details list every name, CN and alternative names of any type, first those the policy covers, marked. UCM reads them from what will be issued, never from what the request claims. They also give, when the request sets them, the template, the key type, the organisation, the extensions and the exemption from the unique subject. When a second certificate goes with the first and you may not read it, they say so without its names.
 
 ## Who decides
 

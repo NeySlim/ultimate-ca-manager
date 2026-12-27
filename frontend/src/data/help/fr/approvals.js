@@ -79,7 +79,7 @@ Au-delà du formulaire d’émission, une politique qui exige une approbation me
 Les administrateurs contournent la file sur tous les chemins.
 
 ## Les noms d’une demande
-La liste, la vue d’ensemble, la cloche et l’e-mail donnent le nom principal, celui qui a amené la politique et combien d’autres : \`bob.sandbox.test, db.prod.test +3\`. Le détail liste tous les noms, CN et noms alternatifs de tout type, d’abord ceux que la politique couvre, signalés. UCM les lit dans ce qui sera émis, jamais dans ce que la demande prétend.
+La liste, la vue d’ensemble, la cloche et l’e-mail donnent le nom principal, celui qui a amené la politique et combien d’autres : \`bob.sandbox.test, db.prod.test +3\`. Le détail liste tous les noms, CN et noms alternatifs de tout type, d’abord ceux que la politique couvre, signalés. UCM les lit dans ce qui sera émis, jamais dans ce que la demande prétend. Il donne aussi, quand la demande les fixe, le modèle, le type de clé, l’organisation, les extensions et l’exemption de sujet unique. Quand un second certificat accompagne le premier et que vous n’avez pas le droit de le lire, il le dit sans en donner les noms.
 
 ## Qui décide
 
