@@ -14,6 +14,7 @@ async function hitInside(page: Page, target: Locator) {
 
 test('the error of a form dialog shows in the dialog, above its buttons (#456)', async ({ page, api }) => {
   void api // signs the page in
+  await hearOnly(page)
   await page.route('**/api/v2/templates', (route) => route.request().method() === 'POST'
     ? route.fulfill({ status: 409, contentType: 'application/problem+json',
       body: JSON.stringify({ status: 409, detail: 'E2E: a template of this name exists', message: 'E2E: a template of this name exists' }) })
