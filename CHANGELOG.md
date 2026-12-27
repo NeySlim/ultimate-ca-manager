@@ -35,7 +35,8 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - API: `stats` of ACME, SCEP, EST and the TSA give the last operation and the last failure; the overview queue names an approval (`request`) and says whether a CRL can be signed (`can_publish`); `GET /api/v2/approvals/stats` counts the requests the caller may approve (`decidable`), as the overview queue does; `GET /api/v2/dashboard/expirations` counts the certificates to renew by hand now (`to_renew`). The `pins` preference is dropped.
 
 ### Security
-- Policies: a DNS pattern read only the first common name of a subject, so that `CN=bob.sandbox.test, CN=db.prod.test` escaped a policy on `*.prod.test`. Every common name counts now, whatever the protocol, and approvers see them all in the request, the list and the e-mail.
+- Policies: a DNS pattern read only the first common name of a subject, so that `CN=bob.sandbox.test, CN=db.prod.test` escaped a policy on `*.prod.test`, and a name under a laxer policy could replace the approval another name needed. Every name, CN or DNS, is judged apart now, and the strictest approval governs.
+- Approvals: the approver did not see the alternative names of a request, and a body sent to the API could make it show other names, another protocol or another requester. Every name asked for is listed, the one that brought the policy marked, and nothing is shown but what UCM will issue.
 
 ### Fixed
 
@@ -62,7 +63,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - SSH: a host certificate named by its CA goes by its host in the list and its panel, not by `host@CA`, which stays under **Key ID**. A key ID someone chose is shown whole.
 - Certificates: a certificate just issued with a description went by it in the overview and the sort by name until the next hourly task; it goes by its common name at once.
 - Certificates: one whose subject has several common names, such as `CN=Users, CN=Alice`, went by the last in the lists and by the first in the overview, the sorts, the ACME history and the approvals. It goes by the last, the most specific, everywhere, and the upgrade corrects those already stored.
-- ACME: with no issuing CA chosen, orders were signed by the first CA able to, often the root. They are now signed by the first intermediate able to sign, not hidden from the issuance pickers and free of limits (CA/Browser Forum mode, name constraints, an extended key usage without server authentication); a root signs only when there is none.
+- ACME: with no issuing CA chosen, orders were signed by the first CA able to, often the root. They are now signed by the first intermediate able to sign, not hidden from the issuance pickers and free of limits (CA/Browser Forum mode, name constraints, an extended key usage without server authentication, extensions that cannot be read); a root signs only when there is none.
 - Overview: a SCEP request waiting for approval goes by its common name, as in the list of the requests, not by its whole subject.
 - Certificate Authorities: a click on **Set up a PKI** was lost when the list was being read again at that moment.
 - CRL and OCSP: **Download** could give the previous CRL when a new one had been published since the panel was opened. It says so when there is no CRL any more.

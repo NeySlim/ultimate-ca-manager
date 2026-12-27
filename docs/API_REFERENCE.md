@@ -2308,7 +2308,7 @@ GET /api/v2/truststore/export?format=pem&purpose=all
 ```http
 GET /api/v2/acme/settings
 ```
-`signing_ca` (`{id, name}`) is the CA that signs the orders today: the one chosen (`issuing_ca_id`), else the first intermediate able to sign that is not hidden from the issuance pickers (`issuance_hidden`), is not in CA/Browser Forum mode and has no name constraints nor an extended key usage without server authentication, on it or on an intermediate above, else the first able to sign, a root included. It is `null` when the chosen CA cannot sign, or when none can.
+`signing_ca` (`{id, name}`) is the CA that signs the orders today: the one chosen (`issuing_ca_id`), else the first intermediate able to sign that is not hidden from the issuance pickers (`issuance_hidden`), is not in CA/Browser Forum mode and has no name constraints nor an extended key usage without server authentication, nor extensions that cannot be read, on it or on an intermediate above, else the first able to sign, a root included. It is `null` when the chosen CA cannot sign, or when none can.
 
 ### Update Settings
 ```http
@@ -3380,7 +3380,7 @@ GET /api/v2/dashboard/revocation?limit=10
 ```
 Scope `read:dashboard`. A `days` outside its range is refused with 400.
 
-`queue` lists `{kind, tier, id, label, due_at, href_hint}` items, critical first then by `due_at` (at most `limit`, 100); an expired trust anchor comes after the other critical items, the most recently expired first, with the full total per kind in `counts`. A repeated `kind` restricts the items, not the counts, to those kinds; an unknown kind is refused with 400. An `approval_pending` item adds `request`, which names it as `GET /api/v2/approvals` does: `id`, `request_type`, `requester_username`, `request_summary` (`cn`, `common_names`, `reason_only`, `trigger`) and `created_at`; and `decidable`, whether the caller may approve it (not its own request, one it voted on, or one of a group it is not in). `decidable` beside `counts` is the number of those, the one `GET /api/v2/approvals/stats` gives. A `crl_due` or `crl_missing` item adds `can_publish`, `false` when the CA is offline or has no key, and so cannot sign its CRL.
+`queue` lists `{kind, tier, id, label, due_at, href_hint}` items, critical first then by `due_at` (at most `limit`, 100); an expired trust anchor comes after the other critical items, the most recently expired first, with the full total per kind in `counts`. A repeated `kind` restricts the items, not the counts, to those kinds; an unknown kind is refused with 400. An `approval_pending` item adds `request`, which names it as `GET /api/v2/approvals` does: `id`, `request_type`, `requester_username`, `request_summary` (`cn`, `label`, `reason_only`, `trigger`) and `created_at`; and `decidable`, whether the caller may approve it (not its own request, one it voted on, or one of a group it is not in). `decidable` beside `counts` is the number of those, the one `GET /api/v2/approvals/stats` gives. A `crl_due` or `crl_missing` item adds `can_publish`, `false` when the CA is offline or has no key, and so cannot sign its CRL.
 
 | kind | critical | warning |
 |------|----------|---------|
@@ -5997,7 +5997,7 @@ Without a `payload_template`, a delivery carries `{"event": ..., "timestamp": ..
 | `certificate.expiring` | `days_left`, and a shorter `certificate`: `id`, `serial_number`, `common_name` (the display name), `subject`, `valid_to`, `days_until_expiry`, `issuer_ca_id` (the refid of the CA), `revoked` |
 | `ca.*` | `ca` |
 | `csr.submitted` | `csr`, the request as the API reads it |
-| `csr.approved`, `csr.rejected` | `csr`, the approval request (`id`, `request_type`, `request_summary.cn` and `.common_names`); also `reason` (rejected) |
+| `csr.approved`, `csr.rejected` | `csr`, the approval request (`id`, `request_type`, `request_summary.cn`, `.label` and `.names`); also `reason` (rejected) |
 | `crl.updated` | `crl` (`id`, `ca_id`, `crl_number`, `is_external`). Sent to the webhooks subscribed to `*`; it cannot be named in `events` |
 | `template.*` | `template` |
 | `acme.preflight` | `domains`, `ok`, `mode`, `steps` |
@@ -6183,9 +6183,11 @@ GET /api/v2/approvals/{request_id}
 
 Each request, listed or read, carries `decision_rights`: for `approve` and `reject`, `null` when the signed-in user may take that decision, else the reason the server would refuse it, the first that applies: `no_permission` (the user holds `write:approvals` on no CA), `not_in_scope` (the user holds `write:approvals` on some CAs, not on the request's), `not_in_group` (the policy names an approver group the user is not in; an administrator passes), `already_voted`, or `own_request` (approve only: a requester may still reject, to withdraw, their own request).
 
-`request_summary.cn` is the most specific common name of the subject. `request_summary.common_names` lists them all, that one first, when the subject has several, and is empty otherwise: a policy with a name pattern applies as soon as one of them matches.
+`request_summary` names the request from what will be issued, renewed or revoked, never from what the requester claims. `names` lists every name as `TYPE:value` (`CN`, `DNS`, `IP`, `Email`, `URI`, `UPN`, and `DirName`, `RegisteredID` or `OtherName(<oid>)`), the common names first; for a CSR they are those the signature would give. `trigger_names` are those the DNS pattern of the policy covers, empty when it has none. `label` is the short name of the request: its `cn`, one name that brought the policy, and how many more (`bob.sandbox.test, db.prod.test +3`). A request queued before 3.13 has no `trigger_names`.
 
-When the common names of one subject fall under approval policies neither of which covers the other (another group, or fewer votes), no single request can carry both decisions: signing, renewing or revoking answers `409`, a bulk action reports the item as failed, and a protocol enrollment is refused. An administrator can still perform it.
+**Which policy holds a request.** Each name, CN or DNS name, falls under the first policy requiring approval, by priority, whose DNS pattern covers it (a policy without a pattern covers every name). Of these policies, the one asking for at least as many votes as each other, from the same approval group (or when the other has no group), governs the request. With `*.sandbox.test` needing one vote and `*.prod.test` two, a request for `bob.sandbox.test` and `db.prod.test` needs two, whichever is the CN.
+
+When none covers the others (two approval groups, for instance), no single request can carry both decisions: issuing, signing, renewing or revoking answers `409`, a bulk action reports the item as failed, an automatic renewal fails, and a protocol refuses the request for good (EST `403`, ACME `unauthorized` with the order `invalid`, SCEP `badRequest`, WSTEP a sender fault); the log names the policies. An administrator can then sign the CSR (import it, then sign it), renew or revoke directly, as administrators need no approval; the protocol's client does not receive that certificate. To let such requests be approved, add a policy that covers both names, with a lower `priority` than the two others.
 
 `request_summary.posed_names` lists every name of the certificate when UCM sets them itself, for an order of [ACME device attestation](#attested-devices) (`CN=...`, `DNS:...`, `email:...`, and `permanent-identifier` when the serial number or UDID goes in the SAN): the CSR then gives its public key alone. It is empty for any other request, whose names are those of the request.
 
