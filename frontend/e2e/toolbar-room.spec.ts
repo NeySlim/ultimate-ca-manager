@@ -38,6 +38,8 @@ for (const lang of ['en', 'fr', 'de', 'es', 'it', 'pt', 'uk', 'ru', 'zh', 'ja'])
 
 for (const lang of ['en', 'fr', 'de']) {
   test(`no button of a toolbar stands alone on a line beside the panel, in ${lang}`, async ({ page, api }) => {
+    // Eight pages at each size, opened one after the other on the shared instance
+    test.slow()
     const ca = await createCA(api)
     const cert = await issueCert(api, ca.id)
     await page.addInitScript((l) => { try { localStorage.setItem('i18nextLng', l) } catch { /* noop */ } }, lang)
