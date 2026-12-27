@@ -414,16 +414,25 @@ function ToastLine({ toast, onClose, onPause, closeLabel }) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!host || !id || !el) return undefined
+    let sized = null
+    let followed = null
     const place = () => {
       el.style.removeProperty('bottom')
-      const foot = [...host.querySelectorAll('.modal-actions')].filter((a) => a.offsetParent).pop()?.getBoundingClientRect()
+      const actions = [...host.querySelectorAll('.modal-actions')].filter((a) => a.offsetParent).pop()
+      // The foot grows (an error in it) without the dialog changing size once at its full height
+      if (sized && actions !== followed) {
+        if (followed) sized.unobserve(followed)
+        if (actions) sized.observe(actions)
+        followed = actions
+      }
+      const foot = actions?.getBoundingClientRect()
       // Its own place, whatever its opening or a swipe moves it by
       const top = el.offsetTop
       if (foot && foot.top < top + el.offsetHeight + FOOT_GAP && foot.bottom > top) el.style.bottom = `${window.innerHeight - foot.top + FOOT_GAP}px`
     }
+    if (typeof ResizeObserver !== 'undefined') sized = new ResizeObserver(place)
     place()
     window.addEventListener('resize', place)
-    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
     sized?.observe(host)
     return () => { window.removeEventListener('resize', place); sized?.disconnect(); el.style.removeProperty('bottom') }
   }, [host, id])

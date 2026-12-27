@@ -123,3 +123,24 @@ for (const { width, height, path, opener, raised } of DIALOGS) {
     else expect(m.foot).toBe(40)
   })
 }
+
+test('a message in a long dialog keeps clear of its foot when a refusal makes the foot taller', async ({ page, api }) => {
+  const told = uid('told-in-dialog')
+  await hearOnly(page, (event) => event.includes(told))
+  await page.route('**/api/v2/cas', (route) => route.request().method() === 'POST'
+    ? route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ status: 409, detail: 'E2E: refused', message: 'E2E: refused' }) })
+    : route.fallback())
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/cas')
+  await page.locator('[data-action=create-ca]').first().click()
+  const dialog = page.locator('dialog[data-testid=create-ca-dialog]')
+  await dialog.locator('#ca-cn').fill(uid('refused'))
+  await api.post('/groups', { name: told, description: '' })
+  const toast = dialog.locator('#toast.visible')
+  await expect(toast).toContainText(told)
+  await dialog.locator('.modal-actions').last().getByRole('button').last().click()
+  await expect(dialog.locator('.dialog-notice')).toBeVisible()
+  await expect(toast).toContainText(told)
+  const gap = () => dialog.evaluate((d) => Math.round(d.querySelector('.dialog-notice')!.closest('.modal-actions')!.getBoundingClientRect().top - d.querySelector('#toast')!.getBoundingClientRect().bottom))
+  await expect.poll(gap, { timeout: 2000 }).toBeGreaterThanOrEqual(8)
+})
