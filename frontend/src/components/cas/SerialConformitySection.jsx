@@ -80,7 +80,7 @@ function BoundList({ items, count, onLeave }) {
   const { t } = useTranslation()
   if (!items.length) return null
   return (
-    <div data-testid="serial-aki-list">
+    <div data-testid="serial-aki-list" style={{ gridColumn: '1 / -1' }}>
       <RecordList label={t('common.certificates')} step={5}>
         {items.map((it, i) => (
           <RecordRow key={i} meta={BOUND_META[it.kind] && t(BOUND_META[it.kind])}
