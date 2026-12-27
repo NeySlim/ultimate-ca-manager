@@ -439,15 +439,16 @@ class PolicyEvaluationService:
                 break
         wider = found | {general} if general is not None and (free or not names) else found
 
-        for among in (wider, found):
-            governing = [policies[i] for i in sorted(among)]
-            strictest = PolicyEvaluationService._strictest(governing)
-            if strictest is not None:
-                return strictest
-        if not found:
-            return None
+        governing = [policies[i] for i in sorted(wider)]
+        strictest = PolicyEvaluationService._strictest(governing)
+        if strictest is not None or not governing:
+            return strictest
         if no_new_name is not None and no_new_name():
             return PolicyEvaluationService.most_demanding(governing)
+        governing = [policies[i] for i in sorted(found)]
+        strictest = PolicyEvaluationService._strictest(governing)
+        if strictest is not None:
+            return strictest
         from services.approval_gate import NamesApprovalConflict
         by_policy = {i: [] for i in sorted(found)}
         for name in dict.fromkeys(names):

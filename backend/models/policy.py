@@ -137,8 +137,9 @@ class CertificatePolicy(db.Model):
         try:
             ops = json.loads(self.operations)
         except (TypeError, ValueError):
-            return []
-        return [op for op in OPERATIONS if isinstance(ops, list) and op in ops]
+            ops = None
+        # A column that does not read governs everything rather than nothing
+        return [op for op in OPERATIONS if not isinstance(ops, list) or op in ops]
 
     def set_operations(self, operations):
         ops = [op for op in OPERATIONS if op in operations]

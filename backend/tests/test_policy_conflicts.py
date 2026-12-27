@@ -560,7 +560,8 @@ def test_a_cn_and_an_address_are_compared_as_names():
     san = [x509.DNSName('a.test'), x509.RFC822Name('ops@a.test')]
     certificate = x509.CertificateSigningRequestBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'a.test')])
                                                                        ).add_extension(x509.SubjectAlternativeName(san), critical=False).sign(KEY, hashes.SHA256())
-    for cn, address, held in (('A.test', 'ops@a.test', True), ('A.test', 'other@a.test', False), ('b.test', 'ops@a.test', False)):
+    for cn, address, held in (('A.test', 'ops@a.test', True), ('A.test', 'other@a.test', False), ('b.test', 'ops@a.test', False),
+                              ('A.test', 'Administrator', False)):  # off the mailbox syntax: an attribute, not a name
         new = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn), x509.NameAttribute(NameOID.EMAIL_ADDRESS, address)])
         assert no_new_name(names_of(new, san[:1]), new, certificate) is held
 

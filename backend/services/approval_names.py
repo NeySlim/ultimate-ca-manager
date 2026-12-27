@@ -174,7 +174,12 @@ def same_names(names) -> set:
 
 def _attributes(subject) -> set:
     """The attributes of an x509 *subject* that ``names_of`` does not write, whatever their order and string type."""
-    return {(a.oid, a.value) for a in subject if a.oid not in (x509.NameOID.COMMON_NAME, x509.NameOID.EMAIL_ADDRESS)}
+    from utils.san_parse import is_valid_san_email
+
+    def told(a):  # an address off the mailbox syntax is none of the names
+        return a.oid == x509.NameOID.COMMON_NAME or (
+            a.oid == x509.NameOID.EMAIL_ADDRESS and isinstance(a.value, str) and is_valid_san_email(a.value.strip()))
+    return {(a.oid, a.value) for a in subject if not told(a)}
 
 
 def no_new_name(names, subject, certificate) -> bool:

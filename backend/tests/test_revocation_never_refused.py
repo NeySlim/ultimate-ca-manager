@@ -66,6 +66,28 @@ def test_a_certificate(app, issue, operator, create_user, policies, how, wanted,
     assert _held(app, ids) == [int(i == governs) for i in range(len(ids))] and not _revoked(app, cert_id)
 
 
+@pytest.mark.parametrize('general_votes, governs', [(5, 1), (1, 0)])
+@pytest.mark.parametrize('others', [{'san_ip': ['192.0.2.7']}, {'cn': 'WIN11'}], ids=['ip', 'one-label'])
+def test_names_that_are_not_dns_count_for_the_most_votes(app, auth_client, create_ca, operator, policies, others, general_votes, governs):  # noqa: F811
+    ca_id = create_ca(cn=f'Revoked CA {_tag()}')['id']
+    r = auth_client.post('/api/v2/certificates', json={'cn': 'bob.sandbox.test', 'san_dns': ['bob.sandbox.test'], 'ca_id': ca_id, **others})
+    ids = policies(ca_id, (SANDBOX, 1, 0), (None, general_votes, 1), operations=REVOKES)
+    r = operator.post(f"/api/v2/certificates/{r.get_json()['data']['id']}/revoke", json=WHY)
+    assert r.status_code == 200 and r.get_json()['data']['approval_required'], r.data
+    assert _held(app, ids) == [int(i == governs) for i in range(2)]
+
+
+@pytest.mark.parametrize('stored', ['not json', '"revocation"', 'null'])
+def test_a_policy_whose_operations_do_not_read_governs_them_all(app, issue, operator, policies, stored):  # noqa: F811
+    ca_id, cert_id = issue()
+    ids = policies(ca_id, (None, 1, None), operations=REVOKES)
+    with app.app_context():
+        db.session.get(CertificatePolicy, ids[0]).operations = stored
+        db.session.commit()
+    r = operator.post(f'/api/v2/certificates/{cert_id}/revoke', json=WHY)
+    assert r.status_code == 200 and _held(app, ids) == [1] and not _revoked(app, cert_id)
+
+
 @pytest.mark.parametrize('mine, theirs, governs', [
     ((None, 1, 0), (None, 2, 1), 1), ((None, 1, 0), (None, 1, 1), 0), ((None, 1, None), (None, 1, 1), 1),
     ((None, 3, 0), (None, 1, None), 0)], ids=['votes', 'priority', 'comparable-group', 'comparable-votes'])
