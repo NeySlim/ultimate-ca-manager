@@ -172,9 +172,19 @@ A DNS pattern written with non-ASCII letters, which covered nothing before, now 
 
 Scripts: a `template_id` that names no template answers `400` (it was `404` on the issue form, and ignored when signing a CSR), and so does a policy created or changed with a `ca_id` or a `template_id` that does not exist. On the issue form, a `validity_days` that is not a whole number from 1 to 3650 answers `400` before the request waits for approval.
 
+### The approver reads everything that will be issued
+
+The details and the decision window of a request now give the certificate as its issuance would build it: an intermediate CA, its limits, the usages, `ocsp-nocheck`, the policies, the addresses and every other extension, whether the CSR, the type, the template or the requester brings them. Look again at the requests already waiting before you approve them: they show it too.
+
+When a template, a policy or a CA changes these terms while a request waits, the request says what changed. The approvals given from 2.254.11 on, before the change, no longer count, and their authors approve again; those given before the upgrade still count. A decided request keeps the terms of its decision.
+
+Scripts: `POST /api/v2/approvals/{id}/approve` answers `409` with the type `urn:ucm:problem:approval-terms-changed` when the request would no longer issue what it did when it was made. Read the request and send `request_summary.terms.digest` as `terms_digest`. On SQLite, approving or rejecting while another write holds the database answers `503` with `Retry-After`: send it again.
+
 ### The maximum validity of a policy binds mTLS certificates
 
 The mTLS certificates made for sign-in, by a user or by an administrator for a user, are now issued for no longer than the `max_validity_days` of the policies in scope. The answer says so under `meta.notices`. Certificates already issued are unchanged.
+
+The certificate an administrator generates for a user carries the name given as its common name. A name longer than 64 characters answers `400`.
 
 ### PostgreSQL outside UTC: stored dates are put right at the first start
 
@@ -183,6 +193,7 @@ UCM now works in UTC on every PostgreSQL connection, whatever the time zone of t
 If your PostgreSQL server is or was not in UTC:
 
 - **CRL.** West of UTC, a revoked certificate could leave the CRL hours before it expired. One that has not expired yet is listed again by the next CRL UCM generates, not by the one already published: generate the CRLs once after the upgrade rather than wait for their schedule.
+- **Revocations of CAs and cross-certificates.** Their CRL entries are compared with the certificate of the CA and corrected like the others.
 - **Revocations whose certificate is no longer in UCM** (deleted, or replaced by a renewal). Nothing is left to compare their date with, so the first start on PostgreSQL keeps them on the CRL 12 hours longer. An entry kept too long is harmless. A backup made before 2.254.11 and restored later brings such records back with their old date, and they are not prolonged.
 - **`certificate.expired` webhook.** East of UTC, it may be missing for a certificate that expired in the hours before the upgrade.
 - **Returning to 2.254.10 or earlier** stores shifted dates again, and a later upgrade does not compare them by itself. Before that upgrade, with UCM stopped, delete the setting that records the comparison: `DELETE FROM system_config WHERE key = 'certificate_dates_corrected';`. The next start compares every date again.

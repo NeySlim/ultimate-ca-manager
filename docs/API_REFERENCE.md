@@ -3823,7 +3823,7 @@ GET /api/v2/approvals/{request_id}
 | `trigger_names` | Those of `names` that the DNS pattern of the policy covers; empty for a policy without a pattern |
 | `label` | A short name for lists: the first name, and how many others (`web.test +2`) |
 | `unreadable` | `true` when the stored request cannot be read: approving it answers `409`, it can only be rejected |
-| `validity_days` | The days it will be issued for, capped by the policies in scope; the end of the CA can shorten it further |
+| `validity_days` | The days it will be issued for, capped by the policies in scope. The end of the CA shortens the certificate of a CSR; one asked for with the form that would outlast its CA cannot be approved (`terms_error` says so) |
 | `template_id`, `template_name` | The template it names |
 | `key_type` | The key generated, or the one of the CSR (`RSA-4096`, `EC-P384`) |
 | `organization`, `organizational_unit` | Lists, from the form or the subject of the CSR |
@@ -3831,7 +3831,11 @@ GET /api/v2/approvals/{request_id}
 | `custom_extensions` | `[{oid, critical, value}]` (value: DER in hexadecimal), those of the template included |
 | `ocsp_must_staple` | `true` when the certificate will require a stapled OCSP response |
 
-From `validity_days` on, these lines describe a certificate or CSR request. The other fields (`cn`, `ca_id`, `cert_type`, `csr_id`, `certificate_id`, `target_ca_id`, `serial_number`, `reason`, `invalidity_at`, `trigger`, `extra_ekus`, `extra_san`) are `null` or empty when they do not apply to the request type.
+From `validity_days` on, these lines describe a certificate or CSR request, read from `terms` where they are known, as asked for otherwise. The other fields (`cn`, `ca_id`, `cert_type`, `csr_id`, `certificate_id`, `target_ca_id`, `serial_number`, `reason`, `invalidity_at`, `trigger`, `extra_ekus`, `extra_san`) are `null` or empty when they do not apply to the request type.
+
+`request_summary.terms` describes the certificate itself, read from its own issuance run up to the signature: `kind` (`ca` or `leaf`), `cert_type` (`null` when the usages make no usual type), `path_length` and `name_constraints` (`permitted`, `excluded`), `subject` and `issuer` (RFC 4514), `names`, `key_type`, `extended_key_usage` (list of `{oid, name, sensitive}`), `key_usage` and `key_usage_as_usual` (`false` when it is not the one of a CA or of the type), `ocsp_nocheck`, `tls_features`, `policies` (`oid`, `name`, `cps`), `crl_distribution_points` and `authority_info_access` when they are not the CA's own, `extensions` (every other one: `oid`, `name`, `critical`, `value` in hexadecimal, 1024 digits shown), `critical` (the extensions marked critical that usually are not), `validity_seconds`, `not_after`, `ends_with_ca` (cut at the end of the CA), `template_name` and `digest`. Key identifiers and the CA's own addresses and policies, which UCM puts on every certificate, are not listed. A renewal adds `renewal_changes`, the fields that differ from the certificate it renews (empty: identical), and `related`, the terms of the second certificate of a pair.
+
+`GET /api/v2/approvals/{id}` reads the terms of a pending request as of now: `terms_changed` lists the fields that differ from those at the time of the request, `terms_error` says why they cannot be told (a template that no longer reads, a CA that cannot sign), `terms` being then `null`. The list gives the terms at the time of the request, `null` for one made before 2.254.11. A decided request keeps the terms of its decision. `terms` is `null` for a revocation.
 
 ### Approve Request
 ```http
@@ -3839,9 +3843,14 @@ POST /api/v2/approvals/{request_id}/approve
 Content-Type: application/json
 
 {
-  "comment": "Approved for production use"
+  "comment": "Approved for production use",
+  "terms_digest": "5e0c..."
 }
 ```
+
+`terms_digest` is the `request_summary.terms.digest` the approver read, optional. UCM issues these terms or nothing: when the request would now issue others, the answer is `409` with the problem type `urn:ucm:problem:approval-terms-changed` and the differing fields in `details.changes`; read the request again, then send its new digest. Without `terms_digest`, the terms compared are those at the time of the request. Each approval in `approvals` carries the digest it was given on (`terms`); once the terms change, it is marked `outdated`, no longer counts, and its author may approve again.
+
+Approving or rejecting answers `503` with `Retry-After` when the SQLite database is held by another write: send it again.
 
 ### Reject Request
 ```http
