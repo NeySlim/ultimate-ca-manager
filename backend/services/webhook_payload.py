@@ -171,16 +171,11 @@ def _ca(verb):
     return lambda d: f"{_named('CA', _dict(d.get('ca')), 'descr', 'common_name', 'subject')} was {verb}"
 
 
-def _request_name(summary):
-    names = summary.get('common_names')
-    return ', '.join(filter(None, map(_word, names))) if isinstance(names, list) and names else summary.get('cn')
-
-
 def _request(verb):
     def said(d):
         csr = _dict(d.get('csr'))
         text = _after('Approval request', csr.get('id'), ' {}')
-        text = _after(text, _request_name(_dict(csr.get('request_summary'))), ' for {}')
+        text = _after(text, _word(_dict(csr.get('request_summary')).get('label'), _dict(csr.get('request_summary')).get('cn')), ' for {}')
         return _after(f'{text} was {verb}', d.get('reason'))
     return said
 

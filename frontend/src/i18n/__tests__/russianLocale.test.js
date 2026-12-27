@@ -136,7 +136,7 @@ describe('locale file guards', () => {
   "memberOf (Active Directory)", "permit-X11-forwarding", "permit-agent-forwarding",
   "permit-port-forwarding", "permit-pty", "permit-user-rc", "ssh-certificate",
   "uniqueMember (OpenLDAP groupOfUniqueNames)", "win-acme", "{{action}}: {{name}}", "{{page}}: {{view}}", "{{resource}}: {{actions}}", "{{action}} {{name}}", "{{label}}: {{value}}", "{{zone}}: {{message}}", "{{method}} ({{provider}})", "{{term}}: ", "{{what}}.", ": ", ": {{fields}}.", "{{cas}}, {{certs}}",
-  "DNS: {{value}}", "IP: {{value}}", "URI: {{value}}", "{{what}}: {{subject}}.", "{{name}} (PDF)", "{{count}}", "{{time}} UTC", "Esc", "⚫ GitHub", "🔵 Google",
+  "DNS: {{value}}", "IP: {{value}}", "URI: {{value}}", "CN: {{value}}", "UPN: {{value}}", "{{type}}: {{value}}", "{{what}}: {{subject}}.", "{{name}} (PDF)", "{{count}}", "{{time}} UTC", "Esc", "⚫ GitHub", "🔵 Google",
   "🟦 Microsoft Entra"
   ])
 

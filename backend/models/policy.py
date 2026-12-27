@@ -20,9 +20,13 @@ def legacy_operations(policy_type):
     return []
 
 
-def _names(stored) -> list:
-    names = stored.get('common_names')
-    return names if isinstance(names, list) else []
+def _scalar(value):
+    """*value* when an interface can show it as such, else None."""
+    return value if value is None or isinstance(value, (str, int, float)) else None
+
+
+def _texts(value) -> list:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
 
 class CertificatePolicy(db.Model):
@@ -226,12 +230,14 @@ class ApprovalRequest(db.Model):
             stored = json.loads(self.request_data or '{}')
         except ValueError:
             stored = None
-        stored = stored if isinstance(stored, dict) else {}
+        from services import approval_names
+        label = approval_names.of_request(self.request_type, stored)[2]
+        stored = approval_names.shown_fields(self.request_type, stored)
         return {
             'id': self.id, 'request_type': self.request_type,
             'requester_username': self.requester.username if self.requester else stored.get('requested_by') or None,
-            'request_summary': {'cn': stored.get('cn'), 'common_names': _names(stored), 'reason_only': stored.get('reason_only') is True,
-                                'trigger': stored.get('trigger')},
+            'request_summary': {'cn': _scalar(stored.get('cn')), 'label': label,
+                                'reason_only': stored.get('reason_only') is True, 'trigger': _scalar(stored.get('trigger'))},
             'created_at': utc_isoformat(self.created_at),
         }
 
@@ -257,42 +263,47 @@ class ApprovalRequest(db.Model):
         # Include certificate request summary if available
         if self.request_data:
             try:
-                rd = json.loads(self.request_data)
+                from services import approval_names
+                stored = json.loads(self.request_data)
+                rd = approval_names.shown_fields(self.request_type, stored)
+                names, brought, label = approval_names.of_request(self.request_type, stored)
                 # Without expiry (#497): the approver reads that, not the probe duration stored
                 no_expiry = rd.get('no_expiry') is True
                 result['request_summary'] = {
-                    'cn': rd.get('cn'),
-                    # Every CN of a subject with several, the most specific first; else empty
-                    'common_names': _names(rd),
-                    'ca_id': rd.get('ca_id'),
-                    'cert_type': rd.get('cert_type'),
+                    'cn': _scalar(rd.get('cn')),
+                    # Every name asked for, "TYPE:value", CNs first; those the policy covers; its short name
+                    'names': names,
+                    'trigger_names': brought,
+                    'label': label,
+                    'ca_id': _scalar(rd.get('ca_id')),
+                    'cert_type': _scalar(rd.get('cert_type')),
                     'no_expiry': no_expiry,
-                    'validity_days': None if no_expiry else rd.get('validity_days'),
+                    'validity_days': None if no_expiry else _scalar(rd.get('validity_days')),
                     # The exact duration asked when not whole days (#477), else None
-                    'validity_seconds': None if no_expiry else rd.get('validity_seconds'),
-                    'csr_id': rd.get('csr_id'),
-                    'certificate_id': rd.get('certificate_id'),
-                    'extra_ekus': rd.get('extra_ekus') or [],
+                    'validity_seconds': None if no_expiry else _scalar(rd.get('validity_seconds')),
+                    'csr_id': _scalar(rd.get('csr_id')),
+                    'certificate_id': _scalar(rd.get('certificate_id')),
+                    'extra_ekus': _texts(rd.get('extra_ekus')),
                     # The key usage the approval will grant, as requested (#474)
-                    'key_usage': rd['key_usage'] if isinstance(rd.get('key_usage'), list) else [],
+                    'key_usage': _texts(rd.get('key_usage')),
                     # Names the requester added to a CSR's own (#389)
                     'extra_san': [v for vs in rd['extra_san'].values() for v in vs]
                     if isinstance(rd.get('extra_san'), dict) else [],
                     # Revocations: what is revoked, why, from when
-                    'serial_number': rd.get('serial_number'),
-                    'target_ca_id': rd.get('target_ca_id'),
-                    'reason': rd.get('reason'),
+                    'serial_number': _scalar(rd.get('serial_number')),
+                    'target_ca_id': _scalar(rd.get('target_ca_id')),
+                    'reason': _scalar(rd.get('reason')),
                     # A reason for a CA or cross-certificate already revoked, nothing revoked anew
                     'reason_only': rd.get('reason_only') is True,
-                    'invalidity_at': rd.get('invalidity_at'),
-                    'trigger': rd.get('trigger'),
+                    'invalidity_at': _scalar(rd.get('invalidity_at')),
+                    'trigger': _scalar(rd.get('trigger')),
                     # Enrolment protocols: who asked, through which protocol, with which CSR
-                    'protocol': rd.get('protocol'),
-                    'identity': rd.get('identity'),
-                    'operation': rd.get('operation'),
-                    'csr': rd.get('csr'),
+                    'protocol': _scalar(rd.get('protocol')),
+                    'identity': _scalar(rd.get('identity')),
+                    'operation': _scalar(rd.get('operation')),
+                    'csr': _scalar(rd.get('csr')),
                     # Attested device: every name of the certificate; the CSR gives its key alone (#515)
-                    'posed_names': rd['posed_names'] if isinstance(rd.get('posed_names'), list) else [],
+                    'posed_names': _texts(rd.get('posed_names')),
                 }
                 if self.requester is None and rd.get('requested_by'):
                     result['requester_username'] = rd['requested_by']

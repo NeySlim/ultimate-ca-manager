@@ -91,6 +91,7 @@ export default {
 ### SAN 限制
 - **最大 SAN 数量**: 限制 SAN 中 DNS 名称的数量；IP、电子邮件和 URI 条目不计入。通过 ACME 时，仅出现在 CN 中的 DNS 名称同样计入（RFC 8555 §7.4）
 - **DNS 模式**: 将策略限定于任一 CN 或 DNS SAN 匹配的请求（主体含多个 CN 时全部计入），逐个标签比较且忽略大小写：\`*.company.com\` 涵盖 company.com 之下的名称，\`company.com\` 同样涵盖 company.com。其他名称不会被拒绝：策略不适用于它们
+- **多个名称**: 每个名称（CN 或 DNS）归属按优先级排列的第一个涵盖它的策略，并以最严格的审批为准。若 \`*.sandbox.test\` 需要一票，\`*.prod.test\` 需要两票，则同时申请 bob.sandbox.test 和 db.prod.test 需要两票。当两者互不涵盖（两个审批组）时，请求会被拒绝，自动续期也不例外：由管理员执行，或添加一个涵盖两个名称且优先级数字更小的策略
 
 ## 审批工作流
 

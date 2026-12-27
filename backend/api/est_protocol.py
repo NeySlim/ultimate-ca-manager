@@ -747,6 +747,8 @@ def _approval_gate(ca, csr, operation, identity, extra=None):
             renewal=operation == 'reenroll',
             csr_pem=csr.public_bytes(_crypto_serialization.Encoding.PEM).decode(),
             extra=dict(extra or {}, operation=operation))
+    except protocol_approval.ApprovalsNotCombined as e:
+        return Response(str(e), status=403), None
     except protocol_approval.ApprovalGateUnavailable:
         return Response('Policy evaluation failed; the request was not processed', status=500), None
     if approval is None:

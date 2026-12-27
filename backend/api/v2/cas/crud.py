@@ -17,6 +17,7 @@ from utils.response import success_response, error_response, created_response, n
 from utils.pagination import paginate
 from utils.dn_validation import validate_dn_field, validate_dn
 from services.approval_gate import PairApprovalConflict
+from services.approval_names import comment_error
 from services.hsm.base_provider import HsmKeyExistsError
 from services.hsm.key_binding import HsmKeyBound
 from utils.process_lock import LockBusyError
@@ -1392,6 +1393,9 @@ def revoke_ca(ca_id):
         data = {}
     if not isinstance(data, dict):
         return error_response('JSON body must be an object', 400)
+    refused = comment_error(data)
+    if refused:
+        return error_response(refused, 400)
     if ca.revoked:
         if not data.get('reason'):
             return error_response('CA is already revoked', 409)

@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 
 from models import CA, Certificate, db
 from services import protocol_approval
+from services.approval_names import names_of, sans_of
 from services.protocol_approval import ProtocolRequestGone
 from utils.dn_parse import common_names
 from utils.validity import stored_validity
@@ -45,6 +46,7 @@ def make_gate(ca, *, operation, profile, identity=None, extra=None):
             data['renewal_of'] = renewal_of.public_bytes(Encoding.PEM).decode()
         return protocol_approval.gate_protocol_issuance(
             'wstep', ca=ca, template_id=getattr(template, 'id', None), cn=common_names(subject), san_list=dns,
+            names=names_of(subject, san if san is not None else sans_of(csr)),
             csr_pem=csr.public_bytes(Encoding.PEM).decode(), identity=requester,
             # By refid, which a restore keeps; the id form names requests held before it
             protocol_ref=protocol_approval.make_ref('wstep', operation, ca.refid, requester, csr_ref),

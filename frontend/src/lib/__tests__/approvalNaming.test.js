@@ -8,10 +8,9 @@ afterEach(() => vi.useRealTimers())
 
 describe('subjectOf', () => {
   it.each([
-    [{ cn: 'bob.test', common_names: ['bob.test', 'db.test'] }, 'bob.test, db.test'],
-    [{ cn: 'bob.test', common_names: [] }, 'bob.test'],
+    [{ cn: 'bob.test', label: 'bob.test, db.test +3' }, 'bob.test, db.test +3'],
     [{ cn: 'bob.test' }, 'bob.test'],
-    [{ common_names: [] }, '#7'],
+    [{ cn: null, label: null }, '#7'],
   ])('%j reads %s', (request_summary, text) => {
     expect(subjectOf({ id: 7, request_summary })).toBe(text)
   })

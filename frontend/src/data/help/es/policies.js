@@ -91,6 +91,7 @@ La regla \`allowed_signature_schemes\`, que solo se define por la API (el formul
 ### Restricciones de SAN
 - **SANs máximos**: limita el número de nombres DNS en el SAN; las entradas IP, de correo y URI no se cuentan. En ACME, un nombre DNS que lleva solo el CN también cuenta (RFC 8555 §7.4)
 - **Restricción de patrón DNS**: limita la política a las solicitudes con algún CN o SAN DNS que coincida (cuentan todos los CN cuando el sujeto tiene varios), etiqueta por etiqueta y sin distinguir mayúsculas: \`*.company.com\` cubre los nombres bajo company.com, \`company.com\` cubre también company.com. Los demás nombres no se rechazan: la política no se les aplica
+- **Varios nombres**: cada nombre, CN o DNS, depende de la primera política por prioridad que lo cubre, y se impone la aprobación más estricta. Con un voto para \`*.sandbox.test\` y dos para \`*.prod.test\`, una solicitud de bob.sandbox.test y db.prod.test exige dos. Cuando ninguna cubre a la otra (dos grupos de aprobación), la solicitud se rechaza, también en las renovaciones automáticas: la realiza un administrador, o se añade una política que cubra ambos nombres con un número de prioridad menor
 
 ## Flujos de aprobación
 

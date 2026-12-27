@@ -387,8 +387,8 @@ SUMMARIES = [
     ('csr.submitted', lambda: ws.emit_csr_submitted(CERT), 'CSR www.example.net was submitted'),
     ('csr.approved', lambda: ws.emit_csr_approved(REQUEST), 'Approval request 12 for www.example.net was approved'),
     ('csr.approved', lambda: ws.emit_csr_approved(
-        {**REQUEST, 'request_summary': {'cn': 'b.example.net', 'common_names': ['b.example.net', 'a.example.net']}}),
-     'Approval request 12 for b.example.net, a.example.net was approved'),
+        {**REQUEST, 'request_summary': {'cn': 'b.example.net', 'label': 'b.example.net, a.example.net +3'}}),
+     'Approval request 12 for b.example.net, a.example.net +3 was approved'),
     ('csr.rejected', lambda: ws.emit_csr_rejected(REQUEST, 'wrong name'),
      'Approval request 12 for www.example.net was rejected: wrong name'),
     ('template.created', lambda: ws.emit_template_created({'id': 1, 'name': 'Web'}),

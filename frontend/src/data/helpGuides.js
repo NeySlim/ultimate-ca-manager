@@ -3334,6 +3334,7 @@ The \`allowed_signature_schemes\` rule, set through the API only (the policy for
 ### SAN Restrictions
 - **Max SANs**: Limit the number of DNS names in the SAN; IP, e-mail and URI entries are not counted. Over ACME, a DNS name the CN alone carries counts too (RFC 8555 §7.4)
 - **DNS Pattern**: Scopes the policy to the requests with a CN or DNS SAN that matches (every CN counts when the subject has several), label by label and ignoring case: \`*.company.com\` covers the names under company.com, \`company.com\` covers company.com as well. Other names are not refused: the policy does not apply to them
+- **Several names**: each name, CN or DNS, falls under the first policy by priority that covers it, and the strictest approval governs. With one vote for \`*.sandbox.test\` and two for \`*.prod.test\`, a request for bob.sandbox.test and db.prod.test needs two. When neither covers the other (two approval groups), the request is refused, automatic renewals included: an administrator performs it, or adds a policy covering both names with a lower priority number
 
 ## Approval Workflows
 
@@ -3402,6 +3403,9 @@ Beyond the issue form, a policy that requires approval also queues:
 - The **renewal scheduler**, under a renewal policy: it queues the renewal once, and the approval performs it as the scheduler would have
 
 Administrators bypass the queue on every path.
+
+## The names of a request
+The list, the overview, the bell and the e-mail give the main name, the name that brought the policy and how many more: \`bob.sandbox.test, db.prod.test +3\`. The details list every name, CN and alternative names of any type, first those the policy covers, marked. UCM reads them from what will be issued, never from what the request claims.
 
 ## Who decides
 

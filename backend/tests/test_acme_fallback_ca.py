@@ -215,3 +215,42 @@ def test_the_settings_name_the_ca_that_signs(app, auth_client, pki):
     assert asked() == root
     with app.app_context():
         assert SystemConfig.query.filter_by(key='acme.issuing_ca_id').one().value == ''
+
+
+def test_an_intermediate_whose_extensions_do_not_read_is_passed_over(app, pki, monkeypatch):
+    from services.acme.mixins import issuance
+    root, issuing, second = pki
+
+    class Unreadable:
+        @property
+        def extensions(self):
+            raise x509.UnsupportedGeneralNameType('unsupported')
+    assert issuance._limits_server_names(Unreadable()) is True
+    real = issuance._limits_server_names
+    with app.app_context():
+        serial = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, issuing).crt)).serial_number
+        monkeypatch.setattr(issuance, '_limits_server_names',
+                            lambda c: real(Unreadable() if c.serial_number == serial else c))
+        assert _signer() == second
+
+
+def test_the_ca_table_is_read_once_and_only_for_a_chain(app, pki, monkeypatch, create_ca):
+    from services.trust_store import constraints_mixin
+    root, issuing, second = pki
+    reads = []
+    real = constraints_mixin.ca_certificates_by_subject
+    monkeypatch.setattr(constraints_mixin, 'ca_certificates_by_subject', lambda: reads.append(1) or real())
+    with app.app_context():
+        for ca_id in (issuing, second):
+            _change(ca_id, crt=_limited(root, ca_id, LIMITS['constraints']))
+        assert _signer() == root and reads == []  # their own limits decide
+        below = [_change(ca_id, crt=_limited(root, ca_id, x509.SubjectKeyIdentifier(b'1'))) for ca_id in (issuing, second)]
+        assert below and _signer() == issuing and reads == [1]
+    # Two below a limited one: each walks its chain in the same reading
+    for parent in (issuing, second):
+        create_ca(cn=f'Below {uuid.uuid4().hex[:6]}', type='intermediate', parentCAId=parent)
+    with app.app_context():
+        for ca_id in (issuing, second):
+            _change(ca_id, crt=_limited(root, ca_id, LIMITS['constraints']))
+        reads.clear()
+        assert _signer() == root and reads == [1]

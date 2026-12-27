@@ -167,7 +167,7 @@ def test_the_queue_lists_the_requests_of_its_cas(app, scoped):  # noqa: F811
         page = next(r for r in _data(client.get('/api/v2/approvals')) if r['id'] == made[0])
         assert named == {'id': page['id'], 'request_type': page['request_type'],
                          'requester_username': page['requester_username'],
-                         'request_summary': {k: page['request_summary'][k] for k in ('cn', 'common_names', 'reason_only', 'trigger')},
+                         'request_summary': {k: page['request_summary'][k] for k in ('cn', 'label', 'reason_only', 'trigger')},
                          'created_at': page['created_at']}
         assert named['request_summary']['cn'] == 'queue-mine.example.com'
         assert 'queue-other.example.com' not in json.dumps(queue)

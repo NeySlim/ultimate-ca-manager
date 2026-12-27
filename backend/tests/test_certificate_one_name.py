@@ -322,13 +322,16 @@ def _asked(protocol, app, ca, csr, subject):
 
 
 def _read(app, pid):
-    """What the approvers of *pid* read of its requests: names, comment, e-mail subject."""
+    """What the approvers of *pid* read of its requests: name, all of them, comment."""
     from models.policy import ApprovalRequest
     with app.app_context():
         rows = ApprovalRequest.query.filter_by(policy_id=pid).order_by(ApprovalRequest.id).all()
         for row in rows:
-            assert row.naming()['request_summary']['common_names'] == row.to_dict()['request_summary']['common_names']
-        return [(row.to_dict()['request_summary']['cn'], row.to_dict()['request_summary']['common_names'],
+            assert row.naming()['request_summary']['label'] == row.to_dict()['request_summary']['label']
+            assert row.to_dict()['request_summary']['trigger_names'][0] == 'CN:db.prod.test'
+        # A CN that is a host name is also a DNS name of what is signed
+        return [(row.to_dict()['request_summary']['cn'],
+                 [n for n in row.to_dict()['request_summary']['names'] if n.startswith('CN:')],
                  row.requester_comment) for row in rows]
 
 
@@ -340,8 +343,8 @@ def test_a_protocol_request_is_judged_and_shown_by_every_cn(app, scoped_ca, key,
     with app.test_request_context():
         assert _asked(protocol, app, db.session.get(CA, ca_id), _csr(key, subject), subject) is not None
     (cn, names, comment), = _read(app, pid)
-    assert (cn, names) == (leaf, [leaf, first])
-    assert comment.endswith(f'{leaf}, {first}')
+    assert (cn, names) == (leaf, [f'CN:{leaf}', f'CN:{first}'])
+    assert comment.endswith(f'{leaf}, {first}' if first == 'db.prod.test' else f'{leaf} +1')
 
 
 @pytest.mark.parametrize('leaf, first', ORDERS)
@@ -368,8 +371,8 @@ def test_an_operator_s_request_is_judged_and_shown_by_every_cn(app, scoped_ca, k
         assert _approval_for_csr(user, ca, row, {}, 86400, 'client_cert', [])[1] is not None
         assert queue_ca_revocation(user, sub, ca, reason='superseded')[1] is not None
     read = _read(app, pid)
-    assert [r[:2] for r in read] == [(leaf, [leaf, first])] * 4
-    assert all(f'{leaf}, {first}' in text for text in [r[2] for r in read] + said) and len(said) == 4
+    assert [r[:2] for r in read] == [(leaf, [f'CN:{leaf}', f'CN:{first}'])] * 4
+    assert all((f'{leaf}, {first}' if first == 'db.prod.test' else f'{leaf} +1') in text for text in [r[2] for r in read] + said) and len(said) == 4
 
 
 def test_a_request_with_one_cn_lists_no_other(app, scoped_ca, key):
@@ -379,7 +382,7 @@ def test_a_request_with_one_cn_lists_no_other(app, scoped_ca, key):
     with app.app_context():
         assert _approval_for_csr(types.SimpleNamespace(id=None, username='one'), db.session.get(CA, ca_id),
                                  Certificate(csr=_stored(_csr(key, name))), {}, 86400, 'client_cert', [])[1]
-    assert _read(app, pid) == [('db.prod.test', [], 'Certificate request: db.prod.test')]
+    assert _read(app, pid) == [('db.prod.test', ['CN:db.prod.test'], 'Certificate request: db.prod.test')]
 
 
 @pytest.fixture

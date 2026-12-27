@@ -759,8 +759,12 @@ class SCEPService:
                     # The gate rolled the request back already; nothing of it rides the entry's commit
                     db.session.rollback()
                     self._audit_renewal_refusal(signer_cert, gate_error, client_ip)
+                from services.protocol_approval import NOT_COMBINED
+                if gate_error == NOT_COMBINED:
+                    self._notify_intune_failure(transaction_id, csr_data, gate_error)
                 return self._create_error_response(
-                    self.FAIL_BAD_REQUEST, "Server error evaluating the request",
+                    self.FAIL_BAD_REQUEST,
+                    gate_error if gate_error == NOT_COMBINED else "Server error evaluating the request",
                     transaction_id=transaction_id, recipient_nonce=sender_nonce,
                 ), 200
 

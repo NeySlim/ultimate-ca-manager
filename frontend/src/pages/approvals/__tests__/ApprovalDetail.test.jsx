@@ -57,14 +57,25 @@ describe('ApprovalDetail', () => {
     expect(screen.getByText(/^Déjà révoqué : approuver donne cette raison/)).toBeInTheDocument()
   })
 
-  it.each([
-    ['est_enroll', 'bob.sandbox.test', 'db.prod.test'],
-    ['csr', 'CN=bob.sandbox.test', 'CN=db.prod.test'],
-  ])('shows every common name of a subject with several (%s): one of them brought the policy', (type, named, other) => {
-    show({ ...PROTOCOL, request_type: type, request_summary: { cn: 'bob.sandbox.test', common_names: ['bob.sandbox.test', 'db.prod.test'] } })
-    expect(screen.getByText(named)).toBeInTheDocument()
-    expect(screen.getByText(other)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('bob.sandbox.test, db.prod.test')
+  it('lists every name asked for, first the one that brought the policy, marked', () => {
+    show({ ...PROTOCOL, request_summary: { cn: 'bob.sandbox.test', label: 'bob.sandbox.test, db.prod.test +4', trigger_names: ['DNS:db.prod.test'],
+      names: ['CN:bob.sandbox.test', 'IP:2001:db8::1', 'Email:a@b.test', 'URI:https://b.test/', 'UPN:bob@corp.test', 'DirName:CN=x', 'DNS:db.prod.test'] } })
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('bob.sandbox.test, db.prod.test +4')
+    const list = screen.getByRole('list', { name: 'Noms (7)' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'DNS : db.prod.testCouvert par la politique', 'CN : bob.sandbox.test', 'IP : 2001:db8::1', 'E-mail : a@b.test',
+      'URI : https://b.test/', 'UPN : bob@corp.test', 'DirName : CN=x'])
+    expect(screen.getByTestId('approval-names-note')).toHaveTextContent('Équipements')
+  })
+
+  it('draws a thousand names by steps, the one that brought the policy always first', () => {
+    const names = Array.from({ length: 1000 }, (_, i) => `DNS:n${i}.test`)
+    show({ ...PROTOCOL, request_summary: { cn: 'n0.test', names, trigger_names: ['DNS:n900.test'] } })
+    const list = screen.getByRole('list', { name: 'Noms (1000)' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(100)
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('n900.test')
+    fireEvent.click(document.querySelector('[data-action="records-more"]'))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(200)
   })
 
   it('shows the protocol, its identity and the CSR of a held enrolment', () => {
@@ -80,15 +91,14 @@ describe('ApprovalDetail', () => {
 
   it('shows the names UCM sets for an attested device, and that the CSR gives its key alone', () => {
     show({ ...PROTOCOL, id: 53, request_type: 'acme_order', request_summary: { ...PROTOCOL.request_summary, protocol: 'acme', cn: 'alice iphone',
-      posed_names: ['CN=alice iphone', 'DNS:alice.example.test', 'permanent-identifier'] } })
-    const value = screen.getByText('Noms posés par UCM').nextElementSibling
-    for (const name of ['CN=alice iphone', 'DNS:alice.example.test', 'permanent-identifier']) expect(within(value).getByText(name)).toBeInTheDocument()
+      names: ['CN:alice iphone', 'DNS:alice.example.test', 'permanent-identifier'], posed_names: ['CN=alice iphone', 'DNS:alice.example.test', 'permanent-identifier'] } })
+    const list = screen.getByRole('list', { name: 'Noms (3)' })
+    for (const name of ['CN : alice iphone', 'DNS : alice.example.test', 'permanent-identifier']) expect(within(list).getByText(name)).toBeInTheDocument()
     expect(screen.getByTestId('approval-posed-names')).toHaveTextContent('seule la clé publique est reprise')
   })
 
   it('says nothing of names UCM sets for another request', () => {
     show({ ...PROTOCOL, request_summary: { ...PROTOCOL.request_summary, posed_names: [] } })
-    expect(screen.queryByText('Noms posés par UCM')).toBeNull()
     expect(screen.queryByTestId('approval-posed-names')).toBeNull()
   })
 

@@ -16,6 +16,7 @@ from auth.ca_scope import (ALL, NOT_IN_SCOPE, OutOfScope, ca_filter, ca_for, cer
                            with_readable_related)
 from auth.unified import has_permission, require_auth
 from services.approval_gate import PairApprovalConflict
+from services.approval_names import names_of, signing_error, stored_names
 from services.cert.unique_subject import OVERRIDE_FIELD, SubjectTaken, override_requested, taken_response
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils import notices as notices_mod
@@ -357,6 +358,15 @@ def _ca_signing_refusal(backend_cert_type, extra_san):
     return None
 
 
+def _names_shown(cert, cert_type, template_id, extra_san):
+    """The names the signature would give, for the approver; those of the CSR when it would refuse them."""
+    try:
+        csr_obj = x509.load_pem_x509_csr(base64.b64decode(cert.csr))
+        return names_of(csr_obj.subject, _names_of(csr_obj, cert_type, template_id, extra_san))
+    except (RequestRejected, PolicyViolation, ValueError, TypeError):
+        return stored_names(cert.csr) + names_of(x509.Name([]), general_names_from_buckets(extra_san or {}))
+
+
 def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_ekus, validity_notice=None,
                       extra_san=None, custom_extensions=None, override=False, no_expiry=False):
     """Queue the signing for approval when a policy requires it: ``(policy,
@@ -370,7 +380,7 @@ def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_e
         request_type='csr',
         request_data={
             'csr_id': cert.id, 'ca_id': ca.id, 'ca_refid': ca.refid, 'cn': csr_cns[0] if csr_cns else None,
-            'cert_type': cert_type,
+            'names': _names_shown(cert, cert_type, data.get('template_id'), extra_san), 'cert_type': cert_type,
             **_validity_request_data(validity_seconds), 'extra_ekus': extra_ekus,
             'template_id': data.get('template_id'),
             # Names added to the request's own (#389), signed as approved
@@ -1237,6 +1247,9 @@ def sign_csr(csr_id):
         return error_response('CSR already signed', 400)
     
     data = request.get_json(silent=True) or {}
+    refused = signing_error(data)
+    if refused:
+        return error_response(refused, 400)
     override = override_requested(data)
     ca_id = data.get('ca_id')
     from utils import no_expiry as no_expiry_mod
@@ -1467,6 +1480,9 @@ def bulk_sign_csrs():
     if ids_error:
         return ids_error
     data = request.get_json()
+    refused = signing_error(data)
+    if refused:
+        return error_response(refused, 400)
 
     ca_id = data.get('ca_id')
     from utils import no_expiry as no_expiry_mod

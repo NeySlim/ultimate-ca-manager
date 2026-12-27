@@ -392,7 +392,8 @@ def _requester_name(approval, data):
     """Who asked: the requester, the scheduler for its own requests."""
     if approval.requester:
         return approval.requester.username
-    return data.get('requested_by') or 'system'
+    from services.approval_names import shown_fields  # the issue form's body names nobody
+    return shown_fields(approval.request_type, data).get('requested_by') or 'system'
 
 
 def _approved_revocation_params(data):

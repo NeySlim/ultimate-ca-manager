@@ -80,10 +80,12 @@ def _pass_gate(gate, csr, template, subject, san, signing_cert=None, renewed=Non
     a Kerberos request renews, held with the request."""
     if gate is None:
         return None
-    from services.protocol_approval import ApprovalGateUnavailable
+    from services.protocol_approval import ApprovalGateUnavailable, ApprovalsNotCombined
     try:
         approval = gate(csr=csr, template=template, subject=subject, san=san, signing_cert=signing_cert,
                         renewed=renewed)
+    except ApprovalsNotCombined as e:
+        return str(e)
     except ApprovalGateUnavailable:
         return ServerError('Policy evaluation failed')
     if approval is not None:

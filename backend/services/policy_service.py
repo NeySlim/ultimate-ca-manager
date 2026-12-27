@@ -319,11 +319,6 @@ def _cn_list(cn) -> list:
     return [name for name in ([cn] if isinstance(cn, str) else cn or []) if name]
 
 
-def request_names(request_data: dict, default=None):
-    """What names a stored request in a sentence: every CN of a subject with several."""
-    return ', '.join(request_data.get('common_names') or []) or request_data.get('cn') or default
-
-
 class PolicyEvaluationService:
     """Evaluates certificate requests against policies"""
 
@@ -362,15 +357,19 @@ class PolicyEvaluationService:
 
     @staticmethod
     def governing_policy(policies: list, cn=None, san_list: list = None) -> Optional[CertificatePolicy]:
-        """The one of *policies* (by priority) whose approval a request needs, or None. Each common name
-        has its own, the first that covers it or a SAN; of several, the one asking for at least as many
-        votes, from the same group, as every other: a further CN never chooses a laxer approval.
+        """The one of *policies* (by priority) whose approval a request needs, or None. Each name, CN or
+        DNS SAN, has its own, the first that covers it; of several, the one asking for at least as many
+        votes, from the same group, as every other: a further name never chooses a laxer approval.
         Raises NamesApprovalConflict when none does."""
         governing = []
-        for name in _cn_list(cn) or [None]:
-            first = next((p for p in policies if PolicyEvaluationService._matches_rules(p, name, san_list)), None)
+        patterns = [(p, PolicyEvaluationService.dns_pattern_of(p)) for p in policies]
+        for name in dict.fromkeys([*_cn_list(cn), *(san_list or ())]) or [None]:
+            first = next((p for p, pattern in patterns if not pattern or (
+                name and PolicyEvaluationService._dns_pattern_covers(pattern, str(name)))), None)
             if first is not None and first not in governing:
                 governing.append(first)
+                if len(governing) == len(patterns):
+                    break
         if len(governing) < 2:
             return governing[0] if governing else None
 
@@ -676,10 +675,7 @@ class PolicyEvaluationService:
         them: any common name (*cn*, one or a list) or SAN.
         If the policy has no narrowing rules, it matches everything in its scope.
         """
-        rules = policy.get_rules() if hasattr(policy, 'get_rules') else {}
-        san_restrictions = rules.get('san_restrictions', {})
-        dns_pattern = san_restrictions.get('dns_pattern', '')
-        
+        dns_pattern = PolicyEvaluationService.dns_pattern_of(policy)
         if not dns_pattern:
             return True
         
@@ -692,6 +688,12 @@ class PolicyEvaluationService:
             return False
         
         return any(PolicyEvaluationService._dns_pattern_covers(dns_pattern, str(name)) for name in names)
+
+    @staticmethod
+    def dns_pattern_of(policy) -> str:
+        """The name pattern that narrows *policy*, empty when nothing does."""
+        rules = (policy.get_rules() if hasattr(policy, 'get_rules') else None) or {}
+        return (rules.get('san_restrictions') or {}).get('dns_pattern') or ''
 
     @staticmethod
     def _dns_pattern_covers(pattern: str, name: str) -> bool:
@@ -716,20 +718,28 @@ class PolicyEvaluationService:
         requester_id: Optional[int],
         comment: str = None,
         request_type: str = 'certificate',
+        title: str = None,
     ) -> ApprovalRequest:
         """
         Create an approval request for deferred certificate issuance.
         
         Args:
             policy: The policy that requires approval
-            request_data: The full certificate request data (stored as JSON)
+            request_data: What the approval replays, its ``names`` included (stored as JSON)
             requester_id: ID of the requesting user
             comment: Optional requester comment
+            title: What the default comment calls the request
             
         Returns:
             The created ApprovalRequest
         """
+        from services import approval_names
         from services.approval_gate import request_scope_ca
+        names, _, _ = approval_names.of_request(request_type, request_data)
+        covered = approval_names.names_covered(policy, names)
+        request_data = {**request_data, 'trigger_names': covered}
+        if request_type != 'certificate':  # read from the very fields issued, never kept twice
+            request_data['names'] = names
         ca = request_scope_ca(request_type, request_data)
         approval = ApprovalRequest(
             request_type=request_type,
@@ -737,8 +747,8 @@ class PolicyEvaluationService:
             policy_id=policy.id,
             requester_id=requester_id,
             requester_comment=comment or (
-                f"{_REQUEST_LABELS.get(request_type, 'Certificate')} request: "
-                f"{request_names(request_data, 'unknown')}"),
+                f"{title or _REQUEST_LABELS.get(request_type, 'Certificate') + ' request'}: "
+                f"{approval_names.label(request_data.get('cn'), names, covered, 'unknown')}"),
             request_data=json.dumps(request_data),
             required_approvals=policy.min_approvers or 1,
             expires_at=utc_now() + APPROVAL_REQUEST_LIFETIME,

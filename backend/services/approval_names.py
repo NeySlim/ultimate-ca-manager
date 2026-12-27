@@ -1,0 +1,210 @@
+"""The names an approval request is about, as its approvers read them.
+
+UCM writes them when it queues the request, from what will be issued, renewed or revoked,
+as ``TYPE:value`` entries (the CNs first, then the SANs of every type), with those the policy
+covers by its name pattern. Nothing the requester wrote beside its names is ever shown as one.
+"""
+import base64
+import logging
+import re
+
+from cryptography import x509
+
+from utils.cert_extensions import san_texts
+from utils.dn_parse import common_names, stored_dn_attributes
+
+logger = logging.getLogger(__name__)
+
+# What the issue form stores of an operator's body: all its approval replays, nothing else
+CERTIFICATE_FIELDS = (
+    'cn', 'organization', 'organizational_unit', 'country', 'state', 'locality', 'email',
+    'san_dns', 'san_ip', 'san_email', 'san_uri', 'san_upn', 'ca_id', 'ca_refid', 'template_id', 'cert_type',
+    'validity_days', 'validity_seconds', 'no_expiry', 'key_type', 'keyType', 'key_size', 'keySize', 'curve',
+    'key_usage', 'extra_ekus', 'custom_extensions', 'ocsp_must_staple', 'description', 'override_unique_subject')
+_SAN_FIELDS = (('san_dns', 'DNS'), ('san_ip', 'IP'), ('san_email', 'Email'), ('san_uri', 'URI'), ('san_upn', 'UPN'))
+
+
+def _written(value) -> str:
+    """*value* on one line, a character that does not print (a line end, a text direction) shown as such."""
+    return ''.join(c if c.isprintable() else '\ufffd' for c in str(value))
+
+
+def _entries(cns, sans=()) -> list:
+    return list(dict.fromkeys(_written(e) for e in [*(f'CN:{n}' for n in cns if n), *sans]))
+
+
+def names_of(subject, sans=()) -> list:
+    """The entries of an x509 *subject*, its e-mail addresses included, and of general names."""
+    from utils.request_names import subject_email_names
+    return _entries(common_names(subject), san_texts([*(sans or ()), *subject_email_names(subject)]))
+
+
+def sans_of(obj) -> list:
+    """The general names of a certificate or a CSR."""
+    from utils.csr_extensions import csr_extensions
+    try:
+        extensions = csr_extensions(obj) if isinstance(obj, x509.CertificateSigningRequest) else obj.extensions
+        return list(extensions.get_extension_for_class(x509.SubjectAlternativeName).value)
+    except x509.ExtensionNotFound:
+        return []
+
+
+def object_names(obj) -> list:
+    """The entries of a certificate or a CSR."""
+    return names_of(obj.subject, sans_of(obj))
+
+
+def csr_names(csr_pem, cns, dns) -> list:
+    """The entries of a protocol's CSR (PEM); of the names its policies were read for when it does not parse."""
+    try:
+        return stored_names(base64.b64encode(csr_pem.encode()))
+    except ValueError:
+        return _entries(cns, [f'DNS:{n}' for n in dns])
+
+
+def stored_names(pem_b64) -> list:
+    """The entries of a stored certificate or request (base64 PEM); its CNs alone when its names do not read."""
+    if not pem_b64:
+        return []
+    raw = base64.b64decode(pem_b64)
+    try:
+        obj = x509.load_pem_x509_certificate(raw)
+    except ValueError:
+        obj = x509.load_pem_x509_csr(raw)
+    try:
+        return object_names(obj)
+    except Exception as e:  # noqa: BLE001 - an extension that cannot be read hides no CN
+        logger.warning('Names of an approval request not read whole: %s', e)
+        return _entries(common_names(obj.subject))
+
+
+def posed_entries(described) -> list:
+    """The entries of the names UCM sets on a device's certificate (``PosedNames.described``)."""
+    return _entries((), [re.sub('^CN=', 'CN:', re.sub('^email:', 'Email:', n)) for n in described])
+
+
+def ca_names(ca) -> list:
+    """The entries of a CA: the names it is stored under, and those of its certificate."""
+    names = _entries(stored_dn_attributes(ca.subject, ('cn', '2.5.4.3')) or [ca.common_name])
+    try:
+        return list(dict.fromkeys(names + stored_names(ca.crt)))
+    except ValueError:  # a certificate that does not parse
+        return names
+
+
+def form_names(data: dict) -> list:
+    """The entries of a request of the issue form, from the very fields its approval issues."""
+    sans = [f'{kind}:{v}' for field, kind in _SAN_FIELDS for v in _texts(data.get(field))]
+    email = data.get('email')
+    if isinstance(email, str) and email and f'Email:{email}' not in sans:
+        sans.append(f'Email:{email}')
+    return _entries([data['cn']] if isinstance(data.get('cn'), str) else [], sans)
+
+
+def _texts(value) -> list:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def names_covered(policy, names) -> list:
+    """Those of *names* the name pattern of *policy* covers; none for a policy without a pattern."""
+    from services.policy_service import PolicyEvaluationService
+    pattern = PolicyEvaluationService.dns_pattern_of(policy)
+    return [n for n in names if pattern and n.startswith(('CN:', 'DNS:'))
+            and PolicyEvaluationService._dns_pattern_covers(pattern, n.partition(':')[2])]
+
+
+def label(cn, names, covered=(), default=None):
+    """The request in a few words: its name, one that brought the policy, and how many more (``+N``)."""
+    values = list(dict.fromkeys(n.partition(':')[2] for n in names))
+    shown = [_written(cn)] if isinstance(cn, str) and cn else values[:1]
+    brought = [n.partition(':')[2] for n in covered]
+    if brought and not {v.casefold() for v in brought} & {v.casefold() for v in shown}:
+        shown.append(brought[0])
+    more = len({v.casefold() for v in values} - {v.casefold() for v in shown})
+    return (', '.join(shown) + (f' +{more}' if more else '')) or default
+
+
+def shown_fields(request_type, data) -> dict:
+    """What may be read of a stored request: of one of the issue form, only what its approval issues.
+    Until 3.12 the whole body of the operator was kept, with whatever it claimed."""
+    if not isinstance(data, dict):
+        return {}
+    return {k: data[k] for k in CERTIFICATE_FIELDS if k in data} if request_type == 'certificate' else data
+
+
+def of_request(request_type, data) -> tuple:
+    """``(names, those that brought the policy, label)`` of a stored request."""
+    data = data if isinstance(data, dict) else {}
+    if request_type == 'certificate':
+        names = form_names(data)
+    else:
+        names = _texts(data.get('names')) or _names_before_3_13(request_type, data)
+    known = set(names)
+    covered = [n for n in _texts(data.get('trigger_names')) if n in known]
+    return names, covered, label(data.get('cn'), names, covered)
+
+
+def _names_before_3_13(request_type, data) -> list:
+    """The names of a request queued without them, read from what its approval acts on."""
+    from models import CA, Certificate, db
+    cn = [data['cn']] if isinstance(data.get('cn'), str) else []
+    try:
+        if data.get('posed_names'):
+            return posed_entries(_texts(data['posed_names']))
+        if data.get('csr'):
+            return object_names(x509.load_pem_x509_csr(data['csr'].encode()))
+        if request_type == 'csr':
+            row = db.session.get(Certificate, data['csr_id'])
+            added = data.get('extra_san') or {}
+            return list(dict.fromkeys(stored_names(row.csr) + form_names(added)))
+        if request_type in ('renewal', 'revocation'):
+            return stored_names(db.session.get(Certificate, data['certificate_id']).crt)
+        if request_type == 'ca_revocation':
+            return ca_names(db.session.get(CA, data['target_ca_id']))
+    except Exception as e:  # noqa: BLE001 - its object is gone or does not read: the name it was queued with stays
+        logger.debug('Names of an approval request not read: %s', e)
+    return _entries(cn)
+
+
+# --- the operator's body
+
+_TEXT_FIELDS = ('cn', 'organization', 'organizational_unit', 'country', 'state', 'locality', 'email', 'cert_type',
+                'key_type', 'keyType', 'curve', 'description')
+_NUMBER_FIELDS = ('template_id', 'key_size', 'keySize')
+
+
+def comment_error(data):
+    """The refusal of an ``approval_comment`` that is not a text, or None."""
+    comment = data.get('approval_comment') if isinstance(data, dict) else None
+    return None if comment is None or isinstance(comment, str) else 'approval_comment must be a text'
+
+
+def signing_error(data):
+    """The refusal of a body that signs CSRs a field of which has not its type, or None."""
+    if not isinstance(data, dict):
+        return 'JSON body must be an object'
+    if data.get('cert_type') is not None and not isinstance(data['cert_type'], str):
+        return 'cert_type must be a text'
+    template_id = data.get('template_id')
+    if isinstance(template_id, bool) or not isinstance(template_id, (int, str, type(None))):
+        return 'template_id must be a number'
+    return comment_error(data)
+
+
+def form_error(data):
+    """The refusal of a body of the issue form a field of which has not its type, or None."""
+    if not isinstance(data, dict):
+        return 'JSON body must be an object'
+    for field in _TEXT_FIELDS:
+        if data.get(field) is not None and not isinstance(data[field], str):
+            return f"{'key type' if field == 'key_type' else field} must be a text"
+    for field in _NUMBER_FIELDS:
+        if data.get(field) is not None and (
+                isinstance(data[field], bool) or not isinstance(data[field], (int, str))):
+            return f'{field} must be a number'
+    for field, _kind in _SAN_FIELDS:
+        value = data.get(field)
+        if value is not None and not isinstance(value, str) and (
+                not isinstance(value, list) or not all(isinstance(v, str) for v in value)):
+            return f'{field} must be a list of names'
+    return comment_error(data)
