@@ -402,7 +402,10 @@ def test_the_setting_stays_on_the_database_it_describes():
 # --- what brings rows back --------------------------------------------------------------------
 
 def _shift_here(ca_id):
-    """The dates of a CA of the application, as a server in New York stored them."""
+    """The dates of a CA of the application, as a server in New York stored them, once those
+    other test files left wrong are right."""
+    certificate_dates.correct(db.session.connection())
+    db.session.commit()
     ca = db.session.get(CA, ca_id)
     true = ca.valid_from, ca.valid_to
     ca.valid_from, ca.valid_to = (at - timedelta(hours=5) for at in true)
@@ -421,7 +424,7 @@ def test_the_archive_of_a_shifted_database_is_restored_with_the_right_dates(app,
         db.session.expire_all()
         ca = db.session.get(CA, ca_id)
         assert (ca.valid_from, ca.valid_to) == true
-        assert done['repairs']['certificate_dates']['certificate_authorities'] == 1  # other files leave dates of their own
+        assert done['repairs']['certificate_dates'] == {'certificate_authorities': 1}
 
 
 @pytest.mark.usefixtures('drop_new_cas_and_certificates')
