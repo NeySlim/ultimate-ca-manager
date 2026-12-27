@@ -2308,7 +2308,7 @@ GET /api/v2/truststore/export?format=pem&purpose=all
 ```http
 GET /api/v2/acme/settings
 ```
-`signing_ca` (`{id, name}`) is the CA that signs the orders today: the one chosen (`issuing_ca_id`), else the first able to sign. It is `null` when the chosen CA cannot sign, or when none can.
+`signing_ca` (`{id, name}`) is the CA that signs the orders today: the one chosen (`issuing_ca_id`), else the first intermediate able to sign that is not hidden from the issuance pickers (`issuance_hidden`), else the first able to sign, a root included. It is `null` when the chosen CA cannot sign, or when none can.
 
 ### Update Settings
 ```http

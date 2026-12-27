@@ -11,6 +11,7 @@ from typing import Optional, Tuple
 
 from cryptography import x509
 
+from utils.dn_parse import most_specific_common_name
 from utils.key_match import certificate_matches_private_key
 
 logger = logging.getLogger(__name__)
@@ -83,9 +84,8 @@ def write_renewed(row, cert_pem: str, key_pem: Optional[str], now) -> x509.Certi
     row.crt = base64.b64encode(full.encode()).decode()  # key_algo, AKI and SKI follow crt
     if key_pem is not None:
         row.prv = store_pem_bytes(key_pem.encode())
-    cn = leaf.subject.get_attributes_for_oid(x509.oid.NameOID.COMMON_NAME)
     row.subject = leaf.subject.rfc4514_string()
-    row.subject_cn = cn[0].value if cn else None
+    row.subject_cn = most_specific_common_name(leaf.subject)
     row.issuer = leaf.issuer.rfc4514_string()
     row.serial_number = str(leaf.serial_number)  # decimal, as the import writes it
     row.valid_from = leaf.not_valid_before_utc.replace(tzinfo=None)

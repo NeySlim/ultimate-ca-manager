@@ -19,6 +19,7 @@ from cryptography import x509
 from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes, serialization
 from utils import key_algorithms
+from utils.dn_parse import most_specific_common_name
 from utils.issuance_defaults import BASELINE_ISSUE_KEY
 from utils.key_codec import private_key_to_pem
 
@@ -163,18 +164,10 @@ def get_https_cert_info():
         cert = x509.load_pem_x509_certificate(cert_pem)
 
         # Extract subject CN
-        cn = None
-        for attr in cert.subject:
-            if attr.oid == x509.oid.NameOID.COMMON_NAME:
-                cn = attr.value
-                break
+        cn = most_specific_common_name(cert.subject)
 
         # Extract issuer CN
-        issuer_cn = None
-        for attr in cert.issuer:
-            if attr.oid == x509.oid.NameOID.COMMON_NAME:
-                issuer_cn = attr.value
-                break
+        issuer_cn = most_specific_common_name(cert.issuer)
 
         # Check if self-signed
         is_self_signed = cert.subject == cert.issuer

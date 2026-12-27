@@ -1239,6 +1239,7 @@ def _import_signed_cert(csr, cert_pem, msca, template, msca_request_id, announce
 
     from cryptography import x509 as cx509
     from cryptography.hazmat.primitives.serialization import Encoding
+    from utils.dn_parse import most_specific_common_name
 
     if not cert_pem:
         raise ValueError("No certificate data to import")
@@ -1275,8 +1276,8 @@ def _import_signed_cert(csr, cert_pem, msca, template, msca_request_id, announce
     try:
         # Extract subject fields
         subject = cert_obj.subject
-        cn_attrs = subject.get_attributes_for_oid(cx509.oid.NameOID.COMMON_NAME)
-        cn = cn_attrs[0].value if cn_attrs else 'Unknown'
+        cn = most_specific_common_name(subject)
+        cn = 'Unknown' if cn is None else cn
 
         # Extract SANs
         san_dns, san_ip, san_email, san_uri = [], [], [], []

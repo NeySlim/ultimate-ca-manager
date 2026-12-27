@@ -17,6 +17,7 @@ from utils import key_algorithms
 from utils.client_cert import trusted_client_cert
 from utils.trusted_proxy import client_ip, is_request_from_trusted_proxy
 from utils.db_transaction import safe_commit
+from utils.dn_parse import most_specific_common_name
 from utils.est_cms import build_server_generated_key_cms
 from utils.est_key_encryption import (
     UnsupportedCapabilities, choose_key_encryption, recipient_refusal, smime_capabilities,
@@ -741,7 +742,8 @@ def _approval_gate(ca, csr, operation, identity, extra=None):
     ref = _request_ref(ca, csr, operation, identity)
     try:
         approval = protocol_approval.gate_protocol_issuance(
-            'est', ca=ca, cn=cn, san_list=dns, identity=identity, protocol_ref=ref,
+            'est', ca=ca, cn=cn, san_list=dns, name=most_specific_common_name(csr.subject),
+            identity=identity, protocol_ref=ref,
             renewal=operation == 'reenroll',
             csr_pem=csr.public_bytes(_crypto_serialization.Encoding.PEM).decode(),
             extra=dict(extra or {}, operation=operation))
@@ -1225,7 +1227,8 @@ def server_keygen(label=None):
                 success=False,
             )
             return Response('CSR subject must include a non-empty CN', status=400)
-        subject_cn = str(cn_attrs[0].value).strip()
+        subject_cn = str(cn_attrs[0].value).strip()  # what the policies judge
+        name = str(most_specific_common_name(csr.subject)).strip() or subject_cn
 
         # RFC 7030 §4.4.2 answers a held request as §4.2.3 does; the key is
         # generated only once approved, when the client sends the request again
@@ -1245,7 +1248,7 @@ def server_keygen(label=None):
                 return Response('The EST key generator certificate was renewed meanwhile; '
                                 'retry the request', status=409)
             except RequestRejected as e:
-                return _key_generator_refused(e, approved, subject_cn, auth_method, username, remote_ip)
+                return _key_generator_refused(e, approved, name, auth_method, username, remote_ip)
             except Exception as e:
                 logger.error(f"EST serverkeygen: the key generator could not be issued: {e}")
                 _release_claim(approved)
@@ -1259,9 +1262,9 @@ def server_keygen(label=None):
         AuditService.log_action(
             action='est_serverkeygen_request',
             resource_type='est',
-            resource_name=subject_cn,
+            resource_name=name,
             details=(
-                f'EST /serverkeygen subject_cn={subject_cn} '
+                f'EST /serverkeygen subject_cn={name} '
                 f'auth={auth_method} user={username} ip={remote_ip}'
             ),
             success=True,

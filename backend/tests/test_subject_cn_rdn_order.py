@@ -1,19 +1,13 @@
-"""Which commonName is recorded as `subject_cn`, per signing path.
+"""Which commonName names a certificate: `subject_cn` on every path that stores one.
 
-Two rules, each deliberate:
+One rule, `utils.dn_parse.most_specific_common_name`: the LAST CN of the sequence, the person
+and not the container in `DC=...,CN=Users,CN=Roy Hagland`, as RFC 2818 s3.1 names "the (most
+specific) Common Name" and as `Certificate.common_name` reads the stored subject. ACME proves
+every CN of a subject before it signs (#251), so whichever is recorded was validated.
 
-* CN verified or chosen by the operator (ACME, CSR signing, SCEP, completion
-  of an external certificate): the FIRST CN of the sequence, the one ACME
-  finalize reads (`utils.dn_parse.subject_common_name`). Raised in #251: the
-  recorder used to split `rfc4514_string()` (reverse RDN order) and stored the
-  last CN while the check read the first.
-* Directory subjects (EST, WSTEP via `CAService.sign_csr_from_crypto`, and the
-  import): the MOST SPECIFIC CN, the LAST one (`most_specific_common_name`).
-  In `CN=Roy Hagland,CN=Users,DC=...` that is the person, not the container;
-  RFC 2818 s3.1 also names "the (most specific) Common Name".
-
-Both helpers read the x509 Name, never a split of `rfc4514_string()`, which
-mis-handles an escaped comma inside a value.
+`subject_common_name`, the FIRST CN, is what the policies judge an issuance by: never a name
+stored or shown. Both read the x509 Name, never a split of `rfc4514_string()`, which emits the
+RDNs in reverse and escapes a comma inside a value.
 """
 import datetime
 
@@ -92,20 +86,6 @@ def test_a_comma_inside_another_value_does_not_split_the_cn():
     assert subject_common_name(subject) == 'host.example.com'
 
 
-@pytest.mark.parametrize('cns', [
-    ('single.example.com',),
-    ('first.example.com', 'second.example.com'),
-    ('a.example.com', 'b.example.com', 'c.example.com'),
-])
-def test_recorder_agrees_with_the_name_acme_finalize_validates(cns):
-    """The invariant that matters: the name UCM records is the name ACME
-    finalize checks. Compared against the cryptography API directly, so a
-    change to the helper that broke the agreement fails here."""
-    subject = _subject(*cns)
-    validated = subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value
-    assert subject_common_name(subject) == validated == cns[0]
-
-
 def test_subject_without_a_common_name_is_none_not_a_crash():
     subject = x509.Name([x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'Example')])
     assert subject_common_name(subject) is None
@@ -117,8 +97,8 @@ def _multi_cn_csr(key, tag):
             .sign(key, hashes.SHA256()))
 
 
-def test_the_csr_signing_path_records_the_first_common_name(app, auth_client, create_ca, key):
-    """Uploaded then signed through the API: the row names the first CN."""
+def test_the_csr_signing_path_records_the_most_specific_common_name(app, auth_client, create_ca, key):
+    """Uploaded then signed through the API: the row names the last CN."""
     import uuid
 
     from cryptography.hazmat.primitives import serialization
@@ -136,14 +116,14 @@ def test_the_csr_signing_path_records_the_first_common_name(app, auth_client, cr
     with app.app_context():
         row = db.session.get(Certificate, csr_id)
         try:
-            assert row.subject_cn == f'web-{tag}.example.com'
+            assert row.subject_cn == row.common_name == f'admin-{tag}.example.com'
         finally:
             db.session.delete(row)
             db.session.commit()
 
 
-def test_the_scep_path_records_the_first_common_name(app, create_ca, key):
-    """Issued by the SCEP service: the row names the first CN too."""
+def test_the_scep_path_records_the_most_specific_common_name(app, create_ca, key):
+    """Issued by the SCEP service: the row names the last CN too."""
     import base64
     import uuid
 
@@ -166,15 +146,15 @@ def test_the_scep_path_records_the_first_common_name(app, create_ca, key):
         db.session.commit()
         row = Certificate.query.filter_by(refid=refid).one()
         try:
-            assert row.subject_cn == f'web-{tag}.example.com'
+            assert row.subject_cn == row.common_name == f'admin-{tag}.example.com'
         finally:
             db.session.delete(row)
             db.session.delete(req)
             db.session.commit()
 
 
-def test_the_external_certificate_path_records_the_first_common_name(app, auth_client, key):
-    """A CSR signed outside UCM, imported back: the completed row names the first CN."""
+def test_the_external_certificate_path_records_the_most_specific_common_name(app, auth_client, key):
+    """A CSR signed outside UCM, imported back: the completed row names the last CN."""
     import uuid
 
     from cryptography.hazmat.primitives import serialization
@@ -206,7 +186,7 @@ def test_the_external_certificate_path_records_the_first_common_name(app, auth_c
     with app.app_context():
         row = db.session.get(Certificate, csr_id)
         try:
-            assert row.subject_cn == f'web-{tag}.example.com'
+            assert row.subject_cn == row.common_name == f'admin-{tag}.example.com'
         finally:
             db.session.delete(row)
             db.session.commit()

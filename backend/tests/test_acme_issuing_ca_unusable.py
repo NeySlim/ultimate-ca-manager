@@ -2,7 +2,7 @@
 
 A CA chosen for a domain, or as the default, that has no private key is never
 replaced by another CA: the order is refused as a server error and nothing is
-issued. Only when nothing was chosen does the first CA able to sign issue.
+issued. What signs when nothing was chosen: test_acme_fallback_ca.
 """
 import json
 import uuid
@@ -168,18 +168,6 @@ def test_a_domain_choice_able_to_sign_wins_over_an_unusable_default(app, monkeyp
         success, error, _service, order = _finalize(monkeypatch, domain)
         assert success, error
         assert _issuer_refid(order) == db.session.get(CA, chosen['id']).refid
-
-
-def test_nothing_chosen_signs_with_the_first_ca_able_to_sign(app, monkeypatch, create_ca, default_setting):
-    """Today's behaviour kept: no domain mapping and no default, the lowest-numbered CA able to sign."""
-    create_ca(cn='Some CA able to sign')
-    with app.app_context():
-        _set_default('')
-        able = [c for c in CA.query.order_by(CA.id.asc())
-                if c.has_private_key and c.crt and not c.offline and not c.revoked_in_chain]
-        success, error, _service, order = _finalize(monkeypatch, _domain())
-        assert success, error
-        assert _issuer_refid(order) == able[0].refid
 
 
 def test_the_refusal_issues_and_counts_nothing(app, monkeypatch, create_ca, default_setting):
