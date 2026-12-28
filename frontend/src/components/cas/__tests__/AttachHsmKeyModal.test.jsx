@@ -52,7 +52,7 @@ describe('AttachHsmKeyModal', () => {
   it('lists the matching keys of the chosen provider and attaches the confirmed one', async () => {
     const { onSuccess, onClose } = await openOn()
     expect(mocks.listMatchingHsmKeys).toHaveBeenCalledWith(12, '3')
-    expect(screen.getByText('cas.attachHsmKey.keyId: a1 · EC-P384')).toBeInTheDocument()
+    expect(screen.getByText('table.filterChip {"label":"cas.attachHsmKey.keyId","value":"a1 · EC-P384"}')).toBeInTheDocument()
     const radios = screen.getAllByRole('radio')
     expect(radios[1]).toBeDisabled()
     expect(screen.getByText(/cas.attachHsmKey.heldBy/)).toHaveTextContent("X.509 CA 'Other'")

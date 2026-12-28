@@ -25,11 +25,12 @@ logger = logging.getLogger(__name__)
 
 
 class CrossCertError(Exception):
-    """A refusal with the HTTP status and a stable code the UI can act on."""
+    """A refusal with the HTTP status and a stable code the UI can act on; of a 'duplicate', *holder*
+    is the CA that has the certificate."""
 
-    def __init__(self, message, status=400, code='invalid'):
+    def __init__(self, message, status=400, code='invalid', holder=None):
         super().__init__(message)
-        self.message, self.status, self.code = message, status, code
+        self.message, self.status, self.code, self.holder = message, status, code, holder
 
     problem_type = None
 
@@ -220,9 +221,10 @@ def attach_certificate(ca: CA, cert: x509.Certificate, username: str = 'system',
         raise CrossCertError('A self-signed certificate is not a cross-certificate')
     fingerprint = hashlib.sha256(cert.public_bytes(serialization.Encoding.DER)).hexdigest()
     if hashlib.sha256(own.public_bytes(serialization.Encoding.DER)).hexdigest() == fingerprint:
-        raise CrossCertError("This is the CA's own certificate", 409, 'duplicate')
-    if CACrossCertificate.query.filter_by(fingerprint_sha256=fingerprint).first():
-        raise CrossCertError('This cross-certificate is already attached', 409, 'duplicate')
+        raise CrossCertError("This is the CA's own certificate", 409, 'duplicate', ca)
+    attached = CACrossCertificate.query.filter_by(fingerprint_sha256=fingerprint).first()
+    if attached is not None:
+        raise CrossCertError('This cross-certificate is already attached', 409, 'duplicate', attached.ca)
     issuer, _ = _resolve_issuer(cert, ca)
 
     warnings = []

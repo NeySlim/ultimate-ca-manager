@@ -245,14 +245,14 @@ export function NotificationBell({ can }) {
                         )}
                         {item.href && (
                           <Link to={item.href} className="btn" data-notif-open={item.key}
-                            aria-label={`${t('shell.bell.open')}: ${name}`}
+                            aria-label={t('table.filterChip', { label: t('shell.bell.open'), value: name })}
                             onClick={() => { markRead(item.key); close() }}>
                             <Icon name="right" />{t('shell.bell.open')}
                           </Link>
                         )}
                         {item.unread && (
                           <button type="button" className="btn quiet" data-notif-read={item.key}
-                            aria-label={`${t('shell.bell.markRead')}: ${name}`}
+                            aria-label={t('table.filterChip', { label: t('shell.bell.markRead'), value: name })}
                             onClick={() => readOne(item.key)}>
                             {t('shell.bell.markRead')}
                           </button>

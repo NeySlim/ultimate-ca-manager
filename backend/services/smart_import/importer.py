@@ -507,6 +507,8 @@ class SmartImporter:
             except ImportConflict as e:
                 if e.held is not None:
                     subject_to_refid.setdefault(ca_obj.subject, e.held.refid)
+                    self._note_held(result, ca_obj, e.held)
+                    continue
                 result.warnings.append(f"Skipped cross-certificate: {cn}: {e}")
                 result.warning_details.append({
                     'code': 'cross_certificate_skipped', 'subject': ca_obj.subject, 'issuer': ca_obj.issuer})
@@ -514,8 +516,10 @@ class SmartImporter:
             if left:
                 target, (row, notes) = left
                 self._attached_cross.append((target, row))
-                result.warnings.append(f"Attached to CA '{target.descr}': {cn} issued by "
-                                       f"{self._get_cn(ca_obj, issuer=True)}. {'. '.join(notes)}")
+                if row.revoked:
+                    notes = ['Its issuer has revoked it already', *notes]
+                result.warnings.append('. '.join([f"Attached to CA '{target.descr}': {cn} issued by "
+                                                  f"{self._get_cn(ca_obj, issuer=True)}", *notes]))
                 result.warning_details.append({
                     'code': 'cross_certificate_attached', 'subject': ca_obj.subject, 'issuer': ca_obj.issuer})
                 subject_to_refid.setdefault(ca_obj.subject, target.refid)
@@ -531,6 +535,8 @@ class SmartImporter:
                         f"(the self-signed {cn} is kept)")
                     result.warning_details.append({
                         'code': 'cross_certificate_attached', 'subject': ca_obj.subject, 'issuer': ca_obj.issuer})
+                elif isinstance(attached, CA):
+                    self._note_held(result, ca_obj, attached)
                 else:
                     result.warnings.append(
                         f"Skipped cross-certificate: {cn} issued by {self._get_cn(ca_obj, issuer=True)} "
@@ -708,7 +714,8 @@ class SmartImporter:
         return cert is not None and is_self_signed(cert)
 
     def _attach_cross(self, refid, ca_obj, username):
-        """True once *ca_obj* is attached to the CA *refid*; else the reason it was not ('' if unknown)."""
+        """True once *ca_obj* is attached to the CA *refid*; else the CA that has it already, or the
+        reason it was not ('' if unknown)."""
         from services.ca import cross_certs
         target = CA.query.filter_by(refid=refid).first() if refid else None
         if target is None:
@@ -717,9 +724,16 @@ class SmartImporter:
             cert = x509.load_pem_x509_certificate(ca_obj.raw_pem.encode(), default_backend())
             row, _ = cross_certs.attach_certificate(target, cert, username, commit=False)
         except cross_certs.CrossCertError as e:
-            return e.message
+            return e.holder or e.message
         self._attached_cross.append((target, row))
         return True
+
+    def _note_held(self, result, ca_obj, holder):
+        """Report *ca_obj*, a certificate the CA *holder* has already."""
+        result.warnings.append(f"Already held by CA '{holder.descr}': {self._get_cn(ca_obj)} issued by "
+                               f"{self._get_cn(ca_obj, issuer=True)}")
+        result.warning_details.append({
+            'code': 'cross_certificate_held', 'subject': ca_obj.subject, 'issuer': ca_obj.issuer})
 
     def _cross_counterpart(self, ca_obj: ParsedObject, bundle_roots: List[ParsedObject]) -> Optional[str]:
         """Refid (or '') of the self-signed CA whose key *ca_obj* cross-certifies, else None.

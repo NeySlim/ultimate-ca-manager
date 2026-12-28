@@ -62,3 +62,32 @@ def test_only_who_reads_the_hsm_sees_them(app, providers, permissions, seen):
 def test_the_route_serves_them(auth_client, providers):
     data = get_json(auth_client.get('/api/v2/dashboard/queue?limit=100&kind=hsm_provider_suspended'))['data']
     assert [i['id'] for i in data['items']] == [providers['credentials_refused']]
+
+
+def test_the_causes_of_many_cas_are_read_in_one_query(app, providers):
+    from sqlalchemy import event
+    from models import CA, HsmKey
+    from services.crl.failures import HSM_UNREACHABLE, signing_block, signing_blocks
+    with app.app_context():
+        keys = []
+        for cause in ('timeout', None):
+            for i in range(10):
+                keys.append(HsmKey(provider_id=providers[cause], key_identifier=f'{cause}-{i}', label=f'{cause}-{i}',
+                                   algorithm='EC-P256', key_type='asymmetric', purpose='signing'))
+        db.session.add_all(keys)
+        db.session.flush()
+        cas = [CA(id=10_000_000 + i, crt='x', hsm_key_id=key.id) for i, key in enumerate(keys)]
+        cas += [CA(id=20_000_000, crt='x'), CA(id=20_000_001, crt='x', prv='x', crl_failure='refused')]
+        seen = []
+
+        def listener(*args):
+            seen.append(args[2])
+        event.listen(db.engine, 'before_cursor_execute', listener)
+        try:
+            blocks = signing_blocks(cas)
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', listener)
+        assert len(seen) == 1, seen
+        assert blocks == {ca.id: signing_block(ca) for ca in cas}
+        assert [blocks[ca.id] for ca in cas[:20]] == [HSM_UNREACHABLE] * 10 + [None] * 10
+        db.session.rollback()

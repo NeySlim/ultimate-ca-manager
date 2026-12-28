@@ -175,7 +175,7 @@ export function CRLDeploySection({ ca, hasCRL }) {
                 extra={<>
                   {binding.reload_command && (
                     <span className="rl-meta" title={binding.reload_command}>
-                      {t('deploy.reloadCommand', 'Reload command')}: <span className="mono">{binding.reload_command}</span>
+                      {t('table.filterChip', { label: t('deploy.reloadCommand', 'Reload command'), value: '' })}<span className="mono">{binding.reload_command}</span>
                     </span>
                   )}
                   {binding.last_delivery?.delivered_at && (

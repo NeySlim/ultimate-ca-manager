@@ -174,7 +174,7 @@ function Identity({ cert, onOpenRelated, onChanged, idPrefix = '' }) {
   const weakSig = /sha-?1|md5/i.test(cert.signature_algorithm || '')
   const template = cert.template_name
     ? (cert.template_overrides?.length
-      ? `${cert.template_name} (${t('certificates.modifiedFromTemplate')}: ${cert.template_overrides.map((f) => (OVERRIDE_LABELS[f] ? t(OVERRIDE_LABELS[f]) : f)).join(', ')})`
+      ? `${cert.template_name} (${t('table.filterChip', { label: t('certificates.modifiedFromTemplate'), value: cert.template_overrides.map((f) => (OVERRIDE_LABELS[f] ? t(OVERRIDE_LABELS[f]) : f)).join(', ') })})`
       : cert.template_name)
     : null
   const relatedId = cert.related_certificate_id ?? null

@@ -57,7 +57,7 @@ def test_cross_certificate_alone_is_attached_to_a_stored_root(app, pki):
         assert len(rows) == 1 and rows[0][0].crt == before
         assert [w['code'] for w in result.to_dict()['warning_details']] == ['cross_certificate_attached']
         again = SmartImporter().execute(_bundle(pki.cross_b), options={'skip_duplicates': False})
-        assert [w['code'] for w in again.to_dict()['warning_details']] == ['cross_certificate_skipped']
+        assert [w['code'] for w in again.to_dict()['warning_details']] == ['cross_certificate_held']
         assert len(rows[0][0].cross_certificates) == 1
 
 

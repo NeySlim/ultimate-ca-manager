@@ -5037,8 +5037,8 @@ otherwise). Installing such a certificate on a CA that is not awaiting one, afte
 With `cross_mode=auto`, an intermediate's certificate is taken for a cross-certificate when its issuer has another name, or the same name while UCM holds CAs of that name and none of them signed it (a homonym from another hierarchy). The same issuer name under a key UCM does not hold, or under a held new root, is a root rollover and replaces the certificate as a renewal does. A self-signed root is never replaced by another issuer's certificate, `attach` and `refuse` treat any such certificate as a cross-certificate, and a real revocation in the CA's chain lets `auto` replace it.
 
 Smart Import (`POST /api/v2/import/execute`) attaches a cross-certificate found next to a held root and
-reports it in `warning_details` with `code` `cross_certificate_attached` or `cross_certificate_skipped`
-(the self-signed CA is kept in both cases); its `cas_imported` does not count it.
+reports it in `warning_details` with `code` `cross_certificate_attached`, `cross_certificate_held` (a CA has it already) or `cross_certificate_skipped`
+(the self-signed CA is kept in every case); its `cas_imported` does not count it.
 
 A CA certificate whose key is the one a CA waits for (a pending CA, or one holding a renewal request,
 its key stored or in an HSM) is installed on that CA, found by the key whatever the subject (#504);

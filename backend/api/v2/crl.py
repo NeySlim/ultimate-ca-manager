@@ -76,13 +76,14 @@ def list_crls():
     
     # Read from the serials each CRL lists: a CRL in date can still miss a revocation
     from services.crl.content import cas_to_publish
-    from services.crl.failures import signing_block
+    from services.crl.failures import signing_blocks
     behind = cas_to_publish()
+    blocks = signing_blocks([crl.ca for crl in crls if crl.ca])
     result = []
     for crl in crls:
         data = crl.to_dict()
         data['unlisted_revocations'] = behind.get(crl.ca_id, (0, None))[0]
-        data['signing_block'] = signing_block(crl.ca) if crl.ca else None
+        data['signing_block'] = blocks.get(crl.ca_id)
         if crl.ca:
             data['caref'] = crl.ca.refid
             data['next_publish'] = _next_publish(crl.ca, crl)

@@ -37,7 +37,7 @@ export default function PreflightReport({ report, testId, checkBase = null, verd
       <div className="settings-actions">
         <Pill tone={report.ready ? 'good' : 'bad'} label={report.ready ? t(verdict.ready) : t(verdict.notReady)} />
         {SEVERITIES.map(({ id, tone }) => (
-          <Pill key={id} tone={tone} label={`${t(`settings.fipsPreflight.severity.${id}`)}: ${report.summary?.[id] ?? 0}`} />
+          <Pill key={id} tone={tone} label={t('table.filterChip', { label: t(`settings.fipsPreflight.severity.${id}`), value: report.summary?.[id] ?? 0 })} />
         ))}
       </div>
 
@@ -86,7 +86,7 @@ function AtelierReport({ report, testId, verdict, checkText, t }) {
       <div className="ca-badges">
         <Pill tone={report.ready ? 'good' : 'bad'} label={report.ready ? t(verdict.ready) : t(verdict.notReady)} />
         {SEVERITIES.map(({ id }) => (
-          <Pill key={id} tone={TONE[id]} label={`${t(`settings.fipsPreflight.severity.${id}`)}: ${report.summary?.[id] ?? 0}`} />
+          <Pill key={id} tone={TONE[id]} label={t('table.filterChip', { label: t(`settings.fipsPreflight.severity.${id}`), value: report.summary?.[id] ?? 0 })} />
         ))}
       </div>
       {report.findings.length === 0 && report.errors.length === 0 && (

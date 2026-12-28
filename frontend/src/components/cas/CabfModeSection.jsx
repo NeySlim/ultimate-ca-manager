@@ -195,7 +195,7 @@ function ActivateDialog({ ca, onClose, onDone }) {
           <div className="ca-badges" style={{ marginTop: 16 }} data-testid="cabf-verdict">
             <Pill tone={canEnable ? 'good' : 'bad'} label={t(canEnable ? 'cas.cabf.ready' : 'cas.cabf.blocked')} />
             {SEVERITIES.map(([s, tone]) => (
-              <Pill key={s} tone={tone} label={`${t(`settings.fipsPreflight.severity.${s}`)}: ${counts[s]}`} />
+              <Pill key={s} tone={tone} label={t('table.filterChip', { label: t(`settings.fipsPreflight.severity.${s}`), value: counts[s] })} />
             ))}
             {report.br_version && <span className="muted small">{t('cas.cabf.brVersion', { version: report.br_version })}</span>}
           </div>

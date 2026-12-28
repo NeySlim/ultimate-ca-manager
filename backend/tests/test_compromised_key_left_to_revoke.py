@@ -239,3 +239,54 @@ def test_one_its_issuer_revoked_already_is_not_to_be_revoked(app, auth_client, r
         assert body['cross_certificates_attached'] == 1 and body['messages'] == [], body
         row = CACrossCertificate.query.filter_by(ca_id=exposed.id, serial_number=str(exposed.other.serial_number)).one()
         assert row.revoked and not row.served
+
+
+def test_one_revoked_already_with_constraints_is_not_to_be_revoked_either(app, auth_client, root, monkeypatch):
+    key, cn = _key(), f'Left Sub {uuid.uuid4().hex[:8]}'
+    ca = _import(auth_client, _ca_cert(cn, key, root['cert'], root['key'], days_ago=30), key)
+    plain = _ca_cert(cn, key, root['cert'], root['key'], days_ago=60)
+    builder = (x509.CertificateBuilder().subject_name(plain.subject).issuer_name(plain.issuer)
+               .public_key(plain.public_key()).serial_number(plain.serial_number)
+               .not_valid_before(plain.not_valid_before_utc).not_valid_after(plain.not_valid_after_utc)
+               .add_extension(x509.NameConstraints([x509.DNSName('left.example')], None), True))
+    for extension in plain.extensions:
+        builder = builder.add_extension(extension.value, extension.critical)
+    other = builder.sign(root['key'], hashes.SHA256())
+    _ok(auth_client.post(f"{BASE}/{ca['id']}/revoke", json={'reason': 'keyCompromise'}))
+    with app.app_context():
+        door = _ok(_attach(auth_client, ca['id'], other), 201)
+        _ok(auth_client.post(f"{_crosses(ca['id'])}/{door['id']}/revoke", json={'reason': 'keyCompromise'}))
+        db.session.delete(db.session.get(CACrossCertificate, door['id']))
+        db.session.commit()
+        body = _run(auth_client, monkeypatch, [_row(other, 'before')])
+        assert body['cross_certificates_attached'] == 1 and body['messages'] == [], body
+
+
+def test_a_bundle_says_it_is_held_or_revoked_already(app, auth_client, root, exposed):
+    with app.app_context():
+        SmartImporter().execute(_pem(exposed.other))
+        db.session.commit()
+        again = SmartImporter().execute(_pem(exposed.other))
+        assert [d['code'] for d in again.warning_details] == ['cross_certificate_held'], vars(again)
+        assert again.warnings[0].startswith('Already held by CA'), again.warnings
+        row = CACrossCertificate.query.filter_by(serial_number=str(exposed.other.serial_number)).one()
+        _ok(auth_client.post(f'{_crosses(exposed.id)}/{row.id}/revoke', json={'reason': 'keyCompromise'}))
+        db.session.delete(db.session.get(CACrossCertificate, row.id))
+        db.session.commit()
+        after = SmartImporter().execute(_pem(exposed.other))
+        assert [d['code'] for d in after.warning_details] == ['cross_certificate_attached']
+        assert after.warnings[0].endswith('Its issuer has revoked it already'), after.warnings
+
+
+def test_the_ca_named_is_the_one_that_has_it(app, auth_client, root, monkeypatch):
+    from services.ca.cross_certs import CrossCertError, attach_certificate
+    first, second = _held(auth_client, root, True), _held(auth_client, root, True)
+    with app.app_context():
+        attach_certificate(db.session.get(CA, first.id), first.other)
+        # The same certificate presented for another record of its subject and key
+        target = db.session.get(CA, second.id)
+        target.crt = db.session.get(CA, first.id).crt
+        with pytest.raises(CrossCertError) as refused:
+            attach_certificate(target, first.other, commit=False)
+        assert (refused.value.code, refused.value.holder.id) == ('duplicate', first.id)
+        db.session.rollback()

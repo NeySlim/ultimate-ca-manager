@@ -1029,7 +1029,7 @@ def attach_to_revoke(cert, username='system'):
         return ca, cross_certs.attach_certificate(ca, cert, username, commit=False)
     except cross_certs.CrossCertError as err:
         conflict = ImportConflict(err.message)
-        conflict.held = ca if err.code == 'duplicate' else None
+        conflict.held = err.holder
         raise conflict from err
 
 

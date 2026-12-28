@@ -64,6 +64,17 @@ def signing_block(ca) -> Optional[str]:
     return state_block(ca) or ca.crl_failure or _module_block(ca)
 
 
+def signing_blocks(cas) -> dict:
+    """``{ca.id: signing_block(ca)}``, the modules read in one query whatever the number of CAs."""
+    from models.hsm import HsmKey, HsmProvider
+    blocks = {ca.id: state_block(ca) or ca.crl_failure for ca in cas}
+    keys = {ca.hsm_key_id for ca in cas if blocks[ca.id] is None and ca.uses_hsm}
+    failing = {key for (key,) in db.session.query(HsmKey.id).join(
+        HsmProvider, HsmKey.provider_id == HsmProvider.id).filter(
+        HsmKey.id.in_(keys), HsmProvider.failure_cause.isnot(None), HsmProvider.failure_cause != '')} if keys else ()
+    return {ca.id: blocks[ca.id] or (HSM_UNREACHABLE if ca.hsm_key_id in failing else None) for ca in cas}
+
+
 def key_block(ca) -> Optional[str]:
     """Why the CA key signs nothing now, OCSP answers included; None when it signs. The failure of a CRL
     the CA does not distribute says nothing of today: no CRL is signed again to clear it."""

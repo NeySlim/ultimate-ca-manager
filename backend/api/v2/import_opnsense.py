@@ -888,7 +888,7 @@ def import_items():
                 attached_refids[ca_refid] = target.refid
                 stats['cas_cross_attached'] = stats.get('cas_cross_attached', 0) + 1
                 reason = '. '.join(notes)
-                if reason:  # nothing is left to do for one its issuer has revoked already
+                if reason and not row.revoked:  # nothing is left to do for one its issuer has revoked already
                     stats['messages'].append(_message('note', 'ca', label, 'cross_compromised',
                                                       f"CA '{label}' attached to '{target.descr}': {reason}",
                                                       {'target': target.descr, 'reason': reason}))
@@ -936,8 +936,12 @@ def import_items():
                 attached = cross_certs.attach_to_counterpart(crt, 'import')
             except cross_certs.CrossCertError as e:
                 stats['cas_skipped'] += 1
-                stats['messages'].append(_message('refused', 'ca', label, 'cross_certificate_refused',
-                                                  f"CA '{label}': {e.message}", {'reason': e.message}))
+                if e.holder is not None:
+                    attached_refids[ca_refid] = e.holder.refid
+                    stats['messages'].append(_held_message(e.holder, ca_data, label))
+                else:
+                    stats['messages'].append(_message('refused', 'ca', label, 'cross_certificate_refused',
+                                                      f"CA '{label}': {e.message}", {'reason': e.message}))
                 continue
             if attached:
                 attached_cross.append(attached)

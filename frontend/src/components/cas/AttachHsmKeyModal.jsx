@@ -113,7 +113,7 @@ export function AttachHsmKeyModal({ open, onClose, ca, onSuccess, t }) {
                         <input type="radio" name="attachHsmKey" value={k.key_identifier} checked={chosen === k.key_identifier}
                           disabled={!!blocked} onChange={() => setChosen(k.key_identifier)} />
                         <span>{k.label || k.key_identifier}
-                          <small className="mono">{`${t('cas.attachHsmKey.keyId')}: ${k.key_identifier} · ${k.algorithm}`}</small>
+                          <small className="mono">{t('table.filterChip', { label: t('cas.attachHsmKey.keyId'), value: `${k.key_identifier} · ${k.algorithm}` })}</small>
                           {k.held_by && <small>{t('cas.attachHsmKey.heldBy', { holder: k.held_by })}</small>}
                           {!k.held_by && k.refusal && <small>{k.refusal}</small>}
                         </span>

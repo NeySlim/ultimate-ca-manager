@@ -59,6 +59,7 @@ def test_importing_the_same_cross_certificate_again_adds_nothing(app, auth_clien
     _run(auth_client, monkeypatch, first)
     again = _run(auth_client, monkeypatch, [_row(pki.cross_b, 'B cross')])
     assert again['imported']['cas'] == 0 and again['skipped'] == 1
+    assert [(m['kind'], m['code']) for m in again['messages']] == [('held', 'ca_held')], again
     with app.app_context():
         assert CA.query.filter(CA.subject.contains(pki.tag)).count() == 2
         assert len(CA.query.filter_by(descr=pki.name_b).one().cross_certificates) == 1

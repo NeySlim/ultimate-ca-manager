@@ -786,9 +786,9 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
     } for r in rows]
     behind = {i['id']: i for i in items if i['kind'] == 'revocation_unpublished'}
     if behind:
-        from services.crl.failures import signing_block
-        for ca in session.execute(select(CA).where(CA.id.in_(behind))).scalars():
-            behind[ca.id].update(count=unpublished[ca.id][0], cause=signing_block(ca) or 'not_signed_yet')
+        from services.crl.failures import signing_blocks
+        for ca_id, cause in signing_blocks(session.execute(select(CA).where(CA.id.in_(behind))).scalars().all()).items():
+            behind[ca_id].update(count=unpublished[ca_id][0], cause=cause or 'not_signed_yet')
     crls = [i for i in items if i['kind'] in ('revocation_unpublished', 'crl_due', 'crl_missing')]
     if crls:
         able = set(session.execute(select(CA.id).where(CA.id.in_([i['id'] for i in crls]), *_can_publish())).scalars())

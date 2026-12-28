@@ -60,6 +60,6 @@ export function CATagFilter({ id, label, allLabel, tags, value, onChange }) {
 export function CATagChip({ ca }) {
   const { t } = useTranslation()
   if (!ca.effective_tag) return null
-  const title = `${t('cas.tag.label')}: ${ca.effective_tag}${ca.tag_inherited ? ` (${t('cas.tag.inherited')})` : ''}`
+  const title = t('table.filterChip', { label: t('cas.tag.label'), value: `${ca.effective_tag}${ca.tag_inherited ? ` (${t('cas.tag.inherited')})` : ''}` })
   return <span className="chip ca-tag" data-mark="tag" title={title}><Icon name="tag" /><span>{ca.effective_tag}</span></span>
 }
