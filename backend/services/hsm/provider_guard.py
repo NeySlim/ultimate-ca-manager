@@ -54,7 +54,7 @@ class _Use:
     def __init__(self, provider):
         self.app = current_app._get_current_object()
         self.id, self.name, self.config = provider.id, provider.name, provider.config or ''
-        self.cause = self.since = self.status = None
+        self.cause = self.since = self.status = self.accepted = None
         self.released = False  # whether the caller's session keeps no database connection
 
     @property
@@ -68,16 +68,15 @@ class _Use:
 
     def read(self, connection=None):
         """The state on record now, whatever this session had loaded."""
-        query = select(_TABLE.c.failure_cause, _TABLE.c.failing_since, _TABLE.c.status).where(_TABLE.c.id == self.id)
+        query = select(_TABLE.c.failure_cause, _TABLE.c.failing_since, _TABLE.c.status,
+                       _TABLE.c.accepted_config).where(_TABLE.c.id == self.id)
         if connection is None and self.released:
             with db.engine.connect() as brief:
                 row = brief.execute(query).one_or_none()
         else:
             with db.session.no_autoflush:
                 row = (connection or db.session).execute(query).one_or_none()
-        self.cause, self.since, self.status = row or (None, None, None)
-        if connection is not None and self.cause == CREDENTIALS_REFUSED:
-            self.marker.unlink(missing_ok=True)
+        self.cause, self.since, self.status, self.accepted = row or (None,) * 4
 
     def marked(self):
         """When this configuration was refused, by the file, or None."""
@@ -104,23 +103,36 @@ class _Use:
 
     # -- what gets written on the provider
 
-    def suspend(self, connection=None):
-        """No further attempt from here on, by any process of this node, and with *connection* of any node."""
+    def suspend(self, connection, retry_of):
+        """The refusal just met, on record once: no further attempt by any process of this node, and with
+        *connection* of any node. On disk before anything is asked of the database, which may not answer."""
+        if self.marked() not in (None, retry_of):
+            return
         since = utc_now()
         self.mark(since)
+        try:
+            self.read(connection)
+        except Exception as e:
+            logger.error("HSM provider %s: its state could not be read as it refused its PIN: %s", self.id, e)
+        if self.cause == CREDENTIALS_REFUSED and self.since != retry_of:
+            if connection is not None:
+                self.marker.unlink(missing_ok=True)  # another node met it first, and shares it by the row
+            return
         self._record_suspension(since, connection)
         logger.error("HSM provider %s refused its PIN or credentials: suspended", self.name)
 
     def _record_suspension(self, since, connection=None):
         values = {'status': 'error', 'error_message': SUSPENDED, 'failure_cause': CREDENTIALS_REFUSED,
-                  'failing_since': since}
+                  'failing_since': since, 'accepted_config': None}
         # Another configuration may have been saved meanwhile: it was not refused. Written once per refusal
         where = (_TABLE.c.config == self.config,
                  or_(_TABLE.c.failing_since.is_(None), _TABLE.c.failing_since != since))
         written = False
         if connection is not None:
             try:
-                written = bool(connection.execute(_statement(self.id, values, where)).rowcount)
+                changed = connection.execute(_statement(self.id, values, where)).rowcount
+                connection.commit()  # ends the turn too: whoever takes it next reads the row
+                written = bool(changed)
             except Exception as e:  # the file and the write below stand in
                 connection.rollback()
                 logger.error("HSM provider %s: its suspension could not be shared at once: %s", self.id, e)
@@ -136,10 +148,20 @@ class _Use:
                       or_(_TABLE.c.failure_cause.is_(None), _TABLE.c.failure_cause != CREDENTIALS_REFUSED)),
                      'hsm_provider_unavailable', f'HSM provider {self.name} unavailable: {error}')
 
+    def taken(self):
+        """The module takes this configuration: from now on a login it does not answer holds nobody back."""
+        if self.accepted == self.digest or self.cause == CREDENTIALS_REFUSED:
+            return
+        self._record({'accepted_config': self.digest},
+                     (_TABLE.c.config == self.config,
+                      or_(_TABLE.c.failure_cause.is_(None), _TABLE.c.failure_cause != CREDENTIALS_REFUSED)),
+                     None, None)
+
     def recovered(self):
         if self.cause is None and self.status != 'error':
             return
-        self._record({'status': 'connected', 'error_message': None, 'failure_cause': None, 'failing_since': None},
+        self._record({'status': 'connected', 'error_message': None, 'failure_cause': None, 'failing_since': None,
+                      'accepted_config': self.digest},
                      (_TABLE.c.failing_since == self.since,) if self.since else (_TABLE.c.failing_since.is_(None),),
                      'hsm_provider_recovered', f'HSM provider {self.name} answers again', success=True)
 
@@ -185,8 +207,11 @@ def _write(use, values, where, action, details, success, written):
             db.session.rollback()
             logger.error("HSM provider %s: its state could not be written: %s", use.id, e)
             return
-        if ha_enabled():
-            # The row is what the nodes share: a retry that succeeds on another node clears it, not this file
+        if action is None:
+            return
+        if ha_enabled() and values['failure_cause'] in (None, CREDENTIALS_REFUSED):
+            # The row is what the nodes share: a retry that succeeds on another node clears it, not this file.
+            # An outage says nothing of a refusal the row may have missed
             use.marker.unlink(missing_ok=True)
         if changed:
             AuditService.log_action(action=action, resource_type='hsm_provider', resource_id=use.id,
@@ -257,12 +282,16 @@ def _login_turn(use, seconds):
 
 
 class _Turn:
-    """A login turn that outlives its caller when the login does: until the module has said whether it takes
-    the PIN, no process nor node tries it again."""
+    """A login turn. With a PIN the module never took it outlives its caller when the login does: until the
+    module has answered, no process nor node tries that PIN again."""
 
     def __init__(self, use, seconds):
+        self.outlives = False
         self._turn = _login_turn(use, seconds)
         self.connection = self._turn.__enter__()
+
+    def outlive(self):
+        self.outlives = True
 
     def end(self):
         turn, self._turn = self._turn, None
@@ -339,25 +368,26 @@ def _run_in(lane, slot, use, hsm, work, limit, stretch, retry_of, own_login):
         if connection is None and not in_turn:
             try:
                 with _login_turn(use, limit) as held:
-                    return record_refusal(held)
+                    return use.suspend(held, retry_of)
             except HsmBusy:
                 pass
-        return record_refusal(connection)
-
-    def record_refusal(connection):
-        use.read(connection)
-        if use.suspended_since() in (None, retry_of):
-            use.suspend(connection)
+            except Exception as e:
+                logger.error("HSM provider %s: its refusal is noted without its turn: %s", use.id, e)
+        return use.suspend(connection, retry_of)
 
     def log_in(turn=None):
         connection = turn.connection if turn is not None else None
-        ending = turn.end_after if turn is not None and in_turn else lambda late: late
         use.read(connection)
+        if connection is not None and use.cause == CREDENTIALS_REFUSED:
+            use.marker.unlink(missing_ok=True)  # the row is what the nodes share
         since = use.suspended_since()
         if since is not None and since != retry_of:
             if use.cause != CREDENTIALS_REFUSED and utc_now() - since > _ROW_LATE:
                 use._record_suspension(since)  # whoever met the refusal ended before writing the row
             raise HsmSuspended(f"HSM '{use.name}' is suspended: {SUSPENDED}")
+        if turn is not None and in_turn and (since is not None or use.accepted != use.digest):
+            turn.outlive()
+        ending = turn.end_after if turn is not None and turn.outlives else lambda late: late
         result = None
         try:
             if own_login:
@@ -381,6 +411,8 @@ def _run_in(lane, slot, use, hsm, work, limit, stretch, retry_of, own_login):
         lane.accepted = use.digest if accepted else None
         if since is not None and accepted:
             use.marker.unlink(missing_ok=True)
+        if accepted and in_turn:
+            use.taken()
         return result, accepted
 
     def known():
@@ -392,7 +424,7 @@ def _run_in(lane, slot, use, hsm, work, limit, stretch, retry_of, own_login):
             # Accepted while this caller waited: it needs no turn any more
             opened = None if known() else log_in(turn)
         except BaseException as e:
-            if not (in_turn and getattr(e, 'left_behind', False)):
+            if not (turn.outlives and getattr(e, 'left_behind', False)):
                 turn.end()
             raise
         turn.end()

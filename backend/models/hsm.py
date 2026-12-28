@@ -88,6 +88,9 @@ class HsmProvider(db.Model if db else object):
     failure_cause = db.Column(db.String(32), nullable=True)
     failing_since = db.Column(db.DateTime, nullable=True)
 
+    # SHA-256 of the configuration the module took last, NULL once it refuses it (provider_guard)
+    accepted_config = db.Column(db.String(64), nullable=True)
+
     # Certification the operator declares for the module (not verified by UCM)
     certification = db.Column(db.String(32), nullable=True)
 
@@ -131,7 +134,7 @@ class HsmProvider(db.Model if db else object):
     def forget_failure(self):
         """Another configuration: nothing is known of it yet."""
         self.status = 'unknown'
-        self.error_message = self.failure_cause = self.failing_since = None
+        self.error_message = self.failure_cause = self.failing_since = self.accepted_config = None
 
     @property
     def call_seconds(self):

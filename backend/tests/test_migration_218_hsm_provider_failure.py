@@ -27,9 +27,11 @@ def test_a_3x_database_without_the_step_runs_it_at_its_next_start():
 
 
 def test_the_model_holds_the_columns():
-    cause, since = (HsmProvider.__table__.columns[n] for n in ('failure_cause', 'failing_since'))
+    cause, since, accepted = (HsmProvider.__table__.columns[n] for n in (
+        'failure_cause', 'failing_since', 'accepted_config'))
     assert cause.nullable and cause.type.length == 32 and cause.default is None
     assert since.nullable and since.default is None
+    assert accepted.nullable and accepted.type.length == 64 and accepted.default is None
 
 
 def test_sqlite_adds_it_idempotently_null_on_existing_rows():
@@ -41,8 +43,9 @@ def test_sqlite_adds_it_idempotently_null_on_existing_rows():
     conn.execute(f"UPDATE {TABLE} SET failure_cause = 'timeout'")
     _step().upgrade(conn)
     conn.execute(f"INSERT INTO {TABLE} (name) VALUES ('older node')")
-    assert conn.execute(f'SELECT name, failure_cause, failing_since FROM {TABLE} ORDER BY id').fetchall() == [
-        ('before', 'timeout', None), ('older node', None, None)]
+    assert conn.execute(f'SELECT name, failure_cause, failing_since, accepted_config FROM {TABLE} '
+                        'ORDER BY id').fetchall() == [
+        ('before', 'timeout', None, None), ('older node', None, None, None)]
 
 
 @pytest.mark.postgres
@@ -63,10 +66,11 @@ def test_postgres_adds_it_idempotently_null_on_existing_rows():
             conn.execute(text(f"UPDATE {TABLE} SET failure_cause = 'timeout'"))
             _step().upgrade(conn)
             conn.execute(text(f"INSERT INTO {TABLE} (name) VALUES ('older node')"))
-            got = conn.execute(text(f'SELECT name, failure_cause, failing_since FROM {TABLE} ORDER BY id')).fetchall()
-            assert [tuple(r) for r in got] == [('before', 'timeout', None), ('older node', None, None)]
+            got = conn.execute(text(f'SELECT name, failure_cause, failing_since, accepted_config FROM {TABLE} '
+                                    'ORDER BY id')).fetchall()
+            assert [tuple(r) for r in got] == [('before', 'timeout', None, None), ('older node', None, None, None)]
             assert {c['name'] for c in inspect(conn).get_columns(TABLE, schema=schema)} == {
-                'id', 'name', 'failure_cause', 'failing_since'}
+                'id', 'name', 'failure_cause', 'failing_since', 'accepted_config'}
         finally:
             conn.rollback()
             conn.execute(text(f'DROP SCHEMA IF EXISTS {schema} CASCADE'))

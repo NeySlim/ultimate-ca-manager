@@ -1,7 +1,7 @@
-"""Upgrade step 218: why an HSM provider cannot be used, and since when.
+"""Upgrade step 218: why an HSM provider cannot be used, since when, and the configuration it took last.
 
 hsm_providers.failure_cause and failing_since, NULL: nothing known against it. 'credentials_refused' suspends
-the provider on every node until its credentials change. Idempotent, dual-backend (SQLite + PostgreSQL).
+the provider on every node until its credentials change. accepted_config, NULL: no login on record yet. Idempotent, dual-backend (SQLite + PostgreSQL).
 """
 import logging
 import sqlite3
@@ -10,7 +10,8 @@ logger = logging.getLogger(__name__)
 pg_compatible = True
 
 TABLE = 'hsm_providers'
-COLUMNS = {'failure_cause': ('VARCHAR(32)', 'VARCHAR(32)'), 'failing_since': ('DATETIME', 'TIMESTAMP')}
+COLUMNS = {'failure_cause': ('VARCHAR(32)', 'VARCHAR(32)'), 'failing_since': ('DATETIME', 'TIMESTAMP'),
+           'accepted_config': ('VARCHAR(64)', 'VARCHAR(64)')}
 
 
 def upgrade(conn):

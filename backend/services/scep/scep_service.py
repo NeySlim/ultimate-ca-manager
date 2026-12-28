@@ -3,6 +3,7 @@ SCEP Service - Simple Certificate Enrollment Protocol orchestration.
 Implements RFC 8894 (SCEP).
 """
 import base64
+import functools
 import hmac
 import json
 import logging
@@ -20,6 +21,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtensionOID
+from sqlalchemy.exc import SQLAlchemyError
 
 from config.settings import Config
 from fips_mode import FipsRestricted
@@ -678,9 +680,7 @@ class SCEPService:
                     transaction_id=transaction_id, recipient_nonce=sender_nonce,
                 ), 200
 
-            existing = SCEPRequest.query.filter_by(
-                transaction_id=transaction_id, ca_refid=self.ca_refid
-            ).first()
+            existing = self._stored(transaction_id)
             # A resent renewal already served archived its signer: answer it from
             # the transaction; only an undelivered policy approval re-checks a revocation
             if (renewal and existing and self._same_key_as_existing(existing, csr)
@@ -715,30 +715,12 @@ class SCEPService:
                 ), 200
 
             # ---- 9. Idempotency (scoped to this CA) ----
+            answer_stored = functools.partial(
+                self._answer_stored, csr=csr, renewal=renewal, client_ip=client_ip, sender_nonce=sender_nonce,
+                signer_cert=signer_cert, challenge_password=challenge_pwd,
+                content_encryption_algorithm=response_encryption_algorithm)
             if existing:
-                # The certificate issued for this transaction pairs with one
-                # key only: another key is a new enrollment mislabelled, and
-                # the device could never install what a replay would return.
-                if not self._same_key_as_existing(existing, csr):
-                    logger.warning(
-                        "SCEP: transactionID %s already issued for another key "
-                        "(ca=%s), refusing the replay", transaction_id, self.ca_refid,
-                    )
-                    if renewal:
-                        self._audit_renewal_refusal(
-                            signer_cert, "transactionID already used with a different key", client_ip)
-                    return self._create_error_response(
-                        self.FAIL_BAD_REQUEST,
-                        "transactionID already used with a different key",
-                        transaction_id=transaction_id, recipient_nonce=sender_nonce,
-                    ), 200
-                return self._status_for_existing(
-                    existing,
-                    sender_nonce,
-                    signer_cert,
-                    challenge_pwd,
-                    response_encryption_algorithm,
-                ), 200
+                return answer_stored(existing), 200
 
             # ---- 10. Persist new request ----
             scep_req = SCEPRequest(
@@ -784,6 +766,9 @@ class SCEPService:
                     )
                 except Exception as e:
                     db.session.rollback()
+                    if stored := self._stored_meanwhile(transaction_id):
+                        # Sent again during the signature and issued by the other: not a refusal
+                        return answer_stored(stored), 200
                     logger.error(f"SCEP: auto-approve issuance failed: {e}")
                     # This request already passed Intune's ValidateRequest —
                     # Intune expects to hear about a subsequent failure too,
@@ -821,6 +806,8 @@ class SCEPService:
                     db.session.flush()
                 except Exception as e:
                     db.session.rollback()
+                    if stored := self._stored_meanwhile(transaction_id):
+                        return answer_stored(stored), 200
                     logger.error(f"SCEP: DB flush failed during auto-approve: {e}")
                     if renewal:
                         self._audit_renewal_refusal(signer_cert, str(e), client_ip)
@@ -1413,6 +1400,34 @@ class SCEPService:
         if approval is not None:
             logger.info("SCEP: transaction %s held for approval #%s", scep_req.transaction_id, approval.id)
         return approval, None
+
+    def _stored(self, transaction_id):
+        """The request on record for this transaction of this CA, or None."""
+        return SCEPRequest.query.filter_by(transaction_id=transaction_id, ca_refid=self.ca_refid).first()
+
+    def _stored_meanwhile(self, transaction_id):
+        """After an issuance that failed and was undone: the same transaction stored by another request, or None."""
+        try:
+            return self._stored(transaction_id)
+        except SQLAlchemyError as e:  # the first failure is the one to answer
+            db.session.rollback()
+            logger.error("SCEP: transaction %s could not be looked up: %s", transaction_id, e)
+            return None
+
+    def _answer_stored(self, existing, *, csr, renewal, client_ip, sender_nonce, signer_cert, challenge_password,
+                       content_encryption_algorithm):
+        """The answer to a transaction on record. Its certificate pairs with one key only: another key is a
+        new enrollment mislabelled, whose device could never install what a replay would return."""
+        if self._same_key_as_existing(existing, csr):
+            return self._status_for_existing(
+                existing, sender_nonce, signer_cert, challenge_password, content_encryption_algorithm)
+        logger.warning("SCEP: transactionID %s already issued for another key (ca=%s), refusing the replay",
+                       existing.transaction_id, self.ca_refid)
+        transaction_id, refusal = existing.transaction_id, "transactionID already used with a different key"
+        if renewal:
+            self._audit_renewal_refusal(signer_cert, refusal, client_ip)
+        return self._create_error_response(
+            self.FAIL_BAD_REQUEST, refusal, transaction_id=transaction_id, recipient_nonce=sender_nonce)
 
     def _status_for_existing(
         self,
