@@ -6234,7 +6234,7 @@ Content-Type: application/json
 { ... }
 ```
 
-A field left out of the body keeps its value. `rules`, when sent, replaces the policy's rules as a whole: a rule key left out of it is removed. A rule UCM does not know, saved by an earlier version and sent back unchanged, is dropped by the save; changed, it is refused.
+A field left out of the body keeps its value. `rules`, when sent, replaces the policy's rules as a whole: a rule key left out of it is removed. A rule UCM does not know, saved by an earlier version and sent back unchanged, is dropped by the save; changed, it is refused. A limit saved as text (`"60"`) and sent back unchanged is stored as the number.
 
 The approval fields are checked as on creation, except that a value sent back as stored is not refused, and `not_enough_approvers` applies only when the body changes `requires_approval`, `min_approvers`, `approval_group_id`, `is_active` or `ca_id`: a policy already stored in a state that cannot be approved keeps saving its other fields.
 

@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from utils.datetime_utils import utc_now
 from utils.validity import SECONDS_PER_DAY as _DAY
 from utils import key_algorithms
-from utils.request_fields import CHECKED, Body, nullable, number
+from utils.request_fields import CHECKED, Body, nullable, number, whole_number
 import copy
 import compliance_profiles
 import fips_mode
@@ -325,10 +325,15 @@ def rules_refusal(rules):
 
 def without_unknown_rules(rules, stored):
     """*rules* less the rules nobody knows that *stored* already holds unchanged: a client that sends
-    the policy back must not be blocked by a rule it never showed."""
+    the policy back must not be blocked by a rule it never showed. A limit stored as text ("60")
+    and sent back becomes the number it shows."""
     def known(new, old, body):
         old = old if isinstance(old, dict) else {}
-        return {k: v for k, v in new.items() if k in body.fields or k not in old or old[k] != v}
+        kept = {k: v for k, v in new.items() if k in body.fields or k not in old or old[k] != v}
+        for key in ('max_validity_days', 'max_dns_names'):
+            if isinstance(kept.get(key), str) and kept[key] == old.get(key):
+                kept[key] = whole_number(kept[key]) or kept[key]
+        return kept
     rules = known(rules, stored, _RULES)
     if isinstance(rules.get('san_restrictions'), dict):
         rules['san_restrictions'] = known(

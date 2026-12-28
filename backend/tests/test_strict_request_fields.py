@@ -327,6 +327,19 @@ def test_a_rule_saved_with_a_typo_before_does_not_block_the_form(app, auth_clien
     _refused(auth_client.put(path, json={'rules': {'max_validity_dayz': 61}}), 'max_validity_dayz')
 
 
+def test_a_limit_stored_as_text_becomes_a_number_when_sent_back(app, auth_client, policy):
+    from models.policy import CertificatePolicy
+    with app.app_context():
+        db.session.get(CertificatePolicy, policy['id']).rules = json.dumps(
+            {'max_validity_days': '60', 'san_restrictions': {'max_dns_names': '2'}})
+        db.session.commit()
+    path = f"{POLICIES}/{policy['id']}"
+    data = auth_client.get(path).get_json()['data']
+    assert auth_client.put(path, json=data).status_code == 200
+    assert auth_client.get(path).get_json()['data']['rules'] == {
+        'max_validity_days': 60, 'san_restrictions': {'max_dns_names': 2}}
+
+
 # --- webhooks, accounts, roles, CRL -----------------------------------------
 
 def test_a_webhook(auth_client):
