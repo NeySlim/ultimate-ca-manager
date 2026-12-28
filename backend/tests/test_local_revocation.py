@@ -184,14 +184,14 @@ class TestEveryRecordSaysWhetherItWasPublished:
                 note_publication(record, ca, fresh)
                 assert record.published is after, (before, ca.id, fresh)
 
-    def test_the_superseded_record_of_a_renewal_says_it_too(self, app, keyless):
-        from services.cert.renewal import _record_superseded
+    def test_the_planned_revocation_of_a_replaced_certificate_says_it_too(self, app, keyless):
+        from services.cert.versions import revoke_due
         from utils.datetime_utils import utc_now
         row_id, real = _leaf_row(app, keyless, 'superseded')
         with app.app_context():
-            _record_superseded(row_id, db.session.get(CA, keyless[0]), str(real.serial_number),
-                               real.not_valid_after_utc.replace(tzinfo=None), utc_now())
+            db.session.get(Certificate, row_id).planned_revocation_at = utc_now()
             db.session.commit()
+            assert revoke_due(row_id)
         assert _records(app, keyless[1], real) == [('superseded', False)]
 
 

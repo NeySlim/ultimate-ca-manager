@@ -88,9 +88,10 @@ def test_approval_from_ucm_renews_the_requests_row_once(app, auth_client, monkey
         r = auth_client.get(f'/api/v2/microsoft-cas/{msca_id}/requests/{req_id}')
     assert r.status_code == 200, r.data
     with app.app_context():
-        rows = Certificate.query.filter_by(imported_from='msca:Test ADCS ev-approve.test.local').all()
-        assert [row.id for row in rows] == [cert_id]
-        assert base64.b64decode(rows[0].crt).decode() == new_pem
+        rows = Certificate.query.filter_by(imported_from='msca:Test ADCS ev-approve.test.local').order_by(Certificate.id).all()
+        # The certificate it replaced is a version of the same record
+        assert [(row.id, row.version_of_id) for row in rows] == [(cert_id, None), (rows[1].id, cert_id)]
+        assert base64.b64decode(rows[0].crt).decode() == new_pem != base64.b64decode(rows[1].crt).decode()
         assert db.session.get(MSCARequest, req_id).cert_id == cert_id
     assert [e for e, _ in events if e.startswith('certificate.')] == ['certificate.renewed']
     assert cert_events(events, cert_id) == [('certificate.renewed', cert_id)]

@@ -238,31 +238,21 @@ class TestLiftingAHoldDeletesEveryRecordOfTheSerial:
 
 
 class TestASupersededRecordNeverReplacesAGraverOne:
+    """The planned revocation of a replaced certificate goes through the ordinary service."""
 
-    def test_a_compromise_keeps_its_reason_and_date(self, app, issuer, leaf_row):
-        from services.cert.renewal import _record_superseded
-        ca_id, refid, ca_cert, ca_key = issuer
+    @pytest.mark.parametrize('recorded, at, kept', [('keyCompromise', EARLY, True), ('certificateHold', EARLY, False)])
+    def test_one_record_whose_final_reason_stands(self, app, issuer, leaf_row, recorded, at, kept):
+        from services.cert.versions import revoke_due
+        from utils.datetime_utils import utc_now
+        _, refid, _, _ = issuer
         real, row_id = leaf_row
-        _record(app, refid, real, reason='keyCompromise', at=EARLY)
+        _record(app, refid, real, reason=recorded, at=at)
         with app.app_context():
-            _record_superseded(row_id, db.session.get(CA, ca_id), str(real.serial_number),
-                               datetime(2030, 1, 1), LATER)
+            db.session.get(Certificate, row_id).planned_revocation_at = utc_now()
             db.session.commit()
+            revoke_due(row_id)
             [record] = RevokedSerial.query.filter_by(caref=refid, serial_number=str(real.serial_number)).all()
-            assert (record.revoke_reason, record.revoked_at) == ('keyCompromise', EARLY)
-
-    def test_a_record_for_the_serial_is_updated_not_duplicated(self, app, issuer, leaf_row):
-        """Non-regression: passes before the fix, called on the record alone."""
-        from services.cert.renewal import _record_superseded
-        ca_id, refid, ca_cert, ca_key = issuer
-        real, row_id = leaf_row
-        _record(app, refid, real, reason='superseded', at=EARLY)
-        with app.app_context():
-            _record_superseded(row_id, db.session.get(CA, ca_id), str(real.serial_number),
-                               datetime(2030, 1, 1), LATER)
-            db.session.commit()
-            [record] = RevokedSerial.query.filter_by(caref=refid, serial_number=str(real.serial_number)).all()
-            assert (record.certificate_id, record.valid_to) == (row_id, datetime(2030, 1, 1))
+            assert (record.revoke_reason, record.revoked_at == EARLY) == (recorded if kept else 'superseded', kept)
 
 
 @pytest.fixture
@@ -358,22 +348,6 @@ class TestAPairPartnerRevokedOnlyByItsRecord:
             a.related_certificate_id, b.related_certificate_id = b_id, a_id
             db.session.commit()
             assert _renewal_members(a) == [a]
-
-
-class TestAnAcmeReplacementNeverSupersedesAGraverRecord:
-
-    def test_a_compromise_keeps_its_reason_and_date(self, app, issuer, leaf_row):
-        from types import SimpleNamespace
-        from services.acme_renewal_service import _record_replaced_serial
-        _, refid, _, _ = issuer
-        real, row_id = leaf_row
-        _record(app, refid, real, reason='keyCompromise', at=EARLY)
-        with app.app_context():
-            _record_replaced_serial(SimpleNamespace(
-                id=row_id, caref=refid, serial=str(real.serial_number), valid_to=datetime(2030, 1, 1),
-                pem=real.public_bytes(serialization.Encoding.PEM)))
-            [record] = RevokedSerial.query.filter_by(caref=refid, serial_number=str(real.serial_number)).all()
-            assert (record.revoke_reason, record.revoked_at) == ('keyCompromise', EARLY)
 
 
 def _homonyms():
@@ -985,20 +959,21 @@ class TestAnImportOverARenewedRowUnlinksOnlyItsOwnSerial:
         cn = 'renewed-then-imported.example.test'
         first, key = _leaf(cn, ca_cert, ca_key)
         row_id = _store(app, first, refid, key=key)
-        r = auth_client.post(f'/api/v2/certificates/{row_id}/renew', json={})
+        r = auth_client.post(f'/api/v2/certificates/{row_id}/renew', json={'old_certificate': 'now'})
         assert r.status_code == 200, r.data
         with app.app_context():
             renewed = db.session.get(Certificate, row_id).serial_number
             assert renewed != str(first.serial_number)
             [record] = RevokedSerial.query.filter_by(caref=refid, serial_number=str(first.serial_number)).all()
-            assert record.certificate_id == row_id
+            version_id = Certificate.query.filter_by(version_of_id=row_id).one().id
+            assert record.certificate_id == version_id
         namesake, _ = _leaf(cn, ca_cert, ca_key)
         r = _import(auth_client, namesake)
         assert r.status_code == 200 and r.get_json()['data']['id'] == row_id, r.data
         with app.app_context():
             assert db.session.get(Certificate, row_id).serial_number == str(namesake.serial_number)
             record = RevokedSerial.query.filter_by(caref=refid, serial_number=str(first.serial_number)).one()
-            assert record.certificate_id == row_id
+            assert record.certificate_id == version_id
 
 
 class TestARecordedHoldIsShownAndLifted:
