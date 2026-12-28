@@ -9,6 +9,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ## [Unreleased]
 
+### Changed
+- Lock screen: now refers to WebAuthn credentials as security keys consistently (#529)
+
 ## [3.13] - 2026-12-27
 
 ### Added
