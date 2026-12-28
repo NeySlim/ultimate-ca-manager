@@ -28,7 +28,7 @@ from utils.export_options import json_boolean
 from services.audit_service import AuditService
 from services.compromised_keys import told
 from services.deletion_blockers import (
-    certificate_deletion_blockers, first_blocker, parse_bulk_ids,
+    MAX_EXPORT_IDS, certificate_deletion_blockers, first_blocker, parse_bulk_ids,
 )
 from utils.response import success_response, error_response
 from utils.datetime_utils import utc_now
@@ -328,7 +328,7 @@ def bulk_delete_certificates():
 def bulk_export_certificates():
     """Export selected certificates"""
 
-    ids, ids_error = parse_bulk_ids(request.get_json())
+    ids, ids_error = parse_bulk_ids(request.get_json(), MAX_EXPORT_IDS)
     if ids_error:
         return ids_error
     data = request.get_json()
@@ -337,7 +337,7 @@ def bulk_export_certificates():
     # An id outside the caller's CAs is absent, as an id that names nothing
     certs = issued_certificates(
         Certificate.query.filter(Certificate.id.in_(ids)), scope=scope_of('read:certificates')
-    ).all()
+    ).with_entities(Certificate.id, Certificate.crt).all()
 
     if not certs:
         return error_response('No certificates found', 404)

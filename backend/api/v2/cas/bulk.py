@@ -13,7 +13,7 @@ from utils.response import success_response, error_response
 from services.audit_service import AuditService
 from services.ca_service import CAService
 from services.deletion_blockers import (
-    MAX_BULK_IDS, ca_deletion_blockers, first_blocker, parse_bulk_ids,
+    MAX_BULK_IDS, MAX_EXPORT_IDS, ca_deletion_blockers, first_blocker, parse_bulk_ids,
 )
 from models import CA, db
 from utils.cert_status import holds_certificate
@@ -76,7 +76,7 @@ def bulk_delete_cas():
 def bulk_export_cas():
     """Export selected CAs"""
 
-    ids, ids_error = parse_bulk_ids(request.get_json())
+    ids, ids_error = parse_bulk_ids(request.get_json(), MAX_EXPORT_IDS)
     if ids_error:
         return ids_error
     data = request.get_json()
