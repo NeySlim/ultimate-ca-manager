@@ -122,6 +122,8 @@ sudo systemctl reload ucm
 
 There is no per-user session limit.
 
+A value out of bounds is refused when it is saved, from the screen or the API ([the bounds](API_REFERENCE.md#general-settings)). One already stored, by an older version or straight into the database, never locks anybody out: UCM reads it as the default, or as the nearest accepted value, and the system log names the setting (`Setting session_timeout holds ...`).
+
 #### Session store
 
 On PostgreSQL without Redis, sessions are in the database (`flask_sessions` table) and shared between nodes; with `REDIS_URL` they are in Redis; otherwise they are files on disk, as below.
@@ -1566,6 +1568,8 @@ Users can create API keys for automation:
 2. Click **Generate Key**
 3. Copy key (shown only once)
 4. Use in the `X-API-Key` header, or as `Authorization: Bearer <key>` (keys start with `ucm_ak_`; another bearer token, such as one an authenticating proxy relays, is ignored)
+
+A key keeps the permissions, the source addresses and the expiry it was created with: to change them, create another key. A misspelled field in the request that creates it is refused, so a key never ends up open to every address because of a typo. If the stored source addresses of a key can no longer be read, the key is refused everywhere and the system log says so: replace it.
 
 ---
 
