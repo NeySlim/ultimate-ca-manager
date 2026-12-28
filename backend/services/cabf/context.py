@@ -29,8 +29,8 @@ def ucm_generated_keys(*public_keys):
 
 
 def _remember(public_keys) -> None:
-    """After the signature and the CT logs, which may take long: a write before them would hold the
-    database (SQLite) or a connection meanwhile."""
+    """At the end of the block, so after the signatures and the CT logs called inside it, which may take
+    long: a write before them would hold the database (SQLite) or a connection meanwhile."""
     try:
         from flask import has_app_context
     except Exception:  # noqa: BLE001

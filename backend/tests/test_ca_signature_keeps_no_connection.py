@@ -146,6 +146,26 @@ def test_the_same_scep_request_stored_meanwhile_leaves_no_second_certificate(app
         assert SCEPRequest.query.filter_by(transaction_id=transaction).count() == 1
 
 
+@pytest.mark.parametrize('rekey', [False, True], ids=['same-key', 'new-key'])
+def test_a_renewal_writes_after_its_signature_and_its_ct_logs(app, create_ca, signatures, monkeypatch, rekey):
+    """SQLite: nobody else waits for it. PostgreSQL: the renewed row stays locked, with its connection."""
+    import utils.ct_client
+    from services.cert import renewal
+    ca_id = create_ca(cn=f'Kept renewal {uuid.uuid4().hex[:6]}')['id']
+    logged, in_logs = utils.ct_client.apply_ct_policy, []
+    with app.app_context():
+        row, _generated = _created(db.session.get(CA, ca_id))
+        db.session.commit()
+        monkeypatch.setattr(utils.ct_client, 'apply_ct_policy',
+                            lambda *a: in_logs.append(release_connection()) or logged(*a))
+        signatures.clear()
+        renewal.renew_certificate_in_place(row, rekey=rekey)
+        free = db.engine.dialect.name == 'sqlite'
+        assert signatures and set(signatures) == {free} and in_logs == [free]
+        key = x509.load_pem_x509_certificate(base64.b64decode(row.crt)).public_key()
+    assert _recorded(app, key)
+
+
 # ---------------------------------------------------------------- the key of a new CA is in the module
 
 @pytest.fixture

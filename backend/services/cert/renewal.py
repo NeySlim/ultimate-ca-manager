@@ -691,13 +691,14 @@ def _stage_renewal(cert, ca, *, rekey, trigger, known_serial, validity_days, rel
     with ucm_generated_keys(*generated):
         renewed = builder.sign(private_key=ca_key, algorithm=sign_hash,
                                rsa_padding=rsa_padding_for(ca_key, sign_hash))
+        if precheck is not None:  # without the lock, before the CT logs see a pre-certificate
+            precheck(ca, renewed)
+        # Inside the block, which writes the new key as it ends: SQLite is not held during the CT logs
+        renewed, scts = _apply_ct(renewed, ca_cert, ca_key)
     # A reserved OID is carried only while the template or the CA lists it: say when it is not
     lost = [o for o in reserved_oids_of(original) if o not in reserved_oids_of(renewed)]
     if lost:
         notices.append(notices_mod.validation_type_dropped(cert.id, lost))
-    if precheck is not None:  # without the lock, before the CT logs see a pre-certificate
-        precheck(ca, renewed)
-    renewed, scts = _apply_ct(renewed, ca_cert, ca_key)
 
     old_serial = cert.serial_number
     replaced = versions.capture(cert)
