@@ -878,7 +878,7 @@ A renewal writes the new certificate into the record, which keeps its identifier
 - **ACME client.** For certificates obtained from a public CA, **Revoke old certificate after renewal** decides: on, the old certificate is revoked, there and here, once its deployments use the new one, or at once when none can prove it; off, it is kept until its end. A certificate renewed by a Microsoft CA leaves the old one valid.
 - **Device renewals** (EST, SCEP, WSTEP, the ACME server) are unchanged: the device holds its keys.
 - **How long previous versions live.** Until they are deleted by hand. **Auto-delete expired revoked certificates** removes one that is revoked and expired only when UCM does not hold its key: what was encrypted for an old certificate is read with its key only. Deleting the record keeps its previous versions, archived. Backups carry them.
-- **Expiry alerts.** A previous version is alerted as "Previous version of", with the date it was replaced, until every deployment was seen using the new certificate. A certificate a device renewed through its protocol is not alerted.
+- **Expiry alerts.** A previous version is alerted as "Previous version of", with the date it was replaced, until every deployment was seen using the new certificate. A certificate archived by a SCEP, EST or WSTEP renewal is not alerted; the old certificate of a client that renewed over ACME still is.
 - **Exposed key.** Do not renew: revoke the certificate with the reason Key Compromise, then issue another one. UCM refuses to renew a certificate whose key is recorded as compromised.
 
 Serials an earlier version of UCM revoked at a renewal stay revoked.
