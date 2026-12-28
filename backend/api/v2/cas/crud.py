@@ -388,8 +388,9 @@ def list_cas():
 
     # Grouped queries for the whole page: the cost does not grow with the CA count
     from services.ca import list_prefetch
-    prefetched = {**list_prefetch.build(paginated_cas), 'tags': tags}
+    # First: whether a cross-certificate is served asks if its CA is revoked
     list_prefetch.prime_chains(paginated_cas, all_cas)
+    prefetched = {**list_prefetch.build(paginated_cas), 'tags': tags}
     by_issuer = None
     certificates = ca_scope.scope_of('read:certificates')
     result = []
