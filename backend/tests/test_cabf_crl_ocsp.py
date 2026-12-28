@@ -755,9 +755,9 @@ def test_a_crl_signed_outside_ucm_for_an_offline_ca_in_the_mode_is_checked(app, 
     assert r.status_code == 200, r.get_json()
 
 
-def _due_in_queue(auth_client, ca_id):
+def _due_in_queue(auth_client, ca_id, kind='crl_due'):
     data = auth_client.get('/api/v2/dashboard/queue?limit=200').get_json()['data']
-    return [i['tier'] for i in data['items'] if i['kind'] == 'crl_due' and i['id'] == ca_id]
+    return [i['tier'] for i in data['items'] if i['kind'] == kind and i['id'] == ca_id]
 
 
 def test_an_offline_ca_in_the_mode_past_its_crl_cadence_is_in_the_work_queue(app, auth_client, chain):
@@ -789,12 +789,12 @@ def test_a_revocation_its_crl_missed_is_regenerated_by_the_scheduler_and_queued(
     monkeypatch.setattr(CRLService, 'generate_crl', staticmethod(real))
     with app.app_context():
         assert CRLSchedulerTask.should_regenerate_crl(chain['sub'])[0] is True
-    assert _due_in_queue(auth_client, chain['sub']) == ['critical']
+    assert _due_in_queue(auth_client, chain['sub'], 'revocation_unpublished') == ['critical']
     with app.app_context():
         CRLSchedulerTask.execute()
         assert CRLSchedulerTask.should_regenerate_crl(chain['sub'])[0] is False
     assert _serial(app, chain['leaves'][0]) in {e.serial_number for e in _latest_crl(app, chain['sub'])}
-    assert _due_in_queue(auth_client, chain['sub']) == []
+    assert _due_in_queue(auth_client, chain['sub'], 'revocation_unpublished') == []
 
 
 def _latest_crl(app, ca_id):
@@ -998,7 +998,7 @@ def test_a_revocation_under_another_record_of_the_key_makes_the_crl_due(app, aut
                                      revoke_reason='keyCompromise', valid_to=utc_now() + timedelta(days=30)))
         db.session.commit()
         assert CRLSchedulerTask.should_regenerate_crl(chain['sub'])[0] is True
-    assert _due_in_queue(auth_client, chain['sub']) == ['critical']
+    assert _due_in_queue(auth_client, chain['sub'], 'revocation_unpublished') == ['critical']
 
 
 def test_a_keyless_ca_is_never_a_critical_crl_due(app, auth_client, chain):

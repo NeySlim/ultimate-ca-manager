@@ -29,7 +29,7 @@ from services.cert.related_pair import revocation_partner
 from services.cert.chain_revocation import chain_revocation_of
 from services.mtls_enrollment import remove_enrolment
 from services.acme.upstream_revocation import (
-    propagate_acme_revocation, revocation_answer, with_related_answer)
+    REVOKED_MESSAGE, propagate_acme_revocation, revocation_answer, with_related_answer)
 from utils.pagination import parse_request_pagination, parse_request_sort
 from utils.days_remaining import days_remaining as compute_days_remaining
 from utils.export_password import validate_export_password
@@ -623,9 +623,12 @@ def revoke_user_certificate(cert_id):
         # After the commit: a failed lookup rolls back, which must not re-enable the enrolment
         acme_outcome, acme_detail = propagate_acme_revocation(cert, reason)
         owner = db.session.get(User, auth_cert.user_id)
+        from services.revocation_publication import as_data, publication_of_certificate, with_publication
+        publication = publication_of_certificate(cert)
+        message = with_publication(REVOKED_MESSAGE, publication, 'Certificate revoked in UCM')
         return success_response(
-            data=_build_cert_response(auth_cert, cert, owner),
-            **with_related_answer(revocation_answer(acme_outcome, acme_detail), related_acme))
+            data={**_build_cert_response(auth_cert, cert, owner), 'revocation_publication': as_data(publication)},
+            **with_related_answer(revocation_answer(acme_outcome, acme_detail, message), related_acme))
     except ValueError as e:
         logger.error(f'User certificate revocation validation error: {e}')
         return error_response('Invalid revocation request', 400)

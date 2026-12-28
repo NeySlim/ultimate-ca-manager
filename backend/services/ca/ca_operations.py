@@ -263,6 +263,8 @@ class CAOperationsMixin:
             warning_codes.append('parent_cdp_disabled')
         from services.ocsp_service import OCSPService
         OCSPService.invalidate_cached_responses(serial_decimal, ca_id=parent.id)
+        from services.revocation_publication import audit_unpublished, publication_of
+        audit_unpublished(publication_of(parent, cert.serial_number, reason), 'ca', ca.id, ca.descr, username)
         ca.revocation_warning_codes = warning_codes
         return ca, warnings
     """CA certificate operations"""

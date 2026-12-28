@@ -48,6 +48,9 @@ def certificate_detail(cert):
     # A noRevAvail revocation reaches no CRL, but the responder of a CA UCM signs for answers it
     data['ocsp_answers_revocation'] = responder_answers(cert)
     data['local_revocation_lift'] = local_lift_state(cert)
+    # Where the revocation stands now: published, or what stops it and what to do
+    from services.revocation_publication import as_data, publication_of_certificate
+    data['revocation_publication'] = as_data(publication_of_certificate(cert))
 
     from utils.cert_extensions import load_certificate
     data.update(certificate_content(load_certificate(cert.crt)))
@@ -74,7 +77,7 @@ def certificate_detail(cert):
 
 
 # Keys of the detail that describe a stored row rather than its certificate (null for a file's prefill)
-RECORD_FIELDS = ('related_on_hold_id', 'revocation_published', 'ocsp_answers_revocation',
+RECORD_FIELDS = ('related_on_hold_id', 'revocation_published', 'revocation_publication', 'ocsp_answers_revocation',
                  'local_revocation_lift', 'chain_status', 'ct_scts')
 
 

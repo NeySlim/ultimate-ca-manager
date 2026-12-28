@@ -206,7 +206,11 @@ def revoke_cross_certificate(ca_id, xid):
         db.session.rollback()
         return error_response(e.message, e.status, details={'code': e.code})
     cross_certs.announce(ca, 'revoked', row, _username(), {'reason': reason})
-    return success_response(data={**row.to_dict(), 'warnings': warnings}, message='Cross-certificate revoked')
+    from services.revocation_publication import as_data, publication_of_cross_certificate, with_publication
+    publication = publication_of_cross_certificate(row)
+    return success_response(
+        data={**row.to_dict(), 'warnings': warnings, 'revocation_publication': as_data(publication)},
+        message=with_publication('Cross-certificate revoked', publication, 'Cross-certificate revoked in UCM'))
 
 
 def _give_reason(ca, row, reason, data):

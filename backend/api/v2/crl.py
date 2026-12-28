@@ -73,9 +73,15 @@ def list_crls():
     )).all() if ca_ids else []
     delta_map = {d.ca_id: d for d in deltas}
     
+    # Read from the serials each CRL lists: a CRL in date can still miss a revocation
+    from services.crl.content import cas_to_publish
+    from services.crl.failures import signing_block
+    behind = cas_to_publish()
     result = []
     for crl in crls:
         data = crl.to_dict()
+        data['unlisted_revocations'] = behind.get(crl.ca_id, (0, None))[0]
+        data['signing_block'] = signing_block(crl.ca) if crl.ca else None
         if crl.ca:
             data['caref'] = crl.ca.refid
             data['next_publish'] = _next_publish(crl.ca, crl)
@@ -100,6 +106,10 @@ def get_crl(ca_id):
     
     data = crl.to_dict(include_crl_data=True)
     data['caref'] = ca.refid
+    from services.crl.content import missing_from_served_crl
+    from services.crl.failures import signing_block
+    data['unlisted_revocations'] = len(missing_from_served_crl(ca))
+    data['signing_block'] = signing_block(ca)
     data['next_publish'] = _next_publish(ca, crl)
     return success_response(data=data)
 
@@ -152,17 +162,33 @@ def regenerate_crl(ca_id):
             data=data,
             message='CRL regenerated successfully'
         )
-    except FipsRestricted:
+    except FipsRestricted as e:
+        _audit_not_signed(ca_id, e)
         raise  # the app handler answers 400 with the FIPS problem type
     except CRLSigningKeyMismatch as e:
+        _audit_not_signed(ca_id, e)
         return error_response(str(e), 409)
     except SecretUnreadable as e:
         # The message names the secret, never its value: the operator knows what to restore
         logger.error(f'Failed to regenerate CRL: {e}')
+        _audit_not_signed(ca_id, e)
         return error_response(str(e), 500)
     except Exception as e:
         logger.error(f'Failed to regenerate CRL: {e}')
-        return error_response("Failed to regenerate CRL", 500)
+        return error_response(_audit_not_signed(ca_id, e), 500)
+
+
+def _audit_not_signed(ca_id, exc, what='CRL'):
+    """The failure audited with its cause; returns the message for the caller, without the
+    exception's text (an OS error carries server paths)."""
+    from services.crl.failures import failure_cause
+    from services.revocation_publication import crl_failure_message
+    db.session.rollback()
+    ca = db.session.get(CA, ca_id)
+    message = crl_failure_message(ca)
+    AuditService.log_ca('crl_generation_failed', ca,
+                        f'{what} of {ca.descr} not signed ({failure_cause(ca, exc)}): {message}', success=False)
+    return message
 
 
 @bp.route('/api/v2/crl/<int:ca_id>/auto-regen', methods=['POST'])
@@ -282,6 +308,7 @@ def regenerate_delta_crl(ca_id):
         return error_response('Delta CRL generation failed', 400)
     except Exception as e:
         logger.error(f'Failed to generate delta CRL: {e}')
+        _audit_not_signed(ca_id, e, 'Delta CRL')
         return error_response("Failed to generate delta CRL", 500)
 
 

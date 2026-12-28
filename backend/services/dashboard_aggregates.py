@@ -34,7 +34,8 @@ from utils.sqlite_hints import indexed_by
 logger = logging.getLogger(__name__)
 
 QUEUE_KINDS = ('acme_order_failed', 'acme_client_renewal_failed', 'approval_pending',
-               'scep_request_pending', 'key_recovery_pending', 'crl_due', 'crl_missing', 'crl_refused',
+               'scep_request_pending', 'key_recovery_pending', 'revocation_unpublished',
+               'crl_due', 'crl_missing', 'crl_refused',
                'manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked',
                'renewal_declined', 'ca_expiring', 'deploy_binding_left_behind',
                'https_binding_left_behind', 'truststore_expiring')
@@ -55,7 +56,8 @@ KIND_SCOPE = {
     'acme_order_failed': 'read:acme', 'acme_client_renewal_failed': 'read:acme',
     'approval_pending': 'read:approvals', 'scep_request_pending': 'read:scep',
     'key_recovery_pending': 'read:key_recovery',
-    'crl_due': 'read:cas', 'crl_missing': 'read:cas', 'crl_refused': 'read:cas', 'ca_expiring': 'read:cas',
+    'revocation_unpublished': 'read:cas', 'crl_due': 'read:cas', 'crl_missing': 'read:cas',
+    'crl_refused': 'read:cas', 'ca_expiring': 'read:cas',
     'manual_renewal_due': 'read:certificates', 'client_renewal_overdue': 'read:certificates',
     'auto_renewal_blocked': 'read:certificates', 'renewal_declined': 'read:certificates',
     'deploy_binding_left_behind': 'read:certificates', 'https_binding_left_behind': 'read:certificates',
@@ -82,6 +84,7 @@ _HREF = {
     'approval_pending': '/approvals?request={id}',
     'scep_request_pending': '/scep-config?tab=requests&request={id}',
     'key_recovery_pending': '/key-recovery?request={id}',
+    'revocation_unpublished': '/crl-ocsp?ca={id}',
     'crl_due': '/crl-ocsp?ca={id}',
     'crl_missing': '/crl-ocsp?ca={id}',
     'crl_refused': '/crl-ocsp?ca={id}',
@@ -250,7 +253,7 @@ def _scope_conditions(kind, ca_ids, held):
     if kind == 'key_recovery_pending':
         return [KeyRecoveryRequest.cert_refid.in_(select(Certificate.refid).where(
             scope_condition(frozenset(ca_ids))))]
-    if kind in ('crl_due', 'crl_missing', 'crl_refused', 'ca_expiring'):
+    if kind in ('revocation_unpublished', 'crl_due', 'crl_missing', 'crl_refused', 'ca_expiring'):
         return [CA.id.in_(sorted(ca_ids))]
     if kind in ('deploy_binding_left_behind', 'https_binding_left_behind'):
         return [scope_condition(frozenset(ca_ids), held.caref)]
@@ -263,9 +266,11 @@ def _holds_a_suspension(in_mode):
     return CA.id.in_(cas_refusing_their_crl(in_mode))
 
 
-def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
+def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None, unpublished=None):
     """One SELECT per kind, all shaped (kind, rank, id, label, due_at); rank 0 is critical.
-    Only the *kinds* given; *scoped* maps a kind to the CA ids its rows are kept to."""
+    Only the *kinds* given; *scoped* maps a kind to the CA ids its rows are kept to; *unpublished*
+    (``cas_to_publish``) names the CAs whose served CRL misses a final revocation."""
+    unpublished = unpublished or {}
     soon = now + CRITICAL_WITHIN
     config = renewal_inputs(now)  # read once: four kinds depend on it
     # type_coerce, not CAST: SQLite would turn CAST(... AS DATETIME) into a number
@@ -319,18 +324,29 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
     latest = latest_full_crl()
     from services.cabf.revocation import MAX_PUBLISH_HOURS
     from models.revoked_serial import RevokedSerial
+    from utils.revocation_reasons import HOLD_REASONS
+
+    if unpublished:
+        # Read from the serials the CRL lists: a newer CRL that still misses one clears nothing
+        add('revocation_unpublished', select(
+            _const('revocation_unpublished').label('kind'), _CRITICAL.label('rank'), CA.id.label('id'),
+            text_label(CA.descr).label('label'),
+            due(case({ca_id: literal(oldest or now, DateTime) for ca_id, (_, oldest) in unpublished.items()},
+                     value=CA.id)).label('due_at'),
+        ).where(CA.id.in_(sorted(unpublished))))
 
     def revoked_after_crl(caref):
         # A lookup on the caref index for each CA, never a scan of the records
         return select(RevokedSerial.id).where(RevokedSerial.caref == caref, RevokedSerial.valid_to > now,
+                                              RevokedSerial.revoke_reason.in_(HOLD_REASONS),
                                               RevokedSerial.revoked_at > latest.c.this_update).exists()
-    # Every record of the CA's key, as the scheduler reads them (CRLSchedulerTask.revoked_since)
+    # The holds of the CA's key, as the scheduler reads them (CRLSchedulerTask._hold_unlisted)
     missed = [revoked_after_crl(CA.refid)] + [and_(CA.refid == refid, revoked_after_crl(literal(other)))
                                               for refid, other in _same_key_pairs(publishing)]
     stale = or_(latest.c.next_update.is_(None), latest.c.next_update < now,
                 # BR 4.9.7: a CA in CA/Browser Forum mode past its cadence, an offline one too (the scheduler skips it)
                 and_(CA.cabf_mode.is_(True), latest.c.this_update < now - timedelta(hours=MAX_PUBLISH_HOURS)),
-                # A revocation recorded after the CRL served: its regeneration failed, the scheduler catches up
+                # A hold recorded after the CRL served: its regeneration failed, the scheduler catches up
                 *missed)
     # Critical once stale or missing, unless no key is held to sign it (no pass can); a warning
     # within min(24 h, half the CA's CRL validity)
@@ -342,7 +358,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None):
         CA.id.label('id'), text_label(CA.descr).label('label'),
         due(func.coalesce(latest.c.next_update, literal(now, DateTime))).label('due_at'),
     ).select_from(CA).outerjoin(latest, latest.c.ca_id == CA.id)
-     .where(_active_ca(now), CA.cdp_enabled.is_(True),
+     .where(_active_ca(now), CA.cdp_enabled.is_(True), CA.id.notin_(sorted(unpublished)),
             or_(stale, and_(latest.c.next_update < soon,
                             _within_half_validity(latest.c.next_update, now, dialect)))))
 
@@ -605,7 +621,9 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
     else:
         hidden = set(KIND_PERMISSION) - allowed(KIND_PERMISSION, permissions)
         visible = tuple(k for k in QUEUE_KINDS if k not in hidden)
-    queue = _queue_union(now, session.get_bind().dialect.name, visible, scoped)
+    from services.crl.content import cas_to_publish
+    unpublished = cas_to_publish(now) if 'revocation_unpublished' in visible else {}
+    queue = _queue_union(now, session.get_bind().dialect.name, visible, scoped, unpublished)
     counts = {kind: 0 for kind in QUEUE_KINDS}
     if queue is None:
         return {'items': [], 'counts': counts, 'total': 0,
@@ -631,7 +649,12 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
         'label': _short_label(r.kind, r.label), 'due_at': utc_isoformat(r.due_at),
         'href_hint': _HREF[r.kind].format(id=r.id, certificate_id=held_by.get(r.id, '')),
     } for r in rows]
-    crls = [i for i in items if i['kind'] in ('crl_due', 'crl_missing')]
+    behind = {i['id']: i for i in items if i['kind'] == 'revocation_unpublished'}
+    if behind:
+        from services.crl.failures import signing_block
+        for ca in session.execute(select(CA).where(CA.id.in_(behind))).scalars():
+            behind[ca.id].update(count=unpublished[ca.id][0], cause=signing_block(ca) or 'not_signed_yet')
+    crls = [i for i in items if i['kind'] in ('revocation_unpublished', 'crl_due', 'crl_missing')]
     if crls:
         able = set(session.execute(select(CA.id).where(CA.id.in_([i['id'] for i in crls]), *_can_publish())).scalars())
         for item in crls:
@@ -648,33 +671,38 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
 
 # ------------------------------------------------------------ revocation
 
-REVOCATION_STATES = ('missing', 'stale', 'current', 'no_cdp')
+REVOCATION_STATES = ('missing', 'stale', 'current', 'no_cdp', 'incomplete')
 
 
 def revocation_coverage(session, limit, now=None, where=()):
     """The active CAs by what they publish: a current CRL, a stale or missing one (the queue's
-    ``crl_due`` critical and ``crl_missing``), or no distribution point; then the CAs with a
-    distribution point, missing first, stale by oldest ``next_update``, then the next due.
+    ``crl_due`` critical and ``crl_missing``), one that misses a revocation (``revocation_unpublished``),
+    or no distribution point; then the CAs with a distribution point, missing first, then the
+    incomplete ones, stale by oldest ``next_update``, then the next due.
     *where*: conditions on CA, the caller's scope (#464)."""
     now = now or utc_now()
     latest = latest_full_crl()
     cdp = CA.cdp_enabled.is_(True)
     missing = and_(cdp, latest.c.next_update.is_(None))
-    stale = and_(cdp, latest.c.next_update < now)
-    current = and_(cdp, latest.c.next_update >= now)
+    from services.crl.content import cas_to_publish
+    behind = sorted(cas_to_publish(now))
+    incomplete = and_(cdp, latest.c.next_update.isnot(None), CA.id.in_(behind))
+    stale = and_(cdp, latest.c.next_update < now, CA.id.notin_(behind))
+    current = and_(cdp, latest.c.next_update >= now, CA.id.notin_(behind))
     count_if = lambda cond: func.coalesce(func.sum(case((cond, 1), else_=0)), 0)  # noqa: E731
     base = lambda *cols: (select(*cols).select_from(CA)  # noqa: E731
                           .outerjoin(latest, latest.c.ca_id == CA.id).where(_active_ca(now), *where))
     row = session.execute(base(func.count(), count_if(current), count_if(stale), count_if(missing),
-                               count_if(~cdp), count_if(CA.ocsp_enabled.is_(True)))).one()
-    total, n_current, n_stale, n_missing, n_no_cdp, n_ocsp = (int(n) for n in row)
-    rank = case((latest.c.next_update.is_(None), 0), (latest.c.next_update < now, 1), else_=2)
+                               count_if(~cdp), count_if(CA.ocsp_enabled.is_(True)), count_if(incomplete))).one()
+    total, n_current, n_stale, n_missing, n_no_cdp, n_ocsp, n_incomplete = (int(n) for n in row)
+    state = case((latest.c.next_update.is_(None), 0), (CA.id.in_(behind), 4), (latest.c.next_update < now, 1), else_=2)
+    rank = case((state == 0, 0), (state == 4, 1), (state == 1, 2), else_=3)
     publishes = and_(*_can_publish())
-    items = session.execute(base(CA.id, CA.descr, latest.c.next_update, CA.ocsp_enabled, CA.offline, publishes, rank)
+    items = session.execute(base(CA.id, CA.descr, latest.c.next_update, CA.ocsp_enabled, CA.offline, publishes, state)
                             .where(cdp).order_by(rank, latest.c.next_update, CA.id).limit(limit)).all()
     return {
         'total': total, 'current': n_current, 'stale': n_stale, 'missing': n_missing, 'no_cdp': n_no_cdp,
-        'ocsp_enabled': n_ocsp, 'to_publish': n_stale + n_missing,
+        'incomplete': n_incomplete, 'ocsp_enabled': n_ocsp, 'to_publish': n_stale + n_missing + n_incomplete,
         'items': [{
             'ca_id': ca_id, 'name': name, 'state': REVOCATION_STATES[r], 'next_update': utc_isoformat(nu),
             'ocsp_enabled': bool(ocsp), 'offline': bool(offline),
