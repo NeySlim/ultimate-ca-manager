@@ -64,6 +64,7 @@ def test_the_list_hides_it_and_its_serial_finds_it(app, auth_client, leaf):  # n
         return {row['id'] for row in _get(auth_client, f'/api/v2/certificates?per_page=100&{query}')['data']}
     assert version['id'] not in ids('') and version['id'] not in ids(f'search={cn}') and cid in ids(f'search={cn}')
     assert ids(f'search={old_serial}') == ids(f'search={int(old_serial):x}') == {version['id']}
+    assert ids(f'search={old_serial[:20]}') == {version['id']}  # part of it, as for any certificate
     assert version['id'] in ids('status=archived')
     assert version['id'] not in ids('status=valid&status=expiring')
 
