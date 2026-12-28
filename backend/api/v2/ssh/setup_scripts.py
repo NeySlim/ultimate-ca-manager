@@ -22,6 +22,119 @@ def _generate_setup_script(ca, pub_key, ca_type, hostname, platform='unix'):
     return _host_ca_script(safe_key, one_line(descr), sh_literal(descr), hostname, ca.id)
 
 
+# Both scripts: the sshd configuration is read as sshd reads it, changed at its head (a Match block runs
+# to the next one or the end of the file), checked by sshd -t then sshd -T, and put back on any failure.
+_SSHD_EDIT = r'''
+# --- sshd configuration ---
+SSHD=""
+STAMP=$(date +%Y%m%d%H%M%S)
+BACKUP="$SSHD_CONFIG.bak.$STAMP"
+CHANGED="" CONFIG_SAVED="" KEY_SAVED="" KEY_CREATED=""
+
+find_sshd() {
+    for candidate in "$(command -v sshd 2>/dev/null || true)" /usr/sbin/sshd /usr/local/sbin/sshd; do
+        if [ -n "$candidate" ] && [ -x "$candidate" ]; then SSHD=$candidate; return 0; fi
+    done
+    err "sshd not found: nothing was changed."
+    exit 1
+}
+
+sshd_accepts() {
+    if REASON=$("$SSHD" -t -f "$SSHD_CONFIG" 2>&1); then return 0; fi
+    err "sshd -t: $REASON"
+    return 1
+}
+
+# The value sshd uses for a keyword outside any Match block
+sshd_value() { "$SSHD" -T -f "$SSHD_CONFIG" 2>/dev/null | sed -n "s/^$1 //p" | head -n 1; }
+
+# DEST takes the content of SRC in one rename, mode and owner kept: sshd never reads half a file
+replace_file() {
+    if [ -L "$2" ]; then cat "$1" > "$2"; return 0; fi
+    cp -p "$2" "$2.ucm-new"
+    cat "$1" > "$2.ucm-new"
+    mv -f "$2.ucm-new" "$2"
+}
+
+put_back() {
+    status=$?
+    trap - EXIT
+    rm -f "$SSHD_CONFIG.ucm-new" "$SSHD_CONFIG.ucm-edit" "$CA_KEY_FILE.ucm-new" "$CA_KEY_FILE.ucm-edit"
+    if [ -n "$CHANGED" ] && [ "$status" -ne 0 ]; then
+        if [ -n "$CONFIG_SAVED" ]; then replace_file "$BACKUP" "$SSHD_CONFIG"; fi
+        if [ -n "$KEY_SAVED" ]; then replace_file "$KEY_SAVED" "$CA_KEY_FILE"; fi
+        if [ -n "$KEY_CREATED" ]; then rm -f "$CA_KEY_FILE"; fi
+        err "Setup failed: the previous files are back, sshd was not reloaded."
+    fi
+    if [ -n "$KEY_SAVED" ]; then rm -f "$KEY_SAVED"; fi
+    exit "$status"
+}
+trap put_back EXIT
+trap 'exit 1' HUP INT TERM
+
+key_is_in() { # FILE: whether it already holds this CA key, whatever its comment
+    [ -f "$1" ] && awk -v type="${CA_PUB_KEY%% *}" -v key="$(printf '%s' "$CA_PUB_KEY" | awk '{ print $2 }')" '
+        /^[ \t]*#/ { next }
+        { for (i = 1; i < NF; i++) if ($i == type && $(i + 1) == key) found = 1 }
+        END { exit !found }' "$1"
+}
+
+# The key joins those of CA_KEY_FILE, one per line
+add_ca_key() {
+    if key_is_in "$CA_KEY_FILE"; then ok "The CA key is already in $CA_KEY_FILE"; return 0; fi
+    if [ "$DRY_RUN" = true ]; then info "Would add the CA key to $CA_KEY_FILE, keeping the keys it holds"; return 0; fi
+    mkdir -p "$(dirname "$CA_KEY_FILE")"
+    CHANGED=1
+    if [ -f "$CA_KEY_FILE" ]; then
+        cp -p "$CA_KEY_FILE" "$CA_KEY_FILE.ucm-old"
+        KEY_SAVED="$CA_KEY_FILE.ucm-old"
+        # awk ends every line, the last one included
+        { awk '{ print }' "$CA_KEY_FILE"; printf '%s\n' "$CA_PUB_KEY"; } > "$CA_KEY_FILE.ucm-edit"
+        replace_file "$CA_KEY_FILE.ucm-edit" "$CA_KEY_FILE"
+        rm -f "$CA_KEY_FILE.ucm-edit"
+    else
+        KEY_CREATED=1
+        printf '%s\n' "$CA_PUB_KEY" > "$CA_KEY_FILE"
+        chmod 644 "$CA_KEY_FILE"
+    fi
+    ok "CA key added to $CA_KEY_FILE"
+}
+
+add_on_top() { # LINES: before every other line, so in no Match block
+    if [ "$DRY_RUN" = true ]; then
+        info "Would add at the top of $SSHD_CONFIG:"
+        printf '%s\n' "$1" | sed 's/^/          /'
+        return 0
+    fi
+    cp -p "$SSHD_CONFIG" "$BACKUP"
+    ok "Backup created: $BACKUP"
+    CHANGED=1 CONFIG_SAVED=1
+    { printf '# Added by the UCM setup script\n%s\n\n' "$1"; cat "$SSHD_CONFIG"; } > "$SSHD_CONFIG.ucm-edit"
+    replace_file "$SSHD_CONFIG.ucm-edit" "$SSHD_CONFIG"
+    rm -f "$SSHD_CONFIG.ucm-edit"
+    ok "Added at the top of $SSHD_CONFIG"
+}
+
+reload_sshd() {
+    if [ -n "$ROOT" ]; then info "Files are under $ROOT: no sshd is reloaded."; return 0; fi
+    if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+        for unit in ssh sshd; do
+            if systemctl is-active --quiet "$unit.service" && systemctl reload "$unit.service"; then return 0; fi
+        done
+        # Socket activated: every connection starts an sshd that reads the files anew
+        if systemctl is-active --quiet ssh.socket; then return 0; fi
+    fi
+    if command -v rc-service >/dev/null 2>&1 && rc-service sshd reload; then return 0; fi
+    if command -v service >/dev/null 2>&1 && { service ssh reload || service sshd reload; }; then return 0; fi
+    return 1
+}
+
+[ -f "$SSHD_CONFIG" ] || { err "sshd_config not found at $SSHD_CONFIG"; exit 1; }
+find_sshd
+sshd_accepts || { err "sshd refuses the present configuration: nothing was changed."; exit 1; }
+'''
+
+
 def _user_ca_script(pub_key, ca_label, ca_label_sh):
     return rf'''#!/bin/sh
 # ============================================================================
@@ -40,10 +153,11 @@ def _user_ca_script(pub_key, ca_label, ca_label_sh):
 set -eu
 
 # --- Configuration ---
-CA_KEY_DIR="/etc/ssh/ssh_ca_keys"
-CA_KEY_FILE="$CA_KEY_DIR/user_ca.pub"
-SSHD_CONFIG="/etc/ssh/sshd_config"
-PRINCIPALS_DIR="/etc/ssh/auth_principals"
+# A prefix for every path, without a reload: tries the script beside the sshd of this server
+ROOT=${{UCM_SETUP_ROOT:-}}
+CA_KEY_FILE="$ROOT/etc/ssh/ssh_ca_keys/user_ca.pub"
+SSHD_CONFIG="$ROOT/etc/ssh/sshd_config"
+PRINCIPALS_DIR="$ROOT/etc/ssh/auth_principals"
 DRY_RUN=false
 
 # --- Colors ---
@@ -91,164 +205,46 @@ if [ "$DRY_RUN" = true ]; then
 fi
 printf "%b========================================%b\\n\\n" "$BOLD" "$NC"
 
-# --- Detect OS ---
-if [ -f /etc/os-release ]; then
-    . /etc/os-release
-    OS_ID="$ID"
-    OS_NAME="$PRETTY_NAME"
-else
-    OS_ID="unknown"
-    OS_NAME="Unknown OS"
-fi
-info "Detected OS: $OS_NAME"
-
-# --- Determine sshd restart command ---
-detect_restart_cmd() {{
-    if command -v systemctl >/dev/null 2>&1; then
-        if systemctl list-unit-files sshd.service >/dev/null 2>&1; then
-            echo "systemctl reload sshd"
-        else
-            echo "systemctl reload ssh"
-        fi
-    elif command -v rc-service >/dev/null 2>&1; then
-        echo "rc-service sshd reload"
-    elif command -v service >/dev/null 2>&1; then
-        echo "service sshd reload"
-    else
-        echo ""
-    fi
-}}
-
-RESTART_CMD=$(detect_restart_cmd)
-if [ -z "$RESTART_CMD" ]; then
-    warn "Could not detect sshd service manager. You will need to reload sshd manually."
-fi
-
-# --- Step 1: Create CA key directory ---
-info "Creating CA key directory: $CA_KEY_DIR"
-if [ "$DRY_RUN" = true ]; then
-    if [ -d "$CA_KEY_DIR" ]; then
-        ok "Directory already exists (no change needed)"
-    else
-        info "Would create: $CA_KEY_DIR"
-    fi
-else
-    mkdir -p "$CA_KEY_DIR"
-    chmod 755 "$CA_KEY_DIR"
-    ok "Directory ready: $CA_KEY_DIR"
-fi
-
-# --- Step 2: Write CA public key ---
 CA_PUB_KEY='{pub_key}'
+{_SSHD_EDIT}
+# --- Step 1: Add the CA key to those sshd trusts ---
+TRUSTED=$(sshd_value trustedusercakeys)
+case "$TRUSTED" in
+    ""|none) TRUSTED="" ;;
+    *) CA_KEY_FILE=$TRUSTED
+       info "sshd already trusts the CA keys of $CA_KEY_FILE" ;;
+esac
+add_ca_key
 
-info "Writing CA public key to: $CA_KEY_FILE"
-if [ "$DRY_RUN" = true ]; then
-    if [ -f "$CA_KEY_FILE" ]; then
-        EXISTING=$(cat "$CA_KEY_FILE" 2>/dev/null || echo "")
-        if [ "$EXISTING" = "$CA_PUB_KEY" ]; then
-            ok "Key file already contains the correct key (no change needed)"
-        else
-            warn "Would overwrite existing key file"
-        fi
-    else
-        info "Would create: $CA_KEY_FILE"
+# --- Step 2: Make sshd read them, for every user ---
+if [ -z "$TRUSTED" ]; then
+    LINES_ADDED="TrustedUserCAKeys $CA_KEY_FILE"
+    # Not beside a trust already in place: a user without a principals file would lose their login
+    case "$(sshd_value authorizedprincipalsfile)" in
+        ""|none)
+            LINES_ADDED="$LINES_ADDED
+AuthorizedPrincipalsFile $PRINCIPALS_DIR/%u"
+            if [ "$DRY_RUN" != true ]; then mkdir -p "$PRINCIPALS_DIR"; chmod 755 "$PRINCIPALS_DIR"; fi ;;
+        *) ok "AuthorizedPrincipalsFile is already set" ;;
+    esac
+    add_on_top "$LINES_ADDED"
+fi
+
+# --- Step 3: Check what sshd reads, then reload it ---
+if [ "$DRY_RUN" != true ]; then
+    sshd_accepts || exit 1
+    if [ "$(sshd_value trustedusercakeys)" != "$CA_KEY_FILE" ] || ! key_is_in "$CA_KEY_FILE"; then
+        err "sshd -T does not show the CA as trusted."
+        exit 1
     fi
-else
-    printf "%s\\n" "$CA_PUB_KEY" > "$CA_KEY_FILE"
-    chmod 644 "$CA_KEY_FILE"
-    ok "CA public key written"
-fi
-
-# --- Step 3: Back up sshd_config ---
-if [ ! -f "$SSHD_CONFIG" ]; then
-    err "sshd_config not found at $SSHD_CONFIG"
-    exit 1
-fi
-
-BACKUP="$SSHD_CONFIG.bak.$(date +%Y%m%d%H%M%S)"
-info "Backing up sshd_config to: $BACKUP"
-if [ "$DRY_RUN" = true ]; then
-    info "Would create backup: $BACKUP"
-else
-    cp "$SSHD_CONFIG" "$BACKUP"
-    ok "Backup created"
-fi
-
-# --- Step 4: Add TrustedUserCAKeys directive ---
-info "Checking sshd_config for TrustedUserCAKeys directive..."
-if grep -qE "^\\s*TrustedUserCAKeys" "$SSHD_CONFIG" 2>/dev/null; then
-    CURRENT=$(grep -E "^\\s*TrustedUserCAKeys" "$SSHD_CONFIG" | head -1)
-    warn "TrustedUserCAKeys is already configured: $CURRENT"
-    warn "Skipping: please verify the path is correct or update manually."
-else
-    if [ "$DRY_RUN" = true ]; then
-        info "Would add to $SSHD_CONFIG:"
-        info "  TrustedUserCAKeys $CA_KEY_FILE"
-    else
-        printf "\\n# SSH User CA Trust: added by UCM setup script\\nTrustedUserCAKeys %s\\n" "$CA_KEY_FILE" >> "$SSHD_CONFIG"
-        ok "Added TrustedUserCAKeys directive to sshd_config"
+    CHANGED=""
+    ok "sshd trusts the CA (checked with sshd -t and sshd -T)"
+    if ! reload_sshd; then
+        err "The configuration is in place, but sshd could not be reloaded: reload it yourself."
+        exit 1
     fi
 fi
-
-# --- Step 5: Set up AuthorizedPrincipalsFile (optional) ---
-info "Setting up AuthorizedPrincipalsFile directory: $PRINCIPALS_DIR"
-if [ "$DRY_RUN" = true ]; then
-    if [ -d "$PRINCIPALS_DIR" ]; then
-        ok "Principals directory already exists"
-    else
-        info "Would create: $PRINCIPALS_DIR"
-    fi
-else
-    mkdir -p "$PRINCIPALS_DIR"
-    chmod 755 "$PRINCIPALS_DIR"
-    ok "Principals directory ready"
-fi
-
-if grep -qE "^\\s*AuthorizedPrincipalsFile" "$SSHD_CONFIG" 2>/dev/null; then
-    CURRENT=$(grep -E "^\\s*AuthorizedPrincipalsFile" "$SSHD_CONFIG" | head -1)
-    warn "AuthorizedPrincipalsFile already configured: $CURRENT"
-else
-    if [ "$DRY_RUN" = true ]; then
-        info "Would add to $SSHD_CONFIG:"
-        info "  AuthorizedPrincipalsFile $PRINCIPALS_DIR/%u"
-    else
-        printf "AuthorizedPrincipalsFile %s/%%u\\n" "$PRINCIPALS_DIR" >> "$SSHD_CONFIG"
-        ok "Added AuthorizedPrincipalsFile directive"
-    fi
-fi
-
-# --- Step 6: Validate sshd config ---
-info "Validating sshd configuration..."
-if command -v sshd >/dev/null 2>&1; then
-    if [ "$DRY_RUN" = true ]; then
-        info "Would run: sshd -t"
-    else
-        if sshd -t 2>/dev/null; then
-            ok "sshd configuration is valid"
-        else
-            err "sshd configuration test failed! Restoring backup..."
-            cp "$BACKUP" "$SSHD_CONFIG"
-            err "Backup restored. Please check your sshd_config manually."
-            exit 1
-        fi
-    fi
-else
-    warn "sshd binary not found in PATH, skipping config validation"
-fi
-
-# --- Step 7: Reload sshd ---
-if [ -n "$RESTART_CMD" ]; then
-    info "Reloading sshd: $RESTART_CMD"
-    if [ "$DRY_RUN" = true ]; then
-        info "Would run: $RESTART_CMD"
-    else
-        if $RESTART_CMD; then
-            ok "sshd reloaded successfully"
-        else
-            warn "sshd reload returned non-zero. Check service status manually."
-        fi
-    fi
-fi
+PRINCIPALS_FILE=$(sshd_value authorizedprincipalsfile)
 
 # --- Done ---
 printf "\\n%b========================================%b\\n" "$BOLD" "$NC"
@@ -261,10 +257,11 @@ printf "%b========================================%b\\n\\n" "$BOLD" "$NC"
 
 if [ "$DRY_RUN" != true ]; then
     info "Next steps:"
-    info "  1. For each user, create a principals file:"
-    info "     echo \\"principal_name\\" > $PRINCIPALS_DIR/<username>"
-    info "  2. Sign user keys with the CA using UCM or ssh-keygen"
-    info "  3. Users can now log in with their signed certificate"
+    case "$PRINCIPALS_FILE" in
+        ""|none) info "  1. Sign user keys with their login name as principal" ;;
+        *) info "  1. List the principals of each user, one per line, in: $PRINCIPALS_FILE (%u is the user)" ;;
+    esac
+    info "  2. Users can then log in with a certificate signed by this CA"
 fi
 '''
 
@@ -288,9 +285,10 @@ def _host_ca_script(pub_key, ca_label, ca_label_sh, hostname, ca_id):
 set -eu
 
 # --- Configuration ---
-CA_KEY_DIR="/etc/ssh/ssh_ca_keys"
-CA_KEY_FILE="$CA_KEY_DIR/host_ca.pub"
-SSHD_CONFIG="/etc/ssh/sshd_config"
+# A prefix for every path, without a reload: tries the script beside the sshd of this server
+ROOT=${{UCM_SETUP_ROOT:-}}
+CA_KEY_FILE="$ROOT/etc/ssh/ssh_ca_keys/host_ca.pub"
+SSHD_CONFIG="$ROOT/etc/ssh/sshd_config"
 HOSTNAME={hostname_sh}
 DRY_RUN=false
 
@@ -345,101 +343,23 @@ if [ "$DRY_RUN" = true ]; then
 fi
 printf "%b========================================%b\\n\\n" "$BOLD" "$NC"
 
-# --- Detect OS ---
-if [ -f /etc/os-release ]; then
-    . /etc/os-release
-    OS_ID="$ID"
-    OS_NAME="$PRETTY_NAME"
-else
-    OS_ID="unknown"
-    OS_NAME="Unknown OS"
-fi
-info "Detected OS: $OS_NAME"
-
-# --- Determine sshd restart command ---
-detect_restart_cmd() {{
-    if command -v systemctl >/dev/null 2>&1; then
-        if systemctl list-unit-files sshd.service >/dev/null 2>&1; then
-            echo "systemctl reload sshd"
-        else
-            echo "systemctl reload ssh"
-        fi
-    elif command -v rc-service >/dev/null 2>&1; then
-        echo "rc-service sshd reload"
-    elif command -v service >/dev/null 2>&1; then
-        echo "service sshd reload"
-    else
-        echo ""
-    fi
-}}
-
-RESTART_CMD=$(detect_restart_cmd)
-if [ -z "$RESTART_CMD" ]; then
-    warn "Could not detect sshd service manager. You will need to reload sshd manually."
-fi
-
-# --- Step 1: Create CA key directory ---
-info "Creating CA key directory: $CA_KEY_DIR"
-if [ "$DRY_RUN" = true ]; then
-    if [ -d "$CA_KEY_DIR" ]; then
-        ok "Directory already exists (no change needed)"
-    else
-        info "Would create: $CA_KEY_DIR"
-    fi
-else
-    mkdir -p "$CA_KEY_DIR"
-    chmod 755 "$CA_KEY_DIR"
-    ok "Directory ready: $CA_KEY_DIR"
-fi
-
-# --- Step 2: Write CA public key ---
 CA_PUB_KEY='{pub_key}'
+{_SSHD_EDIT}
+# --- Step 1: Keep the CA key, for the known_hosts of the clients ---
+add_ca_key
 
-info "Writing CA public key to: $CA_KEY_FILE"
-if [ "$DRY_RUN" = true ]; then
-    if [ -f "$CA_KEY_FILE" ]; then
-        EXISTING=$(cat "$CA_KEY_FILE" 2>/dev/null || echo "")
-        if [ "$EXISTING" = "$CA_PUB_KEY" ]; then
-            ok "Key file already contains the correct key (no change needed)"
-        else
-            warn "Would overwrite existing key file"
-        fi
-    else
-        info "Would create: $CA_KEY_FILE"
-    fi
-else
-    printf "%s\\n" "$CA_PUB_KEY" > "$CA_KEY_FILE"
-    chmod 644 "$CA_KEY_FILE"
-    ok "CA public key written"
-fi
-
-# --- Step 3: Back up sshd_config ---
-if [ ! -f "$SSHD_CONFIG" ]; then
-    err "sshd_config not found at $SSHD_CONFIG"
-    exit 1
-fi
-
-BACKUP="$SSHD_CONFIG.bak.$(date +%Y%m%d%H%M%S)"
-info "Backing up sshd_config to: $BACKUP"
-if [ "$DRY_RUN" = true ]; then
-    info "Would create backup: $BACKUP"
-else
-    cp "$SSHD_CONFIG" "$BACKUP"
-    ok "Backup created"
-fi
-
-# --- Step 4: Sign the host key ---
+# --- Step 2: Sign the host key ---
 # Find available host keys
 HOST_KEY=""
 for kt in ed25519 ecdsa rsa; do
-    if [ -f "/etc/ssh/ssh_host_${{kt}}_key.pub" ]; then
-        HOST_KEY="/etc/ssh/ssh_host_${{kt}}_key"
+    if [ -f "$ROOT/etc/ssh/ssh_host_${{kt}}_key.pub" ]; then
+        HOST_KEY="$ROOT/etc/ssh/ssh_host_${{kt}}_key"
         break
     fi
 done
 
 if [ -z "$HOST_KEY" ]; then
-    err "No SSH host key found in /etc/ssh/"
+    err "No SSH host key found in $ROOT/etc/ssh/"
     exit 1
 fi
 
@@ -470,57 +390,29 @@ else
     printf "\\n"
 fi
 
-# --- Step 5: Add HostCertificate directive ---
-info "Checking sshd_config for HostCertificate directive..."
-if grep -qE "^\\s*HostCertificate" "$SSHD_CONFIG" 2>/dev/null; then
-    CURRENT=$(grep -E "^\\s*HostCertificate" "$SSHD_CONFIG" | head -1)
-    warn "HostCertificate is already configured: $CURRENT"
-    warn "Skipping: please verify the path is correct or update manually."
-else
-    if [ "$DRY_RUN" = true ]; then
-        info "Would add to $SSHD_CONFIG:"
-        info "  HostCertificate $CERT_FILE"
-    else
-        printf "\\n# SSH Host Certificate: added by UCM setup script\\nHostCertificate %s\\n" "$CERT_FILE" >> "$SSHD_CONFIG"
-        ok "Added HostCertificate directive to sshd_config"
-    fi
-fi
+# --- Step 3: Make sshd present the certificate ---
+CURRENT=$(sshd_value hostcertificate)
+case "$CURRENT" in
+    ""|none) add_on_top "HostCertificate $CERT_FILE" ;;
+    "$CERT_FILE") ok "sshd already presents $CERT_FILE" ;;
+    *) warn "sshd already presents another host certificate: $CURRENT"
+       warn "It is kept. Add the new one yourself if this server needs both." ;;
+esac
 
-# --- Step 6: Validate sshd config ---
-info "Validating sshd configuration..."
-if command -v sshd >/dev/null 2>&1; then
-    if [ "$DRY_RUN" = true ]; then
-        info "Would run: sshd -t"
-    else
-        if sshd -t 2>/dev/null; then
-            ok "sshd configuration is valid"
-        else
-            err "sshd configuration test failed! Restoring backup..."
-            cp "$BACKUP" "$SSHD_CONFIG"
-            err "Backup restored. Please check your sshd_config manually."
-            exit 1
-        fi
+# --- Step 4: Check what sshd reads, then reload it ---
+if [ "$DRY_RUN" != true ]; then
+    sshd_accepts || exit 1
+    if [ -n "$CONFIG_SAVED" ] && [ "$(sshd_value hostcertificate)" != "$CERT_FILE" ]; then
+        err "sshd -T does not show the host certificate."
+        exit 1
     fi
-else
-    warn "sshd binary not found in PATH, skipping config validation"
-fi
-
-# --- Step 7: Reload sshd ---
-if [ -n "$RESTART_CMD" ]; then
-    info "Reloading sshd: $RESTART_CMD"
-    if [ "$DRY_RUN" = true ]; then
-        info "Would run: $RESTART_CMD"
-    else
-        if [ -f "$CERT_FILE" ]; then
-            if $RESTART_CMD; then
-                ok "sshd reloaded successfully"
-            else
-                warn "sshd reload returned non-zero. Check service status manually."
-            fi
-        else
-            warn "Skipping sshd reload: host certificate not yet present."
-            warn "Sign the host key first, then reload sshd manually."
-        fi
+    CHANGED=""
+    ok "sshd accepts the configuration (checked with sshd -t and sshd -T)"
+    if [ ! -f "$CERT_FILE" ]; then
+        warn "sshd was not reloaded: the host certificate is not there yet."
+    elif ! reload_sshd; then
+        err "The configuration is in place, but sshd could not be reloaded: reload it yourself."
+        exit 1
     fi
 fi
 
@@ -538,9 +430,9 @@ if [ "$DRY_RUN" != true ]; then
     if [ ! -f "$CERT_FILE" ]; then
         info "  1. Sign the host key via UCM (see instructions above)"
         info "  2. Place the signed certificate at: $CERT_FILE"
-        info "  3. Reload sshd: $RESTART_CMD"
+        info "  3. Run this script again: it reloads sshd"
     fi
     info "  Clients should add to their ~/.ssh/known_hosts or ssh_known_hosts:"
-    info "    @cert-authority * $(cat $CA_KEY_FILE 2>/dev/null || echo '<CA public key>')"
+    info "    @cert-authority * $CA_PUB_KEY"
 fi
 '''

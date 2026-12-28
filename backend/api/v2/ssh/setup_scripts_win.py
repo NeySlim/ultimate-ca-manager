@@ -5,9 +5,108 @@ SSH CA setup scripts — Windows PowerShell variants.
 from .script_quoting import ps_help_comment, ps_literal
 
 
+# As setup_scripts._SSHD_EDIT: read by sshd -T, changed at the head of the file (the configuration Windows
+# installs ends with a Match block), checked, and put back on any failure.
+_SSHD_EDIT_WIN = r'''
+# --- sshd configuration ---
+if (-not (Test-Path $SshdConfig)) { throw "sshd_config not found at $SshdConfig" }
+$SshdExe = @((Get-Command sshd.exe -ErrorAction SilentlyContinue).Source,
+    (Join-Path $env:ProgramFiles 'OpenSSH\sshd.exe'),
+    (Join-Path $env:WINDIR 'System32\OpenSSH\sshd.exe')) |
+    Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if (-not $SshdExe) { throw "sshd.exe not found: nothing was changed" }
+$backup = "$SshdConfig.bak.$(Get-Date -Format 'yyyyMMddHHmmss')"
+$ConfigSaved = $false
+$KeySaved = $null
+$KeyCreated = $false
+
+function Read-Sshd {
+    # What a native command writes to stderr must not stop the script
+    $ErrorActionPreference = 'Continue'
+    $lines = @(& $SshdExe -T -f $SshdConfig 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) { throw "sshd refuses the configuration: $($lines -join ' ')" }
+    return $lines
+}
+
+# The value sshd uses for a keyword outside any Match block, $null when it has none
+function Get-SshdValue($Keyword) {
+    foreach ($line in Read-Sshd) {
+        if ($line -like "$Keyword *") {
+            $value = $line.Substring($Keyword.Length + 1).Trim()
+            if ($value -eq 'none') { return $null }
+            return ($value -replace '__PROGRAMDATA__', $env:ProgramData) -replace '/', '\'
+        }
+    }
+    return $null
+}
+
+function Test-CaKey($File) {
+    if (-not (Test-Path $File)) { return $false }
+    $type, $blob = ($CaPubKey.Trim() -split '\s+')[0, 1]
+    foreach ($line in Get-Content $File) {
+        if ($line -notmatch '^\s*#' -and " $line " -clike "* $type $blob *") { return $true }
+    }
+    return $false
+}
+
+# The key joins those of the file, one per line
+function Add-CaKey($File) {
+    if (Test-CaKey $File) { Write-Ok "The CA key is already in $File"; return }
+    if ($DryRun) { Write-Info "Would add the CA key to $File, keeping the keys it holds"; return }
+    if (Test-Path $File) {
+        $script:KeySaved = [IO.File]::ReadAllText($File)
+        $text = $script:KeySaved
+        if ($text -and -not $text.EndsWith("`n")) { $text += "`r`n" }
+        [IO.File]::WriteAllText($File, $text + $CaPubKey.Trim() + "`r`n")
+    } else {
+        New-Item -ItemType Directory -Path (Split-Path $File) -Force | Out-Null
+        $script:KeyCreated = $true
+        [IO.File]::WriteAllText($File, $CaPubKey.Trim() + "`r`n")
+        # SYSTEM and Administrators only, by SID: their names depend on the language of Windows
+        $acl = Get-Acl $File
+        $acl.SetAccessRuleProtection($true, $false)
+        $acl.Access | ForEach-Object { [void]$acl.RemoveAccessRule($_) }
+        foreach ($sid in @('S-1-5-18', 'S-1-5-32-544')) {
+            $who = New-Object System.Security.Principal.SecurityIdentifier($sid)
+            $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($who, 'FullControl', 'Allow')))
+        }
+        Set-Acl -Path $File -AclObject $acl
+    }
+    Write-Ok "CA key added to $File"
+}
+
+# Before every other line, so in no Match block
+function Add-OnTop($Lines) {
+    if ($DryRun) {
+        Write-Info "Would add at the top of ${SshdConfig}:"
+        $Lines | ForEach-Object { Write-Info "  $_" }
+        return
+    }
+    Copy-Item -Path $SshdConfig -Destination $backup
+    Write-Ok "Backup created: $backup"
+    $script:ConfigSaved = $true
+    $text = [IO.File]::ReadAllText($SshdConfig)
+    [IO.File]::WriteAllText($SshdConfig, "# Added by the UCM setup script`r`n" + ($Lines -join "`r`n") + "`r`n`r`n" + $text)
+    Write-Ok "Added at the top of $SshdConfig"
+}
+
+function Restore-Files($File) {
+    if ($ConfigSaved) { [IO.File]::WriteAllText($SshdConfig, [IO.File]::ReadAllText($backup)) }
+    if ($null -ne $KeySaved) { [IO.File]::WriteAllText($File, $KeySaved) }
+    if ($KeyCreated) { Remove-Item $File -Force }
+    Write-Err "The previous files are back, sshd was not restarted."
+}
+
+[void](Read-Sshd)
+$CaPubKey = @'
+@@CA_PUB_KEY@@
+'@
+'''
+
+
 def _user_ca_script_windows(pub_key, descr):
     # The key sits in a literal here-string, the description in a help line and a literal
-    ps_pub_key = pub_key
+    sshd_edit = _SSHD_EDIT_WIN.replace('@@CA_PUB_KEY@@', pub_key)
     ca_label, ps_label = ps_help_comment(descr), ps_literal(descr)
     return rf'''<#
 .SYNOPSIS
@@ -196,127 +295,46 @@ if (-not ($fodInstalled -or $wingetInstalled -or $sshdSvc)) {{
     Write-Info "Run: Set-Service -Name sshd -StartupType 'Automatic'; Start-Service sshd"
 }}
 
-# --- Step 1: Create CA key directory ---
-Write-Info "Creating CA key directory: $CaKeyDir"
-if ($DryRun) {{
-    if (Test-Path $CaKeyDir) {{ Write-Ok "Directory already exists" }} else {{ Write-Info "Would create: $CaKeyDir" }}
-}} else {{
-    New-Item -ItemType Directory -Path $CaKeyDir -Force | Out-Null
-    Write-Ok "Directory ready: $CaKeyDir"
-}}
+{sshd_edit}
+try {{
+    # --- Step 1: Add the CA key to those sshd trusts ---
+    $trusted = Get-SshdValue 'trustedusercakeys'
+    if ($trusted) {{
+        $CaKeyFile = $trusted
+        Write-Info "sshd already trusts the CA keys of $CaKeyFile"
+    }}
+    Add-CaKey $CaKeyFile
 
-# --- Step 2: Write CA public key ---
-$CaPubKey = @'
-{ps_pub_key}
-'@
-
-Write-Info "Writing CA public key to: $CaKeyFile"
-if ($DryRun) {{
-    if (Test-Path $CaKeyFile) {{
-        $existing = Get-Content $CaKeyFile -Raw -ErrorAction SilentlyContinue
-        if ($existing.Trim() -eq $CaPubKey.Trim()) {{
-            Write-Ok "Key file already contains the correct key"
+    # --- Step 2: Make sshd read them, for every user ---
+    if (-not $trusted) {{
+        $lines = @("TrustedUserCAKeys $CaKeyFile")
+        # Not beside a trust already in place: a user without a principals file would lose their login
+        if (Get-SshdValue 'authorizedprincipalsfile') {{
+            Write-Ok "AuthorizedPrincipalsFile is already set"
         }} else {{
-            Write-Warn2 "Would overwrite existing key file"
+            $lines += "AuthorizedPrincipalsFile $PrincipalsDir\%u"
+            if (-not $DryRun) {{ New-Item -ItemType Directory -Path $PrincipalsDir -Force | Out-Null }}
         }}
-    }} else {{
-        Write-Info "Would create: $CaKeyFile"
+        Add-OnTop $lines
     }}
-}} else {{
-    Set-Content -Path $CaKeyFile -Value $CaPubKey -Encoding ASCII -NoNewline:$false
-    # Lock down ACL: SYSTEM + Administrators full, no inheritance, no Everyone
-    $acl = Get-Acl $CaKeyFile
-    $acl.SetAccessRuleProtection($true, $false)
-    $acl.Access | ForEach-Object {{ [void]$acl.RemoveAccessRule($_) }}
-    $rules = @(
-        New-Object System.Security.AccessControl.FileSystemAccessRule('NT AUTHORITY\\SYSTEM','FullControl','Allow'),
-        New-Object System.Security.AccessControl.FileSystemAccessRule('BUILTIN\\Administrators','FullControl','Allow')
-    )
-    foreach ($r in $rules) {{ $acl.AddAccessRule($r) }}
-    Set-Acl -Path $CaKeyFile -AclObject $acl
-    Write-Ok "CA public key written"
-}}
 
-# --- Step 3: Back up sshd_config ---
-if (-not (Test-Path $SshdConfig)) {{
-    Write-Err "sshd_config not found at $SshdConfig"
-    exit 1
-}}
-$backup = "$SshdConfig.bak.$(Get-Date -Format 'yyyyMMddHHmmss')"
-Write-Info "Backing up sshd_config to: $backup"
-if ($DryRun) {{
-    Write-Info "Would create backup: $backup"
-}} else {{
-    Copy-Item -Path $SshdConfig -Destination $backup
-    Write-Ok "Backup created"
-}}
-
-# --- Step 4: Add TrustedUserCAKeys directive ---
-Write-Info "Checking sshd_config for TrustedUserCAKeys directive..."
-$existingConfig = Get-Content $SshdConfig -Raw
-if ($existingConfig -match '(?m)^\\s*TrustedUserCAKeys\\b') {{
-    Write-Warn2 "TrustedUserCAKeys is already configured. Skipping - verify path is correct."
-}} else {{
-    if ($DryRun) {{
-        Write-Info "Would append to ${{SshdConfig}}:"
-        Write-Info "  TrustedUserCAKeys $CaKeyFile"
-    }} else {{
-        Add-Content -Path $SshdConfig -Value ""
-        Add-Content -Path $SshdConfig -Value "# SSH User CA Trust - added by UCM setup script"
-        Add-Content -Path $SshdConfig -Value "TrustedUserCAKeys $CaKeyFile"
-        Write-Ok "Added TrustedUserCAKeys directive"
+    # --- Step 3: Check what sshd reads ---
+    if (-not $DryRun) {{
+        if ((Get-SshdValue 'trustedusercakeys') -ne $CaKeyFile -or -not (Test-CaKey $CaKeyFile)) {{
+            throw "sshd -T does not show the CA as trusted"
+        }}
+        Write-Ok "sshd trusts the CA (checked with sshd -T)"
     }}
+}} catch {{
+    Restore-Files $CaKeyFile
+    throw
 }}
+$PrincipalsFile = Get-SshdValue 'authorizedprincipalsfile'
 
-# --- Step 5: AuthorizedPrincipalsFile directory ---
-Write-Info "Setting up AuthorizedPrincipalsFile directory: $PrincipalsDir"
+# --- Step 4: Restart sshd ---
 if (-not $DryRun) {{
-    New-Item -ItemType Directory -Path $PrincipalsDir -Force | Out-Null
-    Write-Ok "Principals directory ready"
-}}
-
-if ($existingConfig -match '(?m)^\\s*AuthorizedPrincipalsFile\\b') {{
-    Write-Warn2 "AuthorizedPrincipalsFile already configured. Skipping."
-}} else {{
-    if ($DryRun) {{
-        Write-Info "Would append: AuthorizedPrincipalsFile $PrincipalsDir\\%u"
-    }} else {{
-        Add-Content -Path $SshdConfig -Value "AuthorizedPrincipalsFile $PrincipalsDir\\%u"
-        Write-Ok "Added AuthorizedPrincipalsFile directive"
-    }}
-}}
-
-# --- Step 6: Validate sshd config ---
-Write-Info "Validating sshd configuration (sshd -T)..."
-$sshdExe = (Get-Command sshd.exe -ErrorAction SilentlyContinue).Source
-if (-not $sshdExe) {{ $sshdExe = Join-Path $env:ProgramFiles 'OpenSSH\\sshd.exe' }}
-if ($DryRun) {{
-    Write-Info "Would run: sshd -T"
-}} elseif (Test-Path $sshdExe) {{
-    & $sshdExe -T 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) {{
-        Write-Ok "sshd configuration is valid"
-    }} else {{
-        Write-Err "sshd configuration test failed. Restoring backup..."
-        Copy-Item -Path $backup -Destination $SshdConfig -Force
-        Write-Err "Backup restored. Inspect sshd_config manually."
-        exit 1
-    }}
-}} else {{
-    Write-Warn2 "sshd.exe not found - skipping config validation"
-}}
-
-# --- Step 7: Restart sshd ---
-Write-Info "Restarting sshd service..."
-if ($DryRun) {{
-    Write-Info "Would run: Restart-Service sshd"
-}} else {{
-    try {{
-        Restart-Service -Name sshd -Force
-        Write-Ok "sshd restarted successfully"
-    }} catch {{
-        Write-Warn2 "Restart-Service failed: $_  - check service status manually."
-    }}
+    Restart-Service -Name sshd -Force
+    Write-Ok "sshd restarted"
 }}
 
 Write-Host ""
@@ -331,10 +349,12 @@ Write-Host ""
 
 if (-not $DryRun) {{
     Write-Info "Next steps:"
-    Write-Info "  1. For each Windows user, create a principals file:"
-    Write-Info "     Set-Content -Path '$PrincipalsDir\\<username>' -Value 'principal_name'"
-    Write-Info "  2. Sign user keys with the CA in UCM (SSH > Certificates > Sign)"
-    Write-Info "  3. Users can now log in with their signed certificate"
+    if ($PrincipalsFile) {{
+        Write-Info "  1. List the principals of each user, one per line, in: $PrincipalsFile (%u is the user)"
+    }} else {{
+        Write-Info "  1. Sign user keys with their login name as principal"
+    }}
+    Write-Info "  2. Users can then log in with a certificate signed by this CA"
 }}
 
 }} catch {{
@@ -360,7 +380,7 @@ if (-not $DryRun) {{
 
 
 def _host_ca_script_windows(pub_key, descr, hostname):
-    ps_pub_key = pub_key
+    sshd_edit = _SSHD_EDIT_WIN.replace('@@CA_PUB_KEY@@', pub_key)
     ca_label, ps_label = ps_help_comment(descr), ps_literal(descr)
     hostname_init = ps_literal(hostname or '')
     return rf'''<#
@@ -549,30 +569,8 @@ if (-not ($fodInstalled -or $wingetInstalled -or $sshdSvc)) {{
     Write-Info "Run: Set-Service -Name sshd -StartupType 'Automatic'; Start-Service sshd"
 }}
 
-# --- Step 1: Create CA key directory ---
-if (-not $DryRun) {{
-    New-Item -ItemType Directory -Path $CaKeyDir -Force | Out-Null
-    Write-Ok "CA key directory ready: $CaKeyDir"
-}}
-
-# --- Step 2: Write CA public key ---
-$CaPubKey = @'
-{ps_pub_key}
-'@
-
-if (-not $DryRun) {{
-    Set-Content -Path $CaKeyFile -Value $CaPubKey -Encoding ASCII -NoNewline:$false
-    Write-Ok "CA public key written: $CaKeyFile"
-}} else {{
-    Write-Info "Would write CA public key to: $CaKeyFile"
-}}
-
-# --- Step 3: Backup sshd_config ---
-if (-not (Test-Path $SshdConfig)) {{ Write-Err "sshd_config not found at $SshdConfig"; exit 1 }}
-$backup = "$SshdConfig.bak.$(Get-Date -Format 'yyyyMMddHHmmss')"
-if (-not $DryRun) {{ Copy-Item $SshdConfig $backup; Write-Ok "Backup: $backup" }} else {{ Write-Info "Would back up to: $backup" }}
-
-# --- Step 4: Locate a host key ---
+{sshd_edit}
+# --- Step 1: Locate a host key ---
 $hostKey = $null
 foreach ($kt in @('ed25519','ecdsa','rsa')) {{
     $candidate = Join-Path $SshDir "ssh_host_${{kt}}_key.pub"
@@ -603,39 +601,31 @@ if (Test-Path $certFile) {{
     Write-Host ""
 }}
 
-# --- Step 5: Add HostCertificate directive ---
-$existingConfig = Get-Content $SshdConfig -Raw
-if ($existingConfig -match '(?m)^\\s*HostCertificate\\b') {{
-    Write-Warn2 "HostCertificate is already configured. Skipping."
-}} else {{
-    if ($DryRun) {{
-        Write-Info "Would append: HostCertificate $certFile"
+try {{
+    # --- Step 2: Keep the CA key, for the known_hosts of the clients ---
+    Add-CaKey $CaKeyFile
+
+    # --- Step 3: Make sshd present the certificate ---
+    $current = Get-SshdValue 'hostcertificate'
+    if (-not $current) {{
+        Add-OnTop @("HostCertificate $certFile")
+        if (-not $DryRun -and (Get-SshdValue 'hostcertificate') -ne $certFile) {{ throw "sshd -T does not show the host certificate" }}
+    }} elseif ($current -eq $certFile) {{
+        Write-Ok "sshd already presents $certFile"
     }} else {{
-        Add-Content -Path $SshdConfig -Value ""
-        Add-Content -Path $SshdConfig -Value "# SSH Host Certificate - added by UCM setup script"
-        Add-Content -Path $SshdConfig -Value "HostCertificate $certFile"
-        Write-Ok "Added HostCertificate directive"
+        Write-Warn2 "sshd already presents another host certificate: $current"
+        Write-Warn2 "It is kept. Add the new one yourself if this server needs both."
     }}
+}} catch {{
+    Restore-Files $CaKeyFile
+    throw
 }}
 
-# --- Step 6: Validate ---
-$sshdExe = (Get-Command sshd.exe -ErrorAction SilentlyContinue).Source
-if (-not $sshdExe) {{ $sshdExe = Join-Path $env:ProgramFiles 'OpenSSH\\sshd.exe' }}
-if (-not $DryRun -and (Test-Path $sshdExe)) {{
-    & $sshdExe -T 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) {{
-        Write-Ok "sshd configuration is valid"
-    }} else {{
-        Write-Err "sshd configuration test failed. Restoring backup..."
-        Copy-Item $backup $SshdConfig -Force
-        exit 1
-    }}
-}}
-
-# --- Step 7: Restart sshd if cert is in place ---
+# --- Step 4: Restart sshd if the certificate is in place ---
 if (-not $DryRun) {{
     if (Test-Path $certFile) {{
-        try {{ Restart-Service -Name sshd -Force; Write-Ok "sshd restarted" }} catch {{ Write-Warn2 "sshd restart failed: $_" }}
+        Restart-Service -Name sshd -Force
+        Write-Ok "sshd restarted"
     }} else {{
         Write-Warn2 "Skipping sshd restart - host certificate not present yet."
         Write-Warn2 "Sign the host key in UCM, place the cert, then: Restart-Service sshd"
@@ -653,7 +643,7 @@ Write-Host "========================================" -ForegroundColor White
 Write-Host ""
 
 Write-Info "Clients should add to their known_hosts:"
-Write-Info "  @cert-authority * <CA public key from $CaKeyFile>"
+Write-Info "  @cert-authority * $($CaPubKey.Trim())"
 
 }} catch {{
     $ScriptFailed = $true

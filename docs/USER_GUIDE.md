@@ -273,6 +273,8 @@ When a policy requires approval, an ACME finalize, an EST enrollment, a SCEP req
 
 **SSH** is one entry of the menu, with three tabs: **Authorities**, **Certificates** and **Hosts**. Under **Authorities**, create user and host CAs (Ed25519, ECDSA or RSA 4096, or on an RSA or NIST ECDSA key of an HSM provider) and download a setup script that makes sshd trust the CA and a key revocation list. Under **Certificates**, issue certificates by signing a public key you paste, or by generating a key pair, with principals, a validity and extensions.
 
+The setup script of a user CA adds its key to the ones sshd already trusts, so several CAs can be trusted on one server, and never replaces a key. It writes its lines at the top of `sshd_config`, outside any `Match` block, then checks them with `sshd -t` and `sshd -T`; when a check fails it puts the previous files back and ends with an error. When the server already trusts a CA, the script leaves `AuthorizedPrincipalsFile` as it is. `--dry-run` (`-DryRun` on Windows) shows what would change.
+
 In the detail of an SSH certificate or an SSH CA, the serial number and the fingerprints sit in a chip with a copy button that copies the whole value, as do a critical option's command or addresses.
 
 A key revocation list names the certificates of a CA by serial number, so UCM gives out each serial once per SSH CA, after restores, imports and changes of database as well. An installation upgraded from 2.x, or one that restored a 2.x archive, may hold two certificates of one CA sharing a serial: the list marks them **Shared serial**, and revoking one revokes them all; when one of them was already revoked, the upgrade or the restore revokes the others with it. Revoke them and issue new certificates.
