@@ -244,3 +244,84 @@ def test_noting_a_failure_commits_nothing_of_the_work_that_failed(app, issuer):
         db.session.rollback()
         ca = db.session.get(CA, issuer['id'])
         assert (ca.descr, ca.crl_failure) == (name, 'signing_error')
+
+
+def _with_responder(app, ca_id):
+    """A real delegated responder of the CA, assigned."""
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from models import SystemConfig
+    from services.hsm.ca_key_loader import get_ca_signing_key
+    from tests.test_ocsp_service import TestDelegatedResponderStrictness, _delegated_certificate, _load_x509
+    with app.app_context():
+        ca = db.session.get(CA, ca_id)
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        cert = _delegated_certificate(_load_x509(ca), get_ca_signing_key(ca), key)
+        row = TestDelegatedResponderStrictness._store(ca, cert, key, f'responder-{uuid.uuid4().hex[:8]}')
+        db.session.add(SystemConfig(key=f'ocsp_responder_cert_{ca_id}', value=str(row.id)))
+        db.session.commit()
+
+
+@pytest.mark.parametrize('assigned', [True, False])
+def test_the_delegated_responder_of_an_offline_ca_answers(app, auth_client, create_ca, create_cert, assigned):
+    """What the responder really says decides what the revocation's answer says."""
+    from services.ocsp_service import OCSPService
+    ca = _publishing(app, create_ca, ocsp=True)
+    cert = create_cert(ca_id=ca['id'])
+    if assigned:
+        _with_responder(app, ca['id'])
+    with app.app_context():
+        db.session.get(CA, ca['id']).offline = True
+        db.session.commit()
+    body = get_json(_post(auth_client, f"{CERTS}/{cert['id']}/revoke", {'reason': 'keyCompromise'}))
+    told = body['data']['revocation_publication']
+    with app.app_context():
+        serial = int(db.session.get(Certificate, cert['id']).serial_number)
+        answer = OCSPService().generate_response(db.session.get(CA, ca['id']), serial)[1]
+    if assigned:
+        assert (answer, told['status'], told['ocsp'], told['cause']) == ('revoked', 'partial', 'answers', 'ca_offline')
+        assert 'OCSP answers it' in body['message'] and 'still accept' not in body['message']
+    else:
+        assert answer != 'revoked' and (told['status'], told['ocsp']) == ('pending', 'unavailable')
+
+
+def test_a_failed_crl_no_client_reads_does_not_silence_the_responder(app, auth_client, create_ca, create_cert, broken):
+    """OCSP only: a CRL asked for by hand during an outage says nothing of the responder once the key is back."""
+    ca = _publishing(app, create_ca, ocsp=True)
+    with app.app_context():
+        db.session.get(CA, ca['id']).cdp_enabled = False
+        CRLMetadata.query.filter_by(ca_id=ca['id']).delete()
+        db.session.commit()
+    broken(ca['id'])
+    assert _post(auth_client, f"/api/v2/crl/{ca['id']}/regenerate").status_code == 500
+    broken(ca['id'], False)
+    cert = create_cert(ca_id=ca['id'])
+    body = get_json(_post(auth_client, f"{CERTS}/{cert['id']}/revoke", {'reason': 'superseded'}))
+    assert body['data']['revocation_publication']['status'] == 'published'
+    assert _audits(app, 'revocation_not_published', cert['id'], 'certificate') == []
+
+
+@pytest.mark.parametrize('exc,after', [(RuntimeError('list'), 'signing_error'), (HsmError('down'), None)])
+def test_a_delta_does_not_stand_for_the_complete_crl(app, issuer, broken, exc, after):
+    """A signed delta proves the key signs, nothing else: the cause of the complete CRL's failure stays."""
+    with app.app_context():
+        db.session.get(CA, issuer['id']).delta_crl_enabled = True
+        db.session.commit()
+        broken(issuer['id'], exc)
+        with pytest.raises(type(exc)):
+            CRLService.generate_crl(issuer['id'])
+        broken(issuer['id'], False)
+        CRLService.generate_delta_crl(issuer['id'])
+        db.session.expire_all()
+        assert db.session.get(CA, issuer['id']).crl_failure == after
+
+
+@pytest.mark.parametrize('exc,noted', [(RuntimeError('delta'), None), (HsmError('down'), 'hsm_unreachable')])
+def test_a_failed_delta_says_nothing_of_the_complete_crl(app, issuer, broken, exc, noted):
+    with app.app_context():
+        db.session.get(CA, issuer['id']).delta_crl_enabled = True
+        db.session.commit()
+        broken(issuer['id'], exc)
+        with pytest.raises(type(exc)):
+            CRLService.generate_delta_crl(issuer['id'])
+        db.session.expire_all()
+        assert db.session.get(CA, issuer['id']).crl_failure == noted

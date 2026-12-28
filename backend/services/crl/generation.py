@@ -382,7 +382,7 @@ class CRLGenerationMixin:
         except ValueError:
             raise
         except Exception as e:
-            note_failure(ca_id, e)
+            note_failure(ca_id, e, delta=True)
             raise
 
     @staticmethod
@@ -481,7 +481,7 @@ class CRLGenerationMixin:
             )
 
             db.session.add(crl_metadata)
-            clear_failure(ca)
+            clear_failure(ca, delta=True)
             db.session.commit()
         except Exception:
             db.session.rollback()

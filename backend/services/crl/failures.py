@@ -64,6 +64,13 @@ def signing_block(ca) -> Optional[str]:
     return state_block(ca) or ca.crl_failure or _module_block(ca)
 
 
+def key_block(ca) -> Optional[str]:
+    """Why the CA key signs nothing now, OCSP answers included; None when it signs. The failure of a CRL
+    the CA does not distribute says nothing of today: no CRL is signed again to clear it."""
+    stored = ca.crl_failure if ca.cdp_enabled and ca.crl_failure in KEY_FAILURES else None
+    return state_block(ca) or stored or _module_block(ca)
+
+
 def _module_block(ca) -> Optional[str]:
     """HSM_UNREACHABLE while the provider of the key is suspended or failing (services/hsm/provider_guard.py)."""
     if not ca.uses_hsm:
@@ -74,16 +81,16 @@ def _module_block(ca) -> Optional[str]:
     return HSM_UNREACHABLE if cause else None
 
 
-def note_failure(ca_id: int, exc) -> None:
-    """Keep the cause of a failed CRL on the CA row. Drops what the failed signing left in the session,
-    then commits; never raises."""
+def note_failure(ca_id: int, exc, delta=False) -> None:
+    """Keep the cause of a failed CRL on the CA row; of a *delta*, only a key that does not sign: the
+    complete CRL stands. Drops what the failed signing left in the session, then commits; never raises."""
     try:
         db.session.rollback()
         ca = db.session.get(CA, ca_id)
         if ca is None or state_block(ca) is not None:
             return
         cause = failure_cause(ca, exc)
-        if ca.crl_failure == cause:
+        if ca.crl_failure == cause or (delta and cause not in KEY_FAILURES):
             return  # the first failure dates it
         CA.query.filter_by(id=ca_id).update(
             {'crl_failure': cause, 'crl_failed_at': utc_now()}, synchronize_session=False)
@@ -93,8 +100,9 @@ def note_failure(ca_id: int, exc) -> None:
         logger.error("CRL failure of CA %s not noted: %s", ca_id, type(e).__name__)
 
 
-def clear_failure(ca) -> None:
-    """A CRL was signed for *ca*. No commit."""
-    if ca.crl_failure is not None:
+def clear_failure(ca, delta=False) -> None:
+    """A CRL was signed for *ca*. A *delta* proves its key signs, not that the complete CRL can be made:
+    any other cause stays. No commit."""
+    if ca.crl_failure is not None and not (delta and ca.crl_failure not in KEY_FAILURES):
         ca.crl_failure = None
         ca.crl_failed_at = None
