@@ -4211,6 +4211,7 @@
           "pending_refused": "Не установлен на {{target}}",
           "cross_certificate_refused": "Перекрёстный сертификат отклонён",
           "weak_key": "Ключ слишком слабый",
+          "compromised_key": "Key revoked as compromised",
           "duplicate_serial": "Другой сертификат с серийным номером {{serial}} уже хранится под этим ЦС",
           "held_meanwhile": "{{target}} получил этот сертификат во время импорта",
           "ca_held": "Уже в UCM",
@@ -11736,7 +11737,11 @@
       "certificate": "Запросы на утверждение, связанные с ним, сохраняются.",
       "group": "Группа, утверждающая запросы какой-либо политики, не удаляется: сначала выберите в политике другую."
     },
-    "hsmKeysStay": "Ключ, хранящийся в HSM, остаётся там, и им всё ещё можно подписывать: чтобы уничтожить его, удалите его на странице HSM."
+    "hsmKeysStay": "Ключ, хранящийся в HSM, остаётся там, и им всё ещё можно подписывать: чтобы уничтожить его, удалите его на странице HSM.",
+    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
+    "keptRevocations_few": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them.",
+    "keptRevocations_many": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them.",
+    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
   },
   "forbiddenPage": {
     "title": "У вас нет доступа к этой странице",

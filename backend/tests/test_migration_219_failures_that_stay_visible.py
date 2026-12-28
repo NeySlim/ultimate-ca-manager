@@ -96,6 +96,30 @@ def test_the_retention_of_the_successes_bounds_it(stored, kept):
     assert conn.execute(f'SELECT failed_at IS NOT NULL FROM {DELIVERIES}').fetchall() == [(int(kept),)]
 
 
+def test_a_run_cut_after_the_column_dates_the_failures_at_the_next_start(tmp_path):
+    """SQLite keeps the added column of a step cut before its update."""
+    class Cut(sqlite3.Connection):
+        def execute(self, sql, *args):
+            if sql.startswith('UPDATE'):
+                raise RuntimeError('cut')
+            return super().execute(sql, *args)
+    path = tmp_path / 'cut.db'
+    conn = sqlite3.connect(path, factory=Cut)
+    conn.execute(f"CREATE TABLE {DELIVERIES} (id INTEGER PRIMARY KEY, {DELIVERY_COLUMNS.format(timestamp='DATETIME')})")
+    for row in _deliveries():
+        conn.execute(_insert(row))
+    conn.commit()
+    with pytest.raises(RuntimeError):
+        _step().upgrade(conn)
+    conn.close()  # the process stops: nothing more is committed
+    conn = sqlite3.connect(path)
+    assert 'failed_at' in {row[1] for row in conn.execute(f'PRAGMA table_info({DELIVERIES})')}
+    _step().upgrade(conn)
+    assert conn.execute(f'SELECT failed_at IS NOT NULL FROM {DELIVERIES} ORDER BY id').fetchall() == [
+        (int(r[3]),) for r in _deliveries()]
+    conn.close()
+
+
 @pytest.mark.postgres
 @pytest.mark.skipif(not PG_URL, reason='no PostgreSQL URL set')
 def test_postgres_ends_as_a_new_install_and_keeps_the_rows(fresh_shape):
@@ -109,7 +133,8 @@ def test_postgres_ends_as_a_new_install_and_keeps_the_rows(fresh_shape):
             conn.execute(text(f'CREATE SCHEMA {schema}'))
             conn.execute(text(f'SET search_path TO {schema}'))
             _step().upgrade(conn)
-            conn.execute(text(f"CREATE TABLE {DELIVERIES} (id SERIAL PRIMARY KEY, "
+            # The column of a run cut before its update
+            conn.execute(text(f"CREATE TABLE {DELIVERIES} (id SERIAL PRIMARY KEY, failed_at TIMESTAMP, "
                               f"{DELIVERY_COLUMNS.format(timestamp='TIMESTAMP')})"))
             conn.execute(text(f'CREATE TABLE {LOG} (id SERIAL PRIMARY KEY, recipient TEXT)'))
             for row in _deliveries():

@@ -4035,6 +4035,7 @@
           "pending_refused": "未安装到 {{target}}",
           "cross_certificate_refused": "交叉证书被拒绝",
           "weak_key": "密钥太弱",
+          "compromised_key": "Key revoked as compromised",
           "duplicate_serial": "序列号为 {{serial}} 的另一个证书已存储在此 CA 下",
           "held_meanwhile": "导入期间 {{target}} 已收到此证书",
           "ca_held": "已在 UCM 中",
@@ -11122,7 +11123,9 @@
       "certificate": "与其相关的审批请求将保留。",
       "group": "负责审批某策略请求的组无法删除：请先在策略中选择另一个组。"
     },
-    "hsmKeysStay": "保存在 HSM 中的密钥仍会留在其中，仍可用于签名：如需销毁，请在 HSM 页面删除。"
+    "hsmKeysStay": "保存在 HSM 中的密钥仍会留在其中，仍可用于签名：如需销毁，请在 HSM 页面删除。",
+    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
+    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
   },
   "forbiddenPage": {
     "title": "您无权访问此页面",

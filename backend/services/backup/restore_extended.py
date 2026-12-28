@@ -787,6 +787,8 @@ class RestoreExtendedMixin:
             requested_at = _timestamp(where, 'requested_at', kr_data.get('requested_at'),
                                       required=True)
             refid = kr_data.get('cert_refid') or (kr_data.get(f'cert_id{REFERENCE_SUFFIX}') or {}).get('refid')
+            earlier = plan.earlier_versions.get(refid)
+            refid = earlier.refid if earlier is not None else refid
             with db.session.no_autoflush:
                 certificate = Certificate.query.filter_by(refid=refid).first() if refid else None
             row = dict(kr_data, requested_at=requested_at, cert_refid=refid,

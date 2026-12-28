@@ -228,9 +228,18 @@ class CRLSchedulerTask:
 
     @staticmethod
     def _record_external_crls() -> list:
-        """The entries of the external CRLs still to record, a CA at a time; the failures."""
+        """The revocations kept for a CA that is back, then the entries of the external CRLs still to
+        record, a CA at a time; the failures."""
+        from services.crl.kept import take_back_all
         from services.crl.register import cas_with_pending_crls, record_pending_crls
         failed = []
+        try:
+            take_back_all()  # a deletion and an import that did not see each other
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f"Revocations kept since the deletion of a CA not taken back: {e}", exc_info=True)
+            failed.append("revocations kept since the deletion of a CA not taken back")
         for ca_id in cas_with_pending_crls():
             try:
                 record_pending_crls(db.session.get(CA, ca_id), username='scheduler')

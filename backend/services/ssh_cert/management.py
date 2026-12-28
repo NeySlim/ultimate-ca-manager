@@ -12,6 +12,15 @@ from utils.datetime_utils import utc_now
 logger = logging.getLogger(__name__)
 
 
+def tombstone_of(cert):
+    """The KRL line of a revoked certificate whose row goes: the KRL does not change."""
+    from models.ssh import SSHRevocationTombstone
+    from services.ssh_krl_service import _revocation_line
+    return SSHRevocationTombstone(
+        ssh_ca_id=cert.ssh_ca_id, serial=cert.serial or 0, key_id=cert.key_id, line=_revocation_line(cert),
+        revoked_at=cert.revoked_at, revoke_reason=cert.revoke_reason, deleted_at=utc_now())
+
+
 class SSHCertificateManagementMixin:
 
     @staticmethod
@@ -99,14 +108,10 @@ class SSHCertificateManagementMixin:
 
         cert_name = cert.key_id
         try:
-            from models.ssh import SSHHost, SSHRevocationTombstone
+            from models.ssh import SSHHost
             SSHHost.query.filter_by(certificate_id=cert.id).update({'certificate_id': None})
             if cert.revoked and cert.no_expiry:  # its KRL line stays: the KRL does not change
-                from services.ssh_krl_service import _revocation_line
-                db.session.add(SSHRevocationTombstone(
-                    ssh_ca_id=cert.ssh_ca_id, serial=cert.serial or 0, key_id=cert.key_id,
-                    line=_revocation_line(cert), revoked_at=cert.revoked_at,
-                    revoke_reason=cert.revoke_reason, deleted_at=utc_now()))
+                db.session.add(tombstone_of(cert))
             db.session.delete(cert)
             db.session.commit()
         except Exception as e:

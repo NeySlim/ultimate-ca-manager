@@ -2,7 +2,8 @@
 
 One row per serial a CA has revoked. It outlives the certificate row, so the
 CRL and the OCSP responder keep answering "revoked" once the certificate is
-deleted. Deleting the CA purges its rows (services/deletion_blockers.py).
+deleted. Deleting the CA purges its rows (services/deletion_blockers.py), the final ones kept for its
+name and key (services/crl/kept.py).
 """
 from datetime import datetime
 
@@ -71,8 +72,11 @@ class RevokedSerial(db.Model):
 
 
 def _published_on_flush(session, flush_context):
-    # A CA that comes to sign for its key publishes every record of that key (issue #450)
+    # A CA that comes back takes the revocations kept since its deletion, then one that comes to sign
+    # for its key publishes every record of that key (issue #450)
     from services.cert.local_revocation import publish_on_flush
+    from services.crl.kept import on_flush
+    on_flush(session)
     publish_on_flush(session)
 
 

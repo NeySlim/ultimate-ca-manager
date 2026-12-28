@@ -93,12 +93,11 @@ def ocsp_state(ca: CA) -> str:
         from services.ocsp_service import OCSPService
         try:
             responder = db.session.get(Certificate, int(config.value))
-            if OCSPService.check_delegated_responder(ca, responder) is None:
+            if OCSPService().check_delegated_responder(ca, responder) is None:
                 return 'answers'
         except Exception as e:  # noqa: BLE001 - an unreadable responder answers nothing
             logger.warning("Delegated responder of CA %s not read: %s", ca.id, type(e).__name__)
-    return 'unavailable' if failures.signing_block(ca) in (
-        failures.OFFLINE, failures.NO_KEY, failures.AWAITING_CERTIFICATE, *failures.KEY_FAILURES) else 'answers'
+    return 'unavailable' if failures.key_block(ca) else 'answers'
 
 
 def _crl_state(ca: CA, serial: int, final: bool) -> str:

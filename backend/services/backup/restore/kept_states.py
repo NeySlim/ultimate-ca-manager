@@ -1,5 +1,6 @@
 """In a merge, a row revoked here stays revoked: the archive may only revoke more. A revoked
-cross-certificate stays so in a replacement too: it is an entry of its issuer's CRL.
+cross-certificate stays so in a replacement too: it is an entry of its issuer's CRL. So does a
+revoked SSH certificate, an entry of its CA's KRL.
 
 X.509 certificates and CAs keep theirs in restore_core (`_kept_revocation`, with the hold
 rules). Every other table restored in a merge whose rows reach a final state is here: the
@@ -53,8 +54,8 @@ KEPT_STATES = {
 }
 
 
-# Kept by a replacement as well: restore/revocations.py keeps the issuer's record beside them
-KEPT_IN_BOTH_MODES = ('ca_cross_certificates', 'ca_previous_certificates')
+# Kept by a replacement as well: restore/revocations.py keeps the issuer's record or the KRL line beside them
+KEPT_IN_BOTH_MODES = ('ca_cross_certificates', 'ca_previous_certificates', 'ssh_certificates')
 
 
 def held_here(section_name: str, row: Any, merging: bool) -> Optional[Dict[str, Any]]:

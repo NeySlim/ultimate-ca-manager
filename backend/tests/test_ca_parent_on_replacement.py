@@ -400,7 +400,7 @@ def _revoke_by_flag(app, ca_id):
     """Revoked as a restore without the parent's revocation record leaves it: the flag alone."""
     with app.app_context():
         ca = db.session.get(CA, ca_id)
-        ca.revoked, ca.revoked_at, ca.revoke_reason = True, dt.datetime(2026, 2, 1), 'keyCompromise'
+        ca.revoked, ca.revoked_at, ca.revoke_reason = True, dt.datetime(2026, 2, 1), 'superseded'
         db.session.commit()
 
 

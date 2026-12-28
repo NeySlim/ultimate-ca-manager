@@ -556,8 +556,10 @@ def _drifted(column, current):
 # ---------------------------------------------------------------------------
 
 
-# A serial this CA gave out here stays given out (PROTOCOL.krl): a restore never lowers the counter
-NEVER_LOWERED = {('ssh_cas', 'serial_counter')}
+# A serial this CA gave out here stays given out (PROTOCOL.krl): a restore never lowers the counter;
+# a certificate revoked here stays in the KRL
+NEVER_LOWERED = {('ssh_cas', 'serial_counter'), ('ssh_certificates', 'revoked'), ('ssh_certificates', 'revoked_at'),
+                 ('ssh_certificates', 'revoke_reason')}
 
 
 class TestARowAlreadyHereGoesBackToTheArchive:
@@ -585,7 +587,7 @@ class TestARowAlreadyHereGoesBackToTheArchive:
                 if column not in section.secrets:
                     expected = _as_column_value(model, column, expected)
                 if column in held:
-                    expected = max(expected, held[column])
+                    expected = held[column] if expected is None else max(expected, held[column])
                 found = _value_here(row, section, column)
                 if found != expected:
                     wrong.append(f'{column}: {found!r} instead of {expected!r}')

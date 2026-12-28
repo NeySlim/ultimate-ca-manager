@@ -4035,6 +4035,7 @@
           "pending_refused": "No instalado en {{target}}",
           "cross_certificate_refused": "Certificado cruzado rechazado",
           "weak_key": "Clave demasiado débil",
+          "compromised_key": "Key revoked as compromised",
           "duplicate_serial": "Otro certificado con el número de serie {{serial}} ya está guardado bajo esta CA",
           "held_meanwhile": "{{target}} recibió este certificado durante la importación",
           "ca_held": "Ya está en UCM",
@@ -11123,7 +11124,9 @@
       "certificate": "Las solicitudes de aprobación relacionadas se conservan.",
       "group": "No se elimina un grupo que aprueba las solicitudes de una política: elija antes otro en la política."
     },
-    "hsmKeysStay": "Una clave guardada en un HSM permanece allí, donde todavía puede firmar: elimínela en la página HSM para destruirla."
+    "hsmKeysStay": "Una clave guardada en un HSM permanece allí, donde todavía puede firmar: elimínela en la página HSM para destruirla.",
+    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
+    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
   },
   "forbiddenPage": {
     "title": "No tiene acceso a esta página",

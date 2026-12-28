@@ -4035,6 +4035,7 @@
           "pending_refused": "Nicht auf {{target}} installiert",
           "cross_certificate_refused": "Cross-Zertifikat abgelehnt",
           "weak_key": "Schlüssel zu schwach",
+          "compromised_key": "Key revoked as compromised",
           "duplicate_serial": "Ein anderes Zertifikat mit der Seriennummer {{serial}} ist unter dieser CA bereits gespeichert",
           "held_meanwhile": "{{target}} hat dieses Zertifikat während des Imports erhalten",
           "ca_held": "Bereits in UCM",
@@ -11122,7 +11123,9 @@
       "certificate": "Die Genehmigungsanfragen dazu bleiben erhalten.",
       "group": "Eine Gruppe, die die Anfragen einer Richtlinie genehmigt, wird nicht gelöscht: Wählen Sie zuerst in der Richtlinie eine andere."
     },
-    "hsmKeysStay": "Ein in einem HSM gehaltener Schlüssel bleibt dort und kann weiterhin signieren: Löschen Sie ihn auf der HSM-Seite, um ihn zu vernichten."
+    "hsmKeysStay": "Ein in einem HSM gehaltener Schlüssel bleibt dort und kann weiterhin signieren: Löschen Sie ihn auf der HSM-Seite, um ihn zu vernichten.",
+    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
+    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
   },
   "forbiddenPage": {
     "title": "Sie haben keinen Zugriff auf diese Seite",

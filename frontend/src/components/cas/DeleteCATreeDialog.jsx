@@ -85,6 +85,10 @@ export function DeleteCATreeDialog({ ca, tree, hsm = false, onClose, onDeleted, 
           <>
             <p className="notice bad" data-testid="ca-delete-tree-stops"><Icon name="block" /><span>{t('cas.deleteTree.stops')}</span></p>
             {hsm && <p className="notice" data-testid="ca-delete-tree-hsm"><Icon name="chip" /><span>{t('confirmDelete.hsmKeysStay')}</span></p>}
+            {tree?.kept_revocations > 0 && (
+              <p className="notice" data-testid="ca-delete-tree-kept"><Icon name="block" />
+                <span>{t('confirmDelete.keptRevocations', { count: tree.kept_revocations })}</span></p>
+            )}
             {toRevoke > 0 && (
               <div className="notice warn" data-testid="ca-delete-tree-cabf"><Icon name="warning" />
                 <span>{t('cas.deleteTree.cabfRevoke', { count: toRevoke })}

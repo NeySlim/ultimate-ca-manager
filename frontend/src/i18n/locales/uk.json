@@ -4211,6 +4211,7 @@
           "pending_refused": "Не встановлено на {{target}}",
           "cross_certificate_refused": "Перехресний сертифікат відхилено",
           "weak_key": "Ключ надто слабкий",
+          "compromised_key": "Key revoked as compromised",
           "duplicate_serial": "Інший сертифікат із серійним номером {{serial}} вже збережено під цим ЦС",
           "held_meanwhile": "{{target}} отримав цей сертифікат під час імпорту",
           "ca_held": "Вже в UCM",
@@ -11736,7 +11737,11 @@
       "certificate": "Запити на затвердження щодо нього залишаються.",
       "group": "Групу, яка затверджує запити політики, видалити не можна: спочатку виберіть у політиці іншу."
     },
-    "hsmKeysStay": "Ключ, що зберігається в HSM, залишається там, де ним і далі можна підписувати: щоб знищити, видаліть його на сторінці HSM."
+    "hsmKeysStay": "Ключ, що зберігається в HSM, залишається там, де ним і далі можна підписувати: щоб знищити, видаліть його на сторінці HSM.",
+    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
+    "keptRevocations_few": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them.",
+    "keptRevocations_many": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them.",
+    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
   },
   "forbiddenPage": {
     "title": "У вас немає доступу до цієї сторінки",

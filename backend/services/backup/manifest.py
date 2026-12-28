@@ -148,6 +148,12 @@ SECTIONS: Dict[str, Section] = {
         identity=('issuer_key',),
         exclude={**_SURROGATE, 'updated_at': 'bookkeeping, last_number is the fact'},
     ),
+    # The final revocations of a deleted CA, for the CA of its name and key that comes back
+    'kept_revocations': Section(
+        model='models.kept_revocation:KeptRevocation',
+        identity=('issuer_key', 'serial_number'),
+        exclude={**_SURROGATE, 'created_at': 'bookkeeping, the revocation is the fact'},
+    ),
     'groups': Section(
         model='models.group:Group',
         identity=('name',),

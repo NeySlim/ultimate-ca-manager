@@ -361,6 +361,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       setRevokeOpen(true)
       return
     }
+    let kept = 0
     // A CA that issued goes only with what it issued, offered to whoever may delete both (#490)
     if (isCA) {
       const tree = await caTreeBelow()
@@ -368,13 +369,15 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
         setCaTree(tree)
         return
       }
+      kept = tree?.kept_revocations ?? await keptRevocations()
     }
     const stillValid = unpublished && status !== 'revoked' && status !== 'expired'
     const confirmed = stillValid
       ? await showConfirm(t('certificates.deleteUnrevocable'), {
         title: t('confirmDelete.title', { name: title }), confirmText: t('common.delete'), variant: 'danger',
       })
-      : await askDeletion(showConfirm, t, isUserCert ? 'clientCertificate' : isCA && data.uses_hsm ? 'caHsm' : type, title)
+      : await askDeletion(showConfirm, t, isUserCert ? 'clientCertificate' : isCA && data.uses_hsm ? 'caHsm' : type, title,
+        kept > 0 ? t('confirmDelete.keptRevocations', { count: kept }) : '')
     if (!confirmed) return
     try {
       onMutate?.()
@@ -384,6 +387,15 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       close()
     } catch (err) {
       showError(err.message || t('common.deleteFailed'))
+    }
+  }
+
+  // The count is a word of the dialog: without it the deletion is still asked
+  const keptRevocations = async () => {
+    try {
+      return await casService.keptRevocations?.([id]) || 0
+    } catch {
+      return 0
     }
   }
 

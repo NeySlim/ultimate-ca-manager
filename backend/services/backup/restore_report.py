@@ -36,10 +36,9 @@ def restore_audit_details(filename: str, results: Dict[str, Any]) -> str:
         if counts:
             details += f'; {label}: ' + ', '.join(
                 f'{name} ({count})' for name, count in sorted(counts.items()))
-    from .restore.revocations import gone_line, kept_line
-    for line in (kept_line(results.get('kept_revocations')), gone_line(results.get('kept_revocations'))):
-        if line:
-            details += f'; {line}'
+    from .restore.revocations import report_lines
+    for line in report_lines(results):
+        details += f'; {line}'
     return details
 
 
@@ -105,11 +104,9 @@ def with_restore_warnings(message: str, results: Dict[str, Any]) -> str:
             f'{len(fallbacks)} deploy {bindings} pinned to a cross-certificate '
             f'absent from this installation {were} reset to the automatic chain')
 
-    from .restore.revocations import gone_line, kept_line
-    kept = (results or {}).get('kept_revocations')
-    for line in (kept_line(kept), gone_line(kept)):
-        if line:
-            message += _clause(line)
+    from .restore.revocations import report_lines
+    for line in report_lines(results):
+        message += _clause(line)
 
     renamed = (results or {}).get('renamed') or []
     if renamed:
@@ -179,9 +176,8 @@ def restore_info_lines(results: Dict[str, Any]) -> list:
     results = results or {}
     lines = [f"Restored under another name: {_RENAMED_KIND.get(e['section'], e['section'])} "
              f"{e['from']} as {e['to']}" for e in results.get('renamed') or []]
-    from .restore.revocations import gone_line, kept_line
-    kept = results.get('kept_revocations')
-    lines += [line for line in (kept_line(kept), gone_line(kept)) if line]
+    from .restore.revocations import report_lines
+    lines += report_lines(results)
     for key, label in (('cleared_dependents', 'Deleted with a removed row'),
                        ('closed_dependents', 'Open requests cancelled on a removed row'),
                        ('unlinked_dependents', 'Lost their link to a removed row')):

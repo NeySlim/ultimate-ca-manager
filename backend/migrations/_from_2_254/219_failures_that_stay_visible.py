@@ -44,8 +44,10 @@ def _upgrade_sqlite(conn):
     conn.execute(TABLE.format(serial='INTEGER', timestamp='DATETIME'))
     conn.execute(INDEX)
     columns = {row[1] for row in conn.execute('PRAGMA table_info(deploy_deliveries)')}
-    if columns and 'failed_at' not in columns:
-        conn.execute('ALTER TABLE deploy_deliveries ADD COLUMN failed_at DATETIME')
+    if columns:
+        if 'failed_at' not in columns:
+            conn.execute('ALTER TABLE deploy_deliveries ADD COLUMN failed_at DATETIME')
+        # Whether or not this run added the column: SQLite may have kept it from a run cut before the update
         setting = (conn.execute(SETTING).fetchone()
                    if conn.execute('PRAGMA table_info(system_config)').fetchall() else None)
         conn.execute(LAST_FAILURES.format(since='?'), (_since(setting),))
@@ -61,9 +63,9 @@ def _upgrade_pg(conn):
     conn.execute(text(INDEX))
     inspector = inspect(conn)
     tables = inspector.get_table_names()
-    if 'deploy_deliveries' in tables and 'failed_at' not in {
-            c['name'] for c in inspector.get_columns('deploy_deliveries')}:
-        conn.execute(text('ALTER TABLE deploy_deliveries ADD COLUMN failed_at TIMESTAMP WITHOUT TIME ZONE'))
+    if 'deploy_deliveries' in tables:
+        if 'failed_at' not in {c['name'] for c in inspector.get_columns('deploy_deliveries')}:
+            conn.execute(text('ALTER TABLE deploy_deliveries ADD COLUMN failed_at TIMESTAMP WITHOUT TIME ZONE'))
         setting = conn.execute(text(SETTING)).fetchone() if 'system_config' in tables else None
         conn.execute(text(LAST_FAILURES.format(since='CAST(:since AS TIMESTAMP)')), {'since': _since(setting)})
     if 'notification_log' in tables:

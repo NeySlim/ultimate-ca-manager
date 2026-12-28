@@ -19,7 +19,7 @@ from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.cert_issuer import private_key_matches
 from utils.key_type import weak_ca_key_refusal
 from services.import_service import (
-    KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, resolve_ca_import_target, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, CertificateAlreadyHeld, update_ca_from_import,
+    KeyPasswordError, UnreadableCertificate, parse_certificate_file, extract_cert_info, resolve_ca_import_target, cross_mode_from, finish_cross_attach, AmbiguousImportTarget, CrossCertificateImport, ImportConflict, CertificateAlreadyHeld, refuse_compromised_ca_key, update_ca_from_import,
     install_on_pending_ca, find_pending_csr_for_certificate,
     keyless_duplicate_warnings, ca_awaits_certificate, holds_certificate, holds_later_certificate,
     later_certificate_held_message, keep_held_certificate, LaterCertificateHeld, CAOffline,
@@ -131,7 +131,7 @@ def import_ca():
             return error_response(str(e), 409, e.details)
         except ImportConflict as e:
             db.session.rollback()
-            return error_response(str(e), 409, e.details)
+            return error_response(str(e), 409, e.details, problem_type=e.problem_type)
         if attached:
             data = finish_cross_attach(existing_ca, attached, username)
             return created_response(data=data, message=f'Cross-certificate attached to CA "{existing_ca.descr}"')
@@ -179,7 +179,7 @@ def import_ca():
                     return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
                 except ImportConflict as e:
                     db.session.rollback()
-                    return error_response(str(e), 409, e.details)
+                    return error_response(str(e), 409, e.details, problem_type=e.problem_type)
                 except CrossCertificateImport as e:
                     db.session.rollback()
                     return error_response(str(e), 409, e.details)
@@ -219,7 +219,7 @@ def import_ca():
                 return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
             except ImportConflict as e:
                 db.session.rollback()
-                return error_response(str(e), 409, e.details)
+                return error_response(str(e), 409, e.details, problem_type=e.problem_type)
 
             ok, err = safe_commit(logger, "Failed to update CA", deadlock_retry=True)
             if not ok:
@@ -277,7 +277,8 @@ def import_ca():
             imported_from='manual'
         )
         # Deleted after its revocation and imported again: still revoked (#343)
-        CAService.apply_persisted_revocation(ca)
+        if not CAService.apply_persisted_revocation(ca):
+            refuse_compromised_ca_key(cert)
         # BR 1.1: a TLS subordinate of a CA in the mode is in it, published as a creation is
         from services.cabf import activation as cabf_activation
         cabf_activation.flow_down_linked([ca])
@@ -317,6 +318,9 @@ def import_ca():
     except FipsRestricted:
         db.session.rollback()
         raise  # the app handler answers 400 with the FIPS problem type
+    except ImportConflict as e:
+        db.session.rollback()
+        return error_response(str(e), 409, e.details, problem_type=e.problem_type)
     except (MalformedKey, KeyPasswordError, UnreadableCertificate) as e:
         db.session.rollback()
         return error_response(str(e), 400)

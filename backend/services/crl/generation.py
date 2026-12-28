@@ -18,6 +18,7 @@ from ._constants import REASON_MAP
 from .failures import clear_failure, note_failure
 from .numbering import allocate_crl_number
 from .query import CRLQueryMixin
+from .kept import take_back
 from .register import record_pending_crls
 from services.cabf import revocation as cabf_revocation
 
@@ -258,6 +259,7 @@ class CRLGenerationMixin:
         ca_private_key = _signing_key_for(ca, ca_cert)
 
         # What an uploaded CRL revoked for this CA goes on the ones UCM signs (RFC 5280 §3.3)
+        take_back(ca)
         record_pending_crls(ca, username)
         _run_housekeeping(ca_id)
 
@@ -382,7 +384,7 @@ class CRLGenerationMixin:
         except ValueError:
             raise
         except Exception as e:
-            note_failure(ca_id, e)
+            note_failure(ca_id, e, delta=True)
             raise
 
     @staticmethod
@@ -481,7 +483,7 @@ class CRLGenerationMixin:
             )
 
             db.session.add(crl_metadata)
-            clear_failure(ca)
+            clear_failure(ca, delta=True)
             db.session.commit()
         except Exception:
             db.session.rollback()

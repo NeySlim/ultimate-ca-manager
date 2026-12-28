@@ -49,6 +49,17 @@ describe('DeleteCATreeDialog', () => {
     expect(onDeleted).toHaveBeenCalledWith({ cas: 3, sub_cas: 2, certificates: 5 })
   })
 
+  it('says how many revocations stay for the return of the CA', () => {
+    const { unmount } = render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, kept_revocations: 2 }} onClose={vi.fn()} />)
+    tick()
+    expect(screen.getByTestId('ca-delete-tree-kept').textContent).toBe(
+      '2 final revocations are kept: if this CA is imported again, its next CRL lists them.')
+    unmount()
+    render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, kept_revocations: 0 }} onClose={vi.fn()} />)
+    tick()
+    expect(screen.queryByTestId('ca-delete-tree-kept')).toBeNull()
+  })
+
   it('agrees each count with its number', () => {
     render(<DeleteCATreeDialog ca={CA} tree={{ ...TREE, sub_cas: 1, certificates: 1 }} onClose={vi.fn()} />)
     expect(screen.getByTestId('ca-delete-tree-counts').textContent).toBe('1 sub-CA and 1 certificate in all')

@@ -792,7 +792,8 @@ class CACreationMixin:
             key_type, hsm_provider_id, hsm_key_id, hsm_key_label, hsm_key_algorithm
         )
         with _discarding_new_hsm_key(hsm_provider_id, hsm_key):
-
+            from services.compromised_keys import refuse_compromised_key
+            refuse_compromised_key(private_key.public_key())
             _refuse_on_violations(PolicyEvaluationService.enforce_rules(
                 policies, key_type=key_label_for_public_key(private_key.public_key()),
                 context=rule_context)[0])
@@ -892,7 +893,8 @@ class CACreationMixin:
         from services.import_service import (
             CADeletedDuringImport, CAKeyChanged, CAOffline, CertificateAlreadyHeld, CrossCertificateImport,
             LaterCertificateHeld, holds_certificate, holds_later_certificate, later_certificate_held_message,
-            lock_ca_row, refused_as_cross_certificate)
+            leave_former_revocation, lock_ca_row, refuse_compromised_ca_key, refused_as_cross_certificate,
+            stored_certificate_serial)
         from utils.ca_profile import validate_ca_certificate
         from utils.key_match import certificate_matches_private_key
 
@@ -944,6 +946,7 @@ class CACreationMixin:
         # Never rolled back to an earlier certificate of its key, as the smart import never awaits one
         if refuse_earlier and holds_later_certificate(ca, cert, replace_cross=replace_cross):
             raise LaterCertificateHeld(later_certificate_held_message(ca))
+        refuse_compromised_ca_key(cert)
 
         # 2. CA constraints (same rules as CA import)
         ca_warning = validate_ca_certificate(cert)
@@ -1024,6 +1027,7 @@ class CACreationMixin:
             before_install(ca)
         from services.ca import previous_certs
         previous_certs.keep(ca, cert, previous_certs.CSR_RENEWAL if ca.csr else previous_certs.REINSTALLED, username)
+        old_serial = stored_certificate_serial(ca)
         ca.crt = base64.b64encode(cert_pem).decode('utf-8')
         ca.subject = cert_subject
         ca.issuer = cert.issuer.rfc4514_string()
@@ -1040,20 +1044,21 @@ class CACreationMixin:
             cabf_activation.flow_down_linked([ca])
         else:  # a key that came with the certificate (had_key False) publishes as one imported alone
             cabf_activation.key_arrived(ca, had_key)
-        # A certificate the issuer's served external CRL already revoked for good arrives revoked (#494)
-        revoked_by_crl = False
-        if not ca.revoked:
-            from services.crl.external import revoke_from_served_crl
-            revoked_by_crl = revoke_from_served_crl(ca)
+        # A certificate its issuer already revoked, by its register or its served external CRL (#494), arrives revoked
+        from services.ca.ca_operations import CAOperationsMixin
+        leave_former_revocation(ca, cert, old_serial)
+        recorded = ca.persisted_revocation() is not None
+        arrives_revoked = CAOperationsMixin.apply_persisted_revocation(ca)
+        revoked_by = 'already revoked by its issuer' if recorded else "revoked by the issuer's external CRL"
 
-        chained_here, issuer_name, crl_reason = bool(ca.caref), cert.issuer.rfc4514_string(), ca.revoke_reason
+        chained_here, issuer_name, revoke_reason = bool(ca.caref), cert.issuer.rfc4514_string(), ca.revoke_reason
 
         def installed_text(chained_later=False):
             return (
                 f'External certificate installed (issuer: {issuer_name}, '
                 f'chained: {chained_here or chained_later}, renewal: {not was_pending}'
                 + (f", superseded serial: {superseded['serial']}" if superseded else '')
-                + (f", revoked by the issuer's external CRL: {crl_reason}" if revoked_by_crl else '')
+                + (f", {revoked_by}: {revoke_reason}" if arrives_revoked else '')
                 + ')'
             )
         installed = installed_text()
@@ -1130,6 +1135,8 @@ class CACreationMixin:
 
         decided_on = (ca.prv, ca.hsm_key_id, ca.crt)
         private_key = get_ca_signing_key(ca, allow_revoked=True)  # a CSR issues nothing
+        from services.compromised_keys import COMPROMISED_CA, refuse_compromised_key
+        refuse_compromised_key(private_key.public_key(), COMPROMISED_CA)
 
         subject = None
         key_usage = None

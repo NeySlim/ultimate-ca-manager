@@ -173,6 +173,11 @@ def _record_batch(ca_id: int, row_id: int, number: int, facts_of: dict, authorit
     db.session.flush()
     marked = _mark_rows(rows, number, username) if rows else []
     _mark_ca_certificates(facts_of, authorities, number, username)
+    if written:
+        # A 'good' cached before the entry was known never outlives it (RFC 6960 §2.2)
+        from models import OCSPResponse
+        from services.ocsp_service import twin_ca_ids
+        OCSPResponse.query.filter(OCSPResponse.ca_id.in_(twin_ca_ids(ca_id))).delete(synchronize_session=False)
     db.session.commit()
     from services.approval_gate import record_cancellations
     record_cancellations()
@@ -189,7 +194,10 @@ def _mark_rows(rows, number, username) -> list:
     records, marked = persisted_revocations_of(certs), []
     for cert in certs:
         record = records.get(cert.id)
-        if record is None or not apply_persisted_revocation(cert, record):
+        if record is None or (cert.revoked and (cert.revoked_at, cert.revoke_reason) == (
+                record.revoked_at, record.revoke_reason)):
+            continue  # a suspension every CRL lists again was told once
+        if not apply_persisted_revocation(cert, record):
             continue
         remember_if_compromised(cert)
         name = cert.descr or cert.subject or f'Cert #{cert.id}'
@@ -252,10 +260,27 @@ def _announce(marked, number, username) -> None:
             logger.error("Certificate %s revoked by an external CRL, not announced: %s", cert_id, e)
 
 
-def follow_holds(ca: CA, previous: Optional[dict], entries: dict) -> int:
-    """The suspensions the *previous* external CRL made follow the new one (*entries*): lifted when it no
-    longer lists them, dated as it dates them. A hold set in UCM has another date: untouched.
-    Returns the number lifted. No commit."""
+def announce_lifted(lifted, username) -> None:
+    """After the commit of the CRL that lifted them (``follow_holds``): what an unhold tells."""
+    from services.ocsp_service import OCSPService
+    from services.webhook_service import emit_cert_unheld
+    for cert_id in lifted:
+        try:
+            cert = db.session.get(Certificate, cert_id)
+            snapshot, caref = cert.to_dict(), cert.caref
+            for responder_ca_id in OCSPService.responder_cas_for_certificate(cert_id):
+                OCSPService.invalidate_ca_cache(responder_ca_id)
+            emit_cert_unheld(snapshot, ca_refid=caref, actor=username)
+        except Exception as e:  # noqa: BLE001 - the lift stands
+            db.session.rollback()
+            logger.error("Hold of certificate %s lifted by an external CRL, not announced: %s", cert_id, e)
+
+
+def follow_holds(ca: CA, previous: Optional[dict], entries: dict, number=None, username: str = 'system') -> list:
+    """The suspensions the *previous* external CRL made follow the new one (*entries*, CRL *number*): lifted
+    when it no longer lists them, dated as it dates them. A hold set in UCM has another date: untouched.
+    Returns the ids of the certificates lifted, their audit staged. No commit."""
+    from services.audit.staging import stage_audit_entry
     from utils.cert_issuer import same_key_refids
     hold = x509.ReasonFlags.certificate_hold
     moved = {}
@@ -267,9 +292,10 @@ def follow_holds(ca: CA, previous: Optional[dict], entries: dict) -> int:
             moved[canonical_serial(serial)] = entry[0], None
         elif now[1] == hold and now[0] != entry[0]:
             moved[canonical_serial(serial)] = entry[0], now[0]
+    lifted = []
     if not moved:
-        return 0
-    refids, columns, count = same_key_refids(ca), sorted(moved), 0
+        return lifted
+    refids, columns = same_key_refids(ca), sorted(moved)
     for start in range(0, len(columns), BATCH):
         for record in RevokedSerial.query.filter(
                 RevokedSerial.caref.in_(refids), RevokedSerial.serial_number.in_(columns[start:start + BATCH]),
@@ -279,13 +305,18 @@ def follow_holds(ca: CA, previous: Optional[dict], entries: dict) -> int:
                 continue
             values = ({'revoked': False, 'revoked_at': None, 'revoke_reason': None, 'invalidity_at': None}
                       if since is None else {'revoked_at': since})
-            Certificate.query.filter(
+            held = Certificate.query.filter(
                 Certificate.caref.in_(refids), Certificate.serial_number == record.serial_number,
-                Certificate.revoke_reason.in_(HOLD_REASONS), Certificate.revoked_at == made_at,
-            ).update(values, synchronize_session='fetch')
+                Certificate.revoke_reason.in_(HOLD_REASONS), Certificate.revoked_at == made_at)
+            for cert in held.order_by(Certificate.id).all() if since is None else ():
+                stage_audit_entry(
+                    action='certificate_unheld', resource_type='certificate', resource_id=str(cert.id),
+                    resource_name=cert.descr or cert.refid, username=username, success=True,
+                    details=f'Certificate hold removed: the external CRL #{number} of its CA no longer lists it')
+                lifted.append(cert.id)
+            held.update(values, synchronize_session='fetch')
             if since is None:
                 db.session.delete(record)
-                count += 1
             else:
                 record.revoked_at = since
-    return count
+    return lifted

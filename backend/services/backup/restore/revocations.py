@@ -32,11 +32,14 @@ def keep_final_revocations(backup_data, replacement=None) -> Dict[str, Any]:
     None for a merge). ``{'count', 'names'}`` of those the archive does not carry, and ``'gone'``: the
     removed authorities that held some. No commit."""
     from services.crl.content import known_final_revocations
+    from services.crl.kept import keep_revocations
     from services.crl.missing import describe
     from utils.serial_format import canonical_serial
     archived = _archived_final(backup_data)
     doomed = replacement.doomed.get('certificate_authorities', set()) if replacement is not None else set()
+    leaving = {refid for (refid,) in db.session.query(CA.refid).filter(CA.id.in_(doomed))} if doomed else set()
     count, names, gone, staying = 0, [], [], []
+    _relink_revoked_ca_certificates()
     issuers = _issuers_with_revocations()
     for ca in CA.query.filter(CA.crt.isnot(None), CA.crt != '').order_by(CA.id).all():
         if ca.refid not in issuers:
@@ -44,6 +47,7 @@ def keep_final_revocations(backup_data, replacement=None) -> Dict[str, Any]:
         known = known_final_revocations(ca, refids=[ca.refid])
         if ca.id in doomed:
             if known:
+                keep_revocations(ca, leaving=leaving)
                 gone.append({'ca': ca.descr, 'count': len(known)})
             continue
         staying.append(ca.refid)
@@ -61,6 +65,16 @@ def keep_final_revocations(backup_data, replacement=None) -> Dict[str, Any]:
     if replacement is not None:
         _spare_records(replacement, staying)
     return {'count': count, 'names': names, 'gone': gone}
+
+
+def _relink_revoked_ca_certificates() -> None:
+    """A revoked cross or replaced certificate whose issuer was deleted then imported again names it anew."""
+    from services.ca.cross_certs import issuer_of
+    known = db.session.query(CA.refid)
+    for model in (CACrossCertificate, CAPreviousCertificate):
+        for row in model.query.filter(model.revoked.is_(True), db.or_(
+                model.issuer_caref.is_(None), model.issuer_caref.notin_(known))).order_by(model.id):
+            issuer_of(row, store=True)
 
 
 def _issuers_with_revocations() -> set:
@@ -96,14 +110,20 @@ def _named(ca, item) -> str:
 
 def _spare_records(replacement, refids) -> None:
     """The final records of the authorities that stay leave the rows the replacement removes."""
-    ids = replacement.doomed.get('revoked_serials')
-    if not ids:
+    if not replacement.doomed.get('revoked_serials'):
         return
-    for refid in refids:
-        ids -= {row_id for (row_id,) in _final_records(refid).with_entities(RevokedSerial.id)}
+    _spare(replacement, 'revoked_serials', {
+        row_id for refid in refids for (row_id,) in _final_records(refid).with_entities(RevokedSerial.id)})
+
+
+def _spare(replacement, section, spared) -> None:
+    ids = replacement.doomed.get(section)
+    if ids is None:
+        return
+    ids -= spared
     if not ids:
-        del replacement.doomed['revoked_serials']
-        replacement.order = [name for name in replacement.order if name != 'revoked_serials']
+        del replacement.doomed[section]
+        replacement.order = [name for name in replacement.order if name != section]
 
 
 def align_restored_cas(backup_data) -> List[Dict[str, Any]]:
@@ -132,14 +152,76 @@ def kept_line(kept: Optional[Dict[str, Any]]) -> str:
         return ''
     count, names = kept['count'], kept.get('names') or []
     more = f' and {count - len(names)} more' if count > len(names) else ''
-    return f"{count} revocation(s) made since the backup were kept: {'; '.join(names)}{more}"
+    return f"{count} revocation(s) the backup does not carry were kept: {'; '.join(names)}{more}"
 
 
 def gone_line(kept: Optional[Dict[str, Any]]) -> str:
-    """One sentence on the authorities removed with revocations of their own, '' when none."""
+    """One sentence on the authorities removed whose revocations are kept for their return, '' when none."""
     gone = (kept or {}).get('gone') or []
     if not gone:
         return ''
     listed = '; '.join(f"{one['ca']} ({one['count']})" for one in gone[:SHOWN])
     more = f' and {len(gone) - SHOWN} more' if len(gone) > SHOWN else ''
-    return f'CAs removed by the restore, with their revocations: {listed}{more}'
+    return ('CAs removed by the restore, their revocations kept in case the CA comes back: '
+            f'{listed}{more}')
+
+
+def report_lines(results: Dict[str, Any]) -> List[str]:
+    """What a restore says of the revocations and certificates it kept over its archive, a sentence each."""
+    results = results or {}
+    kept, ssh = results.get('kept_revocations'), results.get('kept_ssh_revocations') or {}
+    lines = [kept_line(kept), gone_line(kept)]
+    for entries, said in (
+            (ssh.get('kept'), '{} SSH revocation(s) the backup does not carry were kept in the KRL: '),
+            (ssh.get('gone'), '{} SSH CA(s) removed by the restore, with their KRL: '),
+            (results.get('kept_certificates'), '{} certificate(s) renewed since the backup were kept: '),
+            (results.get('planned_revocations'), '{} planned revocation(s) put back by the restore: ')):
+        if entries:
+            more = f' and {len(entries) - SHOWN} more' if len(entries) > SHOWN else ''
+            lines.append(said.format(len(entries)) + '; '.join(entries[:SHOWN]) + more)
+    return [line for line in lines if line]
+
+
+def keep_ssh_revocations(backup_data, replacement=None) -> Dict[str, List[str]]:
+    """The KRL loses no line of an SSH CA that stays: a revoked certificate the replacement removes leaves
+    a tombstone, and the tombstones here stay. A revoked row the archive carries is ``KEPT_STATES``'s.
+    ``{'kept': names the archive does not carry as revoked, 'gone': SSH CAs removed}``. No commit."""
+    from models.ssh import SSHCertificate, SSHCertificateAuthority, SSHRevocationTombstone
+    from services.ssh_cert.management import tombstone_of
+    from utils.datetime_utils import utc_now
+    kept, gone = [], []
+    if not isinstance(backup_data.get('ssh_certificates'), list):
+        return {'kept': kept, 'gone': gone}
+    doomed = replacement.doomed if replacement is not None else {}
+    removed_cas = doomed.get('ssh_cas', set())
+    archived = {row.get('refid') for row in backup_data['ssh_certificates'] if row.get('revoked')}
+    archived |= {row.get('refid') for row in backup_data.get('ssh_revocation_tombstones') or []}
+    names = {ca_id: descr for ca_id, descr in db.session.query(SSHCertificateAuthority.id, SSHCertificateAuthority.descr)}
+    lost: Dict[int, int] = {}
+    stones, spared = [], set()
+    for row in [*SSHCertificate.query.filter(SSHCertificate.revoked.is_(True), SSHCertificate.valid_to > utc_now())
+                .order_by(SSHCertificate.id), *SSHRevocationTombstone.query.order_by(SSHRevocationTombstone.id)]:
+        if row.ssh_ca_id in removed_cas:
+            lost[row.ssh_ca_id] = lost.get(row.ssh_ca_id, 0) + 1
+            continue
+        if isinstance(row, SSHRevocationTombstone):
+            spared.add(row.id)
+        elif row.id in doomed.get('ssh_certificates', ()):
+            stones.append(tombstone_of(row))
+        if row.refid not in archived:
+            kept.append(f"{row.key_id or 'SSH certificate'} (SSH CA {names.get(row.ssh_ca_id)}, serial {row.serial}, "
+                        f"revoked {str(row.revoked_at or '')[:10]})")
+    db.session.add_all(stones)
+    db.session.flush()
+    if replacement is not None:
+        _spare(replacement, 'ssh_revocation_tombstones', spared)
+    gone = [f'{names.get(ca_id)} ({count})' for ca_id, count in lost.items()]
+    return {'kept': kept, 'gone': gone}
+
+
+def read_uploaded_crls_again() -> None:
+    """After a replacement: the suspensions an uploaded CRL lists left the register with the rows removed, the
+    scheduler's pass or the next CRL signed records the CRLs still served again."""
+    from models.crl import CRLMetadata
+    CRLMetadata.query.filter(CRLMetadata.is_external.is_(True)).update(
+        {'entries_recorded': None}, synchronize_session='fetch')

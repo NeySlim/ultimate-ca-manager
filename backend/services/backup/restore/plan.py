@@ -36,6 +36,10 @@ class RestoreValidationError(ValueError):
 _MAPPING_SECTIONS = {'configuration', 'https_server'}
 
 
+# Links that name the certificate a record held, not the record (versions._follow)
+NAMES_THE_CERTIFICATE = ('approval_requests', 'revoked_serials', 'discovered_certificates')
+
+
 class RestorePlan:
     """The decisions taken before the first write."""
 
@@ -86,6 +90,9 @@ class RestorePlan:
         self.audit_created: List[Any] = []
         # Columns of a final state kept here (kept_states.put_back), per section and row identity
         self.kept: Dict[Tuple[str, Tuple], frozenset] = {}
+        # Records a merge leaves on the certificate they were renewed with here, by refid: the row that
+        # holds the archive's certificate as an earlier one
+        self.earlier_versions: Dict[str, Any] = {}
 
     # -- building ---------------------------------------------------------
 
@@ -259,7 +266,9 @@ class RestorePlan:
                     f"left empty ({why})")
             return None
 
-        return self._id_of(target, identity, translate=translate)
+        earlier = self.earlier_versions.get(identity.get('refid')) if target == 'certificates' \
+            and section_name in NAMES_THE_CERTIFICATE else None
+        return earlier.id if earlier is not None else self._id_of(target, identity, translate=translate)
 
     def id_for(self, section_name: str, identity: Dict[str, Any]) -> Optional[Any]:
         """The id here of the row an archived identity names, from the last refresh."""

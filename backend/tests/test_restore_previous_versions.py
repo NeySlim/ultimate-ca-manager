@@ -1,5 +1,6 @@
-"""An archive made before a renewal, restored over the renewed certificate: the record takes back the
-certificate this instance holds as an earlier version (a serial is unique under its CA)."""
+"""An archive made before a renewal, restored over the renewed certificate: a replacement gives the record
+back the certificate this instance holds as an earlier version (a serial is unique under its CA), a merge
+leaves it on the renewed one. A planned revocation cancelled here comes back only in a replacement."""
 from datetime import datetime
 
 import pytest
@@ -26,48 +27,129 @@ def _renewed(row, issuer):
     return version
 
 
-@pytest.mark.parametrize('mode', ['merge', 'replace'])
-def test_the_record_takes_back_the_certificate_an_earlier_version_held(target, mode):  # noqa: F811
+def test_a_replacement_takes_back_the_certificate_an_earlier_version_held(target):  # noqa: F811
     _user('version-back-admin')
     issuer = _authority_row('version-back-ca')
     row = _certificate_row('version-back', issuer)
     db.session.commit()
     serial, crt = row.serial_number, row.crt
     blob = _snapshot()
-    _renewed(row, issuer)
+    version = _renewed(row, issuer)
+    db.session.add(ApprovalRequest(request_type='certificate', status='approved', certificate_id=version.id))
+    db.session.commit()
     assert row.serial_number != serial
 
-    _restore(blob, mode=mode)
+    results = _restore(blob, mode='replace')
 
     db.session.expire_all()
     [only] = Certificate.query.filter(Certificate.caref == 'version-back-ca').all()
     assert (only.refid, only.serial_number, only.crt, only.archived) == ('version-back', serial, crt, False)
+    assert 'kept_certificates' not in results
 
 
 @pytest.mark.parametrize('recorded', [True, False])  # False: under a CA UCM holds no record for
-def test_a_merge_keeps_the_revocation_and_the_request_of_the_version(target, recorded):  # noqa: F811
+def test_a_merge_leaves_the_record_on_its_renewed_certificate(target, recorded):  # noqa: F811
+    """The certificate in service and its key stay; the archive's is the earlier version held here, with
+    its revocation and the requests that name it."""
+    from services.backup.restore_report import with_restore_warnings
     issuer = _authority_row('version-kept-ca')
     row = _certificate_row('version-kept', issuer)
+    asked_at = datetime(2026, 1, 2, 3, 4, 5)
+    db.session.add(KeyRecoveryRequest(cert_id=row.id, cert_refid=row.refid, reason='r', status='pending',
+                                      requested_by='t', requested_at=asked_at))
+    db.session.add(ApprovalRequest(request_type='certificate', status='approved', certificate_id=row.id))
     db.session.commit()
     blob = _snapshot()
     version = _renewed(row, issuer)
+    KeyRecoveryRequest.query.update({'cert_id': version.id, 'cert_refid': version.refid})
     if recorded:
         _record(version, 'superseded')
     version.revoked, version.revoke_reason, version.revoked_at = True, 'superseded', datetime(2026, 3, 4, 5, 6, 7)
-    db.session.add(KeyRecoveryRequest(cert_id=version.id, cert_refid=version.refid, reason='r', status='pending',
-                                      requested_by='t', requested_at=utc_now()))
-    db.session.add(ApprovalRequest(request_type='certificate', status='approved', certificate_id=version.id))
     db.session.commit()
+    here = {c.id: (c.refid, c.serial_number, c.crt, c.prv, c.version_of_id, c.revoked, c.revoke_reason)
+            for c in Certificate.query}
+    version_id, version_ref, new_serial = version.id, version.refid, row.serial_number
+
+    for _ in range(2):  # a second merge changes nothing more
+        results = _restore(blob, mode='merge')
+        db.session.expire_all()
+        assert {c.id: (c.refid, c.serial_number, c.crt, c.prv, c.version_of_id, c.revoked, c.revoke_reason)
+                for c in Certificate.query} == here
+        assert [r.certificate_id for r in ApprovalRequest.query] == [version_id]
+        assert [(r.cert_id, r.cert_refid) for r in KeyRecoveryRequest.query] == [(version_id, version_ref)]
+        assert {r.certificate_id for r in RevokedSerial.query} == ({version_id} if recorded else {None})
+        [line] = results['kept_certificates']
+        assert 'version-kept' in line and new_serial in line and 'stays an earlier certificate' in line
+        assert '1 certificate(s) renewed since the backup were kept: ' + line in with_restore_warnings('Done.', results)
+
+
+def test_a_merge_takes_the_revocation_the_archive_has_of_the_version(target):  # noqa: F811
+    issuer = _authority_row('version-graver-ca')
+    row = _certificate_row('version-graver', issuer)
+    row.revoked, row.revoke_reason, row.revoked_at = True, 'keyCompromise', datetime(2026, 3, 4, 5, 6, 7)
+    _record(row, 'keyCompromise')
+    db.session.commit()
+    blob = _snapshot()
+    RevokedSerial.query.delete()
+    row.revoked, row.revoke_reason, row.revoked_at = False, None, None
+    version = _renewed(row, issuer)
 
     _restore(blob, mode='merge')
 
     db.session.expire_all()
-    [only] = Certificate.query.filter(Certificate.caref == 'version-kept-ca').all()
-    assert {r.certificate_id for r in ApprovalRequest.query.filter_by(status='approved')} == {only.id}
-    assert (only.refid, only.revoked, only.revoke_reason) == ('version-kept', True, 'superseded')
-    assert {r.certificate_id for r in RevokedSerial.query.filter_by(serial_number=only.serial_number)} <= {only.id, None}
-    asked = KeyRecoveryRequest.query.filter_by(requested_by='t').one()
-    assert (asked.cert_id, asked.cert_refid) == (only.id, only.refid)
+    held = db.session.get(Certificate, version.id)
+    assert (held.revoked, held.revoke_reason, held.revoked_at) == (True, 'keyCompromise', datetime(2026, 3, 4, 5, 6, 7))
+    assert RevokedSerial.query.one().certificate_id == version.id
+    assert not Certificate.query.filter_by(refid='version-graver').one().revoked
+
+
+def test_a_merge_leaves_a_certificate_renewed_when_no_version_was_kept(target):  # noqa: F811
+    """Renewed by a release that kept no earlier certificate: the one in service and its key still stay."""
+    issuer = _authority_row('version-none-ca')
+    row = _certificate_row('version-none', issuer)
+    db.session.commit()
+    blob = _snapshot()
+    db.session.delete(_renewed(row, issuer))
+    db.session.commit()
+    here = (row.serial_number, row.crt, row.prv)
+
+    results = _restore(blob, mode='merge')
+
+    db.session.expire_all()
+    [only] = Certificate.query.filter(Certificate.caref == 'version-none-ca').all()
+    assert (only.serial_number, only.crt, only.prv) == here
+    assert 'was not restored' in results['kept_certificates'][0]
+
+
+@pytest.mark.parametrize('mode', ['merge', 'replace'])
+@pytest.mark.parametrize('planned', [(versions.AFTER_DAYS, datetime(2027, 6, 1)), (versions.AFTER_DEPLOYMENT, None)],
+                         ids=['on a date', 'after deployment'])
+def test_a_cancelled_planned_revocation(target, mode, planned):  # noqa: F811
+    """A merge never puts it back; a replacement does, and the report names it."""
+    from services.backup.restore_report import with_restore_warnings
+    _user('version-plan-admin')
+    issuer = _authority_row('version-plan-ca')
+    version = _renewed(_certificate_row('version-plan', issuer), issuer)
+    version.old_certificate_policy, version.planned_revocation_at = planned
+    db.session.commit()
+    version_id, blob = version.id, _snapshot()
+    unchanged = _restore(blob, mode=mode)
+    assert 'planned_revocations' not in unchanged  # planned here as in the archive
+    assert versions.cancel_planned_revocation(version_id)
+    db.session.commit()
+
+    results = _restore(blob, mode=mode)
+
+    db.session.expire_all()
+    held = Certificate.query.filter(Certificate.version_of_id.isnot(None)).one()
+    state = (held.old_certificate_policy, held.planned_revocation_at)
+    if mode == 'merge':
+        assert state == (versions.KEEP, None) and 'planned_revocations' not in results
+        return
+    assert state == planned
+    said = with_restore_warnings('Done.', results)
+    assert '1 planned revocation(s) put back by the restore: version-plan' in said
+    assert ('on 2027-06-01' if planned[1] else 'after its replacement is deployed') in said
 
 
 def test_an_archive_made_after_the_renewal_brings_both_back(target):  # noqa: F811

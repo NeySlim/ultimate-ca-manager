@@ -4035,6 +4035,7 @@
           "pending_refused": "{{target}} にインストールされていません",
           "cross_certificate_refused": "クロス証明書が拒否されました",
           "weak_key": "鍵が弱すぎます",
+          "compromised_key": "Key revoked as compromised",
           "duplicate_serial": "シリアル番号 {{serial}} の別の証明書がこの CA の下にすでに保存されています",
           "held_meanwhile": "インポート中に {{target}} がこの証明書を受け取りました",
           "ca_held": "すでに UCM にあります",
@@ -11122,7 +11123,9 @@
       "certificate": "この証明書に関する承認リクエストは残ります。",
       "group": "ポリシーのリクエストを承認するグループは削除されません。先にポリシーで別のグループを選択してください。"
     },
-    "hsmKeysStay": "HSM に保持されている鍵は HSM に残り、引き続き署名できます。破棄するには HSM ページで削除してください。"
+    "hsmKeysStay": "HSM に保持されている鍵は HSM に残り、引き続き署名できます。破棄するには HSM ページで削除してください。",
+    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
+    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
   },
   "forbiddenPage": {
     "title": "このページへのアクセス権がありません",

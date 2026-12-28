@@ -322,7 +322,7 @@ class ExternalCRLMixin:
         as final raises ExternalCRLIncomplete unless *confirm_missing* is the fingerprint
         of exactly the revocations it lacks (RFC 5280 §3.3).
         """
-        from .register import follow_holds, record_crl_entries, record_pending_crls
+        from .register import announce_lifted, follow_holds, record_crl_entries, record_pending_crls
         known = db.session.get(CA, ca_id)
         if known is not None and known.crt:
             record_pending_crls(known, username)  # what an earlier CRL revoked counts below
@@ -469,7 +469,7 @@ class ExternalCRLMixin:
         publish_serials(ca, [entry.serial_number for entry in _own_entries(crl)])
         # Same transaction as the CRL: a refused CRL revokes nothing (#494)
         effects = _sync_listed_cas(ca, crl, children, username)
-        follow_holds(ca, previous, parsed)
+        lifted = follow_holds(ca, previous, parsed, stored_number, username)
 
         # Drop the CA's cached OCSP responses in the same transaction: a
         # pre-generated 'good' answer must not outlive a CRL that revokes the
@@ -508,6 +508,7 @@ class ExternalCRLMixin:
             username=username,
         )
         _audit_effects(effects, ca, stored_number, username)
+        announce_lifted(lifted, username)
         from services.approval_gate import record_cancellations
         record_cancellations()
         from models.ca import clear_request_caches

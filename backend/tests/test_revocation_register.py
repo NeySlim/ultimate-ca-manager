@@ -233,6 +233,66 @@ def test_a_hold_leaves_with_the_crl_that_lists_it_no_more_and_a_local_hold_stays
         assert _record(root, local.serial_number) is not None
 
 
+def test_a_suspension_is_told_once_and_its_lift_too(app, auth_client, root, monkeypatch):
+    from services import webhook_service
+    told = []
+    monkeypatch.setattr(webhook_service, 'emit_cert_revoked', lambda cert, **_: told.append(('revoked', cert['id'])))
+    monkeypatch.setattr(webhook_service, 'emit_cert_unheld', lambda cert, **_: told.append(('unheld', cert['id'])))
+    leaf = _leaf(root['key'], root['cert'])
+    cert_id, held = _stored(app, root, leaf), (leaf.serial_number, _ago(hours=2), R.certificate_hold, None)
+
+    def audits(action):
+        with app.app_context():
+            return AuditLog.query.filter_by(action=action, resource_id=str(cert_id)).count()
+    for number in (1, 2, 3):
+        assert _upload(auth_client, root['id'], _crl(
+            root['key'], root['cert'], number=number, entries=[held])).status_code == 200
+    assert (audits('cert_revoked'), told) == (1, [('revoked', cert_id)])
+    assert _upload(auth_client, root['id'], _crl(root['key'], root['cert'], number=4)).status_code == 200
+    assert (audits('certificate_unheld'), told[1:]) == (1, [('unheld', cert_id)])
+    # Made final by a later CRL, it is told again
+    for number, reason in ((5, R.certificate_hold), (6, R.key_compromise)):
+        assert _upload(auth_client, root['id'], _crl(root['key'], root['cert'], number=number, entries=[
+            (*held[:2], reason, None)])).status_code == 200
+    assert (audits('cert_revoked'), told[2:]) == (3, [('revoked', cert_id)] * 2)
+
+
+def test_a_lift_the_install_undoes_is_not_told(app, auth_client, root, monkeypatch):
+    """The audit of a lift is in the transaction of the CRL that makes it."""
+    from services.crl import external
+    leaf = _leaf(root['key'], root['cert'])
+    cert_id = _stored(app, root, leaf)
+    assert _upload(auth_client, root['id'], _crl(root['key'], root['cert'], number=1, entries=[
+        (leaf.serial_number, _ago(hours=2), R.certificate_hold, None)])).status_code == 200
+    follow = register.follow_holds
+
+    def fail(*args):
+        assert follow(*args) == [cert_id]
+        raise RuntimeError('cut')
+    monkeypatch.setattr(register, 'follow_holds', fail)
+    with app.app_context():
+        with pytest.raises(RuntimeError, match='cut'):
+            external.ExternalCRLMixin.install_external_crl(root['id'], _crl(root['key'], root['cert'], number=2))
+        db.session.rollback()
+        assert db.session.get(Certificate, cert_id).revoked is True
+        assert AuditLog.query.filter_by(action='certificate_unheld', resource_id=str(cert_id)).count() == 0
+
+
+def test_a_revocation_taken_up_from_an_older_crl_drops_the_cached_good_answers(app, auth_client, root):
+    from models import OCSPResponse
+    leaf = _leaf(root['key'], root['cert'])
+    assert _upload(auth_client, root['id'], _crl(root['key'], root['cert'], entries=[
+        (leaf.serial_number, _ago(hours=1), R.key_compromise, None)])).status_code == 200
+    with app.app_context():
+        _forget_register(_served(root).id, root)
+        now = _ago().replace(tzinfo=None)
+        db.session.add(OCSPResponse(ca_id=root['id'], cert_serial=f'{leaf.serial_number:x}:sha256', status='good',
+                                    response_der=b'good', this_update=now, next_update=now + timedelta(hours=24)))
+        db.session.commit()
+        register.record_pending_crls(db.session.get(CA, root['id']))
+        assert OCSPResponse.query.filter_by(ca_id=root['id']).count() == 0
+
+
 def test_the_hold_of_the_served_crl_is_not_lifted_in_ucm(app, auth_client, root):
     leaf = _leaf(root['key'], root['cert'])
     cert_id = _stored(app, root, leaf)

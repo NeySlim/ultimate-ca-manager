@@ -221,6 +221,12 @@ def _size_blocker(root, certificates):
                        f'{MAX_TREE_CERTIFICATES} one deletion takes: {ONE_BY_ONE}'}
 
 
+def kept_revocations(cas) -> int:
+    """How many final revocations of unexpired certificates outlive the deletion of ``cas``."""
+    from services.crl.kept import to_keep
+    return sum(len(to_keep(ca)) for ca in cas)
+
+
 def preview(root, actor) -> dict:
     """What deleting ``root`` with what it issued would remove, and what refuses it, ``actor``
     weighed against the revocation policies. Reads only."""
@@ -233,8 +239,10 @@ def preview(root, actor) -> dict:
     except PolicyEvaluationFailed:
         blockers.append({'ca_id': root.id, 'ca_name': ca_name(root), 'reason': 'policy_error',
                          'message': POLICY_FAILED, 'names': [], 'count': 0})
+    to_revoke = _cabf_to_revoke(cas)
     return {'id': root.id, 'name': ca_name(root), 'cas': len(cas), 'sub_cas': len(cas) - 1,
-            'certificates': certificates, 'cabf_to_revoke': len(_cabf_to_revoke(cas)),
+            'certificates': certificates, 'cabf_to_revoke': len(to_revoke),
+            'kept_revocations': kept_revocations(cas) + len(to_revoke),
             **_enrolments_preview(cas), 'blockers': blockers, 'can_delete': not blockers}
 
 

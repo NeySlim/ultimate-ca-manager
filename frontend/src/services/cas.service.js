@@ -48,6 +48,12 @@ export const casService = {
       revocationReason ? { confirm, revocation_reason: revocationReason } : { confirm })
   },
 
+  // How many final revocations the deletion of these CAs keeps for their return
+  async keptRevocations(ids) {
+    const res = await apiClient.get(`/cas/kept-revocations?ids=${ids.join(',')}`)
+    return (res?.data ?? res)?.kept_revocations || 0
+  },
+
   // What turning the CA/Browser Forum mode on would break (#483); changes nothing
   async cabfPreflight(id) {
     return apiClient.get(`/cas/${id}/cabf-preflight`)
