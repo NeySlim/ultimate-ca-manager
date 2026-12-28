@@ -292,6 +292,7 @@ tests/test_settings_unusable_values.py
 tests/test_search_alternative_names.py
 tests/test_hsm_side_by_side.py
 tests/test_ca_signature_keeps_no_connection.py
+tests/test_scep_sent_twice.py
 tests/test_protocol_renewal*.py
 tests/test_import_audit_chain.py
 tests/test_sso_strict_bodies.py
