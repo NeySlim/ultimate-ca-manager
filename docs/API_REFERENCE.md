@@ -1560,15 +1560,18 @@ goes on working (NIST SP 1800-16B 5.1.12). `old_certificate` says what becomes o
 
 | Value | The replaced certificate |
 |-------|--------------------------|
-| `after_deployment` | revoked (`superseded`) one hour after every enabled deployment of the record delivered the new certificate and its reload command succeeded. Without a deployment, or when one has no reload command or is an HTTP target, nothing proves the new certificate is in use: it stays valid until its end |
+| `after_deployment` | revoked (`superseded`) one hour after every deployment of the record delivered the new certificate and its reload command succeeded; a paused one, by itself or with its server, holds the revocation until it is enabled and delivered, or removed. Without a deployment, or when one has no reload command or is an HTTP target, nothing proves the new certificate is in use: it stays valid until its end |
 | `after_days` | revoked `old_certificate_days` days after the renewal (1 to 3650, 7 when absent), or left to its end when that comes first |
 | `keep` | valid until its end |
 | `now` | revoked with the renewal: a service that still uses it stops working |
 
 Without `old_certificate`, the instance's default applies (`old_certificate` of
 [Auto-Renewal](#auto-renewal), `after_deployment` until it is changed). Another value, or
-`old_certificate_days` with another choice than `after_days`, answers `400`. When the renewal needs an
-approval, the choice is kept in the request and shown to the approver. The response carries
+`old_certificate_days` with another choice than `after_days`, answers `400`. Where a policy requires approval to
+revoke the certificate, only an administrator revokes through a renewal: for anyone else the default is `keep`, and
+another choice answers `403` (renew it, then ask for the revocation of the previous version). Scheduled renewals
+follow the instance's default. When the renewal needs an approval, the choice is kept in the request and shown to the
+approver; a request made before 3.14, which carries none, keeps the replaced certificate. The response carries
 `previous_version`, the replaced certificate as [Previous versions](#previous-versions) returns it. Both
 members of a hybrid pair follow the same choice. A certificate whose key is recorded as compromised
 is not renewed (`409`), by a Microsoft CA or an ACME CA neither: issue another one with a new key, deploy it, then
@@ -1581,9 +1584,9 @@ A certificate issued by a Microsoft CA is renewed through its connection; there,
 GET /api/v2/certificates/{cert_id}/versions
 DELETE /api/v2/certificates/{cert_id}/planned-revocation
 ```
-- `versions` (`read:certificates`) lists the certificates the renewals of this one replaced, latest first: `id`, `refid`, `serial_number`, `valid_from`, `valid_to`, `status`, `revoked`, `revoked_at`, `revoke_reason`, `key_algorithm`, `has_private_key`, `version_of_id`, `replaced_at`, `old_certificate_policy` (what the renewal chose), `planned_revocation_at` (when it is due, `null` when nothing is dated), `replacement_deployed_at` (when every deployment was seen using a later certificate) and `deployment`: `ready`, `no_deployment` or `no_reload`, whether the deployments of the record can prove that, `null` once they did.
+- `versions` (`read:certificates`) lists the certificates the renewals of this one replaced, latest first: `id`, `refid`, `serial_number`, `valid_from`, `valid_to`, `status`, `revoked`, `revoked_at`, `revoke_reason`, `key_algorithm`, `has_private_key`, `version_of_id`, `replaced_at`, `old_certificate_policy` (what the renewal chose), `planned_revocation_at` (when it is due, `null` when nothing is dated), `replacement_deployed_at` (when every deployment was seen using a later certificate) and `deployment`: `ready`, `no_deployment`, `no_reload` or `paused` (a deployment or its server is disabled), whether the deployments of the record can prove that, `null` once they did.
 - `planned-revocation` (`write:certificates`), on the `id` of a version, cancels its revocation and keeps it until its end; `409` when nothing is planned any more. Audited `certificate_planned_revocation_cancelled`.
-- `GET /api/v2/certificates/{cert_id}` adds `previous_versions` (`total` and `valid`), `old_certificate_default` (the default choice, with `deployment` as above; `null` on a version) and, on a version, `current_version` (`id`, `descr`, `common_name`; `null` when gone or outside the caller's scope).
+- `GET /api/v2/certificates/{cert_id}` adds `previous_versions` (`total` and `valid`), `old_certificate_default` (the choice a renewal by the caller makes by default, with `deployment` as above, and `held_by`, the policy that requires approval to revoke this certificate and leaves only `keep`, else `null`; `null` on a version) and, on a version, `current_version` (`id`, `descr`, `common_name`; `null` when gone or outside the caller's scope).
 - A version is left out of the certificate list, of the statistics and of the reports, where the record stands for it; `status=archived` lists it, and a search by its serial finds it. It is not renewed (`409`). It stays in UCM until it is deleted, or until `crl_auto_delete_expired_revoked` removes it once revoked and expired, which never happens to one whose private key UCM holds. Deleting the record keeps its versions.
 
 ### Revoke Certificate
@@ -1613,7 +1616,16 @@ certificate still valid are revoked with it, for the same reason, except that a 
 approval, which revokes them all: such a request answers `400` for a non-administrator. A revocation
 waiting for approval while the certificate is renewed applies to the certificate it was asked for, now a
 previous version; it is closed as rejected when its reason is `keyCompromise` and the renewed certificate
-kept the same key: ask again.
+kept the same key: ask again. A revocation made directly closes a pending request only when it covers the
+certificate, by its serial, and the previous versions the request names.
+
+`previous_revoked` and `previous_not_revoked` name them in the answer (`id`, `serial_number`), for a caller who may
+read them. One that could not be revoked carries `retried`: when `true`, UCM tries again every five minutes.
+
+**`same_key_certificates`**, after a revocation for `keyCompromise`, names the certificates still valid on the same
+key, which must be revoked too: `certificates` (`id`, `name`, `serial_number`), those the caller may read, and
+`others`, `true` when there are some it may not read. `null` when there is none. The bulk revocation gives one for the
+whole batch, and an approved revocation gives it in `certificate`.
 
 A certificate carrying noRevAvail (`no_rev_avail`) is revoked without a CRL: the row says revoked, an
 mTLS sign-in with it is refused and the OCSP responder answers revoked if asked, but no revocation
@@ -1809,7 +1821,8 @@ Bulk renewal also renews the other member of each hybrid pair; a member already 
 revoked with its pair counts as a success. What a renewal did on other terms, such as a
 `relatedCertificate` extension left out, is listed in `notices` as `{"id", "notices"}` entries,
 present only when there is one. A member whose pair cannot be read fails with the refusal of
-a single renewal.
+a single renewal. `previous_revoked`, `previous_not_revoked` and `same_key_certificates` are those of a
+[single revocation](#revoke-certificate), present only when there is something to say.
 
 **Response:**
 ```json
@@ -1833,7 +1846,7 @@ Content-Type: application/json
 }
 ```
 
-Each certificate is renewed under its own CA with its own duration; `validity_days` or `validity_seconds` is refused with `400`. `old_certificate` and `old_certificate_days` say what becomes of the replaced certificates, as for a [single renewal](#renew-certificate).
+Each certificate is renewed under its own CA with its own duration; `validity_days` or `validity_seconds` is refused with `400`. `old_certificate` and `old_certificate_days` say what becomes of the replaced certificates, as for a [single renewal](#renew-certificate); a certificate whose revocation needs an approval fails with any other choice than `keep`.
 
 ### Bulk Delete Certificates
 ```http
@@ -6495,13 +6508,17 @@ In `approvals`, an approval of a pending request that no longer counts carries `
 
 Beside its names, `request_summary` gives what else the certificate would be: `template_id` and `template_name`, `key_type` (issue form only, as asked, `null` when the default applies), `organization` and `organizational_unit` (lists), `extra_ekus`, `key_usage`, `custom_extensions` (`oid`, `critical`, `value`), `ocsp_must_staple` and `override_unique_subject`. A character that does not print, or shows nothing, is replaced by U+FFFD.
 
-`request_summary.terms` describes the certificate itself, read from its own issuance run up to the signature: `kind` (`ca` or `leaf`), `cert_type` (`null` when the usages make no usual type), `path_length` and `name_constraints` (`permitted`, `excluded`), `subject` (RFC 4514), `names`, `issuer`, `key_type`, `public_key` (SHA-256 of the key certified, `null` when UCM makes one for each issuance), `signature_algorithm`, `extended_key_usage` (list of `{oid, name, sensitive}`), `key_usage` and `key_usage_as_usual` (`false` when it is not the one of a CA or of the type), `ocsp_nocheck`, `tls_features`, `policies` (`oid`, `name`, `cps`), `crl_distribution_points` and `authority_info_access` when they are not the CA's own, `extensions` (every other one: `oid`, `name`, `critical`, `value` in hexadecimal, cut at 1024 digits and followed by the SHA-256 of the whole), `critical` (the extensions marked critical that usually are not), `validity_seconds`, `not_after`, `no_expiry`, `ends_with_ca` (cut at the end of the CA), `fixed_end` and `fixed_start` (an end and a start date asked for, by an ACME order; `not_before` gives the start, `null` otherwise), `template_name` and `digest`. Key identifiers, SCTs and the CA's own addresses and policies, which UCM puts on every certificate, are not listed. A renewal adds `renewal_changes`, the fields that differ from the certificate it renews (empty: identical), and `related`, the terms of the second certificate of a pair, for a caller who may read it.
+`request_summary.terms` describes the certificate itself, read from its own issuance run up to the signature: `kind` (`ca` or `leaf`), `cert_type` (`null` when the usages make no usual type), `path_length` and `name_constraints` (`permitted`, `excluded`), `subject` (RFC 4514), `names`, `issuer`, `key_type`, `public_key` (SHA-256 of the key certified, `null` when UCM makes one for each issuance), `signature_algorithm`, `extended_key_usage` (list of `{oid, name, sensitive}`), `key_usage` and `key_usage_as_usual` (`false` when it is not the one of a CA or of the type), `ocsp_nocheck`, `tls_features`, `policies` (`oid`, `name`, `cps`), `crl_distribution_points` and `authority_info_access` when they are not the CA's own, `extensions` (every other one: `oid`, `name`, `critical`, `value` in hexadecimal, cut at 1024 digits and followed by the SHA-256 of the whole), `critical` (the extensions marked critical that usually are not), `validity_seconds`, `not_after`, `no_expiry`, `ends_with_ca` (cut at the end of the CA), `fixed_end` and `fixed_start` (an end and a start date asked for, by an ACME order; `not_before` gives the start, `null` otherwise), `template_name` and `digest`. Key identifiers, SCTs and the CA's own addresses and policies, which UCM puts on every certificate, are not listed. A renewal adds `renewal_changes`, the fields that differ from the certificate it renews (empty: identical), and `related`, the terms of the second certificate of a pair, for a caller who may read it, and the one the request was made with when the pair changed since.
 
 `GET /api/v2/approvals/{id}` reads the terms of a pending request as of now: `terms_changed` lists the fields that differ from those at the time of the request, `terms_error` says why they cannot be told (a template that no longer reads, a CA that cannot sign), `terms` being then `null`. The CAA records a CA in CA/Browser Forum mode looks up are read when the certificate is signed only. A request of an enrolment protocol whose names or SID come from the directory asks it at each reading. The list gives the terms at the time of the request, `null` for one made or decided before 3.14; read alone, a decided one gives those of its certificate. An approved request keeps the terms of its decision, a rejected one those it was made with. `terms` is `null` for a revocation.
 
 A `ca_creation` or `cross_signing` request adds `description` (the name of the CA in UCM), `key_origin` (`generated`: made in software at the approval, `hsm`: in the provider and under the name `hsm` gives, `here`: the certified CA holds its key in UCM, `outside`: it does not, compare `terms.public_key` with its owner) and, for `cross_signing`, `target_ca_id`, the CA certified.
 
-`related_certificate` is `null` unless a second certificate, of another CA, is renewed or revoked with the first. It then carries `names` and `trigger_names`; `names` is `null` for a caller who does not hold `read:certificates` on that CA, and in the answers to `approve` and `reject`. When both certificates are of the same CA, `names` lists those of both.
+`description` and `target_ca_id` of a `cross_signing` are `null` for a caller who does not hold `read:cas` on the CA certified; its subject is in `terms`.
+
+A `revocation` request lists in `previous_certificates` the previous versions still valid when it was made (`serial_number`, `valid_to`). Its approval revokes the certificate and these, and `certificate.previous_revoked` names them.
+
+`related_certificate` is `null` unless a second certificate, of another CA, is renewed or revoked with the first. It then carries `names`, `trigger_names` and, for a revocation, the `previous_certificates` of that certificate when it has some; `names` is `null` for a caller who does not hold `read:certificates` on that CA, and in the answers to `approve` and `reject`. When both certificates are of the same CA, `names` lists those of both.
 
 **Which policy holds a request.** Each DNS name, a CN that can be a host name included, falls under the first policy requiring approval, by priority, whose DNS pattern covers it (a policy without a pattern covers every name; a wildcard name is covered as soon as it can stand for a covered one, `*.prod.test` by `db.prod.test`). The names are those the certificate will carry: a renewal over EST or WSTEP whose request has no alternative name keeps those of the certificate it renews. Of these policies, the one asking for at least as many votes as each other, from the same approval group (or when the other has no group), governs the request. With `*.sandbox.test` needing one vote and `*.prod.test` two, a request for `bob.sandbox.test` and `db.prod.test` needs two, whichever is the CN.
 

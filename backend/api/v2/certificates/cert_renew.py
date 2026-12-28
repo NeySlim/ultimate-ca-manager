@@ -6,7 +6,7 @@ from auth.unified import require_auth
 from utils.json_body import optional_json_object
 from utils.response import success_response, error_response
 from models import db, Certificate
-from services.approval_gate import PairApprovalConflict
+from services.approval_gate import PairApprovalConflict, RevocationHeld, renewal_choice
 from services.approval_names import comment_error
 from services.audit_service import AuditService
 from services.cert import versions
@@ -100,8 +100,11 @@ def renew_certificate(cert_id):
     if partner is not None and not covers_certificate(partner, 'write:certificates'):
         return error_response(RELATED_OUT_OF_SCOPE, 403)
     try:
+        old_certificate, _held = renewal_choice(g.current_user, cert, old_certificate, partner)
         policy, approval = _approval_for_renewal(g.current_user, cert, data, validity_days, validity_seconds,
                                                  old_certificate)
+    except RevocationHeld as e:
+        return error_response(str(e), 403)
     except PairApprovalConflict as e:
         return error_response(str(e), 409)
     except RenewalError as refusal:  # the pair could not be read

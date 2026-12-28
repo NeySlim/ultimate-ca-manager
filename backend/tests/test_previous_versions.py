@@ -73,19 +73,21 @@ def _versions(app, cid):
         return [v.to_dict() | {'prv': v.prv, 'crt': v.crt} for v in versions.versions_of(cid)]
 
 
+def _deliver(binding):
+    from services.deploy.service import DeployService
+    delivery = DeployDelivery(binding_id=binding.id, event_type='certificate.renewed', status='pending',
+                              attempts=1, max_attempts=3, triggered_by='test')
+    db.session.add(delivery)
+    db.session.commit()
+    done = DeployService.execute_delivery(delivery)
+    db.session.commit()
+    return done
+
+
 def _push(app, cid):
     """Deliver the certificate to each of its bindings, as the queue does."""
-    from services.deploy.service import DeployService
     with app.app_context():
-        done = []
-        for binding in DeployBinding.query.filter_by(certificate_id=cid, enabled=True):
-            delivery = DeployDelivery(binding_id=binding.id, event_type='certificate.renewed', status='pending',
-                                      attempts=1, max_attempts=3, triggered_by='test')
-            db.session.add(delivery)
-            db.session.commit()
-            done.append(DeployService.execute_delivery(delivery))
-            db.session.commit()
-        return done
+        return [_deliver(binding) for binding in DeployBinding.query.filter_by(certificate_id=cid, enabled=True).all()]
 
 
 def _pass(app, after=timedelta(0), monkeypatch=None):
@@ -181,7 +183,7 @@ def test_a_key_recorded_as_compromised_is_revoked_not_renewed(app, leaf, rows): 
         from services.cert_service import CertificateService
         CertificateService.revoke_certificate(twin, 'keyCompromise', username='admin')
     refused = _refusal(app, cid)
-    assert refused.status == 409 and 'compromised' in refused.message and 'revoke this certificate' in refused.message
+    assert refused.status == 409 and refused.message.startswith('The key of this certificate was revoked as compromised: issue a new certificate')
     assert _versions(app, cid) == []
 
 
@@ -292,9 +294,37 @@ def test_one_deployment_left_behind_holds_the_revocation(app, leaf, deploy, fake
         db.session.commit()
     assert _pass(app)['confirmed'] == 0
     with app.app_context():
-        db.session.get(DeployBinding, _second).enabled = False
+        DeployDelivery.query.filter_by(binding_id=_second).delete()
+        db.session.delete(db.session.get(DeployBinding, _second))
         db.session.commit()
     assert _pass(app)['confirmed'] == 1 and first
+
+
+@pytest.mark.parametrize('what', ['binding', 'server'])
+def test_a_paused_deployment_may_still_serve_the_old_certificate(app, auth_client, leaf, deploy, fake_ssh, what):  # noqa: F811
+    """Paused before the renewal or after: nothing proves its server dropped it until it is delivered again."""
+    cid = leaf()
+    deploy(cid)
+    paused = deploy(cid)
+
+    def switch(enabled):
+        with app.app_context():
+            binding = db.session.get(DeployBinding, paused)
+            (binding if what == 'binding' else binding.target).enabled = enabled
+            db.session.commit()
+    _push(app, cid)
+    switch(False)
+    assert auth_client.get(f'/api/v2/certificates/{cid}').get_json()['data']['old_certificate_default']['deployment'] == 'paused'
+    _renew(app, cid)
+    [version] = _versions(app, cid)
+    assert version['old_certificate_policy'] == AFTER_DEPLOYMENT
+    with app.app_context():
+        for binding in DeployBinding.query.filter(DeployBinding.certificate_id == cid, DeployBinding.id != paused):
+            _deliver(binding)
+    assert _pass(app)['confirmed'] == 0
+    switch(True)
+    _push(app, cid)
+    assert _pass(app)['confirmed'] == 1
 
 
 def test_after_a_number_of_days(app, ca, leaf, monkeypatch):  # noqa: F811
@@ -475,7 +505,8 @@ def test_the_renew_route_takes_the_choice_and_says_what_it_did(app, auth_client,
     assert detail['current_version']['id'] == cid
     detail = auth_client.get(f'/api/v2/certificates/{cid}').get_json()['data']
     assert detail['previous_versions'] == {'total': 1, 'valid': 1}
-    assert detail['old_certificate_default'] == {'old_certificate': 'after_deployment', 'deployment': 'no_deployment'}
+    assert detail['old_certificate_default'] == {
+        'old_certificate': 'after_deployment', 'deployment': 'no_deployment', 'held_by': None}
 
 
 @pytest.mark.parametrize('body', [

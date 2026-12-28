@@ -811,6 +811,41 @@ def test_a_pair_made_after_the_request_is_as_hidden(app, auth_client, scoped, pa
     assert MARK not in limited.get('/api/v2/approvals').get_data(as_text=True)
 
 
+def test_a_pair_changed_since_the_request_is_told_to_who_reads_both(app, auth_client, operator, scoped, create_ca, create_cert):  # noqa: F811
+    """Asked with a certificate of CA3, which the approver reads; the pair then holds one of CA2, which it does not."""
+    third = create_ca(cn='Terms third CA')['id']
+    partner = create_cert(cn='third.terms.test', ca_id=third)['id']
+
+    def pair_with(other):
+        with app.app_context():
+            for row in Certificate.query.filter(Certificate.id.in_([partner, scoped.cert2])):
+                row.related_certificate_id = scoped.cert1 if row.id == other else None
+            db.session.get(Certificate, scoped.cert1).related_certificate_id = other
+            db.session.commit()
+    role = scoped.world.role(scoped=['read:approvals', 'write:approvals', 'read:certificates'], ca_ids=[scoped.ca1, third])
+    limited, _ = scoped.world.login(scoped.world.user(custom_role=role))
+    pair_with(partner)
+    try:
+        with approval_policy(app, scoped.ca1, 'terms-third', ['renewal']):
+            approval_id = _held(operator.post(f'/api/v2/certificates/{scoped.cert1}/renew', json={}))
+            url = f'/api/v2/approvals/{approval_id}'
+            assert 'third.terms.test' in str(limited.get(url).get_json()['data']['request_summary']['terms']['related'])
+            pair_with(scoped.cert2)
+            assert MARK in auth_client.get(url).get_data(as_text=True)
+            assert MARK not in limited.get(url).get_data(as_text=True)
+            with app.app_context():  # decided: its kept terms name the CA2 certificate, whatever the pair becomes
+                row = db.session.get(ApprovalRequest, approval_id)
+                approval_terms.keep(row, approval_terms.rehearse(row).terms)
+                row.status = 'approved'
+                db.session.commit()
+            pair_with(partner)
+            for path in (url, '/api/v2/approvals?status=all'):
+                assert MARK in auth_client.get(path).get_data(as_text=True)
+                assert MARK not in limited.get(path).get_data(as_text=True)
+    finally:
+        pair_with(None)
+
+
 # --- the directory
 
 def test_the_directory_is_asked_once_a_reading_and_not_by_the_list_nor_a_rejection(

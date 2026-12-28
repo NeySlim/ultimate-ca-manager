@@ -599,12 +599,13 @@ def revoke_user_certificate(cert_id):
                                 message='Certificate revocation submitted for approval')
 
     try:
-        related_acme = []
+        related_acme, previous_outcome = [], []
         cert = CertificateService.revoke_certificate(
             cert_id=cert.id,
             reason=reason,
             username=user.username,
             related_acme=related_acme,
+            previous_outcome=previous_outcome,
         )
 
         # Disable auth certificate
@@ -626,9 +627,13 @@ def revoke_user_certificate(cert_id):
         from services.revocation_publication import as_data, publication_of_certificate, with_publication
         publication = publication_of_certificate(cert)
         message = with_publication(REVOKED_MESSAGE, publication, 'Certificate revoked in UCM')
+        from api.v2.certificates.cert_lifecycle import told_beside
+        beside = told_beside(cert.id, previous_outcome)
+        answer = with_related_answer(revocation_answer(acme_outcome, acme_detail, message), related_acme)
         return success_response(
-            data={**_build_cert_response(auth_cert, cert, owner), 'revocation_publication': as_data(publication)},
-            **with_related_answer(revocation_answer(acme_outcome, acme_detail, message), related_acme))
+            data={**_build_cert_response(auth_cert, cert, owner), 'revocation_publication': as_data(publication),
+                  **beside.fields},
+            **{**answer, 'message': beside.after(answer['message'])})
     except ValueError as e:
         logger.error(f'User certificate revocation validation error: {e}')
         return error_response('Invalid revocation request', 400)

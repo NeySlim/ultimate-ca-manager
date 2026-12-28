@@ -6,7 +6,7 @@ search and the discovery know it as any other row. It stays valid (NIST SP 1800-
 once the new certificate is installed and in use) until what the renewal chose for it:
 
 - ``keep``: until its end;
-- ``after_deployment``: revoked once every active deployment delivered the replacement and reloaded;
+- ``after_deployment``: revoked once every deployment delivered the replacement and reloaded;
 - ``after_days``: revoked that many days after the renewal;
 - ``now``: revoked with the renewal.
 
@@ -27,6 +27,7 @@ from sqlalchemy import or_
 from models import Certificate, SystemConfig, db
 from services.scheduler_leader import cluster_utc_now
 from utils.datetime_utils import utc_now
+from utils.spki_digest import certificate_key_sha256
 
 logger = logging.getLogger(__name__)
 
@@ -104,22 +105,21 @@ def certificate_digest(crt) -> Optional[str]:
 
 # --- Deployments ---------------------------------------------------------------
 
-def _active_bindings(record_id) -> list:
-    from models.deploy import DeployBinding, DeployTarget
-    return (DeployBinding.query.join(DeployTarget, DeployTarget.id == DeployBinding.target_id)
-            .filter(DeployBinding.certificate_id == record_id, DeployBinding.enabled.is_(True),
-                    DeployTarget.enabled.is_(True)).order_by(DeployBinding.id).all())
+def _bindings(record_id) -> list:
+    from models.deploy import DeployBinding
+    return DeployBinding.query.filter_by(certificate_id=record_id).order_by(DeployBinding.id).all()
 
 
 def deployment_proof(record_id) -> str:
-    """Whether the deployments of the record can prove a replacement: ``ready``, ``no_deployment``, or
-    ``no_reload`` when one of them reloads nothing UCM sees (no command, or an HTTP API)."""
-    bindings = _active_bindings(record_id)
+    """Whether the deployments of the record can prove a replacement: ``ready``, ``no_deployment``,
+    ``no_reload`` when one of them reloads nothing UCM sees (no command, or an HTTP API), or ``paused`` when
+    one is disabled: what it put on its server may still be served."""
+    bindings = _bindings(record_id)
     if not bindings:
         return 'no_deployment'
     if any(b.target.is_http or not b.reload_command for b in bindings):
         return 'no_reload'
-    return 'ready'
+    return 'ready' if all(b.enabled and b.target.enabled for b in bindings) else 'paused'
 
 
 def _reloaded_serial(binding):
@@ -137,14 +137,14 @@ def _reloaded_serial(binding):
 
 
 def replacement_in_service(version) -> bool:
-    """Whether every active deployment of the record last delivered, and reloaded, a certificate
+    """Whether every deployment of the record last delivered, and reloaded, a certificate
     later than ``version``."""
     record = db.session.get(Certificate, version.version_of_id)
     if record is None or deployment_proof(record.id) != 'ready':
         return False
     later = {record.serial_number} | {serial for (serial,) in db.session.query(Certificate.serial_number).filter(
         Certificate.version_of_id == record.id, Certificate.replaced_at > version.replaced_at)}
-    return all(_reloaded_serial(b) in later for b in _active_bindings(record.id))
+    return all(_reloaded_serial(b) in later for b in _bindings(record.id))
 
 
 # --- At the renewal ------------------------------------------------------------
@@ -165,10 +165,10 @@ def capture(record) -> Optional[dict]:
 
 def _plan(record, valid_to, choice, now):
     """``(policy, revocation date)`` the choice comes to for this record: a replacement no deployment can
-    prove, and an end that comes first, keep the certificate."""
+    prove, and an end that comes first, keep the certificate. A paused deployment may prove it once enabled."""
     if valid_to is not None and valid_to <= now:
         return KEEP, None
-    if choice.policy == AFTER_DEPLOYMENT and deployment_proof(record.id) != 'ready':
+    if choice.policy == AFTER_DEPLOYMENT and deployment_proof(record.id) not in ('ready', 'paused'):
         return KEEP, None
     if choice.policy == AFTER_DAYS:
         due = now + timedelta(days=choice.days or DEFAULT_DAYS)
@@ -277,6 +277,66 @@ def describe(version, record=None) -> dict:
     return shown
 
 
+def same_key(one, other) -> bool:
+    """Whether two stored certificates carry one key; False when either does not read. Never judged by the
+    SKI, which a CA may leave out or compute its own way (RFC 5280 §4.2.1.2)."""
+    digest = certificate_key_sha256(one.crt)
+    return digest is not None and digest == certificate_key_sha256(other.crt)
+
+
+def reason_with(cert, version, reason) -> str:
+    """The reason *version* is revoked for with *cert*, revoked for *reason*: another key is not compromised
+    with that of *cert*."""
+    return REASON if reason == 'keyCompromise' and not same_key(cert, version) else reason
+
+
+def outcome_fields(outcome) -> dict:
+    """What an answer says of the earlier certificates revoked with another (``revoke_earlier``), those the
+    caller may not read left out."""
+    from auth.ca_scope import covers_certificate
+    rows = [(db.session.get(Certificate, vid), serial, revoked) for vid, serial, revoked in outcome]
+    readable = [entry for entry in rows if entry[0] is not None and covers_certificate(entry[0], 'read:certificates')]
+    return {'previous_revoked': [{'id': row.id, 'serial_number': serial} for row, serial, revoked in readable if revoked],
+            'previous_not_revoked': [{'id': row.id, 'serial_number': serial, 'retried': row.planned_revocation_at is not None}
+                                     for row, serial, revoked in readable if not revoked]}
+
+
+def outcome_sentence(fields) -> str:
+    """``outcome_fields`` in words, to follow the message of the revocation; '' when there is nothing to say."""
+    def named(rows):
+        return ', '.join(row['serial_number'] for row in rows)
+    done, failed = fields['previous_revoked'], fields['previous_not_revoked']
+    return ((f'. Previous versions revoked with it: {named(done)}' if done else '')
+            + (f'. Previous versions not revoked: {named(failed)}' if failed else '')
+            + ('. UCM tries again in a few minutes' if any(row['retried'] for row in failed) else ''))
+
+
+def owe_revocation(version_id, reason) -> None:
+    """Plan now the revocation that has just failed; a hold is not planned. Never raises."""
+    from utils.revocation_reasons import HOLD_REASONS
+    if reason in HOLD_REASONS:
+        return
+    try:
+        Certificate.query.filter(Certificate.id == version_id, Certificate.revoked.isnot(True)).update(
+            {Certificate.planned_revocation_at: cluster_utc_now()}, synchronize_session='fetch')
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        logger.error("Revocation of certificate %s not planned again: %s", version_id, e, exc_info=True)
+
+
+def _due_reason(version) -> tuple:
+    """``(reason, invalidity date)`` a planned revocation is carried out with: those of the record once it is
+    revoked for good, since it takes its earlier certificates with it."""
+    from utils.revocation_reasons import HOLD_REASONS, normalize_revocation_reason
+    record = db.session.get(Certificate, version.version_of_id) if version.version_of_id else None
+    if record is None or not record.revoked or record.revoke_reason in HOLD_REASONS:
+        return REASON, None
+    asked = normalize_revocation_reason(record.revoke_reason) or REASON
+    reason = reason_with(record, version, asked)
+    return reason, record.invalidity_at if reason == asked else None
+
+
 def _still_due(version) -> bool:
     """Asked under the row's lock: a cancellation committed meanwhile wins."""
     return version.planned_revocation_at is not None and version.planned_revocation_at <= cluster_utc_now()
@@ -287,10 +347,12 @@ def revoke_due(version_id, *, username=ACTOR, publish_crl=True) -> bool:
     raises: what failed stays planned and the next pass takes it."""
     from services.cert.mixins.lifecycle import LifecycleMixin, NotDue
     try:
+        version = db.session.get(Certificate, version_id)
+        reason, invalidity_at = _due_reason(version) if version is not None else (REASON, None)
         version = LifecycleMixin.revoke_certificate(
-            version_id, reason=REASON, username=username, revoke_related=False, due=_still_due,
-            publish_crl=publish_crl)
-        tell_issuer(version, REASON)
+            version_id, reason=reason, username=username, invalidity_at=invalidity_at, revoke_related=False,
+            due=_still_due, publish_crl=publish_crl)
+        tell_issuer(version, reason)
         return True
     except NotDue:
         db.session.rollback()

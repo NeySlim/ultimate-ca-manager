@@ -1920,7 +1920,7 @@ class AcmeClientService:
         setting = SystemConfig.query.filter_by(key='acme.revoke_on_renewal').first()
         if setting is None or setting.value != 'true':
             return versions.Choice(versions.KEEP)
-        ready = versions.deployment_proof(cert_id) == 'ready'
+        ready = versions.deployment_proof(cert_id) in ('ready', 'paused')
         return versions.Choice(versions.AFTER_DEPLOYMENT if ready else versions.NOW)
 
     @staticmethod

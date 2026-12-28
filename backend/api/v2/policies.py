@@ -24,7 +24,7 @@ from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested
 from utils.request_fields import BOOL, CHECKED, OBJECT, Body, nullable, number, text, whole_number
 from utils.revocation_reasons import normalize_revocation_reason, revocable
 from utils.serial_format import names_certificate
-from services.approval_gate import audit_entry, record_cancellations
+from services.approval_gate import audit_entry, earlier_asked, record_cancellations, revocation_answered
 from services.audit.changes import changes, content, policy_state
 from services.audit.on_behalf import carrying_out
 from services.audit_service import AuditService
@@ -44,7 +44,7 @@ bp = Blueprint('policies_pro', __name__)
 
 from services import approval_terms
 from services.ca import ca_approval
-from services.cert import versions
+from services.cert import same_key, versions
 from utils import signature_watch
 from utils.pending_decision import lock_pending
 from utils.signing_ca import chain_refusal
@@ -250,7 +250,7 @@ def _certificate_to_revoke(approval, data, cert):
         return cert
     named = versions.holding(cert.id, data.get('serial_number'))
     if named is None or (normalize_revocation_reason(data.get('reason') or '') == 'keyCompromise'
-                         and named.ski == cert.ski):
+                         and versions.same_key(named, cert)):
         return None
     return named
 
@@ -314,7 +314,7 @@ def _close_request_target_gone(approval, reason, user_id, username):
     result['certificate_issued'] = False
     result['request_closed'] = True
     result['issue_error'] = reason
-    return success_response(data=result, message="Request closed")
+    return success_response(data=_without_hidden_ca(result), message="Request closed")
 
 
 def _issue_approved_csr(approval, data):
@@ -400,8 +400,8 @@ def approved_renewal(approval, data):
     typed = not scheduled and (data.get('validity_days') is not None or data.get('validity_seconds') is not None)
     options = {'rekey': not scheduled, 'trigger': 'auto' if scheduled else 'manual',
                'validity_days': data.get('validity_days'), 'validity_seconds': data.get('validity_seconds'),
-               # A request older than the choice follows the setting, as the terms told say it
-               'old_certificate': versions.parse_choice(data) or versions.default_choice()}
+               # A request older than the choice revokes nothing: no setting changes what was read
+               'old_certificate': versions.parse_choice(data) or versions.Choice(versions.KEEP)}
     renewed = cert.renewed_at and approval.created_at and cert.renewed_at > approval.created_at
     return None if renewed else cert, lambda: requested_validity(typed), options
 
@@ -485,18 +485,35 @@ def _revoke_approved_certificate(approval, data):
     cert = _certificate_to_revoke(approval, data, cert)
     if cert is None:
         raise ValueError(RENEWED_SINCE)
+    # The earlier certificates the request named, and no other: the approvers read these
+    earlier = {row.id: (row.version_of_id if related else None) or cert.id
+               for row, related in earlier_asked(data) if revocable(row, reason)}
     # On hold, a definitive reason makes the hold final (RFC 5280 §5.2.4)
-    if not revocable(cert, reason):
+    already = not revocable(cert, reason)
+    if already and not earlier:
         # Revoked meanwhile: the approval is closed on the revoked certificate
         _link_approval(approval, cert.id)
         return {'id': cert.id, 'cn': data.get('cn'), 'serial_number': cert.serial_number,
                 'revoked': True, 'already_revoked': True}
-    duplicate_ids = _close_duplicate_requests(approval, 'certificate_id', cert.id)
-    related_acme = []
-    cert = CertificateService.revoke_certificate(
-        cert_id=cert.id, reason=reason, username=_requester_name(approval, data),
-        invalidity_at=invalidity_at, related_acme=related_acme)
-    cert_id, serial, msca = cert.id, cert.serial_number, cert.source == 'msca'
+    duplicate_ids = _close_duplicate_requests(approval, 'certificate_id', data.get('certificate_id'),
+                                              naming=revocation_answered(cert, lambda row: row.id in earlier))
+    related_acme, previous_outcome, username = [], [], _requester_name(approval, data)
+    cert_id = cert.id
+    if not already:
+        CertificateService.revoke_certificate(
+            cert_id=cert_id, reason=reason, username=username,
+            invalidity_at=invalidity_at, related_acme=related_acme, revoke_previous=False)
+    for row_id, with_id in earlier.items():  # each with the member of the pair it was replaced on
+        CertificateService.revoke_earlier(with_id, [_row(Certificate, row_id)], reason, username, invalidity_at,
+                                          previous_outcome)
+    previous = {**versions.outcome_fields(previous_outcome), 'same_key_certificates': same_key.still_valid([cert_id]) or None}
+    cert = _row(Certificate, cert_id)
+    if already:
+        _link_duplicates(duplicate_ids, cert_id)
+        _link_approval(approval, cert_id)
+        return {'id': cert_id, 'cn': data.get('cn'), 'serial_number': cert.serial_number, 'revoked': True,
+                'already_revoked': True, **previous}
+    serial, msca = cert.serial_number, cert.source == 'msca'
     msca_local_only, acme_local_only, enrolment = False, False, None
     acme_pending, acme_message, related_local_only, related_pending = False, None, None, False
     if msca:
@@ -532,7 +549,7 @@ def _revoke_approved_certificate(approval, data):
               'revoked': True, 'reason': reason, 'msca_local_only': msca_local_only,
               'acme_local_only': acme_local_only, 'related_acme_local_only': related_local_only,
               'acme_upstream_pending': acme_pending, 'related_acme_upstream_pending': related_pending,
-              'acme_message': acme_message,
+              'acme_message': acme_message, **previous,
               'revocation_publication': _publication_data('publication_of_certificate', _row(Certificate, cert_id))}
     if enrolment:
         # The direct route's entry, recorded by approve_request after its commit
@@ -1720,18 +1737,40 @@ def _decision_rights(user, approval, member_of=None, digest=None):
     return {'approve': 'own_request' if own else held, 'reject': None}
 
 
-def _reads_second(approval, related, live=True):
-    """Whether the caller may read the second certificate of a pair, *related* being what the request kept of
-    it. *live*: without anything kept, the pair as it is now (made since, or by an earlier release)."""
-    scope = ca_scope.scope_of('read:certificates')
-    if related or scope is ca_scope.ALL:
-        return not related or ca_scope.covers(scope, related[0])
-    if not live or approval.request_type != 'renewal':
-        return True
+def _issuers_of_second(approval, related, live) -> set:
+    """The ids of the CAs of what an answer may tell of the second certificate of a pair: its names kept in the
+    request, its kept terms, and with *live* the pair as it is now, which may name another since. None: no CA."""
     from services.policy_service import PolicyEvaluationService
-    cert = _row(Certificate, (PolicyEvaluationService.get_request_data(approval) or {}).get('certificate_id'))
-    second = db.session.get(Certificate, cert.related_certificate_id) if cert and cert.related_certificate_id else None
-    return second is None or second.caref == cert.caref or ca_scope.covers_certificate(second, 'read:certificates')
+    found, kept = {related[0]} if related else set(), (approval_terms.stored(approval) or {}).get('related') or {}
+    if kept.get('ca_refid'):
+        found.add(db.session.query(CA.id).filter_by(refid=kept['ca_refid']).scalar())
+        live = live and approval.status == 'pending'
+    if live and approval.request_type == 'renewal':
+        cert = _row(Certificate, (PolicyEvaluationService.get_request_data(approval) or {}).get('certificate_id'))
+        second = db.session.get(Certificate, cert.related_certificate_id) if cert and cert.related_certificate_id else None
+        if second is not None and second.caref != cert.caref:
+            found.add(db.session.query(CA.id).filter_by(refid=second.caref).scalar() if second.caref else None)
+    # One of the CA of the request is told with it
+    return found - ({approval.ca_id} if approval.ca_id is not None else set())
+
+
+def _reads_second(approval, related, live=True):
+    """Whether the caller may read all that is told of the second certificate of a pair, *related* being what the
+    request kept of it. *live*: the pair as it is now is told too."""
+    scope = ca_scope.scope_of('read:certificates')
+    return scope is ca_scope.ALL or all(ca_scope.covers(scope, ca_id) for ca_id in _issuers_of_second(approval, related, live))
+
+
+def _without_hidden_ca(data) -> dict:
+    """A request as its reader may know it: the CA to cross-sign is named by its certificate alone, never by the
+    name and number UCM gives it, to who may not read that CA."""
+    summary = data.get('request_summary') or {}
+    if data.get('request_type') == ca_approval.CROSS_SIGNING and not ca_scope.covers(
+            ca_scope.read_scope_of('read:cas'), summary.get('target_ca_id')):
+        summary.update(description=None, target_ca_id=None)
+        if data.get('certificate'):
+            data['certificate'] = {**data['certificate'], 'ca_id': None}
+    return data
 
 
 def _told_of_second(approval, text):
@@ -1752,7 +1791,7 @@ def _with_rights(approval, member_of=None, outcome=None, alone=False):
     rights = _decision_rights(user, approval, member_of, outcome.digest if outcome is not None else None)
     if (data.get('request_summary') or {}).get('unreadable'):
         rights = {**rights, 'approve': rights['approve'] or 'unreadable'}
-    return {**data, 'decision_rights': rights}
+    return {**_without_hidden_ca(data), 'decision_rights': rights}
 
 
 def _group_membership_of(user):
@@ -2107,7 +2146,7 @@ def _approve_locked(request_id, comment, user, user_id, username, outcome, as_re
             result['issue_refusal'] = issue_refusal
 
     return success_response(
-        data=result, message="Approval recorded",
+        data=_without_hidden_ca(result), message="Approval recorded",
         meta=notices_mod.meta_with_notices((issued_cert or {}).get('notices')))
 
 
@@ -2178,7 +2217,7 @@ def _reject_locked(request_id, comment, user, user_id, username, outcome):
         from services.webhook_service import emit_csr_rejected
         emit_csr_rejected(result, reason=comment, actor=username)
 
-    return success_response(data=result, message="Request rejected")
+    return success_response(data=_without_hidden_ca(result), message="Request rejected")
 
 
 @bp.route('/api/v2/approvals/stats', methods=['GET'])
