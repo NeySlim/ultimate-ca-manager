@@ -306,6 +306,9 @@ def test_a_crl_without_a_known_revocation_is_refused_named_and_installed_on_conf
     assert left['count'] == 1 and left['items'][0]['id'] == cert_id
     csv = auth_client.get(f"{BASE}/{root['id']}/crl/missing?format=csv")
     assert csv.mimetype == 'text/csv' and format(leaf.serial_number, 'x') in csv.get_data(as_text=True)
+    # What the next CRL must carry: the revocation already listed too
+    whole_list = get_json(auth_client.get(f"{BASE}/{root['id']}/crl/missing?all=true"))['data']['items']
+    assert {item['id'] for item in whole_list} == {cert_id, kept_id}
     # The list stays until a CRL carries the serial, whatever its date
     whole = _crl(root['key'], root['cert'], number=2, entries=[
         (kept.serial_number, _ago(hours=1), R.superseded, None),

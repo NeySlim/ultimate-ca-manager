@@ -280,14 +280,16 @@ def upload_external_crl(ca_id):
 @require_auth(['read:crl'])
 def missing_revocations(ca_id):
     """The final revocations the CRL served for the CA does not list: what to revoke on the machine
-    that holds its key. ``format=csv`` answers a file. Without a CRL, every one of them."""
+    that holds its key. ``format=csv`` answers a file. Without a CRL, or with ``all=true``, every
+    revocation the next CRL must carry."""
     ca = db.session.get(CA, ca_id)
     if not ca or not ca.crt:
         return error_response('CA not found', 404)
     from services.crl.content import missing_from_served_crl, served_row, unlisted_revocations
     from services.crl.missing import SHOWN, as_csv, describe
     row = served_row(ca.id)
-    missing = missing_from_served_crl(ca, row) if row is not None else unlisted_revocations(ca, {})
+    every = row is None or request.args.get('all') in ('true', '1')
+    missing = unlisted_revocations(ca, {}) if every else missing_from_served_crl(ca, row)
     if request.args.get('format') == 'csv':
         return Response(as_csv(describe(ca, missing)), mimetype='text/csv', headers={
             'Content-Disposition': content_disposition(f'{ca.descr}-revocations-to-publish.csv')})

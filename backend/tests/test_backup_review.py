@@ -88,8 +88,8 @@ class TestRevokedSerialsWithUnknownCa:
             assert RevokedSerial.query.filter_by(caref=refid, serial_number='4242').first() is not None
 
 
-class TestAMergeNeverLowersAFinalRevocation:
-    """An archive taken during a hold, merged after the hold was made final here."""
+class TestARestoreNeverLowersAFinalRevocation:
+    """An archive taken during a hold, restored after the hold was made final here."""
 
     @pytest.mark.parametrize('mode', ['merge', 'replace'])
     def test_the_final_revocation_here_stays(self, app, auth_client, create_ca, create_cert, mode):
@@ -110,12 +110,9 @@ class TestAMergeNeverLowersAFinalRevocation:
             row = db.session.get(Certificate, cert['id']) or Certificate.query.filter_by(
                 serial_number=serial, caref=refid).one()
             reasons = [r.revoke_reason for r in RevokedSerial.query.filter_by(caref=refid, serial_number=serial)]
-        if mode == 'merge':
-            assert (row.revoked, row.revoke_reason, row.revoked_at) == (True, 'keyCompromise', final_at)
-            assert reasons == ['keyCompromise']
-        else:
-            # A replacement makes the archive the instance: its hold comes back
-            assert (row.revoked, row.revoke_reason, reasons) == (True, 'certificateHold', ['certificateHold'])
+        # In a replacement too: only a hold is lifted (RFC 5280 §5.3.1)
+        assert (row.revoked, row.revoke_reason, row.revoked_at) == (True, 'keyCompromise', final_at)
+        assert reasons == ['keyCompromise']
 
 
 class TestARestoreRefusalNamesTheArchivedSpelling:

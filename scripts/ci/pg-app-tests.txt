@@ -26,6 +26,7 @@ tests/test_discovery_recovery_ha.py
 tests/test_discovery_timestamps.py
 tests/test_dates_any_server_timezone.py
 tests/test_migration_211*.py
+tests/test_migration_214*.py
 tests/test_discovery_dns*.py
 tests/test_health_ha.py
 tests/test_ha_softhsm.py

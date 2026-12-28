@@ -6,6 +6,7 @@
     {"kind": "approval_pending", "template": "/approvals?request={id}", "route": "/approvals", "tab": null, "param": "request"},
     {"kind": "scep_request_pending", "template": "/scep-config?tab=requests&request={id}", "route": "/scep-config", "tab": "requests", "param": "request"},
     {"kind": "key_recovery_pending", "template": "/key-recovery?request={id}", "route": "/key-recovery", "tab": null, "param": "request"},
+    {"kind": "revocation_unpublished", "template": "/crl-ocsp?ca={id}", "route": "/crl-ocsp", "tab": null, "param": "ca"},
     {"kind": "crl_due", "template": "/crl-ocsp?ca={id}", "route": "/crl-ocsp", "tab": null, "param": "ca"},
     {"kind": "crl_missing", "template": "/crl-ocsp?ca={id}", "route": "/crl-ocsp", "tab": null, "param": "ca"},
     {"kind": "crl_refused", "template": "/crl-ocsp?ca={id}", "route": "/crl-ocsp", "tab": null, "param": "ca"},
