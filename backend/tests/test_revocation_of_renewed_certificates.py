@@ -316,7 +316,7 @@ def test_a_certificate_of_the_key_is_found_whatever_its_identifier(app, auth_cli
     ca, key = create_ca(cn=f'Other SKI {_name("c")[:20]}'), ec.generate_private_key(ec.SECP256R1())
     one, two = (_issue(auth_client, ca['id'], key, _name(n)) for n in ('one', 'two'))
     spki = key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
-    ski = hashlib.sha256(spki[-65:]).digest()[:20] if digest == 'sha256' else hashlib.sha1(spki).digest()
+    ski = hashlib.sha256(spki[-65:]).digest()[:20] if digest == 'sha256' else hashlib.sha1(spki, usedforsecurity=False).digest()
     with app.app_context():
         db.session.get(Certificate, two).ski = ski.hex(':').upper()
         db.session.commit()
