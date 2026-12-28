@@ -150,6 +150,18 @@ describe('Notification panel', () => {
     expect(document.querySelector('.notif-foot')).not.toHaveTextContent('shell.bell.mailOn')
   })
 
+  it('leaves the foot to its link when the list already says the alert e-mails do not leave', async () => {
+    m.getExpiryAlerts.mockResolvedValue({ data: { enabled: true, delivery: 'not_configured' } })
+    m.getQueue.mockResolvedValue({ data: { counts: {}, items: [...QUEUE.data.items.slice(0, 2),
+      { kind: 'alert_email_failing', tier: 'warning', id: 1, label: '', reason: 'no_server', due_at: null, href_hint: '/settings?tab=email' }] } })
+    const user = setup()
+    await open(user)
+    await waitFor(() => expect(m.getExpiryAlerts).toHaveBeenCalled())
+    await waitFor(() => expect(row('alert_email_failing:no_server:')).toBeInTheDocument())
+    expect(panel()).not.toHaveTextContent('shell.bell.mailNoServer')
+    expect(within(panel()).getByRole('link', { name: 'shell.bell.mailSettings' })).toBeInTheDocument()
+  })
+
   it('has no mail foot without read:settings', async () => {
     const user = setup(['read:dashboard', 'write:acme', 'write:crl'])
     await open(user)

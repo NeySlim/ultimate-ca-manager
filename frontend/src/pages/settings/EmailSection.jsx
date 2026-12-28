@@ -23,7 +23,7 @@ const CA_ALERT_DAYS = [365, 180, 90, 30, 14, 7, 1]
 const toggled = (days, d) => (days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => b - a))
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
-export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, onTurnOn, canWrite, isMobile, testRecipient = '', setTestRecipient, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryAlertsError, onReadExpiryAlerts, expiryWithoutRecipient = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
+export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, onTurnOn, canWrite, isMobile, testRecipient = '', setTestRecipient, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryAlertsError, onReadExpiryAlerts, expiryWithoutRecipient = false, expiryStoredOn = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
   const { t } = useTranslation()
   const testButton = useRef(null)
   useRefocusAfter(emailTesting, testButton)
@@ -164,9 +164,9 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
       )}
 
       <SettingsGroup legend={t('settings.expiryAlerts')}>
-        {!settings.smtp_host ? (
-          <p className="group-hint">{t('settings.smtpRequiredForAlerts')}</p>
-        ) : !expiryAlerts ? (
+        {!settings.smtp_host && <p className="group-hint">{t('settings.smtpRequiredForAlerts')}</p>}
+        {/* No server: alerts stored on can still be switched off */}
+        {!settings.smtp_host && !expiryStoredOn ? null : !expiryAlerts ? (
           <div className="field full"><SectionWait id="expiry" error={expiryAlertsError} onRetry={onReadExpiryAlerts} /></div>
         ) : (
           <>
@@ -193,7 +193,7 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
             <ToggleSwitch id="set-expiry_exclude_acme" checked={!!expiryAlerts.exclude_acme} disabled={!expiryAlerts.enabled}
               onChange={(val) => setExpiryAlerts((prev) => ({ ...prev, exclude_acme: val }))} label={t('settings.excludeAcme')}
               description={t('settings.excludeAcmeDesc')} />
-            {canWrite('settings') && (
+            {canWrite('settings') && settings.smtp_host && (
               <div className="settings-actions">
                 <Btn icon="bell" onClick={triggerExpiryCheck}>{t('settings.checkNow')}</Btn>
               </div>

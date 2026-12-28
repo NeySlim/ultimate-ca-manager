@@ -197,7 +197,7 @@ export default function EmailPanel({ hasPermission }) {
     <EmailSection hasPermission={hasPermission} canWrite={canWrite} settings={mail.draft} savedEmail={mail.saved} fieldErrors={errors} updateSetting={update} onTurnOn={turnOn} isMobile={isMobile}
       testRecipient={recipient} setTestRecipient={setRecipient} defaultTestRecipient={defaultRecipient} emailTesting={testing} emailTestResult={testResult} handleTestEmail={test}
       oauthDirty={oauthDirty} applyOAuthProviderPreset={pickProvider} handleSmtpOAuthAuthorize={authorize} handleSmtpOAuthRevoke={revoke}
-      expiryAlerts={alerts} expiryAlertsError={alertsError} onReadExpiryAlerts={loadAlerts} expiryWithoutRecipient={Boolean(savedAlerts?.enabled) && !hasRecipient(savedAlerts)}
+      expiryAlerts={alerts} expiryAlertsError={alertsError} onReadExpiryAlerts={loadAlerts} expiryStoredOn={Boolean(savedAlerts?.enabled)} expiryWithoutRecipient={Boolean(savedAlerts?.enabled) && !hasRecipient(savedAlerts)}
       setExpiryAlerts={(next) => { clearError('expiry.recipients'); setAlerts(next) }} triggerExpiryCheck={checkAlerts}
       showTemplateEditor={editing} setShowTemplateEditor={setEditing} />
   )

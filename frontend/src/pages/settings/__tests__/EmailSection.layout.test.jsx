@@ -60,6 +60,28 @@ describe('EmailSection: what a saved server lacks to send', () => {
   })
 })
 
+describe('EmailSection: alerts and no mail server', () => {
+  const settings = { smtp_host: '', smtp_auth_method: 'none' }
+  it('hides the alerts while they are off: a server comes first', () => {
+    draw(false, { settings, expiryStoredOn: false })
+    expect(screen.getByText('settings.smtpRequiredForAlerts')).toBeInTheDocument()
+    expect(document.getElementById('set-expiry_enabled')).toBeNull()
+  })
+
+  it('leaves the switch of alerts that are on, and keeps it once switched off, until saved', () => {
+    const setExpiryAlerts = vi.fn()
+    const { unmount } = draw(true, { settings, expiryStoredOn: true, setExpiryAlerts })
+    expect(screen.getByText('settings.smtpRequiredForAlerts')).toBeInTheDocument()
+    fireEvent.click(document.getElementById('set-expiry_enabled'))
+    expect(setExpiryAlerts.mock.calls[0][0]({ enabled: true })).toEqual({ enabled: false })
+    // A run would send nothing
+    expect(screen.queryByRole('button', { name: 'settings.checkNow' })).toBeNull()
+    unmount()
+    draw(false, { settings, expiryStoredOn: true })
+    expect(document.getElementById('set-expiry_enabled')).toBeInTheDocument()
+  })
+})
+
 describe('EmailSection: expiry alerts with no recipient', () => {
   it('says no e-mail is sent while the stored alerts are on without a recipient', () => {
     draw(true, { expiryWithoutRecipient: true })
