@@ -113,7 +113,7 @@ function UploadBody({ onClose, ca, onSuccess }) {
   }
 
   const title = useMemo(
-    () => `${t('cas.uploadCertTitle')}: ${ca?.common_name || ca?.descr || `CA #${ca?.id}`}`,
+    () => t('table.filterChip', { label: t('cas.uploadCertTitle'), value: ca?.common_name || ca?.descr || `CA #${ca?.id}` }),
     [t, ca]
   )
 

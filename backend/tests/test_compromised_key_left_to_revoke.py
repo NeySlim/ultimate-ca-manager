@@ -218,3 +218,24 @@ def test_a_served_one_is_served_no_more_once_its_key_is_out(app, client, auth_cl
     assert seen() == (False, False, [False], 400, 404)
     row = next(r for r in _ok(auth_client.get(_crosses(ca.id))) if r['id'] == served['id'])
     assert (row['key_compromised'], row['servable'], row['revoked']) == (True, False, False)
+
+
+def test_a_second_opnsense_import_says_it_is_held(app, auth_client, exposed, monkeypatch):
+    with app.app_context():
+        _opnsense(auth_client, exposed, monkeypatch)
+        body = _run(auth_client, monkeypatch, [_row(exposed.other, 'before')])
+    assert [(m['kind'], m['code']) for m in body['messages']] == [('held', 'ca_held')], body
+    assert body['messages'][0]['held']['id'] == exposed.id
+    assert body['cross_certificates_attached'] == 0
+
+
+def test_one_its_issuer_revoked_already_is_not_to_be_revoked(app, auth_client, root, exposed, monkeypatch):
+    with app.app_context():
+        door = _ok(_attach(auth_client, exposed.id, exposed.other), 201)
+        _ok(auth_client.post(f"{_crosses(exposed.id)}/{door['id']}/revoke", json={'reason': 'keyCompromise'}))
+        db.session.delete(db.session.get(CACrossCertificate, door['id']))
+        db.session.commit()
+        body = _run(auth_client, monkeypatch, [_row(exposed.other, 'before')])
+        assert body['cross_certificates_attached'] == 1 and body['messages'] == [], body
+        row = CACrossCertificate.query.filter_by(ca_id=exposed.id, serial_number=str(exposed.other.serial_number)).one()
+        assert row.revoked and not row.served

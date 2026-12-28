@@ -16,7 +16,7 @@ $SshdExe = @((Get-Command sshd.exe -ErrorAction SilentlyContinue).Source,
     Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if (-not $SshdExe) { throw "sshd.exe not found: nothing was changed" }
 $backup = "$SshdConfig.bak.$(Get-Date -Format 'yyyyMMddHHmmss')"
-$ConfigSaved = $false
+$ConfigSaved = $null
 $KeySaved = $null
 $KeyCreated = $false
 
@@ -30,8 +30,8 @@ function Read-Sshd {
         [void]$p.Handle  # without it ExitCode stays empty
         if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "sshd -T did not answer in 30 seconds" }
         $p.WaitForExit()
-        if ($p.ExitCode -ne 0) { throw "sshd refuses the configuration: $(@(Get-Content $err) -join ' ')" }
-        return @(Get-Content $out)
+        if ($p.ExitCode -ne 0) { throw "sshd refuses the configuration: $(@(Get-Content $err -Encoding UTF8) -join ' ')" }
+        return @(Get-Content $out -Encoding UTF8)
     } finally {
         Remove-Item $out, $err -Force -ErrorAction SilentlyContinue
     }
@@ -63,10 +63,9 @@ function Add-CaKey($File) {
     if (Test-CaKey $File) { Write-Ok "The CA key is already in $File"; return }
     if ($DryRun) { Write-Info "Would add the CA key to $File, keeping the keys it holds"; return }
     if (Test-Path $File) {
-        $script:KeySaved = [IO.File]::ReadAllText($File)
-        $text = $script:KeySaved
-        if ($text -and -not $text.EndsWith("`n")) { $text += "`r`n" }
-        [IO.File]::WriteAllText($File, $text + $CaPubKey.Trim() + "`r`n")
+        $script:KeySaved = [IO.File]::ReadAllBytes($File)
+        $end = if ($KeySaved.Length -and $KeySaved[-1] -ne 10) { "`r`n" } else { '' }
+        [IO.File]::WriteAllBytes($File, [byte[]]($KeySaved + [Text.Encoding]::UTF8.GetBytes($end + $CaPubKey.Trim() + "`r`n")))
     } else {
         New-Item -ItemType Directory -Path (Split-Path $File) -Force | Out-Null
         $script:KeyCreated = $true
@@ -93,21 +92,29 @@ function Add-OnTop($Lines) {
     }
     Copy-Item -Path $SshdConfig -Destination $backup
     Write-Ok "Backup created: $backup"
-    $script:ConfigSaved = $true
-    $text = [IO.File]::ReadAllText($SshdConfig)
-    [IO.File]::WriteAllText($SshdConfig, "# Added by the UCM setup script`r`n" + ($Lines -join "`r`n") + "`r`n`r`n" + $text)
+    # Bytes, not text: the comments of the file may be in another encoding than UTF-8
+    $script:ConfigSaved = [IO.File]::ReadAllBytes($SshdConfig)
+    $head = [Text.Encoding]::UTF8.GetBytes("# Added by the UCM setup script`r`n" + ($Lines -join "`r`n") + "`r`n`r`n")
+    $mark = [Text.Encoding]::UTF8.GetPreamble()
+    $from = if ($ConfigSaved.Length -ge 3 -and -not (Compare-Object $ConfigSaved[0..2] $mark -SyncWindow 0)) { 3 } else { 0 }
+    $rest = New-Object byte[] ($ConfigSaved.Length - $from)
+    [Array]::Copy($ConfigSaved, $from, $rest, 0, $rest.Length)
+    [IO.File]::WriteAllBytes($SshdConfig, [byte[]]($head + $rest))
     Write-Ok "Added at the top of $SshdConfig"
 }
 
+# Whether $File holds $Bytes again, untouched when it still does
+function Restore-Bytes($File, $Bytes) {
+    try { if ([Convert]::ToBase64String([IO.File]::ReadAllBytes($File)) -ceq [Convert]::ToBase64String($Bytes)) { return $true } } catch { }
+    try { [IO.File]::WriteAllBytes($File, $Bytes); return $true } catch { return $false }
+}
+
+# Each file on its own: one that cannot be written must not keep the other from its former content
 function Restore-Files($File) {
     $failed = @()
-    # Each file on its own: one that cannot be written must not keep the other from its former content
-    try { if ($ConfigSaved) { [IO.File]::WriteAllText($SshdConfig, [IO.File]::ReadAllText($backup)) } }
-    catch { if ([IO.File]::ReadAllText($SshdConfig) -cne [IO.File]::ReadAllText($backup)) { $failed += "$SshdConfig (copy: $backup)" } }
-    try {
-        if ($null -ne $KeySaved) { [IO.File]::WriteAllText($File, $KeySaved) }
-        if ($KeyCreated) { Remove-Item $File -Force }
-    } catch { $failed += $File }
+    if ($null -ne $ConfigSaved -and -not (Restore-Bytes $SshdConfig $ConfigSaved)) { $failed += "$SshdConfig (copy: $backup)" }
+    if ($null -ne $KeySaved -and -not (Restore-Bytes $File $KeySaved)) { $failed += $File }
+    if ($KeyCreated -and (Test-Path $File)) { try { Remove-Item $File -Force -ErrorAction Stop } catch { $failed += $File } }
     if ($failed) { Write-Err "Not put back: $($failed -join ', '). sshd was not restarted." }
     else { Write-Err "The previous files are back, sshd was not restarted." }
 }
@@ -322,12 +329,12 @@ try {{
 
     # --- Step 2: Make sshd read them, for every user ---
     if (-not $trusted) {{
-        $lines = @("TrustedUserCAKeys $CaKeyFile")
+        $lines = @("TrustedUserCAKeys `"$CaKeyFile`"")
         # Not beside a trust already in place: a user without a principals file would lose their login
         if (Get-SshdValue 'authorizedprincipalsfile') {{
             Write-Ok "AuthorizedPrincipalsFile is already set"
         }} else {{
-            $lines += "AuthorizedPrincipalsFile $PrincipalsDir\%u"
+            $lines += "AuthorizedPrincipalsFile `"$PrincipalsDir\%u`""
             if (-not $DryRun) {{ New-Item -ItemType Directory -Path $PrincipalsDir -Force | Out-Null }}
         }}
         Add-OnTop $lines
@@ -623,7 +630,7 @@ try {{
     # --- Step 3: Make sshd present the certificate ---
     $current = Get-SshdValue 'hostcertificate'
     if (-not $current) {{
-        Add-OnTop @("HostCertificate $certFile")
+        Add-OnTop @("HostCertificate `"$certFile`"")
         if (-not $DryRun -and (Get-SshdValue 'hostcertificate') -ne $certFile) {{ throw "sshd -T does not show the host certificate" }}
     }} elseif ($current -eq $certFile) {{
         Write-Ok "sshd already presents $certFile"

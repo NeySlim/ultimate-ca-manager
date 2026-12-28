@@ -505,6 +505,8 @@ class SmartImporter:
                 left = attach_to_revoke(
                     x509.load_pem_x509_certificate(ca_obj.raw_pem.encode(), default_backend()), username)
             except ImportConflict as e:
+                if e.held is not None:
+                    subject_to_refid.setdefault(ca_obj.subject, e.held.refid)
                 result.warnings.append(f"Skipped cross-certificate: {cn}: {e}")
                 result.warning_details.append({
                     'code': 'cross_certificate_skipped', 'subject': ca_obj.subject, 'issuer': ca_obj.issuer})
