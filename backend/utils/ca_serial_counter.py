@@ -67,6 +67,8 @@ def next_ca_serial(ca) -> int:
     """Count one more issuance under *ca* in the current transaction; return the new count.
     The CA is locked, then judged again: IssuerWithdrawn when it can no longer sign."""
     from models import CA, db
+    from models.generated_key import remember_generated_spkis
+    from services.cabf.context import generated_keys_here
     from services.cert.unique_subject import lock_issuer_records
     table = CA.__table__
     # The row lock (PostgreSQL) is held until the commit
@@ -96,6 +98,7 @@ def next_ca_serial(ca) -> int:
         raise IssuerGone('The issuing CA was deleted meanwhile')
     with db.session.no_autoflush:
         _refuse_withdrawn(ca, query)
+    remember_generated_spkis(generated_keys_here())  # in the commit of the certificate, not before its signature
     set_committed_value(ca, 'serial', count)
     return count
 
@@ -135,13 +138,14 @@ def log_commit_failure(log, message: str, exc) -> None:
 
 
 def _attempt_savepoint():
-    """The savepoint of one attempt; None on SQLite while the transaction has written nothing.
-    There a savepoint would open the transaction and freeze what it reads: a write another process
-    commits during the signature would then refuse the certificate (SQLITE_BUSY_SNAPSHOT)."""
+    """The savepoint of one attempt; None while the transaction has written nothing: a rollback undoes
+    the attempt alone. A savepoint would keep the database connection during the signature, and on SQLite
+    freeze what the transaction reads: a write another process commits meanwhile would then refuse the
+    certificate (SQLITE_BUSY_SNAPSHOT)."""
     from models import db
+    from utils.db_transaction import only_read
     db.session.flush()  # the caller's pending rows belong to its transaction, not to the attempt
-    if db.session.get_bind().dialect.name == 'sqlite' \
-            and not db.session.connection().connection.driver_connection.in_transaction:
+    if not db.session().in_nested_transaction() and only_read():
         return None
     return db.session.begin_nested()
 

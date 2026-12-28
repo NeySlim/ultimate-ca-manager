@@ -1,7 +1,8 @@
-"""Every use of an HSM provider goes through ``run``: one login at a time, none after a refusal, and
-each outage written on the provider.
+"""Every use of an HSM provider goes through ``run``: no login after a refusal, no database connection
+kept while the module is waited for, and each outage written on the provider.
 
-A token locks, or erases itself, after a few wrong PINs. The first refusal therefore suspends the
+A token locks, or erases itself, after a few wrong PINs: its logins follow each other, everywhere. A
+remote service counts none, and only its first login is waited for. The first refusal suspends the
 provider for every process and node until the credentials change or an administrator retries. The row
 says so; as the caller's own transaction may hold the SQLite write lock, it is written once that ends,
 and a file next to the database holds the refusal from the instant it happens.
@@ -12,6 +13,7 @@ import os
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from functools import cached_property
 from pathlib import Path
 
 from flask import current_app, g, has_request_context
@@ -25,6 +27,7 @@ from services.hsm import module_lane
 from services.hsm.base_provider import (
     LONG_CALL, HsmBusy, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmSuspended, HsmTimeout)
 from utils.datetime_utils import utc_now
+from utils.db_transaction import release_connection
 from utils.ha import ha_enabled
 from utils.process_lock import LockBusyError, process_lock
 
@@ -52,21 +55,26 @@ class _Use:
         self.app = current_app._get_current_object()
         self.id, self.name, self.config = provider.id, provider.name, provider.config or ''
         self.cause = self.since = self.status = None
+        self.released = False  # whether the caller's session keeps no database connection
 
     @property
     def marker(self) -> Path:
         return _marker(self.id)
 
-    @property
-    def _digest(self) -> str:
+    @cached_property
+    def digest(self) -> str:
         # Of the stored text, secrets encrypted: another configuration is another provider
         return hashlib.sha256(self.config.encode()).hexdigest()
 
     def read(self, connection=None):
         """The state on record now, whatever this session had loaded."""
         query = select(_TABLE.c.failure_cause, _TABLE.c.failing_since, _TABLE.c.status).where(_TABLE.c.id == self.id)
-        with db.session.no_autoflush:
-            row = (connection or db.session).execute(query).one_or_none()
+        if connection is None and self.released:
+            with db.engine.connect() as brief:
+                row = brief.execute(query).one_or_none()
+        else:
+            with db.session.no_autoflush:
+                row = (connection or db.session).execute(query).one_or_none()
         self.cause, self.since, self.status = row or (None, None, None)
         if connection is not None and self.cause == CREDENTIALS_REFUSED:
             self.marker.unlink(missing_ok=True)
@@ -75,7 +83,7 @@ class _Use:
         """When this configuration was refused, by the file, or None."""
         try:
             digest, since = self.marker.read_text().split()
-            return datetime.fromisoformat(since) if digest == self._digest else None
+            return datetime.fromisoformat(since) if digest == self.digest else None
         except (OSError, ValueError):
             return None
 
@@ -84,7 +92,7 @@ class _Use:
         try:
             descriptor = os.open(partial, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
             with os.fdopen(descriptor, 'w') as out:
-                out.write(f'{self._digest} {since.isoformat()}')
+                out.write(f'{self.digest} {since.isoformat()}')
                 out.flush()
                 os.fsync(out.fileno())
             os.replace(partial, self.marker)
@@ -153,8 +161,11 @@ class _Use:
         self.mark(since)
 
         def write():
+            self.released = True  # the caller is gone, and its session with it
             with self.app.app_context():
-                self._record_suspension(since)
+                self.read()
+                if self.cause != CREDENTIALS_REFUSED:
+                    self._record_suspension(since)
         return write
 
 
@@ -245,11 +256,44 @@ def _login_turn(use, seconds):
         raise HsmBusy(f"HSM '{use.name}' is busy with the login of another process") from None
 
 
+class _Turn:
+    """A login turn that outlives its caller when the login does: until the module has said whether it takes
+    the PIN, no process nor node tries it again."""
+
+    def __init__(self, use, seconds):
+        self._turn = _login_turn(use, seconds)
+        self.connection = self._turn.__enter__()
+
+    def end(self):
+        turn, self._turn = self._turn, None
+        if turn is not None:
+            turn.__exit__(None, None, None)
+
+    def end_after(self, late):
+        """*late* (see ``Lane.run``), then the end of the turn, whatever happens to either."""
+        def last(value, error):
+            write = None
+            try:
+                write = late(value, error)
+            except Exception:
+                logger.exception("HSM login: what followed its late end failed")
+
+            def after():
+                try:
+                    if write is not None:
+                        write()
+                finally:
+                    self.end()
+            return after
+        return last
+
+
 # -- the one way in
 
 def forget(provider_id):
-    """The refusal noted for a provider that is gone: its id may serve again."""
+    """What is noted of a provider that is gone: its id may serve again."""
     _marker(provider_id).unlink(missing_ok=True)
+    module_lane.drop(provider_id)
 
 
 def suspension(provider):
@@ -268,9 +312,14 @@ def run(provider, hsm, work, *, long=False, manual=False, retry_of=None, own_log
     """
     use = _Use(provider)
     limit = provider.call_seconds
-    lane = module_lane.lane_for(hsm, use.id)
+    lane = module_lane.lane_for(hsm, use.id, use.digest)
+    failed, failed_config = lane.failed_for
+    if failed == use.id and failed_config != use.digest:
+        manual = True  # changed since that outage, which says nothing of the new configuration
+    use.released = release_connection()
     try:
-        slot = lane.take(use.name, limit, manual)
+        slot = lane.take(use.name, max(limit, module_lane.WAITING_SECONDS) if use.released else limit,
+                         manual, holding=not use.released)
         try:
             return _run_in(lane, slot, use, hsm, work, limit, LONG_CALL if long else 1, retry_of, own_login)
         finally:
@@ -282,32 +331,76 @@ def run(provider, hsm, work, *, long=False, manual=False, retry_of=None, own_log
 
 def _run_in(lane, slot, use, hsm, work, limit, stretch, retry_of, own_login):
     began = time.monotonic()
-    try:
-        with _login_turn(use, limit) as connection:
-            use.read(connection)
-            since = use.suspended_since()
-            if since is not None and since != retry_of:
-                if use.cause != CREDENTIALS_REFUSED and utc_now() - since > _ROW_LATE:
-                    use._record_suspension(since)  # whoever met the refusal ended before writing the row
-                raise HsmSuspended(f"HSM '{use.name}' is suspended: {SUSPENDED}")
+    in_turn = getattr(hsm, 'COUNTS_REFUSALS', True)
+
+    def refused(connection=None):
+        """The refusal just met, on record once, however many callers met it side by side."""
+        lane.accepted = None
+        if connection is None and not in_turn:
             try:
-                if own_login:
-                    result = lane.run(slot, lambda: work(hsm), limit,
-                                      late=lambda verdict, _error: use.suspend_late(_refusal_in(verdict)))
-                    if error := _refusal_in(result):
-                        raise error
-                else:
-                    def opened_late(_value, error):
-                        if error is None:
-                            hsm.__exit__(None, None, None)
-                        return use.suspend_late(error)
-                    lane.run(slot, hsm.__enter__, limit, late=opened_late)
-            except HsmCredentialsRefused:
-                use.suspend(connection)
-                raise
-            accepted = not own_login or bool(result.get('success'))
-            if since is not None and accepted:
-                use.marker.unlink(missing_ok=True)
+                with _login_turn(use, limit) as held:
+                    return record_refusal(held)
+            except HsmBusy:
+                pass
+        return record_refusal(connection)
+
+    def record_refusal(connection):
+        use.read(connection)
+        if use.suspended_since() in (None, retry_of):
+            use.suspend(connection)
+
+    def log_in(turn=None):
+        connection = turn.connection if turn is not None else None
+        ending = turn.end_after if turn is not None and in_turn else lambda late: late
+        use.read(connection)
+        since = use.suspended_since()
+        if since is not None and since != retry_of:
+            if use.cause != CREDENTIALS_REFUSED and utc_now() - since > _ROW_LATE:
+                use._record_suspension(since)  # whoever met the refusal ended before writing the row
+            raise HsmSuspended(f"HSM '{use.name}' is suspended: {SUSPENDED}")
+        result = None
+        try:
+            if own_login:
+                result = lane.run(slot, lambda: work(hsm), limit,
+                                  late=ending(lambda verdict, _error: use.suspend_late(_refusal_in(verdict))))
+                if error := _refusal_in(result):
+                    raise error
+            else:
+                def opened_late(_value, error):
+                    if error is None:
+                        hsm.__exit__(None, None, None)
+                    return use.suspend_late(error)
+                lane.run(slot, hsm.__enter__, limit, late=ending(opened_late))
+        except HsmCredentialsRefused:
+            refused(connection)
+            raise
+        except BaseException:
+            lane.accepted = None
+            raise
+        accepted = not own_login or bool(result.get('success'))
+        lane.accepted = use.digest if accepted else None
+        if since is not None and accepted:
+            use.marker.unlink(missing_ok=True)
+        return result, accepted
+
+    def known():
+        return not in_turn and lane.accepted == use.digest
+
+    def log_in_first():
+        turn = _Turn(use, limit)
+        try:
+            # Accepted while this caller waited: it needs no turn any more
+            opened = None if known() else log_in(turn)
+        except BaseException as e:
+            if not (in_turn and getattr(e, 'left_behind', False)):
+                turn.end()
+            raise
+        turn.end()
+        return opened
+
+    try:
+        opened = None if known() else log_in_first()
+        result, accepted = opened or log_in()
 
         if not own_login:
             def connected():
@@ -324,14 +417,17 @@ def _run_in(lane, slot, use, hsm, work, limit, stretch, retry_of, own_login):
             try:
                 result = lane.run(slot, connected, limit * stretch, late=ended_late)
             except HsmCredentialsRefused:
-                use.suspend()
+                refused()
+                raise
+            except HsmTimeout as e:
+                e.unread = True  # what was asked may be done all the same
                 raise
     except (HsmBusy, HsmCredentialsRefused):
         raise  # not an outage: the first never reached the module, the second is on record
     except HsmConnectionError as e:
         # A module that takes its time to fail is no better than one that says nothing
         if isinstance(e, HsmTimeout) or time.monotonic() - began > module_lane.SLOW_AFTER:
-            lane.failed(type(e))
+            lane.failed(type(e), use.id, use.digest)
         use.failing(e)
         raise
     if accepted:
@@ -354,7 +450,8 @@ _SENTENCES = {
     'suspended': "HSM '{name}' is suspended: it refused its PIN or credentials. Change them, or retry from the HSM page.",
     'credentials_refused': "HSM '{name}' refused its PIN or credentials: UCM stopped using it. Change them, or retry "
                            "from the HSM page.",
-    'timeout': "HSM '{name}' did not answer in time. UCM tries again shortly.",
+    'timeout': "HSM '{name}' did not answer in time. Try again shortly.",
+    'key_unsettled': "HSM '{name}' did not answer in time and may still make the key: sync the keys before you try again.",
     'unreachable': "HSM '{name}' cannot be reached.",
     'busy': "HSM '{name}' is busy with another call. Try again shortly.",
     'key_missing': "The key is no longer in HSM '{name}'.",
@@ -371,9 +468,14 @@ def noted(error, name=None):
     return error
 
 
+def noted_failure():
+    """The HSM failure this request met last, or None."""
+    return g.get('ucm_hsm_failure') if has_request_context() else None
+
+
 def sentence(error) -> str:
     """What to tell a person about *error*: one cause, never the library's own words."""
-    known = _SENTENCES.get(getattr(error, 'cause', None))
+    known = _SENTENCES.get(getattr(error, 'told_as', None) or getattr(error, 'cause', None))
     if not known:
         return 'The HSM refused the operation.'
     return known.format(name=getattr(error, 'provider_name', None) or '', holder=getattr(error, 'holder', 'this CA'))

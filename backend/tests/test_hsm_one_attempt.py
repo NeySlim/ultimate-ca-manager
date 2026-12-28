@@ -254,12 +254,14 @@ def test_other_nodes_know_before_the_transaction_of_the_caller_ends(module, shar
     monkeypatch.setattr(provider_guard._Use, 'mark', lambda self, since: None)  # a file is one node's
     application, provider_id = shared
     with application.app_context():
-        assert db.session.get(HsmProvider, provider_id) and db.session().in_transaction()
         provider = db.session.get(HsmProvider, provider_id)
+        db.session.add(HsmProvider(name=f'written-{uuid.uuid4().hex[:8]}', type='pkcs11', config='{}'))
+        db.session.flush()  # a transaction that wrote is kept; one that only read ends before the module is asked
         with pytest.raises(HsmCredentialsRefused):
             provider_guard.run(provider, HsmService._get_provider_instance(provider), lambda hsm: None)
         assert _processes(application, provider_id, 1) == ['suspended']
         assert db.session().in_transaction()
+        db.session.rollback()
     assert module.logins() == module.before + 1
     assert _suspensions(*shared) == 1
 

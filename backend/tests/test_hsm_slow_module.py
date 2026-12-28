@@ -119,26 +119,19 @@ def test_an_outage_is_probed_by_one_call_later_and_later(lane, monkeypatch):
     lane.give(lane.take('m', 5))
 
 
-def test_few_callers_wait_behind_a_call_that_drags_on(lane, monkeypatch):
-    monkeypatch.setattr(module_lane, 'SLOW_AFTER', 0.3)
-    held = _hold(lane, 1.5)
+def test_a_slow_call_turns_nobody_away(lane, monkeypatch):
+    """A module that takes its time is not an outage: whoever waits behind it is served."""
+    monkeypatch.setattr(module_lane, 'SLOW_AFTER', 0.1)
+    held = _hold(lane, 0.6)
+    time.sleep(0.2)
     outcome = []
-
-    def caller():
-        try:
-            outcome.append(_through(lane))
-        except HsmBusy:
-            outcome.append('busy')
-    began = time.monotonic()
-    threads = [threading.Thread(target=caller) for _ in range(12)]
+    threads = [threading.Thread(target=lambda: outcome.append(_through(lane, lambda: time.sleep(0.15) or 'done')))
+               for _ in range(8)]
     for thread in threads:
         thread.start()
-    while outcome.count('busy') < 10 and time.monotonic() - began < 5:
-        time.sleep(0.01)
-    assert time.monotonic() - began < 1.2, 'told while the call was still running'
     for thread in threads + [held]:
         thread.join(5)
-    assert sorted(outcome) == ['busy'] * 10 + ['done'] * 2
+    assert outcome == ['done'] * 8
 
 
 def test_one_slow_call_beside_others_that_flow_turns_nobody_away(monkeypatch):

@@ -21,7 +21,7 @@ from utils.process_lock import LockBusyError
 from services.hsm.base_provider import (
     HsmError, HsmKeyExistsError, HsmConfigError, HsmSecretUnreadable, call_seconds_error)
 from models import db
-from models.hsm import HsmProvider, HsmKey
+from models.hsm import TARGET_DEFAULTS, HsmProvider, HsmKey
 from services.audit_service import AuditService
 import logging
 
@@ -189,9 +189,10 @@ def _hsm_retarget_error(provider, config):
 
 
 def _hsm_targets(provider, existing, config):
-    current = {k: existing.get(k) for k in _HSM_TARGET_FIELDS.get(provider.type, ())}
-    # The config is replaced whole: a target left out is a target cleared
-    return current, {k: config.get(k) for k in current}
+    # The config is replaced whole: a target left out is a target cleared, or its default
+    defaults = TARGET_DEFAULTS.get(provider.type, {})
+    return tuple({k: defaults.get(k) if values.get(k) in (None, '') else values[k]
+                  for k in _HSM_TARGET_FIELDS.get(provider.type, ())} for values in (existing, config))
 
 
 def _hsm_target_moved(provider, config):

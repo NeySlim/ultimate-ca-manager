@@ -6064,6 +6064,7 @@
     "deleteKey": "Удалить ключ {{name}}",
     "keysUnread": "Ещё не прочитаны",
     "keysUnreadHint": "Ключи этого HSM ещё не известны: проверьте подключение, затем синхронизируйте их.",
+    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
     "failure": {
       "credentials_refused": "Модуль отклонил PIN или учётные данные",
       "suspended": "Модуль приостановлен: он отклонил PIN или учётные данные",

@@ -36,6 +36,15 @@ _MASK_SENTINELS = ('***', '********')
 CREDENTIALS_REFUSED = 'credentials_refused'
 
 
+# What a provider with a saved secret does with a field its configuration leaves out: the form sends most
+# of these values, an API client may not, and both name the same target
+TARGET_DEFAULTS = {
+    'openbao': {'mount_path': 'transit', 'tls_skip_verify': False},
+    'google-kms': {'location': 'global'},
+    'azure-keyvault': {'use_managed_identity': False},
+}
+
+
 def _json_or_none(text):
     """A stored JSON object, or None when the column is empty or unreadable."""
     try:
@@ -116,7 +125,7 @@ class HsmProvider(db.Model if db else object):
     def credentials(self) -> dict:
         """What the module is asked with and where: all of the configuration a refusal is about."""
         # As text, blank or off being absent: a form sends every field it shows
-        return {k: str(v) for k, v in self.editable_config().items()
+        return {k: str(v) for k, v in {**TARGET_DEFAULTS.get(self.type, {}), **self.editable_config()}.items()
                 if v not in (None, '') and v is not False and k not in ('previous_user_pin', 'call_timeout')}
 
     def forget_failure(self):

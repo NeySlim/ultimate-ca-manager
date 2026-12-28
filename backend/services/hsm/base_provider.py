@@ -15,6 +15,8 @@ from utils.encryption import SecretUnreadable
 CALL_SECONDS = 15
 CALL_SECONDS_MAX = 120
 LONG_CALL = 4
+# Calls made at once to a service reached over the network, which takes them side by side
+REMOTE_CALLS = 64
 
 
 def call_seconds(config) -> float:
@@ -74,6 +76,9 @@ class BaseHsmProvider(ABC):
     call_seconds = CALL_SECONDS
     # Calls this provider takes at once
     PARALLEL_CALLS = 4
+    # True when the module counts refused logins, and locks or erases itself after a few: its logins
+    # then follow each other, across processes and nodes. Else only the first one of a process does
+    COUNTS_REFUSALS = True
     # True when hash_for_key asks the provider, over an open connection
     HASH_NEEDS_CONNECTION = False
 
@@ -274,6 +279,12 @@ class HsmSuspended(HsmCredentialsRefused):
 class HsmTimeout(HsmConnectionError):
     """The module did not answer in the time a call may take"""
     cause = 'timeout'
+    unread = False  # True: it was at work, not at the login, and may finish after all
+
+
+class HsmKeyUnsettled(HsmTimeout):
+    """No answer in time while the module was making a key: it may hold that key"""
+    told_as = 'key_unsettled'
 
 
 class HsmBusy(HsmConnectionError):

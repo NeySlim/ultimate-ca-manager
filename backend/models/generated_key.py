@@ -56,6 +56,16 @@ def remember_generated_key(public_key, origin: str = 'generated') -> bool:
     return True
 
 
+def remember_generated_spkis(spkis) -> None:
+    """Records the keys of these DER SubjectPublicKeyInfo. Nothing pending is flushed: a refused row is
+    its caller's to handle."""
+    import hashlib
+    if spkis:
+        with db.session.no_autoflush:
+            _insert_absent([{'public_key_sha256': hashlib.sha256(spki).hexdigest(), 'origin': 'generated'}
+                            for spki in sorted(spkis)])
+
+
 def _insert_absent(rows) -> None:
     """A write before any read: on SQLite it waits for the write lock instead of failing on a
     snapshot read meanwhile, provided the caller read nothing earlier in the same transaction;

@@ -1004,19 +1004,18 @@ class IssuanceMixin:
             descr, subject_dns = device.name, []
             cert_type, holder = device_orders.CERT_TYPE, device.subject_holder
         
-        # Create certificate record with CSR
-        cert = Certificate(
-            refid=secrets.token_urlsafe(16),
-            descr=descr,
-            caref=ca.refid,
-            csr=base64.b64encode(csr_pem.encode()).decode('utf-8'),
-            cert_type=cert_type,
-            source='acme',
-            created_by='acme'
-        )
-        db.session.add(cert)
-        db.session.flush()  # Get cert.id
-        
+        # The certificate record with its CSR, stored once signed
+        def new_row():
+            return Certificate(
+                refid=secrets.token_urlsafe(16),
+                descr=descr,
+                caref=ca.refid,
+                csr=base64.b64encode(csr_pem.encode()).decode('utf-8'),
+                cert_type=cert_type,
+                source='acme',
+                created_by='acme'
+            )
+
         # Sign CSR using existing CertificateService
         try:
             from services.cert_service import CertificateService
@@ -1027,7 +1026,7 @@ class IssuanceMixin:
             # profile may bind a certificate template whose KU/EKU then
             # govern the leaf (#327 follow-up).
             signed_cert = CertificateService.sign_csr(
-                cert_id=cert.id,
+                cert_id=None, new_row=new_row,
                 caref=ca.refid,
                 cert_type=cert_type,
                 validity_days=params['validity_days'],

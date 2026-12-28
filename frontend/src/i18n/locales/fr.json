@@ -3802,6 +3802,7 @@
     "deleteKey": "Supprimer la clé {{name}}",
     "keysUnread": "Pas encore lues",
     "keysUnreadHint": "Les clés de ce HSM ne sont pas encore connues : testez la connexion, puis synchronisez-les.",
+    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
     "failure": {
       "credentials_refused": "Le module a refusé le PIN ou les identifiants",
       "suspended": "Le module est suspendu : il a refusé le PIN ou les identifiants",

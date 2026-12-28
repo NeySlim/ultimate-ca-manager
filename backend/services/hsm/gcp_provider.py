@@ -77,6 +77,14 @@ except ImportError:
     gcp_exceptions = None
 
 
+def _grant_refused(error) -> bool:
+    """Whether Google's token service answered that it refuses the account (RFC 6749 section 5.2), and
+    did not merely fail to answer."""
+    answer = error.args[1] if len(error.args) > 1 else None
+    return isinstance(answer, dict) and answer.get('error') in (
+        'invalid_grant', 'invalid_client', 'unauthorized_client')
+
+
 class GcpKmsProvider(BaseHsmProvider):
     """
     Google Cloud KMS HSM Provider
@@ -92,6 +100,7 @@ class GcpKmsProvider(BaseHsmProvider):
     SIGNS_ML_DSA = bool(ML_DSA_VERSIONS)
     ML_DSA_LIBRARY = 'google-cloud-kms 3.11.0'
     HASH_NEEDS_CONNECTION = True
+    COUNTS_REFUSALS = False
 
     def __init__(self, config: Dict[str, Any]):
         if not GCP_AVAILABLE:
@@ -146,11 +155,11 @@ class GcpKmsProvider(BaseHsmProvider):
         except gcp_exceptions.NotFound:
             self._connected = False
             raise HsmConnectionError(f"Key ring not found: {self.key_ring}")
-        except (gcp_exceptions.Unauthenticated, gcp_exceptions.Forbidden, RefreshError) as e:
+        except (gcp_exceptions.Unauthenticated, RefreshError) as e:
             self._connected = False
-            if getattr(e, 'retryable', False):  # Google's own token service faltered
+            # The key ring read above is the login. A missing right (403) says nothing of the credentials
+            if isinstance(e, RefreshError) and not _grant_refused(e):
                 raise HsmConnectionError(f"GCP KMS connection failed: {e}") from e
-            # The key ring read above is the login: no token for this account, or none it accepts
             raise HsmCredentialsRefused('Google Cloud KMS refused the credentials') from e
         except gcp_exceptions.GoogleAPIError as e:
             self._connected = False

@@ -5838,6 +5838,7 @@
     "deleteKey": "Schlüssel {{name}} löschen",
     "keysUnread": "Noch nicht gelesen",
     "keysUnreadHint": "Die Schlüssel dieses HSM sind noch nicht bekannt: Testen Sie die Verbindung und synchronisieren Sie sie dann.",
+    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
     "failure": {
       "credentials_refused": "Das Modul hat die PIN oder die Anmeldedaten abgelehnt",
       "suspended": "Das Modul ist ausgesetzt: Es hat die PIN oder die Anmeldedaten abgelehnt",

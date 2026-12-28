@@ -10,6 +10,7 @@ Docs: https://openbao.org/docs/secrets/transit/
 import base64
 import hashlib
 import logging
+import re
 from typing import Dict, List, Optional, Any
 
 import requests
@@ -17,7 +18,7 @@ import requests
 import fips_mode
 from utils import key_algorithms
 from services.hsm.base_provider import (
-    BaseHsmProvider, HsmKeyInfo,
+    REMOTE_CALLS, BaseHsmProvider, HsmKeyInfo,
     HsmConnectionError, HsmCredentialsRefused, HsmTimeout, HsmOperationError, HsmKeyExistsError,
     HsmKeyNotFoundError, HsmConfigError
 )
@@ -100,6 +101,10 @@ def _public_pem(transit_type: str, public_key: Optional[str]) -> Optional[str]:
                             serialization.PublicFormat.SubjectPublicKeyInfo).decode()
 
 
+# What OpenBao and Vault add to "permission denied" when the token itself is unknown, revoked or expired
+_DEAD_TOKEN = re.compile(r'\b(invalid|bad) token\b', re.IGNORECASE)
+
+
 def is_available() -> bool:
     """OpenBao provider uses requests — always available"""
     return True
@@ -120,6 +125,8 @@ class OpenBaoProvider(BaseHsmProvider):
     SIGNS_PSS = True
     SIGNS_ML_DSA = True
     NATIVE_CALLS = False  # requests, over sockets gevent patches
+    PARALLEL_CALLS = REMOTE_CALLS
+    COUNTS_REFUSALS = False
 
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
@@ -148,15 +155,21 @@ class OpenBaoProvider(BaseHsmProvider):
         except requests.ConnectionError as e:
             raise HsmConnectionError(f'Connection failed: {e}') from e
 
-    def _refuse_unusable(self, status: int) -> None:
-        """HsmConnectionError for a sealed server or a failing proxy. After a 401 or a 403,
-        HsmCredentialsRefused unless the token still answers for itself: OpenBao says 403 both of a
-        dead token and of a path a live one may not use."""
+    @staticmethod
+    def _refuse_unusable(resp) -> None:
+        """HsmConnectionError for a sealed server or a failing proxy, HsmCredentialsRefused when the server
+        says the token is not valid. A plain "permission denied" does not: a live token gets it too, on a
+        path its policies leave out, `auth/token/lookup-self` included."""
+        status = resp.status_code
         if status in (502, 503, 504):
             raise HsmConnectionError(f'OpenBao cannot answer (HTTP {status})')
-        if status == 401 or (status == 403 and self._request(
-                'GET', f'{self._url}/v1/auth/token/lookup-self').status_code in (401, 403)):
-            raise HsmCredentialsRefused(f'OpenBao refused the token (HTTP {status})')
+        if status in (401, 403):
+            try:
+                errors = resp.json()['errors']
+            except (ValueError, KeyError, TypeError):  # not OpenBao's own answer: a proxy's
+                return
+            if status == 401 or _DEAD_TOKEN.search(str(errors)):
+                raise HsmCredentialsRefused(f'OpenBao refused the token (HTTP {status})')
 
     def _api(self, method: str, path: str, **kwargs) -> Dict[str, Any]:
         """Make an API call to OpenBao/Vault"""
@@ -168,7 +181,7 @@ class OpenBaoProvider(BaseHsmProvider):
             resp = self._request(method, url, **kwargs)
             if resp.status_code == 404:
                 return {}
-            self._refuse_unusable(resp.status_code)
+            self._refuse_unusable(resp)
             resp.raise_for_status()
             if resp.status_code == 204:
                 return {}
@@ -189,7 +202,7 @@ class OpenBaoProvider(BaseHsmProvider):
         url = f'{self._url}/v1/{path}'
         try:
             resp = self._request(method, url, **kwargs)
-            self._refuse_unusable(resp.status_code)
+            self._refuse_unusable(resp)
             resp.raise_for_status()
             return resp.json() if resp.content else {}
         except requests.HTTPError as e:
@@ -241,15 +254,16 @@ class OpenBaoProvider(BaseHsmProvider):
             except HsmConnectionError:
                 raise
             except Exception:
-                transit_mounted = False
+                transit_mounted = None  # the token may not read it: the listing below may tell
 
             # Try listing keys to verify transit access
             key_count = 0
-            if transit_mounted:
+            if transit_mounted is not False:
                 try:
                     result = self._api('LIST', 'keys')
                     keys = result.get('data', {}).get('keys', [])
                     key_count = len(keys)
+                    transit_mounted = transit_mounted or bool(keys) or None
                 except HsmConnectionError:
                     raise
                 except Exception:
@@ -270,7 +284,9 @@ class OpenBaoProvider(BaseHsmProvider):
             if not transit_mounted:
                 return {
                     'success': False,
-                    'message': f'Transit engine not mounted at {self._mount}/',
+                    'message': (f'Transit engine not mounted at {self._mount}/' if transit_mounted is False else
+                                f'OpenBao answers, but this token may not see whether {self._mount}/ is mounted '
+                                f'and holds keys: whether it may sign was not checked'),
                     'details': server_info,
                 }
 

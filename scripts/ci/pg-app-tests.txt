@@ -289,3 +289,5 @@ tests/test_migration_218*.py
 tests/test_strict_request_fields.py
 tests/test_settings_unusable_values.py
 tests/test_search_alternative_names.py
+tests/test_hsm_side_by_side.py
+tests/test_ca_signature_keeps_no_connection.py

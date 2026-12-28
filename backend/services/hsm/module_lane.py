@@ -15,10 +15,13 @@ from services.hsm.base_provider import BaseHsmProvider, HsmBusy, HsmConnectionEr
 
 logger = logging.getLogger(__name__)
 
-# With no place given for this many seconds the module no longer looks healthy: only a few callers
-# go on waiting behind it, since each holds its request and a database connection
+# A failure that took longer than this counts as an outage, as a call without an answer does
 SLOW_AFTER = 2.0
-WAITING_WHEN_SLOW = 2
+# Callers that wait for a place: how many, and for how long when the provider's own limit is shorter.
+# One whose transaction keeps a database connection waits for that limit only, and fewer of them than the
+# pool has connections (15 as shipped)
+WAITING_MAX, WAITING_SECONDS = 200, 60
+HOLDING_MAX = 10
 # After a call nobody answered: seconds before the next one is made, doubled each time
 BACKOFF_FIRST, BACKOFF_MAX = 30, 300
 _CHECK_EVERY = 0.25
@@ -75,8 +78,8 @@ class _Call:
 class _Slot:
     """A place in a lane, held from the login to the logout."""
 
-    def __init__(self, name):
-        self.name = name
+    def __init__(self, name, holding=False):
+        self.name, self.holding = name, holding
         self.granted = threading.Event()
 
 
@@ -91,19 +94,24 @@ class Lane:
         self._lost = set()  # slots whose caller gave up on a call the module still holds
         self._failures, self._retry_at, self._failure = 0, 0.0, HsmTimeout
         self._pool = None
+        self.accepted = None  # the configuration whose credentials the module took last, in this process
+        self.failed_for = None, None  # the provider that met the outage, and its configuration then
 
     # -- places
 
-    def take(self, name, seconds, manual=False):
-        """A slot, or HsmBusy, or the outage under way (which a *manual* call may probe at once)."""
-        slot = _Slot(name)
+    def take(self, name, seconds, manual=False, holding=False):
+        """A slot, or HsmBusy, or the outage under way (which a *manual* call may probe at once).
+        *holding*: the caller keeps a database connection while it waits."""
+        slot = _Slot(name, holding)
         deadline = time.monotonic() + seconds
         with self._lock:
             self._refuse_in_outage(slot, manual)
             if len(self._running) < self._parallel:
                 self._running[slot] = time.monotonic()
                 return slot
-            self._refuse_behind_slow_call(slot, len(self._waiting))
+            if len(self._waiting) >= WAITING_MAX or (
+                    holding and sum(other.holding for other in self._waiting) >= HOLDING_MAX):
+                raise self._busy(slot)
             self._waiting.append(slot)
         try:
             while not slot.granted.wait(max(0.0, min(_CHECK_EVERY, deadline - time.monotonic()))):
@@ -111,7 +119,6 @@ class Lane:
                     if slot.granted.is_set():
                         break
                     self._refuse_in_outage(slot, manual)
-                    self._refuse_behind_slow_call(slot, self._waiting.index(slot))
                     if time.monotonic() >= deadline:
                         raise self._busy(slot)
             with self._lock:
@@ -141,10 +148,6 @@ class Lane:
     def _busy(slot):
         return HsmBusy(f"HSM '{slot.name}' is busy with another call")
 
-    def _refuse_behind_slow_call(self, slot, ahead):
-        if ahead >= WAITING_WHEN_SLOW and time.monotonic() - max(self._running.values()) > SLOW_AFTER:
-            raise self._busy(slot)
-
     # -- outages
 
     def _refuse_in_outage(self, slot, manual):
@@ -159,8 +162,9 @@ class Lane:
         if any(running is not slot for running in self._running):  # one call tries it, not all of them
             raise self._failure(f"HSM '{slot.name}' did not answer: another call is trying it")
 
-    def failed(self, kind=HsmConnectionError):
+    def failed(self, kind=HsmConnectionError, provider_id=None, digest=None):
         with self._lock:
+            self.failed_for = provider_id, digest
             now = time.monotonic()
             if now < self._retry_at:
                 return  # calls made side by side fail together: one outage
@@ -181,11 +185,13 @@ class Lane:
         wait = self._start(call, slot)
         try:
             ended = wait(seconds)
-        except BaseException:  # the request itself is being ended
-            self._leave(call, slot)
+        except BaseException as e:  # the request itself is being ended
+            e.left_behind = self._leave(call, slot)
             raise
         if not ended and self._leave(call, slot):
-            raise HsmTimeout(f"HSM '{slot.name}' did not answer within {seconds:g} s")
+            timeout = HsmTimeout(f"HSM '{slot.name}' did not answer within {seconds:g} s")
+            timeout.left_behind = True  # the call still runs, and *late* will be called
+            raise timeout
         if call.error is not None:
             raise call.error
         return call.value
@@ -232,16 +238,25 @@ _lanes = {}
 _process = None
 
 
-def lane_for(hsm, provider_id) -> Lane:
-    """The lane of *hsm*, in this process: a forked child starts with none."""
+def lane_for(hsm, provider_id, digest=None) -> Lane:
+    """The lane of *hsm*, in this process: a forked child starts with none. A remote service has one per
+    configuration (*digest*): the outage of the address before says nothing of the new one."""
     global _process
     if _process != os.getpid():
         forget()
         _process = os.getpid()
     known = isinstance(hsm, BaseHsmProvider)
-    key = (hsm.lane_key if known else None) or ('provider', provider_id)
+    key = (hsm.lane_key if known else None) or ('provider', provider_id, digest)
+    if key not in _lanes and key[0] == 'provider':
+        drop(provider_id)
     kind = hsm if known else BaseHsmProvider
     return _lanes.get(key) or _lanes.setdefault(key, Lane(kind.PARALLEL_CALLS, kind.NATIVE_CALLS))
+
+
+def drop(provider_id):
+    """The lanes of a remote provider that changed or is gone."""
+    for key in [k for k in _lanes if k[:2] == ('provider', provider_id)]:
+        _lanes.pop(key, None)
 
 
 def forget():
