@@ -640,7 +640,7 @@
       "unlockPasskeyDetail": "For the account \"{{username}}\"",
       "unlockRefused": "Incorrect password. After several failures, a delay applies.",
       "unlockCertificateRefused": "The certificate presented does not open this account.",
-      "unlockPasskeyRefused": "No security key was accepted for \"{{username}}\". The request may have been cancelled.",
+      "unlockPasskeyRefused": "No security key was accepted for \"{{username}}\".",
       "noUnlockMethod": "This account has no password, certificate or security key to unlock it here: sign out to sign in again.",
       "ssoSessionLocked": "The session is locked: unlock it, or sign out before signing in with SSO.",
       "skipToContent": "Skip to content",

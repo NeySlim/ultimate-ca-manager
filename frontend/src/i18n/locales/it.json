@@ -640,7 +640,7 @@
       "unlockPasskeyDetail": "Per l'account \"{{username}}\"",
       "unlockRefused": "Password errata. Dopo diversi errori si applica un ritardo.",
       "unlockCertificateRefused": "Il certificato presentato non apre questo account.",
-      "unlockPasskeyRefused": "Nessuna chiave di sicurezza è stata accettata per \"{{username}}\". È possibile che la richiesta sia stata annullata.",
+      "unlockPasskeyRefused": "Nessuna chiave di sicurezza è stata accettata per \"{{username}}\".",
       "noUnlockMethod": "Questo account non ha password, certificato o chiave di sicurezza per sbloccarlo qui: esci per accedere di nuovo.",
       "ssoSessionLocked": "La sessione è bloccata: sbloccala oppure esci prima di accedere con SSO.",
       "skipToContent": "Vai al contenuto",

@@ -1209,7 +1209,7 @@
       "unlockPasskeyDetail": "Pour le compte « {{username}} »",
       "unlockRefused": "Mot de passe incorrect. Après plusieurs échecs, un délai s’applique.",
       "unlockCertificateRefused": "Le certificat présenté n’ouvre pas ce compte.",
-      "unlockPasskeyRefused": "Aucune clé n’a été acceptée pour « {{username}} ». La demande a peut-être été annulée.",
+      "unlockPasskeyRefused": "Aucune clé n’a été acceptée pour « {{username}} ».",
       "noUnlockMethod": "Ce compte n’a ni mot de passe, ni certificat, ni clé de sécurité pour se déverrouiller ici : déconnectez-vous pour vous reconnecter.",
       "ssoSessionLocked": "La session est verrouillée : déverrouillez-la, ou déconnectez-vous avant de vous connecter par SSO.",
       "skipToContent": "Aller au contenu",
