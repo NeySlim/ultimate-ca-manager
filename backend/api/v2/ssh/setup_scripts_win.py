@@ -21,11 +21,20 @@ $KeySaved = $null
 $KeyCreated = $false
 
 function Read-Sshd {
-    # What a native command writes to stderr must not stop the script
-    $ErrorActionPreference = 'Continue'
-    $lines = @(& $SshdExe -T -f $SshdConfig 2>&1 | ForEach-Object { "$_" })
-    if ($LASTEXITCODE -ne 0) { throw "sshd refuses the configuration: $($lines -join ' ')" }
-    return $lines
+    # Through files: sshd.exe never ends when its errors go down a PowerShell pipe
+    $out = [IO.Path]::GetTempFileName()
+    $err = [IO.Path]::GetTempFileName()
+    try {
+        $p = Start-Process -FilePath $SshdExe -ArgumentList "-T -f `"$SshdConfig`"" -NoNewWindow -PassThru `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+        [void]$p.Handle  # without it ExitCode stays empty
+        if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "sshd -T did not answer in 30 seconds" }
+        $p.WaitForExit()
+        if ($p.ExitCode -ne 0) { throw "sshd refuses the configuration: $(@(Get-Content $err) -join ' ')" }
+        return @(Get-Content $out)
+    } finally {
+        Remove-Item $out, $err -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # The value sshd uses for a keyword outside any Match block, $null when it has none
@@ -91,10 +100,16 @@ function Add-OnTop($Lines) {
 }
 
 function Restore-Files($File) {
-    if ($ConfigSaved) { [IO.File]::WriteAllText($SshdConfig, [IO.File]::ReadAllText($backup)) }
-    if ($null -ne $KeySaved) { [IO.File]::WriteAllText($File, $KeySaved) }
-    if ($KeyCreated) { Remove-Item $File -Force }
-    Write-Err "The previous files are back, sshd was not restarted."
+    $failed = @()
+    # Each file on its own: one that cannot be written must not keep the other from its former content
+    try { if ($ConfigSaved) { [IO.File]::WriteAllText($SshdConfig, [IO.File]::ReadAllText($backup)) } }
+    catch { if ([IO.File]::ReadAllText($SshdConfig) -cne [IO.File]::ReadAllText($backup)) { $failed += "$SshdConfig (copy: $backup)" } }
+    try {
+        if ($null -ne $KeySaved) { [IO.File]::WriteAllText($File, $KeySaved) }
+        if ($KeyCreated) { Remove-Item $File -Force }
+    } catch { $failed += $File }
+    if ($failed) { Write-Err "Not put back: $($failed -join ', '). sshd was not restarted." }
+    else { Write-Err "The previous files are back, sshd was not restarted." }
 }
 
 [void](Read-Sshd)
@@ -116,7 +131,7 @@ def _user_ca_script_windows(pub_key, descr):
 
 .DESCRIPTION
     Configures the Windows OpenSSH Server (sshd) to trust user certificates
-    signed by the above CA. Writes the CA public key to ProgramData\\ssh\\ssh_ca_keys
+    signed by the above CA. Writes the CA public key to ProgramData\ssh\ssh_ca_keys
     and adds TrustedUserCAKeys + AuthorizedPrincipalsFile directives to sshd_config.
 
     Run from an elevated PowerShell prompt.
@@ -131,9 +146,9 @@ def _user_ca_script_windows(pub_key, descr):
     Do not pause at the end (default is to pause so the window stays open).
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\\ssh_ca_setup.ps1
-    powershell -ExecutionPolicy Bypass -File .\\ssh_ca_setup.ps1 -DryRun
-    powershell -ExecutionPolicy Bypass -File .\\ssh_ca_setup.ps1 -NonInteractive -NoPause
+    powershell -ExecutionPolicy Bypass -File .\ssh_ca_setup.ps1
+    powershell -ExecutionPolicy Bypass -File .\ssh_ca_setup.ps1 -DryRun
+    powershell -ExecutionPolicy Bypass -File .\ssh_ca_setup.ps1 -NonInteractive -NoPause
 #>
 
 [CmdletBinding()]
@@ -405,7 +420,7 @@ def _host_ca_script_windows(pub_key, descr, hostname):
     Do not pause at the end (default is to pause so the window stays open).
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\\ssh_ca_setup.ps1
+    powershell -ExecutionPolicy Bypass -File .\ssh_ca_setup.ps1
 #>
 
 [CmdletBinding()]
