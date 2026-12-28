@@ -26,8 +26,8 @@ from services.hsm.ecdsa_signature import coordinate_bytes, ecdsa_to_der
 from services.hsm import provider_guard
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, call_seconds_error, mldsa_refusal,
-    HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmOperationError,
-    HsmSecretUnreadable, HsmSuspended, HsmWrongKey
+    HsmBusy, HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmKeyUnsettled,
+    HsmOperationError, HsmSecretUnreadable, HsmSuspended, HsmTimeout, HsmWrongKey
 )
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
@@ -432,7 +432,7 @@ class HsmService:
             return result
             
         except HsmError as e:
-            if not isinstance(e, HsmSuspended):  # nothing was tested
+            if not isinstance(e, (HsmSuspended, HsmBusy)):  # nothing was tested
                 provider.status = 'error'
                 provider.last_tested_at = utc_now()
                 provider.error_message = str(e)
@@ -578,6 +578,10 @@ class HsmService:
             logger.info(f"Generated HSM key: {label} ({algorithm}) in {provider.name}")
             return key
 
+        except HsmTimeout as e:
+            if e.unread:
+                raise provider_guard.noted(HsmKeyUnsettled(str(e)), provider.name) from e
+            raise
         except (HsmError, LockBusyError):
             raise
         except Exception as e:

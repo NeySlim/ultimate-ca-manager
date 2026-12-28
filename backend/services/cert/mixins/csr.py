@@ -223,7 +223,7 @@ class CSRMixin:
     @cached_scope
     @retry_on_serial_collision
     def sign_csr(
-        cert_id: int,
+        cert_id: Optional[int],
         caref: str,
         cert_type: str = 'server_cert',
         validity_days: int = 397,
@@ -246,6 +246,7 @@ class CSRMixin:
         validity_seconds: int = None,
         no_expiry: bool = False,
         posed_names=None,
+        new_row=None,
     ) -> Certificate:
         """
         Sign a CSR with a CA
@@ -279,12 +280,14 @@ class CSRMixin:
             validity_seconds: the exact duration (#477), which wins over validity_days
             posed_names: ``(subject, SAN entries)`` UCM sets itself: the CSR then gives its
                 public key and nothing else (ACME device attestation)
+            new_row: with *cert_id* None, makes the row that holds the CSR; it is stored once
+                signed only, so nothing written keeps the database during the signature
 
         Returns:
             Updated Certificate with signed cert (or new CA record for intermediate_ca)
         """
         # Get certificate with CSR
-        certificate = db.session.get(Certificate, cert_id)
+        certificate = new_row() if new_row is not None else db.session.get(Certificate, cert_id)
         if not certificate:
             raise ValueError("Certificate not found")
 
@@ -471,6 +474,10 @@ class CSRMixin:
         if not cn_value and certificate.descr:
             cn_value = certificate.descr
 
+        if new_row is not None:
+            db.session.add(certificate)
+            db.session.flush()
+            cert_id = certificate.id
         # Only the request that still sees the row unsigned may store the
         # certificate: two workers signing the same CSR would otherwise both
         # issue, the second overwriting the first's certificate

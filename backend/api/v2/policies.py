@@ -1904,6 +1904,10 @@ def issue_error_text(e) -> str:
     from services.policy_service import PolicyViolation
     from services.protocol_approval import GENERIC_ISSUE_ERROR, is_key_material_error
     from utils.custom_extensions import TemplateConfigError
+    from services.hsm import provider_guard
+    from services.hsm.base_provider import HsmError
+    if isinstance(e, HsmError):
+        return provider_guard.sentence(e)
     if isinstance(e, compromised_keys.CompromisedKey):
         return compromised_keys.told(e)
     if isinstance(e, SubjectTaken):
@@ -1921,7 +1925,9 @@ def issue_error_text(e) -> str:
         # approver needs the reason to know what to fix before retrying. Key-material failures stay
         # generic, as on the direct route.
         return str(e)
-    return GENERIC_ISSUE_ERROR
+    # A service may have wrapped what the HSM of the CA answered: named then as on the direct route
+    failure = provider_guard.noted_failure()
+    return provider_guard.sentence(failure) if failure is not None else GENERIC_ISSUE_ERROR
 
 
 def _vote_refused(approval, message, status):

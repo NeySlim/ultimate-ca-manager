@@ -190,9 +190,9 @@ def key_generator(ca, ca_cert):
     from utils.request_names import refuse_copied_subject
     refuse_copied_subject(ca_cert.subject, 'The CA subject')  # before the key is generated
     key = key_algorithms.generate(delegate_key_label(ca_cert.public_key()))
-    from models.generated_key import remember_generated_key
-    remember_generated_key(key.public_key())  # a key pair UCM generated (BR 6.1.1.3)
-    cert, not_after = _issue(ca, ca_cert, key)
+    from services.cabf import ucm_generated_keys
+    with ucm_generated_keys(key.public_key()):  # BR 6.1.1.3
+        cert, not_after = _issue(ca, ca_cert, key)
     previous_id = link.certificate_id if link is not None else None
     previous = db.session.get(Certificate, previous_id) if previous_id is not None else None
     if previous is not None and (previous.source != SOURCE or previous.serial_number != link.serial_number):

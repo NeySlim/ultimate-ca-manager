@@ -36,6 +36,18 @@ def lock_key(key_id):
     return HsmKey.query.filter_by(id=key_id).with_for_update().one_or_none()
 
 
+def take_key(key_id, public_key):
+    """Before the row of a new authority on *key_id*: its key row, locked until the authority's commit so
+    that concurrent X.509 and SSH bindings serialise, and still free. Refused otherwise (HsmKeyBound,
+    ValueError when it is gone). Not before the module is asked for a signature: it may take long."""
+    key = lock_key(key_id)
+    if key is None:
+        raise ValueError(f"HSM key {key_id} not found")
+    refuse_bound_key(key)
+    refuse_same_token_key(key, public_key)
+    return key
+
+
 def holders(key_id=None, provider_id=None):
     """Names of the authorities on *key_id*, or on any key of *provider_id*: X.509 first."""
     x509 = db.session.query(CA.descr).filter(CA.hsm_key_id.isnot(None))

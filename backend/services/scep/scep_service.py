@@ -774,6 +774,9 @@ class SCEPService:
                 ), 200
 
             if self.auto_approve and held is None:
+                # Stored with its certificate: a row written now would keep the database during the signature
+                db.session.rollback()
+                scep_req.id = None
                 try:
                     cert_refid = self._auto_approve_request(
                         scep_req, csr,
@@ -800,6 +803,7 @@ class SCEPService:
                         transaction_id=transaction_id, recipient_nonce=sender_nonce,
                     ), 200
 
+                db.session.add(scep_req)
                 scep_req.status = "approved"
                 scep_req.cert_refid = cert_refid
                 scep_req.approved_by = "auto"
@@ -1963,8 +1967,12 @@ class SCEPService:
         # refusal the SCEP layer reports as a failure)
         # Decided meanwhile: no pre-certificate is left in the CT logs (approve_request decides under the lock)
         stored_id = getattr(scep_req, 'id', None)
-        if stored_id is not None and db.session.query(SCEPRequest.status).filter_by(id=stored_id).scalar() in (
-                'approved', 'rejected'):
+        if stored_id is not None:
+            decided = db.session.query(SCEPRequest.status).filter_by(id=stored_id).scalar() in ('approved', 'rejected')
+        else:  # stored with its certificate: the same request, sent twice, may have been stored by the other
+            decided = db.session.query(SCEPRequest.id).filter_by(
+                transaction_id=getattr(scep_req, 'transaction_id', None), ca_refid=self.ca_refid).first() is not None
+        if decided:
             raise ValueError(DECIDED_MEANWHILE)
         from utils.ct_client import apply_ct_policy
         cert, _ = apply_ct_policy(cert, self.ca_cert, self.ca_key)

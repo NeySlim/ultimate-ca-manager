@@ -229,8 +229,8 @@ class CACreationMixin:
             return private_key, key_pem, None
 
         if hsm_key_id:
-            # The key row stays locked to the CA's commit: concurrent X.509 and SSH bindings serialise
-            hsm_key = key_binding.lock_key(hsm_key_id)
+            # Checked again under the lock of the key row once the module has signed (key_binding.take_key)
+            hsm_key = db.session.get(HsmKey, hsm_key_id)
             if not hsm_key:
                 raise ValueError(f"HSM key {hsm_key_id} not found")
             # A new CA never binds a token only one node reaches in HA, nor a key an X.509 or SSH CA holds
@@ -498,9 +498,6 @@ class CACreationMixin:
                 from services.cabf import gate_root_key
                 private_key = gate_root_key(private_key, descr)
             subject = TrustStoreService.build_subject(dn)
-            if caref:
-                next_ca_serial(parent_ca)
-
             # A root's new HSM key may sign with a provider-bound hash
             _refuse_on_violations(PolicyEvaluationService.checked_signing_hash(
                 policies, issuer_private_key or private_key, digest,
@@ -547,6 +544,11 @@ class CACreationMixin:
 
             # Parse certificate for details
             cert = x509.load_pem_x509_certificate(cert_pem, default_backend())
+            if hsm_key_id:
+                from services.hsm import key_binding
+                key_binding.take_key(hsm_key_id, cert.public_key())
+            if caref:  # counted in the commit that stores the CA
+                next_ca_serial(parent_ca)
             cabf_on = cabf_activation.mode_of_new_ca(parent, cabf_mode, cert)
 
             # Encrypt private key if encryption is enabled (local keys only)
@@ -800,6 +802,9 @@ class CACreationMixin:
                 digest=digest or _key_default_digest(private_key),
                 path_length=path_length, key_usage=key_usage,
             )
+            if hsm_key_id:
+                from services.hsm import key_binding
+                key_binding.take_key(hsm_key_id, private_key.public_key())
 
             ca = CA(
                 refid=str(uuid.uuid4()),

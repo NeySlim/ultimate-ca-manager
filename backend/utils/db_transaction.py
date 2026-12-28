@@ -5,6 +5,8 @@ Provides safe_commit() to replace the repeated try/except pattern around
 db.session.commit() in API handlers.
 """
 
+from sqlalchemy import text
+
 from models import db
 from utils.response import error_response
 
@@ -25,6 +27,41 @@ def deadlock_savepoint():
     if db.session.get_bind().dialect.name != 'postgresql':
         return None
     return db.session.begin_nested()
+
+
+# PostgreSQL gives a transaction its id at the first write or row lock; an advisory lock takes none
+_ONLY_READ = ("SELECT txid_current_if_assigned() IS NULL AND NOT EXISTS "
+              "(SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid())")
+
+
+def only_read() -> bool:
+    """Whether the session's transaction has written and locked nothing so far, as the database says."""
+    connection = db.session.connection()
+    if connection.dialect.name == 'sqlite':
+        return not connection.connection.driver_connection.in_transaction
+    return bool(connection.execute(text(_ONLY_READ)).scalar())
+
+
+def release_connection() -> bool:
+    """Before a long wait: gives the session's connection back to the pool, unless its transaction wrote,
+    locked or staged something (False). What the session loaded, or has still to write, stays as it is."""
+    from sqlalchemy.exc import SQLAlchemyError
+    from sqlalchemy.orm import SessionTransactionOrigin
+    from models.ca_parent_lock import PARENTS_READ
+    session = db.session()
+    transaction = session.get_transaction()
+    if transaction is None:
+        return True
+    if (session.in_nested_transaction() or transaction.origin is not SessionTransactionOrigin.AUTOBEGIN
+            or any(staged for name, staged in session.info.items() if name != PARENTS_READ)):
+        return False
+    try:
+        if not only_read():
+            return False
+    except SQLAlchemyError:
+        return False
+    transaction.close()  # neither a commit nor a rollback: nothing expires, no hook of either runs
+    return True
 
 
 def safe_commit(logger_instance, error_msg="Database operation failed", on_conflict=None, deadlock_retry=False):

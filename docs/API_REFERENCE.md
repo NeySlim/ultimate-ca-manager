@@ -5999,16 +5999,16 @@ An API request that needs the module answers with the cause, in `details.cause`,
 
 | `details.cause` | Status | Meaning |
 |-----------------|--------|---------|
-| `credentials_refused` | `503` | the module refused the PIN or the credentials in this request: the provider is now suspended |
+| `credentials_refused` | `503` | the module refused the PIN or the credentials in this request: the provider is now suspended. A cloud key service must name them as wrong or expired: a `403` for a missing right is not such a refusal |
 | `suspended` | `503` | it refused them before, and was not asked again |
-| `timeout` | `503` | it did not answer within `call_timeout`, or a call that had no answer still holds it |
+| `timeout` | `503` | it did not answer within `call_timeout`, or a call that had no answer still holds it. When a key was being made, the message says that the module may still make it: sync the keys before you ask again |
 | `unreachable` | `503` | the library, the token or the service cannot be reached |
-| `busy` | `503` | another call is using it |
+| `busy` | `503` | other calls were using it for the whole wait, one minute or `call_timeout` when that is longer (`call_timeout` alone for work already partly written, such as an approval) |
 | `key_missing` | `409` | the key is no longer in the module |
 | `wrong_key` | `409` | what the module signed does not verify with the public key of the CA: nothing is issued |
 
 After a call without an answer, UCM waits 30 seconds before the next one, then up to 5 minutes, and answers
-`timeout` at once meanwhile. OCSP answers `tryLater` for the causes that give `503`, and the last CRL stays published.
+`timeout` at once meanwhile. A change of the provider's configuration ends that wait. OCSP answers `tryLater` for the causes that give `503`, and the last CRL stays published.
 
 ### Update HSM Provider
 ```http
@@ -6025,7 +6025,8 @@ Content-Type: application/json
 On update, an absent or `null` `certification` keeps the declared one and `""` clears it.
 
 A new PIN, token, account or address lifts the suspension of the provider. A masked secret (`***`), the same
-secret typed again, a new name or another `call_timeout` does not.
+secret typed again, a new name or another `call_timeout` does not, nor does a default value sent or left out
+(`mount_path` `transit`, `tls_skip_verify` `false`, `location` `global`, `use_managed_identity` `false`).
 
 ### Delete HSM Provider
 ```http
@@ -6040,7 +6041,7 @@ POST /api/v2/hsm/providers/{provider_id}/test
 ```
 
 Answers `200` when the test passes; a failed test answers `400` (`urn:ucm:problem:connection-test-failed`) with `data.success` false
-and one of the causes above in `details.reason`. A suspended provider is not asked: the reason is `suspended`. A refused PIN suspends it.
+and one of the causes above in `details.reason`. A suspended provider is not asked: the reason is `suspended`. A refused PIN suspends it. With the reason `busy` nothing was tested, and the state of the provider stays as it was.
 
 ### Retry a Suspended HSM Provider
 ```http
