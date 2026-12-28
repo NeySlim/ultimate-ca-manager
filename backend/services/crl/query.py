@@ -193,7 +193,7 @@ class CRLQueryMixin:
             Certificate.valid_to.isnot(None),
             Certificate.valid_to < utc_now(),
             # What the key of an earlier version, or one being recovered, encrypted is read with it only
-            or_(Certificate.version_of_id.is_(None), Certificate.prv.is_(None), Certificate.prv == ''),
+            or_(Certificate.replaced_at.is_(None), Certificate.prv.is_(None), Certificate.prv == ''),
             Certificate.id.notin_(select(KeyRecoveryRequest.cert_id).where(
                 KeyRecoveryRequest.status.in_(KeyRecoveryRequest.OPEN_STATUSES))),
         ).order_by(Certificate.id).all()]

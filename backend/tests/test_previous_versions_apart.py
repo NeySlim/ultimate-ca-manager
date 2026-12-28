@@ -10,6 +10,7 @@ from models.discovered_certificate import DiscoveredCertificate
 from models.email_notification import NotificationConfig, NotificationLog
 from services import expiry_alert_service
 from services.cert import versions
+from services.cert_service import CertificateService
 from services.notification.scheduler import NotificationSchedulerMixin
 from services.notification.sender import NotificationSenderMixin
 from tests.test_previous_versions import _versions, default  # noqa: F401  (fixture)
@@ -188,23 +189,24 @@ def test_discovery_recognises_the_replaced_certificate(app, leaf):  # noqa: F811
 
 def test_the_purge_keeps_the_key_of_an_earlier_version(app, ca, leaf):  # noqa: F811
     from services.crl import CRLService
-    kept, keyless, asked = leaf(), leaf(), leaf()
-    for cid in (kept, keyless, asked):
+    kept, keyless, alone, asked = leaf(), leaf(), leaf(), leaf()
+    for cid in (kept, keyless, alone):
         _renew(app, cid, old_certificate=versions.Choice(versions.NOW))
     with app.app_context():
-        ids = [versions.versions_of(cid)[0].id for cid in (kept, keyless, asked)]
+        ids = [versions.versions_of(cid)[0].id for cid in (kept, keyless, alone)] + [asked]
         past = utc_now() - timedelta(days=1)
-        for version_id in ids:
-            db.session.get(Certificate, version_id).valid_to = past
+        CertificateService.revoke_certificate(asked, reason='superseded', username='purge-test')
+        for cert_id in ids:
+            db.session.get(Certificate, cert_id).valid_to = past
         db.session.get(Certificate, ids[1]).prv = None
-        # On its own since its record was deleted, and a recovery of its key is open
-        last = db.session.get(Certificate, ids[2])
-        last.version_of_id = None
-        db.session.add(KeyRecoveryRequest(cert_id=last.id, cert_refid=last.refid, reason='r', status='approved',
-                                          requested_by='purge-test', requested_at=past))
+        # Its record was deleted: still the only holder of its key
+        db.session.get(Certificate, ids[2]).version_of_id = None
+        # Never renewed, but a recovery of its key is open
+        db.session.add(KeyRecoveryRequest(cert_id=asked, cert_refid=db.session.get(Certificate, asked).refid, reason='r',
+                                          status='approved', requested_by='purge-test', requested_at=past))
         db.session.commit()
         assert CRLService.purge_expired_revoked_certificates(ca['id']) == 1
-        assert [db.session.get(Certificate, i) is not None for i in ids] == [True, False, True]
+        assert [db.session.get(Certificate, i) is not None for i in ids] == [True, False, True, True]
         KeyRecoveryRequest.query.filter_by(requested_by='purge-test').delete()
         db.session.commit()
 
