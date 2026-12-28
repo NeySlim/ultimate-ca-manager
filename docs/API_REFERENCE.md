@@ -1133,8 +1133,9 @@ An unreadable CA certificate (or cross-certificate, named `cross:<id>`) is skipp
 
 A cross-certificate carries a CA's subject and public key under another issuer. It is stored beside
 the CA's own certificate, which is never replaced. At most one per CA is *served* (placed in the
-default chain); a revoked, expired or not yet valid one, or one of a revoked or held CA, is kept and exportable alone but
-never served, and `servable` is then `false`. Asking for the chain through a revoked one, or through one of a revoked CA,
+default chain); a revoked, expired or not yet valid one, one of a revoked or held CA, or one whose key is recorded as
+[compromised](#compromised-keys) (`key_compromised` is then `true`), is kept and exportable alone but
+never served, and `servable` is then `false`. Asking for the chain through a revoked one, one of a revoked CA or one of a compromised key
 answers `400`. Each entry of the list also carries `issuer_held`: whether UCM holds the CA that issued it, so can revoke it.
 Reading needs `read:cas`, everything else `write:cas`. Refusals carry `details.code`.
 
@@ -1156,9 +1157,12 @@ POST   /api/v2/cas/{ca_id}/cross-sign
 {"certificate": "-----BEGIN CERTIFICATE-----...", "served": false}
 ```
 `409`, problem type `urn:ucm:problem:compromised-key` and `details.code` `ca_key_compromised`, when the key is
-recorded as [compromised](#compromised-keys), unless the certificate arrives revoked by its issuer.
+recorded as [compromised](#compromised-keys), unless the certificate arrives revoked by its issuer or UCM can
+revoke it: it has not expired, and UCM signs the CRL or the OCSP answers of its issuer (it holds the key of that CA, or the CA is
+offline). It is then attached (`201`) with a warning that asks to revoke it, and not served whatever `served` says.
 
 **Serve or stop serving** (`PATCH`): `{"served": true}`. Serving another one of the same CA un-serves the first.
+`409` for one that is not `servable`, with the problem type and code above when its key is compromised.
 
 **Revoke** (`POST .../revoke`): `{"reason": "superseded", "invalidity_date": "2026-10-01T00:00:00Z"}`.
 The serial is published on the issuer's CRL and OCSP; the CA it certifies is not revoked.
@@ -2498,6 +2502,8 @@ The duration of a certificate comes from its profile, and a [policy](#create-pol
 `profiles` holds the certificate profiles advertised in the ACME directory (draft-ietf-acme-profiles), keyed by the name a client sends in `profile`. `template_id` (optional) binds a certificate template: its key usage and extended key usage govern every certificate issued under the profile, while validity and digest stay those of the profile. CA templates and templates carrying OCSP signing, timestamping, any-purpose or smartcard logon EKUs are refused (400), and a bound template cannot be deleted until the profile is unbound. `GET` returns the profiles with `template_id` (null when unbound).
 
 A profile's duration is `validity_days` or `validity_seconds` (at least 60, ending before 9999-12-31T23:59:59Z; the seconds serve a certificate shorter than a day); given together they must agree, else `400`. `GET` returns both, `validity_seconds` being the duration and `validity_days` its ceiling in days. A profile sent back with `validity_days` alone, equal to the stored one, keeps its seconds; other days, or `"validity_seconds": null`, replace them. A newOrder whose `notAfter` leaves less than 60 seconds after `notBefore` (or now) is `malformed`, and so is one past the profile's duration (plus the 15 minutes of backdating). The ARI window (`/acme/renewalInfo/{certid}`, RFC 9773) always falls inside the certificate's life: it is centred on the renewal lead time, at most a third of the lifetime before notAfter, and spans at most a sixth of the lifetime either side, so a one-hour certificate is told to renew in its second half.
+
+`"revoke_superseded": true`, sent with `"revoke_on_renewal": true`, also revokes the certificates of the server that a later order replaced. For anyone but an administrator, those whose revocation a policy submits to approval stay valid. The answer and the audit entry count both: `revoked_count` and `held_count`.
 
 ### Alternate chains (RFC 8555 section 7.4.2)
 ```http
@@ -5047,7 +5053,7 @@ The very certificate the CA holds, sent again, answers `200` `CA certificate alr
 changes nothing: the CA keeps its key (software or HSM, even when the file carries one), its request
 and its parent; on the two import routes only a `name` or `description` given is applied (none on an offline CA), audited as
 `ca_updated` and announced by a `ca.updated` webhook when it changes. With that same certificate, a key in the file is stored only on a CA that holds none.
-Another certificate of a revoked CA follows one rule on every route that installs or imports it. When its key is recorded as [compromised](#compromised-keys), it is refused: `409`, problem type `urn:ucm:problem:compromised-key`, `details.code` `ca_key_compromised` (Smart Import skips the CA with `ca_key_refused` in `warning_details`, the OPNsense import refuses the row with `compromised_key`); a certificate its issuer already revoked is still imported, as revoked, when no CA here holds it. Otherwise the CA takes it and is no longer revoked, unless its issuer revoked that serial number too: a revocation is of one certificate (RFC 5280 §3.3), and the replaced one stays on the CRL of its issuer.
+Another certificate of a revoked CA follows one rule on every route that installs or imports it. When its key is recorded as [compromised](#compromised-keys), it is refused: `409`, problem type `urn:ucm:problem:compromised-key`, `details.code` `ca_key_compromised` (Smart Import skips the CA with `ca_key_refused` in `warning_details`, the OPNsense import refuses the row with `compromised_key`). The imports, not `POST /api/v2/cas/{ca_id}/certificate`, attach it to the CA instead when UCM can revoke it, as [Attach](#cross-certificates) does, whatever its date and issuer: `201` with `cross_certificate` and a warning for `cross_mode` `auto`, `attach` and `replace`, `cross_certificate_attached` for Smart Import, `cross_compromised` for OPNsense. A certificate its issuer already revoked is still imported, as revoked, when no CA here holds it. Otherwise the CA takes it and is no longer revoked, unless its issuer revoked that serial number too: a revocation is of one certificate (RFC 5280 §3.3), and the replaced one stays on the CRL of its issuer.
 Every decision is made again under the CA row lock: the certificate installed meanwhile by another request answers as above, without its own audit entry or webhook (Smart Import skips it as a duplicate and the OPNsense import skips its row, neither counted in `cas_completed`); a CA whose key changed during the request answers `409` `ca_key_changed`, one that took a renewal request meanwhile `409` `ca_changed` (`/cas/import` and `/certificates/import`, whose update path decides on the request), an offline CA `409` `ca_offline` (Smart Import fails the import with the same message, the OPNsense import refuses the row in `errors`), a deadlock with another writer `409` (`Another operation locked the same records at the same time: nothing was changed. Try again.`).
 Several CAs waiting for the same key, or a certificate the CA refuses (its HSM out of
 reach included), fail the whole import with an error naming the certificate. Installing a certificate
@@ -5107,6 +5113,7 @@ The import lands on what UCM already holds. A CA waiting here for its certificat
 | `ca_held_key_skipped` | `held` | none: the key the row carries is left to the CA's key import |
 | `same_name` | `held` | `refid` of the record imported before from OPNsense under this name |
 | `completion_warning` | `note` | `target`, `reason`: a warning on the completed CA |
+| `cross_compromised` | `note` | `target`, `reason`: a certificate of a compromised key, attached to the CA to be revoked |
 | `cross_key_unavailable` | `note` | `target`: the counterpart CA is offline, HSM-bound or awaiting its certificate |
 | `cross_key_unreadable` | `note` | `target` |
 | `cross_key_weak` | `note` | `target`, `reason` |

@@ -947,6 +947,10 @@ reasons. A certificate still valid on such a key is not renewed, by the schedule
 new key: issue another one with a new key, deploy it, then revoke this one for Key Compromise. EST, SCEP and
 Windows enrollment refuse its renewal too, and EST any request it authenticates.
 
+A certificate of a compromised CA key that UCM did not know yet is refused, unless UCM can revoke it: not expired,
+and issued by a CA whose key UCM holds. Attached or imported, it is then kept beside the CA as a cross-certificate,
+never served, with a warning. Revoke it from the CA: **Revoke them** on a revoked CA, or **Revoke** on its line.
+
 ### Revocation of short-lived certificates
 
 A certificate whose validity period, notBefore to notAfter inclusive, is 7 days or less (604,800

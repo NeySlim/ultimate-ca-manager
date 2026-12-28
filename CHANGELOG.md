@@ -16,9 +16,9 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - EST, SCEP and Windows enrollment: a certificate whose key was revoked as compromised, through another certificate, can no longer renew, nor sign in to EST. A renewal already approved is closed before its delivery.
 - SCEP and Windows enrollment: the renewal of a certificate no longer gives an extended key usage it lacks, unless the template sets the usages. A device could turn a client certificate into a server or a code signing one.
 - CAs: revoking a CA for a key compromise also revokes the other certificates of its key that UCM can revoke, those it had before and its cross-certificates, which stayed valid until now. For the other reasons, UCM names them and lets you choose.
-- CAs: a CA revoked for a key compromise no longer takes another certificate of the same key, a cross-certificate included, whatever the import or installation used, and no renewal request is made for it. An external CA is no longer created on an HSM key recorded as compromised.
+- CAs: a CA whose key is recorded as compromised no longer takes another certificate of that key, whatever the import or installation used, and no renewal request is made for it. One still valid from a CA whose key UCM holds is attached beside the CA so that you can revoke it, and never served. An external CA is no longer created on an HSM key recorded as compromised.
 - CAs: deleting a CA no longer loses the revocations it made. They are kept until each certificate expires, the window says how many, and a CA imported again with the same name and key lists them on its next CRL.
-- CAs: UCM no longer presents a cross-certificate of a revoked CA, in chains, protocols, deployments and AIA addresses.
+- CAs: UCM no longer presents a cross-certificate of a revoked CA or of a compromised key, in chains, protocols, deployments and AIA addresses.
 - CRL: every entry of an uploaded CRL is kept as a revocation, even when UCM does not hold the certificate. A listed certificate shows as revoked, OCSP answers revoked and an mTLS sign-in with it is refused; a cross-certificate or a replaced CA certificate it lists is revoked too.
 - CRL: the first CRL UCM signs once a CA gets its key lists every revocation of the CRLs uploaded before, under a higher number. These entries were lost.
 - CRL: an uploaded CRL that misses a revocation UCM knows is installed only once confirmed. UCM names what is missing.
@@ -34,6 +34,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - HSM: a certificate, a CRL, an OCSP answer, a timestamp or an SSH certificate is issued only when the public key of the CA verifies what the module signed.
 - SSO: a switch of a provider sent as the text `"false"` through the API turned it on, the second factor and the sign-in started by the identity provider included. It takes `true` or `false` only.
 - API: API keys, policies, webhooks, users, roles, groups, SSO providers and the settings of the enrollment protocols refuse a field they do not know or a value of another type. A misspelled source address list, rule or switch is no longer saved without effect.
+- ACME server: turning on **Revoke old certificate after renewal** with the certificates already replaced no longer goes round an approval policy. For anyone but an administrator, those a policy holds stay valid, and are counted.
 - API keys: a key whose stored source addresses cannot be read is refused from every address, and the system log says why.
 - API: `expires_days` of an API key and `expires_in_days` of an ACME EAB credential refuse a value that is not a whole number of days; some gave a key or a credential that never expires.
 - Webhooks: a webhook limited to a CA receives the events of that CA only. Events tied to no CA were sent to it as well.
@@ -70,6 +71,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Approvals: the list reads each policy, account and template once, instead of once per request, and a duration stored as no number no longer makes its answer invalid JSON.
 - EST, SCEP and Windows enrollment: a renewal tells apart two alternative names of type otherName that hold the same value under different types.
 - SCEP: a device that sends its request again while the certificate is being signed receives that certificate instead of a failure.
+- SCEP: a certificate the database could not record is no longer reported to Intune as a refusal, and the text of the database error is no longer sent to Intune nor written to the audit log.
 - EST: a request held for approval is checked again when it is approved, and closed when its client certificate can no longer be used.
 - HSM: a slow module no longer stops the whole of UCM. Each call has a time limit, requests wait their turn, most of them without holding a database connection (an approval, and a renewal on PostgreSQL, keep theirs), and pages, sign-in and the CAs with a software key go on meanwhile.
 - HSM: a failure gives its cause (refused PIN, no answer in time, unreachable module, missing key, wrong key) instead of a generic error, and the page shows the new state of a provider after a failed test or sync.
@@ -128,8 +130,6 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - API: `old_certificate` and `old_certificate_days` on renewals, `GET /api/v2/certificates/{id}/versions`, `DELETE /api/v2/certificates/{id}/planned-revocation` and `revoke_previous` on a revocation, whose answer gives `previous_revoked`, `previous_not_revoked` and `same_key_certificates`.
 - API: `GET /api/v2/cas/{id}/key-certificates`, `POST /api/v2/cas/{id}/key-certificates/revoke`, `GET /api/v2/cas/{id}/crl/missing`, and `certificates` on the revocation of a CA. Certificate, CA and CRL answers say whether a revocation is published (`revocation_publication`, `unlisted_revocations`, `signing_block`).
 - API: `POST /api/v2/hsm/providers/{id}/retry`, `certificate_names` in the EST settings, `ca_alert_days` in `/api/v2/system/alerts/expiry`, and the cause of a failure on the rows of the overview queue.
-### Changed
-- Lock screen: now refers to WebAuthn credentials as security keys consistently (#529)
 
 ## [3.13] - 2026-12-27
 
