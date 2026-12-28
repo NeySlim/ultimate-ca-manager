@@ -640,7 +640,7 @@
       "unlockPasskeyDetail": "Para la cuenta «{{username}}»",
       "unlockRefused": "Contraseña incorrecta. Tras varios fallos, se aplica una espera.",
       "unlockCertificateRefused": "El certificado presentado no abre esta cuenta.",
-      "unlockPasskeyRefused": "No se acepta ninguna clave de seguridad para «{{username}}». Es posible que la solicitud se haya cancelado.",
+      "unlockPasskeyRefused": "No se acepta ninguna llave de seguridad para «{{username}}». Es posible que la solicitud se haya cancelado.",
       "noUnlockMethod": "Esta cuenta no tiene contraseña, certificado ni llave de seguridad para desbloquear aquí: cierre sesión para volver a iniciarla.",
       "ssoSessionLocked": "La sesión está bloqueada: desbloquéela o cierre sesión antes de iniciar sesión con SSO.",
       "skipToContent": "Saltar al contenido",
