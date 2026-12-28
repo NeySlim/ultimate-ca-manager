@@ -270,7 +270,8 @@ test('a sub-CA and a cross-certificate wait for approval, and exist once approve
   await dialog.getByLabel('Type', { exact: true }).selectOption('intermediate')
   await dialog.getByLabel('Parent CA').selectOption(String(ca.id))
   await dialog.getByRole('button', { name: 'Create CA' }).click()
-  await expect(dialog.getByRole('status')).toContainText(policy.name)
+  // A passing message is drawn in the open dialog too, with the same role
+  await expect(dialog.locator('.result-copy')).toContainText(policy.name)
   await captured(own, 'create-ca-held')
   const listed = async () => { const l = await api.get('/cas'); return ((Array.isArray(l) ? l : l.items || l.cas) as any[]).filter((c) => c.common_name === sub) }
   expect(await listed()).toHaveLength(0)
@@ -284,7 +285,7 @@ test('a sub-CA and a cross-certificate wait for approval, and exist once approve
   dialog = own.getByTestId('cross-sign-dialog')
   await dialog.getByRole('combobox').selectOption(String(ca.id))
   await dialog.getByRole('button', { name: 'Cross-sign', exact: true }).click()
-  await expect(dialog.getByRole('status')).toContainText(policy.name)
+  await expect(dialog.locator('.result-copy')).toContainText(policy.name)
   await captured(own, 'cross-sign-held')
 
   // The assistant stops on the issuing CA, with the way to its request
@@ -331,6 +332,8 @@ test('the requests of a deleted account stay readable', async ({ page, api, sign
   await api.post(`/approvals/${decided.approval_id}/approve`, { comment: 'Checked by the suite' })
   await page.goto('/users')
   const shots = process.env.UCM_E2E_CAPTURES
+  // The list shows 25 accounts a page, by name: the one of this test may be on the next
+  await page.getByPlaceholder('Name, username, email…').fill(operator.username)
   await page.getByText(operator.username, { exact: true }).first().click()
   await page.locator('#inspector').getByRole('button', { name: /^Other actions/ }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
