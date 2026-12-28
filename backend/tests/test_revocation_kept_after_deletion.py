@@ -183,14 +183,21 @@ def test_what_an_uploaded_crl_not_recorded_yet_revokes_is_kept(app, auth_client)
         assert set(_kept(cert)) == {'777001'}
 
 
-def test_a_revocation_kept_while_the_ca_came_back_is_listed_by_the_next_crl(app, auth_client, ca):
-    """A deletion and an import that did not see each other: the CRL signed next takes it."""
+@pytest.mark.parametrize('by', ['crl', 'task'])
+def test_a_revocation_kept_while_the_ca_came_back_is_taken_next(app, auth_client, ca, by):
+    """A deletion and an import that did not see each other: the CRL signed next, or the scheduler, takes it."""
     with app.app_context():
         db.session.add(KeptRevocation(issuer_key=crl_issuer_key(ca['cert']), serial_number='4242',
                                       revoked_at=utc_now(), revoke_reason='superseded',
                                       valid_to=utc_now() + timedelta(days=9)))
         db.session.commit()
-        assert 4242 in _signed(ca['id'])[1] and not _kept(ca['cert'])
+        if by == 'task':
+            from services.crl_scheduler_task import CRLSchedulerTask
+            assert CRLSchedulerTask._record_external_crls() == []
+            assert RevokedSerial.query.filter_by(caref=ca['refid']).one().serial_number == '4242'
+        else:
+            assert 4242 in _signed(ca['id'])[1]
+        assert not _kept(ca['cert'])
 
 
 def test_a_graver_reason_kept_replaces_the_one_of_the_register(app, auth_client, ca):
