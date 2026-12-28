@@ -14,10 +14,49 @@ from utils.secret_target import MASKS, keeps_saved_secret, retarget_error
 from services.oidc_id_token import clear_oidc_cache, has_tenants, normalize_tenants, provider_tenants, OIDCValidationError
 from utils.dn_parse import parse_dn
 from utils.kept_keys import refuse_kept_key
+from utils.request_fields import (
+    BOOL, CHECKED, OBJECT, TEXTS, Body, Field, accepts, nullable, number, one_of, text, whole_number)
 from . import saml_sp
 
 
-NESTED_NOT_BOOLEAN = 'ldap_nested_groups must be true or false'
+def _mapping_fits(value):
+    """An object, or its JSON text; null or an empty text for none."""
+    if isinstance(value, str) and value:
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return False
+    return value in (None, '') or isinstance(value, dict)
+
+
+_TEXT = nullable(text())
+_SECRET = nullable(text(secret=True))
+# A bundle was read back as a boolean once: taken, and changes nothing
+_BUNDLE = one_of(_TEXT, BOOL)
+# The fields of the three types together, as the form sends them; those of another type have no effect.
+# CHECKED: judged by the route, with a message of its own
+_PROVIDER_FIELDS = {
+    **{name: CHECKED for name in ('name', 'provider_type', 'default_role', 'role_mapping', 'saml_name_id_format',
+                                  'oauth2_tenants', 'oauth2_role_tenants', 'ldap_group_base_dn')},
+    **{name: BOOL for name in (
+        'enabled', 'is_default', 'auto_create_users', 'auto_update_users', 'sync_role_on_login', 'enforce_2fa',
+        'saml_sign_requests', 'saml_allow_idp_initiated', 'saml_verify_ssl', 'oauth2_verify_ssl', 'id_token_verify',
+        'ldap_use_ssl', 'ldap_start_tls', 'ldap_verify_ssl', 'ldap_nested_groups')},
+    **{name: _TEXT for name in (
+        'display_name', 'icon', 'saml_metadata_url', 'saml_entity_id', 'saml_sso_url', 'saml_slo_url',
+        'saml_certificate', 'oauth2_client_id', 'oauth2_auth_url', 'oauth2_token_url', 'oauth2_userinfo_url',
+        'oauth2_issuer', 'oauth2_jwks_uri', 'ldap_server', 'ldap_bind_dn', 'ldap_base_dn', 'ldap_user_filter',
+        'ldap_group_filter', 'ldap_group_member_attr', 'ldap_username_attr', 'ldap_email_attr', 'ldap_fullname_attr',
+        'ldap_uid_attr', 'account_status_attr')},
+    'saml_ca_bundle': _BUNDLE, 'oauth2_ca_bundle': _BUNDLE, 'ldap_ca_bundle': _BUNDLE,
+    'oauth2_client_secret': _SECRET, 'ldap_bind_password': _SECRET,
+    'saml_sp_cert_source': one_of(_TEXT, number(1)),
+    'oauth2_scopes': one_of(TEXTS, _TEXT),
+    'ldap_port': nullable(number(1, 65535)),
+    'ldap_required_groups': one_of(TEXTS, OBJECT, _TEXT),
+    'attribute_mapping': Field('an object, or its JSON text', _mapping_fits),
+}
+_PROVIDER_BODY = Body(_PROVIDER_FIELDS, read_only=('id', 'created_at', 'updated_at', 'last_used_at'))
 
 # SSO provider URL fields that the backend will dereference (metadata fetch,
 # token exchange, userinfo). Cloud metadata endpoints and loopback are blocked
@@ -104,6 +143,21 @@ def _kept_sp_certificate(data):
     return refuse_kept_key(row) if row is not None else None
 
 
+_DEFAULT_SCOPES = ('openid', 'profile', 'email')
+
+
+def _scopes(value):
+    """Stored scopes: a JSON array, from a list or from text separated by blanks; null for the default ones."""
+    if value is None:
+        value = _DEFAULT_SCOPES
+    return json.dumps(value.split() if isinstance(value, str) else list(value))
+
+
+def _attribute_mapping(value):
+    """Stored attribute mapping: a JSON object, ``{}`` for none."""
+    return json.dumps((json.loads(value) if isinstance(value, str) and value else value) or {})
+
+
 def _group_base_dn(value):
     """Stored LDAP group search base: None when empty, ValueError when not a DN."""
     if value is None or (isinstance(value, str) and not value.strip()):
@@ -177,6 +231,7 @@ def _taken(data):
 
 @bp.route('/api/v2/sso/providers', methods=['POST'])
 @require_auth(['write:sso'])
+@accepts(_PROVIDER_BODY)
 def create_provider():
     """Create new SSO provider"""
     data = request.get_json()
@@ -219,7 +274,7 @@ def create_provider():
         auto_create_users=data.get('auto_create_users', True),
         auto_update_users=data.get('auto_update_users', True),
         sync_role_on_login=data.get('sync_role_on_login', False),
-        enforce_2fa=bool(data.get('enforce_2fa', False)),
+        enforce_2fa=data.get('enforce_2fa', False),
     )
 
     # If setting as default, clear other providers
@@ -233,10 +288,10 @@ def create_provider():
         provider.saml_sso_url = data.get('saml_sso_url')
         provider.saml_slo_url = data.get('saml_slo_url')
         provider.saml_certificate = data.get('saml_certificate')
-        provider.saml_sign_requests = bool(data.get('saml_sign_requests', False))
+        provider.saml_sign_requests = data.get('saml_sign_requests', False)
         provider.saml_sp_cert_source = data.get('saml_sp_cert_source', 'https')
         provider.saml_verify_ssl = data.get('saml_verify_ssl', True)
-        provider.saml_allow_idp_initiated = bool(data.get('saml_allow_idp_initiated', False))
+        provider.saml_allow_idp_initiated = data.get('saml_allow_idp_initiated', False)
         try:
             provider.saml_name_id_format = _name_id_format(data.get('saml_name_id_format'))
         except ValueError as e:
@@ -251,11 +306,11 @@ def create_provider():
         provider.oauth2_auth_url = data.get('oauth2_auth_url')
         provider.oauth2_token_url = data.get('oauth2_token_url')
         provider.oauth2_userinfo_url = data.get('oauth2_userinfo_url')
-        provider.oauth2_scopes = json.dumps(data.get('oauth2_scopes', ['openid', 'profile', 'email']))
+        provider.oauth2_scopes = _scopes(data.get('oauth2_scopes'))
         provider.oauth2_issuer = data.get('oauth2_issuer')
         provider.oauth2_jwks_uri = data.get('oauth2_jwks_uri')
         # Verification is fail-closed unless an administrator explicitly opts out.
-        provider.id_token_verify = data.get('id_token_verify', True) is not False
+        provider.id_token_verify = data.get('id_token_verify', True)
         try:
             provider.oauth2_tenants = _tenants(data.get('oauth2_tenants'))
             provider.oauth2_role_tenants = _tenants(data.get('oauth2_role_tenants'))
@@ -268,10 +323,10 @@ def create_provider():
 
     elif data['provider_type'] == 'ldap':
         provider.ldap_server = data.get('ldap_server')
-        provider.ldap_port = data.get('ldap_port', 389)
+        provider.ldap_port = whole_number(data.get('ldap_port', 389))
         provider.ldap_use_ssl = data.get('ldap_use_ssl', False)
         # RFC 4513 §6.3.3: no clear text password by default, so StartTLS unless LDAPS.
-        provider.ldap_start_tls = bool(data.get('ldap_start_tls', not provider.ldap_use_ssl))
+        provider.ldap_start_tls = data.get('ldap_start_tls', not provider.ldap_use_ssl)
         provider.ldap_verify_ssl = data.get('ldap_verify_ssl', True)
         ca = data.get('ldap_ca_bundle')
         provider.ldap_ca_bundle = ca if isinstance(ca, str) and ca.strip() else None
@@ -281,11 +336,7 @@ def create_provider():
         provider.ldap_user_filter = data.get('ldap_user_filter', '(uid={username})')
         provider.ldap_group_filter = data.get('ldap_group_filter')
         provider.ldap_group_member_attr = data.get('ldap_group_member_attr', 'member')
-        nested = data.get('ldap_nested_groups', False)
-        if not isinstance(nested, bool):
-            db.session.rollback()
-            return error_response(NESTED_NOT_BOOLEAN, 400)
-        provider.ldap_nested_groups = nested
+        provider.ldap_nested_groups = data.get('ldap_nested_groups', False)
         try:
             provider.ldap_group_base_dn = _group_base_dn(data.get('ldap_group_base_dn'))
         except ValueError as e:
@@ -301,10 +352,7 @@ def create_provider():
 
     # JSON fields - normalize to ensure clean JSON string storage
     if data.get('attribute_mapping'):
-        val = data['attribute_mapping']
-        if isinstance(val, str):
-            val = json.loads(val)
-        provider.attribute_mapping = json.dumps(val)
+        provider.attribute_mapping = _attribute_mapping(data['attribute_mapping'])
     if data.get('role_mapping'):
         val, role_error = validate_role_mapping(data['role_mapping'], provider.provider_type)
         if role_error:
@@ -370,6 +418,7 @@ def _sso_retarget_error(provider, data):
 @bp.route('/api/v2/sso/providers/<int:provider_id>', methods=['PUT'])
 @bp.route('/api/v2/sso/providers/<string:provider_type_name>', methods=['PUT'])
 @require_auth(['write:sso'])
+@accepts(_PROVIDER_BODY)
 def update_provider(provider_id=None, provider_type_name=None):
     """Update SSO provider by ID or by type name (for single-provider types)"""
     if provider_id:
@@ -423,9 +472,9 @@ def update_provider(provider_id=None, provider_type_name=None):
     if 'auto_update_users' in data:
         provider.auto_update_users = data['auto_update_users']
     if 'sync_role_on_login' in data:
-        provider.sync_role_on_login = bool(data['sync_role_on_login'])
+        provider.sync_role_on_login = data['sync_role_on_login']
     if 'enforce_2fa' in data:
-        provider.enforce_2fa = bool(data['enforce_2fa'])
+        provider.enforce_2fa = data['enforce_2fa']
 
     # Type-specific fields
     if provider.provider_type == 'saml':
@@ -435,7 +484,7 @@ def update_provider(provider_id=None, provider_type_name=None):
             if field in data:
                 setattr(provider, field, data[field])
         if 'saml_allow_idp_initiated' in data:
-            provider.saml_allow_idp_initiated = bool(data['saml_allow_idp_initiated'])
+            provider.saml_allow_idp_initiated = data['saml_allow_idp_initiated']
         if 'saml_name_id_format' in data:
             try:
                 provider.saml_name_id_format = _name_id_format(data['saml_name_id_format'])
@@ -460,9 +509,9 @@ def update_provider(provider_id=None, provider_type_name=None):
         if data.get('oauth2_client_secret') and data['oauth2_client_secret'] not in MASKS:
             provider.oauth2_client_secret = data['oauth2_client_secret']
         if 'oauth2_scopes' in data:
-            provider.oauth2_scopes = json.dumps(data['oauth2_scopes'])
+            provider.oauth2_scopes = _scopes(data['oauth2_scopes'])
         if 'id_token_verify' in data:
-            provider.id_token_verify = data['id_token_verify'] is not False
+            provider.id_token_verify = data['id_token_verify']
         try:
             if 'oauth2_tenants' in data:
                 provider.oauth2_tenants = _tenants(data['oauth2_tenants'])
@@ -477,18 +526,17 @@ def update_provider(provider_id=None, provider_type_name=None):
             return error_response(tenants_error, 400)
 
     elif provider.provider_type == 'ldap':
-        for field in ['ldap_server', 'ldap_port', 'ldap_use_ssl', 'ldap_bind_dn',
+        for field in ['ldap_server', 'ldap_use_ssl', 'ldap_bind_dn',
                       'ldap_base_dn', 'ldap_user_filter',
                       'ldap_group_filter', 'ldap_group_member_attr', 'ldap_username_attr', 'ldap_email_attr',
                       'ldap_fullname_attr', 'ldap_uid_attr', 'ldap_verify_ssl']:
             if field in data:
                 setattr(provider, field, data[field])
+        if 'ldap_port' in data:
+            provider.ldap_port = whole_number(data['ldap_port'])
         if 'ldap_start_tls' in data:
-            provider.ldap_start_tls = bool(data['ldap_start_tls'])
+            provider.ldap_start_tls = data['ldap_start_tls']
         if 'ldap_nested_groups' in data:
-            if not isinstance(data['ldap_nested_groups'], bool):
-                db.session.rollback()
-                return error_response(NESTED_NOT_BOOLEAN, 400)
             provider.ldap_nested_groups = data['ldap_nested_groups']
         if 'ldap_group_base_dn' in data:
             try:
@@ -511,10 +559,7 @@ def update_provider(provider_id=None, provider_type_name=None):
 
     # JSON fields
     if 'attribute_mapping' in data:
-        val = data['attribute_mapping']
-        if isinstance(val, str):
-            val = json.loads(val)
-        provider.attribute_mapping = json.dumps(val)
+        provider.attribute_mapping = _attribute_mapping(data['attribute_mapping'])
     if 'role_mapping' in data:
         val, role_error = validate_role_mapping(data['role_mapping'], provider.provider_type)
         if role_error:
