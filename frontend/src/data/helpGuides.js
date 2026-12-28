@@ -3211,7 +3211,7 @@ A login opens the account bound to the IdP identifier: OIDC \`sub\`, SAML persis
 When a provider is deleted, its attachments are kept as orphans and the other providers of each account keep opening it: a provider created again for the same IdP (same issuer, entity ID, or LDAP server and base DN) takes them back at their next sign-in. Otherwise, and for attachments a restore could not place, use **Attach a provider** on each account.
 
 ### Role mapping rules
-- **At least one rule**: a user no rule matches is refused at every SSO sign-in (OIDC, SAML, LDAP), whether the account is new or already exists; a passkey or certificate sign-in is not checked
+- **At least one rule**: a user no rule matches is refused at every SSO sign-in (OIDC, SAML, LDAP), whether the account is new or already exists; a security key or certificate sign-in is not checked
 - **No rule**: every user the provider authenticates can sign in; new accounts get the **Default Role**
 - A rule that gives only a custom role: a new account gets the **Default Role** as its base role (viewer when None)
 - **Default Role: None** with no rule: nobody can sign in through the provider

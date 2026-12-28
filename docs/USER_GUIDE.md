@@ -23,7 +23,7 @@ The menu on the left lists the pages you may open. **Overview** and **Approvals*
 
 The top bar holds the search (`Ctrl K`), the notification bell, the help of the page and your account menu. The account menu shows who you are and how you signed in, and holds **My Account**, **Settings** (administrators), the **Language**, the **Theme** and the **Mode**, **Lock** and **Sign out**.
 
-**Lock** (also `Alt Shift L` outside a text field) locks every tab. The server keeps the session locked until your account unlocks it with its password, then its second factor, or with its client certificate or passkey. With a client certificate the lock protects only as well as the certificate itself, since the same certificate unlocks: keep it on a smart card with a PIN, or in a certificate store that asks before using it.
+**Lock** (also `Alt Shift L` outside a text field) locks every tab. The server keeps the session locked until your account unlocks it with its password, then its second factor, or with its client certificate or security key. With a client certificate the lock protects only as well as the certificate itself, since the same certificate unlocks: keep it on a smart card with a PIN, or in a certificate store that asks before using it.
 
 The bell lists what needs your attention: critical items and pending approvals from the To handle queue (ACME failure, Approval pending, Revocation not published, CRL due, CRL overdue, CRL refused, Manual renewal due, Automatic renewal blocked, CA expiring, Deployment left on the old certificate, HTTPS left on the old certificate, Trust store certificate expiring or expired, HSM suspended, HSM not answering, Auto-renewal failed, Deployment failed, CRL deployment failed, Public certificate order failed, Alert e-mails not delivered), plus Backup failed, Restore failed, Session revoked and Sessions revoked from the audit log. Queue entries open the page of the item, audit entries open the audit log, and a queue entry without a path has no link; nothing is approved from the bell itself; a failed deployment, a failed ACME renewal or a missing CRL can be retried or published there. Mark an item, or all of them, as read. For who may read the settings, its foot says whether e-mail alerts are really sent: they are only when a mail server is set up too.
 
@@ -522,7 +522,7 @@ When an administrator enforces 2FA, registering a key fulfils it as well as a TO
 
 Without enforcement, turn on **Security key as second factor** under **My Account** > **Security** to have every password login ask for one of your keys. Keys used only for passwordless login change nothing until you do. Under enforcement, it cannot be turned off while the account has no TOTP.
 
-A passwordless login and a passkey unlock require user verification: the key must check that you are you (PIN, fingerprint, face) and say so, or the login is refused. A key without a PIN or biometric still answers the second step after a password.
+A passwordless login and a security key unlock require user verification: the key must check that you are you (PIN, fingerprint, face) and say so, or the login is refused. A key without a PIN or biometric still answers the second step after a password.
 
 ### Changes that sign out your other sessions
 

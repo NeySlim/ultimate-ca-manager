@@ -41,7 +41,7 @@ _2FA_KEY_CHALLENGE = 'unlock_2fa_webauthn_challenge'
 # How the session reopened says how it was proved, as the sign-in doors name it
 _SESSION_METHOD = {'password': 'password', 'ldap': 'ldap', 'certificate': CERTIFICATE_METHOD, 'passkey': 'webauthn'}
 _LABEL = {'password': 'password', 'ldap': 'directory password', 'certificate': 'client certificate',
-          'passkey': 'passkey'}
+          'passkey': 'security key'}
 
 
 def _limit(rule):
@@ -327,7 +327,7 @@ def unlock_webauthn_options():
         return err
     options, challenge = WebAuthnService.authentication_options_for(user, request.host, 'unlock')
     if not options:
-        return error_response('No passkey registered', 400)
+        return error_response('No security key registered', 400)
     session[_PASSKEY_CHALLENGE] = challenge
     return success_response(data={'options': options})
 
@@ -353,11 +353,11 @@ def unlock_webauthn_verify():
             user.id, response, request.host, challenge_type='unlock', expected_challenge=expected)[0]
     except Exception as e:  # noqa: BLE001 - a malformed assertion is a failed one
         db.session.rollback()
-        logger.warning(f"Passkey unlock verification error for {user.username}: {e}")
+        logger.warning(f"Security key unlock verification error for {user.username}: {e}")
     if not ok:
         owner = _passkey_owner(response)
-        reason = (f'passkey of another account, {owner.username}'
-                  if owner is not None and owner.id != user.id else 'invalid passkey')
+        reason = (f'security key of another account, {owner.username}'
+                  if owner is not None and owner.id != user.id else 'invalid security key')
         return _failed(user, 'passkey', reason, 'WebAuthn verification failed')
     _clear_2fa_failures(WEBAUTHN, user.username)
     return _reopen(user, 'passkey')
