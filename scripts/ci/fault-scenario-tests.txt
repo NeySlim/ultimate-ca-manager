@@ -1,1 +1,2 @@
 tests/test_package_leftover_retry_*.py
+tests/test_package_leftover_archive.py

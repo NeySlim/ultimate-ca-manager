@@ -97,6 +97,17 @@ def test_the_list_names_every_file_the_harness_reads_for_them():
     assert [p for p in sorted(reads - {'backend'}) if not _covered(p)] == []
 
 
+def test_the_list_names_every_file_the_archive_tests_read():
+    """test_package_leftover_archive.py runs in these jobs too: its package files."""
+    nodes = list(ast.walk(ast.parse(module_file(HARNESS).read_text())))
+    inner = {id(n.left) for n in nodes if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)}
+    reads = {p for n in nodes if id(n) not in inner and (p := _root_path(n))} - {'?', 'backend'}
+    assert {'packaging/rpm/ucm.spec', 'packaging/debian/postinst'} <= reads
+    # Two reads are not literals: the unit and the scripts, all under packaging/
+    reads |= {'packaging/systemd/ucm.service', 'packaging/scripts/native-setup.sh'}
+    assert [p for p in sorted(reads) if not _covered(p)] == []
+
+
 def test_a_scenario_box_runs_a_stub_never_the_backend(tmp_path):
     from tests.package_leftover_chaos import LAYOUTS, _chaos_box
     box, _data, _config = _chaos_box(tmp_path, next(iter(LAYOUTS)))
@@ -256,7 +267,7 @@ def pushed(tmp_path):
         if '*' not in rel and not (src / rel).exists():
             (src / rel).parent.mkdir(parents=True, exist_ok=True)
             (src / rel).write_text('x\n')
-    for rel in ('backend/tests/test_package_leftover_archive.py', 'backend/requirements.txt', 'README.md'):
+    for rel in ('packaging/rpm/ucm.spec', 'backend/tests/test_package_leftover_archive.py', 'backend/requirements.txt', 'README.md'):
         (src / rel).parent.mkdir(parents=True, exist_ok=True)
         (src / rel).write_text('x\n')
     _git(src, 'init', '-q', '-b', 'dev')
@@ -305,7 +316,7 @@ def test_a_push_of_dev_that_changes_nothing_they_test_skips_them(tmp_path, pushe
     assert _scope(tmp_path, 'push', 'refs/heads/dev', before, sha) == 'false'
 
 
-@pytest.mark.parametrize('path', ['packaging/scripts/archive-leftovers.sh',
+@pytest.mark.parametrize('path', ['packaging/scripts/archive-leftovers.sh', 'packaging/rpm/ucm.spec',
                                   'backend/tests/test_package_leftover_archive.py', 'backend/requirements.txt'])
 def test_a_push_of_dev_that_changes_what_they_test_runs_them(tmp_path, pushed, path):
     before, sha = _push(tmp_path, pushed, path)

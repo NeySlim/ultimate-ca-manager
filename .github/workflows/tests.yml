@@ -148,7 +148,7 @@ jobs:
           [ -n "$files" ]
           pytest -v --tb=short -n 4 --dist loadfile $files
 
-  # The fault scenarios of archive-leftovers.sh, files of up to 24 minutes on one worker: dealt
+  # The tests of archive-leftovers.sh, files of up to 24 minutes on one worker: dealt
   # test by test (--dist load), each worker builds the class fixture of the tests it gets.
   test-backend-faults:
     name: Backend Tests (fault scenarios ${{ matrix.shard }}/7)

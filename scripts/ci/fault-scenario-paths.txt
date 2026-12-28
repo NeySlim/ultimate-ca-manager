@@ -2,7 +2,7 @@
 # none of these skips their jobs (impact.sh); the nightly run, a manual run and other events always run them.
 # The conftest runs for every scenario and imports the application, so the whole backend but its tests is named.
 # backend/tests/test_workflow_fault_scope.py checks this list against what the scenarios and the conftest import and read.
-packaging/scripts/archive-leftovers.sh
+packaging/**
 backend/** !backend/tests/**
 backend/tests/test_package_leftover_*.py
 backend/tests/package_leftover_chaos.py

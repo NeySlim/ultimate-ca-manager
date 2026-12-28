@@ -126,10 +126,12 @@ def _job_shards(name):
 
 
 def test_the_fault_scenarios_are_their_own_jobs_and_nothing_else():
-    """Every test_package_leftover_retry_*.py, a fifteenth one included, once in the fault
-    jobs and never in test-backend; the two jobs together are the whole suite, once each."""
-    scenarios = sorted(f'tests/{f.name}' for f in (ROOT / 'backend' / 'tests').glob('test_package_leftover_retry_*.py'))
-    assert len(scenarios) >= 14
+    """Every test_package_leftover_retry_*.py, a fifteenth one included, and the long file of the
+    same script, once in the fault jobs and never in test-backend; the two jobs together are the
+    whole suite, once each."""
+    retries = [f'tests/{f.name}' for f in (ROOT / 'backend' / 'tests').glob('test_package_leftover_retry_*.py')]
+    assert len(retries) >= 14
+    scenarios = sorted([*retries, 'tests/test_package_leftover_archive.py'])
     faults = [f for part in _job_shards(FAULTS) for f in part]
     backend = [f for part in _job_shards('test-backend') for f in part]
     assert sorted(faults) == scenarios
