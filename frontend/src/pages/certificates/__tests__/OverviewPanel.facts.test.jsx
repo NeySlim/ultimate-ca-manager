@@ -90,3 +90,29 @@ describe('the deployment section under Plus de détails', () => {
     expect(deploy.parentElement).toHaveClass('advanced-panel')
   })
 })
+
+describe('a certificate its client renews', () => {
+  const C = en.inspector.cert
+  const ends = (days) => ({ ...base, has_private_key: false, client_renews: true, replaced_by_id: null, valid_to: new Date(Date.now() + days * 86400000 + 3600000).toISOString() })
+  const notice = (days, more) => {
+    const { unmount } = render(<OverviewPanel cert={{ ...ends(days), ...more }} title="pc" />)
+    const said = document.querySelector('.mini-notice')?.textContent
+    unmount()
+    return said
+  }
+
+  it('says who renews it, then that the client is late, never that UCM owes a renewal', () => {
+    expect([20, 5, 200].map((days) => notice(days))).toEqual([C.clientRenewsNotice, C.clientLateNotice, undefined])
+    expect(notice(20, { client_renews: false })).toBe('inspector.cert.renewSoon')
+    render(<OverviewPanel cert={ends(200)} title="pc" />)
+    expect(value(C.renewal)).toHaveTextContent(C.clientRenews)
+  })
+
+  it('names the certificate that replaced it and opens it', () => {
+    expect(notice(5, { replaced_by_id: 9 })).toBe(C.replacedNotice.replace('{{id}}', '9'))
+    const onOpenRelated = vi.fn()
+    render(<OverviewPanel cert={{ ...ends(5), replaced_by_id: 9 }} title="pc" onOpenRelated={onOpenRelated} />)
+    fireEvent.click(screen.getByRole('link', { name: '#9' }))
+    expect(onOpenRelated).toHaveBeenCalledWith(9)
+  })
+})

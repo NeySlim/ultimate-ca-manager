@@ -6652,6 +6652,9 @@
       "serial": "Seriennummer",
       "keyHeld": "In UCM gespeichert",
       "keyNotHeld": "Nicht in UCM gespeichert",
+      "renewal": "Renewal",
+      "clientRenews": "By the client that requested it",
+      "replacedBy": "Replaced by",
       "compliance": "Compliance",
       "chainOfTrust": "Vertrauenskette",
       "trustStore": "Vertrauensspeicher",
@@ -6682,6 +6685,9 @@
       "revokedLocalNotice": "Ohne CRL widerrufen: Dieses Zertifikat enthält keine Widerrufsinformationen, keine CRL führt es auf und kein OCSP-Verweis wird veröffentlicht; der OCSP-Responder antwortet auf Anfrage mit „widerrufen“. Es darf nicht mehr verwendet werden.",
       "revokedLocalUnansweredNotice": "Nur in UCM widerrufen: Dieses Zertifikat enthält keine Widerrufsinformationen und UCM signiert nicht für seine CA, daher enthält weder eine CRL noch eine OCSP-Antwort den Widerruf. Es darf nicht mehr verwendet werden.",
       "renewSoonIn": "Erneuerung innerhalb der nächsten {{duration}} fällig.",
+      "clientRenewsNotice": "The client that requested it renews it. Nothing to do here.",
+      "clientLateNotice": "Its client has not renewed it yet: check that client.",
+      "replacedNotice": "Already replaced by certificate #{{id}}. Nothing to do here.",
       "chainRevokedWarning": "Diese Kette ist nicht mehr gültig."
     },
     "history": {

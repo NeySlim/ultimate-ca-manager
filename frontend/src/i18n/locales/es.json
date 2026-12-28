@@ -6653,6 +6653,9 @@
       "serial": "Número de serie",
       "keyHeld": "Conservada en UCM",
       "keyNotHeld": "No conservada en UCM",
+      "renewal": "Renewal",
+      "clientRenews": "By the client that requested it",
+      "replacedBy": "Replaced by",
       "compliance": "Conformidad",
       "chainOfTrust": "Cadena de confianza",
       "trustStore": "almacén de confianza",
@@ -6683,6 +6686,9 @@
       "revokedLocalNotice": "Revocado sin CRL: este certificado no lleva información de revocación, ninguna CRL lo incluye y no se publica ningún puntero OCSP; el respondedor OCSP responde revocado si se le consulta. Ya no debe usarse.",
       "revokedLocalUnansweredNotice": "Revocado solo en UCM: este certificado no lleva información de revocación y UCM no firma para su CA, así que ninguna CRL ni ninguna respuesta OCSP lleva la revocación. Ya no debe usarse.",
       "renewSoonIn": "Renovación prevista dentro de {{duration}}.",
+      "clientRenewsNotice": "The client that requested it renews it. Nothing to do here.",
+      "clientLateNotice": "Its client has not renewed it yet: check that client.",
+      "replacedNotice": "Already replaced by certificate #{{id}}. Nothing to do here.",
       "chainRevokedWarning": "Esta cadena ya no es válida."
     },
     "history": {

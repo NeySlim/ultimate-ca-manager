@@ -96,6 +96,9 @@ function MiniChain({ cert, title, openCa }) {
   )
 }
 
+// The work queue calls the client late from there (dashboard_aggregates.CLIENT_RENEWAL_OVERDUE_DAYS)
+const CLIENT_LATE_DAYS = 7
+
 function Validity({ cert }) {
   const { t } = useTranslation()
   const f = validityFacts(cert)
@@ -132,6 +135,11 @@ function Validity({ cert }) {
       {revoked ? <p className="mini-notice">{t(cert.no_rev_avail !== true ? 'inspector.cert.revokedNotice'
         : cert.ocsp_answers_revocation === false ? 'inspector.cert.revokedLocalUnansweredNotice' : 'inspector.cert.revokedLocalNotice')}</p>
         : chain ? <p className="mini-notice bad" data-testid="chain-revoked-notice"><Icon name="warning" />{t('inspector.cert.chainRevokedWarning')} {chainRevocationText(chain, t)}</p>
+        // Replaced, or renewed by who holds the key: nothing to do here
+        : due && !expired && cert.replaced_by_id != null ? <p className="mini-notice plain" data-testid="cert-replaced"><Icon name="check" />{t('inspector.cert.replacedNotice', { id: cert.replaced_by_id })}</p>
+        : due && !expired && cert.client_renews ? (f.days >= CLIENT_LATE_DAYS
+          ? <p className="mini-notice plain" data-testid="cert-client-renews"><Icon name="refresh" />{t('inspector.cert.clientRenewsNotice')}</p>
+          : <p className="mini-notice" data-testid="cert-client-renews"><Icon name="clock" />{t('inspector.cert.clientLateNotice')}</p>)
         : due && hours ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoonIn', { duration: durationWords(Math.max(60, Math.floor(leftMs / 1000)), t) })}</p>
           : due ? <p className="mini-notice"><Icon name="clock" />{t('inspector.cert.renewSoon', { count: f.days })}</p>
             : short && !expired ? <p className="mini-notice plain"><Icon name="clock" />{shortLivedRule(cert, t)}</p> : null}
@@ -195,6 +203,12 @@ function Identity({ cert, onOpenRelated, onChanged, idPrefix = '' }) {
         serial ? { label: t('inspector.cert.serial'), value: serial, kind: 'hex', long: serial.length > 23 } : [t('inspector.cert.serial'), '—'],
         // The product's own facts, after the mockup's
         cert.has_private_key ? [t('common.privateKey'), t('inspector.cert.keyHeld')] : { label: t('common.privateKey'), absent: t('inspector.cert.keyNotHeld') },
+        cert.client_renews && [t('inspector.cert.renewal'), t('inspector.cert.clientRenews')],
+        cert.replaced_by_id != null && [t('inspector.cert.replacedBy'), (
+          <a className="text-link" href={`/certificates/${cert.replaced_by_id}`} onClick={onOpenRelated ? (e) => { e.preventDefault(); onOpenRelated(cert.replaced_by_id) } : undefined}>
+            #{cert.replaced_by_id}
+          </a>
+        )],
         relatedId != null && [t('certificates.hybrid.relatedCertificate'), (
           <a className="text-link" href={`/certificates/${relatedId}`} aria-label={t('certificates.hybrid.openRelated', { id: relatedId })}
             onClick={onOpenRelated ? (e) => { e.preventDefault(); onOpenRelated(relatedId) } : undefined}>

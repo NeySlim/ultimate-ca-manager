@@ -6956,6 +6956,9 @@
       "serial": "Серийный номер",
       "keyHeld": "Хранится в UCM",
       "keyNotHeld": "Не хранится в UCM",
+      "renewal": "Renewal",
+      "clientRenews": "By the client that requested it",
+      "replacedBy": "Replaced by",
       "compliance": "Соответствие",
       "chainOfTrust": "Цепочка доверия",
       "trustStore": "хранилище доверия",
@@ -6988,6 +6991,9 @@
       "revokedLocalNotice": "Отозван без CRL: сертификат не содержит информации об отзыве, ни один CRL его не содержит и указатель OCSP не публикуется; ответчик OCSP отвечает «отозван», если его спросить. Его больше нельзя использовать.",
       "revokedLocalUnansweredNotice": "Отозван только в UCM: сертификат не содержит информации об отзыве, а UCM не подписывает от имени его ЦС, поэтому ни CRL, ни ответ OCSP не содержат этот отзыв. Его больше нельзя использовать.",
       "renewSoonIn": "Продлите сертификат: до конца срока осталось {{duration}}.",
+      "clientRenewsNotice": "The client that requested it renews it. Nothing to do here.",
+      "clientLateNotice": "Its client has not renewed it yet: check that client.",
+      "replacedNotice": "Already replaced by certificate #{{id}}. Nothing to do here.",
       "chainRevokedWarning": "Эта цепочка больше не проходит проверку."
     },
     "history": {

@@ -23,7 +23,7 @@ pytestmark = pytest.mark.usefixtures('drop_new_cas_and_certificates')
 # Keys of the detail that describe a stored row, not the certificate: a file has none of them
 CERT_RECORD = {'id', 'refid', 'descr', 'created_at', 'created_by', 'chain_status', 'compliance',
                'revocation_published', 'ocsp_answers_revocation', 'local_revocation_lift',
-               'related_on_hold_id', 'ct_scts', 'imported_from'}
+               'related_on_hold_id', 'client_renews', 'replaced_by_id', 'ct_scts', 'imported_from'}
 CA_RECORD = {'id', 'refid', 'descr', 'name', 'created_at', 'created_by', 'certs', 'previous_certificates',
              'crlStatus', 'nextCrlUpdate', 'parent_candidate'}
 

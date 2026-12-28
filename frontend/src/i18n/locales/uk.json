@@ -6956,6 +6956,9 @@
       "serial": "Серійний номер",
       "keyHeld": "Зберігається в UCM",
       "keyNotHeld": "Не зберігається в UCM",
+      "renewal": "Renewal",
+      "clientRenews": "By the client that requested it",
+      "replacedBy": "Replaced by",
       "compliance": "Відповідність",
       "chainOfTrust": "Ланцюжок довіри",
       "trustStore": "сховище довіри",
@@ -6988,6 +6991,9 @@
       "revokedLocalNotice": "Відкликано без CRL: сертифікат не містить інформації про відкликання, жоден CRL його не містить і вказівник OCSP не публікується; відповідач OCSP відповідає «відкликано», якщо його запитати. Його більше не можна використовувати.",
       "revokedLocalUnansweredNotice": "Відкликано лише в UCM: сертифікат не містить інформації про відкликання, а UCM не підписує від імені його ЦС, тому ні CRL, ні відповідь OCSP не містять цього відкликання. Його більше не можна використовувати.",
       "renewSoonIn": "Оновіть сертифікат: до кінця строку залишилося {{duration}}.",
+      "clientRenewsNotice": "The client that requested it renews it. Nothing to do here.",
+      "clientLateNotice": "Its client has not renewed it yet: check that client.",
+      "replacedNotice": "Already replaced by certificate #{{id}}. Nothing to do here.",
       "chainRevokedWarning": "Цей ланцюг більше не проходить перевірку."
     },
     "history": {

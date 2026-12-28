@@ -6,6 +6,7 @@ import pytest
 
 from models import CA, Certificate, SystemConfig, db
 from models.policy import ApprovalRequest
+from services.dashboard_aggregates import client_renews, replacement_of
 from tests.conftest import get_json
 from tests.test_dashboard_queue import SETTINGS, URL, _ca, _cert, _find, _set, _uncapped_listing  # noqa: F401
 from utils.datetime_utils import utc_now
@@ -217,3 +218,78 @@ def test_a_crl_row_says_whether_this_ca_can_publish_one(auth_client, rules):
     assert said == {asked['online']: True, asked['offline']: False, asked['keyless']: False}
     others = get_json(auth_client.get(URL))['data']['items']
     assert not any('can_publish' in i for i in others if not i['kind'].startswith('crl_'))
+
+
+# ---- certificates of the ACME proxy -----------------------------------------------------------------
+
+@pytest.fixture
+def proxied(rules):
+    """cert(name, days) obtained by a client through the ACME proxy, under a public CA."""
+    from models.acme_models import AcmeClientOrder
+    orders = []
+
+    def _make(name, days, **kw):
+        row = rules.cert(name, days, source='acme_client', san_dns=json.dumps([f'{name}.test']), **kw)
+        order = AcmeClientOrder(domains=json.dumps([f'{name}.test']), status='valid', is_proxy_order=True,
+                                certificate_id=row.id)
+        db.session.add(order)
+        db.session.flush()
+        orders.append(order.id)
+        return row
+    yield _make
+    db.session.rollback()
+    AcmeClientOrder.query.filter(AcmeClientOrder.id.in_(orders)).delete(synchronize_session=False)
+    db.session.commit()
+
+
+def _detail(client, cert_id):
+    return get_json(client.get(f'/api/v2/certificates/{cert_id}'))['data']
+
+
+@pytest.mark.parametrize('subject_cn', ['named', None])
+def test_a_certificate_of_the_proxy_is_its_clients_to_renew(app, auth_client, proxied, subject_cn):
+    with app.app_context():
+        old = proxied('rules-proxy', 6)
+        old.subject_cn = subject_cn
+        db.session.commit()
+        # Not renewed a week before its end: the client is late, never « no automation renews it »
+        assert _kinds(auth_client, old.id) == ['client_renewal_overdue']
+        detail = _detail(auth_client, old.id)
+        assert (detail['client_renews'], detail['replaced_by_id']) == (True, None)
+        later = proxied('rules-proxy', 20)  # short-lived too: a 28-day certificate replaces a 28-day one
+        later.subject_cn, later.subject = subject_cn, 'CN=x,O=Another public CA'
+        db.session.commit()
+        assert _kinds(auth_client, old.id) == [] and _kinds(auth_client, later.id) == []
+        assert _detail(auth_client, old.id)['replaced_by_id'] == later.id
+        assert _detail(auth_client, later.id)['replaced_by_id'] is None
+
+
+@pytest.mark.parametrize('change', [{'san_dns': '["other.test"]'}, {'revoked': True}, {'archived': True}, {'caref': 'local'}])
+def test_another_name_or_a_dead_certificate_replaces_nothing(app, auth_client, rules, proxied, change):
+    with app.app_context():
+        old, other = proxied('rules-proxy-alone', 6), proxied('rules-proxy-alone', 80)
+        for field, value in change.items():
+            setattr(other, field, rules.ca('rules-proxy-local', prv='k').refid if value == 'local' else value)
+        db.session.commit()
+        assert _kinds(auth_client, old.id) == ['client_renewal_overdue']
+        assert _detail(auth_client, old.id)['replaced_by_id'] is None
+
+
+def test_the_last_certificate_of_a_name_always_stays_in_the_queue(app, auth_client, rules):
+    """Imported from a public CA: the earlier one is replaced, the last one is still to renew by hand."""
+    with app.app_context():
+        rows = [rules.cert('rules-public', days, source='import', san_dns='["public.test"]') for days in (3, 9, 9)]
+        rows[2].valid_to = rows[1].valid_to
+        db.session.commit()
+        assert [_kinds(auth_client, r.id) for r in rows] == [[], ['manual_renewal_due'], ['manual_renewal_due']]
+
+
+def test_a_certificate_of_a_local_ca_keeps_the_rule_of_its_ca(app, auth_client, rules):
+    with app.app_context():
+        ca = rules.ca('rules-local', prv='k')
+        old = rules.cert('rules-local-pair', 5, source='import', caref=ca.refid)
+        rules.cert('rules-local-pair', 20, source='import', caref=ca.refid)
+        rules.cert('rules-local-pair', 80, source='import')
+        db.session.commit()
+        assert _kinds(auth_client, old.id) == ['manual_renewal_due']
+        assert client_renews(old) is False and replacement_of(old) is None
