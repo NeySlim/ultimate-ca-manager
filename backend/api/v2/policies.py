@@ -690,12 +690,12 @@ def _issue_approved_certificate(approval):
     # Policy Rules (#335), re-checked at issuance time against every policy in
     # scope (the approving policy included): key type, DNS SAN cap, validity cap.
     from services.policy_service import PolicyViolation
-    from utils.san_parse import auto_san_buckets_from_cn as _implicit_sans
+    from utils.san_parse import auto_san_buckets_from_cn as _implicit_sans, gives_sans
     _requested_dns = list(data.get('san_dns') or [])
     from services.template_service import allowed_implicit_buckets
     _implicit_dns = allowed_implicit_buckets(template, _implicit_sans(
         data.get('cn') or '', data.get('cert_type', 'server'),
-        subject_email=data.get('email'),
+        subject_email=data.get('email'), sans_given=gives_sans(data),
     )).get('san_dns') or []
     _policies = PolicyEvaluationService.applicable_policies(
         data['ca_id'], data.get('template_id'), data.get('cn'), _requested_dns)
@@ -849,10 +849,11 @@ def _issue_approved_certificate(approval):
             san_list.append(build_upn_other_name(upn))
     
     cn = data['cn']
-    from utils.san_parse import auto_san_buckets_from_cn
+    from utils.san_parse import auto_san_buckets_from_cn, gives_sans
 
     implicit = allowed_implicit_buckets(
-        template, auto_san_buckets_from_cn(cn, cert_type, subject_email=data.get('email')))
+        template, auto_san_buckets_from_cn(cn, cert_type, subject_email=data.get('email'),
+                                           sans_given=gives_sans(data)))
     for dns in implicit.get('san_dns') or []:
         if dns not in data.get('san_dns', []):
             san_list.insert(0, x509.DNSName(dns))

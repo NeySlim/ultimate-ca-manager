@@ -337,9 +337,12 @@ export function IssueCertificateForm({
     setAnnounce(note)
   }
 
+  // A template without the DNS type gives a one-label CN no DNS name, as the server
+  const noDnsType = !!enforcedSanTypes && !enforcedSanTypes.includes('dns')
   const autoSans = useMemo(() => (csrMode ? [] : getAutoSansFromCn({
     cn: d.cn, certType: d.cert_type, subjectEmail: d.subject.email,
-  })), [d.cn, d.cert_type, d.subject.email, csrMode])
+    sansGiven: noDnsType || d.sans.some((s) => s.value.trim()),
+  })), [d.cn, d.cert_type, d.subject.email, d.sans, csrMode, noDnsType])
   const wildcardBase = useMemo(() => {
     const cn = d.cn.trim()
     if (!cn.startsWith('*.') || csrMode) return null

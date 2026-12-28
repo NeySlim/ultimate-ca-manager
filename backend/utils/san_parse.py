@@ -264,13 +264,21 @@ def cn_looks_like_ip(cn: str) -> bool:
     return _looks_like_ip((cn or '').strip())
 
 
+def gives_sans(data: dict) -> bool:
+    """Whether a request of the issue form names a SAN of its own, of any type."""
+    return any(data.get(field) for field in _empty_buckets())
+
+
 def auto_san_buckets_from_cn(
     cn: str,
     cert_type: str,
     *,
     subject_email: str | None = None,
+    sans_given: bool = True,
 ) -> SanBuckets:
-    """Derive implicit SAN buckets from CN + cert type (issue certificate UI)."""
+    """Derive implicit SAN buckets from CN + cert type (issue certificate UI). A CN of one label
+    (``nas``) names a server too, which clients match by its SAN only (RFC 9110 §4.3.4, RFC 9525
+    §6.3), but only when no SAN is given (*sans_given*, see ``gives_sans``), as on the CSR paths."""
     buckets = _empty_buckets()
     value = (cn or '').strip()
     if not value:
@@ -282,6 +290,8 @@ def auto_san_buckets_from_cn(
             buckets['san_dns'].append(value[:-1] if value.endswith('.') else value)
         elif cn_looks_like_ip(value):
             buckets['san_ip'].append(str(ip_address(value)))
+        elif not sans_given and dns_name_syntax_error(value.removesuffix('.')) is None:
+            buckets['san_dns'].append(value.removesuffix('.'))
 
     if cert_type in ('email', 'combined') and cn_looks_like_email(value):
         buckets['san_email'].append(value)

@@ -14,8 +14,9 @@ from models import CA, Certificate, Group, db
 from models.acme_models import AcmeLocalDomain
 from models.policy import CertificatePolicy
 from services.approval_gate import NamesApprovalConflict
+from services.approval_names import form_names, stored_names
 from services.policy_service import PolicyEvaluationService
-from tests.protocol_approval_support import approval_policy, requests_of
+from tests.protocol_approval_support import approval_policy, approve, requests_of
 from tests.test_approval_names import _directory, operator  # noqa: F401
 from tests.test_certificate_one_name import _tag, groups  # noqa: F401
 
@@ -166,6 +167,22 @@ def test_the_issuance_never_copies_it_to_a_dns_name_beside_another(cert_type, cn
     for kind in ('server_cert', 'device_cert', 'client_cert', 'email_cert', 'code_signing'):
         _subject, sans, *_ = certificate_names(_request(KEY, cn, ['x.sandbox.test']), kind)
         assert [n.value for n in sans if isinstance(n, x509.DNSName)] == ['x.sandbox.test']
+
+
+def test_the_one_label_name_of_a_server_is_judged_shown_and_issued(app, create_ca, operator, auth_client, policies):  # noqa: F811
+    """Without a SAN the CN gives the certificate its DNS name: a policy on that name holds the request, its
+    approver reads it, the certificate carries it."""
+    ca_id = create_ca(cn=f'Conflict CA {_tag()}')['id']
+    pid, = policies(ca_id, ('nas', 1, None))
+    r = operator.post('/api/v2/certificates', json={'cn': 'nas', 'ca_id': ca_id, 'cert_type': 'server'})
+    assert r.status_code == 200 and _held(app, [pid]) == [1], r.data
+    held, _, data, _ = requests_of(app, pid)[0]
+    with app.app_context():
+        assert form_names(data) == ['CN:nas', 'DNS:nas']
+    approve(auth_client, held)
+    with app.app_context():
+        issued = db.session.get(Certificate, requests_of(app, pid)[0][3])
+        assert json.loads(issued.san_dns) == ['nas'] and 'DNS:nas' in stored_names(issued.crt)
 
 
 @pytest.mark.parametrize('path', ['form', 'csr', 'est', 'scep', 'wstep'])

@@ -1315,7 +1315,9 @@ Content-Type: application/json
 answers `400` `Common Name (cn) is required`, and `common_name` is not read. The names go in
 `san_dns`, `san_ip`, `san_email`, `san_uri` and `san_upn`; without any of them, `san` takes one
 list of entries prefixed `dns:`, `ip:`, `email:`, `uri:` or `upn:` (an entry without a prefix is
-recognised by its form). The other subject fields are `organization`, `organizational_unit`,
+recognised by its form). For a `cert_type` of `server` or `combined`, a `cn` that is a DNS name with a dot
+or an IP address is also added to them; a `cn` of one label (`nas`) is added as a DNS name only when the
+body gives no name of its own, since clients match a server by its SAN (RFC 9110 §4.3.4, RFC 9525). The other subject fields are `organization`, `organizational_unit`,
 `country`, `state` and `locality`. `extra_ekus` (dotted OIDs or names such as `serverAuth`) adds
 Extended Key Usages to those of the template or the certificate type; `extended_key_usage` is not
 read.

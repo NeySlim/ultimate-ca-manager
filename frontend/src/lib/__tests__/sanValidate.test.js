@@ -95,3 +95,15 @@ describe('sanRowsToPayload (#389)', () => {
     expect(sanRowsToPayload([{ type: 'UPN', value: 'u@d.local' }])).toEqual({})
   })
 })
+
+describe('a one-label common name (nas)', () => {
+  const dns = (cn, certType, sansGiven) => getAutoSansFromCn({ cn, certType, sansGiven }).map((s) => s.value)
+
+  it('names a server when no SAN is given, as backend auto_san_buckets_from_cn', () => {
+    expect(['nas', 'NAS-01.', 'John Doe', 'my_host', '1234', 'café', '*'].map((cn) => dns(cn, 'server', false)))
+      .toEqual([['nas'], ['NAS-01'], [], [], [], [], []])
+    expect(dns('nas', 'combined', false)).toEqual(['nas'])
+    expect(['client', 'email', 'code_signing'].map((type) => dns('nas', type, false))).toEqual([[], [], []])
+    expect([dns('nas', 'server', true), dns('nas', 'server')]).toEqual([[], []])
+  })
+})
