@@ -28,7 +28,8 @@ def upgrade(conn):
             if name not in held:
                 conn.execute(f'ALTER TABLE {TABLE} ADD COLUMN {name} {kind.format(false="0", timestamp="DATETIME")}')
         conn.execute(INDEX)
-        conn.execute(SELF_ISSUED)
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'certificate_authorities'").fetchone():
+            conn.execute(SELF_ISSUED)
         conn.commit()
         logger.info('[215] issuer and revocation of replaced CA certificates (SQLite)')
         return
@@ -39,7 +40,8 @@ def upgrade(conn):
         conn.execute(text(f'ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS {name} '
                           + kind.format(false='FALSE', timestamp='TIMESTAMP WITHOUT TIME ZONE')))
     conn.execute(text(INDEX))
-    conn.execute(text(SELF_ISSUED))
+    if inspect(conn).has_table('certificate_authorities'):
+        conn.execute(text(SELF_ISSUED))
     logger.info('[215] issuer and revocation of replaced CA certificates (PostgreSQL)')
 
 
