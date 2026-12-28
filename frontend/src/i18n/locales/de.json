@@ -640,7 +640,7 @@
       "unlockPasskeyDetail": "Für das Konto „{{username}}“",
       "unlockRefused": "Falsches Passwort. Nach mehreren Fehlversuchen gilt eine Wartezeit.",
       "unlockCertificateRefused": "Das vorgelegte Zertifikat öffnet dieses Konto nicht.",
-      "unlockPasskeyRefused": "Er werd geen beveiligingssleutel geaccepteerd voor „{{username}}“. Mogelijk is het verzoek geannuleerd.",
+      "unlockPasskeyRefused": "Es wurde kein Sicherheitsschlüssel für „{{username}}“ akzeptiert. Möglicherweise wurde die Anfrage abgebrochen.",
       "noUnlockMethod": "Dieses Konto hat kein Passwort, Zertifikat oder keinen Sicherheitsschlüssel zum Entsperren: Melden Sie sich ab und erneut an.",
       "ssoSessionLocked": "Die Sitzung ist gesperrt: Entsperren Sie sie oder melden Sie sich ab, bevor Sie sich per SSO anmelden.",
       "skipToContent": "Zum Inhalt springen",
