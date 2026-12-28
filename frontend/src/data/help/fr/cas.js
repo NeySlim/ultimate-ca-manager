@@ -417,7 +417,7 @@ Un appareil accepte les certificats de votre PKI dès qu’il fait confiance à 
 3. Comparez-la sur chaque appareil avant d’accepter. Transmettez-la par un autre canal que le fichier : qui fait faire confiance à une autre racine sur un appareil peut se faire passer pour n’importe quel site
 
 ### Windows
-- **Un ordinateur**, dans une invite de commandes ouverte en tant qu’administrateur : \`certutil -addstore -f Root root.crt\`
+- **Un ordinateur**, dans une invite de commandes ouverte en tant qu’administrateur : \`certutil -addstore -f Root root.crt\`
 - **Un domaine** : dans Gestion de stratégie de groupe, modifiez une stratégie liée aux ordinateurs, ouvrez **Configuration ordinateur › Stratégies › Paramètres Windows › Paramètres de sécurité › Stratégies de clé publique**, puis importez le fichier sous **Autorités de certification racines de confiance**. Les ordinateurs le reçoivent à la prochaine actualisation de leurs stratégies, ou tout de suite avec \`gpupdate /force\`
 
 Edge et Chrome lisent ce magasin.

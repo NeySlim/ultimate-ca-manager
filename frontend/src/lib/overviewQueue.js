@@ -52,7 +52,7 @@ export function queueCause(item, t) {
   }
   const key = item.kind === 'alert_email_failing' && item.reason !== 'refused' ? `${item.kind}_${item.reason}` : item.kind
   const said = item.cause || t(`overview.cause.${key}`, { defaultValue: '' })
-  return item.targets?.length ? `${item.targets.join(', ')}: ${said}` : said
+  return item.targets?.length ? t('table.filterChip', { label: item.targets.join(', '), value: said }) : said
 }
 
 const anyone = () => true

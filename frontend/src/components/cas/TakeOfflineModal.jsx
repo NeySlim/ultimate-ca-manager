@@ -135,7 +135,7 @@ export function TakeOfflineModal({ open, onClose, ca, onSuccess }) {
   }
 
   const title = useMemo(
-    () => `${t('cas.takeOffline')}: ${ca?.common_name || ca?.descr || `CA #${ca?.id}`}`,
+    () => t('table.filterChip', { label: t('cas.takeOffline'), value: ca?.common_name || ca?.descr || `CA #${ca?.id}` }),
     [t, ca]
   )
 
