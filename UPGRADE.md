@@ -196,7 +196,7 @@ Database migrations run automatically at startup.
 
 - **The default is now "Revoke it once the new one is deployed".** The certificate a renewal replaces is kept with its key as a **previous version**. It is revoked one hour after every deployment sent the new one and its reload command succeeded. A paused deployment holds the revocation until it is enabled and delivered, or removed. Without a deployment, with an HTTP target or with a deployment that has no reload command, it stays valid until its end.
 - **To get the former behavior back**, set **Previous version** to **Revoke it now** under **Enrollment** > **Deployment** > **Automatic renewal**, or send `"old_certificate": "now"`.
-- **Where a policy submits revocations to approval**, a renewal by anyone but an administrator keeps the previous version: `after_deployment`, `after_days` and `now` answer `403`. Automatic renewals follow the setting.
+- **Where a policy submits revocations to approval**, a renewal by anyone but an administrator keeps the previous version: `after_deployment`, `after_days` and `now` answer `403`. A public certificate renewed from its ACME order follows the same rule. Automatic renewals follow the setting.
 - **Scripts that renew.** The renewal keeps the `id` of the certificate, and the answer has a new field, `previous_version`. Previous versions have rows of their own, out of the list, the statistics and the reports; `status=archived` lists them. They stay in the database, with their key, until they are deleted.
 - **Revoking a certificate** also revokes its previous versions still valid. Send `"revoke_previous": false` to keep them.
 - What earlier versions revoked at a renewal stays revoked, and the certificates and keys they replaced cannot be brought back. A key recovery request opened before the upgrade on a certificate renewed since answers `410`: open a new one.
@@ -206,7 +206,7 @@ Database migrations run automatically at startup.
 - The upgrade registers the keys of what is already revoked for key compromise, and those of the CAs and cross-certificates revoked for CA compromise. UCM then refuses them everywhere, with the type `urn:ucm:problem:compromised-key` in the API. A certificate revoked for CA compromise keeps its key usable: that reason speaks of the key of its CA. Changing the reason of the revocation, or lifting a local one, does not make the key acceptable again.
 - A certificate that carries such a key is no longer renewed, by hand or on schedule: the renewal fails and says why. Issue another one with a new key, deploy it, then revoke it for key compromise.
 - Nor does it renew over EST, SCEP or Windows enrollment when the key was revoked through another certificate, and EST refuses it as a sign-in. The device enrolls again with a new key.
-- A certificate of a CA key revoked as compromised is refused with `409` on every import and installation. Have the CA certified with a new key.
+- A certificate of a CA key revoked as compromised is refused with `409` when it is imported, installed or attached as a cross-certificate; the import of a bundle or from OPNsense leaves it out and says why. Have the CA certified with a new key.
 
 #### Revocation, CRL and restore
 

@@ -112,6 +112,23 @@ def test_a_number_its_issuer_revoked_arrives_revoked(app, auth_client, root, sub
             assert 'already revoked by its issuer: cessationOfOperation' in entry.details
 
 
+@DOORS
+def test_a_number_is_one_of_its_issuer(app, auth_client, root, sub, door):
+    """RFC 5280 §4.1.2.2: the same number from another issuer is another certificate, not the one revoked."""
+    key = _key()
+    other = _ca_cert(f'Door Other {uuid.uuid4().hex[:8]}', key)
+    _import(auth_client, other, key)
+    _revoke(auth_client, sub['id'], 'superseded')
+    new = _ca_cert(sub['cn'], sub['key'], other, key, days_ago=1, serial=sub['cert'].serial_number)
+    # An import replaces the certificate of another issuer only when told to
+    r = door(auth_client, sub, new) if door is _install else auth_client.post(
+        f'{BASE}/import' if door is _ca_import else '/api/v2/certificates/import',
+        data={'pem_content': _pem(new), 'import_key': 'false', 'cross_mode': 'replace'})
+    assert r.status_code == 200, r.data[:400]
+    assert get_json(r)['data']['revoked'] is False
+    assert _issue(auth_client, sub['id']).status_code == 201
+
+
 def test_a_compromised_ca_still_takes_the_key_of_the_certificate_it_holds(app, auth_client, root):
     """Its CRL is signed with that key: the certificate is no new one, and it stays revoked."""
     key = _key()

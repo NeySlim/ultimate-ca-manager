@@ -1155,6 +1155,8 @@ POST   /api/v2/cas/{ca_id}/cross-sign
 ```json
 {"certificate": "-----BEGIN CERTIFICATE-----...", "served": false}
 ```
+`409`, problem type `urn:ucm:problem:compromised-key` and `details.code` `ca_key_compromised`, when the key is
+recorded as [compromised](#compromised-keys), unless the certificate arrives revoked by its issuer.
 
 **Serve or stop serving** (`PATCH`): `{"served": true}`. Serving another one of the same CA un-serves the first.
 

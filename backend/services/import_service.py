@@ -323,11 +323,12 @@ def new_ca_refusal(ca):
     return ''
 
 
-def leave_former_revocation(ca, cert, old_serial):
-    """*ca* takes *cert* in place of the certificate numbered *old_serial*: revocation is per certificate
-    (RFC 5280 §3.3), so a new number is not revoked; the old one stays on its issuer's CRL.
-    ``apply_persisted_revocation`` then says whether the issuer revoked the new one. No commit."""
-    if old_serial is not None and old_serial != cert.serial_number:
+def leave_former_revocation(ca, cert, former):
+    """*ca* takes *cert* in place of *former* (its certificate, None when it held none that reads): revocation
+    is per certificate (RFC 5280 §3.3), named by its issuer and number (§4.1.2.2), so another one is not
+    revoked; the old one stays on its issuer's CRL. ``apply_persisted_revocation`` then says whether the
+    issuer revoked the new one. No commit."""
+    if former is not None and (former.issuer, former.serial_number) != (cert.issuer, cert.serial_number):
         ca.revoked = False
         ca.revoked_at = ca.revoke_reason = ca.invalidity_at = None
 
@@ -408,14 +409,20 @@ def _record_identity(record):
     return stored_cert, None
 
 
-def stored_certificate_serial(record):
-    """The serial number of the certificate a record holds, or None."""
+def stored_certificate(record):
+    """The certificate a record holds, None when it holds none that reads."""
     if not record.crt:
         return None
     try:
-        return x509.load_pem_x509_certificate(base64.b64decode(record.crt), default_backend()).serial_number
+        return x509.load_pem_x509_certificate(base64.b64decode(record.crt), default_backend())
     except Exception:
         return None
+
+
+def stored_certificate_serial(record):
+    """The serial number of the certificate a record holds, or None."""
+    held = stored_certificate(record)
+    return None if held is None else held.serial_number
 
 
 def path_length_of(cert):
@@ -544,7 +551,7 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     if not holds_certificate(existing_ca, cert):
         refuse_compromised_ca_key(cert)
 
-    old_serial = stored_certificate_serial(existing_ca)
+    former = stored_certificate(existing_ca)
     # A name given since the first import is the operator's: only one given now replaces it
     existing_ca.descr = name or existing_ca.descr or cert_info['cn']
     from services.ca import previous_certs
@@ -560,7 +567,7 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     existing_ca.valid_from = cert_info['valid_from']
     existing_ca.valid_to = cert_info['valid_to']
     existing_ca.ski = cert_info.get('ski')
-    leave_former_revocation(existing_ca, cert, old_serial)
+    leave_former_revocation(existing_ca, cert, former)
     existing_ca.serial_number = str(cert.serial_number)
     from services.ca import parent_confirmation
     parent_confirmation.settle_parent(existing_ca, cert)
@@ -919,6 +926,8 @@ def find_existing_ca_for_import(cert_info, cert, cross_mode='auto', username='sy
         from services.ca import cross_certs
         try:
             return record, cross_certs.attach_certificate(record, cert, username, commit=False)
+        except cross_certs.CrossCertKeyCompromised as err:
+            raise CAKeyCompromised(err.refusal) from err
         except cross_certs.CrossCertError as err:
             raise ImportConflict(err.message) from err
 
