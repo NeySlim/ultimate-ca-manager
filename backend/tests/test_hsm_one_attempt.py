@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import pytest
 from flask import Flask
+from sqlalchemy import event, text
 
 from models import AuditLog, HsmProvider, db
 from services.hsm import HsmService, module_lane, provider_guard
@@ -278,3 +279,117 @@ def test_a_caller_that_locked_the_provider_is_not_waited_for(module, shared, clu
         db.session.rollback()
     assert _processes(application, provider_id, 1) == ['suspended']
     assert _suspensions(*shared) == 1
+
+
+# ---------------------------------------------------------------- the database fails as the module refuses
+
+def _as_it_refuses(monkeypatch, act):
+    """*act* runs once the module has refused the PIN, before anything of it is noted."""
+    from services.hsm.pkcs11_provider import Pkcs11Provider
+    real = Pkcs11Provider.connect
+
+    def connect(self):
+        try:
+            return real(self)
+        except HsmCredentialsRefused:
+            act()
+            raise
+    monkeypatch.setattr(Pkcs11Provider, 'connect', connect)
+
+
+def test_a_refusal_is_noted_when_no_connection_is_left(module, shared, monkeypatch):  # noqa: F811
+    from sqlalchemy.exc import TimeoutError as NoneLeft
+    application, _provider_id = shared
+    with application.app_context():
+        engine = db.engine
+    monkeypatch.setattr(engine.pool, '_timeout', 0.3)
+    held = []
+
+    def exhaust():
+        try:
+            while len(held) < 100:
+                held.append(engine.connect())
+        except NoneLeft:
+            pass
+    _as_it_refuses(monkeypatch, exhaust)
+    try:
+        assert _use(*shared) == 'credentials_refused'
+        assert 0 < len(held) < 100
+    finally:
+        for connection in held:
+            connection.close()
+    module_lane.forget()
+    assert _use(*shared) == 'suspended'
+    assert module.logins() == module.before + 1
+
+
+def _cut(application, provider_id):
+    """PostgreSQL ends the connection that holds the login turn."""
+    with application.app_context(), db.engine.connect() as other:
+        ended = other.execute(text(
+            "SELECT pg_terminate_backend(pid, 5000) FROM pg_locks WHERE locktype = 'advisory' AND granted "
+            "AND classid = :a AND objid = :b"), {'a': provider_guard._CLUSTER_LOCK, 'b': provider_id}).scalars().all()
+        assert ended == [True]
+
+
+@pytest.mark.postgres
+def test_a_refusal_is_noted_when_the_connection_of_the_turn_is_cut(module, shared, cluster, monkeypatch,  # noqa: F811
+                                                                   tmp_path):
+    _as_it_refuses(monkeypatch, lambda: _cut(*shared))
+    assert _use(*shared) == 'credentials_refused'
+    _node(monkeypatch, tmp_path / 'another')
+    assert _use(*shared) == 'suspended'
+    assert module.logins() == module.before + 1
+    assert _suspensions(*shared) == 1
+
+
+@pytest.mark.postgres
+def test_a_refusal_counts_as_shared_once_it_is_committed(module, shared, cluster, monkeypatch, tmp_path):  # noqa: F811
+    """The connection is cut between the statement and its commit: the row does not hold it."""
+    cut = []
+
+    def after(connection, cursor, statement, *_args):
+        if statement.startswith('UPDATE hsm_providers') and not cut:
+            cut.append(1)
+            _cut(*shared)
+    with shared[0].app_context(), provider_guard._cluster_connection() as connection:
+        engine = connection.engine
+    event.listen(engine, 'after_cursor_execute', after)
+    try:
+        assert _use(*shared) == 'credentials_refused' and cut
+    finally:
+        event.remove(engine, 'after_cursor_execute', after)
+    _node(monkeypatch, tmp_path / 'another')
+    assert _use(*shared) == 'suspended'
+    assert module.logins() == module.before + 1
+
+
+def test_a_refused_retry_is_not_retried_from_the_same_suspension(module, shared, monkeypatch):  # noqa: F811
+    """The database misses the second refusal: the file alone tells it from the first."""
+    application, provider_id = shared
+    _use(*shared)
+    with application.app_context():
+        provider = db.session.get(HsmProvider, provider_id)
+        since = provider_guard.suspension(provider)
+        with monkeypatch.context() as broken:
+            broken.setattr(provider_guard._Use, '_record_suspension', lambda *a, **kw: None)
+            causes = []
+            for _ in range(2):
+                with pytest.raises(HsmError) as refusal:
+                    provider_guard.run(provider, HsmService._get_provider_instance(provider), lambda hsm: None,
+                                       retry_of=since)
+                causes.append(refusal.value.cause)
+    assert causes == ['credentials_refused', 'suspended']
+    assert module.logins() == module.before + 2
+
+
+@pytest.mark.postgres
+def test_a_node_drops_its_file_once_the_row_says_it(module, shared, cluster):  # noqa: F811
+    application, provider_id = shared
+    with application.app_context():
+        provider = db.session.get(HsmProvider, provider_id)
+        provider_guard._Use(provider).mark(utc_now())
+        provider.failure_cause, provider.failing_since = 'credentials_refused', utc_now()
+        db.session.commit()
+    assert _use(*shared) == 'suspended'
+    assert not provider_guard._marker(provider_id).exists() and module.logins() == module.before

@@ -230,6 +230,7 @@ SECTIONS: Dict[str, Section] = {
             'error_message': 'live connection state',
             'failure_cause': 'live connection state: a provider suspended on the target stays so',
             'failing_since': 'live connection state',
+            'accepted_config': 'live connection state: what this module took from this installation',
         },
         secrets=('config',),
         stored={'config': 'fields'},

@@ -15,6 +15,7 @@ from services.hsm import HsmService, module_lane, provider_guard
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmBusy, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmTimeout)
 from services.hsm.openbao_provider import OpenBaoProvider
+from utils.datetime_utils import utc_now
 
 KEY = ec.generate_private_key(ec.SECP256R1())
 PEM = KEY.public_key().public_bytes(serialization.Encoding.PEM,
@@ -445,3 +446,177 @@ def test_a_login_nobody_waits_for_any_more_keeps_its_turn(stand, monkeypatch, tm
             break
     assert outcome[-1] == expected
     assert len(asked) == (1 if answer == 'refused' else 2)
+
+
+@pytest.fixture(params=['processes', 'nodes'])
+def apart(request, stand, monkeypatch, tmp_path):
+    """``ask()``: one signature by a process, or a node, that shares nothing but the database with the one
+    before. The module counts refusals and gives a call 1 s."""
+    nodes = request.param == 'nodes'
+    with stand[0].app_context():
+        if nodes and db.engine.dialect.name != 'postgresql':
+            pytest.skip('a cluster runs on PostgreSQL')
+        provider = _provider(stand)
+        provider.set_config({'url': 'https://bao.example.test', 'token': 't', 'call_timeout': 1})
+        db.session.commit()
+        url = db.engine.url
+    if nodes:
+        import services.scheduler_leader
+        monkeypatch.setattr(provider_guard, 'ha_enabled', lambda: True)
+        monkeypatch.setattr(services.scheduler_leader, 'application_url', lambda: url)
+    monkeypatch.setattr(Service, 'COUNTS_REFUSALS', True)
+    monkeypatch.setattr(Service, 'PARALLEL_CALLS', 1)
+    count = []
+
+    def ask():
+        count.append(1)
+        if nodes:
+            directory = tmp_path / f'node-{len(count)}'
+            directory.mkdir()
+            monkeypatch.setattr(provider_guard.Config, 'DATA_DIR', directory)
+        module_lane.forget()
+        seen = []
+        thread = threading.Thread(target=lambda: seen.append(_sign(stand)))
+        thread.start()
+        thread.join(20)
+        return seen[0]
+    return ask
+
+
+def _answers(monkeypatch, *answers):
+    """What each login meets in turn: 'in', 'refused', or an event it waits for before 'in' or 'refused'."""
+    left = list(answers)
+
+    def connect(self):
+        self.logins.append(1)
+        answer = left.pop(0) if left else 'in'
+        if isinstance(answer, tuple):
+            answer[0].wait(20)
+            answer = answer[1]
+        if answer == 'refused':
+            raise HsmCredentialsRefused('wrong PIN')
+        return True
+    monkeypatch.setattr(Service, 'connect', connect)
+
+
+def test_a_module_that_took_the_pin_is_left_to_the_others(stand, apart, monkeypatch):
+    """The login of one node never returns: the others, who reach the module, go on."""
+    _answers(monkeypatch, 'in', (Service.let_go, 'in'))
+    assert apart() == 'signed'
+    assert apart() == 'timeout'
+    assert [apart() for _ in range(3)] == ['signed'] * 3
+    assert len(Service.logins) == 5
+
+
+def test_nor_does_its_late_refusal_go_unheard(stand, apart, monkeypatch):
+    let_go = threading.Event()
+    _answers(monkeypatch, 'in', (let_go, 'refused'))
+    assert [apart(), apart()] == ['signed', 'timeout']
+    let_go.set()
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        with stand[0].app_context():
+            if _provider(stand).suspended:
+                break
+        time.sleep(0.05)
+    assert apart() == 'suspended' and len(Service.logins) == 2
+
+
+def test_a_pin_refused_since_it_was_taken_holds_its_turn_again(stand, apart, monkeypatch):
+    _answers(monkeypatch, 'in', 'refused', (Service.let_go, 'in'))
+    assert [apart(), apart()] == ['signed', 'credentials_refused']
+    with stand[0].app_context():
+        provider = _provider(stand)
+        provider.failure_cause = provider.failing_since = None  # a retry on its way
+        provider_guard._marker(provider.id).unlink(missing_ok=True)
+        db.session.commit()
+    assert [apart(), apart()] == ['timeout', 'busy']
+
+
+def test_what_the_module_took_is_written_once(stand, apart):
+    apart()
+    with stand[0].app_context():
+        provider = _provider(stand)
+        digest, edited = provider.accepted_config, provider.updated_at
+        assert digest and digest == provider_guard._Use(provider).digest
+        queries = []
+        event.listen(db.engine, 'before_cursor_execute', lambda *a: queries.append(a[2]))
+        assert _sign(stand) == 'signed'
+        assert not [q for q in queries if q.startswith('UPDATE')]
+        assert provider.updated_at == edited
+        assert AuditLog.query.filter_by(resource_type='hsm_provider', resource_id=str(provider.id)).count() == 0
+
+
+def test_a_retry_that_succeeds_is_what_the_module_took(stand, apart, monkeypatch):
+    _answers(monkeypatch, 'refused', 'in', (Service.let_go, 'in'))
+    assert apart() == 'credentials_refused'
+    with stand[0].app_context():
+        assert HsmService.test_provider(_provider(stand).id, retry=True)['success']
+    assert [apart(), apart()] == ['timeout', 'signed']
+
+
+def test_a_retry_holds_its_turn_whatever_the_row_missed(stand, apart, monkeypatch):
+    """The refusal is on disk alone, the row still names the PIN as accepted."""
+    _answers(monkeypatch, 'in', (Service.let_go, 'in'))
+    assert apart() == 'signed'
+    with stand[0].app_context():
+        provider = _provider(stand)
+        provider_guard._Use(provider).mark(utc_now())
+        module_lane.forget()
+        with pytest.raises(HsmTimeout):
+            provider_guard.run(provider, HsmService._get_provider_instance(provider), lambda hsm: None,
+                               retry_of=provider_guard.suspension(provider))
+        provider_guard._marker(provider.id).unlink()
+    assert apart() == 'busy'
+
+
+def test_a_refusal_is_noted_though_no_node_can_be_asked_for_its_turn(stand, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+    assert _sign(stand) == 'signed'
+    monkeypatch.setattr(provider_guard, 'ha_enabled', lambda: True)
+
+    def gone():
+        raise OperationalError('connect', {}, Exception('gone'))
+    monkeypatch.setattr(provider_guard, '_cluster_connection', gone)
+    Service.refuse_work = HsmCredentialsRefused('dead')
+    assert _sign(stand) == 'credentials_refused'
+    monkeypatch.setattr(provider_guard, 'ha_enabled', lambda: False)
+    Service.logins.clear()
+    assert _sign(stand) == 'suspended' and Service.logins == []
+
+
+def test_a_node_keeps_no_file_of_a_refusal_the_row_holds(stand):
+    with stand[0].app_context():
+        provider = _provider(stand)
+        provider.failure_cause, provider.failing_since = 'credentials_refused', utc_now()
+        db.session.commit()
+        use = provider_guard._Use(provider)
+        with db.engine.connect() as held:
+            use.suspend(held, None)
+        assert use.marked() is None
+        assert AuditLog.query.filter_by(action='hsm_provider_suspended', resource_id=str(use.id)).count() == 0
+
+
+def test_a_refusal_the_row_waits_for_is_recorded_once(stand):
+    with stand[0].app_context():
+        provider = _provider(stand)
+        provider.certification = 'other'
+        db.session.flush()  # the row is written once this transaction ends
+        use = provider_guard._Use(provider)
+        use.suspend(None, None)
+        since = use.marked()
+        use.suspend(None, None)
+        assert use.marked() == since
+        db.session.rollback()
+        assert provider.suspended
+        assert AuditLog.query.filter_by(action='hsm_provider_suspended', resource_id=str(use.id)).count() == 1
+
+
+def test_what_the_module_took_erases_no_refusal_met_meanwhile(stand, monkeypatch):
+    monkeypatch.setattr(provider_guard, 'ha_enabled', lambda: True)
+    with stand[0].app_context():
+        use = provider_guard._Use(_provider(stand))
+        use.mark(utc_now())
+        use.taken()
+        db.session.rollback()  # it is written once the transaction ends
+        assert _provider(stand).accepted_config == use.digest and use.marked()
