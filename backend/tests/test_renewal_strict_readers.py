@@ -146,7 +146,6 @@ def test_the_scheduler_notifies_the_refusal(app, create_ca, monkeypatch):
     cid = _cert_row(app, ca['id'], 'auto.strict.test')
     notified = []
     monkeypatch.setattr(svc, '_send_failure_notification', staticmethod(notified.append))
-    monkeypatch.setattr(svc, '_publish_crls', staticmethod(lambda carefs: None))
     try:
         _respoil(app, cid, san=_raw_san(0x81, 'rené@example.com'))
         with app.app_context():

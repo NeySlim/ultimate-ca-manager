@@ -46,7 +46,8 @@ def cleanup(app, made_cas):
     ids = []
     yield ids
     with app.app_context():
-        for cert_id in ids:
+        kept = [i for (i,) in db.session.query(Certificate.id).filter(Certificate.version_of_id.in_(ids))]
+        for cert_id in ids + kept:
             row = db.session.get(Certificate, cert_id)
             if row is not None:
                 db.session.delete(row)

@@ -45,6 +45,10 @@ class _AlreadyRevoked(ValueError):
     """The refusal met under the lock: answered to the caller, not an error to log."""
 
 
+class NotDue(_AlreadyRevoked):
+    """A planned revocation cancelled, or carried out by another node, meanwhile."""
+
+
 def _request_user_id(username):
     """Id of the request's user when it is the one named, else None."""
     from flask import g, has_request_context
@@ -435,6 +439,9 @@ class LifecycleMixin:
         revoke_related: bool = True,
         related_acme: Optional[list] = None,
         close_revocation_requests: bool = True,
+        revoke_previous: bool = True,
+        due=None,
+        publish_crl: bool = True,
     ) -> Certificate:
         """
         Revoke a certificate, and the other member of its related pair unless
@@ -449,6 +456,9 @@ class LifecycleMixin:
                 related member's propagation to its ACME CA
             close_revocation_requests: False leaves its pending revocation requests open, for a
                 caller that deletes the certificate and closes them then (#490)
+            revoke_previous: Also revoke the earlier certificates of the record still valid
+            due: Asked of the row under its lock; :class:`NotDue` when it answers False
+            publish_crl: False for a batch that publishes one CRL per CA at its end
 
         Returns:
             Updated certificate
@@ -460,7 +470,7 @@ class LifecycleMixin:
         if not certificate:
             raise ValueError("Certificate not found")
         if not revocable(certificate, reason):
-            raise ValueError("Certificate already revoked")
+            raise (NotDue if due is not None else ValueError)("Certificate already revoked")
 
         ca = CA.query.filter_by(refid=certificate.caref).first() if certificate.caref else None
         # BR 7.2.2: a CA in CA/Browser Forum mode neither suspends nor revokes outside its table
@@ -489,6 +499,8 @@ class LifecycleMixin:
                 # RFC 9608: a noRevAvail certificate gets no record for a CRL to list; read under the
                 # lock, so a row renewed in place into a long certificate meanwhile is recorded
                 local_only = bool(certificate.no_rev_avail)
+                if due is not None and not (revocable(certificate, reason) and due(certificate)):
+                    raise NotDue("Revocation no longer planned")
                 if not revocable(certificate, reason):
                     raise _AlreadyRevoked("Certificate already revoked")
                 # A hold made final: dated now, so the delta lists the change; invalid since the hold
@@ -527,8 +539,9 @@ class LifecycleMixin:
                     logger.warning("Certificate %s: CA %s not found, no revocation record written",
                                    cert_id, certificate.caref)
 
-                # A hold is temporary: the requests about the certificate stay open
+                # A hold is temporary: the requests about the certificate stay open, and what is planned
                 if not is_hold:
+                    certificate.planned_revocation_at = None
                     rejected_renewals = resolve_moot_requests(
                         'renewal', 'certificate_id', certificate.id, outcome='rejected',
                         username=username, user_id=_request_user_id(username),
@@ -577,7 +590,7 @@ class LifecycleMixin:
             username=_audit_actor(username))
         record_cancellations()
 
-        if ca is not None and ca.cdp_enabled and not local_only:
+        if publish_crl and ca is not None and ca.cdp_enabled and not local_only:
             try:
                 from services.crl_service import CRLService
                 CRLService.generate_crl(ca_id, username=username)
@@ -634,7 +647,31 @@ class LifecycleMixin:
                 db.session.rollback()
                 logger.error("Related link of revoked certificate %s not handed over", cert_id, exc_info=True)
 
+        if revoke_previous:
+            LifecycleMixin._revoke_previous(cert_id, reason, username, invalidity_at)
         return db.session.get(Certificate, cert_id)
+
+    @staticmethod
+    def _revoke_previous(cert_id, reason, username, invalidity_at) -> None:
+        """The earlier certificates of a revoked record, still valid, fall with it: the service is
+        withdrawn, or its key is out. One of another key is not compromised with it: superseded."""
+        from services.cert.versions import live_versions, tell_issuer
+        rows = [v for v in live_versions(cert_id) if revocable(v, reason)]
+        if not rows:
+            return
+        digest = certificate_key_sha256(db.session.get(Certificate, cert_id).crt)
+        planned = [(v.id, reason if reason != 'keyCompromise' or certificate_key_sha256(v.crt) == digest
+                    else 'superseded') for v in rows]
+        for version_id, version_reason in planned:
+            try:
+                version = LifecycleMixin.revoke_certificate(
+                    version_id, reason=version_reason, username=username, revoke_related=False,
+                    invalidity_at=invalidity_at if version_reason == reason else None)
+            except Exception:
+                logger.error("Certificate %s revoked, its earlier certificate %s was not",
+                             cert_id, version_id, exc_info=True)
+            else:
+                tell_issuer(version, version_reason)
 
     @staticmethod
     def delete_certificate(cert_id: int, username: str = 'system') -> bool:
@@ -779,6 +816,9 @@ class LifecycleMixin:
         try:
             from services.cert.related_pair import unlink_rows_naming
             unlink_rows_naming(cert_id)
+            # Its earlier certificates stay, archived, on their own: no deployment proves anything any more
+            Certificate.query.filter(Certificate.version_of_id == cert_id).update(
+                {Certificate.version_of_id: None}, synchronize_session='fetch')
         except Exception as e:
             if strict:
                 raise

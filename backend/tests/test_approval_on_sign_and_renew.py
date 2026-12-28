@@ -1097,7 +1097,7 @@ class TestLastFollowUps:
                     cert = db.session.get(Certificate, cert_id)
                     monkeypatch.setattr(AutoRenewalService, 'get_certificates_for_renewal', staticmethod(lambda: [cert]))
                     monkeypatch.setattr(AutoRenewalService, 'renew_certificate',
-                                        staticmethod(lambda c, regenerate_crl=True, known_serial=None: (None, 'Certificate no longer exists')))
+                                        staticmethod(lambda c, regenerate_crl=True, known_serial=None, **_kw: (None, 'Certificate no longer exists')))
                     stats = AutoRenewalService.run_auto_renewal()
                 finally:
                     AutoRenewalService.set_renewal_config(previous)

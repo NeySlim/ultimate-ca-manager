@@ -74,7 +74,9 @@ def find_requested(req):
     if serial < 0:
         raise RelatedCertificateRefused('The related certificate serial is negative')
     matches = {}
+    # A certificate already replaced pairs with nothing: its record carries the current one
     rows = Certificate.query.filter(Certificate.serial_number == canonical_serial(serial),
+                                    Certificate.version_of_id.is_(None),
                                     Certificate.crt.isnot(None)).order_by(Certificate.id).all()
     for row in rows:
         try:

@@ -319,7 +319,9 @@ def _revoke_cabf_first(root, reason, username, actor) -> int:
     for cert_id in to_revoke:
         within_budget()
         try:
+            # Each one, earlier versions included, is in the list
             CertificateService.revoke_certificate(cert_id, reason=reason, username=username, revoke_related=False,
+                                                  revoke_previous=False,
                                                   close_revocation_requests=False)
         except ValueError:
             continue  # revoked or deleted meanwhile

@@ -74,7 +74,6 @@ def test_a_refused_certificate_fails_with_the_routes_reason_before_the_gate(
     monkeypatch.setattr(svc, '_log_failure', staticmethod(
         lambda cert_id, cn, reason: reasons.append((cert_id, reason))))
     monkeypatch.setattr(svc, '_send_failure_notification', staticmethod(lambda stats: None))
-    monkeypatch.setattr(svc, '_publish_crls', staticmethod(lambda carefs: None))
     try:
         with app.app_context():
             previous = dict(svc.get_renewal_config())
@@ -120,7 +119,6 @@ def test_a_certificate_overtaken_or_gone_before_the_gate_is_skipped(
     monkeypatch.setattr(svc, '_log_failure', staticmethod(
         lambda cert_id, cn, reason: reasons.append((cert_id, reason))))
     monkeypatch.setattr(svc, '_send_failure_notification', staticmethod(lambda stats: None))
-    monkeypatch.setattr(svc, '_publish_crls', staticmethod(lambda carefs: None))
 
     def refuse(cert, trigger):
         if kind == 'overtaken':
@@ -165,7 +163,6 @@ def test_a_pair_under_two_policies_fails_before_the_gate_and_the_pass_goes_on(
     monkeypatch.setattr(svc, '_log_failure', staticmethod(
         lambda cert_id, cn, reason: reasons.append((cert_id, reason))))
     monkeypatch.setattr(svc, '_send_failure_notification', staticmethod(lambda stats: None))
-    monkeypatch.setattr(svc, '_publish_crls', staticmethod(lambda carefs: None))
     try:
         with app.app_context():
             certificates = db.session.query(db.func.count(Certificate.id)).scalar()
@@ -181,8 +178,9 @@ def test_a_pair_under_two_policies_fails_before_the_gate_and_the_pass_goes_on(
             db.session.expire_all()
             assert [db.session.get(Certificate, i).renewed_times or 0
                     for i in (a['id'], b['id'], next_id)] == [0, 0, 1]
-            # A renewal rewrites its row in place: no certificate row is added
-            assert db.session.query(db.func.count(Certificate.id)).scalar() == certificates
+            # The one renewed keeps the certificate it replaced beside it; the refused pair adds none
+            assert db.session.query(db.func.count(Certificate.id)).scalar() == certificates + 1
+            assert Certificate.query.filter_by(version_of_id=next_id).count() == 1
             assert ApprovalRequest.query.count() == requests
             db.session.remove()
         assert (stats['renewed'], stats['failed'], stats['queued']) == (1, 1, 0), stats

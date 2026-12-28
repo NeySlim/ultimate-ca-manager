@@ -333,7 +333,6 @@ class TestTheSchedulerMarksARecordedRevocation:
         monkeypatch.setattr(AutoRenewalService, '_held_for_approval',
                             staticmethod(lambda cert, already_queued: None))
         monkeypatch.setattr(AutoRenewalService, 'waiting_certificates', staticmethod(lambda config: {}))
-        monkeypatch.setattr(AutoRenewalService, '_publish_crls', staticmethod(lambda carefs: None))
         with app.app_context():
             monkeypatch.setattr(AutoRenewalService, 'get_certificates_for_renewal',
                                 staticmethod(lambda: [db.session.get(Certificate, row_id)]))

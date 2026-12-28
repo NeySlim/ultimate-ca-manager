@@ -17,9 +17,13 @@ from models import CA, Certificate, RevokedSerial, SystemConfig, db
 from models.policy import ApprovalRequest, CertificatePolicy
 from services.cert import renewal
 from services.cert.renewal import RenewalError, renew_certificate_in_place
+from services.cert.versions import NOW, Choice
 from utils import key_algorithms
 from utils.key_codec import load_pem_bytes, store_pem_bytes
 from utils.datetime_utils import utc_now
+
+
+AT_ONCE = Choice(NOW)  # the replaced certificate is revoked with the renewal
 
 
 # --------------------------------------------------------------- helpers
@@ -201,7 +205,7 @@ class TestInPlace:
     def test_identity_kept_and_old_serial_superseded(self, app, ca, leaf):
         cid = leaf()
         before = _state(app, cid)
-        result = _renew(app, cid)
+        result = _renew(app, cid, old_certificate=AT_ONCE)
         after = _state(app, cid)
         assert (after['id'], after['refid'], after['created_at']) == \
             (before['id'], before['refid'], before['created_at'])
@@ -209,13 +213,13 @@ class TestInPlace:
         assert after['renewed_at'].tzinfo is None
         assert abs(after['renewed_at'] - utc_now()) < timedelta(minutes=1)
         with app.app_context():
-            record = RevokedSerial.query.filter_by(certificate_id=cid).one()
+            record = RevokedSerial.query.filter_by(certificate_id=result['previous_id']).one()
             ca_row = db.session.get(CA, ca['id'])
             assert record.serial_number == before['serial']
             assert record.revoke_reason == 'superseded'
             assert record.caref == ca_row.refid
             assert record.valid_to == before['valid_to']
-            assert record.revoked_at == after['renewed_at']
+            assert abs(record.revoked_at - after['renewed_at']) < timedelta(minutes=1)
         assert result['cert_id'] == cid and result['old_serial'] == before['serial']
         assert result['new_serial'] == after['serial'] and result['rekeyed'] is True
         assert result['ca_id'] == ca['id'] and result['notices'] == []
@@ -224,46 +228,25 @@ class TestInPlace:
         from utils.spki_digest import certificate_key_sha256
         cid = leaf()
         before = _state(app, cid)
-        _renew(app, cid)
+        previous = _renew(app, cid, old_certificate=AT_ONCE)['previous_id']
         after = _state(app, cid)
         with app.app_context():
-            record = RevokedSerial.query.filter_by(certificate_id=cid).one()
+            record = RevokedSerial.query.filter_by(certificate_id=previous).one()
             assert record.public_key_sha256 == certificate_key_sha256(before['crt'])
             assert record.public_key_sha256 != certificate_key_sha256(after['crt'])
 
     def test_second_renewal_records_the_intermediate_serial(self, app, leaf):
         cid = leaf()
         first = _state(app, cid)['serial']
-        _renew(app, cid)
+        one = _renew(app, cid, old_certificate=AT_ONCE)['previous_id']
         middle = _state(app, cid)['serial']
-        _renew(app, cid)
+        two = _renew(app, cid, old_certificate=AT_ONCE)['previous_id']
         after = _state(app, cid)
         assert after['renewed_times'] == 2
         with app.app_context():
-            recorded = sorted(r.serial_number for r in RevokedSerial.query.filter_by(certificate_id=cid))
+            recorded = sorted(r.serial_number for r in RevokedSerial.query.filter(
+                RevokedSerial.certificate_id.in_((one, two))))
         assert recorded == sorted([first, middle]) and first != middle
-
-    def test_an_existing_record_for_the_serial_is_updated_not_duplicated(self, app, ca, leaf):
-        """Non-regression, passes with and without the fix: on the record alone, as a renewal
-        never meets a record of its own serial (it is refused)."""
-        from services.cert.renewal import _record_superseded
-        cid = leaf()
-        before = _state(app, cid)
-        with app.app_context():
-            refid = db.session.get(CA, ca['id']).refid
-            db.session.add(RevokedSerial(caref=refid, serial_number=before['serial'],
-                                         revoke_reason='certificateHold', certificate_id=None,
-                                         valid_to=datetime(2001, 1, 1)))
-            db.session.commit()
-            _record_superseded(cid, db.session.get(CA, ca['id']), before['serial'], before['valid_to'],
-                               datetime(2026, 1, 1))
-            db.session.commit()
-            records = RevokedSerial.query.filter_by(caref=refid, serial_number=before['serial']).all()
-            assert len(records) == 1
-            assert records[0].revoke_reason == 'superseded' and records[0].certificate_id == cid
-            assert records[0].valid_to == before['valid_to']
-            db.session.delete(records[0])
-            db.session.commit()
 
     def test_columns_follow_the_new_certificate(self, app, ca, leaf):
         from utils.upn_san import build_upn_other_name
@@ -511,7 +494,9 @@ class TestRefusals:
             db.session.expire_all()
             row = db.session.get(Certificate, cid)
             assert (row.serial_number, bool(row.archived)) == (renewed, False)
-            assert Certificate.query.filter_by(caref=ca['refid']).count() == 1
+            # The certificate it held, kept beside it; none came of the refused request
+            assert [c.version_of_id for c in Certificate.query.filter(
+                Certificate.caref == ca['refid'], Certificate.id != cid)] == [cid]
 
     def test_preconditions_in_order(self, app, leaf):
         cid = leaf()
@@ -844,7 +829,7 @@ class TestEffects:
         with app.app_context():
             db.session.add_all([cached(format(serial_to_int(old), 'x')), cached('abcdef01')])
             db.session.commit()
-        _renew(app, cid)
+        _renew(app, cid, old_certificate=AT_ONCE)
         with app.app_context():
             assert [r.cert_serial for r in OCSPResponse.query.filter_by(ca_id=ca['id'])] == ['abcdef01']
             # A delegated responder: every cached answer of its CA goes
@@ -868,14 +853,15 @@ class TestEffects:
         with app.app_context():
             db.session.get(CA, ca['id']).cdp_enabled = False
             db.session.commit()
-        _renew(app, cid)
+        _renew(app, cid, old_certificate=AT_ONCE)
         assert calls == []
         with app.app_context():
             db.session.get(CA, ca['id']).cdp_enabled = True
             db.session.commit()
-        _renew(app, cid, regenerate_crl=False)
+        _renew(app, cid)  # the replaced certificate stays valid: nothing to publish
+        _renew(app, cid, regenerate_crl=False, old_certificate=AT_ONCE)
         assert calls == []
-        _renew(app, cid)
+        _renew(app, cid, old_certificate=AT_ONCE)
         assert calls == [ca['id']]
 
     def test_files_written_and_mirror_failure_is_a_warning(self, app, leaf, monkeypatch):
@@ -918,7 +904,7 @@ class TestEffects:
         old = serial_to_int(_state(app, cid)['serial'])
         with app.app_context():
             OCSPService().generate_response(db.session.get(CA, ca['id']), old)
-        _renew(app, cid)
+        _renew(app, cid, old_certificate=AT_ONCE)
         with app.app_context():
             _, status = OCSPService().generate_response(db.session.get(CA, ca['id']), old)
         assert status == 'revoked'

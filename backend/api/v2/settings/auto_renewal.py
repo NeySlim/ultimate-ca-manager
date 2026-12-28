@@ -16,6 +16,7 @@ from models import db, SystemConfig
 from utils.db_transaction import safe_commit
 from services.audit_service import AuditService
 from services.auto_renewal_service import MIN_RENEWABLE_LIFETIME, AutoRenewalService
+from services.cert import versions
 import json
 import logging
 
@@ -61,6 +62,8 @@ def _load():
         'notify_emails': [str(e).strip() for e in emails if str(e).strip()],
         # Shorter certificates renew through their protocol, never by the 12-hour pass (#477)
         'min_lifetime_seconds': int(MIN_RENEWABLE_LIFETIME.total_seconds()),
+        # What every renewal that names no choice does with the certificate it replaces
+        **versions.default_choice().as_data(),
     }
 
 
@@ -102,6 +105,11 @@ def update_auto_renewal_settings():
                 normalized.append(s)
         data['renewal_sources'] = normalized
 
+    try:
+        old_certificate = versions.parse_choice(data)
+    except ValueError as e:
+        return error_response(str(e), 400)
+
     if 'notify_emails' in data:
         emails = data['notify_emails']
         if not isinstance(emails, list):
@@ -117,6 +125,10 @@ def update_auto_renewal_settings():
         data['notify_emails'] = cleaned
 
     # Persist
+    if old_certificate is not None:
+        set_config(versions.DEFAULT_KEY, old_certificate.policy)
+        if old_certificate.days is not None:
+            set_config(versions.DEFAULT_DAYS_KEY, str(old_certificate.days))
     if 'enabled' in data:
         set_config('auto_renewal_enabled', 'true' if _bool(data['enabled']) else 'false')
     if 'days_before_expiry' in data:

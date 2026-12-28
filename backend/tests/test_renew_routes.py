@@ -120,6 +120,7 @@ class TestSingleRenew:
             assert spy_routine == [{
                 'username': 'admin', 'actor_user_id': _admin_id(app), 'rekey': True,
                 'regenerate_crl': True, 'trigger': 'manual', 'validity_days': 12, 'validity_seconds': None,
+                'old_certificate': None,
             }]
         finally:
             _drop_rows(app, cert_id)
@@ -282,7 +283,7 @@ class TestBulkRenew:
         ids = [_cert_row(app, ca['id'], f'bulk-renew-crl-{i}.example.test') for i in range(2)]
         try:
             before = [_row(app, i) for i in ids]
-            r = _json(auth_client, 'post', '/api/v2/certificates/bulk/renew', {'ids': ids})
+            r = _json(auth_client, 'post', '/api/v2/certificates/bulk/renew', {'ids': ids, 'old_certificate': 'now'})
             assert r.status_code == 200, r.get_json()
             body = r.get_json()
             assert body['data'] == {'success': ids, 'failed': []}
@@ -290,7 +291,7 @@ class TestBulkRenew:
             assert all(_row(app, i)['serial'] != b['serial'] for i, b in zip(ids, before))
             assert spy_crl == [(ca['id'], 'admin')]
             expected = {'username': 'admin', 'actor_user_id': _admin_id(app), 'rekey': True,
-                        'regenerate_crl': False, 'trigger': 'bulk'}
+                        'regenerate_crl': False, 'trigger': 'bulk', 'old_certificate': ('now', None)}
             assert spy_routine == [expected, expected]
         finally:
             _drop_rows(app, *ids)
@@ -300,7 +301,7 @@ class TestBulkRenew:
         _set_cdp(app, ca['id'], False)
         cert_id = _cert_row(app, ca['id'], 'bulk-renew-nocdp.example.test')
         try:
-            r = _json(auth_client, 'post', '/api/v2/certificates/bulk/renew', {'ids': [cert_id]})
+            r = _json(auth_client, 'post', '/api/v2/certificates/bulk/renew', {'ids': [cert_id], 'old_certificate': 'now'})
             assert r.get_json()['data']['success'] == [cert_id]
             assert spy_crl == []
         finally:
@@ -318,7 +319,7 @@ class TestBulkRenew:
             raise RuntimeError('crl down')
         monkeypatch.setattr(CRLService, 'generate_crl', staticmethod(boom))
         try:
-            r = _json(auth_client, 'post', '/api/v2/certificates/bulk/renew', {'ids': [cert_id]})
+            r = _json(auth_client, 'post', '/api/v2/certificates/bulk/renew', {'ids': [cert_id], 'old_certificate': 'now'})
             assert r.status_code == 200
             assert r.get_json()['data'] == {'success': [cert_id], 'failed': []}
             assert called == [ca['id']]

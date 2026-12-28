@@ -151,7 +151,6 @@ def test_a_scheduled_renewal_naming_an_unreadable_certificate_fails_and_goes_on(
     monkeypatch.setattr(svc, '_log_failure', staticmethod(
         lambda cert_id, cn, reason: reasons.append((cert_id, reason))))
     monkeypatch.setattr(svc, '_send_failure_notification', staticmethod(lambda stats: None))
-    monkeypatch.setattr(svc, '_publish_crls', staticmethod(lambda carefs: None))
     with app.app_context():
         svc.set_renewal_config({'enabled': True})
         monkeypatch.setattr(svc, 'get_certificates_for_renewal', staticmethod(
@@ -174,7 +173,6 @@ def test_a_pair_member_whose_partner_cannot_be_read_is_refused_by_the_scheduler(
     monkeypatch.setattr(svc, '_log_failure', staticmethod(
         lambda cert_id, cn, reason: reasons.append((cert_id, reason))))
     monkeypatch.setattr(svc, '_send_failure_notification', staticmethod(lambda stats: None))
-    monkeypatch.setattr(svc, '_publish_crls', staticmethod(lambda carefs: None))
     with app.app_context():
         svc.set_renewal_config({'enabled': True})
         monkeypatch.setattr(svc, 'get_certificates_for_renewal',
@@ -263,7 +261,6 @@ def test_a_scheduled_renewal_of_an_unreadable_lone_certificate_fails_once_and_go
     monkeypatch.setattr(svc, '_log_failure', staticmethod(
         lambda cert_id, cn, reason: reasons.append((cert_id, reason))))
     monkeypatch.setattr(svc, '_send_failure_notification', staticmethod(lambda stats: None))
-    monkeypatch.setattr(svc, '_publish_crls', staticmethod(lambda carefs: None))
     with app.app_context():
         svc.set_renewal_config({'enabled': True})
         monkeypatch.setattr(svc, 'get_certificates_for_renewal', staticmethod(
@@ -329,7 +326,6 @@ def test_a_scheduled_renewal_of_an_unreadable_pair_member_names_its_link(app, mo
     monkeypatch.setattr(svc, '_log_failure', staticmethod(
         lambda cert_id, cn, reason: reasons.append((cert_id, reason))))
     monkeypatch.setattr(svc, '_send_failure_notification', staticmethod(lambda stats: None))
-    monkeypatch.setattr(svc, '_publish_crls', staticmethod(lambda carefs: None))
     with app.app_context():
         svc.set_renewal_config({'enabled': True})
         monkeypatch.setattr(svc, 'get_certificates_for_renewal',

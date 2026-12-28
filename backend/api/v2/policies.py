@@ -39,6 +39,7 @@ bp = Blueprint('policies_pro', __name__)
 
 
 from services import approval_terms
+from services.cert import versions
 from utils import signature_watch
 from utils.pending_decision import lock_pending
 from utils.signing_ca import chain_refusal
@@ -366,7 +367,9 @@ def approved_renewal(approval, data):
     # A duration the requester typed is refused beyond the CA/Browser Forum maximum, as the renew route does
     typed = not scheduled and (data.get('validity_days') is not None or data.get('validity_seconds') is not None)
     options = {'rekey': not scheduled, 'trigger': 'auto' if scheduled else 'manual',
-               'validity_days': data.get('validity_days'), 'validity_seconds': data.get('validity_seconds')}
+               'validity_days': data.get('validity_days'), 'validity_seconds': data.get('validity_seconds'),
+               # A request older than the choice follows the setting, as the terms told say it
+               'old_certificate': versions.parse_choice(data) or versions.default_choice()}
     renewed = cert.renewed_at and approval.created_at and cert.renewed_at > approval.created_at
     return None if renewed else cert, lambda: requested_validity(typed), options
 
@@ -447,9 +450,13 @@ def _revoke_approved_certificate(approval, data):
     cert = _row(Certificate, data.get('certificate_id'))
     if cert is None or not cert.crt:
         raise ValueError('The certificate to revoke no longer exists')
-    if not names_certificate(data.get('serial_number'), cert, approval.created_at):
-        raise ValueError('The certificate was renewed since the request; request its revocation again')
     reason, invalidity_at = _approved_revocation_params(data)
+    if not names_certificate(data.get('serial_number'), cert, approval.created_at):
+        # Renewed since: the certificate the request names is the earlier one, unless its key stays in service
+        named = versions.holding(cert.id, data.get('serial_number'))
+        if named is None or (reason == 'keyCompromise' and named.ski == cert.ski):
+            raise ValueError('The certificate was renewed since the request; request its revocation again')
+        cert = named
     # On hold, a definitive reason makes the hold final (RFC 5280 §5.2.4)
     if not revocable(cert, reason):
         # Revoked meanwhile: the approval is closed on the revoked certificate

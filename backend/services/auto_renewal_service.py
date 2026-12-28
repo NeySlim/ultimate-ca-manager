@@ -15,7 +15,8 @@ from html import escape as html_escape
 from sqlalchemy import func
 from sqlalchemy.orm.exc import ObjectDeletedError
 
-from models import db, Certificate, CA, SystemConfig
+from models import db, Certificate, SystemConfig
+from services.cert import versions
 from services.cert.renewal import (RenewalError, SERIAL_UNSET, check_renewable,
                                   renew_certificate_in_place)
 from utils.datetime_utils import to_naive_utc, utc_now
@@ -204,10 +205,11 @@ class AutoRenewalService:
         return to_naive_utc(cert.valid_to) <= to_naive_utc(utc_now()) + window
 
     @staticmethod
-    def renew_certificate(cert: Certificate, regenerate_crl: bool = True, known_serial=SERIAL_UNSET) -> tuple:
+    def renew_certificate(cert: Certificate, regenerate_crl: bool = True, known_serial=SERIAL_UNSET,
+                          revoked=None) -> tuple:
         """Renew one certificate in place for the scheduler: ``(True, id)``,
         ``(None, message)`` when the row is gone or another request overtook the renewal,
-        else ``(False, message)``."""
+        else ``(False, message)``. *revoked* receives the replaced certificates revoked with it."""
         # Read before the call: a rollback expires the instance
         try:
             cert_id, common_name = cert.id, cert.common_name
@@ -234,6 +236,8 @@ class AutoRenewalService:
             AutoRenewalService._log_failure(cert_id, common_name, 'Renewal failed')
             return False, 'Renewal failed'
 
+        if revoked is not None:
+            revoked += outcome['revoked_versions']
         logger.info(f"Auto-renewed cert {cert_id} ({common_name})")
         for notice in outcome.get('notices') or []:
             logger.info(f"Auto-renewed cert {cert_id}: {notice}")
@@ -331,8 +335,8 @@ class AutoRenewalService:
         # otherwise come back as not yet due
         stats = {'renewed': 0, 'failed': 0, 'skipped': 0, 'queued': 0, 'errors': [],
                  'waiting': AutoRenewalService.waiting_certificates(config)}
-        # Renewed rows: the CRL of the CA each names by then is published once, after the batch
-        renewed_ids = []
+        # Replaced certificates revoked at once: the CRL of each CA is published once, after the batch
+        revoked_ids = []
 
         # A renewal an operator queued for approval is a human decision the
         # scheduler does not pre-empt, as long as that decision (or the
@@ -424,11 +428,11 @@ class AutoRenewalService:
                 continue
 
             partner_id = partner.id if partner is not None else None
-            success, result = AutoRenewalService.renew_certificate(cert, regenerate_crl=False, known_serial=listed_serial)
+            success, result = AutoRenewalService.renew_certificate(cert, regenerate_crl=False,
+                                                                   known_serial=listed_serial, revoked=revoked_ids)
 
             if success:
                 stats['renewed'] += 1
-                renewed_ids += [cert_id] + ([partner_id] if partner_id else [])
                 if partner_id is not None:
                     done_with_pair[partner_id] = 'renewed'
             elif success is None:
@@ -441,11 +445,7 @@ class AutoRenewalService:
                     'error': result
                 })
 
-        # The renewal links a row to the CA that really signed it, and that record may have
-        # been merged into another one since: the CRL to publish is the one the row names now
-        from services.cert.renewal import current_issuer
-        issuers = [current_issuer(row_id) for row_id in renewed_ids]
-        AutoRenewalService._publish_crls(carefs={issuer[1] for issuer in issuers if issuer})
+        versions.publish_crls(revoked_ids, AUTO_RENEWAL_ACTOR)
         logger.info(f"Auto-renewal complete: {stats['renewed']} renewed, {stats['failed']} failed")
 
         # Send notifications if configured
@@ -456,21 +456,6 @@ class AutoRenewalService:
             AutoRenewalService._send_failure_notification(stats)
 
         return stats
-
-    @staticmethod
-    def _publish_crls(carefs) -> None:
-        """Generate the CRL of each CA named in ``carefs`` that publishes a
-        CDP; one failure does not stop the others."""
-        from services.crl import CRLService
-        for refid in sorted(carefs or ()):
-            try:
-                ca = CA.query.filter_by(refid=refid).first()
-                if ca is None or not ca.cdp_enabled:
-                    continue
-                CRLService.generate_crl(ca.id, username=AUTO_RENEWAL_ACTOR)
-            except Exception as e:
-                db.session.rollback()
-                logger.error(f"CRL of CA {refid} not published after auto-renewal: {e}", exc_info=True)
 
     @staticmethod
     def _send_renewal_notification(stats: dict):
