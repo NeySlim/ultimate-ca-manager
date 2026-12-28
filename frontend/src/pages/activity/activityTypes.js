@@ -9,7 +9,7 @@ export const TYPES = [
   { key: 'revoked', icon: 'block', test: /revok|unheld/ },
   { key: 'exported', icon: 'download', test: /export|download/ },
   { key: 'certificates', icon: 'cert', test: /^(cert_|certificate|csr|ssh_cert)/ },
-  { key: 'approval', icon: 'approve', test: /^key_recovery\.|approve|deny_request/ },
+  { key: 'approval', icon: 'approve', test: /^key_recovery\.|approv|deny_request/ },
   { key: 'crl', icon: 'crl', test: /crl|ocsp/ },
   { key: 'acme', icon: 'refresh', test: /^acme|^dns_provider/ },
   { key: 'scep', icon: 'globe', test: /^scep|^intune/ },

@@ -27,8 +27,14 @@ function validityOf(terms, t) {
   return subDayWords(terms.validity_seconds, t) || t('approvals.work.detail.days', { count: Math.round(terms.validity_seconds / DAY_SECONDS) })
 }
 
-/** The list itself; *ca* names the authority where nothing else does. */
-export function IssuedTerms({ terms, ca, cn }) {
+/** Where the key certified for a CA is, from its *request*: made at the approval, in an HSM, or already another's. */
+function keyOf({ key_origin: origin, hsm } = {}, t) {
+  if (origin === 'hsm') return t('approvals.terms.keyHsm', { provider: hsm?.provider || '', key: hsm?.key || '' })
+  return origin === 'generated' ? t('approvals.terms.keyGenerated') : null
+}
+
+/** The list itself; *ca* names the authority where nothing else does, *request* what the terms do not hold. */
+export function IssuedTerms({ terms, ca, cn, request }) {
   const { t } = useTranslation()
   const isCa = terms.kind === 'ca'
   const usages = terms.extended_key_usage || []
@@ -37,7 +43,8 @@ export function IssuedTerms({ terms, ca, cn }) {
   const type = TYPE_LABELS[terms.cert_type]
   return (
     <>
-      {isCa && <div className="notice bad" data-testid="terms-ca"><Icon name="warning" /><span><strong>{t('approvals.terms.caTitle')}</strong> {t('approvals.terms.caText')}</span></div>}
+      {isCa && <div className="notice bad" data-testid="terms-ca"><Icon name="warning" /><span><strong>{t('approvals.terms.caTitle')}</strong> {t('approvals.terms.caText')}
+        {request?.key_origin === 'outside' && <> {t('approvals.terms.keyOutside')}</>}</span></div>}
       <Facts data-testid="issued-terms" items={[
         [t('approvals.terms.kind'), isCa ? t('common.intermediateCA')
           : type ? t('approvals.terms.leafOf', { type: t(`certificates.certTypes.${type}`) }) : t('approvals.terms.leaf')],
@@ -50,6 +57,9 @@ export function IssuedTerms({ terms, ca, cn }) {
         [t('approvals.work.detail.validity'), validityOf(terms, t)],
         terms.subject && terms.subject !== `CN=${cn}` && long(t('approvals.terms.subject'), <span className="mono">{terms.subject}</span>),
         terms.key_type && [t('common.keyType'), terms.key_type],
+        isCa && keyOf(request, t) && long(t('approvals.terms.keyWhere'), keyOf(request, t)),
+        // The key exists already: its fingerprint is what an approver compares with the one its holder gives
+        isCa && terms.public_key && { label: t('approvals.terms.keyFingerprint'), value: <span className="mono">{terms.public_key}</span>, long: true },
         terms.signature_algorithm && [t('approvals.terms.signature'), terms.signature_algorithm.replace(/_/g, ' ')],
         (usages.length > 0 || !isCa) && { ...long(t('approvals.terms.usages'), usages.length
           ? <span className="term-usages">{usages.map((u) => (u.sensitive
@@ -92,7 +102,7 @@ export function TermsRead({ cn, read, ca }) {
       {terms && renewal && (renewal.length > 0
         ? <div className="notice warn" data-testid="terms-renewal"><Icon name="warning" /><span>{t('approvals.terms.renewalChanged', { fields: fieldsText(renewal, t) })}</span></div>
         : <p className="muted small" data-testid="terms-renewal">{t('approvals.terms.renewalSame')}</p>)}
-      {terms && <IssuedTerms terms={terms} ca={ca} cn={cn} />}
+      {terms && <IssuedTerms terms={terms} ca={ca} cn={cn} request={summary} />}
       {terms?.related && <>
         <p className="muted small">{t('approvals.terms.related')}</p>
         <IssuedTerms terms={terms.related} />

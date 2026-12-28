@@ -27,6 +27,7 @@ vi.mock('../../../contexts', () => ({
   }),
 }))
 vi.mock('../../../services', () => ({ casService: mocks }))
+vi.mock('../../../hooks', () => ({ usePermission: () => ({ canAny: () => true }) }))
 vi.mock('../../../lib/utils', async (orig) => ({ ...(await orig()), downloadBlob: mocks.downloadBlob }))
 
 import { CrossCertificatesSection } from '../CrossCertificatesSection'

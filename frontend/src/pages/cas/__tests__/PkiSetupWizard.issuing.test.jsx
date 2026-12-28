@@ -16,7 +16,7 @@ vi.mock('../../../services', () => ({
   get policiesService() { return api.policies }, get systemService() { return api.system },
 }))
 vi.mock('../../../hooks', () => ({
-  usePermission: () => ({ hasPermission: (p) => perms.list.includes(p) }),
+  usePermission: () => ({ hasPermission: (p) => perms.list.includes(p), canAny: () => perms.reads === true }),
   useWebSocket: () => ({ muteToasts: vi.fn() }),
 }))
 
@@ -51,6 +51,30 @@ describe('step 3: the issuing CA', () => {
     next()
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(`${P}sameAsRoot`))
     expect(names(state)).not.toContain('create')
+  })
+
+  it('stops on an issuing CA held for approval, with its request, and sends no second one', async () => {
+    const { onResume } = await toIssuing({ cas: [ROOT, caRecord({ id: 2, name: 'Other Root', pointers: ['cdp', 'ocsp', 'aia'] })] })
+    perms.reads = true
+    const create = vi.fn(async () => ({ data: { approval_required: true, approval_id: 41, policy_name: 'Eyes' } }))
+    api.cas.create = create
+    type('common.commonName (CN)', 'Acme Issuing')
+    next()
+    const held = await screen.findByTestId('pki-wizard-held')
+    expect(held).toHaveTextContent('approvals.sent.issuing {"name":"Acme Issuing","policy":"Eyes"}')
+    expect(held.querySelector('a')).toHaveAttribute('href', '/approvals?id=41')
+    expect(nextButton()).toBeDisabled()
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(onResume).not.toHaveBeenCalledWith(expect.objectContaining({ createdIssuingId: expect.anything() }))
+    expect(names(state)).not.toContain('update')
+    // Another root is another decision: its form is offered
+    fireEvent.click(screen.getByRole('button', { name: 'atelier.wizard.previous' }))
+    await atStep('stepRoot')
+    const picked = screen.getByRole('combobox')
+    fireEvent.change(picked, { target: { value: picked.value === '1' ? '2' : '1' } })
+    next()
+    await atStep('stepIssuing')
+    expect(screen.queryByTestId('pki-wizard-held')).toBeNull()
   })
 
   it('reads the root again, then creates, patches and produces the first CRLs, root first', async () => {

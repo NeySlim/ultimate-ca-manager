@@ -360,3 +360,50 @@ describe('ApprovalDetail', () => {
     expect(document.querySelector('[data-refusal]')).toBeNull()
   })
 })
+
+describe('a CA certificate signed by a CA of the instance', () => {
+  const CA_TERMS = { ...LEAF, kind: 'ca', cert_type: 'intermediate_ca', path_length: 0, extended_key_usage: [], key_usage: ['keyCertSign', 'cRLSign'] }
+
+  it('says where the key of a CA to create is', () => {
+    show(withTerms(CA_TERMS, { request_type: 'ca_creation' }, { key_origin: 'hsm', hsm: { provider: 'Vault', key: 'plant' }, description: 'Plant' }))
+    expect(screen.getByTestId('issued-terms')).toHaveTextContent('Vault')
+    expect(screen.getByTestId('issued-terms')).toHaveTextContent('plant')
+    expect(screen.getByText('Plant')).toBeInTheDocument()
+  })
+
+  it('shows the fingerprint of the key a cross-certificate certifies, and says when it is not in UCM', () => {
+    const cross = (key_origin) => withTerms({ ...CA_TERMS, public_key: 'ab12' }, { request_type: 'cross_signing' }, { key_origin, target_ca_id: 4, ca_id: 1 })
+    const { unmount } = show(cross('outside'))
+    expect(screen.getByTestId('issued-terms')).toHaveTextContent('ab12')
+    expect(screen.getByTestId('terms-ca')).toHaveTextContent('not held in UCM')
+    unmount()
+    show(cross('here'))
+    expect(screen.getByTestId('terms-ca')).not.toHaveTextContent('not held in UCM')
+    expect(screen.getByRole('button', { name: '#4' })).toBeInTheDocument()
+  })
+})
+
+describe('the votes and the ends of a request', () => {
+  it('does not count an approval whose author may no longer vote, and says why', () => {
+    const held = { ...PROTOCOL, required_approvals: 2, approvals: [vote({ action: 'approve', void: 'account_disabled' })] }
+    api.getById.mockResolvedValue({ data: held })
+    const { unmount } = show(held)
+    expect(screen.getByText(/^0 /)).toBeInTheDocument()
+    unmount()
+    show(held, 'log')
+    expect(screen.getByText('Approval that no longer counts')).toBeInTheDocument()
+    expect(screen.getByText('The account was disabled after this approval.')).toBeInTheDocument()
+  })
+
+  it('tells once, with its reason, a request cancelled with its account', () => {
+    show({ ...PROTOCOL, status: 'cancelled', resolved_at: '2026-12-01T00:00:00Z',
+      approvals: [vote({ action: 'cancel', username: 'admin', comment: 'The account that made this request was deleted' })] }, 'log')
+    expect(document.querySelectorAll('.record-row, .rl-row, li')).toHaveLength(2)
+    expect(screen.getByText('The account that made this request was deleted')).toBeInTheDocument()
+  })
+
+  it('names a certificate deleted since, without a link', () => {
+    show({ ...PROTOCOL, status: 'approved', certificate_id: null, deleted_certificate: { serial_number: '255', name: 'www' } })
+    expect(screen.getByText(/Deleted since \(serial number FF\)/i)).toBeInTheDocument()
+  })
+})
