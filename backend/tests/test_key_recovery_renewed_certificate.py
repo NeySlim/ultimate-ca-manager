@@ -42,6 +42,21 @@ def test_a_renewal_after_the_approval_leaves_the_key_asked_for(app, auth_client,
     assert _held(r.data) == asked != _serial(app, cid)
 
 
+def test_the_request_outlives_the_record(app, auth_client, create_cert):
+    """It names the certificate it was made for, which stays when the renewed one is deleted."""
+    from services.cert_service import CertificateService
+    cid = create_cert(cn='recover-deleted.example.test')['id']
+    asked = _serial(app, cid)
+    rid = _approved(auth_client, cid)
+    _renew(app, cid)
+    with app.app_context():
+        version = Certificate.query.filter_by(version_of_id=cid).one().id
+        CertificateService.revoke_certificate(cid, reason='superseded', username='t', revoke_previous=False)
+        assert CertificateService.delete_certificate(cid, username='t')
+    assert auth_client.get(f'/api/v2/key-recovery/{rid}').get_json()['data']['cert_id'] == version
+    assert _held(_post(auth_client, f'/api/v2/key-recovery/{rid}/recover', PW).data) == asked
+
+
 def test_a_renewal_before_the_approval_too(app, auth_client, create_cert):
     cid = create_cert(cn='recover-pending.example.test')['id']
     asked = _serial(app, cid)

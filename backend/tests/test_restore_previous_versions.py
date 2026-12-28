@@ -43,13 +43,15 @@ def test_the_record_takes_back_the_certificate_an_earlier_version_held(target, m
     assert (only.refid, only.serial_number, only.crt, only.archived) == ('version-back', serial, crt, False)
 
 
-def test_a_merge_keeps_the_revocation_and_the_request_of_the_version(target):  # noqa: F811
+@pytest.mark.parametrize('recorded', [True, False])  # False: under a CA UCM holds no record for
+def test_a_merge_keeps_the_revocation_and_the_request_of_the_version(target, recorded):  # noqa: F811
     issuer = _authority_row('version-kept-ca')
     row = _certificate_row('version-kept', issuer)
     db.session.commit()
     blob = _snapshot()
     version = _renewed(row, issuer)
-    _record(version, 'superseded')
+    if recorded:
+        _record(version, 'superseded')
     version.revoked, version.revoke_reason, version.revoked_at = True, 'superseded', datetime(2026, 3, 4, 5, 6, 7)
     db.session.add(KeyRecoveryRequest(cert_id=version.id, cert_refid=version.refid, reason='r', status='pending',
                                       requested_by='t', requested_at=utc_now()))
@@ -86,3 +88,26 @@ def test_an_archive_made_after_the_renewal_brings_both_back(target):  # noqa: F8
     found = {c.refid: (c.serial_number, c.version_of_id) for c in Certificate.query.filter(Certificate.caref == 'version-both-ca')}
     record = Certificate.query.filter_by(refid='version-both').one()
     assert found == {'version-both': (after, None), version_ref: (held, record.id)}
+
+
+def test_the_link_follows_a_record_restored_under_another_id(target):  # noqa: F811
+    issuer = _authority_row('version-moved-ca')
+    row = _certificate_row('version-moved', issuer)
+    db.session.commit()
+    version = _renewed(row, issuer)
+    taken, version_ref = row.id, version.refid
+    blob = _snapshot()
+    db.session.delete(version)
+    db.session.delete(row)
+    db.session.flush()
+    other = _certificate_row('version-taken', issuer)
+    db.session.flush()
+    Certificate.query.filter_by(id=other.id).update({'id': taken})
+    db.session.commit()
+
+    _restore(blob, mode='merge')
+
+    db.session.expire_all()
+    record = Certificate.query.filter_by(refid='version-moved').one()
+    assert record.id != taken
+    assert Certificate.query.filter_by(refid=version_ref).one().version_of_id == record.id
