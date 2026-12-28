@@ -6504,6 +6504,7 @@
       "privilegeWithdrawn": "Привилегия, предоставленная сертификатом, отозвана.",
       "aACompromise": "Ключ центра атрибутов скомпрометирован."
     },
+    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
     "revokeRelated": "Также отозвать связанный сертификат",
     "revokeRelatedHint": "Снимите флажок, чтобы второй участник гибридной пары остался действительным.",
     "revokedWithRelated": "Сертификат отозван вместе со связанным сертификатом #{{id}}",

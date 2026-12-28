@@ -36,7 +36,8 @@ from services.acme.acme_client_service import (
 from services.audit_service import AuditService
 from services.audit.staging import stage_audit_entry
 from services.deletion_blockers import parse_bulk_ids
-from services.acme.compromised_keys import CompromisedKey, refuse_compromised_csr
+from services.compromised_keys import (
+    CompromisedKey, PROBLEM_TYPE as COMPROMISED_PROBLEM, named, refuse_compromised_csr, told)
 from services.acme.http01 import wait_for_http01
 from services.acme.order_lease import BUSY, OrderLease
 from services.acme.dns_selfcheck import (
@@ -420,7 +421,7 @@ def request_certificate():
         try:
             refuse_compromised_csr(csr)
         except CompromisedKey as exc:
-            return error_response(str(exc), 409)
+            return error_response(told(exc), 409, details=named(exc), problem_type=COMPROMISED_PROBLEM)
     elif csr_pem:
         return error_response('csr_pem is only valid when key_source is csr', 400)
 

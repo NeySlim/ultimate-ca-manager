@@ -85,7 +85,7 @@ Open **Certificates** > **Certificates**.
 
 **Renewing.** **Renew** replaces the certificate in place: same identifier, new key, serial and validity. One window shows the end date now and once renewed, and lets you change the duration, the only thing that may change. It warns when the CA expires first, or when the renewed certificate would not last longer. A revoked certificate cannot be renewed, nor one whose private key the server does not hold (enrolled by a device, or imported without its key): renew it through its enrollment protocol, sign a new request or issue a new certificate.
 
-**Revoking.** Open the certificate, choose **Revoke** in its ⋯ menu, then a reason. The window names the certificate and says who will refuse it: clients that read the CRL, that ask the OCSP responder, or UCM alone. A revocation is permanent, except with the reason Certificate Hold, which **Remove Hold** lifts.
+**Revoking.** Open the certificate, choose **Revoke** in its ⋯ menu, then a reason. The window names the certificate and says who will refuse it: clients that read the CRL, that ask the OCSP responder, or UCM alone. A revocation is permanent, except with the reason Certificate Hold, which **Remove Hold** lifts. With the reason Key compromise or CA compromise, UCM never certifies that key again: request the replacement with a new key.
 
 **Deleting.** A valid certificate whose revocation would be published is not deleted as it is: UCM offers **Revoke, then delete**, so that clients stop accepting it. In a selection, the valid ones are named and stay until they are revoked.
 

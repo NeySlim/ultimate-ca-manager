@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtelierDialog, Icon } from '../../../components/atelier'
 import { casService, certificatesService } from '../../../services'
-import { reasonsFor } from '../../../lib/revocationReasons'
+import { COMPROMISES, reasonsFor } from '../../../lib/revocationReasons'
 import { effectsOf } from '../../../lib/revocationEffect'
 import { BulkItemList } from '../../../components/bulk/BulkDialogs'
 
@@ -81,7 +81,8 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
             {reasons.map((r) => <option key={r} value={r}>{t(`revocation.reasons.${r}`)}</option>)}
           </select>
         </label>
-        {reason && !hold && <p className="small muted" style={{ marginTop: 14 }}>{t(`revocation.hints.${reason}`)}</p>}
+        {reason && !hold && <p className="small muted" style={{ marginTop: 14 }}>{t(`revocation.hints.${reason}`)}
+          {COMPROMISES.includes(reason) && <strong data-testid="revoke-key-refused"> {t('revocation.neverCertifiedAgain')}</strong>}</p>}
         {issuer?.cabf_mode && <p className="small muted" data-testid="revoke-cabf-note">{t('revocation.cabfNote')}</p>}
         {hasRelated && (
           <label className="checkbox-line" htmlFor="revoke-related">

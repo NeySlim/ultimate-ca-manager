@@ -6230,6 +6230,7 @@
       "privilegeWithdrawn": "A privilege granted by the certificate was withdrawn.",
       "aACompromise": "An attribute authority's key was compromised."
     },
+    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
     "revokeRelated": "Also revoke the linked certificate",
     "revokeRelatedHint": "Untick to keep the other member of the hybrid pair valid.",
     "revokedWithRelated": "Certificate revoked, with its linked certificate #{{id}}",

@@ -1470,6 +1470,13 @@ def create_app(config_name=None):
                     str(e), 400, details=e.as_details(), problem_type=CABF_PROBLEM))
                 response.mimetype = PROBLEM_CONTENT_TYPE
                 return response, 400
+            from services import compromised_keys
+            if isinstance(e, compromised_keys.CompromisedKey):
+                response = flask_jsonify(build_problem(
+                    compromised_keys.told(e), 400, details=compromised_keys.named(e),
+                    problem_type=compromised_keys.PROBLEM_TYPE))
+                response.mimetype = PROBLEM_CONTENT_TYPE
+                return response, 400
             if isinstance(e, UnsupportedForKeyAlgorithm):
                 from utils.algorithm_refusal import PROBLEM_TYPE as ALGORITHM_PROBLEM
                 response = flask_jsonify(build_problem(

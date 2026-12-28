@@ -6230,6 +6230,7 @@
       "privilegeWithdrawn": "Un privilegio concesso dal certificato è stato revocato.",
       "aACompromise": "La chiave di un'autorità di attributi è stata compromessa."
     },
+    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
     "revokeRelated": "Revoca anche il certificato collegato",
     "revokeRelatedHint": "Deseleziona per mantenere valido l'altro membro della coppia ibrida.",
     "revokedWithRelated": "Certificato revocato, insieme al certificato collegato #{{id}}",

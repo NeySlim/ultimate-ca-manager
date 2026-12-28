@@ -6230,6 +6230,7 @@
       "privilegeWithdrawn": "証明書で付与された権限が取り消されました。",
       "aACompromise": "属性認証局の鍵が危殆化しました。"
     },
+    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
     "revokeRelated": "リンクされた証明書も失効させる",
     "revokeRelatedHint": "チェックを外すと、ハイブリッドペアのもう一方は有効なまま残ります。",
     "revokedWithRelated": "証明書を失効させました（リンクされた証明書 #{{id}} も失効）",

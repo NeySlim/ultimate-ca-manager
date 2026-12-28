@@ -3432,6 +3432,7 @@
       "privilegeWithdrawn": "Un privilège accordé par le certificat a été retiré.",
       "aACompromise": "La clé d’une autorité d’attributs a été compromise."
     },
+    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
     "revokeRelated": "Révoquer aussi le certificat lié",
     "revokeRelatedHint": "Décochez pour conserver valide l’autre membre de la paire hybride.",
     "revokedWithRelated": "Certificat révoqué, avec son certificat lié n°{{id}}",

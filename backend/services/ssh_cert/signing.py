@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from models import db
 from models.ssh import SSHCertificateAuthority, SSHCertificate
+from services.compromised_keys import refuse_compromised_ssh_key
 from services.ssh_ca_service import (DEFAULT_HOST_TTL, DEFAULT_USER_TTL, SSHCAService,
                                      normalize_key_type)
 from utils import ssh_serials as SSHSerials
@@ -136,6 +137,7 @@ class SSHCertificateSigningMixin:
         public_key = SSHCertificateUtilsMixin._parse_public_key(public_key_data)
         subject_key_type = SSHCertificateUtilsMixin._detect_key_type(public_key)
         subject_fingerprint = SSHCertificateUtilsMixin._compute_fingerprint(public_key)
+        refuse_compromised_ssh_key(public_key)  # before a serial is spent
 
         # Backdated so a server whose clock lags behind still accepts it at once
         now_ts = int(time.time())

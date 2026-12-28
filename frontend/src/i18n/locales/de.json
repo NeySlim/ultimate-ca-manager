@@ -6230,6 +6230,7 @@
       "privilegeWithdrawn": "Eine durch das Zertifikat gewährte Berechtigung wurde entzogen.",
       "aACompromise": "Der Schlüssel einer Attributautorität wurde kompromittiert."
     },
+    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
     "revokeRelated": "Auch das verknüpfte Zertifikat widerrufen",
     "revokeRelatedHint": "Deaktivieren, damit das andere Mitglied des hybriden Paars gültig bleibt.",
     "revokedWithRelated": "Zertifikat widerrufen, zusammen mit seinem verknüpften Zertifikat #{{id}}",

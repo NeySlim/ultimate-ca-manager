@@ -45,6 +45,8 @@ from utils.custom_extensions import TemplateConfigError
 from fips_mode import FipsRestricted
 from utils import key_algorithms
 from utils.csr_diagnostics import weak_csr_hash_error
+from services import compromised_keys
+from services.compromised_keys import CompromisedKey
 from utils.key_type import unsignable_csr_key
 from utils.san_parse import (general_names_from_buckets, parse_extra_san_payload,
                              san_buckets_from_general_names)
@@ -368,6 +370,11 @@ def _names_shown(cert, cert_type, template_id, extra_san):
         return names_of(csr_obj.subject, _names_of(csr_obj, cert_type, template_id, extra_san))
     except (RequestRejected, PolicyViolation, ValueError, TypeError):
         return stored_names(cert.csr) + names_of(x509.Name([]), general_names_from_buckets(extra_san or {}))
+
+
+def _refuse_compromised_key(cert):
+    """CompromisedKey when the key of the stored request was revoked as compromised."""
+    compromised_keys.refuse_compromised_csr(x509.load_pem_x509_csr(base64.b64decode(cert.csr)))
 
 
 def _approval_for_csr(user, ca, cert, data, validity_seconds, cert_type, extra_ekus, validity_notice=None,
@@ -1350,6 +1357,7 @@ def sign_csr(csr_id):
         refusal = _no_expiry_refusal(ca, validity_seconds, probe, signs_ca)
         if refusal:
             return error_response(refusal, 400)
+    _refuse_compromised_key(cert)  # never queued for an approver either
     # An issuance policy that requires approval binds this path as it binds
     # the issue form (administrators bypass). Fail closed on any error.
     try:
@@ -1564,11 +1572,15 @@ def bulk_sign_csrs():
                 results['failed'].append({'id': csr_id, 'error': refusal})
                 continue
             try:
+                _refuse_compromised_key(cert)
                 policy, approval = _approval_for_csr(
                     g.current_user, ca, cert, data, item_validity, 'server_cert', None,
                     validity_notice=_item_notice, no_expiry=no_expiry)
             except PairApprovalConflict as e:
                 results['failed'].append({'id': csr_id, 'error': e.separately() if isinstance(e, NamesApprovalConflict) else str(e)})
+                continue
+            except CompromisedKey as e:
+                results['failed'].append({'id': csr_id, 'error': compromised_keys.told(e)})
                 continue
             except Exception as e:
                 # Rolled back: a failed flush would otherwise fail every request after this one
@@ -1606,7 +1618,7 @@ def bulk_sign_csrs():
             results['failed'].append({'id': csr_id, 'error': e.audited})
         except (FipsRestricted, TemplateConfigError, RequestRejected, ValidityOutOfRange,
                 IssuerWithdrawn, CSRGone) as e:
-            results['failed'].append({'id': csr_id, 'error': str(e)})
+            results['failed'].append({'id': csr_id, 'error': compromised_keys.told(e)})
         except Exception as e:
             # Rolled back: the next requests go on, this one is sent again by its caller
             db.session.rollback()

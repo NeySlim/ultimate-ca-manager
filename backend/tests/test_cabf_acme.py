@@ -174,6 +174,7 @@ def test_k6_a_compromised_key_is_bad_csr_at_finalize(app, mode_ca, account, sign
     """RFC 8555 6.7, 7.4: a CSR refused for its key is badCSR, the order left ready for another CSR;
     badPublicKey names the key of the JWS."""
     from models.compromised_key import CompromisedKeyRecord
+    from services.compromised_keys import COMPROMISED_CSR
     from utils.spki_digest import public_key_sha256
     key = ec.generate_private_key(ec.SECP256R1())
     with app.app_context():
@@ -187,7 +188,8 @@ def test_k6_a_compromised_key_is_bad_csr_at_finalize(app, mode_ca, account, sign
             CompromisedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(key.public_key())).delete()
             db.session.commit()
     assert not success and cert is None and signatures == []
-    assert kind == 'badCSR' and '6.1.1.3' in error, (kind, error)
+    # Refused before the approval and the signature; the route answers badCSR when no type is named
+    assert (kind or 'badCSR') == 'badCSR' and error == COMPROMISED_CSR, (kind, error)
 
 
 def test_dates_of_the_order_beyond_the_maximum_invalidate_it_at_finalize(app, mode_ca, account, monkeypatch):

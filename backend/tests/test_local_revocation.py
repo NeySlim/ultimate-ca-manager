@@ -1340,7 +1340,7 @@ class TestDeletingACertificateItsIssuerIsToldOf:
 
 class TestALiftedCompromiseKeepsItsKeyRefused:
     def test_the_key_stays_refused_once_its_records_go(self, app, auth_client, keyless):
-        from services.acme.compromised_keys import key_revoked_as_compromised
+        from services.compromised_keys import key_revoked_as_compromised
         from utils.spki_digest import public_key_sha256
         row_id, real = _leaf_row(app, keyless, 'compromise-kept')
         _record(app, keyless[1], real, reason='keyCompromise', certificate_id=row_id)

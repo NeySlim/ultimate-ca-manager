@@ -623,7 +623,7 @@ def _validate_est_csr(csr):
     if linking is not None:
         return False, linking
 
-    from services.acme.compromised_keys import COMPROMISED_CSR, key_revoked_as_compromised
+    from services.compromised_keys import COMPROMISED_CSR, key_revoked_as_compromised
     try:
         request_key = csr.public_key()
     except Exception:  # an algorithm pyca cannot load: no record can hold it either

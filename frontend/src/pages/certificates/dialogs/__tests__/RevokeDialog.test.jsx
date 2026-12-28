@@ -61,6 +61,15 @@ describe('RevokeDialog', () => {
     expect(screen.getByText('web.example.com')).toBeInTheDocument()
   })
 
+  it('says before the revocation that a compromised key is never certified again', () => {
+    render(<RevokeCertificateModal open onClose={() => {}} onConfirm={() => {}} certificate={{ name: 'x' }} />)
+    const refused = REVOCATION_REASONS.filter((value) => {
+      fireEvent.change(screen.getByTestId('revoke-reason'), { target: { value } })
+      return screen.queryByTestId('revoke-key-refused')?.textContent.includes('revocation.neverCertifiedAgain')
+    })
+    expect(refused).toEqual(['keyCompromise', 'cACompromise'])
+  })
+
   it('hands the chosen reason to onConfirm and shows its hint', () => {
     const onConfirm = vi.fn()
     render(<RevokeCertificateModal open onClose={() => {}} onConfirm={onConfirm} certificate={{ name: 'x' }} />)

@@ -1542,6 +1542,17 @@ the revocation is never lifted.
 - `privilegeWithdrawn`
 - `aACompromise`
 
+<a id="compromised-keys"></a>**Compromised keys.** The key of a certificate, a CA, a cross-certificate or an SSH certificate
+revoked with `keyCompromise` or `cACompromise` is never certified again (RFC 5280 §5.3.1, BR 4.9.12 and
+6.1.1.3), even once that certificate is deleted, its local revocation lifted or a backup restored. The key of
+the CA refuses when it signs, whatever the path: CSR, bulk signing, renewal that keeps the key, intermediate
+CA, cross-certificate, EST, SCEP, WSTEP, ACME, SSH. UCM does not send such a key to a Microsoft CA or to an
+ACME CA either. The API answers `400` with the problem type `urn:ucm:problem:compromised-key` (`409` on
+`POST /api/v2/acme/client/request` and `POST /api/v2/scep/{request_id}/approve`); the message and `details` (`certificate_id` or `ca_id`, `name`,
+`revoked_at`) name what the key was revoked with, for a caller who may read it. Protocol clients get the
+refusal alone: EST `400`, SCEP `badRequest`, WSTEP a sender fault, ACME `badCSR` (RFC 8555 §7.4), the order
+staying `ready` for a CSR with another key.
+
 ### Unhold Certificate (lift certificateHold)
 ```http
 POST /api/v2/certificates/{cert_id}/unhold
@@ -5393,8 +5404,8 @@ Content-Type: application/json
 }
 ```
 
-A CSR (`key_source: "csr"`) whose key was revoked as compromised is refused with `409` before
-any order is opened at the CA.
+A CSR (`key_source: "csr"`) whose key was [revoked as compromised](#compromised-keys) is refused with `409`
+before any order is opened at the CA.
 
 `key_type` sets the certificate key UCM generates: `RSA-2048`, `RSA-4096`, `EC-P256`,
 `EC-P384`, `EC-BP256`, `EC-BP384`, or `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` when this build

@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from models import Certificate, SystemConfig, db
 from models.acme_models import AcmeClientOrder
+from models.compromised_key import CompromisedKeyRecord
 from services import acme_renewal_service as renew_mod
 from services.acme.acme_client_service import AcmeClientService
 
@@ -266,6 +267,7 @@ def test_a_csr_whose_key_was_revoked_as_compromised_never_reaches_the_ca(app, cl
         assert not ok and 'revoked as compromised' in message
         assert f'{ORDER_URL}/finalize' not in posted
         revoked.revoke_reason = 'superseded'
+        CompromisedKeyRecord.query.filter_by(cert_refid='audit-csr').delete()  # which outlives the row's reason
         db.session.commit()
         svc._post = lambda url, payload: posted.append(url) or (
             _response(200, {'status': 'ready'}) if url == ORDER_URL else answer(url, payload))

@@ -114,7 +114,7 @@ class _WatchedKey:
 
     @property
     def __class__(self):
-        return type(self._watched_key)
+        return self._watched_key.__class__  # of the key itself, however many layers it has
 
     def __getattr__(self, name):
         if name == '_watched_key':

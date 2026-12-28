@@ -44,7 +44,7 @@ from utils.san_parse import strip_wildcard
 from services.acme.dns_txt_lock import txt_record_lock
 from services.acme.single_txt_value import apex_and_wildcard_refusal, keep_for_another_order, txt_lock_name
 from services.acme.order_lease import LEASE_LOST
-from services.acme import compromised_keys
+from services import compromised_keys
 from utils.kept_keys import KEY_KEPT, key_kept
 
 if TYPE_CHECKING:

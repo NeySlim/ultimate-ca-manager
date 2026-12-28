@@ -17,7 +17,7 @@ from models.acme_models import AcmeClientOrder
 from models.compromised_key import remember_if_compromised
 from services.acme import dns_providers
 from services.acme.acme_client_service import AcmeClientService
-from services.acme.compromised_keys import refuse_compromised_csr
+from services.compromised_keys import refuse_compromised_csr
 from services.acme.dns_selfcheck import dns_propagation_timeout, wait_for_challenges
 from services.acme.http01 import wait_for_http01
 from services.acme import client_certificates

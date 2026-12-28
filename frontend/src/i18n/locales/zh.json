@@ -6230,6 +6230,7 @@
       "privilegeWithdrawn": "证书授予的某项权限已被撤回。",
       "aACompromise": "某个属性机构的密钥已泄露。"
     },
+    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
     "revokeRelated": "同时吊销关联证书",
     "revokeRelatedHint": "取消勾选可使混合证书对中的另一成员保持有效。",
     "revokedWithRelated": "证书已吊销，其关联证书 #{{id}} 一并吊销",

@@ -424,6 +424,10 @@ def _issue_as_read(request_id, username, outcome, as_read):
         if isinstance(e, CabfRefused):
             # Each violation, as the direct routes name them (#483)
             return error_response(str(e), 409, details=e.as_details(), problem_type=CABF_PROBLEM)
+        from services import compromised_keys
+        if isinstance(e, compromised_keys.CompromisedKey):
+            return error_response(compromised_keys.told(e), 409, details=compromised_keys.named(e),
+                                  problem_type=compromised_keys.PROBLEM_TYPE)
         return error_response(str(e), 409)
     except Exception as e:
         logger.error(f"SCEP approve: issuance failed for request {request_id}: {e}", exc_info=True)
