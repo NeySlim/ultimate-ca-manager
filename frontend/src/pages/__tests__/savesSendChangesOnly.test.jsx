@@ -79,6 +79,8 @@ const FORMS = [
   ['Certificate Transparency', settingsService, 'updateCTSettings', inForm(<CTPanel />), ['set-ct_auto_submit'], { auto_submit: true }],
   ['auto-renewal', settingsService, 'updateAutoRenewalSettings', inForm(<AutoRenewalPanel />), ['set-ar_days_before_expiry', '20'], { days_before_expiry: 20 }],
   ['the old certificates of a renewal', settingsService, 'updateAutoRenewalSettings', inForm(<AutoRenewalPanel />), ['set-ar_old_certificate', 'keep'], { old_certificate: 'keep' }],
+  ['the delay before the old certificates are revoked', settingsService, 'updateAutoRenewalSettings', inForm(<AutoRenewalPanel />),
+    ['set-ar_old_certificate', 'after_days'], { old_certificate: 'after_days', old_certificate_days: 7 }],
   ['updates', apiClient, 'patch', inForm(<AutoUpdateSettings />), ['set-update_channel', 'rc'], { channel: 'rc' }],
   ['Windows', windowsProfilesService, 'updateSettings', inForm(<WindowsSettingsPanel hasPermission={may} />), ['set-kerberos_spn', 'HTTP/ca.example.com'], { kerberos_spn: 'HTTP/ca.example.com' }],
   ['the ACME server', acmeService, 'updateSettings', <ServerSettingsView settings={ACME} onSaved={() => {}} />, ['set-caa_enforce'], { caa_enforce: true }],
@@ -99,6 +101,18 @@ describe('a save sends what was changed, and that alone', () => {
     await waitFor(() => expect(service[method]).toHaveBeenCalledTimes(1))
     const sent = service[method].mock.calls[0].at(-1)
     expect(sent).toEqual(body)
+  })
+
+  it.each([
+    [[['set-ar_old_certificate_days', '14']], { old_certificate: 'after_days', old_certificate_days: 14 }],
+    [[['set-ar_old_certificate_days', '14'], ['set-ar_old_certificate', 'keep']], { old_certificate: 'keep' }],
+  ])('the old certificates of a renewal as one choice (%j)', async (steps, body) => {
+    settingsService.getAutoRenewalSettings = ok({ enabled: true, days_before_expiry: 30, renewal_sources: ['scep'], notify_emails: [], old_certificate: 'after_days', old_certificate_days: 3 })
+    settingsService.updateAutoRenewalSettings = ok()
+    draw(inForm(<AutoRenewalPanel />))
+    for (const [id, value] of steps) await change(id, value)
+    await save()
+    await waitFor(() => expect(settingsService.updateAutoRenewalSettings.mock.calls).toEqual([[body]]))
   })
 
   it('the expiry alerts', async () => {

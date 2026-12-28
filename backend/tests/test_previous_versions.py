@@ -501,6 +501,11 @@ def test_the_bulk_route_and_the_setting_take_it_too(app, auth_client, leaf, defa
     assert (saved['old_certificate'], saved['old_certificate_days']) == ('after_days', 9)
     with app.app_context():
         assert versions.default_choice() == Choice(AFTER_DAYS, 9)
+    # The days alone change those of the choice saved; with another choice they mean nothing
+    url = '/api/v2/settings/auto-renewal'
+    assert auth_client.patch(url, json={'old_certificate_days': 21}).get_json()['data']['old_certificate_days'] == 21
+    assert auth_client.patch(url, json={'old_certificate': 'keep'}).get_json()['data']['old_certificate'] == 'keep'
+    assert auth_client.patch(url, json={'old_certificate_days': 5}).status_code == 400
 
 
 def test_the_revoke_route_may_keep_them(app, auth_client, leaf):  # noqa: F811

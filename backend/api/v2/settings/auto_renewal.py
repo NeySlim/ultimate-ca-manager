@@ -106,7 +106,10 @@ def update_auto_renewal_settings():
         data['renewal_sources'] = normalized
 
     try:
-        old_certificate = versions.parse_choice(data)
+        # The number of days alone changes that of the choice already saved
+        old_certificate = versions.parse_choice(
+            data if data.get('old_certificate') or data.get('old_certificate_days') in (None, '')
+            else {**versions.default_choice().as_data(), 'old_certificate_days': data['old_certificate_days']})
     except ValueError as e:
         return error_response(str(e), 400)
 
