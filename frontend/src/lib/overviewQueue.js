@@ -6,7 +6,7 @@ export const QUEUE_GROUPS = {
   acme: ['acme_order_failed', 'acme_client_renewal_failed'],
   request: ['approval_pending', 'scep_request_pending', 'key_recovery_pending'],
   crl: ['crl_due', 'crl_missing', 'crl_refused'],
-  ca: ['ca_expiring', 'truststore_expiring'],
+  ca: ['hsm_provider_suspended', 'hsm_provider_failing', 'ca_expiring', 'truststore_expiring'],
   deploy: ['deploy_binding_left_behind', 'https_binding_left_behind'],
 }
 export const GROUP_OF = Object.fromEntries(
@@ -15,7 +15,8 @@ export const GROUP_OF = Object.fromEntries(
 // Nothing to do today: the client renews on its own, or the expiry is still far
 export const WATCH_KINDS = ['client_renewal_overdue', 'ca_expiring', 'truststore_expiring']
 /** Kinds whose date is when it happened, not a deadline. */
-export const SINCE_KINDS = ['acme_order_failed', 'acme_client_renewal_failed', 'scep_request_pending', 'key_recovery_pending']
+export const SINCE_KINDS = ['acme_order_failed', 'acme_client_renewal_failed', 'scep_request_pending', 'key_recovery_pending',
+  'hsm_provider_suspended', 'hsm_provider_failing']
 
 /** Kinds the server dates with the time of the request: there is no deadline to show. */
 export const UNDATED_KINDS = ['crl_missing', 'crl_refused']
@@ -25,6 +26,7 @@ const RIGHT_OF = {
   acme_order_failed: 'write:acme', acme_client_renewal_failed: 'write:acme',
   approval_pending: 'write:approvals', scep_request_pending: 'write:scep', key_recovery_pending: 'admin:key_recovery',
   crl_due: 'write:crl', crl_missing: 'write:crl', crl_refused: 'write:crl',
+  hsm_provider_suspended: 'write:hsm', hsm_provider_failing: 'write:hsm',
   ca_expiring: 'write:cas', truststore_expiring: 'write:truststore',
   manual_renewal_due: 'write:certificates', client_renewal_overdue: 'write:certificates',
   auto_renewal_blocked: 'write:certificates', renewal_declined: 'write:certificates',

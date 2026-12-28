@@ -5743,6 +5743,7 @@
     "range_one": "{{shown}} de {{count}} proveedor",
     "range_other": "{{shown}} de {{count}} proveedores",
     "states": {
+      "suspended": "Suspended",
       "connected": "Conectado",
       "error": "Error",
       "disconnected": "Desconectado",
@@ -5760,7 +5761,23 @@
     "summaryKeys": "Claves: {{names}}.",
     "deleteKey": "Eliminar la clave {{name}}",
     "keysUnread": "Aún sin leer",
-    "keysUnreadHint": "Las claves de este HSM aún no se conocen: pruebe la conexión y luego sincronícelas."
+    "keysUnreadHint": "Las claves de este HSM aún no se conocen: pruebe la conexión y luego sincronícelas.",
+    "failure": {
+      "credentials_refused": "The module refused the PIN or the credentials",
+      "suspended": "The module is suspended: it refused the PIN or the credentials",
+      "timeout": "The module did not answer in time",
+      "unreachable": "The module cannot be reached",
+      "busy": "The module is busy with another call"
+    },
+    "suspendedWhat": "UCM stopped using it, so that no further attempt can lock it. Nothing its keys sign is issued until the PIN is changed here, or until one more attempt succeeds.",
+    "failingWhat": "UCM tries again after a pause, the next time it needs the module. Until then, nothing its keys sign is issued.",
+    "failingSince": "Since {{date}}",
+    "retry": "Retry",
+    "retryTitle": "Try {{name}} once more?",
+    "retryConfirm": "UCM logs in once with the saved PIN or credentials. The module counts each refused attempt, and after a few of them many modules lock the PIN or erase their keys. If the PIN has changed, edit the provider instead.",
+    "retryOnce": "Try once",
+    "callTimeout": "Time limit per call (seconds)",
+    "callTimeoutHint": "Past this time, UCM gives the call up and goes on without the module. From 1 to 120, 15 by default. Making or listing keys may take four times as long."
   },
   "sso": {
     "editProvider": "Editar proveedor SSO",
@@ -9339,7 +9356,9 @@
         "session_revoke_all": "Sesiones revocadas",
         "deploy_binding_left_behind": "Despliegue en el certificado anterior",
         "https_binding_left_behind": "HTTPS en el certificado anterior",
-        "truststore_expiring": "Certificado del almacén de confianza por caducar o caducado"
+        "truststore_expiring": "Certificado del almacén de confianza por caducar o caducado",
+        "hsm_provider_suspended": "HSM suspended",
+        "hsm_provider_failing": "HSM not answering"
       },
       "unread_one": "{{count}} sin leer",
       "unread_other": "{{count}} sin leer",
@@ -9596,7 +9615,9 @@
       "ca_expiring": "CA por expirar",
       "deploy_binding_left_behind": "Despliegue en el certificado anterior",
       "https_binding_left_behind": "HTTPS en el certificado anterior",
-      "truststore_expiring": "Certificado del almacén de confianza por caducar o caducado"
+      "truststore_expiring": "Certificado del almacén de confianza por caducar o caducado",
+      "hsm_provider_suspended": "HSM suspended",
+      "hsm_provider_failing": "HSM not answering"
     },
     "compliance": {
       "rsa_below_3072": "Claves débiles",
@@ -9968,7 +9989,9 @@
       "ca_expiring": "Los certificados que emitió deben trasladarse antes de que expire",
       "deploy_binding_left_behind": "Un despliegue sigue sirviendo el certificado anterior",
       "https_binding_left_behind": "El oyente HTTPS sigue sirviendo el certificado anterior",
-      "truststore_expiring": "Un ancla de confianza que sustituir en el almacén de confianza"
+      "truststore_expiring": "Un ancla de confianza que sustituir en el almacén de confianza",
+      "hsm_provider_suspended": "The module refused the PIN or the credentials: UCM no longer uses it",
+      "hsm_provider_failing": "The module cannot be reached or does not answer in time"
     },
     "trend": {
       "period": "Período mostrado",

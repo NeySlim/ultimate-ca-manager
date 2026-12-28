@@ -22,8 +22,10 @@ import { KeyModal, PROVIDER_TYPES, Pkcs11Notice, ProviderModal } from './hsm/Hsm
 import { titleKey } from '../navigation/registry'
 
 // The provider's status as the server records it after a test; the state chips keep this order
-const STATES = { connected: 'good', error: 'bad', disconnected: 'muted', unknown: 'muted' }
-const stateOf = (p) => (STATES[p.status] ? p.status : 'unknown')
+const STATES = { connected: 'good', suspended: 'bad', error: 'bad', disconnected: 'muted', unknown: 'muted' }
+const stateOf = (p) => (p.suspended ? 'suspended' : STATES[p.status] ? p.status : 'unknown')
+// Why the module cannot be used, as the server names it (failure_cause, details.reason)
+const CAUSES = ['credentials_refused', 'suspended', 'timeout', 'unreachable', 'busy']
 const typeLabel = (p) => PROVIDER_TYPES.find((x) => x.value === p.provider_type)?.label || p.provider_type
 // Named configuration: by name, kept in the address
 const BY_NAME = { key: 'name', asc: true }
@@ -76,6 +78,7 @@ export function ProviderConfig({ provider: p }) {
       p.openbao_namespace && [t('hsm.openbaoConfig.namespace'), p.openbao_namespace],
     ],
   }[p.provider_type] || []
+  items.push([t('hsm.callTimeout'), String(p.call_timeout ?? 15)])
   return <div className="module-detail"><Section title={t('common.config')}><Facts items={items} /></Section></div>
 }
 
@@ -86,6 +89,7 @@ export function ModuleSection({ provider, fips }) {
   const { t } = useTranslation()
   if (!PKCS11_DRIVEN.includes(provider.provider_type)) return null
   const m = provider.module_info
+  if (!m && provider.suspended) return null  // no test to invite to
   return (
     <Section title={t('hsm.module.title')}>
       {fips && provider.softhsm && <p className="notice warn"><Icon name="warning" /><span>{t('hsm.module.softhsmFips')}</span></p>}
@@ -96,6 +100,23 @@ export function ModuleSection({ provider, fips }) {
         ]} />
       ) : <p className="muted small">{t('hsm.module.notRead')}</p>}
     </Section>
+  )
+}
+
+/** Why the module cannot be used, since when, and what ends it. */
+function FailureNotice({ provider: p, locale }) {
+  const { t } = useTranslation()
+  if (!p.failure_cause && !p.error_message) return null
+  const known = CAUSES.includes(p.failure_cause)
+  return (
+    <div className={`notice ${p.suspended ? 'bad' : 'warn'}`} id="hsm-error" role="status"><Icon name="warning" />
+      <div>
+        <strong>{known ? t(`hsm.failure.${p.failure_cause}`) : t('hsm.connectionError')}</strong>
+        <p>{p.suspended ? t('hsm.suspendedWhat') : known ? t('hsm.failingWhat') : p.error_message}</p>
+        {known && !p.suspended && p.error_message && <p className="muted small">{p.error_message}</p>}
+        {p.failing_since && <p className="muted small">{t('hsm.failingSince', { date: dateTimeOf(p.failing_since, locale) })}</p>}
+      </div>
+    </div>
   )
 }
 
@@ -190,24 +211,33 @@ export default function HSMPage() {
     }
   }
 
-  const handleTest = async (provider) => {
+  // An attempt changes the provider's state, whether it passes or fails
+  const reload = async (provider) => {
+    loadData()
+    const fresh = await hsmService.getProvider(provider.id).catch(() => null)
+    if (fresh?.data) setDetail((shown) => (shown && shown.id !== provider.id ? shown : fresh.data))
+  }
+
+  const attempt = async (provider, call) => {
     setTesting(true)
     try {
-      const response = await hsmService.testProvider(provider.id)
-      if (response.data?.success) {
-        showSuccess(response.data.message || t('messages.success.hsm.connectionOk'))
-        loadData()
-        // The open dock shows the provider as it was before the test read the module
-        const fresh = await hsmService.getProvider(provider.id).catch(() => null)
-        if (fresh?.data) setDetail(fresh.data)
-      } else {
-        showError(response.data?.message || t('messages.errors.hsm.testFailed'))
-      }
+      const response = await call(provider.id)
+      showSuccess(response.data?.message || t('messages.success.hsm.connectionOk'))
     } catch (error) {
-      showError(error.message || t('messages.errors.hsm.testFailed'))
+      const reason = error?.data?.details?.reason
+      showError(CAUSES.includes(reason) ? t(`hsm.failure.${reason}`) : error.message || t('messages.errors.hsm.testFailed'))
     } finally {
+      await reload(provider)
       setTesting(false)
     }
+  }
+  const handleTest = (provider) => attempt(provider, hsmService.testProvider)
+
+  const handleRetry = async (provider) => {
+    const confirmed = await showConfirm(t('hsm.retryConfirm'), {
+      title: t('hsm.retryTitle', { name: provider.name }), confirmText: t('hsm.retryOnce'), variant: 'danger',
+    })
+    if (confirmed) await attempt(provider, hsmService.retryProvider)
   }
 
   // One sync at a time: two at once race on the keys' unique constraint
@@ -219,11 +249,11 @@ export default function HSMPage() {
       const response = await hsmService.syncKeys(provider.id)
       const { text, notable } = syncKeysMessage(t, response.data || {})
       ;(notable ? showWarning : showSuccess)(text)
-      loadData()
       if (openId === provider.id) loadKeys(provider.id)
     } catch (error) {
       showError(error.message || t('messages.errors.hsm.syncFailed'))
     } finally {
+      reload(provider)
       syncingRef.current = false
       setSyncingId(null)
     }
@@ -315,8 +345,13 @@ export default function HSMPage() {
         sectionsLabel={t('atelier.sectionsOf', { name: open.name })}
         sections={[['overview', t('atelier.overview')], ['keys', t('hsm.hsmKeys')], ['config', t('common.config')]]}
         actions={<>
-          <Btn icon="refresh" id="hsm-test" disabled={testing || undefined} onClick={() => handleTest(open)}>{testing ? t('common.testing') : t('common.test')}</Btn>
-          {canWrite('hsm') && (
+          {/* A suspended module is asked nothing until someone chooses to spend an attempt */}
+          {open.suspended ? canWrite('hsm') && (
+            <Btn icon="refresh" id="hsm-retry" write disabled={testing || undefined} onClick={() => handleRetry(open)}>{testing ? t('common.testing') : t('hsm.retry')}</Btn>
+          ) : (
+            <Btn icon="refresh" id="hsm-test" disabled={testing || undefined} onClick={() => handleTest(open)}>{testing ? t('common.testing') : t('common.test')}</Btn>
+          )}
+          {canWrite('hsm') && !open.suspended && (
             <Btn icon="key" id="hsm-sync" write disabled={syncingId !== null || undefined} onClick={() => handleSyncKeys(open)}>
               {syncingId === open.id ? t('hsm.syncingKeys') : t('common.syncKeys')}
             </Btn>
@@ -328,6 +363,7 @@ export default function HSMPage() {
         </>}>
         {section === 'overview' && (
           <div className="module-detail">
+            <FailureNotice provider={open} locale={locale} />
             <Section title={t('atelier.properties')}>
               <Facts items={[
                 [t('hsm.columns.type'), typeLabel(open)], [t('hsm.columns.keys'), keyCount(open)],
@@ -335,9 +371,6 @@ export default function HSMPage() {
                 [t('atelier.state'), pill(open)],
                 fact(t('hsm.certification.label'), open.certification && t(`hsm.certification.values.${open.certification}`, open.certification), { absent: t('hsm.certification.notDeclared') }),
               ]} />
-              {open.error_message && (
-                <p className="notice warn" id="hsm-error"><Icon name="warning" /><span><strong>{t('hsm.connectionError')}</strong> : {open.error_message}</span></p>
-              )}
             </Section>
             <Section title={t('atelier.summary')}>
               <p className="summary">{keys.length ? t('hsm.summaryKeys', { names: keys.map((k) => k.label).join(', ') }) : t(noKeys)}</p>

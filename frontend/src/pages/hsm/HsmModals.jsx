@@ -48,7 +48,7 @@ export function ProviderModal({ provider, hsmStatus, onSave, onClose }) {
   const [formData, setFormData] = useState({
     name: provider?.name || '',
     provider_type: provider?.provider_type || 'pkcs11',
-    connection_timeout: provider?.connection_timeout || 30,
+    call_timeout: provider?.call_timeout ?? '',
     pkcs11_library_path: provider?.pkcs11_library_path || '',
     pkcs11_slot_id: provider?.pkcs11_slot_id ?? '',
     pkcs11_pin: provider?.pkcs11_pin || '',
@@ -115,6 +115,7 @@ export function ProviderModal({ provider, hsmStatus, onSave, onClose }) {
       if (formData.openbao_namespace) config.namespace = formData.openbao_namespace
       config.tls_skip_verify = formData.openbao_tls_skip_verify
     }
+    if (formData.call_timeout !== '') config.call_timeout = Number(formData.call_timeout)
     // '' clears the declaration on the server
     return { name: formData.name, type: formData.provider_type, config, certification: formData.certification }
   }
@@ -201,6 +202,8 @@ export function ProviderModal({ provider, hsmStatus, onSave, onClose }) {
         </>
       )}
 
+      <Input id="hsm-call-timeout" label={t('hsm.callTimeout')} full type="number" min={1} max={120} step="any" value={formData.call_timeout} placeholder="15"
+        onChange={e => handleChange('call_timeout', e.target.value)} helperText={t('hsm.callTimeoutHint')} hintMode="inline" />
       <Select
         id="hsm-certification"
         full

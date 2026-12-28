@@ -5742,6 +5742,7 @@
     "range_one": "{{count}} 件のプロバイダー中 {{shown}} 件",
     "range_other": "{{count}} 件のプロバイダー中 {{shown}} 件",
     "states": {
+      "suspended": "Suspended",
       "connected": "接続済み",
       "error": "エラー",
       "disconnected": "切断",
@@ -5759,7 +5760,23 @@
     "summaryKeys": "鍵: {{names}}。",
     "deleteKey": "鍵 {{name}} を削除",
     "keysUnread": "未読み取り",
-    "keysUnreadHint": "このHSMの鍵はまだ把握されていません。接続をテストしてから同期してください。"
+    "keysUnreadHint": "このHSMの鍵はまだ把握されていません。接続をテストしてから同期してください。",
+    "failure": {
+      "credentials_refused": "The module refused the PIN or the credentials",
+      "suspended": "The module is suspended: it refused the PIN or the credentials",
+      "timeout": "The module did not answer in time",
+      "unreachable": "The module cannot be reached",
+      "busy": "The module is busy with another call"
+    },
+    "suspendedWhat": "UCM stopped using it, so that no further attempt can lock it. Nothing its keys sign is issued until the PIN is changed here, or until one more attempt succeeds.",
+    "failingWhat": "UCM tries again after a pause, the next time it needs the module. Until then, nothing its keys sign is issued.",
+    "failingSince": "Since {{date}}",
+    "retry": "Retry",
+    "retryTitle": "Try {{name}} once more?",
+    "retryConfirm": "UCM logs in once with the saved PIN or credentials. The module counts each refused attempt, and after a few of them many modules lock the PIN or erase their keys. If the PIN has changed, edit the provider instead.",
+    "retryOnce": "Try once",
+    "callTimeout": "Time limit per call (seconds)",
+    "callTimeoutHint": "Past this time, UCM gives the call up and goes on without the module. From 1 to 120, 15 by default. Making or listing keys may take four times as long."
   },
   "sso": {
     "editProvider": "SSOプロバイダーを編集",
@@ -9338,7 +9355,9 @@
         "session_revoke_all": "複数セッションの取り消し",
         "deploy_binding_left_behind": "旧証明書に残ったデプロイ",
         "https_binding_left_behind": "旧証明書に残った HTTPS",
-        "truststore_expiring": "トラストストアの証明書の期限切れ間近または期限切れ"
+        "truststore_expiring": "トラストストアの証明書の期限切れ間近または期限切れ",
+        "hsm_provider_suspended": "HSM suspended",
+        "hsm_provider_failing": "HSM not answering"
       },
       "unread_one": "未読 {{count}} 件",
       "unread_other": "未読 {{count}} 件",
@@ -9595,7 +9614,9 @@
       "ca_expiring": "CAの期限切れ間近",
       "deploy_binding_left_behind": "旧証明書に残ったデプロイ",
       "https_binding_left_behind": "旧証明書に残った HTTPS",
-      "truststore_expiring": "トラストストアの証明書の期限切れ間近または期限切れ"
+      "truststore_expiring": "トラストストアの証明書の期限切れ間近または期限切れ",
+      "hsm_provider_suspended": "HSM suspended",
+      "hsm_provider_failing": "HSM not answering"
     },
     "compliance": {
       "rsa_below_3072": "脆弱な鍵",
@@ -9967,7 +9988,9 @@
       "ca_expiring": "期限切れ前に、この認証局が発行した証明書を移行する必要があります",
       "deploy_binding_left_behind": "デプロイ先がまだ以前の証明書を提供しています",
       "https_binding_left_behind": "HTTPSリスナーがまだ以前の証明書を提供しています",
-      "truststore_expiring": "トラストストアで置き換えるトラストアンカーがあります"
+      "truststore_expiring": "トラストストアで置き換えるトラストアンカーがあります",
+      "hsm_provider_suspended": "The module refused the PIN or the credentials: UCM no longer uses it",
+      "hsm_provider_failing": "The module cannot be reached or does not answer in time"
     },
     "trend": {
       "period": "表示期間",
