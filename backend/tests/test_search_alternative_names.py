@@ -55,6 +55,27 @@ def test_a_wildcard_or_the_storage_of_the_list_finds_nothing(auth_client, row, t
     assert _found(auth_client, '/api/v2/certificates', text, row) == []
 
 
+def test_the_uri_of_a_certificate_issued_over_a_protocol_is_found(app, auth_client, create_ca):
+    """EST, WSTEP and ACME share this signature: each kind of name fills its column."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.x509.oid import NameOID
+    from models import CA
+    from services.ca_service import CAService
+    ca = create_ca(cn=f'SAN URI CA {uuid.uuid4().hex[:6]}')
+    uri = f'spiffe://issued-{uuid.uuid4().hex[:8]}/ns/app'
+    csr = (x509.CertificateSigningRequestBuilder()
+           .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'uri-issued.test')]))
+           .add_extension(x509.SubjectAlternativeName([x509.UniformResourceIdentifier(uri)]), critical=False)
+           .sign(ec.generate_private_key(ec.SECP256R1()), hashes.SHA256()))
+    with app.app_context():
+        pem, _ = CAService.sign_csr_from_crypto(ca=db.session.get(CA, ca['id']), csr=csr, validity_days=30, source='est')
+        row = Certificate.query.filter_by(serial_number=str(x509.load_pem_x509_certificate(pem.encode()).serial_number)).one()
+        ids = [row.id]
+        assert json.loads(row.san_uri) == [uri]
+    assert _found(auth_client, '/api/v2/certificates', uri, ids) == ids == _found(auth_client, '/api/v2/search', uri, ids)
+
+
 def test_ten_thousand_certificates_are_searched_as_before(app, auth_client, row, monkeypatch):
     """Two searches of the same rows, with the alternative names and without: the same order of time."""
     import time
