@@ -4035,7 +4035,7 @@
           "pending_refused": "Nicht auf {{target}} installiert",
           "cross_certificate_refused": "Cross-Zertifikat abgelehnt",
           "weak_key": "Schlüssel zu schwach",
-          "compromised_key": "Key revoked as compromised",
+          "compromised_key": "Schlüssel als kompromittiert widerrufen",
           "duplicate_serial": "Ein anderes Zertifikat mit der Seriennummer {{serial}} ist unter dieser CA bereits gespeichert",
           "held_meanwhile": "{{target}} hat dieses Zertifikat während des Imports erhalten",
           "ca_held": "Bereits in UCM",
@@ -5838,7 +5838,7 @@
     "deleteKey": "Schlüssel {{name}} löschen",
     "keysUnread": "Noch nicht gelesen",
     "keysUnreadHint": "Die Schlüssel dieses HSM sind noch nicht bekannt: Testen Sie die Verbindung und synchronisieren Sie sie dann.",
-    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
+    "keysSuspendedHint": "UCM fragt dieses HSM nichts, solange es ausgesetzt ist: Seine Schlüssel wurden nicht gelesen.",
     "failure": {
       "credentials_refused": "Das Modul hat die PIN oder die Anmeldedaten abgelehnt",
       "suspended": "Das Modul ist ausgesetzt: Es hat die PIN oder die Anmeldedaten abgelehnt",
@@ -6384,10 +6384,10 @@
         "not_served": "Aktivieren Sie eines davon."
       }
     },
-    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
-    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
-    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
-    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
+    "heldTogether": "Die Richtlinie {{policy}} legt diesen Widerruf zur Genehmigung vor: Er umfasst sie gemeinsam.",
+    "sameKey": "Andere noch gültige Zertifikate verwenden diesen Schlüssel: {{names}}. Widerrufen Sie sie ebenfalls.",
+    "sameKeyMore": "Weitere, die Sie nicht sehen können, verwenden ihn auch: Informieren Sie einen Administrator.",
+    "sameKeyOthers": "Andere noch gültige Zertifikate, die Sie nicht sehen können, verwenden diesen Schlüssel: Informieren Sie einen Administrator."
   },
   "details": {
     "pemCertificate": "PEM-Zertifikat",
@@ -7140,7 +7140,7 @@
         "othersOnly": "Die CA selbst wird nicht widerrufen, nur die folgenden Zertifikate.",
         "otherCertificates": "Mit dieser Genehmigung widerrufen:",
         "certificatesLeft": "Gültig gelassen:",
-        "previousVersions": "Previous versions still valid, revoked with it:"
+        "previousVersions": "Noch gültige vorherige Versionen, mit ihm widerrufen:"
       },
       "log": {
         "submitted": "Anfrage eingereicht",
@@ -7991,7 +7991,7 @@
     "certificateNames": "Namen, die ein Zertifikat anfordern darf",
     "namesOwn": "Die eigenen",
     "namesAny": "Beliebiger Name",
-    "certificateNamesHelp": "Eine erste Registrierung mit einem Herstellerzertifikat (IDevID) benötigt „Beliebiger Name“.",
+    "certificateNamesHelp": "Begrenzt auch seine erweiterten Schlüsselverwendungen. Eine erste Registrierung mit einem Herstellerzertifikat (IDevID) benötigt „Beliebiger Name“.",
     "namesAnyWarning": "Jedes Gerätezertifikat kann dann den Namen eines Servers erhalten.",
     "operations": "Adresse jeder Operation"
   },
@@ -11125,8 +11125,8 @@
       "group": "Eine Gruppe, die die Anfragen einer Richtlinie genehmigt, wird nicht gelöscht: Wählen Sie zuerst in der Richtlinie eine andere."
     },
     "hsmKeysStay": "Ein in einem HSM gehaltener Schlüssel bleibt dort und kann weiterhin signieren: Löschen Sie ihn auf der HSM-Seite, um ihn zu vernichten.",
-    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
-    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
+    "keptRevocations_one": "{{count}} endgültiger Widerruf bleibt erhalten: Wird diese CA erneut importiert, führt ihre nächste CRL ihn auf.",
+    "keptRevocations_other": "{{count}} endgültige Widerrufe bleiben erhalten: Wird diese CA erneut importiert, führt ihre nächste CRL sie auf."
   },
   "forbiddenPage": {
     "title": "Sie haben keinen Zugriff auf diese Seite",
@@ -11178,19 +11178,19 @@
       "after_days_any_one": "Jede wird {{count}} Tag nach ihrer Erneuerung widerrufen, ob bereitgestellt oder nicht.",
       "after_days_any_other": "Jede wird {{count}} Tage nach ihrer Erneuerung widerrufen, ob bereitgestellt oder nicht.",
       "now_any": "Jede wird sofort widerrufen: Ein Dienst, der sie noch verwendet, funktioniert nicht mehr.",
-      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
+      "paused": "Sie bleibt gültig, bis jede Bereitstellung die neue verwendet, und wird dann widerrufen. Eine Bereitstellung ist pausiert: Aktivieren oder entfernen Sie sie."
     },
     "compromised": "Wurde ihr Schlüssel offengelegt?",
     "compromisedRevoke": "Stattdessen widerrufen",
-    "revokeToo_one": "Auch die noch gültige vorherige Version widerrufen",
+    "revokeToo_one": "Auch die {{count}} noch gültige vorherige Version widerrufen",
     "revokeToo_other": "Auch die {{count}} noch gültigen vorherigen Versionen widerrufen",
     "revokeTooHint": "Wird eine vorherige Version ausgelassen, kann sie bis zu ihrem Ablauf weiter verwendet werden.",
     "revokeTooBulk": "Ihre noch gültigen vorherigen Versionen werden mit widerrufen.",
     "one": "Vorherige Version",
-    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
-    "result": "Previous version: {{state}}.",
-    "revokedToo": "Previous versions revoked with it: {{serials}}",
-    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
-    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
+    "held": "Die Richtlinie {{policy}} legt Widerrufe zur Genehmigung vor: Erneuern Sie, und beantragen Sie dann den Widerruf der vorherigen Version.",
+    "result": "Vorherige Version: {{state}}.",
+    "revokedToo": "Mit ihm widerrufene vorherige Versionen: {{serials}}",
+    "notRevoked": "Noch gültige vorherige Versionen, nicht widerrufen: {{serials}}. Widerrufen Sie sie von Hand.",
+    "notRevokedRetried": "Noch gültige vorherige Versionen, nicht widerrufen: {{serials}}. UCM versucht es in einigen Minuten erneut."
   }
 }

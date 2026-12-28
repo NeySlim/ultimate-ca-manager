@@ -4211,7 +4211,7 @@
           "pending_refused": "Не установлен на {{target}}",
           "cross_certificate_refused": "Перекрёстный сертификат отклонён",
           "weak_key": "Ключ слишком слабый",
-          "compromised_key": "Key revoked as compromised",
+          "compromised_key": "Ключ отозван как скомпрометированный",
           "duplicate_serial": "Другой сертификат с серийным номером {{serial}} уже хранится под этим ЦС",
           "held_meanwhile": "{{target}} получил этот сертификат во время импорта",
           "ca_held": "Уже в UCM",
@@ -6064,7 +6064,7 @@
     "deleteKey": "Удалить ключ {{name}}",
     "keysUnread": "Ещё не прочитаны",
     "keysUnreadHint": "Ключи этого HSM ещё не известны: проверьте подключение, затем синхронизируйте их.",
-    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
+    "keysSuspendedHint": "Пока этот HSM приостановлен, UCM ничего у него не запрашивает: его ключи не прочитаны.",
     "failure": {
       "credentials_refused": "Модуль отклонил PIN или учётные данные",
       "suspended": "Модуль приостановлен: он отклонил PIN или учётные данные",
@@ -6668,10 +6668,10 @@
         "not_served": "Включите одно из них."
       }
     },
-    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
-    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
-    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
-    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
+    "heldTogether": "Политика {{policy}} направляет этот отзыв на утверждение: оно охватывает их вместе.",
+    "sameKey": "Этот ключ используют и другие ещё действующие сертификаты: {{names}}. Отзовите и их.",
+    "sameKeyMore": "Его используют и другие, которые вам не видны: сообщите администратору.",
+    "sameKeyOthers": "Этот ключ используют другие ещё действующие сертификаты, которые вам не видны: сообщите администратору."
   },
   "details": {
     "pemCertificate": "Сертификат PEM",
@@ -7571,7 +7571,7 @@
         "othersOnly": "Сам ЦС не отзывается, только перечисленные ниже сертификаты.",
         "otherCertificates": "Отзываются с этим утверждением:",
         "certificatesLeft": "Остаются действительными:",
-        "previousVersions": "Previous versions still valid, revoked with it:"
+        "previousVersions": "Ещё действующие предыдущие версии, отзываются вместе с ним:"
       },
       "log": {
         "submitted": "Запрос подан",
@@ -8363,7 +8363,7 @@
     "certificateNames": "Имена, которые может запрашивать сертификат",
     "namesOwn": "Только свои",
     "namesAny": "Любое имя",
-    "certificateNamesHelp": "Для первой регистрации с сертификатом производителя (IDevID) нужен вариант «Любое имя».",
+    "certificateNamesHelp": "Ограничивает и его расширенное использование ключа. Для первой регистрации с сертификатом производителя (IDevID) нужен вариант «Любое имя».",
     "namesAnyWarning": "Тогда любой сертификат устройства сможет получить имя сервера.",
     "operations": "Адрес каждой операции"
   },
@@ -11739,10 +11739,10 @@
       "group": "Группа, утверждающая запросы какой-либо политики, не удаляется: сначала выберите в политике другую."
     },
     "hsmKeysStay": "Ключ, хранящийся в HSM, остаётся там, и им всё ещё можно подписывать: чтобы уничтожить его, удалите его на странице HSM.",
-    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
-    "keptRevocations_few": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them.",
-    "keptRevocations_many": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them.",
-    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
+    "keptRevocations_one": "Окончательных отзывов сохраняется: {{count}}. Если импортировать этот ЦС снова, они войдут в его следующий CRL.",
+    "keptRevocations_few": "Окончательных отзывов сохраняется: {{count}}. Если импортировать этот ЦС снова, они войдут в его следующий CRL.",
+    "keptRevocations_many": "Окончательных отзывов сохраняется: {{count}}. Если импортировать этот ЦС снова, они войдут в его следующий CRL.",
+    "keptRevocations_other": "Окончательных отзывов сохраняется: {{count}}. Если импортировать этот ЦС снова, они войдут в его следующий CRL."
   },
   "forbiddenPage": {
     "title": "У вас нет доступа к этой странице",
@@ -11798,7 +11798,7 @@
       "after_days_many": "Она будет отозвана через {{count}} дней, независимо от развёртывания.",
       "after_days_any_few": "Каждая отзывается через {{count}} дня после продления, независимо от развёртывания.",
       "after_days_any_many": "Каждая отзывается через {{count}} дней после продления, независимо от развёртывания.",
-      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
+      "paused": "Она остаётся действительной, пока все развёртывания не начнут использовать новую, затем отзывается. Одно развёртывание приостановлено: включите или удалите его."
     },
     "compromised": "Был ли раскрыт её ключ?",
     "compromisedRevoke": "Лучше отозвать",
@@ -11809,10 +11809,10 @@
     "revokeToo_few": "Отозвать также ещё действующие предыдущие версии: {{count}}",
     "revokeToo_many": "Отозвать также ещё действующие предыдущие версии: {{count}}",
     "one": "Предыдущая версия",
-    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
-    "result": "Previous version: {{state}}.",
-    "revokedToo": "Previous versions revoked with it: {{serials}}",
-    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
-    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
+    "held": "Политика {{policy}} направляет отзывы на утверждение: продлите сертификат, затем запросите отзыв предыдущей версии.",
+    "result": "Предыдущая версия: {{state}}.",
+    "revokedToo": "Предыдущие версии, отозванные вместе с ним: {{serials}}",
+    "notRevoked": "Ещё действующие предыдущие версии не отозваны: {{serials}}. Отзовите их вручную.",
+    "notRevokedRetried": "Ещё действующие предыдущие версии не отозваны: {{serials}}. UCM повторит попытку через несколько минут."
   }
 }

@@ -4211,7 +4211,7 @@
           "pending_refused": "Не встановлено на {{target}}",
           "cross_certificate_refused": "Перехресний сертифікат відхилено",
           "weak_key": "Ключ надто слабкий",
-          "compromised_key": "Key revoked as compromised",
+          "compromised_key": "Ключ відкликано як скомпрометований",
           "duplicate_serial": "Інший сертифікат із серійним номером {{serial}} вже збережено під цим ЦС",
           "held_meanwhile": "{{target}} отримав цей сертифікат під час імпорту",
           "ca_held": "Вже в UCM",
@@ -6064,7 +6064,7 @@
     "deleteKey": "Видалити ключ {{name}}",
     "keysUnread": "Ще не прочитані",
     "keysUnreadHint": "Ключі цього HSM ще не відомі: перевірте підключення, потім синхронізуйте їх.",
-    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
+    "keysSuspendedHint": "Поки цей HSM призупинено, UCM нічого в нього не запитує: його ключі не прочитано.",
     "failure": {
       "credentials_refused": "Модуль відхилив PIN-код або облікові дані",
       "suspended": "Модуль призупинено: він відхилив PIN-код або облікові дані",
@@ -6668,10 +6668,10 @@
         "not_served": "Увімкніть щось одне з них."
       }
     },
-    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
-    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
-    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
-    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
+    "heldTogether": "Політика {{policy}} передає це відкликання на схвалення: воно охоплює їх разом.",
+    "sameKey": "Цей ключ використовують й інші сертифікати, які ще дійсні: {{names}}. Відкличте і їх.",
+    "sameKeyMore": "Його використовують й інші, яких ви не бачите: повідомте адміністратора.",
+    "sameKeyOthers": "Цей ключ використовують інші ще дійсні сертифікати, яких ви не бачите: повідомте адміністратора."
   },
   "details": {
     "pemCertificate": "PEM Сертифікат",
@@ -7482,7 +7482,7 @@
         "othersOnly": "Сам ЦС не відкликається, лише наведені нижче сертифікати.",
         "otherCertificates": "Відкликаються з цим затвердженням:",
         "certificatesLeft": "Залишаються дійсними:",
-        "previousVersions": "Previous versions still valid, revoked with it:"
+        "previousVersions": "Попередні версії, які ще дійсні, відкликаються разом із ним:"
       },
       "log": {
         "submitted": "Запит подано",
@@ -8363,7 +8363,7 @@
     "certificateNames": "Імена, які може запитувати сертифікат",
     "namesOwn": "Лише власні",
     "namesAny": "Будь-яке ім'я",
-    "certificateNamesHelp": "Для першої реєстрації із сертифікатом виробника (IDevID) потрібне значення «Будь-яке ім'я».",
+    "certificateNamesHelp": "Обмежує і його розширені призначення ключа. Для першої реєстрації із сертифікатом виробника (IDevID) потрібне значення «Будь-яке ім'я».",
     "namesAnyWarning": "Тоді будь-який сертифікат пристрою зможе отримати ім'я сервера.",
     "operations": "Адреса кожної операції"
   },
@@ -11739,10 +11739,10 @@
       "group": "Групу, яка затверджує запити політики, видалити не можна: спочатку виберіть у політиці іншу."
     },
     "hsmKeysStay": "Ключ, що зберігається в HSM, залишається там, де ним і далі можна підписувати: щоб знищити, видаліть його на сторінці HSM.",
-    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
-    "keptRevocations_few": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them.",
-    "keptRevocations_many": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them.",
-    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
+    "keptRevocations_one": "Остаточних відкликань зберігається: {{count}}. Якщо імпортувати цей ЦС знову, вони увійдуть до його наступного CRL.",
+    "keptRevocations_few": "Остаточних відкликань зберігається: {{count}}. Якщо імпортувати цей ЦС знову, вони увійдуть до його наступного CRL.",
+    "keptRevocations_many": "Остаточних відкликань зберігається: {{count}}. Якщо імпортувати цей ЦС знову, вони увійдуть до його наступного CRL.",
+    "keptRevocations_other": "Остаточних відкликань зберігається: {{count}}. Якщо імпортувати цей ЦС знову, вони увійдуть до його наступного CRL."
   },
   "forbiddenPage": {
     "title": "У вас немає доступу до цієї сторінки",
@@ -11798,7 +11798,7 @@
       "after_days_many": "Її буде відкликано через {{count}} днів, незалежно від розгортання.",
       "after_days_any_few": "Кожну буде відкликано через {{count}} дні після поновлення, незалежно від розгортання.",
       "after_days_any_many": "Кожну буде відкликано через {{count}} днів після поновлення, незалежно від розгортання.",
-      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
+      "paused": "Вона залишається дійсною, доки всі розгортання не почнуть використовувати нову, а потім відкликається. Одне розгортання призупинено: увімкніть або видаліть його."
     },
     "compromised": "Чи був її ключ розкритий?",
     "compromisedRevoke": "Натомість відкликати її",
@@ -11809,10 +11809,10 @@
     "revokeToo_few": "Також відкликати {{count}} попередні версії, які ще дійсні",
     "revokeToo_many": "Також відкликати {{count}} попередніх версій, які ще дійсні",
     "one": "Попередня версія",
-    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
-    "result": "Previous version: {{state}}.",
-    "revokedToo": "Previous versions revoked with it: {{serials}}",
-    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
-    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
+    "held": "Політика {{policy}} передає відкликання на схвалення: поновіть сертифікат, а потім подайте запит на відкликання попередньої версії.",
+    "result": "Попередня версія: {{state}}.",
+    "revokedToo": "Попередні версії, відкликані разом із ним: {{serials}}",
+    "notRevoked": "Попередні версії, які ще дійсні, не відкликано: {{serials}}. Відкличте їх вручну.",
+    "notRevokedRetried": "Попередні версії, які ще дійсні, не відкликано: {{serials}}. UCM спробує ще раз за кілька хвилин."
   }
 }

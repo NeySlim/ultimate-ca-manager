@@ -4035,7 +4035,7 @@
           "pending_refused": "{{target}} にインストールされていません",
           "cross_certificate_refused": "クロス証明書が拒否されました",
           "weak_key": "鍵が弱すぎます",
-          "compromised_key": "Key revoked as compromised",
+          "compromised_key": "鍵は危殆化により失効しています",
           "duplicate_serial": "シリアル番号 {{serial}} の別の証明書がこの CA の下にすでに保存されています",
           "held_meanwhile": "インポート中に {{target}} がこの証明書を受け取りました",
           "ca_held": "すでに UCM にあります",
@@ -5838,7 +5838,7 @@
     "deleteKey": "鍵 {{name}} を削除",
     "keysUnread": "未読み取り",
     "keysUnreadHint": "このHSMの鍵はまだ把握されていません。接続をテストしてから同期してください。",
-    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
+    "keysSuspendedHint": "利用停止中、UCM はこの HSM に何も要求しません。鍵は読み取られていません。",
     "failure": {
       "credentials_refused": "モジュールが PIN または認証情報を拒否しました",
       "suspended": "モジュールは利用停止中です: PIN または認証情報が拒否されました",
@@ -6384,10 +6384,10 @@
         "not_served": "いずれかを有効にしてください。"
       }
     },
-    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
-    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
-    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
-    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
+    "heldTogether": "ポリシー {{policy}} により、この失効は承認が必要です。承認は両方をまとめて対象とします。",
+    "sameKey": "まだ有効なその他の証明書がこの鍵を使用しています: {{names}}。これらも失効させてください。",
+    "sameKeyMore": "表示権限のない証明書もこの鍵を使用しています。管理者に知らせてください。",
+    "sameKeyOthers": "表示権限のない、まだ有効な証明書がこの鍵を使用しています。管理者に知らせてください。"
   },
   "details": {
     "pemCertificate": "PEM証明書",
@@ -7140,7 +7140,7 @@
         "othersOnly": "CA 自体は失効されず、以下の証明書のみが失効されます。",
         "otherCertificates": "この承認で失効するもの:",
         "certificatesLeft": "有効のまま残るもの:",
-        "previousVersions": "Previous versions still valid, revoked with it:"
+        "previousVersions": "一緒に失効する、まだ有効な以前のバージョン:"
       },
       "log": {
         "submitted": "リクエストを提出",
@@ -7991,7 +7991,7 @@
     "certificateNames": "証明書が要求できる名前",
     "namesOwn": "自身の名前",
     "namesAny": "任意の名前",
-    "certificateNamesHelp": "製造元の証明書 (IDevID) を使う初回登録には「任意の名前」が必要です。",
+    "certificateNamesHelp": "拡張鍵用途も制限します。製造元の証明書 (IDevID) を使う初回登録には「任意の名前」が必要です。",
     "namesAnyWarning": "この場合、どのデバイス証明書でもサーバーの名前を取得できます。",
     "operations": "各操作のアドレス"
   },
@@ -11125,8 +11125,8 @@
       "group": "ポリシーのリクエストを承認するグループは削除されません。先にポリシーで別のグループを選択してください。"
     },
     "hsmKeysStay": "HSM に保持されている鍵は HSM に残り、引き続き署名できます。破棄するには HSM ページで削除してください。",
-    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
-    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
+    "keptRevocations_one": "確定した失効 {{count}} 件が保持されます。この CA を再度インポートすると、次の CRL に記載されます。",
+    "keptRevocations_other": "確定した失効 {{count}} 件が保持されます。この CA を再度インポートすると、次の CRL に記載されます。"
   },
   "forbiddenPage": {
     "title": "このページへのアクセス権がありません",
@@ -11178,19 +11178,19 @@
       "now_any": "それぞれ直ちに失効します。まだ使用しているサービスは動作しなくなります。",
       "after_days_one": "デプロイの有無にかかわらず、{{count}} 日後に失効します。",
       "after_days_any_one": "デプロイの有無にかかわらず、それぞれ更新の {{count}} 日後に失効します。",
-      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
+      "paused": "すべてのデプロイが新しいバージョンを使用するまで有効で、その後失効します。一時停止中のデプロイがあります。有効にするか削除してください。"
     },
     "compromised": "鍵が漏えいしましたか？",
     "compromisedRevoke": "代わりに失効させる",
     "revokeToo_other": "まだ有効な以前のバージョン {{count}} 件も失効させる",
     "revokeTooHint": "対象外にした以前のバージョンは、有効期限まで引き続き使用できます。",
     "revokeTooBulk": "まだ有効な以前のバージョンも一緒に失効します。",
-    "revokeToo_one": "まだ有効な以前のバージョンも失効させる",
+    "revokeToo_one": "まだ有効な以前のバージョン {{count}} 件も失効させる",
     "one": "以前のバージョン",
-    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
-    "result": "Previous version: {{state}}.",
-    "revokedToo": "Previous versions revoked with it: {{serials}}",
-    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
-    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
+    "held": "ポリシー {{policy}} により、失効には承認が必要です。更新してから、以前のバージョンの失効を申請してください。",
+    "result": "以前のバージョン: {{state}}。",
+    "revokedToo": "一緒に失効した以前のバージョン: {{serials}}",
+    "notRevoked": "まだ有効で、失効していない以前のバージョン: {{serials}}。手動で失効させてください。",
+    "notRevokedRetried": "まだ有効で、失効していない以前のバージョン: {{serials}}。UCM は数分後に再試行します。"
   }
 }

@@ -4035,7 +4035,7 @@
           "pending_refused": "未安装到 {{target}}",
           "cross_certificate_refused": "交叉证书被拒绝",
           "weak_key": "密钥太弱",
-          "compromised_key": "Key revoked as compromised",
+          "compromised_key": "密钥已因泄露被吊销",
           "duplicate_serial": "序列号为 {{serial}} 的另一个证书已存储在此 CA 下",
           "held_meanwhile": "导入期间 {{target}} 已收到此证书",
           "ca_held": "已在 UCM 中",
@@ -5838,7 +5838,7 @@
     "deleteKey": "删除密钥 {{name}}",
     "keysUnread": "尚未读取",
     "keysUnreadHint": "尚不知道此 HSM 中的密钥：请先测试连接，再同步。",
-    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
+    "keysSuspendedHint": "此 HSM 停用期间，UCM 不会向其发出任何请求：未读取其密钥。",
     "failure": {
       "credentials_refused": "模块拒绝了 PIN 或凭据",
       "suspended": "模块已停用：它拒绝了 PIN 或凭据",
@@ -6384,10 +6384,10 @@
         "not_served": "请启用其中之一。"
       }
     },
-    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
-    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
-    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
-    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
+    "heldTogether": "策略 {{policy}} 要求此吊销经过审批：审批将一并涵盖它们。",
+    "sameKey": "其他仍有效的证书使用此密钥：{{names}}。请一并吊销。",
+    "sameKeyMore": "还有您无权查看的证书也使用它：请告知管理员。",
+    "sameKeyOthers": "有您无权查看且仍有效的证书使用此密钥：请告知管理员。"
   },
   "details": {
     "pemCertificate": "PEM 证书",
@@ -7140,7 +7140,7 @@
         "othersOnly": "CA 本身不吊销，仅吊销下列证书。",
         "otherCertificates": "随本次批准一并吊销：",
         "certificatesLeft": "保持有效：",
-        "previousVersions": "Previous versions still valid, revoked with it:"
+        "previousVersions": "随之一并吊销的仍有效的先前版本："
       },
       "log": {
         "submitted": "请求已提交",
@@ -7991,7 +7991,7 @@
     "certificateNames": "证书可申请的名称",
     "namesOwn": "自身的名称",
     "namesAny": "任意名称",
-    "certificateNamesHelp": "使用制造商证书（IDevID）进行首次注册需要选择“任意名称”。",
+    "certificateNamesHelp": "同时限制其扩展密钥用法。使用制造商证书（IDevID）进行首次注册需要选择“任意名称”。",
     "namesAnyWarning": "选择后，任何设备证书都可以获取服务器的名称。",
     "operations": "各操作的地址"
   },
@@ -11125,8 +11125,8 @@
       "group": "负责审批某策略请求的组无法删除：请先在策略中选择另一个组。"
     },
     "hsmKeysStay": "保存在 HSM 中的密钥仍会留在其中，仍可用于签名：如需销毁，请在 HSM 页面删除。",
-    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
-    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
+    "keptRevocations_one": "保留 {{count}} 条最终吊销记录：如果再次导入此 CA，其下一份 CRL 会列出该记录。",
+    "keptRevocations_other": "保留 {{count}} 条最终吊销记录：如果再次导入此 CA，其下一份 CRL 会列出这些记录。"
   },
   "forbiddenPage": {
     "title": "您无权访问此页面",
@@ -11178,19 +11178,19 @@
       "now_any": "每个版本都将立即吊销：仍在使用它的服务会停止工作。",
       "after_days_one": "无论是否已部署，将在 {{count}} 天后吊销。",
       "after_days_any_one": "无论是否已部署，每个版本在续期 {{count}} 天后吊销。",
-      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
+      "paused": "在所有部署改用新证书之前保持有效，随后吊销。有一个部署已暂停：请启用或移除它。"
     },
     "compromised": "其密钥是否已暴露？",
     "compromisedRevoke": "改为吊销",
     "revokeToo_other": "同时吊销其 {{count}} 个仍有效的先前版本",
     "revokeTooHint": "若不勾选，先前版本在到期前仍可使用。",
     "revokeTooBulk": "它们仍有效的先前版本将一并吊销。",
-    "revokeToo_one": "同时吊销其仍有效的先前版本",
+    "revokeToo_one": "同时吊销其 {{count}} 个仍有效的先前版本",
     "one": "先前版本",
-    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
-    "result": "Previous version: {{state}}.",
-    "revokedToo": "Previous versions revoked with it: {{serials}}",
-    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
-    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
+    "held": "策略 {{policy}} 要求吊销经过审批：请先续期，再申请吊销先前版本。",
+    "result": "先前版本：{{state}}。",
+    "revokedToo": "随之一并吊销的先前版本：{{serials}}",
+    "notRevoked": "仍有效且未吊销的先前版本：{{serials}}。请手动吊销。",
+    "notRevokedRetried": "仍有效且未吊销的先前版本：{{serials}}。UCM 将在几分钟后重试。"
   }
 }

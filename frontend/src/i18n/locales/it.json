@@ -4035,7 +4035,7 @@
           "pending_refused": "Non installato su {{target}}",
           "cross_certificate_refused": "Certificato incrociato rifiutato",
           "weak_key": "Chiave troppo debole",
-          "compromised_key": "Key revoked as compromised",
+          "compromised_key": "Chiave revocata come compromessa",
           "duplicate_serial": "Un altro certificato con numero di serie {{serial}} è già salvato sotto questa CA",
           "held_meanwhile": "{{target}} ha ricevuto questo certificato durante l'importazione",
           "ca_held": "Già in UCM",
@@ -5838,7 +5838,7 @@
     "deleteKey": "Elimina la chiave {{name}}",
     "keysUnread": "Non ancora lette",
     "keysUnreadHint": "Le chiavi di questo HSM non sono ancora note: provi la connessione, poi le sincronizzi.",
-    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
+    "keysSuspendedHint": "UCM non chiede nulla a questo HSM finché è sospeso: le sue chiavi non sono state lette.",
     "failure": {
       "credentials_refused": "Il modulo ha rifiutato il PIN o le credenziali",
       "suspended": "Il modulo è sospeso: ha rifiutato il PIN o le credenziali",
@@ -6384,10 +6384,10 @@
         "not_served": "Attivane uno dei due."
       }
     },
-    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
-    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
-    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
-    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
+    "heldTogether": "La policy {{policy}} sottopone questa revoca ad approvazione: li comprende insieme.",
+    "sameKey": "Altri certificati ancora validi usano questa chiave: {{names}}. Revoca anche quelli.",
+    "sameKeyMore": "Altri, che non puoi vedere, la usano: avvisa un amministratore.",
+    "sameKeyOthers": "Altri certificati ancora validi, che non puoi vedere, usano questa chiave: avvisa un amministratore."
   },
   "details": {
     "pemCertificate": "Certificato PEM",
@@ -7140,7 +7140,7 @@
         "othersOnly": "La CA stessa non viene revocata, solo i certificati qui sotto.",
         "otherCertificates": "Revocati con questa approvazione:",
         "certificatesLeft": "Lasciati validi:",
-        "previousVersions": "Previous versions still valid, revoked with it:"
+        "previousVersions": "Versioni precedenti ancora valide, revocate insieme:"
       },
       "log": {
         "submitted": "Richiesta inviata",
@@ -7991,7 +7991,7 @@
     "certificateNames": "Nomi che un certificato può richiedere",
     "namesOwn": "I propri",
     "namesAny": "Qualsiasi nome",
-    "certificateNamesHelp": "Una prima iscrizione con un certificato del produttore (IDevID) richiede \"Qualsiasi nome\".",
+    "certificateNamesHelp": "Limita anche i suoi usi estesi della chiave. Una prima iscrizione con un certificato del produttore (IDevID) richiede \"Qualsiasi nome\".",
     "namesAnyWarning": "Qualsiasi certificato di dispositivo può allora ottenere il nome di un server.",
     "operations": "Indirizzo di ogni operazione"
   },
@@ -11125,8 +11125,8 @@
       "group": "Un gruppo che approva le richieste di una policy non viene eliminato: scegline prima un altro nella policy."
     },
     "hsmKeysStay": "Una chiave custodita in un HSM resta lì, dove può ancora firmare: eliminala nella pagina HSM per distruggerla.",
-    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
-    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
+    "keptRevocations_one": "{{count}} revoca definitiva viene conservata: se questa CA viene importata di nuovo, la sua prossima CRL la elenca.",
+    "keptRevocations_other": "{{count}} revoche definitive vengono conservate: se questa CA viene importata di nuovo, la sua prossima CRL le elenca."
   },
   "forbiddenPage": {
     "title": "Non hai accesso a questa pagina",
@@ -11178,19 +11178,19 @@
       "after_days_any_one": "Ognuna viene revocata {{count}} giorno dopo il rinnovo, distribuita o meno.",
       "after_days_any_other": "Ognuna viene revocata {{count}} giorni dopo il rinnovo, distribuita o meno.",
       "now_any": "Ognuna viene revocata subito: un servizio che la usa ancora smette di funzionare.",
-      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
+      "paused": "Resta valida finché tutte le distribuzioni non usano quella nuova, poi viene revocata. Una distribuzione è in pausa: abilitala o rimuovila."
     },
     "compromised": "La sua chiave è stata esposta?",
     "compromisedRevoke": "Revocala invece",
-    "revokeToo_one": "Revoca anche la sua versione precedente, ancora valida",
+    "revokeToo_one": "Revoca anche la sua {{count}} versione precedente, ancora valida",
     "revokeToo_other": "Revoca anche le sue {{count}} versioni precedenti, ancora valide",
     "revokeTooHint": "Se esclusa, una versione precedente può essere ancora usata fino alla scadenza.",
     "revokeTooBulk": "Le loro versioni precedenti ancora valide vengono revocate insieme a essi.",
     "one": "Versione precedente",
-    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
-    "result": "Previous version: {{state}}.",
-    "revokedToo": "Previous versions revoked with it: {{serials}}",
-    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
-    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
+    "held": "La policy {{policy}} sottopone le revoche ad approvazione: rinnova, poi chiedi la revoca della versione precedente.",
+    "result": "Versione precedente: {{state}}.",
+    "revokedToo": "Versioni precedenti revocate insieme: {{serials}}",
+    "notRevoked": "Versioni precedenti ancora valide, non revocate: {{serials}}. Revocale a mano.",
+    "notRevokedRetried": "Versioni precedenti ancora valide, non revocate: {{serials}}. UCM riprova tra qualche minuto."
   }
 }

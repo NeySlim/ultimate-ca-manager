@@ -69,10 +69,10 @@ describe('what will be issued', () => {
 
   it('tells the approver of a renewal what becomes of the old certificate', () => {
     const { unmount } = show(withTerms({ ...LEAF, renewal_changes: [], old_certificate: { policy: 'now', days: null } }))
-    expect(screen.getByTestId('issued-terms')).toHaveTextContent(/previousVersions\.choice\.now|Revoke it now/)
+    expect(screen.getByTestId('issued-terms')).toHaveTextContent('La révoquer maintenant')
     unmount()
     show(withTerms({ ...LEAF, renewal_changes: [], old_certificate: { policy: 'after_days', days: 14 } }))
-    expect(screen.getByTestId('issued-terms')).toHaveTextContent(/after_days|14 days/)
+    expect(screen.getByTestId('issued-terms')).toHaveTextContent(/14 jours/)
   })
 
   it('names the signature algorithm, a start asked for by date and the request agent usage', () => {
@@ -414,10 +414,10 @@ describe('a CA certificate signed by a CA of the instance', () => {
     const cross = (key_origin) => withTerms({ ...CA_TERMS, public_key: 'ab12' }, { request_type: 'cross_signing' }, { key_origin, target_ca_id: 4, ca_id: 1 })
     const { unmount } = show(cross('outside'))
     expect(screen.getByTestId('issued-terms')).toHaveTextContent('ab12')
-    expect(screen.getByTestId('terms-ca')).toHaveTextContent('not held in UCM')
+    expect(screen.getByTestId('terms-ca')).toHaveTextContent('n’est pas détenue dans UCM')
     unmount()
     show(cross('here'))
-    expect(screen.getByTestId('terms-ca')).not.toHaveTextContent('not held in UCM')
+    expect(screen.getByTestId('terms-ca')).not.toHaveTextContent('n’est pas détenue dans UCM')
     expect(screen.getByRole('button', { name: '#4' })).toBeInTheDocument()
   })
 })
@@ -430,8 +430,8 @@ describe('the votes and the ends of a request', () => {
     expect(screen.getByText(/^0 /)).toBeInTheDocument()
     unmount()
     show(held, 'log')
-    expect(screen.getByText('Approval that no longer counts')).toBeInTheDocument()
-    expect(screen.getByText('The account was disabled after this approval.')).toBeInTheDocument()
+    expect(screen.getByText('Approbation qui ne compte plus')).toBeInTheDocument()
+    expect(screen.getByText('Le compte a été désactivé après cette approbation.')).toBeInTheDocument()
   })
 
   it('tells once, with its reason, a request cancelled with its account', () => {
@@ -443,6 +443,6 @@ describe('the votes and the ends of a request', () => {
 
   it('names a certificate deleted since, without a link', () => {
     show({ ...PROTOCOL, status: 'approved', certificate_id: null, deleted_certificate: { serial_number: '255', name: 'www' } })
-    expect(screen.getByText(/Deleted since \(serial number FF\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Supprimé depuis \(numéro de série FF\)/i)).toBeInTheDocument()
   })
 })

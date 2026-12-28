@@ -11182,7 +11182,7 @@
     },
     "compromised": "Was its key exposed?",
     "compromisedRevoke": "Revoke it instead",
-    "revokeToo_one": "Also revoke its previous version, still valid",
+    "revokeToo_one": "Also revoke its {{count}} previous version, still valid",
     "revokeToo_other": "Also revoke its {{count}} previous versions, still valid",
     "revokeTooHint": "Left out, a previous version can still be used until its end.",
     "revokeTooBulk": "Their previous versions still valid are revoked with them.",
