@@ -514,3 +514,36 @@ def test_the_revoke_route_may_keep_them(app, auth_client, leaf):  # noqa: F811
     answer = _post(auth_client, f'/api/v2/certificates/{cid}/revoke', {'reason': 'superseded', 'revoke_previous': False})
     assert answer.status_code == 200
     assert _state(app, cid)['revoked'] and not _versions(app, cid)[0]['revoked']
+
+
+# --------------------------------------------------------------- what a batch says of its CRL
+
+def _told(app, version_id):
+    with app.app_context():
+        return AuditLog.query.filter_by(action='revocation_not_published', resource_id=str(version_id)).count()
+
+
+def test_an_old_certificate_revoked_and_listed_is_not_said_unpublished(app, ca, leaf):  # noqa: F811
+    """The CRL of a batch is signed at its end: the revocation is judged against that one."""
+    with app.app_context():
+        db.session.get(CA, ca['id']).cdp_enabled = True
+        db.session.commit()
+    cid = leaf()
+    _renew(app, cid, old_certificate=Choice(NOW))
+    [old] = _versions(app, cid)
+    assert old['revoked'] and _told(app, old['id']) == 0
+
+
+def test_an_old_certificate_no_crl_lists_is_said_unpublished_once(app, ca, leaf, monkeypatch):  # noqa: F811
+    from services.crl import generation
+    with app.app_context():
+        db.session.get(CA, ca['id']).cdp_enabled = True
+        db.session.commit()
+    cid = leaf()
+
+    def down(*a):
+        raise RuntimeError('no key')
+    monkeypatch.setattr(generation, '_signing_key_for', down)
+    _renew(app, cid, old_certificate=Choice(NOW))
+    [old] = _versions(app, cid)
+    assert old['revoked'] and _told(app, old['id']) == 1

@@ -313,8 +313,8 @@ def tell_issuer(cert, reason) -> None:
 
 
 def publish_crls(cert_ids, username) -> None:
-    """One CRL for each CA the certificates name, when it publishes one; a failure is logged and the
-    hourly CRL pass takes it."""
+    """One CRL for each CA the certificates name, when it publishes one, then the audit of the revocations
+    still unpublished; a failure is logged and the hourly CRL pass takes it."""
     from services.cert.renewal import current_issuer
     from services.crl import CRLService
     seen = set()
@@ -330,6 +330,12 @@ def publish_crls(cert_ids, username) -> None:
         except Exception as e:
             db.session.rollback()
             logger.error("CRL of CA %s not regenerated: %s", issuer[0], e, exc_info=True)
+    from services.cert.mixins.lifecycle import _audit_actor
+    from services.revocation_publication import audit_revocation
+    for cert_id in cert_ids:
+        cert = db.session.get(Certificate, cert_id)
+        if cert is not None:
+            audit_revocation(cert_id, cert.descr or cert.subject or f'Cert #{cert_id}', _audit_actor(username))
 
 
 def cancel_planned_revocation(version_id) -> bool:

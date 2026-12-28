@@ -604,8 +604,9 @@ class LifecycleMixin:
 
         if serial:
             OCSPService.invalidate_cached_responses(serial, ca_id=ca_id)
-        from services.revocation_publication import audit_revocation
-        audit_revocation(cert_id, name, _audit_actor(username))
+        if publish_crl:  # a batch's CRL comes at its end: versions.publish_crls audits then
+            from services.revocation_publication import audit_revocation
+            audit_revocation(cert_id, name, _audit_actor(username))
         # A revoked delegated responder must stop vouching for its CA's answers
         for responder_ca_id in OCSPService.responder_cas_for_certificate(cert_id):
             OCSPService.invalidate_ca_cache(responder_ca_id)
