@@ -61,14 +61,27 @@ def _revoked_child_cas(ca, now, signed_at=None, retained=False) -> list:
     ).all()
 
 
-def _revoked_other_certificates(refids, now, signed_at=None, retained=True) -> list:
-    """Revoked cross-certificates and replaced certificates of CAs the key of *refids* signed, listed from
-    their own rows too: their record can be missing, as for a child CA."""
+def signed_by_key(rows, refids) -> list:
+    """The *rows* (cross-certificates, replaced certificates) the key of *refids* signed: a link to a CA
+    deleted since is resolved by the signature (``cross_certs.issuer_of``)."""
+    from services.ca.cross_certs import issuer_of
+    found = []
+    for row in rows:
+        issuer = None if row.issuer_caref in refids else issuer_of(row)
+        if row.issuer_caref in refids or (issuer is not None and issuer.refid in refids):
+            found.append(row)
+    return found
+
+
+def _revoked_other_certificates(ca, refids, now, signed_at=None, retained=True) -> list:
+    """Revoked cross-certificates and replaced certificates of CAs the key of *ca* (*refids*) signed, listed
+    from their own rows too: their record can be missing, as for a child CA."""
     from models.ca_cross_certificate import CACrossCertificate
     from models.ca_previous_certificate import CAPreviousCertificate
-    return [row for model in (CACrossCertificate, CAPreviousCertificate) for row in model.query.filter(
-        model.issuer_caref.in_(refids), model.revoked.is_(True),
-        _still_listed(model, now, signed_at) if retained else _not_expired(model.valid_to, now)).order_by(model.id).all()]
+    return [row for model in (CACrossCertificate, CAPreviousCertificate) for row in signed_by_key(model.query.filter(
+        or_(model.issuer_caref.in_(refids), model.issuer == ca.subject), model.revoked.is_(True),
+        _still_listed(model, now, signed_at) if retained else _not_expired(model.valid_to, now)
+    ).order_by(model.id).all(), refids)]
 
 
 _TRUE_WORDS = frozenset({'true', '1', 'yes', 'on'})
@@ -151,7 +164,7 @@ class CRLQueryMixin:
                            key=revocation_order)
         entries = live + CRLQueryMixin._filter_orphan_serials(persisted, live)
         # After the records, which carry the invalidity date
-        entries += CRLQueryMixin._filter_orphan_serials(_revoked_other_certificates(refids, now, signed_at), entries)
+        entries += CRLQueryMixin._filter_orphan_serials(_revoked_other_certificates(ca, refids, now, signed_at), entries)
         from services.cabf.revocation import in_mode
         if in_mode(ca):
             # The mode signs no CRL holding a suspension (BR 4.9.13): one that expired would stop it for good
