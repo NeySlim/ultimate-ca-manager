@@ -119,6 +119,8 @@ sudo dpkg -i ucm_<previous-version>_all.deb
 sudo systemctl start ucm
 ```
 
+A copy put back forgets what was written since, revocations included. To return to 2.254, follow *Going back to 2.254 with that copy* under [Upgrading to v3.0](#upgrading-to-v30), which sets the newer database aside instead of overwriting it.
+
 Going back from 3.0 to 2.254, `dpkg` warns that it is downgrading the package and that it cannot delete a few directories 3.0 added: they hold only compiled Python files, and 2.254 starts all the same.
 
 ---
@@ -181,12 +183,109 @@ Database migrations run automatically at startup.
 
 ### Upgrading to v3.14
 
-- **Approvals: the approver reads everything that will be issued.** The details and the decision window now give the certificate as its issuance would build it: an intermediate CA, its limits, the usages, `ocsp-nocheck`, the policies, the addresses and every other extension, whether the CSR, the type, the template or the requester brings them. Look again at the requests already waiting before you approve them: they show it too.
-- **Approvals: a template or a policy changed, or a CA replaced, while a request waits.** The request now says what changed. The approvals given from 3.14 on, before the change, no longer count, and their authors approve again; those given before the upgrade still count, except those of 2.254.11, given again when it is upgraded. An approved request keeps the terms of its decision.
-- **API: `POST /api/v2/approvals/{id}/approve`.** It answers `409` with the type `urn:ucm:problem:approval-terms-changed` when the request would no longer issue what it did when it was made. A script that approves must then read the request and send `request_summary.terms.digest` as `terms_digest`. An EST server key generation whose terms changed after its approval answers `403`, and the client asks again; one whose terms cannot be read is not approved (`409`).
-- **SCEP requests without a policy.** Those waiting for manual approval show the same terms. `POST /api/v2/scep/{id}/approve` works without `terms_digest` as before, and answers `409` with the same type when what it would sign changed since it was read.
+#### Check before you upgrade
+
+- **EST devices that authenticate with a certificate alone** now obtain only the names their certificate already carries. Check it if a device enrolls first with a manufacturer certificate (IDevID), if a gateway requests certificates for others, if the organization or the unit of the request differs from the certificate, or if a client certificate is turned into one for servers. See [EST](#est-a-client-certificate-gives-only-its-own-names).
+- **Scripts that call the API.** A field UCM does not know, or a value of another type, is refused where it was ignored. See [API requests](#api-requests-with-an-unknown-field-or-a-wrong-type).
+- **Webhooks limited to a CA** no longer receive the events tied to no CA. See [Webhooks](#webhooks-and-imports).
+- **HSM**: a wrong PIN suspends the provider at its first use, and a CA whose HSM key is not that of its certificate stops signing. See [HSM](#hsm).
+- **Alerts for the expiry of CAs are on** when those of certificates are. The first pass sends at most one message, with every CA already past a threshold. See [Alerts](#alerts).
+
+#### Renewals no longer revoke at once
+
+- **The default is now "Revoke it once the new one is deployed".** The certificate a renewal replaces is kept with its key as a **previous version**. It is revoked one hour after every enabled deployment sent the new one and its reload command succeeded. Without a deployment, with an HTTP target or with a deployment that has no reload command, it stays valid until its end.
+- **To get the former behavior back**, set **Previous version** to **Revoke it now** under **Enrollment** > **Deployment** > **Automatic renewal**, or send `"old_certificate": "now"`.
+- **Scripts that renew.** The renewal keeps the `id` of the certificate, and the answer has a new field, `previous_version`. Previous versions have rows of their own, out of the list, the statistics and the reports; `status=archived` lists them. They stay in the database, with their key, until they are deleted.
+- **Revoking a certificate** also revokes its previous versions still valid. Send `"revoke_previous": false` to keep them.
+- What earlier versions revoked at a renewal stays revoked, and the certificates and keys they replaced cannot be brought back. A key recovery request opened before the upgrade on a certificate renewed since answers `410`: open a new one.
+
+#### Compromised keys
+
+- The upgrade registers the keys of the certificates, CAs, cross-certificates and SSH certificates already revoked for key compromise or CA compromise. UCM then refuses them everywhere, with the type `urn:ucm:problem:compromised-key` in the API. Changing the reason of the revocation, or lifting a local one, does not make the key acceptable again.
+- A certificate that carries such a key is no longer renewed, by hand or on schedule: the renewal fails and says why. Revoke it, then issue another one with a new key.
+
+#### Revocation, CRL and restore
+
+- **Revoking a CA for a compromise revokes every certificate of its key.** `POST /api/v2/cas/{id}/revoke` with `keyCompromise` or `cACompromise` also revokes the certificates the CA had before and its cross-certificates whose issuer is in UCM. Send `"certificates": []` to revoke the CA alone, or the SHA-256 fingerprints of those you want. `key_certificates` in the answer lists what was revoked and what stays valid. The other reasons revoke the CA alone, as before.
+- **CRLs uploaded before the upgrade are read again** at the first hourly pass. The certificates they list become revoked in UCM, and mTLS sign-ins with them are refused.
+- **`POST /api/v2/cas/{id}/crl` can answer `409`** with `details.missing_revocations` when the CRL lacks a revocation UCM knows. Upload a complete CRL, or send the same one again with `confirm_missing` set to the fingerprint of the answer. `POST /api/v2/certificates/{id}/unhold` answers `409` while the uploaded CRL lists the hold: upload a newer one without it.
+- **A restore in replacement mode keeps the final revocations** made since the backup. To go back to a valid certificate, issue a new one.
+- **Certificates of a CA replaced before 3.14** were not kept, except by a serial reissue. If you still have one that has not expired, attach it to its CA as a cross-certificate (**Attach**): UCM then answers for it, and can revoke it.
+- **`chain_variant=cross:<id>` answers `400`** once that cross-certificate or its CA is revoked: use `auto` or `primary`. A deployment pinned to such a chain delivers the default one.
+- **The CRL task can now read as failed** in a monitoring tool: at least one CRL was not signed.
+
+#### EST: a client certificate gives only its own names
+
+- A request authenticated by a certificate alone obtains only names that certificate carries (subject attributes and alternative names), and no extended key usage it lacks. One that asks for server and client authentication with a client certificate gets client authentication only. Other requests answer `403` with what is missing. Enrollment with the EST password does not change.
+- **To get the former behavior back**, set **Names a certificate may request** to **Any name** under **Enrollment** > **EST** > **Settings**, or send `{"certificate_names": "any"}` to `PATCH /api/v2/est/config`. Any device certificate can then obtain a certificate for any name. Sending the EST password with the request also works, and leaves the setting closed for the others.
+- Whatever the setting, EST refuses the sign-in certificate of a disabled account, and a certificate of a CA of this server that a renewal has replaced.
+- A request sent with a certificate and still waiting for approval during the upgrade is closed when it is approved, unless the setting is **Any name**: the device sends another one.
+
+#### Approvals
+
+- **Intermediate CAs and cross-certificates.** `POST /api/v2/cas` with a parent and `POST /api/v2/cas/{id}/cross-sign` answer `200` with `approval_required: true` instead of `201` when an issuance policy that requires approval covers the CA that signs, for every account but an administrator. Look for the CA once the request is approved. A policy limited to one CA does not cover the CAs below it.
+- **The approver reads everything that will be issued.** The details and the decision window give the certificate as its issuance would build it: an intermediate CA, its limits, the usages, `ocsp-nocheck`, the policies, the addresses and every other extension, whether the CSR, the type, the template or the requester brings them. Look again at the requests already waiting before you approve them.
+- **A template or a policy changed, or a CA replaced, while a request waits.** The request says what changed. The approvals given from 3.14 on, before the change, no longer count, and their authors approve again; those given before the upgrade still count, except those of 2.254.11, given again when it is upgraded. An approved request keeps the terms of its decision.
+- **Accounts disabled or deleted.** Their approvals of open requests no longer count, those given before the upgrade included. `DELETE /api/v2/users/{id}` no longer answers `409` for an account with open requests: it cancels them. `DELETE /api/v2/groups/{id}` answers `409` while a policy names the group as its approvers. Requests an earlier version deleted cannot be brought back.
+- **`POST /api/v2/approvals/{id}/approve`** answers `409` with the type `urn:ucm:problem:approval-terms-changed` when the request would no longer issue what it did when it was made. A script that approves must then read the request and send `request_summary.terms.digest` as `terms_digest`. An EST server key generation whose terms changed after its approval answers `403`, and the client asks again; one whose terms cannot be read is not approved (`409`).
+- **SCEP requests without a policy** that wait for manual approval show the same terms. `POST /api/v2/scep/{id}/approve` works without `terms_digest` as before, and answers `409` with the same type when what it would sign changed since it was read.
 - **HA rolling update: do not approve until every node runs 3.14.** An approval given on a node still on 3.13 is not compared with what was read, and issues what the template and the policies say at that moment.
-- **Migration 212 (PostgreSQL): revocations of CAs.** On a server whose time zone was not UTC, the first start of 3.14 puts right the end of the CRL entries of revoked CAs and cross-certificates, and the dates of the cross-certificates, which migration 211 had left. SQLite is not concerned.
+
+#### API requests with an unknown field or a wrong type
+
+Settings, protocol services, CRL schedule, webhooks, API keys, users, roles, groups and policies refuse with a `400` that names the field what they used to ignore or convert. What a `GET` answers can still be sent back as it is. The list is under *Request bodies* in the [API reference](docs/API_REFERENCE.md). Check your scripts for:
+
+- a field that had no effect (`site_name`, a misspelled name): remove it, or use the name the answer suggests;
+- a switch sent as a text or a number (`"true"`, `"false"`, `1`, `0`): send `true` or `false`;
+- `expires_days` of an API key sent as `""` or `false`: send `null` for a key that never expires;
+- `expires_in_days` of an EAB credential sent as `0`: send `null` for no end;
+- `permissions`, `allowed_networks` or `expires_at` sent to `PATCH /api/v2/account/apikeys/{id}`: they never changed the key, create a new one;
+- the limits of a policy (`max_validity_days`, `max_dns_names`) sent as a text or as 0: send a number, or `null` for no limit;
+- `ca_filter` of a webhook: it names one CA, not a list;
+- `require_approval: true` in the ACME settings: it never held an order, use a policy that requires approval.
+
+What an earlier version stored without a word is to be checked once:
+
+- **Policies**: a misspelled rule, or a limit written as a text, still does not apply. Open each policy and save it again.
+- **API keys**: one created with a misspelled restriction is open to every address. The list of keys shows the addresses of each.
+- **Settings**: a stored number that cannot be used is read as its default, or as the nearest accepted value when it is only out of bounds. A session timeout above 24 hours, which only the API accepted, counts as 24 hours. The system log names each setting: open **Settings** and save it again.
+
+#### HSM
+
+- **A provider stops at the first refused PIN.** Change the PIN in the provider, or choose **Retry** once the module accepts the stored one. No setting brings back the repeated attempts.
+- **Calls have a time limit of 15 seconds** (60 to make or list keys). For a slower module, raise **Time limit per call (seconds)** in the provider, up to 120, before you rely on it.
+- **A CA whose HSM key is not the key of its certificate stops signing.** It produced certificates and CRLs nobody could verify. Put the right key back in the module, then sync the keys.
+- API clients that test for `500` on a request that needs an HSM now receive `503` (try again later) or `409` (missing or wrong key).
+
+#### Alerts
+
+- **To switch the alerts of CAs off**, clear every day under **CA alert days before expiry** in **Settings** > **E-mail and alerts**, or send `"ca_alert_days": []` to `PUT /api/v2/system/alerts/expiry`.
+- **Failure e-mails go to the recipients of the expiry alerts** while these are on. To switch one off, send `PATCH /api/v2/settings/notifications` with `{"notification_type": "deploy_failed", "enabled": false}`; the other types are `acme_renewal_failed` and `auto_renewal`. For automatic renewal, clearing **Email me on failed renewals** also does it.
+- A certificate that automatic renewal cannot renew is announced once, not every 12 hours; **To handle** keeps it in sight.
+- A deployment that failed before the upgrade appears in **To handle** only when that failure is its last delivery and is not older than the retention of the deliveries (30 days by default).
+
+#### Webhooks and imports
+
+- A webhook with a CA filter no longer receives CSR submissions, template events, ACME preflights, update notices, nor any event whose CA is unknown. Add a webhook without a filter if you need them. A `ca_filter` that names no CA is refused with `400`.
+- A webhook subscribed to `*` receives the new events `ca.expiring`, `ca.expired`, `certificate.auto_renewal_failed` and `deployment.failed`.
+- `POST /api/v2/import/analyze` needs `write:certificates` instead of `read:certificates`. One import holds at most 1,000 private keys and 5,000 PEM blocks (`413` beyond), and a PKCS#12 file protected with more than 4,000,000 iterations is not opened.
+
+#### ACME, names and SSH
+
+- **Manual DNS through the API.** `POST /api/v2/acme/client/request` without `dns_provider_id` no longer submits the order by itself after two minutes: it answers `manual_dns: true`. Create the TXT record, then call `POST /api/v2/acme/client/orders/{id}/verify`.
+- **One-word server names.** A server certificate whose common name is one word carries it as a DNS name when the request gives no alternative name. A CA with DNS name constraints that do not cover this word refuses the request: give the full name.
+- **SSH setup scripts.** A server set up by an earlier script may trust the last CA only, or have its lines inside the `Match` block that ends `sshd_config`. Download the script of each CA again and run it: it adds the missing keys and sets the trust for every user. It ends with an error when sshd could not be checked or reloaded.
+
+#### Audit log
+
+- The user of an EST request made with a certificate was `mtls-client`; it is now `mtls:` followed by the common name of the certificate. Refusals have the new action `est_enroll_denied`.
+- Changing the role or the state of an account from its form is written as `role_change`, `user_activate` or `user_deactivate`; `user_update` stays for its other fields.
+- New actions: `approval_requested`, `approval_rejected`, `approval_vote_refused`, one `approval_expired` for each request, and `hsm_provider_suspended`, `hsm_provider_unavailable`, `hsm_provider_recovered` and `hsm_provider_retried`.
+
+#### Database
+
+- The upgrade adds tables, columns and indexes and needs no action.
+- **PostgreSQL whose time zone is not UTC**: the first start puts right the end of the CRL entries of revoked CAs and cross-certificates, and the dates of the cross-certificates, which 3.13 had left. SQLite is not concerned.
 
 ### Upgrading to v3.13
 
@@ -422,13 +521,35 @@ Some changes below were already delivered by a 2.254.N security update; each say
 - **SQLite runs in WAL.** At its first start 3.0 switches the SQLite database to write-ahead logging: reads no longer wait for a write, and `ucm.db-wal` and `ucm.db-shm` sit beside `ucm.db`. The last writes can be in `ucm.db-wal` only, UCM stopped or not: a copy by hand takes `ucm.db` and, when it exists, `ucm.db-wal` (as `<copy>-wal`), as the commands of this guide do; a copy put back first removes the `ucm.db-wal` and `ucm.db-shm` beside it. Never delete `ucm.db-wal` or `ucm.db-shm` otherwise: the writes the log holds are lost. A write that meets another one waits up to 5 seconds, without stopping the other requests, then answers `503` with `Retry-After: 5`. Keep the database on a local filesystem: SQLite's WAL does not work over a network filesystem (https://www.sqlite.org/wal.html).
 - **A copy of the SQLite database before the upgrade.** At its first start on a 2.254 SQLite database, before changing anything, 3.0 copies it next to itself as `ucm.db.2.254-before-3.0` (`/opt/ucm/data/` for the packages and the image, so the Docker data volume keeps it), mode 0600 and with the owner of the database. The copy goes through SQLite's online backup, so it includes what the WAL holds, and is checked (integrity, the 2.254 migration registry, the row count of every table). It takes about the size of the database: the start checks that this size plus 8 MB is free. When the copy cannot be taken or checked, the start stops, the database is left as it was and the log says why, how much space is needed and where. UCM never deletes the copy and it is not listed among the backup archives: remove it yourself once 3.0 suits you.
 - **When an upgrade stops partway.** Once the copy is checked, and before the first upgrade step, 3.0 records in the database that the upgrade has started (a table named `_upgrade_from_2_254_started`, which the copy does not hold and which a completed upgrade removes). A start that finds this record does not copy the database again, since it is no longer the 2.254 one: it keeps the existing copy and says `kept the copy taken by an earlier start` in the log, or, when that copy is missing or fails its check, says that no copy of the 2.254 database exists, makes none, and resumes the upgrade. A start on a database without the record (the copy put back, or a 2.254 database that was never upgraded) takes a fresh copy that replaces the previous one. The `dry-run` and `status` commands of `migration_runner.py` say which of these applies, and where the copy is, without writing anything.
-- **Going back to 2.254 with that copy.** Stop UCM, put the copy back in place of the database, remove the `-wal` and `-shm` files left by 3.0, then reinstall the 2.254 package or start the 2.254 image on the same volume. Everything written by 3.0 since the upgrade is lost. Do the same after an upgrade that failed: put the copy back before starting 2.254, never start 2.254 on the half-upgraded database, because the steps already applied have changed tables that 2.254 reads and writes. If 2.254 was started on it anyway, the next 3.0 start keeps the original copy, and what 2.254 wrote in between is not in that copy. On a package installation:
+- **Going back to 2.254 with that copy.** Everything 3.x wrote since the upgrade is lost, **revocations included**: a certificate revoked since then is good again for the CRL and the OCSP responder of 2.254, a certificate issued since then is unknown to it, and its CRL numbers start again below those already published (RFC 5280 section 5.2.3 wants them to grow). Set the 3.x database aside, never overwrite it: it is the only record of what must be done again. Do the same after an upgrade that failed: put the copy back before starting 2.254, never start 2.254 on the half-upgraded database, because the steps already applied have changed tables that 2.254 reads and writes. If 2.254 was started on it anyway, the next 3.0 start keeps the original copy, and what 2.254 wrote in between is not in that copy.
+  1. While 3.x still runs, take a backup archive and download it. 2.254 cannot read it, a later 3.x can.
+  2. Stop UCM, move the 3.x database away and put the copy in its place. On a package installation:
 
-  ```bash
-  sudo systemctl stop ucm
-  sudo cp -p /opt/ucm/data/ucm.db.2.254-before-3.0 /opt/ucm/data/ucm.db
-  sudo rm -f /opt/ucm/data/ucm.db-wal /opt/ucm/data/ucm.db-shm
-  ```
+     ```bash
+     sudo systemctl stop ucm
+     for s in "" -wal -shm; do
+       sudo test ! -e /opt/ucm/data/ucm.db$s || sudo mv /opt/ucm/data/ucm.db$s /opt/ucm/data/ucm.db.3x$s
+     done
+     sudo cp -p /opt/ucm/data/ucm.db.2.254-before-3.0 /opt/ucm/data/ucm.db
+     ```
+  3. List what was revoked and issued since the upgrade, and the last CRL number of each CA (UTC dates; replace the one below by that of the upgrade):
+
+     ```bash
+     sudo python3 - /opt/ucm/data/ucm.db.3x 2026-12-01 <<'EOF'
+     import sqlite3, sys
+     db, since = sqlite3.connect(sys.argv[1]), sys.argv[2]
+     revoked = ("SELECT a.descr, r.serial_number, r.revoke_reason, r.revoked_at FROM {} r "
+                "LEFT JOIN certificate_authorities a ON a.refid = r.caref WHERE r.revoked_at >= :since")
+     for title, query in (
+         ("Revoked", " UNION ".join(map(revoked.format, ("revoked_serials", "certificates", "certificate_authorities")))),
+         ("Issued", "SELECT a.descr, c.serial_number, c.subject_cn, c.created_at FROM certificates c "
+                    "JOIN certificate_authorities a ON a.refid = c.caref WHERE c.crt IS NOT NULL AND c.created_at >= :since"),
+         ("Last CRL", "SELECT a.descr, MAX(m.crl_number) FROM crl_metadata m "
+                      "JOIN certificate_authorities a ON a.id = m.ca_id GROUP BY a.id")):
+         print(title, *db.execute(query, {"since": since}), sep="\n  ")
+     EOF
+     ```
+  4. Reinstall the 2.254 package, or start the 2.254 image on the same volume. Import the certificates issued since the upgrade, revoke again every certificate of the first list, then regenerate the CRL of each CA until its number is above the last one 3.x published.
 - **PostgreSQL: UTF8 only.** A database whose `server_encoding` is not `UTF8` (`SQL_ASCII`, the default of a cluster created under the C locale) is refused at startup and by the package's check, with its encoding named; 2.254 failed on it too, without naming it. Create a UTF8 database as the Admin Guide shows (PostgreSQL Backend) and point `DATABASE_URL` at it.
 - **PostgreSQL: back the database up yourself.** No copy is taken on PostgreSQL; the upgrade log says so. Stop UCM, then run `pg_dump` on the database before installing 3.0.
 - **A longer first start on a large database.** The first start of 3.0 reads every stored certificate once, in batches (subject index, key size, serial spelling): on 255,000 certificates and a million audit lines it was measured at about 31 seconds on SQLite and 50 on PostgreSQL until the service answers, growing in proportion to the number of certificates and of audit lines (the step that keeps a user id from being handed out again reads the audit log: under a second of the 27 seconds of upgrade measured on SQLite, 44 on PostgreSQL), longer on a slow disk or a busy host. The service answers nothing until it ends. The log shows each step of the upgrade with its start, its end and its duration, and a progress line at most every 30 seconds while a step reads certificates. Let it finish: stopped, the upgrade starts over at the next start.
@@ -528,7 +649,7 @@ Some changes below were already delivered by a 2.254.N security update; each say
 - CA import: a new CA or certificate whose issuer is stored as a root and as a cross or link certificate of the same key is chained under the root, a pending CA's installed certificate included. A CA or certificate already chained under the cross or link certificate stays there: the hourly chain repair applies this preference only to one with no parent recorded. It does not protect a CA whose parent is proven wrong, which the chain repair removes as described under *CA hierarchy* above. A CA with no recorded parent and no authority key identifier now resolves its issuer to the root for its chain status, and an export that completes a missing chain adds the root, where either could pick the cross or link certificate before.
 - Windows enrollment, XCEP without its own CA: 2.x answered GetPolicies with 503 when only the WSTEP CA was set. The upgrade, like the restore of a 2.x backup, switches XCEP off in that case, so clients still get no policy; switch it on to serve the policy of the WSTEP CA.
 - Windows enrollment, keytab: the keytab of 2.x becomes that of the default profile at the first start, and UCM composes the file the acceptor reads from the keytabs of all profiles. A forest added later gets its own profile and keytab; nothing is merged by hand.
-- Duplicate serial numbers: the upgrade adds a unique index on the serial number within each CA. Where certificates of one CA share a serial, it changes none of them, logs their identifiers and reports `serial_unique_index_pending` in `/health`; delete all but one of each (revoke it first if it is in use), then restart UCM, which creates the index at the next start. Until then a full backend switch is refused, and so is the restore of an archive holding them onto a database with the index.
+- Duplicate serial numbers: the upgrade adds a unique index on the serial number within each CA. Where certificates of one CA share a serial, it changes none of them, logs their identifiers and reports `serial_unique_index_pending` in `/health`; delete all but one of each, then restart UCM, which creates the index at the next start. A CRL names a certificate by its serial alone, so revoking one of them revokes them all: when one is in use, renew it and put the new certificate in service first, then revoke and delete what still carries the serial, the previous version the renewal kept included. Until then a full backend switch is refused, and so is the restore of an archive holding them onto a database with the index.
 - Subject uniqueness per CA is new and off on every CA the upgrade carries over: no request is refused for a subject already issued until you switch it on in the CA settings.
 - Key defaults: a request that names no key, and whose template names none, was RSA-2048 in 2.x and refused when a policy forbade it. 3.0 takes the first of RSA-2048, RSA-3072, EC-P256 and EC-P384 that the policies and the CA's compliance profile allow (3.9 then tries RSA-4096, EC-P521 and the other keys UCM issues); name the key in the request to keep a fixed result.
 - CA digest: an intermediate CA created without a digest (`auto`) is now signed with a hash at least as strong as the parent key's own (SHA-384 under a P-384 parent, where 2.x could choose SHA-256 for an RSA child). Existing certificates are not reissued.
