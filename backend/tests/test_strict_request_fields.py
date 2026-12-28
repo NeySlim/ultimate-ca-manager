@@ -145,7 +145,21 @@ def test_every_alert_with_recipients_of_its_own_can_be_given_them(app, auth_clie
             db.session.commit()
 
 
-def test_what_the_other_forms_send_is_accepted(auth_client, unchanged):
+@pytest.fixture
+def alerts_restored(app):
+    """The alert configurations after the test are those before it."""
+    from models.email_notification import NotificationConfig as Row
+    columns = [c.key for c in Row.__table__.columns]
+    with app.app_context():
+        before = [{c: getattr(row, c) for c in columns} for row in Row.query.all()]
+    yield
+    with app.app_context():
+        Row.query.delete()
+        db.session.add_all([Row(**values) for values in before])
+        db.session.commit()
+
+
+def test_what_the_other_forms_send_is_accepted(auth_client, unchanged, alerts_restored):
     """The fields the setting pages send beside those of their own section."""
     for method, path, body in (
             ('patch', '/api/v2/est/config', {'certificate_names': 'any'}),
