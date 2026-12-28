@@ -7,8 +7,10 @@ from flask import request, g
 from auth.unified import require_auth
 from utils.ha import ha_enabled
 from utils.json_body import optional_json_object
+from utils.request_fields import BOOL, Body, accepts, choice, whole_number
 from utils.response import success_response, error_response
 from services.audit_service import AuditService
+from services.settings_registry import SETTINGS
 import logging
 
 logger = logging.getLogger(__name__)
@@ -257,6 +259,10 @@ def get_update_settings():
 
 @bp.route('/api/v2/system/updates/settings', methods=['PATCH'])
 @require_auth(['admin:system'])
+@accepts(Body({
+    'channel': choice('stable', 'rc'), 'hour': SETTINGS['auto_update_hour'].written_as(),
+    'auto_install': BOOL, 'popup_enabled': BOOL,
+}, read_only=('popup_baseline_version', 'can_auto_update', 'ha_mode', 'update_campaign')))
 def update_update_settings():
     """Update the update automation settings (#301)"""
     from services.updates import (
@@ -267,16 +273,6 @@ def update_update_settings():
 
     data = request.json or {}
 
-    if 'channel' in data:
-        if data['channel'] not in ('stable', 'rc'):
-            return error_response("channel must be 'stable' or 'rc'", 400)
-    if 'hour' in data:
-        if not isinstance(data['hour'], int) or not 0 <= data['hour'] <= 23:
-            return error_response("hour must be an integer between 0 and 23", 400)
-    if 'auto_install' in data and not isinstance(data['auto_install'], bool):
-        return error_response("auto_install must be a boolean", 400)
-    if 'popup_enabled' in data and not isinstance(data['popup_enabled'], bool):
-        return error_response("popup_enabled must be a boolean", 400)
     from services.updates import is_container_install
     if data.get('auto_install') and is_container_install():
         return error_response(
@@ -290,7 +286,7 @@ def update_update_settings():
     if 'channel' in data:
         changes[UPDATE_CHANNEL_KEY] = data['channel']
     if 'hour' in data:
-        changes[AUTO_UPDATE_HOUR_KEY] = str(data['hour'])
+        changes[AUTO_UPDATE_HOUR_KEY] = str(whole_number(data['hour']))
     if 'auto_install' in data:
         changes[AUTO_UPDATE_ENABLED_KEY] = 'true' if data['auto_install'] else 'false'
     if 'popup_enabled' in data:

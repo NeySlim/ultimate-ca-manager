@@ -7,6 +7,7 @@ from auth.unified import has_permission, require_auth
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.ssrf_protection import validate_url_not_cloud_metadata
 from utils.port_number import port_number
+from utils.request_fields import BOOL, CHECKED, Body, accepts, choice, nullable, text
 from utils.secret_target import changed_targets, keeps_saved_secret, retarget_error
 from models import db
 from services.audit_service import AuditService
@@ -164,6 +165,16 @@ def _smtp_retarget_check(smtp, data):
 
 @bp.route('/api/v2/settings/email', methods=['PATCH'])
 @require_auth(['write:settings'])
+@accepts(Body({
+    'enabled': BOOL, 'smtp_port': CHECKED, 'smtp_security': CHECKED, 'smtp_tls': nullable(BOOL),
+    'smtp_ssl': nullable(BOOL), 'smtp_auth': nullable(BOOL),
+    'smtp_auth_method': choice('none', 'password', 'oauth2'), 'smtp_content_type': choice('html', 'text', 'both'),
+    **{key: nullable(text()) for key in (
+        'smtp_host', 'smtp_username', 'from_name', 'from_email', 'smtp_oauth_provider', 'smtp_oauth_tenant_id',
+        'smtp_oauth_client_id', 'smtp_oauth_authorize_url', 'smtp_oauth_token_url', 'smtp_oauth_scope',
+        'smtp_oauth_redirect_uri')},
+    'smtp_password': nullable(text(secret=True)), 'smtp_oauth_client_secret': nullable(text(secret=True)),
+}, read_only=('id', 'has_oauth_client_secret', 'has_oauth_refresh_token')))
 def update_email_settings():
     """Update email/SMTP settings"""
     from models.email_notification import SMTPConfig
@@ -210,7 +221,7 @@ def update_email_settings():
             smtp.smtp_use_ssl = bool(data['smtp_ssl'])
     if 'smtp_auth' in data:
         smtp.smtp_auth = bool(data['smtp_auth'])
-    if 'smtp_content_type' in data and data['smtp_content_type'] in ('html', 'text', 'both'):
+    if 'smtp_content_type' in data:
         smtp.smtp_content_type = data['smtp_content_type']
     if 'from_name' in data:
         smtp.smtp_from_name = data['from_name']  # Model uses smtp_from_name

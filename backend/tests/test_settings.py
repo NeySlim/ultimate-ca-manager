@@ -448,9 +448,10 @@ class TestEmailSettings:
             assert_success(r)
 
     def test_patch_email_content_type_invalid(self, auth_client):
-        """Invalid content type should be ignored."""
+        """An invalid content type is refused by its name."""
         r = patch_json(auth_client, '/api/v2/settings/email', {'smtp_content_type': 'xml'})
-        assert_success(r)
+        assert_error(r, 400)
+        assert 'smtp_content_type' in r.get_json()['message']
 
     def test_test_email_no_address(self, auth_client):
         r = post_json(auth_client, '/api/v2/settings/email/test', {})
@@ -549,7 +550,7 @@ class TestNotificationSettings:
     def test_patch_notification_create_new(self, auth_client):
         """Create a new notification config via PATCH."""
         r = patch_json(auth_client, '/api/v2/settings/notifications', {
-            'notification_type': 'cert_expiry',
+            'notification_type': 'cert_issued',
             'enabled': True,
             'recipients': ['admin@test.local'],
             'threshold_days': 30,
@@ -562,7 +563,7 @@ class TestNotificationSettings:
     def test_patch_notification_update_by_type(self, auth_client):
         """Update existing notification config by type."""
         r = patch_json(auth_client, '/api/v2/settings/notifications', {
-            'notification_type': 'cert_expiry',
+            'notification_type': 'cert_issued',
             'enabled': False,
         })
         assert_success(r)

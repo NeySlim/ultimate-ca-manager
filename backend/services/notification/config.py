@@ -8,6 +8,10 @@ from ._constants import (
 
 logger = logging.getLogger(__name__)
 
+# The types a configuration row may have: those something sends
+NOTIFICATION_TYPES = (CERT_EXPIRING, CRL_EXPIRING, CERT_ISSUED, CERT_REVOKED, CA_CREATED, SECURITY_ALERT,
+                      PASSWORD_CHANGED)
+
 
 class NotificationConfigMixin:
 

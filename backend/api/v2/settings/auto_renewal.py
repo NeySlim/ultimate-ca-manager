@@ -16,6 +16,8 @@ from models import db, SystemConfig
 from utils.db_transaction import safe_commit
 from services.audit_service import AuditService
 from services.auto_renewal_service import MIN_RENEWABLE_LIFETIME, AutoRenewalService
+from services.settings_registry import SETTINGS, bool_permissive
+from utils.request_fields import BOOL, TEXTS, Body, accepts, whole_number
 import json
 import logging
 
@@ -25,16 +27,10 @@ logger = logging.getLogger(__name__)
 
 # 'approval' is the source of a certificate an approval issued (#510); never selected by default
 ALLOWED_SOURCES = {'scep', 'acme', 'est', 'manual', 'webui', 'api', 'approval'}
-MIN_DAYS = 1
-MAX_DAYS = 365
 
 
-def _bool(value, default=False):
-    if isinstance(value, bool):
-        return value
-    if value is None:
-        return default
-    return str(value).strip().lower() in ('1', 'true', 'yes', 'on')
+def _bool(raw, default):
+    return default if raw is None else bool_permissive(raw, False)
 
 
 def _load():
@@ -73,6 +69,10 @@ def get_auto_renewal_settings():
 
 @bp.route('/api/v2/settings/auto-renewal', methods=['PATCH'])
 @require_auth(['write:settings'])
+@accepts(Body({
+    'enabled': BOOL, 'days_before_expiry': SETTINGS['auto_renewal_days'].written_as(), 'renewal_sources': TEXTS,
+    'notify_on_renewal': BOOL, 'notify_on_failure': BOOL, 'notify_emails': TEXTS,
+}, read_only=('min_lifetime_seconds',)))
 def update_auto_renewal_settings():
     """Update generic auto-renewal configuration."""
     data, refused = optional_json_object()
@@ -81,34 +81,22 @@ def update_auto_renewal_settings():
 
     # Validate
     if 'days_before_expiry' in data:
-        try:
-            days = int(data['days_before_expiry'])
-        except (TypeError, ValueError):
-            return error_response('days_before_expiry must be an integer', 400)
-        if not (MIN_DAYS <= days <= MAX_DAYS):
-            return error_response(
-                f'days_before_expiry must be between {MIN_DAYS} and {MAX_DAYS}', 400
-            )
-        data['days_before_expiry'] = days
+        data['days_before_expiry'] = whole_number(data['days_before_expiry'])
 
     if 'renewal_sources' in data:
-        srcs = data['renewal_sources']
-        if not isinstance(srcs, list):
-            return error_response('renewal_sources must be a list', 400)
-        normalized = []
-        for s in srcs:
-            s = str(s).strip().lower()
-            if s and s in ALLOWED_SOURCES and s not in normalized:
-                normalized.append(s)
-        data['renewal_sources'] = normalized
+        sources = list(dict.fromkeys(s.strip().lower() for s in data['renewal_sources'] if s.strip()))
+        unknown = [s for s in sources if s not in ALLOWED_SOURCES]
+        if unknown:
+            # Dropped without a word, its certificates would not be renewed
+            return error_response(
+                f"renewal_sources: unknown source {unknown[0][:40]} (one of: {', '.join(sorted(ALLOWED_SOURCES))})", 400,
+                details={'reason': 'invalid_value', 'field': 'renewal_sources'})
+        data['renewal_sources'] = sources
 
     if 'notify_emails' in data:
-        emails = data['notify_emails']
-        if not isinstance(emails, list):
-            return error_response('notify_emails must be a list', 400)
         cleaned = []
-        for e in emails:
-            e = str(e).strip()
+        for e in data['notify_emails']:
+            e = e.strip()
             if not e:
                 continue
             if '@' not in e or len(e) > 320:
@@ -118,7 +106,7 @@ def update_auto_renewal_settings():
 
     # Persist
     if 'enabled' in data:
-        set_config('auto_renewal_enabled', 'true' if _bool(data['enabled']) else 'false')
+        set_config('auto_renewal_enabled', 'true' if data['enabled'] else 'false')
     if 'days_before_expiry' in data:
         set_config('auto_renewal_days', str(data['days_before_expiry']))
     if 'renewal_sources' in data:
@@ -126,12 +114,12 @@ def update_auto_renewal_settings():
     if 'notify_on_renewal' in data:
         set_config(
             'auto_renewal_notify_on_renewal',
-            'true' if _bool(data['notify_on_renewal']) else 'false',
+            'true' if data['notify_on_renewal'] else 'false',
         )
     if 'notify_on_failure' in data:
         set_config(
             'auto_renewal_notify_on_failure',
-            'true' if _bool(data['notify_on_failure']) else 'false',
+            'true' if data['notify_on_failure'] else 'false',
         )
     if 'notify_emails' in data:
         set_config('auto_renewal_notify_emails', json.dumps(data['notify_emails']))
