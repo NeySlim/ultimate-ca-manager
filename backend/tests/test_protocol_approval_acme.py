@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from models import CA, Certificate, db
 from models.acme_models import AcmeAccount, AcmeLocalDomain, AcmeOrder
 from models.crl import CRLMetadata
+from models.policy import ApprovalRequest
 from models.revoked_serial import RevokedSerial
 from tests.protocol_approval_support import approval_policy, approve, expire, reject, requests_of
 from tests.test_acme_server_rfc_conformance import _b64u, _csr_pem, _new_account, _ready_order, _signed
@@ -45,6 +46,9 @@ def acme_ca(app, create_ca, monkeypatch):
         _ACCOUNTS.clear()
         db.session.flush()
         refid = db.session.get(CA, ca['id']).refid
+        # A decided request outlives its policy, deleted by a test: approval_policy no longer finds it
+        issued = db.session.query(Certificate.id).filter_by(caref=refid)
+        ApprovalRequest.query.filter(ApprovalRequest.certificate_id.in_(issued)).delete(synchronize_session=False)
         Certificate.query.filter_by(caref=refid).delete(synchronize_session=False)
         # What a revocation leaves, whose foreign keys PostgreSQL enforces
         CRLMetadata.query.filter_by(ca_id=ca['id']).delete(synchronize_session=False)
