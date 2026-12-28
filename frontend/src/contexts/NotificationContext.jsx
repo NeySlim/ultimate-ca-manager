@@ -16,15 +16,18 @@ const TOAST_TONES = { success: ['check', 'good'], error: ['warning', 'bad'], war
 
 /**
  * What the line shows: the newest message, except that a success, an information or a warning event of the
- * server waits for the end of a passing warning, which it would push off the screen before it is read.
+ * server waits for the end of the passing warning it would push off the screen before it is read; not of one
+ * covered already, by a message that may stay.
  */
 const passing = (toast) => toast.type === 'warning' && toast.duration > 0 && !toast.event
 const yields = (toast) => toast.type === 'success' || toast.type === 'info' || (toast.type === 'warning' && toast.event)
 function lineOf(toasts) {
+  const kept = toasts.findLast((toast) => !yields(toast))
+  const shown = kept && passing(kept) ? kept : toasts.at(-1)
   const warned = toasts.some(passing)
-  const shown = toasts.findLast((toast) => !(warned && yields(toast)))
-  // A warning that is covered, and what waits behind one, keep their time
-  const waiting = new Set(toasts.filter((toast) => toast !== shown && warned && (passing(toast) || yields(toast))).map((toast) => toast.id))
+  // A warning that is covered keeps its time, and so does what waits behind one until a newer message shows
+  const waiting = new Set(toasts.filter((toast) => toast !== shown && warned
+    && (passing(toast) || (yields(toast) && !yields(shown)))).map((toast) => toast.id))
   return { shown, waiting }
 }
 
