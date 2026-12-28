@@ -166,7 +166,7 @@ def test_a_body_that_is_not_an_object_is_refused(app, auth_client, method, url, 
         me = User.query.filter_by(username='admin').first().id
     r = getattr(auth_client, method)(url.format(me=me), json=body)
     assert r.status_code == 400, r.data
-    assert r.get_json()['message'] == 'JSON body must be an object'
+    assert r.get_json()['message'] in ('JSON body must be an object', 'Request body must be a JSON object')
 
 
 ISSUING_ROUTES = [

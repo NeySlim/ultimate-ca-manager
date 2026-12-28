@@ -51,15 +51,8 @@ class SessionCleanupTask:
             if not os.path.isdir(data_dir):
                 return
 
-            # Get max lifetime from DB (default 24h)
-            max_lifetime = 86400
-            try:
-                from models import SystemConfig
-                config = SystemConfig.query.filter_by(key='session_max_lifetime').first()
-                if config and config.value:
-                    max_lifetime = int(config.value)
-            except Exception:
-                pass
+            from services.settings_registry import effective
+            max_lifetime = effective('session_max_lifetime')
 
             # Add 1h buffer to avoid cleaning sessions that are still borderline valid
             cutoff = time.time() - max_lifetime - 3600

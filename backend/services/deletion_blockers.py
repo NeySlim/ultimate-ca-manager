@@ -270,10 +270,8 @@ def setting_names_ca(value, ca, by_number=True) -> bool:
 
 def _int_or_none(value):
     """The number the readers' int() takes from a setting ('05' and ' +5' are 5), or None."""
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
+    from services.settings_registry import stored_id
+    return stored_id(value)
 
 
 def _ca_setting_blockers(ca) -> Iterator[DeletionBlocker]:

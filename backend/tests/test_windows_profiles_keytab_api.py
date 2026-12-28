@@ -56,8 +56,9 @@ def test_the_profile_api_carries_no_second_keytab_path(auth_client, profiles):  
     assert _upload(auth_client, TWO, profiles.two).status_code == 200
     got = auth_client.get(f'{URL}/{profiles.two}').get_json()['data']
     assert got['keytab_set'] is True and 'keytab' not in got
-    r = auth_client.put(f'{URL}/{profiles.two}', json={'keytab': 'AAAA', 'keytab_set': False})
-    assert r.status_code == 200
+    r = auth_client.put(f'{URL}/{profiles.two}', json={'keytab': 'AAAA'})
+    assert r.status_code == 400 and 'keytab' in r.get_json()['message']
+    assert auth_client.put(f'{URL}/{profiles.two}', json={'keytab_set': False}).status_code == 200
     assert auth_client.get(f'{URL}/{profiles.two}').get_json()['data']['keytab_set'] is True
 
 

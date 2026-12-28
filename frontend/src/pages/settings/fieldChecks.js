@@ -1,7 +1,8 @@
 /**
  * Bounds the interface knows, checked before a save leaves the page: a value out of them
  * is marked on its field and nothing is sent. Keys: a setting name, or `<part>.<field>`
- * for a part saved by its own route (syslog, auto-renewal).
+ * for a part saved by its own route (syslog, auto-renewal). The bounds of the numbers are the
+ * server's: contracts/setting_bounds.json.
  */
 const text = (v) => (v === null || v === undefined ? '' : String(v)).trim()
 const isInt = (v) => /^\d+$/.test(text(v))

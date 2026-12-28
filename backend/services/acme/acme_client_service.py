@@ -41,6 +41,7 @@ from utils import key_algorithms, ssrf_protection
 from utils.ca_profile import default_digest_for_key_type
 from utils.signing_hash import HASH_BY_NAME, signing_hash_for
 from utils.san_parse import strip_wildcard
+from services.settings_registry import effective
 from services.acme.dns_txt_lock import txt_record_lock
 from services.acme.single_txt_value import apex_and_wildcard_refusal, keep_for_another_order, txt_lock_name
 from services.acme.order_lease import LEASE_LOST
@@ -172,11 +173,7 @@ def csr_identifiers_match_order(
 
 def get_stored_tls_alpn_port() -> int:
     """Stored TLS-ALPN-01 listen port (``acme.client.tls_alpn_port``); 443 when missing or invalid."""
-    cfg = SystemConfig.query.filter_by(key='acme.client.tls_alpn_port').first()
-    try:
-        return int(cfg.value) if cfg and cfg.value else 443
-    except (TypeError, ValueError):
-        return 443
+    return effective('acme.client.tls_alpn_port')
 
 
 def _legacy_directory_url() -> Optional[str]:
@@ -296,7 +293,6 @@ class AcmeClientService:
         # is overwritten at registration. The settings API reporting None for
         # the same key is not a contradiction -- it answers "what did the
         # operator configure", not "what will be registered".
-        from services.settings_registry import effective
 
         email = effective('acme.client.email')
         alg_cfg = SystemConfig.query.filter_by(key='acme.client.account_key_type').first()

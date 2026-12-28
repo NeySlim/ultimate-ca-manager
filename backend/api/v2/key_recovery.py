@@ -47,6 +47,7 @@ from models.key_recovery import (
 from utils.pagination import parse_request_pagination, parse_request_sort, rank_of
 from services.audit_service import AuditService
 from services.cert.versions import certificate_digest, versions_of
+from services.settings_registry import effective
 
 logger = logging.getLogger(__name__)
 
@@ -98,19 +99,11 @@ def _dual_control_enabled():
 
 
 APPROVAL_HOURS_KEY = 'key_recovery_approval_hours'
-APPROVAL_HOURS_DEFAULT = 168
-APPROVAL_HOURS_MIN, APPROVAL_HOURS_MAX = 1, 720
 
 
 def approval_hours():
-    """How long a new approval stands; the default for a stored value out of bounds or unreadable."""
-    from utils.config_snapshot import config_row
-    row = config_row(APPROVAL_HOURS_KEY)
-    try:
-        hours = int(row.value)
-    except (AttributeError, TypeError, ValueError):
-        return APPROVAL_HOURS_DEFAULT
-    return hours if APPROVAL_HOURS_MIN <= hours <= APPROVAL_HOURS_MAX else APPROVAL_HOURS_DEFAULT
+    """How long a new approval stands, always within its bounds."""
+    return effective(APPROVAL_HOURS_KEY)
 
 
 def _audit(action, req, *, success=True, extra=None):

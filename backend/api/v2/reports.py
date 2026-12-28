@@ -6,6 +6,7 @@ from flask import Blueprint, request, Response
 from auth import ca_scope
 from auth.unified import require_auth
 from utils.json_body import optional_json_object
+from utils.request_fields import BOOL, CHECKED, OBJECT, Body
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from utils.sanitize import content_disposition
@@ -247,6 +248,10 @@ def get_schedule_settings():
     return success_response(data=schedules)
 
 
+_SCHEDULE_BODY = Body({'enabled': BOOL, **{key: CHECKED for key in (
+    'frequency', 'time', 'day_of_week', 'day_of_month', 'recipients', 'format')}})
+
+
 @bp.route('/api/v2/reports/schedule', methods=['PUT'])
 @require_auth(['write:settings'])
 def update_schedule_settings():
@@ -255,12 +260,16 @@ def update_schedule_settings():
     if refused:
         return refused
     
+    refused = Body({key: OBJECT for key in schedulable_reports()}).refuse(data)
+    if refused:
+        return refused
     accepted = {}  # written once every entry has been checked
     for report_key in schedulable_reports():
         if report_key in data:
             sched = data[report_key]
-            if not isinstance(sched, dict):
-                return error_response(f"Invalid schedule for {report_key}", 400)
+            refused = _SCHEDULE_BODY.refuse(sched, prefix=f'{report_key}.')
+            if refused:
+                return refused
             # Validate frequency
             freq = sched.get('frequency', 'weekly')
             if freq not in ('daily', 'weekly', 'monthly'):
@@ -296,7 +305,7 @@ def update_schedule_settings():
                 return refused
             
             accepted[report_key] = {
-                'enabled': bool(sched.get('enabled', False)),
+                'enabled': sched.get('enabled', False),
                 'frequency': freq,
                 'time': time_val,
                 'day_of_week': dow,

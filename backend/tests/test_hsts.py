@@ -79,10 +79,10 @@ class TestHstsOptions:
             _set_cfg('hsts_max_age', 'not-a-number')
             assert build_hsts_header() == 'max-age=31536000; includeSubDomains'
 
-    def test_negative_max_age_clamped(self, app):
+    def test_negative_max_age_reads_as_the_default(self, app):
         with app.app_context():
             _set_cfg('hsts_max_age', '-5')
-            assert build_hsts_header() == 'max-age=0; includeSubDomains'
+            assert build_hsts_header() == 'max-age=31536000; includeSubDomains'
 
 
 class TestHstsEnvLocked:

@@ -198,7 +198,13 @@ def test_switching_to_compatibility_refuses_a_ca_that_cannot_sign(app, auth_clie
     assert _stored(app, KEY) is None
 
 
-@pytest.mark.parametrize('blank', [' ', 123, True], ids=['space', 'number', 'true'])
+@pytest.mark.parametrize('signer', [123, True])
+def test_a_signer_that_is_not_a_text_is_refused(app, auth_client, signer):
+    r = _patch(auth_client, {'signer_cert_refid': signer})
+    assert r.status_code == 400 and 'signer_cert_refid' in r.get_json()['message'], r.get_json()
+
+
+@pytest.mark.parametrize('blank', ['', ' '], ids=['empty', 'space'])
 @pytest.mark.parametrize('with_ca', [False, True], ids=['switch_alone', 'ca_in_the_request'])
 def test_a_signer_field_stored_empty_is_no_dedicated_signer(app, auth_client, tsa, ed_ca, blank, with_ca):
     tsa(tsa_ca_refid=ed_ca)

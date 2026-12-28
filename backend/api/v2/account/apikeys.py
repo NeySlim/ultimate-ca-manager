@@ -9,6 +9,7 @@ from auth.unified import AuthManager, require_auth, has_permission
 from auth.permissions import VALID_RESOURCES, get_access, held_permissions
 from services.audit_service import AuditService
 from utils.json_body import optional_json_object
+from utils.request_fields import CHECKED, CHECKED_SECRET, Body, accepts, nullable, number, whole_number
 from utils.response import success_response, error_response, created_response
 from utils.db_transaction import safe_commit
 from services.api_key_revocation import created_suffix, end_descendants, revoke_or_delete
@@ -143,8 +144,16 @@ def _with_scope(api_key, scoped):
     return data
 
 
+# The holder's proof, read by confirm_account_holder
+_PROOF = {'password': CHECKED_SECRET, 'code': CHECKED_SECRET}
+_LIFETIME = nullable(number(0, 36500))
+
+
 @bp.route('/api/v2/account/apikeys', methods=['POST'])
 @require_auth(ca_scoped=True)
+@accepts(Body({
+    'name': CHECKED, 'permissions': CHECKED, 'expires_days': _LIFETIME, 'expires_in_days': _LIFETIME,
+    'allowed_networks': CHECKED, **_PROOF}))
 def create_api_key():
     """
     Create new API key
@@ -176,7 +185,7 @@ def create_api_key():
         return error_response('Permissions are required', 400)
 
     if not isinstance(data['permissions'], list):
-        return error_response('Permissions must be a list', 400)
+        return error_response('permissions must be a list', 400)
 
     # Validate permissions format — users cannot grant permissions they don't have
     user_perms = _owner_permissions()
@@ -192,7 +201,7 @@ def create_api_key():
                 return error_response(_NARROW_CALLER, 403)
             continue
 
-        if ':' in perm:
+        if isinstance(perm, str) and ':' in perm:
             category, resource = perm.split(':', 1)
             if category not in valid_categories and category not in ['*']:
                 return error_response(f'Invalid permission category: {category}', 400)
@@ -247,6 +256,9 @@ def create_api_key():
     #   - key absent           -> default to 365 days
     #   - explicit None / 0    -> never expires
     #   - positive int         -> N days
+    if 'expires_days' in data and data.get('expires_in_days', data['expires_days']) != data['expires_days']:
+        return error_response('expires_days and expires_in_days disagree: send expires_days only', 400,
+                              details={'reason': 'invalid_value', 'field': 'expires_in_days'})
     if 'expires_days' in data:
         raw_expires = data.get('expires_days')
     elif 'expires_in_days' in data:
@@ -254,15 +266,7 @@ def create_api_key():
     else:
         raw_expires = 365
 
-    if raw_expires in (None, 0, '', '0'):
-        expires_days = None
-    else:
-        try:
-            expires_days = int(raw_expires)
-            if expires_days < 0:
-                return error_response('expires_days must be >= 0', 400)
-        except (TypeError, ValueError):
-            return error_response('expires_days must be an integer or null', 400)
+    expires_days = whole_number(raw_expires) or None
     # After the cheap refusals: an authenticator code is spent by the check
     refused = _session_proof()
     if refused:
@@ -323,6 +327,9 @@ def get_api_key(key_id):
 
 @bp.route('/api/v2/account/apikeys/<int:key_id>', methods=['PATCH'])
 @require_auth(ca_scoped=True)
+@accepts(Body({'name': CHECKED}, read_only=(
+    'id', 'key_prefix', 'permissions', 'created_at', 'expires_at', 'last_used_at', 'is_active', 'is_expired',
+    'allowed_networks', 'ca_scopes')))
 def update_api_key(key_id):
     """
     Update API key (name only, can't change permissions)
@@ -346,6 +353,13 @@ def update_api_key(key_id):
     data, refused = optional_json_object()
     if refused:
         return refused
+
+    # Fixed at creation: sent back as they are they change nothing, sent changed they are refused
+    stored = _with_scope(api_key, get_access(g.current_user).scoped)
+    for field in ('permissions', 'allowed_networks', 'expires_at', 'is_active'):
+        if field in data and data[field] != stored[field]:
+            return error_response(f'{field} cannot be changed on an existing key: create a new key', 400,
+                                  details={'reason': 'fixed_field', 'field': field})
 
     # Only allow updating name
     if 'name' in data:
@@ -398,6 +412,7 @@ def delete_api_key(key_id):
 
 @bp.route('/api/v2/account/apikeys/<int:key_id>/regenerate', methods=['POST'])
 @require_auth(ca_scoped=True)
+@accepts(Body(_PROOF))
 def regenerate_api_key(key_id):
     """
     Regenerate API key: a new secret on the same row, the old one revoked at once

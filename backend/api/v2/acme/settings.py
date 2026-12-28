@@ -8,6 +8,9 @@ from auth.unified import require_auth
 from utils.cert_status import current_condition
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
+from utils.request_fields import (
+    BOOL, CHECKED, OBJECT, Body, Field, accepts, nullable, text)
+from utils.row_id import row_id
 from utils.signing_ca import signing_ca_problem
 from utils.acme_public_url import get_acme_public_base, get_acme_public_host
 from services.acme import AcmeService, profiles as acme_profiles
@@ -107,7 +110,7 @@ def get_acme_settings():
 
     # Read forgivingly, like the dashboard tile: a stored `yes` or `on`
     # is an enabled server, and only an explicit off turns it off.
-    from services.settings_registry import effective
+    from services.settings_registry import effective, stored_id
     enabled = effective('acme.enabled')
     ca_id = ca_id_cfg.value if ca_id_cfg else None
 
@@ -129,11 +132,7 @@ def get_acme_settings():
     if ca_id:
         ca = CA.query.filter_by(refid=ca_id).first()
         if not ca:
-            # Try by ID
-            try:
-                ca = db.session.get(CA, int(ca_id))
-            except (ValueError, TypeError):
-                pass  # ca_id is not a valid integer
+            ca = db.session.get(CA, stored_id(ca_id)) if stored_id(ca_id) else None
         if ca:
             ca_name = ca.common_name
         signing_ca = None if signing_ca_problem(ca) else ca
@@ -172,11 +171,29 @@ def get_acme_settings():
     })
 
 
+_TERMS_BODY = Body({'title': nullable(text()), 'body': nullable(text())})
+
+
 @bp.route('/api/v2/acme/settings', methods=['PATCH'])
 @require_auth(['write:acme'])
+@accepts(Body({
+    **{key: BOOL for key in ('enabled', 'revoke_on_renewal', 'revoke_superseded', 'caa_enforce',
+                             'allow_private_ips', 'dns_persist_enabled')},
+    'issuing_ca_id': nullable(Field('the id or the refid of a CA',
+                                    lambda v: isinstance(v, str) or row_id(v) is not None)),
+    'caa_identifiers': nullable(text()), 'terms_of_service': nullable(OBJECT),
+    'default_digest': CHECKED, 'default_profile': CHECKED, 'profiles': CHECKED,
+    # Documented before 3.14, never applied: a policy holds the orders, not this route
+    'require_approval': Field('false: a policy decides which orders wait for approval', lambda v: v is False),
+}, read_only=(
+    'validity_days', 'issuing_ca_name', 'signing_ca', 'provider', 'contact_email', 'acme_public_base_url',
+    'superseded_count', 'dns_persist_issuer_domains', 'revoked_count')))
 def update_acme_settings():
     """Update ACME configuration"""
     data = request.json
+    refused = _TERMS_BODY.refuse(data.get('terms_of_service') or {}, prefix='terms_of_service.')
+    if refused:
+        return refused
 
     # Update enabled status
     if 'enabled' in data:

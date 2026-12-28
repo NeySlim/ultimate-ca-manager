@@ -249,9 +249,10 @@ def test_a_malformed_code_is_not_an_attempt(nodes):
     assert ('2fa', str(user['id'])) not in _rows(a)
 
 
-@pytest.mark.parametrize('stored, applied', [('4', 4), ('0', 3), ('-2', 3)])
+@pytest.mark.parametrize('stored, applied', [('4', 4), ('1', 3), ('0', 5), ('-2', 5)])
 def test_the_configured_threshold_applies(nodes, stored, applied):
-    """A stored value under the settings screen's minimum (3) reads as that minimum."""
+    """A stored value under the settings screen's minimum (3) reads as that minimum, one that
+    counts nothing as the default (5)."""
     a, b, user = nodes
     with a.app_context():
         db.session.add(SystemConfig(key='max_login_attempts', value=stored))

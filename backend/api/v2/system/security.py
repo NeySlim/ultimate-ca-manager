@@ -7,6 +7,7 @@ from flask import request, current_app, Response
 from auth.unified import require_auth
 from config.settings import Config
 from utils.response import success_response, error_response
+from utils.request_fields import CHECKED, Body, accepts
 from utils.trusted_proxy import client_ip
 from models import CA, Certificate, db
 from services.audit_service import AuditService
@@ -613,6 +614,7 @@ def get_rate_limit_config():
 
 @bp.route('/api/v2/system/security/rate-limit', methods=['PUT'])
 @require_auth(['admin:system'])
+@accepts(Body({'enabled': CHECKED, 'custom_limits': CHECKED, 'whitelist_add': CHECKED, 'whitelist_remove': CHECKED}))
 def update_rate_limit_config():
     """Update rate limiting configuration"""
     try:

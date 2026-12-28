@@ -72,13 +72,12 @@ class TestPoliciesAPI:
         policy = {
             'name': 'Test Policy',
             'description': 'A test policy for automated testing',
-            'type': 'key_requirements',
+            'operations': ['issuance'],
             'rules': {
-                'min_key_size': 2048,
-                'allowed_algorithms': ['RSA', 'ECDSA']
+                'max_validity_days': 397,
+                'allowed_key_types': ['RSA-2048', 'EC-P256']
             },
-            'enforcement': 'strict',
-            'enabled': True
+            'is_active': True
         }
         r = auth_client.post('/api/v2/policies',
             data=json.dumps(policy),
@@ -104,7 +103,7 @@ class TestPoliciesAPI:
         if len(policies) > 0:
             pid = policies[0].get('id', 1)
             r = auth_client.put(f'/api/v2/policies/{pid}',
-                data=json.dumps({'name': 'Updated Policy', 'enabled': False}),
+                data=json.dumps({'name': 'Updated Policy', 'is_active': False}),
                 content_type='application/json')
             assert r.status_code == 200
 

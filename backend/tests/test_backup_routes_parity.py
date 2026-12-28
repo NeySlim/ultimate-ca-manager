@@ -365,7 +365,7 @@ class TestBothSettingsRoutesRefuseTheSameRetentions:
 
         for response in (schedule, general):
             assert response.status_code == 400, (retention, response.data)
-            assert 'whole number of days' in _message(response), response.data
+            assert 'whole number' in _message(response), response.data
 
         with app.app_context():
             assert _get('backup_retention_days') == '30'

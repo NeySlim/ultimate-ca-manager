@@ -1,5 +1,6 @@
 from . import bp, VALID_ROLES
 from models import db, User
+from services.settings_registry import SETTINGS, effective
 from utils.datetime_utils import utc_now
 from datetime import timedelta
 import tempfile
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 
 # The settings screen's minimum: under it every login locks at its first failure
-MIN_LOGIN_ATTEMPTS = 3
+MIN_LOGIN_ATTEMPTS = SETTINGS['max_login_attempts'].minimum
 
 
 def _get_lockout_settings():
@@ -27,16 +28,7 @@ def _get_lockout_settings():
     Returns:
         tuple: (max_attempts, lockout_seconds)
     """
-    from utils.config_snapshot import config_row
-    try:
-        max_cfg = config_row('max_login_attempts')
-        dur_cfg = config_row('lockout_duration')
-        max_attempts = int(max_cfg.value) if max_cfg and max_cfg.value else 5
-        lockout_seconds = int(dur_cfg.value) if dur_cfg and dur_cfg.value else 900
-    except Exception:
-        max_attempts = 5
-        lockout_seconds = 900
-    return max(max_attempts, MIN_LOGIN_ATTEMPTS), lockout_seconds
+    return effective('max_login_attempts'), effective('lockout_duration')
 
 def _get_ssl_verify(provider, protocol):
     """Get SSL verification parameter for requests library.

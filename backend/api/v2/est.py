@@ -10,6 +10,7 @@ from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.cert_status import current_condition, holds_certificate
 from utils.db_transaction import safe_commit
+from utils.request_fields import BOOL, CHECKED, OPTIONAL_ID, Body, accepts, choice, nullable, text
 from models import db, SystemConfig, CA, AuditLog, Certificate
 from services.audit_service import AuditService
 from services.est_presented import ANY, CERTIFICATE_NAMES_KEY, OWN, certificate_names_policy
@@ -112,16 +113,16 @@ def _basic_auth_refusal(data):
 
 @bp.route('/api/v2/est/config', methods=['PATCH'])
 @require_auth(['write:est'])
+@accepts(Body({
+    **{key: BOOL for key in ('enabled', 'response_include_chain', 'csrattrs_legacy_encoding',
+                             'allow_empty_username', 'ignore_challenge_password')},
+    'ca_id': OPTIONAL_ID, 'ca_refid': nullable(text()), 'username': CHECKED,
+    'password': nullable(text(secret=True)), 'validity_days': CHECKED, 'validity_seconds': CHECKED,
+    'labels': CHECKED, 'certificate_names': choice(OWN, ANY),
+}, read_only=('ca_name', 'password_set')))
 def update_est_config():
     """Update EST configuration in database"""
     data = request.json or {}
-    # These turn a check off: a JSON "false" is truthy, so only a boolean is taken
-    for field in ('csrattrs_legacy_encoding', 'allow_empty_username', 'ignore_challenge_password'):
-        if field in data and not isinstance(data[field], bool):
-            return error_response(f'{field} must be a boolean', 400)
-    if 'certificate_names' in data and data['certificate_names'] not in (OWN, ANY):
-        return error_response(f"certificate_names must be '{OWN}' or '{ANY}'", 400,
-                              details={'field': 'certificate_names'})
     refused = _basic_auth_refusal(data)
     if refused:
         return refused

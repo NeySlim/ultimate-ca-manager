@@ -40,8 +40,6 @@ from utils.db_transaction import commit_or_rollback
 
 logger = logging.getLogger(__name__)
 
-# Default: renew 30 days before expiry
-DEFAULT_RENEWAL_DAYS = 30
 # From this many failures on, an order is still renewed, once a day
 MAX_RENEWAL_FAILURES = AcmeClientOrder.RENEWAL_FAILURES_BEFORE_DAILY
 DAILY_RETRY = timedelta(days=1)
@@ -406,12 +404,8 @@ def _retry_order_revocations(order, now) -> int:
 
 def _configured_renewal_days():
     """``acme.client.renewal_days`` (1 to 60), the default when unset or invalid."""
-    row = SystemConfig.query.filter_by(key='acme.client.renewal_days').first()
-    try:
-        days = int(row.value) if row else DEFAULT_RENEWAL_DAYS
-    except (TypeError, ValueError):
-        return DEFAULT_RENEWAL_DAYS
-    return min(60, max(1, days))
+    from services.settings_registry import effective
+    return effective('acme.client.renewal_days')
 
 
 def _attempt_allowed(order, now):
@@ -462,7 +456,7 @@ def _tell_slowed_renewals(rows):
     from services.email_service import EmailService
     from services.notification.listing import listing_message
     from services.notification.recipients import alert_recipients
-    kind = 'acme_renewal_failed'
+    from services.notification._constants import ACME_RENEWAL_FAILED as kind
     try:
         recipients = alert_recipients(kind)
         if not recipients:

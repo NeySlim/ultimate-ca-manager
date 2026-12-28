@@ -126,9 +126,9 @@ def test_the_setting_is_read_back_as_stored(app, auth_client, sent, stored):
 
 
 @pytest.mark.parametrize('sent,needle', [
-    (0, 'between 1 and 720'), (721, 'between 1 and 720'), (-1, 'between 1 and 720'), ('', 'an integer'),
-    (None, 'an integer'), ('never', 'an integer'), (1.5, 'an integer'), (True, 'an integer'), ([24], 'an integer'),
-    (float('inf'), 'an integer')])
+    (0, 'between 1 and 720'), (721, 'between 1 and 720'), (-1, 'between 1 and 720'), ('', 'a whole number'),
+    (None, 'a whole number'), ('never', 'a whole number'), (1.5, 'a whole number'), (True, 'a whole number'), ([24], 'a whole number'),
+    (float('inf'), 'a whole number')])
 def test_a_duration_out_of_bounds_is_refused_and_not_stored(app, auth_client, sent, needle):
     r = auth_client.patch(SETTINGS, json={KEY: sent})
     assert r.status_code == 400 and KEY in r.get_json()['message'] and needle in r.get_json()['message'], r.data

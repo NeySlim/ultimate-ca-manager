@@ -657,10 +657,11 @@ def est_validity():
     """``(days, seconds)`` EST issues for: ``est_validity_seconds`` while ``est_validity_days``
     is its ceiling (#477), else the days; a writer that knows only days is what counts."""
     from models import SystemConfig
+    from services.settings_registry import SETTINGS
     from utils.validity import SECONDS_PER_DAY, coerce_validity_seconds, days_view, validity_seconds_in_range
     rows = {row.key: row.value for row in SystemConfig.query.filter(
         SystemConfig.key.in_(('est_validity_days', 'est_validity_seconds'))).all()}
-    days = int(rows.get('est_validity_days') or 365)
+    days = SETTINGS['est_validity_days'].read(rows.get('est_validity_days'))
     seconds = coerce_validity_seconds(rows.get('est_validity_seconds'))
     if seconds is None or not validity_seconds_in_range(seconds) or days_view(seconds) != days:
         seconds = days * SECONDS_PER_DAY

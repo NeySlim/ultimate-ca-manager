@@ -8,10 +8,12 @@ from auth.unified import require_auth
 from utils.response import success_response, error_response, test_passed_response, test_verdict_response
 from utils.db_transaction import safe_commit
 from utils.port_number import port_number
+from utils.request_fields import BOOL, CHECKED, Body, accepts
 from models import db
 from services.audit_service import AuditService
 from services.retention_service import (
     RetentionPolicy, RetentionSettingError, cleanup_audit_logs as do_cleanup)
+from services.settings_registry import SETTINGS
 from services.syslog_service import syslog_forwarder
 from services.audit.staging import forward_to_syslog, syslog_copy
 from api.v2.settings import set_config
@@ -33,11 +35,17 @@ def get_audit_retention():
 
 @bp.route('/api/v2/system/audit/retention', methods=['PUT'])
 @require_auth(['admin:system'])
+@accepts(Body({
+    'retention_days': SETTINGS['audit_retention_days'].written_as(), 'auto_cleanup': BOOL,
+    'archive_before_delete': BOOL,
+}, read_only=('total_logs', 'logs_to_delete', 'oldest_log', 'newest_log', 'last_cleanup', 'total_deleted',
+              'total_deleted_lifetime', 'cutoff_date')))
 def update_audit_retention():
     """Update audit log retention settings"""
     try:
         data = request.get_json() or {}
-        settings = RetentionPolicy.update_settings(**data)
+        settings = RetentionPolicy.update_settings(
+            **{k: data[k] for k in ('retention_days', 'auto_cleanup', 'archive_before_delete') if k in data})
         return success_response(
             message="Retention settings updated",
             data=settings
@@ -51,6 +59,7 @@ def update_audit_retention():
 
 @bp.route('/api/v2/system/audit/cleanup', methods=['POST'])
 @require_auth(['admin:system'])
+@accepts(Body({'retention_days': CHECKED}))
 def cleanup_audit_logs():
     """Manually trigger audit log cleanup"""
     try:
@@ -104,6 +113,8 @@ def _syslog_types_refusal(data):
 
 @bp.route('/api/v2/system/audit/syslog', methods=['PUT'])
 @require_auth(['admin:system'])
+@accepts(Body({key: CHECKED for key in (
+    'enabled', 'host', 'port', 'protocol', 'tls', 'tls_verify', 'framing', 'categories')}))
 def update_syslog_config():
     """Update remote syslog configuration: a key left out keeps its stored value"""
     try:
@@ -118,6 +129,13 @@ def update_syslog_config():
         # The stored values, not this process's forwarder, which may be late on another's save
         syslog_forwarder.load_from_db()
         stored = syslog_forwarder.config
+        # It would forward nothing and look like a category; one already stored may be sent back
+        known = [*syslog_forwarder.ALL_CATEGORIES, *stored['categories']]
+        unknown = [c for c in data.get('categories') or [] if c not in known]
+        if unknown:
+            return error_response(
+                f"Unknown category: {unknown[0][:40]} (one of: {', '.join(syslog_forwarder.ALL_CATEGORIES)})", 400,
+                details={'reason': 'invalid_value', 'field': 'categories'})
         transport = (stored['protocol'], stored['tls'])
         framing_given = 'framing' in data
         data = {**stored, **data}

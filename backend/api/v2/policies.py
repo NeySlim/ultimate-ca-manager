@@ -21,6 +21,7 @@ from utils.datetime_utils import cert_not_before, utc_isoformat, utc_now
 from utils.json_body import optional_json_text
 from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested_key_usage,
                                   template_key_usage_flags)
+from utils.request_fields import BOOL, CHECKED, OBJECT, Body, nullable, number, text, whole_number
 from utils.revocation_reasons import normalize_revocation_reason, revocable
 from utils.serial_format import names_certificate
 from services.approval_gate import audit_entry, record_cancellations
@@ -1226,13 +1227,19 @@ def _validated_max_seconds(rules):
     return None
 
 
-def _validated_rules(rules):
-    """``(rules, error)``: key-type, digest, scheme and date rules normalised,
-    unknown values refused."""
-    from services.policy_service import strip_dead_rules
-    if not isinstance(rules, dict):
-        return None, 'rules must be an object'
-    rules = strip_dead_rules(rules)
+def _validated_rules(rules, stored=None):
+    """``(rules, refusal)``: key-type, digest, scheme and date rules normalised; unknown rules and
+    values refused (400), except an unknown rule the policy already *stored*, dropped."""
+    from services.policy_service import rules_refusal, strip_dead_rules, without_unknown_rules
+    rules = without_unknown_rules(strip_dead_rules(rules), stored)
+    refused = rules_refusal(rules)
+    if refused:
+        return None, error_response(refused[0], 400, details=refused[1])
+    # 60.0 is a whole number, stored as the evaluation reads it
+    if rules.get('max_validity_days') is not None:
+        rules['max_validity_days'] = whole_number(rules['max_validity_days'])
+    if (rules.get('san_restrictions') or {}).get('max_dns_names') is not None:
+        rules['san_restrictions']['max_dns_names'] = whole_number(rules['san_restrictions']['max_dns_names'])
     error = (_validated_algorithm_rules(rules) or _validated_dns_pattern(rules)
              or _validated_max_seconds(rules))
     for key in ('require_hsm_ca_key', 'pq_standalone'):
@@ -1251,7 +1258,7 @@ def _validated_rules(rules):
                 error = _validated_algorithm_rules(advisories, fips_check=False)
                 rules['advisories'] = advisories
     if error:
-        return None, error
+        return None, error_response(error, 400)
     return rules, None
 
 
@@ -1297,6 +1304,15 @@ def effective_policy_algorithms():
         data['default_key_error'] = str(exc)
     return success_response(data=data)
 
+# The approval, scope and rule fields keep their own checks, and their own reasons
+_POLICY_BODY = Body({
+    'name': text(100), 'description': nullable(text()), 'rules': nullable(OBJECT),
+    'notify_on_violation': BOOL, 'is_active': BOOL, 'priority': number(0, 1000000),
+    **{key: CHECKED for key in (
+        'policy_type', 'operations', 'ca_id', 'template_id', 'requires_approval', 'approval_group_id',
+        'min_approvers', 'acme_renewal_without_approval', 'notification_emails')},
+}, read_only=('id', 'ca_name', 'approval_group_name', 'eligible_approvers', 'created_at', 'created_by',
+              'updated_at', 'warnings'))
 MIN_APPROVERS_BOUNDS = (1, 10)
 # The fields that decide whether a policy can be approved at all
 _APPROVAL_STATE = ('requires_approval', 'min_approvers', 'approval_group_id', 'is_active', 'ca_id')
@@ -1405,6 +1421,11 @@ def get_policy(policy_id):
 def create_policy():
     """Create new certificate policy"""
     data = request.get_json()
+    if not isinstance(data, dict):
+        return error_response('Request body must be a JSON object', 400)
+    refused = _POLICY_BODY.refuse(data)
+    if refused:
+        return refused
     
     if not data.get('name'):
         return error_response("Policy name is required", 400)
@@ -1435,16 +1456,16 @@ def create_policy():
         approval_group_id=data.get('approval_group_id'),
         min_approvers=data.get('min_approvers', 1),
         acme_renewal_without_approval=data.get('acme_renewal_without_approval', False),
-        notify_on_violation=bool(data.get('notify_on_violation', True)),
+        notify_on_violation=data.get('notify_on_violation', True),
         is_active=data.get('is_active', True),
-        priority=data.get('priority', 100),
+        priority=whole_number(data.get('priority', 100)),
         created_by=g.current_user.username if hasattr(g, 'current_user') and g.current_user else None
     )
     
     if data.get('rules'):
-        rules, rules_error = _validated_rules(data['rules'])
-        if rules_error:
-            return error_response(rules_error, 400)
+        rules, refused = _validated_rules(data['rules'])
+        if refused:
+            return refused
         policy.set_rules(rules)
     policy.set_operations(operations or legacy_operations('issuance'))
     
@@ -1477,10 +1498,17 @@ def update_policy(policy_id):
     """Update certificate policy"""
     policy = db.get_or_404(CertificatePolicy, policy_id)
     data = request.get_json()
+    if not isinstance(data, dict):
+        return error_response('Request body must be a JSON object', 400)
+    # A value sent back as stored passes: the save of another field is not blocked by it
+    refused = _POLICY_BODY.refuse({
+        k: v for k, v in data.items() if k not in _POLICY_BODY.fields or not _as_stored(data, policy, k)})
+    if refused:
+        return refused
     if 'rules' in data:
-        rules, rules_error = _validated_rules(data['rules'] or {})
-        if rules_error:
-            return error_response(rules_error, 400)
+        rules, refused = _validated_rules(data['rules'] or {}, policy.get_rules())
+        if refused:
+            return refused
     operations, operations_error = _validated_operations(data)
     if operations_error:
         return error_response(operations_error, 400)
@@ -1519,11 +1547,11 @@ def update_policy(policy_id):
     if 'acme_renewal_without_approval' in data:
         policy.acme_renewal_without_approval = data['acme_renewal_without_approval']
     if 'notify_on_violation' in data:
-        policy.notify_on_violation = bool(data['notify_on_violation'])
+        policy.notify_on_violation = data['notify_on_violation']
     if 'is_active' in data:
         policy.is_active = data['is_active']
     if 'priority' in data:
-        policy.priority = data['priority']
+        policy.priority = whole_number(data['priority'])
     if 'rules' in data:
         policy.set_rules(rules)
     if 'notification_emails' in data:

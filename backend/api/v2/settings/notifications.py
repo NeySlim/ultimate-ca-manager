@@ -9,6 +9,7 @@ from utils.response import success_response, error_response
 from models import db
 from services.audit_service import AuditService
 from utils.datetime_utils import utc_isoformat
+from utils.request_fields import BOOL, CHECKED, ID, TEXTS, Body, accepts, nullable, text
 import json
 import logging
 
@@ -44,6 +45,10 @@ def get_notification_settings():
 
 @bp.route('/api/v2/settings/notifications', methods=['PATCH'])
 @require_auth(['write:settings'])
+@accepts(Body({
+    'id': nullable(ID), 'notification_type': nullable(text(50)), 'enabled': BOOL, 'recipients': nullable(TEXTS),
+    'threshold_days': CHECKED, 'cooldown_hours': CHECKED,
+}, read_only=('alert_days', 'description')))
 def update_notification_settings():
     """Update notification configuration"""
     from models.email_notification import NotificationConfig
@@ -63,6 +68,12 @@ def update_notification_settings():
             return error_response('notification_type required', 400)
         config = NotificationConfig.query.filter_by(type=notification_type).first()  # Model uses 'type'
         if not config:
+            from services.notification.config import NOTIFICATION_TYPES
+            if notification_type not in NOTIFICATION_TYPES:
+                # A row of a type nothing sends would read as an alert that is on
+                return error_response(
+                    f"Unknown notification_type: {notification_type} (one of: {', '.join(NOTIFICATION_TYPES)})", 400,
+                    details={'reason': 'invalid_value', 'field': 'notification_type'})
             config = NotificationConfig(type=notification_type)
             if notification_type == 'cert_expiring':
                 # A missing expiry row reads as off: the row created here starts off, as it read

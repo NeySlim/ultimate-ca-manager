@@ -9,9 +9,10 @@ from models import SystemConfig, db
 
 
 def test_neither_is_returned_nor_stored(app, auth_client):
-    r = auth_client.patch('/api/v2/scep/config', data=json.dumps({'ca_ident': 'x', 'url': '/elsewhere'}),
-                          content_type='application/json')
-    assert r.status_code == 200, r.data
+    for field in ('ca_ident', 'url'):
+        r = auth_client.patch('/api/v2/scep/config', data=json.dumps({field: '/elsewhere'}),
+                              content_type='application/json')
+        assert r.status_code == 400 and field in r.get_json()['message'], r.data
     data = auth_client.get('/api/v2/scep/config').get_json()['data']
     assert 'ca_ident' not in data and 'url' not in data
     with app.app_context():

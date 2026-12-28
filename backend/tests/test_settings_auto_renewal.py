@@ -72,7 +72,7 @@ class TestPatchPersist:
         payload = {
             'enabled': True,
             'days_before_expiry': 21,
-            'renewal_sources': ['scep', 'acme', 'invalid_source'],
+            'renewal_sources': ['SCEP', 'acme', 'scep'],
             'notify_on_renewal': False,
             'notify_on_failure': True,
             'notify_emails': ['ops@example.com', '  '],
@@ -82,7 +82,7 @@ class TestPatchPersist:
         data = r.get_json()['data']
         assert data['enabled'] is True
         assert data['days_before_expiry'] == 21
-        # invalid_source dropped, scep+acme kept
+        # Lowered, one of each (an unknown one is refused: test_strict_request_fields)
         assert data['renewal_sources'] == ['scep', 'acme']
         assert data['notify_on_renewal'] is False
         assert data['notify_on_failure'] is True

@@ -2,11 +2,15 @@ import logging
 from models import db
 from models.email_notification import NotificationConfig, NotificationLog
 from ._constants import (
-    CERT_EXPIRING, CRL_EXPIRING, CERT_ISSUED, CERT_REVOKED,
-    CA_CREATED, SECURITY_ALERT, PASSWORD_CHANGED,
+    ACME_RENEWAL_FAILED, AUTO_RENEWAL, CA_EXPIRING, CERT_EXPIRING, CRL_EXPIRING, CERT_ISSUED, CERT_REVOKED,
+    CA_CREATED, DEPLOY_FAILED, SECURITY_ALERT, PASSWORD_CHANGED,
 )
 
 logger = logging.getLogger(__name__)
+
+# The types a configuration row may have: those something sends
+NOTIFICATION_TYPES = (CERT_EXPIRING, CA_EXPIRING, CRL_EXPIRING, CERT_ISSUED, CERT_REVOKED, CA_CREATED,
+                      SECURITY_ALERT, PASSWORD_CHANGED, DEPLOY_FAILED, ACME_RENEWAL_FAILED, AUTO_RENEWAL)
 
 
 class NotificationConfigMixin:

@@ -2,11 +2,12 @@
 import logging
 
 from models import CA, Certificate, CRLDeployBinding, DeployBinding, DeployDelivery, db
+from services.notification._constants import DEPLOY_FAILED
 from services.notification.recipients import alert_recipients
 
 logger = logging.getLogger(__name__)
 
-KIND = 'deploy_failed'
+KIND = DEPLOY_FAILED
 
 
 def _failure(delivery):

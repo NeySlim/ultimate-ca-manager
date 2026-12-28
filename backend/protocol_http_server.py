@@ -83,14 +83,10 @@ def get_http_protocol_port():
 
     # Fallback to DB setting
     try:
-        from models import SystemConfig
-        cfg = SystemConfig.query.filter_by(key='http_protocol_port').first()
-        if cfg and cfg.value:
-            port = int(cfg.value)
-            return port if 0 <= port <= 65535 else 0
+        from services.settings_registry import effective
+        return effective('http_protocol_port')
     except Exception:
-        pass
-    return 8080  # Default
+        return 8080  # Default
 
 
 def _bind(flask_app, host, port):

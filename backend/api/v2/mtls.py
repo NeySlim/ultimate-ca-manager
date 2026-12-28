@@ -36,6 +36,7 @@ from utils.certificate_readability import UnreadableCertificate, require_readabl
 from utils.signing_ca import issuer_refusal
 from utils.validity import days_rule, requested_seconds
 from utils import notices as notices_mod
+from utils import request_fields as fields
 from services.mtls_enrollment import (
     certificate_row_for, enrolments_of, issuing_ca_for, made_for_account, normalized_fingerprint,
     enrolment_revoked, parse_validity_days, remove_enrolment, signs_in_under,
@@ -95,6 +96,9 @@ def get_mtls_settings():
 
 @bp.route('/settings', methods=['PUT'])
 @require_auth(['admin:system'])
+@fields.accepts(fields.Body({
+    'enabled': fields.nullable(fields.BOOL), 'required': fields.nullable(fields.BOOL), 'trusted_ca_id': fields.CHECKED,
+}, read_only=('trusted_ca', 'needs_restart', 'restart_message', 'listener_reload')))
 def update_mtls_settings():
     """Update mTLS configuration. The TLS listener reloads to apply it (HA: a rolling restart)."""
     data, refused = optional_json_object()
@@ -103,10 +107,6 @@ def update_mtls_settings():
     if not data:
         return error_response('No data provided', 400)
 
-    # A JSON "false" is truthy, so only a boolean is taken
-    for field in ('enabled', 'required'):
-        if data.get(field) is not None and not isinstance(data[field], bool):
-            return error_response(f'{field} must be a boolean', 400)
     enabled = data.get('enabled')
     required = data.get('required')
     # A CA sent empty or null clears the setting, one left out keeps it

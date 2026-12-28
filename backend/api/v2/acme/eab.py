@@ -14,6 +14,7 @@ from services.audit_service import AuditService
 from auth.unified import require_auth
 from utils.response import success_response, error_response, no_content_response
 from utils.db_transaction import safe_commit
+from utils.request_fields import BOOL, CHECKED, Body, accepts, nullable, number, text, whole_number
 from utils.randomness import csp_bytes
 from utils.pagination import parse_request_pagination, parse_request_sort
 from services.acme.dns_update.keys import invalidate_keys
@@ -34,9 +35,13 @@ def get_eab_required():
 
 @bp.route('/api/v2/acme/eab-required', methods=['PUT', 'PATCH'])
 @require_auth(['write:acme'])
+@accepts(Body({'eab_required': BOOL}))
 def set_eab_required():
     data = request.get_json() or {}
-    value = bool(data.get('eab_required', False))
+    if 'eab_required' not in data:
+        return error_response('eab_required is required: true or false', 400,
+                              details={'reason': 'missing_field', 'field': 'eab_required'})
+    value = data['eab_required']
     cfg = SystemConfig.query.filter_by(key='acme_eab_required').first()
     if cfg:
         cfg.value = 'true' if value else 'false'
@@ -111,6 +116,9 @@ def list_eab_credentials():
 
 @bp.route('/api/v2/acme/eab-credentials', methods=['POST'])
 @require_auth(['write:acme'])
+@accepts(Body({
+    'label': nullable(text()), 'expires_in_days': nullable(number(1, 36500)), 'allowed_domains': CHECKED,
+    'allowed_validation_types': CHECKED, 'allowed_profiles': CHECKED, 'quotas': CHECKED}))
 def create_eab_credential():
     """Generate a new EAB credential.
 
@@ -141,12 +149,7 @@ def create_eab_credential():
 
     expires_at = None
     if expires_in_days is not None:
-        try:
-            days = int(expires_in_days)
-            if days > 0:
-                expires_at = datetime.utcnow() + timedelta(days=days)
-        except (TypeError, ValueError):
-            return error_response('expires_in_days must be a positive integer', 400)
+        expires_at = datetime.utcnow() + timedelta(days=whole_number(expires_in_days))
 
     # 16-byte kid (URL-safe), 32-byte HMAC secret (256-bit), URL-safe base64 encoded
     # without padding — RFC 8555 §7.3.4 only specifies HMAC, doesn't mandate length.
@@ -195,6 +198,11 @@ def get_eab_credential(cred_id):
 
 @bp.route('/api/v2/acme/eab-credentials/<int:cred_id>', methods=['PATCH'])
 @require_auth(['write:acme'])
+@accepts(Body({
+    'notes': nullable(text()), 'allowed_domains': CHECKED, 'allowed_validation_types': CHECKED,
+    'allowed_profiles': CHECKED, 'quotas': CHECKED,
+}, read_only=('id', 'kid', 'label', 'status', 'created_at', 'expires_at', 'used_at', 'used_by_account_id',
+              'revoked_at', 'quota_usage')))
 def patch_eab_credential(cred_id):
     """Patch mutable EAB credential fields."""
     cred = db.session.get(AcmeEabCredential, cred_id)

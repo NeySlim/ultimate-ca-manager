@@ -20,6 +20,7 @@ from services.ad_connector import lookup
 from services.deletion_blockers import first_blocker, windows_profile_deletion_blockers
 from utils.datetime_utils import utc_isoformat, utc_now
 from utils.db_transaction import safe_commit
+from utils.request_fields import BOOL, CHECKED, Body, accepts, text
 from utils.pagination import parse_request_pagination, parse_request_sort
 from utils.response import error_response, success_response
 from utils.signing_ca import signing_ca_problem, xcep_ca_problem
@@ -39,6 +40,12 @@ WRITABLE = ('name', 'realm', 'enabled', 'is_default', 'connector_id', 'issuing_c
             'policy_ca_refid', 'validity_days', 'validity_seconds', 'allowed_ad_group', 'pinned_subject_fields',
             'template_ids', 'renewal_ca_refids',
             *(f'{svc}_{part}' for svc in SERVICES for part in ('username', 'password')))
+# Their types are checked by _apply; the rest is what a GET adds
+_PROFILE_BODY = Body({key: CHECKED for key in WRITABLE}, read_only=(
+    'id', 'state', 'connector_name', 'connector_enabled', 'connector_health', 'connector_realm',
+    'connector_domain_mismatch', 'issuing_ca_name', 'policy_ca_name', 'renewal_cas', 'policy_id',
+    'policy_oid_root', *(f'{svc}_password_set' for svc in SERVICES), 'keytab_set', 'kerberos_refusal',
+    'created_at', 'updated_at', 'keytab_entries', 'keytab_error', 'needs_restart', 'restart_message'))
 
 
 def _actor():
@@ -597,6 +604,7 @@ def get_windows_profile(profile_id):
 
 @bp.route('/api/v2/windows-profiles', methods=['POST'])
 @require_auth(['write:xcep'])
+@accepts(_PROFILE_BODY)
 def create_windows_profile():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -622,6 +630,7 @@ def create_windows_profile():
 
 @bp.route('/api/v2/windows-profiles/<int:profile_id>', methods=['PUT', 'PATCH'])
 @require_auth(['write:xcep'])
+@accepts(_PROFILE_BODY)
 def update_windows_profile(profile_id):
     profile = db.session.get(WindowsEnrollmentProfile, profile_id)
     if profile is None:
@@ -846,6 +855,10 @@ def get_windows_settings():
 
 @bp.route('/api/v2/windows-profiles/settings', methods=['PATCH'])
 @require_auth(['write:xcep'])
+@accepts(Body({
+    'xcep_enabled': BOOL, 'wstep_enabled': BOOL, 'kerberos_enabled': BOOL, 'kerberos_spn': text(),
+}, read_only=('default_profile', 'library_available', 'keytab_set', 'keytab_valid', 'keytab_error',
+              'keytab_entries', 'listener_reload')))
 def update_windows_settings():
     """Set the XCEP, WSTEP and Kerberos switches and the SPN. WSTEP and Kerberos need their own
     write scope; a change of the WSTEP switch reloads the TLS listener (TLS cap read as it loads)."""
@@ -853,11 +866,6 @@ def update_windows_settings():
     if not isinstance(data, dict):
         return error_response('A JSON object is required', 400)
     perms = getattr(g, 'permissions', None) or []
-    for key in ('xcep_enabled', 'wstep_enabled', 'kerberos_enabled'):
-        if key in data and type(data[key]) is not bool:
-            return error_response(f'{key} must be a JSON boolean', 400)
-    if 'kerberos_spn' in data and not isinstance(data['kerberos_spn'], str):
-        return error_response('kerberos_spn must be a string', 400)
     if 'wstep_enabled' in data and not has_permission('write:wstep', perms):
         return error_response('Insufficient permissions', 403)
     if ({'kerberos_enabled', 'kerberos_spn'} & set(data)) and not has_permission('write:kerberos', perms):

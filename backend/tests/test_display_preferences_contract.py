@@ -88,39 +88,22 @@ class TestTheRowOnlyEverHoldsABoolean:
     """The screen offers a tick box, so the row should never hold anything
     a tick box cannot produce."""
 
-    @pytest.mark.parametrize('sent,expected', [
-        (True, 'true'),
-        (False, 'false'),
-        (0, 'false'),
-        (1, 'true'),
-        ('false', 'false'),
-        ('no', 'false'),
-        ('off', 'false'),
-        ('yes', 'true'),
-        ('1', 'true'),
-    ])
+    @pytest.mark.parametrize('sent,expected', [(True, 'true'), (False, 'false')])
     def test_a_boolean_arrives_as_a_boolean(self, app, auth_client,
                                             stored_show_time, sent, expected):
-        stored_show_time('true')
-        r = auth_client.patch('/api/v2/settings/general',
-                              data=json.dumps({'show_time': sent}),
-                              content_type='application/json')
+        stored_show_time('false' if sent else 'true')
+        r = auth_client.patch('/api/v2/settings/general', json={'show_time': sent})
         assert r.status_code == 200, r.data
         with app.app_context():
-            row = SystemConfig.query.filter_by(key='show_time').first()
-            assert row.value == expected, (
-                f'sent {sent!r}: the row holds {row.value!r}, which is not a '
-                'value the tick box can produce')
+            assert SystemConfig.query.filter_by(key='show_time').first().value == expected
 
-    def test_a_value_that_is_not_a_boolean_at_all_is_refused(
-            self, auth_client, stored_show_time):
+    @pytest.mark.parametrize('sent', [0, 1, 'false', 'yes', 'banana', None])
+    def test_a_value_that_is_not_a_boolean_is_refused(self, app, auth_client, stored_show_time, sent):
         stored_show_time('true')
-        r = auth_client.patch('/api/v2/settings/general',
-                              data=json.dumps({'show_time': 'banana'}),
-                              content_type='application/json')
-        assert r.status_code == 400, (
-            'the row took the word banana and both readers then had to guess '
-            f'what it meant (answered {r.status_code})')
+        r = auth_client.patch('/api/v2/settings/general', json={'show_time': sent})
+        assert r.status_code == 400, r.data
+        with app.app_context():
+            assert SystemConfig.query.filter_by(key='show_time').first().value == 'true'
 
 
 class TestTheDateFormatIsOneOfTheOnesThatRender:

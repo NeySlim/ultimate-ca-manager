@@ -58,7 +58,6 @@ RENEWAL_CA_UNREACHABLE = 'Renewal failed: the CA could not be reached'
 # 3600s). The automated path runs in a background thread (see
 # _run_auto_poll_background), so it is NOT constrained by the gunicorn worker
 # timeout and honors the full configured timeout.
-_DNS_SELFCHECK_DEFAULT_TIMEOUT = 120
 # The manual verify endpoint runs the self-check synchronously inside the HTTP
 # request, so its wait is capped regardless of dns_propagation_timeout (which
 # can be up to 3600s): beyond this the client/proxy would time out first. The

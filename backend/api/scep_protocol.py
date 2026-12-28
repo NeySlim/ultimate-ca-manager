@@ -15,6 +15,7 @@ from fips_mode import FipsRestricted
 from models import CA, SystemConfig, db
 from services.scep.crypto_helpers import create_degenerate_pkcs7, create_signed_pkcs7
 from services.scep.scep_service import SCEPService
+from services.settings_registry import effective, stored_id
 from utils.signing_ca import chain_refusal
 from utils.trusted_proxy import client_ip
 
@@ -73,10 +74,7 @@ def _profile_challenge_state(profile):
     challenge = profile.decrypted_challenge()
     if not challenge:
         return '', False
-    try:
-        validity_hours = int(get_config('scep_challenge_validity', '24'))
-    except (TypeError, ValueError):
-        validity_hours = 24
+    validity_hours = effective('scep_challenge_validity')
     generated_at = profile.challenge_generated_at
     if generated_at is None:
         return challenge, False
@@ -116,12 +114,8 @@ def get_scep_service(profile_slug=None, with_ra=False):
             return _reject("No CA configured for SCEP")
 
         # Find CA
-        try:
-            ca = db.session.get(CA, int(ca_id))
-            if not ca:
-                ca = CA.query.filter_by(refid=ca_id).first()
-        except (ValueError, TypeError):
-            ca = CA.query.filter_by(refid=ca_id).first()
+        ca = (db.session.get(CA, stored_id(ca_id)) if stored_id(ca_id) else None) \
+            or CA.query.filter_by(refid=ca_id).first()
 
         if not ca:
             return _reject(f"Configured CA not found (scep_ca_id={ca_id!r})")

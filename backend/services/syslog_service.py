@@ -13,6 +13,7 @@ import logging.handlers
 import json
 from datetime import datetime
 from utils.datetime_utils import utc_now
+from services.settings_registry import SETTINGS
 from utils.request_helpers import safe_call
 
 logger = logging.getLogger(__name__)
@@ -361,7 +362,7 @@ class SyslogForwarder:
             self.configure(
                 enabled=stored.get('syslog_enabled', 'false').lower() == 'true',
                 host=stored.get('syslog_host', ''),
-                port=int(stored.get('syslog_port', '514')),
+                port=SETTINGS['syslog_port'].read(stored.get('syslog_port')),
                 protocol=stored.get('syslog_protocol', 'udp'),
                 tls=stored.get('syslog_tls', 'false').lower() == 'true',
                 tls_verify=stored.get('syslog_tls_verify', 'true').lower() == 'true',

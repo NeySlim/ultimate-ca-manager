@@ -283,3 +283,5 @@ tests/test_migration_217*.py
 tests/test_hsm_one_attempt.py
 tests/test_hsm_pin_refused.py
 tests/test_migration_218*.py
+tests/test_strict_request_fields.py
+tests/test_settings_unusable_values.py

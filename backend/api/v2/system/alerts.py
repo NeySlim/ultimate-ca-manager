@@ -7,6 +7,7 @@ from flask import request
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
+from utils.request_fields import BOOL, CHECKED, Body, accepts
 from models import db
 from services.audit_service import AuditService
 from services.ca.expiry_alerts import alert_days as ca_alert_days
@@ -66,6 +67,8 @@ def get_expiry_alert_settings():
 
 @bp.route('/api/v2/system/alerts/expiry', methods=['PUT'])
 @require_auth(['admin:system'])
+@accepts(Body({'enabled': BOOL, 'include_revoked': BOOL, 'exclude_acme': BOOL, 'alert_days': CHECKED,
+               'ca_alert_days': CHECKED, 'recipients': CHECKED}, read_only=('delivery',)))
 def update_expiry_alert_settings():
     """Update certificate expiry alert settings in database.
 
@@ -77,9 +80,6 @@ def update_expiry_alert_settings():
         from models.email_notification import NotificationConfig
         data = request.get_json() or {}
 
-        for flag in ('enabled', 'include_revoked', 'exclude_acme'):
-            if flag in data and not isinstance(data[flag], bool):
-                return error_response(f'{flag} must be a boolean', 400)
         alert_days = ca_days = None
         try:
             if 'alert_days' in data:

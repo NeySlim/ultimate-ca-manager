@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from utils.datetime_utils import utc_now
 from utils.validity import SECONDS_PER_DAY as _DAY
 from utils import key_algorithms
+from utils.request_fields import CHECKED, Body, nullable, number, whole_number
 import copy
 import compliance_profiles
 import fips_mode
@@ -304,6 +305,41 @@ def key_label_for_public_key(public_key):
 # Rule keys nothing ever enforced: dropped on save and by migration 102.
 DEAD_RULE_KEYS = ('required_extensions', 'forbidden_extensions')
 DEAD_SAN_RULE_KEYS = ('require_approval_for_external',)
+
+
+_SAN_RULES = Body({'max_dns_names': nullable(number(1, text=False)), 'dns_pattern': CHECKED})
+_RULES = Body({
+    'max_validity_days': nullable(number(1, text=False)),
+    **{key: CHECKED for key in (
+        'max_validity_seconds', 'allowed_key_types', 'allowed_digests', 'allowed_signature_schemes',
+        'key_type_horizons', 'key_type_issue_until', 'tsa_signer_key_types', 'hsm_certifications',
+        'require_hsm_ca_key', 'pq_standalone', 'advisories', 'san_restrictions')},
+})
+
+
+def rules_refusal(rules):
+    """``(message, details)`` of the first rule no evaluation would apply as written, else None."""
+    san = rules.get('san_restrictions')
+    return _RULES.refusal(rules, 'rules.') or (
+        _SAN_RULES.refusal(san, 'rules.san_restrictions.') if isinstance(san, dict) else None)
+
+
+def without_unknown_rules(rules, stored):
+    """*rules* less the rules nobody knows that *stored* already holds unchanged: a client that sends
+    the policy back must not be blocked by a rule it never showed. A limit stored as text ("60")
+    and sent back becomes the number it shows."""
+    def known(new, old, body):
+        old = old if isinstance(old, dict) else {}
+        kept = {k: v for k, v in new.items() if k in body.fields or k not in old or old[k] != v}
+        for key in ('max_validity_days', 'max_dns_names'):
+            if isinstance(kept.get(key), str) and kept[key] == old.get(key):
+                kept[key] = whole_number(kept[key]) or kept[key]
+        return kept
+    rules = known(rules, stored, _RULES)
+    if isinstance(rules.get('san_restrictions'), dict):
+        rules['san_restrictions'] = known(
+            rules['san_restrictions'], stored.get('san_restrictions') if isinstance(stored, dict) else None, _SAN_RULES)
+    return rules
 
 
 def strip_dead_rules(rules):

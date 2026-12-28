@@ -531,14 +531,8 @@ def get_admin_public_host() -> Optional[str]:
 
 
 def get_acme_public_port() -> int:
-    raw = _config_value('acme_public_port', '')
-    if not raw:
-        return _https_port()
-    try:
-        port = int(raw)
-        return port if 1 <= port <= 65535 else _https_port()
-    except (TypeError, ValueError):
-        return _https_port()
+    from services.settings_registry import SETTINGS
+    return SETTINGS['acme_public_port'].read(_config_value('acme_public_port', ''))
 
 
 def get_admin_canonical_origin() -> Optional[str]:

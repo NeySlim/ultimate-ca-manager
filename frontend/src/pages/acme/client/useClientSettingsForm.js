@@ -5,8 +5,8 @@ import { acmeService } from '../../../services'
 import { useEdits } from '../../../hooks/useSaveParts'
 import { parseDnsUpdatePort } from '../dnsUpdatePort'
 
-// Bounds of the integer settings, as the server checks them
-const BOUNDS = { renewal_days: [1, 60], dns_propagation_timeout: [0, 3600], dns_propagation_delay: [0, 300], tls_alpn_port: [1, 65535] }
+// Bounds of the integer settings, as the server checks them (contracts/setting_bounds.json)
+export const BOUNDS = { renewal_days: [1, 60], dns_propagation_timeout: [0, 3600], dns_propagation_delay: [0, 300], tls_alpn_port: [1, 65535] }
 const BOOLS = ['renewal_enabled', 'verify_ssl', 'debug_logging', 'allow_loopback_upstream', 'proxy_verify_ssl', 'proxy_prune_replaced_certificates']
 const TEXTS = ['environment', 'email', 'dns01_resolver_mode', 'dns01_nameservers', 'key_type', 'account_key_type']
 const PROXY_KEYS = ['proxy_acme_account_id', 'proxy_verify_ssl', 'proxy_prune_replaced_certificates', 'dns_update_port']

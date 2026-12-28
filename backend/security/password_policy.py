@@ -51,21 +51,17 @@ def load_policy_from_config() -> PasswordPolicy:
     Read on every call: a per-process cache kept other workers on the old policy.
     """
     try:
-        from models import SystemConfig
+        from services.settings_registry import bool_permissive, effective
+        from utils.config_snapshot import config_row
 
         def get_cfg(key, default):
-            cfg = SystemConfig.query.filter_by(key=key).first()
-            if cfg is None:
+            if not isinstance(default, bool):
+                return effective(key)
+            cfg = config_row(key)
+            if cfg is None or cfg.value is None:
                 return default
-            v = cfg.value.lower()
-            if isinstance(default, bool):
-                return v in ('true', '1', 'yes')
-            if isinstance(default, int):
-                try:
-                    return int(v)
-                except ValueError:
-                    return default
-            return v
+            # A requirement goes only on a clear no: a value nobody can read keeps it
+            return bool_permissive(cfg.value, default)
 
         return PasswordPolicy(
             min_length=get_cfg('min_password_length', _DEFAULT_POLICY.min_length),

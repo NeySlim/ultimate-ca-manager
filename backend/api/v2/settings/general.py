@@ -4,45 +4,96 @@ Settings - General settings + Certificate Transparency routes
 
 from flask import g, request
 from auth.unified import has_permission, require_auth
-from services.settings_registry import DATE_FORMATS, THEME_FAMILIES, THEME_MODES, as_boolean_word, effective
+from services.settings_registry import DATE_FORMATS, SETTINGS, THEME_FAMILIES, THEME_MODES, Number, effective, stored_id
 from utils.response import success_response, error_response
 from models import db, Certificate
 from services.audit_service import AuditService
-from services.retention_service import RetentionPolicy, RetentionSettingError
+from services.retention_service import RetentionPolicy
 from api.v2.key_recovery import (
-    APPROVAL_HOURS_KEY, APPROVAL_HOURS_MAX, APPROVAL_HOURS_MIN, _dual_control_enabled, _dual_control_env,
-    approval_hours,
+    APPROVAL_HOURS_KEY, _dual_control_enabled, _dual_control_env, approval_hours,
 )
 import json
 import logging
 import os
+import re
+from functools import lru_cache
 
 from . import bp, get_config, set_config
 from services.backup.settings_contract import (
+    BACKUP_KDFS,
     BackupSettingError,
     schedule_password_refusal,
     validate_backup_kdf,
     validate_backup_password,
     validate_frequency,
-    validate_max_total_mb,
-    validate_retention_days,
+    valid_frequencies,
 )
+from security.password_policy import load_policy_from_config
 from utils.hsts import hsts_env_locked
 from utils import admin_allowlist
 import compliance_profiles
 from utils.public_endpoints import validate_admin_base_url, validate_protocol_base_url
-from api.v2.sso.helpers import MIN_LOGIN_ATTEMPTS, _get_lockout_settings
+from utils.request_fields import (
+    BOOL, CHECKED, LIST, Body, Field, accepts, nullable, text, whole_number)
+from utils.row_id import row_id
 from utils.ssrf_protection import validate_url_not_cloud_metadata
 
 logger = logging.getLogger(__name__)
 
 
-def _int_config(key, default):
-    """Read an int SystemConfig value, tolerating empty/garbage stored values."""
-    try:
-        return int(get_config(key, str(default)) or default)
-    except (TypeError, ValueError):
-        return default
+@lru_cache(maxsize=1)
+def _timezones():
+    from zoneinfo import available_timezones
+    return frozenset(available_timezones())
+
+
+def _is_timezone(value):
+    """An IANA name, or the one already stored. A host without a time zone database knows none:
+    the shape of the name decides there."""
+    if not isinstance(value, str) or len(value) > 64:
+        return False
+    if value in _timezones() or value == get_config('timezone', 'UTC'):
+        return True
+    return not _timezones() and re.fullmatch(r'[A-Z][A-Za-z0-9_+-]*(/[A-Z][A-Za-z0-9_+-]*){0,2}', value) is not None
+
+
+# What the PATCH takes; the numbers and their bounds come from the settings registry
+_GENERAL_BODY = Body({
+    'system_name': nullable(text(255)),
+    'timezone': Field('an IANA time zone such as Europe/Paris', _is_timezone),
+    'date_format': CHECKED,
+    'show_time': BOOL,
+    'instance_theme_family': CHECKED,
+    'instance_theme_mode': CHECKED,
+    'base_url': nullable(text()),
+    'protocol_base_url': nullable(text()),
+    'http_protocol_port': CHECKED,
+    'acme_public_vhost': CHECKED,
+    'acme_public_port': SETTINGS['acme_public_port'].written_as(),
+    'acme_public_tls_cert_id': CHECKED,
+    'admin_allowed_networks': CHECKED,
+    **{key: SETTINGS[key].written_as() for key in (
+        'session_timeout', 'session_max_lifetime', 'max_login_attempts', 'lockout_duration',
+        'min_password_length', 'max_password_length', 'hsts_max_age', APPROVAL_HOURS_KEY,
+        'ocsp_response_validity_hours', 'ocsp_responder_renew_days',
+        'backup_retention_days', 'backup_max_total_mb', 'audit_retention_days')},
+    **{key: BOOL for key in (
+        'password_require_uppercase', 'password_require_lowercase', 'password_require_numbers',
+        'password_require_special', 'enforce_2fa', 'hsts_enabled', 'hsts_include_subdomains',
+        'key_recovery_dual_control', 'ocsp_responder_auto_renew', 'crl_auto_delete_expired_revoked',
+        'crl_auto_purge_stale_serials', 'auto_backup_enabled')},
+    'metrics_token': nullable(text(secret=True)),
+    'backup_frequency': CHECKED,
+    'backup_kdf': CHECKED,
+    'backup_password': nullable(text(secret=True)),
+    'compliance_profile_default': CHECKED,
+    # Of the request, not stored
+    'clear_backup_password': BOOL,
+    'force': BOOL,
+}, read_only=(
+    'backup_password_set', 'metrics_enabled', 'env_locked', 'hsts_env_locked',
+    'key_recovery_dual_control_locked', 'admin_allowed_networks_env_locked',
+    'admin_allowlist_disabled', 'admin_client_ip'))
 
 
 # Writable with admin:settings only; write:settings alone has them dropped.
@@ -124,43 +175,45 @@ def _general_settings_response():
     from protocol_http_server import get_http_protocol_port
     from utils.public_endpoints import env_locked_fields
     env_locked = env_locked_fields()
+    frequency, kdf = get_config('backup_frequency', 'daily'), get_config('backup_kdf', '')
+    policy = load_policy_from_config()
     return success_response(data={
         'system_name': get_config('system_name', ''),
         'timezone': get_config('timezone', 'UTC'),
         'auto_backup_enabled': get_config('auto_backup_enabled', 'false') == 'true',
-        'backup_frequency': get_config('backup_frequency', 'daily'),
-        'backup_retention_days': int(get_config('backup_retention_days', '30')),
-        'backup_max_total_mb': _int_config('backup_max_total_mb', 0),
-        'backup_kdf': get_config('backup_kdf', '') or 'auto',
+        'backup_frequency': frequency if frequency in valid_frequencies() else 'daily',
+        'backup_retention_days': effective('backup_retention_days'),
+        'backup_max_total_mb': effective('backup_max_total_mb'),
+        'backup_kdf': kdf if kdf in BACKUP_KDFS else 'auto',
         'audit_retention_days': RetentionPolicy.get_retention_days(),
         'backup_password': '',  # Never return password
         # Whether one is stored, so the screen can say so without the value
         'backup_password_set': bool(get_config('backup_password', '')),
         'metrics_token': '',  # Never return the token
         'metrics_enabled': bool(get_config('metrics_token', '')),
-        'session_timeout': int(get_config('session_timeout', '28800')),
-        'session_max_lifetime': int(get_config('session_max_lifetime', '86400')),
-        'max_login_attempts': _get_lockout_settings()[0],
+        'session_timeout': effective('session_timeout'),
+        'session_max_lifetime': effective('session_max_lifetime'),
+        'max_login_attempts': effective('max_login_attempts'),
         'lockout_duration': effective('lockout_duration'),
         'protocol_base_url': get_config('protocol_base_url', ''),
         # The port really bound: the environment, when it sets one, wins over the stored value
         'http_protocol_port': (get_http_protocol_port() if env_locked['http_protocol_port_env']
-                               else int(get_config('http_protocol_port', '8080'))),
+                               else effective('http_protocol_port')),
         'env_locked': env_locked,
         'base_url': get_config('base_url', ''),
         # ACME public endpoint (local server + proxy directory URLs behind reverse proxy)
         'acme_public_vhost': get_config('acme_public_vhost', ''),
         'acme_public_port': effective('acme_public_port'),
-        'acme_public_tls_cert_id': int(get_config('acme_public_tls_cert_id', '0') or 0) or None,
+        'acme_public_tls_cert_id': stored_id(get_config('acme_public_tls_cert_id')),
         'date_format': effective('date_format'),
         'show_time': effective('show_time'),
         # Password policy
-        'min_password_length': int(get_config('min_password_length', '8')),
-        'max_password_length': int(get_config('max_password_length', '128')),
-        'password_require_uppercase': get_config('password_require_uppercase', 'true') == 'true',
-        'password_require_lowercase': get_config('password_require_lowercase', 'true') == 'true',
-        'password_require_numbers': get_config('password_require_numbers', 'true') == 'true',
-        'password_require_special': get_config('password_require_special', 'true') == 'true',
+        'min_password_length': policy.min_length,
+        'max_password_length': policy.max_length,
+        'password_require_uppercase': policy.require_uppercase,
+        'password_require_lowercase': policy.require_lowercase,
+        'password_require_numbers': policy.require_digit,
+        'password_require_special': policy.require_special,
         # Security toggles
         'enforce_2fa': get_config('enforce_2fa', 'false') == 'true',
         # HSTS (HTTP Strict-Transport-Security) — issue #154.
@@ -168,7 +221,7 @@ def _general_settings_response():
         # `_locked` lists the keys forced by env vars (read-only toggle in UI).
         'hsts_enabled': effective('hsts_enabled'),
         'hsts_include_subdomains': effective('hsts_include_subdomains'),
-        'hsts_max_age': int(get_config('hsts_max_age', '31536000')),
+        'hsts_max_age': effective('hsts_max_age'),
         'hsts_env_locked': hsts_env_locked(),
         # Key recovery dual control (four-eyes). Reports the *effective* value
         # (env override > DB > default ON); `_locked` is true when an env var
@@ -178,10 +231,10 @@ def _general_settings_response():
         # How long a new approval stands (hours, 1..720)
         'key_recovery_approval_hours': approval_hours(),
         # OCSP responder: signed response validity window (hours, 1..168)
-        'ocsp_response_validity_hours': int(get_config('ocsp_response_validity_hours', '24') or 24),
+        'ocsp_response_validity_hours': effective('ocsp_response_validity_hours'),
         # Delegated OCSP responder certificates: daily renewal before expiry
         'ocsp_responder_auto_renew': get_config('ocsp_responder_auto_renew', 'true') == 'true',
-        'ocsp_responder_renew_days': int(get_config('ocsp_responder_renew_days', '30') or 30),
+        'ocsp_responder_renew_days': effective('ocsp_responder_renew_days'),
         # CRL housekeeping, read exactly as CRL generation reads it
         'crl_auto_delete_expired_revoked': effective('crl_auto_delete_expired_revoked'),
         'crl_auto_purge_stale_serials': effective('crl_auto_purge_stale_serials'),
@@ -237,6 +290,14 @@ def update_general_settings():
             ignored_keys = reserved
             data = {k: v for k, v in data.items() if k not in _ADMIN_ONLY_SETTINGS}
 
+    # The whole body is judged here, before anything is written
+    refused = _GENERAL_BODY.refuse(data)
+    if refused:
+        return refused
+    for key in data:
+        if isinstance(SETTINGS.get(key), Number) and _GENERAL_BODY.fields.get(key) is not CHECKED:
+            data[key] = whole_number(data[key])
+
     # List of allowed settings
     allowed_keys = [
         'system_name', 'timezone', 'auto_backup_enabled', 'backup_frequency',
@@ -275,56 +336,12 @@ def update_general_settings():
         'instance_theme_family', 'instance_theme_mode',
     ]
 
-    if 'max_login_attempts' in data:
-        raw = data['max_login_attempts']
-        try:
-            # A boolean or a fractional number is not a count of attempts
-            if isinstance(raw, bool) or (isinstance(raw, float) and not raw.is_integer()):
-                raise ValueError(raw)
-            attempts = int(raw)
-        except (TypeError, ValueError):
-            return error_response('max_login_attempts must be an integer', 400)
-        if attempts < MIN_LOGIN_ATTEMPTS:
-            return error_response(f'max_login_attempts must be at least {MIN_LOGIN_ATTEMPTS}', 400)
-        data['max_login_attempts'] = str(attempts)
-
-    if APPROVAL_HOURS_KEY in data:
-        raw = data[APPROVAL_HOURS_KEY]
-        try:
-            if isinstance(raw, bool) or (isinstance(raw, float) and not raw.is_integer()):
-                raise ValueError(raw)
-            hours = int(raw)
-        except (TypeError, ValueError):
-            return error_response(f'{APPROVAL_HOURS_KEY} must be an integer', 400)
-        if not APPROVAL_HOURS_MIN <= hours <= APPROVAL_HOURS_MAX:
-            return error_response(
-                f'{APPROVAL_HOURS_KEY} must be between {APPROVAL_HOURS_MIN} and {APPROVAL_HOURS_MAX}', 400)
-        data[APPROVAL_HOURS_KEY] = str(hours)
-
     if 'ocsp_response_validity_hours' in data:
-        try:
-            hours = int(data['ocsp_response_validity_hours'])
-        except (TypeError, ValueError):
-            return error_response('ocsp_response_validity_hours must be an integer', 400)
-        if hours < 1 or hours > 168:
-            return error_response('ocsp_response_validity_hours must be between 1 and 168', 400)
         # BR 4.9.9: 8 hours at least while a CA is in CA/Browser Forum mode (#483)
         from services.cabf import CabfRefused, revocation as cabf_revocation
-        refused = cabf_revocation.ocsp_validity_violations(hours)
+        refused = cabf_revocation.ocsp_validity_violations(data['ocsp_response_validity_hours'])
         if refused and cabf_revocation.any_ca_in_mode():
             raise CabfRefused(refused)
-        data['ocsp_response_validity_hours'] = str(hours)
-
-    if 'ocsp_responder_renew_days' in data:
-        try:
-            days = int(data['ocsp_responder_renew_days'])
-        except (TypeError, ValueError):
-            return error_response('ocsp_responder_renew_days must be an integer', 400)
-        if days < 1 or days > 365:
-            return error_response('ocsp_responder_renew_days must be between 1 and 365', 400)
-        data['ocsp_responder_renew_days'] = str(days)
-    if 'ocsp_responder_auto_renew' in data:
-        data['ocsp_responder_auto_renew'] = bool(data['ocsp_responder_auto_renew'])
 
     if 'base_url' in data:
         normalized, err = validate_admin_base_url(data.get('base_url') or '')
@@ -358,23 +375,22 @@ def update_general_settings():
 
     # Validate http_protocol_port if provided
     if 'http_protocol_port' in data:
-        try:
-            port = int(data['http_protocol_port'])
-        except (ValueError, TypeError):
-            return error_response("Invalid port number", 400)
+        port = whole_number(data['http_protocol_port'])
+        if port is None:
+            return error_response('http_protocol_port must be a port number', 400)
         pinned = os.getenv('HTTP_PROTOCOL_PORT')
         from protocol_http_server import get_http_protocol_port
         if pinned is not None and port == get_http_protocol_port():
             data.pop('http_protocol_port')  # the bound port GET showed: the stored one stays
         else:
             if port != 0 and (port < 1024 or port > 65535):
-                return error_response("Port must be 0 (disabled) or between 1024-65535", 400)
+                return error_response('http_protocol_port must be 0 (disabled) or between 1024 and 65535', 400)
             from config.settings import Config
             if port == Config.HTTPS_PORT:
-                return error_response("HTTP protocol port cannot be the same as HTTPS port", 400)
+                return error_response('http_protocol_port cannot be the same as the HTTPS port', 400)
             data['http_protocol_port'] = str(port)
             # Bound when a worker starts: a new value needs a restart, unless the environment pins it
-            stored_port = get_config('http_protocol_port', '') or '8080'
+            stored_port = str(effective('http_protocol_port'))
             changed = data['http_protocol_port'] != stored_port
             port_restart = changed and pinned is None
             # The environment wins over the stored port: say so rather than report a save that never binds
@@ -406,26 +422,15 @@ def update_general_settings():
                 return error_response(ssrf_err, 400)
         data['acme_public_vhost'] = host
 
-    if 'acme_public_port' in data:
-        try:
-            acme_port = int(data['acme_public_port'])
-        except (ValueError, TypeError):
-            return error_response('acme_public_port must be an integer', 400)
-        if acme_port < 1 or acme_port > 65535:
-            return error_response('acme_public_port must be between 1 and 65535', 400)
-        data['acme_public_port'] = str(acme_port)
-
+    clear_tls_cert = False
     if 'acme_public_tls_cert_id' in data:
         cert_id_raw = data.get('acme_public_tls_cert_id')
         if cert_id_raw in (None, '', 0, '0'):
-            # Clearing removes the row entirely (no dead empty-string config)
-            from models import SystemConfig
-            SystemConfig.query.filter_by(key='acme_public_tls_cert_id').delete()
             data.pop('acme_public_tls_cert_id')
+            clear_tls_cert = True
         else:
-            try:
-                cert_id = int(cert_id_raw)
-            except (ValueError, TypeError):
+            cert_id = row_id(cert_id_raw)
+            if cert_id is None:
                 return error_response('acme_public_tls_cert_id must be an integer', 400)
             cert = db.session.get(Certificate, cert_id)
             if not cert:
@@ -449,21 +454,9 @@ def update_general_settings():
         except BackupSettingError as e:
             return error_response(str(e), 400)
 
-    if 'backup_retention_days' in data:
-        try:
-            data['backup_retention_days'] = validate_retention_days(
-                data['backup_retention_days'])
-        except BackupSettingError as e:
-            return error_response(str(e), 400)
-
     ceiling_change = None
     if 'backup_max_total_mb' in data:
-        try:
-            data['backup_max_total_mb'] = validate_max_total_mb(
-                data['backup_max_total_mb'])
-        except BackupSettingError as e:
-            return error_response(str(e), 400)
-        before = _int_config('backup_max_total_mb', 0)
+        before = effective('backup_max_total_mb')
         if before != data['backup_max_total_mb']:
             ceiling_change = (before, data['backup_max_total_mb'])
 
@@ -475,33 +468,6 @@ def update_general_settings():
         except BackupSettingError as e:
             return error_response(str(e), 400)
 
-    if 'audit_retention_days' in data:
-        try:
-            data['audit_retention_days'] = str(
-                RetentionPolicy.validate_days(
-                    data['audit_retention_days'], field='audit_retention_days'))
-        except RetentionSettingError as e:
-            return error_response(str(e), 400)
-
-    # Validate HSTS max-age (non-negative int) when provided
-    if 'hsts_max_age' in data:
-        try:
-            data['hsts_max_age'] = str(int(data['hsts_max_age']))
-        except (ValueError, TypeError):
-            return error_response('hsts_max_age must be an integer', 400)
-        if int(data['hsts_max_age']) < 0:
-            return error_response('hsts_max_age must be >= 0', 400)
-
-    # The screen offers a tick box and a five-option dropdown; the row took
-    # any string at all, and the readers were then left to guess. `show_time`
-    # is settled before it is stored, `date_format` is refused when it is not
-    # one the SPA can render.
-    if 'show_time' in data:
-        word = as_boolean_word(data['show_time'])
-        if word is None:
-            return error_response(
-                'show_time must be a boolean', 400)
-        data['show_time'] = word
     if 'date_format' in data:
         if data['date_format'] not in DATE_FORMATS:
             return error_response(
@@ -548,14 +514,11 @@ def update_general_settings():
                     return error_response(
                         f'The admin allowlist must include your own address ({client or "unknown"}), '
                         'otherwise this session would be locked out', 400)
-                set_config(admin_allowlist.CONFIG_KEY, ','.join(entries))
                 allowlist_change = (current, entries)
 
     # The password is never sent back, so a blank one keeps the stored value;
     # clearing it takes this explicit flag.
     clear_backup_password = data.pop('clear_backup_password', False)
-    if not isinstance(clear_backup_password, bool):
-        return error_response('clear_backup_password must be a boolean', 400)
     if clear_backup_password and data.get('backup_password'):
         return error_response(
             'Send either a new backup_password or clear_backup_password, '
@@ -564,7 +527,7 @@ def update_general_settings():
     was_on = get_config('auto_backup_enabled', 'false') == 'true'
     will_be_on = was_on
     if 'auto_backup_enabled' in data:
-        will_be_on = data['auto_backup_enabled'] in (True, 'true')
+        will_be_on = data['auto_backup_enabled']
     refusal = schedule_password_refusal(
         was_on, will_be_on,
         bool(data.get('backup_password'))
@@ -572,6 +535,21 @@ def update_general_settings():
         clearing=clear_backup_password)
     if refusal:
         return error_response(refusal[0], 400, details=refusal[1])
+    if data.get('backup_password'):
+        # The rule the backup itself applies: a password refused at backup time would fail
+        # every scheduled backup in silence
+        try:
+            validate_backup_password(data['backup_password'])
+        except BackupSettingError as e:
+            return error_response(str(e), 400)
+
+    # Nothing is refused past this point: the writes
+    if clear_tls_cert:
+        # No dead empty-string row
+        from models import SystemConfig
+        SystemConfig.query.filter_by(key='acme_public_tls_cert_id').delete()
+    if allowlist_change is not None:
+        set_config(admin_allowlist.CONFIG_KEY, ','.join(allowlist_change[1]))
     if clear_backup_password:
         data.pop('backup_password', None)
         set_config('backup_password', '')
@@ -595,12 +573,6 @@ def update_general_settings():
             # Backup password is used for unattended scheduled backups, so it
             # must be stored — but encrypted at rest, never plaintext.
             if key == 'backup_password' and value:
-                # The rule the backup itself applies: a password refused at
-                # backup time would fail every scheduled backup in silence
-                try:
-                    validate_backup_password(value)
-                except BackupSettingError as e:
-                    return error_response(str(e), 400)
                 from utils.encryption import encrypt_if_needed
                 value = encrypt_if_needed(value)
             set_config(key, value)
@@ -700,16 +672,16 @@ def get_ct_settings():
 
 @bp.route('/api/v2/settings/ct', methods=['PATCH'])
 @require_auth(['admin:settings'])
+@accepts(Body({'enabled': BOOL, 'log_urls': nullable(LIST), 'auto_submit': BOOL, 'embed_sct': BOOL,
+               'required': BOOL}))
 def update_ct_settings():
     """Update Certificate Transparency configuration."""
     data = request.get_json()
-    if not isinstance(data, dict):
+    if data is None:
         return error_response('Expected a JSON object', 400)
 
     # Refused before anything is written: a log URL is fetched with the CA's chains
     if data.get('log_urls') is not None:
-        if not isinstance(data['log_urls'], list):
-            return error_response('log_urls must be a list or null', 400)
         for url in data['log_urls']:
             if not isinstance(url, str) or not url.startswith(('http://', 'https://')):
                 return error_response('Each log URL must start with http:// or https://', 400)

@@ -19,10 +19,14 @@ _logged = {}
 
 
 def parse(value) -> list:
-    """Canonical list from a JSON list or a comma/newline separated string; ValueError names the entry."""
-    if value is None or value == '':
+    """Canonical list from a JSON list or a comma/newline separated string; ValueError names the entry.
+    Only null and ``[]`` mean any address: a blank text is a restriction that got lost."""
+    if value is None or value == []:
         return []
-    return admin_allowlist.parse_entries(value)
+    entries = admin_allowlist.parse_entries(value)
+    if not entries:
+        raise ValueError('allowed_networks holds no address: send [] or null for any address')
+    return entries
 
 
 def admits(networks, addr) -> bool:
@@ -74,7 +78,17 @@ def nodes_not_enforcing(since=ENFORCED_FROM) -> list:
     return sorted(behind)
 
 
-def log_refusal(key_id, addr) -> None:
+def unusable(networks) -> bool:
+    """Whether a restriction is there and no entry of it is an address or a network."""
+    def readable(entry):
+        try:
+            return bool(_network(entry))
+        except ValueError:
+            return False
+    return bool(networks) and not any(readable(entry) for entry in networks)
+
+
+def log_refusal(key_id, addr, networks=()) -> None:
     """Warn at most once per key and address every few minutes."""
     now = time.monotonic()
     mark = (key_id, addr)
@@ -83,4 +97,8 @@ def log_refusal(key_id, addr) -> None:
     if len(_logged) > 1024:
         _logged.clear()
     _logged[mark] = now
+    if unusable(networks):
+        logger.warning('API key %s refused: its stored source networks cannot be read, so no address is allowed. '
+                       'Replace the key with a new one', key_id)
+        return
     logger.warning('API key %s refused from %s: address outside its allowed networks', key_id, addr or 'unknown')

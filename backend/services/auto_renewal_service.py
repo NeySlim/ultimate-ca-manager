@@ -20,6 +20,7 @@ from services import auto_renewal_failures
 from services.cert import versions
 from services.cert.renewal import (RenewalError, SERIAL_UNSET, check_renewable,
                                   renew_certificate_in_place)
+from services.settings_registry import SETTINGS
 from utils.datetime_utils import to_naive_utc, utc_now
 
 logger = logging.getLogger(__name__)
@@ -82,10 +83,7 @@ class AutoRenewalService:
 
         days = stored.get('auto_renewal_days')
         if days:
-            try:
-                config['days_before_expiry'] = int(days.value)
-            except (TypeError, ValueError):
-                logger.warning("Setting auto_renewal_days is not an integer; ignored")
+            config['days_before_expiry'] = SETTINGS['auto_renewal_days'].read(days.value)
 
         sources = stored.get('auto_renewal_sources')
         if sources:

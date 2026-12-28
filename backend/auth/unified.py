@@ -12,6 +12,7 @@ import json
 from datetime import datetime, timedelta
 from functools import wraps
 from flask import request, jsonify, g, session, current_app, has_request_context
+from services.settings_registry import SETTINGS
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.db_transaction import commit_or_rollback
 
@@ -173,7 +174,7 @@ class AuthManager:
         # Outside its networks the key opens nothing and its use is not recorded; require_auth answers 403
         from auth import api_key_networks
         if not api_key_networks.admits(api_key.networks, addr):
-            api_key_networks.log_refusal(api_key.id, addr)
+            api_key_networks.log_refusal(api_key.id, addr, api_key.networks)
             g.api_key_refused_address = True
             return None
         
@@ -328,24 +329,20 @@ class AuthManager:
         """Get inactivity timeout in seconds from DB config (default 8h = 28800s)"""
         try:
             from utils.request_settings import setting_value
-            value = setting_value('session_timeout')
-            if value:
-                return int(value)
+            return SETTINGS['session_timeout'].read(setting_value('session_timeout'))
         except Exception as e:
             logger.warning(f"Failed to read session_timeout from SystemConfig, using 8h default: {e}")
-        return 28800  # 8 hours default
+        return SETTINGS['session_timeout'].default
     
     @staticmethod
     def _get_session_max_lifetime():
         """Get absolute max session lifetime in seconds from DB config (default 24h = 86400s)"""
         try:
             from utils.request_settings import setting_value
-            value = setting_value('session_max_lifetime')
-            if value:
-                return int(value)
+            return SETTINGS['session_max_lifetime'].read(setting_value('session_max_lifetime'))
         except Exception as e:
             logger.warning(f"Failed to read session_max_lifetime from SystemConfig, using 24h default: {e}")
-        return 86400  # 24 hours default
+        return SETTINGS['session_max_lifetime'].default
     
     @staticmethod
     def new_api_key_secret():

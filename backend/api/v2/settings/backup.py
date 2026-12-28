@@ -5,6 +5,7 @@ Settings - Backup management + schedule + history routes
 from flask import request, send_file
 from auth.unified import require_auth
 from services import cluster_maintenance
+from utils.request_fields import BOOL, CHECKED, Body, accepts
 from utils.sanitize import client_filename
 from utils.pagination import parse_request_pagination
 from utils.response import success_response, error_response, no_content_response
@@ -20,6 +21,7 @@ from services.backup.restore_completion import (
 from services.database_admin.lock import (
     pending_switch_refusal,
 )
+from services.settings_registry import SETTINGS
 from services.backup.settings_contract import (
     BackupSettingError,
     schedule_password_refusal,
@@ -299,6 +301,13 @@ def get_backup_schedule():
 
 @bp.route('/api/v2/settings/backup/schedule', methods=['PATCH'])
 @require_auth(['admin:system'])
+@accepts(Body({
+    'enabled': BOOL, 'frequency': CHECKED, 'retention_days': SETTINGS['backup_retention_days'].written_as(),
+    'max_total_mb': SETTINGS['backup_max_total_mb'].written_as(), 'kdf': CHECKED,
+}, read_only=(
+    'cadence', 'min_keep', 'last_run', 'in_progress', 'last_outcome', 'last_outcome_reason', 'last_outcome_at',
+    'password_set', 'stored_bytes', 'stored_count', 'uncounted_count', 'over_ceiling', 'last_archive',
+    'last_archive_age_seconds')))
 def update_backup_schedule():
     """Update backup schedule.
 

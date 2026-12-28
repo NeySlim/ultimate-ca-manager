@@ -36,10 +36,6 @@ from utils.serial_format import serial_to_hex, serial_variants
 logger = logging.getLogger(__name__)
 
 _NONCE_OID = '1.3.6.1.5.5.7.48.1.2'
-_DEFAULT_RESPONSE_VALIDITY_HOURS = 24
-# Upper bound (7 days): a longer-lived response keeps a revocation masked for
-# any client that cached the HTTP response, defeating timely revocation.
-_MAX_RESPONSE_VALIDITY_HOURS = 168
 _HASH_ALGORITHMS = {
     'sha1': hashes.SHA1,
     'sha224': hashes.SHA224,
@@ -607,28 +603,8 @@ class OCSPService:
 
     @staticmethod
     def _configured_validity_hours() -> int:
-        config = SystemConfig.query.filter_by(
-            key='ocsp_response_validity_hours'
-        ).first()
-        raw_value = config.value if config else str(_DEFAULT_RESPONSE_VALIDITY_HOURS)
-        try:
-            hours = int(raw_value)
-            if hours <= 0:
-                raise ValueError
-            if hours > _MAX_RESPONSE_VALIDITY_HOURS:
-                logger.warning(
-                    "ocsp_response_validity_hours %s exceeds max %s; clamping",
-                    hours, _MAX_RESPONSE_VALIDITY_HOURS,
-                )
-                return _MAX_RESPONSE_VALIDITY_HOURS
-            return hours
-        except (TypeError, ValueError):
-            logger.warning(
-                "Invalid ocsp_response_validity_hours value %r; using default %s",
-                raw_value,
-                _DEFAULT_RESPONSE_VALIDITY_HOURS,
-            )
-            return _DEFAULT_RESPONSE_VALIDITY_HOURS
+        from services.settings_registry import effective
+        return effective('ocsp_response_validity_hours')
 
     @staticmethod
     def _serial_spellings(cert_serial: int):
