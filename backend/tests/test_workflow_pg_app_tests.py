@@ -17,6 +17,8 @@ DURATIONS = ROOT / 'scripts' / 'ci' / 'test-durations.txt'
 # Not gated on the variable, but code whose PostgreSQL branch must be exercised too
 ALSO_ON_PG = ('tests/test_discovery_recovery_ha.py', 'tests/test_health_ha.py',
               'tests/test_migration_runner_isolation.py')
+# These read the workflow: they name the variable and run nothing under it
+NAMES_THE_VARIABLE = (pathlib.Path(__file__).name, 'test_optional_backends.py')
 
 
 def _step_patterns():
@@ -41,7 +43,7 @@ def test_pg_gated_tests_run_in_the_pg_application_step():
     assert patterns
     tests = ROOT / 'backend' / 'tests'
     gated = [f'tests/{f.name}' for f in sorted(tests.glob('test_*.py'))
-             if f.name != pathlib.Path(__file__).name and 'UCM_TEST_APP_PG_URL' in f.read_text()]
+             if f.name not in NAMES_THE_VARIABLE and 'UCM_TEST_APP_PG_URL' in f.read_text()]
     missing = [f for f in [*gated, *ALSO_ON_PG] if not any(fnmatch.fnmatch(f, p) for p in patterns)]
     assert not missing, missing
 

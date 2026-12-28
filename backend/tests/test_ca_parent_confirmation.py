@@ -14,7 +14,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from models import CA, db
+from models import CA, CAPreviousCertificate, db
 from models.audit_log import AuditLog
 from tests.conftest import get_json
 from tests.test_tolerant_foreign_algorithms import KEYS, _der_len, _seq, _spki
@@ -91,6 +91,7 @@ def made(app):
     yield ids
     with app.app_context():
         for ca_id in sorted(ids, reverse=True):
+            CAPreviousCertificate.query.filter_by(ca_id=ca_id).delete()
             CA.query.filter_by(id=ca_id).delete()
         db.session.commit()
 
