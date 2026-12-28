@@ -15,6 +15,8 @@ from services.cert.mixins.lifecycle import LifecycleMixin
 from tests.ca_scope_support import World
 from tests.test_approval_revoke_renew import _cert, _cert_row, _json, _login, _request, scoped  # noqa: F401  (fixture)
 from tests.test_compromised_key_every_door import _issue, _name
+from tests.test_related_certificates_pair import HYBRID
+from utils import key_algorithms
 from utils.key_codec import load_pem_bytes
 
 pytestmark = pytest.mark.usefixtures('drop_new_users', 'drop_new_cas_and_certificates')
@@ -320,6 +322,30 @@ def test_a_certificate_of_the_key_is_found_whatever_its_identifier(app, auth_cli
         db.session.commit()
     left = _revoke(auth_client, one, 'keyCompromise')['data']['same_key_certificates']
     assert [c['id'] for c in left['certificates']] == [two] and left['others'] is False
+
+
+@pytest.mark.skipif(not key_algorithms.mldsa_supported(), reason='this build has no ML-DSA')
+@pytest.mark.parametrize('door', ['single', 'bulk', 'approval', 'alone'])
+def test_the_key_of_the_related_member_is_looked_up_too(app, auth_client, create_user, create_ca, scoped, door):  # noqa: F811
+    """Revoked together as compromised: what stays valid on the key of either member is named."""
+    ca, name = (scoped('pair-key')[0] if door == 'approval' else create_ca(cn=f'Pair {_name("k")[:20]}')), _name('pair')
+    r = _json(auth_client, 'post', CERTS, {'cn': name, 'ca_id': ca['id'], 'validity_days': 30, 'hybrid': HYBRID})
+    assert r.status_code == 201, r.data
+    a, b = (r.get_json()['data'][which]['id'] for which in ('certificate', 'related'))
+    with app.app_context():
+        key = serialization.load_pem_private_key(
+            load_pem_bytes(db.session.get(Certificate, a).prv, context='test'), None)
+    twin = _issue(auth_client, create_ca(cn=f'Twin {_name("t")[:20]}')['id'], key, _name('twin'))
+    if door == 'approval':
+        operator, _user = _login(app, create_user)
+        done = _approve(auth_client, _held(_revoke(operator, b, 'keyCompromise')))['certificate']
+    elif door == 'bulk':
+        done = _json(auth_client, 'post', f'{CERTS}/bulk/revoke',
+                     {'ids': [b], 'reason': 'keyCompromise'}).get_json()['data']
+    else:
+        done = _revoke(auth_client, b, 'keyCompromise', revoke_related=door == 'single')['data']
+    left = done.get('same_key_certificates')
+    assert ([c['id'] for c in left['certificates']] if left else []) == ([] if door == 'alone' else [twin])
 
 
 def test_another_reason_names_nothing(app, auth_client, create_ca):

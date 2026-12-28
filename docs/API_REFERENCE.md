@@ -1631,7 +1631,7 @@ certificate, by its serial, and the previous versions the request names.
 read them. One that could not be revoked carries `retried`: when `true`, UCM tries again every five minutes.
 
 **`same_key_certificates`**, after a revocation for `keyCompromise`, names the certificates still valid on the same
-key, which must be revoked too: `certificates` (`id`, `name`, `serial_number`), those the caller may read, and
+key, or on that of the related certificate revoked with it, which must be revoked too: `certificates` (`id`, `name`, `serial_number`), those the caller may read, and
 `others`, `true` when there are some it may not read. `null` when there is none. The bulk revocation gives one for the
 whole batch, and an approved revocation gives it in `certificate`.
 
