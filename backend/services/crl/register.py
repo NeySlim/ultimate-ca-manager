@@ -44,6 +44,8 @@ def record_pending_crls(ca: CA, username: str = 'system') -> int:
     """Record every external CRL of *ca*'s key not recorded yet, the oldest first; returns the number
     of records written. Raises when one cannot be read: nothing is signed over an unknown revocation."""
     from services.ocsp_service import twin_ca_ids
+    if not cas_with_pending_crls():
+        return 0  # one statement where nothing waits: every CRL signed asks
     written = 0
     for row_id, ca_id in _pending_rows(twin_ca_ids(ca.id)):
         written += record_crl_entries(ca_id, row_id, username)

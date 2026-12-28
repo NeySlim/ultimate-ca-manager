@@ -8,7 +8,7 @@ record that stays. A suspension follows the archive.
 import logging
 from typing import Any, Dict, List, Optional
 
-from models import CA, RevokedSerial, db
+from models import CA, Certificate, RevokedSerial, db
 from models.revoked_serial import NO_KNOWN_EXPIRY
 
 logger = logging.getLogger(__name__)
@@ -35,7 +35,10 @@ def keep_final_revocations(backup_data, replacement=None) -> Dict[str, Any]:
     archived = _archived_final(backup_data)
     doomed = replacement.doomed.get('certificate_authorities', set()) if replacement is not None else set()
     count, names, gone, staying = 0, [], [], []
+    issuers = _issuers_with_revocations()
     for ca in CA.query.filter(CA.crt.isnot(None), CA.crt != '').order_by(CA.id).all():
+        if ca.refid not in issuers:
+            continue
         known = known_final_revocations(ca, refids=[ca.refid])
         if ca.id in doomed:
             if known:
@@ -56,6 +59,14 @@ def keep_final_revocations(backup_data, replacement=None) -> Dict[str, Any]:
     if replacement is not None:
         _spare_records(replacement, staying)
     return {'count': count, 'names': names, 'gone': gone}
+
+
+def _issuers_with_revocations() -> set:
+    """The refids under which something is revoked, in three statements: most authorities have nothing."""
+    return {refid for column, revoked in (
+        (RevokedSerial.caref, RevokedSerial.id.isnot(None)),
+        (Certificate.caref, Certificate.revoked.is_(True)), (CA.caref, CA.revoked.is_(True)))
+        for (refid,) in db.session.query(column).filter(revoked).distinct() if refid}
 
 
 def _final_records(refid):
