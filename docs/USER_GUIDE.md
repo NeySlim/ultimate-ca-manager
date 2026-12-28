@@ -83,7 +83,18 @@ Open **Certificates** > **Certificates**.
 
 **Making a template from a certificate.** **Create template from certificate**, in the same menu, opens the template editor filled from the certificate: O, OU, C, ST and L of its subject (the common name and email belong to each request), key usage, extended key usages, validity, the template type its usages match, the key type when templates support it, the certificate policies without qualifiers and, first, a CA/Browser Forum validation type OID (DV, OV, IV or EV) even when it carries the CA's CPS (anyPolicy is then left out, as a template refuses it beside that OID), qcStatements and the extensions UCM accepts. **Enforce the allowed SAN types** is on, for the name types the certificate has. Nothing is saved before **Create**; the name proposed is the common name followed by "template", numbered when taken. It needs the right to write templates.
 
-**Renewing.** **Renew** replaces the certificate in place: same identifier, new key, serial and validity. One window shows the end date now and once renewed, and lets you change the duration, the only thing that may change. It warns when the CA expires first, or when the renewed certificate would not last longer. A revoked certificate cannot be renewed, nor one whose private key the server does not hold (enrolled by a device, or imported without its key): renew it through its enrollment protocol, sign a new request or issue a new certificate.
+**Renewing.** **Renew** replaces the certificate in place: same identifier, new key, serial and validity. One window shows the end date now and once renewed, and lets you change the duration, the only thing that may change. It warns when the CA expires first, or when the renewed certificate would not last longer. The same window says what becomes of the old certificate, see below. A revoked certificate cannot be renewed, nor one whose private key the server does not hold (enrolled by a device, or imported without its key): renew it through its enrollment protocol, sign a new request or issue a new certificate. When a private key may be exposed, choose **Revoke it instead**: a renewal is not the answer.
+
+**The old certificate after a renewal.** It is kept with its key, so a server that still uses it goes on working while you install the new one. The renewal window, the renewal of a selection and the automatic renewal settings offer four choices:
+
+- **Revoke it once the new one is deployed** (the default): UCM revokes it one hour after every deployment of the certificate sent the new one and reloaded the service. Without a deployment, or when one reloads nothing, UCM cannot tell when the new certificate is in use: the old one stays valid until its end, and the window says so.
+- **Revoke it after a number of days**, deployed or not.
+- **Keep it until its end.**
+- **Revoke it now**: a service that still uses it stops working.
+
+The details of a certificate list its **Previous versions** with their serial, the date each was replaced and what is planned for it. **Keep it until its end** cancels a planned revocation. Open one to download it, export its key, recover it or revoke it, with the same rights as for any certificate; what was encrypted for an old certificate is read with its key only. Previous versions are out of the certificate list and of every count: the **Archived** view and a search by serial find them. Revoking a certificate revokes its previous versions still valid too, unless you clear the box.
+
+While nothing proves the new certificate is in use, UCM goes on watching the old one: the expiry alert names it "Previous version of", and discovery marks a server that still serves it.
 
 **Revoking.** Open the certificate, choose **Revoke** in its ⋯ menu, then a reason. The window names the certificate and says who will refuse it: clients that read the CRL, that ask the OCSP responder, or UCM alone. A revocation is permanent, except with the reason Certificate Hold, which **Remove Hold** lifts.
 
@@ -255,7 +266,7 @@ Open **Enrollment** > **Deployment** (administrators) to push certificates and C
 
 - **Targets**: the servers UCM reaches over SSH or HTTP. **Deploy a certificate** opens the four-step assistant, which asks for the certificate at its third step.
 - **History**: the last 200 deliveries, each with its certificate, its target and its result, the cause of a failure and **Retry**.
-- **Automatic renewal**: whether the server renews by itself, how long before expiry, and which sources: certificates issued by the server (form, signed requests), SCEP, ACME, EST, and **Approved requests** for certificates issued through an approval.
+- **Automatic renewal**: whether the server renews by itself, how long before expiry, and which sources: certificates issued by the server (form, signed requests), SCEP, ACME, EST, and **Approved requests** for certificates issued through an approval. **Old certificate** sets what becomes of the certificates renewals replace, for automatic renewal and as the first choice of every renewal window.
 
 ### Timestamping
 

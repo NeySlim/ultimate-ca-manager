@@ -1285,7 +1285,7 @@ GET /api/v2/certificates?search=example.com
 | `ca_id` | integer | Filter by issuing CA |
 | `ca_tag` | string | Filter, repeatable: the effective tag of the issuing CA (its own, else its nearest tagged ancestor's), whatever the case; empty (`ca_tag=`) for none, certificates without a CA known here included; an unknown tag gives an empty list. Only the CAs the caller reads through `read:cas` answer: a certificate under another CA is left out, whatever the value, the empty one included |
 | `validation_type` | string | Filter, repeatable: `dv`, `ov`, `iv`, `ev` (the CA/Browser Forum validation type each item carries in `validation_type`) or `none`; another value answers `400` |
-| `search` | string | Contained in the subject, issuer, display name (`descr`), comment or serial number, or a whole serial in hex |
+| `search` | string | Contained in the subject, issuer, display name (`descr`), comment or serial number, or a whole serial in hex. A [previous version](#previous-versions) is found by its serial only |
 | `sort_by` | string | `subject` (default; the CN, else the description), `subject_cn`, `descr`, `comment`, `issuer`, `valid_to`, `valid_from`, `created_at`, `serial_number`, `key_algo`, `source` (none reads `manual`), `revoked`, `status` (revoked, expired, expiring, valid), `compliance_grade`; see [Sorting](#sorting) |
 | `sort_order` | string | `asc` (default) or `desc` |
 | `page` | integer | Page number (default: 1) |
@@ -1501,7 +1501,40 @@ certificate or the renewed certificate's own `relatedCertificate` extension cann
 nothing is written and the pair stays as it is. When the two members require approval under
 different policies, the renewal answers `409` and only an administrator can perform it. A
 certificate or a pair link changed by another request while the renewal runs also answers
-`409`: reload the certificate and retry. A certificate issued by a Microsoft CA is renewed through its connection; there, a Kerberos sign-in that fails answers `400` with its cause, and the certificate and its requests are left as they were.
+`409`: reload the certificate and retry.
+
+**The replaced certificate.** A renewal writes the new certificate into the record, which keeps its
+`id` and `refid`. The certificate and key it held become a certificate of their own, archived, with
+`version_of_id` naming the record: OCSP, the CRL, the search, an export and a key recovery treat it as
+any other certificate. It is not revoked by the renewal unless asked, so a service that still uses it
+goes on working (NIST SP 1800-16B 5.1.12). `old_certificate` says what becomes of it:
+
+| Value | The replaced certificate |
+|-------|--------------------------|
+| `after_deployment` | revoked (`superseded`) one hour after every enabled deployment of the record delivered the new certificate and its reload command succeeded. Without a deployment, or when one has no reload command or is an HTTP target, nothing proves the new certificate is in use: it stays valid until its end |
+| `after_days` | revoked `old_certificate_days` days after the renewal (1 to 3650, 7 when absent), or left to its end when that comes first |
+| `keep` | valid until its end |
+| `now` | revoked with the renewal: a service that still uses it stops working |
+
+Without `old_certificate`, the instance's default applies (`old_certificate` of
+[Auto-Renewal](#auto-renewal), `after_deployment` until it is changed). Another value, or
+`old_certificate_days` with another choice than `after_days`, answers `400`. When the renewal needs an
+approval, the choice is kept in the request and shown to the approver. The response carries
+`previous_version`, the replaced certificate as [Previous versions](#previous-versions) returns it. Both
+members of a hybrid pair follow the same choice. A certificate whose key is recorded as compromised
+is not renewed (`409`): revoke it, then issue another one.
+
+A certificate issued by a Microsoft CA is renewed through its connection; there, a Kerberos sign-in that fails answers `400` with its cause, and the certificate and its requests are left as they were. The replaced one stays valid until its end: `old_certificate` accepts `keep` only there.
+
+### Previous Versions
+```http
+GET /api/v2/certificates/{cert_id}/versions
+DELETE /api/v2/certificates/{cert_id}/planned-revocation
+```
+- `versions` (`read:certificates`) lists the certificates the renewals of this one replaced, latest first: `id`, `refid`, `serial_number`, `valid_from`, `valid_to`, `status`, `revoked`, `revoked_at`, `revoke_reason`, `key_algorithm`, `has_private_key`, `version_of_id`, `replaced_at`, `old_certificate_policy` (what the renewal chose), `planned_revocation_at` (when it is due, `null` when nothing is dated), `replacement_deployed_at` (when every deployment was seen using a later certificate) and `deployment`: `ready`, `no_deployment` or `no_reload`, whether the deployments of the record can prove that, `null` once they did.
+- `planned-revocation` (`write:certificates`), on the `id` of a version, cancels its revocation and keeps it until its end; `409` when nothing is planned any more. Audited `certificate_planned_revocation_cancelled`.
+- `GET /api/v2/certificates/{cert_id}` adds `previous_versions` (`total` and `valid`), `old_certificate_default` (the default choice, with `deployment` as above; `null` on a version) and, on a version, `current_version` (`id`, `descr`, `common_name`; `null` when gone or outside the caller's scope).
+- A version is left out of the certificate list, of the statistics and of the reports, where the record stands for it; `status=archived` lists it, and a search by its serial finds it. It is not renewed (`409`). It stays in UCM until it is deleted, or until `crl_auto_delete_expired_revoked` removes it once revoked and expired, which never happens to one whose private key UCM holds. Deleting the record keeps its versions.
 
 ### Revoke Certificate
 ```http
@@ -1523,6 +1556,11 @@ different approval policies, one request is queued for both members under the mo
 two (see **Which policy holds a request** under [Get Approval Request](#get-approval-request)). When the other member could not be
 revoked, the certificate stays revoked and the answer carries `related_not_revoked` (its id) and a
 message asking to revoke it separately.
+
+**`revoke_previous`** (JSON boolean, default `true`): the [previous versions](#previous-versions) of the
+certificate still valid are revoked with it, for the same reason, except that a version of another key is
+`superseded` when the reason is `keyCompromise`. `false` keeps them, except under a policy that requires
+approval, which revokes them all: such a request answers `400` for a non-administrator.
 
 A certificate carrying noRevAvail (`no_rev_avail`) is revoked without a CRL: the row says revoked, an
 mTLS sign-in with it is refused and the OCSP responder answers revoked if asked, but no revocation
@@ -1553,7 +1591,7 @@ Requires reason `certificateHold` / `certificate_hold`. When the issuing CA has 
 the other member when it is on hold for `certificateHold`; a partner revoked for another reason stays revoked.
 The response carries `related_unheld` (the partner's id) when it was lifted, and each lifted certificate emits
 a `certificate.unheld` event. A request body that is not a JSON object is refused with 400 (415 for a
-non-JSON media type). `GET /api/v2/certificates/{cert_id}` reports in `related_on_hold_id` the partner an
+non-JSON media type). The previous versions put on hold with the certificate come off hold with it. `GET /api/v2/certificates/{cert_id}` reports in `related_on_hold_id` the partner an
 unhold would lift, or `null`.
 
 ### Lift a Local Revocation
@@ -1699,11 +1737,13 @@ POST /api/v2/certificates/bulk/renew
 Content-Type: application/json
 
 {
-  "ids": [1, 2, 3]
+  "ids": [1, 2, 3],
+  "old_certificate": "after_days",
+  "old_certificate_days": 14
 }
 ```
 
-Each certificate is renewed under its own CA with its own duration; `validity_days` or `validity_seconds` is refused with `400`.
+Each certificate is renewed under its own CA with its own duration; `validity_days` or `validity_seconds` is refused with `400`. `old_certificate` and `old_certificate_days` say what becomes of the replaced certificates, as for a [single renewal](#renew-certificate).
 
 ### Bulk Delete Certificates
 ```http
@@ -2914,6 +2954,7 @@ GET /api/v2/discovery/bulk-resolve-dns
 ```
 - The list returns `items` and `total`; `search` matches the subject, issuer, target, serial number, SNI name (`sni_hostname`) and reverse DNS name (`dns_hostname`). It pages with `limit` (default 50, 200 at most) and `offset`, or with `page` and `per_page` when either is given. `status` may be repeated. `expiry=expired` keeps the certificates past their end date, `expiry=expiring` those ending within 30 days; both leave out the records in error, as the `expired` and `expiring_soon` counters of `stats` do, and another value answers `400`. `sort_by`: `last_seen` (default, most recent first), `first_seen`, `not_after`, `target`, `issuer`, `subject`, `status` (error, unmanaged, managed); see [Sorting](#sorting).
 - Each record carries `protocol`, the one its certificate was read with: `tls` for direct TLS (every record found before 3.8), else `smtp`, `imap`, `pop3`, `ldap` or `ftp`; the CSV export has it as a column.
+- `previous_version_of` (`id`, `name`, `replaced_at`) is set when the certificate seen is a [previous version](#previous-versions) of one renewed in UCM: the endpoint still serves the old one, and `status` is `managed`. `null` otherwise.
 - `GET /{disc_id}` adds the parsed `extensions`, key and signature details and the SHA-1 and SHA-256 fingerprints; `404` when unknown. `DELETE /{disc_id}` answers `204`.
 - `DELETE /api/v2/discovery` (`admin:system`) deletes every record, or those of `profile_id`, and returns `deleted`.
 - `export` returns CSV (default) or JSON (`format=json`) as a download, for the same `profile_id`, `status`, `expiry` and `search` filters as the list (10 000 rows at most). A CSV text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so a spreadsheet does not run it as a formula.
@@ -2957,6 +2998,8 @@ GET /api/v2/key-recovery?status=pending
 GET /api/v2/key-recovery/{id}
 ```
 The list returns `requests` and `dual_control`, whether the approver must differ from the requester; it pages with `page` and `per_page` (default 500, 500 at most), `meta` carries `total`, and it sorts by `sort_by`: `id` (default, newest first), `requested_at`, `status` (pending, approved, recovered, expired, rejected, cancelled), `cert_cn`, `requested_by` (see [Sorting](#sorting)). `GET /{id}` reads one request whatever its age. A request carries `requested_by` and `decided_by`, the account names, and `requested_by_id` and `decided_by_id`, their account ids (`null` on a request opened before 3.1, and once that account is deleted; a restore points them at the account of the same username, or leaves them `null`).
+
+A request opens one key. When the certificate is renewed before the key is collected, the request follows the certificate it was opened on, now a [previous version](#previous-versions), and `cert_id` names it; it never hands out the key of the new one. A request opened before 3.14 on a certificate renewed since answers `410`.
 
 An approval stands until `expires_at`: the approval date plus `key_recovery_approval_hours` ([Settings](#settings), 1 to 720 hours, default 168), or plus 168 hours for one given before 3.12. Past it, `status` reads `expired`; a change of the setting moves no deadline already set. `?status=approved` leaves the expired requests out and `?status=expired` lists them. `expires_at` is `null` on a request never approved, and stays on a recovered one. A pending request does not expire.
 
@@ -3330,7 +3373,7 @@ GET /api/v2/dashboard/stats
 GET /api/v2/dashboard/expiring-certs?limit=10
 ```
 
-The next certificates to expire, neither expired nor revoked, soonest first.
+The next certificates to expire, neither expired nor revoked, soonest first. The previous versions of a renewed certificate are not among them.
 
 ### Get Recent CAs
 ```http
@@ -3832,7 +3875,7 @@ GET /api/v2/settings/auto-renewal
 PATCH /api/v2/settings/auto-renewal
 POST /api/v2/settings/auto-renewal/run
 ```
-`GET` (`read:settings`) and `PATCH` (`write:settings`) use `enabled`, `days_before_expiry` (an integer), `renewal_sources` (a list among `manual`, `scep`, `acme`, `est`, `webui`, `api` and `approval`, other values dropped; default `manual`, `scep`, `acme`, `est`), `notify_on_renewal`, `notify_on_failure` (both default true) and `notify_emails` (a list of valid addresses); `400` for a wrongly typed value. `run` (`admin:settings`) triggers a renewal pass now and returns its counts `renewed`, `failed` and `skipped`, and in `waiting` the certificates left for later by reason (`not_yet_due`, `no_private_key`, `source_excluded`, `too_short`). The pass runs every 12 hours and renews a certificate in the last third of its lifetime, so it renews only certificates of 36 hours or more (`min_lifetime_seconds` in `GET`, 129600); a shorter one renews through its protocol (ACME, EST, SCEP, Windows) and is counted as `too_short`.
+`GET` (`read:settings`) and `PATCH` (`write:settings`) use `enabled`, `days_before_expiry` (an integer), `renewal_sources` (a list among `manual`, `scep`, `acme`, `est`, `webui`, `api` and `approval`, other values dropped; default `manual`, `scep`, `acme`, `est`), `notify_on_renewal`, `notify_on_failure` (both default true), `notify_emails` (a list of valid addresses), and `old_certificate` with `old_certificate_days`, what becomes of the certificate a renewal replaces (see [Renew Certificate](#renew-certificate); default `after_deployment`, 7 days): the choice of every automatic renewal, and the default of the others; `400` for a wrongly typed value. `run` (`admin:settings`) triggers a renewal pass now and returns its counts `renewed`, `failed` and `skipped`, and in `waiting` the certificates left for later by reason (`not_yet_due`, `no_private_key`, `source_excluded`, `too_short`). The pass runs every 12 hours and renews a certificate in the last third of its lifetime, so it renews only certificates of 36 hours or more (`min_lifetime_seconds` in `GET`, 129600); a shorter one renews through its protocol (ACME, EST, SCEP, Windows) and is counted as `too_short`.
 
 ### Notifications
 ```http
@@ -6015,7 +6058,7 @@ Without a `payload_template`, a delivery carries `{"event": ..., "timestamp": ..
 | Event | Fields of `data` |
 |---|---|
 | `certificate.*` | `certificate`; also `reason` (revoked), `previous_certificate`, `binding` and `reason` (binding left behind) |
-| `certificate.expiring` | `days_left`, and a shorter `certificate`: `id`, `serial_number`, `common_name` (the display name), `subject`, `valid_to`, `days_until_expiry`, `issuer_ca_id` (the refid of the CA), `revoked` |
+| `certificate.expiring` | `days_left`, and a shorter `certificate`: `id`, `serial_number`, `common_name` (the display name), `subject`, `valid_to`, `days_until_expiry`, `issuer_ca_id` (the refid of the CA), `revoked`; for the [previous version](#previous-versions) of a renewed certificate, also `previous_version_of` (`id`, `name`) and `replaced_at`, as in `certificate.expired` |
 | `ca.*` | `ca` |
 | `csr.submitted` | `csr`, the request as the API reads it |
 | `csr.approved`, `csr.rejected` | `csr`, the approval request (`id`, `request_type`, `request_summary.cn`, `.label` and `.names`); also `reason` (rejected) |

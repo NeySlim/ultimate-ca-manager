@@ -359,6 +359,8 @@ In the same section, once a mail server is ready to send, enable automatic certi
 - Select warning thresholds (90, 60, 30, 14, 7, 3, 1 days before expiry)
 - **Check Now** triggers an immediate scan of all certificates
 
+The old certificate of a renewed one is alerted too while nothing proves it is out of use: see [Renewed Certificates](#renewed-certificates).
+
 The `certificate.expired` webhooks of a pass cover what expired since the previous pass, at most 30 days back: after a longer outage the older expiries are not announced and the log gives their number. A first pass covers the last day.
 
 ### Webhooks
@@ -865,6 +867,21 @@ rolling update first, and do not roll a node back to an older version once a CA 
 does not detect it.
 
 ---
+
+## Renewed Certificates
+
+A renewal writes the new certificate into the record, which keeps its identifier, its deployments and its links. The certificate and key it held become a **previous version**: a certificate of its own, archived, with its serial, its dates and its key, encrypted as before.
+
+- **It is not revoked by the renewal.** NIST SP 1800-16B 5.1.12 asks to revoke a replaced certificate once the new one is installed and working. **Old certificate**, under **Enrollment** > **Deployment** > **Automatic renewal**, sets what becomes of it, by default **Revoke it once the new one is deployed**. The same choice is offered at each renewal, and the approver of a renewal reads it.
+- **What counts as deployed.** Every enabled deployment of the record sent the new certificate and its reload command succeeded. UCM then waits one hour, so that open connections end and a failure can still be seen, and revokes the old certificate with the reason `superseded`. An HTTP target, or a target without a reload command, proves nothing: the old certificate stays valid until its end.
+- **When it happens.** A scheduled task, **Replaced certificates**, runs every five minutes on one node. A revocation it could not make is tried again at the next pass, and a CRL the CA could not sign is published by the hourly pass once it can.
+- **ACME client.** For certificates obtained from a public CA, **Revoke old certificate after renewal** decides: on, the old certificate is revoked, there and here, once its deployments use the new one, or at once when none can prove it; off, it is kept until its end. A certificate renewed by a Microsoft CA leaves the old one valid.
+- **Device renewals** (EST, SCEP, WSTEP, the ACME server) are unchanged: the device holds its keys.
+- **How long previous versions live.** Until they are deleted by hand. **Auto-delete expired revoked certificates** removes one that is revoked and expired only when UCM does not hold its key: what was encrypted for an old certificate is read with its key only. Deleting the record keeps its previous versions, archived. Backups carry them.
+- **Expiry alerts.** A previous version is alerted as "Previous version of", with the date it was replaced, until every deployment was seen using the new certificate. A certificate a device renewed through its protocol is not alerted.
+- **Exposed key.** Do not renew: revoke the certificate with the reason Key Compromise, then issue another one. UCM refuses to renew a certificate whose key is recorded as compromised.
+
+Serials an earlier version of UCM revoked at a renewal stay revoked.
 
 ## Short-lived Certificates
 
