@@ -596,6 +596,9 @@ def list_events():
                                                'binding on the previous certificate (no key in UCM)',
             'ca.created': 'When a new CA is created',
             'ca.updated': 'When a CA is updated',
+            'certificate.auto_renewal_failed': 'When scheduled auto-renewal fails for a certificate, once until '
+                                               'the certificate is renewed',
+            'deployment.failed': 'When UCM gives up a deployment of a certificate or a CRL to a server',
             'ca.expiring': 'When a CA passes one of its expiry thresholds (365, 180, 90, 30, 14, 7 and 1 '
                            'days unless set otherwise), once each',
             'ca.expired': 'When a CA has expired',

@@ -3,15 +3,20 @@
   "route": "GET /api/v2/dashboard/queue",
   "response": {
     "counts": {
+      "acme_client_order_failed": 0,
       "acme_client_renewal_failed": 1,
       "acme_order_failed": 1,
+      "alert_email_failing": 0,
       "approval_pending": 2,
       "auto_renewal_blocked": 4,
+      "auto_renewal_failed": 1,
       "ca_expiring": 2,
       "client_renewal_overdue": 1,
+      "crl_deploy_failed": 0,
       "crl_due": 3,
       "crl_missing": 1,
       "deploy_binding_left_behind": 0,
+      "deploy_failed": 1,
       "https_binding_left_behind": 0,
       "key_recovery_pending": 1,
       "manual_renewal_due": 14,
@@ -22,6 +27,9 @@
     "filter_hints": {
       "auto_renewal_blocked": {
         "renewal": "auto_renewal_blocked"
+      },
+      "auto_renewal_failed": {
+        "renewal": "auto_renewal_failed"
       },
       "client_renewal_overdue": {
         "renewal": "client_renewal_overdue"

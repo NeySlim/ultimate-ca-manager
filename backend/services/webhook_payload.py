@@ -175,6 +175,11 @@ def _ca(verb):
     return lambda d: f"{_ca_name(d)} was {verb}"
 
 
+def _deployment(d):
+    what = _after('the CRL of', _ca_name(d), ' {}') if d.get('ca') else _certificate(d)
+    return _after(f"Deployment of {what}{_after('', _dict(d.get('target')).get('name'), ' to {}')} failed", d.get('error'))
+
+
 def _request(verb):
     def said(d):
         csr = _dict(d.get('csr'))
@@ -232,6 +237,8 @@ _SUMMARIES = {
     'certificate.imported': lambda d: f"{_certificate(d, 'Certificate')} was imported",
     'certificate.deleted': lambda d: f"{_certificate(d, 'Certificate')} was deleted",
     'certificate.binding_left_behind': _left_behind,
+    'certificate.auto_renewal_failed': lambda d: _after(f'Auto-renewal of {_certificate(d)} failed', d.get('error')),
+    'deployment.failed': _deployment,
     'ca.created': _ca('created'),
     'ca.updated': _ca('updated'),
     'ca.deleted': _ca('deleted'),

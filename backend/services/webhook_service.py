@@ -263,8 +263,12 @@ class WebhookService:
     CERT_EXPIRED = 'certificate.expired'
     CERT_IMPORTED = 'certificate.imported'
     CERT_DELETED = 'certificate.deleted'
+    # Scheduled auto-renewal could not renew it: once per failure, not per pass
+    CERT_AUTO_RENEWAL_FAILED = 'certificate.auto_renewal_failed'
     # A renewal left a binding on the previous certificate (services.binding_attention)
     CERT_BINDING_LEFT_BEHIND = 'certificate.binding_left_behind'
+    # A certificate or a CRL that did not reach its server, once UCM stops trying
+    DEPLOYMENT_FAILED = 'deployment.failed'
     # CA lifecycle
     CA_CREATED = 'ca.created'
     CA_UPDATED = 'ca.updated'
@@ -293,7 +297,8 @@ class WebhookService:
 
     ALL_EVENTS = [
         CERT_ISSUED, CERT_REVOKED, CERT_UNHELD, CERT_RENEWED, CERT_EXPIRING,
-        CERT_EXPIRED, CERT_IMPORTED, CERT_DELETED, CERT_BINDING_LEFT_BEHIND,
+        CERT_EXPIRED, CERT_IMPORTED, CERT_DELETED, CERT_BINDING_LEFT_BEHIND, CERT_AUTO_RENEWAL_FAILED,
+        DEPLOYMENT_FAILED,
         CA_CREATED, CA_UPDATED, CA_DELETED, CA_EXPIRING, CA_EXPIRED,
         CSR_SUBMITTED, CSR_APPROVED, CSR_REJECTED,
         TEMPLATE_CREATED, TEMPLATE_UPDATED,
@@ -629,6 +634,15 @@ def emit_ca_updated(ca: dict, actor: str = None, changes: dict = None):
 def emit_ca_deleted(ca: dict, actor: str = None):
     refid = ca.get('refid') if isinstance(ca, dict) else None
     _emit(WebhookService.CA_DELETED, {'ca': ca}, refid, _meta(actor))
+
+
+def emit_cert_auto_renewal_failed(cert: dict, error: str, ca_refid: str = None):
+    _emit(WebhookService.CERT_AUTO_RENEWAL_FAILED, {'certificate': cert, 'error': error}, ca_refid)
+
+
+def emit_deployment_failed(failure: dict, ca_refid: str = None):
+    """``failure``: certificate or ca, target, delivery_id, attempts, error (services/deploy/failures.py)."""
+    _emit(WebhookService.DEPLOYMENT_FAILED, failure, ca_refid)
 
 
 def emit_ca_expiring(ca: dict, days_left: int, threshold_days: int):

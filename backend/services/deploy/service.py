@@ -234,7 +234,7 @@ class DeployService:
         binding_type = delivery.binding_type or DeployDelivery.BINDING_CERTIFICATE
         if binding_type not in (
                 DeployDelivery.BINDING_CERTIFICATE, DeployDelivery.BINDING_CRL):
-            delivery.status = DeployDelivery.STATUS_FAILED
+            delivery.status, delivery.failed_at = DeployDelivery.STATUS_FAILED, now
             delivery.last_error = f'Unknown binding type: {binding_type}'
             return False
         binding_model = (CRLDeployBinding
@@ -242,19 +242,19 @@ class DeployService:
                          else DeployBinding)
         binding = db.session.get(binding_model, delivery.binding_id)
         if not binding or not binding.enabled:
-            delivery.status = DeployDelivery.STATUS_FAILED
+            delivery.status, delivery.failed_at = DeployDelivery.STATUS_FAILED, now
             delivery.last_error = 'Binding missing or disabled'
             return False
         target = binding.target
         if not target or not target.enabled:
-            delivery.status = DeployDelivery.STATUS_FAILED
+            delivery.status, delivery.failed_at = DeployDelivery.STATUS_FAILED, now
             delivery.last_error = 'Target missing or disabled'
             return False
         certificate = None
         if binding_type == DeployDelivery.BINDING_CERTIFICATE:
             certificate = db.session.get(Certificate, binding.certificate_id)
             if not certificate:
-                delivery.status = DeployDelivery.STATUS_FAILED
+                delivery.status, delivery.failed_at = DeployDelivery.STATUS_FAILED, now
                 delivery.last_error = 'Certificate no longer exists'
                 return False
 
@@ -378,7 +378,7 @@ class DeployService:
         target.last_failure_at = now
         target.failure_count = (target.failure_count or 0) + 1
         if permanent or delivery.attempts >= (delivery.max_attempts or DeployService.DEFAULT_MAX_ATTEMPTS):
-            delivery.status = DeployDelivery.STATUS_FAILED
+            delivery.status, delivery.failed_at = DeployDelivery.STATUS_FAILED, now
         else:
             delivery.next_attempt_at = now + timedelta(
                 seconds=DeployService._backoff_seconds(delivery.attempts))
@@ -537,6 +537,7 @@ class DeployService:
         """Scheduler task: run due pending deliveries with backoff."""
         now = cluster_utc_now()
         result = {'attempted': 0, 'delivered': 0, 'retry': 0, 'failed': 0}
+        given_up = []
         try:
             due = (DeployDelivery.query
                    .filter(DeployDelivery.status == DeployDelivery.STATUS_PENDING,
@@ -572,6 +573,11 @@ class DeployService:
             else:
                 result['retry'] += 1
             _safe_commit('process_pending')
+            if d.status == DeployDelivery.STATUS_FAILED:
+                given_up.append(d.id)
+        if given_up:
+            from services.deploy.failures import announce
+            announce(given_up)
         if result['attempted']:
             logger.info(f"Deploy deliveries processed: {result}")
         return result

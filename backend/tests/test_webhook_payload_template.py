@@ -384,6 +384,13 @@ SUMMARIES = [
     ('ca.created', lambda: ws.emit_ca_created(CA), 'CA Issuing CA was created'),
     ('ca.updated', lambda: ws.emit_ca_updated(CA), 'CA Issuing CA was updated'),
     ('ca.deleted', lambda: ws.emit_ca_deleted(CA), 'CA Issuing CA was deleted'),
+    ('certificate.auto_renewal_failed', lambda: ws.emit_cert_auto_renewal_failed(CERT, 'The CA is offline'),
+     'Auto-renewal of certificate www.example.net failed: The CA is offline'),
+    ('deployment.failed', lambda: ws.emit_deployment_failed(
+        {'certificate': CERT, 'target': {'id': 1, 'name': 'web01'}, 'error': 'Connection refused'}),
+     'Deployment of certificate www.example.net to web01 failed: Connection refused'),
+    ('deployment.failed', lambda: ws.emit_deployment_failed({'ca': CA, 'target': {'name': 'web01'}, 'error': 'x'}),
+     'Deployment of the CRL of CA Issuing CA to web01 failed: x'),
     ('ca.expiring', lambda: ws.emit_ca_expiring({**CA, 'valid_to': '2027-03-04T00:00:00Z'}, 90, 90),
      'CA Issuing CA expires in 90 days (2027-03-04)'),
     ('ca.expired', lambda: ws.emit_ca_expired({**CA, 'valid_to': '2027-03-04T00:00:00Z'}),

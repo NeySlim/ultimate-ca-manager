@@ -484,6 +484,30 @@ def _pass_outcome(failed, daily):
     return {'status': 'warning', 'reason': '; '.join(parts)}
 
 
+def _tell_slowed_renewals(rows):
+    """One e-mail for the orders that just reached MAX_RENEWAL_FAILURES; never raises."""
+    from services.email_service import EmailService
+    from services.notification.listing import listing_message
+    from services.notification.recipients import alert_recipients
+    kind = 'acme_renewal_failed'
+    try:
+        recipients = alert_recipients(kind)
+        if not recipients:
+            return
+        html, text = listing_message(
+            'Public Certificate Renewal Failed', rows, f'Each failed {MAX_RENEWAL_FAILURES} times. UCM now tries once '
+            'a day: fix the cause, then retry from the Overview.')
+        subject = (f'UCM Alert: renewal failed - {rows[0][0]}' if len(rows) == 1
+                   else f'UCM Alert: {len(rows)} public certificate renewals failed')
+        sent, message = EmailService.send_email(
+            recipients=recipients, subject=subject, body_html=html, body_text=text, notification_type=kind)
+        if not sent:
+            logger.error("Failed ACME renewals not told by e-mail: %s", message)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Failed ACME renewals not told by e-mail")
+
+
 def scheduled_acme_renewal():
     """
     Scheduled task to check and renew ACME certificates.
@@ -532,7 +556,7 @@ def scheduled_acme_renewal():
         
         logger.info(f"Found {len(orders_to_renew)} certificate(s) to renew")
         
-        failed = 0
+        failed, slowed = 0, []
         for order in orders_to_renew:
             order_id = order.id
             lease = OrderLease.take(order_id)
@@ -547,12 +571,17 @@ def scheduled_acme_renewal():
             except Exception as e:
                 logger.error(f"Failed to renew order {order_id}: {e}")
                 failed += 1
-                record_renewal_failure(order, e)
+                was_daily = order_id in daily_ids
+                message = record_renewal_failure(order, e)
                 if order.renewal_retry_daily:
                     daily_ids.add(order_id)
+                    if not was_daily:
+                        slowed.append((order.primary_domain, [message], f'/acme?tab=letsencryptorders&order={order_id}'))
             finally:
                 lease.release()
         
+        if slowed:
+            _tell_slowed_renewals(slowed)
         logger.info("ACME auto-renewal check completed")
         return _pass_outcome(failed, len(daily_ids))
         
