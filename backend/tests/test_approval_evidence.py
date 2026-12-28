@@ -135,11 +135,15 @@ def test_deleting_the_certificate_keeps_the_request_that_issued_it(app, auth_cli
 
 
 def test_the_name_is_the_one_of_the_day(app, auth_client, held):
-    _alice, client = held.user()
+    alice, client = held.user()
     approval_id = held.ask(client)
     name = _read(auth_client, approval_id)['policy_name']
     assert auth_client.put(f'/api/v2/policies/{held.policy}', json={'name': f'renamed-{_tag()}'}).status_code == 200
-    assert _read(auth_client, approval_id)['policy_name'] == name
+    with app.app_context():
+        User.query.filter_by(id=alice['id']).update({'username': f'renamed-{_tag()}'})
+        db.session.commit()
+    row = _read(auth_client, approval_id)
+    assert (row['policy_name'], row['requester_username']) == (name, alice['username'])
 
 
 def test_the_approval_group_of_a_policy_is_not_deleted(app, auth_client, held):
