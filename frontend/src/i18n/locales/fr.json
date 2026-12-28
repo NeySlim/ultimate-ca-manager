@@ -4404,6 +4404,7 @@
     "majorUpgradeInitiated": "Passage à UCM {{version}} lancé. Le service va redémarrer sous peu.",
     "majorUpgradeDocker": "Conteneur : pour passer à cette version, déployez l’image {{image}} (changez l’étiquette de l’image et recréez le conteneur, ou lancez helm upgrade avec elle).",
     "expiryCheckResult": "Vérification terminée : {{count}} alerte(s) envoyée(s)",
+    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
     "expiryCheckSkipped": "Vérification non exécutée : un autre nœud s’en charge",
     "sendTestEmail": "Envoyer un e-mail de test",
     "passwordPolicy": "Politique de mot de passe",

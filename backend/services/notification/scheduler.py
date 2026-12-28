@@ -107,6 +107,18 @@ def _emit_webhooks_single_node():
         logger.error(f"Expiry webhooks sent, their mark not stored: {e}")
 
 
+def _count(results, kind, recipients, sent, alerts=1):
+    """Count a mail of *alerts* alerts by whether it reached anyone, and note who it did not reach."""
+    from services.email_service import undelivered
+    success, message = sent
+    results[kind]['notified' if success else 'failed'] += alerts
+    known = {u['recipient'] for u in results['undelivered']}
+    results['undelivered'] += [{'recipient': r, 'error': why} for r, why in undelivered(sent, recipients).items()
+                               if r not in known]
+    if not success:
+        logger.error(f"Failed to send {kind} notification: {message}")
+
+
 class NotificationSchedulerMixin:
 
     @staticmethod
@@ -126,6 +138,7 @@ class NotificationSchedulerMixin:
         thresholds = config.get_alert_days()
         if not thresholds:
             return []
+        recipients = addresses(config.recipients)
 
         now = utc_now()
         threshold_date = now + timedelta(days=max(thresholds))
@@ -152,13 +165,13 @@ class NotificationSchedulerMixin:
             if not due:
                 continue
             threshold = min(due)
-            if NotificationLog.was_sent_for_threshold(
-                CERT_EXPIRING, 'certificate', cert.refid, threshold,
-                since=cert.valid_from,
-            ):
+            owed = NotificationLog.owed_for_threshold(
+                CERT_EXPIRING, 'certificate', cert.refid, threshold, recipients, since=cert.valid_from)
+            if owed is None:
                 continue
             expiring.append({
                 'cert': cert,
+                'recipients': owed,
                 'days_remaining': days_remaining,
                 'threshold_days': threshold,
             })
@@ -212,6 +225,7 @@ class NotificationSchedulerMixin:
         results = {
             'cert_expiring': {'checked': 0, 'notified': 0, 'failed': 0},
             'crl_expiring': {'checked': 0, 'notified': 0, 'failed': 0},
+            'undelivered': [],  # {recipient, error}: each address not served, once
         }
 
         config = NotificationConfigMixin.get_config(CERT_EXPIRING)
@@ -224,7 +238,6 @@ class NotificationSchedulerMixin:
                 "add recipients under Settings > Email > Certificate Expiry Alerts"
             )
         if config and config.enabled and cert_recipients:
-            recipients = cert_recipients
             expiring_certs = NotificationSchedulerMixin.check_expiring_certificates()
             results['cert_expiring']['checked'] = len(expiring_certs)
 
@@ -234,14 +247,9 @@ class NotificationSchedulerMixin:
                 cert = item['cert']
                 days = item['days_remaining']
 
-                success, msg = NotificationSenderMixin.send_cert_expiring_notification(
-                    cert, days, recipients, threshold_days=item.get('threshold_days')
-                )
-                if success:
-                    results['cert_expiring']['notified'] += 1
-                else:
-                    results['cert_expiring']['failed'] += 1
-                    logger.error(f"Failed to send cert notification: {msg}")
+                _count(results, 'cert_expiring', item['recipients'],
+                       NotificationSenderMixin.send_cert_expiring_notification(
+                           cert, days, item['recipients'], threshold_days=item.get('threshold_days')))
 
         config = NotificationConfigMixin.get_config(CRL_EXPIRING)
         if config and config.enabled and config.recipients:
@@ -255,14 +263,8 @@ class NotificationSchedulerMixin:
                 crl = item['crl']
                 days = item['days_remaining']
 
-                success, msg = NotificationSenderMixin.send_crl_expiring_notification(
-                    crl, days, recipients
-                )
-                if success:
-                    results['crl_expiring']['notified'] += 1
-                else:
-                    results['crl_expiring']['failed'] += 1
-                    logger.error(f"Failed to send CRL notification: {msg}")
+                _count(results, 'crl_expiring', recipients,
+                       NotificationSenderMixin.send_crl_expiring_notification(crl, days, recipients))
 
         # Fire certificate.expiring / certificate.expired webhooks. Independent
         # of email notification config — webhooks must work even when email

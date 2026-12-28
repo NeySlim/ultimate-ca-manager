@@ -4776,6 +4776,7 @@
     "majorUpgradeInitiated": "Upgrade to UCM {{version}} initiated. The service will restart shortly.",
     "majorUpgradeDocker": "Container: to upgrade, deploy the image {{image}} (change the image tag and recreate the container, or run helm upgrade with it).",
     "expiryCheckResult": "Check complete: {{count}} alert(s) sent",
+    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
     "expiryCheckSkipped": "Check not run: another node is running it",
     "theme": "Theme",
     "timezone": "Timezone",

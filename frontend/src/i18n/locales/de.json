@@ -4776,6 +4776,7 @@
     "majorUpgradeInitiated": "Upgrade auf UCM {{version}} gestartet. Der Dienst wird in Kürze neu gestartet.",
     "majorUpgradeDocker": "Container: Zum Upgrade das Image {{image}} bereitstellen (Image-Tag ändern und Container neu erstellen oder helm upgrade damit ausführen).",
     "expiryCheckResult": "Prüfung abgeschlossen: {{count}} Benachrichtigung(en) gesendet",
+    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
     "expiryCheckSkipped": "Prüfung nicht ausgeführt: Ein anderer Knoten führt sie aus",
     "theme": "Design",
     "timezone": "Zeitzone",

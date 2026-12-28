@@ -252,6 +252,8 @@ class NotificationLog(db.Model):
     # Composite index for deduplication queries
     __table_args__ = (
         db.Index('idx_notification_dedup', 'type', 'resource_type', 'resource_id', 'sent_at'),
+        # The last mail of an address, sent or failed (services/notification/reach.py)
+        db.Index('ix_notification_log_recipient', 'recipient', 'id'),
     )
     
     def to_dict(self):
@@ -271,21 +273,23 @@ class NotificationLog(db.Model):
         }
     
     @classmethod
-    def was_sent_for_threshold(cls, notification_type: str, resource_type: str,
-                               resource_id: str, threshold_days: int, since=None) -> bool:
-        """True when an alert for this threshold already went out, optionally
-        only counting sends after ``since`` (a renewed certificate starts a
-        new validity period and must be alerted again)."""
-        query = cls.query.filter(
-            cls.type == notification_type,
-            cls.resource_type == resource_type,
-            cls.resource_id == resource_id,
-            cls.threshold_days == threshold_days,
-            cls.status == 'sent',
-        )
+    def owed_for_threshold(cls, notification_type: str, resource_type: str, resource_id: str,
+                           threshold_days: int, recipients: list, since=None):
+        """The addresses this threshold is still to be told to: all of *recipients* before the
+        first send, then those refused and not served since; None once it is closed. An address
+        added after the send is not told the past."""
+        query = cls.query.with_entities(cls.recipient, cls.status).filter(
+            cls.type == notification_type, cls.resource_type == resource_type,
+            cls.resource_id == resource_id, cls.threshold_days == threshold_days,
+            cls.status.in_(('sent', 'failed')))
         if since is not None:
             query = query.filter(cls.sent_at >= since)
-        return query.first() is not None
+        told = {status: set() for status in ('sent', 'failed')}
+        for recipient, status in query:
+            told[status].add(recipient)
+        if not told['sent']:
+            return list(recipients)
+        return [r for r in recipients if r in told['failed'] - told['sent']] or None
 
     @classmethod
     def was_recently_sent(cls, notification_type: str, resource_type: str, resource_id: str, hours: int = 24) -> bool:

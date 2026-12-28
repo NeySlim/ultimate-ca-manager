@@ -136,10 +136,11 @@ def trigger_expiry_check():
         if (result.get('cert_expiring') or {}).get('skipped') == 'no_recipients' and not total_sent:
             return success_response(message="No e-mail sent: expiry alerts have no recipient",
                                     data=result)
-        return success_response(
-            message=f"Check complete: {total_sent} alerts sent",
-            data=result
-        )
+        message = f"Check complete: {total_sent} alerts sent"
+        if result.get('undelivered'):
+            message += '; not delivered to ' + ', '.join(
+                f"{u['recipient']} ({u['error']})" for u in result['undelivered'])
+        return success_response(message=message, data=result)
     except Exception as e:
         logger.error(f"Expiry check failed: {e}")
         return error_response("Expiry check failed", 500)

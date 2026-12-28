@@ -4776,6 +4776,7 @@
     "majorUpgradeInitiated": "UCM {{version}} へのアップグレードを開始しました。まもなくサービスが再起動します。",
     "majorUpgradeDocker": "コンテナ：アップグレードするには、イメージ {{image}} をデプロイしてください（イメージのタグを変更してコンテナを再作成するか、それを指定して helm upgrade を実行します）。",
     "expiryCheckResult": "チェック完了: {{count}} 件のアラートを送信しました",
+    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
     "expiryCheckSkipped": "チェックは実行されませんでした: 別のノードが実行中です",
     "theme": "テーマ",
     "timezone": "タイムゾーン",

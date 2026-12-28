@@ -4970,6 +4970,7 @@
     "majorUpgradeInitiated": "Переход на UCM {{version}} запущен. Служба скоро перезапустится.",
     "majorUpgradeDocker": "Контейнер: для перехода разверните образ {{image}} (смените тег образа и пересоздайте контейнер или выполните helm upgrade с ним).",
     "expiryCheckResult": "Проверка завершена: отправлено оповещений: {{count}}",
+    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
     "expiryCheckSkipped": "Проверка не выполнена: её выполняет другой узел",
     "theme": "Тема",
     "timezone": "Часовой пояс",

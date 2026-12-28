@@ -4777,6 +4777,7 @@
     "majorUpgradeInitiated": "Actualización a UCM {{version}} iniciada. El servicio se reiniciará en breve.",
     "majorUpgradeDocker": "Contenedor: para actualizar, despliegue la imagen {{image}} (cambie la etiqueta de la imagen y vuelva a crear el contenedor, o ejecute helm upgrade con ella).",
     "expiryCheckResult": "Comprobación completada: {{count}} alerta(s) enviada(s)",
+    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
     "expiryCheckSkipped": "Comprobación no ejecutada: otro nodo la está ejecutando",
     "theme": "Tema",
     "timezone": "Zona horaria",

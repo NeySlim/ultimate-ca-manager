@@ -4776,6 +4776,7 @@
     "majorUpgradeInitiated": "已开始升级到 UCM {{version}}。服务即将重新启动。",
     "majorUpgradeDocker": "容器：如需升级，请部署镜像 {{image}}（更改镜像标签并重新创建容器，或使用它运行 helm upgrade）。",
     "expiryCheckResult": "检查完成：已发送 {{count}} 条提醒",
+    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
     "expiryCheckSkipped": "未运行检查：另一个节点正在运行",
     "theme": "主题",
     "timezone": "时区",
