@@ -10,6 +10,7 @@ from auth.unified import require_auth
 from utils.response import (success_response, error_response, test_passed_response, test_verdict_response,
                             connection_failure_reason)
 from utils.db_transaction import safe_commit
+from utils.request_fields import BOOL, OPTIONAL_ID, Body, accepts, text
 from utils.encryption import SecretUnreadable
 from models import db, AcmeDomain, DnsProvider, CA
 from services.acme import domain_match
@@ -49,6 +50,8 @@ def get_domain(domain_id):
 
 @bp.route('/api/v2/acme/domains', methods=['POST'])
 @require_auth(['write:acme'])
+@accepts(Body({
+    'domain': text(), 'dns_provider_id': OPTIONAL_ID, 'is_wildcard_allowed': BOOL, 'issuing_ca_id': OPTIONAL_ID, 'auto_approve': BOOL}))
 def create_domain():
     """Register a new domain for ACME Proxy"""
     data = request.json
@@ -127,6 +130,10 @@ def create_domain():
 
 @bp.route('/api/v2/acme/domains/<int:domain_id>', methods=['PUT'])
 @require_auth(['write:acme'])
+@accepts(Body({
+    'dns_provider_id': OPTIONAL_ID, 'is_wildcard_allowed': BOOL, 'issuing_ca_id': OPTIONAL_ID, 'auto_approve': BOOL,
+}, read_only=(
+    'id', 'domain', 'dns_provider_name', 'dns_provider_type', 'issuing_ca_name', 'created_at', 'updated_at', 'created_by')))
 def update_domain(domain_id):
     """Update a domain configuration"""
     domain = db.get_or_404(AcmeDomain, domain_id)

@@ -8,6 +8,7 @@ from fips_mode import FipsRestricted
 from utils.encryption import SecretUnreadable
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
+from utils.request_fields import BOOL, Body, Field, accepts, nullable, number, text, whole_number
 from utils.protocol_url import get_protocol_base_url
 from utils.trusted_proxy import client_ip
 from models import db, CA, AuditLog
@@ -167,6 +168,7 @@ def regenerate_crl(ca_id):
 
 @bp.route('/api/v2/crl/<int:ca_id>/auto-regen', methods=['POST'])
 @require_auth(['write:crl'])
+@accepts(Body({'enabled': BOOL}))
 def toggle_auto_regen(ca_id):
     """Enable/disable automatic CRL regeneration for a CA"""
     ca = db.session.get(CA, ca_id)
@@ -306,6 +308,11 @@ def get_crl_config(ca_id):
 
 @bp.route('/api/v2/crl/<int:ca_id>/config', methods=['POST'])
 @require_auth(['write:crl'])
+@accepts(Body({
+    'validity_days': number(1, 1825),  # 5 years: an offline root may not sign every year (#236)
+    'publish_interval_hours': Field('a whole number from 1 to 8760, or null',
+                                    lambda v: v is None or v == '' or number(0, 8760).fits(v)),
+    'digest': nullable(text())}))
 def configure_crl(ca_id):
     """Configure full CRL schedule for a CA (#207).
 
@@ -321,23 +328,11 @@ def configure_crl(ca_id):
 
     try:
         if 'validity_days' in data:
-            validity = int(data['validity_days'])
-            # Cap raised to 5 years for offline root CAs (#236): an offline
-            # root may be unable or unwilling to re-sign CRLs yearly. Online
-            # CAs should stay well below 365.
-            if validity < 1 or validity > 1825:
-                return error_response('validity_days must be between 1 and 1825', 400)
-            ca.crl_validity_days = validity
+            ca.crl_validity_days = whole_number(data['validity_days'])
 
         if 'publish_interval_hours' in data:
-            if data['publish_interval_hours'] in (None, '', 0):
-                ca.crl_publish_interval_hours = None
-            else:
-                interval = int(data['publish_interval_hours'])
-                if interval < 1 or interval > 8760:
-                    return error_response(
-                        'publish_interval_hours must be between 1 and 8760', 400)
-                ca.crl_publish_interval_hours = interval
+            # null, an empty text and 0 leave the CRL to its own validity
+            ca.crl_publish_interval_hours = whole_number(data['publish_interval_hours'] or 0) or None
 
         if 'digest' in data:
             digest = str(data['digest'] or '').lower().strip()
@@ -418,6 +413,7 @@ def configure_crl(ca_id):
 
 @bp.route('/api/v2/crl/<int:ca_id>/delta-config', methods=['POST'])
 @require_auth(['write:crl'])
+@accepts(Body({'enabled': BOOL, 'interval': number(1, 168)}))
 def configure_delta_crl(ca_id):
     """Configure delta CRL settings for a CA"""
     ca = db.session.get(CA, ca_id)
@@ -432,10 +428,7 @@ def configure_delta_crl(ca_id):
         if 'enabled' in data:
             ca.delta_crl_enabled = bool(data['enabled'])
         if 'interval' in data:
-            interval = int(data['interval'])
-            if interval < 1 or interval > 168:  # 1h to 7 days
-                return error_response('Interval must be between 1 and 168 hours', 400)
-            ca.delta_crl_interval = interval
+            ca.delta_crl_interval = whole_number(data['interval'])
         
         username = getattr(g, 'user', {}).get('username', 'admin') if hasattr(g, 'user') else 'admin'
         ok, err = safe_commit(logger, 'Failed to update delta CRL settings')

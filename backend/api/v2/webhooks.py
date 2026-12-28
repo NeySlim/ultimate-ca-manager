@@ -16,6 +16,7 @@ from services.audit_service import AuditService
 from services.webhook_payload import clean_template
 from services.webhook_service import WebhookEndpoint, WebhookService
 from utils.db_transaction import safe_commit
+from utils.request_fields import BOOL, CHECKED, CHECKED_SECRET, Body, accepts, nullable, text
 from utils.secret_target import keeps_saved_secret, retarget_error
 from utils.datetime_utils import utc_now
 from utils.decorators import require_json_body
@@ -271,9 +272,19 @@ def _name_taken(name, except_id=None):
     return db.session.query(query.exists()).scalar()
 
 
+_WEBHOOK_BODY = Body({
+    'name': text(100), 'url': text(500), 'secret': CHECKED_SECRET, 'events': CHECKED,
+    'ca_filter': nullable(text(100)), 'enabled': BOOL, 'custom_headers': CHECKED_SECRET,
+    'payload_template': CHECKED, 'auth_type': CHECKED, 'auth_token': nullable(text(secret=True)),
+    'auth_username': nullable(text(255)), 'auth_header_name': nullable(text(100)),
+}, read_only=('id', 'last_success', 'last_failure', 'failure_count', 'created_at', 'auth_token_set',
+              'custom_headers_set'))
+
+
 @bp.route('/api/v2/webhooks', methods=['POST'])
 @require_auth(['write:settings'])
 @require_json_body
+@accepts(_WEBHOOK_BODY)
 def create_webhook():
     """Create new webhook endpoint"""
     data = g.json_data
@@ -357,6 +368,7 @@ def create_webhook():
 @bp.route('/api/v2/webhooks/<int:endpoint_id>', methods=['PUT'])
 @require_auth(['write:settings'])
 @require_json_body
+@accepts(_WEBHOOK_BODY)
 def update_webhook(endpoint_id):
     """Update webhook endpoint"""
     endpoint = db.get_or_404(WebhookEndpoint, endpoint_id)

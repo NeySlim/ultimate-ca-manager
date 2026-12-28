@@ -81,6 +81,8 @@ LIST = Field('a list', lambda v: isinstance(v, list))
 OBJECT = Field('an object', lambda v: isinstance(v, dict))
 # An id, as a number or as its digits
 ID = Field('an id', lambda v: row_id(v) is not None)
+# An id, or nothing chosen (null, or the empty value of a list box)
+OPTIONAL_ID = Field('an id, or null', lambda v: v is None or v == '' or row_id(v) is not None)
 # Known here, judged by the route itself with its own message
 CHECKED = Field('a value the route accepts', lambda v: True)
 CHECKED_SECRET = Field('a value the route accepts', lambda v: True, secret=True)

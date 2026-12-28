@@ -17,8 +17,9 @@ from utils.encryption import SecretUnreadable, decrypt_required
 from models import db, SCEPRequest, SystemConfig, CA
 from models.scep import auto_approve_blocked
 from services.audit_service import AuditService
-from services.settings_registry import effective
-from utils.request_fields import row_id
+from services.settings_registry import SETTINGS, effective
+from utils.request_fields import (
+    BOOL, OPTIONAL_ID, Body, accepts, nullable, row_id, text, whole_number)
 from services.protocol_activity import protocol_activity
 from services.policy_service import PolicyViolation
 from services.ad_connector.renewal_identity import RenewalAccountGone, RenewalIdentityUnresolved
@@ -48,7 +49,8 @@ def set_config(key, value):
 
 
 # Challenge validity bounds in hours (1 hour .. 30 days); the UI reads them from GET.
-CHALLENGE_VALIDITY_HOURS = (1, 720)
+# Beyond 30 days it is no one-time enrollment secret any more
+CHALLENGE_VALIDITY_HOURS = (SETTINGS['scep_challenge_validity'].minimum, SETTINGS['scep_challenge_validity'].maximum)
 
 
 def _saved_scep_ca_id():
@@ -134,6 +136,11 @@ def get_scep_config():
 
 @bp.route('/api/v2/scep/config', methods=['PATCH'])
 @require_auth(['write:scep'])
+@accepts(Body({
+    **{key: BOOL for key in ('enabled', 'auto_approve', 'enforce_signing_time', 'getcacert_chain', 'plain_http')},
+    'ca_id': OPTIONAL_ID, 'challenge_validity': SETTINGS['scep_challenge_validity'].written_as(),
+    'time_skew_minutes': SETTINGS['scep_time_skew_minutes'].written_as(),
+}, read_only=('ca_name', 'auto_approve_blocked', 'no_challenge_allowed', 'challenge_validity_range')))
 def update_scep_config():
     """Update SCEP configuration in database"""
     data = request.json or {}
@@ -164,26 +171,12 @@ def update_scep_config():
     if 'auto_approve' in data:
         set_config('scep_auto_approve', 'true' if data['auto_approve'] else 'false')
     if 'challenge_validity' in data:
-        # Anything beyond 30 days defeats the point of a one-time enrollment secret.
-        low, high = CHALLENGE_VALIDITY_HOURS
-        try:
-            cv = int(data['challenge_validity'])
-        except (TypeError, ValueError):
-            return error_response('challenge_validity must be an integer (hours)', 400)
-        if cv < low or cv > high:
-            return error_response(f'challenge_validity must be between {low} and {high} hours', 400)
-        set_config('scep_challenge_validity', str(cv))
+        set_config('scep_challenge_validity', str(whole_number(data['challenge_validity'])))
     if 'enforce_signing_time' in data:
         set_config('scep_enforce_signing_time',
                    'true' if data['enforce_signing_time'] else 'false')
     if 'time_skew_minutes' in data:
-        try:
-            skew = int(data['time_skew_minutes'])
-        except (TypeError, ValueError):
-            return error_response('time_skew_minutes must be an integer', 400)
-        if skew < 1 or skew > 1440:
-            return error_response('time_skew_minutes must be between 1 and 1440', 400)
-        set_config('scep_time_skew_minutes', str(skew))
+        set_config('scep_time_skew_minutes', str(whole_number(data['time_skew_minutes'])))
     if 'getcacert_chain' in data:
         set_config('scep_getcacert_chain',
                    'true' if data['getcacert_chain'] else 'false')
@@ -770,9 +763,6 @@ def _validate_profile_payload(data, *, partial=False, profile_id=None):
                     + ('' if intune_on else ' (Smartcard Logon requires Intune validation)')
                 )
 
-    if 'ra_enabled' in data and not isinstance(data['ra_enabled'], bool):
-        return False, 'ra_enabled must be true or false'
-
     saved = db.session.get(ScepProfile, profile_id) if profile_id else None
     bound = saved.intune_app if saved is not None else None
     if bound is not None and 'intune_app_id' not in data and _moves_bound_secret(data, bound):
@@ -999,8 +989,21 @@ def list_scep_profiles():
     return success_response(data=data)
 
 
+_PROFILE_BODY = Body({
+    'name': text(), 'url_slug': nullable(text()), 'description': nullable(text()), 'enabled': BOOL,
+    'ca_id': OPTIONAL_ID, 'ca_refid': nullable(text()), 'template_id': OPTIONAL_ID, 'auto_approve': BOOL,
+    'challenge_password': nullable(text(secret=True)), 'intune_enabled': BOOL, 'intune_app_id': OPTIONAL_ID,
+    'intune_tenant_id': nullable(text()), 'intune_client_id': nullable(text()),
+    'intune_client_secret': nullable(text(secret=True)), 'ra_enabled': BOOL,
+}, read_only=(
+    'id', 'challenge_set', 'challenge_generated_at', 'enrollment_blocked', 'intune_app_name',
+    'intune_client_secret_set', 'intune_last_test_at', 'intune_last_test_result', 'created_at', 'created_by',
+    'updated_at', 'updated_by', 'ra_certificate', 'previous_ra_certificate', 'ca_name', 'template_name'))
+
+
 @bp.route('/api/v2/scep/profiles', methods=['POST'])
 @require_auth(['write:scep'])
+@accepts(_PROFILE_BODY)
 def create_scep_profile():
     """Create a SCEP profile served at /scep/<url_slug>/pkiclient.exe."""
     from models import ScepProfile
@@ -1099,6 +1102,7 @@ def _patched_intune_app(data, profile, dry_run=False):
 
 @bp.route('/api/v2/scep/profiles/<int:profile_id>', methods=['PUT', 'PATCH'])
 @require_auth(['write:scep'])
+@accepts(_PROFILE_BODY)
 def update_scep_profile(profile_id):
     from models import ScepProfile
     profile = db.session.get(ScepProfile, profile_id)
@@ -1231,8 +1235,16 @@ def _intune_app_payload(data, existing=None):
     return {'name': name[:100], 'tenant_id': tenant[:255], 'client_id': client[:255]}, None
 
 
+_INTUNE_APP_BODY = Body({
+    'name': text(), 'tenant_id': text(), 'client_id': text(), 'client_secret': nullable(text(secret=True)),
+}, read_only=(
+    'id', 'client_secret_set', 'last_test_at', 'last_test_result', 'profile_count', 'profile_names',
+    'created_at', 'created_by', 'updated_at', 'updated_by'))
+
+
 @bp.route('/api/v2/scep/intune-apps', methods=['POST'])
 @require_auth(['write:scep'])
+@accepts(_INTUNE_APP_BODY)
 def create_intune_app():
     from models import IntuneApp
     from utils.encryption import encrypt_value
@@ -1263,6 +1275,7 @@ def create_intune_app():
 
 @bp.route('/api/v2/scep/intune-apps/<int:app_id>', methods=['PUT', 'PATCH'])
 @require_auth(['write:scep'])
+@accepts(_INTUNE_APP_BODY)
 def update_intune_app(app_id):
     from models import IntuneApp
     from utils.encryption import encrypt_value

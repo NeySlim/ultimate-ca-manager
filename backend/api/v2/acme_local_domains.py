@@ -7,6 +7,7 @@ from flask import Blueprint, request, g
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
+from utils.request_fields import BOOL, OPTIONAL_ID, Body, accepts, text
 from models import db, AcmeLocalDomain, CA
 from services.acme import domain_match
 from utils.signing_ca import signing_ca_problem
@@ -35,6 +36,8 @@ def get_local_domain(domain_id):
 
 @bp.route('/api/v2/acme/local-domains', methods=['POST'])
 @require_auth(['write:acme'])
+@accepts(Body({
+    'domain': text(), 'issuing_ca_id': OPTIONAL_ID, 'auto_approve': BOOL}))
 def create_local_domain():
     """Create a new local domain mapping"""
     data = request.json
@@ -105,6 +108,10 @@ def create_local_domain():
 
 @bp.route('/api/v2/acme/local-domains/<int:domain_id>', methods=['PUT'])
 @require_auth(['write:acme'])
+@accepts(Body({
+    'issuing_ca_id': OPTIONAL_ID, 'auto_approve': BOOL,
+}, read_only=(
+    'id', 'domain', 'issuing_ca_name', 'created_at', 'updated_at', 'created_by')))
 def update_local_domain(domain_id):
     """Update a local domain mapping"""
     domain = db.get_or_404(AcmeLocalDomain, domain_id)

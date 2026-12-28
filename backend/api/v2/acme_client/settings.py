@@ -15,13 +15,14 @@ from utils.acme_public_url import get_acme_public_base, get_acme_proxy_public_ba
 from models import db, SystemConfig
 from utils.acme_debug import clear_acme_debug_cache
 from services.audit_service import AuditService
-from services.settings_registry import effective
-from utils.request_fields import row_id
+from services.settings_registry import SETTINGS, effective
+from utils.request_fields import (
+    BOOL, CHECKED, OPTIONAL_ID, Body, accepts, nullable, row_id, text, whole_number)
 from services.acme.acme_client_service import (
     ACCOUNT_KEY_TYPES, CERT_KEY_TYPES, fips_key_type_refusal, get_stored_tls_alpn_port,
 )
 from services.acme.acme_proxy_account import lock_accounts
-from services.acme.dns_selfcheck import DNS_PROPAGATION_MAX_DELAY, dns_propagation_delay, dns_propagation_timeout
+from services.acme.dns_selfcheck import dns_propagation_delay, dns_propagation_timeout
 from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from security.encryption import encrypt_text
 from utils.dns_txt_lookup import (
@@ -176,6 +177,23 @@ def _upstream_urls_refusal(data):
 
 @bp.route('/api/v2/acme/client/settings', methods=['PATCH'])
 @require_auth(['write:acme'])
+@accepts(Body({
+    **{key: SETTINGS[f'acme.client.{key}'].written_as() for key in (
+        'renewal_days', 'dns_propagation_timeout', 'dns_propagation_delay', 'tls_alpn_port')},
+    **{key: BOOL for key in (
+        'renewal_enabled', 'debug_logging', 'allow_loopback_upstream', 'verify_ssl', 'proxy_verify_ssl',
+        'proxy_prune_replaced_certificates', 'reset_proxy_account')},
+    **{key: nullable(text()) for key in (
+        'email', 'directory_url', 'eab_kid', 'proxy_upstream_url', 'proxy_eab_kid')},
+    **{key: nullable(text(secret=True)) for key in ('eab_hmac_key', 'proxy_eab_hmac_key')},
+    **{key: CHECKED for key in (
+        'environment', 'dns01_resolver_mode', 'dns01_nameservers', 'dns_update_port', 'key_type',
+        'account_key_type', 'proxy_upstream_mode')},
+    'proxy_acme_account_id': OPTIONAL_ID,
+}, read_only=(
+    'has_staging_account', 'has_production_account', 'proxy_email', 'proxy_registered', 'proxy_account_url',
+    'proxy_account_registered', 'proxy_eab_hmac_key_set', 'eab_hmac_key_set', 'acme_public_base_url',
+    'acme_proxy_public_base_url', 'dns_update_port_effective', 'dns_update_port_env', 'dns_update_listening')))
 def update_settings():
     """Update ACME client settings"""
     data = request.json
@@ -223,39 +241,16 @@ def update_settings():
         updates.append('renewal_enabled')
 
     if 'renewal_days' in data:
-        try:
-            days = int(data['renewal_days'])
-        except (TypeError, ValueError):
-            return error_response('Renewal days must be an integer', 400)
-        if days < 1 or days > 60:
-            return error_response('Renewal days must be between 1 and 60', 400)
-        _set_config('acme.client.renewal_days', str(days), 'ACME renewal days before expiry')
+        _set_config('acme.client.renewal_days', str(whole_number(data['renewal_days'])), 'ACME renewal days before expiry')
         updates.append('renewal_days')
 
     if 'dns_propagation_timeout' in data:
-        try:
-            if isinstance(data['dns_propagation_timeout'], bool):
-                raise TypeError
-            dns_to = int(data['dns_propagation_timeout'])
-        except (TypeError, ValueError):
-            return error_response('DNS propagation timeout must be an integer', 400)
-        if dns_to < 0 or dns_to > 3600:
-            return error_response('DNS propagation timeout must be between 0 and 3600 seconds', 400)
-        _set_config('acme.client.dns_propagation_timeout', str(dns_to),
+        _set_config('acme.client.dns_propagation_timeout', str(whole_number(data['dns_propagation_timeout'])),
                     'Seconds to self-check DNS-01 TXT propagation before submitting to the CA')
         updates.append('dns_propagation_timeout')
 
     if 'dns_propagation_delay' in data:
-        try:
-            if isinstance(data['dns_propagation_delay'], bool):
-                raise TypeError
-            dns_delay = int(data['dns_propagation_delay'])
-        except (TypeError, ValueError):
-            return error_response('DNS propagation delay must be an integer', 400)
-        if dns_delay < 0 or dns_delay > DNS_PROPAGATION_MAX_DELAY:
-            return error_response(
-                f'DNS propagation delay must be between 0 and {DNS_PROPAGATION_MAX_DELAY} seconds', 400)
-        _set_config('acme.client.dns_propagation_delay', str(dns_delay),
+        _set_config('acme.client.dns_propagation_delay', str(whole_number(data['dns_propagation_delay'])),
                     'Seconds to wait after the DNS-01 TXT is visible before submitting to the CA')
         updates.append('dns_propagation_delay')
 
@@ -277,14 +272,7 @@ def update_settings():
         updates.extend(k for k in ('dns01_resolver_mode', 'dns01_nameservers') if k in data)
 
     if 'tls_alpn_port' in data:
-        try:
-            tls_alpn_port = int(data['tls_alpn_port'])
-        except (TypeError, ValueError):
-            return error_response('TLS-ALPN-01 listen port must be an integer', 400)
-        if tls_alpn_port < 1 or tls_alpn_port > 65535:
-            return error_response(
-                'TLS-ALPN-01 listen port must be between 1 and 65535', 400
-            )
+        tls_alpn_port = whole_number(data['tls_alpn_port'])
         effective_dns_port = dns_update_status.get_dns_update_port()
         if 'dns_update_port' in data and dns_update_status.get_dns_update_port_env() is None:
             try:
@@ -340,62 +328,42 @@ def update_settings():
                           and not env_override)
 
     if 'debug_logging' in data:
-        try:
-            debug_logging = _coerce_bool(data.get('debug_logging'), False, strict=True)
-        except ValueError:
-            return error_response('debug_logging must be a boolean', 400)
         _set_config(
             'acme.client.debug_logging',
-            'true' if debug_logging else 'false',
+            'true' if data['debug_logging'] else 'false',
             'Emit verbose ACME/DNS diagnostic logs at INFO level for troubleshooting',
         )
         clear_acme_debug_cache()
         updates.append('debug_logging')
 
     if 'allow_loopback_upstream' in data:
-        try:
-            allow_loopback = _coerce_bool(data.get('allow_loopback_upstream'), False, strict=True)
-        except ValueError:
-            return error_response('allow_loopback_upstream must be a boolean', 400)
         _set_config(
             'acme.client.allow_loopback_upstream',
-            'true' if allow_loopback else 'false',
+            'true' if data['allow_loopback_upstream'] else 'false',
             'Allow ACME upstream traffic to a loopback address (colocated Pebble/step-ca)',
         )
         updates.append('allow_loopback_upstream')
 
     if 'verify_ssl' in data:
-        try:
-            verify_ssl = _coerce_bool(data.get('verify_ssl'), True, strict=True)
-        except ValueError:
-            return error_response('verify_ssl must be a boolean', 400)
         _set_config(
             'acme.client.verify_ssl',
-            'true' if verify_ssl else 'false',
+            'true' if data['verify_ssl'] else 'false',
             'ACME client SSL certificate verification'
         )
         updates.append('verify_ssl')
 
     if 'proxy_verify_ssl' in data:
-        try:
-            proxy_verify_ssl = _coerce_bool(data.get('proxy_verify_ssl'), True, strict=True)
-        except ValueError:
-            return error_response('proxy_verify_ssl must be a boolean', 400)
         _set_config(
             'acme.proxy.verify_ssl',
-            'true' if proxy_verify_ssl else 'false',
+            'true' if data['proxy_verify_ssl'] else 'false',
             'ACME proxy upstream SSL certificate verification'
         )
         updates.append('proxy_verify_ssl')
 
     if 'proxy_prune_replaced_certificates' in data:
-        try:
-            prune = _coerce_bool(data.get('proxy_prune_replaced_certificates'), False, strict=True)
-        except ValueError:
-            return error_response('proxy_prune_replaced_certificates must be a boolean', 400)
         _set_config(
             'acme.proxy.prune_replaced_certificates',
-            'true' if prune else 'false',
+            'true' if data['proxy_prune_replaced_certificates'] else 'false',
             'Delete proxy-imported certificates superseded by a renewal (#240)'
         )
         updates.append('proxy_prune_replaced_certificates')
@@ -521,17 +489,17 @@ def update_settings():
         logger.info("Proxy upstream account credentials reset by user")
         updates.append('reset_proxy_account')
 
-    if 'proxy_eab_kid' in data or 'proxy_eab_hmac_key' in data:
+    if 'proxy_eab_kid' in data or 'proxy_eab_hmac_key' in data:  # empty without an account: a GET sent back
         from models import AcmeClientAccount
         account_id_cfg = SystemConfig.query.filter_by(key='acme.proxy.acme_account_id').first()
         account_id = row_id(account_id_cfg.value) if account_id_cfg else None
         acct = db.session.get(AcmeClientAccount, account_id) if account_id else None
-        if acct is None:
+        if acct is None and (data.get('proxy_eab_kid') or data.get('proxy_eab_hmac_key')):
             return error_response('Select the CA account the ACME proxy uses first', 400)
-        if 'proxy_eab_kid' in data:
+        if acct and 'proxy_eab_kid' in data:
             acct.eab_kid = data['proxy_eab_kid'] or None
             updates.append('proxy_eab_kid')
-        if 'proxy_eab_hmac_key' in data:
+        if acct and 'proxy_eab_hmac_key' in data:
             acct.eab_hmac_key = data['proxy_eab_hmac_key'] or None
             updates.append('proxy_eab_hmac_key')
 

@@ -7,6 +7,7 @@ from utils.signing_ca import signing_ca_problem
 from flask import Blueprint, request, g
 from auth.unified import require_auth
 from utils.response import success_response, error_response
+from utils.request_fields import BOOL, CHECKED, OPTIONAL_ID, Body, accepts, nullable, text
 from models import db, SystemConfig, CA, Certificate, AuditLog
 from services.audit_service import AuditService
 from services.protocol_activity import protocol_activity
@@ -227,6 +228,10 @@ def get_tsa_config():
 
 @bp.route('/api/v2/tsa/config', methods=['PATCH'])
 @require_auth(['write:settings'])
+@accepts(Body({
+    'enabled': BOOL, 'ca_refid': nullable(text()), 'ca_id': OPTIONAL_ID, 'policy_oid': CHECKED,
+    'require_dedicated_cert': BOOL, 'signer_cert_refid': nullable(text()),
+}, read_only=('ca_name', 'signer')))
 def update_tsa_config():
     """Update TSA configuration in database"""
     data = request.json or {}

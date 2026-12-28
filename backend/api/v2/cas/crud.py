@@ -14,6 +14,7 @@ from auth import ca_scope
 from auth.unified import hsm_binding_refusal, require_auth, has_permission
 from utils.pagination import parse_request_pagination
 from utils.response import success_response, error_response, created_response, no_content_response
+from utils.request_fields import BOOL, Body
 from utils.pagination import paginate
 from utils.dn_validation import validate_dn_field, validate_dn
 from services.approval_names import comment_error
@@ -910,6 +911,10 @@ def get_ca(ca_id):
     return success_response(data=ca_data)
 
 
+_CA_SWITCHES = Body({key: BOOL for key in (
+    'ocsp_enabled', 'cdp_enabled', 'aia_ca_issuers_enabled', 'cps_enabled', 'namedUrls')})
+
+
 @bp.route('/api/v2/cas/<int:ca_id>', methods=['PATCH'])
 @require_auth(['write:cas'])
 def update_ca(ca_id):
@@ -936,6 +941,10 @@ def update_ca(ca_id):
         return error_response('CA not found', 404)
 
     data = request.json or {}
+    # The service switches are JSON booleans; the other fields keep their own checks
+    refused = _CA_SWITCHES.refuse({k: v for k, v in data.items() if k in _CA_SWITCHES.fields})
+    if refused:
+        return refused
 
     # A pending external-CSR CA has no certificate: CDP/OCSP would advertise
     # services it cannot serve.

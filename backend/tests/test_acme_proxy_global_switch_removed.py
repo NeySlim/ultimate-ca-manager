@@ -15,7 +15,7 @@ def test_the_switch_is_neither_stored_nor_returned(app, auth_client):
         db.session.commit()
     r = auth_client.patch('/api/v2/acme/client/settings', data=json.dumps({'proxy_enabled': False}),
                           content_type='application/json')
-    assert r.status_code == 200, r.data
+    assert r.status_code == 400 and 'proxy_enabled' in r.get_json()['message'], r.data
     with app.app_context():
         assert SystemConfig.query.filter_by(key='acme.proxy_enabled').first() is None
     data = auth_client.get('/api/v2/acme/client/settings').get_json()['data']
