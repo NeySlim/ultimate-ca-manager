@@ -7,7 +7,7 @@ from flask import request, g
 from auth.unified import hsm_binding_refusal, require_auth
 from fips_mode import FipsRestricted
 from services.hsm.base_provider import (HsmConfigError, HsmConnectionError, HsmError,
-                                        HsmKeyNotFoundError)
+                                        HsmKeyNotFoundError, HsmWrongKey)
 from services.hsm.key_binding import HsmKeyBound
 from utils.ha import HaRestricted
 from utils.response import success_response, error_response, created_response, no_content_response
@@ -42,6 +42,7 @@ def _hsm_key_id(value):
 _HSM_ERRORS = (
     (HsmConnectionError, 503, 'The HSM provider of this key cannot be reached'),
     (HsmKeyNotFoundError, 409, 'The key is no longer on its HSM token: synchronize the provider'),
+    (HsmWrongKey, 409, 'The key in the module is not the key of this CA'),
     (HsmConfigError, 400, 'The HSM provider of this key is misconfigured'),
 )
 

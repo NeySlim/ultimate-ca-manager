@@ -12,9 +12,9 @@ import hashlib
 import json
 import logging
 
-from cryptography.exceptions import UnsupportedAlgorithm
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, padding as asym_padding, rsa
 from sqlalchemy import or_, update
 
 import fips_mode
@@ -27,7 +27,7 @@ from services.hsm import provider_guard
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo, brainpool_refusal, call_seconds_error, mldsa_refusal,
     HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmOperationError,
-    HsmSecretUnreadable, HsmSuspended
+    HsmSecretUnreadable, HsmSuspended, HsmWrongKey
 )
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
@@ -53,6 +53,35 @@ def authority_signing():
 # Seconds a key generation waits for another on the same provider (RSA-4096 on a device is slow)
 GENERATE_LOCK_TIMEOUT = 60
 
+
+
+_DIGESTS = {'sha256': hashes.SHA256, 'sha384': hashes.SHA384, 'sha512': hashes.SHA512}
+
+
+def _verifies(public, signature: bytes, data: bytes, digest: Optional[str], pss: bool) -> bool:
+    """Whether *signature* over *data* is *public*'s; *digest* None: with any digest or RSA padding a
+    provider chooses on its own, as the caller declared none."""
+    if isinstance(public, (rsa.RSAPublicKey, ec.EllipticCurvePublicKey)):
+        attempts = []
+        for name in ([digest] if digest else _DIGESTS):
+            algorithm = _DIGESTS[name]()
+            if isinstance(public, ec.EllipticCurvePublicKey):
+                attempts.append((ec.ECDSA(algorithm),))
+            elif pss:  # the salt the certificate announces, as long as the digest
+                attempts.append((asym_padding.PSS(asym_padding.MGF1(algorithm), algorithm.digest_size), algorithm))
+            else:
+                attempts.append((asym_padding.PKCS1v15(), algorithm))
+                if not digest:
+                    attempts.append((asym_padding.PSS(asym_padding.MGF1(algorithm), asym_padding.PSS.AUTO), algorithm))
+    else:
+        attempts = [()]  # ML-DSA signs the data itself
+    for parameters in attempts:
+        try:
+            public.verify(signature, data, *parameters)
+            return True
+        except InvalidSignature:
+            continue
+    return False
 
 
 def _spki_fingerprint(pem) -> Optional[bytes]:
@@ -814,6 +843,7 @@ class HsmService:
                     signature, coordinate_bytes(key.algorithm, key.public_key_pem),
                     signature_format=getattr(hsm, 'ECDSA_SIGNATURE_FORMAT', 'der'))
 
+            cls._refuse_foreign_signature(key, signature, data, hash_algorithm, padding)
             logger.debug(f"Signed data with HSM key: {key.label}")
             return signature
             
@@ -823,6 +853,23 @@ class HsmService:
             logger.exception(f"Failed to sign with HSM key: {key.label}")
             raise HsmOperationError(f"Failed to sign: {str(e)}")
     
+    @classmethod
+    def _refuse_foreign_signature(cls, key: HsmKey, signature, data, hash_algorithm, padding) -> None:
+        """HsmWrongKey unless the public key UCM holds for *key* verifies what the module signed: a module
+        can hold another key under the same name, or hash with another digest than the one announced.
+        Nothing to verify with is a refusal too, for an authority."""
+        public = cls._cached_public_key(key)
+        authority = _AUTHORITY_SIGNING.get()
+        if public is None and not authority:
+            return
+        if public is None or not _verifies(public, signature, data, hash_algorithm, padding == 'pss'):
+            holder = 'this CA' if authority else f"HSM key '{key.label}'"
+            error = HsmWrongKey(f"The key in the module is not the key of {holder}: "
+                                f"the signature HSM key '{key.label}' gave does not verify")
+            error.holder = holder
+            logger.error("%s", error)
+            raise provider_guard.noted(error, key.provider.name)
+
     # =========================================================================
     # Sync keys from HSM
     # =========================================================================

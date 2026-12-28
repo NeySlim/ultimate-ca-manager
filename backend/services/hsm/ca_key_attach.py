@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from models import CA, db
 from models.hsm import HsmKey, HsmProvider
 from services.hsm import HsmService, key_binding, provider_guard
-from services.hsm.base_provider import HsmCredentialsRefused, HsmError, HsmSecretUnreadable
+from services.hsm.base_provider import HsmCredentialsRefused, HsmError, HsmSecretUnreadable, HsmWrongKey
 from utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
@@ -157,6 +157,9 @@ def _prove(ca, cert, key_row):
                    .last_update(now).next_update(now + timedelta(minutes=1)))
         digest = signing_hash_for(key)
         proof = builder.sign(key, digest, rsa_padding=rsa_padding_for(key, digest))
+    except HsmWrongKey as e:
+        logger.warning(f"HSM key {key_row.label!r} signs with another key: {e}")
+        raise AttachRefused('The HSM key did not produce a signature the CA certificate verifies')
     except HsmError as e:
         logger.warning(f"HSM key {key_row.label!r} could not sign the attachment proof: {e}")
         raise AttachRefused('The HSM key could not sign: the HSM provider refused or could not be reached', 502)

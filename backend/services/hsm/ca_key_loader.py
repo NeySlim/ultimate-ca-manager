@@ -22,6 +22,7 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 
+from services.hsm.base_provider import HsmWrongKey
 from services.hsm.hsm_private_key import (
     HsmECPrivateKey,
     HsmRSAPrivateKey,
@@ -74,6 +75,7 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False, prv=None):
                 _refuse_hsm_key_in_fips_mode(ca.hsm_key_id)
                 raise
         _refuse_hsm_key_in_fips_mode(ca.hsm_key_id)
+        _refuse_foreign_hsm_key(ca, key)
         return watched(gate_ca_key(ca, bind_signature_scheme(key, scheme)))
 
     prv = prv or ca.prv
@@ -88,6 +90,21 @@ def get_ca_signing_key(ca, *, allow_revoked: bool = False, prv=None):
         refuse_eddsa_key(pem, f"CA '{getattr(ca, 'descr', None) or getattr(ca, 'refid', ca.id)}'")
         key = serialization.load_pem_private_key(pem, password=None, backend=default_backend())
     return watched(gate_ca_key(ca, bind_signature_scheme(key, scheme)))
+
+
+def _refuse_foreign_hsm_key(ca, key) -> None:
+    """HsmWrongKey when the record of the HSM key no longer holds the CA certificate's key: a sync can
+    replace it by another that the token lists under the same name."""
+    import base64
+    from cryptography import x509
+    from utils.cert_issuer import private_key_matches
+    if not getattr(ca, 'crt', None):
+        return  # pending: its certificate is still to be signed
+    if not private_key_matches(key, x509.load_pem_x509_certificate(base64.b64decode(ca.crt))):
+        from services.hsm.provider_guard import noted
+        error = HsmWrongKey(f"The key in the module is not the key of this CA: CA '{ca.descr}' signs nothing")
+        logger.error("%s", error)
+        raise noted(error)
 
 
 def _refuse_hsm_key_in_fips_mode(hsm_key_id, cached_only: bool = False) -> None:
