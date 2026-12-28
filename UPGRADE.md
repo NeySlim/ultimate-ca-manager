@@ -186,6 +186,7 @@ Database migrations run automatically at startup.
 #### Check before you upgrade
 
 - **EST devices that authenticate with a certificate alone** now obtain only the names their certificate already carries. Check it if a device enrolls first with a manufacturer certificate (IDevID), if a gateway requests certificates for others, if the organization or the unit of the request differs from the certificate, or if a client certificate is turned into one for servers. See [EST](#est-a-client-certificate-gives-only-its-own-names).
+- **SCEP and Windows devices that renew** no longer obtain a usage their certificate lacks. Check it if a device turns a client certificate into a server one when it renews. See [SCEP and Windows](#scep-and-windows-a-renewal-keeps-its-usages).
 - **Scripts that call the API.** A field UCM does not know, or a value of another type, is refused where it was ignored. See [API requests](#api-requests-with-an-unknown-field-or-a-wrong-type).
 - **Webhooks limited to a CA** no longer receive the events tied to no CA. See [Webhooks](#webhooks-and-imports).
 - **HSM**: a wrong PIN suspends the provider at its first use, and a CA whose HSM key is not that of its certificate stops signing. See [HSM](#hsm).
@@ -193,16 +194,19 @@ Database migrations run automatically at startup.
 
 #### Renewals no longer revoke at once
 
-- **The default is now "Revoke it once the new one is deployed".** The certificate a renewal replaces is kept with its key as a **previous version**. It is revoked one hour after every enabled deployment sent the new one and its reload command succeeded. Without a deployment, with an HTTP target or with a deployment that has no reload command, it stays valid until its end.
+- **The default is now "Revoke it once the new one is deployed".** The certificate a renewal replaces is kept with its key as a **previous version**. It is revoked one hour after every deployment sent the new one and its reload command succeeded. A paused deployment holds the revocation until it is enabled and delivered, or removed. Without a deployment, with an HTTP target or with a deployment that has no reload command, it stays valid until its end.
 - **To get the former behavior back**, set **Previous version** to **Revoke it now** under **Enrollment** > **Deployment** > **Automatic renewal**, or send `"old_certificate": "now"`.
+- **Where a policy submits revocations to approval**, a renewal by anyone but an administrator keeps the previous version: `after_deployment`, `after_days` and `now` answer `403`. Automatic renewals follow the setting.
 - **Scripts that renew.** The renewal keeps the `id` of the certificate, and the answer has a new field, `previous_version`. Previous versions have rows of their own, out of the list, the statistics and the reports; `status=archived` lists them. They stay in the database, with their key, until they are deleted.
 - **Revoking a certificate** also revokes its previous versions still valid. Send `"revoke_previous": false` to keep them.
 - What earlier versions revoked at a renewal stays revoked, and the certificates and keys they replaced cannot be brought back. A key recovery request opened before the upgrade on a certificate renewed since answers `410`: open a new one.
 
 #### Compromised keys
 
-- The upgrade registers the keys of the certificates, CAs, cross-certificates and SSH certificates already revoked for key compromise or CA compromise. UCM then refuses them everywhere, with the type `urn:ucm:problem:compromised-key` in the API. Changing the reason of the revocation, or lifting a local one, does not make the key acceptable again.
-- A certificate that carries such a key is no longer renewed, by hand or on schedule: the renewal fails and says why. Revoke it, then issue another one with a new key.
+- The upgrade registers the keys of what is already revoked for key compromise, and those of the CAs and cross-certificates revoked for CA compromise. UCM then refuses them everywhere, with the type `urn:ucm:problem:compromised-key` in the API. A certificate revoked for CA compromise keeps its key usable: that reason speaks of the key of its CA. Changing the reason of the revocation, or lifting a local one, does not make the key acceptable again.
+- A certificate that carries such a key is no longer renewed, by hand or on schedule: the renewal fails and says why. Issue another one with a new key, deploy it, then revoke it for key compromise.
+- Nor does it renew over EST, SCEP or Windows enrollment when the key was revoked through another certificate, and EST refuses it as a sign-in. The device enrolls again with a new key.
+- A certificate of a CA key revoked as compromised is refused with `409` on every import and installation. Have the CA certified with a new key.
 
 #### Revocation, CRL and restore
 
@@ -210,6 +214,8 @@ Database migrations run automatically at startup.
 - **CRLs uploaded before the upgrade are read again** at the first hourly pass. The certificates they list become revoked in UCM, and mTLS sign-ins with them are refused.
 - **`POST /api/v2/cas/{id}/crl` can answer `409`** with `details.missing_revocations` when the CRL lacks a revocation UCM knows. Upload a complete CRL, or send the same one again with `confirm_missing` set to the fingerprint of the answer. `POST /api/v2/certificates/{id}/unhold` answers `409` while the uploaded CRL lists the hold: upload a newer one without it.
 - **A restore in replacement mode keeps the final revocations** made since the backup. To go back to a valid certificate, issue a new one.
+- **In a merge, a certificate renewed since the backup** stays on its new certificate. To put the backup's certificate back, restore in replacement.
+- **Deleting a CA keeps the final revocations it made**, for a CA of the same name and key that comes back. They travel in backups and need no action. Revocations of CAs deleted before the upgrade are not known any more: revoke those certificates again after importing the CA.
 - **Certificates of a CA replaced before 3.14** were not kept, except by a serial reissue. If you still have one that has not expired, attach it to its CA as a cross-certificate (**Attach**): UCM then answers for it, and can revoke it.
 - **`chain_variant=cross:<id>` answers `400`** once that cross-certificate or its CA is revoked: use `auto` or `primary`. A deployment pinned to such a chain delivers the default one.
 - **The CRL task can now read as failed** in a monitoring tool: at least one CRL was not signed.
@@ -220,6 +226,13 @@ Database migrations run automatically at startup.
 - **To get the former behavior back**, set **Names a certificate may request** to **Any name** under **Enrollment** > **EST** > **Settings**, or send `{"certificate_names": "any"}` to `PATCH /api/v2/est/config`. Any device certificate can then obtain a certificate for any name. Sending the EST password with the request also works, and leaves the setting closed for the others.
 - Whatever the setting, EST refuses the sign-in certificate of a disabled account, and a certificate of a CA of this server that a renewal has replaced.
 - A request sent with a certificate and still waiting for approval during the upgrade is closed when it is approved, unless the setting is **Any name**: the device sends another one.
+
+#### SCEP and Windows: a renewal keeps its usages
+
+- **What a renewal no longer gives.** A renewal (SCEP `RenewalReq`, or `PKCSReq` signed by a valid certificate; Windows enrollment) obtains only the extended key usages its certificate already carries. A SCEP request that asks for server and client authentication with a client certificate gets client authentication only; one that asks for none of the usages of its certificate is refused (`badRequest`). Until 3.13, SCEP also gave server and client authentication, e-mail protection, code signing and IPsec to any renewal that asked for them.
+- **The template decides first.** When the template of the SCEP profile, or the Windows template, sets extended key usages, the renewal gets those, as before. To give devices another usage, put it in the template. No setting restores the former behavior, and **Names a certificate may request** of EST has no effect here.
+- A certificate without extended key usages, or with `anyExtendedKeyUsage`, limits nothing. A first enrollment with the challenge does not change.
+- **Alternative names of type otherName** are compared with their type: a SCEP or Windows renewal that asks for the same value under another type is refused.
 
 #### Approvals
 
@@ -233,7 +246,7 @@ Database migrations run automatically at startup.
 
 #### API requests with an unknown field or a wrong type
 
-Settings, protocol services, CRL schedule, webhooks, API keys, users, roles, groups and policies refuse with a `400` that names the field what they used to ignore or convert. What a `GET` answers can still be sent back as it is. The list is under *Request bodies* in the [API reference](docs/API_REFERENCE.md). Check your scripts for:
+Settings, protocol services, CRL schedule, webhooks, API keys, users, roles, groups, policies and SSO providers refuse with a `400` that names the field what they used to ignore or convert. What a `GET` answers can still be sent back as it is. The list is under *Request bodies* in the [API reference](docs/API_REFERENCE.md). Check your scripts for:
 
 - a field that had no effect (`site_name`, a misspelled name): remove it, or use the name the answer suggests;
 - a switch sent as a text or a number (`"true"`, `"false"`, `1`, `0`): send `true` or `false`;
@@ -242,17 +255,21 @@ Settings, protocol services, CRL schedule, webhooks, API keys, users, roles, gro
 - `permissions`, `allowed_networks` or `expires_at` sent to `PATCH /api/v2/account/apikeys/{id}`: they never changed the key, create a new one;
 - the limits of a policy (`max_validity_days`, `max_dns_names`) sent as a text or as 0: send a number, or `null` for no limit;
 - `ca_filter` of a webhook: it names one CA, not a list;
+- `ldap_port` of an SSO provider outside 1 to 65535, or a mapping that is not an object: send a port, and an object or its JSON text;
+- `config` sent to `PUT /api/v2/system/security/rate-limit` with other values than the current ones: it never changed anything, send `enabled`, `custom_limits`, `whitelist_add` or `whitelist_remove` at the top level;
 - `require_approval: true` in the ACME settings: it never held an order, use a policy that requires approval.
 
 What an earlier version stored without a word is to be checked once:
 
 - **Policies**: a misspelled rule, or a limit written as a text, still does not apply. Open each policy and save it again.
 - **API keys**: one created with a misspelled restriction is open to every address. The list of keys shows the addresses of each.
+- **SSO providers**: a switch sent as the text `"false"` was stored on. Open each provider created by a script and check **Enforce 2FA**, the synchronization of the role at sign-in and the sign-in started by the identity provider. The upgrade changes none of them.
 - **Settings**: a stored number that cannot be used is read as its default, or as the nearest accepted value when it is only out of bounds. A session timeout above 24 hours, which only the API accepted, counts as 24 hours. The system log names each setting: open **Settings** and save it again.
 
 #### HSM
 
 - **A provider stops at the first refused PIN.** Change the PIN in the provider, or choose **Retry** once the module accepts the stored one. No setting brings back the repeated attempts.
+- For Azure Key Vault, Google Cloud KMS and OpenBao, only an answer that names the credentials as wrong or expired suspends the provider. A `403` for a missing right does not.
 - **Calls have a time limit of 15 seconds** (60 to make or list keys). For a slower module, raise **Time limit per call (seconds)** in the provider, up to 120, before you rely on it.
 - **A CA whose HSM key is not the key of its certificate stops signing.** It produced certificates and CRLs nobody could verify. Put the right key back in the module, then sync the keys.
 - API clients that test for `500` on a request that needs an HSM now receive `503` (try again later) or `409` (missing or wrong key).
@@ -268,7 +285,8 @@ What an earlier version stored without a word is to be checked once:
 
 - A webhook with a CA filter no longer receives CSR submissions, template events, ACME preflights, update notices, nor any event whose CA is unknown. Add a webhook without a filter if you need them. A `ca_filter` that names no CA is refused with `400`.
 - A webhook subscribed to `*` receives the new events `ca.expiring`, `ca.expired`, `certificate.auto_renewal_failed` and `deployment.failed`.
-- `POST /api/v2/import/analyze` needs `write:certificates` instead of `read:certificates`. One import holds at most 1,000 private keys and 5,000 PEM blocks (`413` beyond), and a PKCS#12 file protected with more than 4,000,000 iterations is not opened.
+- `POST /api/v2/import/analyze` needs `write:certificates` instead of `read:certificates`. One import holds at most 1,000 private keys and 5,000 PEM blocks (`413` beyond), and a PKCS#12 file protected with more than 4,000,000 iterations is not opened. The form of a Microsoft CA connection reads a certificate file through it: an account with `write:settings` and without `write:certificates` pastes the certificate instead.
+- On SQLite, the certificates of an import are written together at its end. Other writes wait for a few seconds with the largest files (5,000 certificates), then answer `503` if the wait passes 5 seconds: send them again.
 
 #### ACME, names and SSH
 
@@ -285,6 +303,7 @@ What an earlier version stored without a word is to be checked once:
 #### Database
 
 - The upgrade adds tables, columns and indexes and needs no action.
+- Certificates issued over EST or Windows enrollment before the upgrade are not found by the URI of their alternative names until they are renewed.
 - **PostgreSQL whose time zone is not UTC**: the first start puts right the end of the CRL entries of revoked CAs and cross-certificates, and the dates of the cross-certificates, which 3.13 had left. SQLite is not concerned.
 
 ### Upgrading to v3.13

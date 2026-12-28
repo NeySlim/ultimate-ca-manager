@@ -11,13 +11,18 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 ### Security
 
-- Compromised keys: a key revoked for key compromise or CA compromise is never certified again, on any path: issuance, CSR signing, renewal, approvals, ACME server, client and proxy, EST, SCEP, Windows enrollment, Microsoft CA requests, SSH and CAs. A certificate that carries such a key is no longer renewed: revoke it, then issue another one.
+- Compromised keys: a key revoked for key compromise, or the key of a CA revoked for CA compromise, is never certified again, on any path: issuance, CSR signing, renewal, approvals, ACME server, client and proxy, EST, SCEP, Windows enrollment, Microsoft CA requests, SSH and CAs. A certificate that carries such a key is no longer renewed: issue another one with a new key, deploy it, then revoke it.
+- Compromised keys: a revocation for key compromise names the other certificates still valid on the key.
+- EST, SCEP and Windows enrollment: a certificate whose key was revoked as compromised, through another certificate, can no longer renew, nor sign in to EST. A renewal already approved is closed before its delivery.
+- SCEP and Windows enrollment: the renewal of a certificate no longer gives an extended key usage it lacks, unless the template sets the usages. A device could turn a client certificate into a server or a code signing one.
 - CAs: revoking a CA for a key compromise also revokes the other certificates of its key that UCM can revoke, those it had before and its cross-certificates, which stayed valid until now. For the other reasons, UCM names them and lets you choose.
+- CAs: a CA revoked for a key compromise no longer takes another certificate of the same key, whatever the import or installation used, and no renewal request is made for it. An external CA is no longer created on an HSM key recorded as compromised.
+- CAs: deleting a CA no longer loses the revocations it made. They are kept until each certificate expires, the window says how many, and a CA imported again with the same name and key lists them on its next CRL.
 - CAs: UCM no longer presents a cross-certificate of a revoked CA, in chains, protocols, deployments and AIA addresses.
 - CRL: every entry of an uploaded CRL is kept as a revocation, even when UCM does not hold the certificate. A listed certificate shows as revoked, OCSP answers revoked and an mTLS sign-in with it is refused; a cross-certificate or a replaced CA certificate it lists is revoked too.
 - CRL: the first CRL UCM signs once a CA gets its key lists every revocation of the CRLs uploaded before, under a higher number. These entries were lost.
 - CRL: an uploaded CRL that misses a revocation UCM knows is installed only once confirmed. UCM names what is missing.
-- Restore: a backup no longer makes a certificate, a CA or a cross-certificate revoked since valid again. The report counts and names the revocations kept.
+- Restore: a backup no longer makes a certificate, a CA, a cross-certificate or an SSH certificate revoked since valid again. The report counts and names the revocations the backup does not carry.
 - EST: a device that authenticates with a certificate obtains only names its own certificate carries, and no key usage it lacks. The new setting **Names a certificate may request** restores the previous behavior.
 - EST: the sign-in certificate of a disabled account, one disabled for sign-in, and a certificate its renewal replaced are refused.
 - Approvals: the creation of an intermediate CA and a cross-signing wait for approval when a policy of the CA that signs requires one. Both were signed at once.
@@ -25,9 +30,10 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Approvals: the approver was not told of an intermediate CA, nor of usages and extensions a CSR or a template brings, such as OCSP response signing. The details and the decision window now describe the certificate as its issuance builds it, for every kind of request, renewals included, and UCM signs nothing else than what was read; the e-mail names a CA and the usages that act for others.
 - Approvals: a template or a policy changed, or a CA replaced, while a request waited changed what was issued without a word. The request now says what changed, the approvals given before no longer count, and an approved request keeps the terms of its decision.
 - SCEP: a request waiting for manual approval that no policy holds showed its names only. It now shows everything its certificate will carry, usages for code signing included, and approving it signs nothing else.
-- HSM: a refused PIN is tried once. The provider is then suspended on every node and across restarts, until the PIN is changed or **Retry** succeeds, so UCM can no longer lock a module by asking again.
+- HSM: a refused PIN is tried once, so UCM can no longer lock a module by asking again: the provider is then suspended on every node and across restarts, until the PIN is changed or **Retry** succeeds. A cloud key service is suspended only when it names the credentials as wrong or expired, not for a missing right or an outage.
 - HSM: a certificate, a CRL, an OCSP answer, a timestamp or an SSH certificate is issued only when the public key of the CA verifies what the module signed.
-- API: API keys, policies, webhooks, users, roles, groups and the settings of the enrollment protocols refuse a field they do not know or a value of another type. A misspelled source address list, rule or switch is no longer saved without effect.
+- SSO: a switch of a provider sent as the text `"false"` through the API turned it on, the second factor and the sign-in started by the identity provider included. It takes `true` or `false` only.
+- API: API keys, policies, webhooks, users, roles, groups, SSO providers and the settings of the enrollment protocols refuse a field they do not know or a value of another type. A misspelled source address list, rule or switch is no longer saved without effect.
 - API keys: a key whose stored source addresses cannot be read is refused from every address, and the system log says why.
 - API: `expires_days` of an API key and `expires_in_days` of an ACME EAB credential refuse a value that is not a whole number of days; some gave a key or a credential that never expires.
 - Webhooks: a webhook limited to a CA receives the events of that CA only. Events tied to no CA were sent to it as well.
@@ -39,8 +45,12 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Revocation: UCM no longer says only that a revocation succeeded when clients cannot learn of it. The message, the certificate, the CA, the CRL page and the audit log say that it is not published, why, and what to do.
 - CRL: the scheduled task reported a success when a CRL could not be signed. The run is now failed and names the CAs, and the CRLs of the others are still published.
 - CRL: a revoked certificate stays on the CRL until a CRL issued after its expiry has listed it (RFC 5280 section 3.3), on delta CRLs too.
+- CRL: a cross-certificate revoked under a CA deleted then imported again was missing from the first CRL signed.
+- CRL: the lists of CAs with revocations not published are read much faster with many CAs.
 - CRL: an offline CA given its key back signs its CRL at once when revocations were made meanwhile, and the interface accepts a CRL up to 10 MB, as the server does.
 - CAs: the certificate a CA had before a renewal, an import or a new installation is kept. The OCSP responder of its issuer answers for it until it expires, where it answered `unknown`, and the CRL lists it once revoked.
+- CAs: a new certificate installed on a revoked CA was shown as revoked and listed on the CRL of its issuer, though nobody had revoked it. Every import and installation now follows one rule: the new certificate is valid, the old one stays revoked.
+- CAs: a CA whose files could not be written, a full disk for example, was reported as failed though it was created. The next file check writes them.
 - CAs: **Take Offline** shows when the CRL of the CA ends, or that it has none, and can publish a long one first. UCM cannot sign one while the CA is offline.
 - CAs: deleting a CA whose key is in an HSM says that the key stays there and can still sign, where the window said that nothing could.
 - Renewals: the start and the end of a renewed certificate were read from the clock on either side of the generation of its key, so it could last seconds less than asked. It now lasts exactly what was granted.
@@ -48,7 +58,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Key recovery: a request opens the key it was made for, even when the certificate is renewed between the approval and the download.
 - Certificates: the automatic deletion of expired revoked certificates no longer deletes a certificate whose key recovery is under way.
 - Certificates: a server certificate for a one-word name such as `nas` carries it as a DNS name when no alternative name is given, and the form shows it before the issuance.
-- Certificates: the search of the certificates and signing requests, and the global search, find an alternative name: DNS, IP, email, URI or UPN.
+- Certificates: the search of the certificates and signing requests, and the global search, find an alternative name: DNS, IP, email, URI or UPN. The URI of a certificate issued over EST or Windows enrollment is recorded from now on.
 - Certificates: exporting more than 100 certificates in PEM works, up to 10,000 in one file.
 - CAs, trust store and discovered certificates: the details showed a wrong serial number when its hexadecimal form holds digits only, `0A` for `10`; the certificate itself was right.
 - Public certificates: an order with manual DNS shows the TXT record and waits for **I have added the record**, as long as the CA keeps it open and across a restart. It was sent after two minutes, ready or not, and lost.
@@ -58,12 +68,19 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Approvals: a certificate issued after an approval is written to the audit log as `certificate_created`, like one issued directly.
 - Approvals: the review step of the issue form no longer tells an administrator that an approval will be asked.
 - Approvals: the list reads each policy, account and template once, instead of once per request, and a duration stored as no number no longer makes its answer invalid JSON.
-- EST: a renewal tells apart two alternative names of type otherName that hold the same value under different types.
+- EST, SCEP and Windows enrollment: a renewal tells apart two alternative names of type otherName that hold the same value under different types.
 - EST: a request held for approval is checked again when it is approved, and closed when its client certificate can no longer be used.
-- HSM: a slow module no longer stops the whole of UCM. Each call has a time limit, and pages, sign-in and the CAs with a software key go on meanwhile.
+- HSM: a slow module no longer stops the whole of UCM. Each call has a time limit, requests wait their turn without holding a database connection, and pages, sign-in and the CAs with a software key go on meanwhile.
 - HSM: a failure gives its cause (refused PIN, no answer in time, unreachable module, missing key, wrong key) instead of a generic error, and the page shows the new state of a provider after a failed test or sync.
-- Import: a large file no longer stops UCM from answering. Each private key is read once, and the other requests are served meanwhile.
+- HSM: editing a provider created by the API without `tls_skip_verify`, `mount_path`, `location` or `use_managed_identity` asked for its secret again though nothing had changed. A default value sent or left out is now the same.
+- HSM: on a phone, a long error of a provider widened its panel and cut the text on the right.
+- Import: a large file no longer stops UCM from answering. Each private key is read once, the other requests are served meanwhile, and the certificates are written together at the end.
+- Restore: in a merge, a certificate renewed since the backup keeps its new certificate and key. The backup's one overwrote them without a word.
 - SSH: the setup script of a user CA adds its key to the ones the server already trusts instead of replacing them. Every setup script writes its lines outside any `Match` block, checks what sshd reads, and puts the previous files back with an error when a check fails.
+- SSH: the command shown at the end of the host setup script runs once pasted. Its line endings held one backslash too many.
+- Messages: a warning, such as a revocation that is not published, stays on screen for its whole time. A success or the event of the same action replaced it at once, and only the last of several warnings was seen.
+- E-mail: alerts that are on without a mail server can be switched off from the page.
+- API: what `GET /api/v2/system/security/rate-limit` answers can be sent back with `PUT`.
 - Alerts: an address the mail server refuses is recorded as a failure and told again at the next pass, and **Check Now** names it. It used to be recorded as sent.
 - Alerts: an expiry threshold set further ahead than the retention of the history could be announced again after 30 days.
 - Settings: a session timeout of 0 or below no longer locks everybody out, and a setting that is not a number no longer breaks the settings page. Such values are refused when saved, and read as the default when already stored.
@@ -76,6 +93,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Renewals: renewing a certificate no longer revokes the one it replaces nor deletes its key. It is kept as a **previous version**, and by default revoked only once every deployment uses the new one and has reloaded its service. Without a deployment that can prove it, it stays valid until its end, and the window says so.
 - Renewals: Renew, the renewal of a selection, the automatic renewal settings and the deployment assistant let you choose what becomes of the previous version: revoke it once the new one is deployed, after a number of days, or now, or keep it until its end. A request for approval shows the choice to the approver.
+- Approvals: a request to revoke a renewed certificate shows its previous versions still valid, and the approval revokes those only. Where a policy submits revocations to approval, a renewal by an operator keeps the previous version.
 - Public certificates: **Revoke old certificate after renewal** waits for the deployments that can prove the new certificate is in use. Without one, the previous version is revoked at once, as before.
 - Revocation: revoking a certificate also revokes its previous versions still valid, unless you say otherwise.
 - CAs: the revocation of a CA waits for approval when a policy of any CA whose CRL will list it requires one, and the request lists the certificates it revokes and those left valid.
@@ -84,6 +102,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Audit log: a line for each approval request, vote, refused vote, rejection, expiry and cancellation, and the value before and after for the changes of a policy, of the role or state of an account, and of the rights and members of a group or a role.
 - Audit log: EST enrollments name the certificate the device presented, and the requests refused to a client certificate are recorded with the name and the cause.
 - HSM: a request a module cannot serve answers `503` or `409` with the cause in `details.cause`, instead of `500`, and OCSP answers `tryLater`. PKCS#11 calls to the same library take turns.
+- HSM: an approval that an HSM made fail names the cause too.
 - Settings: a refused setting answers 400 with the field, the value received and what is expected, and nothing of the request is saved. This covers the protocols, CRL, e-mail, notifications, backup schedule, automatic renewal, audit, syslog, alerts, updates, rate limits, mTLS and reports.
 - Alerts: the e-mail about failed automatic renewals is sent once per failure instead of at every pass, to the recipients of the expiry alerts when it has no address of its own.
 - History: UCM keeps the last delivery of each deployment, and the record of the alerts sent for a certificate or a CA still valid, whatever the retention.
@@ -104,7 +123,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Webhooks: events `ca.expiring`, `ca.expired`, `certificate.auto_renewal_failed` and `deployment.failed`.
 - CRL: the revocations to make where the key of a CA is kept can be downloaded as CSV from the CRL page.
 - HSM: a time limit per call for each provider, 15 seconds by default, and the audit events `hsm_provider_suspended`, `hsm_provider_unavailable`, `hsm_provider_recovered` and `hsm_provider_retried`.
-- API: `old_certificate` and `old_certificate_days` on renewals, `GET /api/v2/certificates/{id}/versions`, `DELETE /api/v2/certificates/{id}/planned-revocation` and `revoke_previous` on a revocation.
+- API: `old_certificate` and `old_certificate_days` on renewals, `GET /api/v2/certificates/{id}/versions`, `DELETE /api/v2/certificates/{id}/planned-revocation` and `revoke_previous` on a revocation, whose answer gives `previous_revoked`, `previous_not_revoked` and `same_key_certificates`.
 - API: `GET /api/v2/cas/{id}/key-certificates`, `POST /api/v2/cas/{id}/key-certificates/revoke`, `GET /api/v2/cas/{id}/crl/missing`, and `certificates` on the revocation of a CA. Certificate, CA and CRL answers say whether a revocation is published (`revocation_publication`, `unlisted_revocations`, `signing_block`).
 - API: `POST /api/v2/hsm/providers/{id}/retry`, `certificate_names` in the EST settings, `ca_alert_days` in `/api/v2/system/alerts/expiry`, and the cause of a failure on the rows of the overview queue.
 
