@@ -1101,7 +1101,9 @@ An unreadable CA certificate (or cross-certificate, named `cross:<id>`) is skipp
 
 A cross-certificate carries a CA's subject and public key under another issuer. It is stored beside
 the CA's own certificate, which is never replaced. At most one per CA is *served* (placed in the
-default chain); a revoked, expired or not yet valid one is kept and exportable but never served.
+default chain); a revoked, expired or not yet valid one, or one of a revoked or held CA, is kept and exportable alone but
+never served, and `servable` is then `false`. Asking for the chain through a revoked one, or through one of a revoked CA,
+answers `400`. Each entry of the list also carries `issuer_held`: whether UCM holds the CA that issued it, so can revoke it.
 Reading needs `read:cas`, everything else `write:cas`. Refusals carry `details.code`.
 
 ```http
@@ -1130,7 +1132,9 @@ A revocation under an approval policy answers with the approval request instead.
 A cross-certificate revoked without a reason its issuer's CRL would publish in the CA/Browser Forum mode
 is given the `reason` sent, one the mode accepts, its revocation date unchanged, under the same approval
 policies; the issuer's preflight blocks the mode until then (`cabf.cross_revocation_reason_missing`).
-`409` for any other cross-certificate already revoked.
+`409` for any other cross-certificate already revoked. `DELETE` only detaches it: relying parties accept a
+cross-certificate that was not revoked until it expires. A CRL uploaded for its issuer that lists it for good marks it
+revoked, and one attached afterwards arrives revoked.
 
 **Chain variants** (`GET .../chain-variants`): the chains the CA can present, `primary` and one per
 cross-certificate on its path. Each entry has `id` (`primary` or `cross:<id>`), `ca_id`, `ca_name`,
@@ -1192,7 +1196,7 @@ preflight reports them as `ca.serial_positive`, whatever the profile. The journa
 ```http
 GET  /api/v2/cas/{ca_id}/reissue-same-key                       # write:cas, reads only
 POST /api/v2/cas/{ca_id}/reissue-same-key                       # write:cas
-GET  /api/v2/cas/{ca_id}/previous-certificates/{row_id}         # read:cas, PEM
+GET  /api/v2/cas/{ca_id}/previous-certificates/{row_id}         # read:cas, PEM, see Replaced certificates
 ```
 
 The `GET` answers `eligible`, `reason` (why not), `old_serial`, `valid_to`, `issued_certificates`, `signature_hash`
@@ -1239,14 +1243,28 @@ POST /api/v2/cas/{ca_id}/restore
 ```
 Both need `write:cas`. `offline` takes `{"password": "...", "mode": "password_protected"}`: the key is re-encrypted under the password and kept (`password_protected`, the default), or returned as a `.key` download and removed from UCM (`file_exported`, which also needs `read:private_keys`). The password must meet the password policy (`400`). `409` when the CA is already offline, revoked or pending, or with `details.code` `ca_key_changed` when its key changed during the request; `400` when it has no key in UCM (HSM-backed, for instance). `restore` takes the `password` (JSON or form) and, for a `file_exported` CA, the uploaded `key_file`; `401` for a wrong password, `400` when the file is not this CA's key, `409` when the CA is not offline, or with `details.code` `ca_changed` when it changed during the request.
 
+### Replaced certificates
+Each time a CA certificate is replaced, the old one is kept: it stays valid until its end unless it is revoked. `previous_certificates` of `GET /api/v2/cas/{ca_id}` lists them with `id`, `fingerprint_sha256`, `serial_number`, `issuer`, `issuer_held`, `valid_from`, `valid_to`, `reason` (`serial_reissue`, `csr_renewal`, `reinstalled`, `imported`, `restored`), `replaced_at`, `replaced_by`, `expired`, `revoked`, `revoked_at` and `revoke_reason`; `GET /api/v2/cas/{ca_id}/previous-certificates/{row_id}` returns the PEM. The OCSP responder of the CA that issued one answers for it, and that CA's CRL lists it once revoked, until it expires. Certificates replaced before 3.14 by anything but a serial reissue were not kept: attach them as cross-certificates to revoke them.
+
 ### Revoke a CA
 ```http
 POST /api/v2/cas/{ca_id}/revoke
 Content-Type: application/json
 
-{ "reason": "keyCompromise", "invalidity_date": "2026-01-01T00:00:00Z" }
+{ "reason": "keyCompromise", "invalidity_date": "2026-01-01T00:00:00Z", "certificates": ["<sha-256>"] }
 ```
 Permission `write:cas`. Revokes an intermediate CA from its parent. `reason` defaults to `unspecified`; `invalidity_date` (or `invalidity_at`) may not be in the future. `409` when the CA is already revoked, `400` for an invalid reason or date. A CA revoked without a reason its parent's CRL would publish in the CA/Browser Forum mode (unspecified, or one the mode drops) is given the `reason` sent, one the mode accepts, its revocation date unchanged, under the same approval policies as its revocation (`400` for an invalid reason); the parent's preflight blocks the mode until then (`cabf.ca_revocation_reason_missing`, BR 7.2.2). When an approval policy applies, the answer carries `approval_required: true` and the approval instead (see [Certificate Policies & Approvals](#certificate-policies--approvals)).
+
+A revocation names a certificate by its number, so the other certificates of the same key stay valid: those the CA had before, its cross-certificates, and copies of the CA held under another issuer. `certificates` lists the SHA-256 fingerprints of those to revoke in the same transaction, with the same date, reason and invalidity date. Without it, `keyCompromise` and `cACompromise` revoke every one whose issuer UCM holds, and the other reasons revoke none; an empty list revokes the CA alone. A fingerprint that is not another certificate of the key, or that UCM cannot revoke, answers `400` and nothing is revoked. An issuing CA in the CA/Browser Forum mode that may not list `cACompromise` lists `keyCompromise`. The answer carries `key_certificates`, with `revoked` and `still_valid`, `message` names those left, and `warning_codes` says what is not published yet (`parent_crl_not_regenerated`, `parent_cdp_disabled`, `other_crl_not_regenerated`, `other_cdp_disabled`).
+
+```http
+GET  /api/v2/cas/{ca_id}/key-certificates                       # read:cas
+POST /api/v2/cas/{ca_id}/key-certificates/revoke                # write:cas
+Content-Type: application/json
+
+{ "certificates": ["<sha-256>"], "reason": "superseded", "invalidity_date": "2026-01-01T00:00:00Z" }
+```
+The `GET` lists the other certificates of the CA's key: `fingerprint_sha256`, `kind` (`previous`, `cross`, `ca`), `id`, `ca_id`, `serial_number`, `subject`, `issuer`, `issuer_ca_id` and `issuer_ca_name` (`null` when UCM does not hold the issuer or the caller may not read it), `issuer_offline`, `valid_from`, `valid_to`, `expired`, `revoked` and `action`: `revoke`, `at_issuer` (only its issuer can revoke it) or `trust_stores` (self-signed, on no CRL). The `POST` revokes the named ones while the CA keeps the certificate it holds, or once the CA is revoked, under the same approval policies; `409` when all are already revoked or expired.
 
 ### Delegated OCSP Responder
 ```http
@@ -3102,7 +3120,7 @@ and its servable cross-certificates. An unreadable certificate is left out and l
 GET /ca/{ca_refid}/cross/{xid}.cer
 ```
 
-**Response**: `application/pkix-cert`. A revoked, expired or not yet valid cross-certificate answers `404`.
+**Response**: `application/pkix-cert`. A revoked, expired or not yet valid cross-certificate, or one of a revoked CA, answers `404`.
 `.cer` and `.pem` return the served cross-certificate when the CA has one, otherwise its own certificate. Responses are cached for 24 hours, so a change reaches clients after that delay.
 
 ### AIA CA Issuers Configuration
@@ -6151,7 +6169,7 @@ which signs without a separate digest; use
 
 With `notify_on_violation`, a refusal by the policy's rules or a request held for approval is e-mailed to `notification_emails` (mailbox addresses, checked: `400` otherwise), or when empty to the policy's approvers; the same refusal is reported once per hour.
 
-When a policy requires approval, `POST /certificates/{id}/revoke`, `POST /certificates/bulk/revoke` (under `pending_approval`), `POST /user-certificates/{id}/revoke` and `POST /cas/{id}/revoke` (held by the policies of the parent CA and of the CA itself) answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation` or `ca_revocation`) instead of revoking; the approval revokes with the stored reason and invalidity date. ACME `revokeCert` answers `403 unauthorized` for such a certificate (it revokes the certificate presented and never its related one), and removing an mTLS enrollment `409` until its certificate is revoked (administrators bypass). A pending request whose requester performs the action directly, or approves a duplicate, is closed as `cancelled`.
+When a policy requires approval, `POST /certificates/{id}/revoke`, `POST /certificates/bulk/revoke` (under `pending_approval`), `POST /user-certificates/{id}/revoke` and `POST /cas/{id}/revoke` and `POST /cas/{id}/key-certificates/revoke` (held by the policies of the CA itself and of every CA whose CRL will list the revocation) answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation` or `ca_revocation`) instead of revoking; the approval revokes with the stored reason and invalidity date. ACME `revokeCert` answers `403 unauthorized` for such a certificate (it revokes the certificate presented and never its related one), and removing an mTLS enrollment `409` until its certificate is revoked (administrators bypass). A pending request whose requester performs the action directly, or approves a duplicate, is closed as `cancelled`.
 
 `acme_renewal_without_approval` (boolean, `false` by default) lets the ACME orders that renew a certificate near its end pass a policy that holds issuance for approval, under the conditions of [ACME renewals without approval](ADMIN_GUIDE.md#acme-renewals-without-approval). It has no effect on a policy without `requires_approval`, without `issuance` among its `operations`, or with `renewal` among them.
 
