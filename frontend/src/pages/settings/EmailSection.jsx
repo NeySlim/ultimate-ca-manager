@@ -18,6 +18,9 @@ const OAUTH_CONSOLES = {
   microsoft365: { consoleUrl: 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade', consoleLabel: 'Azure Portal → App registrations' },
 }
 const ALERT_DAYS = [90, 60, 30, 14, 7, 3, 1]
+// Moving off a CA takes months: its thresholds start a year ahead
+const CA_ALERT_DAYS = [365, 180, 90, 30, 14, 7, 1]
+const toggled = (days, d) => (days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => b - a))
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
 export default function EmailSection({ hasPermission, settings, fieldErrors = {}, savedEmail, updateSetting, onTurnOn, canWrite, isMobile, testRecipient = '', setTestRecipient, emailTestResult, emailTesting, handleTestEmail, defaultTestRecipient, oauthDirty, applyOAuthProviderPreset, handleSmtpOAuthAuthorize, handleSmtpOAuthRevoke, expiryAlerts, expiryAlertsError, onReadExpiryAlerts, expiryWithoutRecipient = false, setExpiryAlerts, triggerExpiryCheck, showTemplateEditor, setShowTemplateEditor }) {
@@ -175,10 +178,11 @@ export default function EmailSection({ hasPermission, settings, fieldErrors = {}
             <SegmentedField id="set-expiry_alert_days" label={t('settings.alertDays')} hint={t('settings.alertDaysHelp')} disabled={!expiryAlerts.enabled}
               options={ALERT_DAYS.map((d) => ({ value: d, label: t('time.short.days', { count: d }) }))}
               pressed={(d) => expiryAlerts.alert_days.includes(d)}
-              onPick={(d) => setExpiryAlerts((prev) => ({
-                ...prev,
-                alert_days: prev.alert_days.includes(d) ? prev.alert_days.filter((x) => x !== d) : [...prev.alert_days, d].sort((a, b) => b - a),
-              }))} />
+              onPick={(d) => setExpiryAlerts((prev) => ({ ...prev, alert_days: toggled(prev.alert_days, d) }))} />
+            <SegmentedField id="set-expiry_ca_alert_days" label={t('settings.caAlertDays')} hint={t('settings.caAlertDaysHelp')} disabled={!expiryAlerts.enabled}
+              options={CA_ALERT_DAYS.map((d) => ({ value: d, label: t('time.short.days', { count: d }) }))}
+              pressed={(d) => (expiryAlerts.ca_alert_days || []).includes(d)}
+              onPick={(d) => setExpiryAlerts((prev) => ({ ...prev, ca_alert_days: toggled(prev.ca_alert_days || [], d) }))} />
             <ListInput id="set-expiry_recipients" full label={t('settings.alertRecipients')} value={expiryAlerts.recipients || []} disabled={!expiryAlerts.enabled}
               onChange={(list) => setExpiryAlerts((prev) => ({ ...prev, recipients: list }))} validate={isEmail}
               invalidMessage={(bad) => t('settings.alertRecipientsInvalid', { list: bad.join(', ') })}

@@ -3,7 +3,7 @@
  * the expiry alerts switched off grey their thresholds, recipients and options.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k) => k, i18n: { language: 'en' } }) }))
 vi.mock('../../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn() }) }))
@@ -25,6 +25,15 @@ describe('EmailSection', () => {
     expect(screen.getAllByText('settings.emailTemplate')).toHaveLength(1)
     expect(screen.getByText('settings.emailTemplate').tagName).toBe('LEGEND')
     expect(screen.getByRole('button', { name: 'settings.editTemplate' })).toBeEnabled()
+  })
+
+  it('sets the days of the CAs apart from those of the certificates', () => {
+    const setExpiryAlerts = vi.fn()
+    draw(true, { setExpiryAlerts, expiryAlerts: { enabled: true, alert_days: [30], ca_alert_days: [365, 30], recipients: [] } })
+    const days = [...screen.getByRole('group', { name: 'settings.caAlertDays' }).querySelectorAll('button')]
+    expect(days.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'true', 'false', 'false', 'false'])
+    fireEvent.click(days[1])
+    expect(setExpiryAlerts.mock.calls[0][0]({ alert_days: [30], ca_alert_days: [365, 30] })).toEqual({ alert_days: [30], ca_alert_days: [365, 180, 30] })
   })
 
   it('greys the alerts\' settings while the alerts are off, and gives them back when on', () => {

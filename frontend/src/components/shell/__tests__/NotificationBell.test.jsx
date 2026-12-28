@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { ROLES, canFor, tStub } from './shellTestUtils'
 
 const m = vi.hoisted(() => ({
-  getQueue: vi.fn(), getLogs: vi.fn(), persistPreference: vi.fn(), regenerate: vi.fn(),
+  getQueue: vi.fn(), getLogs: vi.fn(), persistPreference: vi.fn(), regenerate: vi.fn(), retryDelivery: vi.fn(),
   prefs: {}, listeners: new Set(), lastEvent: null, extraLogs: [],
 }))
 
@@ -17,6 +17,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../services/overview.service', () => ({ overviewService: { getQueue: m.getQueue } }))
 vi.mock('../../../services/audit.service', () => ({ default: { getLogs: m.getLogs } }))
 vi.mock('../../../services/crl.service', () => ({ crlService: { regenerate: m.regenerate } }))
+vi.mock('../../../services/deploy.service', () => ({ deployService: { retryDelivery: m.retryDelivery } }))
 vi.mock('../../../hooks/useWebSocket', () => ({ useWebSocket: () => ({ lastEvent: m.lastEvent }) }))
 vi.mock('../../../stores/userPreferencesStore', () => ({
   getPreferences: () => m.prefs,
@@ -119,6 +120,24 @@ describe('NotificationBell', () => {
     const panel = screen.getByRole('complementary', { name: 'shell.bell.title' })
     const links = within(panel).getAllByRole('link').map(a => a.getAttribute('href'))
     expect(links).toEqual(expect.arrayContaining(['/certificates/12?binding=5', '/settings?tab=https']))
+  })
+
+  it('tells alerts that reach nobody whatever their tier, and a second failure of a deployment as a new line', async () => {
+    const failure = { kind: 'deploy_failed', tier: 'critical', id: 5, label: 'www.example.com', due_at: '2026-11-09T08:00:00Z',
+      href_hint: '/certificates/5', cause: 'Connection refused', targets: ['web01'], deliveries: [21] }
+    m.prefs = { notifications_read: ['deploy_failed:5:2026-11-08T08:00:00Z'] }
+    m.getQueue.mockResolvedValue({ data: { counts: {}, items: [failure,
+      { kind: 'alert_email_failing', tier: 'warning', id: 1, label: '', reason: 'no_recipient', cause: null,
+        due_at: '2026-11-09T10:00:00Z', href_hint: '/settings?tab=email' }] } })
+    const user = setup()
+    await waitFor(() => expect(m.getQueue).toHaveBeenCalled())
+    await user.click(bell())
+    const lines = [...document.querySelectorAll('.notif-item')].filter((li) => /deploy_failed|alert_email/.test(li.dataset.notif))
+    expect(lines.map((li) => [li.dataset.notif, li.classList.contains('unread')])).toEqual([
+      ['deploy_failed:5:2026-11-09T08:00:00Z', true], ['alert_email_failing:no_recipient:', true]])
+    expect(lines[0].querySelector('.notif-detail').textContent).toBe('web01: Connection refused')
+    await user.click(within(lines[0]).getByRole('button', { name: /^shell\.bell\.retryDeployLabel/ }))
+    expect(m.retryDelivery).toHaveBeenCalledWith(21)
   })
 
   it('names an approval by what is asked for and by whom, dated when it was asked', async () => {

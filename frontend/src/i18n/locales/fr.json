@@ -4382,6 +4382,8 @@
     "enableExpiryAlerts": "Activer les alertes e-mail d’expiration des certificats",
     "alertDays": "Jours avant expiration",
     "alertDaysHelp": "Sélectionnez combien de jours avant l’expiration envoyer les alertes",
+    "caAlertDays": "CA alert days before expiry",
+    "caAlertDaysHelp": "Sent to the same recipients. A CA is told only at the days shorter than its lifetime",
     "alertRecipients": "Destinataires des alertes",
     "tagsInputHelp": "Saisissez une adresse et appuyez sur Entrée pour ajouter",
     "alertRecipientsPlaceholder": "admin@example.com",
@@ -4938,7 +4940,7 @@
     "autoRenewalNotifyOnRenewal": "Me notifier sur renouvellement réussi",
     "autoRenewalNotifyOnFailure": "Me notifier sur échec de renouvellement",
     "autoRenewalNotifyEmails": "Destinataires des notifications",
-    "autoRenewalNotifyEmailsHelp": "Adresses recevant les rapports de renouvellement automatique",
+    "autoRenewalNotifyEmailsHint": "Receives the renewal reports. Without an address, failures go to the recipients of the expiry alerts",
     "autoRenewalRunNow": "Exécuter maintenant",
     "autoRenewalRunDisabled": "Activez le renouvellement automatique d’abord",
     "autoRenewalRunSuccess": "Renouvellement terminé : {{renewed}} renouvelés, {{failed}} échoués",
@@ -6454,6 +6456,8 @@
       "caCreated": "AC créée",
       "caUpdated": "AC modifiée",
       "caDeleted": "AC supprimée",
+      "caExpiring": "CA expiring",
+      "caExpired": "CA expired",
       "csrSubmitted": "CSR soumise",
       "csrApproved": "CSR approuvée",
       "csrRejected": "CSR rejetée",
@@ -6466,7 +6470,9 @@
       "acmePreflight": "Pré-vérification ACME",
       "acmeOrderRenewalFailed": "Échec du renouvellement ACME",
       "acmeOrderRevocationFailed": "Échec de la révocation ACME",
-      "certificateBindingLeftBehind": "Liaison restée sur le certificat précédent"
+      "certificateBindingLeftBehind": "Liaison restée sur le certificat précédent",
+      "certificateAutoRenewalFailed": "Auto-renewal failed",
+      "deploymentFailed": "Deployment failed"
     },
     "title": "Webhooks",
     "addWebhook": "Ajouter un Webhook",
@@ -9339,7 +9345,12 @@
         "session_revoke_all": "Sessions révoquées",
         "deploy_binding_left_behind": "Déploiement resté sur l’ancien certificat",
         "https_binding_left_behind": "HTTPS resté sur l’ancien certificat",
-        "truststore_expiring": "Certificat du magasin de confiance expirant ou expiré"
+        "truststore_expiring": "Certificat du magasin de confiance expirant ou expiré",
+        "auto_renewal_failed": "Auto-renewal failed",
+        "acme_client_order_failed": "Public certificate order failed",
+        "deploy_failed": "Deployment failed",
+        "crl_deploy_failed": "CRL deployment failed",
+        "alert_email_failing": "Alert e-mails not delivered"
       },
       "unread_one": "{{count}} non lue",
       "unread_other": "{{count}} non lues",
@@ -9350,6 +9361,7 @@
       "undated": "Sans date",
       "retry": "Relancer",
       "retryLabel": "Relancer le renouvellement ACME de {{name}}",
+      "retryDeployLabel": "Retry the deployment: {{name}}",
       "publish": "Publier",
       "publishLabel": "Publier maintenant la CRL de {{name}}",
       "crlTitle": "CRL de {{name}}",
@@ -9553,6 +9565,7 @@
       "critical": "Critique :",
       "retry": "Relancer",
       "retried": "Renouvellement relancé",
+      "redeployed": "Deployment of {{name}} queued again",
       "publish": "Publier maintenant",
       "review": "Examiner",
       "viewCa": "Voir l’AC",
@@ -9565,7 +9578,8 @@
         "request": "Demandes",
         "crl": "CRL",
         "ca": "Autorités",
-        "deploy": "Déploiements"
+        "deploy": "Déploiements",
+        "mail": "Alert e-mails"
       },
       "less": "Réduire",
       "again": "Réessayer",
@@ -9596,7 +9610,12 @@
       "ca_expiring": "AC bientôt expirée",
       "deploy_binding_left_behind": "Déploiement resté sur l’ancien certificat",
       "https_binding_left_behind": "HTTPS resté sur l’ancien certificat",
-      "truststore_expiring": "Certificat du magasin de confiance expirant ou expiré"
+      "truststore_expiring": "Certificat du magasin de confiance expirant ou expiré",
+      "auto_renewal_failed": "Auto-renewal failed",
+      "acme_client_order_failed": "Public certificate order failed",
+      "deploy_failed": "Deployment failed",
+      "crl_deploy_failed": "CRL deployment failed",
+      "alert_email_failing": "Alert e-mails not delivered"
     },
     "compliance": {
       "rsa_below_3072": "Clés faibles",
@@ -9775,6 +9794,7 @@
       "manual_renewal_due": "Renouvellement manuel à faire",
       "client_renewal_overdue": "Renouvellement client en retard",
       "auto_renewal_blocked": "Renouvellement auto bloqué",
+      "auto_renewal_failed": "Auto-renewal failed",
       "renewal_declined": "Renouvellement refusé",
       "valid": "Valide",
       "expiring": "Expire bientôt",
@@ -9968,7 +9988,14 @@
       "ca_expiring": "Les certificats qu’elle a émis sont à migrer avant son expiration",
       "deploy_binding_left_behind": "Un déploiement sert encore l’ancien certificat",
       "https_binding_left_behind": "L’écoute HTTPS sert encore l’ancien certificat",
-      "truststore_expiring": "Une ancre de confiance à remplacer dans le magasin de confiance"
+      "truststore_expiring": "Une ancre de confiance à remplacer dans le magasin de confiance",
+      "auto_renewal_failed": "UCM could not renew this certificate",
+      "acme_client_order_failed": "The public CA did not issue this certificate",
+      "deploy_failed": "The server still has its previous files",
+      "crl_deploy_failed": "The server still has its previous CRL",
+      "alert_email_failing": "The last message was not delivered",
+      "alert_email_failing_no_recipient": "The expiry alerts are on without a recipient",
+      "alert_email_failing_no_server": "The alerts are on without a mail server ready to send"
     },
     "trend": {
       "period": "Période affichée",

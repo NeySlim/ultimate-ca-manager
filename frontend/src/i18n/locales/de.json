@@ -4754,6 +4754,8 @@
     "enableExpiryAlerts": "E-Mail-Benachrichtigungen bei Zertifikatsablauf aktivieren",
     "alertDays": "Benachrichtigung (Tage vor Ablauf)",
     "alertDaysHelp": "Wählen Sie, wie viele Tage vor Ablauf Benachrichtigungen gesendet werden",
+    "caAlertDays": "CA alert days before expiry",
+    "caAlertDaysHelp": "Sent to the same recipients. A CA is told only at the days shorter than its lifetime",
     "alertRecipients": "Benachrichtigungsempfänger",
     "tagsInputHelp": "Adresse eingeben und Enter drücken zum Hinzufügen",
     "alertRecipientsPlaceholder": "admin@example.com",
@@ -4979,7 +4981,7 @@
     "autoRenewalNotifyOnRenewal": "E-Mail bei erfolgreicher Erneuerung",
     "autoRenewalNotifyOnFailure": "E-Mail bei fehlgeschlagener Erneuerung",
     "autoRenewalNotifyEmails": "Empfänger der Benachrichtigungen",
-    "autoRenewalNotifyEmailsHelp": "E-Mail-Adressen für Erneuerungsberichte",
+    "autoRenewalNotifyEmailsHint": "Receives the renewal reports. Without an address, failures go to the recipients of the expiry alerts",
     "autoRenewalRunNow": "Jetzt ausführen",
     "autoRenewalRunDisabled": "Erst automatische Erneuerung aktivieren",
     "autoRenewalRunSuccess": "Erneuerung abgeschlossen: {{renewed}} erneuert, {{failed}} fehlgeschlagen",
@@ -6454,6 +6456,8 @@
       "caCreated": "CA erstellt",
       "caUpdated": "CA aktualisiert",
       "caDeleted": "CA gelöscht",
+      "caExpiring": "CA expiring",
+      "caExpired": "CA expired",
       "csrSubmitted": "CSR eingereicht",
       "csrApproved": "CSR genehmigt",
       "csrRejected": "CSR abgelehnt",
@@ -6466,7 +6470,9 @@
       "acmePreflight": "ACME-Vorabprüfung",
       "acmeOrderRenewalFailed": "ACME-Erneuerung fehlgeschlagen",
       "acmeOrderRevocationFailed": "ACME-Widerruf fehlgeschlagen",
-      "certificateBindingLeftBehind": "Bindung auf dem vorherigen Zertifikat verblieben"
+      "certificateBindingLeftBehind": "Bindung auf dem vorherigen Zertifikat verblieben",
+      "certificateAutoRenewalFailed": "Auto-renewal failed",
+      "deploymentFailed": "Deployment failed"
     },
     "title": "Webhooks",
     "addWebhook": "Webhook hinzufügen",
@@ -9339,7 +9345,12 @@
         "session_revoke_all": "Sitzungen widerrufen",
         "deploy_binding_left_behind": "Bereitstellung auf altem Zertifikat verblieben",
         "https_binding_left_behind": "HTTPS auf altem Zertifikat verblieben",
-        "truststore_expiring": "Zertifikat im Vertrauensspeicher läuft ab oder ist abgelaufen"
+        "truststore_expiring": "Zertifikat im Vertrauensspeicher läuft ab oder ist abgelaufen",
+        "auto_renewal_failed": "Auto-renewal failed",
+        "acme_client_order_failed": "Public certificate order failed",
+        "deploy_failed": "Deployment failed",
+        "crl_deploy_failed": "CRL deployment failed",
+        "alert_email_failing": "Alert e-mails not delivered"
       },
       "unread_one": "{{count}} ungelesen",
       "unread_other": "{{count}} ungelesen",
@@ -9350,6 +9361,7 @@
       "undated": "Ohne Datum",
       "retry": "Wiederholen",
       "retryLabel": "ACME-Erneuerung von {{name}} wiederholen",
+      "retryDeployLabel": "Retry the deployment: {{name}}",
       "publish": "Veröffentlichen",
       "publishLabel": "CRL von {{name}} jetzt veröffentlichen",
       "crlTitle": "CRL von {{name}}",
@@ -9553,6 +9565,7 @@
       "critical": "Kritisch:",
       "retry": "Wiederholen",
       "retried": "Erneuerung erneut gestartet",
+      "redeployed": "Deployment of {{name}} queued again",
       "publish": "Jetzt veröffentlichen",
       "review": "Prüfen",
       "viewCa": "CA anzeigen",
@@ -9565,7 +9578,8 @@
         "request": "Anfragen",
         "crl": "CRL",
         "ca": "CAs",
-        "deploy": "Bereitstellungen"
+        "deploy": "Bereitstellungen",
+        "mail": "Alert e-mails"
       },
       "less": "Weniger anzeigen",
       "again": "Wiederholen",
@@ -9596,7 +9610,12 @@
       "ca_expiring": "CA läuft ab",
       "deploy_binding_left_behind": "Bereitstellung auf altem Zertifikat verblieben",
       "https_binding_left_behind": "HTTPS auf altem Zertifikat verblieben",
-      "truststore_expiring": "Zertifikat im Vertrauensspeicher läuft ab oder ist abgelaufen"
+      "truststore_expiring": "Zertifikat im Vertrauensspeicher läuft ab oder ist abgelaufen",
+      "auto_renewal_failed": "Auto-renewal failed",
+      "acme_client_order_failed": "Public certificate order failed",
+      "deploy_failed": "Deployment failed",
+      "crl_deploy_failed": "CRL deployment failed",
+      "alert_email_failing": "Alert e-mails not delivered"
     },
     "compliance": {
       "rsa_below_3072": "Schwache Schlüssel",
@@ -9775,6 +9794,7 @@
       "manual_renewal_due": "Manuelle Erneuerung fällig",
       "client_renewal_overdue": "Client-Erneuerung überfällig",
       "auto_renewal_blocked": "Automatische Erneuerung blockiert",
+      "auto_renewal_failed": "Auto-renewal failed",
       "renewal_declined": "Erneuerung abgelehnt",
       "valid": "Gültig",
       "expiring": "Läuft ab",
@@ -9968,7 +9988,14 @@
       "ca_expiring": "Die von ihr ausgestellten Zertifikate sind vor ihrem Ablauf umzustellen",
       "deploy_binding_left_behind": "Eine Bereitstellung liefert noch das vorherige Zertifikat aus",
       "https_binding_left_behind": "Der HTTPS-Listener liefert noch das vorherige Zertifikat aus",
-      "truststore_expiring": "Ein Vertrauensanker ist im Vertrauensspeicher zu ersetzen"
+      "truststore_expiring": "Ein Vertrauensanker ist im Vertrauensspeicher zu ersetzen",
+      "auto_renewal_failed": "UCM could not renew this certificate",
+      "acme_client_order_failed": "The public CA did not issue this certificate",
+      "deploy_failed": "The server still has its previous files",
+      "crl_deploy_failed": "The server still has its previous CRL",
+      "alert_email_failing": "The last message was not delivered",
+      "alert_email_failing_no_recipient": "The expiry alerts are on without a recipient",
+      "alert_email_failing_no_server": "The alerts are on without a mail server ready to send"
     },
     "trend": {
       "period": "Angezeigter Zeitraum",

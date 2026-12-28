@@ -4948,6 +4948,8 @@
     "enableExpiryAlerts": "Увімкнути email-сповіщення про закінчення терміну дії сертифікатів",
     "alertDays": "Днів до закінчення терміну дії для сповіщення",
     "alertDaysHelp": "Виберіть, за скільки днів до закінчення терміну дії надсилати сповіщення",
+    "caAlertDays": "CA alert days before expiry",
+    "caAlertDaysHelp": "Sent to the same recipients. A CA is told only at the days shorter than its lifetime",
     "alertRecipients": "Одержувачі сповіщень",
     "tagsInputHelp": "Введіть адресу та натисніть Enter для додавання",
     "alertRecipientsPlaceholder": "admin@example.com",
@@ -5173,7 +5175,7 @@
     "autoRenewalNotifyOnRenewal": "Сповіщати про успішні поновлення електронною поштою",
     "autoRenewalNotifyOnFailure": "Сповіщати про невдалі поновлення електронною поштою",
     "autoRenewalNotifyEmails": "Одержувачі сповіщень",
-    "autoRenewalNotifyEmailsHelp": "Адреси електронної пошти для отримання звітів про поновлення",
+    "autoRenewalNotifyEmailsHint": "Receives the renewal reports. Without an address, failures go to the recipients of the expiry alerts",
     "autoRenewalRunNow": "Запустити зараз",
     "autoRenewalRunDisabled": "Спочатку увімкніть автоматичне поновлення",
     "autoRenewalRunSuccess": "Поновлення завершено: {{renewed}} поновлено, {{failed}} не вдалося",
@@ -6750,6 +6752,8 @@
       "caCreated": "ЦС створено",
       "caUpdated": "ЦС оновлено",
       "caDeleted": "ЦС видалено",
+      "caExpiring": "CA expiring",
+      "caExpired": "CA expired",
       "csrSubmitted": "CSR подано",
       "csrApproved": "CSR схвалено",
       "csrRejected": "CSR відхилено",
@@ -6762,7 +6766,9 @@
       "acmePreflight": "Попередня перевірка ACME",
       "acmeOrderRenewalFailed": "Поновлення ACME не вдалося",
       "acmeOrderRevocationFailed": "Відкликання ACME не вдалося",
-      "certificateBindingLeftBehind": "Прив'язка залишилася на попередньому сертифікаті"
+      "certificateBindingLeftBehind": "Прив'язка залишилася на попередньому сертифікаті",
+      "certificateAutoRenewalFailed": "Auto-renewal failed",
+      "deploymentFailed": "Deployment failed"
     },
     "title": "Вебхуки",
     "addWebhook": "Додати вебхук",
@@ -9741,7 +9747,12 @@
         "session_revoke_all": "Сеанси відкликано",
         "deploy_binding_left_behind": "Розгортання залишилося на старому сертифікаті",
         "https_binding_left_behind": "HTTPS залишився на старому сертифікаті",
-        "truststore_expiring": "Сертифікат у сховищі довіри скоро закінчується або закінчився"
+        "truststore_expiring": "Сертифікат у сховищі довіри скоро закінчується або закінчився",
+        "auto_renewal_failed": "Auto-renewal failed",
+        "acme_client_order_failed": "Public certificate order failed",
+        "deploy_failed": "Deployment failed",
+        "crl_deploy_failed": "CRL deployment failed",
+        "alert_email_failing": "Alert e-mails not delivered"
       },
       "unread_one": "{{count}} непрочитане",
       "unread_few": "{{count}} непрочитані",
@@ -9756,6 +9767,7 @@
       "undated": "Без дати",
       "retry": "Повторити",
       "retryLabel": "Повторити поновлення ACME для {{name}}",
+      "retryDeployLabel": "Retry the deployment: {{name}}",
       "publish": "Опублікувати",
       "publishLabel": "Опублікувати CRL {{name}} зараз",
       "crlTitle": "CRL {{name}}",
@@ -9985,6 +9997,7 @@
       "critical": "Критичні:",
       "retry": "Повторити",
       "retried": "Оновлення запущено знову",
+      "redeployed": "Deployment of {{name}} queued again",
       "publish": "Опублікувати зараз",
       "review": "Переглянути",
       "viewCa": "Переглянути ЦС",
@@ -9997,7 +10010,8 @@
         "request": "Запити",
         "crl": "CRL",
         "ca": "ЦС",
-        "deploy": "Розгортання"
+        "deploy": "Розгортання",
+        "mail": "Alert e-mails"
       },
       "less": "Показати менше",
       "again": "Повторити",
@@ -10034,7 +10048,12 @@
       "ca_expiring": "ЦС скоро закінчується",
       "deploy_binding_left_behind": "Розгортання залишилося на старому сертифікаті",
       "https_binding_left_behind": "HTTPS залишився на старому сертифікаті",
-      "truststore_expiring": "Сертифікат у сховищі довіри скоро закінчується або закінчився"
+      "truststore_expiring": "Сертифікат у сховищі довіри скоро закінчується або закінчився",
+      "auto_renewal_failed": "Auto-renewal failed",
+      "acme_client_order_failed": "Public certificate order failed",
+      "deploy_failed": "Deployment failed",
+      "crl_deploy_failed": "CRL deployment failed",
+      "alert_email_failing": "Alert e-mails not delivered"
     },
     "compliance": {
       "rsa_below_3072": "Слабкі ключі",
@@ -10267,6 +10286,7 @@
       "manual_renewal_due": "Потрібне ручне оновлення",
       "client_renewal_overdue": "Оновлення клієнтом прострочене",
       "auto_renewal_blocked": "Автооновлення заблоковано",
+      "auto_renewal_failed": "Auto-renewal failed",
       "renewal_declined": "Оновлення відхилено",
       "valid": "Дійсний",
       "expiring": "Закінчується",
@@ -10522,7 +10542,14 @@
       "ca_expiring": "Видані ним сертифікати слід перенести до його закінчення",
       "deploy_binding_left_behind": "Розгортання досі віддає попередній сертифікат",
       "https_binding_left_behind": "Слухач HTTPS досі віддає попередній сертифікат",
-      "truststore_expiring": "Якір довіри, який слід замінити в сховищі довіри"
+      "truststore_expiring": "Якір довіри, який слід замінити в сховищі довіри",
+      "auto_renewal_failed": "UCM could not renew this certificate",
+      "acme_client_order_failed": "The public CA did not issue this certificate",
+      "deploy_failed": "The server still has its previous files",
+      "crl_deploy_failed": "The server still has its previous CRL",
+      "alert_email_failing": "The last message was not delivered",
+      "alert_email_failing_no_recipient": "The expiry alerts are on without a recipient",
+      "alert_email_failing_no_server": "The alerts are on without a mail server ready to send"
     },
     "trend": {
       "period": "Показаний період",

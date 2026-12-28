@@ -67,10 +67,12 @@ const OBJECTS = {
   key_recovery_pending: { path: '/key-recovery/7', body: { id: ID, status: 'pending', cert_cn: 'linked-escrow.example.com', reason: 'r' }, shows: 'linked-escrow.example.com' },
   acme_order_failed: { path: '/acme/orders/7', body: { id: ID, domain: 'linked-local.example.com', status: 'Invalid', account: 'a', method: 'DNS', expires: '2026-01-01' }, shows: 'linked-local.example.com' },
   acme_client_renewal_failed: { path: '/acme/client/orders/7', body: { id: ID, primary_domain: 'linked-client.example.com', status: 'valid', renewal_failures: 2 }, shows: 'linked-client.example.com' },
+  crl_deploy_failed: { path: null, label: 'crlOcsp.crlValidity' },
   crl_due: { path: null, label: 'crlOcsp.crlValidity' },
   crl_missing: { path: null, label: 'crlOcsp.crlValidity' },
   crl_refused: { path: null, label: 'crlOcsp.crlValidity' },
 }
+OBJECTS.acme_client_order_failed = OBJECTS.acme_client_renewal_failed
 const CA = { id: ID, name: 'linked-ca-name', descr: 'linked-ca-name', common_name: 'linked-ca-name', has_private_key: true }
 
 function answer(url) {

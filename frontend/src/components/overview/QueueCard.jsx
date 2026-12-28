@@ -6,10 +6,10 @@ import { Suspense, lazy, useContext, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { Icon, QueueDue } from '../atelier'
-import { acmeService, certificatesService, crlService, overviewService } from '../../services'
+import { acmeService, certificatesService, crlService, deployService, overviewService } from '../../services'
 import { usePermission } from '../../hooks/usePermission'
 import { listHref } from '../../lib/overviewFilters'
-import { GROUP_OF, QUEUE_GROUPS, SINCE_KINDS, UNDATED_KINDS, actsOn, isWatch, onlyWatches, queueSplit, toAct } from '../../lib/overviewQueue'
+import { GROUP_OF, QUEUE_GROUPS, SINCE_KINDS, UNDATED_KINDS, actsOn, isWatch, onlyWatches, queueCause, queueSplit, toAct } from '../../lib/overviewQueue'
 import { requestTitle, requestedLine } from '../../lib/approvalNaming'
 import { confirmMscaRenewal } from '../../lib/renewalPrompt'
 import { compactAgo, compactDue, dueTone } from '../../lib/relativeTime'
@@ -26,7 +26,7 @@ const VISIBLE = 6
 // The most rows the server sends at once
 const QUEUE_LIMIT = 100
 // The mockup's queueTypes icons; a group the mockup has not (deployments) takes the server icon
-const GROUP_ICON = { renew: 'refresh', acme: 'warning', request: 'approve', crl: 'crl', ca: 'shield', deploy: 'server' }
+const GROUP_ICON = { renew: 'refresh', acme: 'warning', request: 'approve', crl: 'crl', ca: 'shield', deploy: 'server', mail: 'send' }
 // The mockup colours its kind pill by data-type: its approval type is the product's request group
 const TYPE_OF = { request: 'approval' }
 const REVIEW_KINDS = ['approval_pending', 'scep_request_pending', 'key_recovery_pending']
@@ -73,7 +73,7 @@ function useRowActions(reload) {
   const actionOf = (item) => {
     if (!notify) return null
     // The row names no CA: a renewal held on some CAs is offered, the server judges this one (#464)
-    if (item.kind === 'manual_renewal_due' && (canAny ? canAny('write:certificates') : hasPermission('write:certificates'))) {
+    if (['manual_renewal_due', 'auto_renewal_failed'].includes(item.kind) && (canAny ? canAny('write:certificates') : hasPermission('write:certificates'))) {
       return { icon: 'renew', label: t('common.renew'), run: run(item, async () => {
         const cert = (await certificatesService.getById(item.id))?.data
         if (cert?.source !== 'msca') { setRenewing(cert); return }
@@ -87,6 +87,13 @@ function useRowActions(reload) {
         await acmeService.renewOrder(item.id)
         done(t('overview.queue.retried'), 'certificate')
       }, true) }
+    }
+    // The server names the deliveries to retry to who reads the deployments
+    if (item.deliveries?.length && hasPermission('write:deploy')) {
+      return { icon: 'refresh', label: t('overview.queue.retry'), run: run(item, async () => {
+        for (const id of item.deliveries) await deployService.retryDelivery(id)
+        done(t('overview.queue.redeployed', { name: item.label }), 'certificate')
+      }) }
     }
     if ((item.kind === 'crl_due' || item.kind === 'crl_missing') && item.can_publish !== false && hasPermission('write:crl')) {
       return { icon: 'send', label: t('overview.queue.publish'), run: run(item, async () => {
@@ -138,7 +145,7 @@ function Row({ item, actions, hidden, acts }) {
   const name = item.request ? requestTitle(item.request, t) : item.label || kind
   const action = actions.actionOf(item)
   const key = `${item.kind}-${item.id}`
-  const cause = item.request ? requestedLine(item.request, t) : t(`overview.cause.${item.kind}`, { defaultValue: '' })
+  const cause = item.request ? requestedLine(item.request, t) : queueCause(item, t)
   const open = REVIEW_KINDS.includes(item.kind) && acts(item.kind)
     ? { icon: 'approve', label: t('overview.queue.review') }
     : item.kind === 'ca_expiring' ? { icon: 'shield', label: t('overview.queue.viewCa') } : { icon: 'right', label: t('overview.queue.open') }
@@ -153,7 +160,7 @@ function Row({ item, actions, hidden, acts }) {
             ? <button type="button" className="text-link queue-subject" data-open={key} onClick={() => navigate(to)}>{name}</button>
             : <strong>{name}</strong>}
           {critical && <span className="sr-only">{t('overview.queue.critical')}</span>}
-          <span className="queue-kind">{kind}</span>
+          {name !== kind && <span className="queue-kind">{kind}</span>}
         </p>
         {cause && <p className="queue-detail" title={cause}><span className="queue-cause">{cause}</span></p>}
       </div>

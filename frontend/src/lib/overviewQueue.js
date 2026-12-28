@@ -2,12 +2,13 @@
 
 /** The filter chips: every kind of the queue belongs to one group. */
 export const QUEUE_GROUPS = {
-  renew: ['manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked', 'renewal_declined'],
-  acme: ['acme_order_failed', 'acme_client_renewal_failed'],
+  renew: ['manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked', 'auto_renewal_failed', 'renewal_declined'],
+  acme: ['acme_order_failed', 'acme_client_renewal_failed', 'acme_client_order_failed'],
   request: ['approval_pending', 'scep_request_pending', 'key_recovery_pending'],
   crl: ['crl_due', 'crl_missing', 'crl_refused'],
   ca: ['ca_expiring', 'truststore_expiring'],
-  deploy: ['deploy_binding_left_behind', 'https_binding_left_behind'],
+  deploy: ['deploy_failed', 'crl_deploy_failed', 'deploy_binding_left_behind', 'https_binding_left_behind'],
+  mail: ['alert_email_failing'],
 }
 export const GROUP_OF = Object.fromEntries(
   Object.entries(QUEUE_GROUPS).flatMap(([group, kinds]) => kinds.map((kind) => [kind, group])))
@@ -15,10 +16,11 @@ export const GROUP_OF = Object.fromEntries(
 // Nothing to do today: the client renews on its own, or the expiry is still far
 export const WATCH_KINDS = ['client_renewal_overdue', 'ca_expiring', 'truststore_expiring']
 /** Kinds whose date is when it happened, not a deadline. */
-export const SINCE_KINDS = ['acme_order_failed', 'acme_client_renewal_failed', 'scep_request_pending', 'key_recovery_pending']
+export const SINCE_KINDS = ['acme_order_failed', 'acme_client_renewal_failed', 'acme_client_order_failed', 'scep_request_pending',
+  'key_recovery_pending', 'deploy_failed', 'crl_deploy_failed']
 
 /** Kinds the server dates with the time of the request: there is no deadline to show. */
-export const UNDATED_KINDS = ['crl_missing', 'crl_refused']
+export const UNDATED_KINDS = ['crl_missing', 'crl_refused', 'alert_email_failing']
 
 // The right that settles a row of each kind, as the routes behind its action ask it
 const RIGHT_OF = {
@@ -29,6 +31,8 @@ const RIGHT_OF = {
   manual_renewal_due: 'write:certificates', client_renewal_overdue: 'write:certificates',
   auto_renewal_blocked: 'write:certificates', renewal_declined: 'write:certificates',
   deploy_binding_left_behind: 'write:deploy', https_binding_left_behind: 'admin:system',
+  auto_renewal_failed: 'write:certificates', acme_client_order_failed: 'write:acme',
+  deploy_failed: 'write:deploy', crl_deploy_failed: 'write:deploy', alert_email_failing: 'write:settings',
 }
 
 /** Whether this account can act on a kind of row (a right held on some CAs counts: the server judges the object). */
@@ -36,6 +40,13 @@ export const actsOn = (can) => (kind) => !RIGHT_OF[kind] || (can.canAny ? can.ca
 
 /** An account that can act on nothing has rows to watch, not tasks. */
 export const onlyWatches = (acts) => !Object.keys(RIGHT_OF).some(acts)
+
+/** Why a row is there: what the server recorded of a failure, after the servers it did not reach; else the sentence of its kind. */
+export function queueCause(item, t) {
+  const key = item.kind === 'alert_email_failing' && item.reason !== 'refused' ? `${item.kind}_${item.reason}` : item.kind
+  const said = item.cause || t(`overview.cause.${key}`, { defaultValue: '' })
+  return item.targets?.length ? `${item.targets.join(', ')}: ${said}` : said
+}
 
 const anyone = () => true
 

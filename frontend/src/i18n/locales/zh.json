@@ -4754,6 +4754,8 @@
     "enableExpiryAlerts": "启用证书到期邮件提醒",
     "alertDays": "到期提前提醒天数",
     "alertDaysHelp": "选择在证书到期前多少天发送提醒",
+    "caAlertDays": "CA alert days before expiry",
+    "caAlertDaysHelp": "Sent to the same recipients. A CA is told only at the days shorter than its lifetime",
     "alertRecipients": "提醒接收人",
     "tagsInputHelp": "输入地址后按 Enter 添加",
     "alertRecipientsPlaceholder": "admin@example.com",
@@ -4979,7 +4981,7 @@
     "autoRenewalNotifyOnRenewal": "续期成功时发送邮件通知",
     "autoRenewalNotifyOnFailure": "续期失败时发送邮件通知",
     "autoRenewalNotifyEmails": "通知接收人",
-    "autoRenewalNotifyEmailsHelp": "接收自动续期报告的邮箱地址",
+    "autoRenewalNotifyEmailsHint": "Receives the renewal reports. Without an address, failures go to the recipients of the expiry alerts",
     "autoRenewalRunNow": "立即运行",
     "autoRenewalRunDisabled": "请先启用自动续期",
     "autoRenewalRunSuccess": "自动续期完成：已续期 {{renewed}} 个，失败 {{failed}} 个",
@@ -6454,6 +6456,8 @@
       "caCreated": "CA 已创建",
       "caUpdated": "CA 已更新",
       "caDeleted": "CA 已删除",
+      "caExpiring": "CA expiring",
+      "caExpired": "CA expired",
       "csrSubmitted": "CSR 已提交",
       "csrApproved": "CSR 已批准",
       "csrRejected": "CSR 已拒绝",
@@ -6466,7 +6470,9 @@
       "acmePreflight": "ACME 预检",
       "acmeOrderRenewalFailed": "ACME 续期失败",
       "acmeOrderRevocationFailed": "ACME 吊销失败",
-      "certificateBindingLeftBehind": "绑定仍留在先前的证书上"
+      "certificateBindingLeftBehind": "绑定仍留在先前的证书上",
+      "certificateAutoRenewalFailed": "Auto-renewal failed",
+      "deploymentFailed": "Deployment failed"
     },
     "title": "Webhooks",
     "addWebhook": "新增 Webhook",
@@ -9339,7 +9345,12 @@
         "session_revoke_all": "多个会话已吊销",
         "deploy_binding_left_behind": "部署仍在旧证书上",
         "https_binding_left_behind": "HTTPS 仍在旧证书上",
-        "truststore_expiring": "信任存储中的证书即将到期或已到期"
+        "truststore_expiring": "信任存储中的证书即将到期或已到期",
+        "auto_renewal_failed": "Auto-renewal failed",
+        "acme_client_order_failed": "Public certificate order failed",
+        "deploy_failed": "Deployment failed",
+        "crl_deploy_failed": "CRL deployment failed",
+        "alert_email_failing": "Alert e-mails not delivered"
       },
       "unread_one": "{{count}} 条未读",
       "unread_other": "{{count}} 条未读",
@@ -9350,6 +9361,7 @@
       "undated": "无日期",
       "retry": "重试",
       "retryLabel": "重试 {{name}} 的 ACME 续期",
+      "retryDeployLabel": "Retry the deployment: {{name}}",
       "publish": "发布",
       "publishLabel": "立即发布 {{name}} 的 CRL",
       "crlTitle": "{{name}} 的 CRL",
@@ -9553,6 +9565,7 @@
       "critical": "严重：",
       "retry": "重试",
       "retried": "已重新发起续期",
+      "redeployed": "Deployment of {{name}} queued again",
       "publish": "立即发布",
       "review": "审核",
       "viewCa": "查看 CA",
@@ -9565,7 +9578,8 @@
         "request": "请求",
         "crl": "CRL",
         "ca": "颁发机构",
-        "deploy": "部署"
+        "deploy": "部署",
+        "mail": "Alert e-mails"
       },
       "less": "收起",
       "again": "重试",
@@ -9596,7 +9610,12 @@
       "ca_expiring": "CA 即将到期",
       "deploy_binding_left_behind": "部署仍在旧证书上",
       "https_binding_left_behind": "HTTPS 仍在旧证书上",
-      "truststore_expiring": "信任存储中的证书即将到期或已过期"
+      "truststore_expiring": "信任存储中的证书即将到期或已过期",
+      "auto_renewal_failed": "Auto-renewal failed",
+      "acme_client_order_failed": "Public certificate order failed",
+      "deploy_failed": "Deployment failed",
+      "crl_deploy_failed": "CRL deployment failed",
+      "alert_email_failing": "Alert e-mails not delivered"
     },
     "compliance": {
       "rsa_below_3072": "弱密钥",
@@ -9775,6 +9794,7 @@
       "manual_renewal_due": "手动续期到期",
       "client_renewal_overdue": "客户端续期逾期",
       "auto_renewal_blocked": "自动续期被阻止",
+      "auto_renewal_failed": "Auto-renewal failed",
       "renewal_declined": "续期被拒绝",
       "valid": "有效",
       "expiring": "即将到期",
@@ -9968,7 +9988,14 @@
       "ca_expiring": "需在其到期前迁移它签发的证书",
       "deploy_binding_left_behind": "有部署仍在使用旧证书",
       "https_binding_left_behind": "HTTPS 监听器仍在使用旧证书",
-      "truststore_expiring": "信任存储中需要更换的信任锚"
+      "truststore_expiring": "信任存储中需要更换的信任锚",
+      "auto_renewal_failed": "UCM could not renew this certificate",
+      "acme_client_order_failed": "The public CA did not issue this certificate",
+      "deploy_failed": "The server still has its previous files",
+      "crl_deploy_failed": "The server still has its previous CRL",
+      "alert_email_failing": "The last message was not delivered",
+      "alert_email_failing_no_recipient": "The expiry alerts are on without a recipient",
+      "alert_email_failing_no_server": "The alerts are on without a mail server ready to send"
     },
     "trend": {
       "period": "显示的周期",
