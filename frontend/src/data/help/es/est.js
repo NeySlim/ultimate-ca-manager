@@ -19,7 +19,7 @@ export default {
           { label: 'Certificado presentado', text: 'Para /simpleenroll y /serverkeygen con mTLS, un certificado firmado por la CA de EST debe ser uno que esta aún conserva: los certificados revocados, sustituidos o eliminados se rechazan (RFC 7030 §3.3.2). Un certificado que emitió otra CA de este servidor se rechaza en cuanto él o una CA superior se revoca, una vez caducado, o una vez que su renovación lo sustituyó. El certificado de inicio de sesión de una cuenta UCM deshabilitada se rechaza. El de una autoridad que este servidor no conserva se deja a la capa TLS' },
           { label: 'Nombres que puede solicitar un certificado', text: 'Por defecto, un certificado de cliente solo obtiene los nombres que ya lleva, y ningún uso de clave que no tenga. Elija Cualquier nombre para dispositivos que hacen su primera inscripción con un certificado de fabricante (IDevID): cualquier certificado de dispositivo puede entonces obtener un certificado para cualquier nombre. Una solicitud que lleva la contraseña EST puede pedir cualquier nombre' },
           { label: 'Vinculación tls-unique', text: 'Una CSR con un challengePassword debe llevar el valor tls-unique de su conexión TLS 1.2 con UCM (RFC 7030 §3.5); se rechaza con 400 cuando el valor difiere o no puede verificarse (TLS 1.3, un proxy delante). /csrattrs no lo pide. ignore_challenge_password, establecido mediante PATCH /api/v2/est/config, omite la comprobación para un cliente que pone ahí una contraseña (v2.252)' },
-          { label: 'Claves comprometidas', text: 'Una CSR cuya clave se revocó como comprometida (keyCompromise o cACompromise) se rechaza con 400 (v2.252)' },
+          { label: 'Claves comprometidas', text: 'Una CSR cuya clave se revocó como comprometida se rechaza con 400 (v2.252)' },
         ]
       },
       {
@@ -92,7 +92,7 @@ Autenticación con usuario y contraseña sobre HTTPS. Se configura en los ajuste
 - **Solo contraseña**: con \`allow_empty_username\` establecido mediante \`PATCH /api/v2/est/config\`, un cliente puede enviar un nombre de usuario vacío con la contraseña (RFC 7030 §3.2.3, v2.252)
 - **Contraseña obligatoria**: un nombre de usuario solo se guarda con contraseña y sin dos puntos (:); déjelo vacío para aceptar solo certificados de cliente. Un nombre de usuario guardado antes sin contraseña muestra un aviso: Basic sigue desactivado hasta que se guarde una contraseña
 
-Una CSR cuya clave se revocó como comprometida (keyCompromise o cACompromise) se rechaza con 400, y todo rechazo de inscripción, incluida la limitación de frecuencia, llega como un mensaje de texto plano que indica el motivo (RFC 8951 §5, v2.252).
+Una CSR cuya clave se revocó como comprometida se rechaza con 400, y todo rechazo de inscripción, incluida la limitación de frecuencia, llega como un mensaje de texto plano que indica el motivo (RFC 8951 §5, v2.252).
 
 ## Endpoints EST
 
