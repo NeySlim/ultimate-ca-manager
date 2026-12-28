@@ -14,6 +14,7 @@ from models import CA, AuditLog, Certificate, db
 from services.audit.chain import verify_chain
 from services.smart_import import importer
 from services.smart_import.importer import SmartImporter
+from services.syslog_service import syslog_forwarder
 from tests.test_smart_import_keys_once import _csr_pem, _key_pem
 
 KEY = ec.generate_private_key(ec.SECP256R1())
@@ -81,6 +82,7 @@ def test_what_is_read_under_the_lock_does_not_grow_with_the_certificates(app, bu
     reads = []
     for name, count in (('few.lock.test', 3), ('many.lock.test', 40)):
         ca, leaves, _ = bundle(name, count)
+        syslog_forwarder.postpone_reload()  # its settings are read again by the clock, not by certificate
         with app.app_context(), _Held() as held:
             result = SmartImporter().execute(ca + ''.join(leaves))
             assert (result.success, result.certificates_imported) == (True, count), result.errors
