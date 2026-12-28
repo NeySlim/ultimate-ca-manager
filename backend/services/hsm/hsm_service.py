@@ -294,16 +294,7 @@ class HsmService:
         return provider
     
     @staticmethod
-    def _credentials(provider: HsmProvider) -> Dict[str, Any]:
-        """What the module is asked with and where: all of the configuration a refusal is about."""
-        config = provider.editable_config()
-        # As text, blank or off being absent: a form sends every field it shows
-        return {k: str(v) for k, v in config.items()
-                if v not in (None, '') and v is not False and k not in ('previous_user_pin', 'call_timeout')}
-
-    @classmethod
     def update_provider(
-        cls,
         provider_id: int,
         name: Optional[str] = None,
         config: Optional[Dict[str, Any]] = None,
@@ -348,7 +339,7 @@ class HsmService:
         if config is not None:
             if error := call_seconds_error(config):
                 raise ValueError(error)
-            before = cls._credentials(provider)
+            before = provider.credentials()
             # The form never carries the PIN kept when a new SoftHSM token took over.
             previous_pin = provider.editable_config().get('previous_user_pin')
             if previous_pin and 'previous_user_pin' not in config:
@@ -360,7 +351,7 @@ class HsmService:
             # Reset status when config changes; the module read last may not be this one
             provider.module_info = None
             # The same PIN for the same token was refused already: it stays suspended
-            if not provider.suspended or cls._credentials(provider) != before:
+            if not provider.suspended or provider.credentials() != before:
                 provider.forget_failure()
         
         if certification_given:

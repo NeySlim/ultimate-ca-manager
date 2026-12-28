@@ -41,6 +41,10 @@ SUSPENDED = ('The module refused the PIN or credentials. UCM does not try again 
 _VERDICTS = {e.cause: e for e in (HsmConnectionError, HsmCredentialsRefused, HsmTimeout, HsmBusy)}
 
 
+def _marker(provider_id) -> Path:
+    return Path(Config.DATA_DIR) / f'.ucm_hsm_refused_{provider_id}'
+
+
 class _Use:
     """What one use of a provider needs of its row, read before anything waits."""
 
@@ -51,7 +55,7 @@ class _Use:
 
     @property
     def marker(self) -> Path:
-        return Path(Config.DATA_DIR) / f'.ucm_hsm_refused_{self.id}'
+        return _marker(self.id)
 
     @property
     def _digest(self) -> str:
@@ -244,9 +248,8 @@ def _login_turn(use, seconds):
 # -- the one way in
 
 def forget(provider_id):
-    """The files of a provider that is gone: its id may serve again."""
-    for path in Path(Config.DATA_DIR).glob(f'.ucm_hsm_*_{provider_id}'):
-        path.unlink(missing_ok=True)
+    """The refusal noted for a provider that is gone: its id may serve again."""
+    _marker(provider_id).unlink(missing_ok=True)
 
 
 def suspension(provider):

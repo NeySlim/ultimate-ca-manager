@@ -149,7 +149,10 @@ class RestoreAuthMixin:
                                   type=hsm_data.get('type') or 'pkcs11',
                                   config=hsm_data.get('config') or '{}')
                 db.session.add(hsm)
+            refused = hsm.credentials() if hsm.suspended else None
             apply_columns(hsm, 'hsm_providers', hsm_data, plan)
+            if refused is not None and hsm.credentials() != refused:
+                hsm.forget_failure()  # the archive brings another PIN: this one was not refused
             if fips_mode.enabled() and hsm.is_softhsm:
                 # Restored as it was: the backup is the operator's, the HSM page flags it
                 logger.warning("Restored SoftHSM provider %r in FIPS mode: SoftHSM is not a validated module",

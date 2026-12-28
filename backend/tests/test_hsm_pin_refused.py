@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 
+from models import HsmProvider, db
 from tests.hsm_module_support import ask_ocsp, hsm_ca, issue, module, needs_module  # noqa: F401
 
 pytestmark = [needs_module, pytest.mark.usefixtures('drop_new_config_rows', 'drop_new_cas_and_certificates')]
@@ -151,3 +152,17 @@ def test_a_test_with_a_wrong_pin_suspends(auth_client, module):  # noqa: F811
     assert 'PIN' in r.get_json()['message']
     assert auth_client.post(f'/api/v2/hsm/providers/{provider_id}/test').get_json()['details']['reason'] == 'suspended'
     assert module.logins() == 1
+
+
+@pytest.mark.parametrize('pin, suspended', [('9999', False), ('1234', True)])
+def test_a_restore_that_brings_another_pin_lifts_it(app, auth_client, module, refused, pin, suspended):  # noqa: F811
+    from services.backup import BackupService
+    provider_id, _ca = refused
+    with app.app_context():
+        row = db.session.get(HsmProvider, provider_id)
+        archived = {'name': row.name, 'type': row.type, 'config': json.dumps(module.config(pin=pin))}
+        results = {'hsm_providers': 0}
+        BackupService()._restore_hsm_providers({'hsm_providers': [archived]}, results)
+        db.session.commit()
+        assert results['hsm_providers'] == 1
+        assert db.session.get(HsmProvider, provider_id).suspended is suspended

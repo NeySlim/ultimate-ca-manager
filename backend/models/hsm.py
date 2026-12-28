@@ -113,6 +113,12 @@ class HsmProvider(db.Model if db else object):
     def suspended(self):
         return self.failure_cause == CREDENTIALS_REFUSED
 
+    def credentials(self) -> dict:
+        """What the module is asked with and where: all of the configuration a refusal is about."""
+        # As text, blank or off being absent: a form sends every field it shows
+        return {k: str(v) for k, v in self.editable_config().items()
+                if v not in (None, '') and v is not False and k not in ('previous_user_pin', 'call_timeout')}
+
     def forget_failure(self):
         """Another configuration: nothing is known of it yet."""
         self.status = 'unknown'

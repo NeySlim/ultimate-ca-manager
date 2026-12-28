@@ -15,7 +15,7 @@ from services.hsm.base_provider import BaseHsmProvider, HsmBusy, HsmConnectionEr
 
 logger = logging.getLogger(__name__)
 
-# Past this many seconds the call ahead no longer looks like a healthy module's: only a few callers
+# With no place given for this many seconds the module no longer looks healthy: only a few callers
 # go on waiting behind it, since each holds its request and a database connection
 SLOW_AFTER = 2.0
 WAITING_WHEN_SLOW = 2
@@ -142,7 +142,7 @@ class Lane:
         return HsmBusy(f"HSM '{slot.name}' is busy with another call")
 
     def _refuse_behind_slow_call(self, slot, ahead):
-        if ahead >= WAITING_WHEN_SLOW and time.monotonic() - min(self._running.values()) > SLOW_AFTER:
+        if ahead >= WAITING_WHEN_SLOW and time.monotonic() - max(self._running.values()) > SLOW_AFTER:
             raise self._busy(slot)
 
     # -- outages

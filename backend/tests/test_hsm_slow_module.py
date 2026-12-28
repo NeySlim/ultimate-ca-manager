@@ -104,6 +104,7 @@ def test_an_outage_is_probed_by_one_call_later_and_later(lane, monkeypatch):
     waits = []
     for _ in range(6):
         lane.failed(HsmTimeout)
+        lane.failed(HsmTimeout)  # its neighbour, in the same outage
         with pytest.raises(HsmTimeout):
             lane.take('m', 5)
         lane.give(lane.take('m', 5, manual=True))  # an administrator's test does not wait
@@ -138,6 +139,21 @@ def test_few_callers_wait_behind_a_call_that_drags_on(lane, monkeypatch):
     for thread in threads + [held]:
         thread.join(5)
     assert sorted(outcome) == ['busy'] * 10 + ['done'] * 2
+
+
+def test_one_slow_call_beside_others_that_flow_turns_nobody_away(monkeypatch):
+    monkeypatch.setattr(module_lane, 'SLOW_AFTER', 0.2)
+    lane = Lane(2, native=True)
+    held = _hold(lane, 1)
+    time.sleep(0.4)
+    outcome = []
+    threads = [threading.Thread(target=lambda: outcome.append(_through(lane, lambda: time.sleep(0.05) or 'done')))
+               for _ in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads + [held]:
+        thread.join(5)
+    assert outcome == ['done'] * 6
 
 
 def test_a_waiter_gives_up_at_its_own_limit(lane):
