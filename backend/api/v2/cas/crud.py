@@ -908,6 +908,9 @@ def get_ca(ca_id):
         pass
 
     ca_data.update(ca_certificate_fields(ca, crl_status, next_crl_update))
+    # Where its revocation stands at the issuer; null for a CA that is not revoked
+    from services.revocation_publication import as_data, publication_of_ca
+    ca_data['revocation_publication'] = as_data(publication_of_ca(ca))
     return success_response(data=ca_data)
 
 
@@ -1461,10 +1464,12 @@ def revoke_ca(ca_id):
         return error_response('Failed to revoke CA', 500)
 
     ca_dict = announce_ca_revoked(ca, username, reason)
-    message = 'CA revoked'
-    if warnings:
+    from services.revocation_publication import as_data, publication_of_ca, with_publication
+    publication = publication_of_ca(ca)
+    message = with_publication('CA revoked', publication, 'CA revoked, but not fully published')
+    if warnings and (publication is None or publication.reaches_clients):
         message = 'CA revoked, but not fully published: ' + ' '.join(warnings)
-    return success_response(data={**ca_dict, 'warnings': warnings,
+    return success_response(data={**ca_dict, 'warnings': warnings, 'revocation_publication': as_data(publication),
                                   'warning_codes': list(getattr(ca, 'revocation_warning_codes', []) or [])},
                             message=message)
 
@@ -1780,7 +1785,16 @@ def restore_ca(ca_id):
             details=f"CA restored from offline (mode={mode})",
             success=True
         )
-        return success_response(data=ca.to_dict(), message='CA restored to online state')
+        # What was revoked while it was offline goes out with its return, not at the next pass
+        from services.revocation_publication import publish_what_waited
+        waiting, done = publish_what_waited(
+            ca, getattr(getattr(g, 'current_user', None), 'username', 'system'))
+        message = 'CA restored to online state'
+        if waiting:
+            message += (f'. {waiting} revocation(s) recorded meanwhile are now on its CRL' if done else
+                        f'. {waiting} revocation(s) recorded meanwhile are not published: its CRL could not be signed')
+        return success_response(data={**ca.to_dict(), 'revocations_published': waiting if done else 0},
+                                message=message)
     except Exception as e:
         db.session.rollback()
         if is_deadlock(e):

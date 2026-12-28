@@ -151,6 +151,10 @@ def bulk_revoke_certificates():
     if acme_local_only:
         results['acme_local_only'] = acme_local_only
 
+    unpublished = _unpublished(results['success'])
+    if unpublished:
+        results['unpublished'] = unpublished
+
     AuditService.log_action(
         action='certificates_bulk_revoked',
         resource_type='certificate',
@@ -160,7 +164,23 @@ def bulk_revoke_certificates():
         success=True
     )
 
-    return success_response(data=results, message=f'{len(results["success"])} certificates revoked')
+    message = f'{len(results["success"])} certificates revoked'
+    if unpublished:
+        message += ''.join(f'. {len(group["ids"])} not published: {group["message"]}' for group in unpublished)
+    return success_response(data=results, message=message)
+
+
+def _unpublished(cert_ids):
+    """The revoked certificates clients do not all learn of yet, one entry per CA and state."""
+    from services.revocation_publication import publication_of_certificate
+    groups, memo = {}, {}
+    for cert_id in cert_ids:
+        cert = db.session.get(Certificate, cert_id)
+        publication = publication_of_certificate(cert, memo) if cert is not None else None
+        if publication is not None and not publication.reaches_clients:
+            key = publication.ca.id, publication.status, publication.cause
+            groups.setdefault(key, {**publication.to_dict(), 'ids': []})['ids'].append(cert_id)
+    return list(groups.values())
 
 
 @bp.route('/api/v2/certificates/bulk/renew', methods=['POST'])

@@ -13,6 +13,7 @@ import { crlState } from '../protocols/protocolStates'
 import DistributionTab from './DistributionTab'
 import OcspTab from './OcspTab'
 import PublicationTab from './PublicationTab'
+import UnlistedNotice from './UnlistedNotice'
 import CrlPill from './CrlPill'
 import { nameOf, ocspState, withKey } from './crlRows'
 
@@ -103,6 +104,7 @@ export default function CrlDock({ ca: open, section, onSection, onClose, stats, 
         </>}>
         {section === 'overview' && (
           <div className="module-detail">
+            {state === 'incomplete' && <UnlistedNotice ca={open} reload={reload} />}
             <Section title={t('atelier.properties')}>
               <Facts items={[
                 open.has_crl ? ['CRL', number] : { label: 'CRL', absent: number },
@@ -111,9 +113,10 @@ export default function CrlDock({ ca: open, section, onSection, onClose, stats, 
                 fact(t('crlOcsp.revokedCount'), open.has_crl ? String(open.revoked_count || 0) : null),
               ]} />
             </Section>
-            <Section title={t('atelier.summary')}><p className="summary">{summary}</p></Section>
+            {state !== 'incomplete' && <Section title={t('atelier.summary')}><p className="summary">{summary}</p></Section>}
           </div>
         )}
+        {section === 'publication' && state === 'incomplete' && <UnlistedNotice ca={open} reload={reload} />}
         {section === 'publication' && <PublicationTab {...tab} hasCrl={!!crl} />}
         {section === 'ocsp' && <OcspTab {...tab} stats={stats} responder={responder} onResponder={setResponder} />}
         {section === 'distribution' && <DistributionTab {...tab} />}

@@ -30,6 +30,7 @@ import { ChainUsageSection } from '../../components/cas/ChainUsageSection'
 import { CabfModeSection } from '../../components/cas/CabfModeSection'
 import { SideAction } from '../../components/cas/SideField'
 import { UploadCRLModal } from './UploadCRLModal'
+import { PublicationNotice } from '../../components/PublicationNotice'
 import { CASideDetails } from './CASideDetails'
 import { tagsOf } from '../../lib/caTags'
 import { CAStatePill, CAMarks } from './CAState'
@@ -197,6 +198,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
           reason: t(`revocation.reasons.${ca.revoke_reason || 'unspecified'}`),
         })}</p>
       )}
+      {revokedCa && <PublicationNotice publication={ca.revocation_publication} />}
       {ca.revoked_in_chain && !revokedCa && <p className="notice bad"><Icon name="block" />{t(ca.on_hold_in_chain ? 'cas.side.blocked.chainOnHold' : 'cas.chainRevokedBanner')}</p>}
       {ca.offline && <p className="notice warn"><Icon name="lock" />{t('cas.side.offlineNote')}</p>}
       {untold && <p className="notice"><Icon name="help" />{reason}</p>}

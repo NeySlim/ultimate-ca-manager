@@ -5,9 +5,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 
+const warned = vi.hoisted(() => vi.fn())
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) }))
 vi.mock('../../contexts', () => ({
-  useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn(), showWarning: vi.fn(), showInfo: vi.fn() }),
+  useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn(), showWarning: warned, showInfo: vi.fn() }),
 }))
 vi.mock('../../services', () => ({
   casService: {}, certificatesService: { getById: vi.fn() }, csrsService: {}, templatesService: {}, usersService: {},
@@ -45,6 +46,12 @@ describe('useBulkAction data-changed', () => {
   it('names the other member renewed with the selection', async () => {
     const detail = await run('renew', { success: [1], failed: [] })
     expect([...detail.ids].sort()).toEqual([1, 2])
+  })
+
+  it('warns of the revocations of the selection no client learns of', async () => {
+    warned.mockClear()
+    await run('revoke', { success: [1, 3], failed: [], unpublished: [{ status: 'pending', cause: 'ca_offline', ids: [1, 3] }] })
+    expect(warned).toHaveBeenCalledWith('revocation.publication.bulk')
   })
 
   it('leaves out a member kept out of the revocation or one the server did not revoke', async () => {

@@ -51,6 +51,20 @@ describe('the key of a certificate in Aperçu', () => {
   })
 })
 
+describe('a revoked certificate in Aperçu', () => {
+  const revoked = { ...base, status: 'revoked', revoked: true, revoke_reason: 'keyCompromise' }
+
+  it('says first what keeps its revocation from the clients, and what to do', () => {
+    render(<OverviewPanel cert={{ ...revoked, revocation_publication: { status: 'pending', cause: 'ca_offline' } }} title="pc" />)
+    expect(screen.getByTestId('publication-notice')).toHaveTextContent('The revocation is not published: the issuing CA is offline. Clients still accept the certificate. Restore the CA')
+  })
+
+  it('says nothing of a published one', () => {
+    render(<OverviewPanel cert={{ ...revoked, revocation_publication: { status: 'published', cause: null } }} title="pc" />)
+    expect(screen.queryByTestId('publication-notice')).toBeNull()
+  })
+})
+
 describe('a hybrid pair member in Aperçu', () => {
   it('links to the other member by its role and opens it', () => {
     const onOpenRelated = vi.fn()

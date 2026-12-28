@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from typing import Optional
 from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
+from utils.revocation_reasons import HOLD_REASONS
 from utils.validity import is_no_expiry
 # Imported for its filter: cryptography's per-load serial warning gives way to one line per CA
 import utils.ca_serial  # noqa: F401
@@ -107,9 +108,29 @@ class _DatabaseCALookup:
 
 def _revocation_by_query(caref, serial):
     from models.revoked_serial import RevokedSerial
-    # The smallest id, as the CA listing keeps it (list_prefetch.prime_chains)
-    return (RevokedSerial.query.filter(RevokedSerial.caref == caref, RevokedSerial.serial_number == serial)
-            .order_by(RevokedSerial.id).first())
+    # A final revocation before a hold, then the smallest id, as list_prefetch.prime_chains keeps them
+    return min(RevokedSerial.query.filter(RevokedSerial.caref == caref, RevokedSerial.serial_number == serial),
+               key=record_precedence, default=None)
+
+
+def record_precedence(record):
+    return record.revoke_reason in HOLD_REASONS, record.id
+
+
+def _any_hold_recorded() -> bool:
+    """Whether some record is a hold, asked once per request: without one no register holds a CA."""
+    from flask import has_app_context
+    if not has_app_context():
+        return False
+    cache = _request_cache('_ucm_external_hold')
+    if cache is not None and '_holds' in cache:
+        return cache['_holds']
+    from models.revoked_serial import RevokedSerial
+    found = db.session.query(RevokedSerial.id).filter(
+        RevokedSerial.revoke_reason.in_(HOLD_REASONS)).first() is not None
+    if cache is not None:
+        cache['_holds'] = found
+    return found
 
 
 class CA(db.Model):
@@ -193,6 +214,11 @@ class CA(db.Model):
     cabf_mode = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     cabf_validation_type = db.Column(db.String(2), nullable=True)
     cabf_enabled_at = db.Column(db.DateTime, nullable=True)
+
+    # Why the last CRL of this CA could not be signed (services/crl/failures.py, upgrade step 214);
+    # NULL once one is signed. Shared by every node
+    crl_failure = db.Column(db.String(32), nullable=True)
+    crl_failed_at = db.Column(db.DateTime, nullable=True)
     
     # OCSP (Online Certificate Status Protocol)
     ocsp_enabled = db.Column(db.Boolean, default=False)
@@ -444,6 +470,18 @@ class CA(db.Model):
         return None if found is None else found.to_dict()
 
     def persisted_revocation(self):
+        """The parent's record that revokes this CA for good, or None; a hold is ``persisted_hold``."""
+        record = self._persisted_record()
+        return None if record is None or record.revoke_reason in HOLD_REASONS else record
+
+    def persisted_hold(self):
+        """The parent's record that keeps this CA on hold (read from an uploaded CRL), or None."""
+        if not _any_hold_recorded():
+            return None
+        record = self._persisted_record()
+        return record if record is not None and record.revoke_reason in HOLD_REASONS else None
+
+    def _persisted_record(self):
         cache = _request_cache('_ucm_persisted_revocation')
         key = (self.id, hash(self.crt or ''))
         if cache is not None and key in cache:
@@ -470,15 +508,11 @@ class CA(db.Model):
         if not self.crt or parent is None:
             return None
         from utils.serial_format import canonical_serial, serial_to_int
-        serial = serial_to_int(self.serial_number) if self.serial_number else None
+        # The certificate held now decides: the column can still name the one a renewal replaced
+        serial = self.certificate_serial
         if serial is None:
-            try:
-                import base64
-                from cryptography import x509
-                serial = x509.load_pem_x509_certificate(base64.b64decode(self.crt)).serial_number
-            except Exception:
-                return None
-        return parent.refid, canonical_serial(serial)
+            serial = serial_to_int(self.serial_number) if self.serial_number else None
+        return None if serial is None else (parent.refid, canonical_serial(serial))
 
     @property
     def is_revoked(self) -> bool:
@@ -501,8 +535,8 @@ class CA(db.Model):
         return self.chain_block() is not None
 
     def issuer_crl_listing(self):
-        """``('hold' | 'revoked', facts)`` while the latest base CRL of the issuer, an uploaded one,
-        lists this CA's current certificate (#494), recorded or not; None otherwise."""
+        """``('hold' | 'revoked', facts)`` while the latest base CRL of the issuer, an uploaded one, lists
+        this CA's current certificate (#494), or the issuer's register keeps it on hold; None otherwise."""
         cache = _request_cache('_ucm_external_hold')
         key = (self.id, hash(self.crt or ''))
         if cache is not None and key in cache:
@@ -532,7 +566,7 @@ class CA(db.Model):
         """``(CA, 'hold' | 'revoked')``: the CA, this one included, that the uploaded CRL of its issuer
         lists, the nearest revoked one before any hold; None when none is listed."""
         from services.crl.external import _any_external_crl
-        if not _any_external_crl():
+        if not _any_external_crl() and not _any_hold_recorded():
             return None
         ca, seen, held = self, set(), None
         while ca is not None and len(seen) <= CA.MAX_CHAIN_DEPTH:

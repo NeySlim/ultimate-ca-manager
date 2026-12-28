@@ -85,6 +85,32 @@ afterEach(() => vi.useRealTimers())
 const page = () => render(<MemoryRouter><CRLOCSPPage /></MemoryRouter>)
 const rowOf = (name) => screen.getAllByRole('row').find((r) => within(r).queryByRole('button', { name }))
 
+describe('a CRL that lacks revocations', () => {
+  const lacking = (block) => svc.getAll.mockResolvedValue({ data: [{ ca_id: 1, crl_number: 9, revoked_count: 0, this_update: '2026-11-08T06:00:00Z', next_update: '2026-11-15T06:00:00Z', unlisted_revocations: 2, signing_block: block }] })
+
+  it('says so in the list, then why and what to do, with the list to take to the key', async () => {
+    lacking('ca_offline')
+    page()
+    expect(await screen.findByText('crlOcsp.states.incomplete', { selector: 'tbody *' })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Services CA', { selector: 'tbody *' }))
+    const notice = (await screen.findByText(/crlOcsp\.unlisted/)).closest('.notice')
+    expect(notice).toHaveTextContent('revocation.publication.cause.ca_offline')
+    expect(notice).toHaveTextContent('revocation.publication.todo.ca_offline')
+    expect(within(notice).getByRole('button', { name: 'crlOcsp.missingList' })).toBeInTheDocument()
+    fireEvent.click(within(notice).getByRole('button', { name: 'cas.uploadCrl' }))
+    expect(await screen.findByTestId('upload-crl-dialog')).toBeInTheDocument()
+  })
+
+  it('offers no upload where UCM signs itself', async () => {
+    lacking('hsm_unreachable')
+    page()
+    fireEvent.click(await screen.findByText('Services CA', { selector: 'tbody *' }))
+    const notice = (await screen.findByText(/crlOcsp\.unlisted/)).closest('.notice')
+    expect(notice).toHaveTextContent('revocation.publication.todo.hsm_unreachable')
+    expect(within(notice).queryByRole('button')).toBeNull()
+  })
+})
+
 describe('the CRL / OCSP list', () => {
   it('draws the mockup columns and a state per CRL from its real dates', async () => {
     const { container } = page()
@@ -194,6 +220,8 @@ describe('the CRL / OCSP list', () => {
 
   it('computes the state on the CRL dates, never on the publish cadence', () => {
     expect(crlState({ has_crl: false }, NOW)).toBe('none')
+    // A CRL whose dates are good but that lacks a revocation is not up to date
+    expect(crlState({ has_crl: true, crl_next_update: '2026-11-12T20:00:00Z', unlisted_revocations: 1 }, NOW)).toBe('incomplete')
     expect(crlState({ has_crl: true, crl_next_update: '2026-11-08T11:00:00Z', crl_next_publish: '2026-12-01T00:00:00Z' }, NOW)).toBe('expired')
     expect(crlState({ has_crl: true, crl_next_update: '2026-11-08T20:00:00Z' }, NOW)).toBe('soon')
     expect(crlState({ has_crl: true, crl_next_update: '2026-11-12T20:00:00Z', crl_next_publish: '2026-11-08T13:00:00Z' }, NOW)).toBe('current')

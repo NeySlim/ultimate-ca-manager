@@ -394,6 +394,7 @@ def test_a_database_3_13_went_through_gets_its_ca_revocations_right(pg):
     from migration_runner import UPGRADE_MIGRATION, pending_steps
     from migrations._from_2_254 import STEPS, recorded
     last = '212_ca_revocations_shifted_by_the_server_zone'
+    assert last in STEPS
     assert pending_steps({UPGRADE_MIGRATION, *(recorded(s) for s in STEPS if s != last)}) == [last]
     caref = _authority(pg)
     pg.add('certificate_authorities', _pem(_cert()), WINTER, SUMMER, caref=caref, serial_number='23')

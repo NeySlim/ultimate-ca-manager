@@ -551,6 +551,10 @@ def _external_crl(ca_cert, ca_key, serials, number=1):
 
 def _install_crl(auth_client, ca_id, pem):
     r = auth_client.post(f'/api/v2/cas/{ca_id}/crl', json={'pem_content': pem.decode()})
+    if r.status_code == 409:  # it lacks a revocation made here: confirmed as the operator would
+        missing = r.get_json()['details']['missing_revocations']
+        r = auth_client.post(f'/api/v2/cas/{ca_id}/crl', json={
+            'pem_content': pem.decode(), 'confirm_missing': missing['fingerprint']})
     assert r.status_code in (200, 201), r.data
 
 
@@ -588,9 +592,11 @@ class TestAnExternalCrlPublishesWhatItLists:
         assert _records(app, ca[1], real) == [('superseded', False)]
         assert _detail(auth_client, row_id)['local_revocation_lift'] == 'local'
         assert _detail(auth_client, valid)['revocation_published'] is False
-        # Listed by the CRL relying parties read, though valid here: revoked first
-        assert _detail(auth_client, listed)['revocation_published'] is True
-        assert auth_client.delete(f'/api/v2/certificates/{listed}').status_code == 409
+        # Listed by the CRL relying parties read: revoked here too, by a record its deletion leaves
+        found = _detail(auth_client, listed)
+        assert (found['revocation_published'], found['status']) == (True, 'revoked')
+        assert auth_client.delete(f'/api/v2/certificates/{listed}').status_code == 204
+        assert _records(app, ca[1], listed_real) == [('unspecified', True)]
         assert auth_client.delete(f'/api/v2/certificates/{valid}').status_code == 204
         r = _post(auth_client, LIFT.format(row_id), {'confirm': True})
         assert r.status_code == 200, r.data

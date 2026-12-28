@@ -514,7 +514,8 @@ def _revoke_approved_certificate(approval, data):
               'revoked': True, 'reason': reason, 'msca_local_only': msca_local_only,
               'acme_local_only': acme_local_only, 'related_acme_local_only': related_local_only,
               'acme_upstream_pending': acme_pending, 'related_acme_upstream_pending': related_pending,
-              'acme_message': acme_message}
+              'acme_message': acme_message,
+              'revocation_publication': _publication_data('publication_of_certificate', _row(Certificate, cert_id))}
     if enrolment:
         # The direct route's entry, recorded by approve_request after its commit
         result['_audit'] = [dict(
@@ -524,6 +525,12 @@ def _revoke_approved_certificate(approval, data):
                     f'approval #{approval.id})',
             success=True)]
     return result
+
+
+def _publication_data(kind, holder):
+    """Where an approved revocation stands for clients, as the direct route answers it."""
+    from services import revocation_publication
+    return None if holder is None else revocation_publication.as_data(getattr(revocation_publication, kind)(holder))
 
 
 def _revoke_approved_ca(approval, data):
@@ -553,7 +560,8 @@ def _revoke_approved_ca(approval, data):
     announce_ca_revoked(ca, username, reason)
     logger.info(f"CA {ca_id} revoked via approval #{approval.id}")
     return {'id': None, 'ca_id': ca_id, 'cn': data.get('cn'), 'revoked': True,
-            'reason': reason, 'warnings': warnings}
+            'reason': reason, 'warnings': warnings,
+            'revocation_publication': _publication_data('publication_of_ca', ca)}
 
 
 def _revoke_approved_cross_certificate(approval, data):
@@ -584,7 +592,8 @@ def _revoke_approved_cross_certificate(approval, data):
         raise ValueError(e.message) from e
     cross_certs.announce(row.ca, 'revoked', row, username, {'reason': reason})
     return {'id': None, 'ca_id': row.ca_id, 'cn': data.get('cn'), 'revoked': True,
-            'reason': reason, 'warnings': warnings}
+            'reason': reason, 'warnings': warnings,
+            'revocation_publication': _publication_data('publication_of_cross_certificate', row)}
 
 
 def _issue_approved_certificate(approval):

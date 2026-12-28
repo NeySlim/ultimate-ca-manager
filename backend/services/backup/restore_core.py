@@ -43,6 +43,7 @@ from .restore.conflict import conflict_from_integrity_error, is_value_too_long
 from .restore.replace import plan_replacement, remove_after_writes, remove_before_writes
 from utils import ssh_serials as SSHSerials
 from .restore.setting_refs import deferred_keys, prune_doomed_settings, restore_setting_references
+from .restore.revocations import align_restored_cas, keep_final_revocations
 from .restore.settings import restore_encrypted_settings
 from .restore_rbac import (
     detach_archived_builtin_children, fold_archived_read_cas, restore_nested_webauthn, upgrade_archived_permissions,
@@ -75,11 +76,13 @@ def _merged_publication(here, rs_data):
 
 
 def _kept_revocation(service, here):
-    """In a merge, the revocation a certificate or CA row holds here, final or suspension, which
-    only a graver archive replaces (lifting a hold is an act of its own); None otherwise.
+    """The revocation a certificate or CA row holds here, which only a graver archive replaces: a final
+    one in either mode, a suspension in a merge (lifting a hold is an act of its own); None otherwise.
     A lift in progress (removeFromCRL) is no revocation to keep."""
-    if (not getattr(service, '_merging', False) or here is None or not here.revoked
-            or here.revoke_reason == 'removeFromCRL'):
+    from utils.revocation_reasons import HOLD_REASONS
+    if here is None or not here.revoked or here.revoke_reason == 'removeFromCRL':
+        return None
+    if here.revoke_reason in HOLD_REASONS and not getattr(service, '_merging', False):
         return None
     return SimpleNamespace(revoked=True, revoked_at=here.revoked_at,
                            revoke_reason=here.revoke_reason, invalidity_at=here.invalidity_at)
@@ -643,6 +646,9 @@ class RestoreCoreMixin:
                     # Removed before the writes, so what they free is free
                     replacement = plan_replacement(backup_data, plan, pruned, displaced=displaced,
                                                    renamed_here=renamed_here)
+                # A final revocation made since the archive outlives the restore (RFC 5280 §3.3)
+                results['kept_revocations'] = keep_final_revocations(backup_data, replacement)
+                if replacement is not None:
                     prune_doomed_settings(replacement, plan, deferred_keys(
                         backup_data.get('configuration') if isinstance(
                             backup_data.get('configuration'), dict) else {}))
@@ -661,7 +667,8 @@ class RestoreCoreMixin:
                 results['repairs'] = {**archive_repairs, **replay_repairs(backup_data, plan)}
                 db.session.flush()
                 # The rows written take the revocation their CA records, as the hourly pass does
-                aligned = self._align_restored_revocations(plan) + self._align_kept_revocations()
+                aligned = (self._align_restored_revocations(plan) + self._align_kept_revocations()
+                           + align_restored_cas(backup_data))
                 results['revoked_from_records'] = len(aligned)
                 if plan.written.get('acme_client_orders'):
                     results['acme_client_orders_repaired'] = results['repairs'].get(
@@ -1241,7 +1248,8 @@ class RestoreCoreMixin:
         the one row of the database nobody wants half-written, and the repair
         is not reached when a later section refuses the archive.
         """
-        from models.revoked_serial import RevokedSerial
+        from models.revoked_serial import NO_KNOWN_EXPIRY, RevokedSerial
+        from services.crl.content import NOT_FINAL
         from utils.serial_format import canonical_serial
         from .restore.plan import RestorePlan
         from .restore_extended import reindex_reference_targets
@@ -1295,7 +1303,7 @@ class RestoreCoreMixin:
             taken = plan.rank('revoked_serials', (caref, str(serial)), rs_data, [r.id for r in here])
             existing = next((r for r in here if r.id == taken), None)
             valid_to = _archived_datetime(
-                where, 'valid_to', rs_data.get('valid_to')) or utc_now()
+                where, 'valid_to', rs_data.get('valid_to')) or NO_KNOWN_EXPIRY
             revoked_at = _archived_datetime(
                 where, 'revoked_at', rs_data.get('revoked_at'))
             invalidity_at = _archived_datetime(
@@ -1306,13 +1314,14 @@ class RestoreCoreMixin:
                 archived = SimpleNamespace(revoke_reason=rs_data.get('revoke_reason'),
                                            revoked_at=revoked_at or existing.revoked_at,
                                            invalidity_at=invalidity_at)
-                # A merge keeps the graver of the two, between equals the earlier
-                if not (getattr(self, '_merging', False)
+                # The graver of the two stays, between equals the earlier; a replacement keeps no suspension
+                if not ((getattr(self, '_merging', False) or existing.revoke_reason not in NOT_FINAL)
                         and _revocation_key(existing) <= _revocation_key(archived)):
                     existing.revoked_at = archived.revoked_at
                     existing.revoke_reason = archived.revoke_reason
                     existing.invalidity_at = archived.invalidity_at
-                existing.valid_to = valid_to
+                if valid_to != NO_KNOWN_EXPIRY:
+                    existing.valid_to = valid_to
                 existing.certificate_id = certificate_id
                 # An archive older than the column says nothing of the key
                 existing.public_key_sha256 = rs_data.get('public_key_sha256') or existing.public_key_sha256

@@ -290,13 +290,11 @@ def certificate_of(row: CACrossCertificate) -> x509.Certificate:
 
 
 def published_record(row: CACrossCertificate, issuer: CA):
-    """The issuer's revocation record for *row*'s serial, or None."""
-    from models.revoked_serial import RevokedSerial
-    from utils.cert_issuer import same_key_refids
-    from utils.serial_format import canonical_serial
-    return RevokedSerial.query.filter(
-        RevokedSerial.caref.in_(same_key_refids(issuer)),
-        RevokedSerial.serial_number == canonical_serial(int(row.serial_number))).first()
+    """The issuer's final revocation record for *row*'s serial, or None; a hold may be lifted."""
+    from services.cert.issued_lookup import persisted_revocation
+    from utils.revocation_reasons import HOLD_REASONS
+    record = persisted_revocation(issuer, int(row.serial_number))
+    return None if record is None or record.revoke_reason in HOLD_REASONS else record
 
 
 def _close_pending_requests(row, username):
@@ -329,16 +327,24 @@ def revoke(row: CACrossCertificate, reason: str = 'unspecified', username: str =
     now = utc_now()
     row.revoked, row.revoked_at, row.revoke_reason, row.served = True, now, reason, False
     from services.cert.local_revocation import note_publication
-    record = RevokedSerial(caref=issuer.refid, serial_number=row.serial_number, revoked_at=now,
-                           revoke_reason=reason, invalidity_at=invalidity_at,
-                           valid_to=row.valid_to, certificate_id=None)
-    note_publication(record, issuer, True, hold=True)
-    db.session.add(record)
+    from services.cert.issued_lookup import persisted_revocation
+    record = persisted_revocation(issuer, int(row.serial_number))  # a hold its uploaded CRL made, if any
+    fresh = record is None
+    if fresh:
+        record = RevokedSerial(caref=issuer.refid, serial_number=row.serial_number, certificate_id=None)
+        db.session.add(record)
+    record.revoked_at, record.revoke_reason, record.invalidity_at = now, reason, invalidity_at
+    record.valid_to = row.valid_to
+    note_publication(record, issuer, fresh, hold=True)
     _close_pending_requests(row, username)
     db.session.commit()
     from models.ca import clear_request_caches
     clear_request_caches()
-    return _publish_revocation(issuer, row, username)
+    warnings = _publish_revocation(issuer, row, username)
+    from services.revocation_publication import audit_unpublished, publication_of
+    audit_unpublished(publication_of(issuer, int(row.serial_number), reason), 'ca', row.ca_id,
+                      f'cross-certificate {row.subject}', username)
+    return warnings
 
 
 def reason_record(row: CACrossCertificate, reason: str):
@@ -383,6 +389,10 @@ def _publish_revocation(issuer, row, username):
             CRLService.generate_crl(issuer.id, username=username)
         except Exception as e:
             logger.warning(f"CRL of CA {issuer.descr} not regenerated after revoking a cross-certificate: {e}")
+            from services.audit_service import AuditService
+            AuditService.log_ca('crl_auto_generation_failed', issuer,
+                                f'Failed to auto-generate CRL after revoking cross-certificate {row.subject}: {e}',
+                                username=username, success=False)
             warnings.append(f"The CRL of {shown} could not be regenerated: "
                             "the CRL currently served does not list this certificate yet.")
     else:

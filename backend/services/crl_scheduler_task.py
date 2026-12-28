@@ -28,16 +28,18 @@ class CRLSchedulerTask:
     
     # Regenerate CRL when this many hours before expiration
     REGENERATION_THRESHOLD_HOURS = 24
+    # CAs the report of a failed run names
+    FAILURES_SHOWN = 10
     
     @staticmethod
-    def revoked_since(ca, this_update) -> bool:
-        """Whether a revocation the CRL of *ca* lists was recorded after *this_update* (BR 4.9.7)."""
+    def _hold_unlisted(ca, this_update) -> bool:
+        """Whether a suspension was recorded after *this_update*: it is not final, its date tells."""
         from models.revoked_serial import RevokedSerial
-        from sqlalchemy import func
         from utils.cert_issuer import same_key_refids
-        last = db.session.query(func.max(RevokedSerial.revoked_at)).filter(
-            RevokedSerial.caref.in_(same_key_refids(ca)), RevokedSerial.valid_to > utc_now()).scalar()
-        return last is not None and this_update is not None and last > this_update
+        from utils.revocation_reasons import HOLD_REASONS
+        return db.session.query(RevokedSerial.id).filter(
+            RevokedSerial.caref.in_(same_key_refids(ca)), RevokedSerial.valid_to > utc_now(),
+            RevokedSerial.revoke_reason.in_(HOLD_REASONS), RevokedSerial.revoked_at > this_update).first() is not None
 
     @staticmethod
     def should_regenerate_crl(ca_id: int) -> tuple[bool, Optional[str]]:
@@ -77,7 +79,12 @@ class CRLSchedulerTask:
                 return True, f"CRL is stale for CA '{ca.descr}' - needs regeneration"
 
             # A revocation the served CRL misses (its regeneration failed): published at the next pass
-            if CRLSchedulerTask.revoked_since(ca, latest_crl.this_update):
+            # (BR 4.9.7), read from what the CRL lists. A CRL signed elsewhere never stands for the register
+            from services.crl.content import missing_from_served_crl, unlisted_revocations
+            from services.crl.external import _served_entries
+            missing = (unlisted_revocations(ca, _served_entries(ca.id, latest_crl.id)) if latest_crl.is_external
+                       else missing_from_served_crl(ca))
+            if missing or CRLSchedulerTask._hold_unlisted(ca, latest_crl.this_update):
                 return True, f"A revocation is not on the CRL of CA '{ca.descr}' yet"
             
             # Publish cadence decoupled from validity (#207): when configured,
@@ -212,15 +219,39 @@ class CRLSchedulerTask:
         return True
 
     @staticmethod
+    def _failure(ca_id: int, what: str) -> str:
+        """``CA name: cause`` of a CRL that could not be published, for the task's report."""
+        from services.crl.failures import signing_block
+        ca = db.session.get(CA, ca_id, populate_existing=True)
+        cause = signing_block(ca) if ca is not None else None
+        return f"{what} of CA '{ca.descr if ca is not None else ca_id}' ({cause or 'signing_error'})"
+
+    @staticmethod
+    def _record_external_crls() -> list:
+        """The entries of the external CRLs still to record, a CA at a time; the failures."""
+        from services.crl.register import cas_with_pending_crls, record_pending_crls
+        failed = []
+        for ca_id in cas_with_pending_crls():
+            try:
+                record_pending_crls(db.session.get(CA, ca_id), username='scheduler')
+            except Exception as e:
+                db.session.rollback()
+                logger.error(f"Revocations of the external CRL of CA {ca_id} not recorded: {e}", exc_info=True)
+                failed.append(f"revocations of the external CRL of CA {ca_id} not recorded")
+        return failed
+
+    @staticmethod
     def execute():
         """
         Main task to check all CAs and regenerate CRLs as needed
         Called by scheduler every N seconds. A CA left to the node holding its lease asks
-        one retry of the whole pass once the last such lease is over.
+        one retry of the whole pass once the last such lease is over. Each CA is tried whatever
+        happens to the others; the run is a failed one when a CRL could not be published.
         """
-        retries = []
+        retries, failures = [], []
         try:
             logger.debug("Starting CRL regeneration check")
+            failures += CRLSchedulerTask._record_external_crls()
             
             # Get all CAs with CDP enabled (auto-regen)
             # NOTE: has_private_key is a @property, NOT a DB column — cannot use filter_by
@@ -243,8 +274,7 @@ class CRLSchedulerTask:
             
             if not cas_with_keys:
                 logger.debug("No CAs with CDP enabled and private key found")
-                return
-            
+
             regenerated_count = 0
             skipped_count = 0
             error_count = 0
@@ -262,6 +292,7 @@ class CRLSchedulerTask:
                         regenerated_count += 1
                     else:
                         error_count += 1
+                        failures.append(CRLSchedulerTask._failure(ca_id, 'CRL'))
                 else:
                     if reason:
                         logger.debug(f"Skipping CRL regeneration: {reason}")
@@ -292,15 +323,23 @@ class CRLSchedulerTask:
                     # As for the base CRL: an expected state, one line, no trace
                     db.session.rollback()
                     logger.warning(f"Delta CRL of CA {ca_id} not signed: {e}")
+                    failures.append(CRLSchedulerTask._failure(ca_id, 'delta CRL'))
                 except Exception as e:
                     db.session.rollback()
                     logger.error(f"Error generating delta CRL for CA {ca_id}: {e}")
+                    failures.append(CRLSchedulerTask._failure(ca_id, 'delta CRL'))
             
             if delta_count > 0:
                 logger.info(f"Generated {delta_count} delta CRL(s)")
         
         except Exception as e:
+            db.session.rollback()
             logger.error(f"Error in CRL regeneration task: {e}", exc_info=True)
+            failures.append(f"CRL regeneration stopped: {type(e).__name__}")
+        if failures:
+            shown = failures[:CRLSchedulerTask.FAILURES_SHOWN]
+            more = f' and {len(failures) - len(shown)} more' if len(failures) > len(shown) else ''
+            return {'status': 'failed', 'reason': 'Not published: ' + '; '.join(shown) + more}
         if retries:
             return {'status': 'ok', 'retry_in': max(retries)}
         return None

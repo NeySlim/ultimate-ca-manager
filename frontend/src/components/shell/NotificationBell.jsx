@@ -21,7 +21,7 @@ import { guardProps, useWriteGuard } from './health'
 // The mockup's icons: warning for ACME, crl, approve, archive for a backup, users for a session; the nearest for the rest
 const KIND_ICON = {
   acme_order_failed: 'warning', acme_client_renewal_failed: 'warning', approval_pending: 'approve',
-  crl_due: 'crl', crl_missing: 'crl', crl_refused: 'crl', manual_renewal_due: 'refresh', auto_renewal_blocked: 'refresh',
+  revocation_unpublished: 'crl', crl_due: 'crl', crl_missing: 'crl', crl_refused: 'crl', manual_renewal_due: 'refresh', auto_renewal_blocked: 'refresh',
   ca_expiring: 'shield', deploy_binding_left_behind: 'server', https_binding_left_behind: 'server',
   truststore_expiring: 'anchor', system_backup: 'archive', system_restore: 'archive',
   session_revoke: 'users', session_revoke_all: 'users',
@@ -149,7 +149,7 @@ export function NotificationBell({ can }) {
       return { icon: 'refresh', label: t('shell.bell.retry'), aria: t('shell.bell.retryLabel', { name: item.title }),
         run: () => acmeService.renewOrder(item.id), done: t('overview.queue.retried') }
     }
-    if ((item.kind === 'crl_due' || item.kind === 'crl_missing') && item.canPublish && can?.hasPermission?.('write:crl')) {
+    if (['revocation_unpublished', 'crl_due', 'crl_missing'].includes(item.kind) && item.canPublish && can?.hasPermission?.('write:crl')) {
       return { icon: 'send', label: t('shell.bell.publish'), aria: t('shell.bell.publishLabel', { name: item.title }),
         run: () => crlService.regenerate(item.id), done: t('notifications.crlRegenerated', { name: item.title }) }
     }

@@ -464,6 +464,7 @@ class LifecycleMixin:
             Updated certificate
         """
         from models import RevokedSerial
+        from models.revoked_serial import NO_KNOWN_EXPIRY
         from services.approval_gate import resolve_moot_requests, request_snapshots
 
         certificate = db.session.get(Certificate, cert_id)
@@ -520,7 +521,7 @@ class LifecycleMixin:
                 if local_only:
                     pass
                 elif ca is not None:
-                    valid_to = to_naive_utc(certificate.valid_to) or now + timedelta(days=365)
+                    valid_to = to_naive_utc(certificate.valid_to) or NO_KNOWN_EXPIRY
                     fresh = record is None
                     if fresh:
                         record = RevokedSerial(caref=certificate.caref,
@@ -603,6 +604,8 @@ class LifecycleMixin:
 
         if serial:
             OCSPService.invalidate_cached_responses(serial, ca_id=ca_id)
+        from services.revocation_publication import audit_revocation
+        audit_revocation(cert_id, name, _audit_actor(username))
         # A revoked delegated responder must stop vouching for its CA's answers
         for responder_ca_id in OCSPService.responder_cas_for_certificate(cert_id):
             OCSPService.invalidate_ca_cache(responder_ca_id)

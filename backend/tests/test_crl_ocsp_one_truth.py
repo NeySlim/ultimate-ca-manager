@@ -98,11 +98,9 @@ class TestARevocationWithNoRecordedExpiry:
 
             assert 0xD1D1 in _crl_serials(parent.id)
 
-    def test_an_expired_revocation_is_still_left_off(self, app):
-        """Deliberate, and pinned: RFC 5280 §5 — a client rejects an expired
-        certificate on its own dates, so the CRL need not carry it. The
-        responder still answers revoked for it; that is the documented
-        difference, not a defect."""
+    def test_an_expired_revocation_leaves_after_one_crl_issued_past_its_expiry(self, app):
+        """RFC 5280 §3.3: the entry stays until it is on one CRL issued beyond the certificate's
+        validity. The responder still answers revoked for it after that."""
         with app.app_context():
             ca, ca_key, ca_cert = _make_ca('expired-ca', 'Expired CA')
             leaf = _issue(ca_key, ca_cert, 'expired.example.com', 0xDEAD)
@@ -110,6 +108,7 @@ class TestARevocationWithNoRecordedExpiry:
             row.valid_to = (datetime.now(timezone.utc) - timedelta(days=1)).replace(tzinfo=None)
             db.session.commit()
 
+            assert 0xDEAD in _crl_serials(ca.id)
             assert 0xDEAD not in _crl_serials(ca.id)
 
 

@@ -275,6 +275,11 @@ def _in_a_signed_crl(records, ca) -> bool:
     return query.first() is not None
 
 
+def listed_by_external_crl(ca, serial) -> bool:
+    """Whether the external CRL UCM serves for ``ca``'s key lists ``serial``: only a newer one lifts it."""
+    return _listed(_external_crl_cas(ca), serial)
+
+
 def _state(records, ca, copies=(), serial=None) -> str:
     no_rev_avail = bool(copies) and all(row.no_rev_avail for row in copies)
     if (publishes_revocations(ca) or any(r.published is True for r in records)

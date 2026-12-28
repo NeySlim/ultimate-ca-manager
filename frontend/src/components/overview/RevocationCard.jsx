@@ -1,6 +1,6 @@
 /**
  * Revocation coverage over GET /dashboard/revocation: the share of active authorities
- * publishing a current CRL, the whole in three parts (current, stale or missing, no distribution
+ * publishing a current CRL, the whole in three parts (current, to publish, no distribution
  * point), then the authorities to publish first, each with its action.
  */
 import { useContext, useState } from 'react'
@@ -44,6 +44,7 @@ export function RevocationCard() {
     }
   }
   const stateText = (item) => {
+    if (item.state === 'incomplete') return t('overview.tiles.crlIncomplete')
     if (item.state === 'missing') return t('overview.tiles.crlMissing')
     if (item.state === 'stale') return item.next_update ? t('overview.tiles.crlStaleSince', { count: daysSince(item.next_update) }) : t('overview.tiles.crlStale')
     return item.next_update ? t('overview.revocation.nextIn', { when: compactDue(item.next_update, t) }) : t('overview.tiles.crlCurrent')
@@ -81,7 +82,7 @@ export function RevocationCard() {
         {items.length > 0 && (
           <ul className="rev-list">
             {items.map((item) => {
-              const bad = item.state === 'stale' || item.state === 'missing'
+              const bad = ['stale', 'missing', 'incomplete'].includes(item.state)
               return (
                 <li key={item.ca_id} data-ca={item.ca_id} data-state={item.state}>
                   <span className={bad ? 'bad' : 'muted'}><Icon name={bad ? 'warning' : 'clock'} /></span>

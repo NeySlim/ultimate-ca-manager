@@ -10,6 +10,7 @@ import { acmeService, certificatesService, crlService, overviewService } from '.
 import { usePermission } from '../../hooks/usePermission'
 import { listHref } from '../../lib/overviewFilters'
 import { GROUP_OF, QUEUE_GROUPS, SINCE_KINDS, UNDATED_KINDS, actsOn, isWatch, onlyWatches, queueSplit, toAct } from '../../lib/overviewQueue'
+import { causeOf } from '../../lib/revocationPublication'
 import { requestTitle, requestedLine } from '../../lib/approvalNaming'
 import { confirmMscaRenewal } from '../../lib/renewalPrompt'
 import { compactAgo, compactDue, dueTone } from '../../lib/relativeTime'
@@ -88,7 +89,7 @@ function useRowActions(reload) {
         done(t('overview.queue.retried'), 'certificate')
       }, true) }
     }
-    if ((item.kind === 'crl_due' || item.kind === 'crl_missing') && item.can_publish !== false && hasPermission('write:crl')) {
+    if (['revocation_unpublished', 'crl_due', 'crl_missing'].includes(item.kind) && item.can_publish !== false && hasPermission('write:crl')) {
       return { icon: 'send', label: t('overview.queue.publish'), run: run(item, async () => {
         await crlService.regenerate(item.id)
         done(t('notifications.crlRegenerated', { name: item.label }), 'ca')
@@ -139,7 +140,9 @@ function Row({ item, actions, hidden, acts }) {
   const name = item.request ? requestTitle(item.request, t) : item.label || kind
   const action = actions.actionOf(item)
   const key = `${item.kind}-${item.id}`
-  const cause = item.request ? requestedLine(item.request, t) : t(`overview.cause.${item.kind}`, { defaultValue: '' })
+  const cause = item.request ? requestedLine(item.request, t)
+    : item.kind === 'revocation_unpublished' ? t('overview.cause.revocation_unpublished', { count: item.count || 1, cause: causeOf(item.cause, t).cause })
+      : t(`overview.cause.${item.kind}`, { defaultValue: '' })
   const open = REVIEW_KINDS.includes(item.kind) && acts(item.kind)
     ? { icon: 'approve', label: t('overview.queue.review') }
     : item.kind === 'ca_expiring' ? { icon: 'shield', label: t('overview.queue.viewCa') } : { icon: 'right', label: t('overview.queue.open') }

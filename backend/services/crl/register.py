@@ -1,0 +1,273 @@
+"""The entries of an external CRL kept as revocation records.
+
+A revocation another machine decided is as final as one made here (RFC 5280 §3.3): each entry of an
+uploaded CRL becomes a record of its CA, whether UCM holds the certificate or not. The first CRL UCM
+signs for that CA then carries it, and the inventory, OCSP and mTLS answer it.
+
+``crl_metadata.entries_recorded`` says where a CRL stands: a recording cut short is taken up by the next
+CRL signed, the next upload or the scheduler's pass. Entries are written by batches, each committed.
+"""
+import logging
+import time
+from typing import List, Optional
+
+from cryptography import x509
+
+from models import CA, Certificate, RevokedSerial, db
+from models.crl import CRLMetadata
+from models.revoked_serial import NO_KNOWN_EXPIRY
+from utils.revocation_reasons import HOLD_REASONS
+from utils.serial_format import canonical_serial
+
+logger = logging.getLogger(__name__)
+
+BATCH = 500
+
+
+class RegisterIncomplete(ValueError):
+    """An external CRL whose entries cannot be recorded: UCM signs no CRL that would drop them."""
+
+
+def _facts(entry) -> tuple:
+    """``(revoked_at, stored reason, invalidity_at)`` of a parsed CRL entry."""
+    from services.crl.external import _reason_name
+    return entry[0], _reason_name(entry[1]), entry[2]
+
+
+def _pending_rows(ca_ids) -> list:
+    return db.session.query(CRLMetadata.id, CRLMetadata.ca_id).filter(
+        CRLMetadata.ca_id.in_(ca_ids), CRLMetadata.is_external.is_(True),
+        CRLMetadata.entries_recorded.isnot(True)).order_by(CRLMetadata.crl_number, CRLMetadata.id).all()
+
+
+def record_pending_crls(ca: CA, username: str = 'system') -> int:
+    """Record every external CRL of *ca*'s key not recorded yet, the oldest first; returns the number
+    of records written. Raises when one cannot be read: nothing is signed over an unknown revocation."""
+    from services.ocsp_service import twin_ca_ids
+    if not cas_with_pending_crls():
+        return 0  # one statement where nothing waits: every CRL signed asks
+    written = 0
+    for row_id, ca_id in _pending_rows(twin_ca_ids(ca.id)):
+        written += record_crl_entries(ca_id, row_id, username)
+    return written
+
+
+def cas_with_pending_crls() -> List[int]:
+    return [ca_id for (ca_id,) in db.session.query(CRLMetadata.ca_id).filter(
+        CRLMetadata.is_external.is_(True), CRLMetadata.entries_recorded.isnot(True))
+        .distinct().order_by(CRLMetadata.ca_id)]
+
+
+def record_crl_entries(ca_id: int, row_id: int, username: str = 'system') -> int:
+    """Record the entries of external CRL *row_id*. A suspension counts only on the CRL served: an
+    older one may have been lifted since. Commits each batch, then the mark."""
+    from services.crl.content import NOT_FINAL
+    from services.crl.external import parsed_entries
+    row = db.session.get(CRLMetadata, row_id)
+    ca = db.session.get(CA, ca_id)
+    if row is None or ca is None or row.entries_recorded:
+        return 0
+    entries = parsed_entries(row.crl_der)
+    if entries is None:
+        raise RegisterIncomplete(f"The external CRL #{row.crl_number} of CA {ca.descr} cannot be read: "
+                                 "its revocations are not in the register")
+    newer = db.session.query(CRLMetadata.id).filter(
+        CRLMetadata.ca_id == ca_id, CRLMetadata.is_delta.isnot(True),
+        CRLMetadata.crl_number > row.crl_number).first() is not None
+    kept = {}
+    for serial, entry in entries.items():
+        facts = _facts(entry)
+        if serial > 0 and facts[1] != 'removeFromCRL' and not (newer and facts[1] in NOT_FINAL):
+            kept[canonical_serial(serial)] = facts
+    number, columns, written = row.crl_number, sorted(kept), 0
+    authorities = _authorities(ca)
+    for start in range(0, len(columns), BATCH):
+        chunk = columns[start:start + BATCH]
+        try:
+            written += _record_batch(ca_id, row_id, number, {column: kept[column] for column in chunk},
+                                     authorities, username)
+        except Exception:
+            db.session.rollback()
+            raise
+        time.sleep(0)  # the worker serves other requests between two batches
+    CRLMetadata.query.filter_by(id=row_id).update({'entries_recorded': True}, synchronize_session='fetch')
+    db.session.commit()
+    if written:
+        logger.info("External CRL #%s of CA %s: %s revocation(s) recorded", number, ca_id, written)
+    return written
+
+
+def _authorities(ca: CA) -> dict:
+    """``{serial column: (issuer refid, valid_to, cross-certificate id or None)}`` of the CAs and
+    cross-certificates *ca*'s key signed: a CA reads its record under the issuer it is filed with."""
+    from models.ca_cross_certificate import CACrossCertificate
+    from services.crl.external import _managed_children
+    from utils.cert_issuer import same_key_refids
+    found = {canonical_serial(row.serial_number): (row.issuer_caref, row.valid_to, row.id)
+             for row in CACrossCertificate.query.filter(
+                 CACrossCertificate.issuer_caref.in_(same_key_refids(ca)))}
+    found.update({canonical_serial(child.certificate_serial): (parent.refid, child.valid_to, None)
+                  for child, parent in _managed_children(ca)})
+    return found
+
+
+def _record_batch(ca_id: int, row_id: int, number: int, facts_of: dict, authorities: dict,
+                  username: str) -> int:
+    from services.cert.issued_lookup import gravest_records_by_serial, record_reason_replaceable
+    from utils.cert_issuer import same_key_refids
+    from utils.spki_digest import certificate_key_sha256
+    # The write comes first: it takes SQLite's write lock and PostgreSQL's row lock, so of two
+    # processes recording one CRL the second reads what the first wrote
+    if not CRLMetadata.query.filter(CRLMetadata.id == row_id, CRLMetadata.entries_recorded.isnot(True)).update(
+            {'entries_recorded': False}, synchronize_session=False):
+        db.session.rollback()
+        return 0
+    ca = db.session.get(CA, ca_id)
+    refids = same_key_refids(ca)
+    columns = list(facts_of)
+    held = gravest_records_by_serial(RevokedSerial.query.filter(
+        RevokedSerial.caref.in_(refids), RevokedSerial.serial_number.in_(columns))
+        .order_by(RevokedSerial.id).with_for_update().populate_existing().all())
+    rows = {}
+    for cert in Certificate.query.filter(
+            Certificate.caref.in_(refids), Certificate.serial_number.in_(columns),
+            Certificate.crt.isnot(None)).order_by(Certificate.id):
+        rows.setdefault(cert.serial_number, []).append(cert)
+    written, fresh = 0, []
+    for column, (revoked_at, reason, invalidity_at) in facts_of.items():
+        copies, record = rows.get(column, []), held.get(column)
+        known = next((copy for copy in copies if copy.valid_to is not None), None)
+        issuer_refid, ca_expiry, _ = authorities.get(column, (ca.refid, None, None))
+        expiry = known.valid_to if known is not None else ca_expiry
+        if record is None:
+            first = copies[0] if copies else None
+            fresh.append(dict(
+                caref=first.caref if first is not None else issuer_refid, serial_number=column,
+                revoked_at=revoked_at, revoke_reason=reason, invalidity_at=invalidity_at,
+                valid_to=expiry or NO_KNOWN_EXPIRY,
+                certificate_id=first.id if first is not None else None,
+                public_key_sha256=certificate_key_sha256(first.crt) if first is not None else None,
+                published=True))
+            written += 1
+            continue
+        record.published = True
+        if expiry is not None and not record.expiry_known:
+            record.valid_to = expiry
+        if known is not None and record.certificate_id is None:
+            record.certificate_id = known.id
+        if reason not in HOLD_REASONS and record_reason_replaceable(record, reason):
+            record.revoked_at, record.revoke_reason = revoked_at, reason
+            record.invalidity_at = invalidity_at or record.invalidity_at
+            written += 1
+    if fresh:
+        db.session.execute(RevokedSerial.__table__.insert(), fresh)
+    db.session.flush()
+    marked = _mark_rows(rows, number, username) if rows else []
+    _mark_cross_certificates(facts_of, authorities, number, username)
+    db.session.commit()
+    _announce(marked, number, username)
+    return written
+
+
+def _mark_rows(rows, number, username) -> list:
+    """The inventory's certificates among the entries marked revoked, audited in the same transaction."""
+    from models.compromised_key import remember_if_compromised
+    from services.audit.staging import stage_audit_entry
+    from services.cert.issued_lookup import apply_persisted_revocation, persisted_revocations_of
+    certs = sorted((cert for copies in rows.values() for cert in copies), key=lambda cert: cert.id)
+    records, marked = persisted_revocations_of(certs), []
+    for cert in certs:
+        record = records.get(cert.id)
+        if record is None or not apply_persisted_revocation(cert, record):
+            continue
+        remember_if_compromised(cert)
+        name = cert.descr or cert.subject or f'Cert #{cert.id}'
+        stage_audit_entry(
+            action='cert_revoked', resource_type='certificate', resource_id=str(cert.id),
+            resource_name=name, username=username, success=True,
+            details=f'Revoked certificate: {name} - Reason: {record.revoke_reason or "unspecified"} '
+                    f'(listed by the external CRL #{number} of its CA)')
+        marked.append(cert.id)
+    return marked
+
+
+def _mark_cross_certificates(facts_of, authorities, number, username) -> None:
+    """The cross-certificates among the final entries revoked, no longer served, and audited."""
+    from models.ca_cross_certificate import CACrossCertificate
+    from services.audit.staging import stage_audit_entry
+    ids = [authorities[c][2] for c, facts in facts_of.items()
+           if c in authorities and authorities[c][2] is not None and facts[1] not in HOLD_REASONS]
+    if not ids:
+        return
+    for row in CACrossCertificate.query.filter(
+            CACrossCertificate.id.in_(ids), CACrossCertificate.revoked.isnot(True)).order_by(
+            CACrossCertificate.id).with_for_update():
+        row.revoked_at, row.revoke_reason, _ = facts_of[canonical_serial(row.serial_number)]
+        row.revoked, row.served = True, False
+        stage_audit_entry(
+            action='ca_cross_certificate_revoked', resource_type='ca', resource_id=str(row.ca_id),
+            resource_name=row.subject, username=username, success=True,
+            details=f'Cross-certificate {row.subject} by {row.issuer} revoked: listed by the external '
+                    f'CRL #{number} of its CA')
+
+
+def _announce(marked, number, username) -> None:
+    """After the commit: the sessions the certificates opened end, and the event bus is told."""
+    if not marked:
+        return
+    from auth.certificate_sessions import close_certificate_sessions
+    from services.mtls_enrollment import enrolments_for_certificate
+    from services.ocsp_service import OCSPService
+    from services.webhook_service import emit_cert_revoked
+    for cert_id in marked:
+        try:
+            cert = db.session.get(Certificate, cert_id)
+            snapshot, reason, caref = cert.to_dict(), cert.revoke_reason, cert.caref
+            close_certificate_sessions(enrolments_for_certificate(cert),
+                                       f'certificate revoked ({reason}) by the external CRL #{number}',
+                                       username=username)
+            for responder_ca_id in OCSPService.responder_cas_for_certificate(cert_id):
+                OCSPService.invalidate_ca_cache(responder_ca_id)
+            emit_cert_revoked(snapshot, reason=reason, ca_refid=caref, actor=username)
+        except Exception as e:  # noqa: BLE001 - the revocation stands
+            db.session.rollback()
+            logger.error("Certificate %s revoked by an external CRL, not announced: %s", cert_id, e)
+
+
+def follow_holds(ca: CA, previous: Optional[dict], entries: dict) -> int:
+    """The suspensions the *previous* external CRL made follow the new one (*entries*): lifted when it no
+    longer lists them, dated as it dates them. A hold set in UCM has another date: untouched.
+    Returns the number lifted. No commit."""
+    from utils.cert_issuer import same_key_refids
+    hold = x509.ReasonFlags.certificate_hold
+    moved = {}
+    for serial, entry in (previous or {}).items():
+        now = entries.get(serial)
+        if entry[1] != hold or serial <= 0:
+            continue
+        if now is None or now[1] == x509.ReasonFlags.remove_from_crl:
+            moved[canonical_serial(serial)] = entry[0], None
+        elif now[1] == hold and now[0] != entry[0]:
+            moved[canonical_serial(serial)] = entry[0], now[0]
+    if not moved:
+        return 0
+    refids, columns, count = same_key_refids(ca), sorted(moved), 0
+    for start in range(0, len(columns), BATCH):
+        for record in RevokedSerial.query.filter(
+                RevokedSerial.caref.in_(refids), RevokedSerial.serial_number.in_(columns[start:start + BATCH]),
+                RevokedSerial.revoke_reason.in_(HOLD_REASONS)).order_by(RevokedSerial.id).with_for_update().all():
+            made_at, since = moved[record.serial_number]
+            if record.revoked_at != made_at:
+                continue
+            values = ({'revoked': False, 'revoked_at': None, 'revoke_reason': None, 'invalidity_at': None}
+                      if since is None else {'revoked_at': since})
+            Certificate.query.filter(
+                Certificate.caref.in_(refids), Certificate.serial_number == record.serial_number,
+                Certificate.revoke_reason.in_(HOLD_REASONS), Certificate.revoked_at == made_at,
+            ).update(values, synchronize_session='fetch')
+            if since is None:
+                db.session.delete(record)
+                count += 1
+            else:
+                record.revoked_at = since
+    return count

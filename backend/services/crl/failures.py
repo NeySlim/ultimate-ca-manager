@@ -1,0 +1,89 @@
+"""Why the last CRL of a CA could not be signed, kept on its row for every node to read.
+
+``generate_crl`` notes it when it fails and clears it when it signs. A state the CA row already
+tells (offline, no key, awaiting its certificate) is read from the row, never stored.
+"""
+import logging
+from typing import Optional
+
+from models import CA, db
+from utils.datetime_utils import utc_now
+
+logger = logging.getLogger(__name__)
+
+HSM_UNREACHABLE = 'hsm_unreachable'
+KEY_UNREADABLE = 'key_unreadable'
+KEY_MISMATCH = 'key_mismatch'
+REFUSED = 'refused'
+SIGNING_ERROR = 'signing_error'
+# What the CA row says by itself
+AWAITING_CERTIFICATE = 'awaiting_certificate'
+OFFLINE = 'ca_offline'
+NO_KEY = 'no_key'
+
+# With one of these the CA key signs nothing, OCSP answers included
+KEY_FAILURES = (HSM_UNREACHABLE, KEY_UNREADABLE, KEY_MISMATCH)
+
+
+def failure_cause(ca, exc) -> str:
+    """The cause *exc* gives for a CRL of *ca* not signed: a code, never the text of the exception."""
+    from fips_mode import FipsRestricted
+    from services.crl.generation import CRLSigningKeyMismatch
+    from services.crl.register import RegisterIncomplete
+    from services.hsm.base_provider import HsmError
+    from sqlalchemy.exc import SQLAlchemyError
+    from utils.encryption import SecretUnreadable
+    if isinstance(exc, CRLSigningKeyMismatch):
+        return KEY_MISMATCH
+    if isinstance(exc, SecretUnreadable):
+        return KEY_UNREADABLE
+    if isinstance(exc, FipsRestricted):
+        return REFUSED
+    if isinstance(exc, HsmError):
+        return HSM_UNREACHABLE
+    # A module names its own faults in its own exceptions; only the database's are told apart
+    if ca.uses_hsm and not isinstance(exc, (SQLAlchemyError, OSError, RegisterIncomplete)):
+        return HSM_UNREACHABLE
+    return SIGNING_ERROR
+
+
+def state_block(ca) -> Optional[str]:
+    """Why UCM signs no CRL for *ca* whatever it tries, as the row says it; None otherwise."""
+    if not ca.crt:
+        return AWAITING_CERTIFICATE
+    if ca.offline:
+        return OFFLINE
+    if not ca.has_private_key:
+        return NO_KEY
+    return None
+
+
+def signing_block(ca) -> Optional[str]:
+    """Why no CRL of *ca* is signed now: its state, else the cause of its last failure, else None."""
+    return state_block(ca) or ca.crl_failure
+
+
+def note_failure(ca_id: int, exc) -> None:
+    """Keep the cause of a failed CRL on the CA row. Drops what the failed signing left in the session,
+    then commits; never raises."""
+    try:
+        db.session.rollback()
+        ca = db.session.get(CA, ca_id)
+        if ca is None or state_block(ca) is not None:
+            return
+        cause = failure_cause(ca, exc)
+        if ca.crl_failure == cause:
+            return  # the first failure dates it
+        CA.query.filter_by(id=ca_id).update(
+            {'crl_failure': cause, 'crl_failed_at': utc_now()}, synchronize_session=False)
+        db.session.commit()
+    except Exception as e:  # noqa: BLE001 - the failure itself is what the caller reports
+        db.session.rollback()
+        logger.error("CRL failure of CA %s not noted: %s", ca_id, type(e).__name__)
+
+
+def clear_failure(ca) -> None:
+    """A CRL was signed for *ca*. No commit."""
+    if ca.crl_failure is not None:
+        ca.crl_failure = None
+        ca.crl_failed_at = None

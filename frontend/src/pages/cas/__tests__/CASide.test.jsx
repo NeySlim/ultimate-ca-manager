@@ -269,6 +269,15 @@ describe('CASide: actions', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
+  it('says under a revoked authority that no client learns of it yet, and nothing once published', () => {
+    const revoked = { status: 'Revoked', revoked: true }
+    const { unmount } = renderState({ ...revoked, revocation_publication: { status: 'pending', cause: 'ca_offline' } })
+    expect(screen.getByTestId('publication-notice')).toHaveAttribute('data-cause', 'ca_offline')
+    unmount()
+    renderState({ ...revoked, revocation_publication: { status: 'published', cause: null } })
+    expect(screen.queryByTestId('publication-notice')).toBeNull()
+  })
+
   it.each([
     ['offline', { offline: true }, 'cas.side.offlineNote'],
     ['without its key', { has_private_key: false, certificate_only: true }, 'cas.certificateOnlyBanner'],
