@@ -7818,7 +7818,7 @@
     "namesOwn": "Its own",
     "namesAny": "Any name",
     "certificateNamesHelp": "A first enrollment with a manufacturer certificate (IDevID) needs \"Any name\".",
-    "namesAnyWarning": "Any device certificate can then obtain a certificate for any name, a server's included.",
+    "namesAnyWarning": "Any device certificate can then obtain a server's name.",
     "operations": "各操作的地址"
   },
   "discovery": {
