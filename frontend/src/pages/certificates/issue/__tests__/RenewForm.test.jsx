@@ -125,4 +125,41 @@ describe('RenewForm', () => {
     expect(field(LABEL.days)).toHaveValue('90')
     expect(onSent).not.toHaveBeenCalled()
   })
+
+  describe('the old certificate', () => {
+    const withDefault = (deployment, more) => ({ ...CERT, old_certificate_default: { old_certificate: 'after_deployment', deployment, ...more } })
+    const said = () => screen.getByTestId('old-certificate-effect').textContent
+    const pick = (value) => fireEvent.change(field('previousVersions.choice.label'), { target: { value } })
+
+    it('says what becomes of it before the choice, and sends what it said', async () => {
+      const { onSubmit } = show({ certificate: withDefault('no_deployment') })
+      expect(said()).toMatch(/^previousVersions\.effect\.no_deployment/)
+      submit()
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ old_certificate: 'after_deployment' }, { kind: 'renew' }))
+      pick('now')
+      expect(said()).toMatch(/^previousVersions\.effect\.now/)
+      submit()
+      await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith({ old_certificate: 'now' }, { kind: 'renew' }))
+    })
+
+    it('refuses a number of days out of bounds, in place', async () => {
+      const { onSubmit } = show({ certificate: withDefault('ready') })
+      pick('after_days')
+      const days = screen.getByLabelText('previousVersions.choice.days')
+      fireEvent.change(days, { target: { value: '0' } })
+      submit()
+      expect(await screen.findByText('previousVersions.choice.daysInvalid')).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+      fireEvent.change(days, { target: { value: '30' } })
+      submit()
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ old_certificate: 'after_days', old_certificate_days: 30 }, { kind: 'renew' }))
+    })
+
+    it('sends an exposed key to the revocation', () => {
+      const onRevoke = vi.fn()
+      show({ certificate: withDefault('ready'), onRevoke })
+      fireEvent.click(screen.getByRole('button', { name: 'previousVersions.compromisedRevoke' }))
+      expect(onRevoke).toHaveBeenCalled()
+    })
+  })
 })

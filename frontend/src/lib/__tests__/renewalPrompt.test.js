@@ -6,7 +6,7 @@ describe('a renewal through a Microsoft CA', () => {
     const showConfirm = vi.fn().mockResolvedValue(true)
     const t = (key, vars) => (vars?.name ? `${key}:${vars.name}` : key)
     expect(await confirmMscaRenewal({ common_name: 'web.example.com' }, { showConfirm, t })).toBe(true)
-    expect(showConfirm).toHaveBeenCalledWith('certificates.confirmRenewMsca', expect.objectContaining({
+    expect(showConfirm).toHaveBeenCalledWith('certificates.confirmRenewMsca previousVersions.mscaKept', expect.objectContaining({
       title: 'certificates.issueForm.titleRenew:web.example.com', confirmText: 'certificates.issueForm.renewAction' }))
   })
 })

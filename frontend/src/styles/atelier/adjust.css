@@ -737,3 +737,9 @@
 :root .atl .decision-names summary{cursor:pointer;color:var(--accent)}
 :root .atl .decision-list>li+li{margin-top:16px}
 :root .atl .module-detail .notice+.kv{margin-top:10px}
+:root .atl .previous-versions{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+:root .atl .previous-versions .text-link.mono{white-space:normal;word-break:normal;overflow-wrap:break-word;text-align:start}
+:root .atl .notice .notice-actions{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
+:root .atl .link-list+.field{margin-top:16px}
+:root .atl .revoke-previous{margin-top:14px}
+:root .atl .key-presence.with-text{display:inline-flex;align-items:center;gap:4px}

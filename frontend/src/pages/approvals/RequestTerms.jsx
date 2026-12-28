@@ -9,6 +9,7 @@ import { formatDate } from '../../lib/utils'
 import { DAY_SECONDS, subDayWords } from '../../lib/duration'
 import { issuedNames, nameLine } from './approvalModel'
 import { ISSUE_NOTHING, useRequestTerms } from './useRequestTerms'
+import { oldChoiceText } from '../../lib/previousVersions'
 
 const TYPE_LABELS = { server_cert: 'server', client_cert: 'client', combined_cert: 'combined', code_signing: 'codeSigning', email_cert: 'email' }
 const USAGES = ['serverAuth', 'clientAuth', 'codeSigning', 'emailProtection', 'timeStamping', 'OCSPSigning', 'msSmartcardLogin', 'msCertificateRequestAgent', 'anyExtendedKeyUsage']
@@ -65,6 +66,7 @@ export function IssuedTerms({ terms, ca, cn }) {
         terms.extensions?.length > 0 && long(t('approvals.terms.extensions'), <span className="mono">{terms.extensions.map((e, i) => (
           <span key={i}>{i > 0 && <br />}{e.name ? `${e.name} (${e.oid})` : e.oid}{e.critical && ` (${t('certificates.issueForm.critical')})`}{e.value && <>{t('work.sep')}{e.value}</>}</span>))}</span>),
         terms.critical?.length > 0 && long(t('approvals.terms.critical'), mono(terms.critical)),
+        terms.old_certificate && long(t('previousVersions.choice.label'), oldChoiceText(terms.old_certificate, t)),
       ]} />
     </>
   )

@@ -72,6 +72,7 @@ const CHECKS = {
   'syslog.port': { read: (d) => d.syslog.port, applies: (d) => Boolean(d.syslog?.enabled), ...port },
   // Automatic renewal
   'ar.days_before_expiry': { read: (d) => d.ar?.days_before_expiry, ...range(1, 365, 'days') },
+  'ar.old_certificate_days': { read: (d) => d.ar?.old_certificate_days, applies: (d) => d.ar?.old_certificate === 'after_days', ...range(1, 3650, 'days') },
   // Expiry alerts switched on need at least one recipient
   'expiry.recipients': {
     read: (d) => d.expiry, also: ['expiry.enabled'], applies: (d) => Boolean(d.expiry?.enabled),

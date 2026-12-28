@@ -2,7 +2,7 @@
  * A renewal on one screen: what changes, now and once renewed, and the one entry it has, its duration.
  * What the certificate keeps (the server signs the same subject, names and extensions) stays folded.
  */
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../../../components/atelier/Icon'
 import { Facts } from '../../../components/atelier/Detail'
 import { DurationInputs } from '../../../components/atelier/DurationField'
@@ -18,6 +18,9 @@ import { formatDate } from '../../../lib/utils'
 import { EKU_DEFAULTS_BY_TYPE, EKU_NAME, MUST_STAPLE_OID, P, SUBJECT_FIELDS } from './issueForm'
 import { SAN_FIELDS, caLine, certificateHash, certificateType, listOf } from './describeRequest'
 import { FieldError } from './fields'
+import { certificatesService } from '../../../services'
+import { MAX_OLD_DAYS, oldChoiceBody, oldChoiceOf, oldDaysValid } from '../../../lib/previousVersions'
+import { OldCertificateChoice } from '../previous/OldCertificateChoice'
 
 const R = 'certificates.renewForm.'
 
@@ -51,9 +54,10 @@ function Kept({ certificate, issuer, cas, t }) {
 
 /**
  * onSubmit(body, { kind: 'renew' }) resolves to what onSent gets, or throws the server's refusal, shown
- * here; body is {} while the duration is left as it was, which the server then keeps to the second.
+ * here; body names no duration while it is left as it was, which the server then keeps to the second, and
+ * always the fate of the old certificate as the form showed it. onRevoke: the way out for an exposed key.
  */
-export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, t }) {
+export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, onRevoke, t }) {
   const uid = useId().replace(/:/g, '')
   const id = (name) => `${uid}-${name}`
   const [now] = useState(() => Date.now())
@@ -65,6 +69,22 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, t
   // A ref, not state: a fast second click lands before React renders again
   const sent = useRef(false)
   const [open, setOpen] = useState(false)
+  // A list row names no default: the detail does. Unknown, nothing is said nor sent
+  const [detail, setDetail] = useState(certificate)
+  const [old, setOld] = useState(() => (certificate?.old_certificate_default ? oldChoiceOf(certificate.old_certificate_default) : null))
+  const [oldInvalid, setOldInvalid] = useState('')
+  const asked = !certificate?.old_certificate_default && certificate?.id
+  useEffect(() => {
+    if (!asked) return undefined
+    let live = true
+    Promise.resolve().then(() => certificatesService.getById(asked)).then((res) => {
+      const read = res?.data
+      if (!live || !read?.old_certificate_default) return
+      setDetail(read)
+      setOld(oldChoiceOf(read.old_certificate_default))
+    }).catch(() => {})
+    return () => { live = false }
+  }, [asked])
 
   const issuer = cas.find((c) => certificate?.caref && c.refid === certificate.caref) || null
   const typed = String(duration.amount ?? '').trim() !== ''
@@ -87,11 +107,14 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, t
     const problem = kept ? '' : durationErrorText(duration, t)
     setInvalid(problem)
     if (problem) { document.getElementById(id('days'))?.focus(); return }
+    const badDays = old?.policy === 'after_days' && !oldDaysValid(old.days)
+    setOldInvalid(badDays ? t('previousVersions.choice.daysInvalid', { max: MAX_OLD_DAYS }) : '')
+    if (badDays) { document.getElementById(`${id('old')}_days`)?.focus(); return }
     sent.current = true
     setSending(true)
     setRefused(null)
     try {
-      onSent?.(await onSubmit(kept ? {} : durationBody(duration), { kind: 'renew' }))
+      onSent?.(await onSubmit({ ...(kept ? {} : durationBody(duration)), ...(old && oldChoiceBody(old)) }, { kind: 'renew' }))
     } catch (err) {
       setRefused({ cabf: cabfRefusalOf(err), message: err?.message || t('common.operationFailed') })
     } finally {
@@ -130,6 +153,12 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, t
       ) : (end <= before || after === day(before, seconds)) && (
         <p className="notice warn" data-testid="renew-no-gain"><Icon name="warning" /><span>{t(`${R}noGain`)}</span></p>
       ))}
+      {old && <OldCertificateChoice id={id('old')} value={old} certificate={detail} error={oldInvalid} t={t}
+        onChange={(v) => { setOldInvalid(''); setOld(v) }} />}
+      {onRevoke && (
+        <p className="small muted">{t('previousVersions.compromised')}{' '}
+          <button type="button" className="text-link" data-action="revoke-instead" disabled={sending} onClick={onRevoke}>{t('previousVersions.compromisedRevoke')}</button></p>
+      )}
       <div className={open ? 'advanced open' : 'advanced'}>
         <button type="button" className="advanced-toggle" aria-expanded={open} aria-controls={id('kept')} onClick={() => setOpen(!open)}>
           <Icon name={open ? 'down' : 'right'} /><span>{t(`${R}kept`)}</span><small>{t(`${R}keptHint`)}</small>

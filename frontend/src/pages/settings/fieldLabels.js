@@ -68,6 +68,7 @@ const FIELDS = {
   renewal: [
     f('ar.enabled', 'settings.autoRenewalEnabled'), f('ar.days_before_expiry', 'settings.autoRenewalDays'),
     f('ar.renewal_sources', 'settings.autoRenewalSources', 'ar_sources'), f('ar.notify_on_renewal', 'settings.autoRenewalNotifyOnRenewal'),
+    f('ar.old_certificate', 'previousVersions.choice.label'), f('ar.old_certificate_days', 'previousVersions.choice.days', 'ar_old_certificate'),
     f('ar.notify_on_failure', 'settings.autoRenewalNotifyOnFailure'), f('ar.notify_emails', 'settings.autoRenewalNotifyEmails'),
   ],
   autoenrollment: [

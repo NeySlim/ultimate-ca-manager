@@ -19,6 +19,8 @@ import { certificatesService, deployService, settingsService } from '../../servi
 import { isConnectionTestFailure, testFailureReason } from '../../services/connectionTest'
 import { usePermission } from '../../hooks'
 import { autoRenewalCoverage } from '../../lib/autoRenewalCoverage'
+import { MAX_OLD_DAYS, oldChoiceBody, oldChoiceOf, oldDaysValid } from '../../lib/previousVersions'
+import { OldCertificateChoice } from '../../pages/certificates/previous/OldCertificateChoice'
 import { fetchChainVariants } from '../../lib/crossCertificates'
 import { useFipsMode } from '../../lib/policyAlgorithms'
 import { serverMs } from '../../lib/serverTime'
@@ -84,6 +86,7 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
   const [pinnedAtDelivery, setPinnedAtDelivery] = useState(null)
   const [renewal, setRenewal] = useState(null)
   const [enableRenewal, setEnableRenewal] = useState(false)
+  const [old, setOld] = useState(null)
 
   const target = targets.find((x) => sameId(x.id, targetId)) || null
   const isHttp = target?.kind === 'http'
@@ -329,7 +332,7 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
     setRenewal(null)
     setEnableRenewal(false)
     settingsService.getAutoRenewalSettings()
-      .then((res) => { if (!off) setRenewal({ settings: dataOf(res) || {} }) })
+      .then((res) => { if (!off) { setRenewal({ settings: dataOf(res) || {} }); setOld(oldChoiceOf(dataOf(res))) } })
       .catch((e) => { if (!off) setRenewal({ settings: null, message: e?.message || '' }) })
     return () => { off = true }
   }, [step])
@@ -349,13 +352,16 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
   const coverage = renewal ? autoRenewalCoverage(cert, renewal.settings) : null
   const offerRenewal = coverage?.reason === 'disabled' && hasPermission('write:settings')
 
-  const finish = () => run(async () => {
+  const oldInvalid = old?.policy === 'after_days' && !oldDaysValid(old.days)
+  const finish = () => (offerRenewal && enableRenewal && oldInvalid ? undefined : run(async () => {
     if (offerRenewal && enableRenewal) {
-      // A global setting: only `enabled` is sent, every other key stays as stored
-      await settingsService.updateAutoRenewalSettings({ enabled: true })
+      // Global settings: only `enabled`, and the fate of the old certificates when changed here, are sent
+      const stored = oldChoiceOf(renewal.settings)
+      const changed = old && (old.policy !== stored.policy || (old.policy === 'after_days' && Number(old.days) !== stored.days))
+      await settingsService.updateAutoRenewalSettings({ enabled: true, ...(changed && oldChoiceBody(old)) })
     }
     onFinish?.()
-  })
+  }))
 
   // ── Bodies ──
   const targetLabel = (x) => {
@@ -513,6 +519,10 @@ export default function DeployWizard({ certificate = null, resume = {}, onResume
           </label>
           <small id="deploy-wizard-enable-renewal-hint">{t(`${P}enableRenewalHint`)}</small>
         </div>
+      )}
+      {offerRenewal && enableRenewal && old && (
+        <OldCertificateChoice id="deploy-wizard-old" value={old} onChange={setOld} disabled={busy} t={t}
+          error={oldInvalid ? t('previousVersions.choice.daysInvalid', { max: MAX_OLD_DAYS }) : ''} />
       )}
     </div>
   )

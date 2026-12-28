@@ -1,4 +1,5 @@
 import { isNoExpiry, maxDurationSeconds } from './expiry'
+import { formatDate } from './utils'
 
 // Bounds the renew route enforces (backend utils/validity.py): no ceiling of ten years (#497),
 // a duration ends before 9999-12-31T23:59:59Z
@@ -44,7 +45,8 @@ export function originalDurationSeconds(cert) {
 }
 
 /** The one renewal without the renewal form: a Microsoft CA keeps the names and sets its own duration. */
-export const confirmMscaRenewal = (cert, { showConfirm, t }) => showConfirm(t('certificates.confirmRenewMsca'), {
+export const confirmMscaRenewal = (cert, { showConfirm, t }) => showConfirm(
+  `${t('certificates.confirmRenewMsca')} ${t('previousVersions.mscaKept', { date: formatDate(cert?.valid_to) })}`, {
   title: t('certificates.issueForm.titleRenew', { name: cert?.common_name || cert?.cn || '' }),
   confirmText: t('certificates.issueForm.renewAction'),
   variant: 'primary',

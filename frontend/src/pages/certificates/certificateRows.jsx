@@ -22,7 +22,7 @@ const roleKey = (row) => ({ classical: 'certificates.hybrid.roleClassical', pq: 
 /** Marks after the name: the key held by UCM (the mockup's), then the product's validation type, short life, linked pair, orphan and archived. */
 function marks(row, t) {
   const mark = (key, icon, label, text) => (
-    <span key={key} className="key-presence" role="img" title={label} aria-label={label}><Icon name={icon} />{text}</span>
+    <span key={key} className={text ? 'key-presence with-text' : 'key-presence'} role="img" title={label} aria-label={label}><Icon name={icon} />{text}</span>
   )
   return (
     <>
@@ -31,7 +31,7 @@ function marks(row, t) {
       <ShortLivedMark item={row} t={t} />
       {row.related_certificate_id != null && mark('pair', 'link', t(roleKey(row)))}
       {row.isOrphan && mark('orphan', 'warning', t('certificates.orphanDescription'))}
-      {row.archived && mark('archived', 'archive', t('certificates.archivedMark'))}
+      {row.archived && mark('archived', 'archive', t('certificates.archivedMark'), t('previousVersions.mark'))}
     </>
   )
 }

@@ -191,7 +191,7 @@ export function CommandPalette({ open, onOpenChange, can, onOpenHelp, guideHref 
   // favourites and recent items; with no search, favourites and recent items before the pages and actions.
   // A certificate, an authority or a request is hinted by its kind: its whole subject would crowd out its name.
   const SEARCHED = [
-    ['certificates', 'certificate', () => null],
+    ['certificates', 'certificate', (i) => (i.version_of_id ? t('previousVersions.one') : null)],
     ['cas', 'ca', () => null],
     ['users', 'user', (i) => i.email || i.role],
     ['templates', 'template', (i) => i.description],

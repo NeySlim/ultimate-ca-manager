@@ -84,4 +84,22 @@ describe('RevokeDialog and a hybrid pair', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(onConfirm).toHaveBeenCalledWith('unspecified')
   })
+
+  it('revokes the previous versions still valid too unless unchecked', async () => {
+    const onConfirm = renderModal({ id: 11, name: 'renewed.example.com', previous_versions: { total: 3, valid: 2 } })
+    const box = screen.getByRole('checkbox', { name: /^previousVersions\.revokeToo/ })
+    expect(box).toBeChecked()
+    await submit()
+    expect(onConfirm).toHaveBeenLastCalledWith('unspecified', { revokePrevious: true })
+    fireEvent.click(box)
+    await submit()
+    expect(onConfirm).toHaveBeenLastCalledWith('unspecified', { revokePrevious: false })
+  })
+
+  it('says nothing of previous versions that are all over', async () => {
+    const onConfirm = renderModal({ id: 11, name: 'renewed.example.com', previous_versions: { total: 3, valid: 0 } })
+    await submit()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(onConfirm).toHaveBeenCalledWith('unspecified')
+  })
 })

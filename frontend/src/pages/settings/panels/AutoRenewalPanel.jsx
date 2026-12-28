@@ -64,6 +64,6 @@ export default function AutoRenewalPanel() {
   if (!draft) return <SectionWait error={error} onRetry={load} />
   return (
     <AutoRenewalSection arSettings={draft} fieldErrors={errors} arRunning={running} arRunResult={result} handleArRunNow={runNow}
-      setArSettings={(next) => { clearError('ar.days_before_expiry'); setDraft(next) }} />
+      setArSettings={(next) => { clearError('ar.days_before_expiry'); clearError('ar.old_certificate_days'); setDraft(next) }} />
   )
 }

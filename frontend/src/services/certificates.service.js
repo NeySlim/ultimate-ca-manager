@@ -51,11 +51,21 @@ export const certificatesService = {
   },
 
   // revokeRelated: also revoke the other member of a hybrid pair (server default: true)
-  async revoke(id, reason, { revokeRelated } = {}) {
+  async revoke(id, reason, { revokeRelated, revokePrevious } = {}) {
     return apiClient.post(`/certificates/${id}/revoke`, {
       reason,
       ...(revokeRelated !== undefined && { revoke_related: !!revokeRelated }),
+      ...(revokePrevious !== undefined && { revoke_previous: !!revokePrevious }),
     })
+  },
+
+  // The certificates a renewal in place replaced, latest first
+  async getVersions(id) {
+    return apiClient.get(`/certificates/${id}/versions`)
+  },
+
+  async cancelPlannedRevocation(id) {
+    return apiClient.delete(`/certificates/${id}/planned-revocation`)
   },
 
   async unhold(id) {
@@ -120,9 +130,9 @@ export const certificatesService = {
         ...(revokeRelated !== undefined && { revoke_related: !!revokeRelated }),
       }), { relatedOf })
   },
-  async bulkRenew(ids, { relatedOf } = {}) {
+  async bulkRenew(ids, { relatedOf, body } = {}) {
     return runInBatches(ids, (batch) =>
-      apiClient.post('/certificates/bulk/renew', { ids: batch }), { relatedOf })
+      apiClient.post('/certificates/bulk/renew', { ids: batch, ...body }), { relatedOf })
   },
   async bulkDelete(ids) {
     return runInBatches(ids, (batch) =>
