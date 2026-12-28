@@ -13,8 +13,8 @@ from cryptography.hazmat.primitives import serialization
 
 from models import CA, db
 from models.hsm import HsmKey, HsmProvider
-from services.hsm import HsmService, key_binding
-from services.hsm.base_provider import HsmError, HsmSecretUnreadable
+from services.hsm import HsmService, key_binding, provider_guard
+from services.hsm.base_provider import HsmCredentialsRefused, HsmError, HsmSecretUnreadable
 from utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
@@ -72,30 +72,34 @@ def _provider(provider_id):
     return provider
 
 
+def _signing_keys(hsm, provider_name):
+    out = []
+    for info in hsm.list_keys():
+        if info.key_type != 'asymmetric' or info.purpose not in SIGNING_PURPOSES:
+            continue
+        pem = info.public_key_pem
+        if not pem:
+            try:
+                pem = hsm.get_public_key(info.key_identifier)
+            except Exception as e:
+                logger.info(f"HSM key {info.label!r} on {provider_name}: public key unreadable: {e}")
+                pem = None
+            info.public_key_pem = pem
+        out.append((info, _spki_of_pem(pem) if pem else None))
+    return out
+
+
 def _token_keys(provider):
     """[(HsmKeyInfo, SPKI DER or None)] of the provider's asymmetric signing keys, read on the token."""
     try:
-        hsm = HsmService._get_provider_instance(provider)
-        with hsm:
-            out = []
-            for info in hsm.list_keys():
-                if info.key_type != 'asymmetric' or info.purpose not in SIGNING_PURPOSES:
-                    continue
-                pem = info.public_key_pem
-                if not pem:
-                    try:
-                        pem = hsm.get_public_key(info.key_identifier)
-                    except Exception as e:
-                        logger.info(f"HSM key {info.label!r} on {provider.name}: public key unreadable: {e}")
-                        pem = None
-                    info.public_key_pem = pem
-                out.append((info, _spki_of_pem(pem) if pem else None))
-            return out
+        name = provider.name
+        return HsmService._with_provider(provider, lambda hsm: _signing_keys(hsm, name), long=True)
     except HsmSecretUnreadable as e:
         raise AttachRefused(str(e))
     except (HsmError, OSError, RuntimeError) as e:
         logger.warning(f"HSM provider {provider.name} unreachable while matching a CA key: {e}")
-        raise AttachRefused('The HSM provider could not be reached', 502)
+        cause = provider_guard.sentence(e) if isinstance(e, HsmCredentialsRefused) else ''
+        raise AttachRefused(cause or 'The HSM provider could not be reached', 502)
 
 
 def _holder_of(spki):

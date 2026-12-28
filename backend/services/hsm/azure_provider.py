@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Any
 
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo,
-    HsmConnectionError, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmConfigError
+    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmConfigError
 )
 
 from utils.key_algorithms import label_for_curve_name
@@ -34,7 +34,8 @@ try:
     from azure.keyvault.keys import KeyClient, KeyType, KeyCurveName
     from azure.keyvault.keys.crypto import CryptographyClient, SignatureAlgorithm
     from azure.identity import DefaultAzureCredential, ClientSecretCredential
-    from azure.core.exceptions import AzureError, ResourceExistsError, ResourceNotFoundError
+    from azure.core.exceptions import (AzureError, ClientAuthenticationError, ResourceExistsError,
+                                       ResourceNotFoundError)
     AZURE_AVAILABLE = True
     
     # Algorithm mappings (only defined if azure is available)
@@ -74,6 +75,7 @@ class AzureKeyVaultProvider(BaseHsmProvider):
     """
     
     ECDSA_SIGNATURE_FORMAT = 'raw'
+    NATIVE_CALLS = False  # azure-core speaks through requests, over sockets gevent patches
 
     def __init__(self, config: Dict[str, Any]):
         if not AZURE_AVAILABLE:
@@ -135,6 +137,11 @@ class AzureKeyVaultProvider(BaseHsmProvider):
             
         except AzureError as e:
             self._connected = False
+            # The listing above is the login: Entra ID refused the secret, or the vault this identity.
+            # A managed identity has no secret to refuse: none available is an outage
+            if (getattr(e, 'status_code', None) in (401, 403)
+                    or (isinstance(e, ClientAuthenticationError) and not self.use_managed_identity)):
+                raise HsmCredentialsRefused('Azure Key Vault refused the credentials') from e
             raise HsmConnectionError(f"Azure Key Vault connection failed: {str(e)}")
         except Exception as e:
             self._connected = False
@@ -171,7 +178,8 @@ class AzureKeyVaultProvider(BaseHsmProvider):
         except HsmConnectionError as e:
             return {
                 'success': False,
-                'message': str(e)
+                'message': str(e),
+                'cause': e.cause,
             }
         except Exception as e:
             return {

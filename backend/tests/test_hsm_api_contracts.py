@@ -28,6 +28,7 @@ def _failed_test(app, provider_id):
     with app.app_context():
         row = db.session.get(HsmProvider, provider_id)
         row.status, row.error_message, row.last_tested_at = 'error', 'connection refused', utc_now()
+        row.failure_cause, row.failing_since = 'unreachable', utc_now()
         row.module_info = json.dumps({'library': 'OpenBao', 'manufacturer': 'OpenBao', 'library_version': '2.4',
                                       'firmware_version': '2.4'})
         db.session.commit()

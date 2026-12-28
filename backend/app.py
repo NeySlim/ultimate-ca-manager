@@ -1236,6 +1236,10 @@ def create_app(config_name=None):
             app.logger.warning(f"Approval cancellation audit failed: {e}")
         return response
 
+    # An API route that failed on an HSM answers with the cause, whatever generic 500 it built
+    from services.hsm.provider_guard import answer_hsm_500
+    app.after_request(answer_hsm_500)
+
     @app.after_request
     def add_security_headers(response):
         """Add security headers and fix deprecated headers"""

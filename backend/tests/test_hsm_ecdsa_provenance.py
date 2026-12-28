@@ -88,6 +88,7 @@ def test_ambiguous_signature_through_real_pkcs11_sign_path(app, monkeypatch):
             private.sign = lambda data, **kw: raw
             provider._session = _FakeSession([private])
             provider._connected = True
+            provider.module_path = '/usr/lib/fake-p11.so'
             monkeypatch.setattr(provider, 'connect', lambda: True)
             monkeypatch.setattr(provider, 'disconnect', lambda: None)
             monkeypatch.setattr(HsmService, '_get_provider_instance', lambda *a: provider)
@@ -148,6 +149,7 @@ def _pkcs11(key, monkeypatch, cls=Pkcs11Provider):
     private.sign = sign
     provider._session = _FakeSession([private])
     provider._connected = True
+    provider.module_path = '/usr/lib/fake-p11.so'
     return provider
 
 

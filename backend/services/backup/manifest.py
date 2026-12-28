@@ -220,6 +220,8 @@ SECTIONS: Dict[str, Section] = {
             'status': 'live connection state, retested on the target',
             'last_tested_at': 'live connection state',
             'error_message': 'live connection state',
+            'failure_cause': 'live connection state: a provider suspended on the target stays so',
+            'failing_since': 'live connection state',
         },
         secrets=('config',),
         stored={'config': 'fields'},

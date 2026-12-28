@@ -267,7 +267,7 @@ class TestProviderOperations:
         pid = self._create_provider(auth_client)
         for verdict, status in (({'success': True, 'message': 'Connected'}, 200),
                                 ({'success': False, 'message': 'Login failed'}, 400)):
-            monkeypatch.setattr(HsmService, 'test_provider', staticmethod(lambda _pid, v=verdict: v))
+            monkeypatch.setattr(HsmService, 'test_provider', staticmethod(lambda _pid, retry=False, v=verdict: v))
             r = auth_client.post(f'{HSM_BASE}/providers/{pid}/test')
             assert r.status_code == status, r.data
             assert r.get_json()['data'] == verdict

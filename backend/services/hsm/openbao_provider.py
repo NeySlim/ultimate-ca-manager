@@ -18,7 +18,8 @@ import fips_mode
 from utils import key_algorithms
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo,
-    HsmConnectionError, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmConfigError
+    HsmConnectionError, HsmCredentialsRefused, HsmTimeout, HsmOperationError, HsmKeyExistsError,
+    HsmKeyNotFoundError, HsmConfigError
 )
 
 logger = logging.getLogger(__name__)
@@ -118,6 +119,7 @@ class OpenBaoProvider(BaseHsmProvider):
 
     SIGNS_PSS = True
     SIGNS_ML_DSA = True
+    NATIVE_CALLS = False  # requests, over sockets gevent patches
 
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
@@ -137,6 +139,25 @@ class OpenBaoProvider(BaseHsmProvider):
     # Internal helpers
     # ------------------------------------------------------------------
 
+    def _request(self, method: str, url: str, **kwargs):
+        """One HTTP round trip, over within the time a call may take; HsmError when none came back."""
+        try:
+            return self._session.request(method, url, timeout=self.call_seconds, **kwargs)
+        except requests.Timeout as e:
+            raise HsmTimeout(f'No answer from OpenBao: {e}') from e
+        except requests.ConnectionError as e:
+            raise HsmConnectionError(f'Connection failed: {e}') from e
+
+    def _refuse_unusable(self, status: int) -> None:
+        """HsmConnectionError for a sealed server or a failing proxy. After a 401 or a 403,
+        HsmCredentialsRefused unless the token still answers for itself: OpenBao says 403 both of a
+        dead token and of a path a live one may not use."""
+        if status in (502, 503, 504):
+            raise HsmConnectionError(f'OpenBao cannot answer (HTTP {status})')
+        if status == 401 or (status == 403 and self._request(
+                'GET', f'{self._url}/v1/auth/token/lookup-self').status_code in (401, 403)):
+            raise HsmCredentialsRefused(f'OpenBao refused the token (HTTP {status})')
+
     def _api(self, method: str, path: str, **kwargs) -> Dict[str, Any]:
         """Make an API call to OpenBao/Vault"""
         if not self._session:
@@ -144,15 +165,14 @@ class OpenBaoProvider(BaseHsmProvider):
 
         url = f'{self._url}/v1/{self._mount}/{path}'
         try:
-            resp = self._session.request(method, url, **kwargs)
+            resp = self._request(method, url, **kwargs)
             if resp.status_code == 404:
                 return {}
+            self._refuse_unusable(resp.status_code)
             resp.raise_for_status()
             if resp.status_code == 204:
                 return {}
             return resp.json()
-        except requests.ConnectionError as e:
-            raise HsmConnectionError(f'Connection failed: {e}')
         except requests.HTTPError as e:
             body = ''
             try:
@@ -168,11 +188,10 @@ class OpenBaoProvider(BaseHsmProvider):
 
         url = f'{self._url}/v1/{path}'
         try:
-            resp = self._session.request(method, url, **kwargs)
+            resp = self._request(method, url, **kwargs)
+            self._refuse_unusable(resp.status_code)
             resp.raise_for_status()
             return resp.json() if resp.content else {}
-        except requests.ConnectionError as e:
-            raise HsmConnectionError(f'Connection failed: {e}')
         except requests.HTTPError as e:
             raise HsmOperationError(f'Sys API error: {e}')
 
@@ -191,14 +210,14 @@ class OpenBaoProvider(BaseHsmProvider):
 
         # Verify connection with health check
         try:
-            resp = self._session.get(f'{self._url}/v1/sys/health', verify=self._verify_tls)
+            resp = self._request('GET', f'{self._url}/v1/sys/health')
             if resp.status_code not in (200, 429, 472, 473, 501, 503):
                 raise HsmConnectionError(f'Unexpected health status: {resp.status_code}')
             self._connected = True
             return True
-        except requests.ConnectionError as e:
+        except HsmConnectionError:
             self._session = None
-            raise HsmConnectionError(f'Cannot reach OpenBao at {self._url}: {e}')
+            raise
 
     def disconnect(self) -> None:
         if self._session:
@@ -211,7 +230,7 @@ class OpenBaoProvider(BaseHsmProvider):
             self.connect()
 
             # Check health
-            resp = self._session.get(f'{self._url}/v1/sys/health', verify=self._verify_tls)
+            resp = self._request('GET', f'{self._url}/v1/sys/health')
             health = resp.json() if resp.content else {}
 
             # Check transit engine is mounted
@@ -219,6 +238,8 @@ class OpenBaoProvider(BaseHsmProvider):
                 mounts = self._sys_api('GET', 'sys/mounts')
                 mount_key = f'{self._mount}/'
                 transit_mounted = mount_key in mounts.get('data', mounts)
+            except HsmConnectionError:
+                raise
             except Exception:
                 transit_mounted = False
 
@@ -229,6 +250,8 @@ class OpenBaoProvider(BaseHsmProvider):
                     result = self._api('LIST', 'keys')
                     keys = result.get('data', {}).get('keys', [])
                     key_count = len(keys)
+                except HsmConnectionError:
+                    raise
                 except Exception:
                     pass
 
@@ -257,7 +280,7 @@ class OpenBaoProvider(BaseHsmProvider):
                 'details': server_info,
             }
         except HsmConnectionError as e:
-            return {'success': False, 'message': str(e), 'details': {}}
+            return {'success': False, 'message': str(e), 'details': {}, 'cause': e.cause}
         except Exception as e:
             return {'success': False, 'message': f'Unexpected error: {e}', 'details': {}}
 
@@ -301,6 +324,8 @@ class OpenBaoProvider(BaseHsmProvider):
                         'deletion_allowed': data.get('deletion_allowed', False),
                     }
                 ))
+            except HsmConnectionError:
+                raise  # one dead connection, not one unreadable key each
             except Exception as e:
                 logger.warning(f'Failed to read key {name}: {e}')
                 self.list_errors.append(f'{name}: {e}')

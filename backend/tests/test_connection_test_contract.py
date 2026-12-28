@@ -106,7 +106,7 @@ def _hsm(ctx, ok):
         'config': {'library_path': '/usr/lib/nonexistent.so'}})
     ctx.cleanups.append(lambda: ctx.client.delete(f'/api/v2/hsm/providers/{pid}'))
     ctx.mp.setattr(HsmService, 'test_provider', staticmethod(
-        lambda provider_id: {'success': ok, 'message': 'Connected' if ok else 'Token not found'}))
+        lambda provider_id, retry=False: {'success': ok, 'message': 'Connected' if ok else 'Token not found'}))
     return f'/api/v2/hsm/providers/{pid}/test', None
 
 

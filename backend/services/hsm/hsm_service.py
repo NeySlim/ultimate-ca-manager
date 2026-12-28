@@ -23,9 +23,11 @@ from models import db
 from models.hsm import HsmProvider, HsmKey
 from services import compliance_signer
 from services.hsm.ecdsa_signature import coordinate_bytes, ecdsa_to_der
+from services.hsm import provider_guard
 from services.hsm.base_provider import (
-    BaseHsmProvider, HsmKeyInfo, brainpool_refusal, mldsa_refusal,
-    HsmError, HsmConnectionError, HsmOperationError, HsmConfigError, HsmSecretUnreadable
+    BaseHsmProvider, HsmKeyInfo, brainpool_refusal, call_seconds_error, mldsa_refusal,
+    HsmConfigError, HsmConnectionError, HsmCredentialsRefused, HsmError, HsmOperationError,
+    HsmSecretUnreadable, HsmSuspended
 )
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
@@ -226,6 +228,8 @@ class HsmService:
         # Validate type
         if provider_type not in HsmProvider.VALID_TYPES:
             raise ValueError(f"Invalid provider type: {provider_type}")
+        if error := call_seconds_error(config):
+            raise ValueError(error)
         
         certification, error = compliance_signer.normalize_certification(certification)
         if error:
@@ -261,7 +265,16 @@ class HsmService:
         return provider
     
     @staticmethod
+    def _credentials(provider: HsmProvider) -> Dict[str, Any]:
+        """What the module is asked with and where: all of the configuration a refusal is about."""
+        config = provider.editable_config()
+        # As text, blank or off being absent: a form sends every field it shows
+        return {k: str(v) for k, v in config.items()
+                if v not in (None, '') and v is not False and k not in ('previous_user_pin', 'call_timeout')}
+
+    @classmethod
     def update_provider(
+        cls,
         provider_id: int,
         name: Optional[str] = None,
         config: Optional[Dict[str, Any]] = None,
@@ -304,6 +317,9 @@ class HsmService:
             provider.name = name
         
         if config is not None:
+            if error := call_seconds_error(config):
+                raise ValueError(error)
+            before = cls._credentials(provider)
             # The form never carries the PIN kept when a new SoftHSM token took over.
             previous_pin = provider.editable_config().get('previous_user_pin')
             if previous_pin and 'previous_user_pin' not in config:
@@ -313,9 +329,10 @@ class HsmService:
             # via the UI doesn't wipe stored credentials.
             provider.set_config(config)
             # Reset status when config changes; the module read last may not be this one
-            provider.status = 'unknown'
-            provider.error_message = None
             provider.module_info = None
+            # The same PIN for the same token was refused already: it stays suspended
+            if not provider.suspended or cls._credentials(provider) != before:
+                provider.forget_failure()
         
         if certification_given:
             provider.certification = certification
@@ -358,19 +375,21 @@ class HsmService:
             logger.error(f"Commit failed in services/hsm/hsm_service.py:201: {_commit_err}", exc_info=True)
             raise
         
+        provider_guard.forget(provider_id)
         logger.info(f"Deleted HSM provider: {name}")
         return True
     
     @classmethod
-    def test_provider(cls, provider_id: int) -> Dict[str, Any]:
+    def test_provider(cls, provider_id: int, retry: bool = False) -> Dict[str, Any]:
         """
         Test connection to an HSM provider.
         
         Args:
             provider_id: Provider ID
+            retry: Make one attempt on a suspended provider, which a plain test leaves alone
             
         Returns:
-            Dict with 'success', 'message', 'details'
+            Dict with 'success', 'message', 'details', and on failure the 'reason'
         """
         provider = db.session.get(HsmProvider, provider_id)
         if not provider:
@@ -378,7 +397,9 @@ class HsmService:
         
         try:
             hsm = cls._get_provider_instance(provider)
-            result = hsm.test_connection()
+            result = provider_guard.run(
+                provider, hsm, lambda opened: opened.test_connection(), manual=True, own_login=True,
+                retry_of=provider_guard.suspension(provider) if retry else None)
             
             # Update provider status
             provider.status = 'connected' if result.get('success') else 'error'
@@ -391,16 +412,20 @@ class HsmService:
             return result
             
         except HsmError as e:
-            provider.status = 'error'
-            provider.last_tested_at = utc_now()
-            provider.error_message = str(e)
+            if not isinstance(e, HsmSuspended):  # nothing was tested
+                provider.status = 'error'
+                provider.last_tested_at = utc_now()
+                provider.error_message = str(e)
             db.session.commit()
             
             # The route names an unreadable secret as such; the message names which one
+            unreadable = isinstance(e, SecretUnreadable)
             return {
                 'success': False,
-                'message': str(e),
-                **({'reason': 'secret_unreadable'} if isinstance(e, SecretUnreadable) else {}),
+                'message': (provider_guard.sentence(e) if isinstance(e, HsmCredentialsRefused)
+                            else str(e)),
+                **({'reason': 'secret_unreadable'} if unreadable else
+                   {'reason': e.cause} if isinstance(e, HsmConnectionError) else {}),
             }
         except Exception as e:
             provider.status = 'error'
@@ -496,14 +521,12 @@ class HsmService:
             with process_lock(Path(Config.DATA_DIR) / f'.ucm_hsm_generate_{provider_id}.lock',
                               timeout=GENERATE_LOCK_TIMEOUT, purpose='generating an HSM key',
                               subject='HSM key generation'):
-                hsm = cls._get_provider_instance(provider)
-                with hsm:
-                    key_info = hsm.generate_key(
-                        label=label,
-                        algorithm=algorithm,
-                        purpose=purpose,
-                        extractable=extractable
-                    )
+                key_info = cls._with_provider(provider, lambda hsm: hsm.generate_key(
+                    label=label,
+                    algorithm=algorithm,
+                    purpose=purpose,
+                    extractable=extractable
+                ), long=True)
 
                 # Save to database
                 key = HsmKey(
@@ -552,8 +575,7 @@ class HsmService:
                 logger.warning("HSM key %s has no row of its own, kept: another row holds its name",
                                key_info.key_identifier)
                 return
-            with cls._get_provider_instance(provider) as hsm:
-                hsm.delete_key(key_info.key_identifier)
+            cls._with_provider(provider, lambda hsm: hsm.delete_key(key_info.key_identifier))
         except Exception:
             logger.warning("HSM key %s was not recorded and could not be deleted",
                            key_info.key_identifier, exc_info=True)
@@ -578,9 +600,8 @@ class HsmService:
         
         try:
             # Delete from HSM
-            hsm = cls._get_provider_instance(provider)
-            with hsm:
-                hsm.delete_key(key.key_identifier)
+            identifier = key.key_identifier
+            cls._with_provider(provider, lambda hsm: hsm.delete_key(identifier))
             
             # Delete from database
             db.session.delete(key)
@@ -622,9 +643,8 @@ class HsmService:
         # Fetch from HSM
         provider = key.provider
         try:
-            hsm = cls._get_provider_instance(provider)
-            with hsm:
-                pem = hsm.get_public_key(key.key_identifier)
+            identifier = key.key_identifier
+            pem = cls._with_provider(provider, lambda hsm: hsm.get_public_key(identifier))
             
             # Cache it. Flushed, not committed: the lookup runs inside the
             # caller's transaction (issuance, import) and a commit here would
@@ -666,7 +686,12 @@ class HsmService:
             return cls._signing_hash_cache[cache_key]
         try:
             hsm = cls._get_provider_instance(key.provider)
-            name = hsm.hash_for_key(key.key_identifier, key_algorithm or key.algorithm, requested) or requested
+            arguments = key.key_identifier, key_algorithm or key.algorithm, requested
+            if getattr(hsm, 'HASH_NEEDS_CONNECTION', False):
+                name = provider_guard.run(key.provider, hsm, lambda opened: opened.hash_for_key(*arguments))
+            else:
+                name = hsm.hash_for_key(*arguments)
+            name = name or requested
         except Exception as e:
             # An unreachable or unavailable provider cannot bind anything:
             # the request stands, and signing itself will say what is wrong
@@ -675,6 +700,11 @@ class HsmService:
         if fingerprint:
             cls._signing_hash_cache[cache_key] = name
         return name
+
+    @classmethod
+    def _with_provider(cls, provider: HsmProvider, work, long: bool = False):
+        """``work(hsm)`` on the open provider: the one door to a module (services/hsm/provider_guard.py)."""
+        return provider_guard.run(provider, cls._get_provider_instance(provider), work, long=long)
 
     @staticmethod
     def _cached_public_key(key: HsmKey):
@@ -774,9 +804,9 @@ class HsmService:
                 if not getattr(hsm, 'SIGNS_PSS', False):
                     raise HsmOperationError(f"HSM provider type '{provider.type}' does not sign RSA-PSS")
                 extra['padding'] = 'pss'
-            with hsm:
-                signature = hsm.sign(key.key_identifier, data, algorithm,
-                                     hash_algorithm=hash_algorithm, **extra)
+            identifier = key.key_identifier
+            signature = provider_guard.run(provider, hsm, lambda opened: opened.sign(
+                identifier, data, algorithm, hash_algorithm=hash_algorithm, **extra))
 
             # PKCS#11 and Azure return ECDSA as raw r || s; X.509 needs DER (#366).
             if not pure:
@@ -842,8 +872,7 @@ class HsmService:
         
         try:
             hsm = cls._get_provider_instance(provider)
-            with hsm:
-                hsm_keys = hsm.list_keys()
+            hsm_keys = provider_guard.run(provider, hsm, lambda opened: opened.list_keys(), long=True)
             listing_errors = len(getattr(hsm, 'list_errors', None) or [])
 
             # Rows read under the provider lock: a concurrent sync commits first, then this one
@@ -1006,8 +1035,7 @@ class HsmService:
                 config['user_pin'] = config.pop('previous_user_pin')
             if takeover or restore:
                 existing.set_config(config)
-                existing.status = 'unknown'
-                existing.error_message = None
+                existing.forget_failure()
             repaired = HsmService.repair_pkcs11_provider_config(existing)
             if repaired or takeover or restore:
                 try:
