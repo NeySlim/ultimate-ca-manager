@@ -1322,9 +1322,19 @@
     "uploadCrlHint": "O UCM não possui a chave privada desta CA e, portanto, não pode publicar sua CRL. Gere a CRL junto à chave offline e envie-a aqui (PEM ou DER). Ela é validada com o certificado da CA e servida no endpoint CDP desta CA.",
     "uploadCrlPaste": "Colar CRL em PEM",
     "uploadCrlPick": "Escolher um arquivo CRL (PEM ou DER)",
-    "uploadCrlTooLarge": "Arquivo grande demais (máx. 5 MB)",
+    "uploadCrlTooLarge": "Arquivo grande demais (máx. 10 MB)",
     "crlInstalled": "CRL externa instalada",
     "crlInstalledCas": "CRL externa instalada. Autoridades revogadas: {{revoked}}, suspensas: {{held}}",
+    "crlInstalledIncomplete_one": "External CRL installed. It does not list {{count}} known revocation: clients still accept that certificate.",
+    "crlInstalledIncomplete_other": "External CRL installed. It does not list {{count}} known revocations: clients still accept those certificates.",
+    "crlLacks_one": "This CRL does not list {{count}} known revocation. If you install it, clients will accept that certificate again. Nothing is installed yet.",
+    "crlLacks_other": "This CRL does not list {{count}} known revocations. If you install it, clients will accept those certificates again. Nothing is installed yet.",
+    "crlLacksList": "Revocations missing from this CRL",
+    "crlLacksItem": "Serial {{serial}}, revoked on {{date}} ({{reason}})",
+    "crlLacksUnknown": "Certificate not held in UCM",
+    "crlInstallAnyway": "Install anyway",
+    "restoredPublished_one": "CA restored: {{count}} revocation made meanwhile is now on its CRL",
+    "restoredPublished_other": "CA restored: {{count}} revocations made meanwhile are now on its CRL",
     "crlInstallFailed": "Falha ao instalar a CRL",
     "renewViaCsr": "Renovar via CSR",
     "signatureScheme": "Esquema de assinatura RSA",
@@ -1398,7 +1408,7 @@
     "revokeWarning": "Já não pode assinar certificados, CSR nem sub-CA, e os clientes que validam a cadeia recusam os certificados que emitiu.",
     "revokeSuccess": "CA revogada",
     "revokeFailed": "Falha ao revogar a CA",
-    "revokedBanner": "Revogada em {{date}} ({{reason}}). Publicada na CRL e no OCSP da CA superior; esta CA já não pode assinar.",
+    "revokedBanner": "Revoked on {{date}} ({{reason}}). This CA can no longer sign.",
     "advancedConstraints": "Restrições avançadas (RFC 5280)",
     "pathLength": "Restrição de comprimento do caminho",
     "pathLengthPlaceholder": "Vazio = ilimitado, 0 = apenas CA folha",
@@ -3599,6 +3609,7 @@
     "states": {
       "current": "Atualizada",
       "soon": "Menos de 24 h",
+      "incomplete": "Revocations missing",
       "expired": "Expirada",
       "none": "Sem CRL"
     },
@@ -3613,6 +3624,9 @@
       "publication": "Publicação"
     },
     "summaryNone": "Ainda não foi publicada nenhuma CRL para esta autoridade.",
+    "unlisted_one": "{{count}} revocation is not on this CRL: {{cause}}. Clients still accept that certificate.",
+    "unlisted_other": "{{count}} revocations are not on this CRL: {{cause}}. Clients still accept those certificates.",
+    "missingList": "Download the list",
     "summaryRevoked_one": "A CRL nº {{number}} lista {{count}} certificado revogado.",
     "summaryRevoked_other": "A CRL nº {{number}} lista {{count}} certificados revogados.",
     "summary": {
@@ -6256,6 +6270,37 @@
       "acme": "O UCM transmite-a à CA ACME que o emitiu, que a publica.",
       "acmeHold": "Uma CA ACME não conhece a suspensão: só o UCM o recusa, os clientes continuam a aceitá-lo.",
       "unsure": "O UCM não tem a chave da sua CA: a revogação pode não chegar a nenhum cliente."
+    },
+    "publication": {
+      "revoked": "Revoked in UCM.",
+      "partial": "OCSP answers the revocation, but the CRL does not list it yet: {{cause}}.",
+      "pending": "The revocation is not published: {{cause}}. Clients still accept the certificate.",
+      "bulk_one": "{{count}} revocation is not published: {{cause}}. {{todo}}",
+      "bulk_other": "{{count}} revocations are not published: {{cause}}. {{todo}}",
+      "cause": {
+        "ca_offline": "the issuing CA is offline",
+        "no_key": "UCM does not hold the key of the issuing CA",
+        "awaiting_certificate": "the issuing CA is awaiting its certificate",
+        "hsm_unreachable": "the HSM that holds the key of the issuing CA did not sign",
+        "key_unreadable": "the key of the issuing CA cannot be read on this server",
+        "key_mismatch": "the key of the issuing CA does not match its certificate",
+        "refused": "the compliance mode of the issuing CA refuses its CRL",
+        "signing_error": "the CRL could not be signed",
+        "not_signed_yet": "the CRL is not signed yet",
+        "not_served": "the issuing CA has neither CRL distribution nor OCSP"
+      },
+      "todo": {
+        "ca_offline": "Restore the CA, or revoke where its key is kept and upload the new CRL.",
+        "no_key": "Revoke where the key is kept, then upload the new CRL.",
+        "awaiting_certificate": "Install the certificate of the CA.",
+        "hsm_unreachable": "Check the HSM provider, then publish the CRL.",
+        "key_unreadable": "Check the database encryption key, then publish the CRL.",
+        "key_mismatch": "Import the matching key, then publish the CRL.",
+        "refused": "Publish the CRL to read what the mode refuses.",
+        "signing_error": "Publish the CRL again; the server log gives the error.",
+        "not_signed_yet": "Publish it now, or wait for the hourly pass.",
+        "not_served": "Turn on one of them."
+      }
     }
   },
   "details": {
@@ -9324,6 +9369,7 @@
         "approval_pending": "Aprovação pendente",
         "scep_request_pending": "Pedido SCEP pendente",
         "key_recovery_pending": "Recuperação de chave pendente",
+        "revocation_unpublished": "Revocation not published",
         "crl_due": "CRL a emitir",
         "crl_missing": "CRL atrasada",
         "crl_refused": "CRL recusada",
@@ -9585,6 +9631,7 @@
       "approval_pending": "Aprovação",
       "scep_request_pending": "Pedido SCEP pendente",
       "key_recovery_pending": "Recuperação de chave pendente",
+      "revocation_unpublished": "Revocation not published",
       "crl_due": "Publicação de CRL",
       "crl_missing": "CRL ausente",
       "crl_refused": "CRL recusada",
@@ -9957,6 +10004,8 @@
       "approval_pending": "Um pedido aguarda uma decisão",
       "scep_request_pending": "Uma inscrição SCEP aguarda aprovação",
       "key_recovery_pending": "Um pedido de recuperação de chave aguarda aprovação",
+      "revocation_unpublished_one": "{{count}} revocation is not on the CRL: {{cause}}",
+      "revocation_unpublished_other": "{{count}} revocations are not on the CRL: {{cause}}",
       "crl_due": "A CRL atual atinge a próxima atualização",
       "crl_missing": "O ponto de distribuição da CRL está ativo e não existe nenhuma CRL",
       "crl_refused": "Um certificado está suspenso: o modo CA/Browser Forum recusa-se a assinar a CRL até que a revogação seja definitiva ou a suspensão seja levantada",
@@ -10008,6 +10057,7 @@
         "revoked": "Revogado",
         "expired": "Expirado",
         "crlStale": "CRL vencida",
+        "crlIncomplete": "Revocations missing",
         "crlMissing": "CRL nunca publicada",
         "expiresIn_one": "Expira em {{count}} d",
         "expiresIn_other": "Expira em {{count}} d",
@@ -10033,6 +10083,7 @@
       "crlWhen": "CRL {{when}}",
       "crlCurrent": "CRL atualizada",
       "crlStale": "CRL vencida",
+      "crlIncomplete": "Revocations missing from the CRL",
       "crlStaleSince_one": "CRL vencida há {{count}} d",
       "crlStaleSince_other": "CRL vencida há {{count}} d",
       "crlMissing": "CRL nunca publicada",
@@ -10052,7 +10103,7 @@
     "revocation": {
       "part": {
         "current": "CRL atualizada",
-        "toPublish": "CRL vencida ou ausente",
+        "toPublish": "CRL to publish",
         "noCdp": "Sem ponto de distribuição"
       },
       "sub": "O que as autoridades ativas publicam para seus certificados.",

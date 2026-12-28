@@ -1322,9 +1322,19 @@
     "uploadCrlHint": "UCM 不持有此 CA 的私钥，因此无法发布其 CRL。请在离线密钥旁生成 CRL，然后在此上传（PEM 或 DER）。它将通过 CA 证书验证，并在此 CA 的 CDP 端点提供。",
     "uploadCrlPaste": "粘贴 PEM 格式 CRL",
     "uploadCrlPick": "选择 CRL 文件（PEM 或 DER）",
-    "uploadCrlTooLarge": "文件过大（最大 5 MB）",
+    "uploadCrlTooLarge": "文件过大（最大 10 MB）",
     "crlInstalled": "外部 CRL 已安装",
     "crlInstalledCas": "外部 CRL 已安装。已吊销的机构：{{revoked}}，已暂停：{{held}}",
+    "crlInstalledIncomplete_one": "External CRL installed. It does not list {{count}} known revocation: clients still accept that certificate.",
+    "crlInstalledIncomplete_other": "External CRL installed. It does not list {{count}} known revocations: clients still accept those certificates.",
+    "crlLacks_one": "This CRL does not list {{count}} known revocation. If you install it, clients will accept that certificate again. Nothing is installed yet.",
+    "crlLacks_other": "This CRL does not list {{count}} known revocations. If you install it, clients will accept those certificates again. Nothing is installed yet.",
+    "crlLacksList": "Revocations missing from this CRL",
+    "crlLacksItem": "Serial {{serial}}, revoked on {{date}} ({{reason}})",
+    "crlLacksUnknown": "Certificate not held in UCM",
+    "crlInstallAnyway": "Install anyway",
+    "restoredPublished_one": "CA restored: {{count}} revocation made meanwhile is now on its CRL",
+    "restoredPublished_other": "CA restored: {{count}} revocations made meanwhile are now on its CRL",
     "crlInstallFailed": "CRL 安装失败",
     "renewViaCsr": "通过 CSR 续期",
     "signatureScheme": "RSA 签名方案",
@@ -1398,7 +1408,7 @@
     "revokeWarning": "它不能再签发证书、CSR 或下级 CA，验证证书链的客户端会拒绝它已签发的证书。",
     "revokeSuccess": "CA 已吊销",
     "revokeFailed": "吊销 CA 失败",
-    "revokedBanner": "于 {{date}} 吊销（{{reason}}）。已发布到上级 CA 的 CRL 和 OCSP；此 CA 无法再签署。",
+    "revokedBanner": "Revoked on {{date}} ({{reason}}). This CA can no longer sign.",
     "advancedConstraints": "高级约束 (RFC 5280)",
     "pathLength": "路径长度约束",
     "pathLengthPlaceholder": "空 = 无限制，0 = 仅叶 CA",
@@ -3599,6 +3609,7 @@
     "states": {
       "current": "最新",
       "soon": "不足 24 小时",
+      "incomplete": "Revocations missing",
       "expired": "已过期",
       "none": "无 CRL"
     },
@@ -3613,6 +3624,9 @@
       "publication": "发布"
     },
     "summaryNone": "此机构尚未发布 CRL。",
+    "unlisted_one": "{{count}} revocation is not on this CRL: {{cause}}. Clients still accept that certificate.",
+    "unlisted_other": "{{count}} revocations are not on this CRL: {{cause}}. Clients still accept those certificates.",
+    "missingList": "Download the list",
     "summaryRevoked_one": "CRL 第 {{number}} 号列出 {{count}} 个已吊销证书。",
     "summaryRevoked_other": "CRL 第 {{number}} 号列出 {{count}} 个已吊销证书。",
     "summary": {
@@ -6256,6 +6270,37 @@
       "acme": "UCM 会将其转交给签发它的 ACME CA 并由其发布。",
       "acmeHold": "ACME CA 没有保留状态：只有 UCM 会拒绝，客户端仍会接受它。",
       "unsure": "UCM 没有其 CA 的密钥：吊销可能无法传达给任何客户端。"
+    },
+    "publication": {
+      "revoked": "Revoked in UCM.",
+      "partial": "OCSP answers the revocation, but the CRL does not list it yet: {{cause}}.",
+      "pending": "The revocation is not published: {{cause}}. Clients still accept the certificate.",
+      "bulk_one": "{{count}} revocation is not published: {{cause}}. {{todo}}",
+      "bulk_other": "{{count}} revocations are not published: {{cause}}. {{todo}}",
+      "cause": {
+        "ca_offline": "the issuing CA is offline",
+        "no_key": "UCM does not hold the key of the issuing CA",
+        "awaiting_certificate": "the issuing CA is awaiting its certificate",
+        "hsm_unreachable": "the HSM that holds the key of the issuing CA did not sign",
+        "key_unreadable": "the key of the issuing CA cannot be read on this server",
+        "key_mismatch": "the key of the issuing CA does not match its certificate",
+        "refused": "the compliance mode of the issuing CA refuses its CRL",
+        "signing_error": "the CRL could not be signed",
+        "not_signed_yet": "the CRL is not signed yet",
+        "not_served": "the issuing CA has neither CRL distribution nor OCSP"
+      },
+      "todo": {
+        "ca_offline": "Restore the CA, or revoke where its key is kept and upload the new CRL.",
+        "no_key": "Revoke where the key is kept, then upload the new CRL.",
+        "awaiting_certificate": "Install the certificate of the CA.",
+        "hsm_unreachable": "Check the HSM provider, then publish the CRL.",
+        "key_unreadable": "Check the database encryption key, then publish the CRL.",
+        "key_mismatch": "Import the matching key, then publish the CRL.",
+        "refused": "Publish the CRL to read what the mode refuses.",
+        "signing_error": "Publish the CRL again; the server log gives the error.",
+        "not_signed_yet": "Publish it now, or wait for the hourly pass.",
+        "not_served": "Turn on one of them."
+      }
     }
   },
   "details": {
@@ -9324,6 +9369,7 @@
         "approval_pending": "待审批",
         "scep_request_pending": "SCEP 请求待处理",
         "key_recovery_pending": "密钥恢复待处理",
+        "revocation_unpublished": "Revocation not published",
         "crl_due": "CRL 即将到期",
         "crl_missing": "CRL 已逾期",
         "crl_refused": "CRL 被拒绝",
@@ -9585,6 +9631,7 @@
       "approval_pending": "待审批",
       "scep_request_pending": "SCEP 请求待处理",
       "key_recovery_pending": "密钥恢复待处理",
+      "revocation_unpublished": "Revocation not published",
       "crl_due": "CRL 发布",
       "crl_missing": "缺少 CRL",
       "crl_refused": "CRL 被拒绝",
@@ -9957,6 +10004,8 @@
       "approval_pending": "有请求等待决定",
       "scep_request_pending": "有 SCEP 注册等待批准",
       "key_recovery_pending": "有密钥恢复请求等待批准",
+      "revocation_unpublished_one": "{{count}} revocation is not on the CRL: {{cause}}",
+      "revocation_unpublished_other": "{{count}} revocations are not on the CRL: {{cause}}",
       "crl_due": "当前 CRL 已到下次更新时间",
       "crl_missing": "CRL 分发点已启用，但没有 CRL",
       "crl_refused": "有证书处于暂停状态：在其吊销成为最终状态或解除暂停之前，CA/Browser Forum 模式拒绝签署 CRL",
@@ -10008,6 +10057,7 @@
         "revoked": "已吊销",
         "expired": "已过期",
         "crlStale": "CRL 已逾期",
+        "crlIncomplete": "Revocations missing",
         "crlMissing": "CRL 从未发布",
         "expiresIn_one": "{{count}} 天后到期",
         "expiresIn_other": "{{count}} 天后到期",
@@ -10033,6 +10083,7 @@
       "crlWhen": "CRL {{when}}",
       "crlCurrent": "CRL 为最新",
       "crlStale": "CRL 已逾期",
+      "crlIncomplete": "Revocations missing from the CRL",
       "crlStaleSince_one": "CRL 已逾期 {{count}} 天",
       "crlStaleSince_other": "CRL 已逾期 {{count}} 天",
       "crlMissing": "CRL 从未发布",
@@ -10052,7 +10103,7 @@
     "revocation": {
       "part": {
         "current": "CRL 为最新",
-        "toPublish": "CRL 已逾期或缺失",
+        "toPublish": "CRL to publish",
         "noCdp": "无分发点"
       },
       "sub": "有效证书颁发机构为其证书发布的内容。",

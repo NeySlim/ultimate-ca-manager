@@ -1,5 +1,5 @@
 /** An authority as the CRL / OCSP page shows it: with its CRL, its state in words. */
-export const STATE_ORDER = ['current', 'soon', 'expired', 'none']
+export const STATE_ORDER = ['current', 'soon', 'incomplete', 'expired', 'none']
 
 /** Each authority with the CRL it published, if any. */
 export const crlRows = (cas, crls) => cas.map((ca) => {
@@ -7,6 +7,7 @@ export const crlRows = (cas, crls) => cas.map((ca) => {
   return {
     ...ca, has_crl: !!crl, crl_number: crl?.crl_number, revoked_count: crl?.revoked_count || 0, crl_updated: crl?.this_update || crl?.updated_at,
     crl_next_update: crl?.next_update, crl_next_publish: crl?.next_publish, delta_crl: crl?.delta_crl || null,
+    unlisted_revocations: crl?.unlisted_revocations || 0, signing_block: crl?.signing_block || null,
   }
 })
 export const nameOf = (ca) => ca.descr || ca.name || ca.common_name

@@ -2,23 +2,29 @@
  * UploadCRLModal — install an externally-generated CRL on a key-less/offline
  * CA (#302). The CRL is signed next to the offline key, validated here
  * (issuer, signature, monotonicity) and served at the CA's CDP endpoint.
- * Accepts pasted PEM or an uploaded file (PEM/DER).
+ * Accepts pasted PEM or an uploaded file (PEM/DER). A CRL that lacks revocations UCM knows is
+ * not installed: the dialog names them and what follows, and installs it only once confirmed.
  */
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { casService } from '../../services'
 import { useNotification } from '../../contexts'
-import { AtelierDialog, Icon } from '../../components/atelier'
+import { AtelierDialog, Btn, Icon } from '../../components/atelier'
+import { downloadBlob, formatDate } from '../../lib/utils'
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024
+const MAX_FILE_SIZE = 10 * 1024 * 1024
+// The missing revocations the dialog names; the file lists them all
+const NAMED = 5
 
 export function UploadCRLModal({ open, onClose, ca, onSuccess }) {
   const { t } = useTranslation()
-  const { showSuccess, showError } = useNotification()
+  const { showSuccess, showError, showWarning } = useNotification()
 
   const [pemContent, setPemContent] = useState('')
   const [crlFile, setCrlFile] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  // { count, items, fingerprint } the CRL chosen lacks, as the server answered it
+  const [missing, setMissing] = useState(null)
 
   const fileTooLarge = crlFile && crlFile.size > MAX_FILE_SIZE
   const canSubmit = !submitting && !fileTooLarge && (crlFile || pemContent.trim().length > 0)
@@ -27,6 +33,7 @@ export function UploadCRLModal({ open, onClose, ca, onSuccess }) {
     setPemContent('')
     setCrlFile(null)
     setSubmitting(false)
+    setMissing(null)
   }
 
   const handleClose = () => {
@@ -43,17 +50,29 @@ export function UploadCRLModal({ open, onClose, ca, onSuccess }) {
       const response = await casService.uploadCrl(ca.id, {
         pemContent: crlFile ? undefined : pemContent.trim(),
         file: crlFile || undefined,
+        ...(missing ? { confirmMissing: missing.fingerprint } : {}),
       })
       // The managed CAs the CRL revoked or put on hold (#494)
-      const { revoked_cas: revoked = 0, held_cas: held = 0 } = response?.data || {}
-      showSuccess(revoked || held ? t('cas.crlInstalledCas', { revoked, held }) : t('cas.crlInstalled'))
+      const { revoked_cas: revoked = 0, held_cas: held = 0, missing_count: lacks = 0 } = response?.data || {}
+      if (lacks) showWarning(t('cas.crlInstalledIncomplete', { count: lacks }))
+      else showSuccess(revoked || held ? t('cas.crlInstalledCas', { revoked, held }) : t('cas.crlInstalled'))
       window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca' } }))
       onSuccess?.()
       reset()
       onClose?.()
     } catch (err) {
-      showError(err?.message || t('cas.crlInstallFailed'))
+      const lacks = err?.data?.details?.missing_revocations
+      if (lacks) setMissing(lacks)
+      else showError(err?.message || t('cas.crlInstallFailed'))
       setSubmitting(false)
+    }
+  }
+
+  const downloadList = async () => {
+    try {
+      downloadBlob(await casService.missingRevocations(ca.id, { all: true }), `${ca?.descr || `ca-${ca?.id}`}-revocations.csv`)
+    } catch (err) {
+      showError(err?.message || t('common.exportFailed'))
     }
   }
 
@@ -63,6 +82,27 @@ export function UploadCRLModal({ open, onClose, ca, onSuccess }) {
   )
 
   if (!open) return null
+  if (missing) return (
+    <AtelierDialog title={title} size="narrow" onClose={handleClose} testId="upload-crl-missing">
+      <p className="notice bad" role="alert"><Icon name="warning" /><span>{t('cas.crlLacks', { count: missing.count })}</span></p>
+      <ul className="link-list" style={{ marginTop: 14 }} aria-label={t('cas.crlLacksList')}>
+        {missing.items.slice(0, NAMED).map((item) => (
+          <li key={item.serial_number}>
+            <b>{item.name || t('cas.crlLacksUnknown')}</b><br />
+            <span className="muted">{t('cas.crlLacksItem', {
+              serial: item.serial_number, date: item.revoked_at ? formatDate(item.revoked_at) : '-', reason: t(`revocation.reasons.${item.reason}`),
+            })}</span>
+          </li>
+        ))}
+        {missing.count > NAMED && <li className="muted">{t('bulk.andMore', { count: missing.count - NAMED })}</li>}
+      </ul>
+      <div className="modal-actions">
+        <button type="button" className="btn" data-action="close-modal" onClick={() => setMissing(null)} disabled={submitting}>{t('common.back')}</button>
+        <Btn icon="download" onClick={downloadList}>{t('crlOcsp.missingList')}</Btn>
+        <Btn tone="danger" write disabled={submitting || undefined} onClick={handleSubmit}>{t('cas.crlInstallAnyway')}</Btn>
+      </div>
+    </AtelierDialog>
+  )
   return (
     <AtelierDialog title={title} size="narrow" onClose={handleClose} testId="upload-crl-dialog">
       <form onSubmit={handleSubmit}>

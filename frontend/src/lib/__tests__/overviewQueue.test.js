@@ -7,7 +7,7 @@ describe('queue groups', () => {
   it('place every kind of the queue in exactly one group, each with a label and a cause', () => {
     const kinds = Object.keys(en.overview.kind)
     expect(Object.values(QUEUE_GROUPS).flat().sort()).toEqual([...kinds].sort())
-    for (const kind of kinds) expect(en.overview.cause[kind], kind).toBeTruthy()
+    for (const kind of kinds) expect(en.overview.cause[kind] || en.overview.cause[`${kind}_other`], kind).toBeTruthy()
     for (const group of Object.keys(QUEUE_GROUPS)) expect(en.overview.queue.group[group], group).toBeTruthy()
     expect(GROUP_OF.crl_missing).toBe('crl')
   })

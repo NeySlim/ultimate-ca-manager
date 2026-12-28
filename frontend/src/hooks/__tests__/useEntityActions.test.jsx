@@ -361,6 +361,16 @@ describe('what a surface does after an action', () => {
     expect(notify.showSuccess).not.toHaveBeenCalledWith('messages.success.other.revoked')
   })
 
+  it.each([['certificate', CERT, 'certs'], ['ca', CA, 'cas']])('warns, and never says success alone, when the revocation of a %s is not published', async (type, entity, service) => {
+    const answer = { ...entity, revoked: true, revocation_publication: { status: 'pending', cause: 'ca_offline' }, warning_codes: ['parentOffline'] }
+    svc[service].revoke.mockResolvedValue({ data: answer, message: 'Certificate revoked successfully' })
+    svc[service].getById.mockResolvedValue({ data: answer })
+    await confirmRevoke(type, entity)
+    expect(notify.showSuccess).not.toHaveBeenCalled()
+    expect(notify.showWarning).toHaveBeenCalledTimes(1)
+    expect(notify.showWarning.mock.calls[0][0]).toContain('revocation.publication.todo.ca_offline')
+  })
+
   it('closes the detail window after revoking a CA, as it always did', async () => {
     svc.cas.revoke.mockResolvedValue({ data: caRevoked })
     const { onClose } = await confirmRevoke('ca', CA)

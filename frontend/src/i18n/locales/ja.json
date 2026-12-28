@@ -1322,9 +1322,19 @@
     "uploadCrlHint": "UCMはこのCAの秘密鍵を保持していないため、CRLを発行できません。オフライン鍵のそばでCRLを生成し、ここにアップロードしてください（PEMまたはDER）。CA証明書で検証され、このCAのCDPエンドポイントで提供されます。",
     "uploadCrlPaste": "PEM形式のCRLを貼り付け",
     "uploadCrlPick": "CRLファイルを選択（PEMまたはDER）",
-    "uploadCrlTooLarge": "ファイルが大きすぎます（最大5 MB）",
+    "uploadCrlTooLarge": "ファイルが大きすぎます（最大10 MB）",
     "crlInstalled": "外部CRLをインストールしました",
     "crlInstalledCas": "外部CRLをインストールしました。失効した認証局: {{revoked}}、一時停止: {{held}}",
+    "crlInstalledIncomplete_one": "External CRL installed. It does not list {{count}} known revocation: clients still accept that certificate.",
+    "crlInstalledIncomplete_other": "External CRL installed. It does not list {{count}} known revocations: clients still accept those certificates.",
+    "crlLacks_one": "This CRL does not list {{count}} known revocation. If you install it, clients will accept that certificate again. Nothing is installed yet.",
+    "crlLacks_other": "This CRL does not list {{count}} known revocations. If you install it, clients will accept those certificates again. Nothing is installed yet.",
+    "crlLacksList": "Revocations missing from this CRL",
+    "crlLacksItem": "Serial {{serial}}, revoked on {{date}} ({{reason}})",
+    "crlLacksUnknown": "Certificate not held in UCM",
+    "crlInstallAnyway": "Install anyway",
+    "restoredPublished_one": "CA restored: {{count}} revocation made meanwhile is now on its CRL",
+    "restoredPublished_other": "CA restored: {{count}} revocations made meanwhile are now on its CRL",
     "crlInstallFailed": "CRLのインストールに失敗しました",
     "renewViaCsr": "CSRで更新",
     "signatureScheme": "RSA署名方式",
@@ -1398,7 +1408,7 @@
     "revokeWarning": "証明書、CSR、下位 CA に署名できなくなり、チェーンを検証するクライアントは発行済みの証明書を拒否します。",
     "revokeSuccess": "CAを失効しました",
     "revokeFailed": "CAの失効に失敗しました",
-    "revokedBanner": "{{date}} に失効（{{reason}}）。親CAのCRLとOCSPに公開済み。このCAは署名できません。",
+    "revokedBanner": "Revoked on {{date}} ({{reason}}). This CA can no longer sign.",
     "advancedConstraints": "高度な制約 (RFC 5280)",
     "pathLength": "パス長制約",
     "pathLengthPlaceholder": "空 = 無制限、0 = リーフCAのみ",
@@ -3599,6 +3609,7 @@
     "states": {
       "current": "最新",
       "soon": "24時間未満",
+      "incomplete": "Revocations missing",
       "expired": "期限切れ",
       "none": "CRLなし"
     },
@@ -3613,6 +3624,9 @@
       "publication": "公開"
     },
     "summaryNone": "この認証局のCRLはまだ公開されていません。",
+    "unlisted_one": "{{count}} revocation is not on this CRL: {{cause}}. Clients still accept that certificate.",
+    "unlisted_other": "{{count}} revocations are not on this CRL: {{cause}}. Clients still accept those certificates.",
+    "missingList": "Download the list",
     "summaryRevoked_one": "CRL番号 {{number}} には失効済み証明書が {{count}} 件あります。",
     "summaryRevoked_other": "CRL番号 {{number}} には失効済み証明書が {{count}} 件あります。",
     "summary": {
@@ -6256,6 +6270,37 @@
       "acme": "UCM が発行元の ACME CA に伝え、CA が公開します。",
       "acmeHold": "ACME CA には保留がありません。拒否するのは UCM だけで、クライアントは受け入れ続けます。",
       "unsure": "UCM はこの CA の鍵を保持していません。失効がどのクライアントにも届かない可能性があります。"
+    },
+    "publication": {
+      "revoked": "Revoked in UCM.",
+      "partial": "OCSP answers the revocation, but the CRL does not list it yet: {{cause}}.",
+      "pending": "The revocation is not published: {{cause}}. Clients still accept the certificate.",
+      "bulk_one": "{{count}} revocation is not published: {{cause}}. {{todo}}",
+      "bulk_other": "{{count}} revocations are not published: {{cause}}. {{todo}}",
+      "cause": {
+        "ca_offline": "the issuing CA is offline",
+        "no_key": "UCM does not hold the key of the issuing CA",
+        "awaiting_certificate": "the issuing CA is awaiting its certificate",
+        "hsm_unreachable": "the HSM that holds the key of the issuing CA did not sign",
+        "key_unreadable": "the key of the issuing CA cannot be read on this server",
+        "key_mismatch": "the key of the issuing CA does not match its certificate",
+        "refused": "the compliance mode of the issuing CA refuses its CRL",
+        "signing_error": "the CRL could not be signed",
+        "not_signed_yet": "the CRL is not signed yet",
+        "not_served": "the issuing CA has neither CRL distribution nor OCSP"
+      },
+      "todo": {
+        "ca_offline": "Restore the CA, or revoke where its key is kept and upload the new CRL.",
+        "no_key": "Revoke where the key is kept, then upload the new CRL.",
+        "awaiting_certificate": "Install the certificate of the CA.",
+        "hsm_unreachable": "Check the HSM provider, then publish the CRL.",
+        "key_unreadable": "Check the database encryption key, then publish the CRL.",
+        "key_mismatch": "Import the matching key, then publish the CRL.",
+        "refused": "Publish the CRL to read what the mode refuses.",
+        "signing_error": "Publish the CRL again; the server log gives the error.",
+        "not_signed_yet": "Publish it now, or wait for the hourly pass.",
+        "not_served": "Turn on one of them."
+      }
     }
   },
   "details": {
@@ -9324,6 +9369,7 @@
         "approval_pending": "承認待ち",
         "scep_request_pending": "SCEPリクエスト待ち",
         "key_recovery_pending": "鍵リカバリ待ち",
+        "revocation_unpublished": "Revocation not published",
         "crl_due": "CRLの更新期限",
         "crl_missing": "CRL の期限超過",
         "crl_refused": "CRL 拒否",
@@ -9585,6 +9631,7 @@
       "approval_pending": "承認待ち",
       "scep_request_pending": "SCEPリクエスト待ち",
       "key_recovery_pending": "鍵リカバリ待ち",
+      "revocation_unpublished": "Revocation not published",
       "crl_due": "CRL の公開",
       "crl_missing": "CRLなし",
       "crl_refused": "CRL拒否",
@@ -9957,6 +10004,8 @@
       "approval_pending": "リクエストが判断待ちです",
       "scep_request_pending": "SCEPの登録が承認待ちです",
       "key_recovery_pending": "鍵の回復リクエストが承認待ちです",
+      "revocation_unpublished_one": "{{count}} revocation is not on the CRL: {{cause}}",
+      "revocation_unpublished_other": "{{count}} revocations are not on the CRL: {{cause}}",
       "crl_due": "現在のCRLが次回更新の時期に達しました",
       "crl_missing": "CRL配布ポイントは有効ですが、CRLが存在しません",
       "crl_refused": "証明書が保留中です。失効が確定するか保留が解除されるまで、CA/Browser Forum モードは CRL への署名を拒否します",
@@ -10008,6 +10057,7 @@
         "revoked": "失効済み",
         "expired": "期限切れ",
         "crlStale": "CRL が期限超過",
+        "crlIncomplete": "Revocations missing",
         "crlMissing": "CRL 未公開",
         "expiresIn_one": "{{count}} 日後に期限切れ",
         "expiresIn_other": "{{count}} 日後に期限切れ",
@@ -10033,6 +10083,7 @@
       "crlWhen": "CRL {{when}}",
       "crlCurrent": "CRL は最新",
       "crlStale": "CRL が期限超過",
+      "crlIncomplete": "Revocations missing from the CRL",
       "crlStaleSince_one": "CRL が {{count}} 日間期限超過",
       "crlStaleSince_other": "CRL が {{count}} 日間期限超過",
       "crlMissing": "CRL 未公開",
@@ -10052,7 +10103,7 @@
     "revocation": {
       "part": {
         "current": "CRL は最新",
-        "toPublish": "CRL が期限超過または未公開",
+        "toPublish": "CRL to publish",
         "noCdp": "配布ポイントなし"
       },
       "sub": "有効な認証局が、その証明書向けに公開しているもの。",

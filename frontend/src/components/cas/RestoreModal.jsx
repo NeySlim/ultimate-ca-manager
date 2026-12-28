@@ -41,8 +41,9 @@ export function RestoreModal({ open, onClose, ca, onSuccess }) {
     if (!canSubmit) return
     setSubmitting(true)
     try {
-      await casService.restore(ca.id, { password, keyFile: needsFile ? keyFile : undefined })
-      showSuccess(t('messages.success.create.caRestored'))
+      const res = await casService.restore(ca.id, { password, keyFile: needsFile ? keyFile : undefined })
+      const published = res?.data?.revocations_published || 0
+      showSuccess(published ? t('cas.restoredPublished', { count: published }) : t('messages.success.create.caRestored'))
       window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca' } }))
       onSuccess?.()
       reset()

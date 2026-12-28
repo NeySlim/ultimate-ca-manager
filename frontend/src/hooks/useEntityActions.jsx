@@ -34,6 +34,7 @@ import { holdsNoKey } from '../lib/caSelection'
 import { canExportPrivateKey } from '../lib/exportPermissions'
 import { keyKept } from '../pages/certificates/certificateSources'
 import { localOnlyRevocationWarning } from '../lib/revocationOutcome'
+import { publicationWarning } from '../lib/revocationPublication'
 import { downloadExport } from '../lib/exportDownload'
 import { confirmMscaRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
@@ -156,20 +157,26 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       if (isCA) {
         // Intermediate CA revoked from its parent (#343)
         const res = await casService.revoke(id, { reason })
-        if (res?.data?.approval_required) queued = t('cas.revocationApprovalRequired', { policy: res.data.policy_name })
-        else showSuccess(t('cas.revokeSuccess', 'CA revoked'))
-        // The parent could not publish the revocation (offline parent, CDP off)
         const revoked = res?.data || res
-        const codes = revoked?.warning_codes || []
+        // Not published by its parent (offline, key not held, not signed): the cause, never a plain success
+        const unpublished = publicationWarning(revoked?.revocation_publication, t)
+        if (res?.data?.approval_required) queued = t('cas.revocationApprovalRequired', { policy: res.data.policy_name })
+        else if (unpublished) showWarning(unpublished)
+        else showSuccess(t('cas.revokeSuccess', 'CA revoked'))
+        const codes = unpublished ? [] : revoked?.warning_codes || []
         if (codes.length) codes.forEach(code => showWarning(t(`cas.revokeWarnings.${code}`)))
-        else for (const w of revoked?.warnings || []) showWarning(w)
+        else if (!unpublished) for (const w of revoked?.warnings || []) showWarning(w)
         if (!queued && revoked?.id) onChanged?.({ ...data, ...revoked })
       } else if (isUserCert) {
         // id is the enrolment id, which only this route resolves; the
         // certificates route would look it up in a different table.
         const res = await userCertificatesService.revoke(id, reason)
         if (res?.data?.approval_required) queued = t('certificates.revocationApprovalRequired', { policy: res.data.policy_name })
-        else showSuccess(t('messages.success.other.revoked'))
+        else {
+          const localOnly = localOnlyRevocationWarning(res, t)
+          if (localOnly) showWarning(localOnly)
+          else showSuccess(t('messages.success.other.revoked'))
+        }
       } else {
         const res = await certificatesService.revoke(id, reason, options)
         const relatedRevoked = res?.data?.related_revoked

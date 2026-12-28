@@ -15,12 +15,13 @@ const RANK = { bad: 0, warn: 1, good: 2, muted: 3 }
 const DAY = 86400000
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0)
 
-/** The CRL of an authority: off (no distribution point), missing, stale or current with its next update. */
+/** The CRL of an authority: off (no distribution point), missing, incomplete (a revocation it lacks), stale or current with its next update. */
 function crlOf(ca, crls, now) {
   if (!ca.cdp_enabled) return { state: 'off' }
   if (!crls) return { state: 'unknown' }
   const crl = crls.get(ca.id)
   if (!crl) return { state: 'missing' }
+  if (crl.unlisted_revocations > 0) return { state: 'incomplete', next_update: crl.next_update }
   const next = serverMs(crl.next_update)
   if (crl.is_stale || (Number.isFinite(next) && next <= now)) return { state: 'stale', next_update: crl.next_update }
   return { state: 'current', next_update: crl.next_update }
@@ -32,6 +33,7 @@ function stateOf(ca, crl, now) {
   const left = daysUntil(ca.valid_to, now)
   if (status === 'revoked' || ca.revoked) return { tone: 'bad', key: 'revoked' }
   if (left !== null && left <= 0) return { tone: 'bad', key: 'expired' }
+  if (crl.state === 'incomplete') return { tone: 'bad', key: 'crlIncomplete' }
   if (crl.state === 'stale') return { tone: 'bad', key: 'crlStale' }
   if (crl.state === 'missing') return { tone: 'bad', key: 'crlMissing' }
   if (left !== null && left <= EXPIRY_WARN_DAYS) return { tone: 'warn', key: 'expiresIn', count: left }
@@ -89,7 +91,7 @@ export const daysSince = (date, now = Date.now()) => Math.max(1, Math.floor((now
 export function coverParts(data) {
   return [
     { key: 'current', value: n(data?.current), color: 'var(--good)' },
-    { key: 'toPublish', value: n(data?.stale) + n(data?.missing), color: 'var(--bad)' },
+    { key: 'toPublish', value: n(data?.stale) + n(data?.missing) + n(data?.incomplete), color: 'var(--bad)' },
     { key: 'noCdp', value: n(data?.no_cdp), color: 'var(--s0)' },
   ]
 }

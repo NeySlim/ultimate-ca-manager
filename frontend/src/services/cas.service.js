@@ -237,14 +237,21 @@ export const casService = {
    * Install an externally-generated CRL on a key-less/offline CA (#302).
    * - pass { pemContent } for pasted PEM
    * - pass { file } for an uploaded file (PEM or DER)
+   * - confirmMissing: the fingerprint of the revocations the CRL lacks (409), to install it without them
    */
-  async uploadCrl(id, { pemContent, file } = {}) {
+  async uploadCrl(id, { pemContent, file, confirmMissing } = {}) {
     if (file) {
       const fd = new FormData()
       fd.append('file', file)
+      if (confirmMissing) fd.append('confirm_missing', confirmMissing)
       return apiClient.upload(`/cas/${id}/crl`, fd)
     }
-    return apiClient.post(`/cas/${id}/crl`, { pem_content: pemContent })
+    return apiClient.post(`/cas/${id}/crl`, { pem_content: pemContent, ...(confirmMissing ? { confirm_missing: confirmMissing } : {}) })
+  },
+
+  /** The revocations the CRL served lacks, as CSV: what to revoke where the key is kept. all: every one the next CRL must carry. */
+  async missingRevocations(id, { all = false } = {}) {
+    return apiClient.get(`/cas/${id}/crl/missing?format=csv${all ? '&all=true' : ''}`, { responseType: 'blob' })
   },
 
   // Bulk operations

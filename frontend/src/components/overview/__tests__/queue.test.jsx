@@ -285,6 +285,16 @@ describe('row operations', () => {
     expect([0, 1].map((i) => control(i).textContent)).toEqual(['overview.queue.open', 'overview.queue.publish'])
   })
 
+  it('offers to publish a revocation that waits, unless its CA cannot sign, and says the cause', async () => {
+    api.getQueue.mockResolvedValue(answer([
+      row('revocation_unpublished', 1, { can_publish: false, cause: 'ca_offline', count: 2 }),
+      row('revocation_unpublished', 2, { can_publish: true, cause: 'signing_error', count: 1 })], { revocation_unpublished: 2 }))
+    show()
+    await screen.findByText('revocation_unpublished-1')
+    expect([0, 1].map((i) => control(i).textContent)).toEqual(['overview.queue.open', 'overview.queue.publish'])
+    expect(rows()[0].textContent).toContain('overview.cause.revocation_unpublished:2,revocation.publication.cause.ca_offline')
+  })
+
   it('without the write permission no row has an operation', async () => {
     api.can.mockReturnValue(false)
     api.getQueue.mockResolvedValue(three())

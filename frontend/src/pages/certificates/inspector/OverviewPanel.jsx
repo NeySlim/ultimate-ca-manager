@@ -18,6 +18,7 @@ import { sourceLabel, sourceOf, SOURCE_LABEL_KEYS } from '../certificateSources'
 import { usePermission } from '../../../hooks'
 import { useCertificateCaId } from '../../../hooks/useCertificateCa'
 import { acmeService } from '../../../services/acme.service'
+import { PublicationNotice } from '../../../components/PublicationNotice'
 import { CertDeploySection } from '../../../components/deploy/CertDeploySection'
 import { CertBadge } from '../CertBadge'
 import { stateOf } from '../certState'
@@ -283,6 +284,7 @@ export function OverviewPanel({ cert, title, openCa, onOpenRelated, onChanged, i
   const { t } = useTranslation()
   return (
     <>
+      {cert.revoked && <PublicationNotice publication={cert.revocation_publication} />}
       <div className="detail-overview" data-testid="certificate-overview">
         <Validity cert={cert} />
         <Identity cert={cert} onOpenRelated={onOpenRelated} onChanged={onChanged} idPrefix={idPrefix} />

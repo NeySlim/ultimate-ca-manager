@@ -1283,9 +1283,19 @@
     "uploadCrlHint": "UCM ne détient pas la clé privée de cette AC et ne peut donc pas publier sa CRL. Générez la CRL auprès de la clé hors ligne, puis téléversez-la ici (PEM ou DER). Elle est validée avec le certificat de l’AC et servie sur le point de distribution (CDP) de cette AC.",
     "uploadCrlPaste": "Coller la CRL PEM",
     "uploadCrlPick": "Choisir un fichier CRL (PEM ou DER)",
-    "uploadCrlTooLarge": "Fichier trop volumineux (max 5 Mo)",
+    "uploadCrlTooLarge": "Fichier trop volumineux (max 10 Mo)",
     "crlInstalled": "CRL externe installée",
     "crlInstalledCas": "CRL externe installée. AC révoquées : {{revoked}}, suspendues : {{held}}",
+    "crlInstalledIncomplete_one": "External CRL installed. It does not list {{count}} known revocation: clients still accept that certificate.",
+    "crlInstalledIncomplete_other": "External CRL installed. It does not list {{count}} known revocations: clients still accept those certificates.",
+    "crlLacks_one": "This CRL does not list {{count}} known revocation. If you install it, clients will accept that certificate again. Nothing is installed yet.",
+    "crlLacks_other": "This CRL does not list {{count}} known revocations. If you install it, clients will accept those certificates again. Nothing is installed yet.",
+    "crlLacksList": "Revocations missing from this CRL",
+    "crlLacksItem": "Serial {{serial}}, revoked on {{date}} ({{reason}})",
+    "crlLacksUnknown": "Certificate not held in UCM",
+    "crlInstallAnyway": "Install anyway",
+    "restoredPublished_one": "CA restored: {{count}} revocation made meanwhile is now on its CRL",
+    "restoredPublished_other": "CA restored: {{count}} revocations made meanwhile are now on its CRL",
     "crlInstallFailed": "Échec de l’installation de la CRL",
     "renewViaCsr": "Renouveler via CSR",
     "signatureScheme": "Schéma de signature RSA",
@@ -1359,7 +1369,7 @@
     "revokeWarning": "Elle ne peut plus signer de certificats, de CSR ni de sous-AC, et les clients qui valident la chaîne refusent les certificats qu’elle a émis.",
     "revokeSuccess": "AC révoquée",
     "revokeFailed": "Échec de la révocation de l’AC",
-    "revokedBanner": "Révoquée le {{date}} ({{reason}}). Publiée sur la CRL et l’OCSP de l’AC parente ; cette AC ne peut plus signer.",
+    "revokedBanner": "Revoked on {{date}} ({{reason}}). This CA can no longer sign.",
     "advancedConstraints": "Contraintes avancées (RFC 5280)",
     "pathLength": "Contrainte de longueur de chemin",
     "pathLengthPlaceholder": "Vide = illimité, 0 = AC feuille uniquement",
@@ -3052,6 +3062,7 @@
     "states": {
       "current": "À jour",
       "soon": "Moins de 24 h",
+      "incomplete": "Revocations missing",
       "expired": "Échue",
       "none": "Sans CRL"
     },
@@ -3066,6 +3077,9 @@
       "publication": "Publication"
     },
     "summaryNone": "Aucune CRL publiée pour cette autorité.",
+    "unlisted_one": "{{count}} revocation is not on this CRL: {{cause}}. Clients still accept that certificate.",
+    "unlisted_other": "{{count}} revocations are not on this CRL: {{cause}}. Clients still accept those certificates.",
+    "missingList": "Download the list",
     "summaryRevoked_one": "La CRL n° {{number}} liste {{count}} certificat révoqué.",
     "summaryRevoked_other": "La CRL n° {{number}} liste {{count}} certificats révoqués.",
     "summary": {
@@ -3458,6 +3472,37 @@
       "acme": "UCM la transmet à l’AC ACME qui l’a émis, qui la publie.",
       "acmeHold": "Une AC ACME ne connaît pas la suspension : seul UCM le refuse, les clients continuent de l’accepter.",
       "unsure": "UCM n’a pas la clé de son AC : la révocation peut n’atteindre aucun client."
+    },
+    "publication": {
+      "revoked": "Revoked in UCM.",
+      "partial": "OCSP answers the revocation, but the CRL does not list it yet: {{cause}}.",
+      "pending": "The revocation is not published: {{cause}}. Clients still accept the certificate.",
+      "bulk_one": "{{count}} revocation is not published: {{cause}}. {{todo}}",
+      "bulk_other": "{{count}} revocations are not published: {{cause}}. {{todo}}",
+      "cause": {
+        "ca_offline": "the issuing CA is offline",
+        "no_key": "UCM does not hold the key of the issuing CA",
+        "awaiting_certificate": "the issuing CA is awaiting its certificate",
+        "hsm_unreachable": "the HSM that holds the key of the issuing CA did not sign",
+        "key_unreadable": "the key of the issuing CA cannot be read on this server",
+        "key_mismatch": "the key of the issuing CA does not match its certificate",
+        "refused": "the compliance mode of the issuing CA refuses its CRL",
+        "signing_error": "the CRL could not be signed",
+        "not_signed_yet": "the CRL is not signed yet",
+        "not_served": "the issuing CA has neither CRL distribution nor OCSP"
+      },
+      "todo": {
+        "ca_offline": "Restore the CA, or revoke where its key is kept and upload the new CRL.",
+        "no_key": "Revoke where the key is kept, then upload the new CRL.",
+        "awaiting_certificate": "Install the certificate of the CA.",
+        "hsm_unreachable": "Check the HSM provider, then publish the CRL.",
+        "key_unreadable": "Check the database encryption key, then publish the CRL.",
+        "key_mismatch": "Import the matching key, then publish the CRL.",
+        "refused": "Publish the CRL to read what the mode refuses.",
+        "signing_error": "Publish the CRL again; the server log gives the error.",
+        "not_signed_yet": "Publish it now, or wait for the hourly pass.",
+        "not_served": "Turn on one of them."
+      }
     }
   },
   "details": {
@@ -9324,6 +9369,7 @@
         "approval_pending": "Approbation en attente",
         "scep_request_pending": "Requête SCEP en attente",
         "key_recovery_pending": "Récupération de clé en attente",
+        "revocation_unpublished": "Revocation not published",
         "crl_due": "CRL à publier",
         "crl_missing": "CRL en retard",
         "crl_refused": "CRL refusée",
@@ -9585,6 +9631,7 @@
       "approval_pending": "Approbation",
       "scep_request_pending": "Requête SCEP en attente",
       "key_recovery_pending": "Récupération de clé en attente",
+      "revocation_unpublished": "Revocation not published",
       "crl_due": "Publication de CRL",
       "crl_missing": "CRL manquante",
       "crl_refused": "CRL refusée",
@@ -9957,6 +10004,8 @@
       "approval_pending": "Une demande attend une décision",
       "scep_request_pending": "Un enrôlement SCEP attend une approbation",
       "key_recovery_pending": "Une demande de récupération de clé attend une approbation",
+      "revocation_unpublished_one": "{{count}} revocation is not on the CRL: {{cause}}",
+      "revocation_unpublished_other": "{{count}} revocations are not on the CRL: {{cause}}",
       "crl_due": "La CRL en cours atteint sa prochaine mise à jour",
       "crl_missing": "Le point de distribution est activé et aucune CRL n’existe",
       "crl_refused": "Un certificat est suspendu : le mode CA/Browser Forum refuse de signer la CRL tant que sa révocation n’est pas définitive ou que la suspension n’est pas levée",
@@ -10008,6 +10057,7 @@
         "revoked": "Révoquée",
         "expired": "Expirée",
         "crlStale": "CRL échue",
+        "crlIncomplete": "Revocations missing",
         "crlMissing": "CRL jamais publiée",
         "expiresIn_one": "Expire dans {{count}} j",
         "expiresIn_other": "Expire dans {{count}} j",
@@ -10033,6 +10083,7 @@
       "crlWhen": "CRL {{when}}",
       "crlCurrent": "CRL à jour",
       "crlStale": "CRL échue",
+      "crlIncomplete": "Revocations missing from the CRL",
       "crlStaleSince_one": "CRL échue depuis {{count}} j",
       "crlStaleSince_other": "CRL échue depuis {{count}} j",
       "crlMissing": "CRL jamais publiée",
@@ -10052,7 +10103,7 @@
     "revocation": {
       "part": {
         "current": "CRL à jour",
-        "toPublish": "CRL échue ou manquante",
+        "toPublish": "CRL to publish",
         "noCdp": "Sans point de distribution"
       },
       "sub": "Ce que les AC actives publient pour leurs certificats.",

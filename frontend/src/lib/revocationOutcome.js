@@ -1,12 +1,17 @@
+import { causeOf, publicationWarning } from './revocationPublication'
+
 // ACME has no hold: a hold is local by design, never a CA left to be told
 const HOLD_REASONS = new Set(['certificateHold', 'removeFromCRL'])
 const isHoldReason = (reason) => HOLD_REASONS.has(reason)
 
 // A revocation the issuing CA (ACME or Microsoft CA) was not told of stays local:
-// the server says so in `meta`, and its message is the warning to show.
+// the server says so in `meta`, and its message is the warning to show. One no CRL or OCSP
+// answer carries yet says what stops it.
 export function localOnlyRevocationWarning(res, t) {
   const meta = res?.meta || {}
-  if (!meta.acme_local_only && !meta.related_acme_local_only && !meta.msca_local_only) return null
+  if (!meta.acme_local_only && !meta.related_acme_local_only && !meta.msca_local_only) {
+    return publicationWarning(res?.data?.revocation_publication, t)
+  }
   return res?.message || t('revocation.revokedLocallyOnly')
 }
 
@@ -25,11 +30,19 @@ export function bulkLocalOnlyRevocationWarning(data, t, reason) {
   return t('revocation.bulkRevokedLocallyOnly', { count: ids.length, ids: ids.map(id => `#${id}`).join(', ') })
 }
 
+// The certificates of a bulk revocation no client learns of yet, one line per authority and cause
+export function bulkUnpublishedWarnings(data, t) {
+  return (data?.unpublished || []).filter((group) => group.status !== 'local').map((group) => {
+    const { cause, todo } = causeOf(group.cause, t)
+    return t('revocation.publication.bulk', { count: group.ids.length, cause, todo })
+  })
+}
+
 // An approved revocation flags the certificate it returns, with the single route's ACME warning
 export function approvedLocalOnlyRevocationWarning(certificate, t) {
   const acme = !!(certificate?.acme_local_only || certificate?.related_acme_local_only)
     && !isHoldReason(certificate?.reason)
   if (acme && certificate?.acme_message) return certificate.acme_message
-  if (!acme && !certificate?.msca_local_only) return null
+  if (!acme && !certificate?.msca_local_only) return publicationWarning(certificate?.revocation_publication, t)
   return t('revocation.revokedLocallyOnly')
 }
