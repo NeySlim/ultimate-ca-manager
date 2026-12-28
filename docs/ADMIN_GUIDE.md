@@ -701,6 +701,8 @@ removed after the commit.
 - **Revocation:** the CRL and the OCSP responder of the deleted CAs stop. Certificates still valid
   are deleted without being revoked: when relying parties must stop trusting them, revoke the top CA
   at its parent before deleting (it cannot be revoked afterwards), or remove it from the trust stores.
+  The final revocations already made are kept until each certificate expires, and the dialog says how
+  many: a CA imported again with the same name and key takes them back, and its next CRL lists them.
 - **CA/Browser Forum mode:** the certificates still valid of a CA of the tree in CA/Browser Forum
   mode are revoked before the deletion, and the dialog says how many. Each one goes through the usual
   revocation (audit entry, webhook, CRL, end of the mTLS sessions it opened) for the reason chosen in

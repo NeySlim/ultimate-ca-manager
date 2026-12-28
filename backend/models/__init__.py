@@ -45,6 +45,7 @@ from models.webhook_delivery import WebhookDelivery
 from models.key_recovery import KeyRecoveryRequest
 from models.revoked_serial import RevokedSerial
 from models.compromised_key import CompromisedKeyRecord
+from models.kept_revocation import KeptRevocation
 from models.generated_key import GeneratedKeyRecord
 from models.est_signer_cert import EstSignerCert
 from models.scep_ra_cert import ScepRaCert
@@ -81,7 +82,7 @@ __all__ = [
     "WebhookDelivery",
     "KeyRecoveryRequest",
     "ADConnectorConfig", "WindowsEnrollmentProfile", "WindowsProfileTemplate",
-    "AutoRenewalFailure", "RevokedSerial", "CompromisedKeyRecord", "GeneratedKeyRecord", "EstSignerCert", "ScepRaCert",
+    "AutoRenewalFailure", "RevokedSerial", "KeptRevocation", "CompromisedKeyRecord", "GeneratedKeyRecord", "EstSignerCert", "ScepRaCert",
     "DeployTarget", "DeployBinding", "CRLDeployBinding", "DeployDelivery",
     "ClusterCommand", "ClusterMaintenance", "ClusterNode", "SchedulerRequest", "EncryptionKey", "WebsocketRelayEvent",
     "SharedFile", "BackupArchive", "BackupArchiveChunk", "SecondFactorFailure", "FileRemoval", "BackgroundJob",

@@ -25,6 +25,12 @@ def _revoke(row, reason='keyCompromise', record=True):
     db.session.flush()
 
 
+def _revoked_leaf(issuer, refid):
+    row = _certificate_row(refid, issuer)
+    _revoke(row)
+    return row
+
+
 def _serial(row):
     return x509.load_pem_x509_certificate(base64.b64decode(row.crt)).serial_number
 
@@ -192,12 +198,67 @@ def test_a_hold_and_a_removed_ca_follow_the_archive(target):
     assert results['kept_revocations'] == {'count': 0, 'names': [], 'gone': [{'ca': 'follows-late', 'count': 1}]}
 
 
+def test_the_revocations_of_a_removed_ca_come_back_with_it(target):
+    """Made after the backup, removed by the replacement, imported again: its CRL still lists them."""
+    from models import CA, RevokedSerial
+    from models.kept_revocation import KeptRevocation
+    _user('returns-admin')
+    _authority_row('returns-ca')
+    blob = _snapshot()
+    late = _authority_row('returns-late')
+    serial = _serial(_revoked_leaf(late, 'returns-leaf'))
+    db.session.commit()
+    columns = {c.key: getattr(late[0], c.key) for c in CA.__table__.columns if c.key != 'id'}
+
+    _restore(blob)
+    assert [k.serial_number for k in KeptRevocation.query] == [str(serial)]
+    kept_blob = _snapshot()
+
+    # The archive carries them, and a replacement by an older one keeps them
+    KeptRevocation.query.delete()
+    db.session.commit()
+    _restore(kept_blob)
+    _restore(blob)
+    assert [k.serial_number for k in KeptRevocation.query] == [str(serial)]
+
+    db.session.add(CA(**columns))
+    db.session.commit()
+    assert KeptRevocation.query.count() == 0
+    assert RevokedSerial.query.filter_by(caref='returns-late').one().serial_number == str(serial)
+    assert serial in _next_crl('returns-late')[1]
+
+
+@pytest.mark.parametrize('mode', ['merge', 'replace'])
+def test_an_archive_taken_after_the_deletion_gives_them_to_the_ca_that_is_here(target, mode):
+    from models import CA, RevokedSerial
+    from services.ca_service import CAService
+    _user('gives-admin')
+    late = _authority_row('gives-late')
+    serial = _serial(_revoked_leaf(late, 'gives-leaf'))
+    db.session.commit()
+    columns = {c.key: getattr(late[0], c.key) for c in CA.__table__.columns if c.key != 'id'}
+    from models import Certificate
+    Certificate.query.filter_by(refid='gives-leaf').delete()
+    CAService.delete_ca(late[0].id)
+    blob = _snapshot(*(('users', 'kept_revocations') if mode == 'replace' else ()))
+    from models.kept_revocation import KeptRevocation
+    KeptRevocation.query.delete()
+    db.session.add(CA(**columns))
+    db.session.commit()
+    assert RevokedSerial.query.count() == 0
+
+    _restore(blob, mode=mode)
+
+    assert RevokedSerial.query.filter_by(caref='gives-late').one().serial_number == str(serial)
+    assert KeptRevocation.query.count() == 0
+
+
 def test_the_message_the_report_and_the_audit_name_them():
     from services.backup.restore_report import restore_audit_details, restore_info_lines, with_restore_warnings
     results = {'sections_carried': ['certificates'], 'kept_revocations': {
         'count': 7, 'names': ['a', 'b', 'c', 'd', 'e'], 'gone': [{'ca': 'Late CA', 'count': 2}]}}
     line = '7 revocation(s) made since the backup were kept: a; b; c; d; e and 2 more'
-    gone = 'CAs removed by the restore, with their revocations: Late CA (2)'
+    gone = 'CAs removed by the restore, their revocations kept in case the CA comes back: Late CA (2)'
     for text in (with_restore_warnings('Restored.', results), restore_audit_details('f', results),
                  '\n'.join(restore_info_lines(results))):
         assert line in text and gone in text

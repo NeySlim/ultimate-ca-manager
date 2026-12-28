@@ -11118,7 +11118,9 @@
       "certificate": "The approval requests about it stay.",
       "group": "A group that approves the requests of a policy is not deleted: choose another one in the policy first."
     },
-    "hsmKeysStay": "A key held in an HSM stays there, where it can still sign: delete it on the HSM page to destroy it."
+    "hsmKeysStay": "A key held in an HSM stays there, where it can still sign: delete it on the HSM page to destroy it.",
+    "keptRevocations_one": "{{count}} final revocation is kept: if this CA is imported again, its next CRL lists it.",
+    "keptRevocations_other": "{{count}} final revocations are kept: if this CA is imported again, its next CRL lists them."
   },
   "forbiddenPage": {
     "title": "您无权访问此页面",

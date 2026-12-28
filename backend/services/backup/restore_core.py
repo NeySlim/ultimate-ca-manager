@@ -242,7 +242,7 @@ def _release_pems(certificates) -> None:
 
 RESTORED_SECTIONS = set(GENERIC_SECTIONS) | {
     'users', 'certificate_authorities', 'certificates', 'revoked_serials',
-    'crl_number_counters', 'acme_accounts', 'acme_eab_credentials', 'configuration', 'groups',
+    'crl_number_counters', 'kept_revocations', 'acme_accounts', 'acme_eab_credentials', 'configuration', 'groups',
     'custom_roles', 'certificate_templates', 'trusted_certificates',
     'sso_providers', 'hsm_providers', 'hsm_keys', 'api_keys', 'smtp_config',
     'notification_config', 'certificate_policies', 'auth_certificates',
@@ -601,6 +601,7 @@ class RestoreCoreMixin:
             'https_server': 0,
             'revoked_serials': 0,
             'crl_number_counters': 0,
+            'kept_revocation_records': 0,
             'sections_not_restored': not_restored,
             'sections_carried': carried,
             'renamed': renamed,
@@ -918,6 +919,7 @@ class RestoreCoreMixin:
         self._restore_certificates(backup_data, results, master_key, plan)
         self._restore_revoked_serials(backup_data, results, plan)
         self._restore_crl_number_counters(backup_data, results)
+        self._restore_kept_revocations(backup_data, results)
         self._restore_acme_accounts(backup_data, results)
         self._restore_acme_eab_credentials(backup_data, results, plan)
         self._restore_settings(backup_data, results)
@@ -1380,6 +1382,20 @@ class RestoreCoreMixin:
             elif number > (counter.last_number or 0):
                 counter.last_number = number
             results['crl_number_counters'] += 1
+
+    def _restore_kept_revocations(self, backup_data: Dict, results: Dict) -> None:
+        """The revocations of CAs deleted since, here or on the source; a CA that is here takes its own."""
+        from services.crl.kept import restore_kept, take_back_all
+        rows = backup_data.get('kept_revocations') or []
+        for position, row in enumerate(rows):
+            tick(1)
+            if not all(isinstance(row.get(name), str) and row[name]
+                       for name in ('issuer_key', 'serial_number', 'revoked_at', 'valid_to')):
+                raise BackupSchemaError(
+                    f"Invalid backup: kept revocation {position} is malformed. Nothing has been changed.")
+        results['kept_revocation_records'] = restore_kept(rows)
+        db.session.flush()
+        take_back_all()
 
     def _restore_cas(self, backup_data: Dict, results: Dict, master_key: bytes,
                      plan=None) -> None:

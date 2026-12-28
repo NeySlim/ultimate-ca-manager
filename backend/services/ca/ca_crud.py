@@ -99,6 +99,10 @@ class CAcrudMixin:
         from services.cert.local_revocation import publish_before_deletion
         publish_before_deletion(ca)
 
+        # Its final revocations stay in force until each certificate expires (RFC 5280 §3.3)
+        from services.crl.kept import keep_revocations
+        kept_revocations = keep_revocations(ca)
+
         # Rows that must not outlive the authority. This used to sit in the
         # unit route, which is why the bulk route -- the other caller of this
         # service -- orphaned every one of them.
@@ -136,7 +140,8 @@ class CAcrudMixin:
         db.session.delete(ca)
         return SimpleNamespace(id=_ca_id, descr=_ca_descr, name=_ca_name, snapshot=_ca_snapshot,
                                files=_ca_files, scope_holders=scope_holders, closed=closed,
-                               closed_snapshots=closed_snapshots, enrolments=enrolments)
+                               closed_snapshots=closed_snapshots, enrolments=enrolments,
+                               kept_revocations=kept_revocations)
 
     @staticmethod
     def finish_ca_deletion(staged: SimpleNamespace, username: str) -> None:
@@ -162,7 +167,9 @@ class CAcrudMixin:
             resource_type='ca',
             resource_id=_ca_id,
             resource_name=_ca_name,
-            details=f'Deleted CA: {staged.descr}',
+            details=f'Deleted CA: {staged.descr}' + (
+                f'; {staged.kept_revocations} final revocation(s) kept for a CA of its name and key'
+                if staged.kept_revocations else ''),
         )
 
         for enrolment in staged.enrolments:

@@ -32,10 +32,12 @@ def keep_final_revocations(backup_data, replacement=None) -> Dict[str, Any]:
     None for a merge). ``{'count', 'names'}`` of those the archive does not carry, and ``'gone'``: the
     removed authorities that held some. No commit."""
     from services.crl.content import known_final_revocations
+    from services.crl.kept import keep_revocations
     from services.crl.missing import describe
     from utils.serial_format import canonical_serial
     archived = _archived_final(backup_data)
     doomed = replacement.doomed.get('certificate_authorities', set()) if replacement is not None else set()
+    leaving = {refid for (refid,) in db.session.query(CA.refid).filter(CA.id.in_(doomed))} if doomed else set()
     count, names, gone, staying = 0, [], [], []
     issuers = _issuers_with_revocations()
     for ca in CA.query.filter(CA.crt.isnot(None), CA.crt != '').order_by(CA.id).all():
@@ -44,6 +46,7 @@ def keep_final_revocations(backup_data, replacement=None) -> Dict[str, Any]:
         known = known_final_revocations(ca, refids=[ca.refid])
         if ca.id in doomed:
             if known:
+                keep_revocations(ca, leaving=leaving)
                 gone.append({'ca': ca.descr, 'count': len(known)})
             continue
         staying.append(ca.refid)
@@ -136,10 +139,11 @@ def kept_line(kept: Optional[Dict[str, Any]]) -> str:
 
 
 def gone_line(kept: Optional[Dict[str, Any]]) -> str:
-    """One sentence on the authorities removed with revocations of their own, '' when none."""
+    """One sentence on the authorities removed whose revocations are kept for their return, '' when none."""
     gone = (kept or {}).get('gone') or []
     if not gone:
         return ''
     listed = '; '.join(f"{one['ca']} ({one['count']})" for one in gone[:SHOWN])
     more = f' and {len(gone) - SHOWN} more' if len(gone) > SHOWN else ''
-    return f'CAs removed by the restore, with their revocations: {listed}{more}'
+    return ('CAs removed by the restore, their revocations kept in case the CA comes back: '
+            f'{listed}{more}')

@@ -52,6 +52,7 @@ B2_GRID = {
     ('GET', '/api/v2/cas/<int:ca_id>/cabf-preflight'): SCOPED,
     ('PATCH', '/api/v2/cas/<int:ca_id>'): GLOBAL_ONLY,
     ('DELETE', '/api/v2/cas/<int:ca_id>'): GLOBAL_ONLY,
+    ('GET', '/api/v2/cas/kept-revocations'): GLOBAL_ONLY,
     # delete:cas is never limited; delete:certificates must cover every CA of the tree (#490)
     ('GET', '/api/v2/cas/<int:ca_id>/delete-tree'): SCOPED,
     ('POST', '/api/v2/cas/<int:ca_id>/delete-tree'): SCOPED,

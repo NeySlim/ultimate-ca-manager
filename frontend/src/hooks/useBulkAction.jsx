@@ -184,7 +184,9 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
       )}
       {(asked?.action === 'renew' || asked?.action === 'delete') && (
         <BulkConfirmDialog title={title} message={t(asked.action === 'delete' ? `confirmDelete.effect.${EFFECT[type]}` : 'bulk.renewEffect')}
-          note={valid.length > 0 ? t('bulk.stillValid', { count: valid.length }) : inHsm && t('confirmDelete.hsmKeysStay')}
+          note={valid.length > 0 ? t('bulk.stillValid', { count: valid.length })
+            : [inHsm && t('confirmDelete.hsmKeysStay'), asked.kept > 0 && t('confirmDelete.keptRevocations', { count: asked.kept })]
+              .filter(Boolean).join(' ')}
           alternative={valid.length > 0 && canRevoke && { label: t('bulk.revokeFirst'), onClick: () => setAsked({ action: 'revoke', items: valid }) }}
           items={named} refused={oldInvalid || (valid.length > 0 && valid.length === asked.items.length)} confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
           onConfirm={() => execute(asked.action, asked.items, SEND[`${type}:${asked.action}`])} onClose={close}>
@@ -196,7 +198,16 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
     </>
   )
 
-  return { ask: (action, items) => { if (items.length) setAsked({ action, items }) }, execute, busy, dialogs }
+  const ask = (action, items) => {
+    if (!items.length) return
+    setAsked({ action, items })
+    if (type !== 'cas' || action !== 'delete') return
+    // Told once known: the deletion keeps the final revocations of these CAs
+    casService.keptRevocations?.(items.map((item) => item.id))
+      .then((kept) => setAsked((now) => (now?.items === items ? { ...now, kept } : now))).catch(() => {})
+  }
+
+  return { ask, execute, busy, dialogs }
 }
 
 export default useBulkAction

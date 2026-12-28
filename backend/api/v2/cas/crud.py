@@ -38,7 +38,7 @@ from services.audit_service import AuditService
 from services.smart_import.parser import PasswordNotTried, inspected_key
 import compliance_profiles
 from services.ca.signature_scheme import ca_pss_refusal, normalize_signature_scheme, pss_refusal
-from services.deletion_blockers import ca_deletion_blockers, first_blocker
+from services.deletion_blockers import MAX_BULK_IDS, ca_deletion_blockers, first_blocker
 from services.notification_service import NotificationService
 from utils.ca_profile import (
     default_digest_for_key_type,
@@ -1349,6 +1349,21 @@ def delete_ca(ca_id):
         db.session.rollback()
         logger.error(f"Failed to delete CA: {e}")
         return error_response('Failed to delete CA', 500)
+
+
+@bp.route('/api/v2/cas/kept-revocations', methods=['GET'])
+@require_auth(['delete:cas'])
+def kept_revocations_preview():
+    """How many revocations deleting the CAs ``ids`` (comma-separated) keeps for their return; changes nothing."""
+    from services.ca import tree_deletion
+    try:
+        ids = {int(part) for part in (request.args.get('ids') or '').split(',')}
+    except ValueError:
+        return error_response('ids must be a comma-separated list of CA ids', 400)
+    if len(ids) > MAX_BULK_IDS:
+        return error_response(f'Maximum {MAX_BULK_IDS} ids per request', 400)
+    cas = CA.query.filter(CA.id.in_(ids)).order_by(CA.id).all()
+    return success_response(data={'kept_revocations': tree_deletion.kept_revocations(cas)})
 
 
 # A route of its own (#490): the plain DELETE stays global only, this one weighs the caller's
