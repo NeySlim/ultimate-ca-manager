@@ -15,12 +15,14 @@ export function noticesOf(response) {
 
 const LINE_MS = 5000
 const LONGEST_MS = 20000
+const LINES_SHOWN = 6
 
-/** The warnings of one answer as one message, a line each: raised apart, only the last would be read. */
+/** The warnings of one answer as one message, a line each (raised apart, only the last would be read); past
+ * LINES_SHOWN, the number of those left out. */
 export function showWarnings(lines, showWarning) {
   const said = [...new Set(lines.filter(Boolean))]
   if (said.length === 1) showWarning(said[0])
-  else if (said.length) showWarning(said.join('\n'), Math.min(said.length * LINE_MS, LONGEST_MS))
+  else if (said.length) showWarning([...said.slice(0, LINES_SHOWN), ...(said.length > LINES_SHOWN ? [`… (+${said.length - LINES_SHOWN})`] : [])].join('\n'), Math.min(said.length * LINE_MS, LONGEST_MS))
   return said.length
 }
 

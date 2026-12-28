@@ -97,9 +97,9 @@ describe('OperationsPage bulk user deletion with unrevoked mTLS certificates', (
       message: '1 users deleted; mTLS certificate(s) #3 could not be revoked',
     })
     await deleteSelected()
-    await waitFor(() => expect(mocks.showWarning)
-      .toHaveBeenCalledWith('1 users deleted; mTLS certificate(s) #3 could not be revoked'))
-    expect(mocks.showWarning).toHaveBeenCalledWith('revocation.bulkRevokedLocallyOnly #4')
+    await waitFor(() => expect(mocks.showWarning).toHaveBeenCalledTimes(1))
+    expect(mocks.showWarning.mock.calls[0][0].split('\n')).toEqual([
+      'revocation.bulkRevokedLocallyOnly #4', '1 users deleted; mTLS certificate(s) #3 could not be revoked'])
   })
 
   it('does not warn when every certificate was revoked', async () => {
