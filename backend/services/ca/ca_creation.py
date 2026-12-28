@@ -899,7 +899,7 @@ class CACreationMixin:
             CADeletedDuringImport, CAKeyChanged, CAOffline, CertificateAlreadyHeld, CrossCertificateImport,
             LaterCertificateHeld, holds_certificate, holds_later_certificate, later_certificate_held_message,
             leave_former_revocation, lock_ca_row, refuse_compromised_ca_key, refused_as_cross_certificate,
-            stored_certificate_serial)
+            stored_certificate)
         from utils.ca_profile import validate_ca_certificate
         from utils.key_match import certificate_matches_private_key
 
@@ -1032,7 +1032,7 @@ class CACreationMixin:
             before_install(ca)
         from services.ca import previous_certs
         previous_certs.keep(ca, cert, previous_certs.CSR_RENEWAL if ca.csr else previous_certs.REINSTALLED, username)
-        old_serial = stored_certificate_serial(ca)
+        former = stored_certificate(ca)
         ca.crt = base64.b64encode(cert_pem).decode('utf-8')
         ca.subject = cert_subject
         ca.issuer = cert.issuer.rfc4514_string()
@@ -1051,7 +1051,7 @@ class CACreationMixin:
             cabf_activation.key_arrived(ca, had_key)
         # A certificate its issuer already revoked, by its register or its served external CRL (#494), arrives revoked
         from services.ca.ca_operations import CAOperationsMixin
-        leave_former_revocation(ca, cert, old_serial)
+        leave_former_revocation(ca, cert, former)
         recorded = ca.persisted_revocation() is not None
         arrives_revoked = CAOperationsMixin.apply_persisted_revocation(ca)
         revoked_by = 'already revoked by its issuer' if recorded else "revoked by the issuer's external CRL"

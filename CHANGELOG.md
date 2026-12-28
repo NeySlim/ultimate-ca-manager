@@ -16,7 +16,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - EST, SCEP and Windows enrollment: a certificate whose key was revoked as compromised, through another certificate, can no longer renew, nor sign in to EST. A renewal already approved is closed before its delivery.
 - SCEP and Windows enrollment: the renewal of a certificate no longer gives an extended key usage it lacks, unless the template sets the usages. A device could turn a client certificate into a server or a code signing one.
 - CAs: revoking a CA for a key compromise also revokes the other certificates of its key that UCM can revoke, those it had before and its cross-certificates, which stayed valid until now. For the other reasons, UCM names them and lets you choose.
-- CAs: a CA revoked for a key compromise no longer takes another certificate of the same key, whatever the import or installation used, and no renewal request is made for it. An external CA is no longer created on an HSM key recorded as compromised.
+- CAs: a CA revoked for a key compromise no longer takes another certificate of the same key, a cross-certificate included, whatever the import or installation used, and no renewal request is made for it. An external CA is no longer created on an HSM key recorded as compromised.
 - CAs: deleting a CA no longer loses the revocations it made. They are kept until each certificate expires, the window says how many, and a CA imported again with the same name and key lists them on its next CRL.
 - CAs: UCM no longer presents a cross-certificate of a revoked CA, in chains, protocols, deployments and AIA addresses.
 - CRL: every entry of an uploaded CRL is kept as a revocation, even when UCM does not hold the certificate. A listed certificate shows as revoked, OCSP answers revoked and an mTLS sign-in with it is refused; a cross-certificate or a replaced CA certificate it lists is revoked too.
@@ -75,7 +75,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - HSM: editing a provider created by the API without `tls_skip_verify`, `mount_path`, `location` or `use_managed_identity` asked for its secret again though nothing had changed. A default value sent or left out is now the same.
 - HSM: on a phone, a long error of a provider widened its panel and cut the text on the right.
 - Import: a large file no longer stops UCM from answering. Each private key is read once, the other requests are served meanwhile, and the certificates are written together at the end.
-- Restore: in a merge, a certificate renewed since the backup keeps its new certificate and key. The backup's one overwrote them without a word.
+- Restore: in a merge, a certificate or a CA renewed, signed or completed since the backup keeps its certificate, and a key the backup does not hold is kept. The backup overwrote or emptied them without a word.
 - SSH: the setup script of a user CA adds its key to the ones the server already trusts instead of replacing them. Every setup script writes its lines outside any `Match` block, checks what sshd reads, and puts the previous files back with an error when a check fails.
 - SSH: the command shown at the end of the host setup script runs once pasted. Its line endings held one backslash too many.
 - Messages: a warning, such as a revocation that is not published, stays on screen for its whole time. A success or the event of the same action replaced it at once, and only the last of several warnings was seen.
@@ -93,7 +93,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 
 - Renewals: renewing a certificate no longer revokes the one it replaces nor deletes its key. It is kept as a **previous version**, and by default revoked only once every deployment uses the new one and has reloaded its service. Without a deployment that can prove it, it stays valid until its end, and the window says so.
 - Renewals: Renew, the renewal of a selection, the automatic renewal settings and the deployment assistant let you choose what becomes of the previous version: revoke it once the new one is deployed, after a number of days, or now, or keep it until its end. A request for approval shows the choice to the approver.
-- Approvals: a request to revoke a renewed certificate shows its previous versions still valid, and the approval revokes those only. Where a policy submits revocations to approval, a renewal by an operator keeps the previous version.
+- Approvals: a request to revoke a renewed certificate shows its previous versions still valid, and the approval revokes those only. Where a policy submits revocations to approval, a renewal by an operator keeps the previous version, that of a public certificate included.
 - Public certificates: **Revoke old certificate after renewal** waits for the deployments that can prove the new certificate is in use. Without one, the previous version is revoked at once, as before.
 - Revocation: revoking a certificate also revokes its previous versions still valid, unless you say otherwise.
 - CAs: the revocation of a CA waits for approval when a policy of any CA whose CRL will list it requires one, and the request lists the certificates it revokes and those left valid.

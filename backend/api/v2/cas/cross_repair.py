@@ -35,7 +35,7 @@ def _run(action, message, ca_id, *args):
         ca, row, warnings = action(ca_id, *args, _username())
     except CrossCertError as e:
         db.session.rollback()
-        return error_response(e.message, e.status, details={'code': e.code})
+        return error_response(e.message, e.status, details=e.details, problem_type=e.problem_type)
     return success_response(data={**ca.to_dict(), 'cross_certificate': row.to_dict(), 'warnings': warnings},
                             message=message)
 

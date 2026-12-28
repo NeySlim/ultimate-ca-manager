@@ -112,3 +112,46 @@ it('a warning that stays gives way to a passing message and comes back: nothing 
   await wait(5100)
   expect(line()).toHaveTextContent('Restart needed.')
 })
+
+describe('a message that stays, raised over a passing warning', () => {
+  const cover = async () => {
+    await raise('showWarning', 'Not published.')
+    await wait(1000)
+    await raise('showError', 'Update failed.', { duration: 0, action: { label: 'Retry', onClick: () => {} } })
+    await wait(60000)
+    expect(line()).toHaveTextContent('Update failed.')
+  }
+
+  it.each(['showSuccess', 'showInfo'])('does not hold back %s, and stays under it', async (type) => {
+    await cover()
+    await raise(type, 'Saved.')
+    expect(line()).toHaveTextContent('Saved.')
+    await wait(5100)
+    expect(line()).toHaveTextContent('Update failed.')
+  })
+
+  it('is followed by the newest of the messages, not by each in turn, and the warning keeps its time', async () => {
+    await cover()
+    for (const n of [1, 2, 3]) await raise('showSuccess', `Certificate ${n} renewed.`)
+    expect(line()).toHaveTextContent('Certificate 3 renewed.')
+    await wait(5100)
+    expect(line()).toHaveTextContent('Update failed.')
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
+    expect(line()).toHaveTextContent('Not published.')
+    await wait(3500)
+    expect(line()).toHaveTextContent('Not published.')
+    await wait(700)
+    expect(line()).not.toHaveClass('visible')
+  })
+
+  it('leaves its time to what waited behind the warning before it', async () => {
+    await raise('showWarning', 'Not published.')
+    await raise('showSuccess', 'Revoked.')
+    await raise('showError', 'Update failed.', 0)
+    await wait(60000)
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
+    expect(line()).toHaveTextContent('Not published.')
+    await wait(5100)
+    expect(line()).toHaveTextContent('Revoked.')
+  })
+})

@@ -174,7 +174,7 @@ def report_lines(results: Dict[str, Any]) -> List[str]:
     for entries, said in (
             (ssh.get('kept'), '{} SSH revocation(s) the backup does not carry were kept in the KRL: '),
             (ssh.get('gone'), '{} SSH CA(s) removed by the restore, with their KRL: '),
-            (results.get('kept_certificates'), '{} certificate(s) renewed since the backup were kept: '),
+            (results.get('kept_certificates'), '{} certificate(s) or key(s) held here were kept over the backup: '),
             (results.get('planned_revocations'), '{} planned revocation(s) put back by the restore: ')):
         if entries:
             more = f' and {len(entries) - SHOWN} more' if len(entries) > SHOWN else ''

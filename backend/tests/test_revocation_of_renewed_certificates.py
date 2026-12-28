@@ -15,6 +15,8 @@ from services.cert.mixins.lifecycle import LifecycleMixin
 from tests.ca_scope_support import World
 from tests.test_approval_revoke_renew import _cert, _cert_row, _json, _login, _request, scoped  # noqa: F401  (fixture)
 from tests.test_compromised_key_every_door import _issue, _name
+from tests.test_related_certificates_pair import HYBRID
+from utils import key_algorithms
 from utils.key_codec import load_pem_bytes
 
 pytestmark = pytest.mark.usefixtures('drop_new_users', 'drop_new_cas_and_certificates')
@@ -57,6 +59,17 @@ def _approve(client, approval_id):
     r = _json(client, 'post', f'/api/v2/approvals/{approval_id}/approve')
     assert r.status_code == 200, r.data
     return r.get_json()['data']
+
+
+def _failing_on(version):
+    """``revoke_certificate``, which fails for that certificate alone."""
+    real = LifecycleMixin.revoke_certificate
+
+    def broken(cert_id, *args, **kwargs):
+        if cert_id == version:
+            raise RuntimeError('database is locked')
+        return real(cert_id, *args, **kwargs)
+    return broken
 
 
 def _rows(app, cid):
@@ -225,6 +238,27 @@ def test_a_request_that_names_old_certificates_waits_until_they_fall_too(app, au
     assert _rows(app, cid)[old] == (True, 'superseded')
 
 
+def test_a_previous_version_that_fails_leaves_the_request_decided(app, auth_client, create_user, scoped, monkeypatch):  # noqa: F811
+    """The record revoked meanwhile: the vote was lost with the failure, on a request still said to be open."""
+    ca, _pid = scoped('moot-fails')
+    cid = scoped.cert(ca, 'moot-fails.example.test')
+    operator, _user = _login(app, create_user)
+    old = _cert(app, cid)['serial']
+    version = _renew(auth_client, cid)['previous_version']['id']
+    approval_id = _held(_revoke(operator, cid))
+    _revoke(auth_client, cid, revoke_previous=False)
+    with monkeypatch.context() as m:
+        m.setattr(LifecycleMixin, 'revoke_certificate', staticmethod(_failing_on(version)))
+        done = _approve(auth_client, approval_id)['certificate']
+    assert [r['serial_number'] for r in done['previous_not_revoked']] == [old] and done['previous_not_revoked'][0]['retried']
+    request = _request(app, approval_id)
+    assert (request.status, request.certificate_id) == ('approved', cid)
+    with app.app_context():
+        assert [v['action'] for v in request.votes_now()] == ['approve']
+        assert versions.process_previous_versions()['revoked'] == 1
+    assert _rows(app, cid)[old] == (True, 'superseded')
+
+
 # --------------------------------------------------------------- the same key
 
 def _without_ski(app, *ids):
@@ -290,6 +324,30 @@ def test_a_certificate_of_the_key_is_found_whatever_its_identifier(app, auth_cli
     assert [c['id'] for c in left['certificates']] == [two] and left['others'] is False
 
 
+@pytest.mark.skipif(not key_algorithms.mldsa_supported(), reason='this build has no ML-DSA')
+@pytest.mark.parametrize('door', ['single', 'bulk', 'approval', 'alone'])
+def test_the_key_of_the_related_member_is_looked_up_too(app, auth_client, create_user, create_ca, scoped, door):  # noqa: F811
+    """Revoked together as compromised: what stays valid on the key of either member is named."""
+    ca, name = (scoped('pair-key')[0] if door == 'approval' else create_ca(cn=f'Pair {_name("k")[:20]}')), _name('pair')
+    r = _json(auth_client, 'post', CERTS, {'cn': name, 'ca_id': ca['id'], 'validity_days': 30, 'hybrid': HYBRID})
+    assert r.status_code == 201, r.data
+    a, b = (r.get_json()['data'][which]['id'] for which in ('certificate', 'related'))
+    with app.app_context():
+        key = serialization.load_pem_private_key(
+            load_pem_bytes(db.session.get(Certificate, a).prv, context='test'), None)
+    twin = _issue(auth_client, create_ca(cn=f'Twin {_name("t")[:20]}')['id'], key, _name('twin'))
+    if door == 'approval':
+        operator, _user = _login(app, create_user)
+        done = _approve(auth_client, _held(_revoke(operator, b, 'keyCompromise')))['certificate']
+    elif door == 'bulk':
+        done = _json(auth_client, 'post', f'{CERTS}/bulk/revoke',
+                     {'ids': [b], 'reason': 'keyCompromise'}).get_json()['data']
+    else:
+        done = _revoke(auth_client, b, 'keyCompromise', revoke_related=door == 'single')['data']
+    left = done.get('same_key_certificates')
+    assert ([c['id'] for c in left['certificates']] if left else []) == ([] if door == 'alone' else [twin])
+
+
 def test_another_reason_names_nothing(app, auth_client, create_ca):
     ca, key = create_ca(cn=f'Other reason {_name("c")[:20]}'), ec.generate_private_key(ec.SECP256R1())
     one, _two = (_issue(auth_client, ca['id'], key, _name(n)) for n in ('one', 'two'))
@@ -308,14 +366,8 @@ def test_a_previous_version_that_could_not_be_revoked_is_said_then_taken_again(
     old = _cert(app, cid)['serial']
     with app.app_context():
         version = renew_certificate_in_place(db.session.get(Certificate, cid), rekey=rekey, username='t')['previous_id']
-    real = LifecycleMixin.revoke_certificate
-
-    def broken(cert_id, *args, **kwargs):
-        if cert_id == version:
-            raise RuntimeError('database is locked')
-        return real(cert_id, *args, **kwargs)
     with monkeypatch.context() as m:
-        m.setattr(LifecycleMixin, 'revoke_certificate', staticmethod(broken))
+        m.setattr(LifecycleMixin, 'revoke_certificate', staticmethod(_failing_on(version)))
         body = _revoke(auth_client, cid, reason)
     assert body['data']['previous_not_revoked'] == [{'id': version, 'serial_number': old, 'retried': True}], body
     assert f'Previous versions not revoked: {old}' in body['message'] and 'tries again' in body['message']

@@ -1155,6 +1155,8 @@ POST   /api/v2/cas/{ca_id}/cross-sign
 ```json
 {"certificate": "-----BEGIN CERTIFICATE-----...", "served": false}
 ```
+`409`, problem type `urn:ucm:problem:compromised-key` and `details.code` `ca_key_compromised`, when the key is
+recorded as [compromised](#compromised-keys), unless the certificate arrives revoked by its issuer.
 
 **Serve or stop serving** (`PATCH`): `{"served": true}`. Serving another one of the same CA un-serves the first.
 
@@ -1631,7 +1633,7 @@ certificate, by its serial, and the previous versions the request names.
 read them. One that could not be revoked carries `retried`: when `true`, UCM tries again every five minutes.
 
 **`same_key_certificates`**, after a revocation for `keyCompromise`, names the certificates still valid on the same
-key, which must be revoked too: `certificates` (`id`, `name`, `serial_number`), those the caller may read, and
+key, or on that of the related certificate revoked with it, which must be revoked too: `certificates` (`id`, `name`, `serial_number`), those the caller may read, and
 `others`, `true` when there are some it may not read. `null` when there is none. The bulk revocation gives one for the
 whole batch, and an approved revocation gives it in `certificate`.
 
@@ -5659,6 +5661,9 @@ A failure answers `409` when the renewal is blocked before the CA (account gone,
 as compromised, DNS provider disabled) and `422` otherwise, with the reason; both are counted
 on the order and emit `acme_order.renewal_failed`. `409` also answers while another renewal or
 finalization of the order runs, and that one is not counted.
+
+Where a policy requires approval to revoke the certificate, only an administrator revokes it by renewing the
+order: for anyone else the replaced certificate is kept, whatever `acme.revoke_on_renewal` says.
 
 ### Register ACME Account
 ```http

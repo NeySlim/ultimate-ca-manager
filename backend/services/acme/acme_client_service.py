@@ -1718,7 +1718,7 @@ class AcmeClientService:
         return True
 
     def finalize_order(self, order: AcmeClientOrder, *, renews: Optional[AcmeClientOrder] = None,
-                       lease=None) -> Tuple[bool, str, Optional[int]]:
+                       lease=None, requester=None) -> Tuple[bool, str, Optional[int]]:
         """Finalize ``order``, download its certificate and import it: ``(success, message, certificate_id)``.
 
         First issuance (``renews`` None): the certificate goes into a new row, which ``order``
@@ -1733,6 +1733,7 @@ class AcmeClientService:
         valid) is resumed with that key, the external CSR (key_source csr) or the key of the
         source certificate (reuse). ``lease`` is refreshed before the request and before the
         import: once lost, this finalization stops and leaves the order to its new holder.
+        ``requester`` is the user who renews, None for the schedule (``_replaced_choice``).
         """
         try:
             status, data = self.check_order_status(order)
@@ -1796,7 +1797,7 @@ class AcmeClientService:
             cert_pem = self._select_certificate_chain(cert_resp)
 
             if renews is not None:
-                return self._complete_renewal(order, renews, cert_pem, key_pem, cert_url)
+                return self._complete_renewal(order, renews, cert_pem, key_pem, cert_url, requester)
 
             cert_id = self._import_certificate(
                 cert_pem=cert_pem,
@@ -1844,7 +1845,7 @@ class AcmeClientService:
             logger.warning(f"Could not parse cert notAfter for order {order.id}: {parse_err}")
             return None
 
-    def _complete_renewal(self, order, renews, cert_pem, key_pem, cert_url):
+    def _complete_renewal(self, order, renews, cert_pem, key_pem, cert_url, requester=None):
         """The renewal half of finalize_order: certificate written, ``renews`` updated and
         ``order`` deleted in one commit."""
         from services.acme import client_certificates
@@ -1861,13 +1862,14 @@ class AcmeClientService:
             return False, str(exc), None
         if in_place:
             from services.cert import versions
+            choice = self._replaced_choice(row, requester)  # judged on the certificate replaced
             captured = versions.capture(row)
             try:
                 client_certificates.write_renewed(row, cert_pem, key_pem, now)
                 db.session.flush()
                 # The certificate and key replaced stay a row of their own, told to the CA under this
                 # order's account when it is revoked
-                renews.add_replaced(versions.store(row, captured, self._replaced_choice(row.id), now))
+                renews.add_replaced(versions.store(row, captured, choice, now))
             except ValueError as exc:
                 db.session.rollback()
                 self._record_finalize_failure(order, str(exc))
@@ -1913,14 +1915,20 @@ class AcmeClientService:
         return True, "Certificate renewed and imported successfully", cert_id
 
     @staticmethod
-    def _replaced_choice(cert_id):
+    def _replaced_choice(cert, requester=None):
         """``acme.revoke_on_renewal``: revoked once the deployments put the new one in service, at once
-        without one that can tell; off, kept until its end."""
+        without one that can tell; off, kept until its end. *requester*, the user who renews, keeps what a
+        policy submits to approval (``renewal_choice``); the schedule has none."""
+        from services.approval_gate import renewal_choice
         from services.cert import versions
+        if requester is not None:
+            kept, _policy = renewal_choice(requester, cert)
+            if kept is not None:
+                return kept
         setting = SystemConfig.query.filter_by(key='acme.revoke_on_renewal').first()
         if setting is None or setting.value != 'true':
             return versions.Choice(versions.KEEP)
-        ready = versions.deployment_proof(cert_id) in ('ready', 'paused')
+        ready = versions.deployment_proof(cert.id) in ('ready', 'paused')
         return versions.Choice(versions.AFTER_DEPLOYMENT if ready else versions.NOW)
 
     @staticmethod

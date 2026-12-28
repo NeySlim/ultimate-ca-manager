@@ -77,15 +77,16 @@ def keep_revocations(ca: CA, leaving=()) -> int:
 
 
 def _keep(connection, rows) -> None:
-    """One statement; a serial already kept takes the later deletion's facts, the register's last word."""
+    """A serial already kept takes the later deletion's facts, the register's last word. One statement for all
+    the rows, never one per batch: compiling its values would hold SQLite's write lock for seconds."""
     if connection.dialect.name == 'postgresql':
         from sqlalchemy.dialects.postgresql import insert as upsert
     else:
         from sqlalchemy.dialects.sqlite import insert as upsert
-    statement = upsert(KEPT).values(rows)
+    statement = upsert(KEPT)
     connection.execute(statement.on_conflict_do_update(
         index_elements=['issuer_key', 'serial_number'],
-        set_={name: statement.excluded[name] for name in COPIED if name != 'serial_number'}))
+        set_={name: statement.excluded[name] for name in COPIED if name != 'serial_number'}), rows)
 
 
 def take_back(ca: CA, connection=None, leaving=()) -> int:

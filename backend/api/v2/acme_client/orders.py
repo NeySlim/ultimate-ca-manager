@@ -839,7 +839,7 @@ def renew_order(order_id):
         RenewalBlocked, RenewalInProgress, record_renewal_failure, renew_certificate)
 
     try:
-        success, message = renew_certificate(order)
+        success, message = renew_certificate(order, requester=g.current_user)
 
         if success:
             AuditService.log_action(

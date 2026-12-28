@@ -5,6 +5,7 @@ import pytest
 
 from models import CA, RevokedSerial, db
 from models.ca_cross_certificate import CACrossCertificate
+from services.compromised_keys import PROBLEM_TYPE
 from services.smart_import.importer import SmartImporter
 from tests.fixtures.cross_pki import build_cross_pki, make_cert, new_key, openssl_verify, pem
 from utils.datetime_utils import utc_now
@@ -180,6 +181,35 @@ def test_detach_then_reattach_keeps_the_issuers_revocation(app, auth_client, pki
     assert auth_client.delete(_url(b, xid)).status_code == 204
     again = _attach(auth_client, b, pki.cross_b).get_json()['data']
     assert again['revoked'] is True
+
+
+def _cross_import(route, **form):
+    return lambda client, b, cert: client.post(route, data={'pem_content': pem(cert), 'import_key': 'false', **form})
+
+
+@pytest.mark.parametrize('door', [
+    lambda client, b, cert: _attach(client, b, cert, served=True), _cross_import('/api/v2/cas/import'),
+    _cross_import('/api/v2/cas/import', cross_mode='attach'), _cross_import('/api/v2/certificates/import'),
+], ids=['attach', 'ca import', 'ca import, attach', 'cert import'])
+def test_a_compromised_key_takes_no_new_cross_certificate(app, auth_client, pki, cas, door):
+    _, b = cas
+    xid = _attach(auth_client, b, pki.cross_b).get_json()['data']['id']
+    r = auth_client.post(_url(b, xid, '/revoke'), json={'reason': 'keyCompromise'})
+    assert r.status_code == 200, r.data
+    again = make_cert(pki.name_b, pki.key_b, pki.name_a, pki.key_a, days=90)
+    r = door(auth_client, b, again)
+    body = r.get_json()
+    assert (r.status_code, body['type'], body['details']['code']) == (409, PROBLEM_TYPE, 'ca_key_compromised'), body
+    assert 'new key' in body['message']
+    with app.app_context():
+        assert [row.id for row in CACrossCertificate.query.filter_by(ca_id=b)] == [xid]
+        # A bundle says why it leaves it out
+        result = SmartImporter().execute(pem(again))
+        assert 'revoked as compromised' in ' '.join([*result.warnings, *result.errors]), vars(result)
+        assert CACrossCertificate.query.filter_by(ca_id=b).count() == 1
+    # The one revoked comes back, revoked
+    assert auth_client.delete(_url(b, xid)).status_code == 204
+    assert _attach(auth_client, b, pki.cross_b).get_json()['data']['revoked'] is True
 
 
 def test_row_of_another_ca_is_not_found(auth_client, pki, cas):

@@ -4,7 +4,7 @@ import base64
 import hashlib
 import logging
 
-from asn1crypto import x509 as asn1_x509
+from asn1crypto import core, x509 as asn1_x509
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
 from sqlalchemy import or_
@@ -22,7 +22,8 @@ def _key_identifiers(cert) -> set:
     """The SKIs a CA may give the key of *cert*, as ``Certificate.ski`` writes them (RFC 5280 §4.2.1.2, RFC 7093 §2)."""
     tbs = asn1_x509.Certificate.load(x509.load_pem_x509_certificate(base64.b64decode(cert.crt)).public_bytes(Encoding.DER))
     info = tbs['tbs_certificate']['subject_public_key_info']
-    spki, bits = info.dump(), bytes(info['public_key'].contents[1:])
+    spki = info.dump()
+    bits = bytes(core.Sequence.load(spki)[1].contents[1:])  # by position: asn1crypto does not know every algorithm
     sha1 = hashlib.sha1(bits, usedforsecurity=False).digest()
     named = {sha1, bytes([0x40 | sha1[-8] & 0x0f]) + sha1[-7:], hashlib.sha1(spki, usedforsecurity=False).digest()}
     for name in ('sha256', 'sha384', 'sha512'):
@@ -49,15 +50,22 @@ def _sharing(certs) -> list:
     return [row.id for row in rows if certificate_key_sha256(row.crt) in digests]
 
 
+def _compromised(cert) -> bool:
+    return bool(cert.revoked) and normalize_revocation_reason(cert.revoke_reason) == 'keyCompromise'
+
+
 def still_valid(cert_ids) -> dict:
     """``{'certificates': [...], 'others': bool}``: those the caller may read, and whether there are some it
-    may not, for the certificates *cert_ids* that are revoked for keyCompromise; {} when none is left."""
+    may not, for the certificates *cert_ids* that are revoked for keyCompromise, and the related member of
+    each revoked so too; {} when none is left."""
     from auth.ca_scope import covers_certificate
+    from services.cert.related_pair import revocation_partner
     found, cert_ids = set(), list(cert_ids)
     try:
         for start in range(0, len(cert_ids), _AT_ONCE):
-            revoked = [cert for cert in Certificate.query.filter(Certificate.id.in_(cert_ids[start:start + _AT_ONCE]))
-                       if cert.revoked and normalize_revocation_reason(cert.revoke_reason) == 'keyCompromise']
+            revoked = {cert for cert in Certificate.query.filter(Certificate.id.in_(cert_ids[start:start + _AT_ONCE]))
+                       if _compromised(cert)}
+            revoked |= {partner for partner in map(revocation_partner, revoked) if partner and _compromised(partner)}
             found.update(_sharing(revoked) if revoked else ())
     except Exception as e:  # noqa: BLE001 - the revocation stands: it is not answered as failed
         logger.error("Certificates of a compromised key not looked up: %s", e, exc_info=True)
