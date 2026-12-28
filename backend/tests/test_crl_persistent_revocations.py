@@ -321,6 +321,15 @@ class TestFullCrl:
         assert set(_entries(_full_crl(ca))) == {SERIAL_A}
         assert set(_entries(_full_crl(ca))) == set()
 
+    def test_the_purge_leaves_what_expired_since_the_last_crl(self, backend):
+        ca, _, _ = _make_ca()
+        CRLService.generate_crl(ca.id).this_update = _now() - timedelta(hours=2)
+        db.session.commit()
+        _persist(ca, str(SERIAL_A), revoked_at=_now() - timedelta(hours=1), valid_to=_now() - timedelta(minutes=1))
+        assert CRLQueryMixin.purge_stale_revoked_serials(ca.id) == 0
+        assert set(_entries(_full_crl(ca))) == {SERIAL_A}
+        assert CRLQueryMixin.purge_stale_revoked_serials(ca.id) == 1
+
     def test_two_renewals_list_the_two_replaced_serials(self, backend):
         """Scenario 2: three serials, the two replaced ones are superseded on
         the CRL, the current one is absent."""
