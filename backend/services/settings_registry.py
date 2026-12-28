@@ -32,6 +32,7 @@ import logging
 from typing import Any, Callable, Optional
 
 from utils.request_fields import CHECKED, number, whole_number
+from utils.row_id import row_id
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +110,11 @@ def json_list(raw: str, default):
     except (TypeError, ValueError):
         return default
     return parsed if isinstance(parsed, list) else default
+
+
+def stored_id(raw):
+    """The row a stored setting names by its number, None when it is not one."""
+    return row_id(whole_number(raw))
 
 
 class Setting:

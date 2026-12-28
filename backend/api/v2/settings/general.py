@@ -4,7 +4,7 @@ Settings - General settings + Certificate Transparency routes
 
 from flask import g, request
 from auth.unified import has_permission, require_auth
-from services.settings_registry import DATE_FORMATS, SETTINGS, THEME_FAMILIES, THEME_MODES, Number, effective
+from services.settings_registry import DATE_FORMATS, SETTINGS, THEME_FAMILIES, THEME_MODES, Number, effective, stored_id
 from utils.response import success_response, error_response
 from models import db, Certificate
 from services.audit_service import AuditService
@@ -34,7 +34,8 @@ from utils import admin_allowlist
 import compliance_profiles
 from utils.public_endpoints import validate_admin_base_url, validate_protocol_base_url
 from utils.request_fields import (
-    BOOL, CHECKED, LIST, Body, Field, accepts, nullable, row_id, text, whole_number)
+    BOOL, CHECKED, LIST, Body, Field, accepts, nullable, text, whole_number)
+from utils.row_id import row_id
 from utils.ssrf_protection import validate_url_not_cloud_metadata
 
 logger = logging.getLogger(__name__)
@@ -203,7 +204,7 @@ def _general_settings_response():
         # ACME public endpoint (local server + proxy directory URLs behind reverse proxy)
         'acme_public_vhost': get_config('acme_public_vhost', ''),
         'acme_public_port': effective('acme_public_port'),
-        'acme_public_tls_cert_id': row_id(get_config('acme_public_tls_cert_id')),
+        'acme_public_tls_cert_id': stored_id(get_config('acme_public_tls_cert_id')),
         'date_format': effective('date_format'),
         'show_time': effective('show_time'),
         # Password policy

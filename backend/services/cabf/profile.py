@@ -73,12 +73,12 @@ def acme_issuing_cas() -> list:
     """The CAs ACME issues from: the default one and those of the ACME domains."""
     from models import CA
     from models.acme_models import AcmeDomain, AcmeLocalDomain
-    from utils.request_fields import row_id
+    from services.settings_registry import stored_id
     out = []
     value = _default_acme_ca()
     if value:
         out.append(CA.query.filter_by(refid=value).first() or (
-            CA.query.get(row_id(value)) if row_id(value) else None))
+            CA.query.get(stored_id(value)) if stored_id(value) else None))
     ids = {d.issuing_ca_id for d in AcmeDomain.query.all() if d.issuing_ca_id}
     ids |= {d.issuing_ca_id for d in AcmeLocalDomain.query.all() if d.issuing_ca_id}
     out += [CA.query.get(i) for i in sorted(ids)]

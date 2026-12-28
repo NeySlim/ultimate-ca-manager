@@ -3741,7 +3741,7 @@ The numbers of the general settings and their bounds; anything else answers `400
 | `audit_retention_days` | 7 to 1825, or 0 (kept for ever) | 0 |
 | `http_protocol_port` | 1024 to 65535, or 0 (off) | 8080 |
 
-A stored value that is not one of them (written by an older version or straight into the database) never closes UCM: text, a negative number or a 0 with no meaning reads as the default, a number outside the bounds as the nearest bound (as the default for a port, `audit_retention_days` and `key_recovery_approval_hours`), and the system log names the setting once. The screen and `GET` show the value in force.
+A stored value that is not one of them (written by an older version or straight into the database) never closes UCM: text, a negative number or a 0 with no meaning reads as the default, a number outside the bounds as the nearest bound (as the default for a port, `audit_retention_days` and `key_recovery_approval_hours`), and the system log names the setting once. The screen and `GET` show the value in force, with one exception: a `backup_retention_days` of 0 or below shows the default but removes no archive until it is saved again.
 
 `timezone` is an IANA name (`Europe/Paris`, `UTC`).
 

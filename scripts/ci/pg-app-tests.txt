@@ -262,3 +262,5 @@ tests/test_one_decision_per_request.py
 tests/test_approval_terms_changes.py
 tests/test_scep_request_terms.py
 tests/test_issuance_clock.py
+tests/test_strict_request_fields.py
+tests/test_settings_unusable_values.py

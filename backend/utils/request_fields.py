@@ -10,6 +10,7 @@ from difflib import get_close_matches
 from functools import wraps
 
 from utils.response import error_response
+from utils.row_id import row_id
 
 _SHOWN = 60
 
@@ -25,12 +26,6 @@ def whole_number(value):
     if isinstance(value, str) and re.fullmatch(r'\s*[+-]?[0-9]{1,40}\s*', value):
         return int(value)
     return None
-
-
-def row_id(value):
-    """``value`` as the id of a row, None when no row can have it (a 32-bit column)."""
-    parsed = whole_number(value)
-    return parsed if parsed is not None and 0 < parsed <= 2147483647 else None
 
 
 class Field:

@@ -15,9 +15,9 @@ from utils.acme_public_url import get_acme_public_base, get_acme_proxy_public_ba
 from models import db, SystemConfig
 from utils.acme_debug import clear_acme_debug_cache
 from services.audit_service import AuditService
-from services.settings_registry import SETTINGS, effective
+from services.settings_registry import SETTINGS, effective, stored_id
 from utils.request_fields import (
-    BOOL, CHECKED, OPTIONAL_ID, Body, accepts, nullable, row_id, text, whole_number)
+    BOOL, CHECKED, Body, accepts, nullable, text, whole_number)
 from services.acme.acme_client_service import (
     ACCOUNT_KEY_TYPES, CERT_KEY_TYPES, fips_key_type_refusal, get_stored_tls_alpn_port,
 )
@@ -90,7 +90,7 @@ def get_settings():
     proxy_acme_account_id = None
     proxy_account = None
     if proxy_account_id_cfg:
-        proxy_acme_account_id = row_id(proxy_account_id_cfg.value)
+        proxy_acme_account_id = stored_id(proxy_account_id_cfg.value)
     if proxy_acme_account_id:
         proxy_account = db.session.get(AcmeClientAccount, proxy_acme_account_id)
 
@@ -188,8 +188,7 @@ def _upstream_urls_refusal(data):
     **{key: nullable(text(secret=True)) for key in ('eab_hmac_key', 'proxy_eab_hmac_key')},
     **{key: CHECKED for key in (
         'environment', 'dns01_resolver_mode', 'dns01_nameservers', 'dns_update_port', 'key_type',
-        'account_key_type', 'proxy_upstream_mode')},
-    'proxy_acme_account_id': OPTIONAL_ID,
+        'account_key_type', 'proxy_upstream_mode', 'proxy_acme_account_id')},
 }, read_only=(
     'has_staging_account', 'has_production_account', 'proxy_email', 'proxy_registered', 'proxy_account_url',
     'proxy_account_registered', 'proxy_eab_hmac_key_set', 'eab_hmac_key_set', 'acme_public_base_url',
@@ -435,9 +434,8 @@ def update_settings():
                 db.session.delete(cfg)
             updates.append('proxy_acme_account_id')
         else:
-            try:
-                account_id = int(raw)
-            except (TypeError, ValueError):
+            account_id = whole_number(raw)  # no boolean: true would be account 1
+            if account_id is None:
                 return error_response('proxy_acme_account_id must be an integer', 400)
             if account_id not in account_ids:
                 return error_response('ACME CA account not found', 404)
@@ -481,7 +479,7 @@ def update_settings():
     if 'reset_proxy_account' in data and data['reset_proxy_account']:
         from models import AcmeClientAccount
         account_id_cfg = SystemConfig.query.filter_by(key='acme.proxy.acme_account_id').first()
-        account_id = row_id(account_id_cfg.value) if account_id_cfg else None
+        account_id = stored_id(account_id_cfg.value) if account_id_cfg else None
         acct = db.session.get(AcmeClientAccount, account_id) if account_id else None
         if acct:
             acct.account_url = None
@@ -492,7 +490,7 @@ def update_settings():
     if 'proxy_eab_kid' in data or 'proxy_eab_hmac_key' in data:  # empty without an account: a GET sent back
         from models import AcmeClientAccount
         account_id_cfg = SystemConfig.query.filter_by(key='acme.proxy.acme_account_id').first()
-        account_id = row_id(account_id_cfg.value) if account_id_cfg else None
+        account_id = stored_id(account_id_cfg.value) if account_id_cfg else None
         acct = db.session.get(AcmeClientAccount, account_id) if account_id else None
         if acct is None and (data.get('proxy_eab_kid') or data.get('proxy_eab_hmac_key')):
             return error_response('Select the CA account the ACME proxy uses first', 400)

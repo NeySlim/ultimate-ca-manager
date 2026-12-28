@@ -15,8 +15,7 @@ from fips_mode import FipsRestricted
 from models import CA, SystemConfig, db
 from services.scep.crypto_helpers import create_degenerate_pkcs7, create_signed_pkcs7
 from services.scep.scep_service import SCEPService
-from services.settings_registry import effective
-from utils.request_fields import row_id
+from services.settings_registry import effective, stored_id
 from utils.signing_ca import chain_refusal
 from utils.trusted_proxy import client_ip
 
@@ -115,7 +114,7 @@ def get_scep_service(profile_slug=None, with_ra=False):
             return _reject("No CA configured for SCEP")
 
         # Find CA
-        ca = (db.session.get(CA, row_id(ca_id)) if row_id(ca_id) else None) \
+        ca = (db.session.get(CA, stored_id(ca_id)) if stored_id(ca_id) else None) \
             or CA.query.filter_by(refid=ca_id).first()
 
         if not ca:

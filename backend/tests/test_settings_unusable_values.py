@@ -196,6 +196,112 @@ def test_what_a_stored_number_reads_as(app, stored, key, raw, used):
         assert effective(key) == used
 
 
+def _readers():
+    """What each service uses for a stored number: (setting, reader)."""
+    from api.est_protocol import est_validity
+    from api.v2.key_recovery import approval_hours
+    from protocol_http_server import get_http_protocol_port
+    from services.acme import ari, dns_selfcheck
+    from services.acme.acme_client_service import get_stored_tls_alpn_port
+    from services.acme_renewal_service import _configured_renewal_days
+    from services.auto_renewal_service import AutoRenewalService
+    from services.backup.schedule import get_schedule
+    from services.ocsp_responder_renewal import _renew_threshold_days
+    from services.ocsp_service import OCSPService
+    from services.retention_service import RetentionPolicy
+    from services.syslog_service import syslog_forwarder
+    from services.updates import get_update_settings
+    from utils.acme_public_url import _configured_acme_host_port
+    from utils.hsts import build_hsts_header
+    from utils.public_endpoints import get_acme_public_port
+
+    def syslog_port():
+        syslog_forwarder.load_from_db()
+        return syslog_forwarder.config['port']
+
+    return {
+        'backup_retention_days': lambda: get_schedule()['retention_days'],
+        'ocsp_response_validity_hours': OCSPService._configured_validity_hours,
+        'ocsp_responder_renew_days': lambda: _renew_threshold_days(36500),
+        'key_recovery_approval_hours': approval_hours,
+        'acme.client.renewal_days': _configured_renewal_days,
+        'auto_renewal_days': lambda: AutoRenewalService.get_renewal_config()['days_before_expiry'],
+        'auto_renewal_days/ari': ari.configured_renew_before_days,
+        'acme.client.dns_propagation_timeout': dns_selfcheck.dns_propagation_timeout,
+        'acme.client.dns_propagation_delay': dns_selfcheck.dns_propagation_delay,
+        'acme.client.tls_alpn_port': get_stored_tls_alpn_port,
+        'syslog_port': syslog_port,
+        'auto_update_hour': lambda: get_update_settings()['hour'],
+        'audit_retention_days': RetentionPolicy.get_retention_days,
+        'hsts_max_age': lambda: int(build_hsts_header().split('max-age=')[1].split(';')[0]),
+        'acme_public_port': get_acme_public_port,
+        'acme_public_port/urls': lambda: _configured_acme_host_port()[1],
+        'http_protocol_port': get_http_protocol_port,
+        'est_validity_days': lambda: est_validity()[0],
+    }
+
+
+READERS = (
+    'backup_retention_days', 'ocsp_response_validity_hours', 'ocsp_responder_renew_days',
+    'key_recovery_approval_hours', 'acme.client.renewal_days', 'auto_renewal_days', 'auto_renewal_days/ari',
+    'acme.client.dns_propagation_timeout', 'acme.client.dns_propagation_delay', 'acme.client.tls_alpn_port',
+    'syslog_port', 'auto_update_hour', 'audit_retention_days', 'hsts_max_age', 'acme_public_port',
+    'acme_public_port/urls', 'http_protocol_port', 'est_validity_days')
+
+
+@pytest.mark.parametrize('name', READERS)
+def test_every_service_reads_the_same_number_as_the_registry(app, stored, monkeypatch, name):
+    from services.settings_registry import SETTINGS
+    monkeypatch.delenv('HTTP_PROTOCOL_PORT', raising=False)
+    key = name.split('/')[0]
+    for raw in ('-7', '0', '60m', '3.5', '99999999999'):
+        stored(**{key: raw})
+        with app.app_context():
+            assert _readers()[name]() == SETTINGS[key].read(raw), raw
+
+
+def test_a_session_file_outlives_a_maximum_duration_of_zero(app, stored, tmp_path, monkeypatch):
+    import os
+    import time
+    from services.session_cleanup_task import SessionCleanupTask
+    kept = tmp_path / 'session'
+    kept.write_text('x')
+    two_hours_ago = time.time() - 7200
+    os.utime(kept, (two_hours_ago, two_hours_ago))
+    stored(session_max_lifetime='0')
+    monkeypatch.setitem(app.config, 'SESSION_TYPE', 'filesystem')
+    monkeypatch.setitem(app.config, 'SESSION_FILE_DIR', str(tmp_path))
+    with app.app_context():
+        SessionCleanupTask.execute()
+    assert kept.exists()
+
+
+@pytest.mark.parametrize('raw,days', [('0', 0), ('-1', 0), ('abc', 30), ('45', 45)])
+def test_no_archive_is_removed_on_a_retention_of_zero(app, stored, monkeypatch, raw, days):
+    """The screen shows the default, but a stored 0 has always kept the archives."""
+    from services.backup import schedule
+    used = []
+    monkeypatch.setattr(schedule, '_apply_retention', lambda n: used.append(n) or 0)
+    stored(backup_retention_days=raw)
+    with app.app_context():
+        schedule.run_backup_retention()
+    assert used == [days]
+
+
+@pytest.mark.parametrize('raw', ['0', 'abc', '60m'])
+def test_a_scep_challenge_outlives_an_unusable_validity(app, stored, raw):
+    """Generated two hours ago, within the default day."""
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from api import scep_protocol
+    from utils.datetime_utils import utc_now
+    stored(scep_challenge_validity=raw)
+    profile = SimpleNamespace(decrypted_challenge=lambda: 'c',
+                              challenge_generated_at=utc_now() - timedelta(hours=2))
+    with app.app_context():
+        assert scep_protocol._profile_challenge_state(profile) == ('c', False)
+
+
 def test_an_unusable_value_is_logged_once_with_its_setting(app, stored, caplog):
     from services import settings_registry
     settings_registry._reported.clear()

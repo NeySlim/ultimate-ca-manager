@@ -24,6 +24,7 @@ import fips_mode
 from models import db, SystemConfig
 from config.settings import Config
 from services.settings_registry import SETTINGS
+from utils.request_fields import whole_number
 from utils.config_cas import config_compare_and_set, config_release
 from utils.datetime_utils import utc_now, utc_isoformat
 
@@ -481,14 +482,23 @@ def _max_total_bytes() -> int:
     return max(0, megabytes) * 1024 * 1024
 
 
+def _purge_days() -> int:
+    """The age the purge works with. 0 or less in the row has always kept every archive: it goes
+    on removing none, whatever default the screen shows."""
+    stored = whole_number(_get('backup_retention_days'))
+    if stored is not None and stored < 1:
+        return 0
+    return SETTINGS['backup_retention_days'].read(_get('backup_retention_days'))
+
+
 def run_backup_retention(wait: float = 0) -> int:
     """Apply backup retention independently of the scheduled-backup run.
 
     Registered as its own daily scheduler task so retention is enforced even when
     automatic backups are disabled (manual backups would otherwise accumulate
-    forever). Honours `backup_retention_days` (0 / unset → no pruning).
+    forever).
     """
-    retention = SETTINGS['backup_retention_days'].read(_get('backup_retention_days'))
+    retention = _purge_days()
 
     if shared_store.enabled():
         # An archive in the database is invisible until committed whole: the store lock alone
@@ -678,7 +688,7 @@ def _create_scheduled_backup(sched: dict, now: datetime, password: str) -> dict:
         _audit_scheduled_backup(filename, f'Scheduled backup: {filename}',
                                 success=True)
 
-        removed = _apply_retention(sched.get('retention_days', 30))
+        removed = _apply_retention(_purge_days())
         _record_outcome('ok', filename)
         return {
             'status': 'ok',

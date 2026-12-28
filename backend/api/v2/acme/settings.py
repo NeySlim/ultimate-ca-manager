@@ -8,7 +8,8 @@ from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from utils.request_fields import (
-    BOOL, CHECKED, OBJECT, Body, Field, accepts, nullable, row_id, text)
+    BOOL, CHECKED, OBJECT, Body, Field, accepts, nullable, text)
+from utils.row_id import row_id
 from utils.signing_ca import signing_ca_problem
 from utils.acme_public_url import get_acme_public_base, get_acme_public_host
 from services.acme import AcmeService, profiles as acme_profiles
@@ -108,7 +109,7 @@ def get_acme_settings():
 
     # Read forgivingly, like the dashboard tile: a stored `yes` or `on`
     # is an enabled server, and only an explicit off turns it off.
-    from services.settings_registry import effective
+    from services.settings_registry import effective, stored_id
     enabled = effective('acme.enabled')
     ca_id = ca_id_cfg.value if ca_id_cfg else None
 
@@ -130,7 +131,7 @@ def get_acme_settings():
     if ca_id:
         ca = CA.query.filter_by(refid=ca_id).first()
         if not ca:
-            ca = db.session.get(CA, row_id(ca_id)) if row_id(ca_id) else None
+            ca = db.session.get(CA, stored_id(ca_id)) if stored_id(ca_id) else None
         if ca:
             ca_name = ca.common_name
         signing_ca = None if signing_ca_problem(ca) else ca

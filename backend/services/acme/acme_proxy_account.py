@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from models import db, SystemConfig
 from models.acme_client_account import AcmeClientAccount
-from utils.request_fields import row_id
+from services.settings_registry import stored_id
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +131,7 @@ def resolve_proxy_account(explicit_id: Optional[int] = None) -> AcmeClientAccoun
     if account_id is None:
         raw = _get_config(PROXY_ACCOUNT_ID_KEY)
         if raw:
-            account_id = row_id(raw)
+            account_id = stored_id(raw)
             if account_id is None:
                 logger.warning("Invalid %s value: %r", PROXY_ACCOUNT_ID_KEY, raw)
 

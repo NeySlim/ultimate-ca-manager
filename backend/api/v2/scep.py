@@ -17,9 +17,9 @@ from utils.encryption import SecretUnreadable, decrypt_required
 from models import db, SCEPRequest, SystemConfig, CA
 from models.scep import auto_approve_blocked
 from services.audit_service import AuditService
-from services.settings_registry import SETTINGS, effective
+from services.settings_registry import SETTINGS, effective, stored_id
 from utils.request_fields import (
-    BOOL, OPTIONAL_ID, Body, accepts, nullable, row_id, text, whole_number)
+    BOOL, OPTIONAL_ID, Body, accepts, nullable, text, whole_number)
 from services.protocol_activity import protocol_activity
 from services.policy_service import PolicyViolation
 from services.ad_connector.renewal_identity import RenewalAccountGone, RenewalIdentityUnresolved
@@ -57,7 +57,7 @@ def _saved_scep_ca_id():
     """The numeric id of the saved SCEP CA; older installs may hold its refid."""
     value = get_config('scep_ca_id', '') or ''
     if value.isdigit():
-        return row_id(value)
+        return stored_id(value)
     ca = CA.query.filter_by(refid=value).first() if value else None
     return ca.id if ca else None
 
