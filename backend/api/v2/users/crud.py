@@ -11,6 +11,7 @@ from auth.session_reverify import check_session_password
 from auth.session_start import keep_own_session
 from auth.twofa_enforcement import lock_user
 from auth.last_admin import is_last_active_admin, locked_user, reread_under_lock
+from utils.request_fields import BOOL, CHECKED, CHECKED_SECRET, OPTIONAL_ID, Body, accepts, nullable, text
 from utils.response import success_response, error_response, created_response
 from auth.permissions import BUILTIN_ROLES
 from utils.db_transaction import safe_commit
@@ -268,8 +269,20 @@ def list_users():
     )
 
 
+_ACCOUNT_FIELDS = {
+    'username': text(80), 'email': nullable(text(255)), 'password': nullable(text(secret=True)),
+    'full_name': nullable(text(255)), 'role': CHECKED, 'custom_role_id': OPTIONAL_ID, 'active': BOOL,
+}
+# What User.to_dict adds; the attachments and the second factor have their own routes
+_ACCOUNT_READ_ONLY = (
+    'id', 'custom_role_source', 'custom_role_name', 'totp_enabled', 'two_factor_enabled', 'webauthn_2fa',
+    'force_password_change', 'created_at', 'last_login', 'login_count', 'failed_logins', 'auth_source',
+    'sso_identities')
+
+
 @bp.route('/api/v2/users', methods=['POST'])
 @require_auth(['write:users'])
+@accepts(Body(_ACCOUNT_FIELDS))
 def create_user():
     """
     Create new user (admin only)
@@ -280,8 +293,7 @@ def create_user():
         "email": "john@example.com",
         "password": "SecurePass123!",
         "full_name": "John Doe",
-        "role": "operator",
-        "permissions": {...}
+        "role": "operator"
     }
     """
     # SECURITY: Only admins can create users
@@ -387,6 +399,10 @@ def get_user(user_id):
 
 @bp.route('/api/v2/users/<int:user_id>', methods=['PUT'])
 @require_auth(['write:users'])
+@accepts(Body({
+    **{key: field for key, field in _ACCOUNT_FIELDS.items() if key != 'username'}, 'totp_exempt': BOOL,
+    'current_password': CHECKED_SECRET, 'old_password': CHECKED_SECRET,
+}, read_only=(*_ACCOUNT_READ_ONLY, 'username')))
 def update_user(user_id):
     """
     Update existing user

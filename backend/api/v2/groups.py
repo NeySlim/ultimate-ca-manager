@@ -5,6 +5,7 @@ Groups API v2.0
 
 from flask import Blueprint, request, g
 from auth.unified import require_auth
+from utils.request_fields import CHECKED, LIST, Body, accepts, nullable, text
 from utils.response import success_response, error_response, created_response, no_content_response
 from models import db, User
 from models.group import Group, GroupMember
@@ -21,6 +22,12 @@ bp = Blueprint('groups_v2', __name__)
 from auth.permissions import GROUP_GRANTABLE_PERMISSIONS as VALID_GROUP_PERMISSIONS
 from auth.permissions import GROUP_SCOPABLE_PERMISSIONS
 from services import rbac_scope
+
+
+_GROUP_BODY = Body({
+    'name': text(), 'description': nullable(text()), 'permissions': nullable(LIST), 'scoped_permissions': CHECKED,
+    'ca_ids': CHECKED,
+}, read_only=('id', 'member_count', 'members', 'created_at', 'updated_at'))
 
 
 def validate_permissions(permissions):
@@ -105,6 +112,7 @@ def list_group_permissions():
 
 @bp.route('/api/v2/groups', methods=['POST'])
 @require_auth(['write:groups'])
+@accepts(_GROUP_BODY)
 def create_group():
     """
     Create a new group
@@ -190,6 +198,7 @@ def get_group(group_id):
 
 @bp.route('/api/v2/groups/<int:group_id>', methods=['PUT'])
 @require_auth(['write:groups'])
+@accepts(_GROUP_BODY)
 def update_group(group_id):
     """Update a group"""
     if g.current_user.role != 'admin':

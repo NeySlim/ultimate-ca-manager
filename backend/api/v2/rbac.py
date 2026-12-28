@@ -5,6 +5,7 @@ Custom roles and fine-grained permissions
 
 from flask import Blueprint, request
 from auth.unified import require_auth
+from utils.request_fields import CHECKED, Body, accepts, nullable, text
 from utils.response import success_response, error_response
 from auth.permissions import (
     BUILTIN_ROLES, CUSTOM_ROLE_GRANTABLE_PERMISSIONS, INHERITABLE_BUILTIN_ROLES, ROLE_SCOPABLE_PERMISSIONS,
@@ -54,6 +55,11 @@ def list_custom_roles():
 # missing here, so a custom role could take the name of a built-in one
 # while the other three were refused with a 409.
 RESERVED_ROLE_NAMES = frozenset(BUILTIN_ROLES)
+_ROLE_BODY = Body({
+    'name': nullable(text()), 'description': CHECKED, 'permissions': CHECKED, 'inherits_from': CHECKED,
+    'scoped_permissions': CHECKED, 'ca_ids': CHECKED,
+}, read_only=('id', 'all_permissions', 'inherited_permissions', 'inherited_scopes', 'parent_name', 'is_system',
+              'user_count', 'created_at', 'updated_at'))
 MAX_ROLE_NAME_LEN = 64
 MAX_ROLE_DESC_LEN = 500
 MAX_ROLE_PERMS = 200
@@ -183,6 +189,7 @@ def _validate_role_payload(data, *, partial=False, role_id=None, stored=(), curr
 
 @bp.route('/api/v2/rbac/roles', methods=['POST'])
 @require_auth(['admin:users'])
+@accepts(_ROLE_BODY)
 def create_custom_role():
     """Create a custom role"""
     data = request.get_json() or {}
@@ -233,6 +240,7 @@ def get_custom_role(role_id):
 
 @bp.route('/api/v2/rbac/roles/<int:role_id>', methods=['PUT'])
 @require_auth(['admin:users'])
+@accepts(_ROLE_BODY)
 def update_custom_role(role_id):
     """Update a custom role"""
     role = db.get_or_404(CustomRole, role_id)
