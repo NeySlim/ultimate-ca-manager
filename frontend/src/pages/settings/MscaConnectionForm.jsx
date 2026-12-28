@@ -22,7 +22,7 @@ function testedValues(formData) {
   return values
 }
 
-export default function MscaConnectionForm({ connection, onSave, onCancel }) {
+export default function MscaConnectionForm({ connection, onSave, onCancel, canReadFile }) {
   const { t } = useTranslation()
   const { showSuccess, showError, showWarning } = useNotification()
   const [testing, setTesting] = useState(false)
@@ -201,6 +201,7 @@ export default function MscaConnectionForm({ connection, onSave, onCancel }) {
             label={t('msca.clientCert')}
             keyLabel={t('msca.clientKey')}
             requireKey
+            canReadFile={canReadFile}
             value={{ cert_pem: formData.client_cert_pem, key_pem: formData.client_key_pem }}
             onChange={({ cert_pem, key_pem }) => {
               updateField('client_cert_pem', cert_pem)

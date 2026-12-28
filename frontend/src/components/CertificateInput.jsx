@@ -3,7 +3,8 @@
  * `.segmented` field (paste the PEM, read a file, or take a managed certificate), the PEM in monospace
  * textareas, the file as « Choisir un fichier… » (or dropped on the field), what was read in a status line.
  * Its fields are `.field.full`, for the two-column grid of the form that holds it.
- * Files are read by the SmartImport analyze API.
+ * Files are read by the SmartImport analyze API, which asks for write:certificates: `canReadFile` false
+ * offers no file.
  */
 import { useState, useCallback, useId } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -34,6 +35,7 @@ export function CertificateInput({
   showKeyField = true,
   certLabel,
   keyLabel,
+  canReadFile = true,
 }) {
   const { t } = useTranslation()
   const [mode, setMode] = useState('paste')
@@ -177,7 +179,7 @@ export function CertificateInput({
 
   return (
     <>
-      <SegmentedField id={`${fid}-source`} label={t('certInput.source')} options={MODES.map(m => ({ value: m.key, label: t(m.labelKey) }))}
+      <SegmentedField id={`${fid}-source`} label={t('certInput.source')} options={MODES.filter((m) => canReadFile || m.key !== 'upload').map(m => ({ value: m.key, label: t(m.labelKey) }))}
         pressed={(v) => mode === v} onPick={handleModeChange} />
 
       {mode === 'paste' && (

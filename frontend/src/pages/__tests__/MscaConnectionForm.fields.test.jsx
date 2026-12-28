@@ -33,6 +33,15 @@ describe('Microsoft CA form fields', () => {
     expect(onSave.mock.calls[0][0]).not.toHaveProperty('use_ssl')
   })
 
+  it('offers no file to who may not have one read (write:certificates)', () => {
+    const { unmount } = render(<MscaConnectionForm connection={{ ...BASE, auth_method: 'certificate' }} canReadFile={false} onSave={vi.fn()} onCancel={() => {}} />)
+    expect(screen.queryByText('certInput.modeUpload')).toBeNull()
+    expect(screen.getByText('certInput.modePaste')).toBeInTheDocument()
+    unmount()
+    renderForm({ auth_method: 'certificate' })
+    expect(screen.getByText('certInput.modeUpload')).toBeInTheDocument()
+  })
+
   it('draws the client certificate picker in the form\'s own fields', () => {
     renderForm({ auth_method: 'certificate' })
     expect(screen.getByRole('group', { name: 'certInput.source' })).toHaveClass('segmented')

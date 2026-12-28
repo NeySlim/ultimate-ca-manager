@@ -71,6 +71,16 @@ describe('the switch of the mail server', () => {
     expect(turnOn()).toBeNull()
   })
 
+  it('leaves alerts that are on something to be switched off with, no server being there', async () => {
+    settingsService.getExpiryAlerts = vi.fn().mockResolvedValue({ data: { ...ALERTS, enabled: true } })
+    settingsService.updateExpiryAlerts = vi.fn().mockResolvedValue({ data: {} })
+    await open(BLANK)
+    await waitFor(() => expect(document.getElementById('set-expiry_enabled')).not.toBeNull())
+    fireEvent.click(document.getElementById('set-expiry_enabled'))
+    await save()
+    expect(settingsService.updateExpiryAlerts).toHaveBeenCalledWith({ enabled: false })
+  })
+
   it('says nothing while the server is on', async () => {
     await open(SERVER)
     expect(screen.queryByText('settings.emailOff')).toBeNull()
