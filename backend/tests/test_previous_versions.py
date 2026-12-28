@@ -267,6 +267,20 @@ def test_a_delivery_made_before_the_reload_command_proves_nothing(app, leaf, dep
     assert _pass(app)['confirmed'] == 0
 
 
+def test_a_revocation_that_waits_for_a_deployment_can_be_cancelled(app, auth_client, leaf, deploy, fake_ssh, monkeypatch):  # noqa: F811
+    cid = leaf()
+    deploy(cid)
+    _renew(app, cid)
+    version = _versions(app, cid)[0]
+    assert (version['old_certificate_policy'], version['planned_revocation_at']) == (AFTER_DEPLOYMENT, None)
+    url = f"/api/v2/certificates/{version['id']}/planned-revocation"
+    assert auth_client.delete(url).status_code == 200
+    assert auth_client.delete(url).status_code == 409
+    _push(app, cid)
+    assert _pass(app)['confirmed'] == 1
+    assert _pass(app, GRACE * 2, monkeypatch)['revoked'] == 0
+
+
 def test_one_deployment_left_behind_holds_the_revocation(app, leaf, deploy, fake_ssh, monkeypatch):  # noqa: F811
     cid = leaf()
     first, _second = deploy(cid), deploy(cid)
@@ -296,6 +310,26 @@ def test_after_a_number_of_days(app, ca, leaf, monkeypatch):  # noqa: F811
     other = leaf(days=2)
     _renew(app, other, old_certificate=Choice(AFTER_DAYS, 3))
     assert _versions(app, other)[0]['old_certificate_policy'] == KEEP
+
+
+def test_a_pass_publishes_one_crl_for_what_it_revoked(app, ca, leaf, monkeypatch):  # noqa: F811
+    from models.crl import CRLMetadata
+    with app.app_context():
+        row = db.session.get(CA, ca['id'])
+        row.cdp_enabled, row.delta_crl_enabled = True, False
+        db.session.commit()
+    cids = [leaf(), leaf()]
+    olds = [_state(app, cid)['serial'] for cid in cids]
+    for cid in cids:
+        _renew(app, cid, old_certificate=Choice(AFTER_DAYS, 1))
+    with app.app_context():
+        before = CRLMetadata.query.filter_by(ca_id=ca['id']).count()
+    assert _pass(app, timedelta(days=1, minutes=1), monkeypatch)['revoked'] == 2
+    with app.app_context():
+        crls = CRLMetadata.query.filter_by(ca_id=ca['id']).order_by(CRLMetadata.id).all()
+        assert len(crls) == before + 1
+        listed = versions.x509.load_pem_x509_crl(crls[-1].crl_pem.encode())
+        assert all(listed.get_revoked_certificate_by_serial_number(serial_to_int(old)) for old in olds)
 
 
 def test_now_revokes_with_the_renewal(app, ca, leaf):  # noqa: F811
