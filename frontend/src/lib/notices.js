@@ -13,14 +13,25 @@ export function noticesOf(response) {
   return Array.isArray(list) ? list.filter(Boolean) : []
 }
 
+const LINE_MS = 5000
+const LONGEST_MS = 20000
+
+/** The warnings of one answer as one message, a line each: raised apart, only the last would be read. */
+export function showWarnings(lines, showWarning) {
+  const said = [...new Set(lines.filter(Boolean))]
+  if (said.length === 1) showWarning(said[0])
+  else if (said.length) showWarning(said.join('\n'), Math.min(said.length * LINE_MS, LONGEST_MS))
+  return said.length
+}
+
 /**
- * Show each notice as a warning.
+ * Show the notices as a warning.
  *
  * Returns how many were shown, so a caller can keep its success toast quiet
  * when the server had something to say instead.
  */
 export function showNotices(response, showWarning) {
   const list = noticesOf(response)
-  list.forEach((notice) => showWarning(notice))
+  showWarnings(list, showWarning)
   return list.length
 }

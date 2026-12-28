@@ -37,6 +37,7 @@ import { useOpenEntity } from '../hooks/useOpenEntity'
 import { buildForest, filterCAs, viewCounts, chainNeedsAttention, nameOfCA, layoutRoots } from './cas/caTree'
 import { useSetup, setupPending, openSetupAction } from '../components/shell/useSetup'
 import { titleKey } from '../navigation/registry'
+import { showWarnings } from '../lib/notices'
 
 const VIEW_MODES = ['tree', 'list']
 // 'org' and 'columns' are views the tree replaced: a stored choice of them opens the tree
@@ -245,7 +246,7 @@ export default function CAsPage() {
     if (!confirmed) return
     try {
       const res = await casService.convertToCross(finding.ca_id)
-      for (const w of res?.data?.warnings || []) showWarning(w)
+      showWarnings(res?.data?.warnings || [], showWarning)
       showSuccess(t('crossCerts.converted'))
       loadCAs()
     } catch (error) {

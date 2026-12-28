@@ -10,6 +10,7 @@ import { casService } from '../../services'
 import { useNotification } from '../../contexts'
 import { extractData } from '../../lib/utils'
 import { certificateFileToPem } from '../../lib/crossCertificates'
+import { showWarnings } from '../../lib/notices'
 
 export function RestorePrimaryModal(props) {
   if (!props.open) return null
@@ -30,7 +31,7 @@ function RestoreBody({ onClose, ca, onDone }) {
     try {
       const certificate = file ? await certificateFileToPem(file) : pem.trim()
       const res = await casService.restorePrimary(ca.id, certificate)
-      for (const w of extractData(res)?.warnings || []) showWarning(w)
+      showWarnings(extractData(res)?.warnings || [], showWarning)
       showSuccess(t('crossCerts.restored'))
       onDone?.()
       onClose()

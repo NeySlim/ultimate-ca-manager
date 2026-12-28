@@ -11,6 +11,7 @@ import { useNotification } from '../../contexts'
 import { extractData, formatDate } from '../../lib/utils'
 import { crossAttachOffered, crossReplaceOffered } from '../../lib/crossCertificates'
 import { translatedWarnings } from '../../lib/importResult'
+import { showWarnings } from '../../lib/notices'
 
 const MAX_FILE_SIZE = 256 * 1024
 
@@ -56,18 +57,16 @@ function UploadBody({ onClose, ca, onSuccess }) {
       })
       const data = extractData(response) || {}
       showSuccess(t('cas.certInstalled'))
+      const warnings = []
       if (data.superseded_serial) {
-        const notice = t('cas.certSupersededNotice', {
+        warnings.push(t('cas.certSupersededNotice', {
           serial: data.superseded_serial,
           date: data.superseded_valid_to
             ? formatDate(data.superseded_valid_to, { time: false })
             : '?',
-        })
-        showWarning ? showWarning(notice) : showError(notice)
+        }))
       }
-      for (const w of translatedWarnings(data, t)) {
-        showWarning ? showWarning(w) : showError(w)
-      }
+      showWarnings([...warnings, ...translatedWarnings(data, t)], showWarning)
       window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca' } }))
       onSuccess?.()
       reset()
@@ -102,7 +101,7 @@ function UploadBody({ onClose, ca, onSuccess }) {
       fd.append('import_key', 'false')
       const data = extractData(await casService.import(fd)) || {}
       showSuccess(t('crossCerts.attached'))
-      for (const w of data.warnings || []) showWarning(w)
+      showWarnings(data.warnings || [], showWarning)
       window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca' } }))
       onSuccess?.()
       reset()

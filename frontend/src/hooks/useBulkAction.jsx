@@ -12,9 +12,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNotification } from '../contexts'
+import { useWebSocket } from './useWebSocket'
 import { casService, certificatesService, csrsService, templatesService, usersService } from '../services'
 import { bulkLocalOnlyRevocationWarning, bulkUnpublishedWarnings } from '../lib/revocationOutcome'
 import { leavesFirst, refusedItems } from '../lib/bulkOutcome'
+import { showWarnings } from '../lib/notices'
 import { RevokeDialog } from '../pages/certificates/dialogs/RevokeDialog'
 import { BulkConfirmDialog, BulkReportDialog } from '../components/bulk/BulkDialogs'
 import { OldCertificateChoice } from '../pages/certificates/previous/OldCertificateChoice'
@@ -30,6 +32,7 @@ const stillValid = (item) => !item.revoked && !['revoked', 'expired'].includes(i
 export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, onDone }) {
   const { t } = useTranslation()
   const { showSuccess, showError, showWarning, showInfo } = useNotification()
+  const { muteToasts } = useWebSocket()
   const [asked, setAsked] = useState(null)
   const [busy, setBusy] = useState(false)
   const [report, setReport] = useState(null)
@@ -108,25 +111,27 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
     // Deleting users revokes their certificates too: the same CA-not-told warning
     const revokes = action === 'revoke' || (action === 'delete' && type === 'users')
     const localOnly = revokes ? bulkLocalOnlyRevocationWarning(data, t, action === 'revoke' ? reason : undefined) : null
-    if (localOnly) showWarning(localOnly)
-    bulkUnpublishedWarnings(data, t).forEach((line) => showWarning(line))
+    const warnings = [localOnly, ...bulkUnpublishedWarnings(data, t)]
     // Users deleted whose mTLS certificates could not be revoked: those stay valid
-    if (action === 'delete' && data?.unrevoked?.length > 0 && result?.message) showWarning(result.message)
+    if (action === 'delete' && data?.unrevoked?.length > 0 && result?.message) warnings.push(result.message)
     if (notRevoked.length > 0) {
-      showWarning(t('revocation.bulkRelatedRevokeFailed', { count: notRevoked.length, ids: notRevoked.map((id) => `#${id}`).join(', ') }))
+      warnings.push(t('revocation.bulkRelatedRevokeFailed', { count: notRevoked.length, ids: notRevoked.map((id) => `#${id}`).join(', ') }))
     }
     if (pairedOutside.size > 0 && action === 'revoke' && revokeRelated !== false) {
-      showWarning(t('revocation.bulkRelatedRevoked', { count: pairedOutside.size }))
+      warnings.push(t('revocation.bulkRelatedRevoked', { count: pairedOutside.size }))
     }
     if (pairedOutside.size > 0 && action === 'renew') {
       showInfo(t('certificates.hybrid.bulkRelatedRenewed', { count: pairedOutside.size }))
     }
-    // What the server decided on other terms than asked, per renewed certificate
+    // What the server decided on other terms than asked: each notice once, with the renewed certificates it is about
+    const noticed = new Map()
     for (const entry of data?.notices || []) {
-      for (const notice of entry?.notices || []) showWarning(`#${entry.id}: ${notice}`)
+      for (const notice of entry?.notices || []) noticed.set(notice, [...(noticed.get(notice) || []), `#${entry.id}`])
     }
+    noticed.forEach((of, notice) => warnings.push(`${of.join(', ')}: ${notice}`))
     const pendingCount = data?.pending_approval?.length || 0
-    if (pendingCount > 0) showWarning(t('operations.bulkPendingApproval', { count: pendingCount }))
+    if (pendingCount > 0) warnings.push(t('operations.bulkPendingApproval', { count: pendingCount }))
+    showWarnings(warnings, showWarning)
     if (refused.length) setReport({ action: t(`common.${action}`), done: successCount, refused, open })
     // The other members the server acted on with the selection, whose docks read them again too
     return action === 'revoke' && revokeRelated === false ? [] : [...pairedOutside]
@@ -139,7 +144,10 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
     const partnerBefore = new Map(pairs ? items.map((item) => [item.id, pairs.livePartner(item.id)]) : [])
     setBusy(true)
     try {
+      // The server's own events would say each item again over the report, then once more after a long batch
+      muteToasts(undefined, { reloads: true })
       const result = await send(items.map((item) => item.id), { relatedOf: pairs?.relatedOf, find: finder(items) })
+      muteToasts(undefined, { reloads: true })
       const partners = tell(action, items, result, { partnerBefore, ...choice })
       if (CHANGED[type]) {
         window.dispatchEvent(new CustomEvent('ucm:data-changed', {

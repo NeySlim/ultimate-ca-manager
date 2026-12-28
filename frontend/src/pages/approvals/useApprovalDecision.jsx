@@ -12,6 +12,7 @@ import { BulkOutcome, runEach } from '../../components/work'
 import { approvalsService } from '../../services'
 import { useNotification } from '../../contexts'
 import { useOpenEntity } from '../../hooks/useOpenEntity'
+import { useWebSocket } from '../../hooks/useWebSocket'
 import { showNotices } from '../../lib/notices'
 import { cabfRefusalOf } from '../../lib/cabf'
 import { reportFailure, showCabfRefusal } from '../../lib/cabfReport'
@@ -38,6 +39,7 @@ export const REASON_MAX = 200
 export function useApprovalDecision({ onDone, refocus } = {}) {
   const { t } = useTranslation()
   const { showSuccess, showError, showWarning, showConfirm } = useNotification()
+  const { muteToasts } = useWebSocket()
   const openEntity = useOpenEntity()
   const [ask, setAsk] = useState(null) // { kind: 'approve'|'reject', requests }
   const [comment, setComment] = useState('')
@@ -85,6 +87,8 @@ export function useApprovalDecision({ onDone, refocus } = {}) {
       showSuccess(t('approvals.work.toast.rejectedOne', { id: req.id }))
       return
     }
+    // The event of what the approval does says less than its answer
+    muteToasts(undefined, { reloads: true })
     const result = await approvalsService.approve(req.id, comment.trim() || undefined, digests[req.id])
     const d = result?.data
     if (d?.certificate_issued && d.certificate?.revoked) {

@@ -10,6 +10,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNotification } from '../contexts'
+import { useWebSocket } from './useWebSocket'
 import { usePermission } from './index'
 import { useCertificateCaId } from './useCertificateCa'
 import { CertificateLintModal } from '../components/CertificateLintModal'
@@ -37,7 +38,7 @@ import { localOnlyRevocationWarning } from '../lib/revocationOutcome'
 import { downloadExport } from '../lib/exportDownload'
 import { confirmMscaRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
-import { showNotices } from '../lib/notices'
+import { showNotices, showWarnings } from '../lib/notices'
 import { reportCaRevocation } from '../lib/caRevocation'
 import { reportFailure } from '../lib/cabfReport'
 import { askDeletion } from '../lib/confirmDeletion'
@@ -72,6 +73,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const { t: hookT } = useTranslation()
   const t = tOverride || hookT
   const { showSuccess, showError, showConfirm, showPrompt, showWarning } = useNotification()
+  const { muteToasts } = useWebSocket()
   const ambient = usePermission()
   const certificate = type === 'certificate'
   const onItsCa = certificate && !permissions && typeof ambient.canOnCa === 'function'
@@ -155,6 +157,8 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     setRevoking(true)
     try {
       onMutate?.()
+      // The event of this revocation says less than its answer
+      muteToasts(undefined, { reloads: true })
       let queued = null
       let deleted = false
       if (isCA) {
@@ -180,13 +184,12 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
         if (res?.data?.approval_required) queued = t('certificates.revocationApprovalRequired', { policy: res.data.policy_name })
         else {
           const localOnly = localOnlyRevocationWarning(res, t)
-          if (localOnly) showWarning(localOnly)
-          else showSuccess(relatedRevoked != null
+          if (!localOnly) showSuccess(relatedRevoked != null
             ? t('revocation.revokedWithRelated', { id: relatedRevoked })
             : t('messages.success.other.revoked'))
-          if (res?.data?.related_not_revoked != null) {
-            showWarning(t('revocation.relatedRevokeFailed', { id: res.data.related_not_revoked }))
-          } else if (options?.revokeRelated && relatedRevoked == null) showWarning(t('revocation.relatedNotRevoked'))
+          const other = res?.data?.related_not_revoked
+          showWarnings([localOnly, other != null ? t('revocation.relatedRevokeFailed', { id: other })
+            : options?.revokeRelated && relatedRevoked == null && t('revocation.relatedNotRevoked')], showWarning)
         }
       }
       if (queued) {

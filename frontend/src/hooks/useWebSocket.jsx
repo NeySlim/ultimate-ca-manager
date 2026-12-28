@@ -243,6 +243,7 @@ export function WebSocketProvider({ children }) {
   const tRef = useRef(t);
   tRef.current = t;
   const muteUntilRef = useRef(0);
+  const quietUntilRef = useRef(0);
   const hasConnectedRef = useRef(false);
   const reconnectTimerRef = useRef(null);
   const retryStepRef = useRef(0);
@@ -349,11 +350,11 @@ export function WebSocketProvider({ children }) {
       // the window where it knows already: no reload nor toast then, but its memory is still forgotten.
       const muted = Date.now() < muteUntilRef.current;
       announceDataChange(payload.type, { muted });
-      if (muted) return;
+      if (muted || Date.now() < quietUntilRef.current) return;
 
       const notif = getEventNotification(payload, tRef.current);
       if (notif) {
-        notifyRef.current[notif.method]?.(notif.msg);
+        notifyRef.current[notif.method]?.(notif.msg, { event: true });
       }
     });
     
@@ -406,9 +407,10 @@ export function WebSocketProvider({ children }) {
     }
   }, []);
   
-  // Mute WS toasts briefly (call before local action to prevent double notif)
-  const muteToasts = useCallback((ms = 3000) => {
-    muteUntilRef.current = Date.now() + ms;
+  // Mute WS toasts briefly (call before local action to prevent double notif), with the reloads they
+  // announce unless `reloads` keeps them, for a caller that does not read again all it changed
+  const muteToasts = useCallback((ms = 3000, { reloads = false } = {}) => {
+    (reloads ? quietUntilRef : muteUntilRef).current = Date.now() + ms;
   }, []);
   
   // Auto-connect/disconnect based on auth state
