@@ -64,16 +64,21 @@ class APIKey(db.Model if db else object):
         approach as certificate expiry (see Certificate.valid_to)."""
         return bool(self.expires_at and self.expires_at < utc_now())
 
+    # Stands for a restriction nobody can read: no address is in it
+    UNREADABLE_NETWORKS = 'invalid'
+
     @property
     def networks(self) -> list:
         """The source networks; an unreadable list admits nobody rather than everybody."""
-        if not self.allowed_networks:
+        if self.allowed_networks is None:
             return []
         try:
             value = json.loads(self.allowed_networks)
         except (TypeError, ValueError):
-            return ['invalid']
-        return value if isinstance(value, list) else ['invalid']
+            return [self.UNREADABLE_NETWORKS]
+        if not isinstance(value, list) or not all(isinstance(entry, str) for entry in value):
+            return [self.UNREADABLE_NETWORKS]
+        return value
 
     def ancestors(self):
         """Its ancestors, nearest first; None when one is missing, the chain loops or is too long."""

@@ -174,7 +174,7 @@ class AuthManager:
         # Outside its networks the key opens nothing and its use is not recorded; require_auth answers 403
         from auth import api_key_networks
         if not api_key_networks.admits(api_key.networks, addr):
-            api_key_networks.log_refusal(api_key.id, addr)
+            api_key_networks.log_refusal(api_key.id, addr, api_key.networks)
             g.api_key_refused_address = True
             return None
         
