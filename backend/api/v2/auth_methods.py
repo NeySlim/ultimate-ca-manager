@@ -820,7 +820,7 @@ def webauthn_verify():
 
     Returns session cookie + user info
     """
-    refused = refuse_sign_in_while_locked('Passkey')
+    refused = refuse_sign_in_while_locked('Security key')
     if refused:
         return refused
 

@@ -528,7 +528,7 @@ def test_the_passkey_of_another_account_is_refused_and_audited(app, make_user, f
     assert r.status_code == 401
     _refused_as_locked(_profile(c))
     assert _audits(app, 'session_unlock_failure', user['username'])[-1] == (
-        False, f"Unlock refused for {user['username']} (passkey: passkey of another account, "
+        False, f"Unlock refused for {user['username']} (security key: security key of another account, "
                f"{other['username']})")
 
 

@@ -107,6 +107,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - Alerts: the e-mail about failed automatic renewals is sent once per failure instead of at every pass, to the recipients of the expiry alerts when it has no address of its own.
 - History: UCM keeps the last delivery of each deployment, and the record of the alerts sent for a certificate or a CA still valid, whatever the retention.
 - Webhooks: the CA of a webhook is chosen in a list.
+- Lock screen: the lock screen, its help, the API messages and the audit log say security key, as the sign-in page does, where they said passkey (#528, #529).
 
 ### Added
 
