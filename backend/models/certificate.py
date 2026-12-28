@@ -24,6 +24,9 @@ class Certificate(db.Model):
         db.Index('ix_certificates_caref_subject_cn', 'caref', 'subject_cn'),
         # The list's validation type filter (upgrade step 187)
         db.Index('ix_certificates_validation_type', 'validation_type'),
+        # Partial: nearly every row is NULL there, and a full index draws SQLite away from the dates' (step 213)
+        db.Index('ix_certificates_version_of_id', 'version_of_id',
+                 sqlite_where=text('version_of_id IS NOT NULL'), postgresql_where=text('version_of_id IS NOT NULL')),
         # An id is never handed out again (upgrade step 197): audit entries keep naming it
         {'sqlite_autoincrement': True},
     )
@@ -125,7 +128,7 @@ class Certificate(db.Model):
     
     # An earlier certificate of a record renewed in place (upgrade step 213): the record that replaced it,
     # when, what its renewal decided for it, and when every deployment had reloaded its replacement
-    version_of_id = db.Column(db.Integer, nullable=True, index=True)
+    version_of_id = db.Column(db.Integer, nullable=True)
     replaced_at = db.Column(db.DateTime, nullable=True)
     old_certificate_policy = db.Column(db.String(20), nullable=True)
     planned_revocation_at = db.Column(db.DateTime, nullable=True)

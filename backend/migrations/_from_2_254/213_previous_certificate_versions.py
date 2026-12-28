@@ -15,6 +15,8 @@ pg_compatible = True
 
 CERTS, REQUESTS = 'certificates', 'key_recovery_requests'
 INDEX = 'ix_certificates_version_of_id'
+# Nearly every row is NULL: only the versions are indexed
+ON_VERSIONS = f'{INDEX} ON {CERTS} (version_of_id) WHERE version_of_id IS NOT NULL'
 COLUMNS = {
     CERTS: (('version_of_id', 'INTEGER'), ('replaced_at', 'DATETIME'),
             ('old_certificate_policy', 'VARCHAR(20)'), ('planned_revocation_at', 'DATETIME'),
@@ -46,7 +48,7 @@ def _upgrade_sqlite(conn):
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
                 logger.info(f"[213] {table}.{name} added (SQLite)")
     if present[CERTS]:
-        conn.execute(f"CREATE INDEX IF NOT EXISTS {INDEX} ON {CERTS} (version_of_id)")
+        conn.execute(f"CREATE INDEX IF NOT EXISTS {ON_VERSIONS}")
     if present[CERTS] and present[REQUESTS]:
         conn.executemany(f"UPDATE {REQUESTS} SET cert_sha256 = ? WHERE id = ?",
                          [(digest, i) for i, digest in _digests(conn.execute(_OPEN).fetchall())])
@@ -66,7 +68,7 @@ def _upgrade_pg(conn):
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {kind.replace('DATETIME', 'TIMESTAMP')}"))
                 logger.info(f"[213] {table}.{name} added (PostgreSQL)")
     if CERTS in tables:
-        conn.execute(text(f"CREATE INDEX IF NOT EXISTS {INDEX} ON {CERTS} (version_of_id)"))
+        conn.execute(text(f"CREATE INDEX IF NOT EXISTS {ON_VERSIONS}"))
     if set(COLUMNS) <= tables:
         for i, digest in _digests(conn.execute(text(_OPEN)).fetchall()):
             conn.execute(text(f"UPDATE {REQUESTS} SET cert_sha256 = :digest WHERE id = :id"),

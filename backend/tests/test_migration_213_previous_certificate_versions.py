@@ -95,7 +95,7 @@ def test_sqlite_adds_them_idempotently_and_lifts_no_revocation():
     _step().upgrade(conn)
     assert conn.execute(f'SELECT id, version_of_id FROM {CERTS} ORDER BY id').fetchall() == [
         (1, None), (2, 1), (3, None), (9, None)]
-    assert 'ix_certificates_version_of_id' in {r[1] for r in conn.execute(f'PRAGMA index_list({CERTS})')}
+    assert ('ix_certificates_version_of_id', 1) in {(r[1], r[4]) for r in conn.execute(f'PRAGMA index_list({CERTS})')}  # partial
 
 
 @pytest.mark.postgres
