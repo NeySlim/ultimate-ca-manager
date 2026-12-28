@@ -475,7 +475,7 @@ Since v2.214, renewal updates the certificate **in place**:
 
 UCM signs the CRL of the issuing CA again at once. When clients cannot learn of the revocation yet (the CA is offline, or its CRL could not be signed), the message, the certificate and **To handle** say so, with the cause and what to do.
 
-The previous versions of the certificate that are still valid are revoked with it, unless you clear the box. With the reason Key compromise or CA compromise, UCM never certifies the key again: the replacement needs a new key.
+The previous versions of the certificate that are still valid are revoked with it, unless you clear the box. With the reason Key compromise, UCM never certifies the key again: the replacement needs a new key. CA compromise speaks of the key of the CA that issued the certificate.
 
 A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrollment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
 
@@ -1348,7 +1348,7 @@ Manage your ACME client configuration:
 - **Renewal in place** (v2.251): a renewal keeps the certificate's id and refid, so its HTTPS binding, deployment bindings and webhooks follow it
 - **Failed renewals** (v2.251): the order list shows the failure count and the last error; after 5 failed scheduled renewals an order is retried once a day. The **Automatic renewal** switch of a selected order stops or resumes its renewal
 - **Orders list** (v2.251): every order is loaded, four pages at a time; a page still missing after its retries leaves a notice that the list is partial
-- **Compromised keys** (v2.251): a key revoked as compromised (keyCompromise or cACompromise) is refused (409) at the request and before any renewal opens an order
+- **Compromised keys** (v2.251): a key revoked as compromised is refused (409) at the request and before any renewal opens an order
 - **Manual DNS**: the order shows the TXT record to create and waits, as long as the CA keeps the order open. Click **I have added the record** once it is there: UCM checks it, then carries the order to its certificate
 - **Revocation at the CA**: A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrollment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
 
@@ -1634,7 +1634,7 @@ Username and password authentication over HTTPS. Configured in EST Settings.
 - **Password only**: with \`allow_empty_username\` set through \`PATCH /api/v2/est/config\`, a client may send an empty username with the password (RFC 7030 §3.2.3, v2.252)
 - **A password is required**: A username is saved only with a password, and without a colon (:); leave the username empty to accept client certificates only. A username saved without a password before shows a notice: Basic stays off until a password is saved
 
-A CSR whose key was revoked as compromised (keyCompromise or cACompromise) is refused with 400, and every enrollment refusal, rate limiting included, comes as a plain-text message saying why (RFC 8951 §5, v2.252).
+A CSR whose key was revoked as compromised is refused with 400, and every enrollment refusal, rate limiting included, comes as a plain-text message saying why (RFC 8951 §5, v2.252).
 
 ## EST Endpoints
 

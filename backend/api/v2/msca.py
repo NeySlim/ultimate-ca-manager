@@ -1500,10 +1500,13 @@ def renew_via_msca(cert, username=None):
 
     Returns the submit_csr result dict: status 'issued' (cert updated in place)
     or 'pending' (imported later by the request-status poll).
-    Raises ValueError for unrenewable certs, PermissionError for EOBO certs
-    renewed without admin:system.
+    Raises RenewalError for an earlier version or a compromised key, ValueError for
+    unrenewable certs, PermissionError for EOBO certs renewed without admin:system.
     """
     import base64
+
+    from services.cert.renewal import check_renewable_elsewhere
+    check_renewable_elsewhere(cert)
 
     # Recover the connection + template from the original signing request;
     # fall back to imported_from ("msca:<name>") if the request row is gone

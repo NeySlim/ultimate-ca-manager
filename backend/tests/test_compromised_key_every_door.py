@@ -110,7 +110,7 @@ def test_the_bulk_signature_refuses_that_request_only(auth_client, ca, burnt):
     assert COMPROMISED_CSR in data['failed'][0]['error'] and f'(#{revoked_id})' in data['failed'][0]['error']
 
 
-@pytest.mark.parametrize('reason, refused', [('keyCompromise', True), ('cACompromise', True), ('superseded', False)])
+@pytest.mark.parametrize('reason, refused', [('keyCompromise', True), ('cACompromise', False), ('superseded', False)])
 def test_a_certificate_on_a_compromised_key_is_revoked_not_renewed(app, auth_client, create_cert, ca, reason, refused):
     """The twin of the revoked certificate is still valid: only the key they share is compromised."""
     from services.cert.renewal import RenewalError, renew_certificate_in_place
@@ -461,7 +461,7 @@ def test_the_check_reads_no_certificate(app, burnt):
     assert all('public_key_sha256 = ' in s for s in read)
 
 
-@pytest.mark.parametrize('spelling', ['keyCompromise', 'key_compromise', '\tKEYCOMPROMISE ', 'cACompromise'])
+@pytest.mark.parametrize('spelling', ['keyCompromise', 'key_compromise', '\tKEYCOMPROMISE '])
 def test_a_row_flushed_as_compromised_leaves_its_key(app, auth_client, ca, spelling):
     """Whatever writes the revocation: an import, a restore, a CRL read elsewhere."""
     key = ec.generate_private_key(ec.SECP256R1())
@@ -477,6 +477,25 @@ def test_a_row_flushed_as_compromised_leaves_its_key(app, auth_client, ca, spell
         db.session.commit()
         kept = CompromisedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(key.public_key())).one()
         assert (kept.cert_refid, kept.revoked_at) == (row.refid, datetime(2026, 1, 2))
+
+
+def test_an_end_certificate_revoked_with_its_ca_keeps_its_key_usable(app, auth_client, create_ca, ca):
+    """cACompromise on it says the key of its issuer is out: the same key is certified by another CA."""
+    lost = create_ca(cn=f'Lost CA {uuid.uuid4().hex[:6]}')
+    key, cn = ec.generate_private_key(ec.SECP256R1()), _name('orphan')
+    _revoke(auth_client, _issue(auth_client, lost['id'], key, cn), 'cACompromise')
+    with app.app_context():
+        assert CompromisedKeyRecord.query.filter_by(public_key_sha256=public_key_sha256(key.public_key())).first() is None
+    _issue(auth_client, ca['id'], key, cn)
+
+
+def test_the_certificate_of_a_ca_stored_as_a_certificate_leaves_its_key(app, ca):
+    """A sub-CA read in the inventory of a Microsoft CA is a row of ``certificates``."""
+    from utils.compromised_backfill import exposes_its_key
+    with app.app_context():
+        crt = db.session.get(CA, ca['id']).crt
+    assert exposes_its_key('cACompromise', 'certificates', crt)
+    assert not exposes_its_key('cACompromise', 'certificates', 'unreadable')
 
 
 def test_a_row_marked_from_the_record_of_its_ca_leaves_its_key(app, auth_client, ca):
@@ -505,13 +524,15 @@ def test_a_key_encoded_otherwise_is_the_same_key(burnt):
     assert spki_sha256(head + point) == public_key_sha256(public)
 
 
-def test_a_record_of_the_ca_alone_refuses_the_key(app, ca):
+@pytest.mark.parametrize('reason, refused', [('keyCompromise', True), ('cACompromise', False)])
+def test_a_record_of_the_ca_alone_refuses_the_key(app, ca, reason, refused):
+    """A record holds the digest of an end certificate's key: cACompromise says its issuer's is out."""
     key = ec.generate_private_key(ec.SECP256R1())
     with app.app_context():
         refid = db.session.get(CA, ca['id']).refid
         db.session.execute(RevokedSerial.__table__.insert().values(
             caref=refid, serial_number=str(uuid.uuid4().int), revoked_at=datetime(2026, 1, 2),
-            revoke_reason='cACompromise', valid_to=datetime(2030, 1, 1),
+            revoke_reason=reason, valid_to=datetime(2030, 1, 1),
             public_key_sha256=public_key_sha256(key.public_key())))
         db.session.commit()
-        assert compromised_keys.key_revoked_as_compromised(key.public_key())
+        assert compromised_keys.key_revoked_as_compromised(key.public_key()) is refused

@@ -17,7 +17,7 @@ from models.acme_models import AcmeClientOrder
 from models.compromised_key import remember_if_compromised
 from services.acme import dns_providers
 from services.acme.acme_client_service import AcmeClientService
-from services.compromised_keys import refuse_compromised_csr
+from services.compromised_keys import refuse_compromised_csr, refuse_compromised_renewal
 from services.acme.dns_selfcheck import dns_propagation_timeout, wait_for_challenges
 from services.acme.http01 import wait_for_http01
 from services.acme import client_certificates
@@ -589,6 +589,8 @@ def _renew(order, lease) -> tuple:
     # Before the CA is asked: a renewal in place overwrites the revoked row and its key
     if old_certificate is not None and remember_if_compromised(old_certificate):
         commit_or_rollback(logger, f"Compromised key of certificate {old_certificate.id} not saved")
+    if old_certificate is not None:
+        refuse_compromised_renewal(old_certificate)
     if order.key_source == 'csr' and order.csr_pem:
         _refuse_compromised_order_csr(order)
     if (order.key_source == 'csr' and order.csr_pem and old_certificate is not None

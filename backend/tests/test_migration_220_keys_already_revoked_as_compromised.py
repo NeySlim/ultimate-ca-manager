@@ -48,10 +48,10 @@ def _digest(key):
         serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).hexdigest()
 
 
-def _crt(key):
+def _crt(key, ca=False):
     cert = (x509.CertificateBuilder().subject_name(NAME).issuer_name(NAME).public_key(key.public_key())
             .serial_number(1).not_valid_before(WHEN).not_valid_after(WHEN + timedelta(days=1))
-            .sign(key, hashes.SHA256()))
+            .add_extension(x509.BasicConstraints(ca, None), critical=True).sign(key, hashes.SHA256()))
     return base64.b64encode(cert.public_bytes(serialization.Encoding.PEM)).decode()
 
 
@@ -60,14 +60,15 @@ def _fill(run):
     keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(14)]
     when = str(WHEN)
 
-    def cert(number, key, reason, revoked=True, caref='ca', source='manual'):
+    def cert(number, key, reason, revoked=True, caref='ca', source='manual', ca=False):
         run('INSERT INTO certificates VALUES (:i, :r, :c, :n, :x, :s, :o, :v, :w, :e)', {
-            'i': number, 'r': f'cert-{number}', 'c': caref, 'n': str(number), 'x': _crt(key) if key else 'not base64',
+            'i': number, 'r': f'cert-{number}', 'c': caref, 'n': str(number), 'x': _crt(key, ca) if key else 'not base64',
             's': f'CN={number}', 'o': source, 'v': revoked, 'w': when, 'e': reason})
 
     cert(1, keys[0], 'keyCompromise')
     cert(2, keys[1], ' key_compromise\n', caref=None, source='acme_client')
-    cert(3, keys[2], 'cACompromise', caref=None)
+    cert(3, keys[2], 'cACompromise', caref=None, ca=True)  # a sub-CA of a Microsoft CA's inventory
+    cert(10, keys[13], 'cACompromise')                   # an end certificate: its CA's key is out, not its own
     cert(4, keys[3], 'superseded')
     cert(5, keys[4], 'keyCompromise', revoked=False)     # its hold lifted, or never revoked
     cert(6, keys[0], 'keyCompromise')                    # the same key, revoked twice
@@ -85,7 +86,8 @@ def _fill(run):
         run('INSERT INTO ssh_certificates VALUES (:i, :r, :x, :v, :w, :e)', {
             'i': number, 'r': f'ssh-{number}', 'x': public, 'v': True, 'w': when, 'e': reason})
     for number, serial, digest, reason in ((1, '8', None, 'keyCompromise'), (2, '900', _digest(keys[11]), 'keyCompromise'),
-                                           (3, '901', _digest(keys[12]), 'superseded'), (4, '902', None, 'keyCompromise')):
+                                           (3, '901', _digest(keys[12]), 'superseded'), (4, '902', None, 'keyCompromise'),
+                                           (5, '903', _digest(keys[13]), 'cACompromise')):
         run('INSERT INTO revoked_serials VALUES (:i, :c, :n, :d, :w, :e)', {
             'i': number, 'c': 'ca', 'n': serial, 'd': digest, 'w': when, 'e': reason})
     # Already there: kept as it is

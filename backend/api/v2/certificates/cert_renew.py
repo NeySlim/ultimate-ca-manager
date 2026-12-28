@@ -162,6 +162,8 @@ def _renew_msca_certificate(cert):
 
     try:
         result = renew_via_msca(cert, username=username)
+    except RenewalError as refusal:
+        return error_response(refusal.message, refusal.status, problem_type=refusal.problem_type)
     except PermissionError as e:
         return error_response(str(e), 403)
     except MSCAKerberosError as e:

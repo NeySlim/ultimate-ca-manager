@@ -233,12 +233,7 @@ def check_renewable(cert: Certificate, trigger: str = 'manual') -> None:
     stored = _stored(cert)
     if stored is None:
         raise _unreadable(cert.id, False, link=cert.related_certificate_id is not None)
-    # Renewing would leave the certificate of a key others hold in service: it is revoked instead
-    from services import compromised_keys
-    try:
-        compromised_keys.refuse_compromised_key(stored.public_key(), compromised_keys.COMPROMISED_RENEWAL)
-    except compromised_keys.CompromisedKey as e:
-        raise RenewalError(compromised_keys.told(e), 409, problem_type=compromised_keys.PROBLEM_TYPE) from e
+    _refuse_compromised(cert)
 
     # The template's SAN types bind the renewed names as they bound the issuance
     template_id = getattr(cert, 'template_id', None)
@@ -256,6 +251,22 @@ def check_renewable(cert: Certificate, trigger: str = 'manual') -> None:
             refusal = san_type_refusal(allowed, [san_type_of(n) for n in names], template.name)
             if refusal:
                 raise RenewalError(f'Policy violation: {refusal}', 400)
+
+
+def _refuse_compromised(cert: Certificate) -> None:
+    from services import compromised_keys
+    try:
+        compromised_keys.refuse_compromised_renewal(cert)
+    except compromised_keys.CompromisedKey as e:
+        raise RenewalError(compromised_keys.told(e), 409, problem_type=compromised_keys.PROBLEM_TYPE) from e
+
+
+def check_renewable_elsewhere(cert: Certificate) -> None:
+    """What no renewal does, one through the CA that issued the certificate included (Microsoft): replace an
+    earlier version, or leave a certificate valid on a compromised key."""
+    if cert.version_of_id is not None:
+        raise RenewalError(PREVIOUS_REFUSAL, 409)
+    _refuse_compromised(cert)
 
 
 def _refuse_recorded_revocation(cert: Certificate, ca, trigger: str) -> None:

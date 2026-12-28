@@ -1,6 +1,6 @@
 """Keys revoked as compromised: nothing UCM signs or requests certifies one again.
 
-RFC 5280 §5.3.1 (keyCompromise, cACompromise), CA/Browser Forum BR 4.9.12 and 6.1.1.3. The register is
+RFC 5280 §5.3.1 (keyCompromise, and cACompromise of a CA's certificate), CA/Browser Forum BR 4.9.12 and 6.1.1.3. The register is
 ``compromised_keys``; ``guard`` puts the check in front of every signature of a CA key.
 """
 import logging
@@ -11,18 +11,19 @@ from flask import g, has_app_context, has_request_context
 
 from fips_mode import FipsRestricted
 from models import CA, Certificate, RevokedSerial, db
-from models.compromised_key import CompromisedKeyRecord, is_compromise
+from models.compromised_key import CompromisedKeyRecord, exposed
 from utils.datetime_utils import utc_isoformat
 from utils.request_names import RequestRejected
-from utils.spki_digest import public_key_sha256, spki_sha256
+from utils.revocation_reasons import HOLD_REASONS
+from utils.spki_digest import certificate_key_sha256, public_key_sha256, spki_sha256
 
 logger = logging.getLogger(__name__)
 
 PROBLEM_TYPE = 'urn:ucm:problem:compromised-key'
 COMPROMISED_CSR = 'The key of this CSR was revoked as compromised: submit a new CSR'
 COMPROMISED_KEY = 'This key was revoked as compromised, it is never certified again: use a new key'
-COMPROMISED_RENEWAL = ('The key of this certificate was revoked as compromised, it is never certified again: '
-                       'revoke this certificate and issue a new one instead of renewing it')
+COMPROMISED_RENEWAL = ('The key of this certificate was revoked as compromised: issue a new certificate with a new key, '
+                       'deploy it, then revoke this one for Key compromise')
 
 
 class CompromisedKey(RequestRejected, FipsRestricted):
@@ -50,13 +51,13 @@ def _compromise(digest) -> Optional[_Compromise]:
         if kept is not None:
             return _Compromise(kept.revoked_at, kept.cert_refid, kept.subject)
         for record in RevokedSerial.query.filter_by(public_key_sha256=digest):
-            if is_compromise(record.revoke_reason):
+            if exposed(record):
                 return _Compromise(record.revoked_at, certificate_id=record.certificate_id)
     return None
 
 
 def revoked_as_compromised(row) -> bool:
-    return bool(row.revoked and is_compromise(row.revoke_reason))
+    return bool(row.revoked and exposed(row))
 
 
 def key_revoked_as_compromised(public_key) -> bool:
@@ -74,6 +75,15 @@ def refuse_compromised_key(public_key, message=COMPROMISED_KEY) -> None:
 def refuse_compromised_csr(csr) -> None:
     """CompromisedKey when the key of ``csr`` was revoked as compromised."""
     refuse_compromised_key(csr.public_key(), COMPROMISED_CSR)
+
+
+def refuse_compromised_renewal(certificate) -> None:
+    """CompromisedKey when a renewal, even with a new key, would leave *certificate* valid on a compromised key."""
+    if certificate.revoked and certificate.revoke_reason not in HOLD_REASONS:
+        return
+    digest = certificate_key_sha256(certificate.crt)
+    if digest is not None and _compromise(digest) is not None:
+        raise CompromisedKey(COMPROMISED_RENEWAL, digest)
 
 
 def refuse_compromised_ssh_key(public_key) -> None:

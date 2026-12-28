@@ -1571,7 +1571,8 @@ Without `old_certificate`, the instance's default applies (`old_certificate` of
 approval, the choice is kept in the request and shown to the approver. The response carries
 `previous_version`, the replaced certificate as [Previous versions](#previous-versions) returns it. Both
 members of a hybrid pair follow the same choice. A certificate whose key is recorded as compromised
-is not renewed (`409`): revoke it, then issue another one.
+is not renewed (`409`), by a Microsoft CA or an ACME CA neither: issue another one with a new key, deploy it, then
+revoke this one with `keyCompromise`.
 
 A certificate issued by a Microsoft CA is renewed through its connection; there, a Kerberos sign-in that fails answers `400` with its cause, and the certificate and its requests are left as they were. The replaced one stays valid until its end: `old_certificate` accepts `keep` only there.
 
@@ -1657,12 +1658,13 @@ of its certificates. `ca_id` and `ca_name` are `null` for a caller who may not r
 
 ### Compromised Keys
 The key of a certificate, a CA, a cross-certificate or an SSH certificate
-revoked with `keyCompromise` or `cACompromise` is never certified again (RFC 5280 §5.3.1, BR 4.9.12 and
-6.1.1.3), even once that certificate is deleted, its local revocation lifted or a backup restored. The key of
+revoked with `keyCompromise` is never certified again (RFC 5280 §5.3.1, BR 4.9.12 and
+6.1.1.3); nor is the key of a CA, a cross-certificate or a former CA certificate revoked with `cACompromise`. On an
+end certificate `cACompromise` speaks of its issuer: its own key stays usable. The refusal stands even once that certificate is deleted, its local revocation lifted or a backup restored. The key of
 the CA refuses when it signs, whatever the path: CSR, bulk signing, renewal, intermediate
 CA, cross-certificate, EST, SCEP, WSTEP, ACME, SSH. UCM does not send such a key to a Microsoft CA or to an
 ACME CA either. The API answers `400` with the problem type `urn:ucm:problem:compromised-key` (`409` on
-a renewal, which asks to revoke the certificate and issue another one, `POST /api/v2/acme/client/request` and `POST /api/v2/scep/{request_id}/approve`); the message and `details` (`certificate_id` or `ca_id`, `name`,
+a renewal, which asks to issue another certificate with a new key, deploy it, then revoke this one, `POST /api/v2/acme/client/request` and `POST /api/v2/scep/{request_id}/approve`); the message and `details` (`certificate_id` or `ca_id`, `name`,
 `revoked_at`; a renewal gives the message alone) name what the key was revoked with, for a caller who may read it. Protocol clients get the
 refusal alone: EST `400`, SCEP `badRequest`, WSTEP a sender fault, ACME `badCSR` (RFC 8555 §7.4), the order
 staying `ready` for a CSR with another key.

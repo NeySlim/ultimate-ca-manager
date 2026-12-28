@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from models import Certificate, db
 from models.compromised_key import CompromisedKeyRecord, remember_compromised_key
 from services import compromised_keys
-from services.compromised_keys import COMPROMISED_CSR
+from services.compromised_keys import COMPROMISED_CSR, COMPROMISED_RENEWAL, CompromisedKey
 from services.cert_service import CertificateService
 from tests.acme_fake_ca import key_pem
 from tests.test_acme_renewal_in_place import Bench, _restore_config, _set_config
@@ -177,3 +177,17 @@ def test_a_backup_carries_the_compromised_keys(app, bench):
     apply_section('compromised_keys', rows, RestorePlan.build({'compromised_keys': rows}))
     db.session.commit()
     assert _record(bench).cert_refid == bench.refid
+
+
+def test_a_certificate_still_valid_on_a_compromised_key_is_not_renewed(app, auth_client, bench):
+    """A renewal makes a new key and would leave it valid; revoked, its order renews again."""
+    assert remember_compromised_key(public_key_sha256(bench.key.public_key()), 'external')
+    db.session.commit()
+    with pytest.raises(CompromisedKey, match='issue a new certificate with a new key'):
+        bench.renew()
+    db.session.rollback()
+    bench.client.create_order.assert_not_called()
+    r = auth_client.post(f'/api/v2/acme/client/orders/{bench.parent_id}/renew', json={})
+    assert r.status_code == 409 and COMPROMISED_RENEWAL in r.get_json()['message'], r.get_json()
+    CertificateService.revoke_certificate(bench.cert_id, reason='keyCompromise', username='admin')
+    assert bench.renew()[0]
