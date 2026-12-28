@@ -106,6 +106,15 @@ def test_an_unsigned_crl_is_said_with_its_cause_until_a_crl_lists_the_serial(
         assert db.session.get(CA, issuer['id']).crl_failure is None
 
 
+def test_a_key_that_does_not_sign_answers_no_ocsp_either(app, auth_client, create_ca, create_cert, broken):
+    issuer = _publishing(app, create_ca, ocsp=True)
+    cert = create_cert(ca_id=issuer['id'])
+    broken(issuer['id'])
+    told = get_json(_post(auth_client, f"{CERTS}/{cert['id']}/revoke", {'reason': 'superseded'}))
+    told = told['data']['revocation_publication']
+    assert (told['status'], told['ocsp'], told['cause']) == ('pending', 'unavailable', 'hsm_unreachable')
+
+
 def test_ocsp_alone_is_partial_while_the_crl_misses_the_serial(app, auth_client, create_ca, create_cert, broken):
     issuer = _publishing(app, create_ca, ocsp=True)
     cert = create_cert(ca_id=issuer['id'])
