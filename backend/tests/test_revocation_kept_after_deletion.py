@@ -9,7 +9,7 @@ from cryptography import x509
 
 from models import CA, AuditLog, Certificate, RevokedSerial, db
 from models.kept_revocation import KeptRevocation
-from services.crl import CRLService
+from services.crl import CRLService, kept
 from tests.conftest import get_json
 from tests.test_revocation_external_crl_ca import BASE, _ca_cert, _import, _issue, _key, _key_pem, _pem
 from tests.test_revocation_new_ca_certificate import _ocsp
@@ -229,3 +229,26 @@ def test_the_deletion_says_how_many_it_keeps(app, auth_client, ca):
 
 def test_the_count_needs_the_right_to_delete(viewer_client, ca):
     assert viewer_client.get(f"{BASE}/kept-revocations?ids={ca['id']}").status_code == 403
+
+
+def test_keeping_many_revocations_compiles_one_short_statement(app, ca):
+    """Values compiled into the statement, batch after batch, held SQLite's write lock for ten seconds."""
+    from sqlalchemy import event
+    seen = []
+
+    def listen(_conn, _cursor, statement, _parameters, _context, many):
+        if statement.startswith(f'INSERT INTO {KeptRevocation.__tablename__}'):
+            seen.append((statement, many))
+    with app.app_context():
+        now, end = utc_now(), utc_now() + timedelta(days=30)
+        db.session.add_all([RevokedSerial(caref=ca['refid'], serial_number=str(n), revoked_at=now, valid_to=end,
+                                          revoke_reason='superseded') for n in range(7000, 7000 + 2 * kept.BATCH)])
+        db.session.commit()
+        event.listen(db.engine, 'before_cursor_execute', listen)
+        try:
+            assert kept.keep_revocations(db.session.get(CA, ca['id'])) == 2 * kept.BATCH
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', listen)
+        assert KeptRevocation.query.count() == 2 * kept.BATCH
+        db.session.rollback()
+    assert len({statement for statement, _many in seen}) == 1 and all(many for _statement, many in seen), seen[0][0][:300]
