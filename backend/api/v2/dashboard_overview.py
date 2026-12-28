@@ -72,7 +72,9 @@ def get_queue():
     certificate without a stored key, 7 days out), ``renewal_declined``, ``ca_expiring``
     within a year. ``truststore_expiring``, one per trust anchor expiring within 90 days
     (warning) or already expired (critical), only for a caller holding ``read:truststore``
-    (otherwise neither listed nor counted). ``manual_renewal_due`` leaves out what auto-renewal, the enrolling
+    (otherwise neither listed nor counted). ``hsm_provider_suspended`` (the module refused its PIN) and
+    ``hsm_provider_failing`` (unreachable, or too slow), critical, dated from when it began, for
+    ``read:hsm``. ``manual_renewal_due`` leaves out what auto-renewal, the enrolling
     client, UCM's ACME client or the OCSP responder task renews, and what a later
     identical certificate supersedes.
     """

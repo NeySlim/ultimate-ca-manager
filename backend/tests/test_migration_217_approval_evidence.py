@@ -42,7 +42,7 @@ def _request(conn, **values):
 def test_a_3x_database_without_the_step_runs_it_at_its_next_start():
     from migration_runner import UPGRADE_MIGRATION, pending_steps
     from migrations._from_2_254 import STEPS, recorded
-    assert STEPS[-1] == STEP
+    assert STEPS.index(STEP) == STEPS.index('215_ca_previous_certificate_issuer') + 1
     assert pending_steps({UPGRADE_MIGRATION, *(recorded(s) for s in STEPS if s != STEP)}) == [STEP]
 
 

@@ -21,6 +21,7 @@ from models.ca import cached_scope
 from models.audit_log import AuditLog
 from models.certificate_template import CertificateTemplate
 from models.crl import CRLMetadata
+from models.hsm import CREDENTIALS_REFUSED, HsmProvider
 from models.key_recovery import KeyRecoveryRequest, STATUS_PENDING
 from models.policy import ApprovalRequest
 from models.scep import SCEPRequest
@@ -38,7 +39,8 @@ QUEUE_KINDS = ('acme_order_failed', 'acme_client_renewal_failed', 'approval_pend
                'crl_due', 'crl_missing', 'crl_refused',
                'manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked',
                'renewal_declined', 'ca_expiring', 'deploy_binding_left_behind',
-               'https_binding_left_behind', 'truststore_expiring')
+               'https_binding_left_behind', 'truststore_expiring',
+               'hsm_provider_suspended', 'hsm_provider_failing')
 ACME_FAILURE_LOOKBACK_DAYS = 7
 # A dedicated TSA signer this close to expiry is an alert (the renewal window of the signer)
 TSA_SIGNER_WARN_DAYS = 30
@@ -49,7 +51,8 @@ CA_EXPIRY_CRITICAL_DAYS = 90
 # Trust anchors: the 2.x home page listed those expiring within 90 days and the expired ones
 TRUSTSTORE_EXPIRY_DAYS = 90
 # What a caller must hold to see a kind or a witness; absent here means ``read:dashboard`` is enough
-KIND_PERMISSION = {'truststore_expiring': 'read:truststore'}
+KIND_PERMISSION = {'truststore_expiring': 'read:truststore',
+                   'hsm_provider_suspended': 'read:hsm', 'hsm_provider_failing': 'read:hsm'}
 # The permission each kind's rows belong to (#464): without it a kind is neither listed nor
 # counted, and held on some CAs only it lists the rows of those CAs (scope_of answers)
 KIND_SCOPE = {
@@ -62,6 +65,7 @@ KIND_SCOPE = {
     'auto_renewal_blocked': 'read:certificates', 'renewal_declined': 'read:certificates',
     'deploy_binding_left_behind': 'read:certificates', 'https_binding_left_behind': 'read:certificates',
     'truststore_expiring': 'read:truststore',
+    'hsm_provider_suspended': 'read:hsm', 'hsm_provider_failing': 'read:hsm',
 }
 WITNESS_PERMISSION = {'smtp': 'read:settings', 'webhooks': 'read:settings', 'auto_renewal': 'read:settings',
                       'strict_readers': 'read:settings'}
@@ -96,6 +100,8 @@ _HREF = {
     'deploy_binding_left_behind': '/certificates/{certificate_id}?binding={id}',
     'https_binding_left_behind': '/settings?tab=https',
     'truststore_expiring': '/truststore/{id}',
+    'hsm_provider_suspended': '/hsm?item={id}',
+    'hsm_provider_failing': '/hsm?item={id}',
 }
 
 
@@ -255,6 +261,8 @@ def _scope_conditions(kind, ca_ids, held):
             scope_condition(frozenset(ca_ids))))]
     if kind in ('revocation_unpublished', 'crl_due', 'crl_missing', 'crl_refused', 'ca_expiring'):
         return [CA.id.in_(sorted(ca_ids))]
+    if kind in ('hsm_provider_suspended', 'hsm_provider_failing'):
+        return [false()]  # a provider belongs to no CA
     if kind in ('deploy_binding_left_behind', 'https_binding_left_behind'):
         return [scope_condition(frozenset(ca_ids), held.caref)]
     return [scope_condition(frozenset(ca_ids))]
@@ -400,6 +408,15 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None, unpublished=None)
         due(TrustedCertificate.not_after).label('due_at'),
     ).where(TrustedCertificate.not_after.isnot(None),
             TrustedCertificate.not_after <= now + timedelta(days=TRUSTSTORE_EXPIRY_DAYS)))
+
+    suspended = HsmProvider.failure_cause == CREDENTIALS_REFUSED
+    for kind, condition in (('hsm_provider_suspended', suspended),
+                            ('hsm_provider_failing', and_(HsmProvider.failure_cause.isnot(None), ~suspended))):
+        add(kind, select(
+            _const(kind).label('kind'), _CRITICAL.label('rank'),
+            HsmProvider.id.label('id'), text_label(HsmProvider.name).label('label'),
+            due(HsmProvider.failing_since).label('due_at'),
+        ).where(condition))
 
     # Bindings a renewal left on the previous certificate: due when that one expires
     add('deploy_binding_left_behind', select(

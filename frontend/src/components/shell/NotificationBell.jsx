@@ -24,6 +24,7 @@ const KIND_ICON = {
   revocation_unpublished: 'crl', crl_due: 'crl', crl_missing: 'crl', crl_refused: 'crl', manual_renewal_due: 'refresh', auto_renewal_blocked: 'refresh',
   ca_expiring: 'shield', deploy_binding_left_behind: 'server', https_binding_left_behind: 'server',
   truststore_expiring: 'anchor', system_backup: 'archive', system_restore: 'archive',
+  hsm_provider_suspended: 'chip', hsm_provider_failing: 'chip',
   session_revoke: 'users', session_revoke_all: 'users',
 }
 // The panel follows the bar, as the mockup's notifPanel(): AppShell gives it this place

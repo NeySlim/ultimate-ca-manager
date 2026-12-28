@@ -3524,8 +3524,10 @@ Scope `read:dashboard`. A `days` outside its range is refused with 400.
 | `deploy_binding_left_behind` | deploy binding a renewal left on the previous certificate; `href_hint` is `/certificates/{certificate_id}?binding={id}` | |
 | `https_binding_left_behind` | HTTPS binding a renewal left on the previous certificate | |
 | `truststore_expiring` | trust anchor already expired, however long ago | trust anchor expiring within 90 days |
+| `hsm_provider_suspended` | HSM provider whose module refused its PIN or credentials: UCM no longer uses it. `due_at` is when | |
+| `hsm_provider_failing` | HSM provider that cannot be reached, or does not answer in time, since `due_at` | |
 
-Each kind needs the read permission of its rows: `read:acme` (`acme_order_failed`, `acme_client_renewal_failed`), `read:approvals` (`approval_pending`), `read:scep` (`scep_request_pending`), `read:key_recovery` (`key_recovery_pending`), `read:cas` (the CRL kinds and `ca_expiring`), `read:certificates` (the certificate and binding kinds) and `read:truststore` (`truststore_expiring`). Without it the kind is neither listed nor counted; held on some CAs only, it lists the rows of those CAs. `truststore_expiring` has `href_hint` `/truststore/{id}`.
+Each kind needs the read permission of its rows: `read:acme` (`acme_order_failed`, `acme_client_renewal_failed`), `read:approvals` (`approval_pending`), `read:scep` (`scep_request_pending`), `read:key_recovery` (`key_recovery_pending`), `read:cas` (the CRL kinds and `ca_expiring`), `read:certificates` (the certificate and binding kinds) `read:truststore` (`truststore_expiring`) and `read:hsm` (the HSM kinds). Without it the kind is neither listed nor counted; held on some CAs only, it lists the rows of those CAs. `truststore_expiring` has `href_hint` `/truststore/{id}`, the HSM kinds `/hsm?item={id}`.
 
 Certificates counted are issued, not revoked, not archived and not expired. A certificate appears under one kind only, by precedence `auto_renewal_blocked` > `renewal_declined` > `manual_renewal_due` > `client_renewal_overdue`. `manual_renewal_due` leaves out what auto-renewal, the enrolling client (ACME, SCEP, EST, WSTEP without a stored key), UCM's ACME client or the delegated OCSP responder task renews, a declined renewal, and a certificate superseded by a live one beyond the 30 days with the same subject, DNS and IP SANs from the same CA.
 
@@ -5881,6 +5883,9 @@ Content-Type: application/json
 In HA mode a SoftHSM provider (a PKCS#11 module path or a name that says `softhsm`) answers `409`
 with code `ha_mode`, and so does an update that points a provider at SoftHSM (see [HA](HA.md)).
 
+`config.call_timeout` (number of seconds, 1 to 120, 15 when absent) is the time a call to the module may
+take, on any provider type; making or listing keys may take four times as long. Another value answers `400`.
+
 `certification` is optional: the certification the operator declares for the hardware
 (`cc-eal4+`, `eucc-high`, `fips-140-3-l3`, `fips-140-2-l3` or `other`; `null`, absent or `""` means
 not declared). UCM does not verify it. Any other value is a 400. Providers return it as
@@ -5891,6 +5896,33 @@ profile `eu-acm`) and by the preflight check `ca.hsm_certification`; it travels 
 ```http
 GET /api/v2/hsm/providers/{provider_id}
 ```
+
+A provider, here and in the list, says whether its module can be used:
+
+| Field | Value |
+|-------|-------|
+| `suspended` | `true` after the module refused the PIN or the credentials: UCM does not use it until they change or `POST .../retry` succeeds |
+| `failure_cause` | `credentials_refused`, `timeout`, `unreachable`, or `null` when nothing is wrong |
+| `failing_since` | when that began, or `null` |
+| `call_timeout` | the time limit of a call that applies, in seconds |
+
+#### When a module cannot sign
+
+An API request that needs the module answers with the cause, in `details.cause`, and the type
+`urn:ucm:problem:hsm`:
+
+| `details.cause` | Status | Meaning |
+|-----------------|--------|---------|
+| `credentials_refused` | `503` | the module refused the PIN or the credentials in this request: the provider is now suspended |
+| `suspended` | `503` | it refused them before, and was not asked again |
+| `timeout` | `503` | it did not answer within `call_timeout`, or a call that had no answer still holds it |
+| `unreachable` | `503` | the library, the token or the service cannot be reached |
+| `busy` | `503` | another call is using it |
+| `key_missing` | `409` | the key is no longer in the module |
+| `wrong_key` | `409` | what the module signed does not verify with the public key of the CA: nothing is issued |
+
+After a call without an answer, UCM waits 30 seconds before the next one, then up to 5 minutes, and answers
+`timeout` at once meanwhile. OCSP answers `tryLater` for the causes that give `503`, and the last CRL stays published.
 
 ### Update HSM Provider
 ```http
@@ -5906,6 +5938,9 @@ Content-Type: application/json
 
 On update, an absent or `null` `certification` keeps the declared one and `""` clears it.
 
+A new PIN, token, account or address lifts the suspension of the provider. A masked secret (`***`), the same
+secret typed again, a new name or another `call_timeout` does not.
+
 ### Delete HSM Provider
 ```http
 DELETE /api/v2/hsm/providers/{provider_id}
@@ -5918,7 +5953,17 @@ Deletes the provider and its keys. `409`, naming the authorities, while one of i
 POST /api/v2/hsm/providers/{provider_id}/test
 ```
 
-Answers `200` when the test passes; a failed test answers `400` (`urn:ucm:problem:connection-test-failed`) with `data.success` false.
+Answers `200` when the test passes; a failed test answers `400` (`urn:ucm:problem:connection-test-failed`) with `data.success` false
+and one of the causes above in `details.reason`. A suspended provider is not asked: the reason is `suspended`. A refused PIN suspends it.
+
+### Retry a Suspended HSM Provider
+```http
+POST /api/v2/hsm/providers/{provider_id}/retry
+```
+
+Permission `write:hsm`. Makes one login attempt with the stored PIN or credentials and answers as the test does. The
+module counts the attempt: many lock the PIN or erase their keys after a few refusals. A success lifts the suspension.
+Two retries sent together make one attempt.
 
 ### Sync HSM Provider
 ```http
@@ -5996,6 +6041,8 @@ regeneration for a CA on such a key; its OCSP responder answers `unauthorized`.
 
 A key that backs an X.509 or SSH CA answers `409`: it signs through its CA only, where a CA in the
 CA/Browser Forum mode checks what it signs first.
+
+A signature that does not verify with the public key UCM holds for the key is not returned: `409`, cause `wrong_key`.
 
 ### List Provider Types
 ```http

@@ -45,6 +45,7 @@ vi.mock('../../services', () => ({
     getProviders: (...a) => getProviders(...a),
     getStatus: vi.fn().mockResolvedValue({ data: null }),
     getKeys: vi.fn().mockResolvedValue({ data: [] }),
+    getProvider: vi.fn().mockResolvedValue({ data: null }),
     syncKeys: (...a) => syncKeys(...a),
   },
 }))

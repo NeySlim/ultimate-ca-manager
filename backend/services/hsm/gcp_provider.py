@@ -11,7 +11,8 @@ from typing import Dict, List, Optional, Any
 from utils import key_algorithms
 from services.hsm.base_provider import (
     BaseHsmProvider, HsmKeyInfo,
-    HsmConnectionError, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError, HsmConfigError
+    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyExistsError, HsmKeyNotFoundError,
+    HsmConfigError
 )
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ try:
     from google.cloud import kms_v1
     from google.cloud.kms_v1 import types as kms_types
     from google.api_core import exceptions as gcp_exceptions
+    from google.auth.exceptions import RefreshError
     from google.oauth2 import service_account
     GCP_AVAILABLE = True
     
@@ -89,6 +91,7 @@ class GcpKmsProvider(BaseHsmProvider):
     
     SIGNS_ML_DSA = bool(ML_DSA_VERSIONS)
     ML_DSA_LIBRARY = 'google-cloud-kms 3.11.0'
+    HASH_NEEDS_CONNECTION = True
 
     def __init__(self, config: Dict[str, Any]):
         if not GCP_AVAILABLE:
@@ -143,6 +146,12 @@ class GcpKmsProvider(BaseHsmProvider):
         except gcp_exceptions.NotFound:
             self._connected = False
             raise HsmConnectionError(f"Key ring not found: {self.key_ring}")
+        except (gcp_exceptions.Unauthenticated, gcp_exceptions.Forbidden, RefreshError) as e:
+            self._connected = False
+            if getattr(e, 'retryable', False):  # Google's own token service faltered
+                raise HsmConnectionError(f"GCP KMS connection failed: {e}") from e
+            # The key ring read above is the login: no token for this account, or none it accepts
+            raise HsmCredentialsRefused('Google Cloud KMS refused the credentials') from e
         except gcp_exceptions.GoogleAPIError as e:
             self._connected = False
             raise HsmConnectionError(f"GCP KMS connection failed: {str(e)}")
@@ -183,7 +192,8 @@ class GcpKmsProvider(BaseHsmProvider):
         except HsmConnectionError as e:
             return {
                 'success': False,
-                'message': str(e)
+                'message': str(e),
+                'cause': e.cause,
             }
         except Exception as e:
             return {
@@ -410,7 +420,7 @@ class GcpKmsProvider(BaseHsmProvider):
         """KMS binds the digest to the key version: the signature must name
         that digest whatever was requested."""
         if not self._client:
-            self.connect()
+            raise HsmOperationError("Not connected")
         crypto_key = self._client.get_crypto_key(name=key_identifier)
         if not crypto_key.primary:
             raise HsmOperationError("Key has no primary version")

@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.x509.oid import NameOID, SignatureAlgorithmOID
 
 from tests.optional_backends import needs
+from services.hsm.base_provider import HsmWrongKey
 from services.hsm.ca_key_loader import bind_signature_scheme
 from services.hsm.hsm_private_key import HsmRSAPrivateKey
 from utils.signing_hash import rsa_padding_for
@@ -102,7 +103,7 @@ def test_a_provider_salt_that_differs_is_caught(app):
     with _hsm_rsa_key(app, provider=None) as (key_id, key, fake):
         fake.salt = 222
         wrapper = bind_signature_scheme(HsmRSAPrivateKey(key_id, key.public_key(), 'RSA-2048'), 'pss')
-        with pytest.raises(ValueError, match='does not verify'):
+        with pytest.raises(HsmWrongKey, match='does not verify'):
             _self_signed(wrapper, key.public_key())
 
 

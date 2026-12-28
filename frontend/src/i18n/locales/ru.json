@@ -6025,6 +6025,7 @@
     "range_few": "{{shown}} из {{count}} провайдеров",
     "range_many": "{{shown}} из {{count}} провайдеров",
     "states": {
+      "suspended": "Suspended",
       "connected": "Подключён",
       "error": "Ошибка",
       "disconnected": "Отключён",
@@ -6042,7 +6043,23 @@
     "summaryKeys": "Ключи: {{names}}.",
     "deleteKey": "Удалить ключ {{name}}",
     "keysUnread": "Ещё не прочитаны",
-    "keysUnreadHint": "Ключи этого HSM ещё не известны: проверьте подключение, затем синхронизируйте их."
+    "keysUnreadHint": "Ключи этого HSM ещё не известны: проверьте подключение, затем синхронизируйте их.",
+    "failure": {
+      "credentials_refused": "The module refused the PIN or the credentials",
+      "suspended": "The module is suspended: it refused the PIN or the credentials",
+      "timeout": "The module did not answer in time",
+      "unreachable": "The module cannot be reached",
+      "busy": "The module is busy with another call"
+    },
+    "suspendedWhat": "UCM stopped using it, so that no further attempt can lock it. Nothing its keys sign is issued until the PIN is changed here, or until one more attempt succeeds.",
+    "failingWhat": "UCM tries again after a pause, the next time it needs the module. Until then, nothing its keys sign is issued.",
+    "failingSince": "Since {{date}}",
+    "retry": "Retry",
+    "retryTitle": "Try {{name}} once more?",
+    "retryConfirm": "UCM logs in once with the saved PIN or credentials. The module counts each refused attempt, and after a few of them many modules lock the PIN or erase their keys. If the PIN has changed, edit the provider instead.",
+    "retryOnce": "Try once",
+    "callTimeout": "Time limit per call (seconds)",
+    "callTimeoutHint": "Past this time, UCM gives the call up and goes on without the module. From 1 to 120, 15 by default. Making or listing keys may take four times as long."
   },
   "sso": {
     "editProvider": "Изменение провайдера SSO",
@@ -9879,7 +9896,9 @@
         "session_revoke_all": "Сеансы отозваны",
         "deploy_binding_left_behind": "Развёртывание осталось на старом сертификате",
         "https_binding_left_behind": "HTTPS остался на старом сертификате",
-        "truststore_expiring": "Сертификат в хранилище доверия истекает или истёк"
+        "truststore_expiring": "Сертификат в хранилище доверия истекает или истёк",
+        "hsm_provider_suspended": "HSM suspended",
+        "hsm_provider_failing": "HSM not answering"
       },
       "unread_one": "{{count}} непрочитанное",
       "unread_few": "{{count}} непрочитанных",
@@ -10173,7 +10192,9 @@
       "ca_expiring": "ЦС скоро истечёт",
       "deploy_binding_left_behind": "Развёртывание осталось на старом сертификате",
       "https_binding_left_behind": "HTTPS остался на старом сертификате",
-      "truststore_expiring": "Сертификат в хранилище доверия истекает или истёк"
+      "truststore_expiring": "Сертификат в хранилище доверия истекает или истёк",
+      "hsm_provider_suspended": "HSM suspended",
+      "hsm_provider_failing": "HSM not answering"
     },
     "compliance": {
       "rsa_below_3072": "Слабые ключи",
@@ -10665,7 +10686,9 @@
       "ca_expiring": "Выпущенные им сертификаты нужно перенести до его истечения",
       "deploy_binding_left_behind": "Развёртывание всё ещё отдаёт предыдущий сертификат",
       "https_binding_left_behind": "HTTPS всё ещё отдаёт предыдущий сертификат",
-      "truststore_expiring": "Якорь доверия, который нужно заменить в хранилище доверия"
+      "truststore_expiring": "Якорь доверия, который нужно заменить в хранилище доверия",
+      "hsm_provider_suspended": "The module refused the PIN or the credentials: UCM no longer uses it",
+      "hsm_provider_failing": "The module cannot be reached or does not answer in time"
     },
     "trend": {
       "period": "Показанный период",

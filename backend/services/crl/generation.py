@@ -47,7 +47,11 @@ def _signing_key_for(ca, ca_cert):
     """The CA's signing key, read once, refused when it is not its certificate's key."""
     from services.hsm.ca_key_loader import get_ca_signing_key
     from utils.cert_issuer import private_key_matches
-    key = get_ca_signing_key(ca, allow_revoked=True)
+    from services.hsm.base_provider import HsmWrongKey
+    try:
+        key = get_ca_signing_key(ca, allow_revoked=True)
+    except HsmWrongKey as e:
+        raise CRLSigningKeyMismatch(str(e)) from e
     if not private_key_matches(key, ca_cert):
         message = f"CA {ca.descr}: its key is not the key of its certificate - no CRL signed"
         logger.error(message)

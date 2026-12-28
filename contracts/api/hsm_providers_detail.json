@@ -2,6 +2,7 @@
   "_comment": "The same provider with its configuration, secrets masked. Checked by backend/tests/test_hsm_api_contracts.py, read by the HSMPage vitest mocks.",
   "route": "GET /api/v2/hsm/providers/<id>",
   "response": {
+    "call_timeout": 15,
     "certification": null,
     "config": {
       "mount_path": "pki-transit",
@@ -11,6 +12,8 @@
     "created_at": "2026-12-01T20:08:15.634008Z",
     "enabled": false,
     "error_message": "connection refused",
+    "failing_since": "2026-12-01T20:08:15.639548Z",
+    "failure_cause": "unreachable",
     "id": 1,
     "key_count": 0,
     "last_tested_at": "2026-12-01T20:08:15.639548Z",
@@ -27,6 +30,7 @@
     "provider_type": "openbao",
     "softhsm": false,
     "status": "error",
+    "suspended": false,
     "type": "openbao",
     "updated_at": "2026-12-01T20:08:15.639925Z"
   }

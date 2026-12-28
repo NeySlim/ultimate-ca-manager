@@ -20,6 +20,7 @@ from cryptography.x509 import ocsp
 from cryptography.x509.oid import NameOID
 
 from models.hsm import HsmKey
+from services.hsm.base_provider import HsmWrongKey
 from utils import key_algorithms
 
 pytestmark = pytest.mark.skipif(not key_algorithms.mldsa_supported(),
@@ -143,7 +144,7 @@ def test_a_signature_from_another_key_is_caught(app):
     from services.hsm.hsm_private_key import load_hsm_private_key
     with _hsm_mldsa_key(app) as (key_id, _key, fake), app.app_context():
         fake.key = mldsa.MLDSA65PrivateKey.generate()
-        with pytest.raises(ValueError, match='does not verify'):
+        with pytest.raises(HsmWrongKey, match='does not verify'):
             load_hsm_private_key(key_id).sign(b'tbs')
 
 

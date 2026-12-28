@@ -36,6 +36,11 @@ export const hsmService = {
     return apiClient.post(`/hsm/providers/${id}/test`)
   }),
 
+  // One login attempt on a suspended provider: the module counts it
+  retryProvider: connectionTest(async (id) => {
+    return apiClient.post(`/hsm/providers/${id}/retry`)
+  }),
+
   async syncKeys(id) {
     return apiClient.post(`/hsm/providers/${id}/sync`)
   },

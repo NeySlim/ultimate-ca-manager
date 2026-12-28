@@ -26,6 +26,7 @@ from sqlalchemy import case, or_
 import fips_mode
 from fips_mode import FipsRestricted
 from models import db, CA, Certificate, SystemConfig, OCSPResponse
+from services.hsm.base_provider import HsmConnectionError
 from utils import key_algorithms
 from utils.datetime_utils import utc_now
 from utils.key_codec import refuse_eddsa_key
@@ -427,6 +428,13 @@ class OCSPService:
             return get_ca_signing_key(ca, allow_revoked=True)
         except FipsRestricted as e:
             raise OCSPSigningUnavailable(str(e)) from e
+
+    @staticmethod
+    def _try_later(error) -> bytes:
+        """RFC 6960 section 2.3: the responder works, and cannot answer for now."""
+        logger.warning("OCSP response not signed: %s", error)
+        return ocsp.OCSPResponseBuilder.build_unsuccessful(
+            ocsp.OCSPResponseStatus.TRY_LATER).public_bytes(serialization.Encoding.DER)
 
     @staticmethod
     def _bound_next_update(next_update, signing_cert, use_delegated):
@@ -866,6 +874,8 @@ class OCSPService:
                 error_response.public_bytes(serialization.Encoding.DER),
                 ('unauthorized',),
             )
+        except HsmConnectionError as e:
+            return self._try_later(e), ('try_later',)
         except Exception as e:
             logger.error(
                 f"Failed to generate multi-certificate OCSP response: {e}",
@@ -1055,6 +1065,8 @@ class OCSPService:
                 ocsp.OCSPResponseStatus.UNAUTHORIZED
             )
             return error_response.public_bytes(serialization.Encoding.DER), 'unauthorized'
+        except HsmConnectionError as e:
+            return self._try_later(e), 'try_later'
         except Exception as e:
             logger.error(f"Failed to generate OCSP response: {e}", exc_info=True)
             error_response = ocsp.OCSPResponseBuilder.build_unsuccessful(

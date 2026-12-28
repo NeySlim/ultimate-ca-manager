@@ -10,6 +10,32 @@ from dataclasses import dataclass
 from utils.encryption import SecretUnreadable
 
 
+# Seconds a module may take to answer one call, unless the provider sets its own; making a key and
+# listing them all get LONG_CALL times that
+CALL_SECONDS = 15
+CALL_SECONDS_MAX = 120
+LONG_CALL = 4
+
+
+def call_seconds(config) -> float:
+    """The time limit *config* sets, or the default when it holds none that can be used."""
+    try:
+        seconds = float((config or {}).get('call_timeout') or CALL_SECONDS)
+    except (TypeError, ValueError):
+        return CALL_SECONDS
+    return seconds if 1 <= seconds <= CALL_SECONDS_MAX else CALL_SECONDS
+
+
+def call_seconds_error(config) -> Optional[str]:
+    """Why the time limit in *config* is refused, or None; none at all, or blank, is the default."""
+    value = (config or {}).get('call_timeout')
+    if value in (None, ''):
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 1 <= value <= CALL_SECONDS_MAX:
+        return f'call_timeout must be a number of seconds from 1 to {CALL_SECONDS_MAX}'
+    return None
+
+
 @dataclass
 class HsmKeyInfo:
     """Information about a key stored in HSM"""
@@ -43,6 +69,19 @@ class BaseHsmProvider(ABC):
     # Client library release that brings ML-DSA, for a type whose installed one lacks it
     ML_DSA_LIBRARY: Optional[str] = None
 
+    # True when a call blocks its thread whatever gevent patched (a C library): it gets a native one
+    NATIVE_CALLS = True
+    call_seconds = CALL_SECONDS
+    # Calls this provider takes at once
+    PARALLEL_CALLS = 4
+    # True when hash_for_key asks the provider, over an open connection
+    HASH_NEEDS_CONNECTION = False
+
+    @property
+    def lane_key(self):
+        """What the calls that wait for each other share; None: this provider alone."""
+        return None
+
     def refuse_unsupported_algorithm(self, algorithm: str) -> None:
         """Raise HsmOperationError for a Brainpool or ML-DSA label this provider cannot handle."""
         name = f"provider type '{getattr(type(self), 'PROVIDER_TYPE', None) or type(self).__name__}'"
@@ -59,6 +98,7 @@ class BaseHsmProvider(ABC):
             config: Provider-specific configuration dict
         """
         self.config = config
+        self.call_seconds = call_seconds(config)
         self._connected = False
     
     @property
@@ -90,7 +130,8 @@ class BaseHsmProvider(ABC):
         Test HSM connection and return status info.
         
         Returns:
-            Dict with 'success', 'message', and optional 'details'
+            Dict with 'success', 'message', optional 'details' and, on failure, the 'cause'
+            of the HsmError met
         """
         pass
     
@@ -211,12 +252,33 @@ class BaseHsmProvider(ABC):
 
 class HsmError(Exception):
     """Base exception for HSM operations"""
-    pass
+    # What went wrong, as the API names it; the text is for people
+    cause = 'operation_failed'
 
 
 class HsmConnectionError(HsmError):
     """HSM connection failed"""
-    pass
+    cause = 'unreachable'
+
+
+class HsmCredentialsRefused(HsmConnectionError):
+    """The module refused the PIN, password or token: never tried again on UCM's own initiative"""
+    cause = 'credentials_refused'
+
+
+class HsmSuspended(HsmCredentialsRefused):
+    """Not asked again after such a refusal"""
+    cause = 'suspended'
+
+
+class HsmTimeout(HsmConnectionError):
+    """The module did not answer in the time a call may take"""
+    cause = 'timeout'
+
+
+class HsmBusy(HsmConnectionError):
+    """Another call holds the module; this one never reached it"""
+    cause = 'busy'
 
 
 BRAINPOOL_ALGORITHMS = ('EC-BP256', 'EC-BP384', 'EC-BP512')
@@ -256,12 +318,17 @@ class HsmKeyExistsError(HsmOperationError):
 
 class HsmKeyNotFoundError(HsmError):
     """HSM key not found"""
-    pass
+    cause = 'key_missing'
+
+
+class HsmWrongKey(HsmOperationError):
+    """What the module signed does not verify with the public key it signs for"""
+    cause = 'wrong_key'
 
 
 class HsmConfigError(HsmError):
     """HSM configuration invalid"""
-    pass
+    cause = 'configuration'
 
 
 class HsmSecretUnreadable(HsmConfigError, SecretUnreadable):

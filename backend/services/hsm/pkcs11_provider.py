@@ -12,8 +12,8 @@ from typing import Dict, List, Optional, Any
 from pathlib import Path
 
 from services.hsm.base_provider import (
-    BaseHsmProvider, HsmKeyInfo,
-    HsmConnectionError, HsmOperationError, HsmKeyNotFoundError, HsmConfigError
+    BaseHsmProvider, HsmKeyInfo, HsmError,
+    HsmConnectionError, HsmCredentialsRefused, HsmOperationError, HsmKeyNotFoundError, HsmConfigError
 )
 from utils import key_algorithms
 from utils.key_algorithms import label_for_curve_name
@@ -127,6 +127,30 @@ def cryptoki_library(module_path: str):
     return lib
 
 
+# Errors by class name, which holds whatever python-pkcs11 release (or test double) raised them:
+# the PIN is the matter (CKR_PIN_*), or the token no longer answers
+_PIN_ERRORS = frozenset({'PinIncorrect', 'PinInvalid', 'PinLenRange', 'PinExpired', 'PinLocked',
+                         'UserPinNotInitialized'})
+_TOKEN_GONE = frozenset({'DeviceError', 'DeviceRemoved', 'NoSuchToken', 'SessionClosed', 'SessionHandleInvalid',
+                         'SlotIDInvalid', 'TokenNotPresent', 'TokenNotRecognised', 'UserNotLoggedIn'})
+
+
+def _described(error) -> str:
+    """python-pkcs11 raises most errors without a text: the class then says what happened."""
+    name = type(error).__name__
+    return f'{name}: {error}' if str(error) else name
+
+
+def _token_error(error, doing: str, otherwise=HsmOperationError) -> HsmError:
+    """The HsmError for a PKCS11Error met while *doing*."""
+    name = type(error).__name__
+    if name in _PIN_ERRORS:
+        return HsmCredentialsRefused(f'the token refused the PIN ({name})')
+    if name in _TOKEN_GONE:
+        return HsmConnectionError(f'{doing}: {_described(error)}')
+    return otherwise(f'{doing}: {_described(error)}')
+
+
 class Pkcs11Provider(BaseHsmProvider):
     """
     PKCS#11 HSM Provider
@@ -143,7 +167,13 @@ class Pkcs11Provider(BaseHsmProvider):
     SIGNS_BRAINPOOL = True
     SIGNS_ML_DSA = bool(ML_DSA_PARAMETER_SETS)
     ML_DSA_LIBRARY = 'python-pkcs11 0.9.5'
-    
+    # python-pkcs11 initializes a library without locking: Cryptoki then forbids two calls at once
+    PARALLEL_CALLS = 1
+
+    @property
+    def lane_key(self):
+        return 'pkcs11', os.path.realpath(self.module_path)
+
     def __init__(self, config: Dict[str, Any]):
         if not PKCS11_AVAILABLE:
             raise HsmConfigError(
@@ -203,7 +233,7 @@ class Pkcs11Provider(BaseHsmProvider):
             
         except pkcs11.PKCS11Error as e:
             self._connected = False
-            raise HsmConnectionError(f"PKCS#11 connection failed: {str(e)}")
+            raise _token_error(e, 'PKCS#11 connection failed', HsmConnectionError) from e
         except Exception as e:
             self._connected = False
             raise HsmConnectionError(f"Connection failed: {str(e)}")
@@ -240,7 +270,8 @@ class Pkcs11Provider(BaseHsmProvider):
         except HsmConnectionError as e:
             return {
                 'success': False,
-                'message': str(e)
+                'message': str(e),
+                'cause': e.cause,
             }
         except Exception as e:
             return {
@@ -298,7 +329,7 @@ class Pkcs11Provider(BaseHsmProvider):
             return keys
 
         except pkcs11.PKCS11Error as e:
-            raise HsmOperationError(f"Failed to list keys: {str(e)}")
+            raise _token_error(e, 'Failed to list keys') from e
 
     @staticmethod
     def _attr(obj, attribute, default=None):
@@ -537,7 +568,7 @@ class Pkcs11Provider(BaseHsmProvider):
             )
             
         except pkcs11.PKCS11Error as e:
-            raise HsmOperationError(f"PKCS#11 error: {type(e).__name__}: {str(e) or 'see logs'}")
+            raise _token_error(e, 'PKCS#11 error') from e
     
     def _export_rsa_public_key(self, pub_key) -> str:
         """Export RSA public key as PEM"""
@@ -617,7 +648,7 @@ class Pkcs11Provider(BaseHsmProvider):
             return True
             
         except pkcs11.PKCS11Error as e:
-            raise HsmOperationError(f"Failed to delete key: {str(e)}")
+            raise _token_error(e, 'Failed to delete key') from e
     
     def get_public_key(self, key_identifier: str) -> str:
         """Get public key in PEM format"""
@@ -646,7 +677,7 @@ class Pkcs11Provider(BaseHsmProvider):
             raise HsmKeyNotFoundError(f"Public key not found: {key_identifier}")
             
         except pkcs11.PKCS11Error as e:
-            raise HsmOperationError(f"Failed to get public key: {str(e)}")
+            raise _token_error(e, 'Failed to get public key') from e
     
     def sign(
         self,
@@ -724,7 +755,7 @@ class Pkcs11Provider(BaseHsmProvider):
             return signature
             
         except pkcs11.PKCS11Error as e:
-            raise HsmOperationError(f"Signing failed: {str(e)}")
+            raise _token_error(e, 'Signing failed') from e
 
 
 class AwsCloudHsmProvider(Pkcs11Provider):

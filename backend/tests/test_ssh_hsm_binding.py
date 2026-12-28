@@ -12,7 +12,7 @@ from models import db
 from models.hsm import HsmKey, HsmProvider
 from models.ssh import SSHCertificate, SSHCertificateAuthority
 from services.hsm import HsmService
-from services.hsm.base_provider import HsmConnectionError
+from services.hsm.base_provider import HsmConnectionError, HsmWrongKey
 from services.ssh_ca_service import SSHCAService
 from services.ssh_cert import SSHCertificateService
 from tests.test_hsm_sync_and_listing import needs_softhsm, softhsm_token  # noqa: F401
@@ -207,7 +207,7 @@ def test_creation_cannot_trust_cached_pem_without_a_working_signer(
         fake.fixed_hash = 'sha384' if algorithm == 'EC-P256' else 'sha256'
         if failure == 'lying-digest':
             monkeypatch.setattr(fake, 'hash_for_key', lambda i, a, r: r)
-    with pytest.raises((ValueError, HsmConnectionError)):
+    with pytest.raises((ValueError, HsmConnectionError, HsmWrongKey)):
         create(row)
     assert SSHCertificateAuthority.query.filter_by(hsm_key_id=row.id).count() == 0
     if failure == 'wrong-digest':
@@ -220,7 +220,7 @@ def test_issuance_rejects_rotated_token_with_stale_cache(token, algorithm, gener
     ca = create(row)
     anchor = ca.public_key
     fake.key = generate()
-    with pytest.raises(ValueError, match='signature.*verif'):
+    with pytest.raises(HsmWrongKey, match='signature.*verif'):
         issue(ca)
     assert SSHCertificate.query.filter_by(ssh_ca_id=ca.id).count() == 0
     assert ca.public_key == anchor
@@ -265,7 +265,7 @@ def test_rsa_fixed_sha256_signature_is_never_recorded_as_sha512(token):
     row, fake = token(rsa.generate_private_key(65537, 2048), 'RSA-2048')
     ca = create(row)
     fake.fixed_hash = 'sha256'
-    with pytest.raises(ValueError, match='signature.*verif'):
+    with pytest.raises(HsmWrongKey, match='signature.*verif'):
         issue(ca)
     assert SSHCertificate.query.filter_by(ssh_ca_id=ca.id).count() == 0
     # The existing allocator commits before signing; this serial cannot be reclaimed safely.
@@ -279,6 +279,7 @@ def test_gcp_sign_ignores_requested_hash_and_is_rejected_at_issuance(token, monk
     row, _ = token(key, 'RSA-2048')
     ca = create(row)
     provider = GcpKmsProvider.__new__(GcpKmsProvider)
+    provider.config = {}
     provider._client = SimpleNamespace(
         get_crypto_key=lambda **kw: SimpleNamespace(primary=SimpleNamespace(name='version/1')),
         get_crypto_key_version=lambda **kw: SimpleNamespace(algorithm='RSA_SIGN_PKCS1_2048_SHA256'),
@@ -287,7 +288,7 @@ def test_gcp_sign_ignores_requested_hash_and_is_rejected_at_issuance(token, monk
     monkeypatch.setattr(provider, 'connect', lambda: True)
     monkeypatch.setattr(provider, 'disconnect', lambda: None)
     monkeypatch.setattr(HsmService, '_get_provider_instance', lambda *a: provider)
-    with pytest.raises(ValueError, match='signature.*verif'):
+    with pytest.raises(HsmWrongKey, match='signature.*verif'):
         issue(ca)
     assert SSHCertificate.query.filter_by(ssh_ca_id=ca.id).count() == 0
 

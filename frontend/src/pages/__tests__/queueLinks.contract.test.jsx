@@ -28,7 +28,8 @@ vi.mock('../../contexts', () => ({
   useMobile: () => ({ isMobile: false, isTablet: false, screenWidth: 1280, sidebarOpen: true, setSidebarOpen: () => {} }),
   useInspector: () => ({ openEntity: () => {}, windows: [], prefs: {}, updatePrefs: () => {} }),
 }))
-vi.mock('../../hooks', () => ({
+vi.mock('../../hooks', async () => ({
+  usePersistedState: (await vi.importActual('../../hooks/usePersistedState')).usePersistedState,
   usePermission: () => ({ canWrite: () => true, canRead: () => true, canDelete: () => true, hasPermission: () => true }),
   useClipboard: () => ({ copy: () => {} }),
 }))
@@ -44,6 +45,7 @@ import SCEPPage from '../SCEPPage'
 import KeyRecoveryPage from '../KeyRecoveryPage'
 import CRLOCSPPage from '../CRLOCSPPage'
 import ACMEPage from '../ACMEPage'
+import HSMPage from '../HSMPage'
 import ACMEClientPage from '../ACMEClientPage'
 import './protocolViews'
 
@@ -53,7 +55,7 @@ configure({ asyncUtilTimeout: 5000 })
 const ID = 7
 const PAGES = {
   '/approvals': ApprovalsPage, '/scep-config': SCEPPage, '/key-recovery': KeyRecoveryPage,
-  '/crl-ocsp': CRLOCSPPage, '/acme': ACMEPage,
+  '/crl-ocsp': CRLOCSPPage, '/acme': ACMEPage, '/hsm': HSMPage,
 }
 // The client's orders left /acme for a page of their own: their link is redirected there
 const AcmePages = () => (
@@ -71,12 +73,15 @@ const OBJECTS = {
   crl_due: { path: null, label: 'crlOcsp.crlValidity' },
   crl_missing: { path: null, label: 'crlOcsp.crlValidity' },
   crl_refused: { path: null, label: 'crlOcsp.crlValidity' },
+  hsm_provider_suspended: { path: '/hsm/providers/7', body: { id: ID, name: 'linked-module', provider_type: 'pkcs11', suspended: true, failure_cause: 'credentials_refused' }, shows: 'hsm.failure.credentials_refused' },
+  hsm_provider_failing: { path: '/hsm/providers/7', body: { id: ID, name: 'linked-module', provider_type: 'pkcs11', suspended: true, failure_cause: 'credentials_refused' }, shows: 'hsm.failure.credentials_refused' },
 }
 const CA = { id: ID, name: 'linked-ca-name', descr: 'linked-ca-name', common_name: 'linked-ca-name', has_private_key: true }
 
 function answer(url) {
   const path = url.split('?')[0]
   for (const o of Object.values(OBJECTS)) if (o.path === path) return { data: o.body }
+  if (path === '/hsm/providers') return { data: [OBJECTS.hsm_provider_suspended.body] }
   if (path === '/cas') return { data: [CA] }
   if (path === '/acme/orders') return { data: { items: [], meta: { page: 1, per_page: 50, total: 0 } } }
   if (path === '/key-recovery') return { data: { requests: [], dual_control: true } }

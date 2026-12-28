@@ -377,6 +377,10 @@ Open **Administration** > **Users and roles** > **Roles** (administrators). Cust
 
 Open **Administration** > **HSM**. Providers hold CA private keys in hardware or a key service: PKCS#11, AWS CloudHSM, Azure Key Vault, Google Cloud KMS and OpenBao/Vault Transit. **New Provider** configures one, **Test** checks it and a key can be generated directly on the module. A provider never reached, whose keys are not known yet, reads **Not read yet**: test it, then sync its keys. **Sync keys** in the provider details reads the keys of the token again: it adds the new ones and removes those gone from the token, except keys a CA uses, which are kept; if the token listing fails, nothing is removed. The message gives the counts of each case. In a Docker deployment see [HSM in Docker](HSM_DOCKER.md).
 
+**Suspended** means that the module refused the PIN or the credentials. UCM stops using it at the first refusal, because many modules lock the PIN or erase their keys after a few of them. Nothing is signed with its keys until you edit the provider to give the new PIN, or choose **Retry**, which makes one attempt after a confirmation. **Error** covers a module that cannot be reached or does not answer in time; UCM tries again after a pause, the next time it needs the module. The detail of the provider gives the cause and its date, and both cases appear in **To handle** on the overview.
+
+**Time limit per call**, in the provider form, is how long UCM waits for the module (15 seconds by default). The rest of UCM goes on meanwhile.
+
 Creating a CA on an HSM key, an existing one or one generated for it, needs the `read:hsm` permission besides `write:cas` (`write:ssh_cas` for an SSH CA).
 
 ### Import and Export

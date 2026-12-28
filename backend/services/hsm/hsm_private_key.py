@@ -36,7 +36,7 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
@@ -137,23 +137,15 @@ class HsmRSAPrivateKey:
                                    hash_algorithm=_required_hash_name(algorithm))
 
     def _sign_pss(self, data: bytes, padding_alg, algorithm) -> bytes:
-        """PSS through the provider, checked here: a provider that picked
-        another salt or digest would yield a signature nobody can verify."""
+        """PSS through the provider, with the one salt length it is asked for and checked against."""
         from services.hsm import HsmService
 
         salt = getattr(padding_alg, '_salt_length', None)
         if salt not in (padding.PSS.DIGEST_LENGTH, getattr(algorithm, 'digest_size', None)):
             raise UnsupportedAlgorithm('HSM RSA-PSS signs with a salt as long as the digest only')
         with _authority():
-            signature = HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
-                                        hash_algorithm=_required_hash_name(algorithm), padding='pss')
-        try:
-            self._public_key.verify(signature, data, padding.PSS(
-                mgf=padding.MGF1(algorithm), salt_length=algorithm.digest_size), algorithm)
-        except InvalidSignature:
-            raise ValueError('The HSM returned an RSA-PSS signature that does not verify '
-                             '(digest or salt length differs)') from None
-        return signature
+            return HsmService.sign(self._hsm_key_id, data, self._key_algorithm,
+                                   hash_algorithm=_required_hash_name(algorithm), padding='pss')
 
     def signing_hash(self, requested):
         """The digest the provider will sign with when *requested* is asked for."""
@@ -254,13 +246,7 @@ class HsmMLDSAPrivateKey:
         if context:
             raise UnsupportedAlgorithm('HSM ML-DSA signing takes no context')
         with _authority():
-            signature = HsmService.sign(self._hsm_key_id, data, self._key_algorithm)
-        try:
-            self._public_key.verify(signature, data)
-        except InvalidSignature:
-            raise ValueError('The HSM returned an ML-DSA signature that does not verify '
-                             '(another key, parameter set or pre-hash)') from None
-        return signature
+            return HsmService.sign(self._hsm_key_id, data, self._key_algorithm)
 
     def sign_mu(self, *args, **kwargs):
         raise NotImplementedError("HSM ML-DSA signing over mu not implemented")

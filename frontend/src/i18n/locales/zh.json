@@ -5799,6 +5799,7 @@
     "range_one": "{{shown}} / 共 {{count}} 个提供商",
     "range_other": "{{shown}} / 共 {{count}} 个提供商",
     "states": {
+      "suspended": "Suspended",
       "connected": "已连接",
       "error": "出错",
       "disconnected": "已断开",
@@ -5816,7 +5817,23 @@
     "summaryKeys": "密钥：{{names}}。",
     "deleteKey": "删除密钥 {{name}}",
     "keysUnread": "尚未读取",
-    "keysUnreadHint": "尚不知道此 HSM 中的密钥：请先测试连接，再同步。"
+    "keysUnreadHint": "尚不知道此 HSM 中的密钥：请先测试连接，再同步。",
+    "failure": {
+      "credentials_refused": "The module refused the PIN or the credentials",
+      "suspended": "The module is suspended: it refused the PIN or the credentials",
+      "timeout": "The module did not answer in time",
+      "unreachable": "The module cannot be reached",
+      "busy": "The module is busy with another call"
+    },
+    "suspendedWhat": "UCM stopped using it, so that no further attempt can lock it. Nothing its keys sign is issued until the PIN is changed here, or until one more attempt succeeds.",
+    "failingWhat": "UCM tries again after a pause, the next time it needs the module. Until then, nothing its keys sign is issued.",
+    "failingSince": "Since {{date}}",
+    "retry": "Retry",
+    "retryTitle": "Try {{name}} once more?",
+    "retryConfirm": "UCM logs in once with the saved PIN or credentials. The module counts each refused attempt, and after a few of them many modules lock the PIN or erase their keys. If the PIN has changed, edit the provider instead.",
+    "retryOnce": "Try once",
+    "callTimeout": "Time limit per call (seconds)",
+    "callTimeoutHint": "Past this time, UCM gives the call up and goes on without the module. From 1 to 120, 15 by default. Making or listing keys may take four times as long."
   },
   "sso": {
     "editProvider": "编辑 SSO 提供商",
@@ -9467,7 +9484,9 @@
         "session_revoke_all": "多个会话已吊销",
         "deploy_binding_left_behind": "部署仍在旧证书上",
         "https_binding_left_behind": "HTTPS 仍在旧证书上",
-        "truststore_expiring": "信任存储中的证书即将到期或已到期"
+        "truststore_expiring": "信任存储中的证书即将到期或已到期",
+        "hsm_provider_suspended": "HSM suspended",
+        "hsm_provider_failing": "HSM not answering"
       },
       "unread_one": "{{count}} 条未读",
       "unread_other": "{{count}} 条未读",
@@ -9725,7 +9744,9 @@
       "ca_expiring": "CA 即将到期",
       "deploy_binding_left_behind": "部署仍在旧证书上",
       "https_binding_left_behind": "HTTPS 仍在旧证书上",
-      "truststore_expiring": "信任存储中的证书即将到期或已过期"
+      "truststore_expiring": "信任存储中的证书即将到期或已过期",
+      "hsm_provider_suspended": "HSM suspended",
+      "hsm_provider_failing": "HSM not answering"
     },
     "compliance": {
       "rsa_below_3072": "弱密钥",
@@ -10099,7 +10120,9 @@
       "ca_expiring": "需在其到期前迁移它签发的证书",
       "deploy_binding_left_behind": "有部署仍在使用旧证书",
       "https_binding_left_behind": "HTTPS 监听器仍在使用旧证书",
-      "truststore_expiring": "信任存储中需要更换的信任锚"
+      "truststore_expiring": "信任存储中需要更换的信任锚",
+      "hsm_provider_suspended": "The module refused the PIN or the credentials: UCM no longer uses it",
+      "hsm_provider_failing": "The module cannot be reached or does not answer in time"
     },
     "trend": {
       "period": "显示的周期",

@@ -32,6 +32,10 @@ _SENSITIVE_KEYS = frozenset({
 _MASK_SENTINELS = ('***', '********')
 
 
+# HsmProvider.failure_cause of a suspended provider (services/hsm/provider_guard.py)
+CREDENTIALS_REFUSED = 'credentials_refused'
+
+
 def _json_or_none(text):
     """A stored JSON object, or None when the column is empty or unreadable."""
     try:
@@ -70,6 +74,11 @@ class HsmProvider(db.Model if db else object):
     last_tested_at = db.Column(db.DateTime, nullable=True)
     error_message = db.Column(db.Text, nullable=True)
 
+    # Why the module cannot be used, and since when; 'credentials_refused' suspends the provider:
+    # no process tries again until its credentials change or an administrator retries
+    failure_cause = db.Column(db.String(32), nullable=True)
+    failing_since = db.Column(db.DateTime, nullable=True)
+
     # Certification the operator declares for the module (not verified by UCM)
     certification = db.Column(db.String(32), nullable=True)
 
@@ -100,6 +109,27 @@ class HsmProvider(db.Model if db else object):
         # module_path is not a secret: the raw JSON is enough, nothing to decrypt
         return softhsm_config(self.type, _json_or_none(self.config), self.name)
 
+    @property
+    def suspended(self):
+        return self.failure_cause == CREDENTIALS_REFUSED
+
+    def credentials(self) -> dict:
+        """What the module is asked with and where: all of the configuration a refusal is about."""
+        # As text, blank or off being absent: a form sends every field it shows
+        return {k: str(v) for k, v in self.editable_config().items()
+                if v not in (None, '') and v is not False and k not in ('previous_user_pin', 'call_timeout')}
+
+    def forget_failure(self):
+        """Another configuration: nothing is known of it yet."""
+        self.status = 'unknown'
+        self.error_message = self.failure_cause = self.failing_since = None
+
+    @property
+    def call_seconds(self):
+        """How long one call to the module may take."""
+        from services.hsm.base_provider import call_seconds
+        return call_seconds(_json_or_none(self.config))
+
     def to_dict(self, include_config=False):
         """
         Convert to dict for API response
@@ -114,6 +144,10 @@ class HsmProvider(db.Model if db else object):
             'enabled': self.status == 'connected',
             'last_tested_at': utc_isoformat(self.last_tested_at),
             'error_message': self.error_message,
+            'failure_cause': self.failure_cause,
+            'failing_since': utc_isoformat(self.failing_since),
+            'suspended': self.suspended,
+            'call_timeout': self.call_seconds,
             'certification': self.certification,
             'module_info': _json_or_none(self.module_info),
             'softhsm': self.is_softhsm,

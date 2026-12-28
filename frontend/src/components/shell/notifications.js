@@ -12,7 +12,7 @@ import { getPreferences, subscribePreferences, persistPreference } from '../../s
 
 export const BELL_KINDS = ['acme_order_failed', 'acme_client_renewal_failed', 'approval_pending', 'revocation_unpublished', 'crl_due',
   'crl_missing', 'crl_refused', 'manual_renewal_due', 'auto_renewal_blocked', 'ca_expiring', 'deploy_binding_left_behind',
-  'https_binding_left_behind', 'truststore_expiring']
+  'https_binding_left_behind', 'truststore_expiring', 'hsm_provider_suspended', 'hsm_provider_failing']
 // Journal events worth a notification: a revoked session, a failed backup or restore.
 // Failures are asked for on their own so successful runs cannot push them out of the page.
 export const SESSION_ACTIONS = ['session_revoke', 'session_revoke_all']

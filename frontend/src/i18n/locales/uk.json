@@ -6025,6 +6025,7 @@
     "range_few": "{{shown}} із {{count}} провайдерів",
     "range_many": "{{shown}} із {{count}} провайдерів",
     "states": {
+      "suspended": "Suspended",
       "connected": "Підключено",
       "error": "Помилка",
       "disconnected": "Відключено",
@@ -6042,7 +6043,23 @@
     "summaryKeys": "Ключі: {{names}}.",
     "deleteKey": "Видалити ключ {{name}}",
     "keysUnread": "Ще не прочитані",
-    "keysUnreadHint": "Ключі цього HSM ще не відомі: перевірте підключення, потім синхронізуйте їх."
+    "keysUnreadHint": "Ключі цього HSM ще не відомі: перевірте підключення, потім синхронізуйте їх.",
+    "failure": {
+      "credentials_refused": "The module refused the PIN or the credentials",
+      "suspended": "The module is suspended: it refused the PIN or the credentials",
+      "timeout": "The module did not answer in time",
+      "unreachable": "The module cannot be reached",
+      "busy": "The module is busy with another call"
+    },
+    "suspendedWhat": "UCM stopped using it, so that no further attempt can lock it. Nothing its keys sign is issued until the PIN is changed here, or until one more attempt succeeds.",
+    "failingWhat": "UCM tries again after a pause, the next time it needs the module. Until then, nothing its keys sign is issued.",
+    "failingSince": "Since {{date}}",
+    "retry": "Retry",
+    "retryTitle": "Try {{name}} once more?",
+    "retryConfirm": "UCM logs in once with the saved PIN or credentials. The module counts each refused attempt, and after a few of them many modules lock the PIN or erase their keys. If the PIN has changed, edit the provider instead.",
+    "retryOnce": "Try once",
+    "callTimeout": "Time limit per call (seconds)",
+    "callTimeoutHint": "Past this time, UCM gives the call up and goes on without the module. From 1 to 120, 15 by default. Making or listing keys may take four times as long."
   },
   "sso": {
     "editProvider": "Редагувати SSO-провайдера",
@@ -9879,7 +9896,9 @@
         "session_revoke_all": "Сеанси відкликано",
         "deploy_binding_left_behind": "Розгортання залишилося на старому сертифікаті",
         "https_binding_left_behind": "HTTPS залишився на старому сертифікаті",
-        "truststore_expiring": "Сертифікат у сховищі довіри скоро закінчується або закінчився"
+        "truststore_expiring": "Сертифікат у сховищі довіри скоро закінчується або закінчився",
+        "hsm_provider_suspended": "HSM suspended",
+        "hsm_provider_failing": "HSM not answering"
       },
       "unread_one": "{{count}} непрочитане",
       "unread_few": "{{count}} непрочитані",
@@ -10173,7 +10192,9 @@
       "ca_expiring": "ЦС скоро закінчується",
       "deploy_binding_left_behind": "Розгортання залишилося на старому сертифікаті",
       "https_binding_left_behind": "HTTPS залишився на старому сертифікаті",
-      "truststore_expiring": "Сертифікат у сховищі довіри скоро закінчується або закінчився"
+      "truststore_expiring": "Сертифікат у сховищі довіри скоро закінчується або закінчився",
+      "hsm_provider_suspended": "HSM suspended",
+      "hsm_provider_failing": "HSM not answering"
     },
     "compliance": {
       "rsa_below_3072": "Слабкі ключі",
@@ -10665,7 +10686,9 @@
       "ca_expiring": "Видані ним сертифікати слід перенести до його закінчення",
       "deploy_binding_left_behind": "Розгортання досі віддає попередній сертифікат",
       "https_binding_left_behind": "Слухач HTTPS досі віддає попередній сертифікат",
-      "truststore_expiring": "Якір довіри, який слід замінити в сховищі довіри"
+      "truststore_expiring": "Якір довіри, який слід замінити в сховищі довіри",
+      "hsm_provider_suspended": "The module refused the PIN or the credentials: UCM no longer uses it",
+      "hsm_provider_failing": "The module cannot be reached or does not answer in time"
     },
     "trend": {
       "period": "Показаний період",

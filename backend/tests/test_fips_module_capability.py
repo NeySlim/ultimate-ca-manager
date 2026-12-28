@@ -372,6 +372,7 @@ class TestSshAndHsm:
         from models.hsm import HsmKey, HsmProvider
         from services.hsm import HsmService
         _module(monkeypatch, approves)
+        private = mldsa.MLDSA65PrivateKey.generate()
 
         class _Stub:
             def __enter__(self):
@@ -380,11 +381,11 @@ class TestSshAndHsm:
             def __exit__(self, *exc):
                 return False
 
-            def sign(self, *args, **kwargs):
-                return _SIGNATURE
+            def sign(self, identifier, data, *args, **kwargs):
+                return private.sign(data)
 
         monkeypatch.setattr(HsmService, '_get_provider_instance', classmethod(lambda cls, p: _Stub()))
-        pq = mldsa.MLDSA65PrivateKey.generate().public_key().public_bytes(
+        pq = private.public_key().public_bytes(
             serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
         suffix = uuid.uuid4().hex[:6]
         with app.app_context():
@@ -401,7 +402,7 @@ class TestSshAndHsm:
                 with pytest.raises(FipsRestricted, match='^ML-DSA-65 keys not available in FIPS mode$'):
                     HsmService.sign(key.id, b'tbs')
                 monkeypatch.setattr(fips_mode, 'enabled', lambda: False)
-                assert HsmService.sign(key.id, b'tbs') == _SIGNATURE
+                private.public_key().verify(HsmService.sign(key.id, b'tbs'), b'tbs')
             finally:
                 db.session.delete(key)
                 db.session.delete(provider)
@@ -443,6 +444,8 @@ def hsm_signing_key(monkeypatch, app):
     from models.hsm import HsmKey, HsmProvider
     from services.hsm import HsmService
     monkeypatch.setattr(HsmService, '_get_provider_instance', classmethod(lambda cls, p: _SigningStub()))
+    # These tests are about which keys may sign; the stub's signature is nobody's
+    monkeypatch.setattr(HsmService, '_refuse_foreign_signature', classmethod(lambda cls, *a: None))
     created = []
 
     def make(algorithm, public_pem):
@@ -543,7 +546,7 @@ class TestHsmSigningInFipsMode:
 class TestRenewalAndImport:
     @pytest.mark.parametrize('key_algo,name', [('Ed25519', 'Ed25519'), ('Ed448', 'Ed448')])
     def test_renewal_of_an_eddsa_certificate(self, monkeypatch, app, fips_on, key_algo, name):
-        from models import Certificate
+        from models import Certificate, db
         from services.cert.renewal import RenewalError, check_renewable
         cert = Certificate(id=987654, key_algo=key_algo, prv='x', crt='x', caref='nope')
 
@@ -554,6 +557,9 @@ class TestRenewalAndImport:
                 return e
             return None
         with app.app_context():
+            cert.refid, cert.descr = 'fips-renewal', 'fips-renewal'
+            db.session.add(cert)
+            db.session.flush()  # a renewal reads the stored row; the context's end drops it
             _module(monkeypatch, ())
             err = reaches_the_fips_check()
             assert err is not None and err.problem_type == fips_mode.PROBLEM_TYPE, err
