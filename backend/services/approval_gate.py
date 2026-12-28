@@ -400,7 +400,10 @@ def revocation_answered(certificate, falls):
     def answered(approval):
         data = json.loads(approval.request_data)
         reason = normalize_revocation_reason(data.get('reason')) or 'unspecified'
-        return names_certificate(data.get('serial_number'), certificate, approval.created_at) and not any(
+        # Without a number it can no longer be carried out: the record it names settles it
+        asked = (names_certificate(data['serial_number'], certificate, approval.created_at) if data.get('serial_number')
+                 else data.get('certificate_id') == certificate.id)
+        return asked and not any(
             revocable(row, reason) and not falls(row) for row, _related in earlier_asked(data))
     return answered
 

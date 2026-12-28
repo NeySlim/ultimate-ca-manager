@@ -33,10 +33,10 @@ def _key_identifiers(cert) -> set:
 
 def _sharing(certs) -> list:
     """The rows still valid whose key is one of *certs*': by the SKIs it may have, then by the key itself."""
-    digests = {certificate_key_sha256(cert.crt) for cert in certs} - {None}
+    keys = {cert: certificate_key_sha256(cert.crt) for cert in certs}
+    certs, digests = [cert for cert in certs if keys[cert]], set(keys.values()) - {None}  # one may not read
     if not digests:
         return []
-    certs = [cert for cert in certs if cert.crt]
     records = {cert.version_of_id or cert.id for cert in certs}
     rows = db.session.query(Certificate.id, Certificate.crt).filter(
         Certificate.crt.isnot(None), Certificate.id.notin_([cert.id for cert in certs]),
