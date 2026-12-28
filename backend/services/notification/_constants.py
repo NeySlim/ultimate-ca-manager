@@ -1,4 +1,5 @@
 CERT_EXPIRING = 'cert_expiring'
+CA_EXPIRING = 'ca_expiring'
 CERT_ISSUED = 'cert_issued'
 CERT_REVOKED = 'cert_revoked'
 CRL_EXPIRING = 'crl_expiring'

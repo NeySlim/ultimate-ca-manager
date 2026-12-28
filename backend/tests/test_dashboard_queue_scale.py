@@ -23,7 +23,8 @@ from utils.datetime_utils import utc_now
 from cryptography.hazmat.primitives.asymmetric import ec
 
 _PEM = self_signed(ec.generate_private_key(ec.SECP256R1()))
-KINDS = da.RENEWAL_KINDS
+# auto_renewal_failed came after PERF-01: its rows are pinned in test_failures_stay_visible.py
+KINDS = tuple(k for k in da.RENEWAL_KINDS if k != 'auto_renewal_failed')
 SETTINGS = ('auto_renewal_enabled', 'auto_renewal_sources', 'auto_renewal_days',
             'acme.client.renewal_enabled', 'ocsp_responder_auto_renew')
 

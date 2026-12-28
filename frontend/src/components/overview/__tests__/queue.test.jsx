@@ -15,13 +15,14 @@ vi.mock('react-i18next', () => ({
   } }),
 }))
 const api = vi.hoisted(() => ({
-  getQueue: vi.fn(), getQueueOf: vi.fn(), getById: vi.fn(), renew: vi.fn(), renewOrder: vi.fn(), regenerate: vi.fn(), can: vi.fn(),
+  getQueue: vi.fn(), getQueueOf: vi.fn(), getById: vi.fn(), renew: vi.fn(), renewOrder: vi.fn(), regenerate: vi.fn(), can: vi.fn(), retryDelivery: vi.fn(),
 }))
 vi.mock('../../../services', () => ({
   overviewService: { getQueue: api.getQueue, getQueueOf: api.getQueueOf },
   certificatesService: { getById: api.getById, renew: api.renew },
   acmeService: { renewOrder: api.renewOrder },
   crlService: { regenerate: api.regenerate },
+  deployService: { retryDelivery: api.retryDelivery },
 }))
 vi.mock('../../../hooks/useWebSocket', () => ({
   useWebSocket: () => ({ connectionState: 'connected' }),
@@ -74,6 +75,37 @@ describe('an approval', () => {
     expect(await screen.findByText('approvals.work.what.certificatework.seppayments.example.com')).toBeInTheDocument()
     expect(rows()[0].querySelector('.queue-detail').textContent).toContain('approvals.work.requestedBy:olivia,')
     expect(screen.getByRole('button', { name: 'overview.queue.review approvals.work.what.certificatework.seppayments.example.com' })).toBeInTheDocument()
+  })
+})
+
+describe('a failure UCM gave up on', () => {
+  const failed = (over = {}) => row('deploy_failed', 7, { tier: 'critical', label: 'www.example.com', due_at: at(-1),
+    cause: 'Connection refused', targets: ['web01', 'web02'], deliveries: [21, 22], ...over })
+  const detail = () => rows()[0].querySelector('.queue-detail').textContent
+
+  it('says where and why, and retries each deployment', async () => {
+    api.getQueue.mockResolvedValue(answer([failed()], { deploy_failed: 1 }))
+    api.retryDelivery.mockResolvedValue({})
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'overview.queue.retry www.example.com' }))
+    expect(detail()).toBe('web01, web02: Connection refused')
+    await waitFor(() => expect(notify.showSuccess).toHaveBeenCalledWith('overview.queue.redeployed:www.example.com'))
+    expect(api.retryDelivery.mock.calls).toEqual([[21], [22]])
+  })
+
+  it('offers no retry to who the server names no deployment to', async () => {
+    api.getQueue.mockResolvedValue(answer([failed({ cause: undefined, targets: undefined, deliveries: undefined })], { deploy_failed: 1 }))
+    show()
+    expect(await screen.findByRole('button', { name: 'overview.queue.open www.example.com' })).toBeInTheDocument()
+  })
+
+  it('renews a certificate auto-renewal could not renew', async () => {
+    api.getQueue.mockResolvedValue(answer([row('auto_renewal_failed', 4, { tier: 'critical', cause: 'The CA is offline' })], { auto_renewal_failed: 1 }))
+    api.getById.mockResolvedValue({ data: { id: 4, common_name: 'late.example.com', source: 'manual' } })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'common.renew auto_renewal_failed-4' }))
+    expect(detail()).toBe('The CA is offline')
+    expect(await screen.findByTestId('renewal-stub')).toHaveTextContent('renew:late.example.com')
   })
 })
 
@@ -143,7 +175,7 @@ describe('chips', () => {
     expect(api.getQueueOf).not.toHaveBeenCalled()
     fireEvent.click(document.getElementById('queue-chip-renew'))
     expect(api.getQueueOf).toHaveBeenCalledTimes(1)
-    expect(api.getQueueOf).toHaveBeenCalledWith(['manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked', 'renewal_declined'], 100)
+    expect(api.getQueueOf).toHaveBeenCalledWith(['manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked', 'auto_renewal_failed', 'renewal_declined'], 100)
     // On its way: neither « nothing » nor « 0 of 2 »
     expect(document.getElementById('queue-empty')).toBeNull()
     expect(document.querySelector('[data-partial]')).toBeNull()

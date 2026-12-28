@@ -28,6 +28,7 @@ tests/test_dates_any_server_timezone.py
 tests/test_migration_211*.py
 tests/test_migration_214*.py
 tests/test_migration_215*.py
+tests/test_migration_219*.py
 tests/test_discovery_dns*.py
 tests/test_health_ha.py
 tests/test_ha_softhsm.py
@@ -48,6 +49,8 @@ tests/test_renewal_failure_after_commit.py
 tests/test_session_end_cuts_sockets.py
 tests/test_websocket_periodic_revalidation.py
 tests/test_dashboard*.py
+tests/test_failures_stay_visible.py
+tests/test_ca_expiry_alerts.py
 tests/test_null_source_renewal.py
 tests/test_auto_renewal_approval_source.py
 tests/test_cert_source_filter.py

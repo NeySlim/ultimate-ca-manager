@@ -12,7 +12,12 @@ import { getPreferences, subscribePreferences, persistPreference } from '../../s
 
 export const BELL_KINDS = ['acme_order_failed', 'acme_client_renewal_failed', 'approval_pending', 'revocation_unpublished', 'crl_due',
   'crl_missing', 'crl_refused', 'manual_renewal_due', 'auto_renewal_blocked', 'ca_expiring', 'deploy_binding_left_behind',
-  'https_binding_left_behind', 'truststore_expiring', 'hsm_provider_suspended', 'hsm_provider_failing']
+  'https_binding_left_behind', 'truststore_expiring', 'hsm_provider_suspended', 'hsm_provider_failing',
+  'auto_renewal_failed', 'acme_client_order_failed', 'deploy_failed', 'crl_deploy_failed', 'alert_email_failing']
+// Told whatever their tier: alerts that reach nobody are not told anywhere else
+const ANY_TIER = ['approval_pending', 'alert_email_failing']
+// A new failure of the same object is a new line to read
+const keyId = (i) => (i.kind === 'alert_email_failing' ? `${i.reason}:${i.label}` : /deploy_failed$/.test(i.kind) ? `${i.id}:${i.due_at}` : i.id)
 // Journal events worth a notification: a revoked session, a failed backup or restore.
 // Failures are asked for on their own so successful runs cannot push them out of the page.
 export const SESSION_ACTIONS = ['session_revoke', 'session_revoke_all']
@@ -28,10 +33,11 @@ const keyOf = (prefix, id) => `${prefix}:${id}`.replace(/[^A-Za-z0-9_.:-]/g, '_'
 export function queueItems(data, acts = () => true) {
   const rows = Array.isArray(data?.items) ? data.items : []
   return rows
-    .filter(i => i && BELL_KINDS.includes(i.kind) && acts(i.kind) && (i.tier === 'critical' || i.kind === 'approval_pending'))
+    .filter(i => i && BELL_KINDS.includes(i.kind) && acts(i.kind) && (i.tier === 'critical' || ANY_TIER.includes(i.kind)))
     .map(i => ({
-      key: keyOf(i.kind, i.id), source: 'queue', kind: i.kind, tier: i.tier, id: i.id, title: i.label || '', canPublish: i.can_publish !== false,
-      request: i.request || null, at: i.request?.created_at || i.due_at || null, href: typeof i.href_hint === 'string' && i.href_hint.startsWith('/') ? i.href_hint : null,
+      key: keyOf(i.kind, keyId(i)), source: 'queue', kind: i.kind, tier: i.tier, id: i.id, title: i.label || '', canPublish: i.can_publish !== false,
+      request: i.request || null, cause: i.cause, count: i.count, targets: i.targets, reason: i.reason, deliveries: i.deliveries,
+      at: i.kind === 'alert_email_failing' ? null : i.request?.created_at || i.due_at || null, href: typeof i.href_hint === 'string' && i.href_hint.startsWith('/') ? i.href_hint : null,
     }))
 }
 

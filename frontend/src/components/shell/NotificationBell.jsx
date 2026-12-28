@@ -10,10 +10,11 @@ import { Link } from 'react-router'
 import { Icon } from '../atelier/Icon'
 import { formatDate } from '../../lib/utils'
 import { requestTitle, requestedLine } from '../../lib/approvalNaming'
+import { queueCause } from '../../lib/overviewQueue'
 import { cabfRefusalOf, findingLabel } from '../../lib/cabf'
 import { serverMs } from '../../lib/serverTime'
 import { getAppTimezone } from '../../stores/timezoneStore'
-import { acmeService, crlService, settingsService } from '../../services'
+import { acmeService, crlService, deployService, settingsService } from '../../services'
 import { useDisclosure, moveFocus } from './useDisclosure'
 import { useNotifications } from './notifications'
 import { guardProps, useWriteGuard } from './health'
@@ -25,13 +26,14 @@ const KIND_ICON = {
   ca_expiring: 'shield', deploy_binding_left_behind: 'server', https_binding_left_behind: 'server',
   truststore_expiring: 'anchor', system_backup: 'archive', system_restore: 'archive',
   hsm_provider_suspended: 'chip', hsm_provider_failing: 'chip',
-  session_revoke: 'users', session_revoke_all: 'users',
+  session_revoke: 'users', session_revoke_all: 'users', auto_renewal_failed: 'refresh', acme_client_order_failed: 'warning',
+  deploy_failed: 'server', crl_deploy_failed: 'server', alert_email_failing: 'send',
 }
 // The panel follows the bar, as the mockup's notifPanel(): AppShell gives it this place
 export const NOTIF_SLOT = 'notif-slot'
 // Tones of the mockup: approvals in the accent, CRLs and sessions a warning, failures and the rest by their tier
 const toneOf = (item) => item.kind === 'approval_pending' ? 'accent'
-  : item.kind.startsWith('session_') || item.kind.startsWith('crl_') ? 'warn'
+  : item.kind.startsWith('session_') || (item.kind.startsWith('crl_') && item.kind !== 'crl_deploy_failed') ? 'warn'
     : item.tier === 'critical' ? 'bad' : 'warn'
 
 // A CRL line is named after its authority, an approval as on its page (what, on what)
@@ -150,6 +152,10 @@ export function NotificationBell({ can }) {
       return { icon: 'refresh', label: t('shell.bell.retry'), aria: t('shell.bell.retryLabel', { name: item.title }),
         run: () => acmeService.renewOrder(item.id), done: t('overview.queue.retried') }
     }
+    if (item.deliveries?.length && can?.hasPermission?.('write:deploy')) {
+      return { icon: 'refresh', label: t('shell.bell.retry'), aria: t('shell.bell.retryDeployLabel', { name: item.title }),
+        run: async () => { for (const id of item.deliveries) await deployService.retryDelivery(id) }, done: t('overview.queue.redeployed', { name: item.title }) }
+    }
     if (['revocation_unpublished', 'crl_due', 'crl_missing'].includes(item.kind) && item.canPublish && can?.hasPermission?.('write:crl')) {
       return { icon: 'send', label: t('shell.bell.publish'), aria: t('shell.bell.publishLabel', { name: item.title }),
         run: () => crlService.regenerate(item.id), done: t('notifications.crlRegenerated', { name: item.title }) }
@@ -213,7 +219,7 @@ export function NotificationBell({ can }) {
                 const tone = toneOf(item)
                 const title = titleOf(item, t)
                 const name = title || kindLabel(item)
-                const detail = item.request ? requestedLine(item.request, t) : item.detail || t(`overview.cause.${item.kind}`, { defaultValue: '' })
+                const detail = item.request ? requestedLine(item.request, t) : item.detail || queueCause(item, t)
                 const action = actionOf(item)
                 return (
                   <li key={item.key} className={`notif-item${item.unread ? ' unread' : ''}`} data-notif={item.key}>

@@ -118,6 +118,7 @@ export default function EmailPanel({ hasPermission }) {
       const res = await settingsService.checkExpiryAlerts()
       const outcome = expiryCheckOutcome(res.data || res)
       if (outcome.skipped) showInfo(t('settings.expiryCheckSkipped'))
+      else if (outcome.undelivered) showError(t('settings.expiryCheckUndelivered', { count: outcome.count, list: outcome.undelivered }))
       else if (outcome.noRecipient) showWarning(t('settings.expiryCheckNoRecipient'))
       else showSuccess(t('settings.expiryCheckResult', { count: outcome.count }))
     } catch (e) { showError(e.message || t('common.error')) }

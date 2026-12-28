@@ -63,7 +63,7 @@ export default function AutoRenewalSection({
         <ListInput id="set-ar_notify_emails" full label={t('settings.autoRenewalNotifyEmails')} value={arSettings.notify_emails || []}
           onChange={(list) => setArSettings((prev) => ({ ...prev, notify_emails: list }))} validate={(v) => EMAIL.test(v)}
           invalidMessage={(bad) => t('settings.alertRecipientsInvalid', { list: bad.join(', ') })}
-          placeholder="ops@example.com" hint={t('settings.autoRenewalNotifyEmailsHelp')} />
+          placeholder="ops@example.com" hint={t('settings.autoRenewalNotifyEmailsHint')} />
       </SettingsGroup>
 
       {/* Run now as the mockup's test zone, last in the frame: the button, then its result on the line */}

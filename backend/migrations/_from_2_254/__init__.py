@@ -36,6 +36,7 @@ STEPS = (
     '212_ca_revocations_shifted_by_the_server_zone', '213_previous_certificate_versions',
     '214_revocation_register', '215_ca_previous_certificate_issuer', '217_approval_evidence',
     '218_hsm_provider_failure',
+    '219_failures_that_stay_visible',
 )
 
 

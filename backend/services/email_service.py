@@ -107,6 +107,53 @@ def unreadable_smtp_secret() -> Optional[str]:
 # What send_email answers when there is no enabled SMTP server: callers name that case
 SMTP_NOT_CONFIGURED = "SMTP is not configured or disabled"
 SMTP_INCOMPLETE = "SMTP configuration incomplete (host, port, from required)"
+# Starts the log line of an address the mail server refused while it took the message for others
+ADDRESS_REFUSED = "Address refused: "
+
+
+class SendResult(tuple):
+    """``(success, message)`` of a mail; ``refused`` maps each address not served to the reason."""
+    def __new__(cls, success, message, refused=None):
+        self = super().__new__(cls, (success, message))
+        self.refused = dict(refused or {})
+        return self
+
+
+def undelivered(result, recipients) -> dict:
+    """``{address: reason}`` of a send_email answer: a failed mail reached none of *recipients*."""
+    success, message = result
+    return getattr(result, 'refused', None) or ({} if success else {r: str(message) for r in recipients})
+
+
+def _refusals(answer) -> dict:
+    """The addresses smtplib reports refused, ``{address: (code, text)}``, each with its reason."""
+    if not isinstance(answer, dict):
+        return {}
+    said = {}
+    for address, reply in answer.items():
+        code, text = reply if isinstance(reply, tuple) and len(reply) == 2 else ('', reply)
+        text = text.decode('utf-8', 'replace') if isinstance(text, bytes) else str(text)
+        said[address] = ADDRESS_REFUSED + ' '.join(f'{code} {text}'.split())
+    return said
+
+
+def _log_send(recipients, refused, *, subject, body_html, log_clock, notification_type, resources):
+    """One log row per address and object, sent or failed with its reason; never raises."""
+    logged_at = _log_instant(log_clock)
+    for recipient in recipients:
+        why = refused.get(recipient)
+        for resource_type, resource_id, threshold_days in resources:
+            db.session.add(NotificationLog(
+                type=notification_type, recipient=recipient, subject=subject,
+                body_preview=body_html[:500] if body_html else "",
+                status='failed' if why else 'sent', error_message=why,
+                resource_type=resource_type, resource_id=resource_id,
+                threshold_days=threshold_days, sent_at=logged_at))
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        logger.warning(f"Failed to persist EmailLog: {e}", exc_info=True)
 
 
 class EmailService:
@@ -184,6 +231,7 @@ class EmailService:
         release_session: bool = False,
         attachments: Optional[List[tuple]] = None,
         log_clock=None,
+        resources: Optional[List[tuple]] = None,
     ) -> tuple[bool, str]:
         """
         Send email to recipients
@@ -202,9 +250,12 @@ class EmailService:
             log_clock: dates the log rows (default this host's utc_now), called with
                 db.engine, never the session; a caller whose window is read on another
                 clock passes that clock (cluster_utc_now)
+            resources: ``(resource_type, resource_id, threshold_days)`` of each object a grouped
+                message is about, each logged; default the one named above
 
         Returns:
-            (success: bool, message: str)
+            SendResult: (success, message), success when one address at least was served;
+            ``refused`` names the others, each logged as a failure of its own
         """
         config = EmailService.get_smtp_config()
         
@@ -284,8 +335,8 @@ class EmailService:
                 # Login if credentials provided
                 _smtp_authenticate(server, config)
 
-                # Send to all recipients
-                server.sendmail(config.smtp_from, recipients, msg.as_string())
+                # Send to all recipients; the answer names those the server refused
+                refused = _refusals(server.sendmail(config.smtp_from, recipients, msg.as_string()))
             finally:
                 if server:
                     try:
@@ -293,61 +344,30 @@ class EmailService:
                     except Exception:
                         pass
 
-            # Log success for each recipient
-            logged_at = _log_instant(log_clock)
-            for recipient in recipients:
-                log = NotificationLog(
-                    type=notification_type,
-                    recipient=recipient,
-                    subject=subject,
-                    body_preview=body_html[:500] if body_html else "",
-                    status='sent',
-                    resource_type=resource_type,
-                    resource_id=resource_id,
-                    threshold_days=threshold_days,
-                    sent_at=logged_at
-                )
-                db.session.add(log)
+            # The mail did go out: a logging failure must not flip the result
+            _log_send(recipients, refused, subject=subject, body_html=body_html, log_clock=log_clock,
+                      notification_type=notification_type,
+                      resources=resources or [(resource_type, resource_id, threshold_days)])
 
-            try:
-                db.session.commit()
-            except Exception as log_err:
-                # The email DID go out — a logging failure must not flip the result
-                db.session.rollback()
-                logger.warning(f"Failed to persist EmailLog (success path): {log_err}", exc_info=True)
-
-            logger.info(f"Email sent successfully to {len(recipients)} recipient(s): {subject}")
-            return True, f"Email sent to {len(recipients)} recipient(s)"
+            served = len(recipients) - len(refused)
+            message = f"Email sent to {served} recipient(s)"
+            if refused:
+                message += '; not delivered to ' + ', '.join(f'{r} ({why})' for r, why in refused.items())
+                logger.error(f"Email refused for {len(refused)} recipient(s): {subject}: {refused}")
+            logger.info(f"Email sent successfully to {served} recipient(s): {subject}")
+            return SendResult(True, message, refused)
             
         except Exception as e:
-            error_msg = str(e)
+            # Every address refused: each has its own reason, else the relay failed for all
+            refused = _refusals(e.recipients) if isinstance(e, smtplib.SMTPRecipientsRefused) else {}
+            failed = {r: refused.get(r) or str(e) for r in recipients}
+            error_msg = '; '.join(dict.fromkeys(failed.values()))
             logger.error(f"Failed to send email: {error_msg}")
-            
-            # Log failure for each recipient
-            logged_at = _log_instant(log_clock)
-            for recipient in recipients:
-                log = NotificationLog(
-                    type=notification_type,
-                    recipient=recipient,
-                    subject=subject,
-                    body_preview=body_html[:500] if body_html else "",
-                    status='failed',
-                    error_message=error_msg,
-                    resource_type=resource_type,
-                    resource_id=resource_id,
-                    threshold_days=threshold_days,
-                    sent_at=logged_at
-                )
-                db.session.add(log)
-            
-            try:
-                db.session.commit()
-            except Exception as e:
-                # EmailLog persistence failure must not mask the original send error.
-                db.session.rollback()
-                logger.warning(f"Failed to persist EmailLog (failure path): {e}", exc_info=True)
-            
-            return False, f"Failed to send email: {error_msg}"
+
+            _log_send(recipients, failed, subject=subject, body_html=body_html, log_clock=log_clock,
+                      notification_type=notification_type,
+                      resources=resources or [(resource_type, resource_id, threshold_days)])
+            return SendResult(False, f"Failed to send email: {error_msg}", failed)
     
     @staticmethod
     def send_test_email(recipient: str) -> tuple[bool, str]:

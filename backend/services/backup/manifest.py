@@ -621,6 +621,7 @@ EXCLUDED_TABLES: Dict[str, str] = {
     'ocsp_responses': 'a response cache, rebuilt on demand',
     'est_signer_certs': 'which certificate signs EST key packages; a new one is issued on first use',
     'notification_log': 'delivery history, not configuration',
+    'auto_renewal_failures': 'what the last auto-renewal pass could not renew: the next pass writes it again',
     'webhook_deliveries': 'delivery queue and history; endpoints are exported',
     'deploy_deliveries': 'delivery queue and history; targets and bindings are exported',
     'user_sessions': 'live sessions, deliberately not carried into a restore',

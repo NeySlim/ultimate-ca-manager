@@ -17,7 +17,9 @@ Two windows rather than one, because the two kinds of row are read for
 different reasons: a delivered row is history and goes early, a failed one is
 what an operator opens when asked why something never arrived, and is kept
 longer. A row still in flight (pending, or waiting for a retry) is never
-touched, whatever its age: it is work, not history.
+touched, whatever its age: it is work, not history. Nor is a finished row that
+still answers a question: the last delivery of a deployment, and the record
+that an expiry threshold was told.
 """
 from __future__ import annotations
 
@@ -52,6 +54,41 @@ class _Trace:
     timestamp: str
     succeeded: FrozenSet[str]
     failed: FrozenSet[str]
+    # Condition of the finished rows still in use, whatever their age (None: no such row)
+    in_use: object = None
+
+
+def _last_deployment():
+    """The last delivery of a deployment that still exists: it says whether the deployment is
+    failed (overview) or done; without it an older failure would read as the last word."""
+    from sqlalchemy import and_, or_, select
+    from sqlalchemy.orm import aliased
+    from models.deploy import CRLDeployBinding, DeployBinding, DeployDelivery
+    newer = aliased(DeployDelivery)
+    last = ~select(newer.id).where(newer.binding_id == DeployDelivery.binding_id,
+                                   newer.binding_type == DeployDelivery.binding_type,
+                                   newer.id > DeployDelivery.id).exists()
+    bound = or_(*(and_(DeployDelivery.binding_type == kind,
+                       select(binding.id).where(binding.id == DeployDelivery.binding_id).exists())
+                  for kind, binding in ((DeployDelivery.BINDING_CERTIFICATE, DeployBinding),
+                                        (DeployDelivery.BINDING_CRL, CRLDeployBinding))))
+    return and_(last, bound)
+
+
+def _open_threshold():
+    """The record that an expiry threshold was told, for the validity period still running:
+    without it the same threshold would be told again (a CA is told a year ahead)."""
+    from sqlalchemy import and_, or_, select
+    from models import CA, Certificate
+    from models.email_notification import NotificationLog
+    now = utc_now()
+
+    def running(kind, model):
+        return and_(NotificationLog.resource_type == kind, select(model.id).where(
+            model.refid == NotificationLog.resource_id, model.valid_to > now,
+            or_(model.valid_from.is_(None), model.valid_from <= NotificationLog.sent_at)).exists())
+    return and_(NotificationLog.status == 'sent', NotificationLog.threshold_days.isnot(None),
+                or_(running('certificate', Certificate), running('ca', CA)))
 
 
 def _traces() -> List[_Trace]:
@@ -66,11 +103,11 @@ def _traces() -> List[_Trace]:
                frozenset({WebhookDelivery.STATUS_FAILED})),
         _Trace('deploy_deliveries', DeployDelivery, 'created_at',
                frozenset({DeployDelivery.STATUS_DELIVERED}),
-               frozenset({DeployDelivery.STATUS_FAILED})),
+               frozenset({DeployDelivery.STATUS_FAILED}), _last_deployment()),
         # This one stamps `sent_at` and calls a success `sent`; `retry` is a
         # row still being attempted and is left alone with `pending`.
         _Trace('notification_log', NotificationLog, 'sent_at',
-               frozenset({'sent'}), frozenset({'failed'})),
+               frozenset({'sent'}), frozenset({'failed'}), _open_threshold()),
     ]
 
 
@@ -93,11 +130,14 @@ def _delete_older_than(trace: _Trace, statuses: FrozenSet[str], days: int,
         return 0
     cutoff = utc_now() - timedelta(days=days)
     column = getattr(trace.model, trace.timestamp)
+    finished = [trace.model.status.in_(statuses), column < cutoff]
+    if trace.in_use is not None:
+        finished.append(~trace.in_use)
     removed = 0
     while removed < budget:
         ids = [row.id for row in (
             trace.model.query
-            .filter(trace.model.status.in_(statuses), column < cutoff)
+            .filter(*finished)
             .order_by(trace.model.id)
             .limit(min(BATCH_LIMIT, budget - removed))
             .all())]

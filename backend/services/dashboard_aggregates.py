@@ -15,7 +15,8 @@ from sqlalchemy import (DateTime, String, and_, bindparam, case, cast, false, fu
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.expression import FunctionElement
 
-from models import CA, Certificate, DeployBinding, DeployTarget, SystemConfig, db
+from models import (AutoRenewalFailure, CA, Certificate, DeployBinding, DeployDelivery, DeployTarget, SystemConfig,
+                    db)
 from models.acme_models import AcmeClientOrder, AcmeOrder
 from models.ca import cached_scope
 from models.audit_log import AuditLog
@@ -26,6 +27,7 @@ from models.key_recovery import KeyRecoveryRequest, STATUS_PENDING
 from models.policy import ApprovalRequest
 from models.scep import SCEPRequest
 from models.truststore import TrustedCertificate
+from services.dashboard_failures import failed_renewal_ids, first_order_conditions, name_causes, open_deployments
 from services.ocsp_responder_renewal import renewed_by_responder_task
 from utils.cert_status import EXPIRY_WINDOW_DAYS, current_condition, holds_certificate, orphan_condition
 from utils.datetime_utils import to_naive_utc, utc_isoformat, utc_now
@@ -40,7 +42,8 @@ QUEUE_KINDS = ('acme_order_failed', 'acme_client_renewal_failed', 'approval_pend
                'manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked',
                'renewal_declined', 'ca_expiring', 'deploy_binding_left_behind',
                'https_binding_left_behind', 'truststore_expiring',
-               'hsm_provider_suspended', 'hsm_provider_failing')
+               'hsm_provider_suspended', 'hsm_provider_failing', 'auto_renewal_failed',
+               'acme_client_order_failed', 'deploy_failed', 'crl_deploy_failed', 'alert_email_failing')
 ACME_FAILURE_LOOKBACK_DAYS = 7
 # A dedicated TSA signer this close to expiry is an alert (the renewal window of the signer)
 TSA_SIGNER_WARN_DAYS = 30
@@ -51,7 +54,7 @@ CA_EXPIRY_CRITICAL_DAYS = 90
 # Trust anchors: the 2.x home page listed those expiring within 90 days and the expired ones
 TRUSTSTORE_EXPIRY_DAYS = 90
 # What a caller must hold to see a kind or a witness; absent here means ``read:dashboard`` is enough
-KIND_PERMISSION = {'truststore_expiring': 'read:truststore',
+KIND_PERMISSION = {'truststore_expiring': 'read:truststore', 'alert_email_failing': 'read:settings',
                    'hsm_provider_suspended': 'read:hsm', 'hsm_provider_failing': 'read:hsm'}
 # The permission each kind's rows belong to (#464): without it a kind is neither listed nor
 # counted, and held on some CAs only it lists the rows of those CAs (scope_of answers)
@@ -66,6 +69,8 @@ KIND_SCOPE = {
     'deploy_binding_left_behind': 'read:certificates', 'https_binding_left_behind': 'read:certificates',
     'truststore_expiring': 'read:truststore',
     'hsm_provider_suspended': 'read:hsm', 'hsm_provider_failing': 'read:hsm',
+    'auto_renewal_failed': 'read:certificates', 'acme_client_order_failed': 'read:acme',
+    'deploy_failed': 'read:certificates', 'crl_deploy_failed': 'read:cas', 'alert_email_failing': 'read:settings',
 }
 WITNESS_PERMISSION = {'smtp': 'read:settings', 'webhooks': 'read:settings', 'auto_renewal': 'read:settings',
                       'strict_readers': 'read:settings'}
@@ -102,6 +107,11 @@ _HREF = {
     'truststore_expiring': '/truststore/{id}',
     'hsm_provider_suspended': '/hsm?item={id}',
     'hsm_provider_failing': '/hsm?item={id}',
+    'auto_renewal_failed': '/certificates/{id}',
+    'acme_client_order_failed': '/acme?tab=letsencryptorders&order={id}',
+    'deploy_failed': '/certificates/{id}',
+    'crl_deploy_failed': '/crl-ocsp?ca={id}',
+    'alert_email_failing': '/settings?tab=email',
 }
 
 
@@ -218,10 +228,12 @@ def _declined_ids(now, days):
 
 
 def renewal_inputs(now=None):
-    """What the four renewal kinds read outside their statement: the auto-renewal settings, the declined ids."""
+    """What the renewal kinds read outside their statement: the auto-renewal settings, the declined
+    ids and the failed ones."""
     config = _renewal_config()
     days = max(EXPIRY_WINDOW_DAYS, CLIENT_RENEWAL_OVERDUE_DAYS, config['days_before_expiry'])
-    return {**config, 'declined_ids': _declined_ids(now or utc_now(), days)}
+    return {**config, 'declined_ids': _declined_ids(now or utc_now(), days),
+            'failed_ids': failed_renewal_ids(db.session) if config['enabled'] else []}
 
 
 # ------------------------------------------------------------------ queue
@@ -259,7 +271,8 @@ def _scope_conditions(kind, ca_ids, held):
     if kind == 'key_recovery_pending':
         return [KeyRecoveryRequest.cert_refid.in_(select(Certificate.refid).where(
             scope_condition(frozenset(ca_ids))))]
-    if kind in ('revocation_unpublished', 'crl_due', 'crl_missing', 'crl_refused', 'ca_expiring'):
+    if kind in ('revocation_unpublished', 'crl_due', 'crl_missing', 'crl_refused', 'ca_expiring',
+                'crl_deploy_failed'):
         return [CA.id.in_(sorted(ca_ids))]
     if kind in ('hsm_provider_suspended', 'hsm_provider_failing'):
         return [false()]  # a provider belongs to no CA
@@ -274,10 +287,11 @@ def _holds_a_suspension(in_mode):
     return CA.id.in_(cas_refusing_their_crl(in_mode))
 
 
-def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None, unpublished=None):
+def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None, unpublished=None, alerts=None):
     """One SELECT per kind, all shaped (kind, rank, id, label, due_at); rank 0 is critical.
     Only the *kinds* given; *scoped* maps a kind to the CA ids its rows are kept to; *unpublished*
-    (``cas_to_publish``) names the CAs whose served CRL misses a final revocation."""
+    (``cas_to_publish``) names the CAs whose served CRL misses a final revocation; *alerts* is
+    what notification.reach.alert_problem answered."""
     unpublished = unpublished or {}
     soon = now + CRITICAL_WITHIN
     config = renewal_inputs(now)  # read once: four kinds depend on it
@@ -386,7 +400,7 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None, unpublished=None)
 
     cert_label = text_label(func.coalesce(func.nullif(Certificate.subject_cn, ''), Certificate.descr))
     for kind, rank in (('client_renewal_overdue', _WARNING), ('auto_renewal_blocked', _CRITICAL),
-                       ('renewal_declined', _WARNING)):
+                       ('renewal_declined', _WARNING), ('auto_renewal_failed', _CRITICAL)):
         conditions = renewal_conditions(kind, now, config, dialect)
         add(kind, select(
             _const(kind).label('kind'), rank.label('rank'), Certificate.id.label('id'),
@@ -441,6 +455,32 @@ def _queue_union(now, dialect, kinds=QUEUE_KINDS, scoped=None, unpublished=None)
      .where(SystemConfig.key == HTTPS_LEFT_BEHIND_KEY, SystemConfig.value.isnot(None),
             SystemConfig.value != ''))
 
+    add('acme_client_order_failed', select(
+        _const('acme_client_order_failed').label('kind'), _CRITICAL.label('rank'),
+        AcmeClientOrder.id.label('id'), text_label(AcmeClientOrder.domains).label('label'),
+        due(func.coalesce(AcmeClientOrder.updated_at, AcmeClientOrder.created_at)).label('due_at'),
+    ).where(*first_order_conditions(now - timedelta(days=ACME_FAILURE_LOOKBACK_DAYS))))
+
+    # One row per certificate or CA, whatever the number of servers it did not reach
+    for kind, owner, name in (('deploy_failed', Certificate, cert_label), ('crl_deploy_failed', CA, text_label(CA.descr))):
+        if kind in kinds:
+            failed, object_id = open_deployments(kind)
+            failed = failed.with_only_columns(object_id.label('owner'), DeployDelivery.failed_at).subquery()
+            latest_failure = select(failed.c.owner, func.max(failed.c.failed_at).label('at')).group_by(
+                failed.c.owner).subquery()
+            live = (_active_ca(now),) if owner is CA else (Certificate.revoked.is_(False), _not_archived())
+            add(kind, select(
+                _const(kind).label('kind'), _CRITICAL.label('rank'), owner.id.label('id'), name.label('label'),
+                due(latest_failure.c.at).label('due_at'),
+            ).select_from(owner).join(latest_failure, latest_failure.c.owner == owner.id).where(*live))
+
+    if alerts:
+        add('alert_email_failing', select(
+            _const('alert_email_failing').label('kind'),
+            (_CRITICAL if alerts['critical'] else _WARNING).label('rank'), literal_column('1').label('id'),
+            literal(', '.join(alerts['addresses']), String).label('label'),
+            literal(alerts['at'] or now, DateTime).label('due_at')))
+
     return union_all(*parts).subquery('queue') if parts else None
 
 
@@ -460,17 +500,21 @@ def _no_key():
     return or_(Certificate.prv.is_(None), Certificate.prv == '')
 
 
+def _same_names(newer):
+    """*newer* is a certificate in force for the same subject and names, from the same CA."""
+    return (newer.subject_cn == Certificate.subject_cn, newer.caref == Certificate.caref,
+            newer.subject.is_not_distinct_from(Certificate.subject),
+            newer.san_dns.is_not_distinct_from(Certificate.san_dns),
+            newer.san_ip.is_not_distinct_from(Certificate.san_ip),
+            newer.id != Certificate.id, holds_certificate(newer), newer.revoked.is_(False))
+
+
 def _superseded(now):
     """Same non-empty CN, full subject and SANs from the same CA, by a live
     certificate that itself lies beyond the expiry window."""
     newer = aliased(Certificate)
     exists = indexed_by(select(newer.id).where(
-        newer.subject_cn == Certificate.subject_cn, newer.caref == Certificate.caref,
-        newer.subject.is_not_distinct_from(Certificate.subject),
-        newer.san_dns.is_not_distinct_from(Certificate.san_dns),
-        newer.san_ip.is_not_distinct_from(Certificate.san_ip),
-        newer.id != Certificate.id, newer.valid_to > now + timedelta(days=EXPIRY_WINDOW_DAYS),
-        holds_certificate(newer), newer.revoked.is_(False), _not_archived(newer)),
+        *_same_names(newer), newer.valid_to > now + timedelta(days=EXPIRY_WINDOW_DAYS), _not_archived(newer)),
         newer, 'ix_certificates_caref_subject_cn').exists()
     return and_(Certificate.subject_cn.isnot(None), Certificate.subject_cn != '', exists)
 
@@ -575,10 +619,33 @@ def _blocked_conditions(now, config, dialect):
             _auto_renewed(config), _issuer_cannot_sign(now), ~_renewal_declined(config, auto_only=True)]
 
 
+def _replaced_since_it_failed():
+    """An operator issued its successor after the failure: same names, a later end."""
+    newer = aliased(Certificate)
+    exists = indexed_by(select(newer.id).where(
+        *_same_names(newer), newer.valid_to > Certificate.valid_to,
+        newer.created_at > select(AutoRenewalFailure.first_failed_at).where(
+            AutoRenewalFailure.certificate_id == Certificate.id).scalar_subquery()),
+        newer, 'ix_certificates_caref_subject_cn').exists()
+    return and_(Certificate.subject_cn.isnot(None), Certificate.subject_cn != '', exists)
+
+
+def _failed_conditions(now, config, dialect):
+    """What the scheduler could not renew, past its expiry too, while auto-renewal still takes it:
+    until it is renewed, replaced, revoked, archived or its renewal rejected."""
+    ids = config['failed_ids'] if 'failed_ids' in config else failed_renewal_ids(db.session)
+    if not ids:
+        return [false()]
+    # Inlined integers, as the declined ones
+    return [Certificate.id.in_(bindparam(None, ids, expanding=True, literal_execute=True)),
+            holds_certificate(), Certificate.revoked.is_(False), _not_archived(), _auto_renewed(config),
+            ~_and_blocked(now, config, dialect), ~_renewal_declined(config, auto_only=True), ~_replaced_since_it_failed()]
+
+
 def _declined_conditions(now, config, dialect):
-    """Precedence auto_renewal_blocked > renewal_declined: a certificate is queued once."""
+    """Precedence auto_renewal_blocked > auto_renewal_failed > renewal_declined: a certificate is queued once."""
     return [*_live_until(now, EXPIRY_WINDOW_DAYS), _renewal_declined(config), ~_superseded(now),
-            ~_and_blocked(now, config, dialect)]
+            ~_and_blocked(now, config, dialect), ~and_(*_failed_conditions(now, config, dialect))]
 
 
 def _client_overdue_conditions(now, config):
@@ -588,7 +655,7 @@ def _client_overdue_conditions(now, config):
 
 
 def _short_label(kind, label):
-    if label and kind in ('acme_order_failed', 'acme_client_renewal_failed'):
+    if label and kind in ('acme_order_failed', 'acme_client_renewal_failed', 'acme_client_order_failed'):
         import json
         try:
             values = json.loads(label)
@@ -639,8 +706,10 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
         hidden = set(KIND_PERMISSION) - allowed(KIND_PERMISSION, permissions)
         visible = tuple(k for k in QUEUE_KINDS if k not in hidden)
     from services.crl.content import cas_to_publish
+    from services.notification.reach import alert_problem
     unpublished = cas_to_publish(now) if 'revocation_unpublished' in visible else {}
-    queue = _queue_union(now, session.get_bind().dialect.name, visible, scoped, unpublished)
+    alerts = alert_problem() if 'alert_email_failing' in visible else None
+    queue = _queue_union(now, session.get_bind().dialect.name, visible, scoped, unpublished, alerts)
     counts = {kind: 0 for kind in QUEUE_KINDS}
     if queue is None:
         return {'items': [], 'counts': counts, 'total': 0,
@@ -682,6 +751,12 @@ def work_queue(session, limit, now=None, kinds=None, permissions=None, scope=Non
         for request in session.execute(select(ApprovalRequest).options(joinedload(ApprovalRequest.requester))
                                        .where(ApprovalRequest.id.in_(asked))).scalars():
             asked[request.id]['request'] = request.naming()
+    from auth.unified import has_permission
+    name_causes(session, items, bool(scope('read:deploy')) if scope is not None
+                else permissions is None or has_permission('read:deploy', permissions))
+    for item in items:
+        if item['kind'] == 'alert_email_failing':
+            item.update(reason=alerts['reason'], cause=alerts['error'])
     return {'items': items, 'counts': counts, 'total': sum(counts.values()),
             'filter_hints': {kind: {'renewal': kind} for kind in RENEWAL_KINDS}}
 
@@ -998,7 +1073,8 @@ COMPLIANCE_LIST_FILTERS = {
     'incomplete_chain': {'live': 'true', 'incomplete_chain': 'true'},
     'no_private_key': {'live': 'true', 'no_key': 'true'},
 }
-RENEWAL_KINDS = ('manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked', 'renewal_declined')
+RENEWAL_KINDS = ('manual_renewal_due', 'client_renewal_overdue', 'auto_renewal_blocked', 'renewal_declined',
+                 'auto_renewal_failed')
 
 
 def renewal_conditions(kind, now, config, dialect):
@@ -1012,6 +1088,8 @@ def renewal_conditions(kind, now, config, dialect):
         return _blocked_conditions(now, config, dialect)
     if kind == 'renewal_declined':
         return _declined_conditions(now, config, dialect)
+    if kind == 'auto_renewal_failed':
+        return _failed_conditions(now, config, dialect)
     raise ValueError(kind)
 
 

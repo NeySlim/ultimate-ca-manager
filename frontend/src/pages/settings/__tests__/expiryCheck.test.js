@@ -19,4 +19,10 @@ describe('manual expiry check answer', () => {
     const data = { cert_expiring: { notified: 0, skipped: 'no_recipients' }, crl_expiring: { notified: 2 } }
     expect(expiryCheckOutcome(data)).toEqual({ skipped: false, noRecipient: false, count: 2 })
   })
+  it('names each address the mail server refused, whatever else was sent', () => {
+    const data = { cert_expiring: { notified: 1 }, ca_expiring: { notified: 2 },
+      undelivered: [{ recipient: 'gone@example.com', error: 'Address refused: 550 user unknown' }] }
+    expect(expiryCheckOutcome(data)).toEqual({ skipped: false, noRecipient: false, count: 3,
+      undelivered: 'gone@example.com (Address refused: 550 user unknown)' })
+  })
 })

@@ -229,6 +229,7 @@ DEPENDENT_TABLES: Dict[str, str] = {
     # Queues: a pending delivery would reach whichever row takes the number
     'webhook_deliveries': 'delivery queue, removed with its endpoint as deleting it does',
     'deploy_deliveries': 'delivery queue, removed with its binding as deleting it does',
+    'auto_renewal_failures': 'state of the last auto-renewal pass, removed with its certificate',
     'pro_sso_saml_message_ids': 'replay cache of SAML message ids',
     'pro_sso_sign_in_tests': 'sign-in tests: reports minutes long, emptied rows kept a day',
     # 3.0 only: a 2.254 archive carries the provider on the account row instead
@@ -250,6 +251,7 @@ SOFT_LINKS = (
     ('certificates', 'version_of_id', 'certificates', 'id'),
     ('certificates', 'windows_profile_id', 'windows_enrollment_profiles', 'id'),
     ('deploy_bindings', 'attention_successor_id', 'certificates', 'id'),
+    ('auto_renewal_failures', 'certificate_id', 'certificates', 'id'),
     ('scep_profiles', 'template_id', 'certificate_templates', 'id'),
     ('scep_requests', 'profile_id', 'scep_profiles', 'id'),
     ('acme_eab_credentials', 'created_by_user_id', 'users', 'id'),

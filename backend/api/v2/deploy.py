@@ -706,7 +706,7 @@ def retry_delivery(delivery_id):
     delivery.attempts = 0
     delivery.max_attempts = DeployService.DEFAULT_MAX_ATTEMPTS
     delivery.next_attempt_at = utc_now()
-    delivery.last_error = None
+    delivery.last_error = delivery.failed_at = None
     delivery.triggered_by = _actor()
     ok, err = safe_commit(logger, 'Failed to requeue delivery')
     if not ok:

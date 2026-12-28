@@ -166,10 +166,10 @@ class NotificationConfig(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     type = db.Column(db.String(50), unique=True, nullable=False, index=True)
-    # Types: cert_expiring, crl_expiring, cert_issued, cert_revoked, ca_created, security_alert, password_changed
+    # Types: cert_expiring, ca_expiring, crl_expiring, cert_issued, cert_revoked, ca_created, security_alert, password_changed
     enabled = db.Column(db.Boolean, default=True)
     days_before = db.Column(db.Integer)  # Largest threshold; single threshold for CRL alerts
-    # cert_expiring only: JSON list of day thresholds, each fired once per
+    # cert_expiring and ca_expiring: JSON list of day thresholds, each fired once per
     # validity period (#323). days_before mirrors the largest one.
     alert_days = db.Column(db.Text)
     include_revoked = db.Column(db.Boolean, default=False)
@@ -186,6 +186,9 @@ class NotificationConfig(db.Model):
     updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
 
     DEFAULT_ALERT_DAYS = (30, 14, 7, 1)
+    # ca_expiring: moving off a CA takes months (services/ca/expiry_alerts.py)
+    CA_ALERT_DAYS = (365, 180, 90, 30, 14, 7, 1)
+    WITH_ALERT_DAYS = ('cert_expiring', 'ca_expiring')
     MAX_ALERT_DAYS = 3650  # larger values overflow the scheduler's timedelta arithmetic
 
     def get_alert_days(self):
@@ -201,7 +204,7 @@ class NotificationConfig(db.Model):
                 pass
         if self.days_before and 0 < int(self.days_before) <= self.MAX_ALERT_DAYS:
             return [int(self.days_before)]
-        return list(self.DEFAULT_ALERT_DAYS)
+        return list(self.CA_ALERT_DAYS if self.type == 'ca_expiring' else self.DEFAULT_ALERT_DAYS)
 
     def set_alert_days(self, days):
         """Store a validated, deduplicated, descending threshold list and keep
@@ -244,7 +247,7 @@ class NotificationLog(db.Model):
     error_message = db.Column(db.Text)
     resource_type = db.Column(db.String(50))  # certificate, ca, crl, user
     resource_id = db.Column(db.String(100))  # refid or ID
-    # cert_expiring: which day threshold this alert covered (#323)
+    # cert_expiring, ca_expiring: which day threshold this alert covered (#323)
     threshold_days = db.Column(db.Integer)
     retry_count = db.Column(db.Integer, default=0)
     sent_at = db.Column(db.DateTime, default=utc_now, index=True)
@@ -252,6 +255,8 @@ class NotificationLog(db.Model):
     # Composite index for deduplication queries
     __table_args__ = (
         db.Index('idx_notification_dedup', 'type', 'resource_type', 'resource_id', 'sent_at'),
+        # The last mail of an address, sent or failed (services/notification/reach.py)
+        db.Index('ix_notification_log_recipient', 'recipient', 'id'),
     )
     
     def to_dict(self):
@@ -271,21 +276,23 @@ class NotificationLog(db.Model):
         }
     
     @classmethod
-    def was_sent_for_threshold(cls, notification_type: str, resource_type: str,
-                               resource_id: str, threshold_days: int, since=None) -> bool:
-        """True when an alert for this threshold already went out, optionally
-        only counting sends after ``since`` (a renewed certificate starts a
-        new validity period and must be alerted again)."""
-        query = cls.query.filter(
-            cls.type == notification_type,
-            cls.resource_type == resource_type,
-            cls.resource_id == resource_id,
-            cls.threshold_days == threshold_days,
-            cls.status == 'sent',
-        )
+    def owed_for_threshold(cls, notification_type: str, resource_type: str, resource_id: str,
+                           threshold_days: int, recipients: list, since=None):
+        """The addresses this threshold is still to be told to: all of *recipients* before the
+        first send, then those refused and not served since; None once it is closed. An address
+        added after the send is not told the past."""
+        query = cls.query.with_entities(cls.recipient, cls.status).filter(
+            cls.type == notification_type, cls.resource_type == resource_type,
+            cls.resource_id == resource_id, cls.threshold_days == threshold_days,
+            cls.status.in_(('sent', 'failed')))
         if since is not None:
             query = query.filter(cls.sent_at >= since)
-        return query.first() is not None
+        told = {status: set() for status in ('sent', 'failed')}
+        for recipient, status in query:
+            told[status].add(recipient)
+        if not told['sent']:
+            return list(recipients)
+        return [r for r in recipients if r in told['failed'] - told['sent']] or None
 
     @classmethod
     def was_recently_sent(cls, notification_type: str, resource_type: str, resource_id: str, hours: int = 24) -> bool:

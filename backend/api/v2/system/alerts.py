@@ -9,6 +9,7 @@ from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from models import db
 from services.audit_service import AuditService
+from services.ca.expiry_alerts import alert_days as ca_alert_days
 from services.notification_service import NotificationService
 from services.notification.expiry_rule import recipients_refusal
 import logging
@@ -26,6 +27,8 @@ def _alert_payload(config):
     return {
         'enabled': bool(config.enabled) if config else False,
         'alert_days': config.get_alert_days() if config else list(NotificationConfig.DEFAULT_ALERT_DAYS),
+        # Thresholds of the CAs, sent to the same recipients; [] when they are off
+        'ca_alert_days': ca_alert_days(),
         'include_revoked': bool(config.include_revoked) if config else False,
         'exclude_acme': bool(config.exclude_acme) if config else False,
         'recipients': _json.loads(config.recipients) if config and config.recipients else [],
@@ -34,16 +37,16 @@ def _alert_payload(config):
     }
 
 
-def _validate_alert_days(days):
+def _validate_alert_days(days, field='alert_days', empty=False):
     """Return a cleaned threshold list or raise ValueError (#323)."""
-    if not isinstance(days, list) or not days:
-        raise ValueError('alert_days must be a non-empty list of day counts')
+    if not isinstance(days, list) or not (days or empty):
+        raise ValueError(f"{field} must be a {'' if empty else 'non-empty '}list of day counts")
     cleaned = []
     for d in days:
         if isinstance(d, bool) or not isinstance(d, int):
-            raise ValueError('alert_days entries must be integers')
+            raise ValueError(f'{field} entries must be integers')
         if d < 1 or d > _MAX_ALERT_DAYS:
-            raise ValueError(f'alert_days entries must be between 1 and {_MAX_ALERT_DAYS}')
+            raise ValueError(f'{field} entries must be between 1 and {_MAX_ALERT_DAYS}')
         cleaned.append(d)
     return sorted(set(cleaned), reverse=True)
 
@@ -77,13 +80,14 @@ def update_expiry_alert_settings():
         for flag in ('enabled', 'include_revoked', 'exclude_acme'):
             if flag in data and not isinstance(data[flag], bool):
                 return error_response(f'{flag} must be a boolean', 400)
-        if 'alert_days' in data:
-            try:
+        alert_days = ca_days = None
+        try:
+            if 'alert_days' in data:
                 alert_days = _validate_alert_days(data['alert_days'])
-            except ValueError as exc:
-                return error_response(str(exc), 400)
-        else:
-            alert_days = None
+            if 'ca_alert_days' in data:
+                ca_days = _validate_alert_days(data['ca_alert_days'], 'ca_alert_days', empty=True)
+        except ValueError as exc:
+            return error_response(str(exc), 400)
         if 'recipients' in data:
             raw = data['recipients']
             if not isinstance(raw, list) or any(not isinstance(r, str) for r in raw):
@@ -113,6 +117,14 @@ def update_expiry_alert_settings():
             config.exclude_acme = data['exclude_acme']
         if recipients is not None:
             config.recipients = _json.dumps(recipients)
+        if ca_days is not None:
+            row = NotificationConfig.query.filter_by(type='ca_expiring').first()
+            if row is None:
+                row = NotificationConfig(type='ca_expiring', recipients='[]')
+                db.session.add(row)
+            row.enabled = bool(ca_days)
+            if ca_days:
+                row.set_alert_days(ca_days)
 
         ok, err = safe_commit(logger, "Failed to update expiry alert settings")
         if not ok:
@@ -136,10 +148,11 @@ def trigger_expiry_check():
         if (result.get('cert_expiring') or {}).get('skipped') == 'no_recipients' and not total_sent:
             return success_response(message="No e-mail sent: expiry alerts have no recipient",
                                     data=result)
-        return success_response(
-            message=f"Check complete: {total_sent} alerts sent",
-            data=result
-        )
+        message = f"Check complete: {total_sent} alerts sent"
+        if result.get('undelivered'):
+            message += '; not delivered to ' + ', '.join(
+                f"{u['recipient']} ({u['error']})" for u in result['undelivered'])
+        return success_response(message=message, data=result)
     except Exception as e:
         logger.error(f"Expiry check failed: {e}")
         return error_response("Expiry check failed", 500)

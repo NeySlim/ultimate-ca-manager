@@ -19,6 +19,11 @@
     {"kind": "https_binding_left_behind", "template": "/settings?tab=https", "route": "/settings", "tab": "https", "param": null},
     {"kind": "truststore_expiring", "template": "/truststore/{id}", "route": "/truststore", "tab": null, "param": null},
     {"kind": "hsm_provider_suspended", "template": "/hsm?item={id}", "route": "/hsm", "tab": null, "param": "item"},
-    {"kind": "hsm_provider_failing", "template": "/hsm?item={id}", "route": "/hsm", "tab": null, "param": "item"}
+    {"kind": "hsm_provider_failing", "template": "/hsm?item={id}", "route": "/hsm", "tab": null, "param": "item"},
+    {"kind": "auto_renewal_failed", "template": "/certificates/{id}", "route": "/certificates", "tab": null, "param": null},
+    {"kind": "acme_client_order_failed", "template": "/acme?tab=letsencryptorders&order={id}", "route": "/acme", "tab": "letsencryptorders", "param": "order"},
+    {"kind": "deploy_failed", "template": "/certificates/{id}", "route": "/certificates", "tab": null, "param": null},
+    {"kind": "crl_deploy_failed", "template": "/crl-ocsp?ca={id}", "route": "/crl-ocsp", "tab": null, "param": "ca"},
+    {"kind": "alert_email_failing", "template": "/settings?tab=email", "route": "/settings", "tab": "email", "param": null}
   ]
 }

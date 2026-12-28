@@ -2986,7 +2986,7 @@ CRL bindings need an SSH target (`400` otherwise). `POST` takes `target_id` and 
 GET /api/v2/deploy/deliveries?binding_id=1&certificate_id=2&binding_type=certificate
 POST /api/v2/deploy/deliveries/{delivery_id}/retry
 ```
-`GET` needs `read:deploy` and lists the newest first, `limit` of them (50 by default, 200 at most). Each delivery carries `target_id`, `target_name`, the `certificate_id` or `ca_id` it sends and `object_name`, its name, `null` for a caller without `read:certificates` (`read:cas` for a CRL); the ids and names are `null`, without `certificate_id` or `ca_id`, once the deployment is removed. `binding_type` is `certificate` (default) or `crl`, else `400`. `retry` (`write:deploy`) requeues a failed delivery; any other status answers `400`.
+`GET` needs `read:deploy` and lists the newest first, `limit` of them (50 by default, 200 at most). Each delivery carries `target_id`, `target_name`, the `certificate_id` or `ca_id` it sends and `object_name`, its name, `null` for a caller without `read:certificates` (`read:cas` for a CRL); the ids and names are `null`, without `certificate_id` or `ca_id`, once the deployment is removed. `binding_type` is `certificate` (default) or `crl`, else `400`. `failed_at` is when UCM gave a delivery up. `retry` (`write:deploy`) requeues a failed delivery; any other status answers `400`.
 
 ---
 
@@ -3526,10 +3526,16 @@ Scope `read:dashboard`. A `days` outside its range is refused with 400.
 | `truststore_expiring` | trust anchor already expired, however long ago | trust anchor expiring within 90 days |
 | `hsm_provider_suspended` | HSM provider whose module refused its PIN or credentials: UCM no longer uses it. `due_at` is when | |
 | `hsm_provider_failing` | HSM provider that cannot be reached, or does not answer in time, since `due_at` | |
+| `auto_renewal_failed` | certificate the last auto-renewal pass could not renew, listed past its expiry too, until it is renewed, replaced, revoked, archived or its renewal rejected | |
+| `deploy_failed`, `crl_deploy_failed` | certificate, or CRL of a CA, whose last delivery to at least one server failed after its last attempt | |
+| `acme_client_order_failed` | first order to a public CA, of the last 7 days, that ended in error, and no newer order for the same names | |
+| `alert_email_failing` | none of the alert recipients received its last message | alerts on without a recipient or without a mail server ready to send, or some recipients refused |
 
-Each kind needs the read permission of its rows: `read:acme` (`acme_order_failed`, `acme_client_renewal_failed`), `read:approvals` (`approval_pending`), `read:scep` (`scep_request_pending`), `read:key_recovery` (`key_recovery_pending`), `read:cas` (the CRL kinds and `ca_expiring`), `read:certificates` (the certificate and binding kinds) `read:truststore` (`truststore_expiring`) and `read:hsm` (the HSM kinds). Without it the kind is neither listed nor counted; held on some CAs only, it lists the rows of those CAs. `truststore_expiring` has `href_hint` `/truststore/{id}`, the HSM kinds `/hsm?item={id}`.
+A failure adds `cause`, the error recorded (`auto_renewal_failed`, `acme_client_renewal_failed`, `acme_client_order_failed`). A failed deployment adds, for a caller holding `read:deploy` only, `cause`, `targets` (names) and `deliveries` (the ids to send to `POST /api/v2/deploy/deliveries/{id}/retry`), 20 at most. `alert_email_failing` adds `reason` (`no_recipient`, `no_server` or `refused`) and `cause`, its `label` holds the addresses.
 
-Certificates counted are issued, not revoked, not archived and not expired. A certificate appears under one kind only, by precedence `auto_renewal_blocked` > `renewal_declined` > `manual_renewal_due` > `client_renewal_overdue`. `manual_renewal_due` leaves out what auto-renewal, the enrolling client (ACME, SCEP, EST, WSTEP without a stored key), UCM's ACME client or the delegated OCSP responder task renews, a declined renewal, and a certificate superseded by a live one beyond the 30 days with the same subject, DNS and IP SANs from the same CA.
+Each kind needs the read permission of its rows: `read:acme` (`acme_order_failed`, `acme_client_renewal_failed`), `read:approvals` (`approval_pending`), `read:scep` (`scep_request_pending`), `read:key_recovery` (`key_recovery_pending`), `read:cas` (the CRL kinds and `ca_expiring`), `read:certificates` (the certificate and binding kinds) and `read:truststore` (`truststore_expiring`), `read:hsm` (the HSM kinds), `read:settings` (`alert_email_failing`). `auto_renewal_failed` and `deploy_failed` follow `read:certificates`, `crl_deploy_failed` follows `read:cas`, `acme_client_order_failed` follows `read:acme`. Without it the kind is neither listed nor counted; held on some CAs only, it lists the rows of those CAs. `truststore_expiring` has `href_hint` `/truststore/{id}`, the HSM kinds `/hsm?item={id}`.
+
+Certificates counted are issued, not revoked, not archived and, except for `auto_renewal_failed` and `deploy_failed`, not expired. For its renewal a certificate appears under one kind only, by precedence `auto_renewal_blocked` > `auto_renewal_failed` > `renewal_declined` > `manual_renewal_due` > `client_renewal_overdue`. `manual_renewal_due` leaves out what auto-renewal, the enrolling client (ACME, SCEP, EST, WSTEP without a stored key), UCM's ACME client or the delegated OCSP responder task renews, a declined renewal, and a certificate superseded by a live one beyond the 30 days with the same subject, DNS and IP SANs from the same CA.
 
 `href_hint` carries the object in the query (`request`, `order`, `ca`) and the tab (`tab`) the page reads; `contracts/queue_links.json` lists them. `GET /api/v2/key-recovery/{id}` (`read:key_recovery`) reads one recovery request like the two reads above.
 
@@ -3593,7 +3599,7 @@ The tiles of CAs and HSM modules need no route of their own: `GET /api/v2/cas` g
 | `server=true`, `lifetime_over_days=N` | server certificate (type or `web_server` template), lifetime of more than N days, N from 0 to 100000 |
 | `no_key=true`, `incomplete_chain=true` | no stored private key; issuing CA unknown to this instance |
 | `chain_revoked=true` | neither revoked nor expired, under a revoked CA held in UCM or a looping chain; see [Certificate under a revoked CA](#certificate-under-a-revoked-ca) |
-| `renewal` (repeatable) | one of `manual_renewal_due`, `client_renewal_overdue`, `auto_renewal_blocked`, `renewal_declined`: the rows of that `queue` kind. `queue` returns `filter_hints` with this parameter for each |
+| `renewal` (repeatable) | one of `manual_renewal_due`, `client_renewal_overdue`, `auto_renewal_blocked`, `auto_renewal_failed`, `renewal_declined`: the rows of that `queue` kind. `queue` returns `filter_hints` with this parameter for each |
 | `expires_from`, `expires_to` | expiry from `expires_from` (included) to `expires_to` (excluded), each an ISO 8601 date (`2026-12-14`, midnight UTC) or date and time (an offset is converted to UTC) |
 | `created_from`, `created_to` | creation (`created_at`) from `created_from` (included) to `created_to` (excluded), in the same forms; one day of the `issuance` flow is that day and the next. The flow also counts in-place renewals, which keep their creation date and are not in this list |
 | `validation_type` (repeatable) | `dv`, `ov`, `iv` or `ev`: the CA/Browser Forum validation type of the certificate; `none`: no type. Any other value answers 400. Each item of the list carries its `validation_type` (null without one), stored when the certificate is written |
@@ -3940,7 +3946,7 @@ GET /api/v2/settings/auto-renewal
 PATCH /api/v2/settings/auto-renewal
 POST /api/v2/settings/auto-renewal/run
 ```
-`GET` (`read:settings`) and `PATCH` (`write:settings`) use `enabled`, `days_before_expiry` (an integer), `renewal_sources` (a list among `manual`, `scep`, `acme`, `est`, `webui`, `api` and `approval`, other values dropped; default `manual`, `scep`, `acme`, `est`), `notify_on_renewal`, `notify_on_failure` (both default true), `notify_emails` (a list of valid addresses), and `old_certificate` with `old_certificate_days`, what becomes of the certificate a renewal replaces (see [Renew Certificate](#renew-certificate); default `after_deployment`, 7 days): the choice of every automatic renewal, and the default of the others; `400` for a wrongly typed value. `run` (`admin:settings`) triggers a renewal pass now and returns its counts `renewed`, `failed` and `skipped`, and in `waiting` the certificates left for later by reason (`not_yet_due`, `no_private_key`, `source_excluded`, `too_short`). The pass runs every 12 hours and renews a certificate in the last third of its lifetime, so it renews only certificates of 36 hours or more (`min_lifetime_seconds` in `GET`, 129600); a shorter one renews through its protocol (ACME, EST, SCEP, Windows) and is counted as `too_short`.
+`GET` (`read:settings`) and `PATCH` (`write:settings`) use `enabled`, `days_before_expiry` (an integer), `renewal_sources` (a list among `manual`, `scep`, `acme`, `est`, `webui`, `api` and `approval`, other values dropped; default `manual`, `scep`, `acme`, `est`), `notify_on_renewal`, `notify_on_failure` (both default true), `notify_emails` (a list of valid addresses; when empty, failures go to the recipients of the expiry alerts), and `old_certificate` with `old_certificate_days`, what becomes of the certificate a renewal replaces (see [Renew Certificate](#renew-certificate); default `after_deployment`, 7 days): the choice of every automatic renewal, and the default of the others; `400` for a wrongly typed value. `run` (`admin:settings`) triggers a renewal pass now and returns its counts `renewed`, `failed` and `skipped`, and in `waiting` the certificates left for later by reason (`not_yet_due`, `no_private_key`, `source_excluded`, `too_short`). The pass runs every 12 hours and renews a certificate in the last third of its lifetime, so it renews only certificates of 36 hours or more (`min_lifetime_seconds` in `GET`, 129600); a shorter one renews through its protocol (ACME, EST, SCEP, Windows) and is counted as `too_short`.
 
 ### Notifications
 ```http
@@ -3948,7 +3954,7 @@ GET /api/v2/settings/notifications
 PATCH /api/v2/settings/notifications
 GET /api/v2/settings/notifications/logs?type=cert_expiring&page=1&per_page=50
 ```
-All need `read:settings` (`write:settings` for `PATCH`). `GET` returns `configs`, each with `id`, `notification_type`, `enabled`, `recipients`, `threshold_days`, `alert_days` (expiry notifications only), `cooldown_hours` and `description`. `PATCH` identifies a config by `id` (`404` when unknown) or by `notification_type` (created when it does not exist; `400` when neither is sent) and changes `enabled`, `recipients`, `threshold_days` (an integer) and `cooldown_hours` (an integer from 0 to 8760). On `cert_expiring` it keeps the rule of `PUT /api/v2/system/alerts/expiry`: a change of `enabled` or of the addresses that leaves the alerts on without a recipient answers `400`, `details.reason` `recipients_required`. `logs` returns `logs` (`notification_type`, `recipient`, `subject`, `sent_at`, `status`, `error_message`, `retry_count`) and `pagination`.
+All need `read:settings` (`write:settings` for `PATCH`). `GET` returns `configs`, each with `id`, `notification_type`, `enabled`, `recipients`, `threshold_days`, `alert_days` (`cert_expiring` and `ca_expiring` only), `cooldown_hours` and `description`. `PATCH` identifies a config by `id` (`404` when unknown) or by `notification_type` (created when it does not exist; `400` when neither is sent) and changes `enabled`, `recipients`, `threshold_days` (an integer) and `cooldown_hours` (an integer from 0 to 8760). On `cert_expiring` it keeps the rule of `PUT /api/v2/system/alerts/expiry`: a change of `enabled` or of the addresses that leaves the alerts on without a recipient answers `400`, `details.reason` `recipients_required`. `ca_expiring`, `deploy_failed`, `acme_renewal_failed` (five failed renewals of an order to a public CA) and `auto_renewal` (failures, when the auto-renewal settings name no address) have no config at first: they write to the recipients of the expiry alerts while these are on. A config with `enabled` false switches the type off; its `recipients` replace those of the expiry alerts. `logs` returns `logs` (`notification_type`, `recipient`, `subject`, `sent_at`, `status`, `error_message`, `retry_count`) and `pagination`.
 
 ### Email Templates and SMTP OAuth
 ```http
@@ -4557,6 +4563,7 @@ Content-Type: application/json
 
 {
   "alert_days": [30, 7],
+  "ca_alert_days": [365, 180, 90, 30],
   "enabled": true,
   "recipients": ["admin@example.com"],
   "include_revoked": false,
@@ -4566,6 +4573,10 @@ Content-Type: application/json
 # Trigger expiry check
 POST /api/v2/system/alerts/expiry/check
 ```
+
+`ca_alert_days` holds the thresholds of the CAs, sent to the same recipients: `[365, 180, 90, 30, 14, 7, 1]` by default, `[]` to switch these messages off. A CA is told only at the thresholds shorter than its lifetime, once each, and the CAs due in one pass share one message. CAs without a key in UCM and offline CAs are included, revoked ones are not.
+
+The check answers `cert_expiring`, `ca_expiring` and `crl_expiring` (`checked`, `notified`, `failed`) and, when an address was not served, `undelivered` (`recipient`, `error`), also named in the message. A refused address is told again at the next pass; the others are not.
 
 A `PUT` that changes `enabled` or the addresses and leaves the alerts on without a recipient (blank addresses count for nothing) answers `400` with `details.reason` `recipients_required` (`details.field` `recipients`) and changes nothing; a `PUT` that sends them back unchanged passes on a row already stored that way, so the whole object read by `GET` can be sent back with a new threshold. Without a stored row, `GET` answers `enabled: false` and a `PUT` that creates the row starts from off. While the alerts are on without a recipient, the check (manual or scheduled) sends nothing and its `cert_expiring` result carries `skipped: "no_recipients"`. `GET` and `PUT` also answer `delivery`, whether a mail server can send the alerts: `ready`, `not_configured`, `disabled` or `incomplete` (no port or From address). Only `ready` sends.
 
@@ -6171,7 +6182,9 @@ Without a `payload_template`, a delivery carries `{"event": ..., "timestamp": ..
 |---|---|
 | `certificate.*` | `certificate`; also `reason` (revoked), `previous_certificate`, `binding` and `reason` (binding left behind) |
 | `certificate.expiring` | `days_left`, and a shorter `certificate`: `id`, `serial_number`, `common_name` (the display name), `subject`, `valid_to`, `days_until_expiry`, `issuer_ca_id` (the refid of the CA), `revoked`; for the [previous version](#previous-versions) of a renewed certificate, also `previous_version_of` (`id`, `name`) and `replaced_at`, as in `certificate.expired` |
-| `ca.*` | `ca` |
+| `certificate.auto_renewal_failed` | `certificate`, `error`. Sent when scheduled auto-renewal first fails for a certificate, not on the passes that follow |
+| `deployment.failed` | `certificate` (`id`, `refid`, `descr`, `common_name`, `serial_number`) or `ca` for a CRL (`id`, `refid`, `descr`), `target` (`id`, `name`), `delivery_id`, `attempts`, `error`. Sent when a queued delivery fails its last attempt |
+| `ca.*` | `ca`; also `days_left` and `threshold_days` (expiring) |
 | `csr.submitted` | `csr`, the request as the API reads it |
 | `csr.approved`, `csr.rejected` | `csr`, the approval request (`id`, `request_type`, `request_summary.cn`, `.label` and `.names`); also `reason` (rejected) |
 | `crl.updated` | `crl` (`id`, `ca_id`, `crl_number`, `is_external`). Sent to the webhooks subscribed to `*`; it cannot be named in `events` |
@@ -6181,6 +6194,8 @@ Without a `payload_template`, a delivery carries `{"event": ..., "timestamp": ..
 | `acme_order.revocation_failed` | `order`, `serial_number`, `error`, `attempts` |
 | `system.update_*` | `update` (`current_version`, `latest_version`; also `error` and `step` when it failed) |
 | `test` | `message`, `endpoint_name`, `test_timestamp` |
+
+`ca.expiring` is sent once at each threshold of `ca_alert_days` (the default ones when they are off) and `ca.expired` once, whether or not the e-mail alerts are on.
 
 For a cross-certificate, `certificate.expiring` and `certificate.expired` carry in `certificate`: `type` (`ca_cross_certificate`), `cross_certificate_id`, `ca_id`, `ca_refid`, `subject`, `issuer`, `serial_number`, `served`, `valid_to`, `days_until_expiry`.
 

@@ -78,11 +78,12 @@ def get_expiring_certificates(days: int = 30, include_revoked: bool = False,
 
 
 def count_expired_between(after, until) -> int:
-    """Unrevoked certificates and cross-certificates whose expiry falls in (after, until].
+    """Unrevoked certificates, CAs and cross-certificates whose expiry falls in (after, until].
 
     Same rows as the 'expired' announcements: a cross-certificate counts only with its CA, as in expiring_alerts.
     """
     from models import CA
+    from services.ca import expiry_alerts as ca_alerts
     from models.ca_cross_certificate import CACrossCertificate
     certs = Certificate.query.filter(
         Certificate.valid_to <= until, Certificate.valid_to > after,
@@ -90,15 +91,30 @@ def count_expired_between(after, until) -> int:
     cross = CACrossCertificate.query.join(CA, CA.id == CACrossCertificate.ca_id).filter(
         CACrossCertificate.valid_to <= until, CACrossCertificate.valid_to > after,
         CACrossCertificate.revoked.is_(False)).count()
-    return certs + cross
+    return certs + cross + ca_alerts.ended(after, until).count()
 
 
-def _emit_expiry_webhooks(expiring=True, expired_after=None, now=None):
-    """Fire certificate.expiring / certificate.expired webhooks.
+def _emit_ca_webhooks(crossed_after, expired_after, now):
+    """ca.expiring once per threshold crossed since the last pass, whatever its time; ca.expired once."""
+    from services.ca import expiry_alerts as ca_alerts
+    from services.webhook_service import emit_ca_expired, emit_ca_expiring
+    # Read whole before the first event: a subscriber commits
+    soon = [(ca.to_dict(), compute_days_remaining(ca.valid_to, now), threshold)
+            for ca, threshold in ca_alerts.crossed(crossed_after, now)]
+    gone = [ca.to_dict() for ca in ca_alerts.ended(expired_after, now)]
+    for ca, days_left, threshold in soon:
+        emit_ca_expiring(ca, days_left=days_left, threshold_days=threshold)
+    for ca in gone:
+        emit_ca_expired(ca)
+
+
+def _emit_expiry_webhooks(expiring=True, expired_after=None, crossed_after=None, now=None):
+    """Fire certificate.expiring / certificate.expired and ca.expiring / ca.expired webhooks.
 
     Independent of SMTP config (webhooks must work even when email is off).
     'expiring' is a recurring reminder for the active window; 'expired' covers
-    certificates whose expiry falls in (expired_after, now], the last 24h by default.
+    certificates whose expiry falls in (expired_after, now], the last 24h by default;
+    the CA thresholds are those crossed in (crossed_after, now], the same day by default.
     Returns False when the pass failed: its window is not covered and the mark must stay.
     """
     try:
@@ -129,6 +145,7 @@ def _emit_expiry_webhooks(expiring=True, expired_after=None, now=None):
                 emit_cert_expiring(payload, days_left=payload['days_until_expiry'], ca_refid=ca_refid)
         for ca_refid, payload in gone:
             emit_cert_expired(payload, ca_refid=ca_refid)
+        _emit_ca_webhooks(crossed_after or now - timedelta(days=1), expired_after, now)
     except Exception as e:
         logger.error(f"Expiry webhook pass failed: {e}")
         return False

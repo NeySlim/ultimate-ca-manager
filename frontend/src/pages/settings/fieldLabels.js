@@ -41,6 +41,7 @@ const FIELDS = {
     f('smtp_oauth_authorize_url', 'settings.smtpOauthAuthorizeUrl', 'smtp_auth_method'), f('smtp_oauth_token_url', 'settings.smtpOauthTokenUrl', 'smtp_auth_method'),
     f('smtp_oauth_scope', 'settings.smtpOauthScope', 'smtp_auth_method'), f('smtp_oauth_redirect_uri', 'settings.smtpOauthRedirectUri', 'smtp_auth_method'),
     f('expiry.enabled', 'settings.enableExpiryAlerts', 'smtp_host'), f('expiry.alert_days', 'settings.alertDays', 'smtp_host'),
+    f('expiry.ca_alert_days', 'settings.caAlertDays', 'smtp_host'),
     f('expiry.recipients', 'settings.alertRecipients', 'smtp_host'), f('expiry.include_revoked', 'settings.includeRevoked', 'smtp_host'),
     f('expiry.exclude_acme', 'settings.excludeAcme', 'smtp_host'),
   ],
