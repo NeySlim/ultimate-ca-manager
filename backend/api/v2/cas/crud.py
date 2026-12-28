@@ -1362,7 +1362,8 @@ def kept_revocations_preview():
         return error_response('ids must be a comma-separated list of CA ids', 400)
     if len(ids) > MAX_BULK_IDS:
         return error_response(f'Maximum {MAX_BULK_IDS} ids per request', 400)
-    cas = CA.query.filter(CA.id.in_(ids)).order_by(CA.id).all()
+    # An id no integer column holds names no CA (PostgreSQL refuses to compare it)
+    cas = CA.query.filter(CA.id.in_([i for i in ids if 0 < i < 2 ** 31])).order_by(CA.id).all()
     return success_response(data={'kept_revocations': tree_deletion.kept_revocations(cas)})
 
 

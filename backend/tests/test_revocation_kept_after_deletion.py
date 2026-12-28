@@ -221,7 +221,7 @@ def test_the_deletion_says_how_many_it_keeps(app, auth_client, ca):
     _gone_leaf(auth_client, ca, 'superseded')
     _gone_leaf(auth_client, ca, 'certificateHold')
     assert get_json(auth_client.get(f"{BASE}/{ca['id']}/delete-tree"))['data']['kept_revocations'] == 1
-    r = auth_client.get(f"{BASE}/kept-revocations?ids={ca['id']},999999999")
+    r = auth_client.get(f"{BASE}/kept-revocations?ids={ca['id']},999999999,{10 ** 30},-1")
     assert r.status_code == 200 and get_json(r)['data'] == {'kept_revocations': 1}
     for wrong in ('', '?ids=', '?ids=a', '?ids=' + ','.join(map(str, range(1, 102)))):
         assert auth_client.get(f'{BASE}/kept-revocations{wrong}').status_code == 400

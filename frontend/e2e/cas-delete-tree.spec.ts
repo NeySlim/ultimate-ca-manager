@@ -47,3 +47,26 @@ test('a SCEP profile on the intermediate refuses the whole, named in the dialog'
   await expect(dialog.getByTestId('ca-delete-tree-submit')).toBeDisabled()
   expect(await api.status('GET', `/cas/${root.id}`)).toBe(200)
 })
+
+test('the window says how many revocations stay for the return of the CA', async ({ page, api }) => {
+  const root = await createCA(api, { commonName: uid('kept-root') })
+  const revoked = await issueCert(api, root.id)
+  await issueCert(api, root.id)
+  await api.post(`/certificates/${revoked.id}/revoke`, { reason: 'superseded' })
+  const dialog = await openDelete(page, root)
+  await dialog.getByTestId('ca-delete-tree-option').check()
+  await expect(dialog.getByTestId('ca-delete-tree-kept')).toHaveText(
+    '1 final revocation is kept: if this CA is imported again, its next CRL lists it.')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  // Nothing issued any more but the revocation: the plain question says it too
+  const alone = await createCA(api, { commonName: uid('kept-alone') })
+  const gone = await issueCert(api, alone.id)
+  await api.post(`/certificates/${gone.id}/revoke`, { reason: 'superseded' })
+  expect(await api.status('DELETE', `/certificates/${gone.id}`)).toBeLessThan(300)
+  await page.goto(`/cas?authority=${alone.id}`)
+  const side = page.getByRole('complementary', { name: alone.common_name })
+  await side.getByRole('button', { name: 'Other actions' }).click()
+  await page.getByTestId('action-menu').getByRole('menuitem', { name: 'Delete' }).click()
+  await expect(page.getByRole('dialog').last()).toContainText('1 final revocation is kept')
+})
