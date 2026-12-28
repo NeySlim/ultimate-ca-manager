@@ -232,3 +232,15 @@ def test_the_certificate_row_tells_what_an_expired_revocation_does(app, auth_cli
             CRLService.generate_crl(issuer['id'])
     assert _queue(auth_client, issuer['id']) is None
     assert _detail(auth_client, cert['id'])['revocation_publication'] is None
+
+
+def test_noting_a_failure_commits_nothing_of_the_work_that_failed(app, issuer):
+    from services.crl.failures import note_failure
+    with app.app_context():
+        ca = db.session.get(CA, issuer['id'])
+        name, ca.descr = ca.descr, 'half done'
+        db.session.flush()
+        note_failure(ca.id, RuntimeError('signing stopped'))
+        db.session.rollback()
+        ca = db.session.get(CA, issuer['id'])
+        assert (ca.descr, ca.crl_failure) == (name, 'signing_error')

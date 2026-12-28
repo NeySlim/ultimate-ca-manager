@@ -64,8 +64,10 @@ def signing_block(ca) -> Optional[str]:
 
 
 def note_failure(ca_id: int, exc) -> None:
-    """Keep the cause of a failed CRL on the CA row. Commits; never raises."""
+    """Keep the cause of a failed CRL on the CA row. Drops what the failed signing left in the session,
+    then commits; never raises."""
     try:
+        db.session.rollback()
         ca = db.session.get(CA, ca_id)
         if ca is None or state_block(ca) is not None:
             return
