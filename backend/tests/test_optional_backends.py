@@ -96,11 +96,30 @@ def _run_steps(job):
     return [s for s in job['steps'] if 'pytest' in str(s.get('run', ''))]
 
 
-@pytest.mark.parametrize('backend', BACKENDS)
-def test_the_job_runs_each_marker_with_skips_forbidden(backend):
-    steps = [s for s in _run_steps(_job()) if f'-m needs_{backend}' in s['run']]
-    assert len(steps) == 1, backend
-    assert str(steps[0]['env'].get(required_env(backend))) == '1', backend
+def _marker(step):
+    words = shlex.split(step['run'].split('pytest', 1)[1].splitlines()[0])
+    return words[words.index('-m') + 1]
+
+
+def _steps(backend):
+    return [s for s in _run_steps(_job()) if _marker(s).split()[0] == f'needs_{backend}']
+
+
+@pytest.mark.parametrize('backend, markers', [
+    # Those that need PostgreSQL too run apart, on it: on SQLite they would skip
+    ('softhsm', ['needs_softhsm and not postgres', 'needs_softhsm and postgres']),
+    ('gssapi', ['needs_gssapi']),
+    ('redis', ['needs_redis']),
+])
+def test_the_job_runs_each_marker_with_skips_forbidden(backend, markers):
+    steps = _steps(backend)
+    assert [_marker(s) for s in steps] == markers
+    for step in steps:
+        assert str(step['env'].get(required_env(backend))) == '1', backend
+        on_postgres = _marker(step).endswith(' and postgres')
+        assert bool(step['env'].get('UCM_TEST_APP_PG_URL')) is on_postgres
+    if any(_marker(s).endswith(' and postgres') for s in steps):
+        assert 'postgres' in _job()['services']
 
 
 def test_the_job_installs_the_backends_and_keeps_tokens_in_its_temp_dir():
@@ -114,10 +133,9 @@ def test_the_job_installs_the_backends_and_keeps_tokens_in_its_temp_dir():
     steps = [str(s.get('run', '')) for s in job['steps']]
     stop = next(i for i, run in enumerate(steps) if re.search(r'systemctl stop redis-server\b', run))
     assert stop < next(i for i, run in enumerate(steps) if '-m needs_redis' in run)
-    for step in _run_steps(job):
-        if '-m needs_softhsm' in step['run']:
-            conf = str(step['env'].get('SOFTHSM2_CONF', ''))
-            assert conf.startswith('${{ runner.temp }}/'), conf
+    for step in _steps('softhsm'):
+        conf = str(step['env'].get('SOFTHSM2_CONF', ''))
+        assert conf.startswith('${{ runner.temp }}/'), conf
     # The token directory the job creates lives there too
     assert re.search(r'directories\.tokendir = \$\{\{ runner\.temp \}\}/', runs) or \
         re.search(r'directories\.tokendir = \$RUNNER_TEMP/', runs), runs
@@ -164,9 +182,9 @@ def _pytest_paths(run):
 
 @pytest.mark.parametrize('backend', BACKENDS)
 def test_each_step_collects_the_whole_test_tree(backend):
-    step = next(s for s in _run_steps(_job()) if f'-m needs_{backend}' in s['run'])
-    assert 'cd backend' in step['run'].splitlines()[0]
-    assert _pytest_paths(step['run']) == ['tests/'], step['run']
+    for step in _steps(backend):
+        assert 'cd backend' in step['run'].splitlines()[0]
+        assert _pytest_paths(step['run']) == ['tests/'], step['run']
 
 
 # ---------------------------------------------------------------- a missing import never hides a module

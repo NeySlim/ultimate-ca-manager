@@ -509,6 +509,22 @@ jobs:
     if: github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.full)
     timeout-minutes: 20
 
+    # For the SoftHSM tests of several nodes on one database
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ucm
+          POSTGRES_PASSWORD: ucm_ci_password
+          POSTGRES_DB: ucm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -520,7 +536,7 @@ jobs:
           cache: 'pip'
 
       - name: Install system dependencies
-        run: scripts/ci/apt-install.sh libkrb5-dev softhsm2 redis-server
+        run: scripts/ci/apt-install.sh libkrb5-dev softhsm2 redis-server postgresql-client
 
       # The tests start their own redis-server on a Unix socket: only the binary serves
       - name: Stop the system Redis service
@@ -553,7 +569,32 @@ jobs:
           UCM_TEST_REQUIRE_SOFTHSM: '1'
         run: |
           cd backend
-          pytest --tb=short -rs -m needs_softhsm tests/
+          pytest --tb=short -rs -m "needs_softhsm and not postgres" tests/
+
+      # The unprivileged role of the PostgreSQL jobs above
+      - name: Create the PostgreSQL role
+        env:
+          PGPASSWORD: ucm_ci_password
+        run: |
+          psql -h localhost -U ucm -d ucm_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE ucm_migtest LOGIN PASSWORD 'ucm_migtest_ci' NOSUPERUSER;
+          CREATE DATABASE ucm_migtest OWNER ucm_migtest;
+          SQL
+
+      - name: Run the SoftHSM tests that need PostgreSQL
+        env:
+          SECRET_KEY: test-secret-key-for-ci
+          UCM_ENV: test
+          HTTP_REDIRECT: 'false'
+          INITIAL_ADMIN_PASSWORD: changeme123
+          CSRF_DISABLED: 'true'
+          UCM_DEV_MODE: 'true'
+          SOFTHSM2_CONF: ${{ runner.temp }}/softhsm2.conf
+          UCM_TEST_REQUIRE_SOFTHSM: '1'
+          UCM_TEST_APP_PG_URL: postgresql://ucm_migtest:ucm_migtest_ci@localhost:5432/ucm_migtest
+        run: |
+          cd backend
+          pytest --tb=short -rs -m "needs_softhsm and postgres" tests/
 
       - name: Run the GSSAPI tests
         env:
