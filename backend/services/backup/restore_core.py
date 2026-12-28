@@ -44,7 +44,9 @@ from .restore.conflict import conflict_from_integrity_error, is_value_too_long
 from .restore.replace import plan_replacement, remove_after_writes, remove_before_writes
 from utils import ssh_serials as SSHSerials
 from .restore.setting_refs import deferred_keys, prune_doomed_settings, restore_setting_references
-from .restore.revocations import align_restored_cas, keep_final_revocations
+from .restore.revocations import (
+    align_restored_cas, keep_final_revocations, keep_ssh_revocations, read_uploaded_crls_again,
+)
 from .restore.settings import restore_encrypted_settings
 from .restore_rbac import (
     detach_archived_builtin_children, fold_archived_read_cas, restore_nested_webauthn, upgrade_archived_permissions,
@@ -89,6 +91,35 @@ def _kept_revocation(service, here):
                            revoke_reason=here.revoke_reason, invalidity_at=here.invalidity_at)
 
 
+def _earlier_version(cert, cert_data, archived_refids):
+    """The earlier version of the record *cert* that holds the certificate the archive writes on it, or None."""
+    from utils.serial_format import canonical_serial
+    serial = cert_data.get('serial_number')
+    version = serial and Certificate.query.filter(
+        Certificate.version_of_id == cert.id, Certificate.caref == cert_data.get('caref'),
+        Certificate.serial_number == canonical_serial(serial)).first()
+    return version if version and version.refid not in archived_refids else None
+
+
+def _renewed_since(cert, cert_data) -> bool:
+    """Whether the record holds another certificate than the archive's, renewed here after it."""
+    from utils.serial_format import canonical_serial
+    if not cert.crt or cert.renewed_at is None or not cert_data.get('serial_number') \
+            or canonical_serial(cert.serial_number) == canonical_serial(cert_data['serial_number']):
+        return False
+    archived = _archived_datetime(f"certificate {cert_data.get('refid')}", 'renewed_at', cert_data.get('renewed_at'))
+    return archived is None or archived < cert.renewed_at
+
+
+def _planned(cert):
+    """``(policy, date)`` of a planned revocation of an earlier certificate, None when nothing is planned."""
+    from services.cert.versions import KEEP
+    if cert.version_of_id is None or cert.revoked or (
+            cert.planned_revocation_at is None and cert.old_certificate_policy in (None, KEEP)):
+        return None
+    return cert.old_certificate_policy, cert.planned_revocation_at
+
+
 def _give_back_serial(cert, cert_data, archived_refids):
     """An archive older than a renewal made here puts the record back on a certificate this instance
     holds as its earlier version: that row goes, what named it names ``cert``, and the row removed is
@@ -97,12 +128,8 @@ def _give_back_serial(cert, cert_data, archived_refids):
     from models.key_recovery import KeyRecoveryRequest
     from models.policy import ApprovalRequest
     from models.revoked_serial import RevokedSerial
-    from utils.serial_format import canonical_serial
-    serial = cert_data.get('serial_number')
-    version = serial and Certificate.query.filter(
-        Certificate.version_of_id == cert.id, Certificate.caref == cert_data.get('caref'),
-        Certificate.serial_number == canonical_serial(serial)).first()
-    if not version or version.refid in archived_refids:
+    version = _earlier_version(cert, cert_data, archived_refids)
+    if version is None:
         return None
     RevokedSerial.query.filter_by(certificate_id=version.id).update({'certificate_id': cert.id}, synchronize_session='fetch')
     ApprovalRequest.query.filter_by(certificate_id=version.id).update({'certificate_id': cert.id}, synchronize_session='fetch')
@@ -665,6 +692,7 @@ class RestoreCoreMixin:
                                                    renamed_here=renamed_here)
                 # A final revocation made since the archive outlives the restore (RFC 5280 §3.3)
                 results['kept_revocations'] = keep_final_revocations(backup_data, replacement)
+                results['kept_ssh_revocations'] = keep_ssh_revocations(backup_data, replacement)
                 if replacement is not None:
                     prune_doomed_settings(replacement, plan, deferred_keys(
                         backup_data.get('configuration') if isinstance(
@@ -696,6 +724,7 @@ class RestoreCoreMixin:
 
                 if replacement is not None:
                     results.update(remove_after_writes(replacement).report())
+                    read_uploaded_crls_again()
                 # On the final rows: an authority a replacement removes after the writes holds nothing
                 db.session.flush()
                 self._ssh_aligned.update(SSHSerials.settle_marks(SSHSerials.session_run))
@@ -1029,11 +1058,16 @@ class RestoreCoreMixin:
             # would otherwise lock every account out of the instance.
             carried_hash = user_data.get('password_hash')
             previous_hash = existing.password_hash
+            votes_void_before = existing.approvals_void_before
 
             apply_columns(existing, 'users', user_data, plan)
 
             if not carried_hash:
                 existing.password_hash = previous_hash
+            # In a merge, votes voided here (account disabled, role changed) never count again
+            if getattr(self, '_merging', False) and votes_void_before is not None and (
+                    existing.approvals_void_before is None or existing.approvals_void_before < votes_void_before):
+                existing.approvals_void_before = votes_void_before
             # Out of the local e-mail index until its identity rows are back (_settle_local_emails)
             existing.has_sso_identity = True
             if legacy and 'auth_source' in user_data:
@@ -1484,6 +1518,13 @@ class RestoreCoreMixin:
         object_ids.prepare(plan, 'certificates')
         for cert_data in backup_data.get('certificates', []):
             cert = Certificate.query.filter_by(refid=cert_data['refid']).first()
+            if cert is not None and getattr(self, '_merging', False):
+                version = _earlier_version(cert, cert_data, archived_refids)
+                if version is not None or _renewed_since(cert, cert_data):
+                    self._keep_newer_certificate(cert, version, cert_data, results, plan)
+                    continue
+            planned_here = cert and (cert.version_of_id, _planned(cert), cert.old_certificate_policy,
+                                     cert.planned_revocation_at)
 
             # Decrypt private key if encrypted
             prv_pem = None
@@ -1547,6 +1588,14 @@ class RestoreCoreMixin:
                     setattr(cert, field, value)
                 kept_revocations.append(cert)
             cert.archived = bool(cert_data.get('archived', False))
+            if planned_here and planned_here[0] is not None and getattr(self, '_merging', False):
+                # What was decided here of an earlier certificate, a cancellation included, stands
+                cert.old_certificate_policy, cert.planned_revocation_at = planned_here[2:]
+            planned = _planned(cert)
+            if planned is not None and planned != (planned_here and planned_here[1]):
+                when = f'on {planned[1]:%Y-%m-%d}' if planned[1] else 'after its replacement is deployed'
+                results.setdefault('planned_revocations', []).append(
+                    f'{cert.descr or cert.subject} (serial {cert.serial_number}, {when})')
             written.append(cert)
             results['certificates'] += 1
             if len(written) % PEM_RELEASE_ROWS == 0:
@@ -1554,6 +1603,26 @@ class RestoreCoreMixin:
         db.session.flush()
         _release_pems(written[-(len(written) % PEM_RELEASE_ROWS or PEM_RELEASE_ROWS):])
         plan.written.setdefault('certificates', set()).update(cert.id for cert in written)
+
+    def _keep_newer_certificate(self, cert, version, cert_data, results, plan) -> None:
+        """In a merge, the record keeps the certificate a renewal gave it since the archive, and its key;
+        *version*, the archive's one held here as an earlier certificate, takes only a graver revocation."""
+        tick(1)
+        object_ids.record(plan, 'certificates', cert_data, cert)
+        where = f"certificate {cert_data.get('refid')}"
+        if version is not None:
+            plan.earlier_versions[cert.refid] = version
+            archived = SimpleNamespace(
+                revoked=True, revoked_at=_archived_datetime(where, 'revoked_at', cert_data.get('revoked_at')),
+                revoke_reason=cert_data.get('revoke_reason'),
+                invalidity_at=_archived_datetime(where, 'invalidity_at', cert_data.get('invalidity_at')))
+            if cert_data.get('revoked') and (not version.revoked or _revocation_key(archived) < _revocation_key(version)):
+                for field, value in vars(archived).items():
+                    setattr(version, field, value)
+            plan.written.setdefault('certificates', set()).add(version.id)
+        results.setdefault('kept_certificates', []).append(
+            f"{cert.descr or cert.subject} (serial {cert.serial_number}, the backup's {cert_data['serial_number']} "
+            + ('stays an earlier certificate)' if version is not None else 'was not restored)'))
 
     def _restore_acme_accounts(self, backup_data: Dict, results: Dict) -> None:
         """Restore ACME accounts from backup data (RFC 8555)"""

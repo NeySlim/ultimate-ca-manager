@@ -198,6 +198,38 @@ def test_a_hold_and_a_removed_ca_follow_the_archive(target):
     assert results['kept_revocations'] == {'count': 0, 'names': [], 'gone': [{'ca': 'follows-late', 'count': 1}]}
 
 
+def test_a_revoked_cross_certificate_of_an_issuer_imported_again_keeps_its_entry(target):
+    """Its row names the issuer's former record: the replacement that removes it leaves the revocation."""
+    import hashlib
+    from datetime import timedelta
+    from cryptography.hazmat.primitives import hashes
+    from models import RevokedSerial
+    from models.ca_cross_certificate import CACrossCertificate
+    from tests.test_backup_cross_installation import _stored_certificate
+    _user('dangling-admin')
+    _issuer, key, certificate = _authority_row('dangling-issuer')
+    own, own_key, own_certificate = _authority_row('dangling-own')
+    blob = _snapshot()
+    now = datetime.utcnow()
+    made = (x509.CertificateBuilder().subject_name(own_certificate.subject).issuer_name(certificate.subject)
+            .public_key(own_key.public_key()).serial_number(990099).not_valid_before(now - timedelta(days=1))
+            .not_valid_after(now + timedelta(days=90))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(key, hashes.SHA256()))
+    db.session.add(CACrossCertificate(
+        ca_id=own.id, crt=_stored_certificate(made), subject=made.subject.rfc4514_string(),
+        fingerprint_sha256=hashlib.sha256(made.public_bytes(serialization.Encoding.DER)).hexdigest(),
+        issuer=made.issuer.rfc4514_string(), issuer_caref='deleted-since', serial_number='990099', valid_from=made.not_valid_before,
+        valid_to=made.not_valid_after, revoked=True, revoked_at=SINCE, revoke_reason='superseded', served=False))
+    db.session.commit()
+
+    _restore(blob)
+
+    assert CACrossCertificate.query.count() == 0
+    assert RevokedSerial.query.filter_by(caref='dangling-issuer').one().serial_number == '990099'
+    assert 990099 in _next_crl('dangling-issuer')[1]
+
+
 def test_the_revocations_of_a_removed_ca_come_back_with_it(target):
     """Made after the backup, removed by the replacement, imported again: its CRL still lists them."""
     from models import CA, RevokedSerial
@@ -257,7 +289,7 @@ def test_the_message_the_report_and_the_audit_name_them():
     from services.backup.restore_report import restore_audit_details, restore_info_lines, with_restore_warnings
     results = {'sections_carried': ['certificates'], 'kept_revocations': {
         'count': 7, 'names': ['a', 'b', 'c', 'd', 'e'], 'gone': [{'ca': 'Late CA', 'count': 2}]}}
-    line = '7 revocation(s) made since the backup were kept: a; b; c; d; e and 2 more'
+    line = '7 revocation(s) the backup does not carry were kept: a; b; c; d; e and 2 more'
     gone = 'CAs removed by the restore, their revocations kept in case the CA comes back: Late CA (2)'
     for text in (with_restore_warnings('Restored.', results), restore_audit_details('f', results),
                  '\n'.join(restore_info_lines(results))):
