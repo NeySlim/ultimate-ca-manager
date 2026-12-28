@@ -88,7 +88,7 @@ export function UploadCRLModal({ open, onClose, ca, onSuccess }) {
       <ul className="link-list" style={{ marginTop: 14 }} aria-label={t('cas.crlLacksList')}>
         {missing.items.slice(0, NAMED).map((item) => (
           <li key={item.serial_number}>
-            <b>{item.name || t('cas.crlLacksUnknown')}</b><br />
+            {(item.name || item.kind === 'unknown') && <><b>{item.name || t('cas.crlLacksUnknown')}</b><br /></>}
             <span className="muted">{t('cas.crlLacksItem', {
               serial: item.serial_number, date: item.revoked_at ? formatDate(item.revoked_at) : '-', reason: t(`revocation.reasons.${item.reason}`),
             })}</span>

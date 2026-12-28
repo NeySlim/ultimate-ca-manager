@@ -42,7 +42,7 @@ describe('UploadCRLModal toast', () => {
 describe('UploadCRLModal and a CRL that lacks revocations', () => {
   const missing = {
     count: 7, fingerprint: 'f1',
-    items: [1, 2, 3, 4, 5, 6, 7].map((i) => ({ kind: 'certificate', id: i, name: i === 2 ? null : `host-${i}`, serial_number: `0${i}`, revoked_at: '2026-12-01T00:00:00Z', reason: 'keyCompromise' })),
+    items: [1, 2, 3, 4, 5, 6, 7].map((i) => ({ kind: i === 2 ? 'unknown' : 'certificate', id: i, name: i === 2 ? null : `host-${i}`, serial_number: `0${i}`, revoked_at: '2026-12-01T00:00:00Z', reason: 'keyCompromise' })),
   }
   const refusal = () => Object.assign(new Error('lacks'), { status: 409, data: { details: { missing_revocations: missing } } })
   const open = () => {

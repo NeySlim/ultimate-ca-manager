@@ -14,6 +14,7 @@ from models import CA, AuditLog, Certificate, RevokedSerial, db
 from models.crl import CRLMetadata
 from models.revoked_serial import NO_KNOWN_EXPIRY
 from services.crl import CRLService, register
+from tests.ca_scope_support import world  # noqa: F401 (fixture)
 from tests.conftest import get_json
 from tests.test_revocation_external_crl_ca import BASE, _ca_cert, _crl, _import, _key, _key_pem, _upload
 
@@ -315,6 +316,20 @@ def test_a_crl_without_a_known_revocation_is_refused_named_and_installed_on_conf
         (leaf.serial_number, _ago(days=2), R.key_compromise, None)])
     assert _upload(auth_client, root['id'], whole).status_code == 200
     assert get_json(auth_client.get(f"{BASE}/{root['id']}/crl/missing"))['data']['count'] == 0
+
+
+def test_the_list_names_a_certificate_only_to_who_may_read_it(app, auth_client, root, world):  # noqa: F811
+    leaf = _leaf(root['key'], root['cert'])
+    cert_id = _stored(app, root, leaf)
+    auth_client.post(f'/api/v2/certificates/{cert_id}/revoke', data=json.dumps({'reason': 'keyCompromise'}),
+                     content_type='application/json')
+
+    def item(*permissions):
+        user = world.login(world.user(custom_role=world.role(permissions=permissions)))[0]
+        return get_json(user.get(f"{BASE}/{root['id']}/crl/missing"))['data']['items'][0]
+    named, bare = item('read:crl', 'read:certificates'), item('read:crl')
+    assert (named['id'], bare['id'], bare['name']) == (cert_id, None, None) and named['name']
+    assert bare['serial_number'] == named['serial_number'] and bare['kind'] == 'certificate'
 
 
 def test_a_hold_does_not_stand_for_a_final_revocation(app, auth_client, root):
