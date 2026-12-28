@@ -123,3 +123,15 @@ def test_the_certificate_carries_the_name_of_its_server(auth_client, create_ca, 
     except x509.ExtensionNotFound:
         found = []
     assert found == names
+
+
+def test_the_name_constraints_of_the_ca_judge_it(auth_client, create_ca):
+    """The name it now carries is held to them, like any other."""
+    ca = create_ca(cn='CN rule CA constrained')
+    sub = auth_client.post('/api/v2/cas', json={
+        'commonName': 'CN rule constrained sub', 'type': 'intermediate', 'parentCAId': ca['id'], 'keyAlgo': 'EC', 'keySize': 'P-256',
+        'validityYears': 2, 'nameConstraints': {'permitted_dns': ['example.com']}})
+    assert sub.status_code == 201, sub.data
+    r = auth_client.post('/api/v2/certificates', json={
+        'cn': 'nas', 'ca_id': sub.get_json()['data']['id'], 'cert_type': 'server', 'validity_days': 30})
+    assert r.status_code == 400 and 'nas' in r.get_json()['message']
