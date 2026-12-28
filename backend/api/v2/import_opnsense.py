@@ -26,7 +26,7 @@ from utils.safe_requests import create_session
 from utils.ssrf_protection import (
     HostUnresolvable, pin_host, validate_url_not_cloud_metadata, validated_addresses)
 from services.audit_service import AuditService
-from services.import_service import new_ca_refusal
+from services.import_service import ImportConflict, attach_to_revoke, new_ca_refusal
 from services.ca import cross_certs, parent_confirmation
 from services.cert.issued_lookup import apply_persisted_revocation
 
@@ -857,6 +857,27 @@ def import_items():
                 stats['cas_skipped'] += 1
                 stats['messages'].append(_message('refused', 'ca', label, 'unreadable_certificate',
                                                   f"CA '{label}': {unreadable}", {'reason': unreadable}))
+                continue
+
+            # A certificate of a compromised key held here is taken only to be revoked
+            try:
+                left = attach_to_revoke(x509.load_pem_x509_certificate(base64.b64decode(crt)), 'import')
+            except ImportConflict as e:
+                stats['cas_skipped'] += 1
+                stats['messages'].append(_message('refused', 'ca', label, 'cross_certificate_refused',
+                                                  f"CA '{label}': {e}", {'reason': str(e)}))
+                continue
+            if left:
+                target, (row, notes) = left
+                attached_cross.append((target, row))
+                attached_refids[ca_refid] = target.refid
+                stats['cas_cross_attached'] = stats.get('cas_cross_attached', 0) + 1
+                reason = '. '.join(notes)
+                stats['messages'].append(_message('note', 'ca', label, 'cross_compromised',
+                                                  f"CA '{label}' attached to '{target.descr}': {reason}",
+                                                  {'target': target.descr, 'reason': reason}))
+                if _keep_attached_key(target, ca_data, label, stats):
+                    keys_stored.append(target)
                 continue
 
             # Before the refid match: a CA imported from the appliance and then renewed keeps its refid

@@ -125,7 +125,7 @@ def update_cross_certificate(ca_id, xid):
         cross_certs.set_served(ca, row, data['served'])
     except CrossCertError as e:
         db.session.rollback()
-        return error_response(e.message, e.status, details={'code': e.code})
+        return error_response(e.message, e.status, details=e.details, problem_type=e.problem_type)
     cross_certs.announce(ca, 'served' if row.served else 'unserved', row, _username())
     return success_response(data=row.to_dict())
 

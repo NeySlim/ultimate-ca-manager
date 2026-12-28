@@ -29,7 +29,7 @@ PRIMARY = 'primary'
 AUTO = 'auto'
 
 
-WITHDRAWN = 'Chain variant {} is not presented: the cross-certificate, or the CA it certifies, is revoked or on hold'
+WITHDRAWN = 'Chain variant {} is not presented: the cross-certificate, or the CA it certifies, is revoked or on hold, or its key is compromised'
 
 
 class ChainVariantError(ValueError):

@@ -494,14 +494,33 @@ class SmartImporter:
         subject_to_refid: Dict[str, str] = {}
         ski_to_refid: Dict[str, str] = {}
         bundle_roots = [o for o in ca_objects if o.is_self_signed and o.ski]
-        from services.import_service import new_ca_refusal, relink_parent_caref  # imported late: import_service imports this package
+        from services.import_service import (  # imported late: import_service imports this package
+            ImportConflict, attach_to_revoke, new_ca_refusal, relink_parent_caref)
 
         keys = KeyMatcher.keys_by_object(objects, matching)
         for ca_obj in ca_objects:
             give_turn()
+            cn = self._get_cn(ca_obj)
+            try:
+                left = attach_to_revoke(
+                    x509.load_pem_x509_certificate(ca_obj.raw_pem.encode(), default_backend()), username)
+            except ImportConflict as e:
+                result.warnings.append(f"Skipped cross-certificate: {cn}: {e}")
+                result.warning_details.append({
+                    'code': 'cross_certificate_skipped', 'subject': ca_obj.subject, 'issuer': ca_obj.issuer})
+                continue
+            if left:
+                target, (row, notes) = left
+                self._attached_cross.append((target, row))
+                result.warnings.append(f"Attached to CA '{target.descr}': {cn} issued by "
+                                       f"{self._get_cn(ca_obj, issuer=True)}. {'. '.join(notes)}")
+                result.warning_details.append({
+                    'code': 'cross_certificate_attached', 'subject': ca_obj.subject, 'issuer': ca_obj.issuer})
+                subject_to_refid.setdefault(ca_obj.subject, target.refid)
+                continue
+
             counterpart = self._cross_counterpart(ca_obj, bundle_roots)
             if counterpart is not None:
-                cn = self._get_cn(ca_obj)
                 refid = counterpart or subject_to_refid.get(ca_obj.subject)
                 attached = self._attach_cross(refid, ca_obj, username)
                 if attached is True:

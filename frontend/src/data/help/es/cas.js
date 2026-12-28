@@ -278,7 +278,7 @@ Un certificado cruzado lleva el sujeto y la clave de una CA bajo la firma de otr
 En los detalles de la CA, **Certificados cruzados** los lista:
 - **Adjuntar**: pegue o elija un certificado emitido por otra CA para la clave de esta CA (PEM o DER). Se informa de las restricciones de nombre o de política que lleve.
 - **Firmar de forma cruzada**: firme la clave de esta CA con otra CA presente en UCM; elija la validez y la longitud de ruta.
-- **Servir / Dejar de servir**: como máximo uno por CA se sirve, en la cadena predeterminada de TLS, PKCS#12, ACME, WSTEP, TSA y despliegues, y en las URL AIA \`.cer\` y \`.pem\`. Uno revocado, caducado o aún no válido, o uno de una CA revocada, se conserva y se puede exportar, pero nunca se sirve.
+- **Servir / Dejar de servir**: como máximo uno por CA se sirve, en la cadena predeterminada de TLS, PKCS#12, ACME, WSTEP, TSA y despliegues, y en las URL AIA \`.cer\` y \`.pem\`. Uno revocado, caducado o aún no válido, uno de una CA revocada o uno cuya clave está comprometida, se conserva y se puede exportar, pero nunca se sirve.
 - **Revocar**: lo publica en la CRL y en OCSP de la CA que lo emitió, cuando UCM conserva esa CA. Esta CA mantiene su propio certificado.
 - **Exportar** y **Desvincular**. Desvincular solo lo quita de UCM: los clientes aceptan un certificado cruzado aún válido hasta que caduque o se revoque.
 

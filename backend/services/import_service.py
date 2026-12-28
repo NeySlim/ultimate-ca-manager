@@ -1000,9 +1000,42 @@ def later_certificate_held_message(ca):
             'issued no earlier than this one')
 
 
+def attach_to_revoke(cert, username='system'):
+    """``(ca, (row, warnings))`` once *cert*, another certificate of the compromised key of a CA held here, is
+    attached to that CA, where it can be revoked; None when the usual rules decide. The caller commits."""
+    from models import CA
+    from services.ca import cross_certs
+    from utils.cert_issuer import self_signed_first
+    try:
+        compromised_keys.refuse_compromised_certificate(cert)
+        return None
+    except compromised_keys.CompromisedKey:
+        pass
+    if is_self_signed(cert):
+        return None
+    try:
+        wanted = _spki_of(cert)
+    except Exception:  # noqa: BLE001 - an unsupported key: the usual rules name it
+        return None
+    held = [ca for ca in CA.query.filter_by(subject=cert.subject.rfc4514_string()).order_by(CA.id)
+            if ca.crt and _record_identity(ca)[1] == wanted]
+    if not held or any(holds_certificate(ca, cert) for ca in held):
+        return None
+    ca = self_signed_first(held)[0]
+    if not cross_certs.left_to_revoke(ca, cert):
+        return None
+    try:
+        return ca, cross_certs.attach_certificate(ca, cert, username, commit=False)
+    except cross_certs.CrossCertError as err:
+        raise ImportConflict(err.message) from err
+
+
 def resolve_ca_import_target(cert_info, cert, cross_mode='auto', username='system'):
     """find_existing_ca_for_import, where the CA waiting for this certificate's key wins over a
     subject match: the signer may move the subject onto a keyless copy or a homonym (#504)."""
+    left = attach_to_revoke(cert, username) if cross_mode != 'refuse' else None
+    if left:
+        return left
     try:
         existing, attached = find_existing_ca_for_import(cert_info, cert, cross_mode, username)
     except AmbiguousImportTarget:

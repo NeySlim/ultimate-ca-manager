@@ -39,7 +39,7 @@ class CrossCertError(Exception):
 
 
 class CrossCertKeyCompromised(CrossCertError):
-    """The key was revoked as compromised: no CA takes a new cross-certificate of it."""
+    """The key was revoked as compromised: its certificates are served by no CA, and held only to be revoked."""
     problem_type = compromised_keys.PROBLEM_TYPE
 
     def __init__(self, refusal):
@@ -200,7 +200,8 @@ def rows_of_issuer(issuer: CA, variants, model=CACrossCertificate) -> list:
 
 def attach_certificate(ca: CA, cert: x509.Certificate, username: str = 'system', *,
                        served: bool = False, commit: bool = True) -> Tuple[CACrossCertificate, List[str]]:
-    """Store *cert* as a cross-certificate of *ca*; returns (row, warnings)."""
+    """Store *cert* as a cross-certificate of *ca*; returns (row, warnings). One of a compromised key is taken
+    only to be revoked here, and not served even when *served*."""
     from utils.cert_issuer import is_self_signed
     own = _load_record(ca) if ca.crt else None
     if own is None:
@@ -256,7 +257,10 @@ def attach_certificate(ca: CA, cert: x509.Certificate, username: str = 'system',
         try:
             compromised_keys.refuse_compromised_certificate(cert, compromised_keys.COMPROMISED_CA)
         except compromised_keys.CompromisedKey as e:
-            raise CrossCertKeyCompromised(e) from e
+            if not _revocable_here(issuer, cert):
+                raise CrossCertKeyCompromised(e) from e
+            warnings.append(compromised_keys.LEFT_TO_REVOKE)
+            served = False
     db.session.add(row)
     db.session.flush()
     if served:
@@ -264,6 +268,21 @@ def attach_certificate(ca: CA, cert: x509.Certificate, username: str = 'system',
     if commit:
         db.session.commit()
     return row, warnings
+
+
+def _revocable_here(issuer: Optional[CA], cert: x509.Certificate) -> bool:
+    """Whether revoking *cert*, not expired, in UCM reaches relying parties: UCM signs for its *issuer*."""
+    from services.cert.local_revocation import publishes_revocations
+    return _naive(cert.not_valid_after_utc) > utc_now() and publishes_revocations(issuer)
+
+
+def left_to_revoke(ca: CA, cert: x509.Certificate) -> bool:
+    """Whether *cert*, of the compromised key of *ca*, is one UCM can revoke."""
+    try:
+        issuer, _ = _resolve_issuer(cert, ca)
+    except CrossCertError:
+        return False
+    return _revocable_here(issuer, cert)
 
 
 def _apply_persisted_revocation(row):
@@ -295,6 +314,11 @@ def stop_serving(ca: CA) -> None:
 
 
 def _serve(ca, row):
+    if not row.revoked and not row.expired:
+        try:
+            compromised_keys.refuse_compromised_certificate(certificate_of(row), compromised_keys.LEFT_TO_REVOKE)
+        except compromised_keys.CompromisedKey as e:
+            raise CrossCertKeyCompromised(e) from e
     if not row.servable:
         raise CrossCertError('A revoked, expired or not yet valid cross-certificate, or one of a revoked CA, '
                              'cannot be served', 409, 'not_servable')

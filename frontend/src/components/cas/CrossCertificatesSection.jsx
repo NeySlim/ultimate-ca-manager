@@ -23,7 +23,7 @@ import { useCaRevocation } from '../../hooks/useCaRevocation'
 import { RevokeDialog } from '../../pages/certificates/dialogs/RevokeDialog'
 import { showWarnings } from '../../lib/notices'
 
-const STATE_TONE = { revoked: 'bad', expired: 'bad', notYetValid: 'warn', caRevoked: 'warn' }
+const STATE_TONE = { revoked: 'bad', expired: 'bad', notYetValid: 'warn', caRevoked: 'warn', keyCompromised: 'bad' }
 
 function AttachModal({ open, onClose, ca, onDone }) {
   const { t } = useTranslation()

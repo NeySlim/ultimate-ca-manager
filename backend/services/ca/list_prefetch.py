@@ -10,7 +10,9 @@ from typing import Dict, Iterable, Optional
 
 from models import db, CA, Certificate
 from models.ca_cross_certificate import CACrossCertificate
+from services.compromised_keys import compromised_among
 from utils.cert_status import current_condition
+from utils.spki_digest import certificate_key_sha256
 
 
 def build(cas: Iterable[CA]) -> Dict[str, dict]:
@@ -40,12 +42,12 @@ def build(cas: Iterable[CA]) -> Dict[str, dict]:
     # served_for(): the first served row, by id, that is still servable
     cross_served = set()
     with_cross = [i for i, total in cross_totals.items() if total]
-    for row in _in_chunks(
+    served = {row: certificate_key_sha256(row.crt) for row in _in_chunks(
             lambda part: CACrossCertificate.query.filter(
                 CACrossCertificate.ca_id.in_(part), CACrossCertificate.served.is_(True))
-            .order_by(CACrossCertificate.id).all(), with_cross):
-        if row.servable:
-            cross_served.add(row.ca_id)
+            .order_by(CACrossCertificate.id).all(), with_cross) if row.presentable}
+    compromised = compromised_among(served.values())
+    cross_served.update(row.ca_id for row, digest in served.items() if digest not in compromised)
 
     return {'parent_ids': parent_ids, 'cert_counts': cert_counts,
             'cross_totals': cross_totals, 'cross_served': cross_served}

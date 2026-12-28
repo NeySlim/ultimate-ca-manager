@@ -14,6 +14,8 @@ describe('cross-certificate helpers', () => {
     expect(crossStateOf({ expired: true })).toBe('expired')
     expect(crossStateOf({ not_yet_valid: true })).toBe('notYetValid')
     expect(crossStateOf({ servable: false })).toBe('caRevoked')
+    expect(crossStateOf({ servable: false, key_compromised: true })).toBe('keyCompromised')
+    expect(crossStateOf({ revoked: true, key_compromised: true })).toBe('revoked')
     expect(crossStateOf({ servable: true })).toBeNull()
     expect(crossStateOf({})).toBeNull()
   })

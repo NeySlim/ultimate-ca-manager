@@ -192,6 +192,7 @@ def _cross_import(route, **form):
     _cross_import('/api/v2/cas/import', cross_mode='attach'), _cross_import('/api/v2/certificates/import'),
 ], ids=['attach', 'ca import', 'ca import, attach', 'cert import'])
 def test_a_compromised_key_takes_no_new_cross_certificate(app, auth_client, pki, cas, door):
+    """The issuer is held without its key: its revocation would reach nobody from here."""
     _, b = cas
     xid = _attach(auth_client, b, pki.cross_b).get_json()['data']['id']
     r = auth_client.post(_url(b, xid, '/revoke'), json={'reason': 'keyCompromise'})

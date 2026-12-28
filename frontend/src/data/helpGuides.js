@@ -191,7 +191,7 @@ A cross-certificate carries a CA's subject and key under the signature of anothe
 In the CA details, **Cross certificates** lists them:
 - **Attach**: paste or pick a certificate issued by another CA for this CA's key (PEM or DER). Name or policy constraints it carries are reported.
 - **Cross-sign**: sign this CA's key with another CA held in UCM; choose the validity and the path length.
-- **Serve / Stop serving**: at most one per CA is served, in the default chain of TLS, PKCS#12, ACME, WSTEP, TSA and deployments, and by the AIA \`.cer\` and \`.pem\` URLs. A revoked, expired or not yet valid one, or one of a revoked CA, is kept and exportable but never served.
+- **Serve / Stop serving**: at most one per CA is served, in the default chain of TLS, PKCS#12, ACME, WSTEP, TSA and deployments, and by the AIA \`.cer\` and \`.pem\` URLs. A revoked, expired or not yet valid one, one of a revoked CA or one whose key is compromised, is kept and exportable but never served.
 - **Revoke**: publishes it on the CRL and OCSP of the CA that issued it, when UCM holds that CA. This CA keeps its own certificate.
 - **Export** and **Detach**. Detaching only removes it from UCM: clients accept a cross-certificate that is still valid until it expires or is revoked.
 

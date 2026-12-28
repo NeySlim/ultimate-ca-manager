@@ -81,8 +81,11 @@ def test_a_key_revoked_as_compromised_takes_no_new_certificate(app, auth_client,
     _revoke(auth_client, sub['id'], 'keyCompromise')
     r = door(auth_client, sub, _again(root, sub))
     body = get_json(r)
-    assert (r.status_code, body['type']) == (409, PROBLEM_TYPE), body
-    assert 'new key' in body['message'] and body['details']['code'] == 'ca_key_compromised'
+    if door is _install:
+        assert (r.status_code, body['type']) == (409, PROBLEM_TYPE), body
+        assert 'new key' in body['message'] and body['details']['code'] == 'ca_key_compromised'
+    else:  # its issuer is held here: kept beside, to be revoked (test_compromised_key_left_to_revoke.py)
+        assert (r.status_code, body['data']['cross_certificate']['served']) == (201, False), body
     with app.app_context():
         ca = db.session.get(CA, sub['id'])
         assert ca.revoked is True and ca.certificate_serial == sub['cert'].serial_number

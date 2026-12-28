@@ -26,6 +26,8 @@ COMPROMISED_RENEWAL = ('The key of this certificate was revoked as compromised: 
                        'deploy it, then revoke this one for Key compromise')
 COMPROMISED_CA = ('The key of this CA certificate was revoked as compromised, it is never certified again: '
                   'have the CA certified with a new key')
+LEFT_TO_REVOKE = ('The key of this certificate was revoked as compromised: it is never served, and clients accept it '
+                  'until it is revoked. Revoke it for Key compromise')
 
 
 class CompromisedKey(RequestRejected, FipsRestricted):
@@ -56,6 +58,18 @@ def _compromise(digest) -> Optional[_Compromise]:
             if exposed(record):
                 return _Compromise(record.revoked_at, certificate_id=record.certificate_id)
     return None
+
+
+def compromised_among(digests) -> set:
+    """Those of *digests* (None left out) whose key was revoked as compromised, read in two queries."""
+    wanted = {digest for digest in digests if digest}
+    if not wanted:
+        return set()
+    with db.session.no_autoflush:
+        found = {digest for (digest,) in db.session.query(CompromisedKeyRecord.public_key_sha256).filter(
+            CompromisedKeyRecord.public_key_sha256.in_(wanted))}
+        return found | {record.public_key_sha256 for record in RevokedSerial.query.filter(
+            RevokedSerial.public_key_sha256.in_(wanted - found)) if exposed(record)}
 
 
 def revoked_as_compromised(row) -> bool:

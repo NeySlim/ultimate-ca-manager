@@ -278,7 +278,7 @@ Un certificat croisé porte le sujet et la clé d’une AC sous la signature d�
 Dans les détails de l’AC, **Certificats croisés** les liste :
 - **Rattacher** : collez ou choisissez un certificat émis par une autre AC pour la clé de cette AC (PEM ou DER). Les contraintes de noms ou de politique qu’il porte sont signalées.
 - **Signer en croisé** : signe la clé de cette AC avec une autre AC détenue dans UCM ; choisissez la validité et la longueur de chemin.
-- **Servir / Ne plus servir** : au plus un par AC est servi, dans la chaîne par défaut de TLS, PKCS#12, ACME, WSTEP, TSA et des déploiements, et par les URL AIA \`.cer\` et \`.pem\`. Un certificat révoqué, expiré ou pas encore valide, ou celui d’une AC révoquée, est conservé et exportable mais jamais servi.
+- **Servir / Ne plus servir** : au plus un par AC est servi, dans la chaîne par défaut de TLS, PKCS#12, ACME, WSTEP, TSA et des déploiements, et par les URL AIA \`.cer\` et \`.pem\`. Un certificat révoqué, expiré ou pas encore valide, celui d’une AC révoquée ou celui dont la clé est compromise, est conservé et exportable mais jamais servi.
 - **Révoquer** : le publie dans la CRL et l’OCSP de l’AC qui l’a émis, quand UCM détient cette AC. Cette AC garde son propre certificat.
 - **Exporter** et **Détacher**. Détacher le retire seulement d’UCM : les clients acceptent un certificat croisé encore valide jusqu’à son expiration ou sa révocation.
 
