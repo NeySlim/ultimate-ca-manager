@@ -75,6 +75,13 @@ logger = logging.getLogger(__name__)
 DECIDED_MEANWHILE = 'The request was decided meanwhile; the certificate was not issued'
 
 
+def _reason(error) -> str:
+    """*error* as the audit log tells it: never the SQL of a database that failed."""
+    if isinstance(error, SQLAlchemyError):
+        return 'the database did not record the certificate'
+    return getattr(error, 'audited', None) or str(error)
+
+
 def notify_intune_failure(intune_client, transaction_id, csr_data, description):
     """Tell Intune a request it validated will not be issued; best effort, and never while an approver reads it."""
     from utils.signature_watch import rehearsing
@@ -774,10 +781,12 @@ class SCEPService:
                     # Intune expects to hear about a subsequent failure too,
                     # not just silence. Best-effort: a failed notify here
                     # must not mask the real error back to the device.
-                    self._notify_intune_failure(
-                        transaction_id, csr_data, getattr(e, 'public_message', str(e)))
+                    # A database that failed refuses nothing: the device asks again
+                    if not isinstance(e, SQLAlchemyError):
+                        self._notify_intune_failure(
+                            transaction_id, csr_data, getattr(e, 'public_message', str(e)))
                     if renewal:
-                        self._audit_renewal_refusal(signer_cert, getattr(e, 'audited', None) or str(e), client_ip)
+                        self._audit_renewal_refusal(signer_cert, _reason(e), client_ip)
                     # A refusal for the request's content is the device's to read (RFC 8894 §3.2.1.4)
                     from utils.request_names import RequestRejected
                     from utils.no_expiry import NoExpiryTemplate
@@ -810,7 +819,7 @@ class SCEPService:
                         return answer_stored(stored), 200
                     logger.error(f"SCEP: DB flush failed during auto-approve: {e}")
                     if renewal:
-                        self._audit_renewal_refusal(signer_cert, str(e), client_ip)
+                        self._audit_renewal_refusal(signer_cert, _reason(e), client_ip)
                     return self._create_error_response(
                         self.FAIL_BAD_REQUEST, "Server error persisting request",
                         transaction_id=transaction_id, recipient_nonce=sender_nonce,
@@ -861,7 +870,7 @@ class SCEPService:
                     if isinstance(e, IssuerWithdrawn):
                         self._notify_intune_failure(transaction_id, csr_data, str(e))
                     if renewal:
-                        self._audit_renewal_refusal(signer_cert, str(e), client_ip)
+                        self._audit_renewal_refusal(signer_cert, _reason(e), client_ip)
                     return self._create_error_response(
                         self.FAIL_BAD_REQUEST, "Server error persisting request",
                         transaction_id=transaction_id, recipient_nonce=sender_nonce,
