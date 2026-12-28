@@ -160,8 +160,8 @@ def test_a_reissued_root_keeps_naming_its_issuer(app):
         assert cross_certs.issuer_of(row) is None
 
 
-def test_a_merge_restore_keeps_the_certificate_it_replaces(app, auth_client, world):
-    """The archive was taken before the renewal: the certificate renewed since stays known."""
+def test_a_merge_restore_leaves_a_ca_on_the_certificate_installed_since(app, auth_client, world):
+    """The archive was taken before the renewal: its certificate stays the previous one it became."""
     from services.backup_service import BackupService
     with app.app_context():
         archive = BackupService().create_backup('Archive-Password-1')
@@ -169,12 +169,15 @@ def test_a_merge_restore_keeps_the_certificate_it_replaces(app, auth_client, wor
             archive = archive[0]
     _install(auth_client, world, world.renewed)
     with app.app_context():
-        BackupService().restore_backup(archive, 'Archive-Password-1', mode='merge')
+        results = BackupService().restore_backup(archive, 'Archive-Password-1', mode='merge')
         db.session.expire_all()
-        assert db.session.get(CA, world.ca).serial_number == str(world.current.serial_number)
+        ca = db.session.get(CA, world.ca)
+        assert ca.serial_number == str(world.renewed.serial_number) and ca.has_private_key
         [kept] = CAPreviousCertificate.query.filter_by(ca_id=world.ca).all()
-        assert (kept.fingerprint_sha256, kept.reason) == (fingerprint(world.renewed), 'restored')
-        assert ocsp_status(world.r1, world.renewed) == 'good'
+        assert kept.fingerprint_sha256 == fingerprint(world.current)
+        [line] = results['kept_certificates']
+        assert str(world.renewed.serial_number) in line and str(world.current.serial_number) in line
+        assert ocsp_status(world.r1, world.renewed) == ocsp_status(world.r1, world.current) == 'good'
 
 
 def test_a_merge_restore_never_lifts_the_revocation_of_a_previous_certificate(app, auth_client, world):

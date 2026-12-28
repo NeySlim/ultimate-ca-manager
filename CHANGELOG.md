@@ -75,7 +75,7 @@ Starting with v2.48, UCM uses Major.Build versioning (e.g., 2.48, 2.49). Earlier
 - HSM: editing a provider created by the API without `tls_skip_verify`, `mount_path`, `location` or `use_managed_identity` asked for its secret again though nothing had changed. A default value sent or left out is now the same.
 - HSM: on a phone, a long error of a provider widened its panel and cut the text on the right.
 - Import: a large file no longer stops UCM from answering. Each private key is read once, the other requests are served meanwhile, and the certificates are written together at the end.
-- Restore: in a merge, a certificate renewed since the backup keeps its new certificate and key. The backup's one overwrote them without a word.
+- Restore: in a merge, a certificate or a CA renewed, signed or completed since the backup keeps its certificate, and a key the backup does not hold is kept. The backup overwrote or emptied them without a word.
 - SSH: the setup script of a user CA adds its key to the ones the server already trusts instead of replacing them. Every setup script writes its lines outside any `Match` block, checks what sshd reads, and puts the previous files back with an error when a check fails.
 - SSH: the command shown at the end of the host setup script runs once pasted. Its line endings held one backslash too many.
 - Messages: a warning, such as a revocation that is not published, stays on screen for its whole time. A success or the event of the same action replaced it at once, and only the last of several warnings was seen.

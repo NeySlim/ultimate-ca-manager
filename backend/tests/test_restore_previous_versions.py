@@ -80,7 +80,7 @@ def test_a_merge_leaves_the_record_on_its_renewed_certificate(target, recorded):
         assert {r.certificate_id for r in RevokedSerial.query} == ({version_id} if recorded else {None})
         [line] = results['kept_certificates']
         assert 'version-kept' in line and new_serial in line and 'stays an earlier certificate' in line
-        assert '1 certificate(s) renewed since the backup were kept: ' + line in with_restore_warnings('Done.', results)
+        assert '1 certificate(s) or key(s) held here were kept over the backup: ' + line in with_restore_warnings('Done.', results)
 
 
 def test_a_merge_takes_the_revocation_the_archive_has_of_the_version(target):  # noqa: F811

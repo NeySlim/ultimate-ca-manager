@@ -35,6 +35,7 @@ from .section_store import SectionStore, section_kind, section_length
 from .restore.apply import (apply_columns, apply_section, escape_nul_in_archive,
                             refuse_containers_in_columns,
                             relink_references)
+from .restore import newer_here
 from .restore.names import rename_clashing_rows
 from .restore.orders import keep_newer_orders
 from .restore.sso_providers import (name_blank_providers, refuse_archived_shared_types,
@@ -109,6 +110,15 @@ def _renewed_since(cert, cert_data) -> bool:
         return False
     archived = _archived_datetime(f"certificate {cert_data.get('refid')}", 'renewed_at', cert_data.get('renewed_at'))
     return archived is None or archived < cert.renewed_at
+
+
+def _certificate_kept(cert, cert_data) -> str:
+    """Why a merge leaves the record on the certificate and key it holds, no renewal saying so; '' otherwise."""
+    where = f"certificate {cert_data.get('refid')}"
+    renewed = _archived_datetime(where, 'renewed_at', cert_data.get('renewed_at'))
+    later = True if renewed is not None and cert.renewed_at is not None and renewed > cert.renewed_at else None
+    return newer_here.kept_because(cert, cert_data, _archived_datetime(
+        where, 'valid_from', cert_data.get('valid_from')), later)
 
 
 def _planned(cert):
@@ -1448,10 +1458,15 @@ class RestoreCoreMixin:
         plan = plan if plan is not None else RestorePlan.build(backup_data)
         from .restore_extended import _refuse_a_taken_key
         taken = {}
+        merging = getattr(self, '_merging', False)
+        replaced = {row.get('fingerprint_sha256') for row in backup_data.get('ca_previous_certificates') or []}
         object_ids.prepare(plan, 'certificate_authorities')
 
         for ca_data in backup_data.get('certificate_authorities', []):
             ca = CA.query.filter_by(refid=ca_data['refid']).first()
+            if ca is not None and merging and self._keep_newer_ca(ca, ca_data, replaced, results, plan):
+                continue
+            custody = newer_here.custody_kept(ca, ca_data) if ca is not None and merging else None
 
             # Decrypt private key if encrypted
             prv_pem = None
@@ -1465,7 +1480,7 @@ class RestoreCoreMixin:
 
             # Read before apply_columns writes the archive's revocation columns
             here_revocation = _kept_revocation(self, ca)
-            if ca is not None and getattr(self, '_merging', False):
+            if ca is not None and merging:
                 _keep_replaced_certificate(ca, ca_data.get('certificate_pem'))
             was_in_mode = bool(ca is not None and ca.cabf_mode)
             if ca is None:
@@ -1493,12 +1508,38 @@ class RestoreCoreMixin:
             ca.serial_number = ca_data.get('serial_number') or ca.serial_number
             ca.ski = ca_data.get('ski') or ca.ski
             self._apply_ca_fields(ca, ca_data)
+            if custody is not None:
+                for column, value in custody.items():
+                    setattr(ca, column, value)
+                plan.keep('certificate_authorities', ca, custody)
+                if ca_data.get('hsm_key_id') is None:
+                    results.setdefault('kept_certificates', []).append(f'{ca.descr} (its key: the backup has none)')
             self._apply_ca_revocation(ca, ca_data, here_revocation)
             _refuse_a_taken_key(ca, taken)
             if bool(ca.cabf_mode) != was_in_mode:
                 results.setdefault('cabf_mode_restored', []).append(ca)
             results['cas'] += 1
+        if merging:
+            # The archive may hold the certificate just replaced among its previous ones: found, not written twice
+            db.session.flush()
+            plan.refresh(['ca_previous_certificates'])
         _refuse_mode_beside_older_nodes(results.get('cabf_mode_restored') or ())
+
+    def _keep_newer_ca(self, ca, ca_data, replaced, results, plan) -> bool:
+        """In a merge, leave the CA as it is when the archive has no certificate for it, or an older one."""
+        where = f"CA {ca_data['refid']}"
+        kept = newer_here.kept_because(
+            ca, ca_data, _archived_datetime(where, 'valid_from', ca_data.get('valid_from')),
+            newer_here.archive_replaces(ca, ca_data, replaced))
+        if not kept:
+            return False
+        tick(1)
+        object_ids.record(plan, 'certificate_authorities', ca_data, ca)
+        plan.keep('certificate_authorities', ca, SECTIONS['certificate_authorities'].references)
+        newer_here.revoke_previous(ca, ca_data, _archived_datetime(where, 'revoked_at', ca_data.get('revoked_at')),
+                                   _revocation_key)
+        results.setdefault('kept_certificates', []).append(f'{ca.descr} (serial {ca.serial_number}, {kept})')
+        return True
 
     def _restore_certificates(self, backup_data: Dict, results: Dict, master_key: bytes,
                               plan=None) -> None:
@@ -1520,8 +1561,11 @@ class RestoreCoreMixin:
             cert = Certificate.query.filter_by(refid=cert_data['refid']).first()
             if cert is not None and getattr(self, '_merging', False):
                 version = _earlier_version(cert, cert_data, archived_refids)
-                if version is not None or _renewed_since(cert, cert_data):
-                    self._keep_newer_certificate(cert, version, cert_data, results, plan)
+                kept = (f"the backup's {cert_data['serial_number']} stays an earlier certificate" if version is not None
+                        else f"the backup's {cert_data['serial_number']} was not restored" if _renewed_since(cert, cert_data)
+                        else _certificate_kept(cert, cert_data))
+                if kept:
+                    self._keep_newer_certificate(cert, version, cert_data, kept, results, plan)
                     continue
             planned_here = cert and (cert.version_of_id, _planned(cert), cert.old_certificate_policy,
                                      cert.planned_revocation_at)
@@ -1574,6 +1618,9 @@ class RestoreCoreMixin:
                 )
             if prv_b64:
                 cert.prv = prv_b64
+            elif cert.prv and getattr(self, '_merging', False):
+                results.setdefault('kept_certificates', []).append(
+                    f'{cert.descr or cert.subject} (its key: the backup has none)')
             where = f"certificate {cert_data.get('refid')}"
             here_revocation = _kept_revocation(self, here_state)
             cert.revoked = bool(cert_data.get('revoked', False))
@@ -1604,11 +1651,12 @@ class RestoreCoreMixin:
         _release_pems(written[-(len(written) % PEM_RELEASE_ROWS or PEM_RELEASE_ROWS):])
         plan.written.setdefault('certificates', set()).update(cert.id for cert in written)
 
-    def _keep_newer_certificate(self, cert, version, cert_data, results, plan) -> None:
-        """In a merge, the record keeps the certificate a renewal gave it since the archive, and its key;
+    def _keep_newer_certificate(self, cert, version, cert_data, kept, results, plan) -> None:
+        """In a merge, the record keeps the certificate it got since the archive, and its key (*kept*: why);
         *version*, the archive's one held here as an earlier certificate, takes only a graver revocation."""
         tick(1)
         object_ids.record(plan, 'certificates', cert_data, cert)
+        plan.keep('certificates', cert, SECTIONS['certificates'].references)
         where = f"certificate {cert_data.get('refid')}"
         if version is not None:
             plan.earlier_versions[cert.refid] = version
@@ -1621,8 +1669,7 @@ class RestoreCoreMixin:
                     setattr(version, field, value)
             plan.written.setdefault('certificates', set()).add(version.id)
         results.setdefault('kept_certificates', []).append(
-            f"{cert.descr or cert.subject} (serial {cert.serial_number}, the backup's {cert_data['serial_number']} "
-            + ('stays an earlier certificate)' if version is not None else 'was not restored)'))
+            f'{cert.descr or cert.subject} (serial {cert.serial_number}, {kept})')
 
     def _restore_acme_accounts(self, backup_data: Dict, results: Dict) -> None:
         """Restore ACME accounts from backup data (RFC 8555)"""
