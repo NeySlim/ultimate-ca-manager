@@ -37,6 +37,10 @@ def test_ten_thousand_certificates_leave_in_one_file(auth_client, many):
     print(f'10,000 certificates exported in {time.perf_counter() - start:.2f} s')
     assert r.status_code == 200, r.data[:300]
     assert r.data.count(b'-----BEGIN CERTIFICATE-----') == 10_000 == int(r.headers['X-Exported-Count'])
+    start = time.perf_counter()
+    r = _export(auth_client, ids, format='p7b')
+    print(f'10,000 certificates in P7B in {time.perf_counter() - start:.2f} s')
+    assert r.status_code == 200 and r.headers['X-Exported-Count'] == '10000'
 
 
 def test_what_cannot_be_read_is_counted_and_a_longer_list_is_refused_whole(auth_client, many):
