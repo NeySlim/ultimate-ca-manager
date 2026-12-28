@@ -7814,6 +7814,11 @@
     },
     "issued": "Certificates issued",
     "refused": "Requests refused",
+    "certificateNames": "Names a certificate may request",
+    "namesOwn": "Its own",
+    "namesAny": "Any name",
+    "certificateNamesHelp": "A first enrollment with a manufacturer certificate (IDevID) needs \"Any name\".",
+    "namesAnyWarning": "Any device certificate can then obtain a certificate for any name, a server's included.",
     "operations": "Address of each operation"
   },
   "discovery": {

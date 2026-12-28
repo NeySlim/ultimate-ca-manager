@@ -241,7 +241,7 @@ The **Default profile** is the address without a profile name, `https://your-ser
 
 ### EST
 
-Open **Enrollment** > **EST**. RFC 7030 enrollment over HTTPS with mutual TLS or HTTP Basic authentication. The page shows the authentication accepted, the validity, the certificates issued and the requests refused, one address per CA label, and the URL of each operation under `https://your-server:8443/.well-known/est`: `/cacerts`, `/simpleenroll`, `/simplereenroll`, `/csrattrs` and `/serverkeygen`. In the **Settings** tab, enable EST and choose the signing CA, the CA labels and the credentials.
+Open **Enrollment** > **EST**. RFC 7030 enrollment over HTTPS with mutual TLS or HTTP Basic authentication. The page shows the authentication accepted, the validity, the certificates issued and the requests refused, one address per CA label, and the URL of each operation under `https://your-server:8443/.well-known/est`: `/cacerts`, `/simpleenroll`, `/simplereenroll`, `/csrattrs` and `/serverkeygen`. In the **Settings** tab, enable EST and choose the signing CA, the CA labels, the credentials and the **Names a certificate may request**: its own by default, so a device that presents a certificate gets no name and no usage that certificate lacks.
 
 ### Windows enrollment (XCEP and WSTEP)
 

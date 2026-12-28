@@ -1351,6 +1351,12 @@ EST (RFC 7030) is configured in **Enrollment > EST > Settings**:
 3. **Endpoint**: `https://your-server:8443/.well-known/est/`
 4. **Operations**: Simple enroll, re-enroll, CA certs distribution
 5. The page counts the certificates issued and the requests refused, with the last operation and the last failure; the audit log has the detail
+6. **Names a certificate may request**: what a device authenticated by its certificate alone may obtain
+   - **Its own** (default): only names the presented certificate carries (subject attributes and subject alternative names of every type), and no extended key usage it lacks: a client certificate never becomes a server certificate. Anything else is refused with `403`, and the audit log names the certificate, what it asked and why it was refused.
+   - **Any name**: a single device certificate can then obtain a certificate for any name. A first enrollment with a manufacturer certificate (IDevID) needs it, because the device asks for a name that certificate does not carry.
+   - A request that carries the EST password, with or without a certificate, asks for any name, as a first enrollment does.
+
+Whatever this setting, a client certificate is refused once it is revoked, on hold, expired or replaced by its renewal, and when it signs in to a UCM account that is disabled or was itself disabled for sign-in. A request held for approval is checked again on approval.
 
 ### Discovery Administration
 
