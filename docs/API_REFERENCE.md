@@ -1222,6 +1222,7 @@ POST /api/v2/cas/{ca_id}/key
 GET /api/v2/cas/{ca_id}/hsm-keys?provider_id={id}
 POST /api/v2/cas/{ca_id}/hsm-key
 POST /api/v2/cas/{ca_id}/crl
+GET /api/v2/cas/{ca_id}/crl/missing
 POST /api/v2/cas/{ca_id}/renew-csr
 ```
 - `csr` (`read:cas`) downloads the outstanding CSR as PEM; `404` when there is none.
@@ -1229,7 +1230,8 @@ POST /api/v2/cas/{ca_id}/renew-csr
 - `key` (`write:cas`) attaches the private key to a CA that holds only its certificate: JSON `key` (PEM or base64 PEM, required) and optional `passphrase`. `409` for a pending CA, `400` when the CA already has a key, lives in an HSM, is offline, or the key does not match the certificate or is refused as weak.
 - `hsm-keys` (`write:cas` and `read:hsm`) reads the keys of HSM provider `provider_id` on the token and lists, in `data.keys`, those whose public key (SubjectPublicKeyInfo) is the certificate's: `key_identifier`, `label`, `algorithm`, `hsm_key_id` (the key's record, or null), `held_by` (the authority already on it, or null) and `refusal` (why the provider cannot sign with it, or null). Same refusals as below, `400` when `provider_id` is absent or not an integer, `404` for an unknown provider.
 - `hsm-key` (`write:cas` and `read:hsm`) attaches one of those keys to a CA that holds only its certificate: JSON `provider_id` (integer) and `key_identifier`. The key must sign a test CRL that the certificate's public key verifies before the CA takes it; audited as `ca_hsm_key_attached`. `400` when the CA already has a key or the key does not match the certificate or does not sign for it, `404` for an unknown provider or a key absent from the token, `409` for a pending or offline CA or a key another authority holds, `502` when the provider cannot be reached, `403` without `read:hsm`.
-- `crl` (`write:crl`) installs a CRL generated elsewhere on a key-less or offline CA: a multipart `file` or `pem_content`. Returns the installed CRL's `next_update` and `revoked_count`, with `revoked_cas`, the number of CAs managed in UCM this CRL revoked for good, and `held_cas`, the number it lists on hold (`certificateHold`); `409` or `400` when it is refused. For a CA in the CA/Browser Forum mode the CRL is checked and linted as one UCM signs, `400` with `urn:ucm:problem:cabf-refused` and its violations otherwise.
+- `crl` (`write:crl`) installs a CRL generated elsewhere on a key-less or offline CA: a multipart `file` or `pem_content`. Returns the installed CRL's `next_update` and `revoked_count`, with `revoked_cas`, the number of CAs managed in UCM this CRL revoked for good, and `held_cas`, the number it lists on hold (`certificateHold`); `409` or `400` when it is refused. For a CA in the CA/Browser Forum mode the CRL is checked and linted as one UCM signs, `400` with `urn:ucm:problem:cabf-refused` and its violations otherwise. Every entry is kept as a revocation in UCM, even when UCM does not hold the certificate, and is on the first CRL UCM signs if the CA gets its key later. A CRL that does not list a final revocation UCM knows, of a certificate not expired, is not installed: `409` with `details.missing_revocations`: `count`, `items` (100 at most: `kind`, `id`, `name`, `serial_number`, `revoked_at`, `reason`, `invalidity_at`, `expires_at`, `expiry_known`) and `fingerprint`. Send the same CRL again with `confirm_missing` set to that fingerprint to install it all the same: `missing_count` gives the number, and the revocations stay to be published. A fingerprint of another list answers `409` again.
+- `crl/missing` (`read:crl`) lists the final revocations the served CRL does not list, to revoke on the machine that holds the key: `ca_id`, `crl_number`, `count` and `items` (100 at most, same fields). `all=true` lists every revocation the next CRL must carry, as does a CA without a CRL. `format=csv` downloads the whole list.
 - `renew-csr` (`write:cas`) issues a new CSR from the CA's existing key. Optional `digest` (`sha256`, `sha384` or `sha512`). `409` when the CA is offline or revoked, or with `details.code` `ca_changed` when its key or certificate changed while the CSR was signed (nothing stored); `400` when it has no key.
 
 ### Offline CAs
@@ -1542,12 +1544,35 @@ the revocation is never lifted.
 - `privilegeWithdrawn`
 - `aACompromise`
 
+### Where a Revocation Stands
+The answers that revoke a certificate, a CA or a cross-certificate, an approval that revokes, and the detail of
+a revoked certificate or CA carry `revocation_publication`, or `null` when there is nothing to say (not
+revoked, expired, or issued by a Microsoft or ACME CA):
+
+```json
+{"status": "pending", "crl": "missing", "ocsp": "off", "cause": "ca_offline", "ca_id": 3, "ca_name": "Root CA",
+ "message": "It is not published: CA \"Root CA\" is offline, so clients still accept it. Restore its key, or revoke it where the key is kept and upload the new CRL."}
+```
+
+| `status` | meaning |
+|----------|---------|
+| `published` | the CRL served lists it, or the CA distributes no CRL and its OCSP responder answers it |
+| `partial` | OCSP answers it, the CRL served does not list it yet |
+| `pending` | no client learns of it |
+| `local` | no CRL may list it (noRevAvail, RFC 9608) and no OCSP responder answers it |
+
+`cause` says what stops the CRL: `ca_offline`, `no_key`, `awaiting_certificate`, `hsm_unreachable`, `key_unreadable`,
+`key_mismatch`, `refused` (compliance mode), `signing_error`, `not_signed_yet` or `not_served` (neither CRL nor
+OCSP). The message of the answer says the same, and a revocation that is not published is audited
+`revocation_not_published`. The bulk revocation gives `unpublished`, one entry per CA and cause with the `ids`
+of its certificates. `ca_id` and `ca_name` are `null` for a caller who may not read the CA.
+
 ### Unhold Certificate (lift certificateHold)
 ```http
 POST /api/v2/certificates/{cert_id}/unhold
 ```
 
-Requires reason `certificateHold` / `certificate_hold`. When the issuing CA has delta CRL enabled, UCM emits a delta entry with reason `removeFromCRL` (RFC 5280 §5.3.1) before regenerating the full CRL. Until the hold is lifted, OCSP and the full CRL still answer `certificateHold`.
+Requires reason `certificateHold` / `certificate_hold`. `409` while the external CRL UCM serves for the CA lists the hold: only a newer CRL lifts it. When the issuing CA has delta CRL enabled, UCM emits a delta entry with reason `removeFromCRL` (RFC 5280 §5.3.1) before regenerating the full CRL. Until the hold is lifted, OCSP and the full CRL still answer `certificateHold`.
 
 **`unhold_related`** (JSON boolean, default `true`): lifting the hold on a member of a related pair also lifts
 the other member when it is on hold for `certificateHold`; a partner revoked for another reason stays revoked.
@@ -2991,12 +3016,17 @@ GET /api/v2/crl
 GET /api/v2/crl/{ca_id}
 ```
 
+Each CRL carries `unlisted_revocations`, the number of final revocations of unexpired certificates it does not
+list, and `signing_block`, what stops UCM from signing the next one (a `cause` of
+[Where a Revocation Stands](#where-a-revocation-stands)) or `null`. A revoked certificate stays on the CRL
+until a complete CRL issued after its expiry has listed it (RFC 5280 §3.3).
+
 ### Regenerate CRL
 ```http
 POST /api/v2/crl/{ca_id}/regenerate
 ```
 
-Requires `write:crl`. Offline CAs return `400`. Response metadata omits PEM by default; fetch PEM with `GET /api/v2/crl/{ca_id}`.
+Requires `write:crl`. Offline CAs return `400`. A CRL that cannot be signed answers with the cause and what to do, audited `crl_generation_failed`. Response metadata omits PEM by default; fetch PEM with `GET /api/v2/crl/{ca_id}`.
 
 Generated CRLs include **Authority Key Identifier** = issuing CA **Subject Key Identifier** (RFC 5280 §5.2.1).
 
@@ -3407,6 +3437,7 @@ Scope `read:dashboard`. A `days` outside its range is refused with 400.
 | `acme_client_renewal_failed` | client order with renewal failures | |
 | `approval_pending` | expires within 24 h | otherwise |
 | `scep_request_pending`, `key_recovery_pending` | | always |
+| `revocation_unpublished` | CA whose CRL does not list a final revocation of an unexpired certificate; the item adds `count`, `cause` and `can_publish`, `due_at` is the oldest of these revocations. The CA is then not listed under `crl_due` | |
 | `crl_due` | newest full CRL stale | `next_update` within min(24 h, half the CA's CRL validity) |
 | `crl_missing` | active CA with CDP and no CRL | |
 | `crl_refused` | active CA in CA/Browser Forum mode with an unexpired certificate or record on hold: the mode refuses to sign its CRL (BR 4.9.13) | |
@@ -3451,11 +3482,11 @@ Certificates counted are issued, not revoked, not archived and not expired. A ce
 }
 ```
 
-`revocation` sorts the active CAs (not revoked, not expired, holding their certificate) by their newest full CRL, as the queue's `crl_due` and `crl_missing` read it: `current` (next update ahead), `stale` (next update past), `missing` (distribution point, no CRL) and `no_cdp` (no distribution point), which add up to `total`; `ocsp_enabled` counts those with OCSP, `to_publish` is `stale` plus `missing`. `items` lists at most `limit` (10 by default, 100 at most) CAs with a distribution point, missing first, then stale by oldest next update, then current by next update: `{ca_id, name, state, next_update, ocsp_enabled, offline, can_publish, href_hint}`, `can_publish` false for an offline CA or one without a key.
+`revocation` sorts the active CAs (not revoked, not expired, holding their certificate) by their newest full CRL, as the queue's `crl_due` and `crl_missing` read it: `current` (next update ahead), `stale` (next update past), `incomplete` (a final revocation the CRL does not list, whatever its dates), `missing` (distribution point, no CRL) and `no_cdp` (no distribution point), which add up to `total`; `ocsp_enabled` counts those with OCSP, `to_publish` is `stale` plus `missing` plus `incomplete`. `items` lists at most `limit` (10 by default, 100 at most) CAs with a distribution point, missing first, then stale by oldest next update, then current by next update: `{ca_id, name, state, next_update, ocsp_enabled, offline, can_publish, href_hint}`, `can_publish` false for an offline CA or one without a key.
 
 ```json
 {
-  "total": 136, "current": 126, "stale": 2, "missing": 1, "no_cdp": 7, "ocsp_enabled": 3, "to_publish": 3,
+  "total": 136, "current": 126, "stale": 2, "missing": 1, "incomplete": 0, "no_cdp": 7, "ocsp_enabled": 3, "to_publish": 3,
   "items": [{"ca_id": 12, "name": "Intermediate Tests", "state": "missing", "next_update": null, "ocsp_enabled": false,
              "offline": false, "can_publish": true, "href_hint": "/crl-ocsp?ca=12"}]
 }

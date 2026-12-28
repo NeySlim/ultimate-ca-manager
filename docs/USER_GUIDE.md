@@ -25,7 +25,7 @@ The top bar holds the search (`Ctrl K`), the notification bell, the help of the 
 
 **Lock** (also `Alt Shift L` outside a text field) locks every tab. The server keeps the session locked until your account unlocks it with its password, then its second factor, or with its client certificate or passkey. With a client certificate the lock protects only as well as the certificate itself, since the same certificate unlocks: keep it on a smart card with a PIN, or in a certificate store that asks before using it.
 
-The bell lists what needs your attention: critical items and pending approvals from the To handle queue (ACME failure, Approval pending, CRL due, CRL overdue, CRL refused, Manual renewal due, Automatic renewal blocked, CA expiring, Deployment left on the old certificate, HTTPS left on the old certificate, Trust store certificate expiring or expired), plus Backup failed, Restore failed, Session revoked and Sessions revoked from the audit log. Queue entries open the page of the item, audit entries open the audit log, and a queue entry without a path has no link; nothing is approved or retried from the bell itself. Mark an item, or all of them, as read. For who may read the settings, its foot says whether e-mail alerts are really sent: they are only when a mail server is set up too.
+The bell lists what needs your attention: critical items and pending approvals from the To handle queue (ACME failure, Approval pending, Revocation not published, CRL due, CRL overdue, CRL refused, Manual renewal due, Automatic renewal blocked, CA expiring, Deployment left on the old certificate, HTTPS left on the old certificate, Trust store certificate expiring or expired), plus Backup failed, Restore failed, Session revoked and Sessions revoked from the audit log. Queue entries open the page of the item, audit entries open the audit log, and a queue entry without a path has no link; nothing is approved or retried from the bell itself. Mark an item, or all of them, as read. For who may read the settings, its foot says whether e-mail alerts are really sent: they are only when a mail server is set up too.
 
 When the network is lost, or while a cluster maintenance holds the writes, a banner says so and the write buttons of every page, the details and the dialogs are disabled until it ends; reading goes on.
 
@@ -85,7 +85,7 @@ Open **Certificates** > **Certificates**.
 
 **Renewing.** **Renew** replaces the certificate in place: same identifier, new key, serial and validity. One window shows the end date now and once renewed, and lets you change the duration, the only thing that may change. It warns when the CA expires first, or when the renewed certificate would not last longer. A revoked certificate cannot be renewed, nor one whose private key the server does not hold (enrolled by a device, or imported without its key): renew it through its enrollment protocol, sign a new request or issue a new certificate.
 
-**Revoking.** Open the certificate, choose **Revoke** in its ⋯ menu, then a reason. The window names the certificate and says who will refuse it: clients that read the CRL, that ask the OCSP responder, or UCM alone. A revocation is permanent, except with the reason Certificate Hold, which **Remove Hold** lifts.
+**Revoking.** Open the certificate, choose **Revoke** in its ⋯ menu, then a reason. The window names the certificate and says who will refuse it: clients that read the CRL, that ask the OCSP responder, or UCM alone. A revocation is permanent, except with the reason Certificate Hold, which **Remove Hold** lifts. When clients do not learn of it yet, because the issuing CA is offline or its CRL could not be signed, the message, the certificate and the To handle queue say so, with the cause and what to do.
 
 **Deleting.** A valid certificate whose revocation would be published is not deleted as it is: UCM offers **Revoke, then delete**, so that clients stop accepting it. In a selection, the valid ones are named and stay until they are revoked.
 
@@ -130,7 +130,7 @@ Offline mode prevents a CA from signing anything (CSRs, certificates, intermedia
    - **Password Protected**: key stays in the database, re-wrapped under your password (plus the master key on top). Restore = enter password.
    - **Key File Exported**: key is exported as a password-encrypted PKCS#8 PEM and **deleted from UCM**. Restore = re-upload file + password. The downloaded file is the only copy: store it safely.
 
-The CA list shows an **Offline** badge while offline. Existing CRLs continue to be served via CDP; new CRLs cannot be signed until restore.
+The CA list shows an **Offline** badge while offline. Existing CRLs continue to be served via CDP; new CRLs cannot be signed until restore. A revocation made meanwhile is not published: the **Revocation not published** entry of the To handle queue stays until a CRL lists it. Restore the CA, which signs its CRL at once, or sign a CRL where the key is kept and upload it.
 
 ### Restoring an Offline CA
 
@@ -194,7 +194,9 @@ Open **Certificates** > **Trust store**. It keeps trusted root and intermediate 
 
 ### CRL and OCSP
 
-Open **Certificates** > **CRL and OCSP**. The page says whether the OCSP responder is active, then lists the CAs with their CRL number, publication, next update, OCSP and a state read from the CRL dates. A CA opens its details: regeneration and download, then the **Publication** (automatic regeneration, validity, schedule, delta CRL, deployment), OCSP and distribution point tabs. The OCSP responder is served at `https://your-server:8443/ocsp`; its URL and the CA Issuers URL are the ones embedded in issued certificates. A delegated responder certificate can sign the answers instead of the CA key.
+Open **Certificates** > **CRL and OCSP**. The page says whether the OCSP responder is active, then lists the CAs with their CRL number, publication, next update, OCSP and a state read from the CRL: **Revocations missing** when it does not list a revocation UCM knows, else its dates. A CA opens its details: regeneration and download, then the **Publication** (automatic regeneration, validity, schedule, delta CRL, deployment), OCSP and distribution point tabs. The OCSP responder is served at `https://your-server:8443/ocsp`; its URL and the CA Issuers URL are the ones embedded in issued certificates. A delegated responder certificate can sign the answers instead of the CA key.
+
+**A CRL signed outside UCM.** For an offline CA or one whose key UCM does not hold, **Download the list** gives the serial numbers to revoke where the key is kept, then **Upload CRL** installs the CRL signed there. Its entries become revocations in UCM: a certificate it lists shows as revoked. A CRL that misses revocations UCM knows is not installed: UCM names them, and **Install anyway** installs it, after which clients accept those certificates again until a CRL lists them.
 
 ### Discovery
 
