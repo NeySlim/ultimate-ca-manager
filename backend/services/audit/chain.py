@@ -147,28 +147,42 @@ def append_entry(entry, session=None, purge_from=None):
 
     `purge_from` marks a purge record: it names the first id kept from there.
     """
+    return append_entries([entry], session, purge_from)[0]
+
+
+def append_entries(entries, session=None, purge_from=None):
+    """Add `entries` to the chain in one insert, sealed one after the other in the order of their ids.
+    The caller commits. `purge_from` is for a single entry (`append_entry`)."""
     session = session or db.session
     # Two writers reading the same predecessor would fork the chain. SQLite
     # serialises writers already; PostgreSQL holds this until the commit.
     if session.get_bind().dialect.name == 'postgresql':
         session.scalar(text('SELECT pg_advisory_xact_lock(:k)'), {'k': _APPEND_LOCK})
-    session.add(entry)
+    session.add_all(entries)
     session.flush()
 
-    previous = (session.query(AuditLog).filter(AuditLog.id < entry.id)
+    key = chain_key()
+    entries = sorted(entries, key=lambda entry: entry.id)
+    previous = (session.query(AuditLog).filter(AuditLog.id < entries[0].id)
                 .order_by(AuditLog.id.desc()).first())
+    for entry in entries:
+        _seal(session, entry, previous, key, purge_from)
+        previous = entry
+    return entries
+
+
+def _seal(session, entry, previous, key, purge_from):
     prev_hash = previous.entry_hash if previous and previous.entry_hash else GENESIS
     entry.prev_hash = prev_hash
     if purge_from is not None:
         entry.chain_start = session.query(func.min(AuditLog.id)).filter(
             AuditLog.id >= purge_from).scalar()
 
-    key = chain_key()
     if key is None:
         entry.hash_version = SHA256_CHAIN
         entry.hash_key_id = None
         entry.entry_hash = entry.compute_hash(prev_hash)
-        return entry
+        return
 
     entry.hash_version = KEYED_CHAIN
     entry.hash_key_id = key[1]
@@ -182,7 +196,6 @@ def append_entry(entry, session=None, purge_from=None):
         entry.retired_keys = _rotation(session, entry, key[1], ring)
     _reconcile_keyring(session, ring, key[1])
     entry.entry_hash = entry.compute_hash(prev_hash, key[0])
-    return entry
 
 
 def attest_marks(ids, username=None):

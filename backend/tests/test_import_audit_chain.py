@@ -67,9 +67,9 @@ def test_the_import_stages_its_entries_after_its_own_writes(app, monkeypatch):
     from tests.test_smart_import_duplicate import _make_cert
 
     order = []
-    real_append = staging.append_entry
-    monkeypatch.setattr(staging, 'append_entry',
-                        lambda entry, **kw: order.append('audit') or real_append(entry, **kw))
+    real_append = staging.append_entries
+    monkeypatch.setattr(staging, 'append_entries',
+                        lambda entries, **kw: order.extend(['audit'] * len(entries)) or real_append(entries, **kw))
 
     def before_flush(session, _context, _instances):
         if any(not isinstance(o, AuditLog) for o in list(session.new) + list(session.dirty)):
