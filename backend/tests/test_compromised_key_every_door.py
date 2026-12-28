@@ -355,11 +355,12 @@ def test_wstep_answers_a_fault(app, client, wstep_renew_config, held):  # noqa: 
     from contextlib import nullcontext
     from tests.protocol_approval_support import approval_policy, requests_of
     cert, key = _issue_test_cert(app, wstep_renew_config, common_name='wstep.compromised.test')
+    new_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     with app.app_context():
-        db.session.add(CompromisedKeyRecord(public_key_sha256=public_key_sha256(key.public_key()), source='external',
+        db.session.add(CompromisedKeyRecord(public_key_sha256=public_key_sha256(new_key.public_key()), source='external',
                                             subject='CN=never told'))
         db.session.commit()
-    csr = x509.CertificateSigningRequestBuilder().subject_name(cert.subject).sign(key, hashes.SHA256())
+    csr = x509.CertificateSigningRequestBuilder().subject_name(cert.subject).sign(new_key, hashes.SHA256())
     with approval_policy(app, wstep_renew_config['id'], f'burnt wstep {uuid.uuid4().hex[:6]}') if held else nullcontext() as policy_id:
         r = client.post(RENEW_URL, data=_build_signed_rst(cert, key, csr, message_id='urn:uuid:compromised'))
         assert not held or requests_of(app, policy_id) == []

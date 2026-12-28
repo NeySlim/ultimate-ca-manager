@@ -287,11 +287,13 @@ def test_a_wstep_certificate_of_capped_usages_only_does_not_renew_into_others(ap
         assert Certificate.query.count() == before
 
 
-@pytest.mark.parametrize('asked', [None, (SERVER, CODE)], ids=['silent', 'wider'])
-def test_a_kerberos_renewal_without_template_keeps_its_usages(app, client, world, realm_a, asked):  # noqa: F811
+@pytest.mark.parametrize('held', [SERVER, CLIENT], ids=['server', 'client'])
+@pytest.mark.parametrize('wider', [False, True], ids=['silent', 'wider'])
+def test_a_kerberos_renewal_without_template_keeps_its_usages(app, client, world, realm_a, held, wider):  # noqa: F811
     key, new_key = _key(), _key()
-    old = _template_less_certificate(app, world, key, ekus=(SERVER,))
+    asked = (held, CODE) if wider else None
+    old = _template_less_certificate(app, world, key, ekus=(held,))
     csr = _csr('c15-old', asked, key=new_key)
     r = _kerberos_renew(client, world, MACHINE, old, key, new_key=new_key, csr=csr)
     assert r.status_code == 200, r.data
-    assert _ekus(_issued_cert_from_rstr(r.data)) == {SERVER}
+    assert _ekus(_issued_cert_from_rstr(r.data)) == {held}
