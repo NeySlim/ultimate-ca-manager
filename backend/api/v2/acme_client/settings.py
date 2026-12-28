@@ -15,11 +15,13 @@ from utils.acme_public_url import get_acme_public_base, get_acme_proxy_public_ba
 from models import db, SystemConfig
 from utils.acme_debug import clear_acme_debug_cache
 from services.audit_service import AuditService
+from services.settings_registry import effective
+from utils.request_fields import row_id
 from services.acme.acme_client_service import (
     ACCOUNT_KEY_TYPES, CERT_KEY_TYPES, fips_key_type_refusal, get_stored_tls_alpn_port,
 )
 from services.acme.acme_proxy_account import lock_accounts
-from services.acme.dns_selfcheck import DNS_PROPAGATION_MAX_DELAY, dns_propagation_delay
+from services.acme.dns_selfcheck import DNS_PROPAGATION_MAX_DELAY, dns_propagation_delay, dns_propagation_timeout
 from services.acme.outbound import UpstreamUrlRefused, validate_upstream_directory_url
 from security.encryption import encrypt_text
 from utils.dns_txt_lookup import (
@@ -51,7 +53,6 @@ def get_settings():
 
     # Get auto-renewal settings
     renewal_enabled = SystemConfig.query.filter_by(key='acme.client.renewal_enabled').first()
-    renewal_days = SystemConfig.query.filter_by(key='acme.client.renewal_days').first()
 
     # Check if accounts exist
     from models import AcmeClientAccount
@@ -87,12 +88,10 @@ def get_settings():
     # Derive proxy account info from linked AcmeClientAccount when set
     proxy_acme_account_id = None
     proxy_account = None
-    if proxy_account_id_cfg and proxy_account_id_cfg.value:
-        try:
-            proxy_acme_account_id = int(proxy_account_id_cfg.value)
-            proxy_account = db.session.get(AcmeClientAccount, proxy_acme_account_id)
-        except (TypeError, ValueError):
-            proxy_acme_account_id = None
+    if proxy_account_id_cfg:
+        proxy_acme_account_id = row_id(proxy_account_id_cfg.value)
+    if proxy_acme_account_id:
+        proxy_account = db.session.get(AcmeClientAccount, proxy_acme_account_id)
 
     if proxy_account:
         proxy_upstream_url = proxy_account.directory_url
@@ -109,13 +108,8 @@ def get_settings():
         proxy_account_registered = False
         proxy_eab_kid = None
         proxy_eab_hmac_set = False
-    dns_timeout_cfg = SystemConfig.query.filter_by(key='acme.client.dns_propagation_timeout').first()
     debug_logging_cfg = SystemConfig.query.filter_by(key='acme.client.debug_logging').first()
     allow_loopback_cfg = SystemConfig.query.filter_by(key='acme.client.allow_loopback_upstream').first()
-    try:
-        dns_timeout = int(dns_timeout_cfg.value) if dns_timeout_cfg else 120
-    except (ValueError, TypeError):
-        dns_timeout = 120
     tls_alpn_port = get_stored_tls_alpn_port()
     stored_dns_port = dns_update_status.get_stored_dns_update_port()
 
@@ -123,8 +117,8 @@ def get_settings():
         'email': email_cfg.value if email_cfg else None,
         'environment': env_cfg.value if env_cfg else 'staging',
         'renewal_enabled': renewal_enabled.value == 'true' if renewal_enabled else True,
-        'renewal_days': int(renewal_days.value) if renewal_days else 30,
-        'dns_propagation_timeout': dns_timeout,
+        'renewal_days': effective('acme.client.renewal_days'),
+        'dns_propagation_timeout': dns_propagation_timeout(),
         'dns_propagation_delay': dns_propagation_delay(),
         'tls_alpn_port': tls_alpn_port,
         'dns01_resolver_mode': dns01_resolver_mode(),
@@ -519,23 +513,19 @@ def update_settings():
     if 'reset_proxy_account' in data and data['reset_proxy_account']:
         from models import AcmeClientAccount
         account_id_cfg = SystemConfig.query.filter_by(key='acme.proxy.acme_account_id').first()
-        if account_id_cfg and account_id_cfg.value:
-            try:
-                acct = db.session.get(AcmeClientAccount, int(account_id_cfg.value))
-                if acct:
-                    acct.account_url = None
-                    acct.account_key = None
-            except (TypeError, ValueError):
-                pass
+        account_id = row_id(account_id_cfg.value) if account_id_cfg else None
+        acct = db.session.get(AcmeClientAccount, account_id) if account_id else None
+        if acct:
+            acct.account_url = None
+            acct.account_key = None
         logger.info("Proxy upstream account credentials reset by user")
         updates.append('reset_proxy_account')
 
     if 'proxy_eab_kid' in data or 'proxy_eab_hmac_key' in data:
         from models import AcmeClientAccount
         account_id_cfg = SystemConfig.query.filter_by(key='acme.proxy.acme_account_id').first()
-        acct = None
-        if account_id_cfg and account_id_cfg.value and str(account_id_cfg.value).isdigit():
-            acct = db.session.get(AcmeClientAccount, int(account_id_cfg.value))
+        account_id = row_id(account_id_cfg.value) if account_id_cfg else None
+        acct = db.session.get(AcmeClientAccount, account_id) if account_id else None
         if acct is None:
             return error_response('Select the CA account the ACME proxy uses first', 400)
         if 'proxy_eab_kid' in data:

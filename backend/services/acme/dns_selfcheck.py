@@ -6,38 +6,27 @@ import time
 from typing import Optional
 
 from models import SystemConfig
+from services.settings_registry import SETTINGS, effective
 from utils.acme_debug import acme_log
 from utils.dns_txt_lookup import txt_record_present
 from utils.san_parse import strip_wildcard
 
 logger = logging.getLogger(__name__)
 
-DNS_SELFCHECK_DEFAULT_TIMEOUT = 120
 DNS_SELFCHECK_INTERVAL = 5
-DNS_PROPAGATION_DEFAULT_DELAY = 10
-DNS_PROPAGATION_MAX_DELAY = 300
-
-
-def _seconds_setting(config_key: str, default: int) -> int:
-    cfg = SystemConfig.query.filter_by(key=config_key).first()
-    try:
-        if cfg and cfg.value is not None:
-            return max(0, int(cfg.value))
-    except (ValueError, TypeError):
-        pass
-    return default
+DNS_PROPAGATION_DEFAULT_DELAY = SETTINGS['acme.client.dns_propagation_delay'].default
+DNS_PROPAGATION_MAX_DELAY = SETTINGS['acme.client.dns_propagation_delay'].maximum
 
 
 def dns_propagation_timeout(config_key: str = 'acme.client.dns_propagation_timeout') -> int:
-    """Read propagation timeout from SystemConfig, clamped to >= 0."""
-    return _seconds_setting(config_key, DNS_SELFCHECK_DEFAULT_TIMEOUT)
+    """Seconds to wait for the TXT records, within the bounds of the setting."""
+    return effective(config_key)
 
 
 def dns_propagation_delay() -> int:
     """Seconds to wait once the TXT is visible: anycast nodes of a DNS provider
     can lag the one UCM reaches."""
-    return min(_seconds_setting('acme.client.dns_propagation_delay', DNS_PROPAGATION_DEFAULT_DELAY),
-               DNS_PROPAGATION_MAX_DELAY)
+    return effective('acme.client.dns_propagation_delay')
 
 
 def acme_allow_loopback_upstream() -> bool:

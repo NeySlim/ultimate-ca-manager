@@ -17,6 +17,8 @@ from utils.encryption import SecretUnreadable, decrypt_required
 from models import db, SCEPRequest, SystemConfig, CA
 from models.scep import auto_approve_blocked
 from services.audit_service import AuditService
+from services.settings_registry import effective
+from utils.request_fields import row_id
 from services.protocol_activity import protocol_activity
 from services.policy_service import PolicyViolation
 from services.ad_connector.renewal_identity import RenewalAccountGone, RenewalIdentityUnresolved
@@ -53,7 +55,7 @@ def _saved_scep_ca_id():
     """The numeric id of the saved SCEP CA; older installs may hold its refid."""
     value = get_config('scep_ca_id', '') or ''
     if value.isdigit():
-        return int(value) or None
+        return row_id(value)
     ca = CA.query.filter_by(refid=value).first() if value else None
     return ca.id if ca else None
 
@@ -121,10 +123,10 @@ def get_scep_config():
         'auto_approve_blocked': bool(ca_id) and auto_approve_blocked(
             auto_approve, False, bool(get_config(f'scep_challenge_{ca_id}'))),
         'no_challenge_allowed': _scep_allow_no_challenge(),
-        'challenge_validity': int(get_config('scep_challenge_validity', '24')),
+        'challenge_validity': effective('scep_challenge_validity'),
         'challenge_validity_range': list(CHALLENGE_VALIDITY_HOURS),
         'enforce_signing_time': get_config('scep_enforce_signing_time', 'false') == 'true',
-        'time_skew_minutes': int(get_config('scep_time_skew_minutes', '10') or 10),
+        'time_skew_minutes': effective('scep_time_skew_minutes'),
         'getcacert_chain': get_config('scep_getcacert_chain', 'false') == 'true',
         'plain_http': get_config('scep_plain_http', 'false') == 'true',
     })
@@ -529,10 +531,7 @@ def get_scep_stats():
 
 
 def _challenge_validity_hours():
-    try:
-        return int(get_config('scep_challenge_validity', '24'))
-    except (TypeError, ValueError):
-        return 24
+    return effective('scep_challenge_validity')
 
 
 def _parse_stamp(raw):

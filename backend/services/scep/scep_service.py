@@ -25,6 +25,7 @@ from config.settings import Config
 from fips_mode import FipsRestricted
 from models import CA, Certificate, SCEPRequest, db
 from services.crl_service import CRLService
+from services.settings_registry import effective
 from utils.dn_parse import common_names, most_specific_common_name
 from utils.eku_validation import add_ocsp_nocheck_if_responder
 from utils.leaf_key_usage import constrain_builder_key_usage
@@ -421,7 +422,7 @@ class SCEPService:
             if isinstance(signing_time, datetime):
                 if signing_time.tzinfo is None:
                     signing_time = signing_time.replace(tzinfo=timezone.utc)
-                skew_minutes = self._config_int('scep_time_skew_minutes', 10, 1, 1440)
+                skew_minutes = effective('scep_time_skew_minutes')
                 time_skew = abs(datetime.now(timezone.utc) - signing_time)
                 if time_skew > timedelta(minutes=skew_minutes):
                     if enforce_signing_time:
@@ -1509,13 +1510,6 @@ class SCEPService:
 
     def _config_flag(self, key: str) -> bool:
         return str(self._config_value(key) or '').lower() == 'true'
-
-    def _config_int(self, key: str, default: int, lo: int, hi: int) -> int:
-        try:
-            value = int(self._config_value(key))
-        except (TypeError, ValueError):
-            return default
-        return max(lo, min(hi, value))
 
     def _policies_for(self, csr):
         """``(policies, dns names)`` of this CA and profile template for *csr*."""

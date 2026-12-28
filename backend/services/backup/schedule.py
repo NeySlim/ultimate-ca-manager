@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 import fips_mode
 from models import db, SystemConfig
 from config.settings import Config
+from services.settings_registry import SETTINGS
 from utils.config_cas import config_compare_and_set, config_release
 from utils.datetime_utils import utc_now, utc_isoformat
 
@@ -97,10 +98,7 @@ def get_schedule(with_archives: bool = True) -> dict:
     freq = _get('backup_frequency', 'daily')
     if freq not in _VALID_FREQUENCIES:
         freq = 'daily'
-    try:
-        retention = int(_get('backup_retention_days', '30'))
-    except (ValueError, TypeError):
-        retention = 30
+    retention = SETTINGS['backup_retention_days'].read(_get('backup_retention_days'))
 
     last_run = _get(_LAST_RUN_KEY)
     sched = {
@@ -490,10 +488,7 @@ def run_backup_retention(wait: float = 0) -> int:
     automatic backups are disabled (manual backups would otherwise accumulate
     forever). Honours `backup_retention_days` (0 / unset → no pruning).
     """
-    try:
-        retention = int(_get('backup_retention_days', '30'))
-    except (ValueError, TypeError):
-        retention = 30
+    retention = SETTINGS['backup_retention_days'].read(_get('backup_retention_days'))
 
     if shared_store.enabled():
         # An archive in the database is invisible until committed whole: the store lock alone

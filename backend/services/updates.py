@@ -783,14 +783,11 @@ def _cfg_set_many(values):
 
 def get_update_settings():
     """Current update automation settings (defaults applied)."""
-    try:
-        hour = int(_cfg_get(AUTO_UPDATE_HOUR_KEY, '3'))
-    except (TypeError, ValueError):
-        hour = 3
+    from services.settings_registry import SETTINGS
     return {
         'channel': 'rc' if _cfg_get(UPDATE_CHANNEL_KEY, 'stable') == 'rc' else 'stable',
         'auto_install': _cfg_get(AUTO_UPDATE_ENABLED_KEY, 'false') == 'true',
-        'hour': hour if 0 <= hour <= 23 else 3,
+        'hour': SETTINGS[AUTO_UPDATE_HOUR_KEY].read(_cfg_get(AUTO_UPDATE_HOUR_KEY)),
         'popup_enabled': _cfg_get(UPDATE_POPUP_ENABLED_KEY, 'false') == 'true',
         'popup_baseline_version': _cfg_get(UPDATE_POPUP_BASELINE_KEY, ''),
     }

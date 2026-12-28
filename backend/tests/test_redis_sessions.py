@@ -19,7 +19,7 @@ import pytest
 
 from tests.header_guard import guarded
 
-from models import SystemConfig, User, db
+from models import User, db
 from tests.redis_support import RedisServer, guard_hits, needs_redis, sandbox_env
 
 pytestmark = needs_redis
@@ -221,22 +221,17 @@ def test_the_redis_entry_expires_with_the_session_lifetime(nodes, store):
     assert _status(_on(node_b, on_a)) == 401
 
 
-def test_a_session_past_the_inactivity_timeout_is_refused_and_dropped(nodes, store):
+def test_a_session_past_the_inactivity_timeout_is_refused_and_dropped(nodes, store, monkeypatch):
+    from auth.unified import AuthManager
     node_a, node_b = nodes
     user = _make_user(node_a)
     on_a = _login(node_a, user)
-    with node_a.app_context():
-        db.session.add(SystemConfig(key='session_timeout', value='1'))
-        db.session.commit()
-    try:
-        time.sleep(1.5)
-        on_b = _on(node_b, on_a)
-        assert _status(on_b) == 401
-        assert not store.exists(PREFIX + _sid(on_a))
-    finally:
-        with node_a.app_context():
-            SystemConfig.query.filter_by(key='session_timeout').delete()
-            db.session.commit()
+    # One second: under the setting's own minimum
+    monkeypatch.setattr(AuthManager, '_get_session_timeout', staticmethod(lambda: 1))
+    time.sleep(1.5)
+    on_b = _on(node_b, on_a)
+    assert _status(on_b) == 401
+    assert not store.exists(PREFIX + _sid(on_a))
 
 
 # ---------------------------------------------------------------- 3. closing the other sessions

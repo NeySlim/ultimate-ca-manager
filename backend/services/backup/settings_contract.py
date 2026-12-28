@@ -17,6 +17,8 @@ import logging
 from typing import Optional
 
 from fips_mode import FipsRestricted
+from services.settings_registry import SETTINGS
+from utils.request_fields import whole_number as _whole_number
 
 logger = logging.getLogger(__name__)
 
@@ -24,12 +26,12 @@ logger = logging.getLogger(__name__)
 # this project (1 day .. 10 years). Zero is not "no pruning" here: the schedule
 # route never accepted it, and a retention nobody can see is how archives grow
 # until the filesystem decides.
-MIN_RETENTION_DAYS = 1
-MAX_RETENTION_DAYS = 3650
+MIN_RETENTION_DAYS = SETTINGS['backup_retention_days'].minimum
+MAX_RETENTION_DAYS = SETTINGS['backup_retention_days'].maximum
 
 # The ceiling on what all archives may take, in MiB: 0 is "no ceiling", the
 # upper bound (1 TiB) only refuses a typo that no store could ever reach.
-MAX_TOTAL_MB_LIMIT = 1024 * 1024
+MAX_TOTAL_MB_LIMIT = SETTINGS['backup_max_total_mb'].maximum
 
 
 class BackupSettingError(ValueError):
@@ -162,19 +164,3 @@ def scheduled_kdf(stored) -> Optional[str]:
     """What create_backup is given for a stored KDF setting: None means automatic."""
     return stored if stored in ('pbkdf2', 'argon2id') else None
 
-
-def _whole_number(value):
-    """Return `value` as an int when it is exactly a whole number, else None."""
-    # bool is an int in Python: True would silently become one day.
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, float):
-        return int(value) if value.is_integer() else None
-    if isinstance(value, str):
-        try:
-            return int(value.strip())
-        except ValueError:
-            return None
-    return None

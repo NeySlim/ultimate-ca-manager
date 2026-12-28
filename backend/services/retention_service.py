@@ -8,7 +8,9 @@ from typing import Dict, Any, Optional
 from flask import g, has_request_context
 from models import db, AuditLog
 from services.audit.staging import stage_audit_entry
+from services.settings_registry import SETTINGS
 from utils.datetime_utils import utc_isoformat, utc_now
+from utils.request_fields import whole_number
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +29,8 @@ class RetentionPolicy:
     """
 
     CONFIG_KEY = 'audit_retention_days'
-    MIN_RETENTION_DAYS = 7
-    MAX_RETENTION_DAYS = 365 * 5  # 5 years
+    MIN_RETENTION_DAYS = SETTINGS['audit_retention_days'].minimum
+    MAX_RETENTION_DAYS = SETTINGS['audit_retention_days'].maximum
 
     # Run statistics only; the policy itself lives in the database.
     _stats: Dict[str, Any] = {
@@ -39,9 +41,8 @@ class RetentionPolicy:
     @classmethod
     def validate_days(cls, value, allow_zero=True, field='retention_days') -> int:
         """Return `value` as a retention in days, or raise RetentionSettingError."""
-        try:
-            days = int(value)
-        except (TypeError, ValueError):
+        days = whole_number(value)
+        if days is None:
             raise RetentionSettingError(f'{field} must be an integer')
         if days == 0 and allow_zero:
             return 0
@@ -56,11 +57,7 @@ class RetentionPolicy:
         """Configured retention in days, 0 when logs are kept forever."""
         from utils.config_snapshot import config_row
         row = config_row(cls.CONFIG_KEY)
-        try:
-            return cls.validate_days(row.value) if row and row.value else 0
-        except RetentionSettingError:
-            logger.warning(f"Ignoring invalid {cls.CONFIG_KEY}={row.value!r}; keeping audit logs")
-            return 0
+        return SETTINGS[cls.CONFIG_KEY].read(row.value if row else None)
 
     @classmethod
     def get_settings(cls) -> Dict[str, Any]:

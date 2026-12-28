@@ -1,0 +1,24 @@
+{
+  "_doc": "The bounds of the numeric settings the interface checks before a save (frontend/src/pages/settings/fieldChecks.js, frontend/src/pages/acme/client/useClientSettingsForm.js) and the server checks on every write and read (backend/services/settings_registry.py). Units are those stored: seconds, days, hours. zero: 0 is accepted too, below min.",
+  "settings": {
+    "session_timeout": { "min": 300, "max": 86400 },
+    "session_max_lifetime": { "min": 3600, "max": 2592000 },
+    "max_login_attempts": { "min": 3, "max": 20 },
+    "lockout_duration": { "min": 60, "max": 3600 },
+    "min_password_length": { "min": 6, "max": 32 },
+    "hsts_max_age": { "min": 0 },
+    "ocsp_response_validity_hours": { "min": 1, "max": 168 },
+    "ocsp_responder_renew_days": { "min": 1, "max": 365 },
+    "key_recovery_approval_hours": { "min": 1, "max": 720 },
+    "backup_retention_days": { "min": 1, "max": 3650 },
+    "backup_max_total_mb": { "min": 0, "max": 1048576 },
+    "audit_retention_days": { "min": 7, "max": 1825, "zero": true },
+    "acme_public_port": { "min": 1, "max": 65535 },
+    "syslog_port": { "min": 1, "max": 65535 },
+    "auto_renewal_days": { "min": 1, "max": 365 },
+    "acme.client.renewal_days": { "min": 1, "max": 60 },
+    "acme.client.dns_propagation_timeout": { "min": 0, "max": 3600 },
+    "acme.client.dns_propagation_delay": { "min": 0, "max": 300 },
+    "acme.client.tls_alpn_port": { "min": 1, "max": 65535 }
+  }
+}

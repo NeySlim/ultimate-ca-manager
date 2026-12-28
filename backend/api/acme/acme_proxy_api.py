@@ -950,8 +950,6 @@ def renewal_info(certid, slug=None):
     local window is served when that CA announces no renewalInfo, gives no
     usable answer, or the certificate is revoked here.
     """
-    from models import SystemConfig
-
     parsed = ari.parse_certid(certid)
     if parsed is None:
         return proxy_error('malformed', 'Malformed certificate identifier', 400)
@@ -967,12 +965,8 @@ def renewal_info(certid, slug=None):
     if relayed:
         data, retry_after = relayed
     else:
-        days_cfg = SystemConfig.query.filter_by(key='auto_renewal_days').first()
-        try:
-            renew_before_days = int(days_cfg.value) if days_cfg and days_cfg.value else None
-        except (TypeError, ValueError):
-            renew_before_days = None
-        data, retry_after = ari.build_renewal_info(cert, renew_before_days), ari.RETRY_AFTER_SECONDS
+        data, retry_after = (ari.build_renewal_info(cert, ari.configured_renew_before_days()),
+                             ari.RETRY_AFTER_SECONDS)
     resp = make_response(jsonify(data), 200)
     resp.headers['Content-Type'] = 'application/json'
     resp.headers['Retry-After'] = str(retry_after)

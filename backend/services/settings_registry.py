@@ -31,6 +31,8 @@ import json
 import logging
 from typing import Any, Callable, Optional
 
+from utils.request_fields import CHECKED, number, whole_number
+
 logger = logging.getLogger(__name__)
 
 _TRUE_WORDS = frozenset({'true', '1', 'yes', 'on'})
@@ -123,6 +125,10 @@ class Setting:
         self.coerce = coerce
         self.why = why
 
+    def written_as(self):
+        """The field a route accepts for this setting; any value for one it judges itself."""
+        return CHECKED
+
     def fallback(self):
         return self.default() if callable(self.default) else self.default
 
@@ -131,6 +137,51 @@ class Setting:
         if raw is None or (isinstance(raw, str) and not raw.strip()):
             return fallback
         return self.coerce(raw, fallback)
+
+
+# (key, value) pairs already reported, so that a value read on every request is logged once
+_reported = set()
+
+
+class Number(Setting):
+    """A whole number with bounds, the same for whoever writes it and whoever reads it.
+
+    A stored value nobody can use never stops UCM: unreadable, negative, or 0 where 0 means
+    nothing, it reads as the default; a number out of bounds reads as the nearest bound, what
+    the administrator asked for being closer to it than to the default. ``nearest`` False
+    (a port, a purge): the default for that one too.
+    """
+
+    __slots__ = ('key', 'minimum', 'maximum', 'zero', 'nearest')
+
+    def __init__(self, default, minimum: int, maximum: int, why: str = '', zero=False, nearest=True):
+        super().__init__(default, self._usable, why)
+        self.key = None
+        self.minimum, self.maximum, self.zero, self.nearest = minimum, maximum, zero, nearest
+
+    def written_as(self):
+        return number(self.minimum, self.maximum, zero=self.zero)
+
+    def _usable(self, raw, default):
+        value = whole_number(raw)
+        if value is not None and (self.minimum <= value <= self.maximum or (value == 0 and self.zero)):
+            return value
+        if value is None or value <= 0 or not self.nearest:
+            used = default
+        else:
+            used = min(max(value, self.minimum), self.maximum)
+        self._report(raw, used)
+        return used
+
+    def _report(self, raw, used):
+        seen = (self.key, str(raw)[:40])
+        if seen in _reported:
+            return
+        if len(_reported) >= 1000:
+            _reported.clear()
+        _reported.add(seen)
+        logger.warning('Setting %s holds %r, which is not %s: using %s. Save the setting again to correct it.',
+                       self.key, seen[1], self.written_as().expected, used)
 
 
 def _https_port_default() -> int:
@@ -193,18 +244,49 @@ SETTINGS = {
                                             'same rule as the delete flag'),
 
     # --- numbers -----------------------------------------------------------
-    'lockout_duration': Setting(
-        900, integer,
+    'session_timeout': Number(
+        28800, 300, 86400, 'auth/unified ends an idle session after these seconds'),
+    'session_max_lifetime': Number(
+        86400, 3600, 2592000, 'auth/unified ends any session after these seconds'),
+    'max_login_attempts': Number(
+        5, 3, 20, 'under 3 every login would lock at its first failure'),
+    'lockout_duration': Number(
+        900, 60, 3600,
         'api/v2/sso/helpers is the enforcer; the settings screen showed 300 '
         'while accounts were locked for 900'),
-    'auto_renewal_days': Setting(
-        30, integer,
+    'min_password_length': Number(8, 6, 32, 'security/password_policy decides'),
+    'max_password_length': Number(
+        128, 32, 1024, 'never under the largest minimum, or no password would be accepted'),
+    'hsts_max_age': Number(31536000, 0, 2147483647, 'seconds; 0 makes browsers forget the policy'),
+    'key_recovery_approval_hours': Number(
+        168, 1, 720, 'api/v2/key_recovery: an approval never stands longer than chosen', nearest=False),
+    'ocsp_response_validity_hours': Number(
+        24, 1, 168, 'services/ocsp_service: over 7 days, a cached answer would mask a revocation'),
+    'ocsp_responder_renew_days': Number(30, 1, 365, 'services/ocsp_responder_renewal decides'),
+    'backup_retention_days': Number(30, 1, 3650, 'services/backup/schedule decides'),
+    'backup_max_total_mb': Number(0, 0, 1024 * 1024, 'MiB of all archives, 0 for no ceiling'),
+    'audit_retention_days': Number(
+        0, 7, 1825, 'days, 0 keeps every log: services/retention_service purges nothing on a value '
+        'it cannot use', zero=True, nearest=False),
+    'auto_renewal_days': Number(
+        30, 1, 365,
         'the scheduler and services/acme/ari._DEFAULT_RENEW_BEFORE_DAYS held '
         'the same 30 in two places; one number now'),
-    'acme_public_port': Setting(
-        _https_port_default, integer,
+    'http_protocol_port': Number(
+        8080, 1, 65535, 'protocol_http_server binds it, 0 turns it off', zero=True, nearest=False),
+    'acme_public_port': Number(
+        _https_port_default, 1, 65535,
         'utils/public_endpoints builds the advertised directory URL and '
-        'follows the HTTPS port; the settings screen showed a flat 443'),
+        'follows the HTTPS port; the settings screen showed a flat 443', nearest=False),
+    'acme.client.renewal_days': Number(30, 1, 60, 'services/acme_renewal_service decides'),
+    'acme.client.dns_propagation_timeout': Number(120, 0, 3600, 'seconds'),
+    'acme.client.dns_propagation_delay': Number(10, 0, 300, 'seconds'),
+    'acme.client.tls_alpn_port': Number(443, 1, 65535, 'the TLS-ALPN-01 listener', nearest=False),
+    'est_validity_days': Number(365, 1, 3652058, 'api/est_protocol decides'),
+    'scep_challenge_validity': Number(24, 1, 720, 'hours, api/scep_protocol decides'),
+    'scep_time_skew_minutes': Number(10, 1, 1440, 'services/scep/scep_service decides'),
+    'auto_update_hour': Number(3, 0, 23, 'services/updates decides'),
+    'syslog_port': Number(514, 1, 65535, 'services/syslog_service decides', nearest=False),
 
     # --- values whose absence is itself meaningful -------------------------
     'ct_log_urls': Setting(
@@ -237,6 +319,11 @@ SETTINGS = {
         'someone asks why a notification never arrived, so it outlives the '
         'successful ones'),
 }
+
+
+for _key, _setting in SETTINGS.items():
+    if isinstance(_setting, Number):
+        _setting.key = _key
 
 
 def effective(key: str):

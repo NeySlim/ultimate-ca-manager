@@ -7,6 +7,7 @@ from services.cert_service import CertificateService
 from auth.unified import require_auth
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
+from utils.request_fields import row_id
 from utils.signing_ca import signing_ca_problem
 from utils.acme_public_url import get_acme_public_base, get_acme_public_host
 from services.acme import AcmeService, profiles as acme_profiles
@@ -128,11 +129,7 @@ def get_acme_settings():
     if ca_id:
         ca = CA.query.filter_by(refid=ca_id).first()
         if not ca:
-            # Try by ID
-            try:
-                ca = db.session.get(CA, int(ca_id))
-            except (ValueError, TypeError):
-                pass  # ca_id is not a valid integer
+            ca = db.session.get(CA, row_id(ca_id)) if row_id(ca_id) else None
         if ca:
             ca_name = ca.common_name
         signing_ca = None if signing_ca_problem(ca) else ca

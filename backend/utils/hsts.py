@@ -16,7 +16,8 @@ database cannot give means no header at all.
 """
 import os
 
-_DEFAULT_MAX_AGE = 31536000  # 1 year
+from services.settings_registry import SETTINGS
+
 _DISABLED = ('false', '0', 'no', 'off')
 
 
@@ -76,13 +77,7 @@ def _enabled(val) -> bool:
 
 
 def _max_age(src) -> int:
-    if src is None:
-        return _DEFAULT_MAX_AGE
-    try:
-        n = int(str(src).strip())
-    except (TypeError, ValueError):
-        return _DEFAULT_MAX_AGE
-    return max(0, n)
+    return SETTINGS['hsts_max_age'].read(src)
 
 
 def build_hsts_header() -> str | None:

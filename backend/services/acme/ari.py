@@ -147,10 +147,8 @@ def configured_renew_before_days() -> Optional[int]:
     """The auto-renewal lead time an administrator set, None for the default."""
     from models import SystemConfig
     row = SystemConfig.query.filter_by(key='auto_renewal_days').first()
-    try:
-        return int(row.value) if row and row.value else None
-    except (TypeError, ValueError):
-        return None
+    from services.settings_registry import SETTINGS
+    return SETTINGS['auto_renewal_days'].read(row.value) if row and row.value else None
 
 
 def suggested_window(

@@ -252,16 +252,17 @@ class TestGeneralSettings:
         r = patch_json(auth_client, '/api/v2/settings/general', {})
         assert_success(r)
 
-    def test_patch_general_ignores_unknown_keys(self, auth_client):
-        """Unknown keys should be silently ignored, not error."""
+    def test_patch_general_refuses_unknown_keys(self, auth_client):
+        """An unknown key is refused by its name, and nothing of the body is saved."""
         r = patch_json(auth_client, '/api/v2/settings/general', {
             'system_name': 'After Unknown',
-            'nonexistent_key': 'should_be_ignored',
+            'nonexistent_key': 'should_be_refused',
         })
-        assert_success(r)
+        assert_error(r, 400)
+        assert 'nonexistent_key' in r.get_json()['message']
         r = auth_client.get('/api/v2/settings/general')
         data = assert_success(r)
-        assert data['system_name'] == 'After Unknown'
+        assert data['system_name'] != 'After Unknown'
 
 
 # ============================================================

@@ -148,7 +148,7 @@ def test_a_failed_purge_is_reported_as_failed(app, history, monkeypatch):
 def test_the_error_names_the_field_that_was_sent(auth_client, history):
     r = auth_client.patch('/api/v2/settings/general', data=json.dumps(
         {'audit_retention_days': 3}), content_type='application/json')
-    assert 'audit_retention_days must be between 7 and 1825' in r.get_data(as_text=True)
+    assert 'audit_retention_days must be a whole number between 7 and 1825, or 0' in r.get_data(as_text=True)
 
 
 def test_an_operator_cannot_change_the_retention(app, history, create_user):

@@ -206,8 +206,8 @@ def test_invalid_reserved_value_next_to_the_name_saves_the_name(
     assert rows.get('session_timeout') == config_snapshot.get('session_timeout')
 
 
-@pytest.mark.parametrize('extra', [{'force': True}, {'no_such_setting': 1}])
-def test_a_meta_or_unknown_key_is_enough_to_avoid_the_refusal(
+@pytest.mark.parametrize('extra', [{'force': True}, {'admin_client_ip': '192.0.2.1'}])
+def test_a_meta_or_read_only_key_is_enough_to_avoid_the_refusal(
         app, operator_client, config_snapshot, extra):
     r = _patch(operator_client, {'session_timeout': 999, **extra})
     assert r.status_code == 200, r.data
