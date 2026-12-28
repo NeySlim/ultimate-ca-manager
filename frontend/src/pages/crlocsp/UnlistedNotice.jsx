@@ -31,7 +31,7 @@ export default function UnlistedNotice({ ca, reload }) {
       <Notice tone="bad" id="crl-unlisted" role="note">
         {t('crlOcsp.unlisted', { count: ca.unlisted_revocations, cause })} {todo}
         {elsewhere && (
-          <span className="notice-actions">
+          <span className="row-actions notice-actions">
             <Btn icon="download" id="crl-missing-list" onClick={download}>{t('crlOcsp.missingList')}</Btn>
             {canWrite('crl') && <Btn icon="crl" id="crl-upload" write onClick={() => setUploading(true)}>{t('cas.uploadCrl')}</Btn>}
           </span>
