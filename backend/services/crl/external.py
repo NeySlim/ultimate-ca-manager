@@ -204,10 +204,14 @@ def _revoke_from_entry(ca, parent, entry, username='system'):
         ca.revoke_reason = record.revoke_reason
         ca.invalidity_at = record.invalidity_at
     if ca.id is not None:
+        from services.ca.cross_certs import stop_serving
+        stop_serving(ca)
         # A revocation of this CA waiting for approval is closed by this one, as revoke_ca closes it
-        from services.approval_gate import resolve_moot_requests
+        from services.approval_gate import nothing_left_to_revoke, resolve_moot_requests
+        from services.ca.key_certificates import still_valid
         resolve_moot_requests('ca_revocation', 'target_ca_id', ca.id, outcome='approved', username=username,
-                              reason="Revoked by the issuer's external CRL", commit=False)
+                              reason="Revoked by the issuer's external CRL", commit=False,
+                              naming=nothing_left_to_revoke(still_valid(ca)))
     return not was_revoked
 
 
@@ -258,6 +262,52 @@ def _sync_listed_cas(ca, crl, children, username='system'):
         if _revoke_from_entry(child, parent, facts, username):
             effects.append(('revoked', child, facts))
     return effects
+
+
+def _revoke_listed_certificates(ca, crl) -> list:
+    """Mark revoked the cross-certificates and replaced certificates of other CAs that *ca* issued and *crl*
+    revokes for good, with its record; returns ``(row, facts)``. No commit."""
+    from sqlalchemy import or_
+    from models import RevokedSerial
+    from models.ca_cross_certificate import CACrossCertificate
+    from models.ca_previous_certificate import CAPreviousCertificate
+    from services.ca import cross_certs
+    from utils.cert_issuer import same_key_refids
+    from utils.serial_format import serial_to_int
+    refids, listed = same_key_refids(ca), []
+    entries = {entry.serial_number: entry for entry in _own_entries(crl)}
+    for model in (CACrossCertificate, CAPreviousCertificate):
+        for row in model.query.filter(model.revoked.is_(False), or_(
+                model.issuer_caref.in_(refids), model.issuer == ca.subject)).order_by(model.id).all():
+            entry = entries.get(serial_to_int(row.serial_number))
+            facts = entry and (_naive_utc(entry.revocation_date_utc), _entry_reason(entry), _entry_invalidity(entry))
+            issuer = cross_certs.issuer_of(row) if _permanent(facts) else None
+            if issuer is None or issuer.refid not in refids:
+                continue
+            row.revoked, row.revoked_at, row.revoke_reason = True, facts[0], _reason_name(facts[1])
+            if model is CACrossCertificate:
+                row.served = False
+                cross_certs._close_pending_requests(row, 'system')
+            if cross_certs.published_record(row, issuer) is None:
+                db.session.add(RevokedSerial(
+                    caref=issuer.refid, serial_number=row.serial_number, revoked_at=facts[0],
+                    revoke_reason=row.revoke_reason, invalidity_at=facts[2],
+                    valid_to=row.valid_to or _naive_utc(crl.next_update_utc), certificate_id=None, published=True))
+            listed.append((row, facts))
+    return listed
+
+
+def _audit_listed_certificates(listed, ca, number, username):
+    from models.ca_cross_certificate import CACrossCertificate
+    from services.audit_service import AuditService
+    for row, (revoked_at, flag, _invalidity) in listed:
+        cross = isinstance(row, CACrossCertificate)
+        AuditService.log_ca(
+            'ca_cross_certificate_revoked' if cross else 'ca_previous_certificate_revoked', row.ca,
+            f"{'Cross-certificate' if cross else 'Replaced certificate'} of CA {row.ca.descr} (serial "
+            f"{row.serial_number}) revoked by the external CRL #{number} of CA {ca.descr}: reason "
+            f"{_reason_name(flag)}, revoked at {revoked_at.isoformat()}; CRL imported by {username}",
+            username=username)
 
 
 def _audit_effects(effects, ca, number, username):
@@ -429,6 +479,7 @@ class ExternalCRLMixin:
         publish_serials(ca, [entry.serial_number for entry in _own_entries(crl)])
         # Same transaction as the CRL: a refused CRL revokes nothing (#494)
         effects = _sync_listed_cas(ca, crl, children, username)
+        listed = _revoke_listed_certificates(ca, crl)
 
         # Drop the CA's cached OCSP responses in the same transaction: a
         # pre-generated 'good' answer must not outlive a CRL that revokes the
@@ -456,6 +507,7 @@ class ExternalCRLMixin:
             username=username,
         )
         _audit_effects(effects, ca, stored_number, username)
+        _audit_listed_certificates(listed, ca, stored_number, username)
         from services.approval_gate import record_cancellations
         record_cancellations()
         from models.ca import clear_request_caches
