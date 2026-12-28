@@ -9,6 +9,7 @@ import { acmeService, casService, templatesService } from '../../../services'
 import SectionWait from '../../settings/SectionWait'
 import ConfigTab from '../ConfigTab'
 import { useServiceActions } from '../../protocols/useServiceActions'
+import { useNotification } from '../../../contexts'
 
 export default function ServerSettingsView({ settings: read, onSaved }) {
   const { t } = useTranslation()
@@ -35,6 +36,7 @@ export default function ServerSettingsView({ settings: read, onSaved }) {
   useEffect(() => { readCas(); readTemplates() }, [])
 
   const { run } = useServiceActions()
+  const { showSuccess, showWarning } = useNotification()
   const update = (key, value) => setEdits((e) => ({ ...e, [key]: value }))
   const save = async () => {
     setSaving(true)
@@ -54,8 +56,14 @@ export default function ServerSettingsView({ settings: read, onSaved }) {
   const revokeReplaced = async () => {
     const sent = edits
     const saved = await run(() => acmeService.updateSettings({ ...changedBody(draft, settings), revoke_on_renewal: true, revoke_superseded: true }),
-      ['acme.supersededRevoked', { count: draft.superseded_count }], 'messages.errors.updateFailed.settings')
-    if (saved) settle({ ...sent, revoke_on_renewal: true })
+      null, 'messages.errors.updateFailed.settings')
+    if (saved) {
+      settle({ ...sent, revoke_on_renewal: true })
+      // A certificate a policy holds is left valid: the answer says how many of each
+      const { revoked_count: revoked, held_count: held } = saved.data || {}
+      if (held) showWarning(t('acme.supersededHeld', { count: held }))
+      if (revoked || !held) showSuccess(t('acme.supersededRevoked', { count: revoked ?? 0 }))
+    }
     // Read again after a refusal too: some may be revoked
     await onSaved()
     if (!saved) return

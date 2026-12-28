@@ -677,7 +677,7 @@ class TestARecordedFinalRevocationIsNotRevokedAgain:
                 if caller == 'finalize':
                     AcmeService(base_url='http://localhost')._auto_supersede(new, new_id)
                 else:
-                    _revoke_superseded_certificates()
+                    _revoke_superseded_certificates(None)
             assert old_id not in [c.kwargs.get('cert_id') for c in local.call_args_list]
             assert self._record_kept(app, record_id) == ('keyCompromise', EARLY)
         finally:

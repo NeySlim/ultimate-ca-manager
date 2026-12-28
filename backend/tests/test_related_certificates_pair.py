@@ -551,7 +551,7 @@ def test_acme_supersede_leaves_the_new_partner_valid(app, auth_client, create_ca
             if caller == 'finalize':
                 AcmeService(base_url='http://localhost')._auto_supersede(new, b['id'])
             else:
-                assert _revoke_superseded_certificates() >= 1
+                assert _revoke_superseded_certificates(None)[0] >= 1
         assert _revoked(app, a['id'], b['id']) == [True, False]
     finally:
         _restore_config(app, 'acme.revoke_on_renewal', previous)

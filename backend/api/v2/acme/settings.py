@@ -1,6 +1,6 @@
 """ACME settings and stats routes"""
 import json
-from flask import request
+from flask import g, request
 from models import db, AcmeOrder, SystemConfig, CA, Certificate
 from services.audit_service import AuditService
 from services.cert_service import CertificateService
@@ -60,12 +60,14 @@ def _count_superseded_certificates():
     ).count()
 
 
-def _revoke_superseded_certificates():
-    """Revoke all superseded Local ACME server certificates"""
+def _revoke_superseded_certificates(user):
+    """``(revoked, held)``: the superseded certificates of the local ACME server revoked for *user*, and those
+    left because a policy submits their revocation to approval, as a renewal leaves them (``renewal_choice``)."""
+    from services.approval_gate import renewal_choice
     orders = _supersedable_orders()
 
     if not orders:
-        return 0
+        return 0, 0
 
     current_cert_ids = set()
     seen_identifiers = set()
@@ -79,7 +81,7 @@ def _revoke_superseded_certificates():
 
     superseded_ids = all_cert_ids - current_cert_ids
     if not superseded_ids:
-        return 0
+        return 0, 0
 
     from services.cert.issued_lookup import row_revoked
     # Revoked by its row or by its CA's record of its serial: left as it is
@@ -88,9 +90,12 @@ def _revoke_superseded_certificates():
         Certificate.revoked == False
     ).all() if not row_revoked(cert)]
 
-    revoked_count = 0
+    revoked_count = held_count = 0
     for cert in superseded:
         try:
+            if renewal_choice(user, cert)[1] is not None:
+                held_count += 1
+                continue
             CertificateService.revoke_certificate(
                 cert_id=cert.id, reason='superseded', username='system', revoke_related=False
             )
@@ -98,7 +103,7 @@ def _revoke_superseded_certificates():
         except Exception as e:
             logger.warning(f"Failed to revoke superseded cert {cert.id}: {e}")
 
-    return revoked_count
+    return revoked_count, held_count
 
 
 @bp.route('/api/v2/acme/settings', methods=['GET'])
@@ -360,20 +365,22 @@ def update_acme_settings():
         return _err
 
     # Revoke existing superseded certs if requested
-    revoked_count = 0
+    revoked_count = held_count = 0
     if data.get('revoke_on_renewal') and data.get('revoke_superseded'):
-        revoked_count = _revoke_superseded_certificates()
+        revoked_count, held_count = _revoke_superseded_certificates(getattr(g, 'current_user', None))
 
     AuditService.log_action(
         action='acme_settings_update',
         resource_type='acme',
         resource_name='ACME Settings',
-        details=f'Updated ACME server settings' + (f', revoked {revoked_count} superseded cert(s)' if revoked_count else ''),
+        details='Updated ACME server settings'
+                + (f', revoked {revoked_count} superseded cert(s)' if revoked_count else '')
+                + (f', {held_count} left valid: their revocation needs approval' if held_count else ''),
         success=True
     )
 
     return success_response(
-        data={**data, 'revoked_count': revoked_count},
+        data={**data, 'revoked_count': revoked_count, 'held_count': held_count},
         message='ACME settings updated'
     )
 
