@@ -34,6 +34,7 @@ import { UploadCRLModal } from './UploadCRLModal'
 import { PublicationNotice } from '../../components/PublicationNotice'
 import { CASideDetails } from './CASideDetails'
 import { tagsOf } from '../../lib/caTags'
+import { TrustRootLink } from './TrustRootLink'
 import { CAStatePill, CAMarks } from './CAState'
 import { nameOfCA, issueBlockReason } from './caTree'
 
@@ -236,6 +237,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
                 <>
                   {parent ? <button type="button" className="text-link" data-ca-pick={parent.id} onClick={() => pick(parent.id)}>{nameOfCA(parent)}</button>
                     : root ? t('cas.side.selfSigned') : (ca.issuer || '—')}
+                  {root && !revokedCa && !pending && <span className="sub"><TrustRootLink /></span>}
                   {crossFrom.map((c) => <span key={c.id} className="sub">{t('cas.side.crossIssuedBy', { name: nameOfCA(c) })}</span>)}
                 </>
               )],

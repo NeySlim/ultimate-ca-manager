@@ -16,7 +16,7 @@ vi.mock('../../contexts', () => ({
 }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ permissions: ['*'] }) }))
 vi.mock('../../services', () => ({
-  certificatesService: {}, casService: svc.cas,
+  certificatesService: {}, casService: svc.cas, crlService: { getForCA: vi.fn().mockResolvedValue({ data: null }) },
   userCertificatesService: {}, truststoreService: {},
 }))
 

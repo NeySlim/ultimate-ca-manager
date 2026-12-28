@@ -1,6 +1,6 @@
 /** The state of the backups in a sentence, its tone in a word and an icon too, and what can be done from it. */
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, opts) => (opts ? `${key} ${JSON.stringify(opts)}` : key), i18n: { language: 'en' } }),
@@ -31,8 +31,20 @@ describe('BackupStatus', () => {
   it('says how old the last archive is and what comes next', () => {
     show({ enabled: true, frequency: 'weekly', retention_days: 30, stored_count: 3, last_archive_age_seconds: 7200, password_set: true })
     expect(state()).toHaveTextContent('settings.backupLast')
-    expect(state()).toHaveClass('good')
+    expect(state()).not.toHaveClass('good')
     expect(screen.getByText(/settings\.backupPlanned .*"count":30/)).toBeInTheDocument()
+  })
+
+  it('says that the archives share the fate of the server, unless the cluster keeps them', () => {
+    const stored = { enabled: true, frequency: 'daily', stored_count: 1, last_archive_age_seconds: 60, password_set: true }
+    show(stored)
+    expect(screen.getByTestId('backup-local')).toHaveTextContent('settings.backupLocalNote')
+    cleanup()
+    show(stored, { shared: true })
+    expect(screen.queryByTestId('backup-local')).toBeNull()
+    cleanup()
+    show({ enabled: false, stored_count: 0 })
+    expect(screen.queryByTestId('backup-local')).toBeNull()
   })
 
   it('does not call dated archives it cannot vouch for a backup', () => {

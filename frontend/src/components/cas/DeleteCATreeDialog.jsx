@@ -29,7 +29,8 @@ function refusalText(t, blocker) {
   return `${blocker.ca_name}: ${blocker.message}${names}`
 }
 
-export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
+/** hsm: a CA the caller sees keeps its key in an HSM, which the deletion never destroys */
+export function DeleteCATreeDialog({ ca, tree, hsm = false, onClose, onDeleted, onMutate }) {
   const { t } = useTranslation()
   const [cascade, setCascade] = useState(false)
   const [typed, setTyped] = useState('')
@@ -83,6 +84,7 @@ export function DeleteCATreeDialog({ ca, tree, onClose, onDeleted, onMutate }) {
         {cascade && (
           <>
             <p className="notice bad" data-testid="ca-delete-tree-stops"><Icon name="block" /><span>{t('cas.deleteTree.stops')}</span></p>
+            {hsm && <p className="notice" data-testid="ca-delete-tree-hsm"><Icon name="chip" /><span>{t('confirmDelete.hsmKeysStay')}</span></p>}
             {toRevoke > 0 && (
               <div className="notice warn" data-testid="ca-delete-tree-cabf"><Icon name="warning" />
                 <span>{t('cas.deleteTree.cabfRevoke', { count: toRevoke })}

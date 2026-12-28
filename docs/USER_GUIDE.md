@@ -83,11 +83,11 @@ Open **Certificates** > **Certificates**.
 
 **Making a template from a certificate.** **Create template from certificate**, in the same menu, opens the template editor filled from the certificate: O, OU, C, ST and L of its subject (the common name and email belong to each request), key usage, extended key usages, validity, the template type its usages match, the key type when templates support it, the certificate policies without qualifiers and, first, a CA/Browser Forum validation type OID (DV, OV, IV or EV) even when it carries the CA's CPS (anyPolicy is then left out, as a template refuses it beside that OID), qcStatements and the extensions UCM accepts. **Enforce the allowed SAN types** is on, for the name types the certificate has. Nothing is saved before **Create**; the name proposed is the common name followed by "template", numbered when taken. It needs the right to write templates.
 
-**Renewing.** **Renew** replaces the certificate in place: same identifier, new key, serial and validity. One window shows the end date now and once renewed, and lets you change the duration, the only thing that may change. It warns when the CA expires first, or when the renewed certificate would not last longer. The same window says what becomes of the old certificate, see below. A revoked certificate cannot be renewed, nor one whose private key the server does not hold (enrolled by a device, or imported without its key): renew it through its enrollment protocol, sign a new request or issue a new certificate. When a private key may be exposed, choose **Revoke it instead**: a renewal is not the answer.
+**Renewing.** **Renew** replaces the certificate in place: same identifier, new key, serial and validity. One window shows the end date now and once renewed, and lets you change the duration, the only thing that may change. It warns when the CA expires first, or when the renewed certificate would not last longer. The same window says what becomes of the previous version, see below. A revoked certificate cannot be renewed, nor one whose private key the server does not hold (enrolled by a device, or imported without its key): renew it through its enrollment protocol, sign a new request or issue a new certificate. When a private key may be exposed, choose **Revoke it instead**: a renewal is not the answer.
 
-**The old certificate after a renewal.** It is kept with its key, so a server that still uses it goes on working while you install the new one. The renewal window, the renewal of a selection and the automatic renewal settings offer four choices:
+**The previous version after a renewal.** It is kept with its key, so a server that still uses it goes on working while you install the new one. The renewal window, the renewal of a selection and the automatic renewal settings offer four choices:
 
-- **Revoke it once the new one is deployed** (the default): UCM revokes it one hour after every deployment of the certificate sent the new one and reloaded the service. Without a deployment, or when one reloads nothing, UCM cannot tell when the new certificate is in use: the old one stays valid until its end, and the window says so.
+- **Revoke it once the new one is deployed** (the default): UCM revokes it one hour after every deployment of the certificate sent the new one and reloaded the service. Without a deployment, or when one reloads nothing, UCM cannot tell when the new certificate is in use: the previous version stays valid until its end, and the window says so.
 - **Revoke it after a number of days**, deployed or not.
 - **Keep it until its end.**
 - **Revoke it now**: a service that still uses it stops working.
@@ -112,7 +112,7 @@ Open **Certificates** > **Authorities**.
 
 **Creating a CA.** Click **Create CA**. The dialog chooses what to make: a self-signed root, an intermediate signed by a parent CA, or a CA signed by an external CA (CSR). Set the common name, organization, key type and validity. **Without expiry** makes a root, or an intermediate under a CA without expiry, whose notAfter is 9999-12-31; it is not offered in the CA/Browser Forum mode. RSA 4096 or ECDSA P-384 are sensible choices; ML-DSA keys are offered too. EdDSA (Ed25519, Ed448) suits only clients that verify it (OpenSSL, Go, Java 15 and later): web browsers, Windows (CryptoAPI/CNG) and SCEP clients reject what such a CA issues. **Import**, in the ⋯ menu of the page head, brings in an existing CA certificate, with or without its private key.
 
-**Setting up a PKI.** **Set up a PKI**, in the page head and on the empty page (the first-run card of the overview leads there too), builds a first hierarchy in one dialog of four steps. **Address**: the protocol address every CRL, OCSP and AIA pointer starts with; it must be plain HTTP and reachable by the clients, and it can be set there with `write:settings` and `admin:settings` (a global setting). **Root**: an existing root, or a new one from a name, organization, country, key type and validity in years, its CRL, OCSP and AIA pointers turned on. **Issuing CA**: the root is read again, then an existing issuing CA is reused or a new one created under it, and the first CRLs are produced with `write:crl`. **Check**: the pointers the issuing CA's certificate actually carries, and those of the certificates it will issue. The certificate of an intermediate CA copies its parent's CRL, OCSP and AIA pointers as they are when it is signed, and nothing adds them afterwards: a pointer turned on later on the parent only reaches a new intermediate. The button of each step says what it creates or saves; closing keeps what was created and a reopening picks it up. An HSM key, a CA signed by an external CA or advanced settings go to **Create CA**. It needs `write:cas` and `read:settings`.
+**Setting up a PKI.** **Set up a PKI**, in the page head and on the empty page (the first-run card of the overview leads there too), builds a first hierarchy in one dialog of four steps. **Address**: the protocol address every CRL, OCSP and AIA pointer starts with; it must be plain HTTP and reachable by the clients, and it can be set there with `write:settings` and `admin:settings` (a global setting). **Root**: an existing root, or a new one from a name, organization, country, key type and validity in years, its CRL, OCSP and AIA pointers turned on. **Issuing CA**: the root is read again, then an existing issuing CA is reused or a new one created under it, and the first CRLs are produced with `write:crl`. **Check**: the pointers the issuing CA's certificate actually carries, and those of the certificates it will issue. The certificate of an intermediate CA copies its parent's CRL, OCSP and AIA pointers as they are when it is signed, and nothing adds them afterwards: a pointer turned on later on the parent only reaches a new intermediate. The button of each step says what it creates or saves; closing keeps what was created and a reopening picks it up. An HSM key, a CA signed by an external CA or advanced settings go to **Create CA**. It needs `write:cas` and `read:settings`. The last step links to [Have the root trusted](#have-the-root-trusted): devices refuse the certificates until they hold the root.
 
 **Duplicating a CA.** **Duplicate**, in the ⋯ menu of a CA, opens the creation dialog prefilled from it: type, parent CA (only while it can sign), the subject without its common name, key type and size (on the same HSM provider while it is connected), validity, path length, name constraints, the CA name in URLs, digest, RSA scheme, compliance profile, key usage, serverAuth, and the policy constraints, inhibitAnyPolicy and SIA addresses. The common name is left empty on purpose: RFC 5280 allows two CAs with the same name, but many clients then build the wrong chain, so enter a new one. A new key is always generated; the serial number, key identifiers, signature and dates are never copied. The CRL distribution point, OCSP, AIA, the CPS and the other settings of the CA details are not taken at creation: set them again on the new CA. A notice above the form lists what was not carried over. A revoked, expired or keyless CA can be duplicated too. It needs the right to create a CA (write:cas).
 
@@ -140,8 +140,9 @@ Offline mode prevents a CA from signing anything (CSRs, certificates, intermedia
 
 1. Select the CA
 2. Choose **Take Offline** in its ⋯ menu
-3. Confirm, then enter and confirm a password of at least 12 characters that also meets the user password policy (mixed case, digit, symbol by default)
-4. Choose a mode:
+3. Read until when the CRL of the CA holds. UCM cannot sign one while the CA is offline: once it has ended, clients that check revocation may refuse what the CA issued. If it ends before your next ceremony, or if there is none, choose 90, 180 or 365 days and click **Publish the CRL** (`write:crl`). The duration becomes the CRL validity of the CA
+4. Click **Continue**, then enter and confirm a password of at least 12 characters that also meets the user password policy (mixed case, digit, symbol by default)
+5. Choose a mode:
    - **Password Protected**: key stays in the database, re-wrapped under your password (plus the master key on top). Restore = enter password.
    - **Key File Exported**: key is exported as a password-encrypted PKCS#8 PEM and **deleted from UCM**. Restore = re-upload file + password. The downloaded file is the only copy: store it safely.
 
@@ -156,6 +157,58 @@ The CA list shows an **Offline** badge while offline. Existing CRLs continue to 
 5. The CA returns to its previous status and resumes signing
 
 ⚠️ Lose the password (or the file in file-exported mode) and the CA is unrecoverable: there is no master override.
+
+### Have the root trusted
+
+A device accepts the certificates of your PKI once it trusts your root. Install the root certificate only: never an intermediate, which the servers send, and never a private key.
+
+1. Open the root CA, then its ⋯ menu > **Export**, and take the certificate in PEM. If a system asks for a `.crt` file, rename it
+2. Read the SHA-256 fingerprint in the details of the CA
+3. Compare it on each device before you accept. Give it by another way than the file: whoever makes a device trust another root can pass for any site
+
+#### Windows
+- *One computer*, in a command prompt opened as administrator: `certutil -addstore -f Root root.crt`
+- *A domain*: in Group Policy Management, edit a policy linked to the computers, open *Computer Configuration, Policies, Windows Settings, Security Settings, Public Key Policies*, then import the file under *Trusted Root Certification Authorities*. The computers take it when they next refresh their policies, or at once with `gpupdate /force`
+
+Edge and Chrome read this store.
+
+#### Firefox
+On Windows and macOS, recent versions accept the roots an administrator installed in the system. Elsewhere: *Settings, Privacy & Security, Certificates, View Certificates, Authorities, Import*, and tick the trust for websites. For many computers, use the `Certificates` policy of Firefox.
+
+#### macOS
+Import the file in *Keychain Access*, keychain *System*, open the certificate, then *Trust, When using this certificate: Always Trust*. In a terminal:
+
+```bash
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain root.crt
+```
+
+#### iPhone and iPad
+1. Open the file on the device, then install the profile it brings, in *Settings*
+2. Turn the root on in *Settings, General, About, Certificate Trust Settings*. Without this step it is installed but not trusted
+
+A root sent by a device management tool (MDM) needs no second step.
+
+#### Android
+In *Settings*, search for *CA certificate* and install the file: the place depends on the brand. Chrome accepts it, but many applications ignore the roots a user adds.
+
+#### Linux
+Debian and Ubuntu (the file must end in `.crt`):
+
+```bash
+sudo cp root.crt /usr/local/share/ca-certificates/
+sudo update-ca-certificates
+```
+
+RHEL and Fedora:
+
+```bash
+sudo cp root.crt /etc/pki/ca-trust/source/anchors/
+sudo update-ca-trust
+```
+
+Firefox, Java and some other programs keep a list of their own.
+
+⚠️ A root is never revoked: when it is retired, or its key exposed, remove it from every device.
 
 ### Unique Subject
 
@@ -272,7 +325,7 @@ Open **Enrollment** > **Deployment** (administrators) to push certificates and C
 
 - **Targets**: the servers UCM reaches over SSH or HTTP. **Deploy a certificate** opens the four-step assistant, which asks for the certificate at its third step.
 - **History**: the last 200 deliveries, each with its certificate, its target and its result, the cause of a failure and **Retry**.
-- **Automatic renewal**: whether the server renews by itself, how long before expiry, and which sources: certificates issued by the server (form, signed requests), SCEP, ACME, EST, and **Approved requests** for certificates issued through an approval. **Old certificate** sets what becomes of the certificates renewals replace, for automatic renewal and as the first choice of every renewal window.
+- **Automatic renewal**: whether the server renews by itself, how long before expiry, and which sources: certificates issued by the server (form, signed requests), SCEP, ACME, EST, and **Approved requests** for certificates issued through an approval. **Previous version** sets what becomes of the certificates renewals replace, for automatic renewal and as the first choice of every renewal window.
 
 ### Timestamping
 
@@ -383,7 +436,7 @@ Open **Administration** > **HSM**. Providers hold CA private keys in hardware or
 
 **Time limit per call (seconds)**, in the provider form, is how long UCM waits for the module (15 seconds by default). The rest of UCM goes on meanwhile.
 
-Creating a CA on an HSM key, an existing one or one generated for it, needs the `read:hsm` permission besides `write:cas` (`write:ssh_cas` for an SSH CA).
+Creating a CA on an HSM key, an existing one or one generated for it, needs the `read:hsm` permission besides `write:cas` (`write:ssh_cas` for an SSH CA). Deleting the CA leaves its key in the module, where it can still sign: delete the key on this page to destroy it.
 
 ### Import and Export
 
@@ -416,7 +469,7 @@ Open **Administration** > **Settings** (administrators). One section shows at a 
 
 **Find a setting** opens the section that holds a setting from a word of its name. A change waits for the **Save** of its section, shown in the page head with what changed; leaving with changes pending asks whether to keep editing, discard or save. A test, an import or a list (providers, webhooks, backups) acts at once.
 
-- **Backup** says when the last backup was made, or that there is none, then offers **Create Backup** and **Restore from a file**. In HA mode archives are stored in PostgreSQL.
+- **Backup** says when the last backup was made, or that there is none, then offers **Create Backup** and **Restore from a file**. An archive holds neither the keys kept in an HSM nor the audit log. The archives are kept on the server and are lost with it: download the ones you keep to another place. In HA mode they are stored in PostgreSQL.
 - **Scheduler** shows the scheduled tasks, with their last run and a **Run now**.
 - **Updates and about** installs updates (in HA mode on DEB and RPM, the nodes one at a time) and shows system information and, for administrators, **Check FIPS readiness** and **Check profile** (the compliance profile check), which list what would be refused and change nothing; **Default profile for new CAs** sets the profile a CA receives when none is chosen.
 

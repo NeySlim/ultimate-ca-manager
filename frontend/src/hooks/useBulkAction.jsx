@@ -173,6 +173,8 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
   const named = asked?.items.map((item) => ({ id: item.id, name: nameOf(item), certificate: item }))
   // The server refuses a valid certificate until it is revoked
   const valid = type === 'certificates' && asked?.action === 'delete' ? asked.items.filter(stillValid) : []
+  // Deleting a CA never destroys a key its HSM holds
+  const inHsm = type === 'cas' && asked?.action === 'delete' && asked.items.some((item) => item.uses_hsm)
 
   const dialogs = (
     <>
@@ -182,7 +184,7 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
       )}
       {(asked?.action === 'renew' || asked?.action === 'delete') && (
         <BulkConfirmDialog title={title} message={t(asked.action === 'delete' ? `confirmDelete.effect.${EFFECT[type]}` : 'bulk.renewEffect')}
-          note={valid.length > 0 && t('bulk.stillValid', { count: valid.length })}
+          note={valid.length > 0 ? t('bulk.stillValid', { count: valid.length }) : inHsm && t('confirmDelete.hsmKeysStay')}
           alternative={valid.length > 0 && canRevoke && { label: t('bulk.revokeFirst'), onClick: () => setAsked({ action: 'revoke', items: valid }) }}
           items={named} refused={oldInvalid || (valid.length > 0 && valid.length === asked.items.length)} confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
           onConfirm={() => execute(asked.action, asked.items, SEND[`${type}:${asked.action}`])} onClose={close}>

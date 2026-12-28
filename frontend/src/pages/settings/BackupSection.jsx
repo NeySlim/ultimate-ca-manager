@@ -87,7 +87,7 @@ export default function BackupSection({
 
   return (
     <>
-      <BackupStatus schedule={backupSchedule} limits={backupMeta.restore_limits} canCreate={canWriteSettings} canRestore={isAdmin} running={backupRunning}
+      <BackupStatus schedule={backupSchedule} shared={sharedStore} limits={backupMeta.restore_limits} canCreate={canWriteSettings} canRestore={isAdmin} running={backupRunning}
         onCreate={onCreate} onRestoreFile={onRestoreFile} />
       <SettingsGroup legend={t('settings.backupScheduleGroup')} wide>
         <Select id="set-backup_frequency" label={t('settings.backupFrequency')} disabled={locked}

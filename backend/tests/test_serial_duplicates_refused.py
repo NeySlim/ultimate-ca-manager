@@ -11,6 +11,7 @@ from models import CA, Certificate, db
 from utils.serial_duplicates import duplicates_in_database, duplicates_in_rows
 
 from tests.test_backup_restore_failfast import PASSWORD, _forged, _service
+from tests.test_renewal_in_place import _renew, _state, ca, leaf, rows  # noqa: F401
 
 SERIAL = '424242'
 
@@ -24,6 +25,9 @@ def _states_the_procedure(message):
     assert 'docs/' not in message and '.md' not in message
     assert 'Delete all but one' in message and 'revoked row still counts' in message
     assert 'Then restart UCM' in message and '_migrations' not in message
+    # Revoking a duplicate revokes the one in service: the renewal comes first
+    assert 'revoking one of them revokes them all' in message
+    assert message.index('renew it') < message.index('Then revoke and delete')
 
 
 def test_the_database_listing_names_each_pair_and_its_rows():
@@ -242,3 +246,43 @@ def test_a_row_held_behind_a_shared_serial_is_logged_with_what_it_waits_for(app,
         check_pending_serial_index(app)
     warning = next(r.getMessage() for r in caplog.records if PENDING_KEY in r.getMessage())
     assert 'CA ca-x serial a waits for 16' in warning and 'x1' not in warning
+
+
+def _twin_of(app, cid):
+    with app.app_context():
+        row = db.session.get(Certificate, cid)
+        twin = Certificate(refid=str(uuid.uuid4()), descr='twin', caref=row.caref, crt=row.crt, serial_number=row.serial_number,
+                           subject=row.subject, issuer=row.issuer, cert_type=row.cert_type,
+                           valid_from=row.valid_from, valid_to=row.valid_to)
+        db.session.add(twin)
+        db.session.commit()
+        return twin.id
+
+
+def _duplicates(app, caref):
+    with app.app_context():
+        return [d['ids'] for d in duplicates_in_database(db.session.connection()) if d['caref'] == caref]
+
+
+def test_the_procedure_keeps_a_valid_certificate_in_service(app, auth_client, no_serial_index, ca, leaf):  # noqa: F811
+    """Renew first, then revoke and delete the serial: nothing in service is revoked, and each serial is held once."""
+    cid = leaf()
+    twin = _twin_of(app, cid)
+    assert auth_client.delete(f'/api/v2/certificates/{twin}').status_code == 409
+    _renew(app, cid)
+    assert auth_client.post(f'/api/v2/certificates/{twin}/revoke', json={'reason': 'superseded'}).status_code == 200
+    assert not _state(app, cid)['revoked']
+    [ids] = _duplicates(app, ca['refid'])
+    assert twin in ids and cid not in ids
+    for row in ids[1:]:
+        assert auth_client.delete(f'/api/v2/certificates/{row}').status_code in (200, 204)
+    assert _duplicates(app, ca['refid']) == []
+    assert auth_client.get(f'/api/v2/certificates/{cid}').get_json()['data']['revoked'] is False
+
+
+def test_revoking_a_duplicate_revokes_the_one_in_service(app, auth_client, no_serial_index, ca, leaf):  # noqa: F811
+    """Why the renewal comes first: a CRL entry is a serial (RFC 5280 section 5.1.2.6)."""
+    cid = leaf()
+    twin = _twin_of(app, cid)
+    assert auth_client.post(f'/api/v2/certificates/{twin}/revoke', json={'reason': 'superseded'}).status_code == 200
+    assert auth_client.get(f'/api/v2/certificates/{cid}').get_json()['data']['revoked'] is True

@@ -893,7 +893,7 @@
     "range_one": "{{start}}–{{end}} de {{count, number}} certificado",
     "range_other": "{{start}}–{{end}} de {{count, number}} certificados",
     "range_zero": "{{start}}–{{end}} de {{count, number}} certificados",
-    "searchPlaceholder": "Nombre, descripción, emisor, número de serie…",
+    "searchPlaceholder": "Name, alternative name, authority, serial number…",
     "searchLabel": "Buscar un certificado",
     "noMatchTitle": "Ningún certificado coincide",
     "noMatchHint": "Cambie la búsqueda o quite los filtros activos.",
@@ -1273,7 +1273,7 @@
       "parent_crl_not_regenerated": "No se pudo regenerar la CRL de la CA padre: la CRL servida actualmente aún no incluye esta CA. Revise la CA padre y regenere su CRL.",
       "parent_cdp_disabled": "El CDP está deshabilitado en la CA padre: ninguna CRL publica esta revocación, los clientes solo la conocen por OCSP.",
       "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
-      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, relying parties learn it through OCSP only."
+      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, clients learn it through OCSP only."
     },
     "certificateOnly": "Solo certificado",
     "certificateOnlyBanner": "Esta CA solo tiene su certificado, sin clave privada: no puede firmar certificados ni CRL, ni ponerse fuera de línea. Importe su clave privada para que pueda firmar.",
@@ -1984,9 +1984,20 @@
         "revoked": "Revoked"
       },
       "revokeTitle": "Revoke the replaced certificate",
-      "revokeWarning": "Clients stop trusting this older certificate. The CA keeps its current one.",
+      "revokeWarning": "Clients stop trusting this replaced certificate. The CA keeps its current one.",
       "revoked": "Replaced certificate revoked"
-    }
+    },
+    "offlineCrl": {
+      "ends": "Its CRL ends on {{date}}, and UCM cannot sign the next one while the CA is offline: after that date, clients that check revocation may refuse what it issued.",
+      "ended": "Its CRL ended on {{date}}, and UCM cannot sign the next one while the CA is offline: clients that check revocation may refuse what it issued.",
+      "none": "This CA has no CRL, and UCM cannot sign one while it is offline: clients that check revocation may refuse what it issued.",
+      "publishFirst": "Publish a long CRL first",
+      "publish": "Publish the CRL",
+      "hint": "It also becomes the validity of the next CRLs of this CA.",
+      "published": "CRL published, valid until {{date}}",
+      "failed": "The CRL could not be published"
+    },
+    "trustRoot": "Have the root trusted"
   },
   "csrs": {
     "uploadCSR": "Subir CSR",
@@ -2604,7 +2615,7 @@
     "http01DownloadFile": "Descargar archivo del desafío",
     "verifyChallenge": "Verificar desafío",
     "recordAdded": "I have added the record",
-    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the authority until you do.",
+    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the CA until you do.",
     "forceVerify": "Forzar verificación",
     "dnsResolverMode": "Resolvers DNS-01",
     "dnsResolverModeAuto": "Automático: los indicados, autoritativos, públicos y luego el del sistema",
@@ -2645,7 +2656,7 @@
     "allowLoopbackUpstream": "Permitir CA ACME en loopback",
     "allowLoopbackUpstreamDesc": "Permite el tráfico ACME a 127.0.0.1 para un Pebble/step-ca coubicado. Los metadatos de la nube siguen bloqueados.",
     "revokeOnRenewal": "Revocar certificado antiguo tras renovación",
-    "revokeOnRenewalDesc": "Revocar automáticamente el certificado anterior con el motivo 'superseded' al emitir uno nuevo",
+    "revokeOnRenewalDesc": "The previous version is revoked, with the reason superseded, once its deployments use the new one, or at once when none of them can prove it.",
     "renewalPolicy": "Política de renovación",
     "revokeExistingSuperseded_one": "Revocar también {{count}} certificado ya reemplazado",
     "revokeExistingSuperseded_other": "Revocar también {{count}} certificados ya reemplazados",
@@ -4556,7 +4567,7 @@
     "backupLost": "La copia de seguridad se detuvo antes del final: iníciela de nuevo",
     "backupReady": "El archivo {{filename}} está listo",
     "createBackup": "Crear respaldo",
-    "createBackupDesc": "Cree una copia de seguridad con todos los datos (base de datos, certificados, CAs, usuarios, configuración). La copia de seguridad se cifrará con su contraseña.",
+    "createBackupDesc": "Certificates, CAs, private keys, users and settings, encrypted with your password. Not in the archive: the keys held in an HSM and the audit log.",
     "creating": "Creando...",
     "currentCertificate": "Certificado actual",
     "currentVersion": "Versión actual",
@@ -4840,7 +4851,7 @@
     "majorUpgradeInitiated": "Actualización a UCM {{version}} iniciada. El servicio se reiniciará en breve.",
     "majorUpgradeDocker": "Contenedor: para actualizar, despliegue la imagen {{image}} (cambie la etiqueta de la imagen y vuelva a crear el contenedor, o ejecute helm upgrade con ella).",
     "expiryCheckResult": "Comprobación completada: {{count}} alerta(s) enviada(s)",
-    "expiryCheckUndelivered": "{{count}} alert(s) sent. Not delivered to {{list}}",
+    "expiryCheckUndelivered": "Alerts sent: {{count}}. Not delivered to {{list}}",
     "expiryCheckSkipped": "Comprobación no ejecutada: otro nodo la está ejecutando",
     "theme": "Tema",
     "timezone": "Zona horaria",
@@ -5442,6 +5453,7 @@
     "backupNever": "Aún no hay ninguna copia: si se pierde este servidor, se pierden sus claves y certificados",
     "backupNoneProven": "Ninguna copia almacenada se pudo verificar: cree una nueva",
     "backupLast": "Última copia {{ago}}",
+    "backupLocalNote": "The archives are kept on this server and are lost with it: download the ones you keep to another place.",
     "backupNotPlanned": "La copia automática está desactivada.",
     "backupLastFailed": "La última copia automática falló: {{reason}}",
     "restoreFromFile": "Restaurar desde un archivo",
@@ -9148,7 +9160,7 @@
       "deploy_delivery": "Despliegues de certificados",
       "ad_connector_health": "Estado de Active Directory",
       "session_cleanup": "Limpieza de sesiones",
-      "previous_certificates": "Replaced certificates"
+      "previous_certificates": "Previous versions of certificates"
     },
     "colNote": "Último resultado",
     "imminent": "inminente",
@@ -11082,7 +11094,8 @@
     "title": "¿Eliminar «{{name}}»?",
     "effect": {
       "certificate": "Se quita de UCM, con la clave privada que UCM guarda. No se puede deshacer.",
-      "ca": "Se quita de UCM, con la clave privada que UCM guarda: ya no se podrá firmar nada con ella.",
+      "ca": "Se quita de UCM, con la clave privada que UCM guarda. No se puede deshacer.",
+      "caHsm": "Removed from UCM. Its key stays in the HSM, where it can still sign: delete it on the HSM page to destroy it.",
       "truststore": "UCM deja de confiar en él al comprobar una cadena de certificados.",
       "template": "Ya no se ofrece al emitir. Se rechaza mientras un certificado o un perfil de inscripción la use.",
       "sshCa": "Se elimina con su clave privada, sus hosts y sus tokens de inscripción. Se rechaza mientras tenga certificados.",
@@ -11104,7 +11117,8 @@
       "user": "Its open approval requests are cancelled; decided requests stay, under its name.",
       "certificate": "The approval requests about it stay.",
       "group": "A group that approves the requests of a policy is not deleted: choose another one in the policy first."
-    }
+    },
+    "hsmKeysStay": "A key held in an HSM stays there, where it can still sign: delete it on the HSM page to destroy it."
   },
   "forbiddenPage": {
     "title": "No tiene acceso a esta página",
@@ -11121,7 +11135,7 @@
     "keep": "Keep it until its end",
     "kept": "The previous version stays valid until its end",
     "mark": "Replaced",
-    "mscaKept": "The old certificate stays valid until {{date}}, unless you revoke it.",
+    "mscaKept": "The previous version stays valid until {{date}}, unless you revoke it.",
     "state": {
       "revoked": "Revoked on {{date}}",
       "held": "On hold since {{date}}",
@@ -11132,7 +11146,7 @@
       "waiting": "Valid until {{date}}, or revoked once the new certificate is deployed"
     },
     "choice": {
-      "label": "Old certificate",
+      "label": "Previous version",
       "after_deployment": "Revoke it once the new one is deployed",
       "after_days": "Revoke it after a number of days",
       "keep": "Keep it until its end",

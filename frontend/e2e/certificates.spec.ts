@@ -105,7 +105,7 @@ test('the old certificate of a renewal stays valid, its revocation planned, canc
   const dialog = page.getByRole('dialog', { name: `Renew ${cert.common_name}` })
   // Without a deployment, the default says it keeps the old one
   await expect(dialog.getByTestId('old-certificate-effect')).toContainText('without a deployment')
-  await dialog.getByLabel('Old certificate').selectOption({ label: 'Revoke it after a number of days' })
+  await dialog.getByLabel('Previous version').selectOption({ label: 'Revoke it after a number of days' })
   await dialog.getByRole('button', { name: 'Renew the certificate' }).click()
   await page.getByRole('dialog', { name: 'Renewal complete' }).getByRole('button', { name: 'Close', exact: true }).click()
 

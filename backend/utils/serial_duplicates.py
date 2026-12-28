@@ -22,8 +22,10 @@ ROWS_OF_COVERED = f"SELECT id, caref, serial_number FROM certificates WHERE {_CO
 _ROWS = f"SELECT id, caref, serial_number, crt FROM certificates WHERE {_COVERED} ORDER BY id"
 # Self-contained: packages ship no docs/, so the message is the procedure
 CLEANUP = ("Delete all but one certificate of each listed serial on the installation that holds "
-           "them, found by the certificate ids and stored spellings shown with it where there are any (revoke it first if it is in use; a revoked row still counts), until each serial "
-           "appears once under its CA. Then restart UCM: while this warning stands, every start runs step "
+           "them, found by the certificate ids and stored spellings shown with it where there are any (a revoked row still counts), until each serial "
+           "appears once under its CA. A CRL names a certificate by its serial alone, so revoking one of them revokes "
+           "them all: when one is in use, renew it and put the new certificate in service first. Then revoke and delete "
+           "what still carries the serial, the previous version the renewal kept included. Then restart UCM: while this warning stands, every start runs step "
            "144 of the upgrade from 2.254 again, which creates the index and stores every serial in decimal.")
 
 
