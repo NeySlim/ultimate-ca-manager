@@ -5837,6 +5837,7 @@
     "deleteKey": "鍵 {{name}} を削除",
     "keysUnread": "未読み取り",
     "keysUnreadHint": "このHSMの鍵はまだ把握されていません。接続をテストしてから同期してください。",
+    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
     "failure": {
       "credentials_refused": "The module refused the PIN or the credentials",
       "suspended": "The module is suspended: it refused the PIN or the credentials",

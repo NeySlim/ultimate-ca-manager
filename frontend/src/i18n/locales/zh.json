@@ -5837,6 +5837,7 @@
     "deleteKey": "删除密钥 {{name}}",
     "keysUnread": "尚未读取",
     "keysUnreadHint": "尚不知道此 HSM 中的密钥：请先测试连接，再同步。",
+    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
     "failure": {
       "credentials_refused": "The module refused the PIN or the credentials",
       "suspended": "The module is suspended: it refused the PIN or the credentials",

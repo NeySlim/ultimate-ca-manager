@@ -337,7 +337,7 @@ export default function HSMPage() {
   const usesLocalPkcs11 = providers.some((p) => (p.provider_type || p.type) === 'pkcs11')
   const create = canWrite('hsm') ? { label: t('hsm.newProvider'), icon: 'plus', onClick: () => setModal({ kind: 'provider', provider: null }), primary: true } : undefined
 
-  const noKeys = open && unread(open) ? 'hsm.keysUnreadHint' : 'hsm.noKeysInHsm'
+  const noKeys = !open || !unread(open) ? 'hsm.noKeysInHsm' : open.suspended ? 'hsm.keysSuspendedHint' : 'hsm.keysUnreadHint'
   const dock = open && (
     <Dock label={t('atelier.detailOf', { name: t('shell.moduleLabel.hsm') })} tabsLabel={t('atelier.openItem')} activeKey={open.id}
       tabs={[{ key: open.id, title: open.name, icon: 'chip' }]} onClose={() => hsmDock.select(null)}>
@@ -389,7 +389,7 @@ export default function HSMPage() {
                     )} />
                 ))}
               </RecordList>
-              {canWrite('hsm') && <div className="copy-url"><Btn icon="plus" id="hsm-generate" write onClick={() => setModal({ kind: 'key' })}>{t('common.generate')}</Btn></div>}
+              {canWrite('hsm') && !open.suspended && <div className="copy-url"><Btn icon="plus" id="hsm-generate" write onClick={() => setModal({ kind: 'key' })}>{t('common.generate')}</Btn></div>}
             </Section>
           </div>
         )}

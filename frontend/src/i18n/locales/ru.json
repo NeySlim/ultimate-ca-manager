@@ -6063,6 +6063,7 @@
     "deleteKey": "Удалить ключ {{name}}",
     "keysUnread": "Ещё не прочитаны",
     "keysUnreadHint": "Ключи этого HSM ещё не известны: проверьте подключение, затем синхронизируйте их.",
+    "keysSuspendedHint": "UCM asks this HSM nothing while it is suspended: its keys were not read.",
     "failure": {
       "credentials_refused": "The module refused the PIN or the credentials",
       "suspended": "The module is suspended: it refused the PIN or the credentials",

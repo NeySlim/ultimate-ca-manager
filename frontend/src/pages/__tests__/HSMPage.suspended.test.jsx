@@ -151,3 +151,23 @@ describe('the time limit of a call', () => {
     expect(svc.updateProvider.mock.calls[0][1].config).not.toHaveProperty('call_timeout')
   })
 })
+
+describe('the keys of a suspended provider nobody read', () => {
+  const SECTION = '/hsm?item=1&section=keys'
+  it('does not ask for a test it withholds, nor offers to make a key', async () => {
+    served({ ...SUSPENDED, key_count: 0 })
+    renderAtUrl(<HSMPage />, SECTION)
+    const dock = await screen.findByRole('complementary')
+    expect(await within(dock).findByText('hsm.keysSuspendedHint')).toBeInTheDocument()
+    expect(dock).not.toHaveTextContent('hsm.keysUnreadHint')
+    expect(dock.querySelector('#hsm-generate')).toBeNull()
+  })
+
+  it('says how to read them when the module may be asked, and offers to make one', async () => {
+    served({ ...HEALTHY, status: 'unknown', key_count: 0 })
+    renderAtUrl(<HSMPage />, SECTION)
+    const dock = await screen.findByRole('complementary')
+    expect(await within(dock).findByText('hsm.keysUnreadHint')).toBeInTheDocument()
+    expect(dock.querySelector('#hsm-generate')).toBeTruthy()
+  })
+})
