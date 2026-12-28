@@ -148,6 +148,8 @@ export default function RequestCertificateForm({
     ? selectedCa.environment === 'production'
     : formData.environment === 'production'
 
+  const byHand = !formData.dns_provider_id || dnsProviders.find((p) => p.id === formData.dns_provider_id)?.provider_type === 'manual'
+
   const preflightHead = sectionHint({ id: 'acme-preflight', legend: t('acme.preflightTitle'), hint: t('acme.preflightDesc') })
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -176,7 +178,7 @@ export default function RequestCertificateForm({
               { value: '', label: t('acme.manualDns') },
               ...dnsProviders.map(p => ({ value: p.id.toString(), label: p.name + (p.is_default ? ' (' + t('common.default') + ')' : '') }))
             ]}
-            helperText={t('acme.dnsProviderHelper')} />
+            helperText={t(byHand ? 'acme.manualDnsHelper' : 'acme.dnsProviderHelper')} />
         )}
         {hasCaAccounts && (
           <Select id="acme-request-ca" label={t('acme.certificateAuthority')} full value={formData.acme_account_id != null ? String(formData.acme_account_id) : ''}

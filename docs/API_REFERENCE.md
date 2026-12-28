@@ -5404,6 +5404,12 @@ Content-Type: application/json
 }
 ```
 
+With `dns_provider_id`, UCM creates the TXT records, waits for them and carries the order to its certificate
+alone (`auto_polling: true`). Without it, or with a provider of type `manual`, the DNS is manual (`manual_dns:
+true`): the order stays `pending` with the records to create in `order.challenges`, and nothing is submitted to
+the CA until [Verify Challenge](#verify-challenge) is called, however long it takes and across a restart. An order still
+pending after 7 days is removed once it has expired at the CA.
+
 A CSR (`key_source: "csr"`) whose key was [revoked as compromised](#compromised-keys) is refused with `409`
 before any order is opened at the CA.
 
@@ -5424,9 +5430,15 @@ POST /api/v2/acme/client/orders/{order_id}/verify
 Content-Type: application/json
 
 {
-  "domain": "example.com"
+  "domain": "example.com",
+  "force": false
 }
 ```
+
+Both fields are optional; without `domain`, every name of the order is verified. UCM looks for the TXT record (or the
+HTTP-01 file) first: while it is not visible, the answer carries `dns_not_ready` (or `http_not_ready`) with `missing`,
+and nothing is submitted; `force: true` skips that check. On an order with manual DNS, once every name is submitted
+UCM follows the order and finalizes it: read [Get Order Status](#get-order-status) until `issued`.
 
 ### Get Order Status
 ```http

@@ -15,6 +15,9 @@ import { http01Url } from '../protocols/protocolStates'
 import { environmentLabel } from './environmentLabel'
 
 export const MANUAL_DNS = 'manual'
+/** Whether the operator creates the TXT record of *order*: no provider, or the one that writes nothing. */
+export const writtenByHand = (order, dnsProviders = []) => order.challenge_type === 'dns-01' && !order.is_proxy_order
+  && (order.dns_provider_id == null || dnsProviders.find((p) => p.id === order.dns_provider_id)?.provider_type === 'manual')
 const ORDER_TONES = { valid: 'good', issued: 'good', ready: 'good', pending: 'warn', processing: 'warn', validating: 'warn', invalid: 'bad' }
 
 export default function OrderDetailPanel({ order, onClose, onDownloadCert, onViewCertificate, onRenewCertificate, onVerifyChallenge, onCheckOrderStatus,
@@ -31,6 +34,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
   // 'manual' stands for a null dns_provider_id: an order placed with manual DNS has no provider row
   const providerOptions = [{ value: MANUAL_DNS, label: t('acme.manualDns') }, ...dnsProviders
     .filter((p) => p.enabled !== false || p.id === order.dns_provider_id).map((p) => ({ value: String(p.id), label: p.name }))]
+  const byHand = writtenByHand(order, dnsProviders)
   const issued = status === 'issued' || (status === 'valid' && (order.certificate_id || order.error_message))
 
   return (
@@ -39,7 +43,7 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
       <DockBody icon="refresh" title={name} badge={pill} section="order" onSection={() => {}}
         sectionsLabel={t('atelier.sectionsOf', { name })} sections={[['order', t('acme.orderInfo')]]}
         actions={<>
-          {!proxy && canWrite && ['pending', 'processing'].includes(status) && <Btn tone="primary" icon="send" id="acme-order-verify" onClick={() => onVerifyChallenge(order)}>{t('acme.verifyChallenge')}</Btn>}
+          {!proxy && canWrite && ['pending', 'processing'].includes(status) && <Btn tone="primary" icon="send" id="acme-order-verify" onClick={() => onVerifyChallenge(order)}>{t(byHand ? 'acme.recordAdded' : 'acme.verifyChallenge')}</Btn>}
           {!proxy && canWrite && status === 'validating' && <>
             <Btn icon="search" onClick={() => onCheckOrderStatus(order)}>{t('acme.checkStatus')}</Btn>
             <Btn icon="send" onClick={() => onVerifyChallenge(order)}>{t('acme.retryVerification')}</Btn>
@@ -81,8 +85,10 @@ export default function OrderDetailPanel({ order, onClose, onDownloadCert, onVie
               </label>
             )}
           </Section>
-          {status === 'pending' && order.challenges && (
+          {/* The record the operator wrote stays readable while the CA checks it */}
+          {(status === 'pending' || (byHand && ['processing', 'validating'].includes(status))) && order.challenges && (
             <Section title={t('acme.pendingChallenge')}>
+              {byHand && status === 'pending' && <p className="muted small" data-testid="acme-by-hand">{t('acme.recordAddedHint')}</p>}
               {order.challenge_type === 'http-01' && <p className="muted small">{t('acme.http01Hint')}</p>}
               {Object.entries(order.challenges).map(([domain, data]) => (
                 <div key={domain} className="acme-challenge">

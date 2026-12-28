@@ -501,18 +501,16 @@ def request_certificate():
         challenge_info = {}
         challenge_warning = None
         auto_polling = False
-        manual_dns = bool(provider) and provider.provider_type == 'manual'
+        # The provider chosen for this request, not order.dns_provider: none is manual DNS as well
+        manual_dns = challenge_type == 'dns-01' and _writes_by_hand(provider)
         if challenge_type == 'dns-01':
             setup_success, setup_message, challenge_info = client.setup_dns_challenge(order)
             if not setup_success:
                 challenge_warning = setup_message
             elif manual_dns:
-                # Manual provider: the user must place the TXT record themselves,
-                # which can take far longer than any auto-wait. Do NOT auto-submit
-                # (that's what made manual DNS-01 fail, #140) — leave the order
-                # pending so the user adds the record and clicks "Verify" when
-                # ready (the verify endpoint self-checks DNS before submitting).
-                logger.info(f'Order {order.id}: manual DNS provider, awaiting user verification')
+                # The operator writes the TXT record: the order stays pending, nothing submitted,
+                # until they say it is there (#140); /verify reads the DNS first
+                logger.info(f'Order {order.id}: manual DNS, awaiting the operator')
             else:
                 # Automated provider: run the DNS self-check → verify → poll →
                 # finalize flow in a BACKGROUND thread (DNS propagation + CA
@@ -543,6 +541,11 @@ def request_certificate():
     except Exception as e:
         logger.error(f'Failed to create ACME order: {e}')
         return error_response('Failed to create order', 500)
+
+
+def _writes_by_hand(provider) -> bool:
+    """Manual DNS: no provider row, or the provider that publishes nothing."""
+    return provider is None or provider.provider_type == 'manual'
 
 
 def _client_driven_order_error(order):
@@ -675,6 +678,13 @@ def verify_challenges(order_id):
         ok, _err = safe_commit(logger, "Failed to persist verification results")
         if not ok:
             return _err
+
+        # Manual DNS: the operator has done their part, UCM follows the order to its certificate
+        if (all_success and not specific_domain and order.challenge_type == 'dns-01'
+                and order.status in ('validating', 'ready')
+                and _writes_by_hand(db.session.get(DnsProvider, order.dns_provider_id)
+                                    if order.dns_provider_id else None)):
+            _run_auto_poll_background(order.id, order.environment, submitted=True)
 
         return success_response(
             data={
@@ -899,8 +909,49 @@ def _resume_finalization(client, order):
     return 'issued'
 
 
-def _auto_poll_and_finalize(client, order) -> dict:
+def _wait_then_submit(client, order, challenges, result, set_status, touch) -> None:
+    """The first two steps of the automatic path: the DNS wait, then the challenges at the CA."""
+    set_status('processing')
+
+    # 1. Self-check DNS propagation: poll for the expected TXT records up to
+    #    the configured timeout before asking the CA to validate (#140).
+    #    dns_propagation_timeout=0 = operator asked to skip the pre-check
+    #    entirely ("submit immediately", issue #171): no DNS query is issued,
+    #    the CA is told to validate right away.
+    timeout = _dns_propagation_timeout()
+    result['dns_propagation_wait'] = True
+    acme_log(
+        logger,
+        'Auto-poll DNS propagation for order %s: timeout=%ss, domains=%s',
+        order.id, timeout, ', '.join(sorted(challenges)),
+    )
+    if timeout <= 0:
+        logger.info('DNS propagation pre-check skipped (timeout=0)')
+        check = {'ok': True, 'missing': [], 'waited': 0}
+    else:
+        check = _dns_selfcheck(challenges, timeout, on_tick=touch)
+    if check['ok']:
+        logger.info(f'DNS propagation confirmed after {check["waited"]}s')
+    else:
+        logger.warning(
+            f'DNS self-check timed out after {timeout}s; TXT not visible for '
+            f'{check["missing"]}, submitting anyway (CA may still validate)')
+
+    # 2. Submit challenges for validation
+    for domain in challenges:
+        success, msg = client.verify_challenge(order, domain)
+        if success:
+            result['challenge_submitted'] = True
+            logger.info(f'Challenge submitted for {domain}')
+        else:
+            logger.warning(f'Challenge submission failed for {domain}: {msg}')
+
+    set_status('validating')
+
+
+def _auto_poll_and_finalize(client, order, submitted=False) -> dict:
     """Wait for DNS propagation, verify challenges, poll until ready, auto-finalize.
+    *submitted*: the challenges are at the CA already, only the last two steps remain.
 
     Mirrors the renewal service flow (DNS wait → verify → poll → finalize).
     Runs in a background thread (see _run_auto_poll_background), so it honors the
@@ -949,42 +1000,8 @@ def _auto_poll_and_finalize(client, order) -> dict:
             _set_status('pending', result['error'])
             return result
 
-        _set_status('processing')
-
-        # 1. Self-check DNS propagation: poll for the expected TXT records up to
-        #    the configured timeout before asking the CA to validate (#140).
-        #    dns_propagation_timeout=0 = operator asked to skip the pre-check
-        #    entirely ("submit immediately", issue #171): no DNS query is issued,
-        #    the CA is told to validate right away.
-        timeout = _dns_propagation_timeout()
-        result['dns_propagation_wait'] = True
-        acme_log(
-            logger,
-            'Auto-poll DNS propagation for order %s: timeout=%ss, domains=%s',
-            order.id, timeout, ', '.join(sorted(challenges)),
-        )
-        if timeout <= 0:
-            logger.info('DNS propagation pre-check skipped (timeout=0)')
-            check = {'ok': True, 'missing': [], 'waited': 0}
-        else:
-            check = _dns_selfcheck(challenges, timeout, on_tick=_touch)
-        if check['ok']:
-            logger.info(f'DNS propagation confirmed after {check["waited"]}s')
-        else:
-            logger.warning(
-                f'DNS self-check timed out after {timeout}s; TXT not visible for '
-                f'{check["missing"]}, submitting anyway (CA may still validate)')
-
-        # 2. Submit challenges for validation
-        for domain in challenges:
-            success, msg = client.verify_challenge(order, domain)
-            if success:
-                result['challenge_submitted'] = True
-                logger.info(f'Challenge submitted for {domain}')
-            else:
-                logger.warning(f'Challenge submission failed for {domain}: {msg}')
-
-        _set_status('validating')
+        if not submitted:
+            _wait_then_submit(client, order, challenges, result, _set_status, _touch)
 
         poll = client.get_poll_settings()
         max_wait = poll['order_poll_timeout_sec']
@@ -1092,9 +1109,9 @@ def _auto_poll_and_finalize(client, order) -> dict:
     return result
 
 
-def _run_auto_poll_background(order_id: int, environment: str) -> None:
+def _run_auto_poll_background(order_id: int, environment: str, submitted: bool = False) -> None:
     """Run the automated DNS-01 flow (self-check → verify → poll → finalize) in a
-    background thread.
+    background thread; *submitted*: from the poll on.
 
     The synchronous HTTP request must not block on DNS propagation + CA polling
     (can exceed the gunicorn worker timeout). Instead request_certificate kicks
@@ -1126,7 +1143,7 @@ def _run_auto_poll_background(order_id: int, environment: str) -> None:
                     order.error_message = AcmeClientService.missing_account_message(order)
                     db.session.commit()
                     return
-                _auto_poll_and_finalize(client, order)
+                _auto_poll_and_finalize(client, order, submitted)
             except Exception as e:
                 logger.error(f'Auto-poll background failed for order {order_id}: {e}', exc_info=True)
                 try:

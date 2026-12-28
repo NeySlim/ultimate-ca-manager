@@ -227,7 +227,7 @@ An EAB credential limits the accounts registered with it: the domains they may o
 
 ### Public Certificates
 
-Open **Enrollment** > **Public certificates** to obtain certificates from a public CA such as Let's Encrypt, ZeroSSL or HARICA: UCM is then the ACME client. **Request Certificate** places an order. The tabs are **Orders** (a DNS-01 order's DNS provider can be changed from its details, or on several ticked orders with **Change DNS provider**; the next renewal uses it), **CA accounts**, **DNS providers**, **Domains**, **ACME Proxy**, **Certificates** and **Settings**.
+Open **Enrollment** > **Public certificates** to obtain certificates from a public CA such as Let's Encrypt, ZeroSSL or HARICA: UCM is then the ACME client. **Request Certificate** places an order. With manual DNS, the order shows the TXT record to create and waits: once the record is there, **I have added the record** checks it, then UCM carries the order to the certificate. Nothing is sent to the CA before, and there is no time limit on UCM's side. The tabs are **Orders** (a DNS-01 order's DNS provider can be changed from its details, or on several ticked orders with **Change DNS provider**; the next renewal uses it), **CA accounts**, **DNS providers**, **Domains**, **ACME Proxy**, **Certificates** and **Settings**.
 
 The proxy obtains public certificates for your own ACME clients. **Set up the proxy** sets it up in four steps (DNS provider, domains, upstream CA account, clients), described in the [Admin Guide](ADMIN_GUIDE.md#acme-proxy-setup-dialog); see [ACME proxy clients](integrations/acme-proxy-clients.md) for the clients.
 
