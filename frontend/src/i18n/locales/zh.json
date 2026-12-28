@@ -893,7 +893,7 @@
     "range_one": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
     "range_other": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
     "range_zero": "第 {{start}}–{{end}} 个，共 {{count, number}} 张证书",
-    "searchPlaceholder": "Name, alternative name, authority, serial number…",
+    "searchPlaceholder": "名称、备用名称、颁发机构、序列号…",
     "searchLabel": "搜索证书",
     "noMatchTitle": "没有匹配的证书",
     "noMatchHint": "请修改搜索内容或移除当前筛选条件。",
@@ -1156,7 +1156,7 @@
         "ask": "每个证书都由 CA 签名。请让管理员创建一个。",
         "limited": "您的账户可用的 CA 都无法签名。请联系管理员。"
       },
-      "reviewNoteAdmin": "You are an administrator: the certificate is issued without an approval request."
+      "reviewNoteAdmin": "您是管理员：证书将直接签发，不产生审批请求。"
     },
     "tableLabel": "证书表格",
     "caption": "证书。选择名称可在详情面板中打开。",
@@ -1272,8 +1272,8 @@
     "revokeWarnings": {
       "parent_crl_not_regenerated": "无法重新生成父 CA 的 CRL：当前提供的 CRL 尚未列出此 CA。请检查父 CA 并重新生成其 CRL。",
       "parent_cdp_disabled": "父 CA 已禁用 CDP：没有 CRL 发布此吊销，依赖方只能通过 OCSP 获知。",
-      "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
-      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, clients learn it through OCSP only."
+      "other_crl_not_regenerated": "另一个颁发者的 CRL 无法重新生成：其当前提供的 CRL 尚未列出该证书。请检查该 CA 并重新生成其 CRL。",
+      "other_cdp_disabled": "另一个颁发者已禁用 CDP：没有 CRL 发布其证书的吊销信息，客户端只能通过 OCSP 获知。"
     },
     "certificateOnly": "仅证书",
     "certificateOnlyBanner": "此 CA 仅持有其证书，没有私钥：无法签发证书或 CRL，也无法转为离线。导入其私钥后即可签名。",
@@ -1328,16 +1328,16 @@
     "uploadCrlTooLarge": "文件过大（最大 10 MB）",
     "crlInstalled": "外部 CRL 已安装",
     "crlInstalledCas": "外部 CRL 已安装。已吊销的机构：{{revoked}}，已暂停：{{held}}",
-    "crlInstalledIncomplete_one": "External CRL installed. It does not list {{count}} known revocation: clients still accept that certificate.",
-    "crlInstalledIncomplete_other": "External CRL installed. It does not list {{count}} known revocations: clients still accept those certificates.",
-    "crlLacks_one": "This CRL does not list {{count}} known revocation. If you install it, clients will accept that certificate again. Nothing is installed yet.",
-    "crlLacks_other": "This CRL does not list {{count}} known revocations. If you install it, clients will accept those certificates again. Nothing is installed yet.",
-    "crlLacksList": "Revocations missing from this CRL",
-    "crlLacksItem": "Serial {{serial}}, revoked on {{date}} ({{reason}})",
-    "crlLacksUnknown": "Certificate not held in UCM",
-    "crlInstallAnyway": "Install anyway",
-    "restoredPublished_one": "CA restored: {{count}} revocation made meanwhile is now on its CRL",
-    "restoredPublished_other": "CA restored: {{count}} revocations made meanwhile are now on its CRL",
+    "crlInstalledIncomplete_one": "外部 CRL 已安装。其中缺少 {{count}} 条已知吊销：客户端仍接受该证书。",
+    "crlInstalledIncomplete_other": "外部 CRL 已安装。其中缺少 {{count}} 条已知吊销：客户端仍接受这些证书。",
+    "crlLacks_one": "此 CRL 缺少 {{count}} 条已知吊销。如果安装它，客户端将再次接受该证书。目前尚未安装任何内容。",
+    "crlLacks_other": "此 CRL 缺少 {{count}} 条已知吊销。如果安装它，客户端将再次接受这些证书。目前尚未安装任何内容。",
+    "crlLacksList": "此 CRL 中缺失的吊销",
+    "crlLacksItem": "序列号 {{serial}}，吊销日期 {{date}}（{{reason}}）",
+    "crlLacksUnknown": "UCM 中未保存该证书",
+    "crlInstallAnyway": "仍然安装",
+    "restoredPublished_one": "CA 已恢复：期间进行的 {{count}} 项吊销现已列入其 CRL",
+    "restoredPublished_other": "CA 已恢复：期间进行的 {{count}} 项吊销现已列入其 CRL",
     "crlInstallFailed": "CRL 安装失败",
     "renewViaCsr": "通过 CSR 续期",
     "signatureScheme": "RSA 签名方案",
@@ -1411,7 +1411,7 @@
     "revokeWarning": "它不能再签发证书、CSR 或下级 CA，验证证书链的客户端会拒绝它已签发的证书。",
     "revokeSuccess": "CA 已吊销",
     "revokeFailed": "吊销 CA 失败",
-    "revokedBanner": "Revoked on {{date}} ({{reason}}). This CA can no longer sign.",
+    "revokedBanner": "已于 {{date}} 吊销（{{reason}}）。此 CA 无法再签名。",
     "advancedConstraints": "高级约束 (RFC 5280)",
     "pathLength": "路径长度约束",
     "pathLengthPlaceholder": "空 = 无限制，0 = 仅叶 CA",
@@ -1947,57 +1947,57 @@
       "delegatedLink": "根 CA 的委托响应器"
     },
     "keyCerts": {
-      "title": "Other certificates of the same key",
-      "hint": "Each one stays accepted until its end unless it is revoked too.",
+      "title": "同一密钥的其他证书",
+      "hint": "除非一并吊销，否则每张证书在到期前仍会被接受。",
       "kind": {
-        "cross": "Cross-certificate issued by {{issuer}}",
-        "previous": "Replaced certificate issued by {{issuer}}",
-        "ca": "Other CA entry with this key, issued by {{issuer}}"
+        "cross": "由 {{issuer}} 签发的交叉证书",
+        "previous": "由 {{issuer}} 签发的被替换证书",
+        "ca": "使用此密钥的其他 CA 条目，由 {{issuer}} 签发"
       },
-      "until": "Valid until {{date}}, serial {{serial}}",
+      "until": "有效期至 {{date}}，序列号 {{serial}}",
       "action": {
-        "at_issuer": "To revoke at {{issuer}}",
-        "trust_stores": "Self-signed: to remove from trust stores"
+        "at_issuer": "需在 {{issuer}} 处吊销",
+        "trust_stores": "自签名：需从信任存储中移除"
       },
-      "issuerOffline": "{{issuer}} is offline: its CRL lists the revocation once the CA is back online and signs one.",
-      "unknown": "The other certificates of this key could not be read. A key compromise still revokes every one UCM can revoke.",
-      "left": "Other certificates of this key are still accepted by clients.",
-      "revokeThem": "Revoke them",
-      "revokeTitle": "Revoke the other certificates",
-      "revokeWarning": "Clients stop trusting the certificates you tick.",
-      "revoked": "Certificates revoked",
-      "revokeFailed": "Could not revoke the certificate"
+      "issuerOffline": "{{issuer}} 处于离线状态：待该 CA 恢复在线并签署 CRL 后，其 CRL 才会列出此吊销。",
+      "unknown": "无法读取此密钥的其他证书。密钥泄露时仍会吊销 UCM 能够吊销的所有证书。",
+      "left": "客户端仍接受此密钥的其他证书。",
+      "revokeThem": "吊销这些证书",
+      "revokeTitle": "吊销其他证书",
+      "revokeWarning": "客户端将不再信任您勾选的证书。",
+      "revoked": "证书已吊销",
+      "revokeFailed": "无法吊销证书"
     },
     "replaced": {
-      "title": "Replaced certificates",
-      "on": "Replaced on {{date}}",
+      "title": "被替换的证书",
+      "on": "替换日期 {{date}}",
       "reason": {
-        "serial_reissue": "Reissued with a new serial on {{date}}",
-        "csr_renewal": "Renewed on {{date}}",
-        "reinstalled": "Replaced by another certificate on {{date}}",
-        "imported": "Replaced by an import on {{date}}",
-        "restored": "Replaced by a restored backup on {{date}}"
+        "serial_reissue": "已于 {{date}} 以新序列号重新签发",
+        "csr_renewal": "已于 {{date}} 续期",
+        "reinstalled": "已于 {{date}} 被另一张证书替换",
+        "imported": "已于 {{date}} 被导入的证书替换",
+        "restored": "已于 {{date}} 被恢复的备份替换"
       },
       "state": {
-        "valid": "Accepted until {{date}}",
-        "expired": "Expired",
-        "revoked": "Revoked"
+        "valid": "接受至 {{date}}",
+        "expired": "已过期",
+        "revoked": "已吊销"
       },
-      "revokeTitle": "Revoke the replaced certificate",
-      "revokeWarning": "Clients stop trusting this replaced certificate. The CA keeps its current one.",
-      "revoked": "Replaced certificate revoked"
+      "revokeTitle": "吊销被替换的证书",
+      "revokeWarning": "客户端将不再信任此被替换的证书。CA 仍保留当前证书。",
+      "revoked": "被替换的证书已吊销"
     },
     "offlineCrl": {
-      "ends": "Its CRL ends on {{date}}, and UCM cannot sign the next one while the CA is offline: after that date, clients that check revocation may refuse what it issued.",
-      "ended": "Its CRL ended on {{date}}, and UCM cannot sign the next one while the CA is offline: clients that check revocation may refuse what it issued.",
-      "none": "This CA has no CRL, and UCM cannot sign one while it is offline: clients that check revocation may refuse what it issued.",
-      "publishFirst": "Publish a long CRL first",
-      "publish": "Publish the CRL",
-      "hint": "It also becomes the validity of the next CRLs of this CA.",
-      "published": "CRL published, valid until {{date}}",
-      "failed": "The CRL could not be published"
+      "ends": "其 CRL 将于 {{date}} 失效，而 CA 离线时 UCM 无法签署下一个 CRL：此日期之后，检查吊销状态的客户端可能拒绝它签发的证书。",
+      "ended": "其 CRL 已于 {{date}} 失效，而 CA 离线时 UCM 无法签署下一个 CRL：检查吊销状态的客户端可能拒绝它签发的证书。",
+      "none": "此 CA 没有 CRL，且离线时 UCM 无法签署：检查吊销状态的客户端可能拒绝它签发的证书。",
+      "publishFirst": "先发布一个长期 CRL",
+      "publish": "发布 CRL",
+      "hint": "它也将成为此 CA 后续 CRL 的有效期。",
+      "published": "CRL 已发布，有效期至 {{date}}",
+      "failed": "无法发布 CRL"
     },
-    "trustRoot": "Have the root trusted"
+    "trustRoot": "让设备信任根证书"
   },
   "csrs": {
     "uploadCSR": "上传 CSR",
@@ -2481,7 +2481,7 @@
     "disableEllipsis": "停用…",
     "disableTitle": "停用此账户？",
     "disableText": "{{login}} 将无法再登录。",
-    "disableApprovals": "Its approvals of open requests stop counting, for good; its own open requests wait until it is enabled.",
+    "disableApprovals": "其对未结请求的批准将永久失效；其本人的未结请求将等到帐户启用后再处理。",
     "disableConfirm": "停用账户",
     "roleDesc": {
       "admin": "所有操作，包括设置和账户。",
@@ -2614,8 +2614,8 @@
     "http01FileContent": "文件内容",
     "http01DownloadFile": "下载挑战文件",
     "verifyChallenge": "验证挑战",
-    "recordAdded": "I have added the record",
-    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the CA until you do.",
+    "recordAdded": "我已添加记录",
+    "recordAddedHint": "请在您的 DNS 提供商处创建此 TXT 记录，然后确认。确认之前不会向 CA 发送任何内容。",
     "forceVerify": "强制验证",
     "dnsResolverMode": "DNS-01 解析器",
     "dnsResolverModeAuto": "自动：依次使用已列出的、权威的、公共的解析器，最后用系统解析器",
@@ -2656,7 +2656,7 @@
     "allowLoopbackUpstream": "允许回环 ACME CA",
     "allowLoopbackUpstreamDesc": "允许 ACME 流量访问 127.0.0.1，用于同机部署的 Pebble/step-ca。云元数据仍被阻止。",
     "revokeOnRenewal": "续期后吊销旧证书",
-    "revokeOnRenewalDesc": "The previous version is revoked, with the reason superseded, once its deployments use the new one, or at once when none of them can prove it.",
+    "revokeOnRenewalDesc": "一旦部署改用新证书，先前版本即以“已被替代”原因吊销；若没有任何部署能够证明这一点，则立即吊销。",
     "renewalPolicy": "续期策略",
     "revokeExistingSuperseded_one": "同时吊销 {{count}} 个已被替代的现有证书",
     "revokeExistingSuperseded_other": "同时吊销 {{count}} 个已被替代的现有证书",
@@ -2680,13 +2680,13 @@
     "selectDnsProvider": "选择 DNS 提供商…",
     "manualDns": "手动（复制/粘贴记录）",
     "dnsProviderHelper": "选择一个提供商以自动创建 DNS 记录",
-    "manualDnsHelper": "UCM shows the TXT record to create and waits for you to confirm it.",
+    "manualDnsHelper": "UCM 显示需要创建的 TXT 记录，并等待您确认。",
     "environment": "环境",
     "productionWarningTitle": "生产模式",
     "productionWarningDesc": "生产证书有速率限制。测试请使用暂存环境。",
     "certificateRequestCreated": "证书请求已创建",
     "certificateRequestAutoPolling": "证书请求已创建。DNS 验证正在后台运行：签发后将通知您。",
-    "certificateRequestByHand": "Request created: add the TXT record shown, then confirm it.",
+    "certificateRequestByHand": "请求已创建：请添加所示的 TXT 记录，然后确认。",
     "certificateRequestFailed": "创建证书请求失败",
     "challengeVerificationStarted": "验证已开始",
     "challengeVerificationFailed": "验证失败",
@@ -3667,7 +3667,7 @@
     "states": {
       "current": "最新",
       "soon": "不足 24 小时",
-      "incomplete": "Revocations missing",
+      "incomplete": "缺少吊销条目",
       "expired": "已过期",
       "none": "无 CRL"
     },
@@ -3682,9 +3682,9 @@
       "publication": "发布"
     },
     "summaryNone": "此机构尚未发布 CRL。",
-    "unlisted_one": "{{count}} revocation is not on this CRL: {{cause}}. Clients still accept that certificate.",
-    "unlisted_other": "{{count}} revocations are not on this CRL: {{cause}}. Clients still accept those certificates.",
-    "missingList": "Download the list",
+    "unlisted_one": "{{count}} 项吊销未列入此 CRL：{{cause}}。客户端仍接受该证书。",
+    "unlisted_other": "{{count}} 项吊销未列入此 CRL：{{cause}}。客户端仍接受这些证书。",
+    "missingList": "下载清单",
     "summaryRevoked_one": "CRL 第 {{number}} 号列出 {{count}} 个已吊销证书。",
     "summaryRevoked_other": "CRL 第 {{number}} 号列出 {{count}} 个已吊销证书。",
     "summary": {
@@ -4566,7 +4566,7 @@
     "backupLost": "备份在完成前中断：请重新开始",
     "backupReady": "归档 {{filename}} 已就绪",
     "createBackup": "创建备份",
-    "createBackupDesc": "Certificates, CAs, private keys, users and settings, encrypted with your password. Not in the archive: the keys held in an HSM and the audit log.",
+    "createBackupDesc": "证书、CA、私钥、用户和设置，使用您的密码加密。归档中不包含：HSM 中保存的密钥和审计日志。",
     "creating": "创建中…",
     "currentCertificate": "当前证书",
     "currentVersion": "当前版本",
@@ -4826,8 +4826,8 @@
     "enableExpiryAlerts": "启用证书到期邮件提醒",
     "alertDays": "到期提前提醒天数",
     "alertDaysHelp": "选择在证书到期前多少天发送提醒",
-    "caAlertDays": "CA alert days before expiry",
-    "caAlertDaysHelp": "Sent to the same recipients. A CA is told only at the days shorter than its lifetime",
+    "caAlertDays": "CA 到期前提醒天数",
+    "caAlertDaysHelp": "发送给相同的接收人。仅在短于 CA 有效期的天数节点提醒该 CA",
     "alertRecipients": "提醒接收人",
     "tagsInputHelp": "输入地址后按 Enter 添加",
     "alertRecipientsPlaceholder": "admin@example.com",
@@ -4850,7 +4850,7 @@
     "majorUpgradeInitiated": "已开始升级到 UCM {{version}}。服务即将重新启动。",
     "majorUpgradeDocker": "容器：如需升级，请部署镜像 {{image}}（更改镜像标签并重新创建容器，或使用它运行 helm upgrade）。",
     "expiryCheckResult": "检查完成：已发送 {{count}} 条提醒",
-    "expiryCheckUndelivered": "Alerts sent: {{count}}. Not delivered to {{list}}",
+    "expiryCheckUndelivered": "已发送提醒：{{count}}。未送达：{{list}}",
     "expiryCheckSkipped": "未运行检查：另一个节点正在运行",
     "theme": "主题",
     "timezone": "时区",
@@ -5053,7 +5053,7 @@
     "autoRenewalNotifyOnRenewal": "续期成功时发送邮件通知",
     "autoRenewalNotifyOnFailure": "续期失败时发送邮件通知",
     "autoRenewalNotifyEmails": "通知接收人",
-    "autoRenewalNotifyEmailsHint": "Receives the renewal reports. Without an address, failures go to the recipients of the expiry alerts",
+    "autoRenewalNotifyEmailsHint": "接收续期报告。若未填写地址，失败通知将发送给到期提醒接收人",
     "autoRenewalRunNow": "立即运行",
     "autoRenewalRunDisabled": "请先启用自动续期",
     "autoRenewalRunSuccess": "自动续期完成：已续期 {{renewed}} 个，失败 {{failed}} 个",
@@ -5452,7 +5452,7 @@
     "backupNever": "尚无备份：如果此服务器丢失，其密钥和证书也会丢失",
     "backupNoneProven": "没有可验证的已存备份：请创建新备份",
     "backupLast": "上次备份：{{ago}}",
-    "backupLocalNote": "The archives are kept on this server and are lost with it: download the ones you keep to another place.",
+    "backupLocalNote": "归档保存在本服务器上，会随服务器一起丢失：请将需要保留的归档下载到其他位置。",
     "backupNotPlanned": "自动备份已关闭。",
     "backupLastFailed": "上次自动备份失败：{{reason}}",
     "restoreFromFile": "从文件恢复",
@@ -5818,7 +5818,7 @@
     "range_one": "{{shown}} / 共 {{count}} 个提供商",
     "range_other": "{{shown}} / 共 {{count}} 个提供商",
     "states": {
-      "suspended": "Suspended",
+      "suspended": "已停用",
       "connected": "已连接",
       "error": "出错",
       "disconnected": "已断开",
@@ -5838,21 +5838,21 @@
     "keysUnread": "尚未读取",
     "keysUnreadHint": "尚不知道此 HSM 中的密钥：请先测试连接，再同步。",
     "failure": {
-      "credentials_refused": "The module refused the PIN or the credentials",
-      "suspended": "The module is suspended: it refused the PIN or the credentials",
-      "timeout": "The module did not answer in time",
-      "unreachable": "The module cannot be reached",
-      "busy": "The module is busy with another call"
+      "credentials_refused": "模块拒绝了 PIN 或凭据",
+      "suspended": "模块已停用：它拒绝了 PIN 或凭据",
+      "timeout": "模块未及时响应",
+      "unreachable": "无法连接模块",
+      "busy": "模块正忙于处理另一个调用"
     },
-    "suspendedWhat": "UCM stopped using it, so that no further attempt can lock it. Nothing its keys sign is issued until the PIN is changed here, or until one more attempt succeeds.",
-    "failingWhat": "UCM tries again after a pause, the next time it needs the module. Until then, nothing its keys sign is issued.",
-    "failingSince": "Since {{date}}",
-    "retry": "Retry",
-    "retryTitle": "Try {{name}} once more?",
-    "retryConfirm": "UCM logs in once with the saved PIN or credentials. The module counts each refused attempt, and after a few of them many modules lock the PIN or erase their keys. If the PIN has changed, edit the provider instead.",
-    "retryOnce": "Try once",
-    "callTimeout": "Time limit per call (seconds)",
-    "callTimeoutHint": "Past this time, UCM gives the call up and goes on without the module. From 1 to 120, 15 by default. Making or listing keys may take four times as long."
+    "suspendedWhat": "UCM 已停止使用它，以免继续尝试导致其锁定。在此处更改 PIN 或再尝试一次成功之前，不会签发任何需由其密钥签名的内容。",
+    "failingWhat": "UCM 会在暂停一段时间后、下次需要该模块时重试。在此之前，不会签发任何需由其密钥签名的内容。",
+    "failingSince": "自 {{date}} 起",
+    "retry": "重试",
+    "retryTitle": "再尝试一次 {{name}}？",
+    "retryConfirm": "UCM 将使用已保存的 PIN 或凭据登录一次。模块会对每次被拒的尝试计数，累计数次后，许多模块会锁定 PIN 或擦除其密钥。如果 PIN 已更改，请改为编辑提供商。",
+    "retryOnce": "尝试一次",
+    "callTimeout": "单次调用时限（秒）",
+    "callTimeoutHint": "超过此时间，UCM 将放弃该调用并在没有该模块的情况下继续运行。取值 1 至 120，默认 15。生成或列出密钥最多可能耗时四倍。"
   },
   "sso": {
     "editProvider": "编辑 SSO 提供商",
@@ -6323,7 +6323,7 @@
       "privilegeWithdrawn": "证书授予的某项权限已被撤回。",
       "aACompromise": "某个属性机构的密钥已泄露。"
     },
-    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
+    "neverCertifiedAgain": "UCM 不会再为此密钥签发证书：替换证书需要使用新密钥。",
     "revokeRelated": "同时吊销关联证书",
     "revokeRelatedHint": "取消勾选可使混合证书对中的另一成员保持有效。",
     "revokedWithRelated": "证书已吊销，其关联证书 #{{id}} 一并吊销",
@@ -6352,34 +6352,34 @@
       "unsure": "UCM 没有其 CA 的密钥：吊销可能无法传达给任何客户端。"
     },
     "publication": {
-      "revoked": "Revoked in UCM.",
-      "partial": "OCSP answers the revocation, but the CRL does not list it yet: {{cause}}.",
-      "pending": "The revocation is not published: {{cause}}. Clients still accept the certificate.",
-      "bulk_one": "{{count}} revocation is not published: {{cause}}. {{todo}}",
-      "bulk_other": "{{count}} revocations are not published: {{cause}}. {{todo}}",
+      "revoked": "已在 UCM 中吊销。",
+      "partial": "OCSP 已应答此吊销，但 CRL 尚未列出：{{cause}}。",
+      "pending": "吊销尚未发布：{{cause}}。客户端仍接受该证书。",
+      "bulk_one": "{{count}} 项吊销尚未发布：{{cause}}。{{todo}}",
+      "bulk_other": "{{count}} 项吊销尚未发布：{{cause}}。{{todo}}",
       "cause": {
-        "ca_offline": "the issuing CA is offline",
-        "no_key": "UCM does not hold the key of the issuing CA",
-        "awaiting_certificate": "the issuing CA is awaiting its certificate",
-        "hsm_unreachable": "the HSM that holds the key of the issuing CA did not sign",
-        "key_unreadable": "the key of the issuing CA cannot be read on this server",
-        "key_mismatch": "the key of the issuing CA does not match its certificate",
-        "refused": "the compliance mode of the issuing CA refuses its CRL",
-        "signing_error": "the CRL could not be signed",
-        "not_signed_yet": "the CRL is not signed yet",
-        "not_served": "the issuing CA has neither CRL distribution nor OCSP"
+        "ca_offline": "签发 CA 处于离线状态",
+        "no_key": "UCM 未保存签发 CA 的密钥",
+        "awaiting_certificate": "签发 CA 正在等待其证书",
+        "hsm_unreachable": "保存签发 CA 密钥的 HSM 未完成签名",
+        "key_unreadable": "此服务器无法读取签发 CA 的密钥",
+        "key_mismatch": "签发 CA 的密钥与其证书不匹配",
+        "refused": "签发 CA 的合规模式拒绝其 CRL",
+        "signing_error": "CRL 无法签名",
+        "not_signed_yet": "CRL 尚未签名",
+        "not_served": "签发 CA 既没有 CRL 分发也没有 OCSP"
       },
       "todo": {
-        "ca_offline": "Restore the CA, or revoke where its key is kept and upload the new CRL.",
-        "no_key": "Revoke where the key is kept, then upload the new CRL.",
-        "awaiting_certificate": "Install the certificate of the CA.",
-        "hsm_unreachable": "Check the HSM provider, then publish the CRL.",
-        "key_unreadable": "Check the database encryption key, then publish the CRL.",
-        "key_mismatch": "Import the matching key, then publish the CRL.",
-        "refused": "Publish the CRL to read what the mode refuses.",
-        "signing_error": "Publish the CRL again; the server log gives the error.",
-        "not_signed_yet": "Publish it now, or wait for the hourly pass.",
-        "not_served": "Turn on one of them."
+        "ca_offline": "请恢复该 CA，或在其密钥所在处吊销并上传新的 CRL。",
+        "no_key": "请在密钥所在处吊销，然后上传新的 CRL。",
+        "awaiting_certificate": "请安装该 CA 的证书。",
+        "hsm_unreachable": "请检查 HSM 提供商，然后发布 CRL。",
+        "key_unreadable": "请检查数据库加密密钥，然后发布 CRL。",
+        "key_mismatch": "请导入匹配的密钥，然后发布 CRL。",
+        "refused": "发布 CRL 以查看该模式拒绝的内容。",
+        "signing_error": "请重新发布 CRL；服务器日志中有错误详情。",
+        "not_signed_yet": "请立即发布，或等待每小时的例行处理。",
+        "not_served": "请启用其中之一。"
       }
     }
   },
@@ -6578,8 +6578,8 @@
       "caCreated": "CA 已创建",
       "caUpdated": "CA 已更新",
       "caDeleted": "CA 已删除",
-      "caExpiring": "CA expiring",
-      "caExpired": "CA expired",
+      "caExpiring": "CA 即将到期",
+      "caExpired": "CA 已过期",
       "csrSubmitted": "CSR 已提交",
       "csrApproved": "CSR 已批准",
       "csrRejected": "CSR 已拒绝",
@@ -6593,8 +6593,8 @@
       "acmeOrderRenewalFailed": "ACME 续期失败",
       "acmeOrderRevocationFailed": "ACME 吊销失败",
       "certificateBindingLeftBehind": "绑定仍留在先前的证书上",
-      "certificateAutoRenewalFailed": "Auto-renewal failed",
-      "deploymentFailed": "Deployment failed"
+      "certificateAutoRenewalFailed": "自动续期失败",
+      "deploymentFailed": "部署失败"
     },
     "title": "Webhooks",
     "addWebhook": "新增 Webhook",
@@ -6604,9 +6604,9 @@
     "namePlaceholder": "例如：Slack 通知",
     "events": "事件类型",
     "caFilter": "CA 筛选（可选）",
-    "caFilterAll": "Every CA",
-    "caFilterHint": "Choose a CA to send only its events. Events tied to no CA are then left out.",
-    "caFilterUnknown": "{{refid}} (no longer in UCM)",
+    "caFilterAll": "所有 CA",
+    "caFilterHint": "选择一个 CA，仅发送其事件。与任何 CA 无关的事件将不会发送。",
+    "caFilterUnknown": "{{refid}}（UCM 中已不存在）",
     "enableOnCreate": "创建后立即启用 Webhook",
     "createSuccess": "Webhook 创建成功",
     "updateSuccess": "Webhook 更新成功",
@@ -6776,9 +6776,9 @@
       "serial": "序列号",
       "keyHeld": "保存在 UCM 中",
       "keyNotHeld": "未保存在 UCM 中",
-      "renewal": "Renewal",
-      "clientRenews": "By the client that requested it",
-      "replacedBy": "Replaced by",
+      "renewal": "续期",
+      "clientRenews": "由申请它的客户端续期",
+      "replacedBy": "替换为",
       "compliance": "合规",
       "chainOfTrust": "信任链",
       "trustStore": "信任存储",
@@ -6809,9 +6809,9 @@
       "revokedLocalNotice": "已吊销但无 CRL：此证书不含吊销信息，任何 CRL 都不会列出它，也不发布 OCSP 指针；OCSP 响应器在被查询时会答复已吊销。不得再使用。",
       "revokedLocalUnansweredNotice": "仅在 UCM 中吊销：此证书不含吊销信息，且 UCM 不为其 CA 签名，因此任何 CRL 和 OCSP 响应都不会包含该吊销。不得再使用。",
       "renewSoonIn": "需在 {{duration}} 内续期。",
-      "clientRenewsNotice": "The client that requested it renews it. Nothing to do here.",
-      "clientLateNotice": "Its client has not renewed it yet: check that client.",
-      "replacedNotice": "Already replaced by certificate #{{id}}. Nothing to do here.",
+      "clientRenewsNotice": "由申请它的客户端负责续期。此处无需任何操作。",
+      "clientLateNotice": "其客户端尚未续期：请检查该客户端。",
+      "replacedNotice": "已被证书 #{{id}} 替换。此处无需任何操作。",
       "chainRevokedWarning": "此链已无法通过验证。"
     },
     "history": {
@@ -7045,8 +7045,8 @@
         "est_enroll": "EST 注册",
         "scep_request": "SCEP 请求",
         "wstep_request": "WSTEP 请求",
-        "ca_creation": "Intermediate CA to create",
-        "cross_signing": "CA to cross-sign"
+        "ca_creation": "待创建的中间 CA",
+        "cross_signing": "待交叉签名的 CA"
       },
       "source": {
         "certificate": "证书",
@@ -7060,7 +7060,7 @@
         "scep_request": "SCEP",
         "wstep_request": "WSTEP",
         "ca_creation": "CA",
-        "cross_signing": "cross certificate"
+        "cross_signing": "交叉证书"
       },
       "state": {
         "pending": "待处理",
@@ -7128,12 +7128,12 @@
           "email": "电子邮件：{{value}}",
           "uri": "URI：{{value}}"
         },
-        "caName": "Name in UCM",
-        "crossSubject": "CA to certify",
-        "certificateDeleted": "Deleted since (serial number {{serial}})",
-        "othersOnly": "The CA itself is not revoked, only the certificates below.",
-        "otherCertificates": "Revoked with this approval:",
-        "certificatesLeft": "Left valid:"
+        "caName": "UCM 中的名称",
+        "crossSubject": "待认证的 CA",
+        "certificateDeleted": "此后已删除（序列号 {{serial}}）",
+        "othersOnly": "CA 本身不吊销，仅吊销下列证书。",
+        "otherCertificates": "随本次批准一并吊销：",
+        "certificatesLeft": "保持有效："
       },
       "log": {
         "submitted": "请求已提交",
@@ -7144,7 +7144,7 @@
         "cancelled": "已取消",
         "none": "无记录。",
         "noReason": "无理由。",
-        "void": "Approval that no longer counts"
+        "void": "不再计入的批准"
       },
       "toast": {
         "approvedOne": "请求 #{{id}} 已批准",
@@ -7161,13 +7161,13 @@
         "already_voted": "您已对此请求投过票。",
         "no_permission": "您无权对审批请求作出决定。",
         "not_in_scope": "此请求针对的 CA 不在您的范围内。",
-        "requester_disabled": "The account that made this request is disabled. The request waits until the account is enabled; you may reject it."
+        "requester_disabled": "发起此请求的帐户已禁用。请求将等到帐户启用后处理；您可以拒绝它。"
       },
       "void": {
-        "account_deleted": "The account was deleted.",
-        "account_disabled": "The account was disabled after this approval.",
-        "no_permission": "The account may no longer decide on this request.",
-        "not_in_group": "The account is no longer in the policy's approver group."
+        "account_deleted": "该帐户已删除。",
+        "account_disabled": "该帐户在此次批准后已被禁用。",
+        "no_permission": "该帐户可能已无权裁决此请求。",
+        "not_in_group": "该帐户已不在策略的审批组中。"
       }
     },
     "terms": {
@@ -7242,17 +7242,17 @@
       },
       "signature": "签名算法",
       "start": "生效时间",
-      "keyWhere": "Private key",
-      "keyGenerated": "Generated by UCM when the request is approved",
-      "keyHsm": "In the HSM {{provider}}, key {{key}}",
-      "keyOutside": "Its private key is not held in UCM: check the fingerprint below with its owner.",
-      "keyFingerprint": "Fingerprint of the certified key (SHA-256)"
+      "keyWhere": "私钥",
+      "keyGenerated": "请求获批时由 UCM 生成",
+      "keyHsm": "位于 HSM {{provider}} 中，密钥 {{key}}",
+      "keyOutside": "其私钥未保存在 UCM 中：请与所有者核对下面的指纹。",
+      "keyFingerprint": "被认证密钥的指纹（SHA-256）"
     },
     "sent": {
-      "title": "Waiting for approval",
-      "ca": "{{name}} is not created yet: the policy “{{policy}}” requires an approval. It is created once the request is approved.",
-      "cross": "The cross-certificate of {{name}} is not signed yet: the policy “{{policy}}” requires an approval.",
-      "issuing": "{{name}} waits for approval: the policy “{{policy}}” requires it. Open this assistant again once it is approved, to finish the setup."
+      "title": "等待审批",
+      "ca": "{{name}} 尚未创建：策略“{{policy}}”要求审批。请求获批后才会创建。",
+      "cross": "{{name}} 的交叉证书尚未签署：策略“{{policy}}”要求审批。",
+      "issuing": "{{name}} 正在等待审批：策略“{{policy}}”要求审批。获批后请重新打开此向导以完成设置。"
     }
   },
   "messages": {
@@ -7614,7 +7614,7 @@
     },
     "approverMayBeRequester_one": "只有 {{count}} 名用户可以审批：其中任何一人提出的请求永远无法获得 {{count}} 个审批，因为任何人都不能审批自己的请求。",
     "notEnoughApprovers_one": "此策略需要 {{min}} 个审批，但只有 {{count}} 名用户可以审批其请求：请添加审批人或降低数量。",
-    "deleteKeeps": "Its decided approval requests stay, under its name."
+    "deleteKeeps": "其已裁决的审批请求会以其名称保留。"
   },
   "reports": {
     "daily": "每日",
@@ -7981,11 +7981,11 @@
     },
     "issued": "已签发证书",
     "refused": "已拒绝请求",
-    "certificateNames": "Names a certificate may request",
-    "namesOwn": "Its own",
-    "namesAny": "Any name",
-    "certificateNamesHelp": "A first enrollment with a manufacturer certificate (IDevID) needs \"Any name\".",
-    "namesAnyWarning": "Any device certificate can then obtain a server's name.",
+    "certificateNames": "证书可申请的名称",
+    "namesOwn": "自身的名称",
+    "namesAny": "任意名称",
+    "certificateNamesHelp": "使用制造商证书（IDevID）进行首次注册需要选择“任意名称”。",
+    "namesAnyWarning": "选择后，任何设备证书都可以获取服务器的名称。",
     "operations": "各操作的地址"
   },
   "discovery": {
@@ -9159,7 +9159,7 @@
       "deploy_delivery": "证书部署",
       "ad_connector_health": "Active Directory 健康状况",
       "session_cleanup": "会话清理",
-      "previous_certificates": "Previous versions of certificates"
+      "previous_certificates": "证书的先前版本"
     },
     "colNote": "上次结果",
     "imminent": "即将",
@@ -9370,7 +9370,7 @@
       "revoked": "已吊销",
       "expired": "已过期",
       "notYetValid": "尚未生效",
-      "caRevoked": "CA revoked"
+      "caRevoked": "CA 已吊销"
     },
     "serve": "提供",
     "stopServing": "停止提供",
@@ -9413,14 +9413,14 @@
     "restoreHint": "提供此 CA 密钥的自签名证书。记录当前持有的证书将作为交叉证书保留。",
     "restored": "自签名证书已恢复",
     "restoreFailed": "无法恢复自签名证书",
-    "revokeTitle": "Revoke the cross-certificate",
-    "revoked": "Cross-certificate revoked",
-    "revokeWarning": "Clients that reach this CA through {{issuer}} stop trusting it by that path. The CA keeps its own certificate.",
-    "detachTitle": "Detach the cross-certificate",
-    "detachStillValid": "Detaching only removes it from UCM. Clients accept the certificate issued by {{issuer}} until {{date}}.",
-    "detachRevokeFirst": "To stop them trusting it, revoke it instead.",
-    "detachRevokeOutside": "To stop them trusting it, ask {{issuer}} to revoke it.",
-    "detachOnly": "Detach only"
+    "revokeTitle": "吊销交叉证书",
+    "revoked": "交叉证书已吊销",
+    "revokeWarning": "通过 {{issuer}} 到达此 CA 的客户端将不再经由该路径信任它。CA 保留自己的证书。",
+    "detachTitle": "分离交叉证书",
+    "detachStillValid": "分离只会将其从 UCM 中移除。客户端会接受由 {{issuer}} 签发的证书直到 {{date}}。",
+    "detachRevokeFirst": "若要让客户端不再信任它，请改为吊销。",
+    "detachRevokeOutside": "若要让客户端不再信任它，请要求 {{issuer}} 吊销它。",
+    "detachOnly": "仅分离"
   },
   "chainVariant": {
     "label": "要呈现的链",
@@ -9506,7 +9506,7 @@
         "approval_pending": "待审批",
         "scep_request_pending": "SCEP 请求待处理",
         "key_recovery_pending": "密钥恢复待处理",
-        "revocation_unpublished": "Revocation not published",
+        "revocation_unpublished": "吊销未发布",
         "crl_due": "CRL 即将到期",
         "crl_missing": "CRL 已逾期",
         "crl_refused": "CRL 被拒绝",
@@ -9522,13 +9522,13 @@
         "deploy_binding_left_behind": "部署仍在旧证书上",
         "https_binding_left_behind": "HTTPS 仍在旧证书上",
         "truststore_expiring": "信任存储中的证书即将到期或已到期",
-        "auto_renewal_failed": "Auto-renewal failed",
-        "acme_client_order_failed": "Public certificate order failed",
-        "deploy_failed": "Deployment failed",
-        "crl_deploy_failed": "CRL deployment failed",
-        "alert_email_failing": "Alert e-mails not delivered",
-        "hsm_provider_suspended": "HSM suspended",
-        "hsm_provider_failing": "HSM not answering"
+        "auto_renewal_failed": "自动续期失败",
+        "acme_client_order_failed": "公共证书订单失败",
+        "deploy_failed": "部署失败",
+        "crl_deploy_failed": "CRL 部署失败",
+        "alert_email_failing": "提醒邮件未送达",
+        "hsm_provider_suspended": "HSM 已停用",
+        "hsm_provider_failing": "HSM 无响应"
       },
       "unread_one": "{{count}} 条未读",
       "unread_other": "{{count}} 条未读",
@@ -9539,7 +9539,7 @@
       "undated": "无日期",
       "retry": "重试",
       "retryLabel": "重试 {{name}} 的 ACME 续期",
-      "retryDeployLabel": "Retry the deployment: {{name}}",
+      "retryDeployLabel": "重试部署：{{name}}",
       "publish": "发布",
       "publishLabel": "立即发布 {{name}} 的 CRL",
       "crlTitle": "{{name}} 的 CRL",
@@ -9743,7 +9743,7 @@
       "critical": "严重：",
       "retry": "重试",
       "retried": "已重新发起续期",
-      "redeployed": "Deployment of {{name}} queued again",
+      "redeployed": "{{name}} 的部署已重新排队",
       "publish": "立即发布",
       "review": "审核",
       "viewCa": "查看 CA",
@@ -9757,7 +9757,7 @@
         "crl": "CRL",
         "ca": "颁发机构",
         "deploy": "部署",
-        "mail": "Alert e-mails"
+        "mail": "提醒邮件"
       },
       "less": "收起",
       "again": "重试",
@@ -9778,7 +9778,7 @@
       "approval_pending": "待审批",
       "scep_request_pending": "SCEP 请求待处理",
       "key_recovery_pending": "密钥恢复待处理",
-      "revocation_unpublished": "Revocation not published",
+      "revocation_unpublished": "吊销未发布",
       "crl_due": "CRL 发布",
       "crl_missing": "缺少 CRL",
       "crl_refused": "CRL 被拒绝",
@@ -9790,13 +9790,13 @@
       "deploy_binding_left_behind": "部署仍在旧证书上",
       "https_binding_left_behind": "HTTPS 仍在旧证书上",
       "truststore_expiring": "信任存储中的证书即将到期或已过期",
-      "auto_renewal_failed": "Auto-renewal failed",
-      "acme_client_order_failed": "Public certificate order failed",
-      "deploy_failed": "Deployment failed",
-      "crl_deploy_failed": "CRL deployment failed",
-      "alert_email_failing": "Alert e-mails not delivered",
-      "hsm_provider_suspended": "HSM suspended",
-      "hsm_provider_failing": "HSM not answering"
+      "auto_renewal_failed": "自动续期失败",
+      "acme_client_order_failed": "公共证书订单失败",
+      "deploy_failed": "部署失败",
+      "crl_deploy_failed": "CRL 部署失败",
+      "alert_email_failing": "提醒邮件未送达",
+      "hsm_provider_suspended": "HSM 已停用",
+      "hsm_provider_failing": "HSM 无响应"
     },
     "compliance": {
       "rsa_below_3072": "弱密钥",
@@ -9975,7 +9975,7 @@
       "manual_renewal_due": "手动续期到期",
       "client_renewal_overdue": "客户端续期逾期",
       "auto_renewal_blocked": "自动续期被阻止",
-      "auto_renewal_failed": "Auto-renewal failed",
+      "auto_renewal_failed": "自动续期失败",
       "renewal_declined": "续期被拒绝",
       "valid": "有效",
       "expiring": "即将到期",
@@ -10159,8 +10159,8 @@
       "approval_pending": "有请求等待决定",
       "scep_request_pending": "有 SCEP 注册等待批准",
       "key_recovery_pending": "有密钥恢复请求等待批准",
-      "revocation_unpublished_one": "{{count}} revocation is not on the CRL: {{cause}}",
-      "revocation_unpublished_other": "{{count}} revocations are not on the CRL: {{cause}}",
+      "revocation_unpublished_one": "{{count}} 项吊销未列入 CRL：{{cause}}",
+      "revocation_unpublished_other": "{{count}} 项吊销未列入 CRL：{{cause}}",
       "crl_due": "当前 CRL 已到下次更新时间",
       "crl_missing": "CRL 分发点已启用，但没有 CRL",
       "crl_refused": "有证书处于暂停状态：在其吊销成为最终状态或解除暂停之前，CA/Browser Forum 模式拒绝签署 CRL",
@@ -10172,15 +10172,15 @@
       "deploy_binding_left_behind": "有部署仍在使用旧证书",
       "https_binding_left_behind": "HTTPS 监听器仍在使用旧证书",
       "truststore_expiring": "信任存储中需要更换的信任锚",
-      "auto_renewal_failed": "UCM could not renew this certificate",
-      "acme_client_order_failed": "The public CA did not issue this certificate",
-      "deploy_failed": "The server still has its previous files",
-      "crl_deploy_failed": "The server still has its previous CRL",
-      "alert_email_failing": "The last message was not delivered",
-      "alert_email_failing_no_recipient": "The expiry alerts are on without a recipient",
-      "alert_email_failing_no_server": "The alerts are on without a mail server ready to send",
-      "hsm_provider_suspended": "The module refused the PIN or the credentials: UCM no longer uses it",
-      "hsm_provider_failing": "The module cannot be reached or does not answer in time"
+      "auto_renewal_failed": "UCM 未能续期此证书",
+      "acme_client_order_failed": "公共 CA 未签发此证书",
+      "deploy_failed": "服务器仍保留之前的文件",
+      "crl_deploy_failed": "服务器仍保留之前的 CRL",
+      "alert_email_failing": "最后一封邮件未送达",
+      "alert_email_failing_no_recipient": "到期提醒已开启但没有接收人",
+      "alert_email_failing_no_server": "提醒已开启，但没有可用于发送的邮件服务器",
+      "hsm_provider_suspended": "模块拒绝了 PIN 或凭据：UCM 已不再使用它",
+      "hsm_provider_failing": "无法连接模块或模块未及时响应"
     },
     "trend": {
       "period": "显示的周期",
@@ -10221,7 +10221,7 @@
         "revoked": "已吊销",
         "expired": "已过期",
         "crlStale": "CRL 已逾期",
-        "crlIncomplete": "Revocations missing",
+        "crlIncomplete": "缺少吊销条目",
         "crlMissing": "CRL 从未发布",
         "expiresIn_one": "{{count}} 天后到期",
         "expiresIn_other": "{{count}} 天后到期",
@@ -10247,7 +10247,7 @@
       "crlWhen": "CRL {{when}}",
       "crlCurrent": "CRL 为最新",
       "crlStale": "CRL 已逾期",
-      "crlIncomplete": "Revocations missing from the CRL",
+      "crlIncomplete": "CRL 中缺少吊销条目",
       "crlStaleSince_one": "CRL 已逾期 {{count}} 天",
       "crlStaleSince_other": "CRL 已逾期 {{count}} 天",
       "crlMissing": "CRL 从未发布",
@@ -10267,7 +10267,7 @@
     "revocation": {
       "part": {
         "current": "CRL 为最新",
-        "toPublish": "CRL to publish",
+        "toPublish": "待发布 CRL",
         "noCdp": "无分发点"
       },
       "sub": "有效证书颁发机构为其证书发布的内容。",
@@ -11094,7 +11094,7 @@
     "effect": {
       "certificate": "将从 UCM 中移除，连同 UCM 保存的私钥。此操作无法撤消。",
       "ca": "将从 UCM 中移除，连同 UCM 保存的私钥。此操作无法撤消。",
-      "caHsm": "Removed from UCM. Its key stays in the HSM, where it can still sign: delete it on the HSM page to destroy it.",
+      "caHsm": "将从 UCM 中移除。其密钥仍保留在 HSM 中，仍可用于签名：如需销毁，请在 HSM 页面删除。",
       "truststore": "UCM 验证证书链时不再信任它。",
       "template": "签发时不再提供。若仍有证书或注册配置使用它，将被拒绝。",
       "sshCa": "将连同其私钥、主机和注册令牌一并移除。若仍有证书，将被拒绝。",
@@ -11113,11 +11113,11 @@
       "dnsProvider": "UCM 将无法再通过它发布验证记录。若仍有订单使用它，将被拒绝。"
     },
     "approvals": {
-      "user": "Its open approval requests are cancelled; decided requests stay, under its name.",
-      "certificate": "The approval requests about it stay.",
-      "group": "A group that approves the requests of a policy is not deleted: choose another one in the policy first."
+      "user": "其未结的审批请求将被取消；已裁决的请求以其名称保留。",
+      "certificate": "与其相关的审批请求将保留。",
+      "group": "负责审批某策略请求的组无法删除：请先在策略中选择另一个组。"
     },
-    "hsmKeysStay": "A key held in an HSM stays there, where it can still sign: delete it on the HSM page to destroy it."
+    "hsmKeysStay": "保存在 HSM 中的密钥仍会留在其中，仍可用于签名：如需销毁，请在 HSM 页面删除。"
   },
   "forbiddenPage": {
     "title": "您无权访问此页面",
@@ -11126,56 +11126,56 @@
     "home": "前往概览"
   },
   "previousVersions": {
-    "title": "Previous versions",
-    "of": "Previous version of {{name}}, replaced on {{date}}.",
-    "openCurrent": "Open the current certificate",
-    "open": "Open the previous version {{serial}}",
-    "replaced": "Replaced on {{date}}",
-    "keep": "Keep it until its end",
-    "kept": "The previous version stays valid until its end",
-    "mark": "Replaced",
-    "mscaKept": "The previous version stays valid until {{date}}, unless you revoke it.",
+    "title": "先前版本",
+    "of": "{{name}} 的先前版本，于 {{date}} 被替换。",
+    "openCurrent": "打开当前证书",
+    "open": "打开先前版本 {{serial}}",
+    "replaced": "替换日期 {{date}}",
+    "keep": "保留至到期",
+    "kept": "先前版本在到期前保持有效",
+    "mark": "已替换",
+    "mscaKept": "除非您将其吊销，否则先前版本在 {{date}} 之前保持有效。",
     "state": {
-      "revoked": "Revoked on {{date}}",
-      "held": "On hold since {{date}}",
-      "expired": "Expired on {{date}}",
-      "planned": "Will be revoked on {{date}}",
-      "kept": "Valid until {{date}}",
-      "endless": "Valid without end date",
-      "waiting": "Valid until {{date}}, or revoked once the new certificate is deployed"
+      "revoked": "已于 {{date}} 吊销",
+      "held": "自 {{date}} 起暂停",
+      "expired": "已于 {{date}} 过期",
+      "planned": "将于 {{date}} 吊销",
+      "kept": "有效期至 {{date}}",
+      "endless": "有效，无结束日期",
+      "waiting": "有效期至 {{date}}，或在新证书部署后吊销"
     },
     "choice": {
-      "label": "Previous version",
-      "after_deployment": "Revoke it once the new one is deployed",
-      "after_days": "Revoke it after a number of days",
-      "keep": "Keep it until its end",
-      "now": "Revoke it now",
-      "days": "Days before it is revoked",
-      "daysInvalid": "Enter a number of days between 1 and {{max}}."
+      "label": "先前版本",
+      "after_deployment": "新证书部署后吊销",
+      "after_days": "经过指定天数后吊销",
+      "keep": "保留至到期",
+      "now": "立即吊销",
+      "days": "吊销前的天数",
+      "daysInvalid": "请输入 1 到 {{max}} 之间的天数。"
     },
     "effect": {
-      "after_deployment": "It stays valid until every deployment uses the new one, then it is revoked.",
-      "no_deployment": "It stays valid until {{date}}: without a deployment, UCM cannot tell when the new one is in use.",
-      "no_deployment_endless": "It stays valid: without a deployment, UCM cannot tell when the new one is in use.",
-      "no_reload": "It stays valid until {{date}}: a deployment reloads no service, so UCM cannot tell when the new one is in use.",
-      "no_reload_endless": "It stays valid: a deployment reloads no service, so UCM cannot tell when the new one is in use.",
-      "keep": "It stays valid until {{date}}, unless you revoke it.",
-      "keep_endless": "It stays valid until you revoke it.",
-      "after_days_other": "It is revoked in {{count}} days, deployed or not.",
-      "now": "It is revoked at once: a service that still uses it stops working.",
-      "after_deployment_any": "Each one stays valid until every deployment uses its replacement, then it is revoked. Without a deployment it stays valid until its end.",
-      "keep_any": "Each one stays valid until its end, unless you revoke it.",
-      "after_days_any_other": "Each one is revoked {{count}} days after its renewal, deployed or not.",
-      "now_any": "Each one is revoked at once: a service that still uses it stops working.",
-      "after_days_one": "It is revoked in {{count}} day, deployed or not.",
-      "after_days_any_one": "Each one is revoked {{count}} day after its renewal, deployed or not."
+      "after_deployment": "在所有部署改用新证书之前保持有效，随后吊销。",
+      "no_deployment": "有效期至 {{date}}：没有部署时，UCM 无法判断新证书何时投入使用。",
+      "no_deployment_endless": "保持有效：没有部署时，UCM 无法判断新证书何时投入使用。",
+      "no_reload": "有效期至 {{date}}：有部署不重载任何服务，因此 UCM 无法判断新证书何时投入使用。",
+      "no_reload_endless": "保持有效：有部署不重载任何服务，因此 UCM 无法判断新证书何时投入使用。",
+      "keep": "除非您将其吊销，否则在 {{date}} 之前保持有效。",
+      "keep_endless": "在您吊销之前保持有效。",
+      "after_days_other": "无论是否已部署，将在 {{count}} 天后吊销。",
+      "now": "将立即吊销：仍在使用它的服务会停止工作。",
+      "after_deployment_any": "每个版本在所有部署改用其替换证书之前保持有效，随后吊销。没有部署时，保持有效直至到期。",
+      "keep_any": "除非您将其吊销，否则每个版本在到期前保持有效。",
+      "after_days_any_other": "无论是否已部署，每个版本在续期 {{count}} 天后吊销。",
+      "now_any": "每个版本都将立即吊销：仍在使用它的服务会停止工作。",
+      "after_days_one": "无论是否已部署，将在 {{count}} 天后吊销。",
+      "after_days_any_one": "无论是否已部署，每个版本在续期 {{count}} 天后吊销。"
     },
-    "compromised": "Was its key exposed?",
-    "compromisedRevoke": "Revoke it instead",
-    "revokeToo_other": "Also revoke its {{count}} previous versions, still valid",
-    "revokeTooHint": "Left out, a previous version can still be used until its end.",
-    "revokeTooBulk": "Their previous versions still valid are revoked with them.",
-    "revokeToo_one": "Also revoke its previous version, still valid",
-    "one": "Previous version"
+    "compromised": "其密钥是否已暴露？",
+    "compromisedRevoke": "改为吊销",
+    "revokeToo_other": "同时吊销其 {{count}} 个仍有效的先前版本",
+    "revokeTooHint": "若不勾选，先前版本在到期前仍可使用。",
+    "revokeTooBulk": "它们仍有效的先前版本将一并吊销。",
+    "revokeToo_one": "同时吊销其仍有效的先前版本",
+    "one": "先前版本"
   }
 }

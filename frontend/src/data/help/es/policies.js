@@ -7,7 +7,7 @@ export default {
       {
         title: 'Operaciones',
         items: [
-          { label: 'Emisión', text: 'El formulario de emisión, la firma de CSR y la firma masiva, y las renovaciones que realiza un operador' },
+          { label: 'Emisión', text: 'El formulario de emisión, la firma de CSR y la firma masiva, la creación de una CA intermedia, la firma cruzada, y las renovaciones que realiza un operador' },
           { label: 'Renovación', text: 'Las renovaciones de un operador, una o en masa, y las del planificador, que pone su renovación en cola en lugar de realizarla' },
           { label: 'Revocación', text: 'Las revocaciones de certificados y de CA intermedias por un operador (una CA también bajo las políticas con ella como alcance); un cliente ACME no puede esperar una decisión, por lo que su revocación se rechaza' },
           { label: 'Varias a la vez', text: 'Una política puede regir varias operaciones; una sin ninguna (un antiguo tipo de renovación o de revocación, nunca aplicado) no rige nada hasta que se elija' },
@@ -26,7 +26,7 @@ export default {
       {
         title: 'Flujos de aprobación',
         items: [
-          { label: 'Grupos de aprobación', text: 'Asignar un grupo de usuarios responsable de aprobar las solicitudes; sin grupo, vota todo usuario que tenga el permiso de aprobación. Los administradores siempre pueden votar' },
+          { label: 'Grupos de aprobación', text: 'Asignar un grupo de usuarios responsable de aprobar las solicitudes; sin grupo, vota todo usuario que tenga el permiso de aprobación. Los administradores siempre pueden votar. El grupo no se puede eliminar mientras una política lo nombre' },
           { label: 'Aprobadores mínimos', text: 'Número de aprobaciones requeridas antes de la emisión, de 1 a 10, y nunca más que los usuarios que pueden aprobar; una política que se quede con menos muestra No se puede aprobar' },
           { label: 'No requerir aprobación para las renovaciones ACME', text: 'Los pedidos ACME que renuevan un certificado próximo a vencer se emiten de inmediato: misma cuenta, mismos nombres, mismo sujeto, misma CA y mismo perfil, certificado anterior válido y no revocado. Un primer certificado, o un cliente que renueva antes, sigue esperando. No disponible en una política que rige las renovaciones' },
           { label: 'Notificaciones', text: 'Correo cuando la política rechaza una operación o retiene una para su aprobación; a las direcciones indicadas, y si no a sus aprobadores. Un rechazo repetido se notifica una vez por hora' },
@@ -37,6 +37,7 @@ export default {
       'Un número de prioridad más bajo = mayor precedencia para la aprobación. Las reglas de todas las políticas dentro del alcance se aplican juntas, prevaleciendo la más estricta.',
       'Limitar las políticas a CA concretas para un control más fino.',
       'Activar las notificaciones para detectar pronto las infracciones de política.',
+      'Se rechaza una regla enviada por la API con un nombre o un tipo que UCM no conoce, de modo que una política nunca parece más estricta de lo que es.',
     ],
   },
   helpGuides: {
@@ -100,7 +101,7 @@ La regla \`allowed_signature_schemes\`, que solo se define por la API (el formul
 Cuando **Requerir aprobación antes de la emisión** está activado, la emisión del certificado queda en pausa hasta que el número requerido de aprobadores del grupo asignado haya aprobado la solicitud.
 
 ### Configuración
-- **Grupo de aprobación**: seleccionar un grupo de usuarios responsable de las aprobaciones. **Cualquiera con permiso para aprobar (sin grupo)** hace que vote todo usuario que tenga el permiso de aprobación; los administradores siempre pueden votar
+- **Grupo de aprobación**: seleccionar un grupo de usuarios responsable de las aprobaciones. **Cualquiera con permiso para aprobar (sin grupo)** hace que vote todo usuario que tenga el permiso de aprobación; los administradores siempre pueden votar. El grupo no se puede eliminar mientras una política lo nombre
 - **Aprobadores mínimos**: número de aprobaciones requeridas, de 1 a 10 (por ejemplo 2 de 3 miembros del grupo). No puede superar el número de usuarios que pueden aprobar: los administradores activos y los usuarios activos con write:approvals en todas las CA o en la CA de la política, miembros del grupo si hay uno. Una política activa que exija más se rechaza al guardarla; cuando son exactamente tantos, se guarda con una advertencia, ya que nadie aprueba su propia solicitud. Una política ya guardada que ya no se puede aprobar (por ejemplo, con su grupo vaciado desde entonces) muestra **No se puede aprobar** en la lista y en el panel de detalle, con el número de usuarios que pueden aprobar
 - **No requerir aprobación para las renovaciones ACME**: para una política que rige la emisión y no las renovaciones. Un pedido ACME se emite entonces sin aprobación cuando renueva el certificado más reciente que la misma cuenta ACME obtuvo del servidor ACME de UCM para los mismos nombres, la misma CA y el mismo perfil, con el mismo sujeto salvo el nombre común (CN), sin usos de clave añadidos ni fechas solicitadas, mientras ese certificado es válido, no está revocado ni suspendido, y está en el último tercio de su vida útil o en la ventana de renovación que UCM anuncia para él (ARI, lo que ocurra antes; aproximadamente los últimos 32 días de un certificado de 90 días). Un cliente que renueva antes queda retenido, igual que un primer certificado. Cada certificado exime un solo pedido, toda otra política aplicable que exija aprobación debe tener también la opción, y las reglas se aplican siempre. El registro de auditoría anota cada pedido que pasa así (\`acme.order.approval_waived\`) con la política y el certificado anterior. Las solicitudes ya en espera siguen en espera
 - **Notificaciones**: correo cuando la política rechaza una operación (una regla incumplida) o retiene una para su aprobación. Van a las direcciones de notificación de la política, y si no a sus aprobadores (los miembros de su grupo de aprobación, o todo usuario que pueda aprobar). Cada solicitud retenida se notifica una vez, con un enlace a ella; el mismo rechazo repetido, por un cliente ACME que reintenta por ejemplo, una vez por hora. Debe estar configurado SMTP

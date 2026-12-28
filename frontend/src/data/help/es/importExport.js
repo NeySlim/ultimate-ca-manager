@@ -102,7 +102,10 @@ Para migrar de una instancia UCM a otra:
 2. Instale UCM en el destino
 3. **Restaure** la copia de seguridad en el destino
 
-Esto preserva todos los datos: certificados, CAs, claves, usuarios, configuración y registros de auditoría.
+Los certificados, las CA, las claves privadas que UCM almacena, los usuarios y la configuración se trasladan con el archivo. Esto no:
+- **Las claves guardadas en un HSM**: conecte el mismo módulo al destino
+- **El registro de auditoría** y los demás historiales: el destino empieza los suyos. Exporte el registro que deba conservar antes de retirar el origen (**Actividad**, **Exportar el registro**)
+- **La CRL de una CA cuya clave UCM no conserva**: vuelva a subirla
 `
   }
 }

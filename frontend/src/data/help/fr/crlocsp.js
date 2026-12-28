@@ -7,7 +7,7 @@ export default {
       {
         title: 'Gestion des CRL',
         items: [
-          { label: 'Liste et détail', text: 'Une ligne au-dessus de la liste dit si le répondeur OCSP est actif et combien de demandes il a traitées. Chaque autorité avec son numéro de CRL, sa publication, sa prochaine mise à jour, OCSP et un état lu sur les dates de la CRL (À jour, Moins de 24 h, Échue, Sans CRL). Un nom ouvre son détail : Aperçu, Publication (calendrier, CRL delta, déploiement), OCSP (répondeur, répondeur délégué) et Points de distribution (URL nommées, URL CDP, OCSP et CA Issuers, CPS)' },
+          { label: 'Liste et détail', text: 'Une ligne au-dessus de la liste dit si le répondeur OCSP est actif et combien de demandes il a traitées. Chaque autorité avec son numéro de CRL, sa publication, sa prochaine mise à jour, OCSP et un état lu sur les dates de la CRL (À jour, Moins de 24 h, Révocations absentes, Échue, Sans CRL). Un nom ouvre son détail : Aperçu, Publication (calendrier, CRL delta, déploiement), OCSP (répondeur, répondeur délégué) et Points de distribution (URL nommées, URL CDP, OCSP et CA Issuers, CPS)' },
           { label: 'Auto-régénération', text: 'Activer la régénération automatique des CRL par AC' },
           { label: 'Régénération manuelle', text: 'Forcer la régénération immédiate de la CRL' },
           { label: 'Télécharger la CRL', text: 'Télécharger la CRL au format PEM (fichier .crl) ; la forme DER est servie à l’URL CDP' },
@@ -17,6 +17,7 @@ export default {
           { label: 'Digest de signature', text: 'SHA-256, SHA-384 ou SHA-512 pour une AC RSA ou EC. Une AC Ed25519, Ed448 ou ML-DSA signe sans digest : un digest enregistré auparavant est affiché comme ignoré, avec un bouton Effacer' },
           { label: "Condensat par défaut (v2.251)", text: "Sans condensat défini, une AC P-384 ou P-521 signe ses CRL avec SHA-384 ou SHA-512. Les CRL déjà émises gardent le leur : la suivante applique la règle" },
           { label: 'CRL externe', text: "Les AC sans clé ou hors ligne ne peuvent pas auto-signer une CRL, téléversez depuis le panneau de détails de l’AC une CRL générée auprès de la clé hors ligne ; elle est validée (signature, émetteur, monotonie) et servie à la même URL CDP (v2.215)" },
+          { label: 'Révocations absentes', text: 'La CRL en service ne liste pas une révocation qu’UCM connaît : les clients acceptent encore ce certificat. La page dit pourquoi et quoi faire. Pour une AC dont la clé est conservée ailleurs, téléchargez la liste, révoquez ces certificats là où est la clé, puis téléversez la nouvelle CRL' },
           { label: 'CRL delta', text: 'Lorsque les CRL delta sont activées, un nouveau delta est généré juste après chaque CRL complète, de sorte que le delta servi se rapporte toujours à la dernière base' },
           { label: 'Numéro de CRL', text: 'Les CRL de base et delta d’une AC partagent un même numéro croissant, jamais attribué à deux CRL, même lorsque deux générations s’exécutent en même temps. Le numéro le plus élevé atteint est conservé par nom et clé d’AC et voyage dans les sauvegardes : une AC restaurée sur un autre serveur, ou supprimée puis réimportée, repart de ce numéro' },
         ]
@@ -70,6 +71,9 @@ La planification de la CRL (par AC) définit la durée de validité de chaque CR
 - **Les AC en ligne** devraient garder une validité courte (quelques jours) pour que les parties utilisatrices récupèrent rapidement les révocations
 - **Les AC hors ligne** (typiquement une racine qui ne peut pas re-signer les CRL à l’échéance) sont le cas d’usage prévu des options longues : de 90j à 5a
 - Un avertissement s’affiche au-delà d’un an : les parties utilisatrices peuvent conserver des données de révocation périmées pendant toute la fenêtre de validité
+
+### Révocations absentes
+**Révocations absentes** signifie que la CRL en service ne liste pas une révocation qu’UCM connaît : les clients acceptent encore ce certificat. La page dit pourquoi et quoi faire. Pour une AC dont la clé est conservée ailleurs, téléchargez la liste des révocations absentes, révoquez-les là où est la clé, puis téléversez la nouvelle CRL.
 
 ### Numéros de CRL
 Chaque CRL porte un numéro de CRL (RFC 5280 §5.2.3). Les CRL de base et delta d’une AC partagent une même séquence croissante, et aucun numéro n’est jamais attribué à deux CRL, même lorsqu’une révocation et le planificateur en génèrent une en même temps.

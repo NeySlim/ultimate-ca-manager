@@ -34,7 +34,7 @@ export default {
         title: 'Configuration du serveur',
         items: [
           { label: 'Script de configuration Linux/macOS', text: 'Téléchargez un script shell POSIX (.sh) qui configure automatiquement sshd pour faire confiance à cette AC. Installation rapide : curl -sSL <url> | sudo bash' },
-          { label: 'Script de configuration Windows', text: 'Téléchargez un script PowerShell (.ps1) qui configure Windows OpenSSH Server (écrit la clé publique de l’AC dans %ProgramData%\\ssh, verrouille les ACL, ajoute TrustedUserCAKeys / HostCertificate dans sshd_config, valide avec sshd -T, redémarre sshd). Installation rapide : iwr <url> | iex' },
+          { label: 'Script de configuration Windows', text: 'Téléchargez un script PowerShell (.ps1) qui configure Windows OpenSSH Server (ajoute la clé de l’AC à celles auxquelles sshd fait déjà confiance, écrit TrustedUserCAKeys ou HostCertificate en tête de sshd_config, hors de tout bloc Match, vérifie le résultat avec sshd -t et sshd -T, remet les fichiers précédents quand une vérification échoue, redémarre sshd). Installation rapide : iwr <url> | iex' },
           { label: 'Bloc de diagnostic', text: 'En cas d’échec d’Add-WindowsCapability (WSUS / machine jointe au domaine), le script affiche un bloc étiqueté expliquant l’état de la politique et trois pistes de remédiation, il ne modifie jamais la politique WSUS / WU lui-même' },
           { label: 'Dry-run', text: 'Les deux scripts prennent en charge un drapeau -DryRun / --dry-run pour prévisualiser les modifications sans les appliquer' },
           { label: 'Configuration manuelle', text: 'Copiez la clé publique de l’AC et ajoutez TrustedUserCAKeys (AC utilisateur) ou HostCertificate (AC hôte) dans sshd_config' },
@@ -176,34 +176,32 @@ sudo ./setup-ssh-ca.sh
 \`\`\`
 
 Le script :
-- Détecte votre système d’exploitation et votre système d’init
-- Sauvegarde sshd_config avant toute modification
-- Installe la clé publique de l’AC
-- Ajoute TrustedUserCAKeys (AC utilisateur) ou HostCertificate (AC hôte)
-- Valide la configuration avec \`sshd -t\`
-- Redémarre sshd uniquement si la validation réussit
+- Ajoute la clé de l’AC à celles auxquelles sshd fait déjà confiance, sans jamais en remplacer une
+- Écrit TrustedUserCAKeys (AC utilisateur) ou HostCertificate (AC hôte) en tête de \`sshd_config\`, hors de tout bloc \`Match\`
+- Vérifie le résultat avec \`sshd -t\` et \`sshd -T\`, et remet les fichiers précédents avec une erreur quand une vérification échoue
+- Recharge sshd
 - Supporte \`--dry-run\` pour prévisualiser les modifications
 
 ### Configuration manuelle
 
 #### AC utilisateur
 \`\`\`bash
-# Copiez la clé publique de l’AC sur le serveur
-echo "ssh-ed25519 AAAA... user-ca" | sudo tee /etc/ssh/user_ca.pub
+# Ajoutez la clé publique de l’AC à celles auxquelles le serveur fait confiance
+echo "ssh-ed25519 AAAA... user-ca" | sudo tee -a /etc/ssh/user_ca.pub
 
-# Ajoutez à sshd_config
-echo "TrustedUserCAKeys /etc/ssh/user_ca.pub" | sudo tee -a /etc/ssh/sshd_config
+# En tête de sshd_config : à la fin, la ligne pourrait tomber dans un bloc Match
+sudo sed -i '1i TrustedUserCAKeys /etc/ssh/user_ca.pub' /etc/ssh/sshd_config
 
-# Redémarrez sshd
-sudo systemctl restart sshd
+# Vérifiez, puis rechargez sshd
+sudo sshd -t && sudo systemctl reload sshd
 \`\`\`
 
 #### AC hôte
 \`\`\`bash
 # Signez la clé d’hôte du serveur
 # Puis ajoutez à sshd_config :
-echo "HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub" | sudo tee -a /etc/ssh/sshd_config
-sudo systemctl restart sshd
+sudo sed -i '1i HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub' /etc/ssh/sshd_config
+sudo sshd -t && sudo systemctl reload sshd
 \`\`\`
 
 ## Listes de révocation de clés (KRL)

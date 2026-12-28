@@ -893,7 +893,7 @@
     "range_one": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
     "range_other": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
     "range_zero": "証明書 {{count, number}} 件中 {{start}}–{{end}}",
-    "searchPlaceholder": "Name, alternative name, authority, serial number…",
+    "searchPlaceholder": "名前、別名、認証局、シリアル番号…",
     "searchLabel": "証明書を検索",
     "noMatchTitle": "一致する証明書がありません",
     "noMatchHint": "検索条件を変更するか、有効なフィルターを解除してください。",
@@ -1156,7 +1156,7 @@
         "ask": "証明書はすべてCAが署名します。管理者に作成を依頼してください。",
         "limited": "お使いのアカウントで利用できるCAに署名できるものがありません。管理者に問い合わせてください。"
       },
-      "reviewNoteAdmin": "You are an administrator: the certificate is issued without an approval request."
+      "reviewNoteAdmin": "管理者のため、証明書は承認リクエストなしで発行されます。"
     },
     "tableLabel": "証明書の表",
     "caption": "証明書。名前を操作すると詳細パネルが開きます。",
@@ -1272,8 +1272,8 @@
     "revokeWarnings": {
       "parent_crl_not_regenerated": "親 CA の CRL を再生成できませんでした。現在配信中の CRL にはこの CA がまだ含まれていません。親 CA を確認し、CRL を再生成してください。",
       "parent_cdp_disabled": "親 CA で CDP が無効です。この失効を公開する CRL がなく、クライアントは OCSP でのみ知ることができます。",
-      "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
-      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, clients learn it through OCSP only."
+      "other_crl_not_regenerated": "別の発行者の CRL を再生成できませんでした。現在配信中の CRL にはこの証明書がまだ含まれていません。その CA を確認し、CRL を再生成してください。",
+      "other_cdp_disabled": "別の発行者で CDP が無効です。その証明書の失効を公開する CRL がなく、クライアントは OCSP でのみ知ることができます。"
     },
     "certificateOnly": "証明書のみ",
     "certificateOnlyBanner": "この CA は証明書のみを保持し、秘密鍵がありません。証明書や CRL に署名することも、オフラインにすることもできません。署名できるようにするには秘密鍵をインポートしてください。",
@@ -1328,16 +1328,16 @@
     "uploadCrlTooLarge": "ファイルが大きすぎます（最大10 MB）",
     "crlInstalled": "外部CRLをインストールしました",
     "crlInstalledCas": "外部CRLをインストールしました。失効した認証局: {{revoked}}、一時停止: {{held}}",
-    "crlInstalledIncomplete_one": "External CRL installed. It does not list {{count}} known revocation: clients still accept that certificate.",
-    "crlInstalledIncomplete_other": "External CRL installed. It does not list {{count}} known revocations: clients still accept those certificates.",
-    "crlLacks_one": "This CRL does not list {{count}} known revocation. If you install it, clients will accept that certificate again. Nothing is installed yet.",
-    "crlLacks_other": "This CRL does not list {{count}} known revocations. If you install it, clients will accept those certificates again. Nothing is installed yet.",
-    "crlLacksList": "Revocations missing from this CRL",
-    "crlLacksItem": "Serial {{serial}}, revoked on {{date}} ({{reason}})",
-    "crlLacksUnknown": "Certificate not held in UCM",
-    "crlInstallAnyway": "Install anyway",
-    "restoredPublished_one": "CA restored: {{count}} revocation made meanwhile is now on its CRL",
-    "restoredPublished_other": "CA restored: {{count}} revocations made meanwhile are now on its CRL",
+    "crlInstalledIncomplete_one": "外部 CRL をインストールしました。既知の失効 {{count}} 件が含まれていないため、クライアントはその証明書を引き続き受け入れます。",
+    "crlInstalledIncomplete_other": "外部 CRL をインストールしました。既知の失効 {{count}} 件が含まれていないため、クライアントはそれらの証明書を引き続き受け入れます。",
+    "crlLacks_one": "この CRL には既知の失効 {{count}} 件が含まれていません。インストールすると、クライアントはその証明書を再び受け入れます。まだ何もインストールされていません。",
+    "crlLacks_other": "この CRL には既知の失効 {{count}} 件が含まれていません。インストールすると、クライアントはそれらの証明書を再び受け入れます。まだ何もインストールされていません。",
+    "crlLacksList": "この CRL に含まれていない失効",
+    "crlLacksItem": "シリアル {{serial}}、{{date}} に失効 ({{reason}})",
+    "crlLacksUnknown": "UCM が保持していない証明書",
+    "crlInstallAnyway": "それでもインストール",
+    "restoredPublished_one": "CA を復元しました。その間に行われた失効 {{count}} 件が CRL に反映されました",
+    "restoredPublished_other": "CA を復元しました。その間に行われた失効 {{count}} 件が CRL に反映されました",
     "crlInstallFailed": "CRLのインストールに失敗しました",
     "renewViaCsr": "CSRで更新",
     "signatureScheme": "RSA署名方式",
@@ -1411,7 +1411,7 @@
     "revokeWarning": "証明書、CSR、下位 CA に署名できなくなり、チェーンを検証するクライアントは発行済みの証明書を拒否します。",
     "revokeSuccess": "CAを失効しました",
     "revokeFailed": "CAの失効に失敗しました",
-    "revokedBanner": "Revoked on {{date}} ({{reason}}). This CA can no longer sign.",
+    "revokedBanner": "{{date}} に失効しました ({{reason}})。この CA は署名できなくなりました。",
     "advancedConstraints": "高度な制約 (RFC 5280)",
     "pathLength": "パス長制約",
     "pathLengthPlaceholder": "空 = 無制限、0 = リーフCAのみ",
@@ -1947,57 +1947,57 @@
       "delegatedLink": "ルートの委任レスポンダー"
     },
     "keyCerts": {
-      "title": "Other certificates of the same key",
-      "hint": "Each one stays accepted until its end unless it is revoked too.",
+      "title": "同じ鍵を持つその他の証明書",
+      "hint": "いずれも、同様に失効させない限り、有効期限まで受け入れられます。",
       "kind": {
-        "cross": "Cross-certificate issued by {{issuer}}",
-        "previous": "Replaced certificate issued by {{issuer}}",
-        "ca": "Other CA entry with this key, issued by {{issuer}}"
+        "cross": "{{issuer}} が発行したクロス証明書",
+        "previous": "{{issuer}} が発行した置き換えられた証明書",
+        "ca": "この鍵を持つ別の CA エントリ (発行者: {{issuer}})"
       },
-      "until": "Valid until {{date}}, serial {{serial}}",
+      "until": "{{date}} まで有効、シリアル {{serial}}",
       "action": {
-        "at_issuer": "To revoke at {{issuer}}",
-        "trust_stores": "Self-signed: to remove from trust stores"
+        "at_issuer": "{{issuer}} で失効させる必要あり",
+        "trust_stores": "自己署名: トラストストアから削除する必要あり"
       },
-      "issuerOffline": "{{issuer}} is offline: its CRL lists the revocation once the CA is back online and signs one.",
-      "unknown": "The other certificates of this key could not be read. A key compromise still revokes every one UCM can revoke.",
-      "left": "Other certificates of this key are still accepted by clients.",
-      "revokeThem": "Revoke them",
-      "revokeTitle": "Revoke the other certificates",
-      "revokeWarning": "Clients stop trusting the certificates you tick.",
-      "revoked": "Certificates revoked",
-      "revokeFailed": "Could not revoke the certificate"
+      "issuerOffline": "{{issuer}} はオフラインです。この失効は、CA がオンラインに戻って CRL に署名すると掲載されます。",
+      "unknown": "この鍵を持つその他の証明書を読み取れませんでした。鍵の危殆化の場合は、UCM が失効できる証明書はすべて失効されます。",
+      "left": "この鍵を持つその他の証明書は、引き続きクライアントに受け入れられます。",
+      "revokeThem": "失効させる",
+      "revokeTitle": "その他の証明書を失効",
+      "revokeWarning": "チェックした証明書は、クライアントから信頼されなくなります。",
+      "revoked": "証明書を失効させました",
+      "revokeFailed": "証明書を失効できませんでした"
     },
     "replaced": {
-      "title": "Replaced certificates",
-      "on": "Replaced on {{date}}",
+      "title": "置き換えられた証明書",
+      "on": "{{date}} に置き換え",
       "reason": {
-        "serial_reissue": "Reissued with a new serial on {{date}}",
-        "csr_renewal": "Renewed on {{date}}",
-        "reinstalled": "Replaced by another certificate on {{date}}",
-        "imported": "Replaced by an import on {{date}}",
-        "restored": "Replaced by a restored backup on {{date}}"
+        "serial_reissue": "{{date}} に新しいシリアル番号で再発行",
+        "csr_renewal": "{{date}} に更新",
+        "reinstalled": "{{date}} に別の証明書へ置き換え",
+        "imported": "{{date}} にインポートで置き換え",
+        "restored": "{{date}} にバックアップの復元で置き換え"
       },
       "state": {
-        "valid": "Accepted until {{date}}",
-        "expired": "Expired",
-        "revoked": "Revoked"
+        "valid": "{{date}} まで受け入れられます",
+        "expired": "期限切れ",
+        "revoked": "失効済み"
       },
-      "revokeTitle": "Revoke the replaced certificate",
-      "revokeWarning": "Clients stop trusting this replaced certificate. The CA keeps its current one.",
-      "revoked": "Replaced certificate revoked"
+      "revokeTitle": "置き換えられた証明書を失効",
+      "revokeWarning": "この置き換えられた証明書は、クライアントから信頼されなくなります。CA は現在の証明書を保持します。",
+      "revoked": "置き換えられた証明書を失効させました"
     },
     "offlineCrl": {
-      "ends": "Its CRL ends on {{date}}, and UCM cannot sign the next one while the CA is offline: after that date, clients that check revocation may refuse what it issued.",
-      "ended": "Its CRL ended on {{date}}, and UCM cannot sign the next one while the CA is offline: clients that check revocation may refuse what it issued.",
-      "none": "This CA has no CRL, and UCM cannot sign one while it is offline: clients that check revocation may refuse what it issued.",
-      "publishFirst": "Publish a long CRL first",
-      "publish": "Publish the CRL",
-      "hint": "It also becomes the validity of the next CRLs of this CA.",
-      "published": "CRL published, valid until {{date}}",
-      "failed": "The CRL could not be published"
+      "ends": "この CA の CRL は {{date}} に期限が切れます。CA がオフラインの間、UCM は次の CRL に署名できません。期限後は、失効を確認するクライアントがこの CA の発行した証明書を拒否する可能性があります。",
+      "ended": "この CA の CRL は {{date}} に期限が切れました。CA がオフラインの間、UCM は次の CRL に署名できません。失効を確認するクライアントがこの CA の発行した証明書を拒否する可能性があります。",
+      "none": "この CA には CRL がなく、オフラインの間は UCM が署名することもできません。失効を確認するクライアントがこの CA の発行した証明書を拒否する可能性があります。",
+      "publishFirst": "先に有効期間の長い CRL を公開",
+      "publish": "CRL を公開",
+      "hint": "この期間は、この CA の以降の CRL の有効期間にもなります。",
+      "published": "CRL を公開しました。{{date}} まで有効です",
+      "failed": "CRL を公開できませんでした"
     },
-    "trustRoot": "Have the root trusted"
+    "trustRoot": "ルートを信頼させる"
   },
   "csrs": {
     "uploadCSR": "CSRをアップロード",
@@ -2481,7 +2481,7 @@
     "disableEllipsis": "無効にする…",
     "disableTitle": "このアカウントを無効にしますか？",
     "disableText": "{{login}} はサインインできなくなります。",
-    "disableApprovals": "Its approvals of open requests stop counting, for good; its own open requests wait until it is enabled.",
+    "disableApprovals": "未完了のリクエストに対するこのユーザーの承認は、恒久的に無効になります。このユーザー自身の未完了リクエストは、アカウントが有効化されるまで保留されます。",
     "disableConfirm": "アカウントを無効にする",
     "roleDesc": {
       "admin": "設定とアカウントを含むすべての操作。",
@@ -2614,8 +2614,8 @@
     "http01FileContent": "ファイル内容",
     "http01DownloadFile": "チャレンジファイルをダウンロード",
     "verifyChallenge": "チャレンジを検証",
-    "recordAdded": "I have added the record",
-    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the CA until you do.",
+    "recordAdded": "レコードを追加しました",
+    "recordAddedHint": "DNS プロバイダーでこの TXT レコードを作成してから確認してください。確認するまで CA には何も送信されません。",
     "forceVerify": "強制検証",
     "dnsResolverMode": "DNS-01 リゾルバ",
     "dnsResolverModeAuto": "自動: 指定リゾルバ、権威、パブリック、システムの順",
@@ -2656,7 +2656,7 @@
     "allowLoopbackUpstream": "ループバック ACME CA を許可",
     "allowLoopbackUpstreamDesc": "同一ホストの Pebble/step-ca 向けに 127.0.0.1 への ACME 通信を許可します。クラウドメタデータは引き続きブロックされます。",
     "revokeOnRenewal": "更新後に古い証明書を失効させる",
-    "revokeOnRenewalDesc": "The previous version is revoked, with the reason superseded, once its deployments use the new one, or at once when none of them can prove it.",
+    "revokeOnRenewalDesc": "以前のバージョンは、そのデプロイが新しいバージョンを使用するようになった時点で、理由 superseded で失効されます。どのデプロイもそれを確認できない場合は、直ちに失効されます。",
     "renewalPolicy": "更新ポリシー",
     "revokeExistingSuperseded_one": "置き換え済みの既存の証明書 {{count}} 件も失効させる",
     "revokeExistingSuperseded_other": "置き換え済みの既存の証明書 {{count}} 件も失効させる",
@@ -2680,13 +2680,13 @@
     "selectDnsProvider": "DNSプロバイダーを選択...",
     "manualDns": "手動（レコードをコピー&ペースト）",
     "dnsProviderHelper": "自動DNSレコード作成用のプロバイダーを選択",
-    "manualDnsHelper": "UCM shows the TXT record to create and waits for you to confirm it.",
+    "manualDnsHelper": "UCM は作成する TXT レコードを表示し、確認されるまで待機します。",
     "environment": "環境",
     "productionWarningTitle": "本番モード",
     "productionWarningDesc": "本番証明書にはレート制限があります。テストにはステージングを使用。",
     "certificateRequestCreated": "証明書リクエストを作成しました",
     "certificateRequestAutoPolling": "証明書リクエストを作成しました。DNS検証はバックグラウンドで実行されています: 発行時に通知します。",
-    "certificateRequestByHand": "Request created: add the TXT record shown, then confirm it.",
+    "certificateRequestByHand": "リクエストを作成しました。表示された TXT レコードを追加してから確認してください。",
     "certificateRequestFailed": "証明書リクエストの作成に失敗しました",
     "challengeVerificationStarted": "チャレンジ検証を開始しました",
     "challengeVerificationFailed": "チャレンジ検証に失敗しました",
@@ -3667,7 +3667,7 @@
     "states": {
       "current": "最新",
       "soon": "24時間未満",
-      "incomplete": "Revocations missing",
+      "incomplete": "失効の掲載漏れ",
       "expired": "期限切れ",
       "none": "CRLなし"
     },
@@ -3682,9 +3682,9 @@
       "publication": "公開"
     },
     "summaryNone": "この認証局のCRLはまだ公開されていません。",
-    "unlisted_one": "{{count}} revocation is not on this CRL: {{cause}}. Clients still accept that certificate.",
-    "unlisted_other": "{{count}} revocations are not on this CRL: {{cause}}. Clients still accept those certificates.",
-    "missingList": "Download the list",
+    "unlisted_one": "{{count}} 件の失効がこの CRL に含まれていません: {{cause}}。クライアントはその証明書を引き続き受け入れます。",
+    "unlisted_other": "{{count}} 件の失効がこの CRL に含まれていません: {{cause}}。クライアントはそれらの証明書を引き続き受け入れます。",
+    "missingList": "一覧をダウンロード",
     "summaryRevoked_one": "CRL番号 {{number}} には失効済み証明書が {{count}} 件あります。",
     "summaryRevoked_other": "CRL番号 {{number}} には失効済み証明書が {{count}} 件あります。",
     "summary": {
@@ -4566,7 +4566,7 @@
     "backupLost": "バックアップが途中で停止しました：もう一度開始してください",
     "backupReady": "アーカイブ {{filename}} の準備ができました",
     "createBackup": "バックアップを作成",
-    "createBackupDesc": "Certificates, CAs, private keys, users and settings, encrypted with your password. Not in the archive: the keys held in an HSM and the audit log.",
+    "createBackupDesc": "証明書、CA、秘密鍵、ユーザー、設定を、パスワードで暗号化して保存します。アーカイブに含まれないもの: HSM に保持されている鍵と監査ログ。",
     "creating": "作成中...",
     "currentCertificate": "現在の証明書",
     "currentVersion": "現在のバージョン",
@@ -4826,8 +4826,8 @@
     "enableExpiryAlerts": "証明書の有効期限メールアラートを有効化",
     "alertDays": "有効期限前のアラート日数",
     "alertDaysHelp": "有効期限の何日前にアラートを送信するかを選択してください",
-    "caAlertDays": "CA alert days before expiry",
-    "caAlertDaysHelp": "Sent to the same recipients. A CA is told only at the days shorter than its lifetime",
+    "caAlertDays": "CA の有効期限前のアラート日数",
+    "caAlertDaysHelp": "同じ受信者に送信されます。CA については、その有効期間より短い日数でのみ通知されます",
     "alertRecipients": "アラート受信者",
     "tagsInputHelp": "アドレスを入力してEnterで追加",
     "alertRecipientsPlaceholder": "admin@example.com",
@@ -4850,7 +4850,7 @@
     "majorUpgradeInitiated": "UCM {{version}} へのアップグレードを開始しました。まもなくサービスが再起動します。",
     "majorUpgradeDocker": "コンテナ：アップグレードするには、イメージ {{image}} をデプロイしてください（イメージのタグを変更してコンテナを再作成するか、それを指定して helm upgrade を実行します）。",
     "expiryCheckResult": "チェック完了: {{count}} 件のアラートを送信しました",
-    "expiryCheckUndelivered": "Alerts sent: {{count}}. Not delivered to {{list}}",
+    "expiryCheckUndelivered": "送信したアラート: {{count}} 件。{{list}} には配信できませんでした",
     "expiryCheckSkipped": "チェックは実行されませんでした: 別のノードが実行中です",
     "theme": "テーマ",
     "timezone": "タイムゾーン",
@@ -5053,7 +5053,7 @@
     "autoRenewalNotifyOnRenewal": "更新成功時にメール通知",
     "autoRenewalNotifyOnFailure": "更新失敗時にメール通知",
     "autoRenewalNotifyEmails": "通知先メールアドレス",
-    "autoRenewalNotifyEmailsHint": "Receives the renewal reports. Without an address, failures go to the recipients of the expiry alerts",
+    "autoRenewalNotifyEmailsHint": "更新レポートを受け取ります。アドレスがない場合、失敗の通知は有効期限アラートの受信者に送られます",
     "autoRenewalRunNow": "今すぐ実行",
     "autoRenewalRunDisabled": "先に自動更新を有効にしてください",
     "autoRenewalRunSuccess": "自動更新完了: {{renewed}} 件更新、{{failed}} 件失敗",
@@ -5452,7 +5452,7 @@
     "backupNever": "バックアップがありません：このサーバーを失うと、鍵と証明書も失われます",
     "backupNoneProven": "検証できるバックアップがありません：新しく作成してください",
     "backupLast": "最後のバックアップ：{{ago}}",
-    "backupLocalNote": "The archives are kept on this server and are lost with it: download the ones you keep to another place.",
+    "backupLocalNote": "アーカイブはこのサーバーに保存され、サーバーが失われると一緒に失われます。残したいものは別の場所にダウンロードしてください。",
     "backupNotPlanned": "自動バックアップはオフです。",
     "backupLastFailed": "最後の自動バックアップに失敗しました：{{reason}}",
     "restoreFromFile": "ファイルから復元",
@@ -5818,7 +5818,7 @@
     "range_one": "{{count}} 件のプロバイダー中 {{shown}} 件",
     "range_other": "{{count}} 件のプロバイダー中 {{shown}} 件",
     "states": {
-      "suspended": "Suspended",
+      "suspended": "利用停止",
       "connected": "接続済み",
       "error": "エラー",
       "disconnected": "切断",
@@ -5838,21 +5838,21 @@
     "keysUnread": "未読み取り",
     "keysUnreadHint": "このHSMの鍵はまだ把握されていません。接続をテストしてから同期してください。",
     "failure": {
-      "credentials_refused": "The module refused the PIN or the credentials",
-      "suspended": "The module is suspended: it refused the PIN or the credentials",
-      "timeout": "The module did not answer in time",
-      "unreachable": "The module cannot be reached",
-      "busy": "The module is busy with another call"
+      "credentials_refused": "モジュールが PIN または認証情報を拒否しました",
+      "suspended": "モジュールは利用停止中です: PIN または認証情報が拒否されました",
+      "timeout": "モジュールが時間内に応答しませんでした",
+      "unreachable": "モジュールに接続できません",
+      "busy": "モジュールは別の呼び出しを処理中です"
     },
-    "suspendedWhat": "UCM stopped using it, so that no further attempt can lock it. Nothing its keys sign is issued until the PIN is changed here, or until one more attempt succeeds.",
-    "failingWhat": "UCM tries again after a pause, the next time it needs the module. Until then, nothing its keys sign is issued.",
-    "failingSince": "Since {{date}}",
-    "retry": "Retry",
-    "retryTitle": "Try {{name}} once more?",
-    "retryConfirm": "UCM logs in once with the saved PIN or credentials. The module counts each refused attempt, and after a few of them many modules lock the PIN or erase their keys. If the PIN has changed, edit the provider instead.",
-    "retryOnce": "Try once",
-    "callTimeout": "Time limit per call (seconds)",
-    "callTimeoutHint": "Past this time, UCM gives the call up and goes on without the module. From 1 to 120, 15 by default. Making or listing keys may take four times as long."
+    "suspendedWhat": "これ以上の試行でロックされないように、UCM はこのモジュールの使用を停止しました。ここで PIN を変更するか、もう一度の試行が成功するまで、このモジュールの鍵で署名するものは一切発行されません。",
+    "failingWhat": "UCM は次にモジュールが必要になったとき、一定の間隔をおいて再試行します。それまで、このモジュールの鍵で署名するものは一切発行されません。",
+    "failingSince": "{{date}} から",
+    "retry": "再試行",
+    "retryTitle": "{{name}} をもう一度試しますか？",
+    "retryConfirm": "UCM は保存された PIN または認証情報で一度だけログインします。モジュールは拒否された試行を数えており、数回で PIN をロックしたり鍵を消去したりするモジュールが多くあります。PIN を変更した場合は、代わりにプロバイダーを編集してください。",
+    "retryOnce": "一度だけ試す",
+    "callTimeout": "呼び出しごとの時間制限 (秒)",
+    "callTimeoutHint": "この時間を過ぎると、UCM は呼び出しを打ち切り、モジュールなしで処理を続けます。1～120、既定値は 15 です。鍵の作成や一覧取得には、その 4 倍の時間がかかることがあります。"
   },
   "sso": {
     "editProvider": "SSOプロバイダーを編集",
@@ -6323,7 +6323,7 @@
       "privilegeWithdrawn": "証明書で付与された権限が取り消されました。",
       "aACompromise": "属性認証局の鍵が危殆化しました。"
     },
-    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
+    "neverCertifiedAgain": "UCM はこの鍵を二度と認証しません。置き換えには新しい鍵が必要です。",
     "revokeRelated": "リンクされた証明書も失効させる",
     "revokeRelatedHint": "チェックを外すと、ハイブリッドペアのもう一方は有効なまま残ります。",
     "revokedWithRelated": "証明書を失効させました（リンクされた証明書 #{{id}} も失効）",
@@ -6352,34 +6352,34 @@
       "unsure": "UCM はこの CA の鍵を保持していません。失効がどのクライアントにも届かない可能性があります。"
     },
     "publication": {
-      "revoked": "Revoked in UCM.",
-      "partial": "OCSP answers the revocation, but the CRL does not list it yet: {{cause}}.",
-      "pending": "The revocation is not published: {{cause}}. Clients still accept the certificate.",
-      "bulk_one": "{{count}} revocation is not published: {{cause}}. {{todo}}",
-      "bulk_other": "{{count}} revocations are not published: {{cause}}. {{todo}}",
+      "revoked": "UCM で失効させました。",
+      "partial": "OCSP は失効を応答しますが、CRL にはまだ掲載されていません: {{cause}}。",
+      "pending": "失効が公開されていません: {{cause}}。クライアントは証明書を引き続き受け入れます。",
+      "bulk_one": "{{count}} 件の失効が公開されていません: {{cause}}。{{todo}}",
+      "bulk_other": "{{count}} 件の失効が公開されていません: {{cause}}。{{todo}}",
       "cause": {
-        "ca_offline": "the issuing CA is offline",
-        "no_key": "UCM does not hold the key of the issuing CA",
-        "awaiting_certificate": "the issuing CA is awaiting its certificate",
-        "hsm_unreachable": "the HSM that holds the key of the issuing CA did not sign",
-        "key_unreadable": "the key of the issuing CA cannot be read on this server",
-        "key_mismatch": "the key of the issuing CA does not match its certificate",
-        "refused": "the compliance mode of the issuing CA refuses its CRL",
-        "signing_error": "the CRL could not be signed",
-        "not_signed_yet": "the CRL is not signed yet",
-        "not_served": "the issuing CA has neither CRL distribution nor OCSP"
+        "ca_offline": "発行 CA がオフラインです",
+        "no_key": "UCM は発行 CA の鍵を保持していません",
+        "awaiting_certificate": "発行 CA は証明書待ちです",
+        "hsm_unreachable": "発行 CA の鍵を保持する HSM が署名しませんでした",
+        "key_unreadable": "このサーバーで発行 CA の鍵を読み取れません",
+        "key_mismatch": "発行 CA の鍵が証明書と一致しません",
+        "refused": "発行 CA のコンプライアンスモードが CRL を拒否しています",
+        "signing_error": "CRL に署名できませんでした",
+        "not_signed_yet": "CRL はまだ署名されていません",
+        "not_served": "発行 CA には CRL 配布も OCSP もありません"
       },
       "todo": {
-        "ca_offline": "Restore the CA, or revoke where its key is kept and upload the new CRL.",
-        "no_key": "Revoke where the key is kept, then upload the new CRL.",
-        "awaiting_certificate": "Install the certificate of the CA.",
-        "hsm_unreachable": "Check the HSM provider, then publish the CRL.",
-        "key_unreadable": "Check the database encryption key, then publish the CRL.",
-        "key_mismatch": "Import the matching key, then publish the CRL.",
-        "refused": "Publish the CRL to read what the mode refuses.",
-        "signing_error": "Publish the CRL again; the server log gives the error.",
-        "not_signed_yet": "Publish it now, or wait for the hourly pass.",
-        "not_served": "Turn on one of them."
+        "ca_offline": "CA を復元するか、鍵の保管場所で失効させて新しい CRL をアップロードしてください。",
+        "no_key": "鍵の保管場所で失効させてから、新しい CRL をアップロードしてください。",
+        "awaiting_certificate": "CA の証明書をインストールしてください。",
+        "hsm_unreachable": "HSM プロバイダーを確認してから、CRL を公開してください。",
+        "key_unreadable": "データベースの暗号化キーを確認してから、CRL を公開してください。",
+        "key_mismatch": "一致する鍵をインポートしてから、CRL を公開してください。",
+        "refused": "CRL を公開して、モードが何を拒否しているかを確認してください。",
+        "signing_error": "CRL をもう一度公開してください。エラーはサーバーログで確認できます。",
+        "not_signed_yet": "今すぐ公開するか、毎時の処理をお待ちください。",
+        "not_served": "いずれかを有効にしてください。"
       }
     }
   },
@@ -6578,8 +6578,8 @@
       "caCreated": "CA 作成",
       "caUpdated": "CA 更新",
       "caDeleted": "CA 削除",
-      "caExpiring": "CA expiring",
-      "caExpired": "CA expired",
+      "caExpiring": "CA の期限切れ間近",
+      "caExpired": "CA の期限切れ",
       "csrSubmitted": "CSR 提出",
       "csrApproved": "CSR 承認",
       "csrRejected": "CSR 却下",
@@ -6593,8 +6593,8 @@
       "acmeOrderRenewalFailed": "ACME 更新失敗",
       "acmeOrderRevocationFailed": "ACME 失効失敗",
       "certificateBindingLeftBehind": "以前の証明書に残ったバインディング",
-      "certificateAutoRenewalFailed": "Auto-renewal failed",
-      "deploymentFailed": "Deployment failed"
+      "certificateAutoRenewalFailed": "自動更新の失敗",
+      "deploymentFailed": "デプロイの失敗"
     },
     "title": "Webhooks",
     "addWebhook": "Webhookを追加",
@@ -6604,9 +6604,9 @@
     "namePlaceholder": "例: Slack通知",
     "events": "イベント",
     "caFilter": "CAフィルター（任意）",
-    "caFilterAll": "Every CA",
-    "caFilterHint": "Choose a CA to send only its events. Events tied to no CA are then left out.",
-    "caFilterUnknown": "{{refid}} (no longer in UCM)",
+    "caFilterAll": "すべての CA",
+    "caFilterHint": "CA を選択すると、その CA のイベントのみが送信されます。どの CA にも関連付かないイベントは除外されます。",
+    "caFilterUnknown": "{{refid}} (UCM に存在しません)",
     "enableOnCreate": "Webhookをすぐに有効化",
     "createSuccess": "Webhookを作成しました",
     "updateSuccess": "Webhookを更新しました",
@@ -6776,9 +6776,9 @@
       "serial": "シリアル番号",
       "keyHeld": "UCMに保管",
       "keyNotHeld": "UCMに保管されていません",
-      "renewal": "Renewal",
-      "clientRenews": "By the client that requested it",
-      "replacedBy": "Replaced by",
+      "renewal": "更新",
+      "clientRenews": "要求したクライアントが更新",
+      "replacedBy": "置き換え先",
       "compliance": "コンプライアンス",
       "chainOfTrust": "信頼チェーン",
       "trustStore": "トラストストア",
@@ -6809,9 +6809,9 @@
       "revokedLocalNotice": "CRL なしで失効: この証明書は失効情報を持たないため、どの CRL にも掲載されず、OCSP ポインターも公開されません。OCSP レスポンダーは問い合わせがあれば失効と応答します。今後使用しないでください。",
       "revokedLocalUnansweredNotice": "UCM 内でのみ失効: この証明書は失効情報を持たず、UCM はこの CA のために署名しないため、失効はどの CRL にも OCSP 応答にも含まれません。今後使用しないでください。",
       "renewSoonIn": "{{duration}}以内に更新期限が来ます。",
-      "clientRenewsNotice": "The client that requested it renews it. Nothing to do here.",
-      "clientLateNotice": "Its client has not renewed it yet: check that client.",
-      "replacedNotice": "Already replaced by certificate #{{id}}. Nothing to do here.",
+      "clientRenewsNotice": "要求したクライアントが更新します。ここでの操作は不要です。",
+      "clientLateNotice": "クライアントがまだ更新していません。そのクライアントを確認してください。",
+      "replacedNotice": "証明書 #{{id}} にすでに置き換えられています。ここでの操作は不要です。",
       "chainRevokedWarning": "このチェーンはもう検証できません。"
     },
     "history": {
@@ -7045,8 +7045,8 @@
         "est_enroll": "ESTエンロールメント",
         "scep_request": "SCEPリクエスト",
         "wstep_request": "WSTEPリクエスト",
-        "ca_creation": "Intermediate CA to create",
-        "cross_signing": "CA to cross-sign"
+        "ca_creation": "作成する中間 CA",
+        "cross_signing": "クロス署名する CA"
       },
       "source": {
         "certificate": "証明書",
@@ -7060,7 +7060,7 @@
         "scep_request": "SCEP",
         "wstep_request": "WSTEP",
         "ca_creation": "CA",
-        "cross_signing": "cross certificate"
+        "cross_signing": "クロス証明書"
       },
       "state": {
         "pending": "保留中",
@@ -7128,12 +7128,12 @@
           "email": "メール: {{value}}",
           "uri": "URI: {{value}}"
         },
-        "caName": "Name in UCM",
-        "crossSubject": "CA to certify",
-        "certificateDeleted": "Deleted since (serial number {{serial}})",
-        "othersOnly": "The CA itself is not revoked, only the certificates below.",
-        "otherCertificates": "Revoked with this approval:",
-        "certificatesLeft": "Left valid:"
+        "caName": "UCM での名前",
+        "crossSubject": "認証する CA",
+        "certificateDeleted": "その後削除されました (シリアル番号 {{serial}})",
+        "othersOnly": "CA 自体は失効されず、以下の証明書のみが失効されます。",
+        "otherCertificates": "この承認で失効するもの:",
+        "certificatesLeft": "有効のまま残るもの:"
       },
       "log": {
         "submitted": "リクエストを提出",
@@ -7144,7 +7144,7 @@
         "cancelled": "キャンセル",
         "none": "エントリなし。",
         "noReason": "理由なし。",
-        "void": "Approval that no longer counts"
+        "void": "無効になった承認"
       },
       "toast": {
         "approvedOne": "リクエスト #{{id}} を承認しました",
@@ -7161,13 +7161,13 @@
         "already_voted": "このリクエストには既に投票済みです。",
         "no_permission": "承認リクエストを決定する権限がありません。",
         "not_in_scope": "このリクエストは範囲外の CA に対するものです。",
-        "requester_disabled": "The account that made this request is disabled. The request waits until the account is enabled; you may reject it."
+        "requester_disabled": "このリクエストを作成したアカウントは無効化されています。リクエストはアカウントが有効化されるまで保留されます。却下することはできます。"
       },
       "void": {
-        "account_deleted": "The account was deleted.",
-        "account_disabled": "The account was disabled after this approval.",
-        "no_permission": "The account may no longer decide on this request.",
-        "not_in_group": "The account is no longer in the policy's approver group."
+        "account_deleted": "アカウントが削除されました。",
+        "account_disabled": "この承認の後にアカウントが無効化されました。",
+        "no_permission": "このアカウントには、このリクエストを決定する権限がなくなりました。",
+        "not_in_group": "このアカウントは、ポリシーの承認グループのメンバーではなくなりました。"
       }
     },
     "terms": {
@@ -7242,17 +7242,17 @@
       },
       "signature": "署名アルゴリズム",
       "start": "有効期間の開始",
-      "keyWhere": "Private key",
-      "keyGenerated": "Generated by UCM when the request is approved",
-      "keyHsm": "In the HSM {{provider}}, key {{key}}",
-      "keyOutside": "Its private key is not held in UCM: check the fingerprint below with its owner.",
-      "keyFingerprint": "Fingerprint of the certified key (SHA-256)"
+      "keyWhere": "秘密鍵",
+      "keyGenerated": "リクエストの承認時に UCM が生成",
+      "keyHsm": "HSM {{provider}} 内、鍵 {{key}}",
+      "keyOutside": "この秘密鍵は UCM で保持していません。下のフィンガープリントを鍵の所有者と照合してください。",
+      "keyFingerprint": "認証する鍵のフィンガープリント (SHA-256)"
     },
     "sent": {
-      "title": "Waiting for approval",
-      "ca": "{{name}} is not created yet: the policy “{{policy}}” requires an approval. It is created once the request is approved.",
-      "cross": "The cross-certificate of {{name}} is not signed yet: the policy “{{policy}}” requires an approval.",
-      "issuing": "{{name}} waits for approval: the policy “{{policy}}” requires it. Open this assistant again once it is approved, to finish the setup."
+      "title": "承認待ち",
+      "ca": "{{name}} はまだ作成されていません。ポリシー「{{policy}}」により承認が必要です。リクエストが承認されると作成されます。",
+      "cross": "{{name}} のクロス証明書はまだ署名されていません。ポリシー「{{policy}}」により承認が必要です。",
+      "issuing": "{{name}} は承認待ちです (ポリシー「{{policy}}」により必要)。承認されたらこのアシスタントをもう一度開いて、セットアップを完了してください。"
     }
   },
   "messages": {
@@ -7614,7 +7614,7 @@
       "applied": "適用中",
       "inactive": "無効"
     },
-    "deleteKeeps": "Its decided approval requests stay, under its name."
+    "deleteKeeps": "判断済みの承認リクエストは、このポリシー名のまま残ります。"
   },
   "reports": {
     "daily": "毎日",
@@ -7981,11 +7981,11 @@
     },
     "issued": "発行済み証明書",
     "refused": "拒否された要求",
-    "certificateNames": "Names a certificate may request",
-    "namesOwn": "Its own",
-    "namesAny": "Any name",
-    "certificateNamesHelp": "A first enrollment with a manufacturer certificate (IDevID) needs \"Any name\".",
-    "namesAnyWarning": "Any device certificate can then obtain a server's name.",
+    "certificateNames": "証明書が要求できる名前",
+    "namesOwn": "自身の名前",
+    "namesAny": "任意の名前",
+    "certificateNamesHelp": "製造元の証明書 (IDevID) を使う初回登録には「任意の名前」が必要です。",
+    "namesAnyWarning": "この場合、どのデバイス証明書でもサーバーの名前を取得できます。",
     "operations": "各操作のアドレス"
   },
   "discovery": {
@@ -9159,7 +9159,7 @@
       "deploy_delivery": "証明書のデプロイ",
       "ad_connector_health": "Active Directoryの状態",
       "session_cleanup": "セッションのクリーンアップ",
-      "previous_certificates": "Previous versions of certificates"
+      "previous_certificates": "証明書の以前のバージョン"
     },
     "colNote": "前回の結果",
     "imminent": "まもなく",
@@ -9370,7 +9370,7 @@
       "revoked": "失効済み",
       "expired": "期限切れ",
       "notYetValid": "有効期間前",
-      "caRevoked": "CA revoked"
+      "caRevoked": "CA 失効済み"
     },
     "serve": "配信する",
     "stopServing": "配信を停止",
@@ -9413,14 +9413,14 @@
     "restoreHint": "この CA の鍵に対する自己署名証明書を指定してください。レコードが現在保持している証明書はクロス証明書として保持されます。",
     "restored": "自己署名証明書を復元しました",
     "restoreFailed": "自己署名証明書を復元できませんでした",
-    "revokeTitle": "Revoke the cross-certificate",
-    "revoked": "Cross-certificate revoked",
-    "revokeWarning": "Clients that reach this CA through {{issuer}} stop trusting it by that path. The CA keeps its own certificate.",
-    "detachTitle": "Detach the cross-certificate",
-    "detachStillValid": "Detaching only removes it from UCM. Clients accept the certificate issued by {{issuer}} until {{date}}.",
-    "detachRevokeFirst": "To stop them trusting it, revoke it instead.",
-    "detachRevokeOutside": "To stop them trusting it, ask {{issuer}} to revoke it.",
-    "detachOnly": "Detach only"
+    "revokeTitle": "クロス証明書を失効",
+    "revoked": "クロス証明書を失効させました",
+    "revokeWarning": "{{issuer}} を経由してこの CA に到達するクライアントは、その経路では信頼しなくなります。CA 自体の証明書は維持されます。",
+    "detachTitle": "クロス証明書の関連付けを解除",
+    "detachStillValid": "関連付けを解除しても、UCM から削除されるだけです。クライアントは {{issuer}} が発行した証明書を {{date}} まで受け入れます。",
+    "detachRevokeFirst": "信頼されないようにするには、代わりに失効させてください。",
+    "detachRevokeOutside": "信頼されないようにするには、{{issuer}} に失効を依頼してください。",
+    "detachOnly": "関連付けの解除のみ"
   },
   "chainVariant": {
     "label": "提示するチェーン",
@@ -9506,7 +9506,7 @@
         "approval_pending": "承認待ち",
         "scep_request_pending": "SCEPリクエスト待ち",
         "key_recovery_pending": "鍵リカバリ待ち",
-        "revocation_unpublished": "Revocation not published",
+        "revocation_unpublished": "失効が未公開",
         "crl_due": "CRLの更新期限",
         "crl_missing": "CRL の期限超過",
         "crl_refused": "CRL 拒否",
@@ -9522,13 +9522,13 @@
         "deploy_binding_left_behind": "旧証明書に残ったデプロイ",
         "https_binding_left_behind": "旧証明書に残った HTTPS",
         "truststore_expiring": "トラストストアの証明書の期限切れ間近または期限切れ",
-        "auto_renewal_failed": "Auto-renewal failed",
-        "acme_client_order_failed": "Public certificate order failed",
-        "deploy_failed": "Deployment failed",
-        "crl_deploy_failed": "CRL deployment failed",
-        "alert_email_failing": "Alert e-mails not delivered",
-        "hsm_provider_suspended": "HSM suspended",
-        "hsm_provider_failing": "HSM not answering"
+        "auto_renewal_failed": "自動更新の失敗",
+        "acme_client_order_failed": "公開証明書の注文失敗",
+        "deploy_failed": "デプロイの失敗",
+        "crl_deploy_failed": "CRL デプロイの失敗",
+        "alert_email_failing": "アラートメールの配信失敗",
+        "hsm_provider_suspended": "HSM 利用停止",
+        "hsm_provider_failing": "HSM 応答なし"
       },
       "unread_one": "未読 {{count}} 件",
       "unread_other": "未読 {{count}} 件",
@@ -9539,7 +9539,7 @@
       "undated": "日付なし",
       "retry": "再試行",
       "retryLabel": "{{name}} の ACME 更新を再試行",
-      "retryDeployLabel": "Retry the deployment: {{name}}",
+      "retryDeployLabel": "デプロイを再試行: {{name}}",
       "publish": "公開",
       "publishLabel": "{{name}} の CRL を今すぐ公開",
       "crlTitle": "{{name}} の CRL",
@@ -9743,7 +9743,7 @@
       "critical": "重大:",
       "retry": "再試行",
       "retried": "更新を再開しました",
-      "redeployed": "Deployment of {{name}} queued again",
+      "redeployed": "{{name}} のデプロイを再びキューに追加しました",
       "publish": "今すぐ公開",
       "review": "確認",
       "viewCa": "CAを表示",
@@ -9757,7 +9757,7 @@
         "crl": "CRL",
         "ca": "認証局",
         "deploy": "デプロイ",
-        "mail": "Alert e-mails"
+        "mail": "アラートメール"
       },
       "less": "表示を減らす",
       "again": "再試行",
@@ -9778,7 +9778,7 @@
       "approval_pending": "承認待ち",
       "scep_request_pending": "SCEPリクエスト待ち",
       "key_recovery_pending": "鍵リカバリ待ち",
-      "revocation_unpublished": "Revocation not published",
+      "revocation_unpublished": "失効が未公開",
       "crl_due": "CRL の公開",
       "crl_missing": "CRLなし",
       "crl_refused": "CRL拒否",
@@ -9790,13 +9790,13 @@
       "deploy_binding_left_behind": "旧証明書に残ったデプロイ",
       "https_binding_left_behind": "旧証明書に残った HTTPS",
       "truststore_expiring": "トラストストアの証明書の期限切れ間近または期限切れ",
-      "auto_renewal_failed": "Auto-renewal failed",
-      "acme_client_order_failed": "Public certificate order failed",
-      "deploy_failed": "Deployment failed",
-      "crl_deploy_failed": "CRL deployment failed",
-      "alert_email_failing": "Alert e-mails not delivered",
-      "hsm_provider_suspended": "HSM suspended",
-      "hsm_provider_failing": "HSM not answering"
+      "auto_renewal_failed": "自動更新の失敗",
+      "acme_client_order_failed": "公開証明書の注文失敗",
+      "deploy_failed": "デプロイの失敗",
+      "crl_deploy_failed": "CRL デプロイの失敗",
+      "alert_email_failing": "アラートメールの配信失敗",
+      "hsm_provider_suspended": "HSM 利用停止",
+      "hsm_provider_failing": "HSM 応答なし"
     },
     "compliance": {
       "rsa_below_3072": "脆弱な鍵",
@@ -9975,7 +9975,7 @@
       "manual_renewal_due": "手動更新の期限",
       "client_renewal_overdue": "クライアント更新の遅延",
       "auto_renewal_blocked": "自動更新のブロック",
-      "auto_renewal_failed": "Auto-renewal failed",
+      "auto_renewal_failed": "自動更新の失敗",
       "renewal_declined": "更新の拒否",
       "valid": "有効",
       "expiring": "期限切れ間近",
@@ -10159,8 +10159,8 @@
       "approval_pending": "リクエストが判断待ちです",
       "scep_request_pending": "SCEPの登録が承認待ちです",
       "key_recovery_pending": "鍵の回復リクエストが承認待ちです",
-      "revocation_unpublished_one": "{{count}} revocation is not on the CRL: {{cause}}",
-      "revocation_unpublished_other": "{{count}} revocations are not on the CRL: {{cause}}",
+      "revocation_unpublished_one": "{{count}} 件の失効が CRL に含まれていません: {{cause}}",
+      "revocation_unpublished_other": "{{count}} 件の失効が CRL に含まれていません: {{cause}}",
       "crl_due": "現在のCRLが次回更新の時期に達しました",
       "crl_missing": "CRL配布ポイントは有効ですが、CRLが存在しません",
       "crl_refused": "証明書が保留中です。失効が確定するか保留が解除されるまで、CA/Browser Forum モードは CRL への署名を拒否します",
@@ -10172,15 +10172,15 @@
       "deploy_binding_left_behind": "デプロイ先がまだ以前の証明書を提供しています",
       "https_binding_left_behind": "HTTPSリスナーがまだ以前の証明書を提供しています",
       "truststore_expiring": "トラストストアで置き換えるトラストアンカーがあります",
-      "auto_renewal_failed": "UCM could not renew this certificate",
-      "acme_client_order_failed": "The public CA did not issue this certificate",
-      "deploy_failed": "The server still has its previous files",
-      "crl_deploy_failed": "The server still has its previous CRL",
-      "alert_email_failing": "The last message was not delivered",
-      "alert_email_failing_no_recipient": "The expiry alerts are on without a recipient",
-      "alert_email_failing_no_server": "The alerts are on without a mail server ready to send",
-      "hsm_provider_suspended": "The module refused the PIN or the credentials: UCM no longer uses it",
-      "hsm_provider_failing": "The module cannot be reached or does not answer in time"
+      "auto_renewal_failed": "UCM はこの証明書を更新できませんでした",
+      "acme_client_order_failed": "公開 CA はこの証明書を発行しませんでした",
+      "deploy_failed": "サーバーには以前のファイルが残っています",
+      "crl_deploy_failed": "サーバーには以前の CRL が残っています",
+      "alert_email_failing": "直近のメッセージは配信されませんでした",
+      "alert_email_failing_no_recipient": "有効期限アラートは有効ですが、受信者がいません",
+      "alert_email_failing_no_server": "アラートは有効ですが、送信できるメールサーバーがありません",
+      "hsm_provider_suspended": "モジュールが PIN または認証情報を拒否したため、UCM は使用を停止しました",
+      "hsm_provider_failing": "モジュールに接続できないか、時間内に応答しません"
     },
     "trend": {
       "period": "表示期間",
@@ -10221,7 +10221,7 @@
         "revoked": "失効済み",
         "expired": "期限切れ",
         "crlStale": "CRL が期限超過",
-        "crlIncomplete": "Revocations missing",
+        "crlIncomplete": "失効の掲載漏れ",
         "crlMissing": "CRL 未公開",
         "expiresIn_one": "{{count}} 日後に期限切れ",
         "expiresIn_other": "{{count}} 日後に期限切れ",
@@ -10247,7 +10247,7 @@
       "crlWhen": "CRL {{when}}",
       "crlCurrent": "CRL は最新",
       "crlStale": "CRL が期限超過",
-      "crlIncomplete": "Revocations missing from the CRL",
+      "crlIncomplete": "CRL に掲載されていない失効",
       "crlStaleSince_one": "CRL が {{count}} 日間期限超過",
       "crlStaleSince_other": "CRL が {{count}} 日間期限超過",
       "crlMissing": "CRL 未公開",
@@ -10267,7 +10267,7 @@
     "revocation": {
       "part": {
         "current": "CRL は最新",
-        "toPublish": "CRL to publish",
+        "toPublish": "公開が必要な CRL",
         "noCdp": "配布ポイントなし"
       },
       "sub": "有効な認証局が、その証明書向けに公開しているもの。",
@@ -11094,7 +11094,7 @@
     "effect": {
       "certificate": "UCM が保持する秘密鍵とともに UCM から削除されます。元に戻せません。",
       "ca": "UCM が保持する秘密鍵とともに UCM から削除されます。元に戻せません。",
-      "caHsm": "Removed from UCM. Its key stays in the HSM, where it can still sign: delete it on the HSM page to destroy it.",
+      "caHsm": "UCM から削除されます。鍵は HSM に残り、引き続き署名できます。破棄するには HSM ページで削除してください。",
       "truststore": "UCM は証明書チェーンの検証でこれを信頼しなくなります。",
       "template": "発行時に選べなくなります。証明書または登録プロファイルが使用中の場合は拒否されます。",
       "sshCa": "秘密鍵、ホスト、登録トークンとともに削除されます。証明書が残っている間は拒否されます。",
@@ -11113,11 +11113,11 @@
       "dnsProvider": "UCM はこれで検証用レコードを公開できなくなります。注文が使用中の場合は拒否されます。"
     },
     "approvals": {
-      "user": "Its open approval requests are cancelled; decided requests stay, under its name.",
-      "certificate": "The approval requests about it stay.",
-      "group": "A group that approves the requests of a policy is not deleted: choose another one in the policy first."
+      "user": "このユーザーの未完了の承認リクエストはキャンセルされます。判断済みのリクエストは、このユーザー名のまま残ります。",
+      "certificate": "この証明書に関する承認リクエストは残ります。",
+      "group": "ポリシーのリクエストを承認するグループは削除されません。先にポリシーで別のグループを選択してください。"
     },
-    "hsmKeysStay": "A key held in an HSM stays there, where it can still sign: delete it on the HSM page to destroy it."
+    "hsmKeysStay": "HSM に保持されている鍵は HSM に残り、引き続き署名できます。破棄するには HSM ページで削除してください。"
   },
   "forbiddenPage": {
     "title": "このページへのアクセス権がありません",
@@ -11126,56 +11126,56 @@
     "home": "概要へ"
   },
   "previousVersions": {
-    "title": "Previous versions",
-    "of": "Previous version of {{name}}, replaced on {{date}}.",
-    "openCurrent": "Open the current certificate",
-    "open": "Open the previous version {{serial}}",
-    "replaced": "Replaced on {{date}}",
-    "keep": "Keep it until its end",
-    "kept": "The previous version stays valid until its end",
-    "mark": "Replaced",
-    "mscaKept": "The previous version stays valid until {{date}}, unless you revoke it.",
+    "title": "以前のバージョン",
+    "of": "{{name}} の以前のバージョンです。{{date}} に置き換えられました。",
+    "openCurrent": "現在の証明書を開く",
+    "open": "以前のバージョン {{serial}} を開く",
+    "replaced": "{{date}} に置き換え",
+    "keep": "有効期限まで保持",
+    "kept": "以前のバージョンは有効期限まで有効です",
+    "mark": "置き換え済み",
+    "mscaKept": "以前のバージョンは、失効させない限り {{date}} まで有効です。",
     "state": {
-      "revoked": "Revoked on {{date}}",
-      "held": "On hold since {{date}}",
-      "expired": "Expired on {{date}}",
-      "planned": "Will be revoked on {{date}}",
-      "kept": "Valid until {{date}}",
-      "endless": "Valid without end date",
-      "waiting": "Valid until {{date}}, or revoked once the new certificate is deployed"
+      "revoked": "{{date}} に失効",
+      "held": "{{date}} から一時停止中",
+      "expired": "{{date}} に期限切れ",
+      "planned": "{{date}} に失効予定",
+      "kept": "{{date}} まで有効",
+      "endless": "無期限で有効",
+      "waiting": "{{date}} まで有効。新しい証明書がデプロイされると失効"
     },
     "choice": {
-      "label": "Previous version",
-      "after_deployment": "Revoke it once the new one is deployed",
-      "after_days": "Revoke it after a number of days",
-      "keep": "Keep it until its end",
-      "now": "Revoke it now",
-      "days": "Days before it is revoked",
-      "daysInvalid": "Enter a number of days between 1 and {{max}}."
+      "label": "以前のバージョン",
+      "after_deployment": "新しいバージョンのデプロイ後に失効",
+      "after_days": "指定した日数後に失効",
+      "keep": "有効期限まで保持",
+      "now": "今すぐ失効",
+      "days": "失効までの日数",
+      "daysInvalid": "1 から {{max}} までの日数を入力してください。"
     },
     "effect": {
-      "after_deployment": "It stays valid until every deployment uses the new one, then it is revoked.",
-      "no_deployment": "It stays valid until {{date}}: without a deployment, UCM cannot tell when the new one is in use.",
-      "no_deployment_endless": "It stays valid: without a deployment, UCM cannot tell when the new one is in use.",
-      "no_reload": "It stays valid until {{date}}: a deployment reloads no service, so UCM cannot tell when the new one is in use.",
-      "no_reload_endless": "It stays valid: a deployment reloads no service, so UCM cannot tell when the new one is in use.",
-      "keep": "It stays valid until {{date}}, unless you revoke it.",
-      "keep_endless": "It stays valid until you revoke it.",
-      "after_days_other": "It is revoked in {{count}} days, deployed or not.",
-      "now": "It is revoked at once: a service that still uses it stops working.",
-      "after_deployment_any": "Each one stays valid until every deployment uses its replacement, then it is revoked. Without a deployment it stays valid until its end.",
-      "keep_any": "Each one stays valid until its end, unless you revoke it.",
-      "after_days_any_other": "Each one is revoked {{count}} days after its renewal, deployed or not.",
-      "now_any": "Each one is revoked at once: a service that still uses it stops working.",
-      "after_days_one": "It is revoked in {{count}} day, deployed or not.",
-      "after_days_any_one": "Each one is revoked {{count}} day after its renewal, deployed or not."
+      "after_deployment": "すべてのデプロイが新しいバージョンを使用するまで有効で、その後失効します。",
+      "no_deployment": "{{date}} まで有効です。デプロイがないため、UCM は新しいバージョンがいつ使われ始めたかを判断できません。",
+      "no_deployment_endless": "有効なままです。デプロイがないため、UCM は新しいバージョンがいつ使われ始めたかを判断できません。",
+      "no_reload": "{{date}} まで有効です。サービスをリロードしないデプロイがあるため、UCM は新しいバージョンがいつ使われ始めたかを判断できません。",
+      "no_reload_endless": "有効なままです。サービスをリロードしないデプロイがあるため、UCM は新しいバージョンがいつ使われ始めたかを判断できません。",
+      "keep": "失効させない限り、{{date}} まで有効です。",
+      "keep_endless": "失効させるまで有効です。",
+      "after_days_other": "デプロイの有無にかかわらず、{{count}} 日後に失効します。",
+      "now": "直ちに失効します。まだ使用しているサービスは動作しなくなります。",
+      "after_deployment_any": "それぞれ、すべてのデプロイが後継の証明書を使用するまで有効で、その後失効します。デプロイがない場合は有効期限まで有効です。",
+      "keep_any": "それぞれ、失効させない限り有効期限まで有効です。",
+      "after_days_any_other": "デプロイの有無にかかわらず、それぞれ更新の {{count}} 日後に失効します。",
+      "now_any": "それぞれ直ちに失効します。まだ使用しているサービスは動作しなくなります。",
+      "after_days_one": "デプロイの有無にかかわらず、{{count}} 日後に失効します。",
+      "after_days_any_one": "デプロイの有無にかかわらず、それぞれ更新の {{count}} 日後に失効します。"
     },
-    "compromised": "Was its key exposed?",
-    "compromisedRevoke": "Revoke it instead",
-    "revokeToo_other": "Also revoke its {{count}} previous versions, still valid",
-    "revokeTooHint": "Left out, a previous version can still be used until its end.",
-    "revokeTooBulk": "Their previous versions still valid are revoked with them.",
-    "revokeToo_one": "Also revoke its previous version, still valid",
-    "one": "Previous version"
+    "compromised": "鍵が漏えいしましたか？",
+    "compromisedRevoke": "代わりに失効させる",
+    "revokeToo_other": "まだ有効な以前のバージョン {{count}} 件も失効させる",
+    "revokeTooHint": "対象外にした以前のバージョンは、有効期限まで引き続き使用できます。",
+    "revokeTooBulk": "まだ有効な以前のバージョンも一緒に失効します。",
+    "revokeToo_one": "まだ有効な以前のバージョンも失効させる",
+    "one": "以前のバージョン"
   }
 }

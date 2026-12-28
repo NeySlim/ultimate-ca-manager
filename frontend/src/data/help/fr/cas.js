@@ -65,7 +65,10 @@ export default {
           { label: 'Où', text: 'Détails de l’AC › Certificats croisés ; une AC qui en porte un affiche un badge Signée en croisé' },
           { label: 'Rattacher', text: 'Collez ou choisissez un certificat (PEM ou DER) émis par une autre AC pour la clé de cette AC ; les contraintes de noms ou de politique qu’il porte sont signalées' },
           { label: 'Signer en croisé', text: 'Signe la clé de cette AC avec une autre AC détenue dans UCM, avec une validité et une longueur de chemin' },
-          { label: 'Servir', text: 'Au plus un par AC est servi dans la chaîne par défaut (TLS, PKCS#12, ACME, WSTEP, TSA, déploiements, AIA .cer et .pem). Un certificat révoqué, expiré ou pas encore valide n’est jamais servi' },
+          { label: 'Servir', text: 'Au plus un par AC est servi dans la chaîne par défaut (TLS, PKCS#12, ACME, WSTEP, TSA, déploiements, AIA .cer et .pem). Un certificat révoqué, expiré ou pas encore valide, ou celui d’une AC révoquée, n’est jamais servi' },
+          { label: 'Révoquer', text: 'Publie le certificat croisé dans la CRL et l’OCSP de l’AC qui l’a émis, quand UCM détient cette AC. Cette AC garde son propre certificat' },
+          { label: 'Détacher', text: 'Retire seulement le certificat croisé d’UCM : les clients acceptent un certificat encore valide jusqu’à son expiration ou sa révocation' },
+          { label: 'Certificats remplacés', text: 'Chaque fois que le certificat d’une AC est remplacé, UCM garde l’ancien dans les détails de l’AC. Les clients l’acceptent jusqu’à son expiration, sauf si vous le révoquez' },
           { label: 'Chaîne à présenter', text: 'Les exports et les liaisons de déploiement peuvent imposer la chaîne par défaut, la racine auto-signée ou un certificat croisé. ACME propose les autres chaînes comme alternatives (certbot --preferred-chain)' },
           { label: 'Import', text: 'Un certificat sur la clé d’une AC détenue est rattaché à une racine auto-signée ; sur une intermédiaire, le 409 propose Rattacher comme certificat croisé ou Remplacer. L’import intelligent le rattache à côté d’une racine détenue ou le signale comme écarté' },
           { label: 'Chaîne encore liée', text: 'Détails de l’AC › Chaîne encore liée à cette AC liste les certificats, les sous-AC actives, les liaisons de déploiement et les envois de CRL qui passent encore par l’AC, directement ou via un certificat croisé, pour savoir quand une ancienne racine peut être retirée ; un client qui a mis une chaîne en cache n’est pas compté' },
@@ -81,6 +84,7 @@ export default {
           { label: 'Pas d’export de clé privée', text: 'Les clés adossées HSM ne quittent jamais le HSM, les exports PKCS#12, JKS et clé seule sont désactivés' },
           { label: 'Prérequis', text: 'Configurer et connecter un fournisseur HSM dans HSM au préalable. Le formulaire liste tous les fournisseurs avec leur état ; un fournisseur non connecté dit pourquoi (jamais testé depuis sa création ou sa dernière modification, ou le message de son dernier test en échec) avec Tester la connexion pour qui a write:hsm, et l’AC ne peut pas être créée dessus tant qu’il n’est pas connecté' },
           { label: 'Une autorité par clé', text: 'La liste des clés existantes ne propose que des clés inutilisées : une clé HSM sert une seule autorité, X.509 ou SSH. Une clé qu’une AC tient déjà est refusée (409) avec le nom de cette AC' },
+          { label: 'Supprimer l’AC', text: 'Sa clé reste dans le HSM, où elle peut encore signer : pour la détruire, supprimez-la sur la page HSM' },
           { label: 'Droit requis', text: 'Créer une AC sur une clé HSM exige read:hsm en plus de write:cas ; sans lui, le choix HSM est désactivé' },
         ]
       },
@@ -92,6 +96,8 @@ export default {
           { label: 'Exportée en fichier', text: 'La clé est exportée en PEM chiffré téléchargeable une fois et retirée de la base. Restauration en re-téléversant le fichier avec son mot de passe.' },
           { label: 'Politique de mot de passe', text: "Le mot de passe suit la politique de complexité UCM (longueur et classes de caractères). S’il est perdu, la clé est irrécupérable." },
           { label: 'Effet sur la signature', text: "La signature de CSR, l’émission de certificats et le renouvellement sont bloqués hors ligne. La dernière CRL reste servie jusqu’à ce que vous en téléversiez une nouvelle, signée auprès de la clé ; l’OCSP répond via un répondeur délégué, sinon uniquement depuis les réponses déjà en cache, jusqu’à leur nextUpdate." },
+          { label: 'CRL avant la mise hors ligne', text: 'Mettre hors ligne indique quand la CRL de l’AC arrive à échéance, ou qu’elle n’en a aucune, et peut d’abord en publier une plus longue (90, 180 ou 365 jours), car UCM ne peut pas en signer tant que l’AC est hors ligne. Cette durée devient la validité de CRL de l’AC' },
+          { label: 'CRL au retour', text: 'Quand vous restaurez l’AC, UCM signe aussitôt sa CRL si des révocations ont été faites entre-temps' },
           { label: 'Sous-AC', text: 'Les AC racines et intermédiaires peuvent être mises hors ligne indépendamment' },
         ]
       },
@@ -101,8 +107,8 @@ export default {
         items: [
           { label: "Avertissement", text: "Le détail de l’AC affiche Numéro de série non positif (RFC 5280 §4.1.2.2) avec l’action adaptée ; la liste la marque Certificat non conforme" },
           { label: "Racine", text: "Réémettre la racine avec la même clé signe un nouveau certificat avec le même sujet, la même clé, le même SKI et les mêmes extensions sous un numéro de série positif aléatoire, jusqu’à la fin de l’ancien ou pour la durée choisie. Exige write:cas et est audité" },
-          { label: "Ancien certificat", text: "Conservé à côté du nouveau et téléchargeable depuis le détail de l’AC ; ce que l’AC a signé avant se vérifie avec l’un comme avec l’autre" },
-          { label: "Émetteur et numéro", text: "Un certificat dont l’identifiant de clé d’autorité désigne l’AC par son ancien numéro ne se chaîne plus qu’à l’ancien certificat : UCM les compte, donne un lien vers les 100 premiers (les certificats seulement à un compte qui peut les lire) et demande une confirmation avant" },
+          { label: "Certificat remplacé", text: "Conservé sous Certificats remplacés dans les détails de l’AC, d’où il peut être téléchargé ; ce que l’AC a signé avant se vérifie avec l’un comme avec l’autre" },
+          { label: "Émetteur et numéro", text: "Un certificat dont l’identifiant de clé d’autorité désigne l’AC par son ancien numéro ne se chaîne plus qu’au certificat remplacé : UCM les compte, donne un lien vers les 100 premiers (les certificats seulement à un compte qui peut les lire) et demande une confirmation avant" },
           { label: "Intermédiaire", text: "Pas de réémission ici : son AC parente doit la réémettre" },
           { label: "Illisible", text: "Si la bibliothèque cryptography refuse le certificat, l’AC reste listée d’après son sujet et ses dates enregistrés, marquée illisible, et ne peut plus signer" },
         ]
@@ -113,6 +119,7 @@ export default {
         items: [
           { label: 'Où', text: "Panneau de détails de l’AC › Liste de révocation (CRL) : affiche le numéro de la CRL servie, le nombre d’entrées, thisUpdate/nextUpdate, et un avertissement dès que nextUpdate est dépassé" },
           { label: 'Téléversement', text: "CRL complètes (non delta) uniquement, au format PEM ou DER. La signature doit se vérifier avec le certificat de l’AC et l’émetteur doit correspondre à son sujet" },
+          { label: 'Révocations absentes', text: 'Une CRL à laquelle manquent des révocations qu’UCM connaît n’est pas installée tant que vous ne l’avez pas confirmée. UCM nomme d’abord chaque certificat manquant' },
           { label: 'Monotonie', text: 'Un téléversement plus ancien que la CRL actuellement servie (numéro de CRL ou thisUpdate) est refusé, émettez-la avec un numéro de CRL supérieur' },
           { label: 'Publication', text: "La CRL téléversée est servie au chemin CDP existant de l’AC, et l’OCSP répond « révoqué » pour les numéros de série qu’elle liste" },
           { label: 'Flux de travail', text: "Révoquez auprès de la racine hors ligne, générez la CRL de la racine dans l’environnement isolé (air-gap), puis téléversez-la ici, la clé de la racine ne passe jamais en ligne" },
@@ -138,9 +145,10 @@ export default {
     ],
     tips: [
       'Les AC avec une icône de clé (🔑) possèdent une clé privée et peuvent signer des certificats',
-      'Mettez l’AC racine hors ligne dès que vos intermédiaires sont opérationnelles',
+      'Mettez l’AC racine hors ligne une fois que vos intermédiaires fonctionnent et que sa CRL dépasse votre prochaine cérémonie',
       'Utilisez « Exportée en fichier » pour le meilleur isolement air-gap ; « Protégée par mot de passe » pour une restauration rapide en place',
       'L’exportation PKCS#12 inclut la chaîne complète et est idéale pour la sauvegarde',
+      'Les appareils acceptent vos certificats une fois qu’ils détiennent la racine : le guide donne les étapes pour chaque système, sous Faire reconnaître la racine',
     ],
     warnings: [
       "Une AC ML-DSA ne peut pas encore être exportée en PKCS#12 ni en JKS : exportez le certificat et la clé privée en PEM. Les clients sans prise en charge de ML-DSA (OpenSSL avant 3.5, la plupart des navigateurs aujourd’hui) ne peuvent pas vérifier ce qu’elle signe",
@@ -270,14 +278,19 @@ Un certificat croisé porte le sujet et la clé d’une AC sous la signature d�
 Dans les détails de l’AC, **Certificats croisés** les liste :
 - **Rattacher** : collez ou choisissez un certificat émis par une autre AC pour la clé de cette AC (PEM ou DER). Les contraintes de noms ou de politique qu’il porte sont signalées.
 - **Signer en croisé** : signe la clé de cette AC avec une autre AC détenue dans UCM ; choisissez la validité et la longueur de chemin.
-- **Servir / Ne plus servir** : au plus un par AC est servi, dans la chaîne par défaut de TLS, PKCS#12, ACME, WSTEP, TSA et des déploiements, et par les URL AIA \`.cer\` et \`.pem\`. Un certificat révoqué, expiré ou pas encore valide est conservé et exportable mais jamais servi.
-- **Exporter** et **Détacher**.
+- **Servir / Ne plus servir** : au plus un par AC est servi, dans la chaîne par défaut de TLS, PKCS#12, ACME, WSTEP, TSA et des déploiements, et par les URL AIA \`.cer\` et \`.pem\`. Un certificat révoqué, expiré ou pas encore valide, ou celui d’une AC révoquée, est conservé et exportable mais jamais servi.
+- **Révoquer** : le publie dans la CRL et l’OCSP de l’AC qui l’a émis, quand UCM détient cette AC. Cette AC garde son propre certificat.
+- **Exporter** et **Détacher**. Détacher le retire seulement d’UCM : les clients acceptent un certificat croisé encore valide jusqu’à son expiration ou sa révocation.
 
 Les exports et les liaisons de déploiement peuvent imposer une autre chaîne (**Chaîne à présenter** / **Variante de chaîne**). Le serveur ACME propose les autres chaînes comme alternatives, choisies par un client avec \`--preferred-chain\`. Les changements parviennent aux clients après la prochaine émission ou le prochain déploiement, et après les 24 heures de cache des URL AIA.
 
 ### Réparer des enregistrements abîmés
 
 Une barre sous les statistiques des AC liste les enregistrements qu’un ancien import a laissés : un doublon qui détient le certificat croisé d’une racine également détenue (**Convertir en certificat croisé** déplace ses enfants et certificats vers la racine et supprime le doublon), ou une clé partagée par des certificats distincts sans enregistrement auto-signé (**Restaurer comme principal** reprend le certificat auto-signé). Rien n’est modifié sans un clic. Une racine auto-signée écrasée ou supprimée ne revient que depuis une sauvegarde ou par **Restaurer comme principal**.
+
+## Certificats remplacés
+
+Chaque fois que le certificat d’une AC est remplacé, UCM garde l’ancien sous **Certificats remplacés**, dans les détails de l’AC. Les clients l’acceptent jusqu’à son expiration, sauf si vous le révoquez avec **Révoquer**.
 
 ## Clés privées
 
@@ -300,13 +313,16 @@ Une AC intermédiaire dont la clé est compromise ou qui est mise hors service e
 
 1. Sélectionnez l’AC intermédiaire et cliquez sur **Révoquer l’AC**
 2. Choisissez la raison RFC 5280 (compromission de clé, compromission d’AC, cessation d’activité, ...)
-3. Confirmez : la révocation est définitive
+3. Regardez **Autres certificats de la même clé** : les certificats que l’AC avait auparavant et ses certificats croisés. Une compromission de la clé coche tous ceux qu’UCM peut révoquer ; pour un autre motif, cochez ceux que vous voulez. Un certificat marqué **À révoquer chez** doit être révoqué par l’AC qu’il nomme
+4. Confirmez : la révocation est définitive
 
 Ce qui se passe ensuite :
 - Le numéro de série de l’AC est publié dans la **CRL de l’AC parente** (régénérée immédiatement) et le **répondeur OCSP** du parent répond \`revoked\` avec la raison
 - L’AC révoquée **ne peut plus rien signer** : certificats, CSR, renouvellements, sous-AC, et les AC situées en dessous non plus
 - Les certificats qu’elle a émis ne sont plus approuvés par les clients qui valident la chaîne ; sa propre CRL et son OCSP continuent d’être servis jusqu’à la suppression de l’AC
 - Supprimer l’AC révoquée conserve son entrée dans la CRL du parent jusqu’à l’expiration initiale du certificat
+- Si d’autres certificats de la clé sont encore valides, un avis dans les détails de l’AC les nomme, avec **Les révoquer**
+- Quand le parent ne peut pas publier la révocation (hors ligne, ou sa clé absente d’UCM), l’AC le dit, avec la cause et ce qu’il faut faire
 
 > ⚠ Une AC racine ne peut pas être révoquée depuis UCM (auto-signée : les parties utilisatrices la retirent de leurs magasins de confiance), et une intermédiaire signée par une racine externe est révoquée auprès de cette racine. Sa CRL peut ensuite être servie depuis UCM (voir Mode hors ligne).
 
@@ -317,6 +333,8 @@ La suppression est refusée (409) tant que l’AC a des AC intermédiaires, a é
 **Supprimer** sur une AC qui a émis des sous-AC ou des certificats propose **Supprimer aussi ce qu’elle a émis**, avec leur nombre : une fois le nom de l’AC saisi, l’AC, toutes les sous-AC en dessous et tous les certificats qu’elles ont émis partent en une seule transaction, tous ou aucun. Il faut delete:cas, et delete:certificates sur chaque AC de l’arbre. Un profil SCEP ou d’inscription Windows, un domaine ACME ou une autre liaison sur une AC de l’arbre refuse toujours la suppression, et le dialogue la nomme. La CRL et le répondeur OCSP de ces AC s’arrêtent, les certificats valides sont supprimés sans être révoqués (si les parties de confiance doivent cesser de s’y fier, révoquez l’AC du sommet auprès de son parent avant de supprimer, car elle ne peut plus l’être ensuite, ou retirez-la des magasins de confiance), et chaque suppression a sa propre entrée d’audit. Les certificats encore valides d’une AC en mode CA/Browser Forum font exception : ils sont révoqués d’abord, chacun par la révocation habituelle, pour le motif choisi dans le dialogue (Cessation d’activité par défaut), et restent révoqués si la suppression échoue ensuite. Les certificats suspendus d’une telle AC sont révoqués définitivement. Ces révocations sont les vôtres : il faut write:certificates sur chacune de ces AC, et une politique qui exige une approbation pour révoquer refuse la suppression, sauf pour un administrateur : demandez d’abord les révocations par le circuit d’approbation, puis supprimez. Une clé conservée dans un HSM y reste. La barre de sélection supprime sans cette option.
 
 Dans la vue liste, cochez plusieurs autorités et utilisez **Supprimer** dans la barre de sélection (delete:cas sur toutes les AC) pour les supprimer en une action ; **Exporter PEM** télécharge leurs certificats. Les AC filles partent avant leurs parentes : une racine s’en va avec les intermédiaires cochées avec elle. Un rapport nomme chaque autorité refusée par le serveur, avec son motif.
+
+Supprimer une AC dont la clé est dans un HSM ne détruit jamais cette clé : elle reste dans le module, où elle peut encore signer, et une autre AC peut l’utiliser. Pour la détruire, supprimez-la sur la page **HSM**.
 
 ## AC adossées HSM
 
@@ -365,7 +383,7 @@ Le mot de passe suit la politique de complexité standard UCM : longueur minimal
 ### Étape par étape. Mettre hors ligne
 1. Ouvrez l’AC dans le panneau de détail
 2. Cliquez sur **Mettre hors ligne**
-3. Lisez l’explication, cliquez sur **Continuer**
+3. Lisez jusqu’à quand vaut la CRL de l’AC. UCM ne peut pas en signer tant que l’AC est hors ligne : une fois échue, les clients qui vérifient la révocation peuvent refuser ce que l’AC a émis. Si elle arrive à échéance avant votre prochaine cérémonie, ou s’il n’y en a aucune, choisissez 90, 180 ou 365 jours et cliquez sur **Publier la CRL**. Puis cliquez sur **Continuer**
 4. Choisissez un mode (*Protégée par mot de passe* ou *Exportée en fichier*)
 5. Saisissez le mot de passe deux fois
 6. Confirmez. Pour *Exportée en fichier*, la clé chiffrée est téléchargée immédiatement : stockez-la en sécurité.
@@ -375,7 +393,7 @@ Le mot de passe suit la politique de complexité standard UCM : longueur minimal
 2. Cliquez sur **Restaurer**
 3. Saisissez le mot de passe
 4. Pour *Exportée en fichier* : sélectionnez aussi le fichier de clé téléchargé précédemment
-5. Confirmez. Les opérations de signature reprennent immédiatement.
+5. Confirmez. Les opérations de signature reprennent immédiatement, et UCM signe aussitôt la CRL de l’AC si des révocations ont été faites entre-temps.
 
 ### Effet sur les opérations
 | Opération | En ligne | Hors ligne |
@@ -389,6 +407,58 @@ Le mot de passe suit la politique de complexité standard UCM : longueur minimal
 | Supprimer l’AC | Autorisé | Autorisé |
 
 > ⚠ Les mots de passe du mode hors ligne ne sont **pas récupérables**. Stockez-les dans votre coffre-fort avant de confirmer. Mot de passe perdu = AC inutilisable = réémission complète de la hiérarchie subordonnée.
+
+## Faire reconnaître la racine
+
+Un appareil accepte les certificats de votre PKI dès qu’il fait confiance à votre racine. N’installez que le certificat racine : jamais une intermédiaire, que les serveurs envoient, et jamais une clé privée.
+
+1. Ouvrez l’AC racine, puis **Autres actions** (⋯) › **Exporter**, et prenez le certificat au format PEM. Si un système demande un fichier \`.crt\`, renommez-le
+2. Relevez l’empreinte SHA-256 dans les détails de l’AC
+3. Comparez-la sur chaque appareil avant d’accepter. Transmettez-la par un autre canal que le fichier : qui fait faire confiance à une autre racine sur un appareil peut se faire passer pour n’importe quel site
+
+### Windows
+- **Un ordinateur**, dans une invite de commandes ouverte en tant qu’administrateur : \`certutil -addstore -f Root root.crt\`
+- **Un domaine** : dans Gestion de stratégie de groupe, modifiez une stratégie liée aux ordinateurs, ouvrez **Configuration ordinateur › Stratégies › Paramètres Windows › Paramètres de sécurité › Stratégies de clé publique**, puis importez le fichier sous **Autorités de certification racines de confiance**. Les ordinateurs le reçoivent à la prochaine actualisation de leurs stratégies, ou tout de suite avec \`gpupdate /force\`
+
+Edge et Chrome lisent ce magasin.
+
+### Firefox
+Sous Windows et macOS, les versions récentes acceptent les racines qu’un administrateur a installées dans le système. Ailleurs : **Paramètres › Vie privée et sécurité › Certificats › Afficher les certificats › Autorités › Importer**, et cochez la confiance pour les sites web. Pour de nombreux ordinateurs, utilisez la stratégie \`Certificates\` de Firefox.
+
+### macOS
+Importez le fichier dans **Trousseaux d’accès**, trousseau **Système**, ouvrez le certificat, puis **Se fier › Lors de l’utilisation de ce certificat : Toujours approuver**. Dans un terminal :
+
+\`\`\`bash
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain root.crt
+\`\`\`
+
+### iPhone et iPad
+1. Ouvrez le fichier sur l’appareil, puis installez le profil qu’il apporte, dans **Réglages**
+2. Activez la racine dans **Réglages › Général › Informations › Réglages des certificats**. Sans cette étape, elle est installée mais pas approuvée
+
+Une racine envoyée par un outil de gestion des appareils (MDM) ne demande pas de seconde étape.
+
+### Android
+Dans **Paramètres**, cherchez **Certificat d’AC** (selon l’appareil, le libellé affiché est \`Certificat CA\`) et installez le fichier : l’emplacement dépend de la marque. Chrome l’accepte, mais beaucoup d’applications ignorent les racines qu’un utilisateur ajoute.
+
+### Linux
+Debian et Ubuntu (le nom du fichier doit finir par \`.crt\`) :
+
+\`\`\`bash
+sudo cp root.crt /usr/local/share/ca-certificates/
+sudo update-ca-certificates
+\`\`\`
+
+RHEL et Fedora :
+
+\`\`\`bash
+sudo cp root.crt /etc/pki/ca-trust/source/anchors/
+sudo update-ca-trust
+\`\`\`
+
+Firefox, Java et quelques autres programmes tiennent leur propre liste.
+
+> ⚠ Une racine ne se révoque jamais : quand elle est retirée du service, ou sa clé exposée, supprimez-la de chaque appareil.
 
 ## Mode CA/Browser Forum
 

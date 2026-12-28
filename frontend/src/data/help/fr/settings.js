@@ -122,16 +122,18 @@ export default {
         items: [
           { label: 'Général', text: 'Adresse publique, dates et heures, état du service ; repliés : les adresses inscrites dans les certificats et ACME, les métriques Prometheus et, avec read:audit, les derniers enregistrements des réglages' },
           { label: 'Apparence', text: 'Famille et mode du thème, thème de l’instance, mode bureau' },
-          { label: 'E-mail et alertes', text: 'Serveur SMTP, identifiants, éditeur de modèle d’e-mail et notifications d’alerte d’expiration. Prend en charge OAuth2 (XOAUTH2) pour Gmail, Outlook.com et Microsoft 365 en plus de l’authentification historique par mot de passe. Les alertes d’expiration activées demandent au moins un destinataire ; tant qu’une configuration enregistrée n’en a aucun, la section indique qu’aucun e-mail n’est envoyé, et Vérifier maintenant aussi' },
+          { label: 'E-mail et alertes', text: 'Serveur SMTP, identifiants, éditeur de modèle d’e-mail et notifications d’alerte d’expiration. Prend en charge OAuth2 (XOAUTH2) pour Gmail, Outlook.com et Microsoft 365 en plus de l’authentification historique par mot de passe. Les alertes d’expiration activées demandent au moins un destinataire ; tant qu’une configuration enregistrée n’en a aucun, la section indique qu’aucun e-mail n’est envoyé, et Vérifier maintenant aussi. Les AC ont leurs propres jours d’alerte' },
           { label: 'Sécurité', text: 'Connexion et sessions (inactivité, durée, verrouillage, 2FA), politique de mot de passe, chiffrement des clés privées, anomalies ; repliés : liste d’accès administrateur, mTLS, HSTS, OCSP et révocation, récupération de clé, clé de session' },
           { label: 'Authentification unique', text: 'Intégration d’authentification unique SAML 2.0, OAuth2/OIDC et LDAP' },
           { label: 'Sauvegarde', text: 'Si une sauvegarde existe et de quand date la dernière, puis en créer une ou restaurer depuis un fichier ; la planification et les archives stockées sont dessous' },
+          { label: 'Hors sauvegarde', text: 'Les clés détenues dans un HSM, qui restent dans le module, et le journal d’audit. Les archives sont conservées sur ce serveur et sont perdues avec lui : téléchargez celles que vous gardez vers un autre emplacement' },
           { label: 'Audit et export du journal', text: 'Rétention des journaux, transfert syslog et nom d’hôte envoyé' },
           { label: 'Base de données', text: 'Backend actif (SQLite ou PostgreSQL natif), taille, nombre de tables, interface de migration bidirectionnelle avec contrôles de sécurité' },
           { label: "Schéma PostgreSQL (v2.251)", text: "Une URL PostgreSQL dont le search_path désigne un schéma autre que public est prise en charge : le contrôle d’intégrité compte les tables de ce schéma, et une migration vers lui réaligne ses séquences" },
           { label: 'HTTPS', text: 'Certificat TLS pour l’interface web UCM. Le certificat appliqué est mémorisé et réappliqué lors de son renouvellement (v2.217) ; le certificat lié est affiché avec un bouton pour le délier et ne plus suivre les renouvellements (v2.218). Un renouvellement par protocole dont UCM ne détient pas la clé laisse HTTPS sur le certificat précédent et le signale, jusqu’à l’import de la clé du certificat renouvelé. Un certificat choisi est comparé aux noms par lesquels cette interface est atteinte (l’adresse dans le navigateur, l’URL de base, UCM_FQDN ou FQDN) : un nom que son nom alternatif du sujet ne couvre pas est indiqué sous le sélecteur, et Appliquer le certificat sélectionné demande une seconde confirmation, Appliquer quand même, qui précise, si HSTS est activé, que les navigateurs refuseront la connexion ; rien n’est vérifié derrière un proxy inverse' },
           { label: 'Mises à jour', text: 'Vérifier les nouvelles versions, voir le journal des modifications, vérification quotidienne planifiée avec installation sans surveillance en opt-in (DEB/RPM)' },
           { label: 'Webhooks', text: 'Webhooks HTTP pour les événements de certificat (émission, révocation, expiration) : URL de LAN interne autorisées, IP de métadonnées cloud bloquées. Authentification sortante optionnelle : Bearer, Basic, API key ou en-tête personnalisé' },
+          { label: 'Filtre d’AC', text: 'Un webhook limité à une AC ne reçoit que les événements de cette AC. Les événements liés à aucune AC sont écartés' },
           { label: 'Contenu personnalisé', text: 'Un webhook peut envoyer le corps JSON que son destinataire attend : un modèle avec l’événement, un résumé lisible et tout champ de l’événement' },
           { label: "Noms de webhooks uniques (v2.251)", text: "Un nom de webhook déjà utilisé est refusé (409), à la création comme au renommage. La mise à jour a renommé les doublons existants « name (2) », « name (3) », du plus ancien au plus récent" },
           { label: 'Mises à jour et à propos', text: 'Informations système, Liens & Ressources et le lien Soutenir UCM mènent à Ko-fi (les administrateurs voient aussi une carte Ko-fi masquable une fois par version d’UCM). Avec admin:system, Vérifier la préparation à FIPS liste ce que le mode FIPS refuserait sur cette instance, avec un remède pour chacun, et ne modifie rien' },
@@ -209,6 +211,8 @@ Lorsque SMTP est configuré, activez les alertes automatiques d’expiration de 
 - Basculez les alertes on/off
 - Sélectionnez les seuils d’avertissement (90j, 60j, 30j, 14j, 7j, 3j, 1j)
 - Lancez **Vérifier maintenant** pour déclencher une analyse immédiate
+- **Jours d’alerte avant expiration des AC** : les AC ont leurs propres jours, de 365 à 1. Une AC n’est annoncée qu’aux jours plus courts que sa durée de vie, et les AC échéant ensemble partagent un seul message
+- Une adresse que le serveur de messagerie refuse est de nouveau tentée au passage suivant. **Vérifier maintenant** la nomme
 - **Ignorer les certificats émis par ACME** : exclut les certificats émis par le serveur ACME d’UCM, que leurs clients renouvellent ; désactivé par défaut
 
 ## Sécurité
@@ -218,7 +222,7 @@ Lorsque SMTP est configuré, activez les alertes automatiques d’expiration de 
 - Exiger majuscules, chiffres, caractères spéciaux
 
 ### Gestion de session
-- Déconnexion après inactivité (minutes) et durée de session (heures, quelle que soit l’activité)
+- Déconnexion après inactivité (minutes) et durée de session (heures, quelle que soit l’activité). Une durée hors bornes déjà enregistrée est lue comme la valeur acceptée la plus proche, ou comme la valeur par défaut, et le journal système nomme le réglage
 
 ### Verrouillage de compte
 - Max tentatives de connexion et durée de verrouillage : ils verrouillent le compte, pas l’adresse IP
@@ -262,9 +266,11 @@ Une nouvelle installation crée la clé maître à son premier démarrage (dans 
 ## Sauvegarde
 
 ### Sauvegarde manuelle
-Cliquez sur **Créer une sauvegarde** pour générer un instantané de la base de données. Les sauvegardes incluent les certificats, AC, clés et paramètres ; le journal d’audit et les autres tables d’historique n’y figurent pas. Son mot de passe se saisit deux fois : sans lui, l’archive ne pourra jamais être ouverte.
+Cliquez sur **Créer une sauvegarde** pour générer un instantané de la base de données. Il contient les certificats, les AC, les clés privées qu’UCM stocke, les utilisateurs et les paramètres. Il ne contient pas les clés conservées dans un HSM, qui restent dans le module, ni le journal d’audit et les autres tables d’historique. Son mot de passe se saisit deux fois : sans lui, l’archive ne pourra jamais être ouverte.
 
 Une sauvegarde manuelle s’exécute sur le serveur : la fenêtre montre son avancement, peut l’annuler (aucune archive n’est gardée) et propose de télécharger l’archive quand elle est prête ; fermer la fenêtre ou recharger la page ne l’arrête pas. Une seule sauvegarde manuelle s’exécute à la fois sur toute l’installation.
+
+Les archives sont conservées sur ce serveur et sont perdues avec lui : téléchargez celles que vous gardez vers un autre emplacement.
 
 ### Sauvegarde programmée
 Configurez des sauvegardes automatiques :
@@ -360,7 +366,8 @@ Configurez des webhooks HTTP pour notifier les systèmes externes lors d’évé
 
 ### Événements pris en charge
 - Certificat émis, révoqué, renouvelé, bientôt expiré, expiré, importé, supprimé
-- AC créée, modifiée, supprimée
+- AC créée, modifiée, supprimée, expirant bientôt, expirée
+- Échec du renouvellement automatique, échec du déploiement
 - CSR soumise, approuvée, rejetée
 - Modèle créé, modifié
 - ACME preflight, échec de renouvellement, échec de révocation
@@ -385,8 +392,9 @@ Les tokens sont stockés chiffrés et jamais renvoyés dans l’UI.
 2. Entrez l'**URL** (HTTPS recommandé ; http:// est accepté)
 3. Sélectionnez les **événements** auxquels s’abonner
 4. Choisissez le **type d’authentification** et fournissez les identifiants (optionnel)
-5. Définissez optionnellement un **secret** pour la vérification de signature HMAC
-6. Cliquez sur **Créer**
+5. Choisissez optionnellement une **AC** : le webhook ne reçoit alors que les événements de cette AC, et les événements liés à aucune AC sont écartés
+6. Définissez optionnellement un **secret** pour la vérification de signature HMAC
+7. Cliquez sur **Créer**
 
 ### Contenu personnalisé
 Quand le service destinataire attend ses propres champs, ouvrez **Contenu personnalisé** en fin de formulaire et écrivez le corps JSON qu’il attend. Vide, le corps d’UCM est envoyé.

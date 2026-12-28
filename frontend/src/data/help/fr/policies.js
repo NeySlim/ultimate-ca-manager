@@ -7,7 +7,7 @@ export default {
       {
         title: 'Opérations',
         items: [
-          { label: 'Émission', text: 'Le formulaire d’émission, la signature de CSR et la signature en masse, ainsi que les renouvellements effectués par un opérateur' },
+          { label: 'Émission', text: 'Le formulaire d’émission, la signature de CSR et la signature en masse, la création d’une AC intermédiaire, la signature croisée, et les renouvellements effectués par un opérateur' },
           { label: 'Renouvellement', text: 'Renouvellements par un opérateur, un seul ou en masse, et par le planificateur, qui met son renouvellement en file au lieu de l’effectuer' },
           { label: 'Révocation', text: 'Révocations de certificats et d’AC intermédiaires par un opérateur (une AC aussi sous les politiques qui la ciblent) ; un client ACME ne peut pas attendre une décision, sa révocation est donc refusée' },
           { label: 'Plusieurs à la fois', text: 'Une politique peut couvrir plusieurs opérations ; une politique sans aucune (ancien type renouvellement ou révocation, jamais appliqué) ne couvre rien tant que vous n’en choisissez pas' },
@@ -26,7 +26,7 @@ export default {
       {
         title: 'Flux d’approbation',
         items: [
-          { label: 'Groupes d’approbation', text: 'Assigner un groupe d’utilisateurs responsable de l’approbation des demandes ; sans groupe, tout utilisateur qui détient la permission d’approuver vote. Les administrateurs peuvent toujours voter' },
+          { label: 'Groupes d’approbation', text: 'Assigner un groupe d’utilisateurs responsable de l’approbation des demandes ; sans groupe, tout utilisateur qui détient la permission d’approuver vote. Les administrateurs peuvent toujours voter. Le groupe ne peut pas être supprimé tant qu’une politique le nomme' },
           { label: 'Approbateurs min', text: 'Nombre d’approbations requises avant l’émission, de 1 à 10, et jamais plus que les utilisateurs qui peuvent approuver ; une politique qui en compte moins affiche Approbation impossible' },
           { label: 'Ne pas exiger d’approbation pour les renouvellements ACME', text: 'Les commandes ACME qui renouvellent un certificat proche de son échéance sont émises aussitôt : même compte, mêmes noms, même sujet, même AC et même profil, certificat précédent valide et non révoqué. Un premier certificat, ou un client qui renouvelle plus tôt, attend toujours. Indisponible sur une politique qui couvre les renouvellements' },
           { label: 'Notifications', text: "E-mail lorsque la politique refuse une opération ou en retient une pour approbation ; envoyé aux adresses listées, sinon à ses approbateurs. Un refus répété n’est signalé qu’une fois par heure" },
@@ -37,6 +37,7 @@ export default {
       'Nombre de priorité plus bas = précédence plus élevée pour l’approbation. Les règles de toutes les politiques concernées s’appliquent ensemble, la plus stricte l’emportant.',
       'Scopez les politiques à des AC spécifiques pour un contrôle granulaire.',
       'Activez les notifications pour détecter tôt les violations de politique.',
+      'Une règle envoyée par l’API avec un nom ou un type qu’UCM ne connaît pas est refusée : une politique ne paraît donc jamais plus stricte qu’elle ne l’est.',
     ],
   },
   helpGuides: {
@@ -100,7 +101,7 @@ La règle \`allowed_signature_schemes\`, définie par l’API seulement (le form
 Lorsque **Approbation requise** est activé, l’émission de certificat est suspendue jusqu’à ce que le nombre requis d’approbateurs du groupe assigné aient approuvé la demande.
 
 ### Configuration
-- **Groupe d’approbation** : Sélectionner un groupe d’utilisateurs responsable des approbations. **Toute personne autorisée à approuver (aucun groupe)** fait voter tout utilisateur qui détient la permission d’approuver ; les administrateurs peuvent toujours voter
+- **Groupe d’approbation** : Sélectionner un groupe d’utilisateurs responsable des approbations. **Toute personne autorisée à approuver (aucun groupe)** fait voter tout utilisateur qui détient la permission d’approuver ; les administrateurs peuvent toujours voter. Le groupe ne peut pas être supprimé tant qu’une politique le nomme
 - **Approbateurs min** : Nombre d’approbations requises, de 1 à 10 (par ex. 2 sur 3 membres du groupe). Il ne peut dépasser le nombre d’utilisateurs qui peuvent approuver : les administrateurs actifs, et les utilisateurs actifs qui détiennent write:approvals sur toutes les AC ou sur l’AC de la politique, membres du groupe s’il y en a un. Une politique active qui en exige davantage est refusée à l’enregistrement ; quand ils sont exactement aussi nombreux, elle est enregistrée avec un avertissement, puisque personne n’approuve sa propre demande. Une politique déjà enregistrée qui ne peut plus être approuvée (son groupe vidé depuis, par exemple) affiche **Approbation impossible** dans la liste et le panneau de détail, avec le nombre d’utilisateurs qui peuvent approuver
 - **Ne pas exiger d’approbation pour les renouvellements ACME** : pour une politique qui couvre l’émission et non les renouvellements. Une commande ACME est alors émise sans approbation quand elle renouvelle le certificat le plus récent que le même compte ACME a obtenu du serveur ACME d’UCM pour les mêmes noms, la même AC et le même profil, avec le même sujet au nom commun (CN) près, sans usage de clé ajouté ni dates demandées, tant que ce certificat est valide, ni révoqué ni suspendu, et dans le dernier tiers de sa durée de vie ou dans la fenêtre de renouvellement qu’UCM annonce pour lui (ARI, la plus précoce des deux ; environ les 32 derniers jours d’un certificat de 90 jours). Un client qui renouvelle plus tôt est retenu, comme un premier certificat. Chaque certificat dispense une seule commande, toute autre politique applicable qui exige une approbation doit avoir l’option elle aussi, et les règles s’appliquent toujours. Le journal d’audit consigne chaque commande passée ainsi (\`acme.order.approval_waived\`) avec la politique et le certificat précédent. Les demandes déjà en attente le restent
 - **Notifications** : e-mail lorsque la politique refuse une opération (règle enfreinte) ou en retient une pour approbation. Il est envoyé aux adresses de notification de la politique, sinon à ses approbateurs (les membres de son groupe d’approbation, ou tous les utilisateurs pouvant approuver). Chaque demande retenue est signalée une fois, avec un lien vers elle ; un même refus répété, par exemple par un client ACME qui réessaie, une fois par heure. SMTP doit être configuré
