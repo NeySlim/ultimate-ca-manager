@@ -263,3 +263,13 @@ def test_importing_again_reaches_the_right_row(app, ca, leaf):  # noqa: F811
         issuer = x509.load_pem_x509_certificate(base64.b64decode(db.session.get(CA, ca['id']).crt))
         namesake, _key = external_leaf(record.subject_cn, issuer, _gen())
         assert find_existing_certificate({'subject': record.subject, 'issuer': record.issuer}, namesake).id == cid
+
+
+def test_an_mtls_sign_in_is_not_offered_the_replaced_certificate(app, auth_client, leaf):  # noqa: F811
+    cid = leaf()
+    with app.app_context():
+        db.session.get(Certificate, cid).cert_type = 'usr_cert'
+        db.session.commit()
+    _renew(app, cid)
+    offered = {row['id'] for row in _get(auth_client, '/api/v2/mtls/available-certificates')['data']}
+    assert cid in offered and _versions(app, cid)[0]['id'] not in offered
