@@ -616,14 +616,17 @@ def test_the_list_reads_no_certificate_of_a_request_decided_before(app, auth_cli
         engine = db.engine
 
     def note(*args):
-        seen.append(args[2])
+        values = args[3].values() if isinstance(args[3], dict) else args[3]
+        seen.append(('FROM certificates' in args[2], [str(v) for v in values]))
     event.listen(engine, 'before_cursor_execute', note)
     try:
         listed = auth_client.get('/api/v2/approvals?status=all').get_json()['data']
     finally:
         event.remove(engine, 'before_cursor_execute', note)
-    assert next(r for r in listed if r['id'] == approval_id)['request_summary']['terms'] is None
-    assert not any('FROM certificates' in q for q in seen)
+    row = next(r for r in listed if r['id'] == approval_id)
+    assert row['request_summary']['terms'] is None and row['certificate_id']
+    # Of this request: one another file left may name its CSR by its row
+    assert not any(certificates and str(row['certificate_id']) in values for certificates, values in seen)
     assert _read(auth_client, approval_id)['request_summary']['terms']['kind'] == 'leaf'
 
 

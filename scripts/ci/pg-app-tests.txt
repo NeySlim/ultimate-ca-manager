@@ -262,3 +262,6 @@ tests/test_one_decision_per_request.py
 tests/test_approval_terms_changes.py
 tests/test_scep_request_terms.py
 tests/test_issuance_clock.py
+tests/test_approval_evidence.py
+tests/test_approval_ca_issuance.py
+tests/test_migration_217*.py
