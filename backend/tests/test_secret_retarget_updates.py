@@ -632,6 +632,39 @@ class TestHsmProvider:
         assert r.status_code == 200, r.data
         assert self._config(app, provider_id)['url'] == 'https://bao2.example.com'
 
+    @pytest.mark.parametrize('kind,config,default,other', [
+        ('openbao', {'url': 'https://bao.example.com', 'token': 'saved'},
+         {'mount_path': 'transit', 'tls_skip_verify': False}, {'mount_path': 'elsewhere'}),
+        ('google-kms', {'project_id': 'p', 'key_ring': 'r', 'service_account_json': 'saved'},
+         {'location': 'global'}, {'location': 'europe-west1'}),
+        ('azure-keyvault', {'vault_url': 'https://v.vault.azure.net', 'tenant_id': 't', 'client_id': 'c',
+                            'client_secret': 'saved'},
+         {'use_managed_identity': False}, {'tenant_id': 'other'}),
+    ], ids=['openbao', 'google-kms', 'azure-keyvault'])
+    @pytest.mark.parametrize('stored_with', [True, False])
+    def test_a_default_left_out_or_sent_names_the_same_target(self, app, auth_client, kind, config, default, other,
+                                                              stored_with):
+        from models.hsm import HsmProvider
+        both = {**config, **default}
+        provider_id = self._make(app, kind, both if stored_with else config)
+        url = f'/api/v2/hsm/providers/{provider_id}'
+        with app.app_context():
+            row = db.session.get(HsmProvider, provider_id)
+            row.failure_cause = 'credentials_refused'
+            db.session.commit()
+        secret = {k: '***' for k, v in config.items() if v == 'saved'}
+        for sent in (config, both, config):
+            r = _send(auth_client, 'put', url, {'config': {**sent, **secret}})
+            assert r.status_code == 200, r.data
+            assert r.get_json()['data']['suspended'] is True, 'the same credentials, refused'
+        _refused(_send(auth_client, 'put', url, {'config': {**config, **other, **secret}}))
+
+    def test_slot_0_is_a_token_of_its_own(self, app, auth_client):
+        config = {'module_path': '/usr/lib/softhsm/libsofthsm2.so', 'user_pin': 'saved'}
+        provider_id = self._make(app, 'pkcs11', {**config, 'token_label': 'ucm'})
+        _refused(_send(auth_client, 'put', f'/api/v2/hsm/providers/{provider_id}',
+                       {'config': {**config, 'user_pin': '***', 'slot_index': 0}}))
+
 
 class TestIntune:
     @pytest.fixture
