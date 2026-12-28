@@ -5,6 +5,8 @@
  * onConfirm(reason[, { revokeRelated, revokePrevious }]); items: a selection's [{ id, name, certificate }]; pairs: it holds a
  * member of a pair the server would act on; issuer: the issuing CA, looked up from certificate.caref when
  * absent; suggested: the reason it opens on: under a CA in the CA/Browser Forum mode only the reasons BR 7.2.2 allows are offered.
+ * keyCertificatesOf: the CA whose other certificates of the same key are offered with it, onConfirm(reason,
+ * { certificates }); othersOnly: those alone are revoked.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +14,8 @@ import { AtelierDialog, Icon } from '../../../components/atelier'
 import { casService, certificatesService } from '../../../services'
 import { reasonsFor } from '../../../lib/revocationReasons'
 import { effectsOf } from '../../../lib/revocationEffect'
+import { KeyCertificatesChoice } from '../../../components/cas/KeyCertificatesChoice'
+import { useKeyCertificates } from '../../../hooks/useKeyCertificates'
 import { BulkItemList } from '../../../components/bulk/BulkDialogs'
 
 export function RevokeDialog(props) {
@@ -20,7 +24,8 @@ export function RevokeDialog(props) {
 }
 
 function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, warning, allowHold = true,
-  pairs = false, items = null, caCertificate = false, issuer: givenIssuer, suggested = 'unspecified' }) {
+  pairs = false, items = null, caCertificate = false, issuer: givenIssuer, suggested = 'unspecified',
+  keyCertificatesOf, othersOnly = false }) {
   const { t } = useTranslation()
   const revoked = useMemo(() => (items ? items.map((item) => item.certificate).filter(Boolean) : certificate ? [certificate] : []), [items, certificate])
   const cas = useIssuers(givenIssuer, revoked)
@@ -49,7 +54,9 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
       .catch(() => { if (live) setRelated('unknown') })
     return () => { live = false }
   }, [relatedId, certId])
-  const checking = related === 'loading'
+  const others = useKeyCertificates(keyCertificatesOf, reason, othersOnly)
+  const checking = related === 'loading' || others.entries === null
+  const nothing = othersOnly && !others.selected.length
   // The earlier certificates a renewal kept valid: one certificate says how many, a list row only that it was renewed
   const previous = certificate?.previous_versions?.valid || 0
   const bulkPrevious = items?.some((item) => item.certificate?.renewed_at)
@@ -59,9 +66,10 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
   const effects = cas ? effectsOf(revoked, givenIssuer && certificate ? new Map([[certificate.caref, givenIssuer]]) : cas, reason) : []
   const hold = reason === 'certificateHold'
   const submit = () => {
-    if (loading || checking || !reason) return
+    if (loading || checking || !reason || nothing) return
     const choices = { ...(hasRelated && { revokeRelated }), ...(previous > 0 && { revokePrevious }) }
-    if (Object.keys(choices).length) onConfirm(reason, choices)
+    if (keyCertificatesOf) onConfirm(reason, others.asked ? { certificates: others.asked } : {})
+    else if (Object.keys(choices).length) onConfirm(reason, choices)
     else onConfirm(reason)
   }
   return (
@@ -88,6 +96,7 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
         </label>
         {reason && !hold && <p className="small muted" style={{ marginTop: 14 }}>{t(`revocation.hints.${reason}`)}</p>}
         {issuer?.cabf_mode && <p className="small muted" data-testid="revoke-cabf-note">{t('revocation.cabfNote')}</p>}
+        <KeyCertificatesChoice choice={others} />
         {hasRelated && (
           <label className="checkbox-line" htmlFor="revoke-related">
             <input type="checkbox" id="revoke-related" checked={revokeRelated} onChange={(e) => setRevokeRelated(e.target.checked)}
@@ -105,7 +114,7 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
         {bulkPrevious && <p className="small muted" data-testid="revoke-previous-bulk">{t('previousVersions.revokeTooBulk')}</p>}
         <div className="modal-actions">
           <button type="button" className="btn" data-action="close-modal" onClick={onClose} disabled={loading || undefined}>{t('common.cancel')}</button>
-          <button type="button" className="btn danger" data-write="" data-confirm-revoke={certId} disabled={loading || checking || !reason || undefined} onClick={submit}>{t('revocation.confirm')}</button>
+          <button type="button" className="btn danger" data-write="" data-confirm-revoke={certId} disabled={loading || checking || !reason || nothing || undefined} onClick={submit}>{t('revocation.confirm')}</button>
         </div>
       </>
     </AtelierDialog>

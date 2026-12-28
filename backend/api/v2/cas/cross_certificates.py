@@ -45,7 +45,9 @@ def list_cross_certificates(ca_id):
     ca, _, err = _ca_and_row(ca_id, readable=True)
     if err:
         return err
-    return success_response(data=[row.to_dict() for row in cross_certs.list_for(ca)])
+    with cross_certs.without_storing():
+        return success_response(data=[{**row.to_dict(), 'issuer_held': cross_certs.issuer_of(row) is not None}
+                                      for row in cross_certs.list_for(ca)])
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/chain-variants', methods=['GET'])

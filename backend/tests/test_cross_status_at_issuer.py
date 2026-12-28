@@ -157,12 +157,16 @@ def test_purging_a_ca_removes_its_cross_certificates(app, world):
 
 
 def test_merging_a_duplicate_issuer_repoints_the_cross_certificates(app, world):
+    from models.ca_previous_certificate import CAPreviousCertificate
     from services.ski_aki_backfill import _move_ca_dependents
     with app.app_context():
         keeper = _make_ca(f'xs-keeper-{uuid.uuid4().hex[:6]}', 'XS Keeper')[0]
         dupe = db.session.get(CA, world['a'])
+        previous = CAPreviousCertificate(ca_id=world['b'], crt='x', fingerprint_sha256=uuid.uuid4().hex * 2,
+                                         issuer_caref=dupe.refid)
+        db.session.add(previous)
         dupe_refid = dupe.refid
         _move_ca_dependents(db, dupe, keeper)
         db.session.commit()
         row = db.session.get(CACrossCertificate, world['xid'])
-        assert row.issuer_caref == keeper.refid != dupe_refid
+        assert row.issuer_caref == previous.issuer_caref == keeper.refid != dupe_refid

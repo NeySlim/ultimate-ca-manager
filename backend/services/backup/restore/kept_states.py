@@ -28,6 +28,7 @@ KEPT_STATES = {
     # cross_certs.revoke: no hold for a cross-certificate, and it is no longer served
     'ca_cross_certificates': (lambda row: bool(row.revoked),
                               ('revoked', 'revoked_at', 'revoke_reason'), {'served': False}),
+    'ca_previous_certificates': (lambda row: bool(row.revoked), ('revoked', 'revoked_at', 'revoke_reason'), {}),
     'api_keys': (lambda row: row.is_active is False, ('is_active',), {}),
     'auth_certificates': (lambda row: row.enabled is False, ('enabled',), {}),
     # RFC 8555 §7.3.6: a deactivated account is never reactivated; 'revoked' is the server's
@@ -53,7 +54,7 @@ KEPT_STATES = {
 
 
 # Kept by a replacement as well: restore/revocations.py keeps the issuer's record beside them
-KEPT_IN_BOTH_MODES = ('ca_cross_certificates',)
+KEPT_IN_BOTH_MODES = ('ca_cross_certificates', 'ca_previous_certificates')
 
 
 def held_here(section_name: str, row: Any, merging: bool) -> Optional[Dict[str, Any]]:

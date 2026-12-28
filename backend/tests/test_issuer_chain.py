@@ -87,8 +87,12 @@ def test_auto_never_picks_an_expired_or_revoked_cross_certificate(app, auth_clie
         db.session.commit()
         start = db.session.get(CA, world.int_id)
         assert all(link.cross is None for link in issuer_chain(start))
-        # an explicit choice still gets it: it stays exportable
-        assert issuer_chain(start, f'cross:{world.xid}')[1].cross.id == world.xid
+        # an explicit choice still gets an expired one; a revoked one is exportable alone only
+        if spoil == 'expired':
+            assert issuer_chain(start, f'cross:{world.xid}')[1].cross.id == world.xid
+        else:
+            with pytest.raises(ChainVariantError):
+                issuer_chain(start, f'cross:{world.xid}')
 
 
 def test_include_root_false_drops_the_self_signed_top_of_either_chain(app, world):

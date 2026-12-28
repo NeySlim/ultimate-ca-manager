@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { sanitizeDownloadName } from '../../../lib/filename'
 
 const mocks = vi.hoisted(() => ({
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   setCrossCertificateServed: vi.fn(),
   detachCrossCertificate: vi.fn(),
   exportCrossCertificate: vi.fn(),
+  revokeCrossCertificate: vi.fn(),
   crossSign: vi.fn(),
   getAll: vi.fn(),
   showSuccess: vi.fn(),
@@ -72,7 +73,8 @@ describe('CrossCertificatesSection', () => {
     await waitFor(() => expect(mocks.setCrossCertificateServed).toHaveBeenCalledWith(9, 3, true))
   })
 
-  it('detaches only after confirmation', async () => {
+  it('asks before detaching one no client accepts any more', async () => {
+    mocks.getCrossCertificates.mockResolvedValue({ data: [row({ expired: true })] })
     render(<CrossCertificatesSection ca={ca} canWrite />)
     await screen.findByText('crossCerts.issuedBy:Root A')
     mocks.showConfirm.mockResolvedValueOnce(false)
@@ -81,6 +83,54 @@ describe('CrossCertificatesSection', () => {
     expect(mocks.detachCrossCertificate).not.toHaveBeenCalled()
     fireEvent.click(screen.getByLabelText('crossCerts.detach'))
     await waitFor(() => expect(mocks.detachCrossCertificate).toHaveBeenCalledWith(9, 3))
+  })
+
+  it('says that detaching one still valid changes nothing for the clients, and offers to revoke it', async () => {
+    mocks.getCrossCertificates.mockResolvedValue({ data: [row({ issuer_held: true, issuer_caref: 'a' })] })
+    mocks.getAll.mockResolvedValue({ data: [{ refid: 'a', has_private_key: true }] })
+    mocks.revokeCrossCertificate.mockResolvedValue({ data: { warnings: ['crl late'] } })
+    render(<CrossCertificatesSection ca={ca} canWrite />)
+    fireEvent.click(await screen.findByLabelText('crossCerts.detach'))
+    const dialog = screen.getByTestId('cross-detach-dialog')
+    expect(dialog).toHaveTextContent('crossCerts.detachStillValid:Root A')
+    expect(dialog).toHaveTextContent('crossCerts.detachRevokeFirst')
+    expect(mocks.detachCrossCertificate).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByText('common.revoke'))
+    fireEvent.change(screen.getByTestId('revoke-reason'), { target: { value: 'keyCompromise' } })
+    fireEvent.click(screen.getByText('revocation.confirm'))
+    await waitFor(() => expect(mocks.revokeCrossCertificate).toHaveBeenCalledWith(9, 3, { reason: 'keyCompromise' }))
+    await waitFor(() => expect(mocks.showWarning).toHaveBeenCalledWith('crl late'))
+    expect(mocks.detachCrossCertificate).not.toHaveBeenCalled()
+  })
+
+  it('detaches it all the same when asked to, and names the outside issuer that can revoke it', async () => {
+    render(<CrossCertificatesSection ca={ca} canWrite />)
+    fireEvent.click(await screen.findByLabelText('crossCerts.detach'))
+    expect(screen.getByTestId('cross-detach-dialog')).toHaveTextContent('crossCerts.detachRevokeOutside:Root A')
+    expect(screen.queryByText('common.revoke')).toBeNull()
+    fireEvent.click(screen.getByText('crossCerts.detachOnly'))
+    await waitFor(() => expect(mocks.detachCrossCertificate).toHaveBeenCalledWith(9, 3))
+  })
+
+  it('offers to revoke only one still valid whose issuer UCM holds, to a writer', async () => {
+    mocks.getCrossCertificates.mockResolvedValue({ data: [row({ issuer_held: true }), row({ id: 4, issuer_held: true, revoked: true }),
+      row({ id: 5, issuer_held: true, expired: true }), row({ id: 6 })] })
+    const { unmount } = render(<CrossCertificatesSection ca={ca} canWrite />)
+    expect(await screen.findAllByText('common.revoke')).toHaveLength(1)
+    unmount()
+    render(<CrossCertificatesSection ca={ca} canWrite={false} />)
+    await screen.findAllByText('crossCerts.issuedBy:Root A')
+    expect(screen.queryByText('common.revoke')).toBeNull()
+  })
+
+  it('says that the revocation awaits its approval', async () => {
+    mocks.getCrossCertificates.mockResolvedValue({ data: [row({ issuer_held: true })] })
+    mocks.revokeCrossCertificate.mockResolvedValue({ data: { approval_required: true, policy_name: 'four eyes' } })
+    render(<CrossCertificatesSection ca={ca} canWrite />)
+    fireEvent.click(await screen.findByText('common.revoke'))
+    fireEvent.click(screen.getByText('revocation.confirm'))
+    await waitFor(() => expect(mocks.showWarning).toHaveBeenCalledWith('cas.revocationApprovalRequired'))
+    expect(mocks.showSuccess).not.toHaveBeenCalled()
   })
 
   it('exports the certificate as PEM', async () => {

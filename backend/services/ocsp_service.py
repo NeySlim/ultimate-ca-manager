@@ -195,13 +195,16 @@ def _child_ca_for_serial(issuer: CA, cert_serial: int, variants) -> Optional[CA]
     return None
 
 
-def _cross_certificate_for_serial(issuer: CA, cert_serial: int, variants):
-    """The cross-certificate *issuer* signed that carries *cert_serial*, or None."""
+def _other_certificate_for_serial(issuer: CA, cert_serial: int, variants):
+    """The certificate carrying *cert_serial* that *issuer* signed for a CA beside its current one: a
+    cross-certificate, or one replaced since (good until its end, RFC 5280 §4.1.2.5); a revoked row first."""
+    from models.ca_cross_certificate import CACrossCertificate
+    from models.ca_previous_certificate import CAPreviousCertificate
     from services.ca import cross_certs
-    for row in cross_certs.rows_of_issuer(issuer, variants):
-        if _record_holds_serial(row, cert_serial) is not False:
-            return row
-    return None
+    rows = [row for model in (CACrossCertificate, CAPreviousCertificate)
+            for row in cross_certs.rows_of_issuer(issuer, variants, model)
+            if _record_holds_serial(row, cert_serial) is not False]
+    return next((row for row in rows if row.revoked), rows[0] if rows else None)
 
 
 class _PlaceholderRSAKey:
@@ -679,11 +682,11 @@ class OCSPService:
                     return (child_ca, 'revoked', *_answered(ca, child_ca, cert_serial))
                 certificate = child_ca
             else:
-                # A cross-certificate of another CA's key lives in its own table (#400)
-                cross = _cross_certificate_for_serial(ca, cert_serial, variants)
-                if cross is not None and cross.revoked:
-                    return (cross, 'revoked', *_answered(ca, cross, cert_serial))
-                certificate = cross
+                # The other certificates of a CA's key live in their own tables (#400)
+                other = _other_certificate_for_serial(ca, cert_serial, variants)
+                if other is not None and other.revoked:
+                    return (other, 'revoked', *_answered(ca, other, cert_serial))
+                certificate = other
         # Persistent revocation table: deleted certificates, a CA deleted after
         # its revocation and imported again, and a non-revoked row holding a
         # serial this CA revoked (reimported, or left by an earlier release)

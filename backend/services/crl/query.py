@@ -61,6 +61,16 @@ def _revoked_child_cas(ca, now, signed_at=None, retained=False) -> list:
     ).all()
 
 
+def _revoked_other_certificates(refids, now, signed_at=None, retained=True) -> list:
+    """Revoked cross-certificates and replaced certificates of CAs the key of *refids* signed, listed from
+    their own rows too: their record can be missing, as for a child CA."""
+    from models.ca_cross_certificate import CACrossCertificate
+    from models.ca_previous_certificate import CAPreviousCertificate
+    return [row for model in (CACrossCertificate, CAPreviousCertificate) for row in model.query.filter(
+        model.issuer_caref.in_(refids), model.revoked.is_(True),
+        _still_listed(model, now, signed_at) if retained else _not_expired(model.valid_to, now)).order_by(model.id).all()]
+
+
 _TRUE_WORDS = frozenset({'true', '1', 'yes', 'on'})
 
 
@@ -112,7 +122,8 @@ class CRLQueryMixin:
     @staticmethod
     def get_revoked_certificates(ca_id: int, delta: bool = False) -> list:
         """Revoked entries the full CRL (or with ``delta``, the delta CRL) of this CA
-        carries; the revoked child CAs come from ``_revoked_child_cas``."""
+        carries; the revoked child CAs come from ``_revoked_child_cas``, the other
+        certificates of a CA's key from ``_revoked_other_certificates``."""
         ca = db.session.get(CA, ca_id)
         if not ca:
             raise ValueError(f"CA with id {ca_id} not found")
@@ -139,6 +150,8 @@ class CRLQueryMixin:
                             or r.valid_to >= signed_at or (r.revoked_at and r.revoked_at >= signed_at)),
                            key=revocation_order)
         entries = live + CRLQueryMixin._filter_orphan_serials(persisted, live)
+        # After the records, which carry the invalidity date
+        entries += CRLQueryMixin._filter_orphan_serials(_revoked_other_certificates(refids, now, signed_at), entries)
         from services.cabf.revocation import in_mode
         if in_mode(ca):
             # The mode signs no CRL holding a suspension (BR 4.9.13): one that expired would stop it for good

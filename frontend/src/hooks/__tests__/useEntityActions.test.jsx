@@ -362,7 +362,7 @@ describe('what a surface does after an action', () => {
   })
 
   it.each([['certificate', CERT, 'certs'], ['ca', CA, 'cas']])('warns, and never says success alone, when the revocation of a %s is not published', async (type, entity, service) => {
-    const answer = { ...entity, revoked: true, revocation_publication: { status: 'pending', cause: 'ca_offline' }, warning_codes: ['parentOffline'] }
+    const answer = { ...entity, revoked: true, revocation_publication: { status: 'pending', cause: 'ca_offline' }, warning_codes: ['parent_crl_not_regenerated'] }
     svc[service].revoke.mockResolvedValue({ data: answer, message: 'Certificate revoked successfully' })
     svc[service].getById.mockResolvedValue({ data: answer })
     await confirmRevoke(type, entity)

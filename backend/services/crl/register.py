@@ -98,16 +98,25 @@ def record_crl_entries(ca_id: int, row_id: int, username: str = 'system') -> int
 
 
 def _authorities(ca: CA) -> dict:
-    """``{serial column: (issuer refid, valid_to, cross-certificate id or None)}`` of the CAs and
-    cross-certificates *ca*'s key signed: a CA reads its record under the issuer it is filed with."""
+    """``{serial column: (issuer refid, valid_to, [(model, id)])}`` of the CA certificates *ca*'s key signed:
+    those CAs hold now, those they replaced and cross-certificates, the last two with their rows. A CA
+    reads its record under the issuer it is filed with."""
+    from sqlalchemy import or_
     from models.ca_cross_certificate import CACrossCertificate
+    from models.ca_previous_certificate import CAPreviousCertificate
+    from services.ca import cross_certs
     from services.crl.external import _managed_children
     from utils.cert_issuer import same_key_refids
-    found = {canonical_serial(row.serial_number): (row.issuer_caref, row.valid_to, row.id)
-             for row in CACrossCertificate.query.filter(
-                 CACrossCertificate.issuer_caref.in_(same_key_refids(ca)))}
-    found.update({canonical_serial(child.certificate_serial): (parent.refid, child.valid_to, None)
-                  for child, parent in _managed_children(ca)})
+    refids, found = same_key_refids(ca), {}
+    for model in (CACrossCertificate, CAPreviousCertificate):
+        for row in model.query.filter(or_(model.issuer_caref.in_(refids), model.issuer == ca.subject)).order_by(model.id):
+            issuer = cross_certs.issuer_of(row)  # an issuer imported since is found by its signature
+            if issuer is not None and issuer.refid in refids and row.serial_number:
+                found.setdefault(canonical_serial(row.serial_number), (issuer.refid, row.valid_to, []))[2].append(
+                    (model, row.id))
+    for child, parent in _managed_children(ca):
+        column = canonical_serial(child.certificate_serial)
+        found[column] = parent.refid, child.valid_to, found[column][2] if column in found else []
     return found
 
 
@@ -163,8 +172,10 @@ def _record_batch(ca_id: int, row_id: int, number: int, facts_of: dict, authorit
         db.session.execute(RevokedSerial.__table__.insert(), fresh)
     db.session.flush()
     marked = _mark_rows(rows, number, username) if rows else []
-    _mark_cross_certificates(facts_of, authorities, number, username)
+    _mark_ca_certificates(facts_of, authorities, number, username)
     db.session.commit()
+    from services.approval_gate import record_cancellations
+    record_cancellations()
     _announce(marked, number, username)
     return written
 
@@ -191,24 +202,31 @@ def _mark_rows(rows, number, username) -> list:
     return marked
 
 
-def _mark_cross_certificates(facts_of, authorities, number, username) -> None:
-    """The cross-certificates among the final entries revoked, no longer served, and audited."""
+def _mark_ca_certificates(facts_of, authorities, number, username) -> None:
+    """The cross-certificates and replaced CA certificates among the final entries revoked, no longer
+    served, their revocation requests closed, and audited."""
     from models.ca_cross_certificate import CACrossCertificate
     from services.audit.staging import stage_audit_entry
-    ids = [authorities[c][2] for c, facts in facts_of.items()
-           if c in authorities and authorities[c][2] is not None and facts[1] not in HOLD_REASONS]
-    if not ids:
-        return
-    for row in CACrossCertificate.query.filter(
-            CACrossCertificate.id.in_(ids), CACrossCertificate.revoked.isnot(True)).order_by(
-            CACrossCertificate.id).with_for_update():
-        row.revoked_at, row.revoke_reason, _ = facts_of[canonical_serial(row.serial_number)]
-        row.revoked, row.served = True, False
-        stage_audit_entry(
-            action='ca_cross_certificate_revoked', resource_type='ca', resource_id=str(row.ca_id),
-            resource_name=row.subject, username=username, success=True,
-            details=f'Cross-certificate {row.subject} by {row.issuer} revoked: listed by the external '
-                    f'CRL #{number} of its CA')
+    from services.ca.cross_certs import _close_pending_requests
+    ids = {}
+    for column, facts in facts_of.items():
+        for model, row_id in authorities[column][2] if column in authorities and facts[1] not in HOLD_REASONS else ():
+            ids.setdefault(model, []).append(row_id)
+    for model, wanted in ids.items():
+        cross = model is CACrossCertificate
+        for row in model.query.filter(model.id.in_(wanted), model.revoked.isnot(True)).order_by(
+                model.id).with_for_update().all():
+            row.revoked_at, row.revoke_reason, _ = facts_of[canonical_serial(row.serial_number)]
+            row.revoked = True
+            if cross:
+                row.served = False
+                _close_pending_requests(row, username)
+            stage_audit_entry(
+                action='ca_cross_certificate_revoked' if cross else 'ca_previous_certificate_revoked',
+                resource_type='ca', resource_id=str(row.ca_id), resource_name=row.ca.descr, username=username, success=True,
+                details=f"{'Cross-certificate' if cross else 'Replaced certificate'} of CA {row.ca.descr} (serial "
+                        f'{row.serial_number}) by {row.issuer} revoked - Reason: {row.revoke_reason} '
+                        f'(listed by the external CRL #{number} of its CA)')
 
 
 def _announce(marked, number, username) -> None:

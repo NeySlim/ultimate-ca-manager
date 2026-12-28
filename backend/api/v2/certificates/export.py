@@ -213,13 +213,11 @@ def _build_ca_chain(certificate, cert_pem, include_root=True, variant='auto'):
 
 def requested_chain_variant(source, certificate):
     """``(variant, None)`` from ``chain_variant`` in *source*, or ``(None, 400 response)`` when the chain cannot present it."""
-    from utils.ca_chain import AUTO, ChainVariantError, parse_variant, variant_ids
+    from utils.ca_chain import AUTO, ChainVariantError, check_variant
     value = source.get('chain_variant') or AUTO
     try:
-        parse_variant(value)
         start = CA.query.filter_by(refid=certificate.caref).first() if certificate.caref else None
-        if value not in variant_ids(start):
-            raise ChainVariantError(f'Chain variant {value} is not part of the chain of this certificate')
+        check_variant(start, value, 'certificate')
     except ChainVariantError as exc:
         return None, error_response(str(exc), 400)
     return value, None

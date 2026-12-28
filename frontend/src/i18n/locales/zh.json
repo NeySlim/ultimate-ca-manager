@@ -1270,7 +1270,9 @@
     "chainRevokedBanner": "此 CA 的上级 CA 已吊销：此 CA 及其下级 CA 无法再签发证书或 CRL。",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "无法重新生成父 CA 的 CRL：当前提供的 CRL 尚未列出此 CA。请检查父 CA 并重新生成其 CRL。",
-      "parent_cdp_disabled": "父 CA 已禁用 CDP：没有 CRL 发布此吊销，依赖方只能通过 OCSP 获知。"
+      "parent_cdp_disabled": "父 CA 已禁用 CDP：没有 CRL 发布此吊销，依赖方只能通过 OCSP 获知。",
+      "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
+      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, relying parties learn it through OCSP only."
     },
     "certificateOnly": "仅证书",
     "certificateOnlyBanner": "此 CA 仅持有其证书，没有私钥：无法签发证书或 CRL，也无法转为离线。导入其私钥后即可签名。",
@@ -1756,9 +1758,7 @@
       "akiConfirm": "仍然重新签发",
       "crossCertificate": "交叉证书",
       "done": "CA 证书已使用同一密钥重新签发",
-      "failed": "无法重新签发 CA 证书",
-      "previousTitle": "已被重新签发替换的证书：",
-      "previousRow": "序列号 {{serial}}，于 {{date}} 被替换"
+      "failed": "无法重新签发 CA 证书"
     },
     "cabf": {
       "title": "CA/Browser Forum 模式",
@@ -1944,6 +1944,47 @@
       "rootOffline": "将根 CA 设为离线",
       "rootOfflineWhy": "设为离线之前：为其 CRL 设置较长的有效期并重新生成，并为其颁发一个委托 OCSP 响应器（CRL 和 OCSP 页面）；否则 OCSP 将不再为颁发 CA 的证书作出响应。",
       "delegatedLink": "根 CA 的委托响应器"
+    },
+    "keyCerts": {
+      "title": "Other certificates of the same key",
+      "hint": "Each one stays accepted until its end unless it is revoked too.",
+      "kind": {
+        "cross": "Cross-certificate issued by {{issuer}}",
+        "previous": "Replaced certificate issued by {{issuer}}",
+        "ca": "Other CA entry with this key, issued by {{issuer}}"
+      },
+      "until": "Valid until {{date}}, serial {{serial}}",
+      "action": {
+        "at_issuer": "To revoke at {{issuer}}",
+        "trust_stores": "Self-signed: to remove from trust stores"
+      },
+      "issuerOffline": "{{issuer}} is offline: its CRL lists the revocation once the CA is back online and signs one.",
+      "unknown": "The other certificates of this key could not be read. A key compromise still revokes every one UCM can revoke.",
+      "left": "Other certificates of this key are still accepted by clients.",
+      "revokeThem": "Revoke them",
+      "revokeTitle": "Revoke the other certificates",
+      "revokeWarning": "Clients stop trusting the certificates you tick.",
+      "revoked": "Certificates revoked",
+      "revokeFailed": "Could not revoke the certificate"
+    },
+    "replaced": {
+      "title": "Replaced certificates",
+      "on": "Replaced on {{date}}",
+      "reason": {
+        "serial_reissue": "Reissued with a new serial on {{date}}",
+        "csr_renewal": "Renewed on {{date}}",
+        "reinstalled": "Replaced by another certificate on {{date}}",
+        "imported": "Replaced by an import on {{date}}",
+        "restored": "Replaced by a restored backup on {{date}}"
+      },
+      "state": {
+        "valid": "Accepted until {{date}}",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "revokeTitle": "Revoke the replaced certificate",
+      "revokeWarning": "Clients stop trusting this older certificate. The CA keeps its current one.",
+      "revoked": "Replaced certificate revoked"
     }
   },
   "csrs": {
@@ -7031,7 +7072,10 @@
           "ip": "IP：{{value}}",
           "email": "电子邮件：{{value}}",
           "uri": "URI：{{value}}"
-        }
+        },
+        "othersOnly": "The CA itself is not revoked, only the certificates below.",
+        "otherCertificates": "Revoked with this approval:",
+        "certificatesLeft": "Left valid:"
       },
       "log": {
         "submitted": "请求已提交",
@@ -9242,7 +9286,8 @@
     "state": {
       "revoked": "已吊销",
       "expired": "已过期",
-      "notYetValid": "尚未生效"
+      "notYetValid": "尚未生效",
+      "caRevoked": "CA revoked"
     },
     "serve": "提供",
     "stopServing": "停止提供",
@@ -9284,7 +9329,15 @@
     "restorePrimaryOn": "在 {{name}} 上恢复",
     "restoreHint": "提供此 CA 密钥的自签名证书。记录当前持有的证书将作为交叉证书保留。",
     "restored": "自签名证书已恢复",
-    "restoreFailed": "无法恢复自签名证书"
+    "restoreFailed": "无法恢复自签名证书",
+    "revokeTitle": "Revoke the cross-certificate",
+    "revoked": "Cross-certificate revoked",
+    "revokeWarning": "Clients that reach this CA through {{issuer}} stop trusting it by that path. The CA keeps its own certificate.",
+    "detachTitle": "Detach the cross-certificate",
+    "detachStillValid": "Detaching only removes it from UCM. Clients accept the certificate issued by {{issuer}} until {{date}}.",
+    "detachRevokeFirst": "To stop them trusting it, revoke it instead.",
+    "detachRevokeOutside": "To stop them trusting it, ask {{issuer}} to revoke it.",
+    "detachOnly": "Detach only"
   },
   "chainVariant": {
     "label": "要呈现的链",

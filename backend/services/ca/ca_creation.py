@@ -996,6 +996,8 @@ class CACreationMixin:
             ca.prv = arriving_prv
         if before_install is not None:
             before_install(ca)
+        from services.ca import previous_certs
+        previous_certs.keep(ca, cert, previous_certs.CSR_RENEWAL if ca.csr else previous_certs.REINSTALLED, username)
         ca.crt = base64.b64encode(cert_pem).decode('utf-8')
         ca.subject = cert_subject
         ca.issuer = cert.issuer.rfc4514_string()

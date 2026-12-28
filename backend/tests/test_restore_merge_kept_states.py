@@ -119,6 +119,17 @@ def _revoke_cross_certificate(row):
     row.revoked, row.revoked_at, row.revoke_reason, row.served = True, _WHEN, 'keyCompromise', False
 
 
+def _make_previous_certificate():
+    from models.ca_previous_certificate import CAPreviousCertificate
+    from tests.test_restore_replace_dependents import _authority_row
+    ca, _key, _cert = _authority_row(f'kept-previous-{_tag()}')
+    row = CAPreviousCertificate(ca_id=ca.id, crt=base64.b64encode(b'previous').decode(), reason='imported',
+                                fingerprint_sha256=uuid.uuid4().hex * 2, serial_number='10')
+    db.session.add(row)
+    db.session.commit()
+    return row.id
+
+
 def _make_api_key():
     from models.api_key import APIKey
     row = APIKey(key_hash=uuid.uuid4().hex, user_id=_user().id, name='kept', permissions='["*"]')
@@ -261,6 +272,11 @@ CASES = {
         ('revoked', 'revoked_at', 'revoke_reason', 'served'), lambda row: row.revoked and not row.served,
         {'revoked': True, 'revoked_at': '2026-06-01T12:00:00', 'revoke_reason': 'superseded',
          'served': False}),
+    'ca_previous_certificates': (
+        'models.ca_previous_certificate:CAPreviousCertificate', ('ca_previous_certificates',),
+        _make_previous_certificate, ('row', _set(revoked=True, revoked_at=_WHEN, revoke_reason='keyCompromise')),
+        ('revoked', 'revoked_at', 'revoke_reason'), lambda row: row.revoked,
+        {'revoked': True, 'revoked_at': '2026-06-01T12:00:00', 'revoke_reason': 'superseded'}),
     'api_keys': (
         'models.api_key:APIKey', ('api_keys',), _make_api_key, ('row', _set(is_active=False)),
         ('is_active',), lambda row: row.is_active is False, {'is_active': False}),
@@ -411,7 +427,8 @@ def test_an_archive_still_revokes_a_row_live_here(installation, section):
 def _is(entry, row, section):
     identity = {
         'ssh_certificates': ('serial', 'fingerprint'), 'ssh_hosts': ('refid',),
-        'ca_cross_certificates': ('fingerprint_sha256',), 'api_keys': ('key_hash',),
+        'ca_cross_certificates': ('fingerprint_sha256',),
+        'ca_previous_certificates': ('fingerprint_sha256',), 'api_keys': ('key_hash',),
         'auth_certificates': ('cert_fingerprint',), 'acme_accounts': ('account_id',),
         'acme_eab_credentials': ('kid',), 'acme_dns_update_keys': ('name',),
         'key_recovery_requests': ('cert_refid',), 'approval_requests': ('requester_comment',),

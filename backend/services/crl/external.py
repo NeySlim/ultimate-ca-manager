@@ -225,10 +225,14 @@ def _revoke_from_entry(ca, parent, entry, username='system'):
         ca.revoke_reason = record.revoke_reason
         ca.invalidity_at = record.invalidity_at
     if ca.id is not None:
+        from services.ca.cross_certs import stop_serving
+        stop_serving(ca)
         # A revocation of this CA waiting for approval is closed by this one, as revoke_ca closes it
-        from services.approval_gate import resolve_moot_requests
+        from services.approval_gate import nothing_left_to_revoke, resolve_moot_requests
+        from services.ca.key_certificates import still_valid
         resolve_moot_requests('ca_revocation', 'target_ca_id', ca.id, outcome='approved', username=username,
-                              reason="Revoked by the issuer's external CRL", commit=False)
+                              reason="Revoked by the issuer's external CRL", commit=False,
+                              naming=nothing_left_to_revoke(still_valid(ca)))
     return not was_revoked
 
 

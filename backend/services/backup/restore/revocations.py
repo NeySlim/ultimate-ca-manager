@@ -9,6 +9,8 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from models import CA, Certificate, RevokedSerial, db
+from models.ca_cross_certificate import CACrossCertificate
+from models.ca_previous_certificate import CAPreviousCertificate
 from models.revoked_serial import NO_KNOWN_EXPIRY
 
 logger = logging.getLogger(__name__)
@@ -62,10 +64,11 @@ def keep_final_revocations(backup_data, replacement=None) -> Dict[str, Any]:
 
 
 def _issuers_with_revocations() -> set:
-    """The refids under which something is revoked, in three statements: most authorities have nothing."""
+    """The refids under which something is revoked, one statement per table: most authorities have nothing."""
     return {refid for column, revoked in (
         (RevokedSerial.caref, RevokedSerial.id.isnot(None)),
-        (Certificate.caref, Certificate.revoked.is_(True)), (CA.caref, CA.revoked.is_(True)))
+        (Certificate.caref, Certificate.revoked.is_(True)), (CA.caref, CA.revoked.is_(True)),
+        *((model.issuer_caref, model.revoked.is_(True)) for model in (CACrossCertificate, CAPreviousCertificate)))
         for (refid,) in db.session.query(column).filter(revoked).distinct() if refid}
 
 

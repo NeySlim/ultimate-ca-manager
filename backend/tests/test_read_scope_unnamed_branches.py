@@ -74,9 +74,9 @@ def test_cross_certificate_revocation_does_not_name_the_issuer(limited, monkeypa
     from services.ocsp_service import OCSPService
     monkeypatch.setattr(OCSPService, 'invalidate_cached_responses', lambda *a, **kw: None)
     issuer = _ca(READ_ID + 1)
-    warnings = cross_certs._publish_revocation(issuer, SimpleNamespace(serial_number='01'), 'tester')
-    assert warnings == ['CDP is disabled on the issuing CA: '
-                        'relying parties learn the revocation through OCSP only.']
+    warnings = cross_certs.publish_revocations(issuer, ['01'], 'tester')
+    assert warnings == [('other_cdp_disabled', 'CDP is disabled on the issuing CA: '
+                         'relying parties learn the revocation through OCSP only.')]
 
 
 def test_opnsense_import_does_not_name_a_holder_outside_the_scope(limited):

@@ -46,12 +46,10 @@ def _export_chain(ca, include_chain, variant, explicit=False):
 
 def _requested_variant(source, ca):
     """``(variant, None)``, or ``(None, 400 response)`` when the chain of *ca* cannot present it."""
-    from utils.ca_chain import AUTO, ChainVariantError, parse_variant, variant_ids
+    from utils.ca_chain import AUTO, ChainVariantError, check_variant
     value = source.get('chain_variant') or AUTO
     try:
-        parse_variant(value)
-        if value not in variant_ids(ca):
-            raise ChainVariantError(f'Chain variant {value} is not part of the chain of this CA')
+        check_variant(ca, value)
     except ChainVariantError as exc:
         return None, error_response(str(exc), 400)
     return value, None

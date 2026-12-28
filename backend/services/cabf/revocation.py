@@ -145,20 +145,21 @@ def ca_compromise_listed(ca) -> bool:
 
 
 def ca_certificate_serials(ca) -> set:
-    """Serials of the CA certificates issued under every record of *ca*'s key: stored CAs,
-    cross-certificates, and the cACompromise records of a CA since deleted (BR 7.2.2)."""
+    """Serials of the CA certificates issued under every record of *ca*'s key: stored CAs, the
+    certificates they replaced, cross-certificates, and the cACompromise records of a CA since deleted (BR 7.2.2)."""
     from cryptography import x509
     from models import CA, Certificate
     from models.ca_cross_certificate import CACrossCertificate
+    from models.ca_previous_certificate import CAPreviousCertificate
     from models.revoked_serial import RevokedSerial
     from utils.cert_issuer import same_key_refids
     from utils.serial_format import serial_to_int
     refids = same_key_refids(ca)
     out = set()
     stored = CA.query.with_entities(CA.crt).filter(CA.caref.in_(refids), CA.crt.isnot(None)).all()
-    crosses = CACrossCertificate.query.with_entities(CACrossCertificate.crt).filter(
-        CACrossCertificate.issuer_caref.in_(refids)).all()
-    for (crt,) in stored + crosses:
+    others = [row for model in (CACrossCertificate, CAPreviousCertificate)
+              for row in model.query.with_entities(model.crt).filter(model.issuer_caref.in_(refids)).all()]
+    for (crt,) in stored + others:
         try:
             out.add(x509.load_pem_x509_certificate(base64.b64decode(crt)).serial_number)
         except Exception:  # noqa: BLE001 - unreadable: no serial to name

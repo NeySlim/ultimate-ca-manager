@@ -29,6 +29,9 @@ PRIMARY = 'primary'
 AUTO = 'auto'
 
 
+WITHDRAWN = 'Chain variant {} is not presented: the cross-certificate, or the CA it certifies, is revoked or on hold'
+
+
 class ChainVariantError(ValueError):
     """A chain variant id that is malformed or not part of the chain asked for."""
 
@@ -138,7 +141,8 @@ def issuer_chain(start, variant=AUTO, include_root=True, include_start=True, sub
     At most one CA's certificate is replaced by a cross-certificate of the same key; the
     chain then continues with the cross-certificate's issuer when it is held, else ends.
     ``auto`` replaces the CA nearest *start* that serves a valid cross-certificate;
-    ``cross:<id>`` replaces its CA whatever the state of that row (it is the caller's explicit choice).
+    ``cross:<id>`` replaces its CA even by an expired one (it is the caller's explicit choice), never by a
+    revoked one nor that of a revoked CA (ChainVariantError).
     ``substitute_start=False`` keeps *start*'s own certificate and applies the rule to the CAs above it.
     """
     from services.ca.cross_certs import issuer_of
@@ -150,6 +154,8 @@ def issuer_chain(start, variant=AUTO, include_root=True, include_start=True, sub
         seen.add(ca.refid)
         row = None if substituted or (ca is start and not substitute_start) else _cross_for(ca, wanted)
         if row is not None:
+            if row.withdrawn:
+                raise ChainVariantError(WITHDRAWN.format(f'cross:{row.id}'))
             substituted = True
             nxt = issuer_of(row)
             pem = base64.b64decode(row.crt)
@@ -214,6 +220,15 @@ def variant_ids(start):
     return [AUTO] + [v['id'] for v in chain_variants(start)]
 
 
+def check_variant(start, value, owner='CA'):
+    """ChainVariantError unless the chain of *start* may be built with *value* on request."""
+    wanted = parse_variant(value)
+    if value not in variant_ids(start):
+        raise ChainVariantError(f'Chain variant {value} is not part of the chain of this {owner}')
+    if isinstance(wanted, tuple):
+        issuer_chain(start, value)  # refuses a withdrawn cross-certificate
+
+
 __all__ = ['AUTO', 'PRIMARY', 'MAX_CHAIN_DEPTH', 'ChainLink', 'ChainVariantError', 'anchor_chain',
-           'chain_variants',
+           'chain_variants', 'check_variant',
            'issuer_chain', 'parse_variant', 'variant_ids', 'walk_ca_chain']

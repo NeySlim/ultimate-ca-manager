@@ -29,7 +29,7 @@ const api = vi.hoisted(() => ({
 vi.mock('../../../services', () => ({
   casService: {
     getById: (...a) => api.getById(...a), update: (...a) => api.update(...a), export: (...a) => api.exportCA(...a),
-    getCrossCertificates: () => Promise.resolve({ data: [] }), getChainUsage: () => Promise.resolve({ data: null }),
+    getCrossCertificates: () => Promise.resolve({ data: [] }), getKeyCertificates: () => Promise.resolve({ data: [] }), getChainUsage: () => Promise.resolve({ data: null }),
   },
   crlService: { getForCA: (...a) => api.getForCA(...a) },
   certificatesService: { getAll: (...a) => api.certs(...a) },

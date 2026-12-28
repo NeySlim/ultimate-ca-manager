@@ -129,7 +129,7 @@ _UNIQUE_PER_CA = {'ca_template_pins': 'template_id', 'crl_deploy_bindings': 'tar
                   'crl_metadata': 'crl_number'}
 # Parent references declared without a foreign key
 _UNDECLARED_CAREF = (('certificate_authorities', 'caref'), ('crls', 'caref'),
-                     ('ca_cross_certificates', 'issuer_caref'))
+                     ('ca_cross_certificates', 'issuer_caref'), ('ca_previous_certificates', 'issuer_caref'))
 
 
 def _move_ca_settings(dupe, keeper):

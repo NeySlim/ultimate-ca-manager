@@ -1270,7 +1270,9 @@
     "chainRevokedBanner": "Una CA por encima de esta está revocada: esta CA ya no puede firmar certificados ni CRL, ni las CA por debajo de ella.",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "No se pudo regenerar la CRL de la CA padre: la CRL servida actualmente aún no incluye esta CA. Revise la CA padre y regenere su CRL.",
-      "parent_cdp_disabled": "El CDP está deshabilitado en la CA padre: ninguna CRL publica esta revocación, los clientes solo la conocen por OCSP."
+      "parent_cdp_disabled": "El CDP está deshabilitado en la CA padre: ninguna CRL publica esta revocación, los clientes solo la conocen por OCSP.",
+      "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
+      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, relying parties learn it through OCSP only."
     },
     "certificateOnly": "Solo certificado",
     "certificateOnlyBanner": "Esta CA solo tiene su certificado, sin clave privada: no puede firmar certificados ni CRL, ni ponerse fuera de línea. Importe su clave privada para que pueda firmar.",
@@ -1756,9 +1758,7 @@
       "akiConfirm": "Reemitir de todos modos",
       "crossCertificate": "Certificado cruzado",
       "done": "Certificado de la CA reemitido con la misma clave",
-      "failed": "No se pudo reemitir el certificado de la CA",
-      "previousTitle": "Certificados reemplazados por una reemisión:",
-      "previousRow": "serie {{serial}}, reemplazado el {{date}}"
+      "failed": "No se pudo reemitir el certificado de la CA"
     },
     "cabf": {
       "title": "Modo CA/Browser Forum",
@@ -1944,6 +1944,47 @@
       "rootOffline": "Poner la raíz fuera de línea",
       "rootOfflineWhy": "Antes de ponerla fuera de línea: dé a su CRL una validez larga y regenérela, y emita un respondedor OCSP delegado para ella (página CRL y OCSP); sin él, OCSP deja de responder para el certificado de la CA emisora.",
       "delegatedLink": "Respondedor delegado de la raíz"
+    },
+    "keyCerts": {
+      "title": "Other certificates of the same key",
+      "hint": "Each one stays accepted until its end unless it is revoked too.",
+      "kind": {
+        "cross": "Cross-certificate issued by {{issuer}}",
+        "previous": "Replaced certificate issued by {{issuer}}",
+        "ca": "Other CA entry with this key, issued by {{issuer}}"
+      },
+      "until": "Valid until {{date}}, serial {{serial}}",
+      "action": {
+        "at_issuer": "To revoke at {{issuer}}",
+        "trust_stores": "Self-signed: to remove from trust stores"
+      },
+      "issuerOffline": "{{issuer}} is offline: its CRL lists the revocation once the CA is back online and signs one.",
+      "unknown": "The other certificates of this key could not be read. A key compromise still revokes every one UCM can revoke.",
+      "left": "Other certificates of this key are still accepted by clients.",
+      "revokeThem": "Revoke them",
+      "revokeTitle": "Revoke the other certificates",
+      "revokeWarning": "Clients stop trusting the certificates you tick.",
+      "revoked": "Certificates revoked",
+      "revokeFailed": "Could not revoke the certificate"
+    },
+    "replaced": {
+      "title": "Replaced certificates",
+      "on": "Replaced on {{date}}",
+      "reason": {
+        "serial_reissue": "Reissued with a new serial on {{date}}",
+        "csr_renewal": "Renewed on {{date}}",
+        "reinstalled": "Replaced by another certificate on {{date}}",
+        "imported": "Replaced by an import on {{date}}",
+        "restored": "Replaced by a restored backup on {{date}}"
+      },
+      "state": {
+        "valid": "Accepted until {{date}}",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "revokeTitle": "Revoke the replaced certificate",
+      "revokeWarning": "Clients stop trusting this older certificate. The CA keeps its current one.",
+      "revoked": "Replaced certificate revoked"
     }
   },
   "csrs": {
@@ -7032,7 +7073,10 @@
           "ip": "IP: {{value}}",
           "email": "Correo: {{value}}",
           "uri": "URI: {{value}}"
-        }
+        },
+        "othersOnly": "The CA itself is not revoked, only the certificates below.",
+        "otherCertificates": "Revoked with this approval:",
+        "certificatesLeft": "Left valid:"
       },
       "log": {
         "submitted": "Solicitud enviada",
@@ -9243,7 +9287,8 @@
     "state": {
       "revoked": "Revocado",
       "expired": "Caducado",
-      "notYetValid": "Aún no válido"
+      "notYetValid": "Aún no válido",
+      "caRevoked": "CA revoked"
     },
     "serve": "Servir",
     "stopServing": "Dejar de servir",
@@ -9285,7 +9330,15 @@
     "restorePrimaryOn": "Restaurar en {{name}}",
     "restoreHint": "Entregue el certificado autofirmado de la clave de esta CA. El certificado que contiene ahora el registro se conserva como certificado cruzado.",
     "restored": "Certificado autofirmado restaurado",
-    "restoreFailed": "No se pudo restaurar el certificado autofirmado"
+    "restoreFailed": "No se pudo restaurar el certificado autofirmado",
+    "revokeTitle": "Revoke the cross-certificate",
+    "revoked": "Cross-certificate revoked",
+    "revokeWarning": "Clients that reach this CA through {{issuer}} stop trusting it by that path. The CA keeps its own certificate.",
+    "detachTitle": "Detach the cross-certificate",
+    "detachStillValid": "Detaching only removes it from UCM. Clients accept the certificate issued by {{issuer}} until {{date}}.",
+    "detachRevokeFirst": "To stop them trusting it, revoke it instead.",
+    "detachRevokeOutside": "To stop them trusting it, ask {{issuer}} to revoke it.",
+    "detachOnly": "Detach only"
   },
   "chainVariant": {
     "label": "Cadena a presentar",

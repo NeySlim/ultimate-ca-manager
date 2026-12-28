@@ -121,6 +121,8 @@ class CAOperationsMixin:
         reason: str = 'unspecified',
         username: str = 'system',
         invalidity_at=None,
+        certificates=None,
+        tolerant: bool = False,
     ):
         """Revoke an intermediate CA from its parent (#343).
 
@@ -132,6 +134,11 @@ class CAOperationsMixin:
         relying parties drop it from their trust stores), nor is a CA whose
         issuer is not held in UCM (revoke it at that root).
 
+        ``certificates`` names, by SHA-256 fingerprint, the other certificates of its key revoked in the
+        same transaction (RFC 5280 §3.3: each by its number); None revokes every one UCM can for a
+        compromise, none for another reason. ``tolerant`` leaves out a named one no longer held.
+        ``ca.key_certificates`` tells what became of them.
+
         Returns (ca, warnings), the codes of the warnings being left on
         ``ca.revocation_warning_codes``: the revocation is recorded even when the
         parent's CRL could not be regenerated (offline or key-less parent),
@@ -142,11 +149,15 @@ class CAOperationsMixin:
         from datetime import timedelta
         from cryptography import x509
         from models import RevokedSerial
+        from services.ca import cross_certs, key_certificates
+        from services.import_service import lock_ca_row
         from utils.datetime_utils import utc_now
 
-        ca = db.session.get(CA, ca_id)
+        # Locked as a replacement locks it: a certificate installed meanwhile is read here, or waits
+        ca = lock_ca_row(ca_id)
         if not ca:
             raise ValueError("CA not found")
+        key_certificates.lock_records(ca)
         if ca.is_revoked or ca.listed_revoked:
             # The parent's record, or its served CRL (#494), is authoritative: a row whose flag was lost
             # (restore, import before its parent) gets it back rather than a
@@ -158,6 +169,7 @@ class CAOperationsMixin:
                     db.session.rollback()
             raise ValueError("CA is already revoked")
         parent = CAOperationsMixin.revocation_issuer(ca, reason)
+        chosen, left = key_certificates.choose(ca, reason, certificates, tolerant=tolerant)
 
         # The serial of the certificate the CA holds now, never the stored
         # column: after a renewal that column can still name the previous
@@ -203,10 +215,14 @@ class CAOperationsMixin:
             )
             note_publication(record, parent, True, hold=True)
             db.session.add(record)
+        cross_certs.stop_serving(ca)
+        for entry in chosen:
+            key_certificates.stage(entry, reason, now, invalidity_at, username)
         # A revocation of this CA waiting for approval is closed by this one
-        from services.approval_gate import resolve_moot_requests
+        from services.approval_gate import nothing_left_to_revoke, resolve_moot_requests
         resolve_moot_requests('ca_revocation', 'target_ca_id', ca.id, outcome='approved',
-                              username=username, reason='Revoked directly', commit=False)
+                              username=username, reason='Revoked directly', commit=False,
+                              naming=nothing_left_to_revoke(left))
 
         try:
             db.session.commit()
@@ -220,7 +236,8 @@ class CAOperationsMixin:
         from services.audit_service import AuditService
         AuditService.log_ca(
             'ca_revoked', ca,
-            f'Revoked CA: {ca.descr} - Reason: {reason} (issuer: {parent.descr})',
+            f'Revoked CA: {ca.descr} - Reason: {reason} (issuer: {parent.descr})'
+            + key_certificates.audit_suffix(chosen, left),
             username=username,
         )
         from services.approval_gate import record_cancellations
@@ -265,8 +282,51 @@ class CAOperationsMixin:
         OCSPService.invalidate_cached_responses(serial_decimal, ca_id=parent.id)
         from services.revocation_publication import audit_unpublished, publication_of
         audit_unpublished(publication_of(parent, cert.serial_number, reason), 'ca', ca.id, ca.descr, username)
+        for code, text in key_certificates.publish(chosen, username, published=parent):
+            warning_codes.append(code)
+            warnings.append(text)
         ca.revocation_warning_codes = warning_codes
+        ca.key_certificates = key_certificates.outcome(chosen, left)
         return ca, warnings
+
+    @staticmethod
+    def revoke_key_certificates(ca_id: int, certificates, reason: str = 'unspecified', username: str = 'system',
+                                invalidity_at=None, tolerant: bool = False):
+        """Revoke certificates of the key of a CA beside the one it holds, named by fingerprint: those left
+        valid when it was revoked, or replaced ones. One already revoked without a reason its issuer
+        publishes is given *reason* (BR 7.2.2). Returns (ca, warnings) as ``revoke_ca``."""
+        from services.ca import key_certificates
+        from services.import_service import lock_ca_row
+        from utils.datetime_utils import utc_now
+        ca = lock_ca_row(ca_id)
+        if not ca:
+            raise ValueError("CA not found")
+        key_certificates.lock_records(ca)
+        chosen, left = key_certificates.choose(ca, reason, certificates, tolerant=tolerant)
+        reasoned = key_certificates.missing_reasons(ca, reason, certificates)
+        if not chosen and not reasoned:
+            db.session.rollback()
+            raise ValueError("These certificates are already revoked or expired")
+        now = utc_now()
+        for entry in chosen:
+            key_certificates.stage(entry, reason, now, invalidity_at, username)
+        for entry in reasoned:
+            key_certificates.give_reason(entry, reason)
+        from services.approval_gate import nothing_left_to_revoke, resolve_moot_requests
+        resolve_moot_requests('ca_revocation', 'target_ca_id', ca.id, outcome='approved',
+                              username=username, reason='Revoked directly', commit=False,
+                              naming=nothing_left_to_revoke(left, ca_revoked=bool(ca.revoked)))
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+        from models.ca import clear_request_caches
+        clear_request_caches()
+        warnings = key_certificates.publish(chosen, username, reasoned=reasoned)
+        ca.revocation_warning_codes = [code for code, _text in warnings]
+        ca.key_certificates = key_certificates.outcome(chosen + reasoned, left)
+        return ca, [text for _code, text in warnings]
     """CA certificate operations"""
 
     @staticmethod

@@ -205,7 +205,8 @@ def import_ca():
             try:
                 key_dropped = update_ca_from_import(
                     existing_ca, cert, cert_pem, cert_info,
-                    key_pem=key_pem, encrypted_prv=encrypted_prv, name=name, replace_cross=cross_mode == 'replace')
+                    key_pem=key_pem, encrypted_prv=encrypted_prv, name=name, replace_cross=cross_mode == 'replace',
+                    username=username)
                 if description:
                     existing_ca.description = description
                 if tag:

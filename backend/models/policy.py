@@ -44,6 +44,13 @@ def _extensions(value) -> list:
             for e in value if isinstance(e, dict)] if isinstance(value, list) else []
 
 
+def _certificates(value) -> list:
+    """The certificates of a CA's key a stored revocation request names."""
+    return [{k: _scalar(e.get(k)) for k in ('fingerprint_sha256', 'kind', 'serial_number', 'issuer', 'valid_to',
+                                            'action')}
+            for e in value if isinstance(e, dict)] if isinstance(value, list) else []
+
+
 def _listed(value) -> list:
     return value if isinstance(value, list) else [value] if value else []
 
@@ -418,6 +425,10 @@ class ApprovalRequest(db.Model):
             # A reason for a CA or cross-certificate already revoked, nothing revoked anew
             'reason_only': rd.get('reason_only') is True,
             'invalidity_at': _scalar(rd.get('invalidity_at')),
+            # A CA revocation: the other certificates of its key revoked with it, those left valid
+            'others_only': rd.get('others_only') is True,
+            'other_certificates': _certificates(rd.get('other_certificates')),
+            'certificates_left': _certificates(rd.get('certificates_left')),
             'trigger': _scalar(rd.get('trigger')),
             # Enrolment protocols: who asked, through which protocol, with which CSR
             'protocol': _scalar(rd.get('protocol')),

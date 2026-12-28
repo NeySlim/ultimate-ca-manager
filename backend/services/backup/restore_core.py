@@ -111,6 +111,19 @@ def _give_back_serial(cert, cert_data, archived_refids):
     return version
 
 
+def _keep_replaced_certificate(ca, archived_pem) -> None:
+    """In a merge, the certificate a CA holds here that the archive's replaces is kept among its previous ones."""
+    from cryptography import x509
+    from services.ca import previous_certs
+    if not ca.crt or not archived_pem:
+        return
+    try:
+        archived = x509.load_pem_x509_certificate(archived_pem.encode())
+    except ValueError:
+        return
+    previous_certs.keep(ca, archived, previous_certs.RESTORED)
+
+
 def _archived_datetime(where: str, column: str, value: Any):
     """The instant the archive recorded for a row, or a refusal naming it.
 
@@ -1395,6 +1408,8 @@ class RestoreCoreMixin:
 
             # Read before apply_columns writes the archive's revocation columns
             here_revocation = _kept_revocation(self, ca)
+            if ca is not None and getattr(self, '_merging', False):
+                _keep_replaced_certificate(ca, ca_data.get('certificate_pem'))
             was_in_mode = bool(ca is not None and ca.cabf_mode)
             if ca is None:
                 # descr and crt are NOT NULL; both are overwritten below

@@ -27,6 +27,7 @@ tests/test_discovery_timestamps.py
 tests/test_dates_any_server_timezone.py
 tests/test_migration_211*.py
 tests/test_migration_214*.py
+tests/test_migration_215*.py
 tests/test_discovery_dns*.py
 tests/test_health_ha.py
 tests/test_ha_softhsm.py
@@ -191,6 +192,10 @@ tests/test_master_key_count_queries.py
 tests/test_settings_query_budget.py
 tests/test_request_memo.py
 tests/test_ca_non_positive_serial.py
+tests/test_ca_previous_certificates_kept.py
+tests/test_ca_key_revocation_cascade.py
+tests/test_external_crl_key_certificates.py
+tests/test_cross_of_a_revoked_ca.py
 tests/test_api_times_have_a_zone.py
 tests/test_approval_vote_times.py
 tests/test_csr_preview_sans.py

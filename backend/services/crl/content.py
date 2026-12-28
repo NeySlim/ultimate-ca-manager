@@ -61,8 +61,8 @@ def lists_final(entries: dict, serial: int) -> bool:
 
 def known_final_revocations(ca: CA, now=None, refids=None) -> List[KnownRevocation]:
     """The final revocations of unexpired certificates under *ca*'s key: its register, the revoked
-    CAs it issued, and the revoked certificates that never had a record."""
-    from services.crl.query import _revoked_child_cas
+    CA certificates it issued, and the revoked certificates that never had a record."""
+    from services.crl.query import _revoked_child_cas, _revoked_other_certificates
     from utils.cert_issuer import same_key_refids
     from services.cert.serial_resolution import resolve_record_serial
     now = now or utc_now()
@@ -85,6 +85,8 @@ def known_final_revocations(ca: CA, now=None, refids=None) -> List[KnownRevocati
         if is_final(child.revoke_reason):
             add(resolve_record_serial(child), child.revoked_at, child.revoke_reason, child.invalidity_at,
                 child.valid_to, child.caref)
+    for row in _revoked_other_certificates(refids, now, retained=False):
+        add(int(row.serial_number), row.revoked_at, row.revoke_reason, None, row.valid_to, row.issuer_caref)
     # Rows no record speaks for: revoked before the register existed
     recorded = db.session.query(record.id).filter(
         record.caref == Certificate.caref, record.serial_number == Certificate.serial_number).exists()
