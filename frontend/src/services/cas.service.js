@@ -143,8 +143,10 @@ export const casService = {
    */
   // Revoke an intermediate CA from its parent (#343): RFC 5280 reason name,
   // optional invalidity date (ISO 8601)
-  async revoke(id, { reason = 'unspecified', invalidityDate = null } = {}) {
+  /** certificates: SHA-256 fingerprints of the others of its key; undefined leaves the server's rule */
+  async revoke(id, { reason = 'unspecified', invalidityDate = null, certificates } = {}) {
     const body = { reason }
+    if (certificates) body.certificates = certificates
     if (invalidityDate) body.invalidity_date = invalidityDate
     return apiClient.post(`/cas/${id}/revoke`, body)
   },
@@ -227,6 +229,20 @@ export const casService = {
 
   async downloadPreviousCertificate(id, rowId) {
     return apiClient.get(`/cas/${id}/previous-certificates/${rowId}`, { responseType: 'blob' })
+  },
+
+  // The other certificates of the CA's key: replaced ones, cross-certificates, copies held as another CA
+  async getKeyCertificates(id) {
+    return apiClient.get(`/cas/${id}/key-certificates`)
+  },
+
+  /** @param {{certificates: string[], reason: string}} body - SHA-256 fingerprints */
+  async revokeKeyCertificates(id, body) {
+    return apiClient.post(`/cas/${id}/key-certificates/revoke`, body)
+  },
+
+  async revokeCrossCertificate(id, crossId, { reason } = {}) {
+    return apiClient.post(`/cas/${id}/cross-certificates/${crossId}/revoke`, { reason })
   },
 
   async renewCsr(id, { digest } = {}) {

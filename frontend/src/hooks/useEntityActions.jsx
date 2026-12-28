@@ -38,6 +38,7 @@ import { downloadExport } from '../lib/exportDownload'
 import { confirmMscaRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
 import { showNotices } from '../lib/notices'
+import { reportCaRevocation } from '../lib/caRevocation'
 import { reportFailure } from '../lib/cabfReport'
 import { askDeletion } from '../lib/confirmDeletion'
 import { duplicateCA, duplicateCertificate, isCaCertificate } from '../lib/duplicateCertificate'
@@ -155,14 +156,10 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       let deleted = false
       if (isCA) {
         // Intermediate CA revoked from its parent (#343)
-        const res = await casService.revoke(id, { reason })
+        const res = await casService.revoke(id, { reason, ...options })
         if (res?.data?.approval_required) queued = t('cas.revocationApprovalRequired', { policy: res.data.policy_name })
-        else showSuccess(t('cas.revokeSuccess', 'CA revoked'))
-        // The parent could not publish the revocation (offline parent, CDP off)
+        else reportCaRevocation(res, t('cas.revokeSuccess', 'CA revoked'), { t, showSuccess, showWarning })
         const revoked = res?.data || res
-        const codes = revoked?.warning_codes || []
-        if (codes.length) codes.forEach(code => showWarning(t(`cas.revokeWarnings.${code}`)))
-        else for (const w of revoked?.warnings || []) showWarning(w)
         if (!queued && revoked?.id) onChanged?.({ ...data, ...revoked })
       } else if (isUserCert) {
         // id is the enrolment id, which only this route resolves; the
@@ -534,6 +531,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
         <RevokeDialog
           allowHold={!isCA && !onHold && !deleteAfterRevoke}
           caCertificate={isCA}
+          keyCertificatesOf={isCA ? data : undefined}
           open={revokeOpen}
           onClose={() => { setRevokeOpen(false); setDeleteAfterRevoke(false) }}
           onConfirm={handleRevokeConfirm}

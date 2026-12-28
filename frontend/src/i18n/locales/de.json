@@ -1270,7 +1270,9 @@
     "chainRevokedBanner": "Eine übergeordnete CA ist gesperrt: Diese CA und die CAs darunter können keine Zertifikate oder CRLs mehr signieren.",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "Die CRL der übergeordneten CA konnte nicht neu erzeugt werden: Die derzeit ausgelieferte CRL führt diese CA noch nicht auf. Prüfen Sie die übergeordnete CA und erzeugen Sie ihre CRL neu.",
-      "parent_cdp_disabled": "CDP ist auf der übergeordneten CA deaktiviert: Keine CRL veröffentlicht diese Sperrung, Clients erfahren sie nur über OCSP."
+      "parent_cdp_disabled": "CDP ist auf der übergeordneten CA deaktiviert: Keine CRL veröffentlicht diese Sperrung, Clients erfahren sie nur über OCSP.",
+      "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
+      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, relying parties learn it through OCSP only."
     },
     "certificateOnly": "Nur Zertifikat",
     "certificateOnlyBanner": "Diese CA besitzt nur ihr Zertifikat, keinen privaten Schlüssel: Sie kann weder Zertifikate noch CRLs signieren und nicht offline genommen werden. Importieren Sie ihren privaten Schlüssel, damit sie signieren kann.",
@@ -1746,9 +1748,7 @@
       "akiConfirm": "Trotzdem neu ausstellen",
       "crossCertificate": "Kreuzzertifikat",
       "done": "CA-Zertifikat mit demselben Schlüssel neu ausgestellt",
-      "failed": "Das CA-Zertifikat konnte nicht neu ausgestellt werden",
-      "previousTitle": "Durch eine Neuausstellung ersetzte Zertifikate:",
-      "previousRow": "Seriennummer {{serial}}, ersetzt am {{date}}"
+      "failed": "Das CA-Zertifikat konnte nicht neu ausgestellt werden"
     },
     "cabf": {
       "title": "CA/Browser-Forum-Modus",
@@ -1934,6 +1934,47 @@
       "rootOffline": "Root offline nehmen",
       "rootOfflineWhy": "Bevor Sie sie offline nehmen: Geben Sie ihrer CRL eine lange Gültigkeit und erzeugen Sie sie neu, und stellen Sie einen delegierten OCSP-Responder für sie aus (Seite CRL und OCSP); ohne ihn antwortet OCSP nicht mehr für das Zertifikat der ausstellenden CA.",
       "delegatedLink": "Delegierter Responder der Root"
+    },
+    "keyCerts": {
+      "title": "Other certificates of the same key",
+      "hint": "Each one stays accepted until its end unless it is revoked too.",
+      "kind": {
+        "cross": "Cross-certificate issued by {{issuer}}",
+        "previous": "Replaced certificate issued by {{issuer}}",
+        "ca": "Other CA entry with this key, issued by {{issuer}}"
+      },
+      "until": "Valid until {{date}}, serial {{serial}}",
+      "action": {
+        "at_issuer": "To revoke at {{issuer}}",
+        "trust_stores": "Self-signed: to remove from trust stores"
+      },
+      "issuerOffline": "{{issuer}} is offline: its CRL lists the revocation once the CA is back online and signs one.",
+      "unknown": "The other certificates of this key could not be read. A key compromise still revokes every one UCM can revoke.",
+      "left": "Other certificates of this key are still accepted by clients.",
+      "revokeThem": "Revoke them",
+      "revokeTitle": "Revoke the other certificates",
+      "revokeWarning": "Clients stop trusting the certificates you tick.",
+      "revoked": "Certificates revoked",
+      "revokeFailed": "Could not revoke the certificate"
+    },
+    "replaced": {
+      "title": "Replaced certificates",
+      "on": "Replaced on {{date}}",
+      "reason": {
+        "serial_reissue": "Reissued with a new serial on {{date}}",
+        "csr_renewal": "Renewed on {{date}}",
+        "reinstalled": "Replaced by another certificate on {{date}}",
+        "imported": "Replaced by an import on {{date}}",
+        "restored": "Replaced by a restored backup on {{date}}"
+      },
+      "state": {
+        "valid": "Accepted until {{date}}",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "revokeTitle": "Revoke the replaced certificate",
+      "revokeWarning": "Clients stop trusting this older certificate. The CA keeps its current one.",
+      "revoked": "Replaced certificate revoked"
     }
   },
   "csrs": {
@@ -6986,7 +7027,10 @@
           "ip": "IP: {{value}}",
           "email": "E-Mail: {{value}}",
           "uri": "URI: {{value}}"
-        }
+        },
+        "othersOnly": "The CA itself is not revoked, only the certificates below.",
+        "otherCertificates": "Revoked with this approval:",
+        "certificatesLeft": "Left valid:"
       },
       "log": {
         "submitted": "Anfrage eingereicht",
@@ -9196,7 +9240,8 @@
     "state": {
       "revoked": "Widerrufen",
       "expired": "Abgelaufen",
-      "notYetValid": "Noch nicht gültig"
+      "notYetValid": "Noch nicht gültig",
+      "caRevoked": "CA revoked"
     },
     "serve": "Ausliefern",
     "stopServing": "Auslieferung beenden",
@@ -9238,7 +9283,15 @@
     "restorePrimaryOn": "Auf {{name}} wiederherstellen",
     "restoreHint": "Geben Sie das selbstsignierte Zertifikat des Schlüssels dieser CA an. Das Zertifikat, das der Eintrag jetzt enthält, bleibt als Cross-Zertifikat erhalten.",
     "restored": "Selbstsigniertes Zertifikat wiederhergestellt",
-    "restoreFailed": "Das selbstsignierte Zertifikat konnte nicht wiederhergestellt werden"
+    "restoreFailed": "Das selbstsignierte Zertifikat konnte nicht wiederhergestellt werden",
+    "revokeTitle": "Revoke the cross-certificate",
+    "revoked": "Cross-certificate revoked",
+    "revokeWarning": "Clients that reach this CA through {{issuer}} stop trusting it by that path. The CA keeps its own certificate.",
+    "detachTitle": "Detach the cross-certificate",
+    "detachStillValid": "Detaching only removes it from UCM. Clients accept the certificate issued by {{issuer}} until {{date}}.",
+    "detachRevokeFirst": "To stop them trusting it, revoke it instead.",
+    "detachRevokeOutside": "To stop them trusting it, ask {{issuer}} to revoke it.",
+    "detachOnly": "Detach only"
   },
   "chainVariant": {
     "label": "Zu präsentierende Kette",

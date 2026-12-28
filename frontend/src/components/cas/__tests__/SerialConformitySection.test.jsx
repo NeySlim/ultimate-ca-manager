@@ -135,12 +135,4 @@ describe('SerialConformitySection', () => {
     render(<SerialConformitySection ca={{ id: 9, conformity_issues: [{ code: 'certificate_unreadable' }] }} />)
     expect(screen.getByTestId('certificate-unreadable')).toBeInTheDocument()
   })
-
-  it('lists the previous certificates for download', async () => {
-    mocks.downloadPreviousCertificate.mockResolvedValue(new Blob(['pem']))
-    const ca = { id: 7, conformity_issues: [], previous_certificates: [{ id: 3, serial_number: '-5', replaced_at: '2026-11-28T10:00:00Z' }] }
-    render(<SerialConformitySection ca={ca} />)
-    fireEvent.click(screen.getByTestId('previous-certificate-3'))
-    await waitFor(() => expect(mocks.downloadPreviousCertificate).toHaveBeenCalledWith(7, 3))
-  })
 })

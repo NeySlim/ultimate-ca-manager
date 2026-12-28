@@ -1270,7 +1270,9 @@
     "chainRevokedBanner": "この CA の上位の CA が失効しています。この CA とその下位の CA は証明書や CRL に署名できません。",
     "revokeWarnings": {
       "parent_crl_not_regenerated": "親 CA の CRL を再生成できませんでした。現在配信中の CRL にはこの CA がまだ含まれていません。親 CA を確認し、CRL を再生成してください。",
-      "parent_cdp_disabled": "親 CA で CDP が無効です。この失効を公開する CRL がなく、クライアントは OCSP でのみ知ることができます。"
+      "parent_cdp_disabled": "親 CA で CDP が無効です。この失効を公開する CRL がなく、クライアントは OCSP でのみ知ることができます。",
+      "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
+      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, relying parties learn it through OCSP only."
     },
     "certificateOnly": "証明書のみ",
     "certificateOnlyBanner": "この CA は証明書のみを保持し、秘密鍵がありません。証明書や CRL に署名することも、オフラインにすることもできません。署名できるようにするには秘密鍵をインポートしてください。",
@@ -1746,9 +1748,7 @@
       "akiConfirm": "それでも再発行",
       "crossCertificate": "クロス証明書",
       "done": "同じ鍵で認証局の証明書を再発行しました",
-      "failed": "認証局の証明書を再発行できませんでした",
-      "previousTitle": "再発行で置き換えられた証明書:",
-      "previousRow": "シリアル番号 {{serial}}、{{date}} に置き換え"
+      "failed": "認証局の証明書を再発行できませんでした"
     },
     "cabf": {
       "title": "CA/Browser Forum モード",
@@ -1934,6 +1934,47 @@
       "rootOffline": "ルートをオフラインにする",
       "rootOfflineWhy": "オフラインにする前に: CRLの有効期間を長くして再生成し、ルート用の委任OCSPレスポンダーを発行してください (CRLとOCSPのページ)。これがないと、発行CAの証明書に対してOCSPが応答しなくなります。",
       "delegatedLink": "ルートの委任レスポンダー"
+    },
+    "keyCerts": {
+      "title": "Other certificates of the same key",
+      "hint": "Each one stays accepted until its end unless it is revoked too.",
+      "kind": {
+        "cross": "Cross-certificate issued by {{issuer}}",
+        "previous": "Replaced certificate issued by {{issuer}}",
+        "ca": "Other CA entry with this key, issued by {{issuer}}"
+      },
+      "until": "Valid until {{date}}, serial {{serial}}",
+      "action": {
+        "at_issuer": "To revoke at {{issuer}}",
+        "trust_stores": "Self-signed: to remove from trust stores"
+      },
+      "issuerOffline": "{{issuer}} is offline: its CRL lists the revocation once the CA is back online and signs one.",
+      "unknown": "The other certificates of this key could not be read. A key compromise still revokes every one UCM can revoke.",
+      "left": "Other certificates of this key are still accepted by clients.",
+      "revokeThem": "Revoke them",
+      "revokeTitle": "Revoke the other certificates",
+      "revokeWarning": "Clients stop trusting the certificates you tick.",
+      "revoked": "Certificates revoked",
+      "revokeFailed": "Could not revoke the certificate"
+    },
+    "replaced": {
+      "title": "Replaced certificates",
+      "on": "Replaced on {{date}}",
+      "reason": {
+        "serial_reissue": "Reissued with a new serial on {{date}}",
+        "csr_renewal": "Renewed on {{date}}",
+        "reinstalled": "Replaced by another certificate on {{date}}",
+        "imported": "Replaced by an import on {{date}}",
+        "restored": "Replaced by a restored backup on {{date}}"
+      },
+      "state": {
+        "valid": "Accepted until {{date}}",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "revokeTitle": "Revoke the replaced certificate",
+      "revokeWarning": "Clients stop trusting this older certificate. The CA keeps its current one.",
+      "revoked": "Replaced certificate revoked"
     }
   },
   "csrs": {
@@ -6986,7 +7027,10 @@
           "ip": "IP: {{value}}",
           "email": "メール: {{value}}",
           "uri": "URI: {{value}}"
-        }
+        },
+        "othersOnly": "The CA itself is not revoked, only the certificates below.",
+        "otherCertificates": "Revoked with this approval:",
+        "certificatesLeft": "Left valid:"
       },
       "log": {
         "submitted": "リクエストを提出",
@@ -9196,7 +9240,8 @@
     "state": {
       "revoked": "失効済み",
       "expired": "期限切れ",
-      "notYetValid": "有効期間前"
+      "notYetValid": "有効期間前",
+      "caRevoked": "CA revoked"
     },
     "serve": "配信する",
     "stopServing": "配信を停止",
@@ -9238,7 +9283,15 @@
     "restorePrimaryOn": "{{name}} に復元",
     "restoreHint": "この CA の鍵に対する自己署名証明書を指定してください。レコードが現在保持している証明書はクロス証明書として保持されます。",
     "restored": "自己署名証明書を復元しました",
-    "restoreFailed": "自己署名証明書を復元できませんでした"
+    "restoreFailed": "自己署名証明書を復元できませんでした",
+    "revokeTitle": "Revoke the cross-certificate",
+    "revoked": "Cross-certificate revoked",
+    "revokeWarning": "Clients that reach this CA through {{issuer}} stop trusting it by that path. The CA keeps its own certificate.",
+    "detachTitle": "Detach the cross-certificate",
+    "detachStillValid": "Detaching only removes it from UCM. Clients accept the certificate issued by {{issuer}} until {{date}}.",
+    "detachRevokeFirst": "To stop them trusting it, revoke it instead.",
+    "detachRevokeOutside": "To stop them trusting it, ask {{issuer}} to revoke it.",
+    "detachOnly": "Detach only"
   },
   "chainVariant": {
     "label": "提示するチェーン",

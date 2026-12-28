@@ -26,6 +26,7 @@ import { CALabelField } from '../../components/cas/CALabelField'
 import { ParentConfirmationSection } from '../../components/cas/ParentConfirmationSection'
 import { SerialConformitySection } from '../../components/cas/SerialConformitySection'
 import { CrossCertificatesSection } from '../../components/cas/CrossCertificatesSection'
+import { LeftValidNotice, ReplacedCertificatesSection } from '../../components/cas/KeyCertificatesSection'
 import { ChainUsageSection } from '../../components/cas/ChainUsageSection'
 import { CabfModeSection } from '../../components/cas/CabfModeSection'
 import { SideAction } from '../../components/cas/SideField'
@@ -36,6 +37,8 @@ import { CAStatePill, CAMarks } from './CAState'
 import { nameOfCA, issueBlockReason } from './caTree'
 
 const DAY = 86400000
+
+const dataChanged = () => window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'ca' } }))
 
 /** The detail of the authority (extensions, fingerprints), its CRL and its revoked certificates. */
 function useSideData(ca, { readCrl, readCerts }) {
@@ -197,6 +200,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
           reason: t(`revocation.reasons.${ca.revoke_reason || 'unspecified'}`),
         })}</p>
       )}
+      {revokedCa && <LeftValidNotice ca={ca} canWrite={canWrite('cas')} onChanged={dataChanged} />}
       {ca.revoked_in_chain && !revokedCa && <p className="notice bad"><Icon name="block" />{t(ca.on_hold_in_chain ? 'cas.side.blocked.chainOnHold' : 'cas.chainRevokedBanner')}</p>}
       {ca.offline && <p className="notice warn"><Icon name="lock" />{t('cas.side.offlineNote')}</p>}
       {untold && <p className="notice"><Icon name="help" />{reason}</p>}
@@ -315,6 +319,7 @@ export function CASide({ ca: listed, cas, forest, crossLinks = [], ocsp, onPick,
       <CabfModeSection ca={ca} parent={parent} canWrite={canWrite('cas')} onChanged={setDetail} />
 
       <CrossCertificatesSection ca={ca} canWrite={canWrite('cas')} />
+      <ReplacedCertificatesSection ca={ca} canWrite={canWrite('cas')} onChanged={dataChanged} />
       <ChainUsageSection ca={ca} />
       <CASideDetails ca={ca} t={t} />
 

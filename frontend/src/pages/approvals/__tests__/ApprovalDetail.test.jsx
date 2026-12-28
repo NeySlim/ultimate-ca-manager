@@ -360,3 +360,18 @@ describe('ApprovalDetail', () => {
     expect(document.querySelector('[data-refusal]')).toBeNull()
   })
 })
+
+describe('the revocation of a CA', () => {
+  const certificate = { kind: 'cross', serial_number: '17', issuer: 'CN=Root B', valid_to: '2030-01-01T00:00:00Z', action: 'revoke' }
+
+  it('names the other certificates of its key revoked with it, and those left valid', () => {
+    show({ ...PROTOCOL, request_type: 'ca_revocation', request_summary: {
+      cn: 'Sub', target_ca_id: 4, reason: 'keyCompromise', others_only: true,
+      other_certificates: [{ ...certificate, fingerprint_sha256: 'a' }],
+      certificates_left: [{ ...certificate, fingerprint_sha256: 'b', issuer: 'CN=Outside', action: 'at_issuer' }],
+    } })
+    expect(screen.getByTestId('otherCertificates')).toHaveTextContent('Root B')
+    expect(screen.getByTestId('certificatesLeft')).toHaveTextContent('Outside')
+    expect(screen.getByTestId('approval-others-only')).toBeInTheDocument()
+  })
+})

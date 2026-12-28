@@ -30,6 +30,8 @@ export function crossStateOf(row) {
   if (row.revoked) return 'revoked'
   if (row.expired) return 'expired'
   if (row.not_yet_valid) return 'notYetValid'
+  // Its CA is revoked: no chain goes through it
+  if (row.servable === false) return 'caRevoked'
   return null
 }
 

@@ -107,3 +107,32 @@ test('an authority shows its CRL, its revoked count and its actions beside the t
   await side.getByRole('button', { name: 'Certificates', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/certificates\\?ca_id=${root.id}`))
 })
+
+test('a compromised authority is revoked with its cross-certificate, a detached one is named first', async ({ page, api }) => {
+  const root = await createCA(api)
+  const other = await createCA(api)
+  const sub = await createCA(api, { parentCAId: root.id })
+  await api.post(`/cas/${other.id}/cross-sign`, { subject_ca_id: sub.id })
+  await page.goto(`/cas?authority=${sub.id}`)
+  const side = page.getByRole('complementary', { name: sub.common_name })
+
+  // Detaching says what it does not do, and offers the revocation
+  await side.getByRole('button', { name: 'Detach', exact: true }).click()
+  let dialog = page.getByRole('dialog', { name: 'Detach the cross-certificate' })
+  await expect(dialog).toContainText('Detaching only removes it from UCM')
+  await expect(dialog.getByRole('button', { name: 'Revoke', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  await side.getByRole('button', { name: /^Other actions/ }).first().click()
+  await page.getByRole('menuitem', { name: 'Revoke CA' }).click()
+  dialog = page.getByRole('dialog', { name: 'Revoke CA' })
+  const box = dialog.getByRole('checkbox')
+  await expect(box).not.toBeChecked()
+  await dialog.getByTestId('revoke-reason').selectOption('keyCompromise')
+  await expect(box).toBeChecked()
+  await dialog.locator('[data-confirm-revoke]').click()
+  await expect(dialog).toBeHidden()
+  await expect(side).toContainText('Revoked')
+  const crosses = await api.get(`/cas/${sub.id}/cross-certificates`) as any[]
+  expect(crosses.map((row) => [row.revoked, row.revoke_reason])).toEqual([[true, 'keyCompromise']])
+})

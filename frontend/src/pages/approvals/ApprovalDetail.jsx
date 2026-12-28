@@ -17,6 +17,7 @@ import { RequestNames } from './RequestNames'
 import { TermsSection } from './RequestTerms'
 import { useRequestTerms } from './useRequestTerms'
 import { decidesOn, refusalOf } from '../../lib/caScope'
+import { KeyCertificateLine } from '../../components/cas/KeyCertificatesChoice'
 
 const when = (d) => formatDate(d, { time: true })
 
@@ -52,6 +53,20 @@ function NamesSection({ req, read }) {
       <RequestNames id={`${req.id}-related`} names={related?.names || []} covered={related?.trigger_names} policy={req.policy_name}
         titleKey="approvals.work.detail.relatedNames" />
     </>
+  )
+}
+
+// The other certificates of a CA's key a revocation takes with it, or leaves valid
+function KeyCertificates({ entries, titleKey }) {
+  const { t } = useTranslation()
+  if (!entries?.length) return null
+  return (
+    <div className="notice" data-testid={titleKey.split('.').pop()}><Icon name="cert" />
+      <div className="notice-lines">
+        <p>{t(titleKey)}</p>
+        {entries.map((entry) => <p key={entry.fingerprint_sha256}><KeyCertificateLine entry={entry} /></p>)}
+      </div>
+    </div>
   )
 }
 
@@ -122,6 +137,11 @@ export function ApprovalRequestPanel({ req, read }) {
           !told && s.ocsp_must_staple === true && [t('approvals.work.detail.mustStaple'), t('common.yes')],
           s.override_unique_subject === true && { label: t('cas.uniqueSubject'), value: t('approvals.work.detail.uniqueExempt'), long: true },
         ]} />
+        {s.others_only === true && (
+          <p className="notice" data-testid="approval-others-only"><Icon name="help" /><span>{t('approvals.work.detail.othersOnly')}</span></p>
+        )}
+        <KeyCertificates entries={s.other_certificates} titleKey="approvals.work.detail.otherCertificates" />
+        <KeyCertificates entries={s.certificates_left} titleKey="approvals.work.detail.certificatesLeft" />
         {s.reason_only === true && (
           <p className="notice" data-testid="approval-reason-only"><Icon name="help" /><span>{t('approvals.work.detail.reasonOnly')}</span></p>
         )}
