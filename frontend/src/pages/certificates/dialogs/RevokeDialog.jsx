@@ -61,13 +61,15 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
   const previous = certificate?.previous_versions?.valid || 0
   const bulkPrevious = items?.some((item) => item.certificate?.renewed_at)
   const [revokePrevious, setRevokePrevious] = useState(true)
+  // A request for approval covers them all: the server refuses to leave one out
+  const heldBy = certificate?.old_certificate_default?.held_by
   const name = certificate?.name || certificate?.common_name || certificate?.cn || certificate?.descr || ''
   // Said once the CAs are read: an effect named before would change under the reader's eyes
   const effects = cas ? effectsOf(revoked, givenIssuer && certificate ? new Map([[certificate.caref, givenIssuer]]) : cas, reason) : []
   const hold = reason === 'certificateHold'
   const submit = () => {
     if (loading || checking || !reason || nothing) return
-    const choices = { ...(hasRelated && { revokeRelated }), ...(previous > 0 && { revokePrevious }) }
+    const choices = { ...(hasRelated && { revokeRelated: !!heldBy || revokeRelated }), ...(previous > 0 && { revokePrevious: !!heldBy || revokePrevious }) }
     if (keyCertificatesOf) onConfirm(reason, others.asked ? { certificates: others.asked } : {})
     else if (Object.keys(choices).length) onConfirm(reason, choices)
     else onConfirm(reason)
@@ -100,16 +102,16 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
         <KeyCertificatesChoice choice={others} />
         {hasRelated && (
           <label className="checkbox-line" htmlFor="revoke-related">
-            <input type="checkbox" id="revoke-related" checked={revokeRelated} onChange={(e) => setRevokeRelated(e.target.checked)}
+            <input type="checkbox" id="revoke-related" checked={!!heldBy || revokeRelated} disabled={!!heldBy} onChange={(e) => setRevokeRelated(e.target.checked)}
               aria-label={relatedLabel} aria-describedby="revoke-related-hint" />
-            <span>{relatedLabel}<small id="revoke-related-hint" className="muted" style={{ display: 'block' }}>{t(pairs ? 'revocation.revokeRelatedBulkHint' : 'revocation.revokeRelatedHint')}</small></span>
+            <span>{relatedLabel}<small id="revoke-related-hint" className="muted" style={{ display: 'block' }}>{heldBy ? t('revocation.heldTogether', { policy: heldBy }) : t(pairs ? 'revocation.revokeRelatedBulkHint' : 'revocation.revokeRelatedHint')}</small></span>
           </label>
         )}
         {previous > 0 && (
           <label className="checkbox-line revoke-previous" htmlFor="revoke-previous">
-            <input type="checkbox" id="revoke-previous" checked={revokePrevious} onChange={(e) => setRevokePrevious(e.target.checked)}
+            <input type="checkbox" id="revoke-previous" checked={!!heldBy || revokePrevious} disabled={!!heldBy} onChange={(e) => setRevokePrevious(e.target.checked)}
               aria-describedby="revoke-previous-hint" />
-            <span>{t('previousVersions.revokeToo', { count: previous })}<small id="revoke-previous-hint" className="muted" style={{ display: 'block' }}>{t('previousVersions.revokeTooHint')}</small></span>
+            <span>{t('previousVersions.revokeToo', { count: previous })}<small id="revoke-previous-hint" className="muted" style={{ display: 'block' }}>{heldBy ? t('revocation.heldTogether', { policy: heldBy }) : t('previousVersions.revokeTooHint')}</small></span>
           </label>
         )}
         {bulkPrevious && <p className="small muted" data-testid="revoke-previous-bulk">{t('previousVersions.revokeTooBulk')}</p>}

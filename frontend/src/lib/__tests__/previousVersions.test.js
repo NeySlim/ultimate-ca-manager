@@ -14,6 +14,7 @@ describe('what becomes of the old certificate', () => {
     expect(said(after, cert('ready'))).toBe(`${E}after_deployment`)
     expect(said(after, cert('no_deployment'))).toBe(`${E}no_deployment`)
     expect(said(after, cert('no_reload'))).toBe(`${E}no_reload`)
+    expect(said(after, { ...cert('paused'), valid_to: '9999-12-31T23:59:59Z' })).toBe(`${E}paused`)
     expect(said(after)).toBe(`${E}after_deployment_any`)
   })
 

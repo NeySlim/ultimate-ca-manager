@@ -369,6 +369,22 @@ describe('ApprovalDetail', () => {
   })
 })
 
+describe('the revocation of a renewed certificate', () => {
+  it('names the previous versions that fall with it, those of the second certificate too', () => {
+    const version = (serial) => ({ serial_number: serial, valid_to: '2030-01-01T00:00:00Z' })
+    show({ ...PROTOCOL, request_type: 'revocation', request_summary: { cn: 'a.test', previous_certificates: [version('26')],
+      related_certificate: { names: ['CN:b.test'], trigger_names: [], previous_certificates: [version('27')] } } })
+    const told = screen.getByTestId('approval-previous-versions')
+    expect(told).toHaveTextContent('1A')
+    expect(told).toHaveTextContent('1B')
+  })
+
+  it('says nothing when there is none', () => {
+    show({ ...PROTOCOL, request_type: 'revocation', request_summary: { cn: 'a.test', previous_certificates: [] } })
+    expect(screen.queryByTestId('approval-previous-versions')).toBeNull()
+  })
+})
+
 describe('the revocation of a CA', () => {
   const certificate = { kind: 'cross', serial_number: '17', issuer: 'CN=Root B', valid_to: '2030-01-01T00:00:00Z', action: 'revoke' }
 

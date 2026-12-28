@@ -22,6 +22,8 @@ import { OverviewCard, OverviewContext, num, useCardData } from './shared'
 
 const IssueCertificateDialog = lazy(() => import('../../pages/certificates/IssueCertificateDialog').then((m) => ({ default: m.IssueCertificateDialog })))
 
+const RevokeExposed = lazy(() => import('./RevokeExposed'))
+
 const VISIBLE = 6
 // The most rows the server sends at once
 const QUEUE_LIMIT = 100
@@ -43,6 +45,8 @@ function useRowActions(reload) {
   const [busy, setBusy] = useState(null)
   // The certificate whose renewal form is open
   const [renewing, setRenewing] = useState(null)
+  // The one revoked instead, its key exposed; `n` opens it anew each time
+  const [exposed, setExposed] = useState(null)
   const done = (message, type) => {
     notify.showSuccess(message)
     window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type } }))
@@ -103,15 +107,18 @@ function useRowActions(reload) {
     }
     return null
   }
+  const revocation = exposed && (
+    <Suspense fallback={null}><RevokeExposed key={exposed.n} certificate={exposed.certificate} /></Suspense>
+  )
   const renewal = renewing && (
     <Suspense fallback={null}>
       <IssueCertificateDialog open mode="renew" certificate={renewing} onOpenChange={() => setRenewing(null)}
-        onRevoke={() => { setRenewing(null); navigate(`/certificates?item=${renewing.id}`) }}
+        onRevoke={() => { setExposed((prev) => ({ certificate: renewing, n: (prev?.n || 0) + 1 })); setRenewing(null) }}
         onIssued={() => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'certificate' } })); reload() }}
         onOpen={(cert) => navigate(`/certificates?item=${cert.id}`)} />
     </Suspense>
   )
-  return { actionOf, busy, renewal }
+  return { actionOf, busy, renewal, revocation }
 }
 
 /** The row's deadline: a delay and the date, the countdown under it; a date that tells when it happened reads as « il y a ». */
@@ -330,6 +337,7 @@ export function QueueCard({ defaultOpen = false, onToggle }) {
       )}
     </OverviewCard>
     {actions.renewal}
+    {actions.revocation}
     </>
   )
 }

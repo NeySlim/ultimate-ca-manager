@@ -106,7 +106,7 @@ export function LeftValidNotice({ ca, canWrite, onChanged }) {
         {canWrite && here && <p><SideAction disabled={busy || undefined} onClick={() => setOpen(true)} data-action="ca-revoke-left">{t('cas.keyCerts.revokeThem')}</SideAction></p>}
       </div>
       <RevokeDialog open={open} onClose={() => setOpen(false)} onConfirm={revoke} allowHold={false} caCertificate
-        title={t('cas.keyCerts.revokeTitle')} warning={t('cas.keyCerts.revokeWarning')} keyCertificatesOf={ca} othersOnly />
+        title={t('cas.keyCerts.revokeTitle')} warning={t('cas.keyCerts.revokeWarning')} suggested={ca.revoke_reason} keyCertificatesOf={ca} othersOnly />
     </div>
   )
 }

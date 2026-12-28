@@ -96,6 +96,19 @@ describe('RevokeDialog and a hybrid pair', () => {
     expect(onConfirm).toHaveBeenLastCalledWith('unspecified', { revokePrevious: false })
   })
 
+  it('leaves neither out where a policy submits the revocation to approval, and says why', async () => {
+    getById.mockResolvedValue({ data: { id: 12, related_certificate_id: 11, revoked: false } })
+    const onConfirm = renderModal({ ...member, previous_versions: { total: 1, valid: 1 }, old_certificate_default: { old_certificate: 'keep', held_by: 'Two eyes' } })
+    await screen.findByRole('checkbox', { name: /^revocation\.revokeRelated/ })
+    for (const box of screen.getAllByRole('checkbox')) {
+      expect(box).toBeChecked()
+      expect(box).toBeDisabled()
+    }
+    expect(screen.getAllByText('revocation.heldTogether')).toHaveLength(2)
+    await submit()
+    expect(onConfirm).toHaveBeenLastCalledWith('unspecified', { revokeRelated: true, revokePrevious: true })
+  })
+
   it('says nothing of previous versions that are all over', async () => {
     const onConfirm = renderModal({ id: 11, name: 'renewed.example.com', previous_versions: { total: 3, valid: 0 } })
     await submit()

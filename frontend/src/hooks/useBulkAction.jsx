@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNotification } from '../contexts'
 import { casService, certificatesService, csrsService, templatesService, usersService } from '../services'
-import { bulkLocalOnlyRevocationWarning, bulkUnpublishedWarnings } from '../lib/revocationOutcome'
+import { bulkLocalOnlyRevocationWarning, bulkUnpublishedWarnings, leftValidWarnings } from '../lib/revocationOutcome'
 import { leavesFirst, refusedItems } from '../lib/bulkOutcome'
 import { RevokeDialog } from '../pages/certificates/dialogs/RevokeDialog'
 import { BulkConfirmDialog, BulkReportDialog } from '../components/bulk/BulkDialogs'
@@ -35,7 +35,8 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
   const [report, setReport] = useState(null)
   const [partnersLoading, setPartnersLoading] = useState(false)
   // What becomes of the certificates a renewal replaces: the instance's choice, read from a certificate's
-  // detail; null until known, and then left to the server
+  // detail; null until known. Left as it is, it goes to the server unsaid: a certificate whose revocation needs
+  // an approval is then kept, not refused
   const [old, setOld] = useState(null)
   // Other members of pairs read on demand, by id
   const read = useRef(new Map())
@@ -87,7 +88,7 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
     let live = true
     Promise.resolve().then(() => certificatesService.getById(renewing)).then((res) => {
       const choice = res?.data?.old_certificate_default
-      if (live && choice) setOld(oldChoiceOf(choice))
+      if (live && choice) setOld({ ...oldChoiceOf(choice), heldBy: choice.held_by })
     }).catch(() => {})
     return () => { live = false }
   }, [renewing])
@@ -110,6 +111,7 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
     const localOnly = revokes ? bulkLocalOnlyRevocationWarning(data, t, action === 'revoke' ? reason : undefined) : null
     if (localOnly) showWarning(localOnly)
     bulkUnpublishedWarnings(data, t).forEach((line) => showWarning(line))
+    leftValidWarnings(data, t).forEach((line) => showWarning(line))
     // Users deleted whose mTLS certificates could not be revoked: those stay valid
     if (action === 'delete' && data?.unrevoked?.length > 0 && result?.message) showWarning(result.message)
     if (notRevoked.length > 0) {
@@ -156,7 +158,7 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
   }
 
   const SEND = {
-    'certificates:renew': (ids, { relatedOf }) => certificatesService.bulkRenew(ids, { relatedOf, ...(old && { body: oldChoiceBody(old) }) }),
+    'certificates:renew': (ids, { relatedOf }) => certificatesService.bulkRenew(ids, { relatedOf, ...((old?.chosen || old?.heldBy) && { body: oldChoiceBody(old) }) }),
     'certificates:delete': (ids) => certificatesService.bulkDelete(ids),
     // A sub-CA before its parent, which the route would refuse while the sub-CA exists
     'cas:delete': (ids, { find }) => casService.bulkDelete(leavesFirst(ids, { get: find })),
@@ -188,7 +190,7 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
           alternative={valid.length > 0 && canRevoke && { label: t('bulk.revokeFirst'), onClick: () => setAsked({ action: 'revoke', items: valid }) }}
           items={named} refused={oldInvalid || (valid.length > 0 && valid.length === asked.items.length)} confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
           onConfirm={() => execute(asked.action, asked.items, SEND[`${type}:${asked.action}`])} onClose={close}>
-          {old && <OldCertificateChoice value={old} onChange={setOld} disabled={busy} t={t} id="bulk-old"
+          {old && <OldCertificateChoice value={old} heldBy={old.heldBy} onChange={(choice) => setOld({ ...choice, chosen: true })} disabled={busy} t={t} id="bulk-old"
             error={oldInvalid ? t('previousVersions.choice.daysInvalid', { max: MAX_OLD_DAYS }) : ''} />}
         </BulkConfirmDialog>
       )}

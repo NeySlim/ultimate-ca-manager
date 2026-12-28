@@ -259,6 +259,13 @@ describe('ApprovalsPage queue', () => {
     expect(box.querySelector('.mono')).not.toHaveTextContent('n5.example.com')
   })
 
+  it('says before the decision which previous versions fall with it', async () => {
+    api.getById.mockResolvedValue(withTerms(TERMS, { previous_certificates: [{ serial_number: '26', valid_to: '2030-01-01T00:00:00Z' }] }))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approuver CSR à signer : payments.example.com' }))
+    expect(await within(await screen.findByRole('dialog')).findByTestId('approval-previous-versions')).toHaveTextContent('1A')
+  })
+
   it('warns of each request of a grouped decision, with its names', async () => {
     api.getById.mockImplementation(async (id) => {
       const row = rows.find((r) => r.id === id)

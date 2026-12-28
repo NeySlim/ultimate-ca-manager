@@ -87,14 +87,14 @@ Open **Certificates** > **Certificates**.
 
 **The previous version after a renewal.** It is kept with its key, so a server that still uses it goes on working while you install the new one. The renewal window, the renewal of a selection and the automatic renewal settings offer four choices:
 
-- **Revoke it once the new one is deployed** (the default): UCM revokes it one hour after every deployment of the certificate sent the new one and reloaded the service. Without a deployment, or when one reloads nothing, UCM cannot tell when the new certificate is in use: the previous version stays valid until its end, and the window says so. A paused deployment holds the revocation until it is enabled and delivered, or removed.
+- **Revoke it once the new one is deployed** (the default): UCM revokes it one hour after every deployment of the certificate sent the new one and reloaded the service. Without a deployment, or when one reloads nothing, UCM cannot tell when the new certificate is in use: the previous version stays valid until its end: the window then starts on **Keep it until its end**. A paused deployment holds the revocation until it is enabled and delivered, or removed.
 - **Revoke it after a number of days**, deployed or not.
 - **Keep it until its end.**
 - **Revoke it now**: a service that still uses it stops working.
 
 When a policy submits revocations to approval, only **Keep it until its end** is offered, except to an administrator: renew, then ask for the revocation of the previous version.
 
-The details of a certificate list its **Previous versions** with their serial, the date each was replaced and what is planned for it. **Keep it until its end** cancels a planned revocation. Open one to download it, export its key, recover it or revoke it, with the same rights as for any certificate; what was encrypted for an old certificate is read with its key only. Previous versions are out of the certificate list and of every count: the **Archived** view and a search by serial find them. Revoking a certificate revokes its previous versions still valid too, unless you clear the box.
+The details of a certificate list its **Previous versions** with their serial, the date each was replaced and what is planned for it. **Keep it until its end** cancels a planned revocation. Open one to download it, export its key, recover it or revoke it, with the same rights as for any certificate; what was encrypted for an old certificate is read with its key only. Previous versions are out of the certificate list and of every count: the **Archived** view and a search by serial find them. Revoking a certificate revokes its previous versions still valid too, unless you clear the box; a request for approval always covers them.
 
 While nothing proves the new certificate is in use, UCM goes on watching the old one: the expiry alert names it "Previous version of", and discovery marks a server that still serves it.
 

@@ -33,7 +33,7 @@ import { isOnHold, downloadBlob } from '../lib/utils'
 import { holdsNoKey } from '../lib/caSelection'
 import { canExportPrivateKey } from '../lib/exportPermissions'
 import { keyKept } from '../pages/certificates/certificateSources'
-import { localOnlyRevocationWarning } from '../lib/revocationOutcome'
+import { leftValidWarnings, localOnlyRevocationWarning, previousRevokedText } from '../lib/revocationOutcome'
 import { downloadExport } from '../lib/exportDownload'
 import { confirmMscaRenewal } from '../lib/renewalPrompt'
 import { renameCertificate } from '../lib/certificateRename'
@@ -63,9 +63,10 @@ const definedOnly = (obj) => Object.fromEntries(Object.entries(obj || {}).filter
  * @param {object} [p.permissions]  { canWrite, canDelete, hasPermission } override
  * @param {Function} [p.t]  translator override
  * @param {{ Export?, Revoke?, Issue? }} [p.dialogs]  other export, revocation and issue dialogs, same props as the mockup's defaults
+ * @param {boolean} [p.exposed]  opens on the revocation of an exposed key
  * @param {object[]} [p.cas]  the CAs the creation form of a CA's duplicate offers as parents
  */
-export function useEntityActions({ type, entity, entityId, onChanged, onClose, onOpenEntity, onMutate, afterMutation = 'close', permissions, t: tOverride, dialogs, cas }) {
+export function useEntityActions({ type, entity, entityId, onChanged, onClose, onOpenEntity, onMutate, afterMutation = 'close', permissions, t: tOverride, dialogs, cas, exposed = false }) {
   const ExportDialog = dialogs?.Export || AtelierExport
   const RevokeDialog = dialogs?.Revoke || AtelierRevoke
   const IssueDialog = dialogs?.Issue || IssueCertificateDialog
@@ -87,9 +88,9 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const [exportOpen, setExportOpen] = useState(false)
   const [lintOpen, setLintOpen] = useState(false)
   const [keyRecoveryOpen, setKeyRecoveryOpen] = useState(false)
-  const [revokeOpen, setRevokeOpen] = useState(false)
+  const [revokeOpen, setRevokeOpen] = useState(exposed)
   // The renewal left for a revocation: its reason is the exposed key
-  const [keyExposed, setKeyExposed] = useState(false)
+  const [keyExposed, setKeyExposed] = useState(exposed)
   const [revoking, setRevoking] = useState(false)
   const [offlineOpen, setOfflineOpen] = useState(false)
   const [restoreOpen, setRestoreOpen] = useState(false)
@@ -146,6 +147,14 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     }
   }
 
+  // The server's message, shown as the warning of a CA not told, says it already
+  const tellBeside = (res, said) => {
+    if (said && said === res?.message) return
+    const revoked = previousRevokedText(res?.data, t)
+    if (revoked) showSuccess(revoked)
+    leftValidWarnings(res?.data, t).forEach((line) => showWarning(line))
+  }
+
   const handleRevokeConfirm = async (reason, options) => {
     // The deletion asked with this revocation goes with it alone: refused or held, it is forgotten
     const thenDelete = deleteAfterRevoke
@@ -173,6 +182,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
           const localOnly = localOnlyRevocationWarning(res, t)
           if (localOnly) showWarning(localOnly)
           else showSuccess(t('messages.success.other.revoked'))
+          tellBeside(res, localOnly)
         }
       } else {
         const res = await certificatesService.revoke(id, reason, options)
@@ -187,6 +197,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
           if (res?.data?.related_not_revoked != null) {
             showWarning(t('revocation.relatedRevokeFailed', { id: res.data.related_not_revoked }))
           } else if (options?.revokeRelated && relatedRevoked == null) showWarning(t('revocation.relatedNotRevoked'))
+          tellBeside(res, localOnly)
         }
       }
       if (queued) {

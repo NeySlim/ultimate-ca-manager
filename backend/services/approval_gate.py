@@ -279,8 +279,8 @@ class RevocationHeld(ValueError):
 
 def renewal_choice(user, cert, asked=None, partner=None):
     """``(choice, policy)`` of a renewal *user* makes: what becomes of the certificate it replaces (None: the
-    instance's setting), and the policy that leaves ``keep`` alone. A revocation held for approval is not had by renewing: only an
-    administrator, or the schedule under the instance's setting, revokes through a renewal."""
+    instance's setting), and the policy that leaves ``keep`` alone. Only an administrator, or the schedule under
+    the instance's setting, revokes through a renewal what a policy submits to approval."""
     from services.cert.versions import KEEP, Choice
     policy = None if getattr(user, 'role', None) == 'admin' else revocation_policy_for(cert, partner)
     if policy is None:

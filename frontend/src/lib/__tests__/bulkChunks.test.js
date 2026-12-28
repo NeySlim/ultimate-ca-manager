@@ -69,6 +69,13 @@ describe('runInBatches keeps every list the route answers with', () => {
     expect(answer.data.success.length).toBe(3)
   })
 
+  it('merges what each batch leaves valid on a compromised key', async () => {
+    const send = vi.fn((batch) => Promise.resolve({ data: { same_key_certificates: { certificates: [{ id: batch[0] + 1000 }], others: batch[0] !== ids(1)[0] } } }))
+    const { same_key_certificates: left } = (await runInBatches(ids(150), send)).data
+    expect(left.certificates).toHaveLength(2)
+    expect(left.others).toBe(true)
+  })
+
   it('keeps the shape when a batch reports nothing', async () => {
     const send = vi.fn().mockResolvedValue({ data: {} })
     const answer = await runInBatches(ids(150), send)

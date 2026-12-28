@@ -15,6 +15,7 @@ import { usePermission } from '../../hooks'
 import { issueWithSubjectOverride } from '../../lib/uniqueSubject'
 import { noticesOf } from '../../lib/notices'
 import { duplicateCertificate } from '../../lib/duplicateCertificate'
+import { previousVersionState } from '../../lib/previousVersions'
 import { signingCas } from '../../lib/caSelection'
 import { CertificateDownload } from './dialogs/CertificateDownload'
 import { IssueCertificateForm } from './IssueCertificateForm'
@@ -59,6 +60,9 @@ function Result({ result, onClose, onOpen, onDownload, onDeploy, canSeeApprovals
         {strong(`${P}result.${result.kind}.copy`, { policy: result.policy ?? '' })}
         {result.related && <> {t(result.related.key, result.related.params)}</>}
       </p>
+      {result.previous && (
+        <p className="result-copy" data-testid="result-previous">{t('previousVersions.result', { state: previousVersionState(result.previous, t) })}</p>
+      )}
       {result.notices?.map((notice) => (
         <div className="notice warn" style={{ marginTop: 20 }} key={notice}><Icon name="warning" /><span>{notice}</span></div>
       ))}
@@ -173,7 +177,7 @@ export function IssueCertificateDialog({
       const related = res?.data?.related_renewed
       return {
         result: {
-          kind: 'renewed', name, certificate: res?.data?.id ? res.data : certificate, notices: noticesOf(res),
+          kind: 'renewed', name, certificate: res?.data?.id ? res.data : certificate, notices: noticesOf(res), previous: res?.data?.previous_version,
           related: related?.length ? { key: 'certificates.hybrid.renewedWithRelated', params: { id: related.join(', #') } } : null,
         },
       }
