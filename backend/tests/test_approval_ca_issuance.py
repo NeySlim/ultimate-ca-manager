@@ -153,6 +153,20 @@ def test_a_policy_changed_since_is_told_before_anything_is_signed(app, auth_clie
     assert _cas(app) == before
 
 
+def test_the_decision_signs_nothing_else_than_what_was_read(app, auth_client, operator, held):
+    from services.ca import ca_approval
+    from utils import signature_watch
+    before, create = _cas(app), ca_approval._create
+
+    def deeper(parent, options, username, **kwargs):
+        return create(parent, options if signature_watch.rehearsing() else {**options, 'path_length': 1}, username, **kwargs)
+    approval_id = _held(_sub(operator, held, pathLength=0))
+    with patch.object(ca_approval, '_create', deeper):
+        r = auth_client.post(f'/api/v2/approvals/{approval_id}/approve', json={})
+    assert r.status_code == 409 and r.get_json()['type'].endswith('approval-terms-changed'), r.data
+    assert _cas(app) == before and _read(auth_client, approval_id)['status'] == 'pending'
+
+
 def test_the_parent_deleted_or_the_right_lost_closes_the_request(app, auth_client, create_user, held):
     user = create_user(username=f'ca-{_tag()}', role='operator', email=f'{_tag()}@ca.test')
     client = app.test_client()

@@ -198,6 +198,7 @@ def test_what_points_at_a_removed_row_is_cleared_or_unlinked_never_orphaned(targ
     ])
     db.session.commit()
 
+    gone_name = gone_cert.descr
     results = _restore(blob)
 
     assert CA.query.filter_by(refid='replace-gone-ca').first() is None
@@ -209,6 +210,7 @@ def test_what_points_at_a_removed_row_is_cleared_or_unlinked_never_orphaned(targ
     request = ApprovalRequest.query.one()
     assert (request.certificate_id, request.requester_id, request.requester_username, request.status) == (
         None, None, 'replace-gone-user', 'cancelled')
+    assert json.loads(request.request_data)['deleted_certificate']['name'] == gone_name
     assert 'deleted' in AuditLog.query.filter_by(action='approval_cancelled', resource_id=str(request.id)).one().details
     order = AcmeClientOrder.query.one()
     assert order.certificate_id is None
