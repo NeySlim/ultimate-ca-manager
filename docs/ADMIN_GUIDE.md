@@ -365,6 +365,8 @@ The `certificate.expired` webhooks of a pass cover what expired since the previo
 
 **Settings → Webhooks** posts a JSON body to your services for the events you choose, signed in `X-UCM-Signature`. When a service expects its own fields, open **Custom payload** at the end of the form and write the body it wants:
 
+**CA filter** limits a webhook to the events of one CA: its certificates, its CRL, and the approval requests that name it. Events tied to no CA (a CSR waiting to be signed, templates, updates, ACME preflights) are then left out, so the webhook of one client never tells the names of another.
+
 ```json
 {"title": "UCM: {{event}}", "desp": "{{summary}}", "tags": ["UCM"]}
 ```

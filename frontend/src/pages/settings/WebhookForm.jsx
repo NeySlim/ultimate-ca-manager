@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Btn, Icon, Pill } from '../../components/atelier'
 import { Fold, Input, SecretInput, Select, Textarea, ToggleSwitch, Notice } from '../../components/atelier/Form'
 import { FieldError } from '../../components/atelier/SettingsView'
+import { caLabel } from '../../lib/caScope'
 import { changedTargets, secretRequiredForTarget } from '../../lib/secretTarget'
 import { useInFlight } from '../../hooks/useInFlight'
 
@@ -100,7 +101,14 @@ function maskToken(token) {
   return token.slice(0, 3) + '•••' + token.slice(-3)
 }
 
-export default function WebhookForm({ webhook, onSave, onCancel }) {
+/** The name of the CA a webhook is limited to: its refid until *cas* is read, and when no CA has it any more. */
+export const webhookCaName = (t, cas, refid) => {
+  const ca = cas?.find((c) => c.refid === refid)
+  if (ca) return caLabel(ca)
+  return cas ? t('webhooks.caFilterUnknown', { refid }) : refid
+}
+
+export default function WebhookForm({ webhook, cas = null, onSave, onCancel }) {
   const { t } = useTranslation()
   const isEditing = Boolean(webhook)
   const [saving, runSave] = useInFlight()
@@ -342,6 +350,9 @@ export default function WebhookForm({ webhook, onSave, onCancel }) {
       error={tokenError} hint={showTokenByteCount ? `${tokenBytes} / ${TOKEN_MAX_BYTES} bytes` : undefined} />
   )
 
+  const refids = [...new Set([...(cas || []).map((ca) => ca.refid), webhook?.ca_filter].filter(Boolean))]
+  const caOptions = [{ value: '', label: t('webhooks.caFilterAll') }, ...refids.map((refid) => ({ value: refid, label: webhookCaName(t, cas, refid) }))]
+
   // The mockup's dialog form: the endpoint, its authentication and its events in `.form-fields`, then the actions
   return (
     <form onSubmit={handleSubmit}>
@@ -362,8 +373,8 @@ export default function WebhookForm({ webhook, onSave, onCancel }) {
             {headersMustGo && <FieldError id="err-webhook-headers" message={t('webhooks.customHeadersFollowUrl')} />}
           </div>
         )}
-        <Input id="webhook-ca-filter" full label={t('webhooks.caFilter')} value={formData.ca_filter} onChange={e => handleChange('ca_filter', e.target.value)}
-          placeholder={t('webhooks.caFilterPlaceholder')} />
+        <Select id="webhook-ca-filter" full label={t('webhooks.caFilter')} value={formData.ca_filter} onChange={(v) => handleChange('ca_filter', v)}
+          hint={t('webhooks.caFilterHint')} options={caOptions} />
 
         {/* Authentication */}
         <fieldset className="field full">

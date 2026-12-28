@@ -5987,14 +5987,30 @@ Content-Type: application/json
   "url": "https://hooks.slack.com/...",
   "secret": "webhook-secret",
   "events": ["certificate.issued", "certificate.expiring"],
-  "ca_filter": [1, 2],
+  "ca_filter": "6f1c2b7a9d3e4f50",
   "enabled": true,
   "custom_headers": {
     "X-Custom": "value"
   }
 }
 ```
-`name` and `url` are required. `secret` is generated when omitted. Optional `auth_type` is one of `none`, `bearer`, `basic`, `api_key`, `custom`, with `auth_token` and related fields. `payload_template` (text or `null`, 65,536 characters at most) replaces the body: see [Custom payload](#custom-payload).
+`name` and `url` are required. `secret` is generated when omitted. Optional `auth_type` is one of `none`, `bearer`, `basic`, `api_key`, `custom`, with `auth_token` and related fields. `ca_filter` limits the webhook to one CA, named by its `refid` or its `id` (stored and returned as the `refid`); `null`, the default, sends every event, and a value that names no CA answers `400`. See [Events and their CA](#events-and-their-ca). `payload_template` (text or `null`, 65,536 characters at most) replaces the body: see [Custom payload](#custom-payload).
+
+### Events and their CA
+
+A webhook with a `ca_filter` receives the events of that CA only. An event tied to no CA, or to a CA UCM does not know, is not sent to it.
+
+| Event | CA it belongs to |
+|---|---|
+| `certificate.*` | the CA that issued the certificate; none when its issuer is not in UCM |
+| `ca.*` | the CA itself, not its parent |
+| `crl.updated` | the CA of the CRL |
+| `csr.submitted` | none while the request names no CA: a CSR created or uploaded waits for the CA that will sign it |
+| `csr.approved`, `csr.rejected` | the CA the approval request names, protocols included; the CA to revoke for a CA revocation; otherwise the CA of its certificate |
+| `acme_order.renewal_failed`, `acme_order.revocation_failed` | the CA of the order's certificate when that CA is in UCM, which a public CA usually is not |
+| `acme.preflight`, `template.*`, `system.update_*` | none |
+
+Deployments, discovery and SSH send no webhook event.
 
 ### Custom payload
 
