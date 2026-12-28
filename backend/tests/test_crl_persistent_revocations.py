@@ -286,11 +286,40 @@ class TestFullCrl:
         assert set(entries) == {SERIAL_A}
         assert _reason(entries[SERIAL_A]) == x509.ReasonFlags.key_compromise
 
-    def test_an_expired_record_is_left_off(self, backend):
+    def test_an_expired_record_is_left_off_once_a_crl_issued_after_its_expiry_listed_it(self, backend):
+        """RFC 5280 §3.3: "it appears on one regularly scheduled CRL issued beyond the revoked
+        certificate's validity period"."""
         ca, _, _ = _make_ca()
         _persist(ca, str(SERIAL_A), valid_to=_now() - timedelta(minutes=1))
         _persist(ca, str(SERIAL_B))
+        assert set(_entries(_full_crl(ca))) == {SERIAL_A, SERIAL_B}
         assert set(_entries(_full_crl(ca))) == {SERIAL_B}
+
+    def test_an_expired_revoked_row_and_child_ca_follow_the_same_rule(self, backend):
+        ca, ca_key, ca_cert = _make_ca()
+        _store(ca, _issue(ca_key, ca_cert, SERIAL_A), revoked=True, valid_to=_now() - timedelta(minutes=1))
+        child = CA(refid=f'persist-ca-{uuid.uuid4().hex[:10]}', descr='expired child', serial=0,
+                   crt=base64.b64encode(_issue(ca_key, ca_cert, SERIAL_B).public_bytes(
+                       serialization.Encoding.PEM)).decode(),
+                   caref=ca.refid, subject='CN=expired child', serial_number=str(SERIAL_B), revoked=True,
+                   revoked_at=_now() - timedelta(days=1), revoke_reason='cACompromise',
+                   valid_to=_now() - timedelta(minutes=1))
+        db.session.add(child)
+        db.session.commit()
+        _CREATED_CA_REFIDS.append(child.refid)
+        assert set(_entries(_full_crl(ca))) == {SERIAL_A, SERIAL_B}
+        assert set(_entries(_full_crl(ca))) == set()
+
+    def test_the_delta_keeps_an_entry_expired_since_the_base(self, backend):
+        ca, _, _ = _make_ca(delta=True)
+        base = CRLService.generate_crl(ca.id)
+        base.this_update = _now() - timedelta(hours=2)
+        db.session.commit()
+        _persist(ca, str(SERIAL_A), revoked_at=_now() - timedelta(hours=1), valid_to=_now() - timedelta(minutes=1))
+        delta = CRLService.generate_delta_crl(ca.id)
+        assert set(_entries(x509.load_pem_x509_crl(delta.crl_pem.encode()))) == {SERIAL_A}
+        assert set(_entries(_full_crl(ca))) == {SERIAL_A}
+        assert set(_entries(_full_crl(ca))) == set()
 
     def test_two_renewals_list_the_two_replaced_serials(self, backend):
         """Scenario 2: three serials, the two replaced ones are superseded on
@@ -421,7 +450,9 @@ class TestDeltaCrl:
         _persist(ca, str(SERIAL_A), certificate_id=row.id, revoked_at=later)
         _persist(ca, format(SERIAL_B, 'X'), revoked_at=later)
         _persist(ca, str(SERIAL_B), revoked_at=later)
-        _persist(ca, str(SERIAL_C), revoked_at=later, valid_to=_now() - timedelta(minutes=1))
+        # Expired before the base, which was the CRL issued after its expiry
+        _persist(ca, str(SERIAL_C), revoked_at=base.this_update - timedelta(hours=1),
+                 valid_to=base.this_update - timedelta(minutes=1))
 
         meta = CRLService.generate_delta_crl(ca.id)
         serials = [e.serial_number for e in x509.load_pem_x509_crl(meta.crl_pem.encode())]
@@ -568,6 +599,8 @@ class TestPurges:
         _persist(ca, str(SERIAL_A), valid_to=_now() - timedelta(days=1))
         _persist(ca, str(SERIAL_B), valid_to=_now() - timedelta(days=2))
         _persist(ca, str(SERIAL_C))
+        assert CRLQueryMixin.purge_stale_revoked_serials(ca.id) == 0  # no CRL listed them yet
+        _full_crl(ca)
         assert CRLQueryMixin.purge_stale_revoked_serials(ca.id) == 2
         assert CRLQueryMixin.purge_stale_revoked_serials(ca.id) == 0
         assert CRLQueryMixin.purge_stale_revoked_serials(987654321) == 0
@@ -609,6 +642,8 @@ class TestPurges:
             return True
         monkeypatch.setattr(CertificateService, 'delete_certificate', staticmethod(_delete))
 
+        assert CRLQueryMixin.purge_expired_revoked_certificates(ca.id) == 0 and calls == []
+        _full_crl(ca)
         assert CRLQueryMixin.purge_expired_revoked_certificates(ca.id) == 2
         assert sorted(calls) == sorted([(doomed.id, 'system'), (failing.id, 'system'),
                                         (doomed2.id, 'system')])
@@ -702,6 +737,9 @@ class TestAutoDeleteEndToEnd:
                 _persist(ca_row, serial, valid_to=row.valid_to, certificate_id=row.id)
             _setting('crl_auto_delete_expired_revoked', 'true')
 
+            CRLService.generate_crl(ca['id'])
+            db.session.expire_all()
+            assert db.session.get(Certificate, cert['id']) is not None  # listed once after its expiry
             CRLService.generate_crl(ca['id'])
 
             db.session.expire_all()

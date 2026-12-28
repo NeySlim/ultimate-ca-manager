@@ -100,7 +100,8 @@ SECTIONS: Dict[str, Section] = {
         model='models:CA',
         identity=('refid',),
         # The id is carried: a replacement may write it back (restore/object_ids.py)
-        exclude={},
+        exclude={'crl_failure': 'runtime state: why this instance could not sign its last CRL',
+                 'crl_failed_at': 'runtime state, with crl_failure'},
         references={'hsm_key_id': 'hsm_keys', 'owner_group_id': 'groups'},
         custom=True,
         handled={'crt': 'certificate_pem', 'prv': 'private_key_pem_encrypted',

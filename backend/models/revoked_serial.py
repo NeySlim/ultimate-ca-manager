@@ -4,10 +4,17 @@ One row per serial a CA has revoked. It outlives the certificate row, so the
 CRL and the OCSP responder keep answering "revoked" once the certificate is
 deleted. Deleting the CA purges its rows (services/deletion_blockers.py).
 """
+from datetime import datetime
+
 from sqlalchemy.orm import validates
 
 from models import db
 from utils.datetime_utils import utc_now, utc_isoformat
+
+
+# ``valid_to`` of a revocation read from a CRL whose certificate UCM does not hold: unknown expiry is
+# not expiry. The value RFC 5280 §4.1.2.5 gives a certificate with no well-defined expiration date
+NO_KNOWN_EXPIRY = datetime(9999, 12, 31, 23, 59, 59)
 
 
 class RevokedSerial(db.Model):
@@ -22,7 +29,7 @@ class RevokedSerial(db.Model):
     revoked_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     revoke_reason = db.Column(db.String(100))
     invalidity_at = db.Column(db.DateTime)
-    # The CRL keeps the entry until this date
+    # The CRL keeps the entry until one issued after this date (NO_KNOWN_EXPIRY: not known)
     valid_to = db.Column(db.DateTime, nullable=False)
     created_at = db.Column(db.DateTime, default=utc_now,
                            server_default=db.text('CURRENT_TIMESTAMP'))
@@ -40,6 +47,10 @@ class RevokedSerial(db.Model):
         from utils.serial_format import canonical_serial
         return canonical_serial(value)
 
+    @property
+    def expiry_known(self) -> bool:
+        return self.valid_to is not None and self.valid_to < NO_KNOWN_EXPIRY
+
     def to_dict(self):
         return {
             'id': self.id,
@@ -48,7 +59,7 @@ class RevokedSerial(db.Model):
             'revoked_at': utc_isoformat(self.revoked_at),
             'revoke_reason': self.revoke_reason,
             'invalidity_at': utc_isoformat(self.invalidity_at),
-            'valid_to': utc_isoformat(self.valid_to),
+            'valid_to': utc_isoformat(self.valid_to) if self.expiry_known else None,
             'certificate_id': self.certificate_id,
             'public_key_sha256': self.public_key_sha256,
             'published': self.published,

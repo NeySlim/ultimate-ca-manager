@@ -278,6 +278,15 @@ def show_effective_revocation(data: dict, row: Certificate, record) -> dict:
     return data
 
 
+def _take_up_expiry(row: Certificate, record) -> None:
+    """A ``record`` read from a CRL, its certificate not held then, takes the expiry ``row`` brings."""
+    from models.revoked_serial import NO_KNOWN_EXPIRY
+    if record is not None and not record.expiry_known and row.valid_to is not None:
+        RevokedSerial.query.filter(
+            RevokedSerial.id == record.id, RevokedSerial.valid_to == NO_KNOWN_EXPIRY,
+        ).update({'valid_to': row.valid_to}, synchronize_session='fetch')
+
+
 def apply_persisted_revocation(row: Certificate, record=None) -> bool:
     """Mark ``row`` revoked from the record its CA still holds for its serial: a certificate
     revoked, deleted and imported again comes back revoked. A given final ``record`` also
@@ -294,9 +303,13 @@ def apply_persisted_revocation(row: Certificate, record=None) -> bool:
         # snapshot taken after any wait, never under a share lock on the record (deadlock)
         if inspect(row).persistent:
             db.session.query(Certificate.id).filter(Certificate.id == row.id).with_for_update().first()
-            return _mark_while_recorded(row, record)
+            marked = _mark_while_recorded(row, record)
+            if marked:
+                _take_up_expiry(row, record)
+            return marked
         if not _record_still_held(record):
             return False
+        _take_up_expiry(row, record)
     elif row.revoked and row.revoke_reason not in HOLD_REASONS:
         return False
     row.revoked = True
@@ -393,8 +406,11 @@ def apply_persisted_revocations(ids=None) -> list:
     found.sort(key=lambda pair: pair[0].id)
     # Every record locked before any row is marked, as an unhold takes them
     held = _records_still_held(record for _, record in found)
-    return [(row, record) for row, record in found
-            if record.id in held and _mark_while_recorded(row, record)]
+    marked = [(row, record) for row, record in found
+              if record.id in held and _mark_while_recorded(row, record)]
+    for row, record in marked:
+        _take_up_expiry(row, record)
+    return marked
 
 
 def issued_certificate_status(ca: CA, cert: x509.Certificate) -> Tuple[Optional[Certificate], str]:

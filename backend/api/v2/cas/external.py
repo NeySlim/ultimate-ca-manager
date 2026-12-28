@@ -27,7 +27,7 @@ from services.import_service import (
     CertificateAlreadyHeld, CrossCertificateImport, ImportConflict, LaterCertificateHeld, cross_mode_from,
     holds_certificate, keyless_duplicate_warnings)
 from utils.certificate_readability import UnreadableCertificate, load_certificate, require_readable_extensions
-from services.crl import CRLService, ExternalCRLConflict
+from services.crl import CRLService, ExternalCRLConflict, ExternalCRLIncomplete
 from models import CA, db
 from models.ca_parent_lock import PARENT_GONE, ParentGone
 from utils import key_algorithms, notices as notices_mod
@@ -202,7 +202,9 @@ def upload_external_crl(ca_id):
     Accepts multipart 'file' (PEM or DER) or 'pem_content' (form or JSON).
     The CRL must verify against the CA certificate, match its subject, and
     be newer than the currently served one; it is then served at the CA's
-    CDP path and consulted by OCSP for this issuer.
+    CDP path and consulted by OCSP for this issuer. Its entries enter the CA's register.
+    A CRL without a revocation UCM knows as final answers 409 with the list; the same request
+    with ``confirm_missing`` set to the list's fingerprint installs it.
     """
     ca = db.session.get(CA, ca_id)
     if not ca:
@@ -222,10 +224,21 @@ def upload_external_crl(ca_id):
     if not crl_data:
         return error_response('No CRL file or PEM content provided', 400)
 
+    confirmed = request.form.get('confirm_missing')
+    if confirmed is None and request.is_json:
+        confirmed = request.json.get('confirm_missing')
+    if confirmed is not None and not isinstance(confirmed, str):
+        return error_response('confirm_missing must be the fingerprint of the missing revocations', 400)
+
     username = _actor_username()
     try:
         crl_metadata = CRLService.install_external_crl(
-            ca.id, crl_data, username=username)
+            ca.id, crl_data, username=username, confirm_missing=confirmed)
+    except ExternalCRLIncomplete as e:
+        db.session.rollback()
+        logger.info(f"External CRL of CA {ca_id} lacks {e.report['count']} known revocation(s): not installed")
+        report = {key: e.report[key] for key in ('count', 'items', 'fingerprint')}
+        return error_response(str(e), 409, details={'missing_revocations': report})
     except ExternalCRLConflict as e:
         db.session.rollback()
         logger.info(f"External CRL refused for CA {ca_id}: {e}")
@@ -254,7 +267,33 @@ def upload_external_crl(ca_id):
     except Exception:
         pass
 
-    return success_response(data=data, message='External CRL installed')
+    missing = getattr(crl_metadata, 'missing_report', None)
+    data['missing_count'] = missing['count'] if missing else 0
+    message = 'External CRL installed'
+    if missing:
+        message += (f". It does not list {missing['count']} revocation(s) known here: "
+                    'clients accept these certificates until a CRL lists them.')
+    return success_response(data=data, message=message)
+
+
+@bp.route('/api/v2/cas/<int:ca_id>/crl/missing', methods=['GET'])
+@require_auth(['read:crl'])
+def missing_revocations(ca_id):
+    """The final revocations the CRL served for the CA does not list: what to revoke on the machine
+    that holds its key. ``format=csv`` answers a file. Without a CRL, every one of them."""
+    ca = db.session.get(CA, ca_id)
+    if not ca or not ca.crt:
+        return error_response('CA not found', 404)
+    from services.crl.content import missing_from_served_crl, served_row, unlisted_revocations
+    from services.crl.missing import SHOWN, as_csv, describe
+    row = served_row(ca.id)
+    missing = missing_from_served_crl(ca, row) if row is not None else unlisted_revocations(ca, {})
+    if request.args.get('format') == 'csv':
+        return Response(as_csv(describe(ca, missing)), mimetype='text/csv', headers={
+            'Content-Disposition': content_disposition(f'{ca.descr}-revocations-to-publish.csv')})
+    return success_response(data={
+        'ca_id': ca.id, 'count': len(missing), 'crl_number': row.crl_number if row is not None else None,
+        'items': describe(ca, missing[:SHOWN])})
 
 
 @bp.route('/api/v2/cas/<int:ca_id>/renew-csr', methods=['POST'])

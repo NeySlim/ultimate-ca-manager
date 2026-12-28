@@ -91,8 +91,8 @@ def _crl(root_key, root_cert, entries=(), number=1, this_update=None, indirect=F
     return builder.sign(root_key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM)
 
 
-def _upload(auth_client, ca_id, crl_pem):
-    return auth_client.post(f'{BASE}/{ca_id}/crl', data=json.dumps({'pem_content': crl_pem.decode()}),
+def _upload(auth_client, ca_id, crl_pem, **more):
+    return auth_client.post(f'{BASE}/{ca_id}/crl', data=json.dumps({'pem_content': crl_pem.decode(), **more}),
                             content_type='application/json')
 
 
@@ -238,7 +238,12 @@ class TestPermanentEntry:
         h = hierarchy
         assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=1, entries=[
             (h['child_cert'].serial_number, _seconds_ago(1), x509.ReasonFlags.superseded, None)])).status_code == 200
-        assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=2)).status_code == 200
+        second = _crl(h['root_key'], h['root_cert'], number=2)
+        refused = _upload(auth_client, h['root']['id'], second)
+        report = get_json(refused)['details']['missing_revocations'] if refused.status_code == 409 else None
+        assert report and [item['kind'] for item in report['items']] == ['ca']
+        assert _upload(auth_client, h['root']['id'], second,
+                       confirm_missing=report['fingerprint']).status_code == 200
         assert _get(auth_client, h['child']['id'])['status'] == 'Revoked'
         assert _problem(app, h['child']['id']) is not None
 
@@ -258,13 +263,14 @@ class TestHold:
         assert _parse(child['revoked_at']) == held_at
         assert 'hold' in _problem(app, h['child']['id'])
         assert _issue(auth_client, h['child']['id']).status_code >= 400
-        assert _records(app, h['root']['refid'], serial) == []
+        assert [r.revoke_reason for r in _records(app, h['root']['refid'], serial)] == ['certificateHold']
         assert len(_audits(app, 'ca_held_by_external_crl', h['child']['id'])) == 1
 
         # The next CRL no longer lists it: issuance comes back
         assert _upload(auth_client, h['root']['id'], _crl(h['root_key'], h['root_cert'], number=2)).status_code == 200
         child = _get(auth_client, h['child']['id'])
         assert child['status'] == 'Active' and child['on_hold'] is False
+        assert _records(app, h['root']['refid'], serial) == []
         assert _problem(app, h['child']['id']) is None
         assert _issue(auth_client, h['child']['id']).status_code in (200, 201)
 
@@ -503,7 +509,7 @@ class TestBelowAndAfter:
         child = _import(auth_client, child_cert, child_key)
         assert child['on_hold'] is True
         assert _problem(app, child['id']) is not None
-        assert _records(app, root['refid'], child_cert.serial_number) == []
+        assert [r.revoke_reason for r in _records(app, root['refid'], child_cert.serial_number)] == ['certificateHold']
 
 
 class TestTwinRecord:
@@ -683,7 +689,6 @@ class TestOtherImporters:
         grand_cert = _ca_cert(f'494 Path Grand {uuid.uuid4().hex[:8]}', grand_key, child_cert, child_key)
         ids = [_raw_ca(app, child_cert, child_key, root['refid'])]
         ids.append(_raw_ca(app, grand_cert, grand_key, _get(auth_client, ids[0])['refid']))
-        assert _records(app, root['refid'], child_cert.serial_number) == []
         assert _problem(app, ids[0]) == 'CA is revoked'
         assert _problem(app, ids[1]) == 'A CA above this one is revoked'
         with app.app_context():

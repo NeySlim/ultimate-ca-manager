@@ -79,7 +79,7 @@ def prime_chains(page: Iterable[CA], every_ca: Iterable[CA]) -> None:
     """Fill the request caches of CA.issuing_ca and CA.persisted_revocation for *page* and
     the ancestors of its rows, from *every_ca* (the whole table, loaded) and one query for
     the revocation records: the chain walks of to_dict then run no query of their own."""
-    from models.ca import _request_cache
+    from models.ca import _request_cache, record_precedence
     from models.revoked_serial import RevokedSerial
     issuers, revocations = _request_cache('_ucm_issuing_ca'), _request_cache('_ucm_persisted_revocation')
     if issuers is None or revocations is None:
@@ -101,11 +101,13 @@ def prime_chains(page: Iterable[CA], every_ca: Iterable[CA]) -> None:
               if key not in revocations}
     serials = {k[1] for k in wanted.values() if k is not None}
     found = {}
-    for row in _in_chunks(lambda part: RevokedSerial.query.filter(RevokedSerial.serial_number.in_(part))
-                          .order_by(RevokedSerial.id).all(), serials):
+    for row in sorted(_in_chunks(lambda part: RevokedSerial.query.filter(
+            RevokedSerial.serial_number.in_(part)).all(), serials), key=record_precedence):
         found.setdefault((row.caref, row.serial_number), row)
     for key, record_key in wanted.items():
         revocations[key] = None if record_key is None else found.get(record_key)
+    # Every walked CA's record is read: whether one holds it asks no statement of its own
+    _request_cache('_ucm_external_hold')['_holds'] = True
 
 
 def issuer_counts() -> Dict[str, int]:

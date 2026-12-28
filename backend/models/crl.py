@@ -33,6 +33,8 @@ class CRLMetadata(db.Model):
 
     # Externally-signed CRL uploaded for a key-less/offline CA (#302)
     is_external = db.Column(db.Boolean, default=False)
+    # External CRL only (upgrade step 214): True once every entry is in revoked_serials
+    entries_recorded = db.Column(db.Boolean, nullable=True)
     
     # Statistics
     revoked_count = db.Column(db.Integer, default=0)

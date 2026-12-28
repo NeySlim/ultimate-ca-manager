@@ -149,7 +149,10 @@ def revoke_certificate(cert_id):
         acme_outcome, acme_detail = propagate_acme_revocation(cert, reason)
         cert_dict = with_readable_related(cert, cert.to_dict())
         partner = db.session.get(Certificate, partner_id) if revoke_related and partner_id else None
-        message = REVOKED_MESSAGE
+        from services.revocation_publication import as_data, publication_of_certificate, with_publication
+        publication = publication_of_certificate(cert)
+        cert_dict['revocation_publication'] = as_data(publication)
+        message = with_publication(REVOKED_MESSAGE, publication, 'Certificate revoked in UCM')
         if cert.no_rev_avail:
             from services.cert.local_revocation import responder_answers
             message = NO_REV_AVAIL_ANSWERED if responder_answers(cert) else NO_REV_AVAIL_REVOKED
@@ -158,8 +161,8 @@ def revoke_certificate(cert_id):
         elif partner is not None:
             # This one stays revoked; the other member's failure is said, not hidden
             cert_dict['related_not_revoked'] = partner_id
-            message = (f'Certificate revoked; its related certificate #{partner_id} was not '
-                       'revoked, revoke it separately')
+            message = with_publication('Certificate revoked', publication, 'Certificate revoked in UCM').rstrip('.')
+            message += f'. Its related certificate #{partner_id} was not revoked, revoke it separately'
         answer = revocation_answer(acme_outcome, acme_detail, message)
         return success_response(data=cert_dict, **with_related_answer(answer, related_acme))
     except ValueError as e:
@@ -341,6 +344,7 @@ def unhold_certificate(cert_id):
                for m in members}
         # Only a suspension lifts: a final revocation recorded for the serial stays
         from services.cert.issued_lookup import persisted_revocation
+        from services.cert.local_revocation import listed_by_external_crl
         from services.cert.serial_resolution import resolve_record_serial
         serials = {m.id: resolve_record_serial(m) for m in members}
         for member in members:
@@ -348,6 +352,10 @@ def unhold_certificate(cert_id):
             record = persisted_revocation(ca, serial) if ca is not None and serial is not None else None
             if record is not None and record.revoke_reason not in HOLD_REASONS:
                 return _revoked_for_good(member, record.revoke_reason)
+            if ca is not None and serial is not None and listed_by_external_crl(ca, serial):
+                return error_response(
+                    f'Certificate "{member.descr or member.refid}" is on hold in the CRL uploaded for its CA: '
+                    'upload a newer CRL that no longer lists it to lift the hold', 409)
 
         # Each hold as it stands, before the removeFromCRL staging below
         helds = {m.id: ({field: getattr(m, field)

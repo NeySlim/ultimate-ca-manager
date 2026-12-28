@@ -1,11 +1,12 @@
 import logging
 from typing import List, Optional
-from sqlalchemy import or_
+from sqlalchemy import func, or_, true
 from models import db, CA, Certificate
 from models.crl import CRLMetadata
 from services.cert.serial_resolution import resolve_record_serial
 from utils.cert_issuer import same_key_refids
 from utils.datetime_utils import utc_now
+from utils.revocation_reasons import HOLD_REASONS
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +25,31 @@ def _not_expired(column, now):
     return or_(column.is_(None), column > now)
 
 
-def _revoked_child_cas(ca, now) -> list:
+def last_signed_at(ca_id: int):
+    """thisUpdate of the newest complete CRL UCM signed for the CA, or None."""
+    return db.session.query(func.max(CRLMetadata.this_update)).filter(
+        CRLMetadata.ca_id == ca_id, CRLMetadata.is_delta.isnot(True),
+        CRLMetadata.is_external.isnot(True)).scalar()
+
+
+def _still_listed(model, now, signed_at):
+    """RFC 5280 §3.3: an entry stays until it is on a complete CRL issued after its certificate expired.
+    Since *signed_at*, the last one issued listed what had expired before it."""
+    if signed_at is None:
+        return true()
+    return or_(_not_expired(model.valid_to, now), model.valid_to >= signed_at, model.revoked_at >= signed_at)
+
+
+def _dropped_since(ca):
+    """The thisUpdate every CA record publishing the revocations of *ca* has passed: what expired and was
+    revoked before it left each of their CRLs. None while one of them has signed none."""
+    refids = same_key_refids(ca)
+    dates = [last_signed_at(row.id) for row in CA.query.filter(CA.refid.in_(refids))
+             if row.id == ca.id or (row.cdp_enabled and row.has_private_key)]
+    return None if None in dates else min(dates)
+
+
+def _revoked_child_cas(ca, now, signed_at=None, retained=False) -> list:
     """Revoked child CAs of ``ca`` whose validity has not passed.
     A revoked child CA is listed from its own row too: its record under
     this CA can be missing (a backup restored without certificates),
@@ -32,7 +57,7 @@ def _revoked_child_cas(ca, now) -> list:
     return CA.query.filter(
         CA.caref == ca.refid,
         CA.revoked == True,
-        _not_expired(CA.valid_to, now)
+        _still_listed(CA, now, signed_at) if retained else _not_expired(CA.valid_to, now)
     ).all()
 
 
@@ -92,15 +117,15 @@ class CRLQueryMixin:
         if not ca:
             raise ValueError(f"CA with id {ca_id} not found")
         from models.revoked_serial import RevokedSerial
-        now = utc_now()
+        now, signed_at = utc_now(), last_signed_at(ca_id)
         refids = same_key_refids(ca)
         certificates = Certificate.query.filter(
             Certificate.caref.in_(refids),
             Certificate.revoked == True,  # noqa: E712
             Certificate.no_rev_avail.isnot(True),  # RFC 9608: its revocation is local
-            _not_expired(Certificate.valid_to, now),
+            _still_listed(Certificate, now, signed_at),
         ).order_by(Certificate.id).all()
-        child_cas = sorted(_revoked_child_cas(ca, now), key=lambda c: c.id)
+        child_cas = sorted(_revoked_child_cas(ca, now, signed_at, retained=True), key=lambda c: c.id)
         from services.cert.issued_lookup import answered_revocation, gravest_records_by_serial, revocation_order
         # Every record of the key in one query, expired ones included as persisted_revocation reads them
         records = _without_no_rev_avail(RevokedSerial.query.filter(RevokedSerial.caref.in_(refids)).all(), refids)
@@ -110,9 +135,16 @@ class CRLQueryMixin:
         # The certificate record comes first: it carries the invalidity date
         live = _dedupe_live_records(certificates + child_cas)
         # Gravest record of a serial first, as persisted_revocation answers OCSP
-        persisted = sorted((r for r in records if r.valid_to is not None and r.valid_to > now),
+        persisted = sorted((r for r in records if signed_at is None or r.valid_to is None or r.valid_to > now
+                            or r.valid_to >= signed_at or (r.revoked_at and r.revoked_at >= signed_at)),
                            key=revocation_order)
-        return live + CRLQueryMixin._filter_orphan_serials(persisted, live)
+        entries = live + CRLQueryMixin._filter_orphan_serials(persisted, live)
+        from services.cabf.revocation import in_mode
+        if in_mode(ca):
+            # The mode signs no CRL holding a suspension (BR 4.9.13): one that expired would stop it for good
+            entries = [e for e in entries if e.revoke_reason not in HOLD_REASONS
+                       or e.valid_to is None or e.valid_to > now]
+        return entries
 
     @staticmethod
     def _filter_orphan_serials(revoked_serials: List, live_records: List) -> List:
@@ -151,15 +183,16 @@ class CRLQueryMixin:
 
     @staticmethod
     def purge_stale_revoked_serials(ca_id) -> int:
-        """Delete this CA's revocation records whose ``valid_to`` has passed."""
+        """Delete this CA's revocation records whose ``valid_to`` has passed, once no CRL owes them."""
         ca = db.session.get(CA, ca_id)
-        if not ca:
+        dropped = _dropped_since(ca) if ca else None
+        if dropped is None:
             return 0
         from models.revoked_serial import RevokedSerial
         try:
             count = RevokedSerial.query.filter(
                 RevokedSerial.caref == ca.refid,
-                RevokedSerial.valid_to < utc_now(),
+                RevokedSerial.valid_to < min(dropped, utc_now()), RevokedSerial.revoked_at < dropped,
             ).delete(synchronize_session=False)
             db.session.commit()
         except Exception as e:
@@ -182,16 +215,18 @@ class CRLQueryMixin:
     @staticmethod
     def purge_expired_revoked_certificates(ca_id) -> int:
         """Delete this CA's revoked certificates whose ``valid_to`` has passed,
-        through the deletion service; a row without ``valid_to`` is kept."""
+        through the deletion service once no CRL owes them; a row without ``valid_to`` is kept."""
         ca = db.session.get(CA, ca_id)
-        if not ca:
+        dropped = _dropped_since(ca) if ca else None
+        if dropped is None:
             return 0
         from services.cert.service import CertificateService
         cert_ids = [row.id for row in Certificate.query.with_entities(Certificate.id).filter(
             Certificate.caref == ca.refid,
             Certificate.revoked == True,  # noqa: E712
             Certificate.valid_to.isnot(None),
-            Certificate.valid_to < utc_now(),
+            Certificate.valid_to < min(dropped, utc_now()),
+            or_(Certificate.revoked_at.is_(None), Certificate.revoked_at < dropped),
         ).order_by(Certificate.id).all()]
         deleted = 0
         for cert_id in cert_ids:
