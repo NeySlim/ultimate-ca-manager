@@ -248,15 +248,16 @@ def test_what_a_caller_has_loaded_and_is_about_to_store_survives(stand):
         assert _provider(stand).certification == 'other'
 
 
-def test_a_transaction_that_wrote_is_kept_whole(stand):
+@pytest.mark.parametrize('end, kept', [('commit', 'other'), ('rollback', None)])
+def test_a_transaction_that_wrote_is_kept_whole(stand, end, kept):
     with stand[0].app_context():
         provider = _provider(stand)
         provider.certification = 'other'
         db.session.flush()
         HsmService.sign(stand[1], b'tbs', 'EC-P256', hash_algorithm='sha256')
-        db.session.rollback()
+        getattr(db.session, end)()
     with stand[0].app_context():
-        assert _provider(stand).certification is None
+        assert _provider(stand).certification == kept
 
 
 def test_few_transactions_that_wrote_wait_for_a_place(stand, monkeypatch):
@@ -267,8 +268,10 @@ def test_few_transactions_that_wrote_wait_for_a_place(stand, monkeypatch):
     waiting = threading.Thread(target=lambda: lane.give(lane.take('m', 5, holding=True)))
     waiting.start()
     time.sleep(0.1)
+    began = time.monotonic()
     with pytest.raises(HsmBusy):
         lane.take('m', 5, holding=True)
+    assert time.monotonic() - began < 1, 'told at once'
     free = threading.Thread(target=lambda: lane.give(lane.take('m', 5)))
     free.start()
     time.sleep(0.1)
@@ -345,7 +348,8 @@ def test_a_test_that_found_the_module_busy_says_nothing_of_it(stand, monkeypatch
     signing.join(10)
 
 
-def test_a_corrected_address_owes_nothing_to_the_outage_of_the_old_one(stand):
+def test_a_corrected_address_owes_nothing_to_the_outage_of_the_old_one(stand, monkeypatch):
+    monkeypatch.setattr(Service, 'PARALLEL_CALLS', 1)  # and the call the old one still holds
     Service.silent = True
     with stand[0].app_context():
         provider = _provider(stand)

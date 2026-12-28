@@ -661,7 +661,7 @@ class TestHsmProvider:
 
     def test_slot_0_is_a_token_of_its_own(self, app, auth_client):
         config = {'module_path': '/usr/lib/softhsm/libsofthsm2.so', 'user_pin': 'saved'}
-        provider_id = self._make(app, 'pkcs11', {**config, 'token_label': 'ucm'})
+        provider_id = self._make(app, 'pkcs11', config)
         _refused(_send(auth_client, 'put', f'/api/v2/hsm/providers/{provider_id}',
                        {'config': {**config, 'user_pin': '***', 'slot_index': 0}}))
 

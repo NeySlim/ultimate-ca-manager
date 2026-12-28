@@ -169,7 +169,9 @@ def hsm_key(app, monkeypatch):
     yield types.SimpleNamespace(id=ids[1], kept=kept)
     module_lane.forget()
     with app.app_context():
-        CA.query.filter_by(hsm_key_id=ids[1]).delete()
+        for ca in CA.query.filter_by(hsm_key_id=ids[1]):
+            Certificate.query.filter_by(caref=ca.refid).delete()
+            db.session.delete(ca)
         SSHCertificateAuthority.query.filter_by(hsm_key_id=ids[1]).delete()
         db.session.delete(db.session.get(HsmProvider, ids[0]))
         db.session.commit()
@@ -250,3 +252,15 @@ def test_an_approver_reads_what_the_module_of_the_ca_answered(app, auth_client, 
             provider_id = db.session.get(HsmKey, hsm_key.id).provider_id
         assert auth_client.post(f'/api/v2/hsm/providers/{provider_id}/retry').status_code == 200
         approve(auth_client, approval_id)
+
+
+def test_the_words_of_a_library_never_reach_an_approver(app):
+    from api.v2.policies import issue_error_text
+    from services.hsm.base_provider import HsmTimeout
+    said = "HSM 'm' did not answer in time. Try again shortly."
+    with app.app_context():
+        assert issue_error_text(provider_guard.noted(HsmTimeout('10.0.0.1:443'), 'm')) == said
+    with app.test_request_context('/api/v2/approvals/1/approve'):
+        generic = issue_error_text(RuntimeError('10.0.0.1:443'))
+        provider_guard.noted(HsmTimeout('10.0.0.1:443'), 'm')
+        assert issue_error_text(RuntimeError('wrapped by a service')) == said != generic
