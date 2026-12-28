@@ -46,9 +46,9 @@ describe('a revocation no client learns of', () => {
   })
 
   it('counts the certificates of every authority a cause stops: the line names none', () => {
-    const data = { unpublished: [{ ...pending, ids: [1] }, { ...pending, cause: 'cdp_disabled', ids: [2] }, { ...pending, ids: [3, 4] }] }
+    const data = { unpublished: [{ ...pending, ids: [1] }, { ...pending, cause: 'no_key', ids: [2] }, { ...pending, ids: [3, 4] }] }
     expect(bulkUnpublishedWarnings(data, say)).toEqual([`revocation.publication.bulk(3|${C}|${T})`,
-      'revocation.publication.bulk(1|revocation.publication.cause.cdp_disabled|revocation.publication.todo.cdp_disabled)'])
+      'revocation.publication.bulk(1|revocation.publication.cause.no_key|revocation.publication.todo.no_key)'])
   })
 
   it('reads a cause it does not know as a signature that failed', () => {
