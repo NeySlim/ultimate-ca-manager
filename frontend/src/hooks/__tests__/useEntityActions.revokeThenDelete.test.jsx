@@ -42,6 +42,22 @@ describe('what a revocation says beside its certificate', () => {
     await waitFor(() => expect(says.showSuccess).toHaveBeenCalledWith(expect.stringMatching(/Previous versions revoked with it: 1A$/)))
     expect(says.showWarning).toHaveBeenCalledWith('Previous versions still valid, not revoked: 1B. Revoke them by hand.', 0)
   })
+
+  it('says it all in one message when clients cannot learn of the revocation yet', async () => {
+    certificatesService.revoke.mockResolvedValue({ data: { revocation_publication: { status: 'pending', cause: 'ca_offline' },
+      previous_revoked: [{ id: 22, serial_number: '26' }], previous_not_revoked: [{ id: 23, serial_number: '27', retried: false }] } })
+    fireEvent.click(screen.getByText('Revoke'))
+    await confirm()
+    await waitFor(() => expect(says.showWarning).toHaveBeenCalled())
+    expect(says.showWarning).toHaveBeenCalledTimes(1)
+    const [text, duration] = says.showWarning.mock.calls[0]
+    expect(duration).toBe(0)
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('Previous versions still valid, not revoked: 1B. Revoke them by hand.')
+    expect(lines[1]).toMatch(/offline/)
+    expect(lines[2]).toBe('Previous versions revoked with it: 1A')
+    expect(says.showSuccess).not.toHaveBeenCalled()
+  })
 })
 
 describe('revoke, then delete', () => {

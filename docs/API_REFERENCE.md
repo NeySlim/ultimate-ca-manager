@@ -105,7 +105,7 @@ Except for file uploads, a body is a JSON object sent with `Content-Type: applic
 - What a `GET` of the same route answers can be sent back as it is: the read-only fields it adds are accepted and change nothing.
 - For a password or another secret, `received` gives the type only, never the value.
 
-The routes: `PATCH /api/v2/settings/general`, `/settings/public-endpoints`, `/settings/backup/schedule`, `/settings/auto-renewal`, `/settings/notifications`, `/settings/email` and `/settings/ct`; `PUT /api/v2/system/audit/retention`, `/system/audit/syslog`, `/system/alerts/expiry` and `/system/security/rate-limit`, `PATCH /api/v2/system/updates/settings`; `PUT /api/v2/mtls/settings` and `/reports/schedule`; the settings, EAB credentials, devices, domains and local domains of ACME, and the ACME client settings; the configuration of EST, SCEP and the TSA, SCEP profiles and Intune applications, Windows enrollment profiles and their settings; the CRL schedule, automation and delta settings of a CA; webhooks, API keys, users, custom roles, groups and policies. The other routes keep ignoring a field they do not know.
+The routes: `PATCH /api/v2/settings/general`, `/settings/public-endpoints`, `/settings/backup/schedule`, `/settings/auto-renewal`, `/settings/notifications`, `/settings/email` and `/settings/ct`; `PUT /api/v2/system/audit/retention`, `/system/audit/syslog`, `/system/alerts/expiry` and `/system/security/rate-limit`, `PATCH /api/v2/system/updates/settings`; `PUT /api/v2/mtls/settings` and `/reports/schedule`; the settings, EAB credentials, devices, domains and local domains of ACME, and the ACME client settings; the configuration of EST, SCEP and the TSA, SCEP profiles and Intune applications, Windows enrollment profiles and their settings; the CRL schedule, automation and delta settings of a CA; webhooks, API keys, users, custom roles, groups, policies and SSO providers. The other routes keep ignoring a field they do not know.
 
 ### Sorting
 
@@ -4578,7 +4578,7 @@ PUT /api/v2/system/security/rate-limit
 GET /api/v2/system/security/rate-limit/stats
 POST /api/v2/system/security/rate-limit/reset
 ```
-`GET` (`read:settings`) returns `config` and `stats`. `PUT` (`admin:system`) takes any of:
+`GET` (`read:settings`) returns `config` and `stats`. `PUT` (`admin:system`) takes any of the fields below, at the top level. `config` and `stats` may be sent back as read and change nothing; a `config` that differs from the current one returns `400`:
 
 ```json
 {
@@ -5847,6 +5847,8 @@ Content-Type: application/json
 ```
 
 Additional fields depend on `provider_type` (ldap, oauth2, saml).
+
+The body of a creation and of an update is judged whole (see [Request bodies](#request-bodies)): an unknown field, or a text where a boolean is expected (`"enforce_2fa": "false"`), returns `400` with its name and nothing is saved. The fields of another provider type are accepted and have no effect. `oauth2_scopes` is a list, or a text separated by blanks; `ldap_port` is between 1 and 65535.
 
 `name` is required and must be text that is not blank; a creation or an update with an empty, blank, null or non-text `name` returns `400`.
 

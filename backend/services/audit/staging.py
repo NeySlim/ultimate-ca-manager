@@ -25,7 +25,7 @@ from models import db, AuditLog
 from utils.datetime_utils import utc_now
 from utils.nul_text import NUL, escape_nul
 from utils.trusted_proxy import client_ip
-from .chain import append_entry
+from .chain import append_entries
 from .on_behalf import with_approval
 
 logger = logging.getLogger(__name__)
@@ -139,24 +139,35 @@ def stage_audit_entry(purge_from=None, **fields):
     already issued a certificate must not answer an error because of its own
     ledger. `purge_from` marks a purge record (see `append_entry`).
     """
+    staged = stage_audit_entries([fields], purge_from)
+    return staged[0] if staged else None
+
+
+def stage_audit_entries(entries, purge_from=None):
+    """The same for several entries (one dict of fields each), written in one insert: what a bulk
+    operation records takes the ledger, and SQLite's write lock, for one statement and not for each."""
+    if not entries:
+        return []
     try:
-        fields.setdefault('timestamp', utc_now())
-        fields.setdefault('success', True)
-        fields['details'], fields['username'] = with_approval(fields.get('details'), fields.get('username'))
-        entry = AuditLog(**fields)
-
-        if has_request_context():
-            if entry.ip_address is None:
-                entry.ip_address = client_ip()
-            if entry.user_agent is None:
-                entry.user_agent = request.headers.get('User-Agent', '')
-
-        fit_to_columns(entry)
-        staged = append_entry(entry, purge_from=purge_from)
+        built = [_built(dict(fields)) for fields in entries]
+        staged = append_entries(built, purge_from=purge_from)
         session = db.session()
         tx = session.get_nested_transaction() or session.get_transaction()
-        session.info.setdefault(_PENDING_SYSLOG, []).append((tx, _staged_copy(entry)))
+        session.info.setdefault(_PENDING_SYSLOG, []).extend((tx, _staged_copy(entry)) for entry in staged)
         return staged
     except Exception:
         logger.warning("An audit entry could not be staged", exc_info=True)
-        return None
+        return []
+
+
+def _built(fields):
+    fields.setdefault('timestamp', utc_now())
+    fields.setdefault('success', True)
+    fields['details'], fields['username'] = with_approval(fields.get('details'), fields.get('username'))
+    entry = AuditLog(**fields)
+    if has_request_context():
+        if entry.ip_address is None:
+            entry.ip_address = client_ip()
+        if entry.user_agent is None:
+            entry.user_agent = request.headers.get('User-Agent', '')
+    return fit_to_columns(entry)

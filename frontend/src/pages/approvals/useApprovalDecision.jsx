@@ -12,10 +12,11 @@ import { BulkOutcome, runEach } from '../../components/work'
 import { approvalsService } from '../../services'
 import { useNotification } from '../../contexts'
 import { useOpenEntity } from '../../hooks/useOpenEntity'
+import { useWebSocket } from '../../hooks/useWebSocket'
 import { showNotices } from '../../lib/notices'
 import { cabfRefusalOf } from '../../lib/cabf'
 import { reportFailure, showCabfRefusal } from '../../lib/cabfReport'
-import { approvedLocalOnlyRevocationWarning, previousRevokedText, warnLeftValid } from '../../lib/revocationOutcome'
+import { approvedLocalOnlyRevocationWarning, previousRevokedText, warnOfRevocation } from '../../lib/revocationOutcome'
 import { loadCaIndex, requestTitle, requesterOf } from './approvalModel'
 import { DecisionTerms } from './RequestTerms'
 import { TERMS_CHANGED_PROBLEM } from './useRequestTerms'
@@ -38,6 +39,7 @@ export const REASON_MAX = 200
 export function useApprovalDecision({ onDone, refocus } = {}) {
   const { t } = useTranslation()
   const { showSuccess, showError, showWarning, showConfirm } = useNotification()
+  const { muteToasts } = useWebSocket()
   const openEntity = useOpenEntity()
   const [ask, setAsk] = useState(null) // { kind: 'approve'|'reject', requests }
   const [comment, setComment] = useState('')
@@ -85,13 +87,13 @@ export function useApprovalDecision({ onDone, refocus } = {}) {
       showSuccess(t('approvals.work.toast.rejectedOne', { id: req.id }))
       return
     }
+    // The event of what the approval does says less than its answer
+    muteToasts(undefined, { reloads: true })
     const result = await approvalsService.approve(req.id, comment.trim() || undefined, digests[req.id])
     const d = result?.data
     if (d?.certificate_issued && d.certificate?.revoked) {
       showSuccess([t('approvals.revocationPerformed'), previousRevokedText(d.certificate, t)].filter(Boolean).join('. '))
-      const localOnly = approvedLocalOnlyRevocationWarning(d.certificate, t)
-      if (localOnly) showWarning(localOnly)
-      warnLeftValid(d.certificate, t, showWarning)
+      warnOfRevocation([approvedLocalOnlyRevocationWarning(d.certificate, t)], d.certificate, t, showWarning)
     } else if (d?.certificate_issued) {
       showSuccess(t('approvals.certificateIssued'))
       showNotices(result, showWarning)

@@ -3,6 +3,7 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import { expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) }))
+vi.mock('../useWebSocket', () => ({ useWebSocket: () => ({ muteToasts: vi.fn() }) }))
 vi.mock('../../contexts', () => ({ useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn(), showWarning: vi.fn(), showInfo: vi.fn() }) }))
 const cas = vi.hoisted(() => ({}))
 vi.mock('../../services', () => ({ casService: cas, certificatesService: {}, csrsService: {}, templatesService: {}, usersService: {} }))

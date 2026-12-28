@@ -2,6 +2,7 @@
 it adds a CA to those sshd trusts, for every user, and leaves the server as it was when sshd refuses.
 Against a stand-in for sshd, and against the real one where the host has it."""
 import getpass
+import json
 import os
 import shutil
 import subprocess
@@ -177,6 +178,22 @@ def test_the_host_script_sets_the_certificate_outside_a_match_block(server):
         assert out.returncode == 0, out.stdout + out.stderr
     assert server.value('hostcertificate') == str(server.ssh / 'ssh_host_ed25519_key-cert.pub')
     assert (server.ssh / 'ssh_ca_keys' / 'host_ca.pub').read_text().splitlines() == [KEYS['first'], KEYS['second']]
+
+
+def test_the_command_the_host_script_shows_runs_once_pasted(server):
+    """Its line breaks are those of a shell: one curl, with every header and the body."""
+    shown = [line.split('[INFO]', 1)[1].split('  ', 1)[1] for line in server.run('first', ca_type='host').stdout.splitlines()
+             if '[INFO]' in line]
+    start = next(i for i, line in enumerate(shown) if 'curl ' in line)
+    end = next(i for i, line in enumerate(shown) if i >= start and ' -d ' in line)
+    pasted = '\n'.join(shown[start:end + 1]).replace('\x1b[0m', '')
+    for blank, value in (('<ucm-server>', 'ucm.test'), ('<api-key>', 'k'), (f"<contents of {server.ssh}/ssh_host_ed25519_key.pub>", 'pub')):
+        pasted = pasted.replace(blank, value)
+    out = subprocess.run(['sh', '-ec', 'curl() { printf "%s\\n" "$@"; }\n' + pasted], capture_output=True, text=True)
+    assert (out.returncode, out.stderr) == (0, ''), pasted
+    args = out.stdout.splitlines()
+    assert 'https://ucm.test/api/v2/ssh/certificates' in args and args.count('-H') == 2
+    assert json.loads(args[args.index('-d') + 1])['public_key'] == 'pub'
 
 
 @pytest.mark.skipif(not (os.getenv('UCM_TEST_SSHD') and SSHD and shutil.which('ssh')), reason='needs UCM_TEST_SSHD=1, sshd and ssh')

@@ -7,6 +7,7 @@ from models import db, CA
 from services.cabf import CabfRefused
 from services.ad_connector import renewal_identity
 from services.ca_service import CAService
+from services.cert.issued_lookup import san_identity_matches
 from services.ca.ca_signing import AlreadySuperseded, IssuerWithdrawn, RenewedRevoked, SubjectTaken
 from services.est_key_generator import DelegateRenewedMeanwhile
 from services import est_presented
@@ -252,17 +253,6 @@ def _san_values(cert_or_csr):
         return None
     return {(type(name).__name__, str(getattr(name, 'value', name)))
             for name in ext.value}
-
-
-def _reenroll_san_matches(client_cert_obj, csr):
-    """RFC 7030 §4.2.2: re-enroll must keep the same identity. Compare SANs
-    as sets (clients reorder entries and toggle criticality when regenerating
-    CSRs); a CSR without SAN is accepted and renews the certificate's own SAN."""
-    csr_san = _subject_alt_name(csr)
-    if csr_san is None:
-        return True
-    cert_san = _subject_alt_name(client_cert_obj)
-    return est_presented.san_keys(csr_san.value) == est_presented.san_keys(cert_san.value if cert_san else ())
 
 
 def _copy_csr_extensions(builder, csr):
@@ -732,20 +722,19 @@ def _request_ref(ca, csr, operation, identity):
     return protocol_approval.make_ref('est', operation, ca.id, identity, protocol_approval.csr_ref(csr))
 
 
-def _approved_delivery(ca, csr, operation, identity, renewed_revoked=False):
+def _approved_delivery(ca, csr, operation, identity, renewed):
     """The answer to an approved request not yet delivered, else None: its
-    certificate, or a 403 once it is closed because the renewed certificate
-    was revoked or its own went away (delivered, so never judged again)."""
+    certificate, or a 403 once it is closed because the *renewed* certificate was revoked,
+    its key compromised, or its own went away (delivered, so never judged again)."""
     from services import protocol_approval
     from models import Certificate
     approval = protocol_approval.find_protocol_request('est', _request_ref(ca, csr, operation, identity))
     if approval is None or approval.status != 'approved':
         return None
     row = db.session.get(Certificate, approval.certificate_id) if approval.certificate_id else None
-    if renewed_revoked or row is None or not row.crt:
-        protocol_approval.close_withdrawn(
-            approval, protocol_approval.RENEWED_REVOKED if renewed_revoked
-            else protocol_approval.CERTIFICATE_WITHDRAWN)
+    withdrawn = protocol_approval.renewal_withdrawal(ca, renewed)
+    if withdrawn or row is None or not row.crt:
+        protocol_approval.close_withdrawn(approval, withdrawn or protocol_approval.CERTIFICATE_WITHDRAWN)
         protocol_approval.mark_delivered(approval)
         return Response(protocol_approval.decision_reason(approval), status=403)
     cert = x509.load_pem_x509_certificate(base64.b64decode(row.crt), default_backend())
@@ -1034,7 +1023,7 @@ def simple_reenroll(label=None):
             if client_cert_obj.subject != csr.subject:
                 return _deny(client_cert_obj, 'CSR subject does not match client certificate',
                              'simplereenroll', asked)
-            if not _reenroll_san_matches(client_cert_obj, csr):
+            if not san_identity_matches(client_cert_obj, csr):
                 return _deny(client_cert_obj, 'CSR SubjectAltName does not match client certificate',
                              'simplereenroll', asked)
             # The presented certificate must be one THIS CA issued and still
@@ -1043,13 +1032,12 @@ def simple_reenroll(label=None):
             # (a revoked one, or one from another CA sharing the names,
             # used to be re-enrolled and even graced its EKUs and names)
             from services.cert.issued_lookup import (
-                OK, REVOKED, WINDOWS_PROFILE, protocol_renewal_status,
+                OK, WINDOWS_PROFILE, protocol_renewal_status,
             )
             renewed_row, status = protocol_renewal_status(ca, client_cert_obj)
             # An approved re-enrolment is delivered whatever the presented certificate
-            # became (superseded, expired, no longer on record); only a revocation closes it
-            delivered = _approved_delivery(ca, csr, 'reenroll', _est_identity(None),
-                                           renewed_revoked=status == REVOKED)
+            # became (superseded, expired, no longer on record), unless revoked or its key compromised
+            delivered = _approved_delivery(ca, csr, 'reenroll', _est_identity(None), client_cert_obj)
             if delivered is not None:
                 return delivered
             if status != OK:

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { approvedLocalOnlyRevocationWarning, bulkUnpublishedWarnings, leftValidWarnings, localOnlyRevocationWarning, previousRevokedText } from '../revocationOutcome'
+import { describe, it, expect, vi } from 'vitest'
+import { approvedLocalOnlyRevocationWarning, bulkUnpublishedWarnings, leftValidWarnings, localOnlyRevocationWarning, previousRevokedText, warnOfRevocation } from '../revocationOutcome'
 import { causeOf, publicationNotice } from '../revocationPublication'
 
 const t = (key) => key
@@ -45,6 +45,12 @@ describe('a revocation no client learns of', () => {
     expect(bulkUnpublishedWarnings({ success: [1] }, say)).toEqual([])
   })
 
+  it('counts the certificates of every authority a cause stops: the line names none', () => {
+    const data = { unpublished: [{ ...pending, ids: [1] }, { ...pending, cause: 'no_key', ids: [2] }, { ...pending, ids: [3, 4] }] }
+    expect(bulkUnpublishedWarnings(data, say)).toEqual([`revocation.publication.bulk(3|${C}|${T})`,
+      'revocation.publication.bulk(1|revocation.publication.cause.no_key|revocation.publication.todo.no_key)'])
+  })
+
   it('reads a cause it does not know as a signature that failed', () => {
     expect(causeOf('later', say).cause).toBe('revocation.publication.cause.signing_error')
   })
@@ -71,5 +77,16 @@ describe('what a revocation takes and leaves valid', () => {
     expect(left([1, 2, 3, 4, 5, 6, 7].map(cert), false)[0]).toContain('c5 (#5), bulk.andMore(2)')
     // A later batch of the selection revoked it
     expect(left([cert(1)], false, [1])).toEqual([])
+  })
+
+  it('makes one message of it all, which stays when something is left valid', () => {
+    const told = (lines, data, said) => { const show = vi.fn(); warnOfRevocation(lines, data, say, show, said); return show.mock.calls }
+    const left = { previous_revoked: [cert(26)], previous_not_revoked: [cert(27)] }
+    expect(told(['not published', null], left)).toEqual([['previousVersions.notRevoked(1B)\nnot published', 0]])
+    expect(told(['not published'], {})).toEqual([['not published']])
+    expect(told([null], {})).toEqual([])
+    // The server's own message names them already
+    expect(told(['Not told to the CA. Not revoked: 27', previousRevokedText(left, say)], left, 'Not told to the CA. Not revoked: 27'))
+      .toEqual([['Not told to the CA. Not revoked: 27', 0]])
   })
 })

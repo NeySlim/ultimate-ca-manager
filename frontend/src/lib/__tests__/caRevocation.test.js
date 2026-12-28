@@ -5,7 +5,7 @@ const t = (key) => key
 const report = (data) => {
   const said = { showSuccess: vi.fn(), showWarning: vi.fn() }
   reportCaRevocation({ data }, 'done', { t, ...said })
-  return { success: said.showSuccess.mock.calls.flat(), warnings: said.showWarning.mock.calls.flat() }
+  return { success: said.showSuccess.mock.calls.flat(), warnings: said.showWarning.mock.calls.map(([message]) => message) }
 }
 
 describe('reportCaRevocation', () => {
@@ -16,9 +16,10 @@ describe('reportCaRevocation', () => {
       key_certificates: { still_valid: [{}] },
     })
     expect(success).toEqual([])
-    expect(warnings).toHaveLength(3)
-    expect(warnings[0]).toContain('revocation.publication.todo.ca_offline')
-    expect(warnings.slice(1)).toEqual(['cas.revokeWarnings.other_crl_not_regenerated', 'cas.keyCerts.left'])
+    expect(warnings).toHaveLength(1)  // one message: raised apart, only the last would be read
+    const lines = warnings[0].split('\n')
+    expect(lines[0]).toContain('revocation.publication.todo.ca_offline')
+    expect(lines.slice(1)).toEqual(['cas.revokeWarnings.other_crl_not_regenerated', 'cas.keyCerts.left'])
   })
 
   it('says a success and the warnings once clients learn it', () => {

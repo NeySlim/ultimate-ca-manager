@@ -130,6 +130,6 @@ describe('DUP-FE-006 — the provider wires t() into the socket event handler', 
       onEvent({ type: EventType.CERTIFICATE_ISSUED, data: { cn: 'web.example.com' } })
     })
 
-    expect(notify.showSuccess).toHaveBeenCalledWith('Certificat émis : web.example.com')
+    expect(notify.showSuccess).toHaveBeenCalledWith('Certificat émis : web.example.com', { event: true })
   })
 })

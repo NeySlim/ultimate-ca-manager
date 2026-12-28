@@ -212,6 +212,17 @@ def test_a_rate_limit_names_its_unknown_field(auth_client, unchanged):
     assert unchanged()
 
 
+def test_the_rate_limits_read_can_be_sent_back_and_set_nothing_in_silence(auth_client, unchanged):
+    """The GET nests what the PUT takes at the top level: a nested change is told, never lost."""
+    path = '/api/v2/system/security/rate-limit'
+    read = get_json(auth_client.get(path))['data']
+    assert auth_client.put(path, json=read).status_code == 200
+    assert get_json(auth_client.get(path))['data']['config'] == read['config']
+    read['config']['enabled'] = not read['config']['enabled']
+    _refused(auth_client.put(path, json=read), 'config')
+    assert get_json(auth_client.get(path))['data']['config']['enabled'] is not read['config']['enabled']
+
+
 # --- API keys ---------------------------------------------------------------
 
 KEYS = '/api/v2/account/apikeys'

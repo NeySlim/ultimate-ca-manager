@@ -7,6 +7,7 @@ import { renderHook, act } from '@testing-library/react'
 
 const warned = vi.hoisted(() => vi.fn())
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) }))
+vi.mock('../useWebSocket', () => ({ useWebSocket: () => ({ muteToasts: vi.fn() }) }))
 vi.mock('../../contexts', () => ({
   useNotification: () => ({ showSuccess: vi.fn(), showError: vi.fn(), showWarning: warned, showInfo: vi.fn() }),
 }))
@@ -51,13 +52,17 @@ describe('useBulkAction data-changed', () => {
   it('warns of the revocations of the selection no client learns of', async () => {
     warned.mockClear()
     await run('revoke', { success: [1, 3], failed: [], unpublished: [{ status: 'pending', cause: 'ca_offline', ids: [1, 3] }] })
-    expect(warned).toHaveBeenCalledWith('revocation.publication.bulk')
+    expect(warned).toHaveBeenCalledTimes(1)
+    expect(warned.mock.calls[0][0].split('\n')).toEqual(['revocation.publication.bulk', 'revocation.bulkRelatedRevoked'])
   })
 
   it('warns of what stays valid on a compromised key', async () => {
     warned.mockClear()
-    await run('revoke', { success: [1, 3], failed: [], same_key_certificates: { certificates: [{ id: 9, name: 'twin' }], others: false } })
-    expect(warned).toHaveBeenCalledWith('revocation.sameKey', 0)
+    await run('revoke', { success: [1, 3], failed: [], same_key_certificates: { certificates: [{ id: 9, name: 'twin' }], others: false },
+      unpublished: [{ status: 'pending', cause: 'ca_offline', ids: [1] }] })
+    // One message, which stays: raised apart, the later would cover it
+    expect(warned).toHaveBeenCalledTimes(1)
+    expect(warned).toHaveBeenCalledWith(expect.stringMatching(/^revocation\.sameKey\n(.*\n)?revocation\.publication\.bulk/), 0)
   })
 
   it('leaves out a member kept out of the revocation or one the server did not revoke', async () => {

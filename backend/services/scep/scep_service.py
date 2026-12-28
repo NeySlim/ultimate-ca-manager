@@ -1233,6 +1233,8 @@ class SCEPService:
             return 'Policy violation: ' + '; '.join(policy_violations)
         try:
             refuse_malformed_request(csr.subject, _csr_san_names(csr), renewal_of)
+            if renewal_of is not None:
+                self._issued_ekus(csr, renewal_of)  # none of the usages the certificate carries
         except RequestRejected as e:
             return str(e)
         return None
@@ -1279,7 +1281,7 @@ class SCEPService:
                 )
 
             from services.cert.issued_lookup import (
-                OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, WINDOWS_PROFILE,
+                COMPROMISED_KEY, OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, WINDOWS_PROFILE,
                 protocol_renewal_status,
             )
             row, status = protocol_renewal_status(self.ca, signer_cert)
@@ -1336,6 +1338,7 @@ class SCEPService:
                         EXPIRED: "Renewal: signer certificate is expired",
                         NOT_YET_VALID: "Renewal: signer certificate is not yet valid",
                         SUPERSEDED: "Renewal: signer certificate has been superseded by a newer one",
+                        COMPROMISED_KEY: "Renewal: the key of the signer certificate was revoked as compromised",
                     }.get(status, "Renewal: signer certificate is not recognized"),
                 )
             # UCM policy, not an RFC 8894 rule: a renewal keeps the identity,
@@ -1478,8 +1481,8 @@ class SCEPService:
         """``(certificate, approval still to mark delivered)`` of a request
         *approval* approved, as EST and WSTEP deliver theirs. One delivered
         is never judged again; otherwise no certificate when its row went
-        away or the certificate it renews was revoked, and the request (with
-        its approval) is then closed."""
+        away or the certificate it renews was revoked or its key compromised,
+        and the request (with its approval) is then closed."""
         from services import protocol_approval
         cert = Certificate.query.filter_by(refid=existing.cert_refid).first() if existing.cert_refid else None
         if protocol_approval.request_data(approval).get('delivered_at'):
@@ -1490,11 +1493,9 @@ class SCEPService:
         if cert is None or not cert.crt:
             reason = protocol_approval.CERTIFICATE_WITHDRAWN
         elif existing.renewal_of:
-            # Only a revocation refuses it: expired or no longer on record still delivers
-            from services.cert.issued_lookup import REVOKED, issued_certificate_status
+            # Expired or no longer on record still delivers
             renewed = x509.load_pem_x509_certificate(base64.b64decode(existing.renewal_of), default_backend())
-            if issued_certificate_status(self.ca, renewed)[1] == REVOKED:
-                reason = protocol_approval.RENEWED_REVOKED
+            reason = protocol_approval.renewal_withdrawal(self.ca, renewed)
         if reason is None:
             return x509.load_pem_x509_certificate(base64.b64decode(cert.crt), default_backend()), approval
         existing.status = "rejected"
@@ -1581,6 +1582,41 @@ class SCEPService:
         refuse_taken_subject(self.ca, issued, own=[row], renews=renews, requester_sid=sid,
                              source='scep')
 
+    def _template_extensions(self) -> dict:
+        """The profile template's ``extensions_template``, {} without one."""
+        raw = self.template.extensions_template if self.template is not None else None
+        try:
+            for _ in range(2):  # tolerate double-encoded JSON
+                if isinstance(raw, str):
+                    raw = json.loads(raw)
+        except (ValueError, TypeError):
+            return {}
+        return raw if isinstance(raw, dict) else {}
+
+    def _issued_ekus(self, csr, renewal_of) -> list:
+        """The usages of the certificate: the profile template's when it sets some, else those the CSR
+        asks for, a renewal keeping within its certificate's own (``est_presented.request_usages``)."""
+        from services import est_presented
+        from utils.eku_validation import PROTOCOL_UNBINDABLE_EKU_OIDS, normalize_extra_ekus, to_object_identifiers
+        names = self._template_extensions().get('extended_key_usage')
+        if not (isinstance(names, list) and names):
+            return est_presented.request_usages(est_presented.usages_of(csr), renewal_of)
+        oids, error = normalize_extra_ekus(names)
+        if error:
+            raise ValueError(f"Invalid template EKUs: {error}")
+        # Smartcard Logon is the one purpose a SCEP profile may still
+        # issue, when Intune validates the requester's identity (the
+        # subject and names are then Intune's, not the enrollee's)
+        tolerated = {'1.3.6.1.4.1.311.20.2.2'} if self.intune_client is not None else set()
+        refused = [o for o in oids if o in PROTOCOL_UNBINDABLE_EKU_OIDS and o not in tolerated]
+        if refused:
+            # A binding saved before the rule existed: never issued to a
+            # SCEP enrollee, whatever the template says (same as ACME)
+            logger.warning("SCEP: template EKU(s) %s are not issuable to a SCEP enrollee; dropped", refused)
+        kept = to_object_identifiers([o for o in oids if o not in refused])
+        # Nothing left: the CSR's own wishes do not slip back in
+        return kept or est_presented.request_usages(None, renewal_of)
+
     def _auto_approve_request(
         self,
         scep_req: SCEPRequest,
@@ -1600,11 +1636,14 @@ class SCEPService:
         from utils.ca_signing_window import check_issuer_window
         check_issuer_window(self.ca_cert)
         if renewal_of is not None:
-            # A manual approval may come after the renewed certificate was revoked
-            from services.cert.issued_lookup import REVOKED, WINDOWS_PROFILE, protocol_renewal_status
+            # A manual approval may come after the renewed certificate or its key was revoked
+            from services.cert.issued_lookup import (
+                COMPROMISED_KEY, REVOKED, WINDOWS_PROFILE, protocol_renewal_status)
             status = protocol_renewal_status(self.ca, renewal_of)[1]
             if status == REVOKED:
                 raise SCEPRequestRefused('Signing certificate has been revoked')
+            if status == COMPROMISED_KEY:
+                raise SCEPRequestRefused('The key of the signing certificate was revoked as compromised')
             if status == WINDOWS_PROFILE:
                 from services.windows_profiles import PROTOCOL_RENEWAL_REFUSED
                 raise SCEPRequestRefused(PROTOCOL_RENEWAL_REFUSED)
@@ -1629,22 +1668,12 @@ class SCEPService:
         # Profile template (issue #228): its validity and KU/EKU govern
         # issuance for this endpoint — the operator bound this policy to the
         # profile explicitly. Parsed once here, applied below.
-        tpl_ext = {}
+        tpl_ext = self._template_extensions()
         validity_seconds = int(validity_days) * SECONDS_PER_DAY
         if self.template is not None:
             # The template's exact duration (#477), else its days; never one without expiry (#497)
             from utils.no_expiry import protocol_seconds
             validity_seconds = protocol_seconds(self.template) or validity_seconds
-            raw_ext = self.template.extensions_template
-            try:
-                for _ in range(2):  # tolerate double-encoded JSON
-                    if isinstance(raw_ext, str):
-                        import json as _json
-                        raw_ext = _json.loads(raw_ext)
-                if isinstance(raw_ext, dict):
-                    tpl_ext = raw_ext
-            except (ValueError, TypeError):
-                tpl_ext = {}
 
         validity_seconds = self._policy_validity(csr, validity_seconds)
         # A CA in CA/Browser Forum mode: a configured duration capped under BR 6.3.2, the reserved
@@ -1688,59 +1717,14 @@ class SCEPService:
             .not_valid_after(not_after)
         )
 
-        # Copy SAN / Key Usage / Extended Key Usage from CSR.
-        # CRITICAL: do NOT copy KU/EKU verbatim — a malicious SCEP client can
-        # request keyCertSign/cRLSign or arbitrary EKUs in its CSR. Even
-        # though we hardcode BasicConstraints(ca=False) below, downstream
-        # validators that trust KeyUsage flags (or EKU like 1.3.6.1.5.5.7.3.X)
-        # would accept the issued cert for purposes the operator never
-        # authorised. Whitelist what an end-entity SCEP cert may legitimately
-        # carry.
-        # NB: OCSPSigning and timeStamping are deliberately EXCLUDED. A SCEP
-        # client that only knows the challenge password must not be able to mint
-        # an OCSP delegated-responder cert (which validators trust to sign OCSP
-        # responses for the whole CA) or a trusted timestamping cert.
-        _ALLOWED_EKU_OIDS = {
-            x509.ExtendedKeyUsageOID.SERVER_AUTH,
-            x509.ExtendedKeyUsageOID.CLIENT_AUTH,
-            x509.ExtendedKeyUsageOID.EMAIL_PROTECTION,
-            x509.ExtendedKeyUsageOID.CODE_SIGNING,
-            x509.ExtendedKeyUsageOID.IPSEC_IKE,
-        }
-        # Renewal at par: EKUs the authenticated client's current certificate
-        # already carries stay allowed — silently stripping them (e.g. a
-        # delegated OCSP responder or TSA cert renewing over SCEP) breaks the
-        # service downstream with no error anywhere.
-        if renewal_of is not None:
-            try:
-                old_eku = renewal_of.extensions.get_extension_for_oid(
-                    ExtensionOID.EXTENDED_KEY_USAGE
-                )
-                from utils.eku_validation import PROTOCOL_UNBINDABLE_EKU_OIDS
-                extra = {
-                    oid for oid in set(old_eku.value) - _ALLOWED_EKU_OIDS
-                    # As on the CSR trunk: a delegated responder, a timestamp
-                    # authority, an unrestricted or a logon certificate is
-                    # never renewed by an enrollee over SCEP, whatever the
-                    # previous certificate carried
-                    if oid.dotted_string not in PROTOCOL_UNBINDABLE_EKU_OIDS
-                }
-                if extra:
-                    logger.info(
-                        "SCEP renewal: preserving existing EKUs %s",
-                        [oid.dotted_string for oid in extra],
-                    )
-                    _ALLOWED_EKU_OIDS = _ALLOWED_EKU_OIDS | extra
-            except x509.ExtensionNotFound:
-                pass
+        # SAN, Key Usage and Extended Key Usage come from the CSR, capped: neither a CA bit nor a
+        # usage (OCSPSigning, timeStamping) that the challenge password alone must not give.
         # Template-governed KU/EKU (issue #228): when the serving profile is
         # bound to a template, the template's extensions replace whatever the
         # CSR requested — operator policy wins over enrollee wishes, in both
         # directions (the template may also grant EKUs the generic allowlist
         # would strip, because the operator explicitly configured them).
         tpl_ku_names = tpl_ext.get('key_usage') if isinstance(tpl_ext.get('key_usage'), list) else None
-        tpl_eku_names = (tpl_ext.get('extended_key_usage')
-                         if isinstance(tpl_ext.get('extended_key_usage'), list) else None)
         if tpl_ku_names:
             _ku_flag_map = {
                 'digitalsignature': 'digital_signature',
@@ -1760,32 +1744,10 @@ class SCEPService:
                     flags[attr] = True
             if any(flags.values()):
                 builder = builder.add_extension(x509.KeyUsage(**flags), critical=True)
-        if tpl_eku_names:
-            from utils.eku_validation import normalize_extra_ekus, to_object_identifiers
-            tpl_oids, tpl_err = normalize_extra_ekus(tpl_eku_names)
-            if tpl_err:
-                raise ValueError(f"Invalid template EKUs: {tpl_err}")
-            from utils.eku_validation import PROTOCOL_UNBINDABLE_EKU_OIDS
-            # Smartcard Logon is the one purpose a SCEP profile may still
-            # issue, when Intune validates the requester's identity (the
-            # subject and names are then Intune's, not the enrollee's)
-            tolerated = {'1.3.6.1.4.1.311.20.2.2'} if self.intune_client is not None else set()
-            refused = [o for o in tpl_oids if o in PROTOCOL_UNBINDABLE_EKU_OIDS and o not in tolerated]
-            if refused:
-                # A binding saved before the rule existed: never issued to a
-                # SCEP enrollee, whatever the template says (same as ACME)
-                logger.warning(
-                    "SCEP: template EKU(s) %s are not issuable to a SCEP "
-                    "enrollee; dropped", refused,
-                )
-                tpl_oids = [o for o in tpl_oids if o not in refused]
-            if tpl_oids:
-                tpl_eku_oids = to_object_identifiers(tpl_oids)
-                builder = builder.add_extension(
-                    x509.ExtendedKeyUsage(tpl_eku_oids),
-                    critical=False,
-                )
-                builder = add_ocsp_nocheck_if_responder(builder, tpl_eku_oids)
+        # Never without an ExtendedKeyUsage, usable for anything (RFC 5280 §4.2.1.12)
+        issued_ekus = x509.ExtendedKeyUsage(self._issued_ekus(csr, renewal_of))
+        builder = builder.add_extension(issued_ekus, critical=False)
+        builder = add_ocsp_nocheck_if_responder(builder, list(issued_ekus))
 
         try:
             for ext in csr_extensions(csr):
@@ -1814,29 +1776,6 @@ class SCEPService:
                         decipher_only=bool(ku.decipher_only) if safe_key_agreement else False,
                     )
                     builder = builder.add_extension(safe_ku, critical=True)
-                elif ext.oid == ExtensionOID.EXTENDED_KEY_USAGE:
-                    if tpl_eku_names:
-                        continue  # template governs Extended Key Usage
-                    safe_ekus = [oid for oid in ext.value if oid in _ALLOWED_EKU_OIDS]
-                    if not safe_ekus:
-                        # Every EKU the CSR requested was refused. Emitting no
-                        # ExtendedKeyUsage extension would hand back a certificate
-                        # unrestricted for every purpose (RFC 5280 §4.2.1.12);
-                        # fall back to a server/client device profile instead of
-                        # silently dropping it (same reasoning as sign_csr).
-                        safe_ekus = [
-                            x509.ExtendedKeyUsageOID.SERVER_AUTH,
-                            x509.ExtendedKeyUsageOID.CLIENT_AUTH,
-                        ]
-                        logger.warning(
-                            "SCEP: all CSR-supplied EKUs were refused; issuing "
-                            "with serverAuth+clientAuth instead of an "
-                            "unrestricted certificate"
-                        )
-                    builder = builder.add_extension(
-                        x509.ExtendedKeyUsage(safe_ekus), critical=False
-                    )
-                    builder = add_ocsp_nocheck_if_responder(builder, safe_ekus)
                 # All other extensions (BasicConstraints, NameConstraints,
                 # PolicyConstraints, AuthorityInfoAccess, custom OIDs, ...)
                 # from the CSR are silently dropped — they MUST be set by us
@@ -1844,9 +1783,8 @@ class SCEPService:
         except x509.ExtensionNotFound:
             pass
 
-        # A CSR that asked for neither gets the same defaults as the CSR
-        # trunk: a leaf without Key Usage is unrestricted (RFC 5280
-        # §4.2.1.3) and one without EKU is usable for anything
+        # A CSR without Key Usage gets the default of the CSR trunk: a leaf
+        # without it is unrestricted (RFC 5280 §4.2.1.3)
         present = {e.oid for e in builder._extensions}
         if ExtensionOID.KEY_USAGE not in present:
             builder = builder.add_extension(
@@ -1858,19 +1796,9 @@ class SCEPService:
                 ),
                 critical=True,
             )
-        if ExtensionOID.EXTENDED_KEY_USAGE not in present:
-            builder = builder.add_extension(
-                x509.ExtendedKeyUsage([
-                    x509.ExtendedKeyUsageOID.SERVER_AUTH,
-                    x509.ExtendedKeyUsageOID.CLIENT_AUTH,
-                ]),
-                critical=False,
-            )
         # The CA chain's NameConstraints (RFC 5280 §4.2.1.10), once the EKUs are
         # settled: they decide whether a dotted CN names a host, so a policy or
         # template EKU refusal comes first. renewal_of grants renewal at par.
-        issued_ekus = next(e.value for e in builder._extensions
-                           if e.oid == ExtensionOID.EXTENDED_KEY_USAGE)
         from services.trust_store.constraints_mixin import validate_name_constraints
         from utils.request_names import cert_type_for_ekus, cn_may_name_host
         cert_type = cert_type_for_ekus(issued_ekus)

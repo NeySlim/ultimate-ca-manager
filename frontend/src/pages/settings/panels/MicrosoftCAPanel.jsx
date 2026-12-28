@@ -70,7 +70,8 @@ export default function MicrosoftCAPanel({ hasPermission }) {
         handleMscaCreate={() => setEditing({})} handleMscaEdit={setEditing} handleMscaToggle={toggle} handleMscaTest={test} handleMscaSyncCrl={syncCrl}
         handleMscaPublishCrl={publishCrl} handleMscaInventorySync={syncInventory} handleMscaCaControl={setControlled} setMscaConfirmDelete={setRemoving} />
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={t(editing?.id ? 'msca.editConnection' : 'msca.addConnection')} size="lg">
-        <MscaConnectionForm connection={editing?.id ? editing : null} onSave={save} onCancel={() => setEditing(null)} />
+        <MscaConnectionForm connection={editing?.id ? editing : null} onSave={save} onCancel={() => setEditing(null)}
+          canReadFile={hasPermission('write:certificates')} />
       </Modal>
       <ConfirmModal open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={remove} title={t('common.confirmDelete')}
         message={t('msca.deleteConfirm')} confirmLabel={t('common.delete')} variant="danger" loading={busy} />

@@ -6,7 +6,7 @@
  * first place, so the reading is pinned here.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { noticesOf, showNotices } from '../notices'
+import { noticesOf, showNotices, showWarnings } from '../notices'
 
 describe('noticesOf', () => {
   it('reads the notices a response carries', () => {
@@ -45,5 +45,21 @@ describe('showNotices', () => {
     const showWarning = vi.fn()
     expect(showNotices({ data: { id: 1 } }, showWarning)).toBe(0)
     expect(showWarning).not.toHaveBeenCalled()
+  })
+})
+
+describe('showWarnings', () => {
+  const shown = (lines) => { const say = vi.fn(); showWarnings(lines, say); return say.mock.calls }
+
+  it('makes one message of several, longer on screen, each line once', () => {
+    expect(shown(['a', null, 'b', false, 'a'])).toEqual([['a\nb', 10000]])
+    expect(shown(['a'])).toEqual([['a']])
+    expect(shown([undefined, ''])).toEqual([])
+  })
+
+  it('counts the lines it leaves out: a batch never fills the screen', () => {
+    const [[message, duration]] = shown(Array.from({ length: 100 }, (_, i) => `#${i}`))
+    expect(message.split('\n')).toEqual(['#0', '#1', '#2', '#3', '#4', '#5', '… (+94)'])
+    expect(duration).toBe(20000)
   })
 })

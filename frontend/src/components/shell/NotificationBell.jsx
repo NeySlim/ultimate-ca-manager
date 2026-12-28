@@ -81,6 +81,8 @@ export function NotificationBell({ can }) {
   const titleRef = useRef(null)
   const canSettings = !!can?.hasPermission?.('read:settings')
   const mail = useMailState(canSettings && open)
+  // The list already says it: the foot keeps its link alone
+  const mailSaid = mail === 'mailNoServer' && items.some((item) => item.kind === 'alert_email_failing' && item.reason === 'no_server') ? null : mail
   const focusables = () => [...(panelRef.current?.querySelectorAll('a, button:not([disabled])') || [])]
 
   useEffect(() => {
@@ -267,9 +269,9 @@ export function NotificationBell({ can }) {
       <p className="sr-only" role="status">{said}</p>
       {canSettings && (
         <footer className="notif-foot">
-          <Icon name={mail === 'mailNoServer' ? 'warning' : 'send'} />
+          <Icon name={mailSaid === 'mailNoServer' ? 'warning' : 'send'} />
           <p>
-            {mail && <>{t(`shell.bell.${mail}`)} </>}
+            {mailSaid && <>{t(`shell.bell.${mailSaid}`)} </>}
             <Link className="text-link" to="/settings?tab=email" data-notif-settings="" onClick={() => close()}>{t('shell.bell.mailSettings')}</Link>
           </p>
         </footer>

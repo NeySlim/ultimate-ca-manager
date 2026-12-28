@@ -1026,31 +1026,37 @@ def find_existing_certificate(cert_info, cert):
     return held or _select_existing([c for c in candidates if not c.version_of_id], cert, 'certificate')
 
 
-def find_pending_csr_for_certificate(cert):
+def pending_csrs_by_key() -> dict:
+    """The pending CSR records of the instance by public key (SPKI), the newest first; a request nobody
+    can read is left out."""
+    from models import Certificate
+    from auth.ca_scope import ALL
+    from utils.cert_status import pending_requests
+    found = {}
+    for record in pending_requests(scope=ALL).order_by(Certificate.id.desc()).all():
+        try:
+            stored = record.csr
+            csr_pem = stored.encode('utf-8') if stored.startswith('-----BEGIN') else base64.b64decode(stored)
+            spki = _spki_of(x509.load_pem_x509_csr(csr_pem, default_backend()))
+        except Exception:
+            continue
+        found.setdefault(spki, []).append(record)
+    return found
+
+
+def find_pending_csr_for_certificate(cert, pending=None):
     """
     The pending CSR record (request stored, no certificate yet) whose public
     key is this certificate's, or None (#341).
 
     A certificate issued by an external CA for a CSR generated here has an
     issuer the CSR record never had, so subject/issuer matching cannot find
-    it; the key pair is the one thing the two share.
+    it; the key pair is the one thing the two share. *pending*: ``pending_csrs_by_key``
+    already read, for a caller asking for many certificates.
     """
-    from models import Certificate
     wanted = _spki_of(cert)
-    from auth.ca_scope import ALL
-    from utils.cert_status import pending_requests
-    pending = pending_requests(scope=ALL).order_by(Certificate.id.desc()).all()
-    for record in pending:
-        try:
-            stored = record.csr
-            csr_pem = stored.encode('utf-8') if stored.startswith('-----BEGIN') else base64.b64decode(stored)
-            csr = x509.load_pem_x509_csr(csr_pem, default_backend())
-            spki = _spki_of(csr)
-        except Exception:
-            continue
-        if spki == wanted and not _issued_for_request(record.csr, cert):
-            return record
-    return None
+    found = (pending_csrs_by_key() if pending is None else pending).get(wanted, ())
+    return next((record for record in found if not _issued_for_request(record.csr, cert)), None)
 
 
 def _issued_for_request(stored_csr, cert):

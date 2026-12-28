@@ -235,16 +235,16 @@ def _rstr(body):
     return Response(body, status=200, content_type=f'{SOAP_XML_MIME}; charset=utf-8')
 
 
-def _renewed_certificate_standing(ca, approval):
-    """An approved renewal is refused only when the certificate it renews
-    was revoked; any other status (expired, no longer on record) delivers it."""
+def _renewal_withdrawn(ca, approval):
+    """Why an approved renewal is refused, the certificate it renews revoked or its key compromised;
+    None for any other status (expired, no longer on record), which delivers it."""
     from services import protocol_approval
     from services.wstep.approval import _held_profile
     data = protocol_approval.request_data(approval)
     renewal_of = data.get('renewal_of')
     if not renewal_of:
-        return True
-    return not wstep_service.renewed_certificate_revoked(
+        return None
+    return wstep_service.renewed_certificate_withdrawn(
         ca, x509.load_pem_x509_certificate(renewal_of.encode()), profile=_held_profile(data))
 
 
@@ -269,8 +269,8 @@ def _answer_held(ca, parsed, approval):
         cert = issued_certificate(approval)
         if cert is None:
             protocol_approval.close_withdrawn(approval)
-        elif not _renewed_certificate_standing(ca, approval):
-            protocol_approval.close_withdrawn(approval, protocol_approval.RENEWED_REVOKED)
+        elif (withdrawn := _renewal_withdrawn(ca, approval)) is not None:
+            protocol_approval.close_withdrawn(approval, withdrawn)
         else:
             body = build_issue_response(cert, relates_to=parsed.message_id, request_id=approval.id,
                                         cmc_response_der=_cmc_response_der_for(ca, cert, parsed))

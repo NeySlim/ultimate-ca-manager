@@ -46,6 +46,7 @@ _KEY_MATERIAL_MARKERS = ('signing key', 'KEY_ENCRYPTION_KEY', 'HSM')
 GENERIC_ISSUE_ERROR = 'Certificate issuance failed. Check server logs.'
 CERTIFICATE_WITHDRAWN = 'Certificate withdrawn'
 RENEWED_REVOKED = 'Renewed certificate revoked'
+RENEWED_COMPROMISED = 'Key of the renewed certificate compromised'
 REFUSED_AT_ISSUANCE = 'Refused at issuance'
 
 
@@ -393,7 +394,7 @@ def close_request(approval, reason: str, *, user_id=None, username: str = 'syste
 
 def close_withdrawn(approval, reason: str = CERTIFICATE_WITHDRAWN) -> None:
     """Close an approved request that can no longer be delivered (its
-    certificate went away, the certificate it renews was revoked): rejected,
+    certificate went away, ``renewal_withdrawal``): rejected,
     so the client hears *reason*, a fixed text."""
     data = request_data(approval)
     data['closed_reason'] = reason
@@ -402,12 +403,18 @@ def close_withdrawn(approval, reason: str = CERTIFICATE_WITHDRAWN) -> None:
     close_request(approval, reason)
 
 
+def renewal_withdrawal(ca, renewed):
+    """The fixed text that closes an approved renewal of *renewed* before its delivery, or None."""
+    from services.cert.issued_lookup import COMPROMISED_KEY, REVOKED, renewal_withdrawn
+    return {REVOKED: RENEWED_REVOKED, COMPROMISED_KEY: RENEWED_COMPROMISED}.get(renewal_withdrawn(ca, renewed))
+
+
 def decision_reason(approval) -> str:
     """What the client is told about a request that will not be issued: a
     fixed text, the approver's comment stays server side (vote, audit, webhook)."""
     data = request_data(approval)
     closed_reason = data.get('closed_reason')
-    if closed_reason in (CERTIFICATE_WITHDRAWN, RENEWED_REVOKED, REFUSED_AT_ISSUANCE):
+    if closed_reason in (CERTIFICATE_WITHDRAWN, RENEWED_REVOKED, RENEWED_COMPROMISED, REFUSED_AT_ISSUANCE):
         return closed_reason
     if data.get('refusal'):
         # Closed by the issuance itself, whose own text stays server side

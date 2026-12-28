@@ -1,5 +1,6 @@
 import { causeOf, publicationWarning } from './revocationPublication'
 import { serialHex } from './certificateDetail'
+import { showWarnings } from './notices'
 
 const NAMED = 5
 const listed = (names, t) => [...names.slice(0, NAMED), ...(names.length > NAMED ? [t('bulk.andMore', { count: names.length - NAMED })] : [])].join(', ')
@@ -9,10 +10,13 @@ const serials = (rows, t) => listed(rows.map((row) => serialHex(row.serial_numbe
 export const previousRevokedText = (data, t) => (data?.previous_revoked?.length
   ? t('previousVersions.revokedToo', { serials: serials(data.previous_revoked, t) }) : null)
 
-/** Says what a revocation leaves valid, in one message that stays until it is closed: it asks for an action. */
-export function warnLeftValid(data, t, showWarning) {
-  const lines = leftValidWarnings(data, t)
-  if (lines.length) showWarning(lines.join(' '), 0)
+/** What a revocation answers beside its success, as one message: *lines* (falsy ones dropped), after what it
+ * leaves valid, which asks for an action: the message then stays until it is closed. *said*, the server's own
+ * message, names all of it already when it is one of the lines. */
+export function warnOfRevocation(lines, data, t, showWarning, said) {
+  const left = leftValidWarnings(data, t)
+  showWarnings(said && lines.includes(said) ? lines.filter((line) => line !== previousRevokedText(data, t)) : [...left, ...lines],
+    showWarning, { stays: left.length > 0 })
 }
 
 /** What a revocation leaves valid: previous versions it failed on, other certificates of a compromised key. */
@@ -61,11 +65,15 @@ export function bulkLocalOnlyRevocationWarning(data, t, reason) {
   return t('revocation.bulkRevokedLocallyOnly', { count: ids.length, ids: ids.map(id => `#${id}`).join(', ') })
 }
 
-// The certificates of a bulk revocation no client learns of yet, one line per authority and cause
+// The certificates of a bulk revocation no client learns of yet, one line per cause: it names no authority
 export function bulkUnpublishedWarnings(data, t) {
-  return (data?.unpublished || []).filter((group) => group.status !== 'local').map((group) => {
-    const { cause, todo } = causeOf(group.cause, t)
-    return t('revocation.publication.bulk', { count: group.ids.length, cause, todo })
+  const counts = new Map()
+  for (const group of data?.unpublished || []) {
+    if (group.status !== 'local') counts.set(group.cause, (counts.get(group.cause) || 0) + group.ids.length)
+  }
+  return [...counts].map(([code, count]) => {
+    const { cause, todo } = causeOf(code, t)
+    return t('revocation.publication.bulk', { count, cause, todo })
   })
 }
 

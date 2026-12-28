@@ -264,9 +264,9 @@ describe('OperationsPage bulk revocation of hybrid pair members', () => {
       notices: [{ id: 3, notices: ['Certificate 3 was renewed without its RelatedCertificate extension', 'Validity cut'] }] } })
     const dialog = await openBulk('common.renew')
     confirm(dialog, 'common.renew')
-    await waitFor(() => expect(mocks.showWarning).toHaveBeenCalledWith(
-      '#3: Certificate 3 was renewed without its RelatedCertificate extension'))
-    expect(mocks.showWarning).toHaveBeenCalledWith('#3: Validity cut')
+    await waitFor(() => expect(mocks.showWarning).toHaveBeenCalledTimes(1))
+    expect(mocks.showWarning.mock.calls[0][0].split('\n')).toEqual([
+      '#3: Certificate 3 was renewed without its RelatedCertificate extension', '#3: Validity cut'])
   })
 
   it('shows no notice when the server gave none', async () => {
