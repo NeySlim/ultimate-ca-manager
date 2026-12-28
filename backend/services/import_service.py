@@ -17,6 +17,7 @@ from utils.key_codec import MalformedKey, load_private_key_any, private_key_to_p
 from utils.pkcs12_import import refuse_pkcs12_import
 from utils.certificate_readability import (UnreadableCertificate, load_certificate, raise_if_not_der,  # noqa: F401  # re-exported for the routes
                                             require_readable_extensions)
+from services import compromised_keys
 from services.smart_import.parser import PasswordNotTried, inspected_key, open_pkcs12
 
 
@@ -255,6 +256,7 @@ class CrossCertificateImport(AmbiguousImportTarget):
 class ImportConflict(ValueError):
     """The record cannot be updated from the imported certificate; nothing was changed."""
     code = None
+    problem_type = None
 
     @property
     def details(self):
@@ -284,6 +286,50 @@ class CAOffline(ImportConflict):
 class CAChangedMeanwhile(ImportConflict):
     """The CA's key, certificate, pending state or renewal request changed between a decision and its lock (#504)."""
     code = 'ca_changed'
+
+
+class CAKeyCompromised(ImportConflict):
+    """The key of the certificate was revoked as compromised: no CA takes another certificate of it."""
+    code = 'ca_key_compromised'
+    problem_type = compromised_keys.PROBLEM_TYPE
+
+    def __init__(self, refusal):
+        super().__init__(compromised_keys.told(refusal))
+        self._named = compromised_keys.named(refusal) or {}
+
+    @property
+    def details(self):
+        return {**self._named, 'code': self.code}
+
+
+def refuse_compromised_ca_key(cert):
+    """CAKeyCompromised when *cert*, not itself revoked, is a new certificate of a compromised key."""
+    try:
+        compromised_keys.refuse_compromised_certificate(cert, compromised_keys.COMPROMISED_CA)
+    except compromised_keys.CompromisedKey as e:
+        raise CAKeyCompromised(e) from e
+
+
+def new_ca_refusal(ca):
+    """For a bulk import: marks the new record *ca* revoked when its issuer revoked its certificate (#343);
+    otherwise why it is not created, its key being compromised, '' when it can be."""
+    from services.ca_service import CAService
+    if CAService.apply_persisted_revocation(ca):
+        return ''
+    try:
+        refuse_compromised_ca_key(x509.load_pem_x509_certificate(base64.b64decode(ca.crt)))
+    except CAKeyCompromised as e:
+        return str(e)
+    return ''
+
+
+def leave_former_revocation(ca, cert, old_serial):
+    """*ca* takes *cert* in place of the certificate numbered *old_serial*: revocation is per certificate
+    (RFC 5280 §3.3), so a new number is not revoked; the old one stays on its issuer's CRL.
+    ``apply_persisted_revocation`` then says whether the issuer revoked the new one. No commit."""
+    if old_serial is not None and old_serial != cert.serial_number:
+        ca.revoked = False
+        ca.revoked_at = ca.revoke_reason = ca.invalidity_at = None
 
 
 class CertificateAlreadyHeld(Exception):
@@ -445,7 +491,7 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
 
     The stored key is checked before anything is changed, then the CA row is locked until the
     caller's commit. Raises ImportConflict when the key cannot be checked (HSM unreachable, key
-    unreadable), when it changed meanwhile, or when the CA was deleted; CAOffline when the locked row
+    unreadable), when it changed meanwhile, when it was revoked as compromised, or when the CA was deleted; CAOffline when the locked row
     is offline and refuse_offline is true; CAChangedMeanwhile when its pending state or renewal request
     changed since the call; LaterCertificateHeld when the locked row holds a
     certificate of the key issued no earlier; CertificateAlreadyHeld when it holds this very one.
@@ -495,6 +541,8 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     # A later certificate installed since the caller's check wins: the date rule is decided on the locked row
     if holds_later_certificate(existing_ca, cert, replace_cross=replace_cross):
         raise LaterCertificateHeld(later_certificate_held_message(existing_ca))
+    if not holds_certificate(existing_ca, cert):
+        refuse_compromised_ca_key(cert)
 
     old_serial = stored_certificate_serial(existing_ca)
     # A name given since the first import is the operator's: only one given now replaces it
@@ -512,12 +560,7 @@ def update_ca_from_import(existing_ca, cert, cert_pem, cert_info, *, key_pem=Non
     existing_ca.valid_from = cert_info['valid_from']
     existing_ca.valid_to = cert_info['valid_to']
     existing_ca.ski = cert_info.get('ski')
-    if old_serial is not None and old_serial != cert.serial_number:
-        # Revocation is per certificate (RFC 5280): the new one is not the revoked one
-        existing_ca.revoked = False
-        existing_ca.revoked_at = None
-        existing_ca.revoke_reason = None
-        existing_ca.invalidity_at = None
+    leave_former_revocation(existing_ca, cert, old_serial)
     existing_ca.serial_number = str(cert.serial_number)
     from services.ca import parent_confirmation
     parent_confirmation.settle_parent(existing_ca, cert)

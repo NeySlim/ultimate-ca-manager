@@ -4211,6 +4211,7 @@
           "pending_refused": "Не установлен на {{target}}",
           "cross_certificate_refused": "Перекрёстный сертификат отклонён",
           "weak_key": "Ключ слишком слабый",
+          "compromised_key": "Key revoked as compromised",
           "duplicate_serial": "Другой сертификат с серийным номером {{serial}} уже хранится под этим ЦС",
           "held_meanwhile": "{{target}} получил этот сертификат во время импорта",
           "ca_held": "Уже в UCM",

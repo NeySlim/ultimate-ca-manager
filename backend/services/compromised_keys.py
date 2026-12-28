@@ -23,6 +23,8 @@ COMPROMISED_CSR = 'The key of this CSR was revoked as compromised: submit a new 
 COMPROMISED_KEY = 'This key was revoked as compromised, it is never certified again: use a new key'
 COMPROMISED_RENEWAL = ('The key of this certificate was revoked as compromised, it is never certified again: '
                        'revoke this certificate and issue a new one instead of renewing it')
+COMPROMISED_CA = ('The key of this CA certificate was revoked as compromised, it is never certified again: '
+                  'have the CA certified with a new key')
 
 
 class CompromisedKey(RequestRejected, FipsRestricted):
@@ -67,6 +69,13 @@ def key_revoked_as_compromised(public_key) -> bool:
 def refuse_compromised_key(public_key, message=COMPROMISED_KEY) -> None:
     """CompromisedKey when *public_key* was revoked as compromised."""
     digest = public_key_sha256(public_key)
+    if _compromise(digest) is not None:
+        raise CompromisedKey(message, digest)
+
+
+def refuse_compromised_certificate(cert, message=COMPROMISED_KEY) -> None:
+    """CompromisedKey when the key *cert* certifies was revoked as compromised, whatever its algorithm."""
+    digest = spki_sha256(asn1_x509.TbsCertificate.load(cert.tbs_certificate_bytes)['subject_public_key_info'].dump())
     if _compromise(digest) is not None:
         raise CompromisedKey(message, digest)
 

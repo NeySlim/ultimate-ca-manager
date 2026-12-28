@@ -4035,6 +4035,7 @@
           "pending_refused": "No instalado en {{target}}",
           "cross_certificate_refused": "Certificado cruzado rechazado",
           "weak_key": "Clave demasiado débil",
+          "compromised_key": "Key revoked as compromised",
           "duplicate_serial": "Otro certificado con el número de serie {{serial}} ya está guardado bajo esta CA",
           "held_meanwhile": "{{target}} recibió este certificado durante la importación",
           "ca_held": "Ya está en UCM",

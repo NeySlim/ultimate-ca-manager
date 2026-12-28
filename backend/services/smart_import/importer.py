@@ -484,7 +484,7 @@ class SmartImporter:
         subject_to_refid: Dict[str, str] = {}
         ski_to_refid: Dict[str, str] = {}
         bundle_roots = [o for o in ca_objects if o.is_self_signed and o.ski]
-        from services.import_service import relink_parent_caref  # imported late: import_service imports this package
+        from services.import_service import new_ca_refusal, relink_parent_caref  # imported late: import_service imports this package
 
         keys = KeyMatcher.keys_by_object(objects, matching)
         for ca_obj in ca_objects:
@@ -550,7 +550,6 @@ class SmartImporter:
                 result.warning_details.append({'code': 'ca_key_refused', 'subject': ca_obj.subject, 'reason': refused})
                 continue
             prv = _encrypt_prv(key_obj.raw_pem) if key_obj else None
-            result.keys_matched += bool(key_obj)
 
             # Create CA
             refid = secrets.token_hex(8)
@@ -573,9 +572,13 @@ class SmartImporter:
                 created_by=username
             )
             # Deleted after its revocation and imported again: still revoked (#343)
-            from services.ca_service import CAService
-            CAService.apply_persisted_revocation(ca)
-            
+            refused = new_ca_refusal(ca)
+            if refused:
+                result.warnings.append(f"Skipped CA '{self._get_cn(ca_obj)}': {refused}")
+                result.warning_details.append({'code': 'ca_key_refused', 'subject': ca_obj.subject, 'reason': refused})
+                continue
+            result.keys_matched += bool(key_obj)
+
             db.session.add(ca)
             db.session.flush()
             

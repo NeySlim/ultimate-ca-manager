@@ -14,7 +14,7 @@ const GROUPS = [
 ]
 // Codes whose params.reason is a free English text from the check, shown as it is under the motif
 const FREE_REASON = new Set(['unreadable_certificate', 'ambiguous_target', 'pending_weak_key', 'pending_refused',
-  'cross_certificate_refused', 'weak_key', 'completion_warning', 'cross_key_weak'])
+  'cross_certificate_refused', 'weak_key', 'compromised_key', 'completion_warning', 'cross_key_weak'])
 // Codes naming params.target: a target named as the row is told by codesSameTarget, without the name
 const SAME_TARGET = new Set(['pending_weak_key', 'pending_key_mismatch', 'pending_offline', 'pending_key_changed',
   'pending_changed', 'pending_deleted', 'pending_later_held', 'pending_refused', 'held_meanwhile', 'completion_warning',

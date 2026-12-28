@@ -23,6 +23,7 @@ from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.sanitize import content_disposition
 from services.ca_service import CAService
 from services.ca.signature_scheme import ca_public_key
+from services import compromised_keys
 from services.import_service import (
     CertificateAlreadyHeld, CrossCertificateImport, ImportConflict, LaterCertificateHeld, cross_mode_from,
     holds_certificate, keyless_duplicate_warnings)
@@ -153,7 +154,7 @@ def install_ca_certificate(ca_id):
         return error_response(str(e), 409, LATER_CERTIFICATE_HELD)
     except ImportConflict as e:
         db.session.rollback()
-        return error_response(str(e), 409, e.details)
+        return error_response(str(e), 409, e.details, problem_type=e.problem_type)
     except CrossCertificateImport as e:
         db.session.rollback()
         return error_response(str(e), 409, e.details)
@@ -330,9 +331,13 @@ def renew_ca_csr(ca_id):
     username = _actor_username()
     try:
         CAService.regenerate_ca_csr(ca, digest=digest, username=username, refuse_revoked=True)
+    except compromised_keys.CompromisedKey as e:
+        db.session.rollback()
+        return error_response(compromised_keys.told(e), 409, compromised_keys.named(e),
+                              problem_type=compromised_keys.PROBLEM_TYPE)
     except ImportConflict as e:
         db.session.rollback()
-        return error_response(str(e), 409, e.details)
+        return error_response(str(e), 409, e.details, problem_type=e.problem_type)
     except ValueError as e:
         db.session.rollback()
         logger.info(f"CSR renewal refused for CA {ca_id}: {e}")
