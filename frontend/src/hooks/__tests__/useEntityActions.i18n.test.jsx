@@ -115,7 +115,7 @@ describe('translated messages of the entity actions', () => {
   })
 
   it.each([
-    ['certificate', EXPIRED, fr.confirmDelete.effect.certificate, EXPIRED.common_name],
+    ['certificate', EXPIRED, `${fr.confirmDelete.effect.certificate} ${fr.confirmDelete.approvals.certificate}`, EXPIRED.common_name],
     ['ca', { id: 9, common_name: 'Sub CA', type: 'intermediate', has_private_key: true }, fr.confirmDelete.effect.ca, 'Sub CA'],
     ['truststore', { id: 1, name: 'root' }, fr.confirmDelete.effect.truststore, 'root'],
   ])('names the %s it deletes and what goes with it, in the locale', async (type, entity, effect, name) => {

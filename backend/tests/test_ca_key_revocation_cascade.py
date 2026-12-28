@@ -428,6 +428,17 @@ def test_a_direct_revocation_closes_the_request_that_named_the_same_certificate(
     _revoke(auth_client, world, **body)
     with app.app_context():
         assert db.session.get(ApprovalRequest, approval_id).status == 'approved'
+        assert AuditLog.query.filter_by(action='approval_approved', resource_id=str(approval_id)).count() == 1
+
+
+def test_a_cross_certificate_revoked_directly_closes_its_request_in_the_audit_log(app, auth_client, create_user, world, held):
+    operator, _ = _login(app, create_user)
+    path = f"cross-certificates/{world.ids['r2']}/revoke"
+    approval_id = _revoke(operator, world, path=path, reason='superseded')['data']['approval_id']
+    _revoke(auth_client, world, path=path, reason='superseded')
+    with app.app_context():
+        assert db.session.get(ApprovalRequest, approval_id).status == 'approved'
+        assert AuditLog.query.filter_by(action='approval_approved', resource_id=str(approval_id)).count() == 1
 
 
 def test_a_request_to_revoke_the_ca_outlives_that_of_a_replaced_certificate(app, auth_client, create_user, world):

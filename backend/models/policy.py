@@ -79,6 +79,7 @@ class CertificatePolicy(db.Model):
     Enforces organizational compliance requirements.
     """
     __tablename__ = "certificate_policies"
+    __table_args__ = {'sqlite_autoincrement': True}  # a deleted policy's id is never handed out again
     
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), unique=True, nullable=False, index=True)
@@ -204,6 +205,7 @@ class ApprovalRequest(db.Model):
         # The pending requests of a type are looked up on every direct
         # signing, renewal, revocation and deletion (migration 084)
         db.Index('ix_approval_requests_status_type', 'status', 'request_type'),
+        {'sqlite_autoincrement': True},
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -239,7 +241,11 @@ class ApprovalRequest(db.Model):
     created_at = db.Column(db.DateTime, default=utc_now)
     expires_at = db.Column(db.DateTime)  # Auto-reject after this
     resolved_at = db.Column(db.DateTime)
-    
+
+    # The names of the day: a decided request outlives its account and its policy (step 217)
+    requester_username = db.Column(db.String(80))
+    policy_name = db.Column(db.String(100))
+
     # Relationships
     policy = db.relationship('CertificatePolicy', backref='requests')
     requester = db.relationship('User', backref='approval_requests')
@@ -251,6 +257,16 @@ class ApprovalRequest(db.Model):
             return []
     
     @staticmethod
+    def counts(vote, digest=None):
+        """Whether *vote* is an approval that counts for the terms *digest*, among ``votes_now()``."""
+        return vote.get('action') == 'approve' and not vote.get('void') and not ApprovalRequest.outdated(vote, digest)
+
+    def votes_now(self) -> list:
+        """The votes; while the request is pending, each that no longer counts says why (``void``)."""
+        from services.approval_votes import votes_now
+        return votes_now(self)
+
+    @staticmethod
     def outdated(vote, digest=None):
         """Whether *vote* approved other terms than *digest*: it does not count for them."""
         if vote.get('action') != 'approve':
@@ -259,8 +275,8 @@ class ApprovalRequest(db.Model):
 
     def add_approval(self, user_id, username, action, comment=None, terms=None):
         """Add an approval/rejection. *terms*: the digest of what was approved; the approvals given to
-        others no longer count, and may be given again."""
-        approvals = [{**v, 'outdated': True} if self.outdated(v, terms) else v for v in self.get_approvals()]
+        others no longer count, and may be given again. Nor do those whose author may no longer vote."""
+        approvals = [{**v, 'outdated': True} if self.outdated(v, terms) else v for v in self.votes_now()]
         approvals.append({
             'terms': terms,
             'user_id': user_id,
@@ -272,7 +288,7 @@ class ApprovalRequest(db.Model):
         self.approvals = json.dumps(approvals)
         
         # Check if enough approvals
-        approve_count = sum(1 for a in approvals if a['action'] == 'approve' and not self.outdated(a))
+        approve_count = sum(1 for a in approvals if self.counts(a))
         reject_count = sum(1 for a in approvals if a['action'] == 'reject')
         
         if approve_count >= self.required_approvals:
@@ -294,11 +310,15 @@ class ApprovalRequest(db.Model):
         stored = approval_names.shown_fields(self.request_type, stored)
         return {
             'id': self.id, 'request_type': self.request_type,
-            'requester_username': self.requester.username if self.requester else stored.get('requested_by') or None,
+            'requester_username': self.requester_name() or stored.get('requested_by') or None,
             'request_summary': {'cn': _scalar(stored.get('cn')), 'label': label,
                                 'reason_only': stored.get('reason_only') is True, 'trigger': _scalar(stored.get('trigger'))},
             'created_at': utc_isoformat(self.created_at),
         }
+
+    def requester_name(self):
+        """The account that asked, by the name it had then; None for a client or the scheduler."""
+        return self.requester_username or (self.requester.username if self.requester else None)
 
     def _stored(self):
         """The stored request, None when it is not a JSON object."""
@@ -360,14 +380,14 @@ class ApprovalRequest(db.Model):
             'request_type': self.request_type,
             'certificate_id': self.certificate_id,
             'policy_id': self.policy_id,
-            'policy_name': self.policy.name if self.policy else None,
+            'policy_name': self.policy_name or (self.policy.name if self.policy else None),
             'requester_id': self.requester_id,
-            'requester_username': self.requester.username if self.requester else None,
+            'requester_username': self.requester_name(),
             'requester_comment': self.requester_comment,
             'status': self.status,
             # A vote stored before its 'Z' was written is UTC all the same
             'approvals': [{**v, 'timestamp': utc_iso_text(v['timestamp'])} if isinstance(v, dict) and v.get('timestamp')
-                          else v for v in self.get_approvals()],
+                          else v for v in self.votes_now()],
             'required_approvals': self.required_approvals,
             'created_at': utc_isoformat(self.created_at),
             'expires_at': utc_isoformat(self.expires_at),
@@ -387,8 +407,10 @@ class ApprovalRequest(db.Model):
             if decided and not summary['unreadable']:  # never the names or the template of the day
                 result['request_summary'].update(names=decided['names'], template_name=decided.get(
                     'template_name', summary['template_name']))
+            # {serial_number, name} of the certificate it issued, renewed or revoked, once deleted
+            result['deleted_certificate'] = (self._stored() or {}).get('deleted_certificate')
             asked_by = (self._stored() or {}).get('requested_by')
-            if self.requester is None and self.request_type != 'certificate' and asked_by:
+            if self.requester_name() is None and self.request_type != 'certificate' and asked_by:
                 result['requester_username'] = asked_by
         return result
 
@@ -421,6 +443,10 @@ class ApprovalRequest(db.Model):
             # Revocations: what is revoked, why, from when
             'serial_number': _scalar(rd.get('serial_number')),
             'target_ca_id': _scalar(rd.get('target_ca_id')),
+            # A CA to create or to cross-sign: its name here, and where the key it certifies is
+            'description': _scalar(rd.get('description')),
+            'key_origin': _scalar(rd.get('key_origin')),
+            'hsm': {k: _scalar(rd['hsm'].get(k)) for k in ('provider', 'key')} if isinstance(rd.get('hsm'), dict) else None,
             'reason': _scalar(rd.get('reason')),
             # A reason for a CA or cross-certificate already revoked, nothing revoked anew
             'reason_only': rd.get('reason_only') is True,

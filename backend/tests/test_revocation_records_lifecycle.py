@@ -355,7 +355,7 @@ class TestDeletion:
         assert len(records) == 1 and records[0]['certificate_id'] is None
         assert records[0]['revoke_reason'] == 'keyCompromise'
 
-    def test_pending_requests_are_rejected_and_linked_ones_removed(
+    def test_pending_requests_are_rejected_and_linked_ones_stay(
             self, app, create_ca, create_cert):
         from services.cert_service import CertificateService
         ca = create_ca(cn='Delete Requests CA')
@@ -371,7 +371,8 @@ class TestDeletion:
                                            'comment': 'Certificate deleted'}
         assert _approval(app, revocation)['status'] == 'rejected'
         assert _approval(app, revocation)['comment'] == 'Certificate deleted'
-        assert _approval(app, linked) is None
+        # Decided: it stays as evidence, without the certificate
+        assert _approval(app, linked)['status'] == 'approved' and _approval(app, linked)['certificate_id'] is None
 
     def test_a_csr_with_a_pending_signing_request_is_rejected(self, app):
         from services.cert_service import CertificateService

@@ -11,7 +11,8 @@ from models import CA, db
 from models.ca_cross_certificate import CACrossCertificate
 from services.approval_names import comment_error
 from services.audit_service import AuditService
-from services.ca import cross_certs
+from services import approval_gate
+from services.ca import ca_approval, cross_certs
 from services.ca.chain_usage import chain_usage
 from services.ca.cross_certs import CrossCertError
 from utils.response import created_response, error_response, no_content_response, success_response
@@ -289,8 +290,19 @@ def cross_sign(ca_id):
         args['validity_days'] = data['validity_days']
     if 'path_length' in data:
         args['path_length'] = data['path_length']
+    refused = comment_error(data)
+    if refused:
+        return error_response(refused, 400)
     try:
+        policy, approval = ca_approval.queue_cross_signing(
+            g.current_user, issuer, subject, args, data.get('approval_comment'))
+        if approval is not None:
+            return success_response(data=approval_gate.approval_payload(policy, approval),
+                                    message='Cross-signing waiting for approval')
         row, warnings = cross_signing.cross_sign(issuer, subject, username=_username(), **args)
+    except approval_gate.PairApprovalConflict as e:
+        db.session.rollback()
+        return approval_gate.new_request_conflict(e)
     except CrossCertError as e:
         db.session.rollback()
         return error_response(e.message, e.status, details={'code': e.code})

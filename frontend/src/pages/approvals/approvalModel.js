@@ -38,8 +38,8 @@ export function stateOf(req, t, now = Date.now()) {
 export const issuedNames = ({ terms, names = [], related_certificate: apart } = {}) => (terms?.names
   ? [...new Set([...terms.names, ...(apart ? [] : terms.related?.names || [])])] : names)
 
-/** The approvals that count: one given to terms changed since does not. */
-export const approvalsCounted = (req) => (req?.approvals || []).filter((v) => v.action === 'approve' && !v.outdated).length
+/** The approvals that count: not one given to terms changed since, nor one whose author may no longer vote. */
+export const approvalsCounted = (req) => (req?.approvals || []).filter((v) => v.action === 'approve' && !v.outdated && !v.void).length
 
 /** The facts line: who asked and when, the policy, the authority, the votes still owed. */
 export function requestFacts(req, t, { caName } = {}) {

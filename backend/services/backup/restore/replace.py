@@ -288,11 +288,14 @@ def link_scope(dependent, column, named):
 # A request still open on a removed certificate is closed, never repointed.
 CLOSED_WITH_TARGET = {('key_recovery_requests', 'cert_id')}
 
+# An approval request outlives the certificate it produced, as when the certificate is deleted.
+KEPT_WITHOUT_CERTIFICATE = ('approval_requests', 'certificate_id')
+# Nor does one still open go on without its account: cancelled, as when the account is deleted.
+CANCELLED_WITH_REQUESTER = ('approval_requests', 'requester_id')
+
 # Links whose row goes with the row it names although the column allows none:
-# an approval of a certificate that is gone, as deleting the certificate does, and
 # an ACME authorization of an order or account that is gone, as deleting the account does.
-REMOVED_WITH_TARGET = {('approval_requests', 'certificate_id'),
-                       ('acme_authorizations', 'order_id'), ('acme_authorizations', 'account_id')}
+REMOVED_WITH_TARGET = {('acme_authorizations', 'order_id'), ('acme_authorizations', 'account_id')}
 
 # An identity row whose provider goes keeps that provider's IdP key, as deleting the provider
 # does: only a provider for the exact same IdP takes it back (OIDC Core §5.7).
@@ -605,6 +608,19 @@ def _release_dependents(replacement: Replacement, table, key_column, keys, owner
             continue
         if (dependent.name, column.name) == ORPHANED_WITH_PROVIDER:
             _orphan_identities(replacement, dependent, values)
+            continue
+        if (dependent.name, column.name) == KEPT_WITHOUT_CERTIFICATE:
+            from services.approval_evidence import release_certificates
+            for chunk in _chunks(values):
+                _count(replacement.unlinked, f'{dependent.name}.{column.name}', release_certificates(chunk))
+            db.session.flush()
+            continue
+        if (dependent.name, column.name) == CANCELLED_WITH_REQUESTER:
+            from models import User
+            from services.approval_evidence import release_account
+            for (user_id,) in set(map(tuple, pointing)):
+                release_account(db.session.get(User, user_id), 'system')
+            _count(replacement.unlinked, f'{dependent.name}.{column.name}', len(pointing))
             continue
         if column.nullable and (dependent.name, column.name) not in REMOVED_WITH_TARGET:
             for chunk in _chunks(values):

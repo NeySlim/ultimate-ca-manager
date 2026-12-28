@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509.oid import ExtendedKeyUsageOID as E
 
 from api.v2 import policies
-from models import CA, Certificate, CertificateTemplate, db
+from models import CA, Certificate, CertificateTemplate, User, db
 from models.policy import ApprovalRequest, CertificatePolicy
 from services import approval_terms
 from tests.ca_scope_b2_support import MARK, scoped  # noqa: F401
@@ -216,7 +216,8 @@ def test_a_request_held_before_is_told_and_still_approved(app, auth_client, seco
     _as_before(app, approval_id)
     with app.app_context():  # a vote of 3.13 says nothing of the terms: it stands
         row = db.session.get(ApprovalRequest, approval_id)
-        row.approvals = json.dumps([{'user_id': 99999, 'username': 'before', 'action': 'approve', 'comment': None,
+        admin = User.query.filter_by(username='admin').one()
+        row.approvals = json.dumps([{'user_id': admin.id, 'username': 'admin', 'action': 'approve', 'comment': None,
                                      'timestamp': '2026-12-01T00:00:00Z'}])
         db.session.commit()
     listed = auth_client.get('/api/v2/approvals').get_json()['data']
@@ -615,14 +616,17 @@ def test_the_list_reads_no_certificate_of_a_request_decided_before(app, auth_cli
         engine = db.engine
 
     def note(*args):
-        seen.append(args[2])
+        values = args[3].values() if isinstance(args[3], dict) else args[3]
+        seen.append(('FROM certificates' in args[2], [str(v) for v in values]))
     event.listen(engine, 'before_cursor_execute', note)
     try:
         listed = auth_client.get('/api/v2/approvals?status=all').get_json()['data']
     finally:
         event.remove(engine, 'before_cursor_execute', note)
-    assert next(r for r in listed if r['id'] == approval_id)['request_summary']['terms'] is None
-    assert not any('FROM certificates' in q for q in seen)
+    row = next(r for r in listed if r['id'] == approval_id)
+    assert row['request_summary']['terms'] is None and row['certificate_id']
+    # Of this request: one another file left may name its CSR by its row
+    assert not any(certificates and str(row['certificate_id']) in values for certificates, values in seen)
     assert _read(auth_client, approval_id)['request_summary']['terms']['kind'] == 'leaf'
 
 

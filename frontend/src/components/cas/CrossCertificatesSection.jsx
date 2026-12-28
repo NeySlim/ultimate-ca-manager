@@ -4,6 +4,8 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApprovalSent } from '../approvals/ApprovalSent'
+import { heldBy } from '../approvals/held'
 import { Icon } from '../atelier/Icon'
 import { AtelierDialog } from '../atelier/AtelierDialog'
 import { IconBtn } from '../atelier/Btn'
@@ -87,6 +89,7 @@ function CrossSignModal({ open, onClose, ca, onDone }) {
   const [validityDays, setValidityDays] = useState('')
   const [pathLength, setPathLength] = useState('')
   const [busy, setBusy] = useState(false)
+  const [held, setHeld] = useState(null)
 
   useEffect(() => {
     if (!open) return undefined
@@ -111,6 +114,7 @@ function CrossSignModal({ open, onClose, ca, onDone }) {
         validityDays: validityDays ? Number(validityDays) : undefined,
         pathLength: pathLength === '' ? undefined : Number(pathLength),
       })
+      if (heldBy(res)) { setHeld(heldBy(res)); return }
       for (const w of extractData(res)?.warnings || []) showWarning(w)
       showSuccess(t('crossCerts.signed'))
       onDone()
@@ -123,6 +127,14 @@ function CrossSignModal({ open, onClose, ca, onDone }) {
   }
 
   if (!open) return null
+  if (held) {
+    const done = () => { setHeld(null); onClose() }
+    return (
+      <AtelierDialog title={t('crossCerts.signTitle')} size="narrow" onClose={done} testId="cross-sign-dialog">
+        <ApprovalSent held={held} name={ca.name || ca.common_name} copy="cross" onClose={done} />
+      </AtelierDialog>
+    )
+  }
   return (
     <AtelierDialog title={t('crossCerts.signTitle')} size="narrow" onClose={() => !busy && onClose()} testId="cross-sign-dialog">
       <form onSubmit={submit}>

@@ -274,3 +274,6 @@ tests/test_approval_old_certificate.py
 tests/test_previous_versions_apart.py
 tests/test_key_recovery_renewed_certificate.py
 tests/test_msca_previous_version.py
+tests/test_approval_evidence.py
+tests/test_approval_ca_issuance.py
+tests/test_migration_217*.py

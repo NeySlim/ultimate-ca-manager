@@ -221,7 +221,7 @@ def test_a_failed_rollback_does_not_hide_the_original_error(app):
     with app.app_context():
         with patch.object(db.session, 'rollback', side_effect=RuntimeError('database gone')), \
                 pytest.raises(ValueError, match='the real reason'):
-            with _discarding_new_hsm_key(1, SimpleNamespace(id=999999)):
+            with _discarding_new_hsm_key(1, SimpleNamespace(id=999999, key_identifier='k', label='k')):
                 raise ValueError('the real reason')
 
 

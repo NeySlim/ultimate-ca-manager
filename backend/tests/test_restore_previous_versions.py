@@ -5,6 +5,7 @@ from datetime import datetime
 import pytest
 
 from models import Certificate, KeyRecoveryRequest, RevokedSerial, db
+from models.policy import ApprovalRequest
 from services.cert import versions
 from tests.test_restore_recorded_revocations import _record
 from tests.test_restore_replace_dependents import (  # noqa: F401  (fixture)
@@ -55,12 +56,14 @@ def test_a_merge_keeps_the_revocation_and_the_request_of_the_version(target, rec
     version.revoked, version.revoke_reason, version.revoked_at = True, 'superseded', datetime(2026, 3, 4, 5, 6, 7)
     db.session.add(KeyRecoveryRequest(cert_id=version.id, cert_refid=version.refid, reason='r', status='pending',
                                       requested_by='t', requested_at=utc_now()))
+    db.session.add(ApprovalRequest(request_type='certificate', status='approved', certificate_id=version.id))
     db.session.commit()
 
     _restore(blob, mode='merge')
 
     db.session.expire_all()
     [only] = Certificate.query.filter(Certificate.caref == 'version-kept-ca').all()
+    assert {r.certificate_id for r in ApprovalRequest.query.filter_by(status='approved')} == {only.id}
     assert (only.refid, only.revoked, only.revoke_reason) == ('version-kept', True, 'superseded')
     assert {r.certificate_id for r in RevokedSerial.query.filter_by(serial_number=only.serial_number)} <= {only.id, None}
     asked = KeyRecoveryRequest.query.filter_by(requested_by='t').one()

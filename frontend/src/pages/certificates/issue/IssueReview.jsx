@@ -7,7 +7,7 @@ import { LONG_ROWS, P, templateSubject, templateType } from './issueForm'
 import { describeRequest } from './describeRequest'
 
 export function IssueReview({
-  t, request, templates, template, cas, ekuLabel, defaultEkus, appliedUsages, approval, submitError, issuing, onBack, onIssue, onCancel, titleRef, submitRef,
+  t, request, templates, template, cas, ekuLabel, defaultEkus, appliedUsages, approval, submitError, issuing, onBack, onIssue, onCancel, titleRef, submitRef, administrator = false,
 }) {
   const { title, rows } = describeRequest(request, {
     t, templates, cas, ekuLabel, defaultEkus, appliedUsages, defaults: { cert_type: templateType(template), subject: templateSubject(template) },
@@ -43,7 +43,7 @@ export function IssueReview({
       ) : (
         <div className="notice" style={{ marginTop: 18, marginBottom: 0 }}>
           <Icon name="help" />
-          <span>{t(`${P}reviewNote`)}</span>
+          <span>{t(`${P}${administrator ? 'reviewNoteAdmin' : 'reviewNote'}`)}</span>
         </div>
       )}
       {submitError?.refusal && (

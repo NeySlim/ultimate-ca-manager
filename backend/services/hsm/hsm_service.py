@@ -448,10 +448,12 @@ class HsmService:
         label: str,
         algorithm: str,
         purpose: str = 'signing',
-        extractable: bool = False
+        extractable: bool = False,
+        keep_transaction: bool = False,
     ) -> HsmKey:
         """
-        Generate a new key in the HSM.
+        Generate a new key in the HSM. *keep_transaction*: its row is the caller's to commit, and the
+        caller drops the key (``drop_unrecorded_key``) when it does not.
         
         Args:
             provider_id: Provider ID
@@ -490,7 +492,8 @@ class HsmService:
         
         try:
             # A request queued behind another must not hold a database connection while it waits
-            db.session.commit()
+            if not keep_transaction:
+                db.session.commit()
             # Providers check a name, then create it: one generation at a time per provider,
             # or two requests both find the name free (one instance; Key Vault cannot do better)
             with process_lock(Path(Config.DATA_DIR) / f'.ucm_hsm_generate_{provider_id}.lock',
@@ -524,9 +527,9 @@ class HsmService:
                         from models.generated_key import remember_generated_key
                         remember_generated_key(load_pem_public_key(key_info.public_key_pem.encode()))
                     db.session.add(key)
-                    db.session.commit()
+                    db.session.flush() if keep_transaction else db.session.commit()
                 except Exception:
-                    cls._drop_unrecorded_key(provider, key_info)
+                    cls.drop_unrecorded_key(provider, key_info)
                     raise
 
             logger.info(f"Generated HSM key: {label} ({algorithm}) in {provider.name}")
@@ -539,7 +542,7 @@ class HsmService:
             raise HsmOperationError(f"Failed to generate key: {str(e)}")
     
     @classmethod
-    def _drop_unrecorded_key(cls, provider, key_info) -> None:
+    def drop_unrecorded_key(cls, provider, key_info) -> None:
         """A key whose row could not be stored leaves the HSM, unless a row holds its name:
         deleting by name would then take someone else's key (Azure ids differ by version)."""
         try:

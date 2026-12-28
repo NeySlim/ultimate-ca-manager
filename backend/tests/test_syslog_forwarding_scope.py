@@ -213,7 +213,7 @@ def test_narrowing_the_categories_reaches_the_collector(app, auth_client, create
         r = auth_client.put(f"/api/v2/users/{user['id']}", content_type='application/json',
                             data=json.dumps({'role': 'admin'}))
         assert r.status_code == 200, r.get_json()
-        assert any('user_update' in p for p in _received(collector))
+        assert any('role_change' in p for p in _received(collector))
     finally:
         from models import db, User
         with app.app_context():

@@ -323,6 +323,8 @@ class CAOperationsMixin:
             raise
         from models.ca import clear_request_caches
         clear_request_caches()
+        from services.approval_gate import record_cancellations
+        record_cancellations()
         warnings = key_certificates.publish(chosen, username, reasoned=reasoned)
         ca.revocation_warning_codes = [code for code, _text in warnings]
         ca.key_certificates = key_certificates.outcome(chosen + reasoned, left)

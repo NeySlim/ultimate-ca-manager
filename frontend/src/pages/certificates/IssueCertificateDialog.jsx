@@ -102,7 +102,7 @@ export function IssueCertificateDialog({
   const cas = casListed === false ? null : openerCas
   const { t } = useTranslation()
   const { showConfirm } = useNotification()
-  const { hasPermission, scopeOf, canOnCa, canAny } = usePermission()
+  const { hasPermission, scopeOf, canOnCa, canAny, isAdmin } = usePermission()
   // write:certificates held on some CAs only (#464): the CAs offered are those of the scope
   const issueScope = typeof scopeOf === 'function' ? scopeOf('write:certificates') : null
   // Limited, or without read:cas: the CAs offered are those the server lists for write:certificates
@@ -248,6 +248,7 @@ export function IssueCertificateDialog({
             initialData={prefill}
             onPrefillFile={prefillFile}
             casLoaded={casLoaded}
+            administrator={isAdmin?.() === true}
             canUseCsr={canAny ? canAny('write:csrs') : hasPermission('write:csrs')}
             onSubmit={send}
             onSent={sent}

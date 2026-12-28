@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { heldBy, useRequestPath } from '../../components/approvals/held'
 import { WizardDialog, useWizardRun } from '../../components/atelier/WizardDialog'
 import { CommandBlock } from '../../components/atelier/CommandBlock'
 import { Btn, TextLink } from '../../components/atelier/Btn'
@@ -222,6 +223,10 @@ export default function PkiSetupWizard({
   const [issuingKey, setIssuingKey] = useState(null)
   const [issuingYears, setIssuingYears] = useState(5)
   const [issuingWanted, setIssuingWanted] = useState(ALL_ON)
+  // The issuing CA an approval policy of this root holds: it exists once approved, and the dialog is then opened again
+  const [lastHeld, setLastHeld] = useState(null)
+  const held = lastHeld?.rootId === rootId ? lastHeld : null
+  const heldPath = useRequestPath(held)
   const issuingProfile = COMPLIANCE_PROFILE_NAMES.includes(root?.compliance_profile) ? root.compliance_profile : defaultProfile
   const issuingLimits = useKeyLimits({ caId: rootId, profileName: issuingProfile, enabled: step >= 1 && rootId != null })
   const rootKeyLabel = algorithmForKeyType(root?.key_type)?.label || null
@@ -283,13 +288,15 @@ export default function PkiSetupWizard({
       if (problem) { setError(t(`${P}${problem}`)); return }
       if (issuingPlan.blocked) { setError(t(`${P}${issuingPlan.blocked}`)); return }
       muteToasts()
-      current = dataOf(await casService.create({
+      const answer = await casService.create({
         type: 'intermediate', parentCAId: root.id, commonName: issuingSubject.commonName.trim(),
         organization: issuingSubject.organization.trim(), country: issuingSubject.country,
         ...keyBody(issuingPlan.row), validityYears: issuingYears,
         ...(issuingProfile ? { complianceProfile: issuingProfile } : {}),
         ...(issuingPlan.scheme ? { signatureScheme: issuingPlan.scheme } : {}),
-      }))
+      })
+      if (heldBy(answer)) { setLastHeld({ ...heldBy(answer), rootId: root.id, name: issuingSubject.commonName.trim() }); return }
+      current = dataOf(answer)
       keep(current)
       setCreatedIssuingId(current.id)
       setIssuingId(current.id)
@@ -510,7 +517,19 @@ export default function PkiSetupWizard({
     )
   }
 
+  const renderHeld = () => (
+    <div className="form-fields">
+      <div className="field full" data-testid="pki-wizard-held">
+        <Notice tone="warn" role="status">
+          {t('approvals.sent.issuing', { name: held.name, policy: held.policy_name || '' })}
+          {heldPath && <>{' '}<TextLink to={heldPath} onClick={close}>{t('certificates.issueForm.resultViewApproval')}</TextLink></>}
+        </Notice>
+      </div>
+    </div>
+  )
+
   const renderIssuing = () => {
+    if (held) return renderHeld()
     const creating = issuingCreating
     const setForm = (patch) => setIssuingForm((f) => ({ ...f, ...patch }))
     const fullArgs = { type: 'intermediate', parentId: rootId }
@@ -570,7 +589,7 @@ export default function PkiSetupWizard({
   ][step]
   const nextDisabled = (step === 0 && endpoints != null && !effective && !canEditAddress)
     || (step === 1 && rootCreating && !!rootPlan.blocked)
-    || (step === 2 && issuingCreating && !!issuingPlan.blocked)
+    || (step === 2 && (!!held || (issuingCreating && !!issuingPlan.blocked)))
 
   return (
     <WizardDialog title={t(`${P}title`)} testId="pki-setup-wizard" steps={stepLabels} step={step} progressLabel={t(`${P}progress`)}

@@ -55,11 +55,12 @@ export function Steps({ step, t, onBack }) {
  * @param {(step: number) => void} [p.onStepChange]
  * @param {() => HTMLElement|null} [p.reviewFocus]  what takes the focus in the Review step (default: its title)
  * @param {boolean} [p.canUseCsr]  whether the operator may hand in a CSR (write:csrs)
+ * @param {boolean} [p.administrator]  no approval policy holds what an administrator asks
  * @param {(detail: object, file: object) => void} [p.onPrefillFile]  offers « Prefill from a file » (#474)
  */
 export function IssueCertificateForm({
   cas = [], initialData, onSubmit, onSent, onCancel, t, onStepChange, reviewFocus,
-  canUseCsr = false, casLoaded = true, onPrefillFile,
+  canUseCsr = false, administrator = false, casLoaded = true, onPrefillFile,
 }) {
   const uid = useId().replace(/:/g, '')
   const id = (name) => `${uid}-${name}`
@@ -572,7 +573,7 @@ export function IssueCertificateForm({
       {step === 1 || !request ? renderConfigure() : (
         <IssueReview t={t} request={request} templates={offeredTemplates} template={template} cas={cas} ekuLabel={ekuLabel} defaultEkus={defaultEkus}
           appliedUsages={appliedUsages} approval={approval} submitError={submitError} issuing={issuing} onBack={back} onIssue={issue} onCancel={onCancel}
-          titleRef={reviewTitle} submitRef={submitButton} />
+          titleRef={reviewTitle} submitRef={submitButton} administrator={administrator} />
       )}
     </>
   )

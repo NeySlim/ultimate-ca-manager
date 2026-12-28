@@ -94,6 +94,7 @@ def _give_back_serial(cert, cert_data, archived_refids):
     returned for its revocation."""
     from models import SystemConfig
     from models.key_recovery import KeyRecoveryRequest
+    from models.policy import ApprovalRequest
     from models.revoked_serial import RevokedSerial
     from utils.serial_format import canonical_serial
     serial = cert_data.get('serial_number')
@@ -103,6 +104,7 @@ def _give_back_serial(cert, cert_data, archived_refids):
     if not version or version.refid in archived_refids:
         return None
     RevokedSerial.query.filter_by(certificate_id=version.id).update({'certificate_id': cert.id}, synchronize_session='fetch')
+    ApprovalRequest.query.filter_by(certificate_id=version.id).update({'certificate_id': cert.id}, synchronize_session='fetch')
     KeyRecoveryRequest.query.filter_by(cert_id=version.id, cert_refid=version.refid).update(
         {'cert_id': cert.id, 'cert_refid': cert.refid}, synchronize_session='fetch')
     SystemConfig.query.filter_by(key=f'cert_scts_{version.id}').delete(synchronize_session='fetch')

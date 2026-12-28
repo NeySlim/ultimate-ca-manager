@@ -186,7 +186,8 @@ def toggle_user_status(user_id):
             resource_type='user',
             resource_id=str(user_id),
             resource_name=user.username,
-            details=f'User {user.username} {status}',
+            details=f'User {user.username} {status}; '
+                    f"active: {'no -> yes' if user.active else 'yes -> no'}",
             success=True
         )
         return success_response(

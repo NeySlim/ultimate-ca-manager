@@ -208,10 +208,13 @@ def store(record, captured, choice, now) -> Optional[Certificate]:
 
 
 def _follow(record, version) -> None:
-    """What named the replaced certificate names its row: the endpoints seen serving it, and the open
-    recovery requests, which ask for its key."""
+    """What named the replaced certificate names its row: the endpoints seen serving it, the decided
+    approval requests that issued or revoked it, and the open recovery requests, which ask for its key."""
     from models.discovered_certificate import DiscoveredCertificate
     from models.key_recovery import KeyRecoveryRequest
+    from models.policy import ApprovalRequest
+    ApprovalRequest.query.filter_by(certificate_id=record.id).update(
+        {'certificate_id': version.id}, synchronize_session='fetch')
     digest = certificate_digest(version.crt)
     if digest is not None:
         DiscoveredCertificate.query.filter_by(

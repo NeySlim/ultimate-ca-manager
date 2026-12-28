@@ -11,6 +11,8 @@
  */
 import { Fragment, cloneElement, isValidElement, useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApprovalSent } from '../../components/approvals/ApprovalSent'
+import { heldBy } from '../../components/approvals/held'
 import { AtelierDialog, Icon } from '../../components/atelier'
 import { ValidityDaysHint } from '../../components/atelier/ValidityDaysHint'
 import { HelpTip, WithTip } from '../../components/atelier/HelpTip'
@@ -179,6 +181,8 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
   // A ref, not state: state updates don't apply before React re-renders, so a
   // fast second click would slip through a state-closure guard.
   const [creating, setCreating] = useState(false)
+  // The answer of a creation an approval policy holds: its screen replaces the form
+  const [held, setHeld] = useState(null)
   // CA/Browser Forum mode (#483): asked for a root, inherited by a TLS subordinate of a CA in it
   const [createFormCabf, setCreateFormCabf] = useState(false)
   const [createFormCabfType, setCreateFormCabfType] = useState('dv')
@@ -537,6 +541,10 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
       setCabfRefusal(null)
       muteToasts()
       const response = await casService.create(data)
+      if (heldBy(response)) {
+        setHeld({ ...heldBy(response), name: data.description || data.commonName })
+        return
+      }
       const created = extractData(response)
       if (created?.pending && created?.csr_pem) {
         // Hand the CSR to the user right away — it goes to the external CA.
@@ -614,6 +622,13 @@ function CreateCAForm({ open, onClose, cas, onSuccess, initialData = null, initi
   if (createFormType === 'intermediate' && ekuKept.length) keptList.push(`extendedKeyUsage ${ekuKept.map((oid) => dup?.ekuNames?.[oid] || `(${oid})`).join(' ')}`)
 
   if (!open) return null
+  if (held) {
+    return (
+      <AtelierDialog title={t('cas.create.title')} size="narrow" onClose={onClose} testId="create-ca-dialog">
+        <ApprovalSent held={held} name={held.name} copy="ca" onClose={onClose} />
+      </AtelierDialog>
+    )
+  }
   // The mockup's setupDialog(): a modal holding a form of `.form-fields`, then Annuler and the primary action
   return (
     <AtelierDialog title={t('cas.create.title')} onClose={onClose} testId="create-ca-dialog">

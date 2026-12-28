@@ -31,7 +31,7 @@ def _int_in(value, low, high, label):
     return value
 
 
-def _own_certificate(ca: CA, role: str) -> x509.Certificate:
+def own_certificate(ca: CA, role: str) -> x509.Certificate:
     if not ca.crt:
         raise CrossCertError(f'The {role} CA is awaiting its certificate', 409, 'ca_pending')
     cert = cross_certs._load_record(ca)
@@ -70,7 +70,7 @@ def _signed_by(cert: x509.Certificate, issuer: x509.Certificate) -> bool:
 
 def _refuse_degenerate_pair(issuer: CA, subject: CA) -> None:
     """Refuse a parent re-certifying its descendant, or the reverse, however the link is recorded."""
-    issuer_cert, subject_cert = _own_certificate(issuer, 'issuing'), _own_certificate(subject, 'subject')
+    issuer_cert, subject_cert = own_certificate(issuer, 'issuing'), own_certificate(subject, 'subject')
     if _chain_has_key(subject, cross_certs._spki(issuer_cert), include_start=False) \
             or _signed_by(subject_cert, issuer_cert):
         raise CrossCertError('The issuing CA is already an ancestor of the subject CA', 409, 'issuer_is_ancestor')
@@ -135,8 +135,8 @@ def cross_sign(issuer: CA, subject: CA, validity_days=DEFAULT_VALIDITY_DAYS, pat
         raise CrossCertError(f'validity_days must be an integer ({days_rule()})')
     if path_length is not _UNSET and path_length is not None:
         _int_in(path_length, 0, 255, 'path_length')
-    issuer_cert = _own_certificate(issuer, 'issuing')
-    subject_cert = _own_certificate(subject, 'subject')
+    issuer_cert = own_certificate(issuer, 'issuing')
+    subject_cert = own_certificate(subject, 'subject')
     if cross_certs._spki(issuer_cert) == cross_certs._spki(subject_cert):
         raise CrossCertError('Both CAs share one key: a certificate over it would not be a cross-certificate')
     from utils.signing_ca import chain_refusal

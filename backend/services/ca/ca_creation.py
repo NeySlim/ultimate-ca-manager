@@ -6,6 +6,7 @@ import base64
 import logging
 import uuid
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from typing import Dict, List, Optional, Tuple
 
 from cryptography import x509
@@ -21,6 +22,7 @@ from utils.ca_serial_counter import next_ca_serial
 from models.hsm import HsmKey, HsmProvider
 from services.audit_service import AuditService
 from services.trust_store import TrustStoreService
+from utils import signature_watch
 from utils.cert_issuer import authority_key_identifier_hex, cas_by_ski, is_self_signed, self_signed_first
 from utils.key_type import weak_ca_key_refusal
 from utils.datetime_utils import to_naive_utc, utc_isoformat, utc_now
@@ -103,10 +105,13 @@ def _planned_certification(hsm_key_id, hsm_provider_id):
     return None
 
 
-def _discard_generated_hsm_key(key_id):
+def _discard_generated_hsm_key(key_id, named):
     from services.hsm import HsmService
     try:
         db.session.rollback()
+        if db.session.get(HsmKey, key_id) is None:  # generated in the CA's own transaction, now undone
+            HsmService.drop_unrecorded_key(db.session.get(HsmProvider, named.provider_id), named)
+            return
         # Its CA's commit may have gone through unseen, or another request may have bound it
         if CA.query.filter_by(hsm_key_id=key_id).first():
             logger.warning("HSM key %s is held by a CA: kept", key_id)
@@ -122,11 +127,13 @@ def _discarding_new_hsm_key(hsm_provider_id, hsm_key):
     """A key generated for a CA does not outlive that CA's failed creation; the id is read
     up front, since a failed flush leaves the row unreadable. Only for a key made here."""
     key_id = hsm_key.id if hsm_provider_id and hsm_key is not None else None
+    named = SimpleNamespace(provider_id=hsm_provider_id, key_identifier=hsm_key.key_identifier,
+                            label=hsm_key.label) if key_id is not None else None
     try:
         yield
-    except Exception:
+    except BaseException:  # NotAsRead included: refused at its signature
         if key_id is not None:
-            _discard_generated_hsm_key(key_id)
+            _discard_generated_hsm_key(key_id, named)
         raise
 
 
@@ -194,6 +201,7 @@ class CACreationMixin:
         hsm_key_id: Optional[int],
         hsm_key_label: Optional[str],
         hsm_key_algorithm: Optional[str],
+        keep_transaction: bool = False,
     ):
         """Resolve the CA signing key: local generation, existing HSM key, or
         new HSM key.
@@ -236,11 +244,18 @@ class CACreationMixin:
                     "are all required to generate a new HSM key"
                 )
             key_binding.refuse_node_local_in_ha(db.session.get(HsmProvider, hsm_provider_id))
+            if signature_watch.rehearsing():
+                # A reading makes no key on the device: one of the same kind, forgotten at once, stands for it
+                from utils import key_algorithms
+                alg = key_algorithms.get(hsm_key_algorithm)
+                return TrustStoreService.generate_private_key(
+                    (alg.trust_store_id if alg is not None else None) or hsm_key_algorithm), None, None
             hsm_key = HsmService.generate_key(
                 provider_id=hsm_provider_id,
                 label=hsm_key_label,
                 algorithm=hsm_key_algorithm,
                 purpose='signing',
+                **({'keep_transaction': True} if keep_transaction else {}),
             )
 
         with _discarding_new_hsm_key(hsm_provider_id, hsm_key):
@@ -314,6 +329,7 @@ class CACreationMixin:
         cabf_validation_type: Optional[str] = None,
         no_expiry: bool = False,
         tag: Optional[str] = None,
+        keep_transaction: bool = False,
     ) -> CA:
         """
         Create an internal Certificate Authority.
@@ -338,6 +354,8 @@ class CACreationMixin:
             cabf_mode: CA/Browser Forum mode (#483); a root in it has its own certificate
                 checked, a TLS subordinate of a CA in it is in it (services.cabf.activation)
             cabf_validation_type: dv, ov, iv or ev, DV when the mode is on and none is given
+            keep_transaction: the caller holds a lock (an approval request): nothing is committed
+                before the CA itself
 
         Returns:
             CA model instance
@@ -466,7 +484,7 @@ class CACreationMixin:
 
         # Resolve signing key - local generation, existing HSM key, or new HSM key
         private_key, key_pem, hsm_key = CACreationMixin._resolve_signing_key(
-            key_type, hsm_provider_id, hsm_key_id, hsm_key_label, hsm_key_algorithm
+            key_type, hsm_provider_id, hsm_key_id, hsm_key_label, hsm_key_algorithm, keep_transaction
         )
         with _discarding_new_hsm_key(hsm_provider_id, hsm_key):
             use_hsm = hsm_key is not None
@@ -623,7 +641,8 @@ class CACreationMixin:
 
         # Audit log
         hsm_note = f' (HSM key: {hsm_key.label})' if hsm_key else ''
-        AuditService.log_ca('ca_created', ca, f'Created CA: {descr}{hsm_note}')
+        signed_by = f'CA: {parent.id} ({parent.descr})' if parent is not None else 'self-signed'
+        AuditService.log_ca('ca_created', ca, f'Created CA: {descr}{hsm_note}, {signed_by}, serial: {ca.serial_number}')
 
         # Save certificate to file
         save_ca_files(ca, cert_pem, key_pem)

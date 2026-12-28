@@ -6,7 +6,7 @@ if approval is required before issuance.
 import json
 import logging
 from typing import Optional, Tuple
-from models import db
+from models import User, db
 from models.policy import CertificatePolicy, ApprovalRequest
 from datetime import date, timedelta
 from utils.datetime_utils import utc_now
@@ -29,7 +29,8 @@ APPROVAL_REQUEST_LIFETIME = timedelta(days=7)
 
 
 _REQUEST_LABELS = {'renewal': 'Renewal', 'revocation': 'Revocation',
-                   'ca_revocation': 'CA revocation', 'cross_revocation': 'Cross-certificate revocation'}
+                   'ca_revocation': 'CA revocation', 'cross_revocation': 'Cross-certificate revocation',
+                   'ca_creation': 'CA creation', 'cross_signing': 'Cross-signing'}
 
 
 class PolicyViolation(ValueError):
@@ -831,7 +832,10 @@ class PolicyEvaluationService:
             request_type=request_type,
             ca_id=ca.id if ca is not None else None,
             policy_id=policy.id,
+            policy_name=policy.name,
             requester_id=requester_id,
+            requester_username=(db.session.query(User.username).filter_by(id=requester_id).scalar()
+                                if requester_id is not None else None),
             requester_comment=comment or (
                 f"{title or _REQUEST_LABELS.get(request_type, 'Certificate') + ' request'}: "
                 f"{approval_names.label(request_data.get('cn'), names, covered, 'unknown')}"),
@@ -851,6 +855,11 @@ class PolicyEvaluationService:
             f"Approval request #{approval.id} created for CN={request_data.get('cn')} "
             f"by user #{requester_id}, policy={policy.name}"
         )
+        from services.approval_gate import audit_entry
+        from services.audit_service import AuditService
+        AuditService.log_action(**audit_entry(
+            approval, 'approval_requested', f'Waiting for {approval.required_approvals} approval(s), policy '
+            f'{policy.name}', username=approval.naming()['requester_username'] or 'system'))
         try:
             # Read once the request is stored, before anyone hears of it
             from services import approval_terms

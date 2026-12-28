@@ -1112,7 +1112,7 @@ def _after_commit(cert, issuer, staged, *, username, actor_user_id, rekey, trigg
             resource_name=cert.subject,
             details=(f"Renewed until {utc_isoformat(valid_to)} (trigger: {trigger}, "
                      f"{'rekeyed' if rekey else 'same key'}); serial {old_serial} -> "
-                     f"{staged['new_serial']}" + (f"; {staged['dropped']}" if staged['dropped'] else '')),
+                     f"{staged['new_serial']}, CA: {issuer[0] if issuer else staged['ca_refid']}" + (f"; {staged['dropped']}" if staged['dropped'] else '')),
             success=True,
             username=username,
             user_id=actor_user_id,

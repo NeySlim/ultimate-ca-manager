@@ -17,7 +17,9 @@ from utils.cert_status import current_condition
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.pagination import paginate
 from utils.dn_validation import validate_dn_field, validate_dn
+from services import approval_gate
 from services.approval_names import comment_error
+from services.ca import ca_approval
 from services.hsm.base_provider import HsmKeyExistsError
 from services.hsm.key_binding import HsmKeyBound
 from utils.process_lock import LockBusyError
@@ -770,15 +772,12 @@ def create_ca():
             if eku_err:
                 return error_response(eku_err, 400)
 
-        ca = CAService.create_internal_ca(
+        options = dict(
             descr=description,
-            dn=dn,
             key_type=key_type,
             validity_days=validity_days,
             no_expiry=no_expiry,
             digest=digest,
-            caref=caref,
-            username=username,
             path_length=path_length,
             name_constraints_permitted=nc_permitted,
             name_constraints_excluded=nc_excluded,
@@ -801,6 +800,18 @@ def create_ca():
             cabf_validation_type=cabf_validation_type,
             tag=tag,
         )
+        # A subordinate is an issuance of its parent, held by the parent's policies; a root signs itself
+        if caref:
+            refused = comment_error(data)
+            if refused:
+                return error_response(refused, 400)
+            policy, approval = ca_approval.queue_creation(
+                g.current_user, parent_ca, dn, options, data.get('approval_comment'))
+            if approval is not None:
+                return success_response(data=approval_gate.approval_payload(policy, approval),
+                                        message='CA creation waiting for approval',
+                                        meta=notices_mod.meta_with_notices(notices))
+        ca = CAService.create_internal_ca(dn=dn, caref=caref, username=username, **options)
 
         # Single lifecycle event — bus fans out to webhook + email + WebSocket.
         # Snapshot before emit: subscribers may commit and expire the instance.
@@ -817,6 +828,9 @@ def create_ca():
         raise
     except HsmKeyBound as e:
         return error_response(str(e), 409)
+    except approval_gate.PairApprovalConflict as e:
+        db.session.rollback()
+        return approval_gate.new_request_conflict(e)
     except IssuerWithdrawn as e:
         db.session.rollback()
         return error_response(str(e), 409)

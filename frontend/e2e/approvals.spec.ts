@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { test, expect, createCA, createUser, uid, type Api } from './support/fixtures'
 
 async function issued(api: Api, cn: string) {
@@ -241,5 +242,112 @@ test('a waiting SCEP request says what it will issue', async ({ page, api }) => 
     await expect(panel.locator('.badge.warn', { hasText: 'Code signing' })).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Approve' })).toBeEnabled()
     if (shots) await page.screenshot({ path: `${shots}/scep-panel-${width}.png` })
+  }
+})
+
+// A sub-CA and a cross-certificate are issuances of the CA that signs: held, read, then made by the decision
+test('a sub-CA and a cross-certificate wait for approval, and exist once approved', async ({ page, api, signIn }) => {
+  test.slow()
+  const ca = await createCA(api)
+  const other = await createCA(api)
+  const policy = await api.post('/policies', { name: uid('sub-ca'), ca_id: ca.id, requires_approval: true, min_approvers: 1, operations: ['issuance'] })
+  const operator = await createUser(api, 'operator')
+  const { page: own } = await signIn(operator.username, operator.password)
+  const shots = process.env.UCM_E2E_CAPTURES
+  const captured = async (from: Page, name: string) => {
+    for (const [width, height] of [[390, 844], [1440, 900]]) {
+      await from.setViewportSize({ width, height })
+      expect(await from.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      if (shots) await from.screenshot({ path: `${shots}/${name}-${width}.png` })
+    }
+  }
+  const sub = uid('sub')
+
+  await own.goto('/cas')
+  await own.getByRole('button', { name: 'Create CA', exact: true }).click()
+  let dialog = own.getByTestId('create-ca-dialog')
+  await dialog.getByLabel('Common name (CN)').fill(sub)
+  await dialog.getByLabel('Type', { exact: true }).selectOption('intermediate')
+  await dialog.getByLabel('Parent CA').selectOption(String(ca.id))
+  await dialog.getByRole('button', { name: 'Create CA' }).click()
+  await expect(dialog.getByRole('status')).toContainText(policy.name)
+  await captured(own, 'create-ca-held')
+  const listed = async () => { const l = await api.get('/cas'); return ((Array.isArray(l) ? l : l.items || l.cas) as any[]).filter((c) => c.common_name === sub) }
+  expect(await listed()).toHaveLength(0)
+  await dialog.getByRole('button', { name: 'View the request' }).click()
+  await expect(own).toHaveURL(/\/approvals\?id=\d+/)
+  await expect(own.locator('#inspector').getByTestId('terms-ca')).toBeVisible()
+  const creation = Number(new URL(own.url()).searchParams.get('id'))
+
+  await own.goto(`/cas?authority=${other.id}`)
+  await own.getByRole('button', { name: 'Cross-sign', exact: true }).click()
+  dialog = own.getByTestId('cross-sign-dialog')
+  await dialog.getByRole('combobox').selectOption(String(ca.id))
+  await dialog.getByRole('button', { name: 'Cross-sign', exact: true }).click()
+  await expect(dialog.getByRole('status')).toContainText(policy.name)
+  await captured(own, 'cross-sign-held')
+
+  // The assistant stops on the issuing CA, with the way to its request
+  await own.goto('/cas')
+  await own.getByRole('button', { name: 'Set up a PKI' }).click()
+  dialog = own.getByRole('dialog', { name: 'Set up a PKI' })
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await dialog.getByRole('combobox').first().selectOption(String(ca.id))
+  await dialog.getByRole('button', { name: 'Update the CA' }).click()
+  await dialog.getByLabel('Common name (CN)').fill(uid('issuing'))
+  await dialog.getByRole('button', { name: 'Create the issuing CA' }).click()
+  await expect(dialog.getByTestId('pki-wizard-held')).toContainText(policy.name)
+  await expect(dialog.getByTestId('pki-wizard-held').getByRole('link')).toHaveAttribute('href', /approvals\?id=/)
+  await captured(own, 'wizard-held')
+
+  await page.goto(`/approvals?request=${creation}`)
+  const panel = page.locator('#inspector')
+  await expect(panel.getByTestId('terms-ca')).toContainText('intermediate CA certificate')
+  await expect(panel).toContainText(sub)
+  await captured(page, 'request-sub-ca')
+  await panel.getByRole('button', { name: 'Approve' }).click()
+  const decision = page.getByRole('dialog', { name: 'Approve the request' })
+  await decision.getByLabel(/^Reason/).fill('Checked by the end-to-end suite')
+  await captured(page, 'decide-sub-ca')
+  await decision.getByRole('button', { name: 'Approve', exact: true }).click()
+  await expect(decision).toBeHidden()
+  await expect.poll(async () => (await listed()).map((c) => c.issuer)).toEqual([`CN=${ca.common_name}`])
+
+  const cross = (await api.get('/approvals?status=pending')).find((r: any) => r.request_type === 'cross_signing' && r.policy_name === policy.name)
+  await page.goto(`/approvals?request=${cross.id}`)
+  await expect(panel.getByTestId('issued-terms')).toContainText(/Fingerprint of the certified key/)
+  await captured(page, 'request-cross')
+})
+
+// The account is deleted: its open request is cancelled with the reason, its decided one still reads
+test('the requests of a deleted account stay readable', async ({ page, api, signIn }) => {
+  const ca = await createCA(api)
+  const policy = await api.post('/policies', { name: uid('evidence'), ca_id: ca.id, requires_approval: true, min_approvers: 1, operations: ['issuance'] })
+  const operator = await createUser(api, 'operator')
+  const { api: own } = await signIn(operator.username, operator.password)
+  const [decided, open] = [
+    await own.post('/certificates', { cn: `${uid('decided')}.example.com`, ca_id: ca.id, validity_days: 30 }),
+    await own.post('/certificates', { cn: `${uid('open')}.example.com`, ca_id: ca.id, validity_days: 30 })]
+  await api.post(`/approvals/${decided.approval_id}/approve`, { comment: 'Checked by the suite' })
+  await page.goto('/users')
+  const shots = process.env.UCM_E2E_CAPTURES
+  await page.getByText(operator.username, { exact: true }).first().click()
+  await page.locator('#inspector').getByRole('button', { name: /^Other actions/ }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).last()
+  await expect(dialog).toContainText('Its open approval requests are cancelled')
+  if (shots) await page.screenshot({ path: `${shots}/delete-user-1440.png` })
+  await dialog.getByRole('button', { name: 'Delete' }).click()
+  await expect.poll(async () => (await api.get(`/approvals/${open.approval_id}`)).status).toBe('cancelled')
+  for (const id of [decided.approval_id, open.approval_id]) {
+    await page.goto(`/approvals?request=${id}`)
+    await expect(page.locator('#inspector')).toContainText(operator.username)
+    await expect(page.locator('#inspector')).toContainText(policy.name)
+  }
+  await page.locator('#inspector').getByRole('button', { name: 'Log', exact: true }).or(page.locator('#inspector').getByRole('tab', { name: 'Log' })).first().click()
+  await expect(page.locator('#inspector')).toContainText('The account that made this request was deleted')
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    if (shots) await page.screenshot({ path: `${shots}/cancelled-request-${width}.png` })
   }
 })

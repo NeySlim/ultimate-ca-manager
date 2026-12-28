@@ -168,6 +168,7 @@ def test_what_points_at_a_removed_row_is_cleared_or_unlinked_never_orphaned(targ
     from models.acme_models import AcmeClientOrder
     from models.crl import CRLMetadata
     from models.ocsp import OCSPResponse
+    from models import AuditLog
     from models.policy import ApprovalRequest
     from models.sso import SSOProvider, SSOSession
     from models.user import UserSession
@@ -197,6 +198,7 @@ def test_what_points_at_a_removed_row_is_cleared_or_unlinked_never_orphaned(targ
     ])
     db.session.commit()
 
+    gone_name = gone_cert.descr
     results = _restore(blob)
 
     assert CA.query.filter_by(refid='replace-gone-ca').first() is None
@@ -204,17 +206,22 @@ def test_what_points_at_a_removed_row_is_cleared_or_unlinked_never_orphaned(targ
     assert User.query.filter_by(username='replace-gone-user').first() is None
     assert CRLMetadata.query.count() == 0 and OCSPResponse.query.count() == 0
     assert UserSession.query.count() == 0 and SSOSession.query.count() == 0
-    assert ApprovalRequest.query.count() == 0
+    # An approval request stays as evidence; the account that asked is gone, so nothing carries it out
+    request = ApprovalRequest.query.one()
+    assert (request.certificate_id, request.requester_id, request.requester_username, request.status) == (
+        None, None, 'replace-gone-user', 'cancelled')
+    assert json.loads(request.request_data)['deleted_certificate']['name'] == gone_name
+    assert 'deleted' in AuditLog.query.filter_by(action='approval_cancelled', resource_id=str(request.id)).one().details
     order = AcmeClientOrder.query.one()
     assert order.certificate_id is None
-    assert results['unlinked_dependents'] == {'acme_client_orders.certificate_id': 1}
-    assert {'crl_metadata', 'ocsp_responses', 'user_sessions', 'pro_sso_sessions',
-            'approval_requests'} <= set(results['cleared_dependents'])
+    assert results['unlinked_dependents'] == {
+        'acme_client_orders.certificate_id': 1, 'approval_requests.certificate_id': 1, 'approval_requests.requester_id': 1}
+    assert {'crl_metadata', 'ocsp_responses', 'user_sessions', 'pro_sso_sessions'} <= set(results['cleared_dependents'])
     assert _orphans() == []
 
     from services.backup.restore_report import with_restore_warnings
     message = with_restore_warnings('Restored', results)
-    assert 'were deleted: ' in message and 'approval_requests (1)' in message
+    assert 'were deleted: ' in message and 'approval_requests (1)' not in message
     assert 'acme_client_orders.certificate_id (1)' in message
 
 

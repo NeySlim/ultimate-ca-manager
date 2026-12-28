@@ -8,6 +8,7 @@ from auth.unified import require_auth
 from utils.response import success_response, error_response, created_response, no_content_response
 from models import db, User
 from models.group import Group, GroupMember
+from services.audit.changes import changes, content
 from services.audit_service import AuditService
 
 bp = Blueprint('groups_v2', __name__)
@@ -52,6 +53,11 @@ def _validated_scope(data, group=None):
         p for p in permissions if p != 'read:cas']
     rbac_scope.check_overlap(checked, limited)
     return scoped, ca_ids, rbac_scope.fold_read_cas(permissions, limited)
+
+
+def _state(group) -> dict:
+    from models.group import permission_list
+    return {'name': group.name, 'description': group.description, 'permissions': permission_list(group.permissions)}
 
 
 def _scope_details(group, before=None) -> str:
@@ -162,7 +168,7 @@ def create_group():
             resource_type='group',
             resource_id=str(group.id),
             resource_name=group.name,
-            details=f'Created group: {group.name}; {_scope_details(group)}',
+            details=f'Created group: {group.name}; {content(_state(group))}; {_scope_details(group)}',
             success=True
         )
         
@@ -200,6 +206,7 @@ def update_group(group_id):
         return error_response('Group not found', 404)
     
     data = request.get_json()
+    before = _state(group)
     
     if 'name' in data:
         if len(data['name']) > 100:
@@ -238,7 +245,8 @@ def update_group(group_id):
             resource_type='group',
             resource_id=str(group_id),
             resource_name=group.name,
-            details=f'Updated group: {group.name}; {_scope_details(group, scope_before)}',
+            details=f'Updated group: {group.name}; {changes(before, _state(group))}; '
+                    f'{_scope_details(group, scope_before)}',
             success=True
         )
         return success_response(data=group.to_dict(), message="Group updated")
@@ -258,7 +266,18 @@ def delete_group(group_id):
     if not group:
         return error_response('Group not found', 404)
     
+    # Its requests would then be decided by anyone who may approve: the policies are changed first
+    from models.policy import CertificatePolicy
+    policies = [name for (name,) in db.session.query(CertificatePolicy.name).filter_by(
+        approval_group_id=group_id).order_by(CertificatePolicy.name)]
+    if policies:
+        return error_response(
+            f"Group is the approval group of: {', '.join(policies)}. Choose another group there first.", 409,
+            details={'policies': policies})
+
     group_name = group.name
+    state = {**_state(group), 'members': [name for (name,) in db.session.query(User.username).join(
+        GroupMember, GroupMember.user_id == User.id).filter(GroupMember.group_id == group_id).order_by(User.username)]}
     try:
         rbac_scope.drop_holder('group', group_id)
         db.session.delete(group)
@@ -268,7 +287,7 @@ def delete_group(group_id):
             resource_type='group',
             resource_id=str(group_id),
             resource_name=group_name,
-            details=f'Deleted group: {group_name}',
+            details=f'Deleted group: {group_name}; {content(state)}',
             success=True
         )
         
@@ -350,6 +369,8 @@ def remove_group_member(group_id, user_id):
         return error_response('Member not found', 404)
     
     group = db.session.get(Group, group_id)
+    user = db.session.get(User, user_id)
+    username = user.username if user else f'#{user_id}'
     try:
         db.session.delete(member)
         db.session.commit()
@@ -358,7 +379,7 @@ def remove_group_member(group_id, user_id):
             resource_type='group',
             resource_id=str(group_id),
             resource_name=group.name if group else str(group_id),
-            details=f'Removed user {user_id} from group {group_id}',
+            details=f'Removed user {username} from group {group.name if group else group_id}',
             success=True
         )
         return no_content_response()

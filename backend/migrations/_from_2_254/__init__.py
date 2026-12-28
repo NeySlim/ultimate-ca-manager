@@ -34,7 +34,7 @@ STEPS = (
     '207_key_recovery_expiry', '208_acme_client_account_ids', '209_webhook_payload_template',
     '210_certificate_most_specific_name', '211_dates_shifted_by_the_server_zone',
     '212_ca_revocations_shifted_by_the_server_zone', '213_previous_certificate_versions',
-    '214_revocation_register', '215_ca_previous_certificate_issuer',
+    '214_revocation_register', '215_ca_previous_certificate_issuer', '217_approval_evidence',
 )
 
 

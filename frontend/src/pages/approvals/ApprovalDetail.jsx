@@ -79,7 +79,8 @@ export function ApprovalRequestPanel({ req, read }) {
   const caId = s.ca_id || s.target_ca_id
   const ca = useCaLabel(caId)
   const state = stateOf(req, t)
-  const target = s.certificate_id || req.certificate_id
+  const gone = req.deleted_certificate
+  const target = !gone && (s.certificate_id || req.certificate_id)
   const signing = s.csr || req.request_type === 'csr'
   // A subject goes under its term in a narrow panel only when it is a long one
   const subjectText = req.request_type === 'csr' ? `CN=${s.cn}` : s.cn
@@ -107,6 +108,9 @@ export function ApprovalRequestPanel({ req, read }) {
       <Section title={signing ? t('approvals.work.detail.csr') : t('approvals.work.detail.object')}>
         <Facts items={[
           s.cn && { label: t('approvals.work.detail.subject'), value: subjectText, long: subjectText.length > 24 },
+          s.description && s.description !== s.cn && { label: t('approvals.work.detail.caName'), value: s.description, long: s.description.length > 24 },
+          req.request_type === 'cross_signing' && s.target_ca_id && [t('approvals.work.detail.crossSubject'),
+            <button type="button" className="text-link" onClick={() => openEntity('ca', s.target_ca_id)}>#{s.target_ca_id}</button>],
           caId && [t('approvals.work.detail.ca'), <button type="button" className="text-link" onClick={() => openEntity('ca', caId)}>{caText}</button>],
           // The exact seconds of a request below or between whole days (#477)
           // Without expiry (#497): said as such, never as a duration
@@ -120,6 +124,7 @@ export function ApprovalRequestPanel({ req, read }) {
             <>{s.extra_san.map((v, i) => <span key={i}>{i > 0 && <br />}{sanLine(v, t)}</span>)}</>],
           s.csr_id && [t('approvals.work.detail.csrId'), `#${s.csr_id}`],
           target && [t('approvals.certificateId'), <button type="button" className="text-link" onClick={() => openEntity('certificate', target)}>#{target}</button>],
+          gone && { label: t('approvals.certificateId'), value: t('approvals.work.detail.certificateDeleted', { serial: serialHex(gone.serial_number) }), long: true },
           // Written as the certificate's inspector writes it, so the two read alike
           s.serial_number && { label: t('approvals.summarySerial'), value: serialHex(s.serial_number), kind: 'hex', long: serialHex(s.serial_number).length > 23 },
           s.reason && [t('revocation.reasonLabel'), t(`revocation.reasons.${s.reason}`, s.reason)],
@@ -164,6 +169,9 @@ export function ApprovalRequestPanel({ req, read }) {
   )
 }
 
+const voteLabel = (v, t) => t(v.outdated ? 'approvals.terms.voteOutdated' : v.void ? 'approvals.work.log.void'
+  : `approvals.work.log.${{ approve: 'approved', cancel: 'cancelled' }[v.action] || 'rejected'}`)
+
 /** The mockup's journal(): what happened, its detail under it, who and when on the right. */
 export function ApprovalLog({ req }) {
   const { t } = useTranslation()
@@ -171,11 +179,11 @@ export function ApprovalLog({ req }) {
     { at: req.created_at, label: t('approvals.work.log.submitted'), meta: t('approvals.work.log.what', { what: typeLabel(req, t), subject: subjectOf(req) }), actor: requesterOf(req, t) },
     ...(req.approvals || []).map((v) => ({
       at: v.timestamp,
-      label: t(v.outdated ? 'approvals.terms.voteOutdated' : v.action === 'approve' ? 'approvals.work.log.approved' : 'approvals.work.log.rejected'),
-      meta: v.comment || t('approvals.work.log.noReason'),
+      label: voteLabel(v, t),
+      meta: v.void ? t(`approvals.work.void.${v.void}`) : v.comment || t('approvals.work.log.noReason'),
       actor: v.username,
     })),
-    ['expired', 'cancelled'].includes(req.status) && req.resolved_at
+    ['expired', 'cancelled'].includes(req.status) && req.resolved_at && !req.approvals?.some((v) => v.action === 'cancel')
       && { at: req.resolved_at, label: t(`approvals.work.log.${req.status}`), meta: '' },
   ].filter(Boolean).sort((a, b) => new Date(b.at) - new Date(a.at))
   return (

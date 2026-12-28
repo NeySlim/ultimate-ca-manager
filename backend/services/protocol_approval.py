@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives import serialization
 from models import db
 from models.policy import ApprovalRequest
 from services import approval_names
+from services.approval_evidence import DELETED_CERTIFICATE
 from utils.dn_parse import common_names
 from utils.datetime_utils import utc_isoformat, utc_now
 from utils.pending_decision import lock_pending
@@ -202,8 +203,8 @@ def find_protocol_request(protocol: str, protocol_ref: str) -> Optional[Approval
     ).order_by(ApprovalRequest.id.desc()).all()
     for approval in candidates:
         data = request_data(approval)
-        if data.get('protocol_ref') != protocol_ref or data.get('delivered_at'):
-            continue
+        if data.get('protocol_ref') != protocol_ref or data.get('delivered_at') or data.get(DELETED_CERTIFICATE):
+            continue  # its certificate deleted: the next request of the client is a new one
         if approval.status == 'pending' and expire_if_stale(approval):
             return None
         return approval
@@ -213,15 +214,15 @@ def find_protocol_request(protocol: str, protocol_ref: str) -> Optional[Approval
 def expire_if_stale(approval) -> bool:
     """Close *approval* as expired when it is pending past its deadline,
     and let its protocol follow; True when it did."""
-    from services.approval_gate import approval_is_expired
+    from services.approval_gate import approval_is_expired, close_unvoted, record_cancellations
     if approval.status != 'pending' or not approval_is_expired(approval):
         return False
     if (lock_pending(ApprovalRequest, approval.id) or approval).status != 'pending':
         db.session.commit()  # decided since it was read: that decision stands
         return False
-    approval.status = 'expired'
-    approval.resolved_at = utc_now()
+    close_unvoted(approval, 'expired')
     db.session.commit()
+    record_cancellations()
     propagate_closed([approval])
     return True
 

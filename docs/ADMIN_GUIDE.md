@@ -1614,6 +1614,11 @@ All actions are logged:
 - Filter by operation type, action, user, result and date
 - **Export the log** downloads CSV or JSON
 
+Each step of an approval request has its line: `approval_requested`, `approval_approved`, `approval_rejected`,
+`approval_vote_refused`, `approval_expired` and `approval_cancelled`. What an approval carries out (`certificate_created`,
+`certificate_renewed`, `cert_revoked`, `ca_created`...) names the request, who asked and who approved. The changes of a
+policy, of an account's role or state, and of the rights and members of a group or a role give the value before and after.
+
 ---
 
 ## Report Scheduler

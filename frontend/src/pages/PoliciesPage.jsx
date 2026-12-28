@@ -548,7 +548,7 @@ export default function PoliciesPage() {
       )}
       {dialog?.kind === 'delete' && (
         <AtelierDialog title={t('policies.deletePolicy')} subtitle={dialog.policy.name} size="narrow" onClose={() => setDialog(null)} testId="policy-delete-dialog">
-          <div className="notice warn"><Icon name="warning" />{t('policies.deleteConfirm', { name: dialog.policy.name })}</div>
+          <div className="notice warn"><Icon name="warning" /><span>{t('policies.deleteConfirm', { name: dialog.policy.name })} {t('policies.deleteKeeps')}</span></div>
           <div className="modal-actions">
             <Btn data-action="close-modal" onClick={() => setDialog(null)}>{t('common.cancel')}</Btn>
             <Btn tone="danger" icon="trash" disabled={busy || undefined} onClick={() => remove(dialog.policy)}>{t('common.delete')}</Btn>

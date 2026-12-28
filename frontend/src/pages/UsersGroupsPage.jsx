@@ -927,7 +927,7 @@ export default function UsersGroupsPage() {
         )}
         {disabling && (
         <AtelierDialog title={t('users.disableTitle')} subtitle={userName(disabling)} size="narrow" onClose={() => setDisabling(null)}>
-          <div className="notice warn"><Icon name="warning" /><span>{t('users.disableText', { login: disabling.username })}</span></div>
+          <div className="notice warn"><Icon name="warning" /><span>{t('users.disableText', { login: disabling.username })} {t('users.disableApprovals')}</span></div>
           <div className="modal-actions">
             <button type="button" className="btn" data-action="close-modal" onClick={() => setDisabling(null)}>{t('common.cancel')}</button>
             <Btn tone="danger" id="user-disable-confirm" onClick={confirmDisable}>{t('users.disableConfirm')}</Btn>

@@ -71,6 +71,19 @@ describe('IssueCertificateForm steps', () => {
     expect(field(LABEL.ca).value).toBe('3')
   })
 
+  it('tells an administrator that no approval is asked, and the others that one may be', async () => {
+    const { unmount } = renderForm()
+    fill()
+    await toReview()
+    expect(screen.getByText(`${P}reviewNote`)).toBeInTheDocument()
+    unmount()
+    renderForm({ administrator: true })
+    fill()
+    await toReview()
+    expect(screen.queryByText(`${P}reviewNote`)).toBeNull()
+    expect(screen.getByText(`${P}reviewNoteAdmin`)).toBeInTheDocument()
+  })
+
   it('marks the current step on the step bar, and goes back to Configure from it', async () => {
     renderForm()
     const bar = () => screen.getByRole('list', { name: `${P}stepsLabel` })

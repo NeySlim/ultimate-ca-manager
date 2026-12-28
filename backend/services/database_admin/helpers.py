@@ -500,10 +500,11 @@ def _reset_pg_sequences(engine, raise_only=False):
     logger.info("Reset %d PostgreSQL sequence(s), %d failed", done, failed)
 
 
-# Tables whose ids are never handed out again (150, 183, 197, 199, 208): a backend switch carries
+# Tables whose ids are never handed out again (150, 183, 197, 199, 208, 217): a backend switch carries
 # their counter, since audit entries and other rows still name a deleted id
 NEVER_REUSED_IDS = ('users', 'certificates', 'certificate_authorities', 'certificate_templates',
-                    'ssh_cas', 'ssh_certificates', 'ssh_hosts', 'acme_client_accounts')
+                    'ssh_cas', 'ssh_certificates', 'ssh_hosts', 'acme_client_accounts',
+                    'approval_requests', 'certificate_policies')
 # The audit resource_type naming a row of each table: a table added above is named here too,
 # so a restore raises its counter past the ids its restored audit entries name
 AUDIT_TYPES = {
@@ -511,6 +512,7 @@ AUDIT_TYPES = {
     'certificate_templates': ('template',), 'ssh_cas': ('ssh_ca',),
     'ssh_certificates': ('ssh_certificate',), 'ssh_hosts': ('ssh_host',),
     'acme_client_accounts': ('acme_client_account',),
+    'approval_requests': ('approval',), 'certificate_policies': ('policy',),
 }
 _PG_LAST_VALUE_SQL = text(
     "SELECT pg_sequence_last_value(CAST(pg_get_serial_sequence(:t, 'id') AS regclass))")

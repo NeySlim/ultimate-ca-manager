@@ -2,7 +2,7 @@
 import { compactAgo } from './relativeTime'
 
 export const PROTOCOL_TYPES = ['acme_order', 'est_enroll', 'scep_request', 'wstep_request']
-export const REQUEST_TYPES = ['certificate', 'csr', 'renewal', 'revocation', 'ca_revocation', 'cross_revocation', ...PROTOCOL_TYPES]
+export const REQUEST_TYPES = ['certificate', 'csr', 'renewal', 'revocation', 'ca_revocation', 'cross_revocation', 'ca_creation', 'cross_signing', ...PROTOCOL_TYPES]
 
 // A reason given to a CA or cross-certificate already revoked reads as such, not as a revocation
 const REASON_ONLY_TYPES = ['ca_revocation', 'cross_revocation']

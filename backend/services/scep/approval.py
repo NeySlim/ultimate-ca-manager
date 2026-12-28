@@ -10,6 +10,7 @@ import logging
 
 from models import Certificate, SCEPRequest, db
 from services import protocol_approval
+from services.approval_evidence import DELETED_CERTIFICATE
 from services.protocol_approval import ProtocolRequestGone
 
 logger = logging.getLogger(__name__)
@@ -155,7 +156,8 @@ def approved_request(scep_req):
             ApprovalRequest.status == 'approved',
             ApprovalRequest.request_data.like(f'%"{ref}"%'),
     ).order_by(ApprovalRequest.id.desc()).all():
-        if protocol_approval.request_data(approval).get('protocol_ref') == ref:
+        data = protocol_approval.request_data(approval)
+        if data.get('protocol_ref') == ref and not data.get(DELETED_CERTIFICATE):
             return approval
     return None
 
