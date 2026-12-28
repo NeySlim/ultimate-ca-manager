@@ -57,10 +57,11 @@ def _old_superseded(now):
         newer.san_ip.is_not_distinct_from(Certificate.san_ip),
         newer.id != Certificate.id, newer.valid_to > now + timedelta(days=EXPIRY_WINDOW_DAYS),
         holds_certificate(newer), newer.revoked.is_(False), _old_not_archived(newer)).exists())
-    # Under no CA of UCM the names alone say it, with or without a CN
+    # Over ACME, under no CA of UCM, the names alone say it, with or without a CN
     later = aliased(Certificate)
     by_name = select(later.id).where(
         later.caref.is_(None), Certificate.caref.is_(None), later.id != Certificate.id,
+        later.source == 'acme_client', Certificate.source == 'acme_client',
         or_(and_(Certificate.subject_cn != '', later.subject_cn == Certificate.subject_cn),
             and_(later.subject_cn.is_(None), Certificate.subject_cn.is_(None), Certificate.san_dns.isnot(None))),
         later.san_dns.is_not_distinct_from(Certificate.san_dns), later.san_ip.is_not_distinct_from(Certificate.san_ip),
@@ -266,7 +267,7 @@ def _varied(rows):
     for cn in ('scale-out.test', None, ''):
         for case, kw in (('plain', {}), ('other_dn', {'subject': 'CN=x,O=B'}), ('sooner', {'_days': 4}),
                          ('soon', {'_days': 8}), ('revoked', {'revoked': True}), ('local', {'caref': ok.refid}),
-                         ('other_san', {'san_dns': '["other.scale.test"]'})):
+                         ('other_san', {'san_dns': '["other.scale.test"]'}), ('imported', {'source': 'import'})):
             kw = dict(kw)
             days = kw.pop('_days', 80)
             base = {'subject': 'CN=x', 'san_dns': f'["{case}-{cn}.scale.test"]', 'subject_cn': cn and case + cn,

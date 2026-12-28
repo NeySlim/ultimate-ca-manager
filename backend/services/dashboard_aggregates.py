@@ -444,19 +444,22 @@ def _superseded(now):
 
 
 def _same_names(newer, older):
-    """*newer*, live, holds the names of *older*, ends later and no CA held here issued it."""
-    return and_(newer.caref.is_(None), newer.id != older.id, newer.san_dns.is_not_distinct_from(older.san_dns), newer.san_ip.is_not_distinct_from(older.san_ip),
+    """*newer*, live, obtained over ACME from a CA not held here, holds the names of *older* and ends later."""
+    return and_(newer.source == 'acme_client', newer.caref.is_(None), newer.id != older.id,
+                newer.san_dns.is_not_distinct_from(older.san_dns), newer.san_ip.is_not_distinct_from(older.san_ip),
                 newer.valid_to > older.valid_to, holds_certificate(newer), newer.revoked.is_(False),
                 _not_archived(newer))
 
 
 def replaced_by_name(older):
-    """The conditions, either of which says *older* is replaced under a CA UCM does not hold (a public CA,
-    through the ACME proxy or not): the names tell, whatever CA issued each. The latest certificate of
-    the names is never replaced, so one of them always stays in the queue."""
+    """The conditions, either of which says *older* is replaced, both obtained over ACME (the proxy or UCM's
+    client) from a CA not held here: the names tell, whatever CA issued each. An imported certificate is
+    left out, its names alone do not say it serves the same place. The latest one is never replaced, so
+    one of them always stays in the queue."""
     def _replaced(*link):
         # One join for the statement, not a lookup per certificate
-        return select(held.id).join(later, and_(*link, _same_names(later, held))).where(held.caref.is_(None))
+        return select(held.id).join(later, and_(*link, _same_names(later, held))).where(
+            held.source == 'acme_client', held.caref.is_(None))
     held, later = aliased(Certificate), aliased(Certificate)
     named = indexed_by(_replaced(later.subject_cn == held.subject_cn).where(held.subject_cn != ''),
                        later, 'ix_certificates_caref_subject_cn')
@@ -484,9 +487,9 @@ def client_renews(cert) -> bool:
 
 
 def replacement_of(cert):
-    """The latest certificate that replaces *cert* under a CA UCM does not hold, by the rule of the work
-    queue (``replaced_by_name``); None when none does."""
-    if cert.caref or cert.valid_to is None or not (cert.subject_cn or cert.san_dns):
+    """The latest certificate that replaces *cert*, obtained over ACME from a CA not held here, by the rule
+    of the work queue (``replaced_by_name``); None when none does."""
+    if cert.source != 'acme_client' or cert.caref or cert.valid_to is None or not (cert.subject_cn or cert.san_dns):
         return None
     same_cn = Certificate.subject_cn == cert.subject_cn if cert.subject_cn else Certificate.subject_cn.is_(None)
     return Certificate.query.filter(same_cn, _same_names(Certificate, cert)).order_by(

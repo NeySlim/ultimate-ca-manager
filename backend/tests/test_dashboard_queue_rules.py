@@ -264,7 +264,7 @@ def test_a_certificate_of_the_proxy_is_its_clients_to_renew(app, auth_client, pr
         assert _detail(auth_client, later.id)['replaced_by_id'] is None
 
 
-@pytest.mark.parametrize('change', [{'san_dns': '["other.test"]'}, {'revoked': True}, {'archived': True}, {'caref': 'local'}])
+@pytest.mark.parametrize('change', [{'san_dns': '["other.test"]'}, {'revoked': True}, {'archived': True}, {'caref': 'local'}, {'source': 'import'}])
 def test_another_name_or_a_dead_certificate_replaces_nothing(app, auth_client, rules, proxied, change):
     with app.app_context():
         old, other = proxied('rules-proxy-alone', 6), proxied('rules-proxy-alone', 80)
@@ -276,20 +276,29 @@ def test_another_name_or_a_dead_certificate_replaces_nothing(app, auth_client, r
 
 
 def test_the_last_certificate_of_a_name_always_stays_in_the_queue(app, auth_client, rules):
-    """Imported from a public CA: the earlier one is replaced, the last one is still to renew by hand."""
+    """Obtained by UCM's client, no renewal order left: the earlier one is replaced, the last ones are to renew."""
     with app.app_context():
-        rows = [rules.cert('rules-public', days, source='import', san_dns='["public.test"]') for days in (3, 9, 9)]
+        rows = [rules.cert('rules-public', days, source='acme_client', prv='k', san_dns='["public.test"]') for days in (3, 9, 9)]
         rows[2].valid_to = rows[1].valid_to
         db.session.commit()
         assert [_kinds(auth_client, r.id) for r in rows] == [[], ['manual_renewal_due'], ['manual_renewal_due']]
 
 
+def test_an_imported_certificate_is_never_replaced_by_its_names_alone(app, auth_client, rules):
+    """The same name at two places (a public and a private CA): each one is to renew."""
+    with app.app_context():
+        rows = [rules.cert('rules-imported', days, source='import', san_dns='["www.test"]') for days in (3, 200)]
+        rules.cert('rules-imported', 90, source='acme_client', san_dns='["www.test"]')
+        db.session.commit()
+        assert _kinds(auth_client, rows[0].id) == ['manual_renewal_due'] and replacement_of(rows[0]) is None
+
+
 def test_a_certificate_of_a_local_ca_keeps_the_rule_of_its_ca(app, auth_client, rules):
     with app.app_context():
         ca = rules.ca('rules-local', prv='k')
-        old = rules.cert('rules-local-pair', 5, source='import', caref=ca.refid)
+        old = rules.cert('rules-local-pair', 5, source='acme_client', caref=ca.refid)
         rules.cert('rules-local-pair', 20, source='import', caref=ca.refid)
-        rules.cert('rules-local-pair', 80, source='import')
+        rules.cert('rules-local-pair', 80, source='acme_client')
         db.session.commit()
         assert _kinds(auth_client, old.id) == ['manual_renewal_due']
         assert client_renews(old) is False and replacement_of(old) is None
