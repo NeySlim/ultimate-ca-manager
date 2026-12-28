@@ -1560,7 +1560,10 @@ message asking to revoke it separately.
 **`revoke_previous`** (JSON boolean, default `true`): the [previous versions](#previous-versions) of the
 certificate still valid are revoked with it, for the same reason, except that a version of another key is
 `superseded` when the reason is `keyCompromise`. `false` keeps them, except under a policy that requires
-approval, which revokes them all: such a request answers `400` for a non-administrator.
+approval, which revokes them all: such a request answers `400` for a non-administrator. A revocation
+waiting for approval while the certificate is renewed applies to the certificate it was asked for, now a
+previous version; it is closed as rejected when its reason is `keyCompromise` and the renewed certificate
+kept the same key: ask again.
 
 A certificate carrying noRevAvail (`no_rev_avail`) is revoked without a CRL: the row says revoked, an
 mTLS sign-in with it is refused and the OCSP responder answers revoked if asked, but no revocation

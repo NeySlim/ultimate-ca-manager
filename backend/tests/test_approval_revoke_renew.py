@@ -231,18 +231,24 @@ class TestRevocation:
         assert sorted(p['id'] for p in data['pending_approval']) == sorted([a, b])
         assert not _cert(app, a)['revoked'] and not _cert(app, b)['revoked']
 
-    def test_renewed_since_the_request_is_not_revoked(self, app, auth_client, create_user, scoped):
+    @pytest.mark.parametrize('rekey', [True, False])
+    def test_renewed_since_the_request(self, app, auth_client, create_user, scoped, rekey):
+        """The certificate it names is revoked, not the one that replaced it; a compromised key that went
+        on to the new certificate asks for another request."""
+        from services.cert.renewal import renew_certificate_in_place
         ca, _pid = scoped('rv-renewed')
         cid = scoped.cert(ca, 'rv-renewed.example.test')
         operator, _ = _login(app, create_user)
         approval_id = _json(operator, 'post', f'/api/v2/certificates/{cid}/revoke',
                             {'reason': 'keyCompromise'}).get_json()['data']['approval_id']
-        r = _json(auth_client, 'post', f'/api/v2/certificates/{cid}/renew', {})
-        assert r.status_code == 200, r.get_json()
+        with app.app_context():
+            renew_certificate_in_place(db.session.get(Certificate, cid), username='t', rekey=rekey)
+            old = Certificate.query.filter_by(version_of_id=cid).one().id
         r = _json(auth_client, 'post', f'/api/v2/approvals/{approval_id}/approve', {})
-        assert r.status_code == 200 and r.get_json()['data']['request_closed'] is True
-        assert _request(app, approval_id).status == 'rejected'
+        assert r.status_code == 200 and bool(r.get_json()['data'].get('request_closed')) is not rekey
+        assert _request(app, approval_id).status == ('approved' if rekey else 'rejected')
         assert not _cert(app, cid)['revoked']
+        assert (_cert(app, old)['revoked'], _cert(app, old)['reason']) == ((True, 'keyCompromise') if rekey else (False, None))
 
     def test_on_hold_the_approval_makes_the_hold_final(self, app, auth_client, create_user, scoped):
         ca, _pid = scoped('rv-hold')

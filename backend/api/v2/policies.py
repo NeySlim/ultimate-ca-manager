@@ -21,7 +21,7 @@ from utils.datetime_utils import cert_not_before, utc_isoformat, utc_now
 from utils.json_body import optional_json_text
 from utils.leaf_key_usage import (key_usage_for_key, key_usage_notice, requested_key_usage,
                                   template_key_usage_flags)
-from utils.revocation_reasons import revocable
+from utils.revocation_reasons import normalize_revocation_reason, revocable
 from utils.serial_format import names_certificate
 from services.audit_service import AuditService
 from services.policy_notifications import validated_emails
@@ -226,10 +226,24 @@ def _approval_target_gone(approval):
     if cert is None or not cert.crt:
         return ('The certificate to revoke no longer exists' if approval.request_type == 'revocation'
                 else 'The certificate to renew no longer exists')
-    if approval.request_type == 'revocation' and not names_certificate(
-            data.get('serial_number'), cert, approval.created_at):
-        return 'The certificate was renewed since the request; request its revocation again'
+    if approval.request_type == 'revocation' and _certificate_to_revoke(approval, data, cert) is None:
+        return RENEWED_SINCE
     return None
+
+
+RENEWED_SINCE = 'The certificate was renewed since the request; request its revocation again'
+
+
+def _certificate_to_revoke(approval, data, cert):
+    """The certificate a revocation request names: *cert*, or the earlier one it holds since a renewal; None
+    when neither carries the serial, or when the compromised key went on to the renewed certificate."""
+    if names_certificate(data.get('serial_number'), cert, approval.created_at):
+        return cert
+    named = versions.holding(cert.id, data.get('serial_number'))
+    if named is None or (normalize_revocation_reason(data.get('reason') or '') == 'keyCompromise'
+                         and named.ski == cert.ski):
+        return None
+    return named
 
 
 # Carried out in the requester's name: refused once the requester no longer holds
@@ -431,7 +445,6 @@ def _requester_name(approval, data):
 
 def _approved_revocation_params(data):
     """``(reason, invalidity_at)`` stored with a revocation request, checked again."""
-    from utils.revocation_reasons import normalize_revocation_reason
     reason = normalize_revocation_reason(data.get('reason') or 'unspecified')
     if reason is None:
         raise ValueError('The revocation reason stored with the request is not valid')
@@ -451,12 +464,9 @@ def _revoke_approved_certificate(approval, data):
     if cert is None or not cert.crt:
         raise ValueError('The certificate to revoke no longer exists')
     reason, invalidity_at = _approved_revocation_params(data)
-    if not names_certificate(data.get('serial_number'), cert, approval.created_at):
-        # Renewed since: the certificate the request names is the earlier one, unless its key stays in service
-        named = versions.holding(cert.id, data.get('serial_number'))
-        if named is None or (reason == 'keyCompromise' and named.ski == cert.ski):
-            raise ValueError('The certificate was renewed since the request; request its revocation again')
-        cert = named
+    cert = _certificate_to_revoke(approval, data, cert)
+    if cert is None:
+        raise ValueError(RENEWED_SINCE)
     # On hold, a definitive reason makes the hold final (RFC 5280 §5.2.4)
     if not revocable(cert, reason):
         # Revoked meanwhile: the approval is closed on the revoked certificate
