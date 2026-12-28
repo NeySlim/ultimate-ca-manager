@@ -26,7 +26,7 @@ from models.policy import ApprovalRequest
 from models.scep import SCEPRequest
 from models.truststore import TrustedCertificate
 from services.ocsp_responder_renewal import renewed_by_responder_task
-from utils.cert_status import EXPIRY_WINDOW_DAYS, holds_certificate, orphan_condition
+from utils.cert_status import EXPIRY_WINDOW_DAYS, current_condition, holds_certificate, orphan_condition
 from utils.datetime_utils import to_naive_utc, utc_isoformat, utc_now
 from utils.days_remaining import days_remaining
 from utils.sqlite_hints import indexed_by
@@ -739,7 +739,7 @@ def _scep_health(session, start, dates):
 
 def _est_health(session, start, dates):
     """EST audits only its server-side key generation; enrolments are counted as issued rows."""
-    issued = and_(Certificate.source == 'est', holds_certificate())
+    issued = and_(Certificate.source == 'est', holds_certificate(), current_condition())
     failed = and_(AuditLog.action.startswith('est_', autoescape=True), AuditLog.success.is_(False))
     ok_rows = _by_day(session, Certificate.created_at, start, issued)
     failed_rows = _by_day(session, AuditLog.timestamp, start, failed)
@@ -1167,7 +1167,7 @@ def _per_ca_day(session, column, start, where=()):
     return session.execute(
         select(Certificate.caref, CA.id, CA.descr, day, func.count())
         .select_from(Certificate).outerjoin(CA, CA.refid == Certificate.caref)
-        .where(holds_certificate(), column >= start, *where)
+        .where(holds_certificate(), current_condition(), column >= start, *where)
         .group_by(Certificate.caref, CA.id, CA.descr, day)).all()
 
 
@@ -1187,7 +1187,7 @@ def _flow_counts(session, start, end=None, by_day=True, where=()):
         bounds = [column >= start] + ([column < end] if end is not None else [])
         day = utc_day(column) if by_day else literal_column('NULL')
         parts.append(select(day.label('day'), source.label('source'))
-                     .where(holds_certificate(), *bounds, *where))
+                     .where(holds_certificate(), current_condition(), *bounds, *where))
     events = union_all(*parts).subquery()
     return session.execute(select(events.c.day, events.c.source, func.count())
                            .group_by(events.c.day, events.c.source)).all()
@@ -1228,7 +1228,8 @@ def issuance(session, days, now=None, where=()):
     start, dates = _window(days, now)
     source = func.coalesce(Certificate.source, 'manual')
     by_source = {s: n for s, n in session.execute(
-        select(source, func.count()).where(holds_certificate(), Certificate.created_at >= start, *where)
+        select(source, func.count()).where(
+            holds_certificate(), current_condition(), Certificate.created_at >= start, *where)
         .group_by(source))}
     per_ca = {}
     for counter, column in (('issued', Certificate.created_at), ('renewed', Certificate.renewed_at)):

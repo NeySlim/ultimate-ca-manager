@@ -157,16 +157,39 @@ def signed_requests(query=None, *, scope):
     return query.filter(holds_request(), issued_condition(scope=scope))
 
 
-def issued_condition(*, scope):
+def current_condition(model=None):
+    """Not an earlier certificate of a record renewed in place: a service counts once."""
+    model = model or Certificate
+    return model.version_of_id.is_(None)
+
+
+def names_serial(text):
+    """The serial *text* spells in full (decimal, hex, colon hex), or part of it from eight digits on."""
+    from utils.serial_format import serial_search_forms
+    forms = Certificate.serial_number.in_(serial_search_forms(text))
+    text = str(text).strip()
+    return or_(forms, Certificate.serial_number.contains(text)) if len(text) >= 8 and text.isdigit() else forms
+
+
+def tracked_condition():
+    """A certificate whose expiry still matters to someone: a current one, or an earlier version no
+    deployment proved replaced. One archived by an enrolment has its successor."""
+    return or_(Certificate.archived.isnot(True),
+               and_(Certificate.version_of_id.isnot(None), Certificate.replacement_deployed_at.is_(None)))
+
+
+def issued_condition(*, scope, versions: bool = False):
     """Condition of :func:`issued_certificates` (archived ones included)."""
-    return and_(holds_certificate(), _in_scope(scope))
+    issued = and_(holds_certificate(), _in_scope(scope))
+    return issued if versions else and_(issued, current_condition())
 
 
-def issued_certificates(query=None, include_archived: bool = True, *, scope):
+def issued_certificates(query=None, include_archived: bool = True, *, scope, versions: bool = False):
     """Rows that hold a certificate, excluding CSR-only records, issued by a CA of ``scope``
-    (required: ``ALL`` for code acting for no user, ``scope_of(permission)`` for a route)."""
+    (required: ``ALL`` for code acting for no user, ``scope_of(permission)`` for a route). The earlier
+    certificates of a renewed one are left out unless ``versions``."""
     query = query if query is not None else Certificate.query
-    query = query.filter(issued_condition(scope=scope))
+    query = query.filter(issued_condition(scope=scope, versions=versions))
     if not include_archived:
         query = query.filter(Certificate.archived == False)  # noqa: E712
     return query

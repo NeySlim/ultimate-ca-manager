@@ -7,6 +7,7 @@ from flask import request
 
 from auth import ca_scope
 from auth.unified import require_auth
+from utils.cert_status import current_condition
 from utils.response import success_response, error_response
 from utils.pagination import paginate, parse_request_pagination
 from services.ca_service import CAService
@@ -26,7 +27,7 @@ def list_ca_certificates(ca_id):
     page, per_page = parse_request_pagination(default_per_page=20)
 
     # Filter by CA refid
-    query = Certificate.query.filter_by(caref=ca.refid).order_by(Certificate.created_at.desc())
+    query = Certificate.query.filter(Certificate.caref == ca.refid, current_condition()).order_by(Certificate.created_at.desc())
 
     result = paginate(query, page, per_page)
 

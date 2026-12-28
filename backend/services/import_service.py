@@ -3,7 +3,7 @@ Certificate Import Service - Unified parsing for CA and Certificate imports
 """
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes, serialization
 import re
 import base64
 from datetime import datetime, timezone
@@ -974,7 +974,11 @@ def find_existing_certificate(cert_info, cert):
         subject=cert_info['subject'],
         issuer=cert_info['issuer']
     ).order_by(Certificate.id).all()
-    return _select_existing(candidates, cert, 'certificate')
+    from services.cert.versions import certificate_digest
+    digest = cert.fingerprint(hashes.SHA256()).hex()
+    # An earlier version is only that very certificate: anything else belongs to its record
+    held = next((c for c in candidates if c.version_of_id and certificate_digest(c.crt) == digest), None)
+    return held or _select_existing([c for c in candidates if not c.version_of_id], cert, 'certificate')
 
 
 def find_pending_csr_for_certificate(cert):

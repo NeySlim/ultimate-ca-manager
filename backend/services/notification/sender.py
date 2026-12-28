@@ -1,6 +1,7 @@
 import logging
+from html import escape
 from typing import List, Tuple
-from models import db, CA
+from models import db, CA, Certificate
 from services.email_service import EmailService
 from .templates import NotificationTemplatesMixin
 from ._constants import CERT_EXPIRING, CRL_EXPIRING
@@ -14,9 +15,20 @@ class NotificationSenderMixin:
     @staticmethod
     def send_cert_expiring_notification(cert, days_remaining, recipients, threshold_days=None):
         subject = f"UCM Alert: Certificate Expiring in {days_remaining} days - {cert.descr}"
+        intro = 'A certificate in your UCM instance is expiring soon.'
+        action = 'Please renew or replace this certificate before it expires.'
+        if cert.version_of_id is not None:
+            # Already replaced: what is left to check is that nothing still uses it
+            current = db.session.get(Certificate, cert.version_of_id)
+            name, replaced = (current or cert).descr, cert.replaced_at.strftime('%Y-%m-%d')
+            subject = (f"UCM Alert: Previous version of {name}, replaced on {replaced}, "
+                       f"expires in {days_remaining} days")
+            intro = f'This is the previous version of {escape(name)}, replaced on {replaced}. It expires soon.'
+            action = ('UCM cannot tell that the new certificate is in use: check that every service '
+                      'uses it before this one expires.')
 
         content = f"""
-        <p>A certificate in your UCM instance is expiring soon.</p>
+        <p>{intro}</p>
 
         <div style="background-color: white; padding: 15px; border-radius: 5px; margin: 20px 0;">
             <h3 style="margin-top: 0; color: #3b82f6;">Certificate Details</h3>
@@ -45,7 +57,7 @@ class NotificationSenderMixin:
         </div>
 
         <div style="background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 12px; margin: 20px 0;">
-            <strong>Action Required:</strong> Please renew or replace this certificate before it expires.
+            <strong>Action Required:</strong> {action}
         </div>
         """
 

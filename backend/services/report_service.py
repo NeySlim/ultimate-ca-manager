@@ -13,6 +13,7 @@ from models import db, Certificate, CA, User, AuditLog, SystemConfig
 from services.email_service import EmailService
 from utils.config_cas import config_compare_and_set
 import logging
+from utils.cert_status import current_condition
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.days_remaining import days_remaining as compute_days_remaining
 from utils.validity import is_no_expiry
@@ -131,7 +132,7 @@ class ReportService:
     @classmethod
     def _generate_certificate_inventory(cls, params: dict, where=(), ca_where=()) -> dict:
         """Generate certificate inventory report"""
-        certs = Certificate.query.filter(*where).all()
+        certs = Certificate.query.filter(current_condition(), *where).all()
         
         items = []
         stats = {'total': 0, 'valid': 0, 'expired': 0, 'revoked': 0, 'expiring': 0}
@@ -174,6 +175,7 @@ class ReportService:
             Certificate.valid_to <= threshold,
             Certificate.valid_to > now,
             Certificate.revoked == False,
+            current_condition(),
             *where,
         ).order_by(Certificate.valid_to).all()
         
@@ -256,7 +258,7 @@ class ReportService:
         from sqlalchemy import func
         cert_counts = dict(
             db.session.query(Certificate.caref, func.count(Certificate.id))
-            .filter(*where)
+            .filter(current_condition(), *where)
             .group_by(Certificate.caref)
             .all()
         )
@@ -352,6 +354,7 @@ class ReportService:
         total_active = Certificate.query.filter(
             Certificate.revoked == False,
             Certificate.valid_to > utc_now(),
+            current_condition(),
             *where,
         ).count()
         
@@ -387,6 +390,7 @@ class ReportService:
             Certificate.valid_to <= threshold,
             Certificate.valid_to > now,
             Certificate.revoked == False,
+            current_condition(),
             *where,
         ).count()
         

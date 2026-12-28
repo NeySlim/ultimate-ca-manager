@@ -5,6 +5,7 @@ from models import db, AcmeOrder, SystemConfig, CA, Certificate
 from services.audit_service import AuditService
 from services.cert_service import CertificateService
 from auth.unified import require_auth
+from utils.cert_status import current_condition
 from utils.response import success_response, error_response
 from utils.db_transaction import safe_commit
 from utils.signing_ca import signing_ca_problem
@@ -383,6 +384,6 @@ def get_acme_stats():
         'local_domains': AcmeLocalDomain.query.count(),
         'eab_credentials': AcmeEabCredential.query.count(),
         'devices': AcmeDevice.query.count(),
-        'issued_certificates': Certificate.query.filter_by(source='acme').count(),
+        'issued_certificates': Certificate.query.filter(Certificate.source == 'acme', current_condition()).count(),
         **protocol_activity('acme'),
     })

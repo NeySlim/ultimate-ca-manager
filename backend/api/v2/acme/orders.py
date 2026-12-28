@@ -7,6 +7,7 @@ from models.acme_models import AcmeClientOrder, DnsProvider
 from models.acme_client_account import AcmeClientAccount
 from auth.unified import require_auth
 from utils.pagination import parse_request_pagination, parse_request_sort, rank_of
+from utils.cert_status import current_condition
 from utils.response import success_response, error_response
 from utils.datetime_utils import utc_isoformat
 
@@ -327,6 +328,8 @@ def get_acme_history():
         query = Certificate.query.filter(Certificate.source.in_(external_sources))
     else:
         query = Certificate.query.filter_by(source=source_filter)
+
+    query = query.filter(current_condition())
 
     # Issuer names as the list shows them, over the source filter alone, so the
     # CA choices cover every page and a chosen name selects exactly its rows

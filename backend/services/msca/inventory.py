@@ -465,7 +465,7 @@ class MicrosoftCAInventoryMixin:
             .filter(MSCARequest.msca_id == msca.id, MSCARequest.cert_id.isnot(None))
             .all()
         }
-        query = issued_certificates(scope=ALL)
+        query = issued_certificates(scope=ALL, versions=True)
         if ids:
             return query.filter(
                 db.or_(Certificate.id.in_(ids),

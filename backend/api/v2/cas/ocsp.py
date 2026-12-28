@@ -14,7 +14,7 @@ from utils.response import success_response, error_response, no_content_response
 from utils.datetime_utils import utc_isoformat
 from services.audit_service import AuditService
 from services.ocsp_service import OCSPService
-from utils.cert_status import holds_certificate
+from utils.cert_status import current_condition, holds_certificate
 from models import CA, Certificate, SystemConfig, db
 from cryptography import x509
 from cryptography.x509.oid import ExtensionOID
@@ -155,6 +155,7 @@ def list_eligible_ocsp_responders(ca_id):
     certs = Certificate.query.filter(
         Certificate.caref == ca.refid,
         holds_certificate(),
+        current_condition(),
         Certificate.prv.isnot(None),
         Certificate.revoked == False,
         not_kept(),  # a key kept for one role (an RA's) signs nothing else (#481)

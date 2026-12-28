@@ -6,6 +6,7 @@ from collections import Counter
 
 from models import Certificate, CA, AuditLog
 from services.compliance_service import calculate_compliance_score
+from utils.cert_status import current_condition
 from utils.datetime_utils import utc_now
 from utils.days_remaining import days_remaining
 
@@ -67,7 +68,7 @@ def collect_report_data(where=(), ca_where=()):
     (conditions on Certificate and on CA) keep the caller's scope (#464)."""
     now = utc_now()
 
-    all_certs = Certificate.query.filter(*where).all()
+    all_certs = Certificate.query.filter(current_condition(), *where).all()
     active, expired, expiring_30, expiring_7, revoked = [], [], [], [], []
     status_counts = Counter()
     algo_counts = Counter()

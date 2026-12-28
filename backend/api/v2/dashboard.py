@@ -21,7 +21,7 @@ from utils.pagination import parse_request_limit
 DASHBOARD_MAX_ROWS = 100
 from models import db, CA, Certificate, SystemConfig
 from utils.cert_status import (
-    count_rows, expired_condition, issued_certificates, issued_condition,
+    count_rows, current_condition, expired_condition, issued_certificates, issued_condition,
     pending_condition, revoked_condition,
 )
 from services.cert.chain_revocation import chain_revoked_bucket, sound_expiring_condition, sound_valid_condition
@@ -121,7 +121,7 @@ def _legacy_witness(name, witness):
         scope = ca_scope.scope_of('read:certificates')
         pending = _legacy_detail(lambda: Certificate.query.filter(
             Certificate.revoked.isnot(True), Certificate.valid_to >= now_dt,
-            Certificate.valid_to <= now_dt + timedelta(days=30),
+            Certificate.valid_to <= now_dt + timedelta(days=30), current_condition(),
             ca_scope.scope_condition(scope)).count()) if scope else None
         return {'status': 'online', 'message': f'Scheduled ({pending} pending)' if pending else 'Scheduled'}
     status, message = _LEGACY_WITNESS[(name, state)]
@@ -280,6 +280,7 @@ def get_expiring_certificates():
         Certificate.valid_to != None,
         Certificate.valid_to > utc_now(),
         Certificate.revoked == False,
+        current_condition(),
         ca_scope.certificate_filter('read:certificates'),
     ).order_by(Certificate.valid_to.asc()).limit(limit).all()
 
@@ -405,7 +406,7 @@ def get_certificate_trend():
             day = utc_day(column)
             return db.session.execute(
                 select(day, func.count()).select_from(Certificate)
-                .where(column >= start_dt, column <= end_dt, seen, *where).group_by(day)
+                .where(column >= start_dt, column <= end_dt, seen, current_condition(), *where).group_by(day)
             ).fetchall()
 
         issued_rows = per_day(Certificate.created_at)

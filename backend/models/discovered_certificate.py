@@ -186,6 +186,16 @@ class DiscoveredCertificate(db.Model):
         from utils.days_remaining import days_remaining
         return days_remaining(self.not_after)
 
+    @property
+    def previous_version_of(self):
+        """The certificate that replaced the one seen here, when it is an earlier version UCM holds."""
+        seen = self.ucm_certificate
+        if seen is None or seen.version_of_id is None:
+            return None
+        current = db.session.get(type(seen), seen.version_of_id)
+        return current and {'id': current.id, 'name': current.descr or current.subject_cn,
+                            'replaced_at': utc_isoformat(seen.replaced_at)}
+
     def to_dict(self):
         return {
             'id': self.id,
@@ -201,6 +211,7 @@ class DiscoveredCertificate(db.Model):
             'fingerprint_sha256': self.fingerprint_sha256,
             'status': self.status,
             'ucm_certificate_id': self.ucm_certificate_id,
+            'previous_version_of': self.previous_version_of,
             'first_seen': utc_isoformat(self.first_seen),
             'last_seen': utc_isoformat(self.last_seen),
             'last_changed_at': utc_isoformat(self.last_changed_at),
