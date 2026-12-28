@@ -503,14 +503,15 @@ def _revoke_approved_certificate(approval, data):
         CertificateService.revoke_certificate(
             cert_id=cert_id, reason=reason, username=username,
             invalidity_at=invalidity_at, related_acme=related_acme, revoke_previous=False)
+    else:  # the vote is kept first: one of the earlier that fails is planned again, the request stays decided
+        _link_duplicates(duplicate_ids, cert_id)
+        _link_approval(approval, cert_id)
     for row_id, with_id in earlier.items():  # each with the member of the pair it was replaced on
         CertificateService.revoke_earlier(with_id, [_row(Certificate, row_id)], reason, username, invalidity_at,
                                           previous_outcome)
     previous = {**versions.outcome_fields(previous_outcome), 'same_key_certificates': same_key.still_valid([cert_id]) or None}
     cert = _row(Certificate, cert_id)
     if already:
-        _link_duplicates(duplicate_ids, cert_id)
-        _link_approval(approval, cert_id)
         return {'id': cert_id, 'cn': data.get('cn'), 'serial_number': cert.serial_number, 'revoked': True,
                 'already_revoked': True, **previous}
     serial, msca = cert.serial_number, cert.source == 'msca'

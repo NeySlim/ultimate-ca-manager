@@ -59,6 +59,17 @@ def _approve(client, approval_id):
     return r.get_json()['data']
 
 
+def _failing_on(version):
+    """``revoke_certificate``, which fails for that certificate alone."""
+    real = LifecycleMixin.revoke_certificate
+
+    def broken(cert_id, *args, **kwargs):
+        if cert_id == version:
+            raise RuntimeError('database is locked')
+        return real(cert_id, *args, **kwargs)
+    return broken
+
+
 def _rows(app, cid):
     """{serial: (revoked, reason)} of the record and of its previous versions."""
     with app.app_context():
@@ -225,6 +236,27 @@ def test_a_request_that_names_old_certificates_waits_until_they_fall_too(app, au
     assert _rows(app, cid)[old] == (True, 'superseded')
 
 
+def test_a_previous_version_that_fails_leaves_the_request_decided(app, auth_client, create_user, scoped, monkeypatch):  # noqa: F811
+    """The record revoked meanwhile: the vote was lost with the failure, on a request still said to be open."""
+    ca, _pid = scoped('moot-fails')
+    cid = scoped.cert(ca, 'moot-fails.example.test')
+    operator, _user = _login(app, create_user)
+    old = _cert(app, cid)['serial']
+    version = _renew(auth_client, cid)['previous_version']['id']
+    approval_id = _held(_revoke(operator, cid))
+    _revoke(auth_client, cid, revoke_previous=False)
+    with monkeypatch.context() as m:
+        m.setattr(LifecycleMixin, 'revoke_certificate', staticmethod(_failing_on(version)))
+        done = _approve(auth_client, approval_id)['certificate']
+    assert [r['serial_number'] for r in done['previous_not_revoked']] == [old] and done['previous_not_revoked'][0]['retried']
+    request = _request(app, approval_id)
+    assert (request.status, request.certificate_id) == ('approved', cid)
+    with app.app_context():
+        assert [v['action'] for v in request.votes_now()] == ['approve']
+        assert versions.process_previous_versions()['revoked'] == 1
+    assert _rows(app, cid)[old] == (True, 'superseded')
+
+
 # --------------------------------------------------------------- the same key
 
 def _without_ski(app, *ids):
@@ -308,14 +340,8 @@ def test_a_previous_version_that_could_not_be_revoked_is_said_then_taken_again(
     old = _cert(app, cid)['serial']
     with app.app_context():
         version = renew_certificate_in_place(db.session.get(Certificate, cid), rekey=rekey, username='t')['previous_id']
-    real = LifecycleMixin.revoke_certificate
-
-    def broken(cert_id, *args, **kwargs):
-        if cert_id == version:
-            raise RuntimeError('database is locked')
-        return real(cert_id, *args, **kwargs)
     with monkeypatch.context() as m:
-        m.setattr(LifecycleMixin, 'revoke_certificate', staticmethod(broken))
+        m.setattr(LifecycleMixin, 'revoke_certificate', staticmethod(_failing_on(version)))
         body = _revoke(auth_client, cid, reason)
     assert body['data']['previous_not_revoked'] == [{'id': version, 'serial_number': old, 'retried': True}], body
     assert f'Previous versions not revoked: {old}' in body['message'] and 'tries again' in body['message']
