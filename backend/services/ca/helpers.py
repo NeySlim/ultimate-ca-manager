@@ -36,6 +36,14 @@ def save_ca_files(ca, cert_pem: bytes, key_pem: bytes = None) -> None:
         save_ca_key_file(ca, key_pem)
 
 
+def drop_partial_certificate(ca) -> None:
+    """Remove a certificate file cut short: the reconciliation writes the absent ones only. Never raises."""
+    try:
+        ca_cert_path(ca).unlink(missing_ok=True)
+    except OSError as e:
+        logger.warning("Incomplete certificate file of CA %s not removed: %s", ca.id, e)
+
+
 def save_ca_key_file(ca, key_pem: bytes) -> None:
     """Save only the CA private key file (pending external-CSR CAs have a key
     on disk before any certificate exists)."""
