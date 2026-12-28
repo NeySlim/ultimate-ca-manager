@@ -3,13 +3,18 @@
 Run once by upgrade step 220 and after each restore, whose archive may be older than the register. SQL
 alone, no model: it reads a database of any 3.x. Idempotent, SQLite and PostgreSQL.
 """
+import base64
 import sqlite3
+
+from cryptography import x509
 
 from utils.datetime_utils import utc_now
 from utils.revocation_reasons import normalize_revocation_reason
 from utils.spki_digest import certificate_key_sha256, ssh_key_sha256
 
-COMPROMISES = ('keyCompromise', 'cACompromise')
+KEY, CA = 'keyCompromise', 'cACompromise'
+# The rows that hold a certificate of a CA, whatever its content says
+OF_A_CA = ('certificate_authorities', 'ca_cross_certificates', 'ca_previous_certificates')
 _REASON = "{0}.revoke_reason IS NOT NULL AND lower({0}.revoke_reason) LIKE '%compromise%'"
 _LOCAL = "'local'"
 _ISSUED = ("CASE WHEN r.caref IS NOT NULL AND r.caref <> '' THEN 'local' "
@@ -35,7 +40,8 @@ SOURCES = (
     (('ssh_certificates',), ssh_key_sha256,
      f"SELECT r.revoke_reason, r.public_key, r.revoked_at, r.refid, NULL, {_LOCAL} FROM ssh_certificates r "
      f"WHERE r.revoked AND {_REASON.format('r')} ORDER BY r.id"),
-    # A record whose certificate row does not say revoked, then the ones that kept the digest
+    # A record whose certificate row does not say revoked, then the ones that kept the digest: a digest is
+    # kept of an end certificate, never of a CA's
     (('revoked_serials', 'certificates'), _READ,
      f"SELECT s.revoke_reason, r.crt, s.revoked_at, r.refid, r.subject, {_LOCAL} FROM revoked_serials s "
      f"JOIN certificates r ON r.caref = s.caref AND r.serial_number = s.serial_number "
@@ -47,6 +53,25 @@ SOURCES = (
 _KEEP = ("INSERT INTO compromised_keys (public_key_sha256, revoked_at, source, cert_refid, subject, created_at) "
          "VALUES (:digest, COALESCE(:revoked_at, :now), :source, :refid, :subject, :now) "
          "ON CONFLICT (public_key_sha256) DO NOTHING")
+
+
+def certifies_a_ca(crt) -> bool:
+    """Whether a stored certificate (base64 PEM or DER) is one of a CA; False when it does not read."""
+    try:
+        raw = base64.b64decode(crt or '')
+        certificate = (x509.load_pem_x509_certificate if raw.lstrip().startswith(b'-----BEGIN')
+                       else x509.load_der_x509_certificate)(raw)
+        return bool(certificate.extensions.get_extension_for_class(x509.BasicConstraints).value.ca)
+    except (ValueError, x509.ExtensionNotFound):
+        return False
+
+
+def exposes_its_key(reason, table, crt=None) -> bool:
+    """Whether *reason* says the key of the row itself is out (RFC 5280 §5.3.1): keyCompromise,
+    or cACompromise of a certificate of a CA. On an end certificate the latter speaks of its issuer."""
+    reason = normalize_revocation_reason(reason)
+    return reason == KEY or (reason == CA and (
+        table in OF_A_CA or (table == 'certificates' and certifies_a_ca(crt))))
 
 
 def keep_revoked_keys(conn) -> int:
@@ -67,8 +92,9 @@ def keep_revoked_keys(conn) -> int:
     for needed, digest_of, select in SOURCES:
         if not set(needed) <= tables:
             continue
+        table = 'certificates' if 'certificates' in needed else needed[0]
         for reason, key, revoked_at, refid, subject, source in run(select).fetchall():
-            digest = digest_of(key) if normalize_revocation_reason(reason) in COMPROMISES else None
+            digest = digest_of(key) if exposes_its_key(reason, table, key) else None
             if digest:
                 found.setdefault(digest, {'digest': digest, 'revoked_at': revoked_at, 'refid': refid,
                                           'subject': subject, 'source': source, 'now': now})

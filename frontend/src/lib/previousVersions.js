@@ -16,6 +16,16 @@ export const oldChoiceOf = (source) => ({
   days: source?.old_certificate_days ?? DEFAULT_OLD_DAYS,
 })
 
+/**
+ * The choice of one certificate's renewal: without a deployment that can prove the new one is in use, waiting for one
+ * comes to keeping the old, and is said so.
+ */
+export function renewalChoiceOf(source) {
+  const choice = oldChoiceOf(source)
+  const unprovable = ['no_deployment', 'no_reload'].includes(source?.deployment)
+  return choice.policy === 'after_deployment' && unprovable ? { ...choice, policy: 'keep' } : choice
+}
+
 export const oldChoiceBody = ({ policy, days }) => (
   policy === 'after_days' ? { old_certificate: policy, old_certificate_days: Number(days) } : { old_certificate: policy })
 
@@ -33,7 +43,7 @@ export function oldCertificateEffect({ policy, days }, t, certificate) {
   const endless = isNoExpiry(certificate.valid_to)
   const proof = certificate.old_certificate_default?.deployment
   const effect = policy === 'keep' || !proof || proof === 'ready' ? policy : proof
-  return t(`${E}${effect}${endless && effect !== 'after_deployment' ? '_endless' : ''}`, { date: formatDate(certificate.valid_to) })
+  return t(`${E}${effect}${endless && !['after_deployment', 'paused'].includes(effect) ? '_endless' : ''}`, { date: formatDate(certificate.valid_to) })
 }
 
 /** The choice a request carries, as its approver reads it. */

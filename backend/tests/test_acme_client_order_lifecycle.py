@@ -14,7 +14,7 @@ from models.acme_models import AcmeClientOrder
 from models.audit_log import AuditLog
 from services import acme_renewal_service as renew_mod
 from services.acme.acme_client_service import ORDER_GONE
-from services.compromised_keys import COMPROMISED_CSR, CompromisedKey
+from services.compromised_keys import COMPROMISED_CSR, COMPROMISED_RENEWAL, CompromisedKey
 from services.acme.order_lease import OrderLease
 from services.cert_service import CertificateService
 from services.webhook_service import WebhookEndpoint
@@ -110,9 +110,9 @@ def test_a_manual_renewal_with_a_compromised_csr_answers_409_and_counts(app, aut
     _compromised_twin(bench)
     with _routed(bench):
         answer = auth_client.post(f'/api/v2/acme/client/orders/{bench.parent_id}/renew')
-    assert answer.status_code == 409 and answer.get_json()['message'] == COMPROMISED_CSR
+    assert answer.status_code == 409 and answer.get_json()['message'] == COMPROMISED_RENEWAL
     db.session.expire_all()
-    assert bench.parent().renewal_failures == 1 and bench.parent().error_message == COMPROMISED_CSR
+    assert bench.parent().renewal_failures == 1 and bench.parent().error_message == COMPROMISED_RENEWAL
 
 
 # ---- a failed manual renewal is counted, audited and announced --------------------------

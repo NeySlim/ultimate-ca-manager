@@ -19,7 +19,7 @@ import { EKU_DEFAULTS_BY_TYPE, EKU_NAME, MUST_STAPLE_OID, P, SUBJECT_FIELDS } fr
 import { SAN_FIELDS, caLine, certificateHash, certificateType, listOf } from './describeRequest'
 import { FieldError } from './fields'
 import { certificatesService } from '../../../services'
-import { MAX_OLD_DAYS, oldChoiceBody, oldChoiceOf, oldDaysValid } from '../../../lib/previousVersions'
+import { MAX_OLD_DAYS, oldChoiceBody, oldDaysValid, renewalChoiceOf } from '../../../lib/previousVersions'
 import { OldCertificateChoice } from '../previous/OldCertificateChoice'
 
 const R = 'certificates.renewForm.'
@@ -71,7 +71,7 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, o
   const [open, setOpen] = useState(false)
   // A list row names no default: the detail does. Unknown, nothing is said nor sent
   const [detail, setDetail] = useState(certificate)
-  const [old, setOld] = useState(() => (certificate?.old_certificate_default ? oldChoiceOf(certificate.old_certificate_default) : null))
+  const [old, setOld] = useState(() => (certificate?.old_certificate_default ? renewalChoiceOf(certificate.old_certificate_default) : null))
   const [oldInvalid, setOldInvalid] = useState('')
   const asked = !certificate?.old_certificate_default && certificate?.id
   useEffect(() => {
@@ -81,7 +81,7 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, o
       const read = res?.data
       if (!live || !read?.old_certificate_default) return
       setDetail(read)
-      setOld(oldChoiceOf(read.old_certificate_default))
+      setOld(renewalChoiceOf(read.old_certificate_default))
     }).catch(() => {})
     return () => { live = false }
   }, [asked])
@@ -153,7 +153,7 @@ export function RenewForm({ certificate, cas = [], onSubmit, onSent, onCancel, o
       ) : (end <= before || after === day(before, seconds)) && (
         <p className="notice warn" data-testid="renew-no-gain"><Icon name="warning" /><span>{t(`${R}noGain`)}</span></p>
       ))}
-      {old && <OldCertificateChoice id={id('old')} value={old} certificate={detail} error={oldInvalid} t={t}
+      {old && <OldCertificateChoice id={id('old')} value={old} certificate={detail} heldBy={detail?.old_certificate_default?.held_by} error={oldInvalid} t={t}
         onChange={(v) => { setOldInvalid(''); setOld(v) }} />}
       {onRevoke && (
         <p className="small muted">{t('previousVersions.compromised')}{' '}

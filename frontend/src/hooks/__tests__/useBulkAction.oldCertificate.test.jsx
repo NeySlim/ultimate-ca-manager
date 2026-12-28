@@ -35,6 +35,19 @@ describe('a bulk renewal and the old certificates', () => {
     await waitFor(() => expect(svc.bulkRenew).toHaveBeenCalledWith([1, 2], expect.objectContaining({ body: { old_certificate: 'after_days', old_certificate_days: 3 } })))
   })
 
+  it.each([[null, undefined], ['Two eyes', { old_certificate: 'keep' }]])('untouched, says %s of the default', async (held, body) => {
+    svc.getById.mockResolvedValue({ data: { id: 1, old_certificate_default: { old_certificate: held ? 'keep' : 'after_deployment', deployment: 'ready', held_by: held } } })
+    render(<Page />)
+    fireEvent.click(screen.getByText('ask'))
+    const effect = await screen.findByTestId('old-certificate-effect')
+    expect(effect.textContent.includes('previousVersions.held')).toBe(!!held)
+    expect(document.getElementById('bulk-old').disabled).toBe(!!held)
+    fireEvent.click(confirm())
+    await waitFor(() => expect(svc.bulkRenew).toHaveBeenCalled())
+    // One of the selection may be held where the first is not: the server keeps that one, a choice sent would be refused
+    expect(svc.bulkRenew.mock.calls[0][1].body).toEqual(body)
+  })
+
   it('leaves the choice to the server when the default could not be read', async () => {
     svc.getById.mockRejectedValue(new Error('no'))
     render(<Page />)

@@ -214,3 +214,18 @@ test('a change of theme moves nothing on the overview', async ({ page, api }) =>
     for (const [key, got] of Object.entries(measured)) expect(got, key).toEqual(reference)
   })
 })
+
+test('an exposed key leaves the renewal of a queue row for its revocation, in place', async ({ page, api }) => {
+  const cert = await issueCert(api, (await createCA(api)).id)
+  await page.route('**/api/v2/dashboard/queue**', (route) => route.fulfill({ json: { data: { total: 1, counts: { manual_renewal_due: 1 }, items: [
+    { kind: 'manual_renewal_due', tier: 'warning', id: cert.id, label: cert.common_name, due_at: cert.valid_to, href_hint: `/certificates?item=${cert.id}` }] } } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: `Renew ${cert.common_name}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Revoke it instead' }).click()
+  await expect(page.getByTestId('revoke-dialog').getByTestId('revoke-reason')).toHaveValue('keyCompromise')
+  if (process.env.UCM_E2E_SHOTS) await page.screenshot({ path: `${process.env.UCM_E2E_SHOTS}/overview-revoke-instead-1440.png`, scale: 'css' })
+  await page.getByTestId('revoke-dialog').locator('[data-confirm-revoke]').click()
+  await expect(page.getByTestId('revoke-dialog')).toBeHidden()
+  await expect.poll(async () => (await api.get(`/certificates/${cert.id}`)).revoke_reason).toBe('keyCompromise')
+  await expect(page).toHaveURL((url) => url.pathname === '/')
+})

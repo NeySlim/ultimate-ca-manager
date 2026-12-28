@@ -6381,7 +6381,11 @@
         "not_signed_yet": "Pubblicala ora o attendi il passaggio orario.",
         "not_served": "Attivane uno dei due."
       }
-    }
+    },
+    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
+    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
+    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
+    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
   },
   "details": {
     "pemCertificate": "Certificato PEM",
@@ -7133,7 +7137,8 @@
         "certificateDeleted": "Eliminato nel frattempo (numero di serie {{serial}})",
         "othersOnly": "La CA stessa non viene revocata, solo i certificati qui sotto.",
         "otherCertificates": "Revocati con questa approvazione:",
-        "certificatesLeft": "Lasciati validi:"
+        "certificatesLeft": "Lasciati validi:",
+        "previousVersions": "Previous versions still valid, revoked with it:"
       },
       "log": {
         "submitted": "Richiesta inviata",
@@ -11168,7 +11173,8 @@
       "keep_any": "Ognuna resta valida fino alla scadenza, a meno che tu non la revochi.",
       "after_days_any_one": "Ognuna viene revocata {{count}} giorno dopo il rinnovo, distribuita o meno.",
       "after_days_any_other": "Ognuna viene revocata {{count}} giorni dopo il rinnovo, distribuita o meno.",
-      "now_any": "Ognuna viene revocata subito: un servizio che la usa ancora smette di funzionare."
+      "now_any": "Ognuna viene revocata subito: un servizio che la usa ancora smette di funzionare.",
+      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
     },
     "compromised": "La sua chiave è stata esposta?",
     "compromisedRevoke": "Revocala invece",
@@ -11176,6 +11182,11 @@
     "revokeToo_other": "Revoca anche le sue {{count}} versioni precedenti, ancora valide",
     "revokeTooHint": "Se esclusa, una versione precedente può essere ancora usata fino alla scadenza.",
     "revokeTooBulk": "Le loro versioni precedenti ancora valide vengono revocate insieme a essi.",
-    "one": "Versione precedente"
+    "one": "Versione precedente",
+    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
+    "result": "Previous version: {{state}}.",
+    "revokedToo": "Previous versions revoked with it: {{serials}}",
+    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
+    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
   }
 }

@@ -70,11 +70,10 @@ def _insert_absent(connection, values) -> None:
                        .on_conflict_do_nothing(index_elements=['public_key_sha256']))
 
 
-def is_compromise(reason) -> bool:
-    """Whether a stored revocation reason says the key is compromised (RFC 5280 §5.3.1)."""
-    from utils.compromised_backfill import COMPROMISES
-    from utils.revocation_reasons import normalize_revocation_reason
-    return normalize_revocation_reason(reason) in COMPROMISES
+def exposed(row) -> bool:
+    """Whether the revocation reason of a stored row says its own key is out."""
+    from utils.compromised_backfill import exposes_its_key
+    return exposes_its_key(row.revoke_reason, row.__tablename__, getattr(row, 'crt', None))
 
 
 def key_source(certificate) -> str:
@@ -115,7 +114,7 @@ def _refid(row):
 def remember_if_compromised(row, digest=None, session=None) -> bool:
     """Keep the key of a row revoked as compromised (a certificate, a CA, a cross-certificate, an SSH
     certificate, a revocation record); True once recorded, never raises."""
-    if not getattr(row, 'revoked', True) or not is_compromise(row.revoke_reason):
+    if not getattr(row, 'revoked', True) or not exposed(row):
         return False
     return remember_compromised_key(digest or _key_digest(row), _source(row), revoked_at=row.revoked_at,
                                     cert_refid=_refid(row), subject=getattr(row, 'subject', None),
@@ -129,7 +128,7 @@ _HOLDERS = ('certificates', 'certificate_authorities', 'ca_cross_certificates', 
 
 def _newly_compromised(session):
     for row in (*session.new, *session.dirty):
-        if getattr(row, '__tablename__', None) not in _HOLDERS or not is_compromise(row.revoke_reason):
+        if getattr(row, '__tablename__', None) not in _HOLDERS or not exposed(row):
             continue
         state = inspect(row).attrs
         if any(name in state and state[name].history.has_changes()

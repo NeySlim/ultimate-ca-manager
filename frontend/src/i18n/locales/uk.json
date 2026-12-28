@@ -6665,7 +6665,11 @@
         "not_signed_yet": "Опублікуйте його зараз або дочекайтеся щогодинного проходу.",
         "not_served": "Увімкніть щось одне з них."
       }
-    }
+    },
+    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
+    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
+    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
+    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
   },
   "details": {
     "pemCertificate": "PEM Сертифікат",
@@ -7475,7 +7479,8 @@
         "certificateDeleted": "Видалено після цього (серійний номер {{serial}})",
         "othersOnly": "Сам ЦС не відкликається, лише наведені нижче сертифікати.",
         "otherCertificates": "Відкликаються з цим затвердженням:",
-        "certificatesLeft": "Залишаються дійсними:"
+        "certificatesLeft": "Залишаються дійсними:",
+        "previousVersions": "Previous versions still valid, revoked with it:"
       },
       "log": {
         "submitted": "Запит подано",
@@ -11786,7 +11791,8 @@
       "after_days_few": "Її буде відкликано через {{count}} дні, незалежно від розгортання.",
       "after_days_many": "Її буде відкликано через {{count}} днів, незалежно від розгортання.",
       "after_days_any_few": "Кожну буде відкликано через {{count}} дні після поновлення, незалежно від розгортання.",
-      "after_days_any_many": "Кожну буде відкликано через {{count}} днів після поновлення, незалежно від розгортання."
+      "after_days_any_many": "Кожну буде відкликано через {{count}} днів після поновлення, незалежно від розгортання.",
+      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
     },
     "compromised": "Чи був її ключ розкритий?",
     "compromisedRevoke": "Натомість відкликати її",
@@ -11796,6 +11802,11 @@
     "revokeTooBulk": "Їхні попередні версії, які ще дійсні, відкликаються разом із ними.",
     "revokeToo_few": "Також відкликати {{count}} попередні версії, які ще дійсні",
     "revokeToo_many": "Також відкликати {{count}} попередніх версій, які ще дійсні",
-    "one": "Попередня версія"
+    "one": "Попередня версія",
+    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
+    "result": "Previous version: {{state}}.",
+    "revokedToo": "Previous versions revoked with it: {{serials}}",
+    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
+    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
   }
 }

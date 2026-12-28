@@ -51,6 +51,12 @@ def _certificates(value) -> list:
             for e in value if isinstance(e, dict)] if isinstance(value, list) else []
 
 
+def _earlier(value) -> list:
+    """The certificates replaced by renewals a stored revocation request names."""
+    return [{k: _scalar(e.get(k)) for k in ('serial_number', 'valid_to')}
+            for e in value if isinstance(e, dict)] if isinstance(value, list) else []
+
+
 def _listed(value) -> list:
     return value if isinstance(value, list) else [value] if value else []
 
@@ -69,8 +75,10 @@ def _related(data):
     if data.get('related_ca_refid'):  # an id given again since names another CA
         from models import CA
         ca_id = db.session.query(CA.id).filter_by(refid=str(data['related_ca_refid'])).scalar()
+    earlier = _earlier(data.get('related_previous_certificates'))
     return ca_id, {'names': _texts(data['related_names']),
-                                       'trigger_names': _texts(data.get('related_trigger_names'))}
+                   'trigger_names': _texts(data.get('related_trigger_names')),
+                   **({'previous_certificates': earlier} if earlier else {})}
 
 
 class CertificatePolicy(db.Model):
@@ -455,6 +463,8 @@ class ApprovalRequest(db.Model):
             'others_only': rd.get('others_only') is True,
             'other_certificates': _certificates(rd.get('other_certificates')),
             'certificates_left': _certificates(rd.get('certificates_left')),
+            # A certificate revocation: the earlier certificates of its renewals revoked with it
+            'previous_certificates': _earlier(rd.get('previous_certificates')),
             'trigger': _scalar(rd.get('trigger')),
             # Enrolment protocols: who asked, through which protocol, with which CSR
             'protocol': _scalar(rd.get('protocol')),

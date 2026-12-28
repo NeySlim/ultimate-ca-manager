@@ -4,13 +4,14 @@ import logging
 import json
 
 from cryptography import x509
-from flask import request
+from flask import g, request
 from auth.ca_scope import ALL, certificate_for, covers_certificate, scope_of
 from auth.unified import require_auth
 from utils.response import success_response
 from models import CA, Certificate, db
 from models.truststore import TrustedCertificate
 from services.compliance_service import calculate_compliance_score
+from services.cert.related_pair import revocation_partner
 from utils.cert_issuer import signing_ca_for
 from . import bp
 
@@ -102,9 +103,18 @@ def _versions_view(cert):
         'current_version': current and {'id': current.id, 'descr': current.descr,
                                         'common_name': current.common_name},
         'previous_versions': {'total': len(versions.versions_of(cert.id)), 'valid': len(versions.live_versions(cert.id))},
-        'old_certificate_default': None if cert.version_of_id else {
-            **versions.default_choice().as_data(), 'deployment': versions.deployment_proof(cert.id)},
+        'old_certificate_default': None if cert.version_of_id else _renewal_default(cert),
     }
+
+
+def _renewal_default(cert):
+    """What a renewal by the caller does with this certificate unless told otherwise; ``held_by``: the policy
+    that submits its revocation to approval, which leaves ``keep`` alone."""
+    from services.approval_gate import renewal_choice
+    from services.cert import versions
+    choice, policy = renewal_choice(getattr(g, 'current_user', None), cert, partner=revocation_partner(cert))
+    return {**(choice or versions.default_choice()).as_data(), 'deployment': versions.deployment_proof(cert.id),
+            'held_by': policy.name if policy is not None else None}
 
 
 def certificate_content(parsed):

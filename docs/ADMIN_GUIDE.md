@@ -898,13 +898,14 @@ does not detect it.
 A renewal writes the new certificate into the record, which keeps its identifier, its deployments and its links. The certificate and key it held become a **previous version**: a certificate of its own, archived, with its serial, its dates and its key, encrypted as before.
 
 - **It is not revoked by the renewal.** NIST SP 1800-16B 5.1.12 asks to revoke a replaced certificate once the new one is installed and working. **Previous version**, under **Enrollment** > **Deployment** > **Automatic renewal**, sets what becomes of it, by default **Revoke it once the new one is deployed**. The same choice is offered at each renewal, and the approver of a renewal reads it.
-- **What counts as deployed.** Every enabled deployment of the record sent the new certificate and its reload command succeeded. UCM then waits one hour, so that open connections end and a failure can still be seen, and revokes the previous version with the reason `superseded`. An HTTP target, or a target without a reload command, proves nothing: the previous version stays valid until its end.
+- **What counts as deployed.** Every deployment of the record sent the new certificate and its reload command succeeded. A paused deployment, or one whose server is disabled, may still serve the previous version: it holds the revocation until it is enabled and delivered, or removed. UCM then waits one hour, so that open connections end and a failure can still be seen, and revokes the previous version with the reason `superseded`. An HTTP target, or a target without a reload command, proves nothing: the previous version stays valid until its end.
 - **When it happens.** A scheduled task, **Previous versions of certificates**, runs every five minutes on one node. A revocation it could not make is tried again at the next pass, and a CRL the CA could not sign is published by the hourly pass once it can.
+- **Where a policy submits revocations to approval**, a renewal does not go round it: an operator can only keep the previous version, then ask for its revocation. An administrator chooses freely, and automatic renewals follow the setting above.
 - **ACME client.** For certificates obtained from a public CA, **Revoke old certificate after renewal** decides: on, the previous version is revoked, there and here, once its deployments use the new one, or at once when none can prove it; off, it is kept until its end. A certificate renewed by a Microsoft CA leaves the old one valid.
 - **Device renewals** (EST, SCEP, WSTEP, the ACME server) are unchanged: the device holds its keys.
 - **How long previous versions live.** Until they are deleted by hand. **Auto-delete expired revoked certificates** removes one that is revoked and expired only when UCM does not hold its key: what was encrypted for a previous version is read with its key only. Deleting the record keeps its previous versions, archived. Backups carry them.
 - **Expiry alerts.** A previous version is alerted as "Previous version of", with the date it was replaced, until every deployment was seen using the new certificate. A certificate archived by a SCEP, EST or WSTEP renewal is not alerted; the certificate of a client that renewed over ACME still is.
-- **Exposed key.** Do not renew: revoke the certificate with the reason Key Compromise, then issue another one. UCM refuses to renew a certificate whose key is recorded as compromised.
+- **Exposed key.** Do not renew: issue another certificate with a new key, deploy it, then revoke this one with the reason Key Compromise. UCM refuses to renew a certificate whose key is recorded as compromised.
 
 Serials an earlier version of UCM revoked at a renewal stay revoked.
 
@@ -930,13 +931,15 @@ up it keeps its whole days.
 
 ### Compromised keys
 
-Revoking a certificate, a CA, a cross-certificate or an SSH certificate for `keyCompromise` or
-`cACompromise` puts its key in `compromised_keys`, by the SHA-256 of its SubjectPublicKeyInfo. No CA of UCM
+Revoking a certificate, a CA, a cross-certificate or an SSH certificate for `keyCompromise` puts its key in
+`compromised_keys`, by the SHA-256 of its SubjectPublicKeyInfo. So does `cACompromise` for a CA, a
+cross-certificate or a certificate the CA had before; on an end certificate it says that the key of its issuer
+is out, and its own key stays usable. No CA of UCM
 signs a certificate for a key in it, whatever the request came through, and no request holding one is sent to
 a Microsoft CA or an ACME CA. The register is in the backups; a restore only adds to it, and deleting the
 certificate or the CA removes nothing from it. The upgrade adds the keys already revoked for one of these
 reasons. A certificate still valid on such a key is not renewed, by the schedule nor by **Renew**, even with a
-new key: revoke it, then issue another one.
+new key: issue another one with a new key, deploy it, then revoke this one for Key Compromise.
 
 ### Revocation of short-lived certificates
 

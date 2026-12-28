@@ -273,6 +273,24 @@ def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = No
         partner_policy=(lambda: renewal_policy_for(partner, operation)) if partner is not None else None)
 
 
+class RevocationHeld(ValueError):
+    """A renewal asked to revoke the certificate it replaces, which a policy submits to approval."""
+
+
+def renewal_choice(user, cert, asked=None, partner=None):
+    """``(choice, policy)`` of a renewal *user* makes: what becomes of the certificate it replaces (None: the
+    instance's setting), and the policy that leaves ``keep`` alone. Only an administrator, or the schedule under
+    the instance's setting, revokes through a renewal what a policy submits to approval."""
+    from services.cert.versions import KEEP, Choice
+    policy = None if getattr(user, 'role', None) == 'admin' else revocation_policy_for(cert, partner)
+    if policy is None:
+        return asked, None
+    if asked is not None and asked.policy != KEEP:
+        raise RevocationHeld(f'Policy "{policy.name}" requires approval to revoke this certificate: renew it with '
+                             'old_certificate "keep", then request the revocation of the old one')
+    return Choice(KEEP), policy
+
+
 def _revocation_scope(ca_id):
     """*ca_id* widened to the records of its key; None stays None."""
     from models import CA
@@ -343,6 +361,62 @@ def _names_told(cert) -> list:
         return [f"CN:{written(cert.common_name or cert.descr or f'certificate {cert.id}')}"]
 
 
+def _earlier_told(cert, partner, reason) -> dict:
+    """The earlier certificates that fall with *cert* and its *partner*, as a request keeps them: the approver
+    reads them, and its decision revokes these alone. Those of a partner of another CA apart, as its names."""
+    from services.cert.versions import live_versions
+    from utils.datetime_utils import utc_isoformat
+    from utils.revocation_reasons import revocable
+
+    def told(row, related):
+        return [{'refid': v.refid, 'serial_number': v.serial_number, 'valid_to': utc_isoformat(v.valid_to),
+                 **({'related': True} if related else {})}
+                for v in (live_versions(row.id) if row is not None else ()) if revocable(v, reason)]
+    own, theirs = told(cert, False), told(partner, True)
+    if partner is None or (partner.caref and partner.caref == cert.caref):
+        return {'previous_certificates': own + theirs}
+    return {'previous_certificates': own, 'related_previous_certificates': theirs}
+
+
+def earlier_asked(data) -> list:
+    """``(row, whether it is one of the related member)`` of the earlier certificates a revocation request
+    names, still held."""
+    from models import Certificate
+    rows = []
+    for entry in (*(data.get('previous_certificates') or ()), *(data.get('related_previous_certificates') or ())):
+        row = Certificate.query.filter_by(refid=entry.get('refid'), serial_number=entry.get('serial_number')).first()
+        if row is not None:
+            rows.append((row, entry.get('related') is True))
+    return rows
+
+
+def revocation_answered(certificate, falls):
+    """The *naming* filter of ``resolve_moot_requests``: whether a revocation request asks for *certificate*, by
+    its number, and for no earlier one left valid; *falls(row)* says which are revoked with it."""
+    import json
+    from utils.revocation_reasons import normalize_revocation_reason, revocable
+    from utils.serial_format import names_certificate
+
+    def answered(approval):
+        data = json.loads(approval.request_data)
+        reason = normalize_revocation_reason(data.get('reason')) or 'unspecified'
+        # Without a number it can no longer be carried out: the record it names settles it
+        asked = (names_certificate(data['serial_number'], certificate, approval.created_at) if data.get('serial_number')
+                 else data.get('certificate_id') == certificate.id)
+        return asked and not any(
+            revocable(row, reason) and not falls(row) for row, _related in earlier_asked(data))
+    return answered
+
+
+def close_answered_revocations(certificate, falls, *, username, user_id=None) -> None:
+    """Close, in the caller's transaction, the revocation requests that revoking *certificate* answers. One made
+    before a renewal names the record and the number of the certificate the record held then."""
+    for target in filter(None, (certificate.id, certificate.version_of_id)):
+        resolve_moot_requests('revocation', 'certificate_id', target, outcome='approved', username=username,
+                              user_id=user_id, certificate_id=certificate.id, reason='Revoked directly', commit=False,
+                              naming=revocation_answered(certificate, falls))
+
+
 def queue_revocation(user, cert, *, reason: str, invalidity_at=None,
                      comment: Optional[str] = None, auth_certificate_id=None, partner=None
                      ) -> Tuple[Optional[CertificatePolicy], Optional[ApprovalRequest]]:
@@ -355,7 +429,7 @@ def queue_revocation(user, cert, *, reason: str, invalidity_at=None,
         user, 'revocation', lambda: revocation_policy_for(cert, partner),
         lambda: {'certificate_id': cert.id, 'serial_number': cert.serial_number,
                  'ca_id': _issuing_ca_id(cert), 'cn': cert.common_name,
-                 **_pair_names(cert, partner, _names_told), 'reason': reason,
+                 **_pair_names(cert, partner, _names_told), **_earlier_told(cert, partner, reason), 'reason': reason,
                  'invalidity_at': utc_isoformat(invalidity_at) if invalidity_at else None,
                  'auth_certificate_id': auth_certificate_id}, comment)
 

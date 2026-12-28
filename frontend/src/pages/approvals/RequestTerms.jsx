@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Facts, Icon, Pill, Section } from '../../components/atelier'
 import { formatDate } from '../../lib/utils'
+import { serialHex } from '../../lib/certificateDetail'
 import { DAY_SECONDS, subDayWords } from '../../lib/duration'
 import { issuedNames, nameLine } from './approvalModel'
 import { ISSUE_NOTHING, useRequestTerms } from './useRequestTerms'
@@ -144,6 +145,23 @@ function DecisionNames({ summary }) {
   )
 }
 
+/** The earlier certificates, still valid when asked, that a revocation takes with the one it names. */
+export function EarlierVersions({ summary }) {
+  const { t } = useTranslation()
+  const rows = [...(summary?.previous_certificates || []), ...(summary?.related_certificate?.previous_certificates || [])]
+  if (!rows.length) return null
+  return (
+    <div className="notice warn" style={{ marginTop: 12 }} data-testid="approval-previous-versions"><Icon name="archive" />
+      <div className="notice-lines">
+        <p>{t('approvals.work.detail.previousVersions')}</p>
+        {rows.map((row) => (
+          <p key={row.serial_number} style={{ overflowWrap: 'anywhere' }}>{t('cas.keyCerts.until', { date: formatDate(row.valid_to), serial: serialHex(row.serial_number) })}</p>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** The terms and the names of *req* in the decision dialog; onRead tells the digest read, null until then. */
 export function DecisionTerms({ req, ca, onRead }) {
   const read = useRequestTerms(req)
@@ -152,7 +170,8 @@ export function DecisionTerms({ req, ca, onRead }) {
   const ready = read.status === 'ready'
   const digest = ready ? read.summary.terms?.digest || '' : null
   useEffect(() => { tell.current(req.id, digest) }, [req.id, digest])
-  const names = <DecisionNames summary={{ ...req.request_summary, ...read.summary }} />
+  const summary = { ...req.request_summary, ...read.summary }
+  const names = <><DecisionNames summary={summary} /><EarlierVersions summary={summary} /></>
   if (ISSUE_NOTHING.includes(req.request_type)) return names
   return (
     <>

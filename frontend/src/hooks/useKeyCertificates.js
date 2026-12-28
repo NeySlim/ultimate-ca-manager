@@ -12,7 +12,9 @@ const COMPROMISE = ['keyCompromise', 'cACompromise']
 export function useKeyCertificates(ca, reason, only = false) {
   const id = ca?.id
   const [entries, setEntries] = useState(id ? null : [])
-  const [touched, setTouched] = useState(null)
+  const [choice, setChoice] = useState(null)
+  // Another reason, another rule: a choice made under the former one does not hold
+  const touched = choice?.reason === reason ? choice.fingerprints : null
   useEffect(() => {
     if (!id) return undefined
     let live = true
@@ -24,7 +26,7 @@ export function useKeyCertificates(ca, reason, only = false) {
   const ruled = useMemo(() => (Array.isArray(entries) && (only || COMPROMISE.includes(reason))
     ? entries.filter((e) => e.action === 'revoke').map((e) => e.fingerprint_sha256) : []), [entries, reason, only])
   const selected = touched || ruled
-  const toggle = (fingerprint) => setTouched(selected.includes(fingerprint)
-    ? selected.filter((f) => f !== fingerprint) : [...selected, fingerprint])
+  const toggle = (fingerprint) => setChoice({ reason, fingerprints: selected.includes(fingerprint)
+    ? selected.filter((f) => f !== fingerprint) : [...selected, fingerprint] })
   return { entries, selected, toggle, asked: touched || only ? selected : undefined }
 }

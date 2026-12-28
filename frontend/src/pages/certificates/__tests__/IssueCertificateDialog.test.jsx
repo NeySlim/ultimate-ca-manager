@@ -292,6 +292,14 @@ describe('IssueCertificateDialog', () => {
     await waitFor(() => expect(onIssued).toHaveBeenCalled())
     await screen.findByTestId('issue-result')
     expect(heading()).toBe(`${P}result.renewed.head`)
+    expect(screen.queryByTestId('result-previous')).toBeNull()
+  })
+
+  it('says once renewed what becomes of the previous version', async () => {
+    mocks.renew.mockResolvedValue({ data: { id: 12, previous_version: { id: 13, valid_to: '2099-04-01T00:00:00Z', old_certificate_policy: 'keep' } } })
+    renderDialog({ mode: 'renew', certificate: { id: 12, cn: 'old.example.com', valid_from: '2026-01-01T00:00:00Z', valid_to: '2099-04-01T00:00:00Z' }, cas: undefined })
+    renewNow()
+    expect(await screen.findByTestId('result-previous')).toHaveTextContent('previousVersions.result')
   })
 
   it('renews a certificate longer than the bound of a typed duration when its duration is left as is', async () => {

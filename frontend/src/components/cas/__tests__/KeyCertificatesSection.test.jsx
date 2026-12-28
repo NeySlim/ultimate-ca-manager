@@ -69,6 +69,17 @@ describe('the certificates of the key in the revocation of a CA', () => {
     expect(onConfirm).toHaveBeenCalledWith('keyCompromise', { certificates: ['held'] })
   })
 
+  it('forgets a choice made under another reason', async () => {
+    const { onConfirm, boxes } = await open()
+    fireEvent.click(screen.getAllByRole('checkbox')[0])
+    fireEvent.click(screen.getAllByRole('checkbox')[0])
+    expect(boxes()).toEqual([false, false])
+    choose('keyCompromise')
+    expect(boxes()).toEqual([true, true])
+    confirm()
+    expect(onConfirm).toHaveBeenCalledWith('keyCompromise', {})
+  })
+
   it('waits for the list before anything is revoked, and says when it cannot be read', async () => {
     let fail
     mocks.getKeyCertificates.mockReturnValue(new Promise((_, reject) => { fail = reject }))
@@ -83,7 +94,7 @@ describe('the certificates of the key in the revocation of a CA', () => {
 describe('LeftValidNotice', () => {
   it('names what is still accepted and revokes what is ticked', async () => {
     const onChanged = vi.fn()
-    render(<LeftValidNotice ca={{ id: 9 }} canWrite onChanged={onChanged} />)
+    render(<LeftValidNotice ca={{ id: 9, revoke_reason: 'keyCompromise' }} canWrite onChanged={onChanged} />)
     const notice = await screen.findByTestId('key-certificates-left')
     for (const id of ['old', 'held', 'outside']) expect(notice).toHaveTextContent(id)
     expect(notice).not.toHaveTextContent('gone')
@@ -91,7 +102,7 @@ describe('LeftValidNotice', () => {
     await waitFor(() => expect(screen.getAllByRole('checkbox').map((b) => b.checked)).toEqual([true, true]))
     fireEvent.click(screen.getAllByRole('checkbox')[1])
     fireEvent.click(screen.getByText('revocation.confirm'))
-    await waitFor(() => expect(mocks.revokeKeyCertificates).toHaveBeenCalledWith(9, { certificates: ['old'], reason: 'unspecified' }))
+    await waitFor(() => expect(mocks.revokeKeyCertificates).toHaveBeenCalledWith(9, { certificates: ['old'], reason: 'keyCompromise' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(mocks.showWarning).toHaveBeenCalledWith('cas.keyCerts.left')
   })

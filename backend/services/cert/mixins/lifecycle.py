@@ -442,6 +442,7 @@ class LifecycleMixin:
         revoke_previous: bool = True,
         due=None,
         publish_crl: bool = True,
+        previous_outcome: Optional[list] = None,
     ) -> Certificate:
         """
         Revoke a certificate, and the other member of its related pair unless
@@ -456,16 +457,19 @@ class LifecycleMixin:
                 related member's propagation to its ACME CA
             close_revocation_requests: False leaves its pending revocation requests open, for a
                 caller that deletes the certificate and closes them then (#490)
-            revoke_previous: Also revoke the earlier certificates of the record still valid
+            revoke_previous: Also revoke the earlier certificates of the record still valid, and those
+                of the related member revoked with it
             due: Asked of the row under its lock; :class:`NotDue` when it answers False
             publish_crl: False for a batch that publishes one CRL per CA at its end
+            previous_outcome: When given, receives what became of each earlier certificate
+                (``revoke_earlier``)
 
         Returns:
             Updated certificate
         """
         from models import RevokedSerial
         from models.revoked_serial import NO_KNOWN_EXPIRY
-        from services.approval_gate import resolve_moot_requests, request_snapshots
+        from services.approval_gate import close_answered_revocations, resolve_moot_requests, request_snapshots
 
         certificate = db.session.get(Certificate, cert_id)
         if not certificate:
@@ -548,10 +552,10 @@ class LifecycleMixin:
                         username=username, user_id=_request_user_id(username),
                         reason='Certificate revoked', commit=False)
                     if close_revocation_requests:
-                        resolve_moot_requests(
-                            'revocation', 'certificate_id', certificate.id, outcome='approved',
-                            username=username, user_id=_request_user_id(username),
-                            certificate_id=certificate.id, reason='Revoked directly', commit=False)
+                        records = {certificate.id} | ({certificate.related_certificate_id} if revoke_related else set())
+                        close_answered_revocations(
+                            certificate, lambda row: revoke_previous and row.version_of_id in records,
+                            username=username, user_id=_request_user_id(username))
                 db.session.flush()
                 remember_if_compromised(certificate)
                 if savepoint is not None:
@@ -634,7 +638,8 @@ class LifecycleMixin:
                 try:
                     partner = LifecycleMixin.revoke_certificate(
                         partner_id, reason=reason, username=username,
-                        invalidity_at=invalidity_at, revoke_related=False)
+                        invalidity_at=invalidity_at, revoke_related=False,
+                        revoke_previous=revoke_previous, previous_outcome=previous_outcome)
                 except Exception:
                     # The member asked for stays revoked; the other one is said, not hidden
                     logger.error("Certificate %s revoked, its related certificate %s was not",
@@ -653,21 +658,21 @@ class LifecycleMixin:
                 logger.error("Related link of revoked certificate %s not handed over", cert_id, exc_info=True)
 
         if revoke_previous:
-            LifecycleMixin._revoke_previous(cert_id, reason, username, invalidity_at)
+            from services.cert.versions import live_versions
+            LifecycleMixin.revoke_earlier(cert_id, live_versions(cert_id), reason, username, invalidity_at,
+                                          previous_outcome)
         return db.session.get(Certificate, cert_id)
 
     @staticmethod
-    def _revoke_previous(cert_id, reason, username, invalidity_at) -> None:
-        """The earlier certificates of a revoked record, still valid, fall with it: the service is
-        withdrawn, or its key is out. One of another key is not compromised with it: superseded."""
-        from services.cert.versions import live_versions, tell_issuer
-        rows = [v for v in live_versions(cert_id) if revocable(v, reason)]
-        if not rows:
-            return
-        digest = certificate_key_sha256(db.session.get(Certificate, cert_id).crt)
-        planned = [(v.id, reason if reason != 'keyCompromise' or certificate_key_sha256(v.crt) == digest
-                    else 'superseded') for v in rows]
-        for version_id, version_reason in planned:
+    def revoke_earlier(cert_id, rows, reason, username, invalidity_at=None, outcome=None) -> None:
+        """*rows*, earlier certificates still valid, fall with the certificate *cert_id*: the service is
+        withdrawn, or its key is out. *outcome* receives ``(id, serial, revoked)`` of each; one that fails is
+        planned, so the scheduled pass takes it again."""
+        from services.audit_service import AuditService
+        from services.cert.versions import owe_revocation, reason_with, tell_issuer
+        cert = db.session.get(Certificate, cert_id)
+        planned = [(v.id, v.serial_number, reason_with(cert, v, reason)) for v in rows if revocable(v, reason)]
+        for version_id, serial, version_reason in planned:
             try:
                 version = LifecycleMixin.revoke_certificate(
                     version_id, reason=version_reason, username=username, revoke_related=False,
@@ -675,8 +680,20 @@ class LifecycleMixin:
             except Exception:
                 logger.error("Certificate %s revoked, its earlier certificate %s was not",
                              cert_id, version_id, exc_info=True)
+                db.session.rollback()
+                version = db.session.get(Certificate, version_id, populate_existing=True)
+                revoked = version is None or not revocable(version, version_reason)
+                if not revoked:
+                    owe_revocation(version_id, version_reason)
+                    AuditService.log_action(
+                        action='cert_revoked', resource_type='certificate', resource_id=str(version_id),
+                        resource_name=version.descr or version.subject, success=False, username=_audit_actor(username),
+                        details=f'Earlier certificate not revoked with certificate #{cert_id}: serial {serial}')
             else:
+                revoked = True
                 tell_issuer(version, version_reason)
+            if outcome is not None:
+                outcome.append((version_id, serial, revoked))
 
     @staticmethod
     def delete_certificate(cert_id: int, username: str = 'system') -> bool:

@@ -458,8 +458,9 @@ Since v2.214, renewal updates the certificate **in place**:
 - Same Subject and SANs; new serial number and validity period
 - Renew from the page generates a **new key**; the automatic renewal keeps the key
 - A certificate whose key UCM does not hold (SCEP, EST, WSTEP or ACME enrollment, import without the key) is refused (409): renew it through its enrollment protocol or sign a new request
-- The certificate it replaces is not revoked by the renewal: it is kept, with its key, as a **previous version**. The window says what becomes of it: revoke it once the new one is deployed (the default), after a number of days, now, or keep it until its end
-- **Once the new one is deployed** means one hour after every deployment sent it and its reload command succeeded. An HTTP target, or a deployment without a reload command, proves nothing: the previous version stays valid until its end
+- The certificate it replaces is not revoked by the renewal: it is kept, with its key, as a **previous version**. The window says what becomes of it: revoke it once the new one is deployed (the default when a deployment can prove it), after a number of days, now, or keep it until its end
+- When a policy submits revocations to approval, only an administrator may choose another than **Keep it until its end**: renew, then ask for the revocation of the previous version
+- **Once the new one is deployed** means one hour after every deployment sent it and its reload command succeeded. An HTTP target, or a deployment without a reload command, proves nothing: the previous version stays valid until its end. A paused deployment holds the revocation until it is enabled and delivered, or removed
 - \`renewed_at\` / \`renewed_times\` track the renewal history
 - A revoked certificate cannot be renewed (409): issue a new one instead
 - **Renew** asks for the validity of the new certificate as an amount and a unit (seconds, minutes, hours, days or years, 60 seconds at least), prefilled with the current duration; issuance policies and the CA's expiry still cap it
@@ -475,7 +476,7 @@ Since v2.214, renewal updates the certificate **in place**:
 
 UCM signs the CRL of the issuing CA again at once. When clients cannot learn of the revocation yet (the CA is offline, or its CRL could not be signed), the message, the certificate and **To handle** say so, with the cause and what to do.
 
-The previous versions of the certificate that are still valid are revoked with it, unless you clear the box. With the reason Key compromise or CA compromise, UCM never certifies the key again: the replacement needs a new key.
+The previous versions of the certificate that are still valid are revoked with it, unless you clear the box, which a policy that submits the revocation to approval does not allow. With the reason Key compromise, UCM never certifies the key again: the replacement needs a new key. The message then names the other certificates still valid on that key: revoke them too. CA compromise speaks of the key of the CA that issued the certificate.
 
 A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrollment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
 
@@ -1348,7 +1349,7 @@ Manage your ACME client configuration:
 - **Renewal in place** (v2.251): a renewal keeps the certificate's id and refid, so its HTTPS binding, deployment bindings and webhooks follow it
 - **Failed renewals** (v2.251): the order list shows the failure count and the last error; after 5 failed scheduled renewals an order is retried once a day. The **Automatic renewal** switch of a selected order stops or resumes its renewal
 - **Orders list** (v2.251): every order is loaded, four pages at a time; a page still missing after its retries leaves a notice that the list is partial
-- **Compromised keys** (v2.251): a key revoked as compromised (keyCompromise or cACompromise) is refused (409) at the request and before any renewal opens an order
+- **Compromised keys** (v2.251): a key revoked as compromised is refused (409) at the request and before any renewal opens an order
 - **Manual DNS**: the order shows the TXT record to create and waits, as long as the CA keeps the order open. Click **I have added the record** once it is there: UCM checks it, then carries the order to its certificate
 - **Revocation at the CA**: A certificate obtained over ACME (by the ACME client, or by the proxy under an upstream account UCM holds) is also revoked at that CA, whether it is revoked alone, in bulk, by an approved request, as a user certificate, with the enrollment or user it belongs to, as the related member of a pair, or by its key at UCM's own ACME server. If the CA does not confirm, the revocation is kept owed and sent again by the renewal task until the CA confirms or the certificate expires; a hold stays in UCM, ACME having none. If no account of UCM can speak for it, the revocation stays local and a warning says to revoke it with the CA directly. The reason is sent when it is keyCompromise, affiliationChanged, superseded, cessationOfOperation or privilegeWithdrawn.
 
@@ -1634,7 +1635,7 @@ Username and password authentication over HTTPS. Configured in EST Settings.
 - **Password only**: with \`allow_empty_username\` set through \`PATCH /api/v2/est/config\`, a client may send an empty username with the password (RFC 7030 §3.2.3, v2.252)
 - **A password is required**: A username is saved only with a password, and without a colon (:); leave the username empty to accept client certificates only. A username saved without a password before shows a notice: Basic stays off until a password is saved
 
-A CSR whose key was revoked as compromised (keyCompromise or cACompromise) is refused with 400, and every enrollment refusal, rate limiting included, comes as a plain-text message saying why (RFC 8951 §5, v2.252).
+A CSR whose key was revoked as compromised is refused with 400, and every enrollment refusal, rate limiting included, comes as a plain-text message saying why (RFC 8951 §5, v2.252).
 
 ## EST Endpoints
 
@@ -2660,7 +2661,7 @@ The auto-renewal settings drive the renewal scheduler.
 - **Awaiting approval**: a certificate whose renewal is queued for approval is left to that decision, as long as it can come before the certificate expires
 - **Renewed meanwhile**: a certificate an operator renewed during the batch is not renewed a second time; one deleted during the batch is skipped
 - **Failure**: one e-mail per failure, to the addresses set here or else to the recipients of the expiry alerts. The certificate stays in **To handle** until it is renewed, replaced, archived or revoked
-- **Previous version**: what becomes of the certificate a renewal replaces. By default it is revoked one hour after every deployment sent the new one and its reload command succeeded. An HTTP target, or a deployment without a reload command, proves nothing: the previous version stays valid until its end
+- **Previous version**: what becomes of the certificate a renewal replaces. By default it is revoked one hour after every deployment sent the new one and its reload command succeeded. An HTTP target, or a deployment without a reload command, proves nothing: the previous version stays valid until its end. A paused deployment holds the revocation until it is enabled and delivered, or removed
 - **Run now**: runs a renewal pass at once and reports the expiring certificates it left alone, counted by reason: not yet in the last third of their lifetime, private key not held by the server, source not selected
 `
   },

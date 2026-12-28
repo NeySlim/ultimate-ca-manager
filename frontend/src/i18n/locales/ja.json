@@ -6381,7 +6381,11 @@
         "not_signed_yet": "今すぐ公開するか、毎時の処理をお待ちください。",
         "not_served": "いずれかを有効にしてください。"
       }
-    }
+    },
+    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
+    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
+    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
+    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
   },
   "details": {
     "pemCertificate": "PEM証明書",
@@ -7133,7 +7137,8 @@
         "certificateDeleted": "その後削除されました (シリアル番号 {{serial}})",
         "othersOnly": "CA 自体は失効されず、以下の証明書のみが失効されます。",
         "otherCertificates": "この承認で失効するもの:",
-        "certificatesLeft": "有効のまま残るもの:"
+        "certificatesLeft": "有効のまま残るもの:",
+        "previousVersions": "Previous versions still valid, revoked with it:"
       },
       "log": {
         "submitted": "リクエストを提出",
@@ -11168,7 +11173,8 @@
       "after_days_any_other": "デプロイの有無にかかわらず、それぞれ更新の {{count}} 日後に失効します。",
       "now_any": "それぞれ直ちに失効します。まだ使用しているサービスは動作しなくなります。",
       "after_days_one": "デプロイの有無にかかわらず、{{count}} 日後に失効します。",
-      "after_days_any_one": "デプロイの有無にかかわらず、それぞれ更新の {{count}} 日後に失効します。"
+      "after_days_any_one": "デプロイの有無にかかわらず、それぞれ更新の {{count}} 日後に失効します。",
+      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
     },
     "compromised": "鍵が漏えいしましたか？",
     "compromisedRevoke": "代わりに失効させる",
@@ -11176,6 +11182,11 @@
     "revokeTooHint": "対象外にした以前のバージョンは、有効期限まで引き続き使用できます。",
     "revokeTooBulk": "まだ有効な以前のバージョンも一緒に失効します。",
     "revokeToo_one": "まだ有効な以前のバージョンも失効させる",
-    "one": "以前のバージョン"
+    "one": "以前のバージョン",
+    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
+    "result": "Previous version: {{state}}.",
+    "revokedToo": "Previous versions revoked with it: {{serials}}",
+    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
+    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
   }
 }

@@ -62,6 +62,10 @@ export async function runInBatches(ids, send, { relatedOf } = {}) {
     for (const [key, value] of Object.entries(body)) {
       if (Array.isArray(value)) {
         merged[key] = [...(merged[key] || []), ...value]
+      } else if (value && typeof value === 'object' && merged[key]) {
+        for (const [field, more] of Object.entries(value)) {
+          merged[key] = { ...merged[key], [field]: Array.isArray(more) ? [...(merged[key][field] || []), ...more] : merged[key][field] || more }
+        }
       } else if (!(key in merged)) {
         // A scalar the route reports once (a count, a message): the first
         // batch answers for the selection rather than the last.

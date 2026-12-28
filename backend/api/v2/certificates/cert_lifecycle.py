@@ -1,6 +1,7 @@
 """Certificate lifecycle routes (delete, revoke, unhold)"""
 import logging
 from datetime import datetime, timedelta
+from typing import NamedTuple
 from flask import request, g
 from sqlalchemy import func
 from auth.ca_scope import RELATED_OUT_OF_SCOPE, certificate_for, covers_certificate, with_readable_related
@@ -130,7 +131,7 @@ def revoke_certificate(cert_id):
 
         # Revoke using service — the service emits a single lifecycle event
         # that the bus fans out to webhook + email + WebSocket subscribers.
-        related_acme = []
+        related_acme, previous_outcome = [], []
         cert = CertificateService.revoke_certificate(
             cert_id=cert_id,
             reason=reason,
@@ -139,14 +140,16 @@ def revoke_certificate(cert_id):
             revoke_related=revoke_related,
             related_acme=related_acme,
             revoke_previous=revoke_previous,
+            previous_outcome=previous_outcome,
         )
+        beside = told_beside(cert_id, previous_outcome)
 
         # A cert issued through a Microsoft CA connection: try to propagate the
         # revocation to the Windows CA via the WinRM admin channel if one is
         # configured. Web Enrollment (/certsrv) itself has no revocation
         # endpoint, so without the admin channel the revocation stays local.
         if cert.source == 'msca':
-            return _revoke_msca_on_ca(cert, reason)
+            return _revoke_msca_on_ca(cert, reason, beside)
 
         # Obtained over ACME: only the issuing CA's answer reaches relying parties
         acme_outcome, acme_detail = propagate_acme_revocation(cert, reason)
@@ -155,6 +158,7 @@ def revoke_certificate(cert_id):
         from services.revocation_publication import as_data, publication_of_certificate, with_publication
         publication = publication_of_certificate(cert)
         cert_dict['revocation_publication'] = as_data(publication)
+        cert_dict.update(beside.fields)
         message = with_publication(REVOKED_MESSAGE, publication, 'Certificate revoked in UCM')
         if cert.no_rev_avail:
             from services.cert.local_revocation import responder_answers
@@ -166,14 +170,30 @@ def revoke_certificate(cert_id):
             cert_dict['related_not_revoked'] = partner_id
             message = with_publication('Certificate revoked', publication, 'Certificate revoked in UCM').rstrip('.')
             message += f'. Its related certificate #{partner_id} was not revoked, revoke it separately'
-        answer = revocation_answer(acme_outcome, acme_detail, message)
-        return success_response(data=cert_dict, **with_related_answer(answer, related_acme))
+        answer = with_related_answer(revocation_answer(acme_outcome, acme_detail, message), related_acme)
+        return success_response(data=cert_dict, **{**answer, 'message': beside.after(answer['message'])})
     except ValueError as e:
         logger.error(f"Certificate revocation validation error: {e}")
         return error_response('Validation failed', 400)
     except Exception as e:
         logger.error(f"Failed to revoke certificate: {e}")
         return error_response('Failed to revoke certificate', 500)
+
+
+class Beside(NamedTuple):
+    """What a revocation answers beside its certificate: the previous versions, and what stays valid on its key."""
+    fields: dict
+    text: str
+
+    def after(self, message):
+        return f"{message.rstrip('.')}{self.text}" if self.text else message
+
+
+def told_beside(cert_id, previous_outcome) -> Beside:
+    from services.cert import same_key, versions
+    fields, left = versions.outcome_fields(previous_outcome), same_key.still_valid([cert_id])
+    return Beside({**fields, 'same_key_certificates': left or None},
+                  versions.outcome_sentence(fields) + same_key.sentence(left))
 
 
 # RFC 9608 §2: what a revocation of a noRevAvail certificate reaches (#477)
@@ -246,7 +266,7 @@ def cancel_planned_revocation(cert_id):
     return success_response(data=data, message='Planned revocation cancelled')
 
 
-def _revoke_msca_on_ca(cert, reason):
+def _revoke_msca_on_ca(cert, reason, beside):
     """After a local msca revocation, propagate to the Windows CA if possible.
 
     The propagation itself is shared with the bulk route
@@ -259,13 +279,13 @@ def _revoke_msca_on_ca(cert, reason):
 
     # Snapshotted before the propagation audits: that call commits the
     # session, which expires this instance (the bus/audit rule).
-    cert_dict = with_readable_related(cert, cert.to_dict())
+    cert_dict = {**with_readable_related(cert, cert.to_dict()), **beside.fields}
     outcome, detail = propagate_revocation(cert, reason)
 
     if outcome == CHANNEL_FAILED:
         return success_response(
             data=cert_dict,
-            message=(
+            message=beside.after(
                 'Certificate revoked in UCM, but propagating the revocation to '
                 f'the Windows CA failed: {detail}. Revoke it on the CA manually.'
             ),
@@ -275,7 +295,7 @@ def _revoke_msca_on_ca(cert, reason):
     if outcome != PROPAGATED:
         return success_response(
             data=cert_dict,
-            message=(
+            message=beside.after(
                 'Certificate revoked in UCM only, no Microsoft CA admin channel '
                 'is configured, so the Windows CA was not notified. Enable the '
                 'WinRM admin channel on the connection, or revoke it on the CA.'
@@ -285,7 +305,7 @@ def _revoke_msca_on_ca(cert, reason):
 
     return success_response(
         data=cert_dict,
-        message='Certificate revoked in UCM and on the Microsoft CA',
+        message=beside.after('Certificate revoked in UCM and on the Microsoft CA'),
         meta={'msca_ca_revoked': True}
     )
 

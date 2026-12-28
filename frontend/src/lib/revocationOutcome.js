@@ -1,4 +1,35 @@
 import { causeOf, publicationWarning } from './revocationPublication'
+import { serialHex } from './certificateDetail'
+
+const NAMED = 5
+const listed = (names, t) => [...names.slice(0, NAMED), ...(names.length > NAMED ? [t('bulk.andMore', { count: names.length - NAMED })] : [])].join(', ')
+const serials = (rows, t) => listed(rows.map((row) => serialHex(row.serial_number)), t)
+
+/** The previous versions a revocation took with it, null when there was none. */
+export const previousRevokedText = (data, t) => (data?.previous_revoked?.length
+  ? t('previousVersions.revokedToo', { serials: serials(data.previous_revoked, t) }) : null)
+
+/** Says what a revocation leaves valid, in one message that stays until it is closed: it asks for an action. */
+export function warnLeftValid(data, t, showWarning) {
+  const lines = leftValidWarnings(data, t)
+  if (lines.length) showWarning(lines.join(' '), 0)
+}
+
+/** What a revocation leaves valid: previous versions it failed on, other certificates of a compromised key. */
+export function leftValidWarnings(data, t) {
+  const failed = data?.previous_not_revoked || []
+  const retried = failed.filter((row) => row.retried)
+  const byHand = failed.filter((row) => !row.retried)
+  const key = data?.same_key_certificates
+  const named = (key?.certificates || []).filter((cert) => !data.success?.includes(cert.id))
+  return [
+    retried.length > 0 && t('previousVersions.notRevokedRetried', { serials: serials(retried, t) }),
+    byHand.length > 0 && t('previousVersions.notRevoked', { serials: serials(byHand, t) }),
+    named.length > 0 && [t('revocation.sameKey', { names: listed(named.map((cert) => `${cert.name} (#${cert.id})`), t) }),
+      key.others && t('revocation.sameKeyMore')].filter(Boolean).join(' '),
+    named.length === 0 && key?.others && t('revocation.sameKeyOthers'),
+  ].filter(Boolean)
+}
 
 // ACME has no hold: a hold is local by design, never a CA left to be told
 const HOLD_REASONS = new Set(['certificateHold', 'removeFromCRL'])

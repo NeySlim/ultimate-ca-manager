@@ -14,7 +14,7 @@ import { subDayWords } from '../../lib/duration'
 import { serialHex } from '../../lib/certificateDetail'
 import { issuedNames, requestDeadline, stateOf, requesterOf, lastVote, typeLabel, subjectOf, loadCaIndex, sanLine, requestTitle, isLapsed, approvalsCounted } from './approvalModel'
 import { RequestNames } from './RequestNames'
-import { TermsSection } from './RequestTerms'
+import { EarlierVersions, TermsSection } from './RequestTerms'
 import { useRequestTerms } from './useRequestTerms'
 import { decidesOn, refusalOf } from '../../lib/caScope'
 import { KeyCertificateLine } from '../../components/cas/KeyCertificatesChoice'
@@ -145,6 +145,7 @@ export function ApprovalRequestPanel({ req, read }) {
         {s.others_only === true && (
           <p className="notice" data-testid="approval-others-only"><Icon name="help" /><span>{t('approvals.work.detail.othersOnly')}</span></p>
         )}
+        <EarlierVersions summary={s} />
         <KeyCertificates entries={s.other_certificates} titleKey="approvals.work.detail.otherCertificates" />
         <KeyCertificates entries={s.certificates_left} titleKey="approvals.work.detail.certificatesLeft" />
         {s.reason_only === true && (

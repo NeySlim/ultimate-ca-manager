@@ -15,7 +15,7 @@ import { useOpenEntity } from '../../hooks/useOpenEntity'
 import { showNotices } from '../../lib/notices'
 import { cabfRefusalOf } from '../../lib/cabf'
 import { reportFailure, showCabfRefusal } from '../../lib/cabfReport'
-import { approvedLocalOnlyRevocationWarning } from '../../lib/revocationOutcome'
+import { approvedLocalOnlyRevocationWarning, previousRevokedText, warnLeftValid } from '../../lib/revocationOutcome'
 import { loadCaIndex, requestTitle, requesterOf } from './approvalModel'
 import { DecisionTerms } from './RequestTerms'
 import { TERMS_CHANGED_PROBLEM } from './useRequestTerms'
@@ -88,9 +88,10 @@ export function useApprovalDecision({ onDone, refocus } = {}) {
     const result = await approvalsService.approve(req.id, comment.trim() || undefined, digests[req.id])
     const d = result?.data
     if (d?.certificate_issued && d.certificate?.revoked) {
-      showSuccess(t('approvals.revocationPerformed'))
+      showSuccess([t('approvals.revocationPerformed'), previousRevokedText(d.certificate, t)].filter(Boolean).join('. '))
       const localOnly = approvedLocalOnlyRevocationWarning(d.certificate, t)
       if (localOnly) showWarning(localOnly)
+      warnLeftValid(d.certificate, t, showWarning)
     } else if (d?.certificate_issued) {
       showSuccess(t('approvals.certificateIssued'))
       showNotices(result, showWarning)

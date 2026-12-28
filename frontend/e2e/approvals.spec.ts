@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test'
-import { test, expect, createCA, createUser, uid, type Api } from './support/fixtures'
+import { test, expect, createCA, createUser, issueCert, uid, type Api } from './support/fixtures'
+import { recordToasts } from './support/toasts'
+
+// The serial as the pages show it
+const serialHex = (serial: string) => {
+  let hex = BigInt(serial).toString(16).toUpperCase()
+  if (hex.length % 2) hex = `0${hex}`
+  return hex.match(/../g)!.join(':')
+}
 
 async function issued(api: Api, cn: string) {
   const data = await api.get(`/certificates?search=${encodeURIComponent(cn)}&per_page=100`)
@@ -350,4 +358,59 @@ test('the requests of a deleted account stay readable', async ({ page, api, sign
     await page.setViewportSize({ width, height })
     if (shots) await page.screenshot({ path: `${shots}/cancelled-request-${width}.png` })
   }
+})
+
+// A renewed certificate whose revocation a policy holds: neither the renewal nor the request goes round the approver
+test('the previous versions of a certificate fall with the revocation its approver read', async ({ page, api, signIn }) => {
+  const ca = await createCA(api)
+  const cert = await issueCert(api, ca.id)
+  await api.post(`/certificates/${cert.id}/renew`, { old_certificate: 'keep' })
+  const policy = await api.post('/policies', { name: uid('two-eyes'), ca_id: ca.id, requires_approval: true, min_approvers: 1, operations: ['revocation'] })
+  const operator = await createUser(api, 'operator')
+  const { page: theirs } = await signIn(operator.username, operator.password)
+  const shot = async (where: Page, name: string) => {
+    if (process.env.UCM_E2E_SHOTS) await where.screenshot({ path: `${process.env.UCM_E2E_SHOTS}/${name}-${where.viewportSize()?.width}.png`, scale: 'css' })
+  }
+  const old = serialHex(cert.serial_number)
+
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    await theirs.setViewportSize({ width, height })
+    await theirs.goto(`/certificates?item=${cert.id}`)
+    const dock = theirs.locator('#inspector')
+    await dock.getByRole('button', { name: 'Renew', exact: true }).click()
+    const renewal = theirs.getByRole('dialog', { name: `Renew ${cert.common_name}` })
+    await expect(renewal.getByLabel('Previous version')).toBeDisabled()
+    await expect(renewal.getByTestId('old-certificate-effect')).toContainText(`Policy ${policy.name} submits revocations to approval`)
+    await shot(theirs, 'renew-held')
+    // An exposed key: from there to its revocation, the reason already chosen
+    await renewal.getByRole('button', { name: 'Revoke it instead' }).click()
+    const revocation = theirs.getByTestId('revoke-dialog')
+    await expect(revocation.getByTestId('revoke-reason')).toHaveValue('keyCompromise')
+    const box = revocation.getByRole('checkbox', { name: /previous version/ })
+    await expect(box).toBeChecked()
+    await expect(box).toBeDisabled()
+    await shot(theirs, 'revoke-held')
+  }
+  await theirs.getByTestId('revoke-dialog').getByTestId('revoke-reason').selectOption('superseded')
+  await theirs.getByTestId('revoke-dialog').locator('[data-confirm-revoke]').click()
+  await expect(theirs.getByTestId('revoke-dialog')).toBeHidden()
+  let held: any
+  await expect.poll(async () => {
+    held = (await api.get('/approvals?status=pending')).find((r: any) => r.request_summary?.certificate_id === cert.id || r.certificate_id === cert.id)
+    return held?.request_type
+  }).toBe('revocation')
+
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/approvals?request=${held.id}`)
+    await expect(page.locator('#inspector').getByTestId('approval-previous-versions')).toContainText(old)
+    await shot(page, 'approval-previous')
+    await page.locator('#inspector').getByRole('button', { name: /^Approve / }).click()
+    await expect(page.getByRole('dialog', { name: 'Approve the request' }).getByTestId('approval-previous-versions')).toContainText(old)
+    await shot(page, 'decision-previous')
+  }
+  const toasts = await recordToasts(page)
+  await page.getByRole('dialog', { name: 'Approve the request' }).getByRole('button', { name: 'Approve', exact: true }).click()
+  await expect.poll(async () => (await toasts()).join('\n')).toContain(`Previous versions revoked with it: ${old}`)
+  expect((await api.get(`/certificates/${cert.id}/versions`))[0]).toMatchObject({ revoked: true, revoke_reason: 'superseded' })
 })

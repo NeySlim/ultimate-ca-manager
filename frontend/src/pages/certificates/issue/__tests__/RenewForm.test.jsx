@@ -133,13 +133,31 @@ describe('RenewForm', () => {
 
     it('says what becomes of it before the choice, and sends what it said', async () => {
       const { onSubmit } = show({ certificate: withDefault('no_deployment') })
-      expect(said()).toMatch(/^previousVersions\.effect\.no_deployment/)
+      // Nothing can prove the new one is in use: the choice says what the sentence says
+      expect(field('previousVersions.choice.label')).toHaveValue('keep')
+      expect(said()).toMatch(/^previousVersions\.effect\.keep/)
       submit()
-      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ old_certificate: 'after_deployment' }, { kind: 'renew' }))
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ old_certificate: 'keep' }, { kind: 'renew' }))
       pick('now')
       expect(said()).toMatch(/^previousVersions\.effect\.now/)
       submit()
       await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith({ old_certificate: 'now' }, { kind: 'renew' }))
+    })
+
+    it('waits for the deployments that can prove it, a paused one included', async () => {
+      const { onSubmit } = show({ certificate: withDefault('paused') })
+      expect(field('previousVersions.choice.label')).toHaveValue('after_deployment')
+      expect(said()).toMatch(/^previousVersions\.effect\.paused/)
+      submit()
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ old_certificate: 'after_deployment' }, { kind: 'renew' }))
+    })
+
+    it('keeps it, and says why, where a policy submits its revocation to approval', async () => {
+      const { onSubmit } = show({ certificate: withDefault('ready', { old_certificate: 'keep', held_by: 'Two eyes' }) })
+      expect(field('previousVersions.choice.label')).toBeDisabled()
+      expect(said()).toContain('previousVersions.held')
+      submit()
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ old_certificate: 'keep' }, { kind: 'renew' }))
     })
 
     it('refuses a number of days out of bounds, in place', async () => {

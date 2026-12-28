@@ -147,6 +147,18 @@ describe('ApprovalsPage — opening what an approval issued', () => {
       showWarning.mockRestore(); showSuccess.mockRestore()
     })
 
+  it('names the previous versions revoked with it, and what stays valid on the key', async () => {
+    const showWarning = vi.spyOn(stable.notify, 'showWarning')
+    const showSuccess = vi.spyOn(stable.notify, 'showSuccess')
+    approve.mockResolvedValue({ data: { certificate_issued: true, certificate: { id: 7, revoked: true,
+      previous_revoked: [{ id: 8, serial_number: '26' }], same_key_certificates: { certificates: [{ id: 9, name: 'twin' }], others: false } } } })
+    renderPage()
+    await clickApproveOrReject('approve')
+    await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('approvals.revocationPerformed. previousVersions.revokedToo'))
+    expect(showWarning).toHaveBeenCalledWith('revocation.sameKey', 0)
+    showWarning.mockRestore(); showSuccess.mockRestore()
+  })
+
   it('says of an owed revocation what the single route says', async () => {
     const showWarning = vi.spyOn(stable.notify, 'showWarning')
     const said = 'Certificate revoked in UCM, but the ACME CA did not confirm the revocation (HTTP 503); it is sent again automatically until the CA does.'

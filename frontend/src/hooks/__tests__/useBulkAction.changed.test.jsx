@@ -54,6 +54,12 @@ describe('useBulkAction data-changed', () => {
     expect(warned).toHaveBeenCalledWith('revocation.publication.bulk')
   })
 
+  it('warns of what stays valid on a compromised key', async () => {
+    warned.mockClear()
+    await run('revoke', { success: [1, 3], failed: [], same_key_certificates: { certificates: [{ id: 9, name: 'twin' }], others: false } })
+    expect(warned).toHaveBeenCalledWith('revocation.sameKey', 0)
+  })
+
   it('leaves out a member kept out of the revocation or one the server did not revoke', async () => {
     expect((await run('revoke', { success: [1], failed: [] }, { revokeRelated: false })).ids).toEqual([1])
     expect((await run('revoke', { success: [1], failed: [], related_not_revoked: [2] }, { revokeRelated: true })).ids).toEqual([1])

@@ -4,15 +4,18 @@ import { DEFAULT_OLD_DAYS, MAX_OLD_DAYS, OLD_CERTIFICATE_CHOICES, oldCertificate
 
 const C = 'previousVersions.choice.'
 
-/** value: { policy, days }; certificate: the one renewed, absent for a selection or a setting; error: the days'. */
-export function OldCertificateChoice({ value, onChange, certificate, disabled, error, t, id: givenId }) {
+/**
+ * value: { policy, days }; certificate: the one renewed, absent for a selection or a setting; error: the days';
+ * heldBy: the policy that submits its revocation to approval, which leaves « keep » alone.
+ */
+export function OldCertificateChoice({ value, onChange, certificate, heldBy, disabled, error, t, id: givenId }) {
   const made = useId().replace(/:/g, '')
   const id = givenId || `${made}-old`
   return (
     <div className="field" data-testid="old-certificate">
       <label htmlFor={id}>{t(`${C}label`)}</label>
-      <small id={`${id}-effect`} data-testid="old-certificate-effect" aria-live="polite">{oldCertificateEffect(value, t, certificate)}</small>
-      <select id={id} value={value.policy} disabled={disabled} aria-describedby={`${id}-effect`}
+      <small id={`${id}-effect`} data-testid="old-certificate-effect" aria-live="polite">{oldCertificateEffect(value, t, certificate)}{heldBy && ` ${t('previousVersions.held', { policy: heldBy })}`}</small>
+      <select id={id} value={value.policy} disabled={disabled || !!heldBy} aria-describedby={`${id}-effect`}
         onChange={(e) => onChange({ ...value, policy: e.target.value, days: value.days || DEFAULT_OLD_DAYS })}>
         {OLD_CERTIFICATE_CHOICES.map((policy) => <option key={policy} value={policy}>{t(`${C}${policy}`)}</option>)}
       </select>

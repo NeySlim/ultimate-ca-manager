@@ -6381,7 +6381,11 @@
         "not_signed_yet": "请立即发布，或等待每小时的例行处理。",
         "not_served": "请启用其中之一。"
       }
-    }
+    },
+    "heldTogether": "Policy {{policy}} submits this revocation to approval: it covers them together.",
+    "sameKey": "Other certificates still valid use this key: {{names}}. Revoke them too.",
+    "sameKeyMore": "Others, which you cannot see, use it too: tell an administrator.",
+    "sameKeyOthers": "Other certificates still valid, which you cannot see, use this key: tell an administrator."
   },
   "details": {
     "pemCertificate": "PEM 证书",
@@ -7133,7 +7137,8 @@
         "certificateDeleted": "此后已删除（序列号 {{serial}}）",
         "othersOnly": "CA 本身不吊销，仅吊销下列证书。",
         "otherCertificates": "随本次批准一并吊销：",
-        "certificatesLeft": "保持有效："
+        "certificatesLeft": "保持有效：",
+        "previousVersions": "Previous versions still valid, revoked with it:"
       },
       "log": {
         "submitted": "请求已提交",
@@ -11168,7 +11173,8 @@
       "after_days_any_other": "无论是否已部署，每个版本在续期 {{count}} 天后吊销。",
       "now_any": "每个版本都将立即吊销：仍在使用它的服务会停止工作。",
       "after_days_one": "无论是否已部署，将在 {{count}} 天后吊销。",
-      "after_days_any_one": "无论是否已部署，每个版本在续期 {{count}} 天后吊销。"
+      "after_days_any_one": "无论是否已部署，每个版本在续期 {{count}} 天后吊销。",
+      "paused": "It stays valid until every deployment uses the new one, then it is revoked. A deployment is paused: enable it or remove it."
     },
     "compromised": "其密钥是否已暴露？",
     "compromisedRevoke": "改为吊销",
@@ -11176,6 +11182,11 @@
     "revokeTooHint": "若不勾选，先前版本在到期前仍可使用。",
     "revokeTooBulk": "它们仍有效的先前版本将一并吊销。",
     "revokeToo_one": "同时吊销其仍有效的先前版本",
-    "one": "先前版本"
+    "one": "先前版本",
+    "held": "Policy {{policy}} submits revocations to approval: renew, then ask for the revocation of the previous version.",
+    "result": "Previous version: {{state}}.",
+    "revokedToo": "Previous versions revoked with it: {{serials}}",
+    "notRevoked": "Previous versions still valid, not revoked: {{serials}}. Revoke them by hand.",
+    "notRevokedRetried": "Previous versions still valid, not revoked: {{serials}}. UCM tries again in a few minutes."
   }
 }

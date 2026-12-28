@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from models import CA, AuditLog, db
 from models.ca_cross_certificate import CACrossCertificate
 from models.policy import ApprovalRequest, CertificatePolicy
+from tests.ca_scope_support import world  # noqa: F401 - a fixture
 from tests.test_approval_on_sign_and_renew import _operator, _policy
 from tests.test_certificate_one_name import _tag
 from tests.test_cross_sign import _spki, _world
@@ -232,6 +233,29 @@ def test_a_failed_approved_creation_leaves_no_key_and_a_pending_request(
         assert (row.status, row.get_approvals()) == ('pending', [])
 
 
+def test_an_approved_creation_whose_files_are_not_written_is_carried_out(app, auth_client, operator, held):
+    """The files mirror the row: the disk full after the commit takes nothing back from the decision."""
+    from services.ca import ca_creation
+    from services.file_regen_service import reconcile_files
+    from services.webhook_service import emit_ca_created
+    from utils.file_naming import ca_cert_path
+    approval_id = _held(_sub(operator, held))
+
+    def full(ca, cert_pem, _key_pem=None):
+        ca_cert_path(ca).write_bytes(cert_pem[:20])
+        raise OSError(28, 'No space left on device')
+    with patch.object(ca_creation, 'save_ca_files', side_effect=full), \
+            patch('services.webhook_service.emit_ca_created', side_effect=emit_ca_created) as told:
+        done = _approve(auth_client, approval_id)
+    assert done['certificate_issued'] is True and done['status'] == 'approved', done
+    told.assert_called_once()
+    with app.app_context():
+        ca = db.session.get(CA, done['certificate']['ca_id'])
+        assert not ca_cert_path(ca).exists()
+        reconcile_files()
+        assert ca_cert_path(ca).read_bytes() == base64.b64decode(ca.crt)
+
+
 def _fails_when_signing():
     from services.trust_store import TrustStoreService
     from utils import signature_watch
@@ -282,6 +306,23 @@ def test_a_cross_certificate_waits_and_is_signed_as_it_was_read(app, auth_client
         assert row.created_by == requester and row.serial_number == done['certificate']['serial_number']
         entry = AuditLog.query.filter_by(action='ca_cross_certificate_issued', resource_id=str(b)).one()
         assert f'approval #{approval_id}, requested by {requester}, approved by admin' in entry.details
+
+
+def test_the_name_given_to_the_ca_to_certify_is_for_who_may_read_it(app, auth_client, operator, cross, world):  # noqa: F811
+    """Its subject is in the certificate to sign: the approver reads it, whatever CA it may read."""
+    pki, a, b = cross
+    approval_id = _held(_cross(operator, a, b))
+    role = world.role(scoped=['read:approvals', 'write:approvals', 'read:cas'], ca_ids=[a])
+    limited, _ = world.login(world.user(custom_role=role))
+    summary = _read(limited, approval_id)['request_summary']
+    assert (summary['description'], summary['target_ca_id']) == (None, None)
+    assert summary['terms']['subject'] == pki.root_b.subject.rfc4514_string()
+    [listed] = [r for r in limited.get('/api/v2/approvals').get_json()['data'] if r['id'] == approval_id]
+    assert listed['request_summary']['target_ca_id'] is None
+    done = _approve(limited, approval_id)
+    assert (done['request_summary']['description'], done['certificate']['ca_id']) == (None, None)
+    whole = _read(auth_client, approval_id)['request_summary']
+    assert (whole['description'], whole['target_ca_id']) == (pki.name_b, b)
 
 
 def test_an_administrator_still_cross_signs_directly(auth_client, cross):

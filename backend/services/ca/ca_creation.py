@@ -27,7 +27,7 @@ from utils.cert_issuer import authority_key_identifier_hex, cas_by_ski, is_self_
 from utils.key_type import weak_ca_key_refusal
 from utils.datetime_utils import to_naive_utc, utc_isoformat, utc_now
 from utils.serial_format import serial_to_int
-from .helpers import save_ca_files, save_ca_key_file
+from .helpers import drop_partial_certificate, save_ca_files, save_ca_key_file
 
 logger = logging.getLogger(__name__)
 
@@ -647,8 +647,12 @@ class CACreationMixin:
         signed_by = f'CA: {parent.id} ({parent.descr})' if parent is not None else 'self-signed'
         AuditService.log_ca('ca_created', ca, f'Created CA: {descr}{hsm_note}, {signed_by}, serial: {ca.serial_number}')
 
-        # Save certificate to file
-        save_ca_files(ca, cert_pem, key_pem)
+        # Mirrors of the row, already committed: the CA exists, the reconciliation writes them again
+        try:
+            save_ca_files(ca, cert_pem, key_pem)
+        except Exception as e:
+            logger.warning("CA %s created, its files not written: the next reconciliation writes them: %s", ca.id, e)
+            drop_partial_certificate(ca)
 
         return ca
 
