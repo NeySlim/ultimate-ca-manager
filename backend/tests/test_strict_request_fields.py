@@ -199,6 +199,7 @@ def keys_left(app):
     ({'expires_days': 1.5}, 'expires_days'),
     ({'expires_days': 10**12}, 'expires_days'),
     ({'expire_days': 30}, 'expire_days'),
+    ({'expires_days': None, 'expires_in_days': 30}, 'expires_in_days'),
 ])
 def test_a_key_is_never_wider_or_longer_than_what_was_written(app, auth_client, keys_left, body, field):
     from models.api_key import APIKey
@@ -418,6 +419,13 @@ def test_a_scep_profile_an_intune_app_and_a_windows_profile(auth_client, create_
     assert auth_client.delete(path).status_code in (200, 204)
     _refused(auth_client.post('/api/v2/scep/intune-apps', json={'tenant': 'x'}), 'tenant')
     _refused(auth_client.post('/api/v2/windows-profiles', json={'allowed_ad_groups': 'x'}), 'allowed_ad_groups')
+
+
+def test_true_is_not_the_first_proxy_account(auth_client, unchanged):
+    for value in (True, 'first', 1.5):
+        _refused(auth_client.patch('/api/v2/acme/client/settings', json={'proxy_acme_account_id': value}),
+                 'proxy_acme_account_id')
+    assert unchanged()
 
 
 def test_the_acme_domains(auth_client):

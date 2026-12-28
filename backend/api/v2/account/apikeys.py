@@ -256,6 +256,9 @@ def create_api_key():
     #   - key absent           -> default to 365 days
     #   - explicit None / 0    -> never expires
     #   - positive int         -> N days
+    if 'expires_days' in data and data.get('expires_in_days', data['expires_days']) != data['expires_days']:
+        return error_response('expires_days and expires_in_days disagree: send expires_days only', 400,
+                              details={'reason': 'invalid_value', 'field': 'expires_in_days'})
     if 'expires_days' in data:
         raw_expires = data.get('expires_days')
     elif 'expires_in_days' in data:
