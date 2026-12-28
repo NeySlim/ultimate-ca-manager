@@ -28,7 +28,7 @@ from services.cert.issued_lookup import san_identity_matches
 from services.cert.unique_subject import applies as applies_unique_subject, sid_holder
 from services.ca_service import CAService
 from services.policy_service import PolicyViolation
-from services.protocol_approval import RENEWED_REVOKED, AlreadyIssued
+from services.protocol_approval import RENEWED_COMPROMISED, RENEWED_REVOKED, AlreadyIssued, renewal_withdrawal
 from utils.csr_extensions import extensions_of, requested_extensions
 from utils.datetime_utils import utc_now
 from utils.validity import SECONDS_PER_DAY, stored_validity
@@ -1671,31 +1671,32 @@ def certificate_issuer(ca, cert, *, profile):
 def _renewal_refusal(ca, cert, *, profile):
     """(row, refusal): *cert*'s stored row and why it cannot be renewed, None while valid; one
     check for a request on arrival and for a held one at its approval, under the CA that issued it."""
-    from services.cert.issued_lookup import EXPIRED, OK, REVOKED, SUPERSEDED, issued_certificate_status
+    from services.cert.issued_lookup import (
+        COMPROMISED_KEY, EXPIRED, OK, REVOKED, SUPERSEDED, protocol_renewal_status)
     from services.windows_profiles import former_ca_refusal
     issuer = _issuing_ca(ca, cert, profile=profile)
-    row, status = issued_certificate_status(issuer, cert)
+    row, status = protocol_renewal_status(issuer, cert, windows=True)
     # A revoked former CA revokes, for its path, every certificate under it (RFC 5280 6.1.3)
     if issuer.id != ca.id and former_ca_refusal(issuer):
         return row, RENEWED_REVOKED
     if status == OK:
         return row, None
-    return row, {REVOKED: RENEWED_REVOKED, SUPERSEDED: RENEWED_SUPERSEDED,
+    return row, {REVOKED: RENEWED_REVOKED, SUPERSEDED: RENEWED_SUPERSEDED, COMPROMISED_KEY: RENEWED_COMPROMISED,
                  EXPIRED: RENEWED_EXPIRED}.get(status, RENEWED_NOT_VALID)
 
 
-def renewed_certificate_revoked(ca, cert, *, profile):
-    """Whether the certificate an approved renewal replaces is revoked at delivery, read under the CA
-    that issued it whatever the profile lists by then (a delisting does not hide a revocation)."""
-    from services.cert.issued_lookup import REVOKED, find_issued_rows, issued_certificate_status
+def renewed_certificate_withdrawn(ca, cert, *, profile):
+    """Why an approved renewal of *cert* is no longer delivered (``renewal_withdrawal``), or None: read under
+    the CA that issued it whatever the profile lists by then (a delisting does not hide a revocation)."""
+    from services.cert.issued_lookup import find_issued_rows
     from services.windows_profiles import former_ca_refusal
     from utils.cert_issuer import signing_ca_for
     issuer = _issuing_ca(ca, cert, profile=profile)
     if issuer.id == ca.id and not find_issued_rows(ca, cert):
         issuer = signing_ca_for(cert) or ca
     if issuer.id != ca.id and former_ca_refusal(issuer):
-        return True
-    return issued_certificate_status(issuer, cert)[1] == REVOKED
+        return RENEWED_REVOKED
+    return renewal_withdrawal(issuer, cert)
 
 
 def _requester_holds(cert, principal, sam_account_name, connector, requester_sid, *, profile):
@@ -1779,15 +1780,16 @@ def _renewable_certificate(ca, cert):
     and still holds; (row or None, error) otherwise. Serial and subject are
     public, so a self-signed lookalike must not pass."""
     from services.cert.issued_lookup import (
-        OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, issued_certificate_status,
+        COMPROMISED_KEY, OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, protocol_renewal_status,
     )
-    db_cert, status = issued_certificate_status(ca, cert)
+    db_cert, status = protocol_renewal_status(ca, cert, windows=True)
     if status != OK:
         return db_cert, {
             REVOKED: 'Signing certificate has been revoked',
             EXPIRED: 'Signing certificate has expired',
             NOT_YET_VALID: 'Signing certificate is not yet valid',
             SUPERSEDED: 'Signing certificate has been superseded by a newer one',
+            COMPROMISED_KEY: 'The key of the signing certificate was revoked as compromised',
         }.get(status, 'Signing certificate is not recognized')
     return _windows_row(ca, cert, db_cert), None
 

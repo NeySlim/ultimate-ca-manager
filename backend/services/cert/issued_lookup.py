@@ -33,6 +33,8 @@ NOT_YET_VALID = 'not_yet_valid'
 SUPERSEDED = 'superseded'
 # EST and SCEP only: the certificate renews through its Windows enrollment profile (WSTEP)
 WINDOWS_PROFILE = 'windows_profile'
+# Protocols only: its key was revoked as compromised, the certificate itself not
+COMPROMISED_KEY = 'compromised_key'
 
 
 def find_issued_rows(ca: CA, cert: x509.Certificate) -> list:
@@ -443,17 +445,30 @@ def issued_certificate_status(ca: CA, cert: x509.Certificate) -> Tuple[Optional[
     return row, OK
 
 
-def protocol_renewal_status(ca: CA, cert: x509.Certificate) -> Tuple[Optional[Certificate], str]:
-    """``issued_certificate_status`` for an EST or SCEP renewal: a certificate a Windows enrollment
-    profile holds (an id, even of a profile deleted since, or a ``wstep`` row) answers WINDOWS_PROFILE,
-    expired or superseded alike; only REVOKED takes precedence."""
+def protocol_renewal_status(ca: CA, cert: x509.Certificate, *, windows: bool = False) -> Tuple[Optional[Certificate], str]:
+    """``issued_certificate_status`` for an EST, SCEP or (*windows*) WSTEP renewal. A certificate a Windows
+    enrollment profile holds (an id, even of a profile deleted since, or a ``wstep`` row) answers
+    WINDOWS_PROFILE to the first two, expired or superseded alike; only REVOKED takes precedence. A valid
+    one whose key was revoked as compromised answers COMPROMISED_KEY: whoever holds the key could ask."""
+    from services.compromised_keys import key_revoked_as_compromised
     row, status = issued_certificate_status(ca, cert)
     # The row that carries the profile answers, not a plain twin beside it: the audit names it
-    held = next((r for r in find_issued_rows(ca, cert)
-                 if r.windows_profile_id is not None or r.source == 'wstep'), None)
+    held = None if windows else next((r for r in find_issued_rows(ca, cert)
+                                      if r.windows_profile_id is not None or r.source == 'wstep'), None)
     if status != REVOKED and held is not None:
         return held, WINDOWS_PROFILE
+    if status == OK and key_revoked_as_compromised(cert.public_key()):
+        return row, COMPROMISED_KEY
     return row, status
+
+
+def renewal_withdrawn(ca: CA, cert: x509.Certificate) -> Optional[str]:
+    """Why an approved renewal of *cert* is no longer delivered: REVOKED or COMPROMISED_KEY; None
+    otherwise, superseded, expired or no longer on record included."""
+    from services.compromised_keys import key_revoked_as_compromised
+    if issued_certificate_status(ca, cert)[1] == REVOKED:
+        return REVOKED
+    return COMPROMISED_KEY if key_revoked_as_compromised(cert.public_key()) else None
 
 
 def _san(cert_or_csr):

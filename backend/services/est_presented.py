@@ -11,7 +11,7 @@ from cryptography import x509
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from services.cert.issued_lookup import (
-    EXPIRED, NOT_YET_VALID, OK, REVOKED, SUPERSEDED, issued_certificate_status,
+    COMPROMISED_KEY, EXPIRED, NOT_YET_VALID, OK, REVOKED, SUPERSEDED, issued_certificate_status,
 )
 from utils.cert_extensions import EKU_NAMES, san_texts
 from utils.csr_extensions import extensions_of, requested_extensions
@@ -30,6 +30,7 @@ STATUS_REFUSALS = {
     EXPIRED: 'Client certificate has expired',
     NOT_YET_VALID: 'Client certificate is not yet valid',
     SUPERSEDED: 'Client certificate has been superseded by a newer one',
+    COMPROMISED_KEY: 'The key of the client certificate was revoked as compromised',
 }
 
 
@@ -213,7 +214,17 @@ def grant(csr: x509.CertificateSigningRequest, cert: x509.Certificate, renewal_o
 
 def no_longer_acts(ca, cert: x509.Certificate) -> Optional[str]:
     """Why *cert* may ask nothing of *ca*: its account is disabled, *ca* signed it and no longer holds it
-    as valid, or another CA of this server revoked it, replaced it or holds it as expired. None otherwise."""
+    as valid, another CA of this server revoked it, replaced it or holds it as expired, or its key was
+    revoked as compromised, whoever signed it. None otherwise."""
+    from services.compromised_keys import key_revoked_as_compromised
+    refusal = _standing_refusal(ca, cert)
+    if refusal is None and key_revoked_as_compromised(cert.public_key()):
+        return STATUS_REFUSALS[COMPROMISED_KEY]
+    return refusal
+
+
+def _standing_refusal(ca, cert: x509.Certificate) -> Optional[str]:
+    """``no_longer_acts``, its key aside."""
     from services.mtls_enrollment import account_refusal, issuing_ca_for
     from utils.cert_issuer import certificate_signed_by
     from utils.signing_ca import issuer_refusal

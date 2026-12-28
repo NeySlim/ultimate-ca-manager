@@ -1277,7 +1277,7 @@ class SCEPService:
                 )
 
             from services.cert.issued_lookup import (
-                OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, WINDOWS_PROFILE,
+                COMPROMISED_KEY, OK, REVOKED, EXPIRED, NOT_YET_VALID, SUPERSEDED, WINDOWS_PROFILE,
                 protocol_renewal_status,
             )
             row, status = protocol_renewal_status(self.ca, signer_cert)
@@ -1334,6 +1334,7 @@ class SCEPService:
                         EXPIRED: "Renewal: signer certificate is expired",
                         NOT_YET_VALID: "Renewal: signer certificate is not yet valid",
                         SUPERSEDED: "Renewal: signer certificate has been superseded by a newer one",
+                        COMPROMISED_KEY: "Renewal: the key of the signer certificate was revoked as compromised",
                     }.get(status, "Renewal: signer certificate is not recognized"),
                 )
             # UCM policy, not an RFC 8894 rule: a renewal keeps the identity,
@@ -1476,8 +1477,8 @@ class SCEPService:
         """``(certificate, approval still to mark delivered)`` of a request
         *approval* approved, as EST and WSTEP deliver theirs. One delivered
         is never judged again; otherwise no certificate when its row went
-        away or the certificate it renews was revoked, and the request (with
-        its approval) is then closed."""
+        away or the certificate it renews was revoked or its key compromised,
+        and the request (with its approval) is then closed."""
         from services import protocol_approval
         cert = Certificate.query.filter_by(refid=existing.cert_refid).first() if existing.cert_refid else None
         if protocol_approval.request_data(approval).get('delivered_at'):
@@ -1488,11 +1489,9 @@ class SCEPService:
         if cert is None or not cert.crt:
             reason = protocol_approval.CERTIFICATE_WITHDRAWN
         elif existing.renewal_of:
-            # Only a revocation refuses it: expired or no longer on record still delivers
-            from services.cert.issued_lookup import REVOKED, issued_certificate_status
+            # Expired or no longer on record still delivers
             renewed = x509.load_pem_x509_certificate(base64.b64decode(existing.renewal_of), default_backend())
-            if issued_certificate_status(self.ca, renewed)[1] == REVOKED:
-                reason = protocol_approval.RENEWED_REVOKED
+            reason = protocol_approval.renewal_withdrawal(self.ca, renewed)
         if reason is None:
             return x509.load_pem_x509_certificate(base64.b64decode(cert.crt), default_backend()), approval
         existing.status = "rejected"
@@ -1633,11 +1632,14 @@ class SCEPService:
         from utils.ca_signing_window import check_issuer_window
         check_issuer_window(self.ca_cert)
         if renewal_of is not None:
-            # A manual approval may come after the renewed certificate was revoked
-            from services.cert.issued_lookup import REVOKED, WINDOWS_PROFILE, protocol_renewal_status
+            # A manual approval may come after the renewed certificate or its key was revoked
+            from services.cert.issued_lookup import (
+                COMPROMISED_KEY, REVOKED, WINDOWS_PROFILE, protocol_renewal_status)
             status = protocol_renewal_status(self.ca, renewal_of)[1]
             if status == REVOKED:
                 raise SCEPRequestRefused('Signing certificate has been revoked')
+            if status == COMPROMISED_KEY:
+                raise SCEPRequestRefused('The key of the signing certificate was revoked as compromised')
             if status == WINDOWS_PROFILE:
                 from services.windows_profiles import PROTOCOL_RENEWAL_REFUSED
                 raise SCEPRequestRefused(PROTOCOL_RENEWAL_REFUSED)
