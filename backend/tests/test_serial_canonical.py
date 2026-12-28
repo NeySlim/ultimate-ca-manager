@@ -175,14 +175,17 @@ def test_renewal(app, auth_client, own_ca, create_cert, monkeypatch):
     try:
         serial = _digit_hex_serial()
         monkeypatch.setattr(x509, 'random_serial_number', lambda: serial)
-        r = auth_client.post(f"/api/v2/certificates/{cert['id']}/renew", json={})
+        r = auth_client.post(f"/api/v2/certificates/{cert['id']}/renew", json={'old_certificate': 'now'})
         assert r.status_code == 200, r.data
         assert _stored(app, cert['id']) == (str(serial), serial)
+        old = r.get_json()['data']['previous_version']['id']
         with app.app_context():
-            assert RevokedSerial.query.filter_by(certificate_id=cert['id']).first().serial_number.isdigit()
+            assert RevokedSerial.query.filter_by(certificate_id=old).first().serial_number.isdigit()
     finally:
         with app.app_context():
-            RevokedSerial.query.filter_by(certificate_id=cert['id']).delete()
+            for version in Certificate.query.filter_by(version_of_id=cert['id']).all():
+                RevokedSerial.query.filter_by(certificate_id=version.id).delete()
+                db.session.delete(version)
             db.session.commit()
         _drop(app, cert['id'])
 

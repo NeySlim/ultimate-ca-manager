@@ -43,4 +43,10 @@ describe('renew under a revoked chain', () => {
     render(<ActionsHarness entity={cert({ status: 'revoked', revoked_ca: null, own_chain: false })} permissions={ALLOW} />)
     expect(screen.queryByText(en.common.renew)).not.toBeNull()
   })
+
+  it('is not offered on a certificate a renewal already replaced', () => {
+    render(<ActionsHarness entity={{ ...cert(null), version_of_id: 3 }} permissions={ALLOW} />)
+    expect(screen.queryByText(en.common.renew)).toBeNull()
+    expect(screen.queryByText(en.common.export)).not.toBeNull()
+  })
 })
