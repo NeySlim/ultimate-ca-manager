@@ -467,3 +467,48 @@ def test_an_approval_leaves_out_what_can_no_longer_be_revoked(app, auth_client, 
     _approve(auth_client, approval_id)
     with app.app_context():
         assert ocsp_status(world.r1, world.renewed) == ocsp_status(world.r1, world.current) == 'revoked'
+
+
+# --- Concurrency
+
+def test_a_certificate_installed_before_the_lock_is_the_one_revoked(app, auth_client, world, monkeypatch):
+    """The CA is renewed while its revocation is asked: the number published is that of the certificate it holds."""
+    from datetime import datetime, timedelta, timezone
+    from tests.test_ca_completion_lock import _race
+    third = world.sign('r1', days=330, not_before=datetime.now(timezone.utc) - timedelta(hours=1))
+    raced = _race(monkeypatch, world.ca, crt=b64(third), serial_number=str(third.serial_number))
+    _revoke(auth_client, world, reason='superseded')
+    assert raced
+    with app.app_context():
+        assert ocsp_status(world.r1, third) == 'revoked'
+        assert RevokedSerial.query.filter_by(serial_number=str(world.renewed.serial_number)).count() == 0
+
+
+def test_a_cross_certificate_revoked_before_the_lock_is_not_revoked_twice(app, auth_client, world, monkeypatch):
+    from sqlalchemy import update
+    from services import import_service
+    xid, real = world.ids['r2'], import_service.lock_ca_row
+
+    def revoked_meanwhile(ca_id):
+        db.session.execute(update(CACrossCertificate.__table__).where(
+            CACrossCertificate.__table__.c.id == xid).values(revoked=True, revoke_reason='superseded'))
+        db.session.commit()
+        return real(ca_id)
+    monkeypatch.setattr(import_service, 'lock_ca_row', revoked_meanwhile)
+    r = auth_client.post(f'/api/v2/cas/{world.ca}/cross-certificates/{xid}/revoke', json={'reason': 'keyCompromise'})
+    assert r.status_code == 409, r.data
+    with app.app_context():
+        assert db.session.get(CACrossCertificate, xid).revoke_reason == 'superseded'
+
+
+@pytest.mark.parametrize('path', ['revoke', 'key-certificates/revoke', 'cross'])
+def test_a_deadlock_answers_409_try_again(app, auth_client, world, monkeypatch, path):
+    from tests.test_ca_completion_lock import _deadlock
+    _deadlock(monkeypatch)
+    body = {'certificates': [fingerprint(world.by_r2)]}
+    if path == 'cross':
+        path, body = f"cross-certificates/{world.ids['r2']}/revoke", {}
+    answer = _revoke(auth_client, world, 409, path=path, reason='superseded', **body)
+    assert 'Try again' in answer['message']
+    monkeypatch.undo()
+    assert _states(app, world) == dict.fromkeys(('renewed', 'current', 'by_r2'), 'good')

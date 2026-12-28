@@ -207,12 +207,6 @@ def revoke_cross_certificate(ca_id, xid):
     except CrossCertError as e:
         db.session.rollback()
         return error_response(e.message, e.status, details={'code': e.code})
-    except Exception as e:
-        from utils.db_transaction import DEADLOCK_RETRY, is_deadlock
-        if not is_deadlock(e):
-            raise
-        db.session.rollback()
-        return error_response(DEADLOCK_RETRY, 409)
     cross_certs.announce(ca, 'revoked', row, _username(), {'reason': reason})
     return success_response(data={**row.to_dict(), 'warnings': warnings}, message='Cross-certificate revoked')
 
