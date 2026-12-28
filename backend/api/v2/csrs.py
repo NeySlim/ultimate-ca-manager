@@ -27,6 +27,7 @@ from utils.pagination import parse_request_pagination, parse_request_sort
 from utils.dn_parse import common_names, most_specific_common_name
 from utils.dn_validation import validate_dn_field
 from utils.san_parse import is_valid_san_email
+from utils.san_search import san_search_terms
 from utils.request_names import RequestRejected
 from utils.file_validation import validate_upload, CERT_EXTENSIONS
 from utils.sanitize import content_disposition
@@ -117,8 +118,8 @@ def _request_search_term():
 def _apply_request_search(query, search, include_signer=False):
     """Filter a CSR listing by a free-text term (LIKE wildcards escaped).
 
-    Matches the subject, description and requester -- same contract as the
-    certificates list, so paginated consumers can search server-side (#294).
+    Matches the subject, alternative names, description and requester -- same
+    contract as the certificates list, so paginated consumers can search server-side (#294).
     With ``include_signer`` it also matches the signing CA's name, which the
     history table shows as "Signed By".
     """
@@ -130,6 +131,7 @@ def _apply_request_search(query, search, include_signer=False):
         Certificate.subject.ilike(pattern, escape='\\'),
         Certificate.descr.ilike(pattern, escape='\\'),
         Certificate.created_by.ilike(pattern, escape='\\'),
+        *san_search_terms(search),
     ]
     if include_signer:
         signer_refids = db.session.query(CA.refid).filter(CA.descr.ilike(pattern, escape='\\'))

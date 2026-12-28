@@ -1285,7 +1285,7 @@ GET /api/v2/certificates?search=example.com
 | `ca_id` | integer | Filter by issuing CA |
 | `ca_tag` | string | Filter, repeatable: the effective tag of the issuing CA (its own, else its nearest tagged ancestor's), whatever the case; empty (`ca_tag=`) for none, certificates without a CA known here included; an unknown tag gives an empty list. Only the CAs the caller reads through `read:cas` answer: a certificate under another CA is left out, whatever the value, the empty one included |
 | `validation_type` | string | Filter, repeatable: `dv`, `ov`, `iv`, `ev` (the CA/Browser Forum validation type each item carries in `validation_type`) or `none`; another value answers `400` |
-| `search` | string | Contained in the subject, issuer, display name (`descr`), comment or serial number, or a whole serial in hex |
+| `search` | string | Contained in the subject, an alternative name (DNS, IP, email, URI, UPN), the issuer, display name (`descr`), comment or serial number, or a whole serial in hex |
 | `sort_by` | string | `subject` (default; the CN, else the description), `subject_cn`, `descr`, `comment`, `issuer`, `valid_to`, `valid_from`, `created_at`, `serial_number`, `key_algo`, `source` (none reads `manual`), `revoked`, `status` (revoked, expired, expiring, valid), `compliance_grade`; see [Sorting](#sorting) |
 | `sort_order` | string | `asc` (default) or `desc` |
 | `page` | integer | Page number (default: 1) |
@@ -1915,7 +1915,7 @@ DELETE /api/v2/user-certificates/{id}
 GET /api/v2/csrs
 GET /api/v2/csrs?status=pending&page=1&per_page=50
 ```
-Both CSR lists (this one and the [history](#csr-history-signed-csrs)) take `search` and sort by `sort_by`: `created_at` (default, with `sort_order` `desc`), `id`, `cn`, `requester`, `key_type`, `signed_at`, `valid_to`; see [Sorting](#sorting).
+Both CSR lists (this one and the [history](#csr-history-signed-csrs)) take `search` (subject, alternative names, description, requester) and sort by `sort_by`: `created_at` (default, with `sort_order` `desc`), `id`, `cn`, `requester`, `key_type`, `signed_at`, `valid_to`; see [Sorting](#sorting).
 
 ### Generate CSR
 ```http
@@ -5036,7 +5036,7 @@ GET /api/v2/search?q=example.com&limit=20
 | `q` | string | Search query (required) |
 | `limit` | integer | Max results per category (default: 5) |
 
-Certificates match on their subject, issuer, display name, serial number and comment.
+Certificates match on their subject, alternative names (DNS, IP, email, URI, UPN), issuer, display name, serial number and comment.
 
 **Response:**
 ```json

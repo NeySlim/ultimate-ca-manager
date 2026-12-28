@@ -893,7 +893,7 @@
     "range_one": "{{start}}–{{end}} of {{count, number}} certificate",
     "range_other": "{{start}}–{{end}} of {{count, number}} certificates",
     "range_zero": "{{start}}–{{end}} of {{count, number}} certificates",
-    "searchPlaceholder": "Name, description, authority, serial number…",
+    "searchPlaceholder": "Name, alternative name, authority, serial number…",
     "searchLabel": "Search for a certificate",
     "noMatchTitle": "No certificate matches",
     "noMatchHint": "Change your search or remove the active filters.",
