@@ -172,6 +172,13 @@ def bench(app):
         _restore_config('acme.client.email', email)
 
 
+@pytest.fixture
+def kept_on_renewal(app):
+    previous = _set_config('acme.revoke_on_renewal', 'false')
+    yield
+    _restore_config('acme.revoke_on_renewal', previous)
+
+
 # ---- renewal in place -------------------------------------------------------------------
 
 def test_a_renewal_writes_the_new_certificate_into_the_same_row(bench):
@@ -194,7 +201,7 @@ def test_a_renewal_writes_the_new_certificate_into_the_same_row(bench):
     assert AcmeClientOrder.query.filter(AcmeClientOrder.id.in_(bench.extra_orders)).count() == 0
 
 
-def test_the_replaced_certificate_keeps_its_key_and_is_not_revoked(bench):
+def test_the_replaced_certificate_keeps_its_key_and_is_not_revoked(bench, kept_on_renewal):
     assert bench.renew()[0]
     old = bench.replaced()
     assert base64.b64decode(old.crt) == bench.old_pem and _pub(_stored_key(old)) == _pub(bench.key)
