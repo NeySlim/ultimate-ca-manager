@@ -54,7 +54,7 @@
 - **Microsoft ADCS** -- 基于 AD CS 的完整生命周期：CSR 签名、模板发现、EOBO（代表他人注册）、通过连接器续期/吊销，以及可选的 WinRM 管理通道，用于 CRL 吊销同步、CA 清单导入、待处理请求的批准/拒绝，并带有 CA 健康面板
 - **Windows 自动注册与 Active Directory 连接器** -- 为已加入域的计算机和用户提供 MS-XCEP/WSTEP 策略和注册，使用请求所指定的模板；在 Kerberos 绑定下，计算机模板和源自 AD 的模板从 Active Directory 获取主体（计算机的 DNS 主机名，或用户的 DN 和 UPN），支持多个域控制器及故障转移，并对每个 DC 进行计划健康检查，绝不使用匿名绑定；注册在**按 realm 划分的配置文件**（`/api/v2/windows-profiles`）中配置，每个配置文件有自己的 CA、模板、Kerberos keytab、AD 组和连接器；Kerberos 请求由其主体所属 realm 的已启用配置文件处理（UsernamePassword 绑定在默认配置文件启用时由其处理，基于证书绑定的续期由所出示证书上记录的配置文件处理），并支持**多个 Active Directory 连接器**（每个林或域一个）；当不再有任何配置文件时，**撤除 Windows 注册** 会关闭 XCEP、WSTEP 和 Kerberos，并清除 SPN 以及仍勾选的模板的标志
 - **Microsoft Intune** -- 为 Intune 托管设备验证 SCEP 质询，Entra 应用注册在 SCEP 与 MDM › Intune 应用注册中统一定义，并按配置文件选择，分步指南见 `docs/integrations/intune-scep.md`
-- **HSM** -- 内置 SoftHSM、PKCS#11、Azure Key Vault、Google Cloud KMS、OpenBao/Vault Transit；带不可导出签名密钥的 **HSM 支持的 CA**、PKCS#11 上的 RSA-PSS 和 Brainpool，以及由欧盟合规配置文件检查的所声明设备认证（Common Criteria、EUCC、FIPS 140-3）；连接测试会显示 PKCS#11 模块报告的信息（库、制造商、固件）
+- **HSM** -- 内置 SoftHSM、PKCS#11、Azure Key Vault、Google Cloud KMS、OpenBao/Vault Transit；带不可导出签名密钥的 **HSM 支持的 CA**、PKCS#11 上的 RSA-PSS 和 Brainpool，以及由欧盟合规配置文件检查的所声明设备认证（Common Criteria、EUCC、FIPS 140-3）；连接测试会显示 PKCS#11 模块报告的信息（库、制造商、固件）；每次调用都有时间限制，缓慢的模块不会让其余部分停顿；PIN 首次被拒绝时即暂停该提供商
 - **Kubernetes / cert-manager** -- 位于 `examples/kubernetes/cert-manager/` 下的参考清单：ClusterIssuer（带 EAB 的 HTTP-01 + DNS-01）、示例 Certificate、Secret 模板
 - **DNS 提供商** -- Cloudflare、Route53、Azure DNS、Plesk 等，用于 ACME DNS-01 质询
 - **Webhooks** -- 针对证书生命周期事件的事件驱动通知（15+ 种事件类型）、**按端点自定义 JSON 内容**、**按端点的投递历史及手动重试**、带指数退避的持久化异步投递队列，以及历史记录的保留窗口，使其不会无限增长
@@ -78,7 +78,7 @@
 - **概览** -- 首先显示等待您处理的事项（带续期、重试、发布和审查操作的工作队列），其后是独立卡片（自动化健康、到期范围、合规性、按来源统计的签发、吊销覆盖率、每日吊销、层级、最新操作、CA 与 HSM），可显示、折叠、隐藏并重新排序，布局预设按用户保存，数据变化时自动重新加载；空实例上显示首次运行的设置步骤
 - **报告** -- 定期 PDF 报告、管理层摘要、已吊销证书、自定义模板
 - **证书工具箱** -- SSL 检查器、CSR/证书解码器、密钥匹配器、格式转换器
-- **电子邮件通知** -- 使用 STARTTLS 或隐式 TLS（465 端口）的 SMTP，面向 Gmail、Outlook.com 和 Microsoft 365 的 **OAuth2（XOAUTH2）**，可自定义的 HTML/文本模板，带多个天数阈值的证书到期告警（每个阈值和有效期一封电子邮件，类似 30/14/7/1 的逐级升级），可选择排除由 ACME 客户端自行续期的证书
+- **电子邮件通知** -- 使用 STARTTLS 或隐式 TLS（465 端口）的 SMTP，面向 Gmail、Outlook.com 和 Microsoft 365 的 **OAuth2（XOAUTH2）**，可自定义的 HTML/文本模板，带多个天数阈值的证书到期告警（每个阈值和有效期一封电子邮件，类似 30/14/7/1 的逐级升级），可选择排除由 ACME 客户端自行续期的证书；CA 有单独的到期告警，部署或自动续期失败时会发送电子邮件
 - **部署钩子** -- 通过 SSH/SFTP 将已签发和已续期的证书以及重新生成的 CRL（DER 或包含上级 CRL 的 PEM 捆绑包）推送到远程主机，每个绑定可设置目标路径和可选的重载命令：基于密钥的认证（生成的 ed25519 或导入的密钥，静态加密）、首次连接时固定主机密钥、按绑定的目标路径（证书 / 密钥 / 完整链，除非绑定要求，否则链中不含自签名根，原子写入）、带重试和按投递历史的持久化投递队列、用于与 UCM 同机运行的服务的**同主机预设**，以及**HTTP API 目标**，通过由正文模板（URL、方法、加密标头、`{{cert_pem|json}}` 风格变量，仅在明确选择并使用已验证 HTTPS 时才包含私钥）构建的一次请求，将证书推送到防火墙、负载均衡器或云 API
 - **备份与恢复** -- 手动和计划的加密备份，带保留策略和可选的已存储归档所占空间上限；归档是由独立认证的分块组成的流，因此创建归档以及在恢复前检查归档时不会将其整体载入内存；归档包含 ACME 客户端订单和待处理请求，支持合并或替换模式恢复，跨安装按名称匹配行，并重放修复迁移
 - **诊断日志包** -- 一键下载（设置 → 更新与关于 → 诊断）应用日志、错误日志、systemd 日志和不含机密的系统诊断信息，打包为 ZIP，敏感令牌已脱敏
