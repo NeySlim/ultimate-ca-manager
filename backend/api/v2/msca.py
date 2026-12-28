@@ -1304,6 +1304,7 @@ def _import_signed_cert(csr, cert_pem, msca, template, msca_request_id, announce
         # The CSR's id is reused so existing references (links, audit) stay valid.
         # aki/ski come from the crt listener, in the form CA lookups match
         old_serial = stored_certificate_serial(csr) if csr is not None else None
+        captured = _capture_replaced(csr, cert_obj)
         if csr is not None:
             # Atomic with the write: a certificate another source stored on this row stays
             if Certificate.query.filter(Certificate.id == csr.id, msca_may_write_clause()).update(
@@ -1354,6 +1355,11 @@ def _import_signed_cert(csr, cert_pem, msca, template, msca_request_id, announce
             )
             db.session.add(cert)
         db.session.flush()
+        if captured is not None:
+            # A Microsoft CA revokes on demand only: the replaced certificate is kept until its end
+            from services.cert import versions
+            cert.renewed_at, cert.renewed_times = utc_now(), (cert.renewed_times or 0) + 1
+            versions.store(cert, captured, versions.Choice(versions.KEEP), cert.renewed_at)
 
         # Link the MSCA request to the cert (same id as CSR when csr is not None)
         msca_req = db.session.get(MSCARequest, msca_request_id)
@@ -1403,11 +1409,45 @@ def _rekey_key_type(public_key):
     return alg.trust_store_id
 
 
+def _held_key(cert, parsed):
+    """The private key the row holds when it is that of its certificate *parsed*, else None."""
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    from utils.key_codec import load_pem_bytes
+    from utils.key_match import certificate_matches_private_key
+    if not cert.prv:
+        return None
+    key = load_pem_private_key(load_pem_bytes(cert.prv, context=f'certificate {cert.id}'), None)
+    return key if certificate_matches_private_key(parsed, key) else None
+
+
+def _capture_replaced(row, issued):
+    """The certificate ``row`` holds before *issued* replaces it, for ``versions.store``; None for a
+    request, or the same certificate read again."""
+    import base64
+    from cryptography import x509 as cx509
+    from services.cert import versions
+    captured = versions.capture(row) if row is not None else None
+    if captured is None:
+        return None
+    try:
+        replaced = cx509.load_pem_x509_certificate(base64.b64decode(row.crt))
+        if replaced == issued:
+            return None
+        held = _held_key(row, replaced)
+    except Exception as e:
+        logger.warning("Key of the certificate replaced on row %s not read: %s", row.id, e)
+        held = None
+    if held is None:
+        # A rekey already put the next key and its request on the row
+        captured['columns']['prv'] = captured['columns']['csr'] = None
+    return captured
+
+
 def _generate_rekey_csr(cert):
-    """Generate a new key pair + CSR (same subject and SANs) for an imported
-    MS CA certificate that has no CSR/private key in UCM (AD CS never exports
-    private keys). Stores the CSR and the encrypted key on the cert row and
-    returns the CSR PEM string. Raises ValueError on unusable cert data.
+    """Generate a CSR (same subject and SANs) for an imported MS CA certificate that
+    has none in UCM: with the key UCM holds for it, which is never overwritten, else with
+    a new one (AD CS never exports private keys). Stores both on the cert row and returns
+    the CSR PEM string. Raises ValueError on unusable cert data.
     """
     import base64
     import json
@@ -1423,7 +1463,8 @@ def _generate_rekey_csr(cert):
     except Exception:
         raise ValueError("Stored certificate is unreadable; cannot rekey for renewal")
 
-    key_type = _rekey_key_type(orig.public_key())
+    held = _held_key(cert, orig)
+    key_type = None if held is not None else _rekey_key_type(orig.public_key())
 
     def _san(col):
         try:
@@ -1439,12 +1480,14 @@ def _generate_rekey_csr(cert):
         san_email=_san(cert.san_email),
         san_uri=_san(cert.san_uri),
         san_upn=cert.san_upn_list,
+        private_key=held,
     )
-    # A key pair UCM generated (BR 6.1.1.3)
-    from models.generated_key import remember_generated_key
-    remember_generated_key(cx509.load_pem_x509_csr(csr_pem_bytes).public_key())
     cert.csr = base64.b64encode(csr_pem_bytes).decode('utf-8')
-    cert.prv = store_pem_bytes(key_pem_bytes)
+    if held is None:
+        # A key pair UCM generated (BR 6.1.1.3)
+        from models.generated_key import remember_generated_key
+        remember_generated_key(cx509.load_pem_x509_csr(csr_pem_bytes).public_key())
+        cert.prv = store_pem_bytes(key_pem_bytes)
     return csr_pem_bytes.decode('utf-8')
 
 
