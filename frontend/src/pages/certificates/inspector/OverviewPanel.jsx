@@ -23,6 +23,7 @@ import { CertBadge } from '../CertBadge'
 import { stateOf } from '../certState'
 import { chainRevocationText } from '../chainRevocationText'
 import { CommentDialog } from './CommentDialog'
+import { PreviousVersionNotice, PreviousVersions } from '../previous/PreviousVersions'
 
 const GRADE_TONES = { 'A+': 'good', A: 'good', B: 'good', C: 'warn', D: 'warn', F: 'bad' }
 const ACME_CLIENT_SOURCES = ['acme_client', 'letsencrypt']
@@ -283,6 +284,7 @@ export function OverviewPanel({ cert, title, openCa, onOpenRelated, onChanged, i
   const { t } = useTranslation()
   return (
     <>
+      <PreviousVersionNotice cert={cert} onOpen={onOpenRelated} onChanged={onChanged} />
       <div className="detail-overview" data-testid="certificate-overview">
         <Validity cert={cert} />
         <Identity cert={cert} onOpenRelated={onOpenRelated} onChanged={onChanged} idPrefix={idPrefix} />
@@ -294,6 +296,7 @@ export function OverviewPanel({ cert, title, openCa, onOpenRelated, onChanged, i
           )}
         </section>
       </div>
+      <PreviousVersions cert={cert} onOpen={onOpenRelated} />
       <MoreDetails cert={cert} deploy={deploy} />
     </>
   )

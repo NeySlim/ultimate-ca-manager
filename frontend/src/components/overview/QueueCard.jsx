@@ -99,6 +99,7 @@ function useRowActions(reload) {
   const renewal = renewing && (
     <Suspense fallback={null}>
       <IssueCertificateDialog open mode="renew" certificate={renewing} onOpenChange={() => setRenewing(null)}
+        onRevoke={() => { setRenewing(null); navigate(`/certificates?item=${renewing.id}`) }}
         onIssued={() => { window.dispatchEvent(new CustomEvent('ucm:data-changed', { detail: { type: 'certificate' } })); reload() }}
         onOpen={(cert) => navigate(`/certificates?item=${cert.id}`)} />
     </Suspense>

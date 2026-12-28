@@ -188,43 +188,19 @@ def _replaced_snapshot(certificate):
                            revoke_reason=holder.revoke_reason if holder is not None else None)
 
 
-def _record_replaced_serial(replaced):
-    """Revocation record of the replaced serial, when its issuer is a CA held here."""
-    ca = CA.query.filter_by(refid=replaced.caref).first() if replaced.caref else None
-    if ca is None:
-        return  # an external CA publishes its own revocations
-    from utils.ca_pointer_extensions import carries_no_rev_avail
-    from cryptography import x509
-    if carries_no_rev_avail(x509.load_pem_x509_certificate(replaced.pem)):
-        return  # RFC 9608: no CRL ever lists it
-    now = utc_now()
-    from utils.serial_format import canonical_serial
-    row = RevokedSerial.query.filter_by(caref=ca.refid, serial_number=canonical_serial(replaced.serial)).first()
-    fresh = row is None
-    if fresh:
-        row = RevokedSerial(caref=ca.refid, serial_number=replaced.serial)
-        db.session.add(row)
-    from services.cert.issued_lookup import record_reason_replaceable
-    # A final revocation already recorded keeps its reason and date
-    if fresh or record_reason_replaceable(row, 'superseded'):
-        row.revoked_at = now
-        row.revoke_reason = 'superseded'
-    row.valid_to = replaced.valid_to or now + timedelta(days=365)
-    row.certificate_id = replaced.id
-    # The row now holds the new key: the digest comes from the replaced certificate
-    row.public_key_sha256 = certificate_key_sha256(base64.b64encode(replaced.pem))
-    from services.cert.local_revocation import note_publication
-    note_publication(row, ca, fresh)
-    commit_or_rollback(logger, f"Revocation record of serial {replaced.serial} not saved")
-
-
 def _revoke_replaced_certificate(acme_client, replaced, in_place, order=None):
     """Best-effort local and upstream revocation after successful renewal.
 
-    Renewed in place, the row holds the new certificate: only the old serial is recorded,
-    and the CA is sent the old certificate as it was before the renewal. A revocation the CA
-    does not confirm is kept on ``order`` and sent again by the next passes.
+    Renewed in place, the replaced certificate is a row of its own whose fate the renewal chose:
+    due now or left to the scheduled pass, by the ordinary service and the CA told by it. A
+    revocation the CA does not confirm is kept on ``order`` and sent again by the next passes.
     """
+    if in_place and not replaced.revoked:
+        from services.cert import versions
+        version = versions.holding(replaced.id, replaced.serial)
+        if version is not None and version.planned_revocation_at is not None:
+            versions.revoke_due(version.id, username='system')
+        return
     try:
         revoke_setting = SystemConfig.query.filter_by(
             key='acme.revoke_on_renewal'
@@ -236,10 +212,7 @@ def _revoke_replaced_certificate(acme_client, replaced, in_place, order=None):
         return
 
     try:
-        if in_place:
-            _record_replaced_serial(replaced)
-            logger.info(f"Revoked superseded certificate {replaced.id} (serial {replaced.serial})")
-        elif not replaced.revoked:  # a revoked row keeps the revocation it has
+        if not replaced.revoked:  # a revoked row keeps the revocation it has
             CertificateService.revoke_certificate(
                 cert_id=replaced.id,
                 reason='superseded',

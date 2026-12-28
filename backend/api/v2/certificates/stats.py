@@ -11,7 +11,7 @@ from auth.unified import require_auth
 from sqlalchemy import and_, or_
 from models import Certificate, CA, db
 from utils.cert_status import (
-    count_rows, expired_condition, holds_certificate, issued_certificates,
+    count_rows, expired_condition, issued_certificates, issued_condition,
     orphan_condition, revoked_condition,
 )
 from services.cert.chain_revocation import chain_revoked_bucket, sound_expiring_condition, sound_valid_condition
@@ -31,7 +31,7 @@ def get_certificate_stats():
     # orphan card is counted over the whole set, like every other card, instead
     # of over the page on screen (#345 review). One statement for all of them.
     scope = scope_of('read:certificates')
-    cert = and_(holds_certificate(), scope_condition(scope))
+    cert = issued_condition(scope=scope)
     counts = count_rows({
         'total': cert,
         'valid': and_(cert, sound_valid_condition(now)),

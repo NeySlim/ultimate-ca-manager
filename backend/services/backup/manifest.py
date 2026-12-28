@@ -117,6 +117,7 @@ SECTIONS: Dict[str, Section] = {
                  'no_rev_avail': 'derived from crt on restore, by the listener on Certificate.crt'},
         references={'template_id': 'certificate_templates', 'owner_group_id': 'groups',
                     'related_certificate_id': 'certificates',
+                    'version_of_id': 'certificates',
                     'windows_profile_id': 'windows_enrollment_profiles'},
         custom=True,
         handled={'crt': 'certificate_pem', 'prv': 'private_key_pem_encrypted',

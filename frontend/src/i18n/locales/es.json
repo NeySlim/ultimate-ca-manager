@@ -8987,7 +8987,8 @@
       "webhook_delivery": "Entrega de webhooks",
       "deploy_delivery": "Despliegues de certificados",
       "ad_connector_health": "Estado de Active Directory",
-      "session_cleanup": "Limpieza de sesiones"
+      "session_cleanup": "Limpieza de sesiones",
+      "previous_certificates": "Replaced certificates"
     },
     "colNote": "Último resultado",
     "imminent": "inminente",
@@ -10903,5 +10904,58 @@
     "permission": "Requiere el permiso {{permission}}: solicítelo a un administrador.",
     "admin": "Está reservada a los administradores.",
     "home": "Ir al resumen"
+  },
+  "previousVersions": {
+    "title": "Previous versions",
+    "of": "Previous version of {{name}}, replaced on {{date}}.",
+    "openCurrent": "Open the current certificate",
+    "open": "Open the previous version {{serial}}",
+    "replaced": "Replaced on {{date}}",
+    "keep": "Keep it until its end",
+    "kept": "The previous version stays valid until its end",
+    "mark": "Replaced",
+    "mscaKept": "The old certificate stays valid until {{date}}, unless you revoke it.",
+    "state": {
+      "revoked": "Revoked on {{date}}",
+      "held": "On hold since {{date}}",
+      "expired": "Expired on {{date}}",
+      "planned": "Will be revoked on {{date}}",
+      "kept": "Valid until {{date}}",
+      "endless": "Valid without end date",
+      "waiting": "Valid until {{date}}, or revoked once the new certificate is deployed"
+    },
+    "choice": {
+      "label": "Old certificate",
+      "after_deployment": "Revoke it once the new one is deployed",
+      "after_days": "Revoke it after a number of days",
+      "keep": "Keep it until its end",
+      "now": "Revoke it now",
+      "days": "Days before it is revoked",
+      "daysInvalid": "Enter a number of days between 1 and {{max}}."
+    },
+    "effect": {
+      "after_deployment": "It stays valid until every deployment uses the new one, then it is revoked.",
+      "no_deployment": "It stays valid until {{date}}: without a deployment, UCM cannot tell when the new one is in use.",
+      "no_deployment_endless": "It stays valid: without a deployment, UCM cannot tell when the new one is in use.",
+      "no_reload": "It stays valid until {{date}}: a deployment reloads no service, so UCM cannot tell when the new one is in use.",
+      "no_reload_endless": "It stays valid: a deployment reloads no service, so UCM cannot tell when the new one is in use.",
+      "keep": "It stays valid until {{date}}, unless you revoke it.",
+      "keep_endless": "It stays valid until you revoke it.",
+      "after_days_one": "It is revoked in {{count}} day, deployed or not.",
+      "after_days_other": "It is revoked in {{count}} days, deployed or not.",
+      "now": "It is revoked at once: a service that still uses it stops working.",
+      "after_deployment_any": "Each one stays valid until every deployment uses its replacement, then it is revoked. Without a deployment it stays valid until its end.",
+      "keep_any": "Each one stays valid until its end, unless you revoke it.",
+      "after_days_any_one": "Each one is revoked {{count}} day after its renewal, deployed or not.",
+      "after_days_any_other": "Each one is revoked {{count}} days after its renewal, deployed or not.",
+      "now_any": "Each one is revoked at once: a service that still uses it stops working."
+    },
+    "compromised": "Was its key exposed?",
+    "compromisedRevoke": "Revoke it instead",
+    "revokeToo_one": "Also revoke its previous version, still valid",
+    "revokeToo_other": "Also revoke its {{count}} previous versions, still valid",
+    "revokeTooHint": "Left out, a previous version can still be used until its end.",
+    "revokeTooBulk": "Their previous versions still valid are revoked with them.",
+    "one": "Previous version"
   }
 }

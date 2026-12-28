@@ -5,6 +5,7 @@ from typing import List, Dict
 from models import CA, Certificate
 from models.email_notification import NotificationLog
 from models.crl import CRLMetadata
+from utils.cert_status import tracked_condition
 from utils.datetime_utils import utc_now
 from utils.days_remaining import days_remaining as compute_days_remaining
 from .config import NotificationConfigMixin
@@ -132,12 +133,13 @@ class NotificationSchedulerMixin:
         query = Certificate.query.filter(
             Certificate.valid_to <= threshold_date,
             Certificate.valid_to > now,
+            tracked_condition(),
         )
         if not config.include_revoked:
             query = query.filter(Certificate.revoked.isnot(True))
         if config.exclude_acme:
             query = query.filter(Certificate.source.is_distinct_from('acme'))
-        # EST key generators and SCEP RAs renew by themselves; a replaced one stays archived until it expires
+        # EST key generators and SCEP RAs renew by themselves
         query = query.filter(Certificate.source.is_distinct_from('est_key_generator'),
                              Certificate.source.is_distinct_from('scep_ra'))
 

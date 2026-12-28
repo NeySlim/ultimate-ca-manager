@@ -9,6 +9,7 @@ from models import db, Certificate
 from services.approval_gate import PairApprovalConflict
 from services.approval_names import comment_error
 from services.audit_service import AuditService
+from services.cert import versions
 from services.cert.renewal import RenewalError, renew_certificate_in_place, check_renewable
 from utils import notices as notices_mod
 from utils.validity import coerce_validity_days, days_rule, requested_seconds, validity_days_in_range
@@ -39,13 +40,14 @@ def _requested_duration(data):
     return days, seconds, error
 
 
-def _approval_for_renewal(user, cert, data, validity_days=None, validity_seconds=None):
+def _approval_for_renewal(user, cert, data, validity_days=None, validity_seconds=None, old_certificate=None):
     """Queue the renewal for approval when a policy requires it: ``(policy,
     approval)`` or ``(None, None)``. Raises on evaluation error."""
     from services.approval_gate import queue_renewal
     from services.cert.renewal import renewal_partner
     return queue_renewal(user, cert, validity_days=validity_days, validity_seconds=validity_seconds,
-                         comment=(data or {}).get('approval_comment'), partner=renewal_partner(cert))
+                         comment=(data or {}).get('approval_comment'), partner=renewal_partner(cert),
+                         old_certificate=old_certificate)
 
 
 @bp.route('/api/v2/certificates/<int:cert_id>/renew', methods=['POST'])
@@ -67,6 +69,10 @@ def renew_certificate(cert_id):
     validity_days, validity_seconds, validity_error = _requested_duration(data)
     if validity_error:
         return error_response(validity_error, 400)
+    try:
+        old_certificate = versions.parse_choice(data)
+    except ValueError as e:
+        return error_response(str(e), 400)
 
     # Certificates issued by a Microsoft AD CS connection can't be re-signed
     # locally (the issuing CA's key lives on the Windows CA) — resubmit the
@@ -74,6 +80,9 @@ def renew_certificate(cert_id):
     if cert.source == 'msca':
         if validity_days is not None or validity_seconds is not None:
             return error_response('The Microsoft CA sets the duration of a certificate it renews', 400)
+        if old_certificate is not None and old_certificate.policy != versions.KEEP:
+            return error_response('A certificate renewed by a Microsoft CA stays valid until its end or until '
+                                  'you revoke it: old_certificate accepts "keep" only', 400)
         return _renew_msca_certificate(cert)
     # Refused outright when no renewal could honour the request; only then
     # a policy that requires approval for renewals queues it (administrators
@@ -91,7 +100,8 @@ def renew_certificate(cert_id):
     if partner is not None and not covers_certificate(partner, 'write:certificates'):
         return error_response(RELATED_OUT_OF_SCOPE, 403)
     try:
-        policy, approval = _approval_for_renewal(g.current_user, cert, data, validity_days, validity_seconds)
+        policy, approval = _approval_for_renewal(g.current_user, cert, data, validity_days, validity_seconds,
+                                                 old_certificate)
     except PairApprovalConflict as e:
         return error_response(str(e), 409)
     except RenewalError as refusal:  # the pair could not be read
@@ -112,7 +122,7 @@ def renew_certificate(cert_id):
             outcome = renew_certificate_in_place(
                 cert, username=username, actor_user_id=actor_user_id, rekey=True,
                 regenerate_crl=True, trigger='manual', validity_days=validity_days,
-                validity_seconds=validity_seconds)
+                validity_seconds=validity_seconds, old_certificate=old_certificate)
     except RenewalError as refusal:
         db.session.rollback()
         return error_response(refusal.message, refusal.status, problem_type=refusal.problem_type)
@@ -126,6 +136,8 @@ def renew_certificate(cert_id):
 
     renewed_row = db.session.get(Certificate, outcome['cert_id'])
     renewed = with_readable_related(renewed_row, renewed_row.to_dict())
+    previous = db.session.get(Certificate, outcome['previous_id'])
+    renewed['previous_version'] = versions.describe(previous) if previous is not None else None
     if outcome.get('related'):
         renewed['related_renewed'] = [r['cert_id'] for r in outcome['related']]
     return success_response(data=renewed, message='Certificate renewed successfully',

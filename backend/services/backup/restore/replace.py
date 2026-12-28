@@ -247,6 +247,7 @@ DEPENDENT_TABLES: Dict[str, str] = {
 SOFT_LINKS = (
     ('crls', 'caref', 'certificate_authorities', 'refid'),
     ('certificates', 'related_certificate_id', 'certificates', 'id'),
+    ('certificates', 'version_of_id', 'certificates', 'id'),
     ('certificates', 'windows_profile_id', 'windows_enrollment_profiles', 'id'),
     ('deploy_bindings', 'attention_successor_id', 'certificates', 'id'),
     ('scep_profiles', 'template_id', 'certificate_templates', 'id'),

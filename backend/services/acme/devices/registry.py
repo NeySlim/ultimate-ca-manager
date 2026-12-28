@@ -8,6 +8,7 @@ from typing import List, NamedTuple
 from models import Certificate, db
 from models.acme_device import AcmeDevice
 from services.acme.devices.identifier import MAX_BYTES
+from utils.cert_status import current_condition
 from utils.datetime_utils import utc_now
 from utils.san_parse import normalize_dns_san, validate_email_san
 
@@ -164,6 +165,6 @@ def last_certificates(devices) -> dict:
     if not by_holder:
         return {}
     rows = db.session.query(Certificate.subject_holder, db.func.max(Certificate.id)).filter(
-        Certificate.subject_holder.in_(list(by_holder)), Certificate.crt.isnot(None),
+        Certificate.subject_holder.in_(list(by_holder)), Certificate.crt.isnot(None), current_condition(),
     ).group_by(Certificate.subject_holder)
     return {by_holder[holder]: cert_id for holder, cert_id in rows}

@@ -93,9 +93,38 @@ test('renewing from the inspector, on one screen, issues a new certificate for t
   await result.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(result).toBeHidden()
 
-  // A new serial for the same name, the old one superseded or kept beside it
+  // A new serial for the same name
   await expect.poll(async () => (await findCerts(api, cert.common_name))
     .some(c => c.serial_number !== cert.serial_number && !c.revoked)).toBe(true)
+})
+
+test('the old certificate of a renewal stays valid, its revocation planned, cancelled and found by its serial', async ({ page, api }) => {
+  const cert = await issueCert(api, (await createCA(api)).id)
+  const panel = await openInInspector(page, cert.common_name)
+  await panel.getByRole('button', { name: 'Renew', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: `Renew ${cert.common_name}` })
+  // Without a deployment, the default says it keeps the old one
+  await expect(dialog.getByTestId('old-certificate-effect')).toContainText('without a deployment')
+  await dialog.getByLabel('Old certificate').selectOption({ label: 'Revoke it after a number of days' })
+  await dialog.getByRole('button', { name: 'Renew the certificate' }).click()
+  await page.getByRole('dialog', { name: 'Renewal complete' }).getByRole('button', { name: 'Close', exact: true }).click()
+
+  const [old] = await api.get(`/certificates/${cert.id}/versions`)
+  expect([old.serial_number, old.revoked, old.old_certificate_policy]).toEqual([cert.serial_number, false, 'after_days'])
+  const versions = page.getByTestId('previous-versions')
+  await expect(versions).toContainText('Will be revoked on')
+  await versions.getByRole('button', { name: 'Keep it until its end' }).click()
+  await expect(versions).toContainText('Valid until')
+  expect((await api.get(`/certificates/${cert.id}/versions`))[0].planned_revocation_at).toBeNull()
+
+  // One line for the service in the list; its old serial finds the old certificate
+  const main = page.getByRole('main')
+  await expect(main.getByRole('button', { name: cert.common_name, exact: true })).toHaveCount(1)
+  await main.getByRole('searchbox').fill(serialHex(cert.serial_number))
+  // The row left carries the name of the current one: its mark tells it apart
+  await expect(main.getByText('Replaced', { exact: true })).toBeVisible()
+  await main.getByRole('button', { name: cert.common_name, exact: true }).click()
+  await expect(page.getByTestId('previous-version-notice')).toContainText(`Previous version of ${cert.common_name}`)
 })
 
 test('a certificate revoked from the inspector is listed by the next CRL', async ({ page, api }) => {

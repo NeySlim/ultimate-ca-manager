@@ -185,8 +185,8 @@ class TestIssuerResolution:
             with app.app_context():
                 row = db.session.get(Certificate, rid)
                 assert row.caref == db.session.get(CA, second['id']).refid
-                superseded = RevokedSerial.query.filter_by(certificate_id=rid).first()
-                assert superseded is not None and superseded.caref == row.caref
+                # The certificate it replaced learned its CA too, so its revocation reaches that CRL
+                assert [v.caref for v in Certificate.query.filter_by(version_of_id=rid)] == [row.caref]
         finally:
             _drop(app, rid)
 

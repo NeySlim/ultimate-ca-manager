@@ -11,7 +11,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from models import Certificate, RevokedSerial, db
+from models import Certificate, db
 from tests.test_crl_number_monotonic import _authority, _ca_row
 from tests.test_serial_concurrency_pg import _issue
 from utils.key_codec import store_pem_bytes
@@ -79,8 +79,9 @@ def _check(app, cert_id, caref, old_serial, outcome):
         row = db.session.get(Certificate, cert_id)
         assert row.renewed_times == 1
         assert row.serial_number != old_serial
-        superseded = RevokedSerial.query.filter_by(caref=caref, revoke_reason='superseded').all()
-        assert [r.serial_number for r in superseded] == [old_serial]
+        # Kept once, by the renewal that won
+        kept = Certificate.query.filter_by(caref=caref, version_of_id=cert_id).all()
+        assert [v.serial_number for v in kept] == [old_serial]
         db.session.remove()
 
 

@@ -2,9 +2,9 @@
  * Revoking a certificate, a CA or a selection: what it is, what the revocation really changes for the
  * clients that trust it (lib/revocationEffect), whether it can be undone, then the RFC 5280 reason. A
  * member of a hybrid pair (RFC 9763) asks about the other one.
- * onConfirm(reason[, { revokeRelated }]); items: a selection's [{ id, name, certificate }]; pairs: it holds a
+ * onConfirm(reason[, { revokeRelated, revokePrevious }]); items: a selection's [{ id, name, certificate }]; pairs: it holds a
  * member of a pair the server would act on; issuer: the issuing CA, looked up from certificate.caref when
- * absent: under a CA in the CA/Browser Forum mode only the reasons BR 7.2.2 allows are offered.
+ * absent; suggested: the reason it opens on: under a CA in the CA/Browser Forum mode only the reasons BR 7.2.2 allows are offered.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -20,7 +20,7 @@ export function RevokeDialog(props) {
 }
 
 function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, warning, allowHold = true,
-  pairs = false, items = null, caCertificate = false, issuer: givenIssuer }) {
+  pairs = false, items = null, caCertificate = false, issuer: givenIssuer, suggested = 'unspecified' }) {
   const { t } = useTranslation()
   const revoked = useMemo(() => (items ? items.map((item) => item.certificate).filter(Boolean) : certificate ? [certificate] : []), [items, certificate])
   const cas = useIssuers(givenIssuer, revoked)
@@ -28,7 +28,7 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
   const reasons = reasonsFor(issuer, { caCertificate, allowHold })
   // A CA certificate revoked under a CA in the mode carries a reason the operator chose
   const ask = !reasons.includes('unspecified')
-  const [chosen, setReason] = useState('unspecified')
+  const [chosen, setReason] = useState(suggested)
   const reason = reasons.includes(chosen) ? chosen : ask ? '' : 'unspecified'
   const [revokeRelated, setRevokeRelated] = useState(true)
   // 'loading' | 'revocable' | 'none' | 'unknown' (the lookup failed: the server decides)
@@ -50,13 +50,18 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
     return () => { live = false }
   }, [relatedId, certId])
   const checking = related === 'loading'
+  // The earlier certificates a renewal kept valid: one certificate says how many, a list row only that it was renewed
+  const previous = certificate?.previous_versions?.valid || 0
+  const bulkPrevious = items?.some((item) => item.certificate?.renewed_at)
+  const [revokePrevious, setRevokePrevious] = useState(true)
   const name = certificate?.name || certificate?.common_name || certificate?.cn || certificate?.descr || ''
   // Said once the CAs are read: an effect named before would change under the reader's eyes
   const effects = cas ? effectsOf(revoked, givenIssuer && certificate ? new Map([[certificate.caref, givenIssuer]]) : cas, reason) : []
   const hold = reason === 'certificateHold'
   const submit = () => {
     if (loading || checking || !reason) return
-    if (hasRelated) onConfirm(reason, { revokeRelated })
+    const choices = { ...(hasRelated && { revokeRelated }), ...(previous > 0 && { revokePrevious }) }
+    if (Object.keys(choices).length) onConfirm(reason, choices)
     else onConfirm(reason)
   }
   return (
@@ -90,6 +95,14 @@ function RevokeBody({ onClose, onConfirm, certificate, loading = false, title, w
             <span>{relatedLabel}<small id="revoke-related-hint" className="muted" style={{ display: 'block' }}>{t(pairs ? 'revocation.revokeRelatedBulkHint' : 'revocation.revokeRelatedHint')}</small></span>
           </label>
         )}
+        {previous > 0 && (
+          <label className="checkbox-line revoke-previous" htmlFor="revoke-previous">
+            <input type="checkbox" id="revoke-previous" checked={revokePrevious} onChange={(e) => setRevokePrevious(e.target.checked)}
+              aria-describedby="revoke-previous-hint" />
+            <span>{t('previousVersions.revokeToo', { count: previous })}<small id="revoke-previous-hint" className="muted" style={{ display: 'block' }}>{t('previousVersions.revokeTooHint')}</small></span>
+          </label>
+        )}
+        {bulkPrevious && <p className="small muted" data-testid="revoke-previous-bulk">{t('previousVersions.revokeTooBulk')}</p>}
         <div className="modal-actions">
           <button type="button" className="btn" data-action="close-modal" onClick={onClose} disabled={loading || undefined}>{t('common.cancel')}</button>
           <button type="button" className="btn danger" data-write="" data-confirm-revoke={certId} disabled={loading || checking || !reason || undefined} onClick={submit}>{t('revocation.confirm')}</button>

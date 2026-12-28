@@ -106,7 +106,7 @@ class TestRenewCertificate:
     def test_success_calls_the_routine_with_the_scheduler_contract(self, app, svc, cert_id, monkeypatch):
         calls = []
         monkeypatch.setattr(svc, 'renew_certificate_in_place',
-                            lambda cert, **kw: calls.append((cert.id, kw)) or {'cert_id': cert.id})
+                            lambda cert, **kw: calls.append((cert.id, kw)) or {'cert_id': cert.id, 'revoked_versions': []})
         marker = object()
         with app.app_context():
             cert = db.session.get(Certificate, cert_id)
@@ -220,8 +220,7 @@ class TestConfig:
         monkeypatch.setattr(svc.AutoRenewalService, '_held_for_approval',
                             staticmethod(lambda cert, already_queued: None))
         monkeypatch.setattr(svc.AutoRenewalService, 'renew_certificate',
-                            staticmethod(lambda cert, regenerate_crl=True, known_serial=None: (True, cert.id)))
-        monkeypatch.setattr(svc.AutoRenewalService, '_publish_crls', staticmethod(lambda carefs: None))
+                            staticmethod(lambda cert, regenerate_crl=True, known_serial=None, **_kw: (True, cert.id)))
         sent = []
         monkeypatch.setattr('services.email_service.EmailService.send_email',
                             lambda **kw: sent.append(kw['to']))
@@ -286,10 +285,9 @@ class TestNotifications:
                             staticmethod(lambda stats: sent.append('failure')))
         monkeypatch.setattr(svc.AutoRenewalService, '_held_for_approval',
                             staticmethod(lambda cert, already_queued: None))
-        monkeypatch.setattr(svc.AutoRenewalService, '_publish_crls', staticmethod(lambda carefs: None))
         outcomes = iter([(True, cert_id), (False, 'nope')])
         monkeypatch.setattr(svc.AutoRenewalService, 'renew_certificate',
-                            staticmethod(lambda cert, regenerate_crl=True, known_serial=None: next(outcomes)))
+                            staticmethod(lambda cert, regenerate_crl=True, known_serial=None, **_kw: next(outcomes)))
         with app.app_context():
             cert = db.session.get(Certificate, cert_id)
             monkeypatch.setattr(svc.AutoRenewalService, 'get_certificates_for_renewal',
@@ -381,18 +379,25 @@ class TestPublishCrls:
             return svc.AutoRenewalService.run_auto_renewal()
 
     def test_one_crl_after_a_batch_of_two(self, app, svc, settings, create_ca, monkeypatch, spy):
+        """Of the replaced certificates the setting revokes at once; those kept change no CRL."""
         from models.crl import CRLMetadata
         ca_id, _ = self._ca(app, create_ca, 'b5 cdp CA', True)
         ids = [_cert_row(app, ca_id, f'b5-cdp-{i}.example.test') for i in (1, 2)]
         try:
             with app.app_context():
                 before = CRLMetadata.query.filter_by(ca_id=ca_id).count()
+            assert self._batch(app, svc, monkeypatch, ids)['renewed'] == 2 and spy == []
+            with app.app_context():
+                _set_raw('renewal_old_certificate', 'now')
             stats = self._batch(app, svc, monkeypatch, ids)
             assert stats['renewed'] == 2, stats
             assert spy == [(ca_id, 'auto-renewal')]
             with app.app_context():
                 assert CRLMetadata.query.filter_by(ca_id=ca_id).count() == before + 1
         finally:
+            with app.app_context():
+                SystemConfig.query.filter_by(key='renewal_old_certificate').delete()
+                db.session.commit()
             _drop(app, *ids)
 
     def test_no_crl_for_a_ca_without_cdp(self, app, svc, settings, create_ca, monkeypatch, spy):
@@ -406,24 +411,22 @@ class TestPublishCrls:
             _drop(app, *ids)
 
     def test_a_failure_does_not_stop_the_others(self, app, svc, create_ca, monkeypatch):
+        from services.cert.versions import publish_crls
         from services.crl import CRLService
-        first, ref1 = self._ca(app, create_ca, 'b5 crl-fail CA', True)
-        second, ref2 = self._ca(app, create_ca, 'b5 crl-ok CA', True)
+        first, _ = self._ca(app, create_ca, 'b5 crl-fail CA', True)
+        second, _ = self._ca(app, create_ca, 'b5 crl-ok CA', True)
+        ids = [_cert_row(app, ca_id, f'b5-fail-{ca_id}.example.test') for ca_id in (first, second)]
         calls = []
 
         def generate(ca_id, validity_days=None, username='system'):
             calls.append(ca_id)
             if len(calls) == 1:
                 raise RuntimeError('HSM unavailable')
-        monkeypatch.setattr(CRLService, 'generate_crl', staticmethod(generate))
-        with app.app_context():
-            svc.AutoRenewalService._publish_crls({ref1, ref2, 'no-such-ca'})
-        assert sorted(calls) == sorted([first, second])
-
-    def test_empty_set_publishes_nothing(self, app, svc, monkeypatch):
-        from services.crl import CRLService
-        calls = []
-        monkeypatch.setattr(CRLService, 'generate_crl', staticmethod(lambda *a, **k: calls.append(a)))
-        with app.app_context():
-            svc.AutoRenewalService._publish_crls(set())
-        assert calls == []
+        try:
+            with monkeypatch.context() as m:
+                m.setattr(CRLService, 'generate_crl', staticmethod(generate))
+                with app.app_context():
+                    publish_crls([*ids, 10 ** 9], 'auto-renewal')
+            assert calls == [first, second]
+        finally:
+            _drop(app, *ids)

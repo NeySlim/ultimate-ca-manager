@@ -85,6 +85,29 @@ def _kept_revocation(service, here):
                            revoke_reason=here.revoke_reason, invalidity_at=here.invalidity_at)
 
 
+def _give_back_serial(cert, cert_data, archived_refids):
+    """An archive older than a renewal made here puts the record back on a certificate this instance
+    holds as its earlier version: that row goes, what named it names ``cert``, and the row removed is
+    returned for its revocation."""
+    from models import SystemConfig
+    from models.key_recovery import KeyRecoveryRequest
+    from models.revoked_serial import RevokedSerial
+    from utils.serial_format import canonical_serial
+    serial = cert_data.get('serial_number')
+    version = serial and Certificate.query.filter(
+        Certificate.version_of_id == cert.id, Certificate.caref == cert_data.get('caref'),
+        Certificate.serial_number == canonical_serial(serial)).first()
+    if not version or version.refid in archived_refids:
+        return None
+    RevokedSerial.query.filter_by(certificate_id=version.id).update({'certificate_id': cert.id}, synchronize_session='fetch')
+    KeyRecoveryRequest.query.filter_by(cert_id=version.id, cert_refid=version.refid).update(
+        {'cert_id': cert.id, 'cert_refid': cert.refid}, synchronize_session='fetch')
+    SystemConfig.query.filter_by(key=f'cert_scts_{version.id}').delete(synchronize_session='fetch')
+    db.session.delete(version)
+    db.session.flush()
+    return version
+
+
 def _archived_datetime(where: str, column: str, value: Any):
     """The instant the archive recorded for a row, or a refusal naming it.
 
@@ -1409,6 +1432,7 @@ class RestoreCoreMixin:
 
         written = []
         kept_revocations = self.__dict__.setdefault('_kept_revocations', [])
+        archived_refids = {row.get('refid') for row in backup_data.get('certificates', [])}
         object_ids.prepare(plan, 'certificates')
         for cert_data in backup_data.get('certificates', []):
             cert = Certificate.query.filter_by(refid=cert_data['refid']).first()
@@ -1426,9 +1450,11 @@ class RestoreCoreMixin:
                 from security.encryption import encrypt_private_key
                 prv_b64 = encrypt_private_key(prv_b64)
 
+            # The certificate the archive writes: the record's here, or an earlier one of it
+            held = cert and (_give_back_serial(cert, cert_data, archived_refids) or cert)
             here_state = None if cert is None else SimpleNamespace(
-                revoked=cert.revoked, revoked_at=cert.revoked_at,
-                revoke_reason=cert.revoke_reason, invalidity_at=cert.invalidity_at)
+                revoked=held.revoked, revoked_at=held.revoked_at,
+                revoke_reason=held.revoke_reason, invalidity_at=held.invalidity_at)
             if cert is None:
                 # descr is NOT NULL; overwritten by apply_columns below
                 cert = Certificate(id=object_ids.take(plan, 'certificates', cert_data, Certificate),

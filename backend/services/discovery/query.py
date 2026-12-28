@@ -5,7 +5,9 @@ import logging
 from datetime import timedelta
 from typing import List, Dict, Optional, Tuple
 
-from models import db, DiscoveredCertificate, ScanRun
+from sqlalchemy.orm import selectinload
+
+from models import Certificate, db, DiscoveredCertificate, ScanRun
 from utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
@@ -57,7 +59,9 @@ class QueryMixin:
             ))
         total = query.count()
         order_by = order_by or [DiscoveredCertificate.last_seen.desc(), DiscoveredCertificate.id.desc()]
-        rows = query.order_by(*order_by).offset(offset).limit(limit).all()
+        rows = (query.options(selectinload(DiscoveredCertificate.ucm_certificate)
+                              .load_only(Certificate.version_of_id, Certificate.replaced_at))
+                .order_by(*order_by).offset(offset).limit(limit).all())
         return [r.to_dict() for r in rows], total
 
     def get_stats(self, profile_id: int = None) -> Dict:

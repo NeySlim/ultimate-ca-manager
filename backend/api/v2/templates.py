@@ -8,6 +8,7 @@ import logging
 from auth.unified import require_auth
 from utils.qc_statements import reserved_policy_error, validate_policy_oids, validate_qc_statements
 from utils.custom_extensions import validate_custom_extensions
+from utils.cert_status import current_condition
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.validity import DEFAULT_TEMPLATE_VALIDITY_DAYS
 from utils.issuance_defaults import default_issue_key_type
@@ -39,7 +40,7 @@ def _template_usage_counts():
     from auth.ca_scope import certificate_filter
     rows = (
         db.session.query(Certificate.template_id, db.func.count(Certificate.id))
-        .filter(Certificate.template_id.isnot(None), certificate_filter('read:certificates'))
+        .filter(Certificate.template_id.isnot(None), certificate_filter('read:certificates'), current_condition())
         .group_by(Certificate.template_id)
         .all()
     )
@@ -459,7 +460,8 @@ def get_template(template_id):
     data = template.to_dict()
     from auth.ca_scope import certificate_filter
     data['usage_count'] = (
-        Certificate.query.filter_by(template_id=template.id).filter(certificate_filter('read:certificates')).count()
+        Certificate.query.filter(Certificate.template_id == template.id, current_condition(),
+                                 certificate_filter('read:certificates')).count()
     )
     return success_response(data=data)
 

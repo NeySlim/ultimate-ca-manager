@@ -948,6 +948,15 @@ def create_app(config_name=None):
                 description="Refresh the SQLite planner statistics (PRAGMA optimize from 3.46, bounded ANALYZE before)"
             )
 
+        # Leader-only; each certificate is decided again under its row's lock
+        from services.cert.versions import process_previous_versions
+        scheduler.register_task(
+            name="previous_certificates",
+            func=process_previous_versions,
+            interval=300,
+            description="Revoke replaced certificates once their replacement is deployed or their delay is over"
+        )
+
         # HA: dates a node still on the former version shifted during a rolling update (step 211)
         from utils.ha import ha_enabled
         if ha_enabled():

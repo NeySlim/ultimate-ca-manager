@@ -10,6 +10,7 @@ from typing import Dict, Iterable, Optional
 
 from models import db, CA, Certificate
 from models.ca_cross_certificate import CACrossCertificate
+from utils.cert_status import current_condition
 
 
 def build(cas: Iterable[CA]) -> Dict[str, dict]:
@@ -27,7 +28,7 @@ def build(cas: Iterable[CA]) -> Dict[str, dict]:
     cert_counts: Dict[str, int] = {}
     for caref, total in _in_chunks(
             lambda part: db.session.query(Certificate.caref, db.func.count(Certificate.id))
-            .filter(Certificate.caref.in_(part)).group_by(Certificate.caref).all(), refids):
+            .filter(Certificate.caref.in_(part), current_condition()).group_by(Certificate.caref).all(), refids):
         cert_counts[caref] = total
 
     cross_totals: Dict[int, int] = {}
@@ -111,7 +112,7 @@ def prime_chains(page: Iterable[CA], every_ca: Iterable[CA]) -> None:
 def issuer_counts() -> Dict[str, int]:
     """Number of certificates per stored issuer string, for the CN fallback."""
     return {issuer: total for issuer, total in db.session.query(
-        Certificate.issuer, db.func.count(Certificate.id)).group_by(Certificate.issuer).all() if issuer}
+        Certificate.issuer, db.func.count(Certificate.id)).filter(current_condition()).group_by(Certificate.issuer).all() if issuer}
 
 
 def count_by_issuer_cn(counts: Dict[str, int], cn: str) -> int:

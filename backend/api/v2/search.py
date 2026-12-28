@@ -9,7 +9,7 @@ from auth.unified import require_auth, has_permission
 from models import Certificate, CA, User, CertificateTemplate, AcmeAccount
 from models.scep import ScepProfile
 from utils.response import success_response
-from utils.cert_status import pending_condition
+from utils.cert_status import current_condition, names_serial, pending_condition
 from utils.pagination import parse_request_limit
 from utils.datetime_utils import utc_now
 from utils.serial_format import serial_search_forms
@@ -71,7 +71,10 @@ def global_search():
     owner = getattr(getattr(g, 'current_user', None), 'username', None)
     readable = or_(and_(not_(pending_condition(scope=ALL)), ca_scope.scope_condition(cert_scope)),
                    pending_condition(scope=csr_scope, owner=owner))
-    certs = (Certificate.query.filter(or_(*cert_terms), readable).limit(limit).all()
+    certs = (Certificate.query.filter(
+        or_(*cert_terms), readable,
+        # An earlier version of a renewed certificate is found by its serial
+        or_(current_condition(), names_serial(query))).limit(limit).all()
              if cert_scope or csr_scope else [])
     
     from datetime import datetime
@@ -89,7 +92,8 @@ def global_search():
         'name': _extract_cn(c.subject) or c.descr or 'Unnamed',
         'subject': c.subject,
         'type': 'certificate',
-        'status': get_cert_status(c)
+        'status': get_cert_status(c),
+        'version_of_id': c.version_of_id,
     } for c in certs]
     
     # Search CAs

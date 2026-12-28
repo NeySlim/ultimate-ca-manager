@@ -627,6 +627,23 @@ describe('12 auto-renewal checkbox', () => {
     expect(m.settings.updateAutoRenewalSettings.mock.calls[0]).toEqual([{ enabled: true }])
   })
 
+  it('12 auto-renewal checkbox: says what becomes of the old certificates, and sends that choice when changed', async () => {
+    const view = open({ resume: RESUMED })
+    await waitFor(() => expect(box()).not.toBeNull())
+    expect(screen.queryByTestId('old-certificate')).toBeNull()
+    fireEvent.click(box())
+    expect(screen.getByTestId('old-certificate-effect')).toHaveTextContent('previousVersions.effect.after_deployment_any')
+    fireEvent.change(document.getElementById('deploy-wizard-old'), { target: { value: 'after_days' } })
+    const days = document.getElementById('deploy-wizard-old_days')
+    fireEvent.change(days, { target: { value: '0' } })
+    finish()
+    expect(m.settings.updateAutoRenewalSettings).not.toHaveBeenCalled()
+    fireEvent.change(days, { target: { value: '30' } })
+    finish()
+    await waitFor(() => expect(view.onFinish).toHaveBeenCalled())
+    expect(m.settings.updateAutoRenewalSettings.mock.calls).toEqual([[{ enabled: true, old_certificate: 'after_days', old_certificate_days: 30 }]])
+  })
+
   it('12 auto-renewal checkbox: unchecked, or closed, sends nothing', async () => {
     const view = open({ resume: RESUMED })
     await waitFor(() => expect(box()).not.toBeNull())

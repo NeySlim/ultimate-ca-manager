@@ -4,9 +4,16 @@ import { settingsService } from '../../../services'
 import { useNotification } from '../../../contexts'
 import { changedBody, changedKeys, keepNewer, useFieldErrors, useSavePart } from '../../../hooks/useSaveParts'
 import { autoRenewalWaitingMessage } from '../../../lib/autoRenewalWaiting'
+import { oldChoiceBody, oldChoiceOf } from '../../../lib/previousVersions'
 import { fieldMessages } from '../fieldChecks'
 import AutoRenewalSection from '../AutoRenewalSection'
 import SectionWait from '../SectionWait'
+
+// The fate of the old certificates is one choice: its days go with « after a number of days » only
+const bodyOf = (draft, saved) => {
+  const { old_certificate: policy, old_certificate_days: days, ...body } = changedBody(draft, saved)
+  return { ...body, ...((policy !== undefined || days !== undefined) && oldChoiceBody(oldChoiceOf(draft))) }
+}
 
 export default function AutoRenewalPanel() {
   const { t } = useTranslation()
@@ -34,7 +41,7 @@ export default function AutoRenewalPanel() {
     check: () => fieldMessages({ ar: draft }, changed, t),
     save: async () => {
       try {
-        const stored = { ...draft, ...(await settingsService.updateAutoRenewalSettings(changedBody(draft, saved))).data }
+        const stored = { ...draft, ...(await settingsService.updateAutoRenewalSettings(bodyOf(draft, saved))).data }
         setSaved(stored)
         // Typed meanwhile: kept, still to save
         setDraft((now) => keepNewer(now, draft, stored))
@@ -64,6 +71,6 @@ export default function AutoRenewalPanel() {
   if (!draft) return <SectionWait error={error} onRetry={load} />
   return (
     <AutoRenewalSection arSettings={draft} fieldErrors={errors} arRunning={running} arRunResult={result} handleArRunNow={runNow}
-      setArSettings={(next) => { clearError('ar.days_before_expiry'); setDraft(next) }} />
+      setArSettings={(next) => { clearError('ar.days_before_expiry'); clearError('ar.old_certificate_days'); setDraft(next) }} />
   )
 }

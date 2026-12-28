@@ -49,6 +49,8 @@ def certificate_detail(cert):
     data['ocsp_answers_revocation'] = responder_answers(cert)
     data['local_revocation_lift'] = local_lift_state(cert)
 
+    data.update(_versions_view(cert))
+
     from utils.cert_extensions import load_certificate
     data.update(certificate_content(load_certificate(cert.crt)))
 
@@ -75,7 +77,24 @@ def certificate_detail(cert):
 
 # Keys of the detail that describe a stored row rather than its certificate (null for a file's prefill)
 RECORD_FIELDS = ('related_on_hold_id', 'revocation_published', 'ocsp_answers_revocation',
-                 'local_revocation_lift', 'chain_status', 'ct_scts')
+                 'local_revocation_lift', 'chain_status', 'ct_scts', 'current_version', 'previous_versions',
+                 'old_certificate_default')
+
+
+def _versions_view(cert):
+    """The certificate that replaced this one, how many earlier ones it has (and how many still valid),
+    and what its next renewal does with it unless told otherwise."""
+    from services.cert import versions
+    current = db.session.get(Certificate, cert.version_of_id) if cert.version_of_id else None
+    if current is not None and not covers_certificate(current, 'read:certificates'):
+        current = None
+    return {
+        'current_version': current and {'id': current.id, 'descr': current.descr,
+                                        'common_name': current.common_name},
+        'previous_versions': {'total': len(versions.versions_of(cert.id)), 'valid': len(versions.live_versions(cert.id))},
+        'old_certificate_default': None if cert.version_of_id else {
+            **versions.default_choice().as_data(), 'deployment': versions.deployment_proof(cert.id)},
+    }
 
 
 def certificate_content(parsed):

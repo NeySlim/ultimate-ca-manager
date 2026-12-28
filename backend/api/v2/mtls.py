@@ -8,6 +8,7 @@ import logging
 import re
 import uuid
 from datetime import datetime, timezone
+from utils.cert_status import current_condition
 from utils.datetime_utils import utc_isoformat
 
 from flask import Blueprint, request, g, Response
@@ -830,6 +831,7 @@ def list_available_certificates():
     query = Certificate.query.filter(
         Certificate.cert_type == 'usr_cert',
         Certificate.revoked == False,
+        current_condition(),
         not_kept(),
     )
 

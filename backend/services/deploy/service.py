@@ -258,6 +258,8 @@ class DeployService:
                 delivery.last_error = 'Certificate no longer exists'
                 return False
 
+        # Read before the push: the certificate this delivery carries, whatever a renewal writes meanwhile
+        serial = certificate.serial_number if certificate is not None else None
         detail = {}
         if target.is_http:
             if binding_type == DeployDelivery.BINDING_CRL:
@@ -278,6 +280,8 @@ class DeployService:
                 logger.error(f"Deploy delivery {delivery.id} unexpected failure: {e}", exc_info=True)
                 DeployService._record_failure(delivery, target, 'Internal deploy error', now, detail=detail)
                 return False
+            if serial:
+                detail['serial_number'] = serial
             return DeployService._record_success(delivery, target, binding_type, binding,
                                                  certificate, detail, now)
 
@@ -299,6 +303,8 @@ class DeployService:
                 logger.info(f"Deploy target '{target.name}': pinned host key on first connect")
             deploy_ssh.push_files(client, files)
             detail['pushed'] = [path for path, _, _ in files]
+            if serial:
+                detail['serial_number'] = serial
             if binding.reload_command:
                 exit_status, stderr_tail = deploy_ssh.run_command(
                     client, binding.reload_command)

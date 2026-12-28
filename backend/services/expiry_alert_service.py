@@ -11,10 +11,20 @@ import logging
 from datetime import timedelta
 from typing import Dict, Any, List
 from models import db, Certificate
+from utils.cert_status import tracked_condition
 from utils.datetime_utils import utc_now, utc_isoformat
 from utils.days_remaining import days_remaining as compute_days_remaining
 
 logger = logging.getLogger(__name__)
+
+
+def previous_version_facts(cert) -> Dict[str, Any]:
+    """What an alert about an earlier version says: of which certificate, and replaced when."""
+    if cert.version_of_id is None:
+        return {}
+    current = db.session.get(Certificate, cert.version_of_id)
+    return {'previous_version_of': {'id': cert.version_of_id, 'name': current.descr if current else None},
+            'replaced_at': utc_isoformat(cert.replaced_at)}
 
 
 def get_expiring_certificates(days: int = 30, include_revoked: bool = False,
@@ -36,7 +46,8 @@ def get_expiring_certificates(days: int = 30, include_revoked: bool = False,
     query = Certificate.query.filter(
         Certificate.valid_to <= cutoff,
         Certificate.valid_to > now,
-        # EST key generators and SCEP RAs renew by themselves; a replaced one stays archived until it expires
+        tracked_condition(),
+        # EST key generators and SCEP RAs renew by themselves
         Certificate.source.is_distinct_from('est_key_generator'),
         Certificate.source.is_distinct_from('scep_ra'),
     )
@@ -59,7 +70,8 @@ def get_expiring_certificates(days: int = 30, include_revoked: bool = False,
             'valid_to': utc_isoformat(cert.valid_to),
             'days_until_expiry': days_until,
             'issuer_ca_id': cert.caref,
-            'revoked': cert.revoked or False
+            'revoked': cert.revoked or False,
+            **previous_version_facts(cert),
         })
     
     return result
@@ -74,7 +86,7 @@ def count_expired_between(after, until) -> int:
     from models.ca_cross_certificate import CACrossCertificate
     certs = Certificate.query.filter(
         Certificate.valid_to <= until, Certificate.valid_to > after,
-        Certificate.revoked.isnot(True)).count()
+        Certificate.revoked.isnot(True), tracked_condition()).count()
     cross = CACrossCertificate.query.join(CA, CA.id == CACrossCertificate.ca_id).filter(
         CACrossCertificate.valid_to <= until, CACrossCertificate.valid_to > after,
         CACrossCertificate.revoked.is_(False)).count()
@@ -105,9 +117,10 @@ def _emit_expiry_webhooks(expiring=True, expired_after=None, now=None):
             Certificate.valid_to <= now,
             Certificate.valid_to > expired_after,
             Certificate.revoked.isnot(True),
+            tracked_condition(),
         ).all()
         for cert in just_expired:
-            emit_cert_expired(cert.to_dict(), ca_refid=cert.caref)
+            emit_cert_expired({**cert.to_dict(), **previous_version_facts(cert)}, ca_refid=cert.caref)
 
         from services.ca.cross_certs import expiring_alerts
         soon, gone = expiring_alerts(days=30, now=now, expired_after=expired_after)

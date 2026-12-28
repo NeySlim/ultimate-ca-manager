@@ -23,7 +23,7 @@ def test_renewal_in_place_counts_the_renewed_certificate(app, auth_client, creat
     r = auth_client.post(f'/api/v2/certificates/{cert_id}/renew', data='{}',
                          content_type='application/json')
     assert r.status_code == 200, r.data
-    assert _count(app, ca['id']) == (2, 1)
+    assert _count(app, ca['id']) == (2, 2)  # the certificate it replaced is kept
 
 
 def test_a_renewal_whose_commit_fails_counts_nothing(app, auth_client, create_ca, monkeypatch):
@@ -43,7 +43,7 @@ def test_a_renewal_whose_commit_fails_counts_nothing(app, auth_client, create_ca
     monkeypatch.undo()
     with app.app_context():
         renewal.renew_certificate_in_place(db.session.get(Certificate, cert_id))
-    assert _count(app, ca['id']) == (2, 1)
+    assert _count(app, ca['id']) == (2, 2)  # the certificate it replaced is kept
 
 
 def test_a_tsa_signer_counts_its_certificate(app, create_ca):

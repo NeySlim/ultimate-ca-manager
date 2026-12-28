@@ -524,9 +524,10 @@ def test_a_row_with_a_holder_keeps_the_row_of_its_old_key_when_it_changes_key(ap
     assert _issue(auth_client, ca, cn).status_code == 409
 
 
-def test_two_holders_bound_by_one_key_alone_part_when_one_changes_key(app, auth_client, create_ca):
-    """Documented limit: each row names another holder and only the key made them one entity,
-    so nothing tells which holder is right once a renewal changes that key."""
+def test_two_holders_bound_by_one_key_alone_stay_bound_by_the_certificate_replaced(app, auth_client, create_ca):
+    """Each row names another holder and only the key made them one entity: the certificate the renewal
+    replaced still carries that key. Once it is deleted, nothing binds them any more."""
+    from services.cert_service import CertificateService
     cn = 'rekey-two-holders.unique.test'
     ca = unique_ca(app, create_ca, 'Unique rekey two holders CA', on=False)
     rows = _key_rows(app, ca, cn, _key())
@@ -537,10 +538,14 @@ def test_two_holders_bound_by_one_key_alone_part_when_one_changes_key(app, auth_
         db.session.commit()
     assert _shared(app, ca) == []
     assert _renews(app, auth_client, rows[0], 'button') is True
-    assert [entry['subject'] for entry in _shared(app, ca)] != []
-    assert _renews(app, auth_client, rows[1], 'button') is False
+    assert _shared(app, ca) == []
+    assert _renews(app, auth_client, rows[1], 'button') is True
     with app.app_context():
         assert db.session.get(Certificate, rows[1]['id']).subject_holder == 'user:4343'
+        for version in Certificate.query.filter_by(version_of_id=rows[0]['id']).all():
+            assert CertificateService.delete_certificate(version.id, username='t')
+    assert [entry['subject'] for entry in _shared(app, ca)] != []
+    assert _renews(app, auth_client, rows[1], 'button') is False
 
 
 @pytest.mark.parametrize('how', ['button', 'api', 'auto'])

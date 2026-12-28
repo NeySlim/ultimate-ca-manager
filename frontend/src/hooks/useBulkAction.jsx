@@ -17,6 +17,8 @@ import { bulkLocalOnlyRevocationWarning } from '../lib/revocationOutcome'
 import { leavesFirst, refusedItems } from '../lib/bulkOutcome'
 import { RevokeDialog } from '../pages/certificates/dialogs/RevokeDialog'
 import { BulkConfirmDialog, BulkReportDialog } from '../components/bulk/BulkDialogs'
+import { OldCertificateChoice } from '../pages/certificates/previous/OldCertificateChoice'
+import { MAX_OLD_DAYS, oldChoiceBody, oldChoiceOf, oldDaysValid } from '../lib/previousVersions'
 
 // The data-changed type a bulk on these items announces: the list and the dock read them again
 const CHANGED = { certificates: 'certificate', cas: 'ca' }
@@ -32,6 +34,9 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
   const [busy, setBusy] = useState(false)
   const [report, setReport] = useState(null)
   const [partnersLoading, setPartnersLoading] = useState(false)
+  // What becomes of the certificates a renewal replaces: the instance's choice, read from a certificate's
+  // detail; null until known, and then left to the server
+  const [old, setOld] = useState(null)
   // Other members of pairs read on demand, by id
   const read = useRef(new Map())
 
@@ -74,6 +79,19 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
     })
     return () => { live = false; setPartnersLoading(false) }
   }, [asked]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const renewing = asked?.action === 'renew' ? asked.items[0]?.id : undefined
+  useEffect(() => {
+    setOld(null)
+    if (renewing == null) return undefined
+    let live = true
+    Promise.resolve().then(() => certificatesService.getById(renewing)).then((res) => {
+      const choice = res?.data?.old_certificate_default
+      if (live && choice) setOld(oldChoiceOf(choice))
+    }).catch(() => {})
+    return () => { live = false }
+  }, [renewing])
+  const oldInvalid = old?.policy === 'after_days' && !oldDaysValid(old.days)
 
   const tell = (action, items, result, { partnerBefore, reason, revokeRelated }) => {
     const data = result?.data
@@ -137,7 +155,7 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
   }
 
   const SEND = {
-    'certificates:renew': (ids, { relatedOf }) => certificatesService.bulkRenew(ids, { relatedOf }),
+    'certificates:renew': (ids, { relatedOf }) => certificatesService.bulkRenew(ids, { relatedOf, ...(old && { body: oldChoiceBody(old) }) }),
     'certificates:delete': (ids) => certificatesService.bulkDelete(ids),
     // A sub-CA before its parent, which the route would refuse while the sub-CA exists
     'cas:delete': (ids, { find }) => casService.bulkDelete(leavesFirst(ids, { get: find })),
@@ -165,8 +183,11 @@ export function useBulkAction({ type, nameOf, lookup, open, canRevoke = false, o
         <BulkConfirmDialog title={title} message={t(asked.action === 'delete' ? `confirmDelete.effect.${EFFECT[type]}` : 'bulk.renewEffect')}
           note={valid.length > 0 && t('bulk.stillValid', { count: valid.length })}
           alternative={valid.length > 0 && canRevoke && { label: t('bulk.revokeFirst'), onClick: () => setAsked({ action: 'revoke', items: valid }) }}
-          items={named} refused={valid.length > 0 && valid.length === asked.items.length} confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
-          onConfirm={() => execute(asked.action, asked.items, SEND[`${type}:${asked.action}`])} onClose={close} />
+          items={named} refused={oldInvalid || (valid.length > 0 && valid.length === asked.items.length)} confirmLabel={t(`common.${asked.action}`)} danger={asked.action === 'delete'} loading={busy || partnersLoading}
+          onConfirm={() => execute(asked.action, asked.items, SEND[`${type}:${asked.action}`])} onClose={close}>
+          {old && <OldCertificateChoice value={old} onChange={setOld} disabled={busy} t={t} id="bulk-old"
+            error={oldInvalid ? t('previousVersions.choice.daysInvalid', { max: MAX_OLD_DAYS }) : ''} />}
+        </BulkConfirmDialog>
       )}
       {report && <BulkReportDialog report={report} onClose={() => setReport(null)} />}
     </>

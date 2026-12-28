@@ -93,9 +93,10 @@ function Result({ result, onClose, onOpen, onDownload, onDeploy, canSeeApprovals
  * @param {(issued: object|null) => void} [p.onIssued]  once a certificate was issued or renewed
  * @param {(issued: object) => void} [p.onOpen]  "View the certificate" of the result screen
  * @param {() => void} [p.onMutate]  just before a mutating request
+ * @param {() => void} [p.onRevoke]  revoke instead of renewing: offered when the key may be exposed
  */
 export function IssueCertificateDialog({
-  open, onOpenChange, mode = 'issue', certificate = null, cas: openerCas, casListed, initialData, onIssued, onOpen, onMutate,
+  open, onOpenChange, mode = 'issue', certificate = null, cas: openerCas, casListed, initialData, onIssued, onOpen, onMutate, onRevoke,
 }) {
   // An opener's list not read yet is no list: a duplicate's CA judged against it would be lost
   const cas = casListed === false ? null : openerCas
@@ -238,7 +239,7 @@ export function IssueCertificateDialog({
             onClose={close} onOpen={(shown) => { close(); onOpen?.(shown) }} onDownload={() => setNext('download')}
             onDeploy={hasPermission('write:deploy') && deployWizardOffered(issued) ? () => setNext('deploy') : undefined} />
         )}
-        {!result && renew && <RenewForm certificate={certificate} cas={offeredCas} onSubmit={send} onSent={sent} onCancel={close} t={t} />}
+        {!result && renew && <RenewForm certificate={certificate} cas={offeredCas} onSubmit={send} onSent={sent} onCancel={close} onRevoke={onRevoke} t={t} />}
         {!result && noAuthority && inRouter && <NoAuthority limited={limited} canCreate={hasPermission('write:cas')} onDone={close} t={t} />}
         {!result && !renew && !(noAuthority && inRouter) && (
           <IssueCertificateForm

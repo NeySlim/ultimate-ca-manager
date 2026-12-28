@@ -8,6 +8,8 @@ import { NumberInput, ToggleSwitch, SegmentedField, ListInput } from '../../comp
 import { SettingsGroup, SettingsTest } from '../../components/atelier/SettingsView'
 import { useRefocusAfter } from '../../hooks/useRefocus'
 import { shownNumber, typedNumber } from './numberFields'
+import { OldCertificateChoice } from '../certificates/previous/OldCertificateChoice'
+import { oldChoiceOf } from '../../lib/previousVersions'
 
 // approval: certificates an approval issued (#510), ticked by the administrator only
 const SOURCES = ['manual', 'scep', 'acme', 'est', 'approval']
@@ -48,6 +50,9 @@ export default function AutoRenewalSection({
         <SegmentedField id="set-ar_sources" label={t('settings.autoRenewalSources')} hint={t('settings.autoRenewalSourcesHelp')}
           options={SOURCES.map((src) => ({ value: src, label: t(`settings.autoRenewalSource_${src}`) }))}
           pressed={(src) => arSettings.renewal_sources.includes(src)} onPick={toggleSource} />
+        <OldCertificateChoice id="set-ar_old_certificate" t={t} error={fieldErrors['ar.old_certificate_days']}
+          value={{ ...oldChoiceOf(arSettings), days: shownNumber(arSettings.old_certificate_days) }}
+          onChange={({ policy, days }) => setArSettings((prev) => ({ ...prev, old_certificate: policy, old_certificate_days: days === '' ? '' : Number(days) }))} />
       </SettingsGroup>
 
       <SettingsGroup legend={t('settings.autoRenewalNotifications')}>

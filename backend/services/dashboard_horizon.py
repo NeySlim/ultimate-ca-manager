@@ -12,7 +12,7 @@ from models import CA, Certificate, SystemConfig
 from services.dashboard_aggregates import (
     CLIENT_RENEWED_SOURCES, _active_ca, _day, renewal_conditions, renewal_inputs, utc_day,
 )
-from utils.cert_status import holds_certificate
+from utils.cert_status import current_condition, holds_certificate
 from utils.datetime_utils import utc_isoformat, utc_now
 
 # Renewed without an operator: the enrolling client, Windows autoenrolment, UCM's ACME client
@@ -59,7 +59,7 @@ def expirations(session, days, now=None, where=(), ca_where=()):
     from services.cert.chain_revocation import chain_revoked_condition
     rows = session.execute(
         select(day, func.count(), count_if(automatic), count_if(_signer_condition(*_signers(session))))
-        .where(holds_certificate(), Certificate.revoked.is_(False), Certificate.valid_to.isnot(None),
+        .where(holds_certificate(), current_condition(), Certificate.revoked.is_(False), Certificate.valid_to.isnot(None),
                Certificate.valid_to > now, Certificate.valid_to < end, ~chain_revoked_condition(), *where)
         .group_by(day)).all()
     per_day = {_day(d): (int(n), int(auto), int(signers)) for d, n, auto, signers in rows}

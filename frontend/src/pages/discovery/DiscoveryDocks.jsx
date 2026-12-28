@@ -34,6 +34,8 @@ export function RunPill({ run }) {
 export function FoundPill({ cert }) {
   const { t } = useTranslation()
   const s = foundState(cert)
+  // Held here, but its record carries another certificate by now: the endpoint still serves the old one
+  if (cert.previous_version_of) return <Pill label={t('previousVersions.one')} tone="warn" />
   return <Pill label={t(`discovery.found.state.${s}`)} tone={FOUND_TONES[s]} />
 }
 
@@ -155,6 +157,8 @@ export function FoundDock({ cert, onClose, actions }) {
               { label: t(failed ? 'atelier.state' : 'discovery.found.inventory'), state: [FOUND_TONES[foundState(cert)], t(`discovery.found.state.${foundState(cert)}`)],
                 action: cert.ucm_certificate_id
                   && <button type="button" className="text-link" onClick={() => openEntity('certificate', cert.ucm_certificate_id)}>#{cert.ucm_certificate_id}</button> },
+              cert.previous_version_of && { label: t('previousVersions.one'), long: true,
+                value: t('previousVersions.of', { name: cert.previous_version_of.name, date: formatDate(cert.previous_version_of.replaced_at) }) },
               !failed && (cert.serial_number
                 ? { label: t('common.serialNumber'), value: hexOctets(cert.serial_number), kind: 'hex', long: hexOctets(cert.serial_number).length > 23 }
                 : { label: t('common.serialNumber'), absent: '—' }),

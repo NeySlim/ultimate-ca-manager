@@ -299,7 +299,7 @@ _COMPARED = ('kind', 'names', 'subject', 'issuer', 'key_type', 'public_key', 'si
 
 
 # Told beside the terms, on some of them only
-_APART = {'template_name', 'renewal_changes', 'related'}
+_APART = {'template_name', 'renewal_changes', 'related', 'old_certificate'}
 
 
 def changes(before, after, slack=0) -> list:
@@ -448,6 +448,9 @@ def _renewal(data, approval) -> Outcome:
     if len(told) > 1:
         terms['related'] = told[1]
         terms['digest'] = hashlib.sha256(''.join(t['digest'] for t in told).encode()).hexdigest()
+    # Kept in the request, so it cannot change under the approver: told, not part of the digest
+    choice = options['old_certificate']
+    terms['old_certificate'] = {'policy': choice.policy, 'days': choice.days}
     return Outcome(terms, None, tuple(reads))
 
 

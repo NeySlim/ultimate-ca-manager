@@ -87,6 +87,8 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
   const [lintOpen, setLintOpen] = useState(false)
   const [keyRecoveryOpen, setKeyRecoveryOpen] = useState(false)
   const [revokeOpen, setRevokeOpen] = useState(false)
+  // The renewal left for a revocation: its reason is the exposed key
+  const [keyExposed, setKeyExposed] = useState(false)
   const [revoking, setRevoking] = useState(false)
   const [offlineOpen, setOfflineOpen] = useState(false)
   const [restoreOpen, setRestoreOpen] = useState(false)
@@ -147,6 +149,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
     // The deletion asked with this revocation goes with it alone: refused or held, it is forgotten
     const thenDelete = deleteAfterRevoke
     setDeleteAfterRevoke(false)
+    setKeyExposed(false)
     setRevokeOpen(false)
     setRevoking(true)
     try {
@@ -472,7 +475,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       onClick: handleRenew,
       // Under a revoked or broken own chain the server refuses it; a revoked CA only on a served
       // cross path does not stop it. Duplicate issues from another CA
-      visible: isCert && canWrite('certificates') && !data.revoked
+      visible: isCert && canWrite('certificates') && !data.revoked && data.version_of_id == null
         && !(['revoked', 'broken'].includes(data.chain_status?.status) && data.chain_status?.own_chain)
         && (data.has_private_key || data.source === 'msca') }),
     row({ id: 'revoke', label: isCA ? t('cas.revoke', 'Revoke CA') : t('common.revoke', 'Revoke'), icon: 'block', danger: true,
@@ -535,7 +538,8 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
           allowHold={!isCA && !onHold && !deleteAfterRevoke}
           caCertificate={isCA}
           open={revokeOpen}
-          onClose={() => { setRevokeOpen(false); setDeleteAfterRevoke(false) }}
+          suggested={keyExposed ? 'keyCompromise' : undefined}
+          onClose={() => { setRevokeOpen(false); setDeleteAfterRevoke(false); setKeyExposed(false) }}
           onConfirm={handleRevokeConfirm}
           certificate={data}
           loading={revoking}
@@ -545,6 +549,7 @@ export function useEntityActions({ type, entity, entityId, onChanged, onClose, o
       )}
       {isCert && renewOpen && (
         <IssueDialog open={renewOpen} mode="renew" certificate={data} onMutate={onMutate}
+          onRevoke={() => { setRenewOpen(false); setKeyExposed(true); setRevokeOpen(true) }}
           // Renewed in place: the surface stays on the certificate and reloads it once the result screen closes
           onOpenChange={(next) => { setRenewOpen(next); if (!next && renewed.current) { renewed.current = false; reload() } }}
           onIssued={() => { renewed.current = true; refresh() }}

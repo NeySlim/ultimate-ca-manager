@@ -332,7 +332,7 @@ describe('row operations', () => {
     show()
     await screen.findByText('manual_renewal_due-7')
     fireEvent.click(control(0))
-    await waitFor(() => expect(notify.showConfirm).toHaveBeenCalledWith('certificates.confirmRenewMsca', expect.anything()))
+    await waitFor(() => expect(notify.showConfirm).toHaveBeenCalledWith(expect.stringMatching(/^certificates\.confirmRenewMsca previousVersions\.mscaKept/), expect.anything()))
     await waitFor(() => expect(control(0).disabled).toBe(false))
     expect(api.renew).not.toHaveBeenCalled()
     fireEvent.click(control(0))

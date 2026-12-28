@@ -8,7 +8,7 @@ from api.est_protocol import EST_OPERATIONS, _est_label_map, est_validity
 from flask import Blueprint, request, g
 from auth.unified import require_auth
 from utils.response import success_response, error_response
-from utils.cert_status import holds_certificate
+from utils.cert_status import current_condition, holds_certificate
 from utils.db_transaction import safe_commit
 from models import db, SystemConfig, CA, AuditLog, Certificate
 from services.audit_service import AuditService
@@ -243,7 +243,7 @@ def update_est_config():
 @require_auth(['read:est'])
 def get_est_stats():
     """Certificates issued over EST, refusals recorded, and the last of each"""
-    issued = Certificate.query.filter(Certificate.source == 'est', holds_certificate()).count()
+    issued = Certificate.query.filter(Certificate.source == 'est', holds_certificate(), current_condition()).count()
     refused = AuditLog.query.filter_by(action='est_serverkeygen_denied', success=False).count()
     return success_response(data={
         'total': issued + refused,

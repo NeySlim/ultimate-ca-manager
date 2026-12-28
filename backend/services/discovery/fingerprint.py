@@ -10,13 +10,16 @@ from typing import Dict
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 
-from models import Certificate
+from sqlalchemy import func
+
+from models import Certificate, db
 
 logger = logging.getLogger(__name__)
 
 # Module-level fingerprint cache
 _fingerprint_cache: Dict[str, int] = {}
 _cache_built_at = None
+_cache_state = None
 _CACHE_TTL_SECONDS = 300  # 5 min
 
 
@@ -24,10 +27,13 @@ class FingerprintMixin:
 
     def _build_fingerprint_index(self) -> Dict[str, int]:
         """Build { sha256_hex: cert_id } from UCM certificate inventory."""
-        global _fingerprint_cache, _cache_built_at
+        global _fingerprint_cache, _cache_built_at, _cache_state
 
         now = time.time()
-        if _cache_built_at and (now - _cache_built_at) < _CACHE_TTL_SECONDS:
+        # A certificate issued or renewed since, on any node, is not "not in inventory"
+        state = tuple(db.session.query(func.count(Certificate.id), func.max(Certificate.id),
+                                       func.max(Certificate.renewed_at)).one())
+        if _cache_built_at and (now - _cache_built_at) < _CACHE_TTL_SECONDS and state == _cache_state:
             return _fingerprint_cache
 
         logger.debug("Building certificate fingerprint index...")
@@ -47,7 +53,7 @@ class FingerprintMixin:
                 continue
 
         _fingerprint_cache = index
-        _cache_built_at = now
+        _cache_built_at, _cache_state = now, state
         logger.debug(f"Fingerprint index built: {len(index)} certificates")
         return index
 

@@ -1864,8 +1864,14 @@ class AcmeClientService:
             self._record_finalize_failure(order, str(exc))
             return False, str(exc), None
         if in_place:
+            from services.cert import versions
+            captured = versions.capture(row)
             try:
                 client_certificates.write_renewed(row, cert_pem, key_pem, now)
+                db.session.flush()
+                # The certificate and key replaced stay a row of their own, told to the CA under this
+                # order's account when it is revoked
+                renews.add_replaced(versions.store(row, captured, self._replaced_choice(row.id), now))
             except ValueError as exc:
                 db.session.rollback()
                 self._record_finalize_failure(order, str(exc))
@@ -1909,6 +1915,17 @@ class AcmeClientService:
             self._announce_import(cert_id, renewal=True)
         logger.info(f"Certificate renewed for {renews.domains_list}, ID: {cert_id}")
         return True, "Certificate renewed and imported successfully", cert_id
+
+    @staticmethod
+    def _replaced_choice(cert_id):
+        """``acme.revoke_on_renewal``: revoked once the deployments put the new one in service, at once
+        without one that can tell; off, kept until its end."""
+        from services.cert import versions
+        setting = SystemConfig.query.filter_by(key='acme.revoke_on_renewal').first()
+        if setting is None or setting.value != 'true':
+            return versions.Choice(versions.KEEP)
+        ready = versions.deployment_proof(cert_id) == 'ready'
+        return versions.Choice(versions.AFTER_DEPLOYMENT if ready else versions.NOW)
 
     @staticmethod
     def _announce_import(cert_id: int, renewal: bool) -> None:

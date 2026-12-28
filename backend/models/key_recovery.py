@@ -27,6 +27,8 @@ UNDATED_APPROVAL_HOURS = 168
 
 class KeyRecoveryRequest(db.Model):
     __tablename__ = 'key_recovery_requests'
+    # Those that may still hand a key out
+    OPEN_STATUSES = (STATUS_PENDING, STATUS_APPROVED)
 
     id = db.Column(db.Integer, primary_key=True)
     # Certificate whose archived private key is being recovered. Denormalized
@@ -34,6 +36,8 @@ class KeyRecoveryRequest(db.Model):
     cert_id = db.Column(db.Integer, nullable=False, index=True)
     cert_refid = db.Column(db.String(64))
     cert_cn = db.Column(db.String(255))
+    # SHA-256 of the certificate asked for (upgrade step 213): the request opens that key and no other
+    cert_sha256 = db.Column(db.String(64))
 
     reason = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(16), nullable=False, default=STATUS_PENDING, index=True)

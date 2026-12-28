@@ -151,7 +151,6 @@ def _auto_pass(app, monkeypatch, cert_id):
     sent = []
     monkeypatch.setattr(svc, '_send_failure_notification', staticmethod(lambda stats: sent.append(stats)))
     monkeypatch.setattr(svc, '_held_for_approval', staticmethod(lambda cert, already_queued: None))
-    monkeypatch.setattr(svc, '_publish_crls', staticmethod(lambda carefs: None))
     with app.app_context():
         svc.set_renewal_config({'enabled': True, 'notify_on_failure': True})
         monkeypatch.setattr(svc, 'get_certificates_for_renewal',

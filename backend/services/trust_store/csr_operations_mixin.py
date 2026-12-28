@@ -669,14 +669,16 @@ class CSROperationsMixin:
         san_upn: Optional[List[str]] = None,
         related_certificate: Optional[x509.Certificate] = None,
         related_private_key=None,
+        private_key=None,
     ) -> Tuple[bytes, bytes]:
-        """Generate a Certificate Signing Request. With *related_certificate* (A) and
+        """Generate a Certificate Signing Request, for a new key unless *private_key* is given. With *related_certificate* (A) and
         its *related_private_key*, the request carries an RFC 9763 relatedCertRequest."""
         # Generate private key
         # No database here: callers that know a CA, template or policy pass the resolved key
         from utils import issuance_defaults, key_algorithms
-        private_key = KeyOperationsMixin.generate_private_key(
-            key_type or key_algorithms.get(issuance_defaults.BASELINE_ISSUE_KEY).trust_store_id)
+        if private_key is None:
+            private_key = KeyOperationsMixin.generate_private_key(
+                key_type or key_algorithms.get(issuance_defaults.BASELINE_ISSUE_KEY).trust_store_id)
 
         # Build CSR
         builder = x509.CertificateSigningRequestBuilder()

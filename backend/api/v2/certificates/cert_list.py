@@ -12,8 +12,8 @@ from utils.pagination import parse_request_pagination, parse_request_sort
 from models import Certificate, CA, db
 from models.windows_profile import profile_names_of
 from utils.cert_status import (
-    CERTIFICATE_STATUS_FILTERS, expired_condition,
-    issued_certificates, normalize_status_filters, orphan_condition,
+    CERTIFICATE_STATUS_FILTERS, current_condition, expired_condition,
+    issued_certificates, names_serial, normalize_status_filters, orphan_condition,
     revoked_condition, unknown_status_message,
 )
 from services.cert.chain_revocation import chain_revocation_of, sound_expiring_condition, sound_valid_condition
@@ -109,7 +109,14 @@ def list_certificates():
     sort = parse_request_sort(_sort_columns(), ('subject', 'asc'), tiebreak=Certificate.id)
 
     # The same set the counters above the list are computed from, within the caller's CAs
-    query = issued_certificates(scope=scope_of('read:certificates'))
+    query = issued_certificates(scope=scope_of('read:certificates'), versions=True)
+    # An earlier version is listed among the archived, or found by its serial; never beside its record
+    shown = [current_condition()]
+    if 'archived' in status_list:
+        shown.append(Certificate.archived.is_(True))
+    if search:
+        shown.append(names_serial(search))
+    query = query.filter(or_(*shown))
 
     # Eager-load the linked template: to_dict() resolves template_name, and
     # without this the list page would run one extra query per templated cert.

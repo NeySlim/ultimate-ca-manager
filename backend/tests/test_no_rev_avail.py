@@ -460,17 +460,16 @@ class TestLocalRevocation:
             db.session.commit()
             assert CRLQueryMixin.get_revoked_certificates(ca['id']) == []
 
-    def test_an_acme_client_renewal_records_no_replaced_short_serial(self, app, create_ca):
-        from types import SimpleNamespace
-        from services.acme_renewal_service import _record_replaced_serial
-        ca = self._ca(app, create_ca, 'NRA ACME replaced')
+    def test_the_planned_revocation_of_a_replaced_short_certificate_records_nothing(self, app, create_ca):
+        from services.cert.versions import revoke_due
+        ca = self._ca(app, create_ca, 'NRA replaced')
         ids = {days: _created(app, ca['id'], days) for days in (6, 30)}
         with app.app_context():
             for cert_id in ids.values():
                 row = db.session.get(Certificate, cert_id)
-                _record_replaced_serial(SimpleNamespace(
-                    id=row.id, pem=base64.b64decode(row.crt), serial=row.serial_number, valid_to=row.valid_to,
-                    caref=row.caref, revoked=False, revoke_reason=None))
+                row.planned_revocation_at = datetime.utcnow()
+                db.session.commit()
+                assert revoke_due(cert_id)
             recorded = {r.certificate_id for r in RevokedSerial.query.filter_by(caref=row.caref)}
         assert recorded == {ids[30]}
 

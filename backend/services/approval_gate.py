@@ -245,15 +245,18 @@ def _pair_names(cert, partner=None, names_of=lambda c: stored_names(c.crt)) -> d
 
 
 def queue_renewal(user, cert, *, validity_days=None, comment: Optional[str] = None,
-                  scheduled_by: Optional[str] = None, partner=None, validity_seconds=None
-                  ) -> Tuple[Optional[CertificatePolicy], Optional[ApprovalRequest]]:
+                  scheduled_by: Optional[str] = None, partner=None, validity_seconds=None,
+                  old_certificate=None) -> Tuple[Optional[CertificatePolicy], Optional[ApprovalRequest]]:
     """Queue the renewal of ``cert`` when a policy requires approval for it, or
     for its *partner* renewed with it: ``(policy, approval)``, else ``(None, None)``.
     ``scheduled_by`` names the scheduler for the requests it queues (no user,
-    the held key re-signed), which only renewal policies hold."""
+    the held key re-signed), which only renewal policies hold. *old_certificate* (``versions.Choice``,
+    default: the instance's as it is now) is kept in the request, for the approver to read."""
+    from services.cert.versions import default_choice
     ca_id, template_id, cn, dns = certificate_scope(cert)
     data = {'certificate_id': cert.id, 'ca_id': ca_id, 'cn': cert.common_name if cn else None,
-            **_pair_names(cert, partner), 'cert_type': cert.cert_type, 'validity_days': validity_days}
+            **_pair_names(cert, partner), 'cert_type': cert.cert_type, 'validity_days': validity_days,
+            **(old_certificate or default_choice()).as_data()}
     if validity_seconds is not None:
         # The exact duration (#477); validity_days is its ceiling in days, for older readers
         data.update(validity_seconds=validity_seconds, validity_days=days_view(validity_seconds))

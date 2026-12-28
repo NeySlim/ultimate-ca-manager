@@ -67,6 +67,14 @@ describe('what will be issued', () => {
     expect(screen.queryByTestId('terms-ca')).toBeNull()
   })
 
+  it('tells the approver of a renewal what becomes of the old certificate', () => {
+    const { unmount } = show(withTerms({ ...LEAF, renewal_changes: [], old_certificate: { policy: 'now', days: null } }))
+    expect(screen.getByTestId('issued-terms')).toHaveTextContent(/previousVersions\.choice\.now|Revoke it now/)
+    unmount()
+    show(withTerms({ ...LEAF, renewal_changes: [], old_certificate: { policy: 'after_days', days: 14 } }))
+    expect(screen.getByTestId('issued-terms')).toHaveTextContent(/after_days|14 days/)
+  })
+
   it('names the signature algorithm, a start asked for by date and the request agent usage', () => {
     show(withTerms({ ...LEAF, signature_algorithm: 'sha384_rsassa_pss', fixed_start: true, not_before: '2027-03-01T08:00:00Z',
       extended_key_usage: [{ oid: '1.3.6.1.4.1.311.20.2.1', name: 'msCertificateRequestAgent', sensitive: true }] }))

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from auth import ca_scope
 from auth.unified import hsm_binding_refusal, require_auth, has_permission
 from utils.pagination import parse_request_pagination
+from utils.cert_status import current_condition
 from utils.response import success_response, error_response, created_response, no_content_response
 from utils.pagination import paginate
 from utils.dn_validation import validate_dn_field, validate_dn
@@ -883,7 +884,7 @@ def get_ca(ca_id):
 
     # Add certificate count
     certificates = ca_scope.scope_of('read:certificates')
-    cert_count = (Certificate.query.filter_by(caref=ca.refid).count()
+    cert_count = (Certificate.query.filter(Certificate.caref == ca.refid, current_condition()).count()
                   if ca_scope.covers(certificates, ca.id) else 0)
     if certificates is ca_scope.ALL and cert_count == 0 and ca_data.get('common_name'):
         # The listing's match: the CN escaped as stored, on both backends

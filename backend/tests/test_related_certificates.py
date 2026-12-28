@@ -185,6 +185,17 @@ def test_a_revoked_a_is_refused(app, auth_client, cert_a):
             _sign(row_id, _csr_b(cert, ec.generate_private_key(ec.SECP256R1())))
 
 
+def test_a_renewed_a_is_named_by_its_current_certificate_only(app, auth_client, cert_a):
+    row_id, cert, key = cert_a
+    csr_pem = _csr_b(cert, key)
+    r = auth_client.post(f'/api/v2/certificates/{row_id}/renew', json={'old_certificate': 'keep'})
+    assert r.status_code == 200, r.data
+    with app.app_context():
+        # Still valid, but a version of the record: a pair is made with the certificate in use
+        with pytest.raises(RelatedCertificateRefused, match='not held'):
+            _sign(row_id, csr_pem)
+
+
 def test_an_expired_a_is_refused(app, cert_a):
     row_id, cert, key = cert_a
     later = utc_now() + timedelta(days=4000)
