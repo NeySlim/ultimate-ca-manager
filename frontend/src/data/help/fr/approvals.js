@@ -11,7 +11,7 @@ export default {
           { label: 'Approuvée', text: 'Toutes les approbations requises ont été reçues, le certificat peut être émis' },
           { label: 'Rejetée', text: 'Tout rejet arrête immédiatement la demande' },
           { label: 'Expirée', text: 'Non décidée sous sept jours ; clôturée comme expirée et jamais comptée comme en attente' },
-          { label: 'Annulée', text: 'Son demandeur a effectué l’action directement ou approuvé un doublon : personne n’approuve sa propre demande' },
+          { label: 'Annulée', text: 'Son demandeur a effectué l’action directement ou approuvé un doublon, puisque personne n’approuve sa propre demande, ou le compte du demandeur a été supprimé' },
         ]
       },
       {
@@ -19,6 +19,7 @@ export default {
         items: [
           { label: 'Formulaire d’émission', text: 'Une demande de certificat correspondant à une politique qui exige une approbation' },
           { label: 'Signature de CSR et signature en masse', text: 'La signature d’une requête stockée, seule ou depuis Import et export, est mise en file de la même façon ; l’approbation effectue la signature' },
+          { label: 'AC intermédiaire et signature croisée', text: 'Créer une AC intermédiaire, y compris depuis Mettre en place une PKI, ou signer une AC en croisé est une émission de l’AC qui signe, mise en file sous ses politiques. Rien n’existe avant l’approbation, et la clé d’une nouvelle AC est générée à ce moment. Une AC racine se signe elle-même, aucune politique ne la retient' },
           { label: 'Renouvellement', text: 'Le renouvellement d’un certificat, seul ou en masse, est également mis en file ; un renouvellement impossible à honorer (révoqué, clé non détenue par le serveur) est refusé immédiatement' },
           { label: 'Révocation', text: 'La révocation d’un certificat (seul, en masse, depuis les certificats utilisateur) ou d’une AC intermédiaire sous une politique de révocation est mise en file ; l’approbation révoque avec le motif demandé' },
           { label: 'Planificateur', text: 'Sous une politique de renouvellement, le planificateur met le renouvellement en file ; l’approbation re-signe la clé détenue par le serveur, comme l’aurait fait le planificateur' },
@@ -35,13 +36,14 @@ export default {
           { label: 'Cible disparue', text: 'Approuver une demande dont la requête stockée, le certificat ou l’AC n’existe plus la clôture comme rejetée' },
           { label: 'Révoquée ou renouvelée entre-temps', text: 'Une révocation en file dont le certificat a été révoqué directement est clôturée comme approuvée ; si le certificat a été renouvelé depuis, elle est clôturée comme rejetée à l’approbation' },
           { label: 'Échéance', text: 'Une demande attend sept jours ; passé ce délai, elle est clôturée comme expirée, jamais comptée comme en attente, et le planificateur de renouvellement reprend pour son certificat' },
+          { label: 'Compte désactivé ou supprimé', text: 'Les approbations du compte ne comptent plus sur les demandes ouvertes, même s’il est réactivé. Ses propres demandes ouvertes attendent tant qu’il est désactivé, et sont annulées quand il est supprimé. Les demandes décidées restent, sous les noms de l’époque' },
         ]
       },
     ],
     tips: [
       'Tout rejet unique arrête immédiatement l’approbation : c’est intentionnel pour la sécurité. Un refus demande un motif d’au moins cinq caractères.',
       'Tant qu’un renouvellement attend une approbation, le planificateur laisse le certificat à cette décision, tant qu’elle peut intervenir avant l’expiration du certificat ; sous une politique de renouvellement, il ne renouvelle jamais sans elle.',
-      'Chaque décision et son commentaire sont conservés dans la chronologie d’approbation de la demande ; le journal d’audit enregistre les approbations, pas le commentaire, une demande mise en file ni un rejet.',
+      'Chaque décision et son commentaire sont conservés dans le journal de la demande. Le journal d’audit a une ligne pour chaque demande, vote, vote refusé, rejet, expiration et annulation.',
     ],
   },
   helpGuides: {
@@ -66,12 +68,13 @@ Tout rejet unique arrête immédiatement la demande. Le certificat ne sera pas �
 La demande n’a pas été décidée sous sept jours. Les demandes expirées doivent être soumises à nouveau.
 
 ### Annulée
-Son demandeur a effectué l’action directement, ou approuvé une autre demande pour la même cible : personne n’approuve sa propre demande, elle est donc clôturée sans vote.
+Son demandeur a effectué l’action directement, ou approuvé une autre demande pour la même cible : personne n’approuve sa propre demande, elle est donc clôturée sans vote. Les demandes ouvertes d’un compte supprimé sont aussi annulées.
 
 ## Origine des demandes
 
 Au-delà du formulaire d’émission, une politique qui exige une approbation met aussi en file :
 - **Signature de CSR** et **signature en masse** depuis Import et export : l’approbation effectue la signature
+- La création d’une **AC intermédiaire**, y compris depuis **Mettre en place une PKI**, et la **signature croisée** : toutes deux sont des émissions de l’AC qui signe. Rien n’existe avant l’approbation, et la clé d’une nouvelle AC est générée à ce moment. Une AC racine se signe elle-même, aucune politique ne la retient
 - **Renouvellement** et **renouvellement en masse** : l’approbation effectue le renouvellement ; un renouvellement impossible à honorer (certificat révoqué, clé non détenue par le serveur) est refusé immédiatement au lieu d’être mis en file
 - **Révocation** (d’un certificat, en masse, d’un certificat utilisateur, d’une AC intermédiaire) sous une politique de révocation : l’approbation révoque avec le motif et la date d’invalidité demandés, après une nouvelle vérification (un certificat renouvelé depuis la demande n’est pas révoqué)
 - Le **planificateur de renouvellement**, sous une politique de renouvellement : il met le renouvellement en file une fois, et l’approbation l’effectue comme l’aurait fait le planificateur
@@ -97,6 +100,7 @@ Un administrateur peut toujours voter. Sinon vote un utilisateur qui détient wr
 - Approuver une demande **déjà satisfaite** la clôture sur le certificat existant ; approuver l’une de plusieurs demandes pour la même cible clôture les autres comme approuvées par vous
 - Approuver une demande dont la requête stockée, le certificat ou l’AC **n’existe plus** la clôture comme rejetée
 - Une révocation en file dont le certificat a été **révoqué directement** est clôturée comme approuvée (annulée si son demandeur l’a révoqué) ; si le certificat a été **renouvelé** depuis, elle est clôturée comme rejetée à l’approbation ; approuvée pendant une suspension du certificat, elle rend la suspension définitive avec son motif
+- Les approbations d’un compte **désactivé ou supprimé** ne comptent plus sur les demandes ouvertes, même s’il est réactivé. Ses propres demandes ouvertes attendent tant qu’il est désactivé, et sont annulées quand il est supprimé. Les demandes décidées restent, sous les noms de l’époque
 
 Une clôture comme rejetée notifie les webhooks comme le fait un rejet ; une clôture comme approuvée n’envoie aucun webhook.
 

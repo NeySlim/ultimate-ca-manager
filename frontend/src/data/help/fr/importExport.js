@@ -102,7 +102,10 @@ Pour migrer d’une instance UCM à une autre :
 2. Installez UCM sur la destination
 3. **Restaurez** la sauvegarde sur la destination
 
-Cela préserve toutes les données : certificats, AC, clés, utilisateurs, paramètres et journaux d’audit.
+Les certificats, les AC, les clés privées qu’UCM stocke, les utilisateurs et les paramètres suivent avec l’archive. Ceux-ci ne suivent pas :
+- **Les clés conservées dans un HSM** : connectez le même module à la destination
+- **Le journal d’audit** et les autres historiques : la destination commence les siens. Exportez le journal que vous devez conserver avant de retirer la source (**Activité**, **Exporter le journal**)
+- **La CRL d’une AC dont UCM ne détient pas la clé** : téléversez-la de nouveau
 `
   }
 }

@@ -65,7 +65,10 @@ export default {
           { label: "Dónde", text: "Panel lateral de la CA › Certificados cruzados; una CA que lleva uno muestra una insignia Firmada de forma cruzada" },
           { label: "Adjuntar", text: "Pegue o elija un certificado (PEM o DER) emitido por otra CA para la clave de esta CA; se informa de las restricciones de nombre o de política que lleve" },
           { label: "Firmar de forma cruzada", text: "Firma la clave de esta CA con otra CA presente en UCM, con una validez y una longitud de ruta" },
-          { label: "Servir", text: "Como máximo uno por CA se sirve en la cadena predeterminada (TLS, PKCS#12, ACME, WSTEP, TSA, despliegues, AIA .cer y .pem). Uno revocado, caducado o aún no válido nunca se sirve" },
+          { label: "Servir", text: "Como máximo uno por CA se sirve en la cadena predeterminada (TLS, PKCS#12, ACME, WSTEP, TSA, despliegues, AIA .cer y .pem). Uno revocado, caducado o aún no válido, o uno de una CA revocada, nunca se sirve" },
+          { label: "Revocar", text: "Publica el certificado cruzado en la CRL y en OCSP de la CA que lo emitió, cuando UCM conserva esa CA. Esta CA mantiene su propio certificado" },
+          { label: "Desvincular", text: "Solo quita el certificado cruzado de UCM: los clientes aceptan uno aún válido hasta que caduque o se revoque" },
+          { label: "Certificados sustituidos", text: "Cada vez que se sustituye el certificado de una CA, UCM conserva el anterior en el detalle de la CA. Los clientes lo aceptan hasta que caduque, salvo que lo revoque" },
           { label: "Cadena a presentar", text: "Las exportaciones y los enlaces de despliegue pueden fijar la cadena predeterminada, la raíz autofirmada o un certificado cruzado. ACME ofrece las demás cadenas como alternativas (certbot --preferred-chain)" },
           { label: "Importación", text: "Un certificado sobre la clave de una CA presente se adjunta a una raíz autofirmada; en una intermedia, el 409 ofrece Adjuntar como certificado cruzado o Reemplazar. Importación inteligente lo adjunta junto a una raíz presente o lo indica como omitido" },
           { label: "Aún encadenadas", text: "Panel lateral de la CA › Aún encadenadas a esta CA lista los certificados, las subCA activas, los enlaces de despliegue y los envíos de CRL que aún dependen de la CA, directamente o mediante un certificado cruzado, para saber cuándo se puede retirar una raíz antigua; un cliente que guardó una cadena en caché no se cuenta" },
@@ -81,6 +84,7 @@ export default {
           { label: "Sin exportación de clave privada", text: "Las claves respaldadas por HSM nunca salen del HSM; las exportaciones PKCS#12, JKS y solo clave están desactivadas" },
           { label: "Requisito previo", text: "Configure y conecte primero un proveedor HSM en la página HSM. El formulario lista todos los proveedores con su estado; uno no conectado indica el motivo (nunca probado desde su creación o última modificación, o el mensaje de su última prueba fallida) con Probar conexión para quien tenga write:hsm, y la CA no se puede crear en él hasta que se conecte" },
           { label: "Una autoridad por clave", text: "La lista de claves existentes ofrece solo claves no utilizadas: una clave HSM respalda una sola autoridad, X.509 o SSH. Una clave que ya tiene una CA se rechaza (409) con el nombre de esa CA" },
+          { label: "Eliminar la CA", text: "Su clave permanece en el HSM, donde todavía puede firmar: para destruirla, elimínela en la página HSM" },
           { label: "Permiso", text: "Crear una CA en una clave HSM requiere read:hsm además de write:cas; la opción HSM está desactivada sin él" },
         ]
       },
@@ -92,6 +96,8 @@ export default {
           { label: "Archivo de clave exportado", text: "La clave se exporta como una descarga PEM protegida con contraseña y se elimina de la base de datos. Se restaura volviendo a subir el archivo con la contraseña." },
           { label: "Política de contraseña", text: "La contraseña sigue las reglas de complejidad de contraseñas de UCM (longitud y clases de caracteres). Si se pierde, la clave es irrecuperable." },
           { label: "Efecto en la firma", text: "La firma de CSR, la emisión de certificados y la renovación quedan bloqueadas mientras la CA está desconectada. La última CRL se sigue sirviendo hasta que suba una nueva firmada junto a la clave; OCSP responde mediante un respondedor delegado y, si no, solo con respuestas ya en caché, hasta su nextUpdate." },
+          { label: "CRL antes de desconectar", text: "Desconectar muestra cuándo termina la CRL de la CA, o que no tiene ninguna, y puede publicar antes una más larga (90, 180 o 365 días), ya que UCM no puede firmar una mientras la CA esté fuera de línea. La duración pasa a ser la validez de la CRL de la CA" },
+          { label: "CRL al volver", text: "Cuando restaura la CA, UCM firma su CRL de inmediato si se hicieron revocaciones entretanto" },
           { label: "Subordinadas", text: "Tanto las CA raíz como las intermedias pueden desconectarse de forma independiente" },
         ]
       },
@@ -101,8 +107,8 @@ export default {
         items: [
           { label: "Aviso", text: "El detalle de la CA muestra Número de serie no positivo (RFC 5280 §4.1.2.2) con la acción adecuada; la lista la marca como Certificado no conforme" },
           { label: "Raíz", text: "Reemitir la raíz con la misma clave firma un certificado nuevo con el mismo sujeto, clave, SKI y extensiones bajo un número de serie positivo aleatorio, hasta el fin del anterior o durante los días elegidos. Requiere write:cas y queda auditado" },
-          { label: "Certificado anterior", text: "Se conserva junto al nuevo y se descarga desde el detalle de la CA; lo que la CA firmó antes se verifica con cualquiera de los dos" },
-          { label: "Emisor y número", text: "Un certificado cuyo identificador de clave de autoridad nombra la CA por su número anterior solo encadena con el certificado anterior: UCM los cuenta, enlaza los 100 primeros (los certificados solo para una cuenta que puede leerlos) y pide una confirmación antes" },
+          { label: "Certificado sustituido", text: "Se conserva en Certificados sustituidos, en el detalle de la CA, desde donde se puede descargar; lo que la CA firmó antes se verifica con cualquiera de los dos" },
+          { label: "Emisor y número", text: "Un certificado cuyo identificador de clave de autoridad nombra la CA por su número anterior solo encadena con el certificado sustituido: UCM los cuenta, enlaza los 100 primeros (los certificados solo para una cuenta que puede leerlos) y pide una confirmación antes" },
           { label: "Intermedia", text: "No se reemite aquí: debe reemitirla su CA padre" },
           { label: "Ilegible", text: "Si la biblioteca cryptography rechaza el certificado, la CA sigue en la lista con su sujeto y fechas guardados, marcada como ilegible, y no puede firmar" },
         ]
@@ -113,6 +119,7 @@ export default {
         items: [
           { label: "Dónde", text: "Vista de detalles de la CA › Lista de revocación (CRL): muestra el número de la CRL servida, el recuento de entradas, la fecha de esta actualización y de la siguiente, y un aviso una vez pasado el nextUpdate" },
           { label: "Subir", text: "PEM o DER, solo CRL completas (no delta). La firma debe verificarse con el certificado de la CA y el emisor debe coincidir con su sujeto" },
+          { label: "Revocaciones que faltan", text: "Una CRL a la que le faltan revocaciones que UCM conoce no se instala hasta que lo confirme. Antes, UCM nombra cada certificado que falta" },
           { label: "Monotonía", text: "Se rechaza una subida más antigua que la CRL servida actualmente (número de CRL o thisUpdate): emítala con un número de CRL mayor" },
           { label: "Publicación", text: "La CRL subida se sirve en la ruta CDP existente de la CA, y OCSP responde revocado para los números de serie que lista" },
           { label: "Flujo de trabajo", text: "Revoque en la raíz desconectada, genere la CRL de la raíz en el entorno aislado (air-gap), súbala aquí: la clave de la raíz nunca se conecta" },
@@ -138,9 +145,10 @@ export default {
     ],
     tips: [
       "Las CA con un icono de llave (🔑) tienen una clave privada y pueden firmar certificados",
-      "Desconecte la CA raíz en cuanto sus intermedias estén operativas",
+      "Desconecte la CA raíz cuando sus intermedias funcionen y su CRL termine después de su próxima ceremonia",
       "Use «Archivo de clave exportado» para el aislamiento air-gap más fuerte; «Protegido por contraseña» para una restauración rápida en el sitio",
       "La exportación PKCS#12 incluye la cadena completa y es ideal para copias de seguridad",
+      "Los dispositivos aceptan sus certificados en cuanto tienen la raíz: la guía da los pasos para cada sistema, en Hacer que se confíe en la raíz",
     ],
     warnings: [
       "Una CA ML-DSA aún no se puede exportar como PKCS#12 ni JKS: exporte el certificado y la clave privada como PEM. Los clientes sin soporte de ML-DSA (OpenSSL anterior a 3.5, la mayoría de los navegadores actuales) no pueden verificar lo que firma",
@@ -270,14 +278,19 @@ Un certificado cruzado lleva el sujeto y la clave de una CA bajo la firma de otr
 En los detalles de la CA, **Certificados cruzados** los lista:
 - **Adjuntar**: pegue o elija un certificado emitido por otra CA para la clave de esta CA (PEM o DER). Se informa de las restricciones de nombre o de política que lleve.
 - **Firmar de forma cruzada**: firme la clave de esta CA con otra CA presente en UCM; elija la validez y la longitud de ruta.
-- **Servir / Dejar de servir**: como máximo uno por CA se sirve, en la cadena predeterminada de TLS, PKCS#12, ACME, WSTEP, TSA y despliegues, y en las URL AIA \`.cer\` y \`.pem\`. Uno revocado, caducado o aún no válido se conserva y se puede exportar, pero nunca se sirve.
-- **Exportar** y **Desvincular**.
+- **Servir / Dejar de servir**: como máximo uno por CA se sirve, en la cadena predeterminada de TLS, PKCS#12, ACME, WSTEP, TSA y despliegues, y en las URL AIA \`.cer\` y \`.pem\`. Uno revocado, caducado o aún no válido, o uno de una CA revocada, se conserva y se puede exportar, pero nunca se sirve.
+- **Revocar**: lo publica en la CRL y en OCSP de la CA que lo emitió, cuando UCM conserva esa CA. Esta CA mantiene su propio certificado.
+- **Exportar** y **Desvincular**. Desvincular solo lo quita de UCM: los clientes aceptan un certificado cruzado aún válido hasta que caduque o se revoque.
 
 Las exportaciones y los enlaces de despliegue pueden fijar otra cadena (**Cadena a presentar** / **Variante de cadena**). El servidor ACME ofrece las demás cadenas como alternativas, que el cliente elige con \`--preferred-chain\`. Los cambios llegan a los clientes tras la siguiente emisión o despliegue, y tras la caché de 24 horas de las URL AIA.
 
 ### Reparar registros dañados
 
 Una barra bajo las estadísticas de la CA lista los registros que dejó una importación anterior: un registro duplicado que contiene el certificado cruzado de una raíz que también está presente (**Convertir en certificado cruzado** traslada sus CA hijas y sus certificados a la raíz y elimina el duplicado), o una clave compartida por certificados distintos sin registro autofirmado (**Restaurar como principal** toma el certificado autofirmado). No se cambia nada sin un clic. Una raíz autofirmada sobrescrita o eliminada solo se recupera desde una copia de seguridad o mediante **Restaurar como principal**.
+
+## Certificados sustituidos
+
+Cada vez que se sustituye el certificado de una CA, UCM conserva el anterior en **Certificados sustituidos**, en el detalle de la CA. Los clientes lo aceptan hasta que caduque, salvo que lo revoque con **Revocar**.
 
 ## Claves privadas
 
@@ -300,13 +313,16 @@ Una CA intermedia cuya clave está comprometida o que se retira del servicio se 
 
 1. Seleccione la CA intermedia y haga clic en **Revocar CA**
 2. Elija el motivo RFC 5280 (compromiso de clave, compromiso de CA, cese de operación, ...)
-3. Confirme: la revocación es permanente
+3. Mire **Otros certificados de la misma clave**: los certificados que la CA tenía antes y sus certificados cruzados. Un compromiso de clave marca todos los que UCM puede revocar; con otro motivo, marque los que quiera. Uno marcado **Por revocar en** debe revocarlo la CA que se indica
+4. Confirme: la revocación es permanente
 
 Qué ocurre a continuación:
 - El número de serie de la CA se publica en la **CRL de la CA padre** (regenerada de inmediato) y el **respondedor OCSP** del padre responde \`revoked\` con el motivo
 - La CA revocada **ya no puede firmar** nada: certificados, CSR, renovaciones, subCA, y tampoco pueden hacerlo las CA situadas por debajo
 - Los certificados que emitió dejan de ser de confianza para los clientes que validan la cadena; su propia CRL y su OCSP se siguen sirviendo hasta que se elimine la CA
 - Eliminar la CA revocada conserva su entrada en la CRL del padre hasta la expiración original del certificado
+- Si otros certificados de la clave siguen siendo válidos, un aviso en el detalle de la CA los nombra, con **Revocarlos**
+- Cuando la CA padre no puede publicar la revocación (fuera de línea, o su clave no está en UCM), la CA lo indica, con la causa y qué hacer
 
 > ⚠ Una CA raíz no puede revocarse desde UCM (autofirmada: las partes que confían en ella la retiran de sus almacenes de confianza), y una intermedia firmada por una raíz externa se revoca en esa raíz. Su CRL puede entonces servirse desde UCM (véase Modo desconectado).
 
@@ -317,6 +333,8 @@ La eliminación se rechaza (409) mientras la CA tenga CA intermedias, haya emiti
 **Eliminar** en una CA que emitió sub-CA o certificados ofrece **Eliminar también lo que emitió**, con sus cantidades: una vez escrito el nombre de la CA, la CA, todas las sub-CA por debajo y todos los certificados que emitieron se eliminan en una sola transacción, todos o ninguno. Requiere delete:cas, y delete:certificates en cada CA del árbol. Un perfil SCEP o de inscripción de Windows, un dominio ACME u otro vínculo en cualquier CA del árbol sigue rechazando la eliminación, y el diálogo lo nombra. La CRL y el respondedor OCSP de estas CA se detienen, los certificados válidos se eliminan sin revocarse (si las partes que confían deben dejar de confiar en ellos, revoque la CA superior desde su padre antes de eliminar, ya que después no se puede, o retírela de los almacenes de confianza), y cada eliminación tiene su propia entrada de auditoría. Los certificados aún válidos de una CA en modo CA/Browser Forum son la excepción: se revocan primero, cada uno por la revocación habitual, con el motivo elegido en el diálogo (Cese de operaciones por defecto), y siguen revocados si la eliminación falla después. Los certificados suspendidos de esa CA se revocan definitivamente. Estas revocaciones son suyas: se necesita write:certificates en cada una de esas CA, y una política que exige aprobación para revocar rechaza la eliminación, salvo para un administrador: solicite primero las revocaciones por el circuito de aprobación y luego elimine. Una clave guardada en un HSM permanece en el HSM. La barra de selección elimina sin esta opción.
 
 En la vista de lista, marque varias autoridades y use **Eliminar** en la barra de selección (delete:cas en todas las CA) para eliminarlas en una sola acción; **Exportar PEM** descarga sus certificados. Las subCA se envían antes que sus CA padre, así que una raíz se elimina junto con las intermedias marcadas con ella. Un informe nombra cada autoridad que el servidor rechazó, con su motivo.
+
+Eliminar una CA cuya clave está en un HSM nunca destruye esa clave: permanece en el módulo, donde todavía puede firmar, y otra CA puede usarla. Para destruirla, elimínela en la página **HSM**.
 
 ## CA respaldadas por HSM
 
@@ -365,7 +383,7 @@ La contraseña sigue la política estándar de complejidad de contraseñas de UC
 ### Paso a paso. Desconectar
 1. Abra la CA en el panel de detalle
 2. Haga clic en **Desconectar**
-3. Lea la explicación y haga clic en **Continuar**
+3. Lea hasta cuándo vale la CRL de la CA. UCM no puede firmar una mientras la CA esté fuera de línea: cuando haya terminado, los clientes que comprueban la revocación pueden rechazar lo que la CA ha emitido. Si termina antes de su próxima ceremonia, o si no hay ninguna, elija 90, 180 o 365 días y haga clic en **Publicar la CRL**. Después haga clic en **Continuar**
 4. Elija un modo (*Protegido por contraseña* o *Archivo de clave exportado*)
 5. Introduzca la contraseña dos veces
 6. Confirme. Con *Archivo de clave exportado*, la clave cifrada se descarga de inmediato: guárdela en un lugar seguro.
@@ -375,7 +393,7 @@ La contraseña sigue la política estándar de complejidad de contraseñas de UC
 2. Haga clic en **Restaurar CA**
 3. Introduzca la contraseña
 4. Con *Archivo de clave exportado*: seleccione además el archivo de clave descargado antes
-5. Confirme. Las operaciones de firma se reanudan de inmediato.
+5. Confirme. Las operaciones de firma se reanudan de inmediato, y UCM firma enseguida la CRL de la CA si se hicieron revocaciones entretanto.
 
 ### Efecto en las operaciones
 | Operación | En línea | Desconectada |
@@ -389,6 +407,58 @@ La contraseña sigue la política estándar de complejidad de contraseñas de UC
 | Eliminar la CA | Permitido | Permitido |
 
 > ⚠ Las contraseñas del modo desconectado **no son recuperables**. Guárdelas en su gestor de contraseñas o bóveda antes de confirmar. Contraseña perdida = CA inutilizable = reemisión completa de la jerarquía subordinada.
+
+## Hacer que se confíe en la raíz
+
+Un dispositivo acepta los certificados de su PKI cuando confía en su raíz. Instale únicamente el certificado raíz: nunca una intermedia, que envían los servidores, y nunca una clave privada.
+
+1. Abra la CA raíz, después **Otras acciones** (⋯) › **Exportar**, y obtenga el certificado en PEM. Si un sistema pide un archivo \`.crt\`, cámbiele el nombre
+2. Lea la huella SHA-256 en el detalle de la CA
+3. Compárela en cada dispositivo antes de aceptar. Facilítela por una vía distinta de la del archivo: quien consigue que un dispositivo confíe en otra raíz puede hacerse pasar por cualquier sitio
+
+### Windows
+- **Un equipo**, en un símbolo del sistema abierto como administrador: \`certutil -addstore -f Root root.crt\`
+- **Un dominio**: en Administración de directivas de grupo, edite una directiva vinculada a los equipos, abra **Configuración del equipo › Directivas › Configuración de Windows › Configuración de seguridad › Directivas de clave pública** e importe el archivo en **Entidades de certificación raíz de confianza**. Los equipos lo reciben en la siguiente actualización de sus directivas, o de inmediato con \`gpupdate /force\`
+
+Edge y Chrome leen este almacén.
+
+### Firefox
+En Windows y macOS, las versiones recientes aceptan las raíces que un administrador ha instalado en el sistema. En otros casos: **Ajustes › Privacidad y seguridad › Certificados › Ver certificados › Autoridades › Importar**, y marque la confianza para sitios web. Para muchos equipos, use la directiva \`Certificates\` de Firefox.
+
+### macOS
+Importe el archivo en **Acceso a Llaveros**, llavero **Sistema**, abra el certificado y luego **Confiar › Al usar este certificado: Confiar siempre**. En un terminal:
+
+\`\`\`bash
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain root.crt
+\`\`\`
+
+### iPhone y iPad
+1. Abra el archivo en el dispositivo e instale el perfil que trae, en **Ajustes**
+2. Active la raíz en **Ajustes › General › Información › Ajustes de confianza de los certificados**. Sin este paso está instalada pero no es de confianza
+
+Una raíz enviada por una herramienta de gestión de dispositivos (MDM) no necesita un segundo paso.
+
+### Android
+En **Ajustes**, busque **Certificado de CA** e instale el archivo: el lugar depende de la marca. Chrome lo acepta, pero muchas aplicaciones ignoran las raíces que añade un usuario.
+
+### Linux
+Debian y Ubuntu (el archivo debe terminar en \`.crt\`):
+
+\`\`\`bash
+sudo cp root.crt /usr/local/share/ca-certificates/
+sudo update-ca-certificates
+\`\`\`
+
+RHEL y Fedora:
+
+\`\`\`bash
+sudo cp root.crt /etc/pki/ca-trust/source/anchors/
+sudo update-ca-trust
+\`\`\`
+
+Firefox, Java y algunos otros programas mantienen su propia lista.
+
+> ⚠ Una raíz nunca se revoca: cuando se retira, o su clave queda expuesta, quítela de todos los dispositivos.
 
 ## Modo CA/Browser Forum
 

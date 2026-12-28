@@ -11,7 +11,7 @@ export default {
           { label: 'Approbation (quatre yeux)', text: 'Un administrateur examine et approuve ; avec le double contrôle activé (par défaut), le demandeur ne peut pas approuver sa propre demande' },
           { label: 'Téléchargement', text: 'Une fois approuvée, la clé est délivrée sous forme d’archive PKCS#12 protégée par mot de passe' },
           { label: 'Expiration (v3.12)', text: 'Une approbation vaut pour la durée fixée dans Paramètres › Sécurité (sept jours par défaut). Passé ce délai, la demande est Expirée et la clé n’est plus délivrée, même à un administrateur : ouvrez une nouvelle demande' },
-          { label: "Certificat remplacé (v2.251)", text: "L’approbation et la récupération répondent 410 sauf si le certificat de la demande est toujours celui sur lequel elle a été ouverte. Une restauration avec remplacement annule les demandes ouvertes sur les certificats qu’elle supprime" },
+          { label: "Certificat remplacé (v2.251)", text: "Une demande ouvre une seule clé : quand le certificat est renouvelé entre-temps, elle donne toujours la clé pour laquelle elle a été faite. Une restauration avec remplacement annule les demandes ouvertes sur les certificats qu’elle supprime" },
         ]
       },
       {
@@ -51,6 +51,8 @@ Un administrateur examine la demande et l’approuve. Avec le double contrôle a
 Une fois approuvée, la clé archivée est délivrée sous forme d’archive **PKCS#12 protégée par mot de passe**. Le téléchargement est consigné dans la piste d’audit.
 
 Une approbation vaut pour une durée limitée, sept jours par défaut. Passé ce délai, la demande est **Expirée** et la clé n’est plus délivrée, même à un administrateur : ouvrez une nouvelle demande sur le certificat.
+
+Une demande ouvre une seule clé : quand le certificat est renouvelé entre-temps, elle donne toujours la clé pour laquelle elle a été faite.
 
 ## La file
 

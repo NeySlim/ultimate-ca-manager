@@ -122,10 +122,11 @@ export default {
         items: [
           { label: 'General', text: 'Dirección pública, fechas y horas, estado del servicio; plegados: las direcciones escritas en los certificados y ACME, las métricas Prometheus y, con read:audit, los últimos guardados de la configuración' },
           { label: 'Apariencia', text: 'Familia y modo del tema, tema de la instancia, modo escritorio' },
-          { label: 'Correo y alertas', text: 'Servidor SMTP, credenciales, editor de plantillas de correo y notificaciones de alerta de expiración. Admite OAuth2 (XOAUTH2) para Gmail, Outlook.com y Microsoft 365 además de la autenticación heredada por contraseña. Las alertas de expiración activadas exigen al menos un destinatario; mientras una configuración guardada no tenga ninguno, la sección indica que no se envía ningún correo electrónico, y Comprobar ahora también' },
+          { label: 'Correo y alertas', text: 'Servidor SMTP, credenciales, editor de plantillas de correo y notificaciones de alerta de expiración. Admite OAuth2 (XOAUTH2) para Gmail, Outlook.com y Microsoft 365 además de la autenticación heredada por contraseña. Las alertas de expiración activadas exigen al menos un destinatario; mientras una configuración guardada no tenga ninguno, la sección indica que no se envía ningún correo electrónico, y Comprobar ahora también. Las CA tienen sus propios días de alerta' },
           { label: 'Seguridad', text: 'Inicio de sesión y sesiones (inactividad, duración, bloqueo, 2FA), política de contraseñas, cifrado de claves privadas, anomalías; plegados: lista de acceso de administración, mTLS, HSTS, OCSP y revocación, recuperación de claves, clave de sesión' },
           { label: 'Inicio de sesión único', text: 'Integración de inicio de sesión único con SAML 2.0, OAuth2/OIDC y LDAP' },
           { label: 'Respaldo', text: 'Si existe una copia y de cuándo es la última; después, crear una o restaurar desde un archivo; la programación y los archivos almacenados están debajo' },
+          { label: 'Fuera del respaldo', text: 'Las claves guardadas en un HSM, que permanecen en el módulo, y el registro de auditoría. Los archivos se guardan en este servidor y se pierden con él: descargue en otro lugar los que quiera conservar' },
           { label: 'Auditoría y exportación del registro', text: 'Retención de registros, reenvío a syslog y nombre de host enviado' },
           { label: 'Base de datos', text: 'Backend activo (SQLite o PostgreSQL nativo), tamaño, número de tablas, interfaz de migración bidireccional con comprobaciones de seguridad' },
           { label: 'Esquema de PostgreSQL (v2.251)', text: 'Se admite una URL de PostgreSQL cuyo search_path nombra un esquema distinto de public: la verificación de integridad cuenta las tablas de ese esquema y una migración hacia él realinea sus secuencias' },
@@ -133,6 +134,7 @@ export default {
           { label: 'Actualizaciones', text: 'Buscar nuevas versiones, ver registro de cambios, comprobación diaria programada con instalación desatendida opcional (DEB/RPM)' },
           { label: 'Webhooks', text: 'Webhooks HTTP para eventos de certificados (emisión, revocación, expiración): se permiten URL internas de la LAN; las IP de metadatos de la nube están bloqueadas. Autenticación saliente opcional: Bearer, Basic, API key o encabezado personalizado' },
           { label: 'Contenido personalizado', text: 'Un webhook puede enviar el cuerpo JSON que espera su receptor: una plantilla con el evento, un resumen legible y cualquier campo del evento' },
+          { label: 'Filtro de CA', text: 'Un webhook limitado a una CA solo recibe los eventos de esa CA. Los eventos no vinculados a ninguna CA quedan excluidos' },
           { label: 'Nombres de webhook únicos (v2.251)', text: 'Se rechaza (409) un nombre de webhook ya en uso, al crear y al renombrar. La actualización renombró los duplicados anteriores como «nombre (2)», «nombre (3)», empezando por el más antiguo' },
           { label: 'Actualizaciones e información', text: 'Información del sistema, Enlaces y recursos y Apoyar UCM enlazan a Ko-fi (los administradores ven además una tarjeta de Ko-fi descartable una vez por versión de UCM). Con admin:system, Comprobar la preparación para FIPS enumera lo que el modo FIPS rechazaría en esta instancia, con un remedio para cada caso, y no modifica nada' },
           { label: 'Perfiles de cumplimiento', text: 'En Actualizaciones e información, con admin:system: Comprobar el perfil enumera lo que ANSSI, BSI o EU ACM (reglas alineadas con un texto de referencia) rechazaría o desaconsejaría en esta instancia, sin modificar nada. Con admin:settings, Perfil predeterminado para las CA nuevas define el perfil que recibe una CA cuando no se elige ninguno; las CA existentes no se modifican' },
@@ -210,6 +212,8 @@ Cuando SMTP está configurado, active alertas automáticas de expiración de cer
 - Seleccione umbrales de advertencia (90d, 60d, 30d, 14d, 7d, 3d, 1d)
 - Ejecute **Verificar ahora** para activar un escaneo inmediato
 - **Omitir los certificados emitidos por ACME**: deja fuera los certificados emitidos por el servidor ACME de UCM, que sus clientes renuevan; desactivado por defecto
+- **Días de alerta de CA antes de la caducidad**: las CA tienen sus propios días, de 365 a 1. Una CA solo se anuncia en los días inferiores a su duración, y las CA que vencen juntas comparten un mensaje
+- Una dirección que el servidor de correo rechaza vuelve a avisarse en la siguiente pasada. **Comprobar ahora** la nombra
 
 ## Seguridad
 
@@ -218,7 +222,7 @@ Cuando SMTP está configurado, active alertas automáticas de expiración de cer
 - Requerir mayúsculas, números, caracteres especiales
 
 ### Gestión de sesiones
-- Cierre de sesión por inactividad (minutos) y duración de sesión (horas, sea cual sea la actividad)
+- Cierre de sesión por inactividad (minutos) y duración de sesión (horas, sea cual sea la actividad). Una duración fuera de límites ya guardada se lee como el valor aceptado más cercano, o como el valor por defecto, y el registro del sistema nombra el ajuste
 
 ### Bloqueo de cuenta
 - Máximo de intentos de inicio de sesión y duración del bloqueo: bloquean la cuenta, no la dirección IP
@@ -262,9 +266,11 @@ Una instalación nueva crea la clave maestra en su primer arranque (en un conten
 ## Respaldo
 
 ### Respaldo manual
-Haga clic en **Crear respaldo** para generar una instantánea de la base de datos. Los respaldos incluyen los certificados, CAs, claves y configuración; el registro de auditoría y otras tablas de historial no se incluyen. Su contraseña se escribe dos veces: sin ella, el archivo no se podrá abrir nunca.
+Haga clic en **Crear respaldo** para generar una instantánea de la base de datos. Contiene los certificados, las CA, las claves privadas que UCM almacena, los usuarios y la configuración. No contiene las claves guardadas en un HSM, que permanecen en el módulo, ni el registro de auditoría y otras tablas de historial. Su contraseña se escribe dos veces: sin ella, el archivo no se podrá abrir nunca.
 
 Un respaldo manual se ejecuta en el servidor: el diálogo muestra su avance, permite cancelarlo (no se conserva ningún archivo) y ofrece el archivo para descargar cuando está listo; cerrar el diálogo o recargar la página no lo detiene. Solo se ejecuta un respaldo manual a la vez en toda la instalación.
+
+Los archivos se guardan en este servidor y se pierden con él: descargue en otro lugar los que quiera conservar.
 
 ### Respaldo programado
 Configure copias de seguridad automáticas:
@@ -360,7 +366,8 @@ Configure webhooks HTTP para notificar a sistemas externos de eventos:
 
 ### Eventos admitidos
 - Certificado emitido, revocado, renovado, por expirar, expirado, importado, eliminado
-- CA creada, actualizada, eliminada
+- CA creada, actualizada, eliminada, por expirar, expirada
+- Renovación automática fallida, despliegue fallido
 - CSR enviada, aprobada, rechazada
 - Plantilla creada, actualizada
 - Comprobación previa ACME, renovación fallida, revocación fallida
@@ -385,8 +392,9 @@ Los tokens se almacenan cifrados y nunca se devuelven en la interfaz.
 2. Introduzca la **URL** (se recomienda HTTPS; se acepta http://)
 3. Seleccione los **eventos** a los que suscribirse
 4. Elija el **tipo de autenticación** y proporcione las credenciales (opcional)
-5. Opcionalmente defina un **secreto** para la verificación de la firma HMAC
-6. Haga clic en **Crear**
+5. Opcionalmente elija una **CA**: el webhook solo recibe entonces los eventos de esa CA, y los eventos no vinculados a ninguna CA quedan excluidos
+6. Opcionalmente defina un **secreto** para la verificación de la firma HMAC
+7. Haga clic en **Crear**
 
 ### Contenido personalizado
 Si el servicio receptor espera sus propios campos, abra **Contenido personalizado** al final del formulario y escriba el cuerpo JSON que necesita. Vacío, se envía el cuerpo de UCM.

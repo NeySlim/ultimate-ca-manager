@@ -34,7 +34,7 @@ export default {
         title: 'Настройка сервера',
         items: [
           { label: 'Сценарий настройки для Linux/macOS', text: 'Скачайте сценарий оболочки POSIX (.sh), который автоматически настраивает sshd на доверие к этому ЦС. Быстрая установка: curl -sSL <url> | sudo bash' },
-          { label: 'Сценарий настройки для Windows', text: 'Скачайте сценарий PowerShell (.ps1), который настраивает Windows OpenSSH Server (записывает открытый ключ ЦС в %ProgramData%\\ssh, ограничивает ACL, добавляет TrustedUserCAKeys / HostCertificate в sshd_config, проверяет результат командой sshd -T, перезапускает sshd). Быстрая установка: iwr <url> | iex' },
+          { label: 'Сценарий настройки для Windows', text: 'Скачайте сценарий PowerShell (.ps1), который настраивает Windows OpenSSH Server (добавляет ключ ЦС к тем, которым sshd уже доверяет, записывает TrustedUserCAKeys или HostCertificate в начало sshd_config, вне блоков Match, проверяет результат командами sshd -t и sshd -T, возвращает прежние файлы при неудачной проверке, перезапускает sshd). Быстрая установка: iwr <url> | iex' },
           { label: 'Диагностический блок', text: 'Если Add-WindowsCapability завершается ошибкой (WSUS / компьютер в домене), сценарий выводит помеченный блок с описанием состояния политики и тремя вариантами устранения, но сам никогда не изменяет политику WSUS / WU' },
           { label: 'Пробный запуск', text: 'Оба сценария поддерживают флаг -DryRun / --dry-run для предварительного просмотра изменений без их применения' },
           { label: 'Ручная настройка', text: 'Скопируйте открытый ключ ЦС и добавьте TrustedUserCAKeys (User CA) или HostCertificate (Host CA) в sshd_config' },
@@ -176,34 +176,32 @@ sudo ./setup-ssh-ca.sh
 \`\`\`
 
 Сценарий:
-- Определяет вашу операционную систему и систему инициализации
-- Создаёт резервную копию sshd_config перед любыми изменениями
-- Устанавливает открытый ключ ЦС
-- Добавляет TrustedUserCAKeys (User CA) или HostCertificate (Host CA)
-- Проверяет конфигурацию командой \`sshd -t\`
-- Перезапускает sshd, только если проверка прошла успешно
+- Добавляет ключ ЦС к тем, которым sshd уже доверяет, никогда не заменяя ни один из них
+- Записывает TrustedUserCAKeys (User CA) или HostCertificate (Host CA) в начало \`sshd_config\`, вне блоков \`Match\`
+- Проверяет результат командами \`sshd -t\` и \`sshd -T\` и при неудачной проверке возвращает прежние файлы и сообщает об ошибке
+- Перезагружает sshd
 - Поддерживает \`--dry-run\` для предварительного просмотра изменений
 
 ### Ручная настройка
 
 #### User CA
 \`\`\`bash
-# Скопируйте открытый ключ ЦС на сервер
-echo "ssh-ed25519 AAAA... user-ca" | sudo tee /etc/ssh/user_ca.pub
+# Добавьте открытый ключ ЦС к тем, которым доверяет сервер
+echo "ssh-ed25519 AAAA... user-ca" | sudo tee -a /etc/ssh/user_ca.pub
 
-# Добавьте в sshd_config
-echo "TrustedUserCAKeys /etc/ssh/user_ca.pub" | sudo tee -a /etc/ssh/sshd_config
+# В начало sshd_config: в конце строка может попасть внутрь блока Match
+sudo sed -i '1i TrustedUserCAKeys /etc/ssh/user_ca.pub' /etc/ssh/sshd_config
 
-# Перезапустите sshd
-sudo systemctl restart sshd
+# Проверьте, затем перезагрузите конфигурацию sshd
+sudo sshd -t && sudo systemctl reload sshd
 \`\`\`
 
 #### Host CA
 \`\`\`bash
 # Подпишите ключ узла сервера
 # Затем добавьте в sshd_config:
-echo "HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub" | sudo tee -a /etc/ssh/sshd_config
-sudo systemctl restart sshd
+sudo sed -i '1i HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub' /etc/ssh/sshd_config
+sudo sshd -t && sudo systemctl reload sshd
 \`\`\`
 
 ## Списки отзыва ключей (KRL)

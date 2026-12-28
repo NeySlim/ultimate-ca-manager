@@ -30,6 +30,7 @@ export default {
         items: [
           { label: 'En el inventario', text: 'La huella SHA-256 del certificado coincide con un certificado del inventario de UCM' },
           { label: 'Fuera del inventario', text: 'Encontrado en la red pero no en el inventario, un candidato para pasar a la gestión. Esto solo indica su lugar en el inventario: su fecha de fin lleva su validez, en días al acercarse, o Expirado' },
+          { label: 'Versión anterior', text: 'El servidor sigue sirviendo un certificado ya renovado en UCM: instale el nuevo allí' },
           { label: 'Con error', text: 'El punto final respondió pero falló su negociación TLS o su certificado (SNI rechazado, certificado ilegible). Una conexión rechazada, un tiempo de espera agotado o un fallo de DNS o de red no dejan ninguna fila. Reintentar una fila, o Reintentar errores en la página actual' },
           { label: 'Cambiado', text: 'Un punto final que presenta un certificado distinto del escaneo anterior se marca con una marca de tiempo de Último cambio' },
         ]
@@ -90,6 +91,7 @@ Ejecutar un análisis a demanda con **Analizar ahora** en su panel, o dejar que 
 
 - **En el inventario**: la huella SHA-256 del certificado coincide con un certificado del inventario de UCM
 - **Fuera del inventario**: encontrado en la red pero no en el inventario: un candidato para pasar a la gestión
+- **Versión anterior**: el servidor sigue sirviendo un certificado ya renovado en UCM: instale el nuevo allí
 - **Con error**: el punto final respondió pero falló su negociación TLS o su certificado (SNI rechazado, certificado ilegible). Una conexión rechazada, un tiempo de espera agotado o un fallo de DNS o de red no se registran
 
 ### Detección de cambios

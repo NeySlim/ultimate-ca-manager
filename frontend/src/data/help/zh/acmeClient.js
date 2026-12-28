@@ -26,6 +26,7 @@ export default {
           { label: 'DNS 提供商', text: '配置 DNS-01 挑战提供商（Cloudflare、Route53、Tencent DNSPod、Plesk 等）。Plesk 通过其 XML API；对于自签名面板可关闭 Verify TLS Certificate，并可添加 DNS 传播延迟' },
           { label: '自定义命令', text: '运行主机管理员安装在 /etc/ucm/dns-hooks 中的钩子来创建/删除 TXT 记录的 DNS 提供商类型，记录详情通过 DOMAIN、RECORD_NAME、RECORD_VALUE、TTL、ACTION 环境变量传递。命令先写钩子文件名（不含路径），再写其参数；不经过 shell，超时可配置' },
           { label: '域名', text: '将域名映射到 DNS 提供商以进行自动验证' },
+          { label: '手动 DNS', text: '订单显示需要创建的 TXT 记录并等待，时间以 CA 保持订单开放为限。记录就绪后点击“我已添加记录”：UCM 会检查它，然后完成订单直至取得证书' },
           { label: 'HTTP-01', text: 'UCM 在 HTTP 协议端口（默认 8080）的 /.well-known/acme-challenge/ 下提供其待处理订单的 challenge 文件：请将域名 80 端口上的该路径转发到 UCM。验证会先检查该文件，HTTP-01 订单会自动续期' },
           { label: '原地续期 (v2.251)', text: '续期保留证书的 id 和 refid，因此 HTTPS 绑定、部署绑定和 Webhook 会随之更新。先前续期中作为新行导入的证书仍保留在清单中：请手动归档或删除' },
           { label: '中断的订单 (v2.251)', text: '因重启而停在处理中的订单会在约 15 分钟内带着提示信息回到待处理状态，可执行 Verify Challenge。重启或导入失败之前 CA 已签发的证书，可通过 Check Status、完成订单或下一次续期取回' },
@@ -36,9 +37,9 @@ export default {
           { label: '订单的 DNS 提供商 (#495)', text: '选中的 DNS-01 订单可选择 DNS 提供商（包括手动提供商），列表中勾选的订单可通过“更改 DNS 提供商”一起改用，每个订单单独判断。下次续期使用新的提供商；代理订单、另一订单的续期、HTTP-01 订单和进行中的订单会被拒绝' },
           { label: '一次一个续期 (v2.251)', text: '续期或完成订单会锁定该订单：此时再启动第二个会得到 409，调度器也会跳过该订单' },
           { label: '缺少账户或提供商 (v2.251)', text: '其 CA 账户已被删除、DNS 提供商已被禁用，或重用了已删除证书的密钥的订单，会在到达 CA 之前停止，并给出应执行操作的提示。已签发订单仍通过某个 CA 账户续期时，删除或停用该账户会被拒绝 (409)' },
-          { label: '已泄露的密钥 (v2.251)', text: '无论由哪个 CA 签发其证书，因泄露而吊销的密钥都会在请求时以及续期创建订单之前被拒绝 (409)，即使该证书已被删除。设置为重用此类密钥的续期会改为生成新密钥' },
+          { label: '已泄露的密钥 (v2.251)', text: '无论由哪个 CA 签发其证书，因泄露（keyCompromise 或 cACompromise）而吊销的密钥都会在请求时以及续期创建订单之前被拒绝 (409)，即使该证书已被删除。设置为重用此类密钥的续期会改为生成新密钥' },
           { label: 'CA 处的吊销', text: '通过 ACME 获取的证书（由客户端获取，或由代理在 UCM 持有的上游账户下获取）被吊销时，也会在该 CA 处吊销，无论是单独吊销、批量吊销、通过已批准的请求、作为用户证书、随其所属的注册或用户一并吊销、作为成对证书的关联成员，还是通过其密钥在 UCM 自己的 ACME 服务器上吊销。如果 CA 未确认，该吊销会保持待处理状态，并由续期任务再次发送；挂起仅保留在 UCM 中，因为 ACME 没有挂起。如果 UCM 没有任何账户可以代为吊销，则仅在本地吊销，并会有警告提示直接在该 CA 处吊销。当原因为 keyCompromise、affiliationChanged、superseded、cessationOfOperation 或 privilegeWithdrawn 时会发送该原因' },
-          { label: '续期时吊销 (v2.251)', text: '启用“续期后吊销旧证书”（ACME 服务器，设置 › 续期策略）后，当本地原因为 keyCompromise、affiliationChanged、superseded 或 cessationOfOperation 时，CA 会收到该原因，否则不带原因。吊销失败时，续期任务会重试直到证书过期，并触发 acme_order.revocation_failed' },
+          { label: '续期时吊销 (v2.251)', text: '启用“续期后吊销旧证书”（ACME 服务器，设置 › 续期策略）后，一旦部署改用新证书，先前版本就会在 CA 处和本地吊销；若没有部署能够证明这一点，则立即吊销。关闭时，它会保留至到期。当本地原因为 keyCompromise、affiliationChanged、superseded 或 cessationOfOperation 时，CA 会收到该原因，否则不带原因。吊销失败时，续期任务会重试直到证书过期，并触发 acme_order.revocation_failed' },
           { label: '续期阈值 (v2.249)', text: '“到期前天数”在 CA 未建议续期窗口 (ARI) 时生效。有效期短于该阈值 1.5 倍的证书改为在其最后三分之一时段内续期' },
           { label: '长名称 (v2.249)', text: '超过 64 个字符的首个名称仅放入主题备用名称并标记为关键，而不会导致完成订单失败' },
           { label: '域名与通配符 (v2.252)', text: '同时包含域名及其通配符的订单，在共用名称下每个授权获得一个 TXT 值，DNS 提供商会将每个值添加在其他值旁边。DuckDNS、Hurricane Electric 和 FreeDNS 每个名称只保留一个值，因此这类订单会在询问 CA 之前被拒绝，在同一子域名下包含两个主机的 DuckDNS 订单也是如此：请分开提交，一个接一个' },
@@ -129,7 +130,8 @@ UCM 也是 ACME 客户端：它从任何符合 RFC 8555 的 CA（Let's Encrypt�
 - **原地续期** (v2.251)：续期保留证书的 id 和 refid，因此其 HTTPS 绑定、部署绑定和 Webhook 会随之更新
 - **续期失败** (v2.251)：订单列表显示失败次数和最后一次错误；计划续期失败 5 次后，订单每天重试一次。选中订单的**自动续期**开关可停止或恢复其续期
 - **订单列表** (v2.251)：加载全部订单，每次四页；重试后仍缺失的页会提示列表不完整
-- **已泄露的密钥** (v2.251)：因泄露而吊销的密钥会在请求时以及任何续期创建订单之前被拒绝 (409)
+- **已泄露的密钥** (v2.251)：因泄露（keyCompromise 或 cACompromise）而吊销的密钥会在请求时以及任何续期创建订单之前被拒绝 (409)
+- **手动 DNS**：订单显示需要创建的 TXT 记录并等待，时间以 CA 保持订单开放为限。记录就绪后点击**我已添加记录**：UCM 会检查它，然后完成订单直至取得证书
 - **CA 处的吊销**：通过 ACME 获取的证书（由 ACME 客户端获取，或由代理在 UCM 持有的上游账户下获取）也会在该 CA 处吊销，无论是单独吊销、批量吊销、通过已批准的请求、作为用户证书、随其所属的注册或用户一并吊销、作为成对证书的关联成员，还是通过其密钥在 UCM 自己的 ACME 服务器上吊销。如果 CA 未确认，该吊销会保持待处理状态，并由续期任务再次发送，直到 CA 确认或证书过期；挂起仅保留在 UCM 中，因为 ACME 没有挂起。如果 UCM 没有任何账户可以代为吊销，则吊销仅在本地生效，并会有警告提示直接在该 CA 处吊销。当原因为 keyCompromise、affiliationChanged、superseded、cessationOfOperation 或 privilegeWithdrawn 时会发送该原因。
 
 ### 自定义 ACME 服务器

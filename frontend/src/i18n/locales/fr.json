@@ -238,8 +238,8 @@
     "http01FileContent": "Contenu du fichier",
     "http01DownloadFile": "Télécharger le fichier du challenge",
     "verifyChallenge": "Vérifier le challenge",
-    "recordAdded": "I have added the record",
-    "recordAddedHint": "Create this TXT record at your DNS provider, then confirm. Nothing is sent to the CA until you do.",
+    "recordAdded": "J’ai ajouté l’enregistrement",
+    "recordAddedHint": "Créez cet enregistrement TXT chez votre fournisseur DNS, puis confirmez. Rien n’est envoyé à l’AC avant.",
     "forceVerify": "Forcer la vérification",
     "dnsResolverMode": "Résolveurs DNS-01",
     "dnsResolverModeAuto": "Automatique : listés, autoritaires, publics, puis système",
@@ -280,7 +280,7 @@
     "allowLoopbackUpstream": "Autoriser une AC ACME en boucle locale",
     "allowLoopbackUpstreamDesc": "Autorise le trafic ACME vers 127.0.0.1 (boucle locale) pour un Pebble/step-ca hébergé sur cette machine. Les métadonnées cloud restent bloquées.",
     "revokeOnRenewal": "Révoquer l’ancien certificat après renouvellement",
-    "revokeOnRenewalDesc": "The previous version is revoked, with the reason superseded, once its deployments use the new one, or at once when none of them can prove it.",
+    "revokeOnRenewalDesc": "La version précédente est révoquée, avec le motif superseded, quand ses déploiements utilisent la nouvelle, ou aussitôt si aucun ne peut le prouver.",
     "renewalPolicy": "Politique de renouvellement",
     "revokeExistingSuperseded_one": "Révoquer aussi {{count}} certificat déjà remplacé",
     "revokeExistingSuperseded_other": "Révoquer aussi {{count}} certificats déjà remplacés",
@@ -304,13 +304,13 @@
     "selectDnsProvider": "Sélectionner un fournisseur DNS...",
     "manualDns": "Manuel (copier/coller les enregistrements)",
     "dnsProviderHelper": "Sélectionnez un fournisseur pour la création automatique des enregistrements DNS",
-    "manualDnsHelper": "UCM shows the TXT record to create and waits for you to confirm it.",
+    "manualDnsHelper": "UCM affiche l’enregistrement TXT à créer et attend votre confirmation.",
     "environment": "Environnement",
     "productionWarningTitle": "Mode Production",
     "productionWarningDesc": "Les certificats de production sont limités. Utilisez le mode test pour les essais.",
     "certificateRequestCreated": "Demande de certificat créée",
     "certificateRequestAutoPolling": "Demande de certificat créée. La validation DNS s’exécute en arrière-plan : vous serez notifié à l’émission.",
-    "certificateRequestByHand": "Request created: add the TXT record shown, then confirm it.",
+    "certificateRequestByHand": "Demande créée : ajoutez l’enregistrement TXT affiché, puis confirmez.",
     "certificateRequestFailed": "Échec de la création de la demande de certificat",
     "challengeVerificationStarted": "Vérification du challenge lancée",
     "challengeVerificationFailed": "Échec de la vérification du challenge",
@@ -1236,8 +1236,8 @@
     "revokeWarnings": {
       "parent_crl_not_regenerated": "La CRL de l’AC parente n’a pas pu être régénérée : la CRL servie actuellement ne liste pas encore cette AC. Vérifiez l’AC parente et régénérez sa CRL.",
       "parent_cdp_disabled": "Le CDP est désactivé sur l’AC parente : aucune CRL ne publie cette révocation, les clients ne l’apprennent que par OCSP.",
-      "other_crl_not_regenerated": "The CRL of another issuer could not be regenerated: the CRL it serves does not list the certificate yet. Check that CA and regenerate its CRL.",
-      "other_cdp_disabled": "CDP is disabled on another issuer: no CRL publishes the revocation of its certificate, clients learn it through OCSP only."
+      "other_crl_not_regenerated": "La CRL d’un autre émetteur n’a pas pu être régénérée : la CRL qu’il sert ne liste pas encore le certificat. Vérifiez cette AC et régénérez sa CRL.",
+      "other_cdp_disabled": "Le CDP est désactivé sur un autre émetteur : aucune CRL ne publie la révocation de son certificat, les clients ne l’apprennent que par OCSP."
     },
     "certificateOnly": "Certificat seul",
     "certificateOnlyBanner": "Cette AC ne détient que son certificat, pas de clé privée : elle ne peut ni signer de certificats ou de CRL, ni être mise hors ligne. Importez sa clé privée pour lui permettre de signer.",
@@ -1292,16 +1292,16 @@
     "uploadCrlTooLarge": "Fichier trop volumineux (max 10 Mo)",
     "crlInstalled": "CRL externe installée",
     "crlInstalledCas": "CRL externe installée. AC révoquées : {{revoked}}, suspendues : {{held}}",
-    "crlInstalledIncomplete_one": "External CRL installed. It does not list {{count}} known revocation: clients still accept that certificate.",
-    "crlInstalledIncomplete_other": "External CRL installed. It does not list {{count}} known revocations: clients still accept those certificates.",
-    "crlLacks_one": "This CRL does not list {{count}} known revocation. If you install it, clients will accept that certificate again. Nothing is installed yet.",
-    "crlLacks_other": "This CRL does not list {{count}} known revocations. If you install it, clients will accept those certificates again. Nothing is installed yet.",
-    "crlLacksList": "Revocations missing from this CRL",
-    "crlLacksItem": "Serial {{serial}}, revoked on {{date}} ({{reason}})",
-    "crlLacksUnknown": "Certificate not held in UCM",
-    "crlInstallAnyway": "Install anyway",
-    "restoredPublished_one": "CA restored: {{count}} revocation made meanwhile is now on its CRL",
-    "restoredPublished_other": "CA restored: {{count}} revocations made meanwhile are now on its CRL",
+    "crlInstalledIncomplete_one": "CRL externe installée. Elle ne liste pas {{count}} révocation connue : les clients acceptent encore ce certificat.",
+    "crlInstalledIncomplete_other": "CRL externe installée. Elle ne liste pas {{count}} révocations connues : les clients acceptent encore ces certificats.",
+    "crlLacks_one": "Cette CRL ne liste pas {{count}} révocation connue. Si vous l’installez, les clients accepteront de nouveau ce certificat. Rien n’est encore installé.",
+    "crlLacks_other": "Cette CRL ne liste pas {{count}} révocations connues. Si vous l’installez, les clients accepteront de nouveau ces certificats. Rien n’est encore installé.",
+    "crlLacksList": "Révocations absentes de cette CRL",
+    "crlLacksItem": "Série {{serial}}, révoqué le {{date}} ({{reason}})",
+    "crlLacksUnknown": "Certificat non détenu dans UCM",
+    "crlInstallAnyway": "Installer quand même",
+    "restoredPublished_one": "AC restaurée : {{count}} révocation faite entre-temps figure désormais sur sa CRL",
+    "restoredPublished_other": "AC restaurée : {{count}} révocations faites entre-temps figurent désormais sur sa CRL",
     "crlInstallFailed": "Échec de l’installation de la CRL",
     "renewViaCsr": "Renouveler via CSR",
     "signatureScheme": "Schéma de signature RSA",
@@ -1375,7 +1375,7 @@
     "revokeWarning": "Elle ne peut plus signer de certificats, de CSR ni de sous-AC, et les clients qui valident la chaîne refusent les certificats qu’elle a émis.",
     "revokeSuccess": "AC révoquée",
     "revokeFailed": "Échec de la révocation de l’AC",
-    "revokedBanner": "Revoked on {{date}} ({{reason}}). This CA can no longer sign.",
+    "revokedBanner": "Révoquée le {{date}} ({{reason}}). Cette AC ne peut plus signer.",
     "advancedConstraints": "Contraintes avancées (RFC 5280)",
     "pathLength": "Contrainte de longueur de chemin",
     "pathLengthPlaceholder": "Vide = illimité, 0 = AC feuille uniquement",
@@ -1911,57 +1911,57 @@
       "delegatedLink": "Répondeur délégué de la racine"
     },
     "keyCerts": {
-      "title": "Other certificates of the same key",
-      "hint": "Each one stays accepted until its end unless it is revoked too.",
+      "title": "Autres certificats de la même clé",
+      "hint": "Chacun reste accepté jusqu’à son terme, sauf s’il est révoqué lui aussi.",
       "kind": {
-        "cross": "Cross-certificate issued by {{issuer}}",
-        "previous": "Replaced certificate issued by {{issuer}}",
-        "ca": "Other CA entry with this key, issued by {{issuer}}"
+        "cross": "Certificat croisé émis par {{issuer}}",
+        "previous": "Certificat remplacé émis par {{issuer}}",
+        "ca": "Autre fiche d’AC avec cette clé, émise par {{issuer}}"
       },
-      "until": "Valid until {{date}}, serial {{serial}}",
+      "until": "Valide jusqu’au {{date}}, série {{serial}}",
       "action": {
-        "at_issuer": "To revoke at {{issuer}}",
-        "trust_stores": "Self-signed: to remove from trust stores"
+        "at_issuer": "À révoquer chez {{issuer}}",
+        "trust_stores": "Auto-signé : à retirer des magasins de confiance"
       },
-      "issuerOffline": "{{issuer}} is offline: its CRL lists the revocation once the CA is back online and signs one.",
-      "unknown": "The other certificates of this key could not be read. A key compromise still revokes every one UCM can revoke.",
-      "left": "Other certificates of this key are still accepted by clients.",
-      "revokeThem": "Revoke them",
-      "revokeTitle": "Revoke the other certificates",
-      "revokeWarning": "Clients stop trusting the certificates you tick.",
-      "revoked": "Certificates revoked",
-      "revokeFailed": "Could not revoke the certificate"
+      "issuerOffline": "{{issuer}} est hors ligne : sa CRL listera la révocation quand l’AC sera de nouveau en ligne et en aura signé une.",
+      "unknown": "Les autres certificats de cette clé n’ont pas pu être lus. Une compromission de la clé révoque tout de même tous ceux qu’UCM peut révoquer.",
+      "left": "D’autres certificats de cette clé sont encore acceptés par les clients.",
+      "revokeThem": "Les révoquer",
+      "revokeTitle": "Révoquer les autres certificats",
+      "revokeWarning": "Les clients cessent de faire confiance aux certificats que vous cochez.",
+      "revoked": "Certificats révoqués",
+      "revokeFailed": "Impossible de révoquer le certificat"
     },
     "replaced": {
-      "title": "Replaced certificates",
-      "on": "Replaced on {{date}}",
+      "title": "Certificats remplacés",
+      "on": "Remplacé le {{date}}",
       "reason": {
-        "serial_reissue": "Reissued with a new serial on {{date}}",
-        "csr_renewal": "Renewed on {{date}}",
-        "reinstalled": "Replaced by another certificate on {{date}}",
-        "imported": "Replaced by an import on {{date}}",
-        "restored": "Replaced by a restored backup on {{date}}"
+        "serial_reissue": "Réémis avec un nouveau numéro de série le {{date}}",
+        "csr_renewal": "Renouvelé le {{date}}",
+        "reinstalled": "Remplacé par un autre certificat le {{date}}",
+        "imported": "Remplacé par un import le {{date}}",
+        "restored": "Remplacé par une sauvegarde restaurée le {{date}}"
       },
       "state": {
-        "valid": "Accepted until {{date}}",
-        "expired": "Expired",
-        "revoked": "Revoked"
+        "valid": "Accepté jusqu’au {{date}}",
+        "expired": "Expiré",
+        "revoked": "Révoqué"
       },
-      "revokeTitle": "Revoke the replaced certificate",
-      "revokeWarning": "Clients stop trusting this replaced certificate. The CA keeps its current one.",
-      "revoked": "Replaced certificate revoked"
+      "revokeTitle": "Révoquer le certificat remplacé",
+      "revokeWarning": "Les clients cessent de faire confiance à ce certificat remplacé. L’AC garde son certificat actuel.",
+      "revoked": "Certificat remplacé révoqué"
     },
     "offlineCrl": {
-      "ends": "Its CRL ends on {{date}}, and UCM cannot sign the next one while the CA is offline: after that date, clients that check revocation may refuse what it issued.",
-      "ended": "Its CRL ended on {{date}}, and UCM cannot sign the next one while the CA is offline: clients that check revocation may refuse what it issued.",
-      "none": "This CA has no CRL, and UCM cannot sign one while it is offline: clients that check revocation may refuse what it issued.",
-      "publishFirst": "Publish a long CRL first",
-      "publish": "Publish the CRL",
-      "hint": "It also becomes the validity of the next CRLs of this CA.",
-      "published": "CRL published, valid until {{date}}",
-      "failed": "The CRL could not be published"
+      "ends": "Sa CRL arrive à échéance le {{date}}, et UCM ne peut pas signer la suivante tant que l’AC est hors ligne : après cette date, les clients qui vérifient la révocation peuvent refuser ce qu’elle a émis.",
+      "ended": "Sa CRL est échue depuis le {{date}}, et UCM ne peut pas signer la suivante tant que l’AC est hors ligne : les clients qui vérifient la révocation peuvent refuser ce qu’elle a émis.",
+      "none": "Cette AC n’a pas de CRL, et UCM ne peut pas en signer tant qu’elle est hors ligne : les clients qui vérifient la révocation peuvent refuser ce qu’elle a émis.",
+      "publishFirst": "Publier d’abord une CRL longue",
+      "publish": "Publier la CRL",
+      "hint": "Elle devient aussi la validité des prochaines CRL de cette AC.",
+      "published": "CRL publiée, valide jusqu’au {{date}}",
+      "failed": "La CRL n’a pas pu être publiée"
     },
-    "trustRoot": "Have the root trusted"
+    "trustRoot": "Faire reconnaître la racine"
   },
   "certificates": {
     "bulkTickedOnly": "Agit uniquement sur les lignes cochées : conservez la sélection de cette page pour l’utiliser",
@@ -2161,7 +2161,7 @@
     "range_one": "{{start}}–{{end}} sur {{count, number}} certificat",
     "range_other": "{{start}}–{{end}} sur {{count, number}} certificats",
     "range_zero": "{{start}}–{{end}} sur {{count, number}} certificats",
-    "searchPlaceholder": "Name, alternative name, authority, serial number…",
+    "searchPlaceholder": "Nom, nom alternatif, autorité, numéro de série…",
     "searchLabel": "Rechercher un certificat",
     "noMatchTitle": "Aucun certificat ne correspond",
     "noMatchHint": "Modifiez votre recherche ou retirez les filtres actifs.",
@@ -2424,7 +2424,7 @@
         "ask": "Une AC signe chaque certificat. Demandez à un administrateur d’en créer une.",
         "limited": "Aucune des AC ouvertes à votre compte ne peut signer. Demandez à un administrateur."
       },
-      "reviewNoteAdmin": "You are an administrator: the certificate is issued without an approval request."
+      "reviewNoteAdmin": "Vous êtes administrateur : le certificat est émis sans demande d’approbation."
     },
     "tableLabel": "Tableau des certificats",
     "caption": "Certificats. Activez un nom pour ouvrir son panneau de détail.",
@@ -3119,7 +3119,7 @@
     "states": {
       "current": "À jour",
       "soon": "Moins de 24 h",
-      "incomplete": "Revocations missing",
+      "incomplete": "Révocations absentes",
       "expired": "Échue",
       "none": "Sans CRL"
     },
@@ -3134,9 +3134,9 @@
       "publication": "Publication"
     },
     "summaryNone": "Aucune CRL publiée pour cette autorité.",
-    "unlisted_one": "{{count}} revocation is not on this CRL: {{cause}}. Clients still accept that certificate.",
-    "unlisted_other": "{{count}} revocations are not on this CRL: {{cause}}. Clients still accept those certificates.",
-    "missingList": "Download the list",
+    "unlisted_one": "{{count}} révocation ne figure pas sur cette CRL : {{cause}}. Les clients acceptent encore ce certificat.",
+    "unlisted_other": "{{count}} révocations ne figurent pas sur cette CRL : {{cause}}. Les clients acceptent encore ces certificats.",
+    "missingList": "Télécharger la liste",
     "summaryRevoked_one": "La CRL n° {{number}} liste {{count}} certificat révoqué.",
     "summaryRevoked_other": "La CRL n° {{number}} liste {{count}} certificats révoqués.",
     "summary": {
@@ -3503,7 +3503,7 @@
       "privilegeWithdrawn": "Un privilège accordé par le certificat a été retiré.",
       "aACompromise": "La clé d’une autorité d’attributs a été compromise."
     },
-    "neverCertifiedAgain": "UCM never certifies this key again: the replacement needs a new key.",
+    "neverCertifiedAgain": "UCM ne certifiera plus jamais cette clé : le remplacement exige une nouvelle clé.",
     "revokeRelated": "Révoquer aussi le certificat lié",
     "revokeRelatedHint": "Décochez pour conserver valide l’autre membre de la paire hybride.",
     "revokedWithRelated": "Certificat révoqué, avec son certificat lié n°{{id}}",
@@ -3532,34 +3532,34 @@
       "unsure": "UCM n’a pas la clé de son AC : la révocation peut n’atteindre aucun client."
     },
     "publication": {
-      "revoked": "Revoked in UCM.",
-      "partial": "OCSP answers the revocation, but the CRL does not list it yet: {{cause}}.",
-      "pending": "The revocation is not published: {{cause}}. Clients still accept the certificate.",
-      "bulk_one": "{{count}} revocation is not published: {{cause}}. {{todo}}",
-      "bulk_other": "{{count}} revocations are not published: {{cause}}. {{todo}}",
+      "revoked": "Révoqué dans UCM.",
+      "partial": "L’OCSP répond à la révocation, mais la CRL ne la liste pas encore : {{cause}}.",
+      "pending": "La révocation n’est pas publiée : {{cause}}. Les clients acceptent encore le certificat.",
+      "bulk_one": "{{count}} révocation n’est pas publiée : {{cause}}. {{todo}}",
+      "bulk_other": "{{count}} révocations ne sont pas publiées : {{cause}}. {{todo}}",
       "cause": {
-        "ca_offline": "the issuing CA is offline",
-        "no_key": "UCM does not hold the key of the issuing CA",
-        "awaiting_certificate": "the issuing CA is awaiting its certificate",
-        "hsm_unreachable": "the HSM that holds the key of the issuing CA did not sign",
-        "key_unreadable": "the key of the issuing CA cannot be read on this server",
-        "key_mismatch": "the key of the issuing CA does not match its certificate",
-        "refused": "the compliance mode of the issuing CA refuses its CRL",
-        "signing_error": "the CRL could not be signed",
-        "not_signed_yet": "the CRL is not signed yet",
-        "not_served": "the issuing CA has neither CRL distribution nor OCSP"
+        "ca_offline": "l’AC émettrice est hors ligne",
+        "no_key": "UCM ne détient pas la clé de l’AC émettrice",
+        "awaiting_certificate": "l’AC émettrice est en attente de son certificat",
+        "hsm_unreachable": "le HSM qui détient la clé de l’AC émettrice n’a pas signé",
+        "key_unreadable": "la clé de l’AC émettrice est illisible sur ce serveur",
+        "key_mismatch": "la clé de l’AC émettrice ne correspond pas à son certificat",
+        "refused": "le mode de conformité de l’AC émettrice refuse sa CRL",
+        "signing_error": "la CRL n’a pas pu être signée",
+        "not_signed_yet": "la CRL n’est pas encore signée",
+        "not_served": "l’AC émettrice n’a ni distribution de CRL ni OCSP"
       },
       "todo": {
-        "ca_offline": "Restore the CA, or revoke where its key is kept and upload the new CRL.",
-        "no_key": "Revoke where the key is kept, then upload the new CRL.",
-        "awaiting_certificate": "Install the certificate of the CA.",
-        "hsm_unreachable": "Check the HSM provider, then publish the CRL.",
-        "key_unreadable": "Check the database encryption key, then publish the CRL.",
-        "key_mismatch": "Import the matching key, then publish the CRL.",
-        "refused": "Publish the CRL to read what the mode refuses.",
-        "signing_error": "Publish the CRL again; the server log gives the error.",
-        "not_signed_yet": "Publish it now, or wait for the hourly pass.",
-        "not_served": "Turn on one of them."
+        "ca_offline": "Restaurez l’AC, ou révoquez là où sa clé est conservée et téléversez la nouvelle CRL.",
+        "no_key": "Révoquez là où la clé est conservée, puis téléversez la nouvelle CRL.",
+        "awaiting_certificate": "Installez le certificat de l’AC.",
+        "hsm_unreachable": "Vérifiez le fournisseur HSM, puis publiez la CRL.",
+        "key_unreadable": "Vérifiez la clé de chiffrement de la base de données, puis publiez la CRL.",
+        "key_mismatch": "Importez la clé correspondante, puis publiez la CRL.",
+        "refused": "Publiez la CRL pour lire ce que le mode refuse.",
+        "signing_error": "Publiez de nouveau la CRL ; le journal du serveur donne l’erreur.",
+        "not_signed_yet": "Publiez-la maintenant, ou attendez le passage horaire.",
+        "not_served": "Activez l’un des deux."
       }
     }
   },
@@ -3779,7 +3779,7 @@
     "range_one": "{{shown}} sur {{count}} fournisseur",
     "range_other": "{{shown}} sur {{count}} fournisseurs",
     "states": {
-      "suspended": "Suspended",
+      "suspended": "Suspendu",
       "connected": "Connecté",
       "error": "En erreur",
       "disconnected": "Déconnecté",
@@ -3799,21 +3799,21 @@
     "keysUnread": "Pas encore lues",
     "keysUnreadHint": "Les clés de ce HSM ne sont pas encore connues : testez la connexion, puis synchronisez-les.",
     "failure": {
-      "credentials_refused": "The module refused the PIN or the credentials",
-      "suspended": "The module is suspended: it refused the PIN or the credentials",
-      "timeout": "The module did not answer in time",
-      "unreachable": "The module cannot be reached",
-      "busy": "The module is busy with another call"
+      "credentials_refused": "Le module a refusé le PIN ou les identifiants",
+      "suspended": "Le module est suspendu : il a refusé le PIN ou les identifiants",
+      "timeout": "Le module n’a pas répondu à temps",
+      "unreachable": "Le module est injoignable",
+      "busy": "Le module est occupé par un autre appel"
     },
-    "suspendedWhat": "UCM stopped using it, so that no further attempt can lock it. Nothing its keys sign is issued until the PIN is changed here, or until one more attempt succeeds.",
-    "failingWhat": "UCM tries again after a pause, the next time it needs the module. Until then, nothing its keys sign is issued.",
-    "failingSince": "Since {{date}}",
-    "retry": "Retry",
-    "retryTitle": "Try {{name}} once more?",
-    "retryConfirm": "UCM logs in once with the saved PIN or credentials. The module counts each refused attempt, and after a few of them many modules lock the PIN or erase their keys. If the PIN has changed, edit the provider instead.",
-    "retryOnce": "Try once",
-    "callTimeout": "Time limit per call (seconds)",
-    "callTimeoutHint": "Past this time, UCM gives the call up and goes on without the module. From 1 to 120, 15 by default. Making or listing keys may take four times as long."
+    "suspendedWhat": "UCM a cessé de l’utiliser, pour qu’aucune nouvelle tentative ne puisse le verrouiller. Rien de ce que ses clés signent n’est émis tant que le PIN n’est pas modifié ici, ou qu’une nouvelle tentative n’a pas réussi.",
+    "failingWhat": "UCM réessaie après une pause, la prochaine fois qu’il a besoin du module. D’ici là, rien de ce que ses clés signent n’est émis.",
+    "failingSince": "Depuis le {{date}}",
+    "retry": "Réessayer",
+    "retryTitle": "Essayer {{name}} encore une fois ?",
+    "retryConfirm": "UCM se connecte une fois avec le PIN ou les identifiants enregistrés. Le module compte chaque tentative refusée, et après quelques-unes, beaucoup de modules verrouillent le PIN ou effacent leurs clés. Si le PIN a changé, modifiez plutôt le fournisseur.",
+    "retryOnce": "Essayer une fois",
+    "callTimeout": "Délai maximal par appel (secondes)",
+    "callTimeoutHint": "Passé ce délai, UCM abandonne l’appel et continue sans le module. De 1 à 120, 15 par défaut. La création ou le listage de clés peut prendre quatre fois plus de temps."
   },
   "import": {
     "smartImport": "Import intelligent",
@@ -4502,8 +4502,8 @@
     "enableExpiryAlerts": "Activer les alertes e-mail d’expiration des certificats",
     "alertDays": "Jours avant expiration",
     "alertDaysHelp": "Sélectionnez combien de jours avant l’expiration envoyer les alertes",
-    "caAlertDays": "CA alert days before expiry",
-    "caAlertDaysHelp": "Sent to the same recipients. A CA is told only at the days shorter than its lifetime",
+    "caAlertDays": "Jours d’alerte avant expiration des AC",
+    "caAlertDaysHelp": "Envoyées aux mêmes destinataires. Une AC n’est signalée qu’aux jours plus courts que sa durée de vie",
     "alertRecipients": "Destinataires des alertes",
     "tagsInputHelp": "Saisissez une adresse et appuyez sur Entrée pour ajouter",
     "alertRecipientsPlaceholder": "admin@example.com",
@@ -4526,7 +4526,7 @@
     "majorUpgradeInitiated": "Passage à UCM {{version}} lancé. Le service va redémarrer sous peu.",
     "majorUpgradeDocker": "Conteneur : pour passer à cette version, déployez l’image {{image}} (changez l’étiquette de l’image et recréez le conteneur, ou lancez helm upgrade avec elle).",
     "expiryCheckResult": "Vérification terminée : {{count}} alerte(s) envoyée(s)",
-    "expiryCheckUndelivered": "Alerts sent: {{count}}. Not delivered to {{list}}",
+    "expiryCheckUndelivered": "Alertes envoyées : {{count}}. Non remises à {{list}}",
     "expiryCheckSkipped": "Vérification non exécutée : un autre nœud s’en charge",
     "sendTestEmail": "Envoyer un e-mail de test",
     "passwordPolicy": "Politique de mot de passe",
@@ -4799,7 +4799,7 @@
     "backupRunRetentionConfirm": "Appliquer la conservation maintenant et supprimer les sauvegardes au-delà de la période ?",
     "backupRetentionRemoved": "Sauvegardes expirées supprimées : {{count}}",
     "restoreFromBackup": "Restaurer depuis une sauvegarde",
-    "createBackupDesc": "Certificates, CAs, private keys, users and settings, encrypted with your password. Not in the archive: the keys held in an HSM and the audit log.",
+    "createBackupDesc": "Certificats, AC, clés privées, utilisateurs et paramètres, chiffrés avec votre mot de passe. Absents de l’archive : les clés détenues dans un HSM et le journal d’audit.",
     "encryptionPassword": "Mot de passe de chiffrement",
     "min12Characters": "Minimum 12 caractères",
     "encryptionPasswordHelper": "Utilisez un mot de passe fort - vous en aurez besoin pour restaurer la sauvegarde",
@@ -5060,7 +5060,7 @@
     "autoRenewalNotifyOnRenewal": "Me notifier sur renouvellement réussi",
     "autoRenewalNotifyOnFailure": "Me notifier sur échec de renouvellement",
     "autoRenewalNotifyEmails": "Destinataires des notifications",
-    "autoRenewalNotifyEmailsHint": "Receives the renewal reports. Without an address, failures go to the recipients of the expiry alerts",
+    "autoRenewalNotifyEmailsHint": "Reçoit les rapports de renouvellement. Sans adresse, les échecs vont aux destinataires des alertes d’expiration",
     "autoRenewalRunNow": "Exécuter maintenant",
     "autoRenewalRunDisabled": "Activez le renouvellement automatique d’abord",
     "autoRenewalRunSuccess": "Renouvellement terminé : {{renewed}} renouvelés, {{failed}} échoués",
@@ -5459,7 +5459,7 @@
     "backupNever": "Jamais sauvegardé : si ce serveur est perdu, ses clés et ses certificats le sont aussi",
     "backupNoneProven": "Aucune sauvegarde stockée n’a pu être vérifiée : créez-en une nouvelle",
     "backupLast": "Dernière sauvegarde {{ago}}",
-    "backupLocalNote": "The archives are kept on this server and are lost with it: download the ones you keep to another place.",
+    "backupLocalNote": "Les archives sont conservées sur ce serveur et sont perdues avec lui : téléchargez celles que vous gardez vers un autre emplacement.",
     "backupNotPlanned": "La sauvegarde automatique est désactivée.",
     "backupLastFailed": "La dernière sauvegarde automatique a échoué : {{reason}}",
     "restoreFromFile": "Restaurer depuis un fichier",
@@ -6547,7 +6547,7 @@
     "disableEllipsis": "Désactiver…",
     "disableTitle": "Désactiver ce compte ?",
     "disableText": "{{login}} ne pourra plus se connecter.",
-    "disableApprovals": "Its approvals of open requests stop counting, for good; its own open requests wait until it is enabled.",
+    "disableApprovals": "Ses approbations des demandes ouvertes cessent de compter, définitivement ; ses propres demandes ouvertes attendent sa réactivation.",
     "disableConfirm": "Désactiver le compte",
     "roleDesc": {
       "admin": "Toutes les opérations, y compris les paramètres et les comptes.",
@@ -6578,8 +6578,8 @@
       "caCreated": "AC créée",
       "caUpdated": "AC modifiée",
       "caDeleted": "AC supprimée",
-      "caExpiring": "CA expiring",
-      "caExpired": "CA expired",
+      "caExpiring": "AC expire bientôt",
+      "caExpired": "AC expirée",
       "csrSubmitted": "CSR soumise",
       "csrApproved": "CSR approuvée",
       "csrRejected": "CSR rejetée",
@@ -6593,8 +6593,8 @@
       "acmeOrderRenewalFailed": "Échec du renouvellement ACME",
       "acmeOrderRevocationFailed": "Échec de la révocation ACME",
       "certificateBindingLeftBehind": "Liaison restée sur le certificat précédent",
-      "certificateAutoRenewalFailed": "Auto-renewal failed",
-      "deploymentFailed": "Deployment failed"
+      "certificateAutoRenewalFailed": "Échec du renouvellement automatique",
+      "deploymentFailed": "Échec du déploiement"
     },
     "title": "Webhooks",
     "addWebhook": "Ajouter un Webhook",
@@ -6604,9 +6604,9 @@
     "namePlaceholder": "ex. Notification Slack",
     "events": "Événements",
     "caFilter": "Filtre AC (optionnel)",
-    "caFilterAll": "Every CA",
-    "caFilterHint": "Choose a CA to send only its events. Events tied to no CA are then left out.",
-    "caFilterUnknown": "{{refid}} (no longer in UCM)",
+    "caFilterAll": "Toutes les AC",
+    "caFilterHint": "Choisissez une AC pour n’envoyer que ses événements. Les événements liés à aucune AC sont alors écartés.",
+    "caFilterUnknown": "{{refid}} (n’existe plus dans UCM)",
     "enableOnCreate": "Activer le webhook immédiatement",
     "createSuccess": "Webhook créé",
     "updateSuccess": "Webhook mis à jour",
@@ -6776,9 +6776,9 @@
       "serial": "Numéro de série",
       "keyHeld": "Présente dans UCM",
       "keyNotHeld": "Absente de UCM",
-      "renewal": "Renewal",
-      "clientRenews": "By the client that requested it",
-      "replacedBy": "Replaced by",
+      "renewal": "Renouvellement",
+      "clientRenews": "Par le client qui l’a demandé",
+      "replacedBy": "Remplacé par",
       "compliance": "Conformité",
       "chainOfTrust": "Chaîne de confiance",
       "trustStore": "magasin de confiance",
@@ -6809,9 +6809,9 @@
       "revokedLocalNotice": "Révoqué sans CRL : ce certificat ne porte aucune information de révocation, aucune CRL ne le liste et aucun pointeur OCSP n’est publié ; le répondeur OCSP répond révoqué s’il est interrogé. Il ne doit plus être utilisé.",
       "revokedLocalUnansweredNotice": "Révoqué dans UCM seulement : ce certificat ne porte aucune information de révocation et UCM ne signe pas pour son AC, si bien qu’aucune CRL ni aucune réponse OCSP ne porte la révocation. Il ne doit plus être utilisé.",
       "renewSoonIn": "Renouvellement à prévoir d’ici {{duration}}.",
-      "clientRenewsNotice": "The client that requested it renews it. Nothing to do here.",
-      "clientLateNotice": "Its client has not renewed it yet: check that client.",
-      "replacedNotice": "Already replaced by certificate #{{id}}. Nothing to do here.",
+      "clientRenewsNotice": "Le client qui l’a demandé le renouvelle. Rien à faire ici.",
+      "clientLateNotice": "Son client ne l’a pas encore renouvelé : vérifiez ce client.",
+      "replacedNotice": "Déjà remplacé par le certificat #{{id}}. Rien à faire ici.",
       "chainRevokedWarning": "Cette chaîne n’est plus valide."
     },
     "history": {
@@ -7059,7 +7059,7 @@
       "applied": "Appliquée",
       "inactive": "Désactivée"
     },
-    "deleteKeeps": "Its decided approval requests stay, under its name."
+    "deleteKeeps": "Ses demandes d’approbation décidées restent, sous son nom."
   },
   "approvals": {
     "title": "Demandes d’approbation",
@@ -7141,8 +7141,8 @@
         "est_enroll": "Enrôlement EST",
         "scep_request": "Demande SCEP",
         "wstep_request": "Demande WSTEP",
-        "ca_creation": "Intermediate CA to create",
-        "cross_signing": "CA to cross-sign"
+        "ca_creation": "AC intermédiaire à créer",
+        "cross_signing": "AC à signer en croisé"
       },
       "source": {
         "certificate": "certificat",
@@ -7155,8 +7155,8 @@
         "est_enroll": "EST",
         "scep_request": "SCEP",
         "wstep_request": "WSTEP",
-        "ca_creation": "CA",
-        "cross_signing": "cross certificate"
+        "ca_creation": "AC",
+        "cross_signing": "certificat croisé"
       },
       "state": {
         "pending": "En attente",
@@ -7224,12 +7224,12 @@
           "email": "E-mail : {{value}}",
           "uri": "URI : {{value}}"
         },
-        "caName": "Name in UCM",
-        "crossSubject": "CA to certify",
-        "certificateDeleted": "Deleted since (serial number {{serial}})",
-        "othersOnly": "The CA itself is not revoked, only the certificates below.",
-        "otherCertificates": "Revoked with this approval:",
-        "certificatesLeft": "Left valid:"
+        "caName": "Nom dans UCM",
+        "crossSubject": "AC à certifier",
+        "certificateDeleted": "Supprimé depuis (numéro de série {{serial}})",
+        "othersOnly": "L’AC elle-même n’est pas révoquée, seulement les certificats ci-dessous.",
+        "otherCertificates": "Révoqués avec cette approbation :",
+        "certificatesLeft": "Laissés valides :"
       },
       "log": {
         "submitted": "Demande déposée",
@@ -7240,7 +7240,7 @@
         "cancelled": "Annulée",
         "none": "Aucune entrée.",
         "noReason": "Sans motif.",
-        "void": "Approval that no longer counts"
+        "void": "Approbation qui ne compte plus"
       },
       "toast": {
         "approvedOne": "Demande #{{id}} approuvée",
@@ -7257,13 +7257,13 @@
         "already_voted": "Vous avez déjà voté sur cette demande.",
         "no_permission": "Vous n’avez pas la permission de décider des demandes d’approbation.",
         "not_in_scope": "Cette demande porte sur une AC hors de votre périmètre.",
-        "requester_disabled": "The account that made this request is disabled. The request waits until the account is enabled; you may reject it."
+        "requester_disabled": "Le compte qui a fait cette demande est désactivé. La demande attend sa réactivation ; vous pouvez la refuser."
       },
       "void": {
-        "account_deleted": "The account was deleted.",
-        "account_disabled": "The account was disabled after this approval.",
-        "no_permission": "The account may no longer decide on this request.",
-        "not_in_group": "The account is no longer in the policy's approver group."
+        "account_deleted": "Le compte a été supprimé.",
+        "account_disabled": "Le compte a été désactivé après cette approbation.",
+        "no_permission": "Le compte n’a plus le droit de décider de cette demande.",
+        "not_in_group": "Le compte n’est plus dans le groupe d’approbateurs de la politique."
       }
     },
     "terms": {
@@ -7338,17 +7338,17 @@
       },
       "signature": "Algorithme de signature",
       "start": "Valide à partir du",
-      "keyWhere": "Private key",
-      "keyGenerated": "Generated by UCM when the request is approved",
-      "keyHsm": "In the HSM {{provider}}, key {{key}}",
-      "keyOutside": "Its private key is not held in UCM: check the fingerprint below with its owner.",
-      "keyFingerprint": "Fingerprint of the certified key (SHA-256)"
+      "keyWhere": "Clé privée",
+      "keyGenerated": "Générée par UCM à l’approbation de la demande",
+      "keyHsm": "Dans le HSM {{provider}}, clé {{key}}",
+      "keyOutside": "Sa clé privée n’est pas détenue dans UCM : vérifiez l’empreinte ci-dessous avec son propriétaire.",
+      "keyFingerprint": "Empreinte de la clé certifiée (SHA-256)"
     },
     "sent": {
-      "title": "Waiting for approval",
-      "ca": "{{name}} is not created yet: the policy “{{policy}}” requires an approval. It is created once the request is approved.",
-      "cross": "The cross-certificate of {{name}} is not signed yet: the policy “{{policy}}” requires an approval.",
-      "issuing": "{{name}} waits for approval: the policy “{{policy}}” requires it. Open this assistant again once it is approved, to finish the setup."
+      "title": "En attente d’approbation",
+      "ca": "{{name}} n’est pas encore créée : la politique « {{policy}} » exige une approbation. Elle est créée une fois la demande approuvée.",
+      "cross": "Le certificat croisé de {{name}} n’est pas encore signé : la politique « {{policy}} » exige une approbation.",
+      "issuing": "{{name}} attend une approbation : la politique « {{policy}} » l’exige. Rouvrez cet assistant une fois la demande approuvée pour terminer la configuration."
     }
   },
   "reports": {
@@ -7981,11 +7981,11 @@
     },
     "issued": "Certificats émis",
     "refused": "Demandes refusées",
-    "certificateNames": "Names a certificate may request",
-    "namesOwn": "Its own",
-    "namesAny": "Any name",
-    "certificateNamesHelp": "A first enrollment with a manufacturer certificate (IDevID) needs \"Any name\".",
-    "namesAnyWarning": "Any device certificate can then obtain a server's name.",
+    "certificateNames": "Noms qu’un certificat peut demander",
+    "namesOwn": "Les siens",
+    "namesAny": "N’importe quel nom",
+    "certificateNamesHelp": "Un premier enrôlement avec un certificat fabricant (IDevID) requiert « N’importe quel nom ».",
+    "namesAnyWarning": "N’importe quel certificat d’appareil peut alors obtenir le nom d’un serveur.",
     "operations": "Adresse de chaque opération"
   },
   "discovery": {
@@ -9159,7 +9159,7 @@
       "deploy_delivery": "Déploiements de certificats",
       "ad_connector_health": "État d’Active Directory",
       "session_cleanup": "Nettoyage des sessions",
-      "previous_certificates": "Previous versions of certificates"
+      "previous_certificates": "Versions précédentes des certificats"
     },
     "colNote": "Dernier résultat",
     "imminent": "imminente",
@@ -9370,7 +9370,7 @@
       "revoked": "Révoqué",
       "expired": "Expiré",
       "notYetValid": "Pas encore valide",
-      "caRevoked": "CA revoked"
+      "caRevoked": "AC révoquée"
     },
     "serve": "Servir",
     "stopServing": "Ne plus servir",
@@ -9413,14 +9413,14 @@
     "restoreHint": "Fournissez le certificat auto-signé de la clé de cette AC. Le certificat que l’enregistrement détient actuellement est conservé comme certificat croisé.",
     "restored": "Certificat auto-signé restauré",
     "restoreFailed": "Impossible de restaurer le certificat auto-signé",
-    "revokeTitle": "Revoke the cross-certificate",
-    "revoked": "Cross-certificate revoked",
-    "revokeWarning": "Clients that reach this CA through {{issuer}} stop trusting it by that path. The CA keeps its own certificate.",
-    "detachTitle": "Detach the cross-certificate",
-    "detachStillValid": "Detaching only removes it from UCM. Clients accept the certificate issued by {{issuer}} until {{date}}.",
-    "detachRevokeFirst": "To stop them trusting it, revoke it instead.",
-    "detachRevokeOutside": "To stop them trusting it, ask {{issuer}} to revoke it.",
-    "detachOnly": "Detach only"
+    "revokeTitle": "Révoquer le certificat croisé",
+    "revoked": "Certificat croisé révoqué",
+    "revokeWarning": "Les clients qui atteignent cette AC par {{issuer}} cessent de lui faire confiance par ce chemin. L’AC garde son propre certificat.",
+    "detachTitle": "Détacher le certificat croisé",
+    "detachStillValid": "Le détacher ne fait que le retirer d’UCM. Les clients acceptent le certificat émis par {{issuer}} jusqu’au {{date}}.",
+    "detachRevokeFirst": "Pour qu’ils cessent de lui faire confiance, révoquez-le plutôt.",
+    "detachRevokeOutside": "Pour qu’ils cessent de lui faire confiance, demandez à {{issuer}} de le révoquer.",
+    "detachOnly": "Détacher seulement"
   },
   "chainVariant": {
     "label": "Chaîne à présenter",
@@ -9506,7 +9506,7 @@
         "approval_pending": "Approbation en attente",
         "scep_request_pending": "Requête SCEP en attente",
         "key_recovery_pending": "Récupération de clé en attente",
-        "revocation_unpublished": "Revocation not published",
+        "revocation_unpublished": "Révocation non publiée",
         "crl_due": "CRL à publier",
         "crl_missing": "CRL en retard",
         "crl_refused": "CRL refusée",
@@ -9522,13 +9522,13 @@
         "deploy_binding_left_behind": "Déploiement resté sur l’ancien certificat",
         "https_binding_left_behind": "HTTPS resté sur l’ancien certificat",
         "truststore_expiring": "Certificat du magasin de confiance expirant ou expiré",
-        "auto_renewal_failed": "Auto-renewal failed",
-        "acme_client_order_failed": "Public certificate order failed",
-        "deploy_failed": "Deployment failed",
-        "crl_deploy_failed": "CRL deployment failed",
-        "alert_email_failing": "Alert e-mails not delivered",
-        "hsm_provider_suspended": "HSM suspended",
-        "hsm_provider_failing": "HSM not answering"
+        "auto_renewal_failed": "Échec du renouvellement automatique",
+        "acme_client_order_failed": "Échec d’une commande de certificat public",
+        "deploy_failed": "Échec du déploiement",
+        "crl_deploy_failed": "Échec du déploiement de la CRL",
+        "alert_email_failing": "E-mails d’alerte non remis",
+        "hsm_provider_suspended": "HSM suspendu",
+        "hsm_provider_failing": "HSM sans réponse"
       },
       "unread_one": "{{count}} non lue",
       "unread_other": "{{count}} non lues",
@@ -9539,7 +9539,7 @@
       "undated": "Sans date",
       "retry": "Relancer",
       "retryLabel": "Relancer le renouvellement ACME de {{name}}",
-      "retryDeployLabel": "Retry the deployment: {{name}}",
+      "retryDeployLabel": "Relancer le déploiement : {{name}}",
       "publish": "Publier",
       "publishLabel": "Publier maintenant la CRL de {{name}}",
       "crlTitle": "CRL de {{name}}",
@@ -9743,7 +9743,7 @@
       "critical": "Critique :",
       "retry": "Relancer",
       "retried": "Renouvellement relancé",
-      "redeployed": "Deployment of {{name}} queued again",
+      "redeployed": "Déploiement de {{name}} remis en file",
       "publish": "Publier maintenant",
       "review": "Examiner",
       "viewCa": "Voir l’AC",
@@ -9757,7 +9757,7 @@
         "crl": "CRL",
         "ca": "Autorités",
         "deploy": "Déploiements",
-        "mail": "Alert e-mails"
+        "mail": "E-mails d’alerte"
       },
       "less": "Réduire",
       "again": "Réessayer",
@@ -9778,7 +9778,7 @@
       "approval_pending": "Approbation",
       "scep_request_pending": "Requête SCEP en attente",
       "key_recovery_pending": "Récupération de clé en attente",
-      "revocation_unpublished": "Revocation not published",
+      "revocation_unpublished": "Révocation non publiée",
       "crl_due": "Publication de CRL",
       "crl_missing": "CRL manquante",
       "crl_refused": "CRL refusée",
@@ -9790,13 +9790,13 @@
       "deploy_binding_left_behind": "Déploiement resté sur l’ancien certificat",
       "https_binding_left_behind": "HTTPS resté sur l’ancien certificat",
       "truststore_expiring": "Certificat du magasin de confiance expirant ou expiré",
-      "auto_renewal_failed": "Auto-renewal failed",
-      "acme_client_order_failed": "Public certificate order failed",
-      "deploy_failed": "Deployment failed",
-      "crl_deploy_failed": "CRL deployment failed",
-      "alert_email_failing": "Alert e-mails not delivered",
-      "hsm_provider_suspended": "HSM suspended",
-      "hsm_provider_failing": "HSM not answering"
+      "auto_renewal_failed": "Échec du renouvellement automatique",
+      "acme_client_order_failed": "Échec d’une commande de certificat public",
+      "deploy_failed": "Échec du déploiement",
+      "crl_deploy_failed": "Échec du déploiement de la CRL",
+      "alert_email_failing": "E-mails d’alerte non remis",
+      "hsm_provider_suspended": "HSM suspendu",
+      "hsm_provider_failing": "HSM sans réponse"
     },
     "compliance": {
       "rsa_below_3072": "Clés faibles",
@@ -9975,7 +9975,7 @@
       "manual_renewal_due": "Renouvellement manuel à faire",
       "client_renewal_overdue": "Renouvellement client en retard",
       "auto_renewal_blocked": "Renouvellement auto bloqué",
-      "auto_renewal_failed": "Auto-renewal failed",
+      "auto_renewal_failed": "Échec du renouvellement automatique",
       "renewal_declined": "Renouvellement refusé",
       "valid": "Valide",
       "expiring": "Expire bientôt",
@@ -10159,8 +10159,8 @@
       "approval_pending": "Une demande attend une décision",
       "scep_request_pending": "Un enrôlement SCEP attend une approbation",
       "key_recovery_pending": "Une demande de récupération de clé attend une approbation",
-      "revocation_unpublished_one": "{{count}} revocation is not on the CRL: {{cause}}",
-      "revocation_unpublished_other": "{{count}} revocations are not on the CRL: {{cause}}",
+      "revocation_unpublished_one": "{{count}} révocation ne figure pas sur la CRL : {{cause}}",
+      "revocation_unpublished_other": "{{count}} révocations ne figurent pas sur la CRL : {{cause}}",
       "crl_due": "La CRL en cours atteint sa prochaine mise à jour",
       "crl_missing": "Le point de distribution est activé et aucune CRL n’existe",
       "crl_refused": "Un certificat est suspendu : le mode CA/Browser Forum refuse de signer la CRL tant que sa révocation n’est pas définitive ou que la suspension n’est pas levée",
@@ -10172,15 +10172,15 @@
       "deploy_binding_left_behind": "Un déploiement sert encore l’ancien certificat",
       "https_binding_left_behind": "L’écoute HTTPS sert encore l’ancien certificat",
       "truststore_expiring": "Une ancre de confiance à remplacer dans le magasin de confiance",
-      "auto_renewal_failed": "UCM could not renew this certificate",
-      "acme_client_order_failed": "The public CA did not issue this certificate",
-      "deploy_failed": "The server still has its previous files",
-      "crl_deploy_failed": "The server still has its previous CRL",
-      "alert_email_failing": "The last message was not delivered",
-      "alert_email_failing_no_recipient": "The expiry alerts are on without a recipient",
-      "alert_email_failing_no_server": "The alerts are on without a mail server ready to send",
-      "hsm_provider_suspended": "The module refused the PIN or the credentials: UCM no longer uses it",
-      "hsm_provider_failing": "The module cannot be reached or does not answer in time"
+      "auto_renewal_failed": "UCM n’a pas pu renouveler ce certificat",
+      "acme_client_order_failed": "L’AC publique n’a pas émis ce certificat",
+      "deploy_failed": "Le serveur a toujours ses anciens fichiers",
+      "crl_deploy_failed": "Le serveur a toujours son ancienne CRL",
+      "alert_email_failing": "Le dernier message n’a pas été remis",
+      "alert_email_failing_no_recipient": "Les alertes d’expiration sont actives sans destinataire",
+      "alert_email_failing_no_server": "Les alertes sont actives sans serveur de messagerie prêt à envoyer",
+      "hsm_provider_suspended": "Le module a refusé le PIN ou les identifiants : UCM ne l’utilise plus",
+      "hsm_provider_failing": "Le module est injoignable ou ne répond pas à temps"
     },
     "trend": {
       "period": "Période affichée",
@@ -10221,7 +10221,7 @@
         "revoked": "Révoquée",
         "expired": "Expirée",
         "crlStale": "CRL échue",
-        "crlIncomplete": "Revocations missing",
+        "crlIncomplete": "Révocations absentes",
         "crlMissing": "CRL jamais publiée",
         "expiresIn_one": "Expire dans {{count}} j",
         "expiresIn_other": "Expire dans {{count}} j",
@@ -10247,7 +10247,7 @@
       "crlWhen": "CRL {{when}}",
       "crlCurrent": "CRL à jour",
       "crlStale": "CRL échue",
-      "crlIncomplete": "Revocations missing from the CRL",
+      "crlIncomplete": "Révocations absentes de la CRL",
       "crlStaleSince_one": "CRL échue depuis {{count}} j",
       "crlStaleSince_other": "CRL échue depuis {{count}} j",
       "crlMissing": "CRL jamais publiée",
@@ -10267,7 +10267,7 @@
     "revocation": {
       "part": {
         "current": "CRL à jour",
-        "toPublish": "CRL to publish",
+        "toPublish": "CRL à publier",
         "noCdp": "Sans point de distribution"
       },
       "sub": "Ce que les AC actives publient pour leurs certificats.",
@@ -11094,7 +11094,7 @@
     "effect": {
       "certificate": "Retiré d’UCM, avec la clé privée qu’UCM détient. Cette action est irréversible.",
       "ca": "Retiré d’UCM, avec la clé privée qu’UCM détient. Cette action est irréversible.",
-      "caHsm": "Removed from UCM. Its key stays in the HSM, where it can still sign: delete it on the HSM page to destroy it.",
+      "caHsm": "Retirée d’UCM. Sa clé reste dans le HSM, où elle peut encore signer : supprimez-la sur la page HSM pour la détruire.",
       "truststore": "UCM ne lui fait plus confiance quand il vérifie une chaîne de certificats.",
       "template": "N’est plus proposé à l’émission. Refusé tant qu’un certificat ou un profil d’enrôlement l’utilise.",
       "sshCa": "Supprimée avec sa clé privée, ses hôtes et ses jetons d’enrôlement. Refusé tant qu’elle a des certificats.",
@@ -11113,11 +11113,11 @@
       "dnsProvider": "UCM ne peut plus publier d’enregistrements de validation par lui. Refusé tant qu’une commande l’utilise."
     },
     "approvals": {
-      "user": "Its open approval requests are cancelled; decided requests stay, under its name.",
-      "certificate": "The approval requests about it stay.",
-      "group": "A group that approves the requests of a policy is not deleted: choose another one in the policy first."
+      "user": "Ses demandes d’approbation ouvertes sont annulées ; les demandes décidées restent, sous son nom.",
+      "certificate": "Les demandes d’approbation qui le concernent restent.",
+      "group": "Un groupe qui approuve les demandes d’une politique n’est pas supprimé : choisissez-en d’abord un autre dans la politique."
     },
-    "hsmKeysStay": "A key held in an HSM stays there, where it can still sign: delete it on the HSM page to destroy it."
+    "hsmKeysStay": "Une clé détenue dans un HSM y reste, où elle peut encore signer : supprimez-la sur la page HSM pour la détruire."
   },
   "forbiddenPage": {
     "title": "Vous n’avez pas accès à cette page",
@@ -11126,56 +11126,56 @@
     "home": "Aller à la vue d’ensemble"
   },
   "previousVersions": {
-    "title": "Previous versions",
-    "of": "Previous version of {{name}}, replaced on {{date}}.",
-    "openCurrent": "Open the current certificate",
-    "open": "Open the previous version {{serial}}",
-    "replaced": "Replaced on {{date}}",
-    "keep": "Keep it until its end",
-    "kept": "The previous version stays valid until its end",
-    "mark": "Replaced",
-    "mscaKept": "The previous version stays valid until {{date}}, unless you revoke it.",
+    "title": "Versions précédentes",
+    "of": "Version précédente de {{name}}, remplacée le {{date}}.",
+    "openCurrent": "Ouvrir le certificat actuel",
+    "open": "Ouvrir la version précédente {{serial}}",
+    "replaced": "Remplacée le {{date}}",
+    "keep": "La garder jusqu’à son terme",
+    "kept": "La version précédente reste valide jusqu’à son terme",
+    "mark": "Remplacée",
+    "mscaKept": "La version précédente reste valide jusqu’au {{date}}, sauf si vous la révoquez.",
     "state": {
-      "revoked": "Revoked on {{date}}",
-      "held": "On hold since {{date}}",
-      "expired": "Expired on {{date}}",
-      "planned": "Will be revoked on {{date}}",
-      "kept": "Valid until {{date}}",
-      "endless": "Valid without end date",
-      "waiting": "Valid until {{date}}, or revoked once the new certificate is deployed"
+      "revoked": "Révoquée le {{date}}",
+      "held": "Suspendue depuis le {{date}}",
+      "expired": "Expirée le {{date}}",
+      "planned": "Sera révoquée le {{date}}",
+      "kept": "Valide jusqu’au {{date}}",
+      "endless": "Valide sans date de fin",
+      "waiting": "Valide jusqu’au {{date}}, ou révoquée une fois le nouveau certificat déployé"
     },
     "choice": {
-      "label": "Previous version",
-      "after_deployment": "Revoke it once the new one is deployed",
-      "after_days": "Revoke it after a number of days",
-      "keep": "Keep it until its end",
-      "now": "Revoke it now",
-      "days": "Days before it is revoked",
-      "daysInvalid": "Enter a number of days between 1 and {{max}}."
+      "label": "Version précédente",
+      "after_deployment": "La révoquer une fois la nouvelle déployée",
+      "after_days": "La révoquer après un nombre de jours",
+      "keep": "La garder jusqu’à son terme",
+      "now": "La révoquer maintenant",
+      "days": "Jours avant sa révocation",
+      "daysInvalid": "Saisissez un nombre de jours entre 1 et {{max}}."
     },
     "effect": {
-      "after_deployment": "It stays valid until every deployment uses the new one, then it is revoked.",
-      "no_deployment": "It stays valid until {{date}}: without a deployment, UCM cannot tell when the new one is in use.",
-      "no_deployment_endless": "It stays valid: without a deployment, UCM cannot tell when the new one is in use.",
-      "no_reload": "It stays valid until {{date}}: a deployment reloads no service, so UCM cannot tell when the new one is in use.",
-      "no_reload_endless": "It stays valid: a deployment reloads no service, so UCM cannot tell when the new one is in use.",
-      "keep": "It stays valid until {{date}}, unless you revoke it.",
-      "keep_endless": "It stays valid until you revoke it.",
-      "after_days_one": "It is revoked in {{count}} day, deployed or not.",
-      "after_days_other": "It is revoked in {{count}} days, deployed or not.",
-      "now": "It is revoked at once: a service that still uses it stops working.",
-      "after_deployment_any": "Each one stays valid until every deployment uses its replacement, then it is revoked. Without a deployment it stays valid until its end.",
-      "keep_any": "Each one stays valid until its end, unless you revoke it.",
-      "after_days_any_one": "Each one is revoked {{count}} day after its renewal, deployed or not.",
-      "after_days_any_other": "Each one is revoked {{count}} days after its renewal, deployed or not.",
-      "now_any": "Each one is revoked at once: a service that still uses it stops working."
+      "after_deployment": "Elle reste valide jusqu’à ce que chaque déploiement utilise la nouvelle, puis elle est révoquée.",
+      "no_deployment": "Elle reste valide jusqu’au {{date}} : sans déploiement, UCM ne peut pas savoir quand la nouvelle est en service.",
+      "no_deployment_endless": "Elle reste valide : sans déploiement, UCM ne peut pas savoir quand la nouvelle est en service.",
+      "no_reload": "Elle reste valide jusqu’au {{date}} : un déploiement ne recharge aucun service, UCM ne peut donc pas savoir quand la nouvelle est en service.",
+      "no_reload_endless": "Elle reste valide : un déploiement ne recharge aucun service, UCM ne peut donc pas savoir quand la nouvelle est en service.",
+      "keep": "Elle reste valide jusqu’au {{date}}, sauf si vous la révoquez.",
+      "keep_endless": "Elle reste valide jusqu’à ce que vous la révoquiez.",
+      "after_days_one": "Elle est révoquée dans {{count}} jour, déployée ou non.",
+      "after_days_other": "Elle est révoquée dans {{count}} jours, déployée ou non.",
+      "now": "Elle est révoquée aussitôt : un service qui l’utilise encore cesse de fonctionner.",
+      "after_deployment_any": "Chacune reste valide jusqu’à ce que chaque déploiement utilise sa remplaçante, puis elle est révoquée. Sans déploiement, elle reste valide jusqu’à son terme.",
+      "keep_any": "Chacune reste valide jusqu’à son terme, sauf si vous la révoquez.",
+      "after_days_any_one": "Chacune est révoquée {{count}} jour après son renouvellement, déployée ou non.",
+      "after_days_any_other": "Chacune est révoquée {{count}} jours après son renouvellement, déployée ou non.",
+      "now_any": "Chacune est révoquée aussitôt : un service qui l’utilise encore cesse de fonctionner."
     },
-    "compromised": "Was its key exposed?",
-    "compromisedRevoke": "Revoke it instead",
-    "revokeToo_one": "Also revoke its previous version, still valid",
-    "revokeToo_other": "Also revoke its {{count}} previous versions, still valid",
-    "revokeTooHint": "Left out, a previous version can still be used until its end.",
-    "revokeTooBulk": "Their previous versions still valid are revoked with them.",
-    "one": "Previous version"
+    "compromised": "Sa clé a-t-elle été exposée ?",
+    "compromisedRevoke": "La révoquer plutôt",
+    "revokeToo_one": "Révoquer aussi sa version précédente, encore valide",
+    "revokeToo_other": "Révoquer aussi ses {{count}} versions précédentes, encore valides",
+    "revokeTooHint": "Laissée de côté, une version précédente reste utilisable jusqu’à son terme.",
+    "revokeTooBulk": "Leurs versions précédentes encore valides sont révoquées avec eux.",
+    "one": "Version précédente"
   }
 }

@@ -34,7 +34,7 @@ export default {
         title: 'Configuración del servidor',
         items: [
           { label: 'Script de instalación para Linux/macOS', text: 'Descargue un script de shell POSIX (.sh) que configura automáticamente sshd para que confíe en esta CA. Instalación rápida: curl -sSL <url> | sudo bash' },
-          { label: 'Script de instalación para Windows', text: 'Descargue un script de PowerShell (.ps1) que configura el servidor OpenSSH de Windows (escribe la clave pública de la CA en %ProgramData%\\ssh, restringe las ACL, añade TrustedUserCAKeys / HostCertificate a sshd_config, valida con sshd -T y reinicia sshd). Instalación rápida: iwr <url> | iex' },
+          { label: 'Script de instalación para Windows', text: 'Descargue un script de PowerShell (.ps1) que configura el servidor OpenSSH de Windows (añade la clave de la CA a las que sshd ya considera de confianza, escribe TrustedUserCAKeys o HostCertificate al principio de sshd_config, fuera de todo bloque Match, comprueba el resultado con sshd -t y sshd -T, restaura los archivos anteriores cuando una comprobación falla y reinicia sshd). Instalación rápida: iwr <url> | iex' },
           { label: 'Bloque de diagnóstico', text: 'Si falla Add-WindowsCapability (WSUS / unido al dominio), el script imprime un bloque etiquetado que explica el estado de la política y tres vías de solución; nunca modifica por sí mismo la política de WSUS / WU' },
           { label: 'Simulación', text: 'Ambos scripts admiten un indicador -DryRun / --dry-run para previsualizar los cambios sin aplicarlos' },
           { label: 'Configuración manual', text: 'Copie la clave pública de la CA y añada TrustedUserCAKeys (CA de usuario) o HostCertificate (CA de host) a sshd_config' },
@@ -177,34 +177,32 @@ sudo ./setup-ssh-ca.sh
 \`\`\`
 
 El script:
-- Detecta su sistema operativo y su sistema de inicio
-- Hace una copia de seguridad de sshd_config antes de cualquier cambio
-- Instala la clave pública de la CA
-- Añade TrustedUserCAKeys (CA de usuario) o HostCertificate (CA de host)
-- Valida la configuración con \`sshd -t\`
-- Reinicia sshd solo si la validación se supera
+- Añade la clave de la CA a las que sshd ya considera de confianza, sin reemplazar nunca ninguna
+- Escribe TrustedUserCAKeys (CA de usuario) o HostCertificate (CA de host) al principio de \`sshd_config\`, fuera de todo bloque \`Match\`
+- Comprueba el resultado con \`sshd -t\` y \`sshd -T\`, y restaura los archivos anteriores con un error cuando una comprobación falla
+- Recarga sshd
 - Admite \`--dry-run\` para previsualizar los cambios
 
 ### Configuración manual
 
 #### CA de usuario
 \`\`\`bash
-# Copiar la clave pública de la CA al servidor
-echo "ssh-ed25519 AAAA... user-ca" | sudo tee /etc/ssh/user_ca.pub
+# Añadir la clave pública de la CA a las que el servidor considera de confianza
+echo "ssh-ed25519 AAAA... user-ca" | sudo tee -a /etc/ssh/user_ca.pub
 
-# Añadir a sshd_config
-echo "TrustedUserCAKeys /etc/ssh/user_ca.pub" | sudo tee -a /etc/ssh/sshd_config
+# Al principio de sshd_config: al final, podría caer dentro de un bloque Match
+sudo sed -i '1i TrustedUserCAKeys /etc/ssh/user_ca.pub' /etc/ssh/sshd_config
 
-# Reiniciar sshd
-sudo systemctl restart sshd
+# Comprobar y después recargar sshd
+sudo sshd -t && sudo systemctl reload sshd
 \`\`\`
 
 #### CA de host
 \`\`\`bash
 # Firmar la clave de host del servidor
 # Después, añadir a sshd_config:
-echo "HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub" | sudo tee -a /etc/ssh/sshd_config
-sudo systemctl restart sshd
+sudo sed -i '1i HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub' /etc/ssh/sshd_config
+sudo sshd -t && sudo systemctl reload sshd
 \`\`\`
 
 ## Listas de revocación de claves (KRL)

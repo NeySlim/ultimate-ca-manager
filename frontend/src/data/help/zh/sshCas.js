@@ -34,7 +34,7 @@ export default {
         title: '服务器配置',
         items: [
           { label: 'Linux/macOS配置脚本', text: '下载一个POSIX shell脚本（.sh），自动配置sshd以信任此CA。快速安装：curl -sSL <url> | sudo bash' },
-          { label: 'Windows配置脚本', text: '下载一个PowerShell脚本（.ps1），配置Windows OpenSSH Server（将CA公钥写入%ProgramData%\\ssh、收紧ACL、在sshd_config中添加TrustedUserCAKeys / HostCertificate、用sshd -T验证、重启sshd）。快速安装：iwr <url> | iex' },
+          { label: 'Windows配置脚本', text: '下载一个PowerShell脚本（.ps1），配置Windows OpenSSH Server（将CA密钥添加到sshd已信任的密钥中，在sshd_config顶部、任何Match块之外写入TrustedUserCAKeys或HostCertificate，用sshd -t和sshd -T检查结果，检查失败时还原之前的文件，重启sshd）。快速安装：iwr <url> | iex' },
           { label: '诊断信息块', text: '当Add-WindowsCapability失败时（WSUS / 已加入域），脚本会打印一个带标签的信息块，说明策略状态和三种补救路径，脚本本身绝不修改WSUS / WU策略' },
           { label: '试运行', text: '两个脚本都支持-DryRun / --dry-run参数，可在不应用更改的情况下预览' },
           { label: '手动配置', text: '复制CA公钥，在sshd_config中添加TrustedUserCAKeys（User CA）或HostCertificate（Host CA）。' },
@@ -176,34 +176,32 @@ sudo ./setup-ssh-ca.sh
 \`\`\`
 
 该脚本：
-- 检测操作系统和初始化系统
-- 在修改前备份sshd_config
-- 安装CA公钥
-- 添加TrustedUserCAKeys（User CA）或HostCertificate（Host CA）
-- 使用\`sshd -t\`验证配置
-- 仅在验证通过后重启sshd
+- 将CA密钥添加到sshd已信任的密钥中，绝不替换已有密钥
+- 在\`sshd_config\`顶部、任何\`Match\`块之外写入TrustedUserCAKeys（User CA）或HostCertificate（Host CA）
+- 用\`sshd -t\`和\`sshd -T\`检查结果，检查失败时还原之前的文件并报错
+- 重新加载sshd
 - 支持\`--dry-run\`预览更改
 
 ### 手动设置
 
 #### User CA
 \`\`\`bash
-# 将CA公钥复制到服务器
-echo "ssh-ed25519 AAAA... user-ca" | sudo tee /etc/ssh/user_ca.pub
+# 将CA公钥添加到服务器信任的公钥中
+echo "ssh-ed25519 AAAA... user-ca" | sudo tee -a /etc/ssh/user_ca.pub
 
-# 添加到sshd_config
-echo "TrustedUserCAKeys /etc/ssh/user_ca.pub" | sudo tee -a /etc/ssh/sshd_config
+# 放在 sshd_config 顶部：放在末尾可能落入某个 Match 块
+sudo sed -i '1i TrustedUserCAKeys /etc/ssh/user_ca.pub' /etc/ssh/sshd_config
 
-# 重启sshd
-sudo systemctl restart sshd
+# 检查后重新加载sshd
+sudo sshd -t && sudo systemctl reload sshd
 \`\`\`
 
 #### Host CA
 \`\`\`bash
 # 签名服务器的主机密钥
 # 然后添加到sshd_config：
-echo "HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub" | sudo tee -a /etc/ssh/sshd_config
-sudo systemctl restart sshd
+sudo sed -i '1i HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub' /etc/ssh/sshd_config
+sudo sshd -t && sudo systemctl reload sshd
 \`\`\`
 
 ## 密钥吊销列表（KRL）

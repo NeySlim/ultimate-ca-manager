@@ -7,7 +7,7 @@ export default {
       {
         title: 'Gestión de CRL',
         items: [
-          { label: 'Lista y detalle', text: 'Una línea sobre la lista dice si el respondedor OCSP está activo y cuántas solicitudes ha atendido. Cada autoridad con su número de CRL, su publicación, su próxima actualización, OCSP y un estado leído de las fechas de la CRL (Al día, Menos de 24 h, Expirada, Sin CRL). Un nombre abre su detalle: Vista general, Publicación (programación, CRL delta, despliegue), OCSP (respondedor, respondedor delegado) y Puntos de distribución (URL con nombre, URL de CDP, OCSP y CA Issuers, CPS)' },
+          { label: 'Lista y detalle', text: 'Una línea sobre la lista dice si el respondedor OCSP está activo y cuántas solicitudes ha atendido. Cada autoridad con su número de CRL, su publicación, su próxima actualización, OCSP y un estado leído de las fechas de la CRL (Al día, Menos de 24 h, Faltan revocaciones, Expirada, Sin CRL). Un nombre abre su detalle: Vista general, Publicación (programación, CRL delta, despliegue), OCSP (respondedor, respondedor delegado) y Puntos de distribución (URL con nombre, URL de CDP, OCSP y CA Issuers, CPS)' },
           { label: 'Regeneración automática', text: 'Activar o desactivar la regeneración automática de la CRL por CA, en la pestaña Publicación de su detalle' },
           { label: 'Regenerar manualmente', text: 'Forzar la regeneración inmediata de la CRL' },
           { label: 'Descargar la CRL', text: 'Descargar la CRL en PEM (archivo .crl); la forma DER se sirve en la URL del CDP' },
@@ -17,6 +17,7 @@ export default {
           { label: 'Resumen de firma', text: 'SHA-256, SHA-384 o SHA-512 para una CA RSA o EC. Una CA Ed25519, Ed448 o ML-DSA firma sin él: un resumen guardado antes para ella se muestra como ignorado, con un botón Borrar' },
           { label: 'Resumen por defecto (v2.251)', text: 'Sin resumen definido, una CA P-384 o P-521 firma sus CRL con SHA-384 o SHA-512. Las CRL ya emitidas conservan el suyo: la siguiente sigue la regla' },
           { label: 'CRL externa', text: 'Las CA sin clave o sin conexión no pueden autofirmar una CRL: cargar una generada junto a la clave sin conexión desde la vista de detalle de la CA; se valida (firma, emisor, monotonía) y se sirve en la misma URL del CDP (v2.215)' },
+          { label: 'Faltan revocaciones', text: 'La CRL en servicio no incluye una revocación que UCM conoce: los clientes siguen aceptando ese certificado. La página indica por qué y qué hacer. Para una CA cuya clave se guarda en otro lugar, descargue la lista, revoque esos certificados donde está la clave y suba después la CRL nueva' },
           { label: 'CRL delta', text: 'Cuando las CRL delta están activadas, se genera una nueva delta justo después de cada CRL completa, de modo que la delta servida siempre se refiere a la última base' },
           { label: 'Número de CRL', text: 'Las CRL base y delta de una CA comparten un único número creciente, nunca asignado a dos CRL, incluso cuando dos generaciones se ejecutan a la vez. El número más alto alcanzado se guarda por nombre y clave de CA y viaja en las copias de seguridad, de modo que una CA restaurada en otro servidor, o eliminada e importada de nuevo, continúa desde él' },
         ]
@@ -70,6 +71,9 @@ La programación de la CRL (por CA) fija cuánto tiempo sigue siendo válida cad
 - Las **CA en línea** deben mantener una validez corta (días) para que las partes confiantes reciban las revocaciones rápidamente
 - Las **CA sin conexión** (típicamente una raíz que no puede volver a firmar las CRL según el calendario) son el caso de uso previsto para las opciones largas: de 90d a 5y
 - Se muestra una advertencia más allá de un año: las partes confiantes pueden conservar datos de revocación obsoletos durante toda la ventana de validez
+
+### Faltan revocaciones
+**Faltan revocaciones** significa que la CRL en servicio no incluye una revocación que UCM conoce: los clientes siguen aceptando ese certificado. La página indica por qué y qué hacer. Para una CA cuya clave se guarda en otro lugar, descargue la lista de revocaciones que faltan, revóquelas donde está la clave y suba después la CRL nueva.
 
 ### Números de CRL
 Cada CRL lleva un número de CRL (RFC 5280 §5.2.3). Las CRL base y delta de una CA comparten una única secuencia creciente, y ningún número se asigna jamás a dos CRL, incluso cuando una revocación y el planificador generan una al mismo tiempo.

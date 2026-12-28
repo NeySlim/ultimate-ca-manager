@@ -21,11 +21,14 @@ export default {
           { label: 'Probar conexión', text: 'Verificar que el HSM es accesible y que las credenciales son válidas; para un módulo PKCS#11, registra además lo que este informa (biblioteca, fabricante, versiones de la biblioteca y del firmware), que se muestra en la página del proveedor' },
           { label: 'Generar', text: 'Crear un nuevo par de claves directamente en el HSM' },
           { label: 'Sincronizar claves', text: 'Vuelve a leer las claves del proveedor desde el token: se añaden las claves nuevas y se eliminan las que ya no están en el token, salvo las que usa una CA, que se conservan. Si falla el listado del token, no se elimina nada. El mensaje indica los recuentos, las claves conservadas y las claves ilegibles; el botón permanece deshabilitado mientras se ejecuta la sincronización' },
-          { label: 'Estado', text: 'La lista muestra de cada proveedor el tipo, las claves, la última comprobación (su última prueba de conexión) y el estado: Conectado, Error, Desconectado o No probado; antes de una primera conexión sus claves se dan como Aún sin leer, no como cero. El detalle de un proveedor tiene su resumen, sus claves y su configuración' },
+          { label: 'Estado', text: 'La lista muestra de cada proveedor el tipo, las claves, la última comprobación (su última prueba de conexión) y el estado: Conectado, Suspendido, Error, Desconectado o No probado; antes de una primera conexión sus claves se dan como Aún sin leer, no como cero. El detalle de un proveedor tiene su resumen, sus claves y su configuración' },
+          { label: 'Suspendido', text: 'El módulo rechazó el PIN o las credenciales. UCM deja de usarlo al primer rechazo, porque muchos módulos bloquean el PIN o borran sus claves tras unos pocos. Edite el proveedor para indicar el PIN nuevo, o elija Reintentar, que hace un solo intento tras una confirmación' },
+          { label: 'Límite de tiempo por llamada', text: 'Cuánto espera UCM al módulo, 15 segundos por defecto y 120 como máximo. Pasado este tiempo, UCM abandona la llamada, lo vuelve a intentar tras una pausa y el resto de UCM continúa entretanto. Crear o listar claves puede tardar cuatro veces más' },
           { label: 'Certificación', text: 'Declarar la certificación del HSM: Common Criteria EAL 4+, EUCC (garantía alta), FIPS 140-3 nivel 3, FIPS 140-2 nivel 3 u otra. Si se deja vacía, no se declara. El perfil de cumplimiento eu-acm solo acepta Common Criteria EAL 4+, EUCC (garantía alta) y FIPS 140-3 nivel 3 (hasta el 31 de diciembre de 2030) para una CA respaldada por HSM' },
           { label: 'Nombre ya existente (v2.249)', text: 'Generar una clave con un nombre que OpenBao o Azure Key Vault ya tienen se rechaza (409): incorpore una clave existente con una sincronización de claves (POST /api/v2/hsm/providers/<id>/sync)' },
           { label: 'Una generación a la vez (v2.249)', text: 'Las generaciones de claves se turnan en cada proveedor, y una que siga esperando tras 60 segundos recibe un 409. Una clave cuyo registro no pudo almacenarse se elimina del HSM' },
           { label: 'PIN en las copias de seguridad (v2.249)', text: 'Una copia de seguridad contiene el PIN o el token del proveedor en claro dentro del archivo, protegido por su contraseña, de modo que se restaura en otra instalación. Un valor que solo abre la clave de otra instalación se descarta al restaurar, con una entrada de registro que pide volver a introducirlo' },
+          { label: 'Claves en los respaldos', text: 'Un respaldo nunca contiene las claves guardadas en el módulo. Respalde el módulo con sus propias herramientas: una restauración en otro servidor necesita el mismo módulo, o sus claves restauradas en otro' },
           { label: 'SoftHSM en modo FIPS (v2.247)', text: 'El modo FIPS rechaza un nuevo proveedor SoftHSM, ya que SoftHSM no es un módulo validado; UCM_FIPS_ALLOW_SOFTHSM=1 permite uno para pruebas' },
         ]
       },
@@ -39,6 +42,7 @@ export default {
           { label: 'CRL y OCSP', text: 'Ambos funcionan con las CA respaldadas por HSM de forma transparente (firmados mediante el HSM)' },
           { label: 'Migración', text: 'Las CA locales existentes no pueden pasarse a un HSM tras su creación: elija en el momento de crearlas' },
           { label: 'Una autoridad por clave', text: 'Una clave de HSM respalda una sola autoridad, X.509 o SSH. Las listas de claves existentes ofrecen las claves sin usar, una segunda CA sobre una clave se rechaza (409) con el nombre de la CA que la tiene, y no se puede eliminar una clave ni su proveedor mientras una CA la tenga' },
+          { label: 'Otra clave en el módulo', text: 'UCM verifica cada firma con la clave pública de la CA antes de emitir nada. Cuando el módulo tiene una clave distinta con el mismo identificador, no se emite nada y la última CRL sigue publicada' },
           { label: 'Permisos', text: 'Crear una CA sobre una clave de HSM, X.509 o SSH, requiere read:hsm además de write:cas o write:ssh_cas; la opción HSM no está disponible sin él' },
           { label: 'CA SSH', text: 'Una CA SSH de usuario o de host puede usar una clave de firma RSA o ECDSA P-256/P-384/P-521 (véase CA SSH). En modo HA, una clave en SoftHSM o en un lector local de tarjetas inteligentes se rechaza, porque existe en un solo nodo' },
         ]
@@ -146,6 +150,9 @@ Cada proveedor muestra un indicador del estado de la conexión:
 - **Conectado**: el HSM es accesible y la autenticación es correcta
 - **Desconectado**: no se puede alcanzar el HSM
 - **Error**: problema de autenticación o de configuración
+- **Suspendido**: el módulo rechazó el PIN o las credenciales. UCM deja de usarlo al primer rechazo, porque muchos módulos bloquean el PIN o borran sus claves tras unos pocos. Edite el proveedor para indicar el PIN nuevo, o elija **Reintentar**, que hace un solo intento tras una confirmación
+
+**Límite de tiempo por llamada** fija cuánto espera UCM al módulo, 15 segundos por defecto y 120 como máximo. Pasado este tiempo, UCM abandona la llamada, lo vuelve a intentar tras una pausa y el resto de UCM continúa entretanto.
 
 ## Gestión de claves
 
@@ -177,11 +184,11 @@ El mensaje indica los recuentos, el número de claves conservadas porque una CA 
 ### Usar claves de HSM
 Al crear una CA, seleccione un proveedor HSM y una clave en lugar de generar una clave en software. Las operaciones de firma de la CA se realizan en el HSM.
 
-Una clave de HSM respalda una sola autoridad, X.509 o SSH. Crear una CA sobre una clave de HSM requiere el permiso \`read:hsm\` además de \`write:cas\` (\`write:ssh_cas\` para una CA SSH), y no se puede eliminar una clave que tiene una CA.
+Una clave de HSM respalda una sola autoridad, X.509 o SSH. Crear una CA sobre una clave de HSM requiere el permiso \`read:hsm\` además de \`write:cas\` (\`write:ssh_cas\` para una CA SSH), y no se puede eliminar una clave que tiene una CA. Eliminar la CA deja su clave en el módulo: elimine la clave aquí para destruirla.
 
 \`POST /api/v2/hsm/keys/{id}/sign\` responde \`409\` para una clave que tiene una CA X.509 o SSH, u otra fila de la misma clave del token: esa clave solo firma a través de su CA, donde una CA en el modo CA/Browser Forum comprueba primero. El rechazo queda auditado.
 
-> ⚠ Las claves generadas en un HSM no pueden exportarse. Si pierde el acceso al HSM, pierde las claves.
+> ⚠ Las claves generadas en un HSM no pueden exportarse. Si pierde el acceso al HSM, pierde las claves: un respaldo de UCM no las contiene, así que respalde el módulo con sus propias herramientas.
 
 > 💡 Use SoftHSM para desarrollo y pruebas antes de desplegar con HSM físicos.
 `

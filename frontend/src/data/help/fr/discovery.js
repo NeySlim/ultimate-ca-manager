@@ -30,6 +30,7 @@ export default {
         items: [
           { label: 'En inventaire', text: 'L’empreinte SHA-256 du certificat correspond à un certificat de l’inventaire UCM' },
           { label: 'Hors inventaire', text: 'Trouvé sur le réseau mais absent de l’inventaire, candidat à une prise en gestion. Cela ne dit que sa place dans l’inventaire : sa date de fin porte sa validité, en jours à l’approche, ou Expiré' },
+          { label: 'Version précédente', text: 'Le serveur sert encore un certificat déjà renouvelé dans UCM : installez-y le nouveau' },
           { label: 'En erreur', text: 'Le terminal a répondu mais sa poignée de main TLS ou son certificat a échoué (SNI rejeté, certificat illisible). Une connexion refusée, un délai dépassé, un échec DNS ou réseau ne laisse aucune ligne. Relancez une ligne, ou Réessayer toutes les erreurs de la page courante' },
           { label: 'Modifié', text: 'Un terminal présentant un certificat différent du scan précédent est signalé avec un horodatage Dernier changement' },
         ]
@@ -90,6 +91,7 @@ Lancez une analyse à la demande avec **Analyser maintenant** dans son panneau d
 
 - **En inventaire** : L’empreinte SHA-256 du certificat correspond à un certificat de l’inventaire UCM
 - **Hors inventaire** : Trouvé sur le réseau mais absent de l’inventaire : candidat à une prise en gestion
+- **Version précédente** : Le serveur sert encore un certificat déjà renouvelé dans UCM : installez-y le nouveau
 - **En erreur** : Le terminal a répondu mais sa poignée de main TLS ou son certificat a échoué (SNI rejeté, certificat illisible). Une connexion refusée, un délai dépassé, un échec DNS ou réseau n’est pas enregistré
 
 ### Détection des changements

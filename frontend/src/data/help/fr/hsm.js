@@ -21,11 +21,14 @@ export default {
           { label: 'Tester la connexion', text: 'Vérifier que le HSM est joignable et que les identifiants sont valides ; pour un module PKCS#11, enregistre aussi ce qu’il déclare (bibliothèque, fabricant, versions de la bibliothèque et du firmware), affiché sur la page du fournisseur' },
           { label: 'Générer', text: 'Créer une nouvelle paire de clés directement sur le HSM' },
           { label: 'Synchroniser les clés', text: 'Relit les clés du fournisseur depuis le jeton : les nouvelles sont ajoutées, celles qui ont disparu du jeton sont retirées, sauf celles qu’une AC utilise, qui sont conservées. Si la lecture du jeton échoue, rien n’est retiré. Le message donne les décomptes, les clés conservées et les clés illisibles ; le bouton reste désactivé pendant la synchronisation' },
-          { label: 'Statut', text: 'La liste donne le type, les clés, le dernier contrôle (son dernier test de connexion) et l’état de chaque fournisseur : Connecté, En erreur, Déconnecté ou Non testé ; avant une première connexion ses clés sont dites Pas encore lues, pas zéro. Le détail d’un fournisseur a son aperçu, ses clés et sa configuration' },
+          { label: 'Statut', text: 'La liste donne le type, les clés, le dernier contrôle (son dernier test de connexion) et l’état de chaque fournisseur : Connecté, Suspendu, En erreur, Déconnecté ou Non testé ; avant une première connexion ses clés sont dites Pas encore lues, pas zéro. Le détail d’un fournisseur a son aperçu, ses clés et sa configuration' },
+          { label: 'Suspendu', text: 'Le module a refusé le PIN ou les identifiants. UCM cesse de l’utiliser au premier refus, car beaucoup de modules verrouillent le PIN ou effacent leurs clés après quelques-uns. Modifiez le fournisseur pour donner le nouveau PIN, ou choisissez Réessayer, qui fait une seule tentative après confirmation' },
+          { label: 'Délai maximal par appel', text: 'Combien de temps UCM attend le module, 15 secondes par défaut et 120 au plus. Passé ce délai, UCM abandonne l’appel, réessaie après une pause, et le reste d’UCM continue pendant ce temps. La création ou le listage de clés peut prendre quatre fois plus de temps' },
           { label: 'Certification', text: 'Déclarer la certification du HSM : Common Criteria EAL 4+, EUCC élevé, FIPS 140-3 niveau 3, FIPS 140-2 niveau 3 ou autre. Laissée vide, elle n’est pas déclarée. Le profil de conformité eu-acm n’accepte que Common Criteria EAL 4+, EUCC élevé et FIPS 140-3 niveau 3 (jusqu’au 31 décembre 2030) pour une AC adossée à un HSM' },
           { label: "Nom déjà utilisé (v2.249)", text: "Générer une clé sous un nom qu’OpenBao ou Azure Key Vault détient déjà est refusé (409) : importez une clé existante par une synchronisation de clés (POST /api/v2/hsm/providers/<id>/sync)" },
           { label: "Une génération à la fois (v2.249)", text: "Les générations de clé passent à tour de rôle sur chaque fournisseur, et celle qui attend encore après 60 secondes reçoit un 409. Une clé dont l’enregistrement n’a pas pu être stocké est supprimée du HSM" },
           { label: "PIN dans les sauvegardes (v2.249)", text: "Une sauvegarde contient en clair, dans l’archive protégée par son mot de passe, le PIN ou le jeton du fournisseur, afin de se restaurer sur une autre installation. Une valeur que seule la clé d’une autre installation ouvre est abandonnée à la restauration, avec une entrée de journal demandant de la saisir de nouveau" },
+          { label: 'Clés et sauvegardes', text: 'Une sauvegarde ne contient jamais les clés conservées dans le module. Sauvegardez le module avec ses propres outils : une restauration sur un autre serveur demande le même module, ou ses clés restaurées dans un autre' },
           { label: "SoftHSM en mode FIPS (v2.247)", text: "Le mode FIPS refuse un nouveau fournisseur SoftHSM, SoftHSM n’étant pas un module validé ; UCM_FIPS_ALLOW_SOFTHSM=1 en autorise un pour les tests" },
         ]
       },
@@ -39,6 +42,7 @@ export default {
           { label: 'CRL & OCSP', text: 'Les deux fonctionnent de manière transparente avec les AC HSM (signés via HSM)' },
           { label: 'Migration', text: 'Les AC locales existantes ne peuvent pas être déplacées vers un HSM après création, choisir à la création' },
           { label: 'Une autorité par clé', text: 'Une clé HSM sert une seule autorité, X.509 ou SSH. Les listes de clés existantes ne proposent que des clés inutilisées, une seconde AC sur une clé est refusée (409) avec le nom de l’AC qui la tient, et une clé ou son fournisseur ne peut pas être supprimé tant qu’une AC le tient' },
+          { label: 'Une autre clé dans le module', text: 'UCM vérifie chaque signature avec la clé publique de l’AC avant d’émettre quoi que ce soit. Quand le module détient une autre clé sous le même identifiant, rien n’est émis et la dernière CRL reste publiée' },
           { label: 'Droits', text: 'Créer une AC sur une clé HSM, X.509 ou SSH, exige read:hsm en plus de write:cas ou write:ssh_cas ; sans lui, le choix HSM est indisponible' },
           { label: 'AC SSH', text: 'Une AC SSH, utilisateur ou hôte, peut utiliser une clé de signature RSA ou ECDSA P-256/P-384/P-521 (voir AC SSH). En mode HA, une clé sur SoftHSM ou sur un lecteur de carte à puce local est refusée, car elle n’existe que sur un nœud' },
         ]
@@ -146,6 +150,9 @@ Chaque fournisseur affiche un indicateur de statut de connexion :
 - **Connecté** : Le HSM est accessible et authentifié
 - **Déconnecté** : Impossible de joindre le HSM
 - **Erreur** : Problème d’authentification ou de configuration
+- **Suspendu** : Le module a refusé le PIN ou les identifiants. UCM cesse de l’utiliser au premier refus, car beaucoup de modules verrouillent le PIN ou effacent leurs clés après quelques-uns. Modifiez le fournisseur pour donner le nouveau PIN, ou choisissez **Réessayer**, qui fait une seule tentative après confirmation
+
+**Délai maximal par appel** fixe combien de temps UCM attend le module, 15 secondes par défaut et 120 au plus. Passé ce délai, UCM abandonne l’appel, réessaie après une pause, et le reste d’UCM continue pendant ce temps.
 
 ## Gestion des clés
 
@@ -176,11 +183,11 @@ Le message donne les décomptes, le nombre de clés conservées parce qu’une A
 ### Utiliser les clés HSM
 Lors de la création d’une AC, sélectionnez un fournisseur HSM et une clé au lieu de générer une clé logicielle. Les opérations de signature de l’AC sont effectuées sur le HSM.
 
-Une clé HSM sert une seule autorité, X.509 ou SSH. Créer une AC sur une clé HSM exige la permission \`read:hsm\` en plus de \`write:cas\` (\`write:ssh_cas\` pour une AC SSH), et une clé qu’une AC tient ne peut pas être supprimée.
+Une clé HSM sert une seule autorité, X.509 ou SSH. Créer une AC sur une clé HSM exige la permission \`read:hsm\` en plus de \`write:cas\` (\`write:ssh_cas\` pour une AC SSH), et une clé qu’une AC tient ne peut pas être supprimée. Supprimer l’AC laisse sa clé dans le module : supprimez la clé ici pour la détruire.
 
 \`POST /api/v2/hsm/keys/{id}/sign\` répond \`409\` pour une clé que détient une AC X.509 ou SSH, ou une autre ligne de la même clé du jeton : cette clé ne signe que par son AC, où une AC dans le mode CA/Browser Forum contrôle d’abord. Le refus est journalisé.
 
-> ⚠ Les clés générées sur un HSM ne peuvent pas être exportées. Si vous perdez l’accès au HSM, vous perdez les clés.
+> ⚠ Les clés générées sur un HSM ne peuvent pas être exportées. Si vous perdez l’accès au HSM, vous perdez les clés : une sauvegarde d’UCM ne les contient pas, sauvegardez donc le module avec ses propres outils.
 
 > 💡 Utilisez SoftHSM pour le développement et les tests avant le déploiement avec des HSM physiques.
 `
